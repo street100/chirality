@@ -5,7 +5,7 @@ title: a name its module neither defines nor imports is refused at load. `record
 kind: law
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -47,10 +47,12 @@ Measured 2026-10-10 at `055aa57`. Code citations re-taken 2026-11-18 at `1d5565e
 | the extent marker: the provider writes `(end-module "<key>")` after each module, and the root, appended last, gets none | `bin/chirality-resolve.sh:250-258`; `lib/module/resolve.chiral` `concat-mods`, kept byte-for-byte equal (`chirality-resolve.sh:252-253`) | IMPLEMENTED | every compile |
 | the loader closes the open coordinate at the marker and refuses a name mismatch (`k-extent-name`) | `lib/module/loader.chiral:122-163`; `lib/surface/parse.chiral:1342-1361` `handle-end-module` ⚑ *read `:119-160` and `parse.chiral:1237` until 2026-11-18* | IMPLEMENTED | every compile |
 | `import` is a no-op | `lib/surface/parse.chiral:1400-1408` ⚑ *read `:1295-1303` until 2026-11-18; the row cell's `:1295-1301` reads `:1400-1408` at `1d5565ec`* | IMPLEMENTED (this is the defect) | every compile |
-| name lookup: one refusing function over flat lists, with no owner on any entry | `lib/surface/surface.chiral:86-98` (`SEnv`), `:206-221` (`resolve`, the only reader of the `se-*` lists that refuses) ⚑ *read "five flat lists", `:75-85`, `:118-132` and "the only reader" until 2026-11-18. `SEnv` holds seven lists since E39's `shapes` and E260's `lin` (`2409f649`); `head-shape` (`:247-259`) also reads `atoms`, `ctors`, `datas` and `shapes`, totally, and refuses nothing* | IMPLEMENTED | every elaborated name |
+| name lookup: one refusing function over flat lists, with no owner on any entry | `lib/surface/surface.chiral:87-99` (`SEnv`), `:206-221` (`resolve`, the only reader of the `se-*` lists that refuses) ⚑ *read "five flat lists", `:75-85`, `:118-132` and "the only reader" until 2026-11-18, and `:86-98` until the audit the same day. `SEnv` holds seven lists since E39's `shapes` and E260's `lin` (`2409f649`); `head-shape` (`:247-259`) also reads `atoms`, `ctors`, `datas` and `shapes`, totally, and refuses nothing* | IMPLEMENTED | every elaborated name |
+| a second name site that never reaches `resolve`: a case arm's constructor. `elab-arms` hands the arm's `cname` to `carm` and reads it only through the total `shape-find` (`:116`), so a pattern names a constructor with no lookup that could refuse it. `evidence/blob-owner` counts a pattern's constructor as a reference (`blob-owner.chiral:31-32`) ⚑ *audit 2026-11-18: until then this design read `resolve` as the one site* | `lib/surface/surface.chiral:388-396` | IMPLEMENTED | every case arm |
+| the five core atoms the loader holds before any extent opens, `I64`, `Str`, `Bytes`, `Region`, `Row`: no module defines them | `lib/surface/parse.chiral:507` (`base-senv`) ⚑ *audit 2026-11-18, new row* | IMPLEMENTED | every compile |
 | a per-module owner record exists only for coordinated modules: `sig-charge` charges each head to the open `(module ...)` coordinate, and nothing is charged when none is open | `lib/module/loader.chiral:364-379` ⚑ *read `:362-376` until 2026-11-18* | IMPLEMENTED | 20 of 219 `lib/`+`prog/` module files carry a `(module ...)` form, so 199 charge nothing |
 | the hoist: `data` and `porttype` install before the linear pass, so the install site has no extent position. Two loaders run the hoist: `load-source`, and `load-source-batched`, the one `compile-front` runs, with its own copy of phases 1 and 2 | `lib/surface/parse.chiral:730-743`, `:1424-1429`, `:1546-1581`; `lib/module/load-batch.chiral:96-124` ⚑ *read `parse.chiral:627-643`, `:1318-1323` alone until 2026-11-18; E260 wrote rule 3's table into both loaders (`2409f649`)* | IMPLEMENTED | every `data` form |
-| the refusal vocabulary: `Judg` arms carry no payload, and `Reason` keeps one constructor per evidence shape | `lib/typing/diag.chiral:95-120`, `:129-153` ⚑ *read `:95-118`, `:122-142` until 2026-11-18. E261 added `r-port` (`:151-153`): a subject and two strings, the def, the crossing and the profile* | IMPLEMENTED | every load refusal |
+| the refusal vocabulary: `Judg` holds the judgments whose only evidence is their subject, and `Reason` keeps one constructor per evidence shape | `lib/typing/diag.chiral:95-120`, `:129-153` ⚑ *read `:95-118`, `:122-142` until 2026-11-18, and "`Judg` arms carry no payload" until the audit the same day: one arm, `jg-kind-not-erased` (`:116`), carries a kind string. E261 added `r-port` (`:151-153`): a subject and two strings, the def, the crossing and the profile* | IMPLEMENTED | every load refusal |
 | **E219's blob reader, the prior art**: splits a blob at the markers (`bo-split` `:139`), reads each extent's imports (`bo-imports` `:159`), maps every defined name to its owning extent over the whole blob (`bo-owners` `:225`), and reads each form's references with binders skipped (`bo-refs` `:359`). It stays outside the compiler closure by its own rule (`:7-13`) | `lib/evidence/blob-owner.chiral` (368 L, built `f139445`) | ENFORCED as E219's reader (phase 44, MU1 killed) | `prog/gate-user-refusal.chiral` |
 | E219's owner-based refusal, scoped to crypto extents and checked against an allowed set rather than an import set | `lib/evidence/user-refusal.chiral:144-155` `ur-foreign-syms` | ENFORCED (phase 44) | phase 44 |
 | E219's fixtures G4 (`r-noimp`), G5 (`r-hoist`) and G6 (`r-decl`), each a PRB-112 blob that loads today; row F0 asserts that every fixture loads | `prog/gate-user-refusal.chiral:25`, `:181-183`, `:194-196` ⚑ *read `:179-181`, `:192-194` until 2026-11-18* | ENFORCED | phase 44 |
@@ -75,12 +77,17 @@ which is what the rule must do. The pair compiled and exited 42, and was refused
 | B plus an implicit prelude (Haskell 2010 §5.6) | 137 | n-m | 273 | n-m |
 | C: direct, with `ports/ports` carrying its ten imports onward | 97 | n-m | 202: 88 in 32 modules, 113 in 62 roots ⚑ *the parts sum to 201; §5's check 1 re-measures, with nine marks on `ports/ports`* | 62 lines in 19 modules |
 | C plus an implicit prelude | 92 | n-m | 162 | 45 |
+| **C, re-measured 2026-11-18** at `709bf077`, nine marks on `ports/ports` | **126** of 249 | 1,413 | **258** in 117 files: 119 in 47 modules, 139 in 70 roots | **73 lines in 24 files**, `prog/compiler.prog` among the refused |
+| A, re-measured the same run | **2** (the same two scriba roots) | 2 | 1, and the `dispatch` declare | 0 |
+| C with a tenth mark, on the prelude import, the same run | 126 | 1,396 | 255 | 73 |
 
 - **The two transitive hits are one site.** `prog/scriba/dispatch.chiral:55` (⚑ *read `:54` until 2026-11-18*)
   declares `command-loop-inner`. The def sits in `scriba/command-loop`, which
   imports `dispatch` (`prog/scriba/command-loop.chiral:24`), so importing back
   would be a cycle. Across all 178 blobs this is the only `declare` whose `def`
-  sits in another extent.
+  sits in another extent. ⚑ *Still the only such declare at the audit's
+  re-measure, 2026-11-18, which finds a second transitive site in the same two
+  roots, `scriba/str-edit`'s `append`, below.*
 - **B's fix was applied and built in scratch.** The 315 lines went into a copy
   of `lib/`, `prog/` and `tools/test/samples/`, resolved with
   `CHIRALITY_NO_CACHE=1`, and the census then reads 0 apart from the
@@ -105,6 +112,35 @@ which is what the rule must do. The pair compiled and exited 42, and was refused
   owners are `e219fx/who`, the root and `e219fx/who`. A1 to A3, W1, W2 and G1
   to G3 and G7 are clean. `r-sec` (A2) is refused under B and C for
   `capability/secret` naming `ports/sock`'s `Sock`, `SendR` and `sock-send`.
+
+**The re-measure, 2026-11-18** (⚑ *the audit's, §5 check 1*). The probe was
+rebuilt on `evidence/blob-owner` as a reader that prints, per extent, its key,
+its `bo-imports`, its `bo-defined` names and its `bo-refs`; the set logic ran
+beside it, and both stay uncommitted in the audit's scratch directory. The run
+set is every non-symlink root with a `compile-main` under `lib/` and `prog/`,
+plus `prog/*.{prog,chiral}`, `prog/samples/*.prog` and
+`tools/test/samples/*.{prog,chiral}`: 251 files, 250 resolved
+(`prog/gate-registration.chiral` still fails to resolve) and 249 read
+(`tools/test/samples/shape-census-unreadable.chiral` is unreadable by design).
+On the PRB-112 pair it flags `lk/b secret-a lk/a` in both orders and admits
+`lk/b` importing `lk/a`. The run set grew from 177 to 249 read roots, so the
+root counts are not comparable with the 2026-10-10 rows; the line counts are.
+Two things the 2026-10-10 rows did not show:
+
+- **A second transitive site.** `prog/scriba/str-edit.chiral` names
+  `prelude/list`'s `append` (`:118-119`) and imports only `prelude/prelude`
+  (`:16`): a PRB-112 use in the tree today, one import line under every rule.
+- **A name held by two extents in one blob.** `blob-owner` assumes one owner
+  per name because the loader refuses a second definition
+  (`blob-owner.chiral:23-27`). That holds for globals and fails for
+  constructors: `sp-ok` and `sp-err` are constructors of `ports/sock`
+  (`lib/ports/sock.port:39-40`) and of `runtime/proc`
+  (`lib/runtime/proc.chiral:68-69`) in 51 blobs, and of `shilpa/turn`
+  (`prog/shilpa/turn.chiral:50`) in 2; `port` is `ports/ports`'s constructor
+  and `scriba/puffer`'s extern (`prog/scriba/puffer.chiral:19`) in 2. Read
+  with one owner, the first definer, 51 roots read refused under A for
+  `runtime/proc` naming its own `sp-ok`. The figures above read a use as
+  visible when any owner of the name is visible.
 
 **Prior art.** Fetched 2026-10-10 and **not pinned**. Pinning writes to
 `.planning/sources/`, which is outside this run's write surface, so the pins are
@@ -148,24 +184,32 @@ correct owner map already exists, outside the closure, in `evidence/blob-owner`.
 What is missing:
 
 1. **An owner per name inside the loader.** `SEnv` holds seven flat name lists
-   with no owner (`surface.chiral:86-98`; ⚑ *read five lists at `:75-85` until
-   2026-11-18*). The `sig-charge` record covers 20 of 219 module files.
+   with no owner (`surface.chiral:87-99`; ⚑ *read five lists at `:75-85` until
+   2026-11-18, and `:86-98` until the audit the same day*). The `sig-charge`
+   record covers 20 of 219 module files. The five core atoms of `base-senv`
+   (`parse.chiral:507`) have no owner and stay visible to every extent.
 2. **A visible set per extent.** `import` is a no-op (`parse.chiral:1408`; ⚑
    *read `:1303` until 2026-11-18*), so no extent has one.
-3. **The check at the one lookup site**, `resolve` (`surface.chiral:206-221`),
+3. **The check at both name sites**, `resolve` (`surface.chiral:206-221`) and
+   a case arm's constructor in `elab-arms` (`:388-396`), which never reaches
+   `resolve` (⚑ *audit 2026-11-18: read "the one lookup site, `resolve`" until
+   then; a pattern on an unimported constructor would load under a check at
+   `resolve` alone, and `N54`'s "cases one" rests on the same site*),
    including the hoisted `data` group. The hoist elaborates every `data` form
    before any extent is open (`parse.chiral:733-743`), so the group needs each
    form's extent before it elaborates, in both loaders that run the hoist
    (`parse.chiral:1546-1581`, `load-batch.chiral:96-124`). ⚑ *Read
    `:118-132`, `:627-643` and one loader until 2026-11-18.*
 4. **A `Reason` constructor carrying module, name and owner.** The row cell asks
-   for a `Judg` arm. `Judg` arms are payload-free by design
-   (`diag.chiral:95-99`), and `:129` keeps one `Reason` per evidence shape (⚑
-   *read `:95-98`, `:122` until 2026-11-18*).
+   for a `Judg` arm. `Judg` holds the judgments whose only evidence is their
+   subject (`diag.chiral:95-99`), and `:129` keeps one `Reason` per evidence
+   shape (⚑ *read `:95-98`, `:122` until 2026-11-18, and "`Judg` arms are
+   payload-free by design" until the audit the same day: `jg-kind-not-erased`
+   carries a kind string, `:116`*).
 5. **The tree's own uses brought inside the rule, before the rule lands**,
-   because `prog/compiler.prog` is refused under C. That is 202 lines in 94
-   files as measured 2026-10-10, re-measured by §5's check 1, plus the one
-   `dispatch` forward declaration. ⚑ *Read "315, 202 or 0 lines by the rule
+   because `prog/compiler.prog` is refused under C. That is 258 lines in 117
+   files, re-measured 2026-11-18 by §5's check 1 (202 in 94 on 2026-10-10),
+   plus the one `dispatch` forward declaration. ⚑ *Read "315, 202 or 0 lines by the rule
    chosen" until 2026-11-18; C was ruled 2026-10-14
    (`records/author-calls.md:732`).*
 6. **A gate and its mutants.**
@@ -191,7 +235,8 @@ question 1 chooses" until 2026-11-18.*
 - **Form:** an extent sees its own names and those of every extent in its
   import closure.
 - **Costs:** the least. 2 roots, one site (`dispatch`), 0 import lines, and
-  `N47` stands as designed.
+  `N47` stands as designed. ⚑ *At the audit's re-measure, 2026-11-18: the same
+  2 roots, two sites, 1 import line (`scriba/str-edit`'s `append`).*
 - **Forbids:** the PRB-112 order dependence, but only that. A module that
   imports anything reaching `ports/ports` can name the file crossings: 103 of
   219 modules. No published system surveyed here makes transitive visibility
@@ -212,8 +257,10 @@ question 1 chooses" until 2026-11-18.*
   to the importer's importers. This is Rust's `pub use` at the import site, and
   Haskell's `module M` entry does the same job from the export list. With
   `ports/ports` marking its ten imports and the prelude marking `N47`'s port,
-  the fix is 202 lines and 97 roots, and `N47` costs one mark.
-- **Costs:** the 202 lines; one new surface form, the mark, in
+  the fix is 202 lines and 97 roots, and `N47` costs one mark. ⚑ *Re-measured
+  at the audit 2026-11-18 with nine marks: 258 lines, 126 of 249 roots (§5
+  check 1).*
+- **Costs:** the lines (258 at the audit); one new surface form, the mark, in
   `parse.chiral`'s import arm and in both providers' import readers; and a
   constraint on `N54`: its export form must read the carried names as exported
   by the carrier, or the two forms disagree. ⚑ *Read the mark as `parse.chiral`'s
@@ -238,7 +285,9 @@ import names an already-closed extent in all 178 blobs.
 
 ### Axis 3: where the check runs
 
-**The tree settles it: inline at `resolve`.** A pre-pass over the read forms
+**The tree settles it: inline in the elaborator, at `resolve` and at a case
+arm's constructor** (`surface.chiral:206-221`, `:388-396`; ⚑ *read "inline at
+`resolve`" until the audit, 2026-11-18*). A pre-pass over the read forms
 reusing `bo-owners` and `bo-refs` would pull `evidence/` into the compiler
 closure against `blob-owner.chiral:7-13`. It would also make E219's judge import
 a module the compiler holds (`records/author-calls.md:545`), and it would
@@ -255,11 +304,11 @@ independent reading.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Does an import carry the imported module's names onward? | **RULED: C**, 2026-10-14 | `records/author-calls.md:732`. The rule and its five nuances follow the table. ⚑ *Read NEEDS-AUTHOR, with a row owed in [[records/author-calls]], until 2026-11-18.* |
-| 2 | How many modules the refusal reddens the day it turns on | RESOLVED, measured; C re-measured at the DESIGN audit | §2's census: A 2 roots; B 141 of 177, 315 lines in 161 files; C 97 and 202. The fix lands **before** the rule, measured byte-identical on the compiler under B. Check 1 below re-takes C. |
+| 2 | How many modules the refusal reddens the day it turns on | RESOLVED, measured; C re-measured at the DESIGN audit | §2's census: A 2 roots; B 141 of 177, 315 lines in 161 files; C 97 and 202, re-taken at the audit 2026-11-18 as 126 of 249 roots and 258 lines in 117 files (check 1). The fix lands **before** the rule, measured byte-identical on the compiler under B. |
 | 3 | Import set on the end marker or from the `import` forms | RESOLVED: the forms | Axis 2. The root has no marker. A marker set is a second source of truth (`loader.chiral:158-161`; ⚑ *read `:155-158` until 2026-11-18*). |
-| 4 | A `declare` whose `def` sits in another extent | RESOLVED: refused like any other use; the one site restructured | The row's own rule: `dispatch` uses a name its extent does not define and cannot import without a cycle. A `declare` is a forward signature for mutual recursion inside one module (`parse.chiral:705-709`; ⚑ *read `:600-604` until 2026-11-18*), and the blob order is acyclic. One site in 178 blobs. The check covers both ways a declare completes: a three-item `def` (`parse.chiral:689-691`) and E328's four-item `def` over a pending declare (E328 SPEC `:18-29`, audited, unbuilt); whichever of E328 and this element lands second carries the check into the other's path. |
+| 4 | A `declare` whose `def` sits in another extent | RESOLVED: refused like any other use; the one site restructured | The row's own rule: `dispatch` uses a name its extent does not define and cannot import without a cycle. A `declare` is a forward signature for mutual recursion inside one module (`parse.chiral:705-709`; ⚑ *read `:600-604` until 2026-11-18*), and the blob order is acyclic. One site in 178 blobs. The check covers both ways a declare completes: a three-item `def` (`parse.chiral:689-691`) and E328's four-item `def` over a pending declare (E328 SPEC `:18-29`, audited, unbuilt); whichever of E328 and this element lands second carries the check into the other's path. The check reads the declare's owner off the `SEnv` entry in `handle-finish` and `handle-def4` (`parse.chiral:669`, `:694`) and fires only on a pending declare; a def over a held definition stays E328's `r-redeclared`. The one site is the scriba row E328's step 1b files, `command-loop-inner`'s declare moved beside its definition (E328 SPEC `:165-172`); whichever lands first makes the move and the other finds it made. ⚑ *Audit 2026-11-18: the site and the reason split added.* |
 | 5 | An implicit prelude, as Haskell §5.6 has | RESOLVED: no | It saves 4 roots under B and 5 under C, and it puts back the one name nobody wrote an import for. 178 of 219 module files already import the prelude by name. |
-| 6 | `Judg` arm or `Reason` constructor | RESOLVED: `Reason` | `diag.chiral:95-99` keeps `Judg` payload-free. `:129` keeps one `Reason` per evidence shape, and this one is module, name and owner. E261's `r-port` (`:151-153`), a subject and two strings, is the nearest shape built. ⚑ *Read `:95-98`, `:122` until 2026-11-18.* |
+| 6 | `Judg` arm or `Reason` constructor | RESOLVED: `Reason` | `diag.chiral:95-99` keeps `Judg` for judgments whose only evidence is their subject (⚑ *read "payload-free" until the audit, 2026-11-18; `jg-kind-not-erased` carries a kind string, `:116`*). `:129` keeps one `Reason` per evidence shape, and this one is module, name and owner. E261's `r-port` (`:151-153`), a subject and two strings, is the nearest shape built. ⚑ *Read `:95-98`, `:122` until 2026-11-18.* |
 | 7 | E219's fixtures G4 to G6, which load today and are refused once this lands | RESOLVED: this element's build re-expects them | The suite is red between the rule and the fixtures, so one commit carries both. Under C, `r-sec` (A2) gains its import too. |
 | 8 | The 79 inline-program import lines in 20 gate scripts | Owed measurement; no decision | The SPEC stage counts them under the chosen rule before step 1's line list is final. |
 
@@ -275,15 +324,34 @@ narrows them once it lands, and the exports of every module it imports with a
 carry mark. An import without the mark gives its importer the imported
 module's exports and passes nothing on. Marks compose: each hop of a carried
 chain is a mark in its carrier's own text. A name's owner is the extent that
-defines it. A carrier owns nothing, so `r-unimported` names the definer. A name
-installs once across the blob (`r-redeclared`; E328 makes it one entry), so the
-visible set filters and never renames, and Haskell's renaming step
-(`ENTH2010:58`) has no counterpart here.
+defines it. A carrier owns nothing, so `r-unimported` names the definer. A
+global installs once across the blob (`r-redeclared`; E328 makes it one entry),
+so the visible set filters and never renames, and Haskell's renaming step
+(`ENTH2010:58`) has no counterpart here. A constructor does not: two data types
+in two extents can hold one constructor name, and a constructor and an extern
+can share one (§2's re-measure: `sp-ok`, `sp-err`, `port`). So the check reads
+every entry of the name and keeps those whose owner is visible: none is
+`r-unimported`, naming each owner; one is the name; two visible owners is a
+refusal at the use, Haskell's rule that a mentioned name must resolve to one
+binding and an unmentioned clash is no error (`ENTH2010:1320-1330`). Today the
+lookup takes the most recent entry (`surface.chiral:213`, `assoc`), so a module
+naming `ports/sock`'s `sp-ok` after `runtime/proc` loaded would get
+`runtime/proc`'s. ⚑ *Read "A name installs once across the blob" until the
+audit, 2026-11-18.* A name no module defines, the five
+core atoms of `base-senv` (`parse.chiral:507`), has no owner and is visible to
+every extent. The rule reads at both name sites, `resolve` and a case arm's
+constructor (§4 Axis 3). ⚑ *Audit 2026-11-18: the ownerless atoms and the
+second site added.*
 
 **The mark.** A trailing symbol inside the import form, `(import "<key>"
 carry)`, the ruled question's own word. Both providers' import readers and the
 loader's import arm accept it in one commit, before any mark lands (§4 Shape
-C's ⚑). An unmarked `(import "<key>")` reads as it does today.
+C's ⚑). An unmarked `(import "<key>")` reads as it does today. Any other third
+item, or a fourth, is refused at load by name, as `handle-end-module` refuses a
+malformed marker (`k-extent-shape`, `parse.chiral:1342-1361`), and both
+providers read the same two shapes so the closure cannot differ between them
+(`chirality-resolve.sh:252-253` pins them byte for byte). ⚑ *Audit 2026-11-18:
+the malformed mark added.*
 
 **The nuances.** The ruling owes five checks on this design's audit, each
 against the tree at that run. What the tree settles for each:
@@ -292,7 +360,13 @@ against the tree at that run. What the tree settles for each:
    it on `evidence/blob-owner` (`bo-split`, `bo-imports`, `bo-owners`,
    `bo-refs`). The 2026-10-10 row's parts sum to 201 against its 202, and E315
    steps a1 to a6 (`198b42c6` to `4609783f`) moved fixture defs into modules
-   since. The re-measure counts **nine** marks on `ports/ports`. The façade's
+   since. The re-measure counts **nine** marks on `ports/ports`. ⚑ *Measured at
+   the audit, 2026-11-18, `709bf077` (§2's re-measure): **258 lines in 117
+   files**, 119 in 47 modules and 139 in 70 roots, 73 of them in 24 files of
+   the compiler closure; 126 of 249 read roots refused. A tenth mark, on the
+   façade's prelude import, saves 3 lines (255), so nine marks cost three
+   prelude imports. The line count rose from 202 with the tree; the root
+   counts are over a run set grown from 177 to 249.* The façade's
    header gives its job as the nine registries, *importing "ports" still
    names the whole floor* (`lib/ports/ports.chiral:10-24`), and its body names
    no prelude name (`:54-63`, one `data Port`). A mark on its prelude import
@@ -314,9 +388,15 @@ against the tree at that run. What the tree settles for each:
    belongs to the import form, so it passes on what the form brought in, the
    imported module's exports. Narrowing what a module offers is `N54`'s export
    form. An item list on the mark would state a module's export set a second
-   time, and two statements of one set drift (`loader.chiral:158-161`).
-   Haskell's `module M` carries a whole module (`ENTH2010:594-596`); Rust's
-   `pub use` names items or a glob, unpinned.
+   time, and two statements of one set drift (`loader.chiral:158-161`). The
+   ruled option reads the same way: *"a mark on an import that passes it on"*
+   (`records/author-calls.md:732`, option C). Haskell's `module M` carries a
+   whole module (`ENTH2010:594-596`), and its export list can also name a
+   single imported entity (`:476`); Rust's `pub use` names items or a glob,
+   unpinned. So both published systems also carry by item. Here an item list
+   would be a later form on the mark that changes no whole-module mark's
+   meaning. ⚑ *Audit 2026-11-18: the option's text and the per-item prior art
+   added.*
 4. **A type carried under `N54` carries none of its constructors.** The carry
    composes over exports and never over definitions: a carrier passes on
    exactly the names its own import made visible to it. A constructor `N54`
@@ -344,28 +424,58 @@ list leaves out imported names (`:476-478`) and `module M` carries them
   (`docs/decisions/decision-lane-split.md:39-49`). `--mint` takes the next
   free number; the catalog ends at E330 (⚑ *read E241 until 2026-11-18*).
 - **Catalog row:**
-  `| E<NN> | **A name its module neither defines nor imports is refused at load.** Each extent's visible set is read from its own \`import\` forms as the loader passes them; every name the elaborator resolves carries its owning extent; \`resolve\` refuses a name whose owner is neither the current extent nor visible to it, as \`r-unimported\` naming the module, the name and the owner. An import gives its importer the imported module's exports; \`(import "<key>" carry)\` also passes them on to the importer's importers. A \`declare\` is completed in its own extent. The answer no longer depends on blob order (PRB-112) | law | Haskell 2010 ch. 5 (a module is closed; imports are not re-exported unless named), pinned \`ENTH2010\`; the Rust Reference's use declarations (private by default, \`pub use\` re-exports), unpinned | PAPER | the naming boundary LIM-03 accepts holds by blob order alone, and \`N54\`'s kept constructors, \`K55\` and \`K57\` rest on a name not reaching a module that did not ask for it | SH |`
+  `| E<NN> | **A name its module neither defines nor imports is refused at load.** Each extent's visible set is read from its own \`import\` forms as the loader passes them; every name the elaborator resolves carries its owning extent; \`resolve\` and a case arm's constructor refuse a name whose owner is neither the current extent nor visible to it, as \`r-unimported\` naming the module, the name and the owner. An import gives its importer the imported module's exports; \`(import "<key>" carry)\` also passes them on to the importer's importers. A \`declare\` is completed in its own extent. The answer no longer depends on blob order (PRB-112) | law | Haskell 2010 ch. 5 (a module is closed; imports are not re-exported unless named), pinned \`ENTH2010\`; the Rust Reference's use declarations (private by default, \`pub use\` re-exports), unpinned | PAPER | the naming boundary LIM-03 accepts holds by blob order alone, and \`N54\`'s kept constructors, \`K55\` and \`K57\` rest on a name not reaching a module that did not ask for it | SH |`
 - **Ledger row:**
-  `| E<NN> | import-scope | design | **Name scope by import.** Owner per name in \`SEnv\`, visible set per extent from its \`import\` forms, the check at \`resolve\`, \`r-unimported\` in \`Reason\`. The tree's import lines land first, byte-identical on the compiler. The reach is direct with a carry mark, ruled 2026-10-14, \`records/author-calls.md:732\`. Modules: \`surface/surface\`, \`surface/parse\`, \`module/load-batch\`, \`module/resolve\`, \`typing/diag\`, and \`bin/chirality-resolve.sh\`. | \`enforcement/N53\`, PRB-112 | SH |`
+  `| E<NN> | import-scope | design | **Name scope by import.** Owner per name in \`SEnv\`, visible set per extent from its \`import\` forms, the check at \`resolve\` and at a case arm's constructor, \`r-unimported\` in \`Reason\`. The tree's import lines land first, byte-identical on the compiler. The reach is direct with a carry mark, ruled 2026-10-14, \`records/author-calls.md:732\`. Modules: \`surface/surface\`, \`surface/parse\`, \`module/load-batch\`, \`module/resolve\`, \`typing/diag\`, and \`bin/chirality-resolve.sh\`. | \`enforcement/N53\`, PRB-112 | SH |`
 - **Size.** The basis is the sites §2 names. Estimates are marked as such.
 
 | step | what | files, lines | build |
 |---|---|---|---|
-| 1 | the tree's own uses brought inside the rule, plus the `dispatch` forward declaration | 202 lines in 94 files (measured 2026-10-10, re-measured at the audit) plus 9 marks on `ports/ports` and 0 on the prelude until `N47`; plus the gate scripts' inline programs (unmeasured) ⚑ *read A, B and C figures and 10 marks until 2026-11-18* | the build rule. Under B, `C1` was measured **byte-identical to the tracked binary**; C is expected to match. The marks parse only after step 2 in the loader and both providers, so they ride step 2 |
-| 2 | owner per `SEnv` entry (15 lines build or match `senv` across `parse.chiral` and `surface.chiral`); the import arm records the key and its mark (`parse.chiral:1408`); `handle-end-module` closes the extent's set and its exports; the hoisted `data` group elaborated per extent in both loaders (`parse.chiral:1546-1581`, `load-batch.chiral:96-124`); the check in `resolve`; `r-unimported` and its renderers in `diag.chiral`; both providers' import readers accept the mark (`bin/chirality-resolve.sh:115-117`, `lib/module/resolve.chiral:89-96`) | 4 compiler files and 2 providers, estimated 170 to 250 lines ⚑ *read 11 lines, `:1303`, 3 files and 150 to 220 until 2026-11-18* | the build rule. Emission is untouched, so convergence is expected at `C1 == C2`. `C1` must load the compiler's own blob under the rule, which is why step 1 lands first |
-| 3 | the gate: a new phase at the next free number. Rows: PRB-112's `lk/a`/`lk/b` refused in both orders, naming `lk/b secret-a lk/a`; the admit with the import added; a declare-across-extents refusal; a hoisted-`data` refusal (the shape of E219's fixture G5, `r-hoist`); an unmarked transitive refusal; a carried admit; a two-hop carried admit; a resolve row, a marked import found as a dependency by both providers; and a census row over every live root reading 0 through `evidence/blob-owner`, the independent reader outside the closure, taught the mark. E219's G4 to G6 re-expected as load refusals, and A2. ⚑ *Read rows for A and B until 2026-11-18* | 1 script, 1 judge, about 8 fixtures; estimated 250 to 350 lines | none |
+| 1 | the tree's own uses brought inside the rule, plus the `dispatch` forward declaration | 258 lines in 117 files, 73 of them in 24 compiler files (re-measured at the audit 2026-11-18; 202 in 94 on 2026-10-10) plus 9 marks on `ports/ports` and 0 on the prelude until `N47`; plus the gate scripts' inline programs (unmeasured) ⚑ *read A, B and C figures and 10 marks until 2026-11-18* | the build rule. Under B, `C1` was measured **byte-identical to the tracked binary**; C is expected to match. The marks parse only after step 2 in the loader and both providers, so they ride step 2 |
+| 2 | owner per `SEnv` entry (15 lines build or match `senv` across `parse.chiral` and `surface.chiral`); the import arm records the key and its mark (`parse.chiral:1408`); `handle-end-module` closes the extent's set and its exports; the hoisted `data` group elaborated per extent in both loaders (`parse.chiral:1546-1581`, `load-batch.chiral:96-124`); the check in `resolve` and in `elab-arms` (`surface.chiral:388-396`); the declare check in `handle-finish` and `handle-def4`; `r-unimported` and its renderers in `diag.chiral`; both providers' import readers accept the mark (`bin/chirality-resolve.sh:115-117`, `lib/module/resolve.chiral:89-96`) | 4 compiler files and 2 providers, estimated 180 to 260 lines ⚑ *read 11 lines, `:1303`, 3 files and 150 to 220 until 2026-11-18, and 170 to 250 until the audit added the case-arm site the same day* | the build rule. Emission is untouched, so convergence is expected at `C1 == C2`. `C1` must load the compiler's own blob under the rule, which is why step 1 lands first |
+| 3 | the gate: a new phase at the next free number. Rows: PRB-112's `lk/a`/`lk/b` refused in both orders, naming `lk/b secret-a lk/a`; the admit with the import added; a declare-across-extents refusal; a case arm on an unimported module's constructor refused; a hoisted-`data` refusal (the shape of E219's fixture G5, `r-hoist`); an unmarked transitive refusal; a carried admit; a two-hop carried admit; a resolve row, a marked import found as a dependency by both providers; a malformed mark refused at load; a constructor name two extents hold, admitted from the one the module imports and refused when it imports both and names it; and a census row over every live root reading 0 through `evidence/blob-owner`, the independent reader outside the closure, taught the mark and a name with several owners. E219's G4 to G6 re-expected as load refusals, and A2. ⚑ *Read rows for A and B until 2026-11-18; the case-arm, malformed-mark and two-owner rows added by the audit the same day* | 1 script, 1 judge, about 12 fixtures; estimated 250 to 350 lines | none |
 
   **Mutants:** M1, the import arm back to a no-op, reddens the admit rows. M2,
-  the check in `resolve` answering true, reddens every refusal row and the
-  census row. M3, the visible set transitive with the marks ignored, reddens
+  the check in `resolve` answering true, reddens every refusal row whose use
+  reaches `resolve`. M3, the visible set transitive with the marks ignored, reddens
   the unmarked transitive row. M4, `r-unimported` naming the current extent as
   the owner, reddens the evidence comparison. M5, the mark read as a plain
-  import, reddens the carried admits. ⚑ *Read M3 for A and B until 2026-11-18.*
+  import, reddens the carried admits. M6, the check in `elab-arms` removed,
+  reddens the case-arm row alone. M7, the lookup back to the most recent entry,
+  reddens the two-owner admit. M8, one import line of step 1 deleted from a
+  live module in a scratch tree, reddens the census row, which reads the tree
+  through `evidence/blob-owner` and no compiler mutant reaches. ⚑ *Read M3 for A
+  and B until 2026-11-18. Until the audit the same day M2 also claimed the
+  census row, which reads the blob and not the loader; M6 to M8 are the audit's.*
+- **Order against E315 and E328** (⚑ *audit 2026-11-18, new*). E328's SPEC
+  fixes its own chain, E315 steps b, c and d, then E328 (E328 SPEC `:92-93`).
+  This element has no SPEC yet and lands after both, rebased on them; its SPEC's
+  step 0 re-reads every line below on that base. If it ever lands first, the
+  rebase falls on the other.
+  - **E328 step 2** rewrites the Sig's globals entry over `GBody` and
+    `load-def`, `load-declare` and `load-finish` in `module/loader` (E328 SPEC
+    `:183-198`). This element edits none of them. Owners ride the `SEnv`, and
+    the declare check reads the declare's owner there and the pending state
+    through `sig-global-body`, which answers `none` on `gb-declared` after E328.
+  - **The same functions, different lines.** E328 step 2 puts `load-close-unit`
+    on the success arm of both loaders (`parse.chiral:1549-1553`,
+    `load-batch.chiral:82-84`), whose hoisted `data` group this element splits
+    per extent, and adds `jg-declare-undefined` to `Judg` where this element
+    adds `r-unimported` to `Reason` (`diag.chiral`).
+  - **E328 step 1b** files the scriba row that moves `command-loop-inner`'s
+    declare, the one site of §5 question 4.
+  - **E315 steps b to d** edit `compile-front`'s `peel-globals`,
+    `compile-back`, `compile-all`, `upper/closconv`, a new
+    `lowering/root-lowers` and `bin/chirality`'s stub comment (E315 SPEC §3).
+    None of them touches `module/loader`, `load-def` or a file step 2 edits.
+    The new module and its gate root join step 1's census, which the SPEC
+    re-takes on the base that holds them. Step c's scan for the last marker
+    (E315 SPEC `:66`) reads a marker this element leaves as it is.
 - **Related:** [[arcs/enforcement-arc]]; `enforcement/N54` (reuses the owner
   map; its export form reads carried names, and is the one narrowing point,
   §5 check 4); `enforcement/N47` (its "no edit" reading at
   `enforcement-N47.md:96-97` holds with one prelude mark, and its port holds no
   crossing, §5 check 2); E328 (the declare check rides its completion path,
-  §5 question 4); `enforcement/N46` (its K1 marker is untouched by this
+  §5 question 4, and the order above); E315 (the order above); `enforcement/N46` (its K1 marker is untouched by this
   row); E219 (fixtures re-expected; `blob-owner` reused as the census reader);
   `crypto-primitives/K55`, `K57`, `K44`, E206.
