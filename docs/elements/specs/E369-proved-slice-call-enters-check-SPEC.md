@@ -387,3 +387,5 @@ the row keeps: each guard of P1 is shown load-bearing by the row that drops it.
   [[banks/erasure]].
 
 ⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design (R4): `LE76`'s `tt-cmp` seat carries a non-tail guard's comparison into the outlined block, so D10's tail-position limit lifts once it builds and D10 becomes a proved row.*
+
+⚑ *2026-11-19, from `lowering-and-emit/LE78`'s design (R1, found by reading, unrun): mutant MS4 does not move D9 as written; `order` fails first under both candidates (against this SPEC's `:88` and `:331`), so Phase 168 would fail at this element's own build. A `revisit` of this SPEC fixes MS4 or D9 before step 1 builds; once `LE78` lands, D9 becomes a rewritten row and MS4 retires.*
