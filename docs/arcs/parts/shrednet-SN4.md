@@ -1,11 +1,11 @@
 ---
 row: shrednet/SN4
 arc: shrednet
-title: "`pool-map`, one writer per pool: a received descriptor mapped `PROT_READ` `MAP_SHARED` as a read-only `(PoolView n)` only when it names a tmpfs memfd sealed against shrinking and against writes, whose size is `n`, and whose `[0, n)` the receiver's own `fallocate` has allocated; `pool-create` allocates, maps and seals its pool so every pool the tree makes is one a receiver can map"
+title: "`pool-map`, one writer per pool: a received descriptor mapped `PROT_READ` `MAP_SHARED` as a read-only `(PoolView n)` only when it names a tmpfs memfd sealed against shrinking and against writes, whose size is `n`, and whose `[0, n)` the receiver's own `fallocate` has allocated; the pool's kind carried in `(Pool n k)`: `pool-create` makes the kind a receiver maps, allocated, mapped and sealed against writes, and `pool-create-rw` the kind a compositor maps read-write"
 kind: port
 origin: new
 req: 1
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -14,13 +14,10 @@ updated: 2026-11-18
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
-This file was rewritten in place by hand, from the reopened row, record SN-02
-(`records/shrednet.md:26-33`) and FD-209 (`records/findings.md:6132`). The
-previous design, Shape A of a writable `(Pool n)` on `F_SEAL_SHRINK`, is at
-`f9d03cf0` and SN-02 says why it fell. `pack.py --start` was not run, because it
-moves the roster row's state cell in `docs/arcs/shrednet-arc.md` and this run
-does not edit the arc. The orchestrator has since moved the row to `designed`
-(`docs/arcs/shrednet-arc.md:172`).
+This file was rewritten in place by hand from record SN-02 (`records/shrednet.md:26-33`) and FD-209
+(`records/findings.md:6132`); Shape A of `f9d03cf0`, a writable `(Pool n)`, fell by SN-02. §4 to §6 were
+re-run 2026-11-18 from `docs/decisions/decision-pool-seal-kind.md`. `pack.py --start` was not run; the
+orchestrator moved the row to `designed` (`docs/arcs/shrednet-arc.md:172`).
 
 ## 1. The obligation
 
@@ -41,8 +38,8 @@ does not edit the arc. The orchestrator has since moved the row to `designed`
 
 ## 2. What the tree holds
 
-Measured in the working tree 2026-11-18 at `956f018a` unless a line dates itself
-otherwise.
+Measured in the working tree 2026-11-18 at `956f018a`, the pool's kind at HEAD
+`8e06ce12`, unless a line dates itself otherwise.
 
 **Banks.** [[banks/memory]] carries `(Pool n)` as space with its capacity in the
 type (`docs/banks/memory.md:45`). [[banks/port]] Shard 8 holds the socket
@@ -73,6 +70,10 @@ and the region bank holds the region, so no new bank is owed.
 | a handle from an integer: `adopt-fd` | `lib/ports/fd.port:32` | BUILT |
 | close-on-exec at memfd: `sys-face/SF5`'s §2 records both memfd callers passing flags 0, PRB-230 | `docs/arcs/parts/sys-face-SF5.md:67`; `sys.chiral:279`, `:1183`; `records/lenses/problems.md:3011-3023` | open, `pool-create`'s half owned here |
 | a map of a received descriptor, a seal read or add, an `fallocate` | `grep -rn 'pool-map\|F_GET_SEALS\|F_SEAL\|MFD_ALLOW_SEALING\|fallocate\|PoolView\|pool-view' lib/ prog/ tools/` returns nothing | none |
+| the pool's kind, settled: each pool's seal set chosen at creation and carried in its type; the kind a shrednet receiver maps sealed 23 after the creator's map, SN-02's order; the kind a compositor maps neither write bit nor `GROW`. Probes Q1 to Q4, C1, C2: a writable map made before a later seal keeps writing; `SHRINK\|SEAL` reads 35, takes a read-write shared map and a grow, and refuses a later `FUTURE_WRITE` | `docs/decisions/decision-pool-seal-kind.md` §1, §5, §7; `records/author-calls.md:794` | settled 2026-11-18, adversarial check holds; the form, the window kind's word, the `Fd` and the callers left here (its §6) |
+| an indexed porttype: an empty `data` of its parameters, marked linear, a parameter of any declared kind; a data index of a declared kind; a constructor of a kind at a `data` index lowering and running in a signature and as an erased argument | `lib/surface/parse.chiral:801-810`; `lib/memory/buf.chiral:34`; `docs/arcs/parts/shrednet-SN1.md` §2 V1, V4 | BUILT for `data`; unprobed at a porttype |
+| a typestate on `Pool` rostered: lent at commit, writable after release; its design question "a typestate index on `Pool` or a separate lent porttype" | `docs/arcs/concurrency-arc.md:151` (`concurrency/CC4`) | open |
+| the pool's callers, at HEAD `8e06ce12`: `pool-create` at `prog/demo/wl-client.chiral:200`, its `Fd` sent to a compositor (`:201-202`) and its pool held by `tomodachi.chiral:19`, `node-render.chiral:13`, `sprites.chiral:66`; at `grid-new` (`lib/protocol/grid.chiral:157`), the `Fd` closed at once (`:159`), so its pool reaches no peer; at `tools/bench/neuron-loop.sh:43`, `tools/test/samples/e120_pool_roundtrip.prog:23`, `prog/gate-default-arm.chiral:143`; unbuilt, `E199`'s fixtures (SPEC `:227`, `:247`, `:260`) and `E339`'s (SPEC `:194`, `:227`, `:238`). 38 sites name `(Pool`, `(PoolR` or `(PoolReadR` and 45 calls pass the bound to `pool-write`, `pool-read`, `pool-close`, `mem-put`, `mem-put-checked`, `mem-drop` or `region-open`, over 18 files: `pool.port`, `lib/memory/mem-linear.chiral`, `mem-region.chiral`, `lib/protocol/grid.chiral`, six under `prog/demo/`, two under `prog/scriba/samples/`, `tools/bench/neuron-loop.sh`, three `e170_` samples, `e120_pool_roundtrip.prog`, `e277/r06_c4.chiral`. `E277`'s census counts twelve dependent `w` seats, `pool-create`'s `n` its C11 | `git grep` at `8e06ce12`, comments and `_wip/` excluded; `prog/gate-dep-seat.chiral:41-43`, `:452`, `:471`; `tools/test/dep-seat.sh:62` | BUILT callers; the SPEC fixtures unbuilt |
 
 ### What the kernel guarantees, pinned
 
@@ -119,7 +120,7 @@ uses, each at its pin:
 
 **`fs/open.c`'s `vfs_fallocate`, pinned as `LXFSOPENC`** (`v6.12.109`, 1661
 lines, sha256 `1a0806dbd9e83abe4a4e0e2b222af1c081d37a92b829cf8b0cd7109a1470cd5f`,
-pinned by the audit 2026-11-19, the hash this design's reading recorded).
+pinned by the audit 2026-11-18, the hash this design's reading recorded).
 The function is `LXFSOPENC:246-347`: `offset < 0 || len <= 0` returns `-EINVAL`
 (`:252-253`); mode 0 is `FALLOC_FL_ALLOCATE_RANGE` (`:265-266`); a file not open
 for writing returns `-EBADF` (`:283-284`); an immutable inode `-EPERM`
@@ -136,9 +137,8 @@ owed, end of §5).
 
 ### This run's probes
 
-Measured on this sandbox's kernel (6.12.109, `vm.memfd_noexec` 0,
-`vm.overcommit_memory` 0) through CPython `ctypes` raw syscalls at the numbers
-and layouts the TAL bodies issue; source
+Measured on this sandbox's kernel (6.12.109, `vm.memfd_noexec` 0, `vm.overcommit_memory` 0) through
+CPython `ctypes` raw syscalls at the numbers and layouts the TAL bodies issue; source
 `/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/sn4r/probe.py`,
 outside the repo. **Measured, unpinned.**
 
@@ -194,10 +194,10 @@ so it seals `FUTURE_WRITE`.
    (`:59-62`), and the manifest has no row for a seal read, a seal add, an
    `fstat` that answers the size, or `fallocate` (`target-linux.manifest:25`,
    `:70`).
-5. **No pool the tree makes can pass the check.** `nb-pool-create` passes flags
-   0 (`sys.chiral:1183`), so at `vm.memfd_noexec = 0` every pool is born
-   `F_SEAL_SEAL` and can never be sealed (S1), leaves `[0, n)` a hole until
-   written, and carries no write seal.
+5. **No pool the tree makes can pass the check, and one kind is all it makes.** `nb-pool-create`
+   passes flags 0 (`sys.chiral:1183`), so at `vm.memfd_noexec = 0` every pool is born `F_SEAL_SEAL`
+   and can never be sealed (S1), leaves `[0, n)` a hole until written, and carries no write seal.
+   `Pool` has one index and one creator, so no type tells the decision's two kinds apart (its §0, §5).
 6. **No gate.** No phase observes a pool's seals, its allocation, or a second
    view of one file.
 7. **No map entry.** `tools/syscall-map/syscall-map.py`'s hand map has no
@@ -210,9 +210,9 @@ so it seals `FUTURE_WRITE`.
 
 SN-02 settled the seal set and the order; it closed the writable receiver
 (Shape A of `f9d03cf0`), the region sealed after every writer maps (its Q), the
-map-free `pread` and `pwrite` path (its R), and verification by reading
-`st_blocks` or `SEEK_HOLE` (P1, P2). One axis stays open: how the read-only
-region is typed beside `(Pool n)`.
+map-free `pread` and `pwrite` path (its R), and verification by reading `st_blocks` or
+`SEEK_HOLE` (P1, P2). The decision settled two pool kinds fixed at creation. Two axes stay open:
+how the read-only region is typed beside the pool (Shapes A to D), and how the pool carries its kind (K1 to K3).
 
 ### Shape A: a porttype of its own, two crossings, the read body shared
 
@@ -270,20 +270,20 @@ region is typed beside `(Pool n)`.
 - **Helpers.** Four, each owning one manifest row and each answering `-9` with
   no syscall for an fd outside `[0, 2147483647]`, the bound `E298` gives
   `nb-sys-fcntl` (SPEC `:46-48`): `nb-sys-get-seals (fd)`, `ti-sys 72` at
-  `ti-const 1034` and `ti-const 0`; `nb-sys-add-seals (fd)`, `ti-sys 72` at
-  `ti-const 1033` and `ti-const 23`; `nb-sys-fstat-size (fd)`,
+  `ti-const 1034` and `ti-const 0`; `nb-sys-add-seals (fd, word)`, `ti-sys 72` at
+  `ti-const 1033` and the word, a constant at each caller (K1); `nb-sys-fstat-size (fd)`,
   `nb-sys-fstat-ino`'s body reading byte 48 (S9, `LXSTATH:93`);
   `nb-sys-fallocate (fd, n)`, `ti-sys 285` at `ti-const 0` mode and
   `ti-const 0` offset with `n` at the length seat (`LXSYSTBL64:297`).
   `nb-sys-fstatfs-type` and `nb-sys-mmap` are reused as built.
-- **Creator.** `nb-pool-create`'s flag word goes from 0 to 11,
-  `MFD_CLOEXEC | MFD_ALLOW_SEALING | MFD_NOEXEC_SEAL`; after `ftruncate(n)` it
-  calls `nb-sys-fallocate fd n`; after `mmap` it calls `nb-sys-add-seals`. Each
+- **Creator**, for `pool-create`'s kind, the one a receiver maps: the memfd's flag word goes
+  from 0 to 11, `MFD_CLOEXEC | MFD_ALLOW_SEALING | MFD_NOEXEC_SEAL`; after `ftruncate(n)` the
+  body calls `nb-sys-fallocate fd n`; after `mmap` it calls `nb-sys-add-seals` at 23. Each
   failure takes the `nb-arena-fail` path its other syscalls take
   (`sys.chiral:1191-1196`). The order is forced: the seal follows the map
   because `FUTURE_WRITE` refuses later writable maps (T7, `LXFGETSEALS:166`),
   and the allocation precedes it so no receiver's map of a tree pool charges or
-  allocates anything. `PoolR` and the four crossings keep their types.
+  allocates anything. The second kind and the pool's type are §4's K shapes.
 - **Costs.** One porttype, two sums, three externs, six TAL functions (four
   helpers of about 12 lines, the map body about 100, the unmap about 12), three
   added calls and a constant in `nb-pool-create`, four manifest rows, three table
@@ -292,7 +292,7 @@ region is typed beside `(Pool n)`.
 - **Forbids.** A receiver's write to a pool it did not create, by type: no
   crossing takes a `PoolView` to a store. A map of any file the peer can shrink,
   punch or leave sparse. A map at a size the peer chose: `n` is the receiver's
-  and the peer's size is only compared. A pool resize, `GROW` being sealed.
+  and the peer's size is only compared. A resize of `pool-create`'s kind, `GROW` sealed.
 
 ### Shape B: the check of Shape A, the result typed `(Pool n)`
 
@@ -305,9 +305,9 @@ region is typed beside `(Pool n)`.
 
 - **Form.** `(Pool n a)`, `pool-write` and `pool-close` demanding the writer's
   index, `pool-read` taking either.
-- **Costs.** Every built declaration of `E120` and `E122` and every caller of
-  `(Pool n)` changes for one shared `pool-read` declaration, which Shape A gets
-  from the shared-wrapper precedent with one extern line and no body.
+- **Costs.** Under K1 the pool already carries its kind, so access is a third value of that
+  index or a second index: one index lets `pool-write` take both creator kinds and refuse a view only
+  by a declaration per kind, and a second re-types K1's sites again. Shape A's view is one extern line.
 - **Forbids nothing A allows.**
 
 ### Shape D: the creator half apart
@@ -318,18 +318,115 @@ region is typed beside `(Pool n)`.
   `(Pool n)` a reader cannot tell apart, one of which `pool-map` refuses; the
   flags-0 creator keeps PRB-230's inherited memfd.
 - **Forbids nothing A allows.**
+- **Weighed again under the decision.** Two creators over one type is the
+  defect its §2 (P2) quotes from `:318`. The second creator survives as
+  K1's `pool-create-rw`, its kind in the type; the kept flags-0 creator does not.
 
-The tree does not settle the shape: no read-only region exists, and the
-sender's flag word is measured wrong for the purpose (delta item 5). This row
-takes a SPEC.
+### The pool's kind
+
+The decision fixes what each kind is (its §5): the kind a shrednet receiver
+maps carries 23, written after the creator's map, SN-02's order; the kind a
+compositor maps carries neither write bit and no `GROW`. It leaves the form
+open (its §6). Two facts bound every shape. Both kinds take one body but for the
+seal word. And `PoolR`'s `Fd` is a plain linear field (`pool.port:15`) that
+`sock-send-fd`, `fd-close` and `adopt-fd` take whatever file it names
+(`lib/ports/sock.port:68`, `lib/ports/fd.port:22`, `:32`).
+
+Prior art, from the decision's §4 and FD-209's pins: systemd chooses the seal
+set by which constructor runs and seals before the descriptor leaves it
+(`SDMEMFDUTIL:37`, `:126-147`), the kind held in the caller's head since C has
+no type for it; libwayland's read-write map is a fixed peer's (`WLSHMC:398-404`).
+No surveyed system adds a write seal after the descriptor leaves its creator.
+
+#### Shape K1: an index on `Pool`
+
+- **Face**, in `lib/ports/pool.port`, the kind declared before the porttype:
+
+  ```
+  (data PoolShare () (share-ro) (share-rw))   ; peers map it read-only | read-write
+  (porttype Pool (n I64) (k PoolShare))
+  (data PoolR ((n I64) (k PoolShare)) (pool-r (1 pool (Pool n k)) (1 fd Fd)))
+  (data PoolReadR ((n I64) (k PoolShare)) (pr-r (bs Bytes) (1 p (Pool n k))))
+  (extern pool-create    (=> (w n I64) (PoolR n share-ro)))
+  (extern pool-create-rw (=> (w n I64) (PoolR n share-rw)))
+  (extern pool-write (-> (0 n I64) (0 k PoolShare) (=> (1 p (Pool n k)) I64 Bytes (Pool n k))))
+  (extern pool-read  (-> (0 n I64) (0 k PoolShare) (=> (1 p (Pool n k)) I64 I64 (PoolReadR n k))))
+  (extern pool-close (-> (0 n I64) (0 k PoolShare) (=> (1 p (Pool n k)) Unit)))
+  ```
+
+- **Body.** `nb-pool-create`'s body becomes `nb-pool-make (n, word)`, the seal
+  word handed to `nb-sys-add-seals (fd, word)`. Two wrappers, each one
+  `ti-const` and one `ti-call`: `nb-pool-create` at 23 and `nb-pool-create-rw`
+  at 3, `SHRINK | SEAL`. Both keep flag word 11, the allocation and the order,
+  so the kind a compositor maps is allocated at creation too: libwayland skips
+  its `SIGBUS` trap for a pool sealed `SHRINK` (`WLSHMC:386-387`, `:736-737`),
+  and a hole would kill the compositor under strict overcommit
+  (`LXSHMEMC:198-199`; the decision §6). `SEAL` in both words fixes each kind
+  for the file's life: no holder adds a seal afterward (Q2, a later
+  `FUTURE_WRITE` `EPERM`). `pool-write`, `pool-read` and `pool-close` keep their
+  bodies and rows; the index is erased.
+- **Costs.** One kind, one index on the porttype and its two sums, one extern,
+  one crossing row, a wrapper of about 8 lines. Every site that names the type
+  or passes the bound names the kind: §2's 38 type sites and 45 calls over 18
+  files, one token each. `mem-linear`'s and `mem-region`'s defs become generic
+  in `k`; `grid` takes `share-ro`. `E277`'s census gains a thirteenth `w` seat,
+  `pool-create-rw`'s `n`.
+- **Forbids.** A def naming one kind refuses a pool of the other at check:
+  `SN7`'s bus at `share-ro`, `native-window/W3`'s resize at `share-rw`. Not a
+  misrouted `Fd`, which fails closed at the peer (question 23).
+- **Against `concurrency/CC4`.** Its design question is "a typestate index on
+  `Pool` or a separate lent porttype" (`docs/arcs/concurrency-arc.md:151`). K1
+  leaves one porttype for it: a state index joins `n` and `k`, and `CC4` covers
+  both kinds by being generic in `k` or one kind by naming it. Tables keyed by
+  crossing name keep their keys (`E298`'s admission, SPEC `:393-402`; `E267`'s
+  threaded results, SPEC `:229-247`).
+
+#### Shape K2: a second porttype
+
+- **Form.** `(porttype PoolRw (n I64))` with `PoolRwR` and `PoolRwReadR`, and
+  `pool-create-rw`, `pool-rw-write`, `pool-rw-read`, `pool-rw-close`, the last
+  three routed to the built bodies as `fd-close` shares `nb-sys-close`
+  (`crossing-wraps.chiral:51-53`). `(Pool n)` stays the kind a receiver maps.
+- **Costs.** Four externs, two sums, four table rows, the wrapper. Of §2's
+  sites only the window path's change, six files under `prog/demo/`; `lib/`,
+  the samples and the bench keep `(Pool n)`. Three more crossing keys:
+  `E298`'s admission, by key, must admit `pool-rw-write` for `ti-bput` and
+  `pool-rw-close` for `munmap` beside `pool-write` and `pool-close`, and
+  `E267`'s threaded-result table needs a row for `pool-rw-read`. A def over both
+  kinds is written twice.
+- **Forbids.** What K1 forbids.
+- **Against `concurrency/CC4`.** `CC4`'s motivating caller
+  (`prog/demo/wl-client.chiral:52`) would hold a `PoolRw`, so its typestate
+  lands on a porttype its row does not name, or on both, a declaration each.
+
+#### Shape K3: K1 with one creator taking the kind
+
+- **Form.** `(extern pool-create (=> (w k PoolShare) (w n I64) (PoolR n k)))`,
+  the body reading the kind at run time and choosing the word.
+- **Costs.** The seal word becomes a value the wrapper decodes from a
+  constructor at run time, where K1 has a constant in each wrapper, so one
+  mutated branch seals any word; every built call of `pool-create` gains an
+  argument.
+- **Forbids.** What K1 forbids. systemd chooses the seal set by which
+  constructor runs (`SDMEMFDUTIL:37`, `:126-147`), K1's structure.
+
+The tree does not settle either axis: no read-only region exists, the sender's
+flag word is measured wrong for the purpose (delta item 5), and the decision
+leaves the kind's form open (its §6). This row takes a SPEC.
 
 ## 5. The call
 
-- **Chosen: Shape A.** SN-02's seal set and order, a region type that carries no
-  write, and the read body shared under the precedent that already routes four
-  crossings to one wrapper. Shape B types a store the map forbids, Shape C
-  rewrites two built elements' faces for one declaration, and Shape D duplicates
-  the creator to keep a flag word the arc's own gate needs changed.
+- **Chosen: Shape A with K1.** SN-02's seal set and order for `pool-create`'s
+  kind, a region type that carries no write, the read body shared under the
+  precedent that already routes four crossings to one wrapper, and the pool's
+  kind an erased index fixed by which creator ran. Shape B types a store the
+  map forbids; Shape C's access index cannot sit beside the kind without a
+  declaration per kind; Shape D keeps two kinds a reader cannot tell apart. K1
+  over K2: crossings whose act does not depend on the kind stay one declaration
+  generic in `k`, which is P3's line (the decision §2), `CC4` gets one porttype
+  to index, and no table keyed by crossing name grows. K2 saves the one-token
+  site edits off the window path, the cost the decision weighed for an index that forbids
+  something (its §2, P4). K1 over K3: a constant in each wrapper.
 
 - **The gate.** Native, on `SN3`'s form: fixtures built by the compiler under
   test, a judge declaring no `extern`, a front end in bash. One process
@@ -349,7 +446,7 @@ takes a SPEC.
   - **staged creators**, on `E339`'s staged senders
     (`docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md:563-580`): each a
     fixture of ok's shape built by a compiler from a scratch `lib/` whose
-    `nb-pool-create-t` alone is edited, so the receiver under test is the base
+    `nb-pool-create-t` or `nb-pool-make-t` alone is edited, so the receiver under test is the base
     one. Sealing 17, no `SHRINK`: `pm-unsealed 49`. Sealing 7, no write bit:
     `pm-unsealed 39` (T6). Sealing 18, `SHRINK` and `FUTURE_WRITE` alone:
     `pm-r` with seals 50 and the view reading the 16 bytes. Sparse, the creator's
@@ -370,6 +467,25 @@ takes a SPEC.
   - **no write by type.** Two fixtures, one applying `pool-write` and one
     `pool-close` to a `(PoolView n)`, each refused at check, the diagnostics
     pinned: the type is what keeps `nb-pool-close`'s zero loop off a view.
+  - **kinds, the creator's half.** Two fixtures of ok's shape, each printing
+    its pool's predicted slot and blocking once on `read` of its stdin while the
+    front end acts on `/proc/<pid>/fd/<slot>`. `share-ro`: `pool-create 4096`;
+    the raw `mmap 0 4096 3 1 <slot> 0` (`lib/ports/process.port:16`, lowered at
+    `crossing-wraps.chiral:35`; `PROT_READ|PROT_WRITE` `MAP_SHARED`, the map a
+    compositor makes, `WLSHMC:398-400`) answers -1; the front end's `truncate -s
+    8192` fails. `share-rw`: `pool-create-rw 4096`, 16 bytes written;
+    `st_blocks` reads `n / 512`; the raw map answers a base; `truncate -s 8192`
+    succeeds and `truncate -s 2048` fails (`GROW` clear, `SHRINK` set); a byte
+    the front end writes through the path with `dd conv=notrunc` is read back
+    by `pool-read`, since no write seal stops a peer; then `pool-map 4096` on
+    its `Fd` answers `pm-unsealed 35`, the misroute refused at the receiver at
+    Q2's word.
+  - **kind by type.** Two fixtures refused at check, the diagnostics pinned: a
+    def taking `(Pool 4096 share-ro)` applied to `pool-create-rw`'s pool, and
+    one taking `(Pool 4096 share-rw)` applied to `pool-create`'s.
+  - **seat.** `E277`'s phase over thirteen `w` seats: fixture `c13` puts an
+    effectful argument at `pool-create-rw`'s `n`, refused with `E277`'s message
+    as `c11` is for `pool-create`'s.
   - **Mutants.** In the receiver: the `SHRINK` test dropped (the staged 17 row
     maps); the write-bit test dropped (the staged 7 row maps); the write bits
     tested as both (`s & 24 = 24`: ok reads `pm-unsealed 55`); the seal word
@@ -385,6 +501,14 @@ takes a SPEC.
     reads `pm-unsealed 39`); the seal before the map (`pool-create` fails, T7);
     the creator's `fallocate` dropped (ok's first `st_blocks` read is 0). The
     SPEC pins the red sets and slots.
+  - **Kind mutants.** `pool-create-rw` at word 23 (the `share-rw` raw map
+    answers -1 and its `pool-map` reads `pm-r`); at word 7, `GROW` set (the
+    front end's grow fails, `pm-unsealed 39`); at word 2, `SEAL` dropped
+    (`pm-unsealed 34`); `pool-create` routed to `nb-pool-create-rw` (ok reads
+    `pm-unsealed 35`); `pool-create-rw` routed to `nb-pool-create` (the
+    `share-rw` raw map answers -1). The creator mutants above edit the one
+    body, so each reaches both kinds; the `fallocate` one also turns the
+    `share-rw` row's `st_blocks` read to 0. The SPEC pins the red sets.
   - **What `st_blocks` is here.** The gate's observer of allocation, never the
     receiver's check: P2 shows a sender can make it over-count with a
     `KEEP_SIZE` allocation past the end, and no fixture here allocates past
@@ -407,6 +531,10 @@ takes a SPEC.
     states, and is not run. The `SIGXFSZ` branch the order keeps out (question
     2) is held by the size rows and its source, not run under a small
     `RLIMIT_FSIZE`. Each is held by construction and by its pin.
+  - **Parts no row reaches, the kinds.** A compositor: the raw map is the call
+    libwayland makes (`WLSHMC:398-400`), and a window on a real compositor is
+    `native-window`'s. A peer's punch of a `share-rw` pool under strict
+    overcommit, unstaged for the reason above.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -415,7 +543,7 @@ takes a SPEC.
 | 3 | Which write seal | RESOLVED: either bit admitted; the creator writes `FUTURE_WRITE` | the creator keeps its pre-seal writable map under `FUTURE_WRITE` (`LXFGETSEALS:166`; P11, P12) and fails `EBUSY` under `WRITE` while it holds one (`LXFGETSEALS:155`); a foreign pool sealed `WRITE`, journald's word (`SDMEMFDUTIL:104`), is equally safe to map |
 | 4 | Are `GROW` and `SEAL` demanded | RESOLVED: no, read and returned in `pm-r`; the creator writes both | growth leaves `[0, n)` present (S3); the creator seals `GROW` so the size is `(Pool n)`'s for the file's life, and `SEAL` so no holder adds a seal later |
 | 5 | `st_size = n` or `>= n` | RESOLVED: equal | `n` is the protocol's size in the type; a sender whose file differs disagrees with the protocol; libwayland's `>=` (`WLSHMC:387`) serves a resizable pool, which `GROW` sealed rules out |
-| 6 | Is the creator's change part of this element | RESOLVED: yes | delta item 5; the ok row needs a mappable pool, so the creator and the check constrain each other: one element, §6 |
+| 6 | Is the creator's change part of this element | RESOLVED: yes | delta item 5; the ok row needs a mappable pool, so the creator and the check constrain each other: one element, §6; under the decision both kinds are `pool-create`'s, so both change here (its §3) |
 | 7 | `MFD_CLOEXEC` on the pool's memfd | RESOLVED: set, in word 11 | PRB-230 (`records/lenses/problems.md:3011-3023`, `pool-create`'s half owned here); a pool's memfd now crosses processes; the received copy already carries it (`SN3` question 7); CWE-403 (`CVCWECSV:348`). The exec path at `sys.chiral:279` stays `sys-face/SF12`'s |
 | 8 | Does the ok arm keep the `Fd` | RESOLVED: yes | `PoolR`'s shape (`lib/ports/pool.port:15`); closing it does not unmap (`KEMMAP2:459-460`), and a holder forwarding the pool needs it |
 | 9 | `n` refined `> 0` at the type | RESOLVED: plain `(w n I64)`, `n <= 0` answered `pm-err 22` | `pool-create`'s precedent (`lib/ports/pool.port:26`); a refinement on a raw extern refuses every computed length the kernel cannot prove, with no run-time fallback (`docs/arcs/memory-discipline-arc.md:238`) |
@@ -428,31 +556,43 @@ takes a SPEC.
 | 16 | The receiver's `fallocate` charges it for a foreign sparse pool | RESOLVED: a named limit | at most `n` bytes per call, `n` the receiver's own argument; a memory-cgroup limit answers by error or the cgroup's OOM killer, never `SIGBUS` (FD-209); a tree pool is allocated by its creator and charges the receiver nothing (T1, T2) |
 | 17 | A kernel before 6.3 refuses flags 11 | RESOLVED: no fallback; `pool-create` fails through `nb-arena-fail` | systemd falls back without the exec flags (`SDMEMFDUTIL:22-34`); a fallback word re-admits the `memfd_noexec` variance FD-209 measured (T9). The target kernel is FD-206's `v6.12.109` |
 | 18 | Pins | owed research, below | S1 to S18 and the shape's source pinned by FD-209 and SN-02; `vfs_fallocate` pinned as `LXFSOPENC` by the audit; T1 to T9 and `inode_newsize_ok` unpinned |
-| 19 | Every tree pool write-sealed, against the compositors the tree's Wayland path hands pools to | DISSOLVED: (c), the seal set chosen at creation and carried in the pool's type; only the receiver-mapped kind carries the write seal, the window kind neither write bit nor `GROW`. `records/author-calls.md:794`, `docs/decisions/decision-pool-seal-kind.md`; the author keeps a veto, the adversarial check owed | reconcile 2026-11-18: (a) refused as an improper split, (b) and the send-time seal fall to P1 (a writable map made before a later seal survives it, measured Q3), the run-time argument to P2. The form, index or porttype, and the window kind's seal set are the re-design's (the note's §6). History: found by the audit, 2026-11-19. The creator change seals every pool `FUTURE_WRITE`, and a write seal refuses every new writable shared map (`LXMEMFDC:375-376`). libwayland's server maps a client's `wl_shm` pool `PROT_READ\|PROT_WRITE` `MAP_SHARED` with no fallback and posts `WL_SHM_ERROR_INVALID_FD` when the map fails (`WLSHMC:398-404`); Smithay, under niri, maps the same way (`src/wayland/shm/pool.rs:262-268` at `7ff0ede4`, fetched by the audit, unpinned). So no compositor of either kind could map a pool `prog/demo/wl-client.chiral:200-203` sends, and the `native-window` arc's pool path (`docs/arcs/native-window-arc.md:30-31`) would end at the compositor. The sealed `GROW` also refuses the client-side `ftruncate` that `wl_shm_pool.resize` needs, which `native-window/W3` (`:55`) may want. Shape D was rejected without weighing this. Question in §5's FLAG paragraph |
+| 19 | Every tree pool write-sealed, against the compositors the tree's Wayland path hands pools to | DISSOLVED: (c), the seal set chosen at creation and carried in the pool's type; only the receiver-mapped kind carries the write seal, the window kind neither write bit nor `GROW`. `records/author-calls.md:794`, `docs/decisions/decision-pool-seal-kind.md`; the author keeps a veto; the adversarial check holds (the note's §7) | reconcile 2026-11-18: (a) refused as an improper split, (b) and the send-time seal fall to P1 (a writable map made before a later seal survives it, measured Q3), the run-time argument to P2. What the note leaves open (its §6) is questions 20 to 27. History: found by the audit, 2026-11-18. The creator change then sealed every pool `FUTURE_WRITE`, and a write seal refuses every new writable shared map (`LXMEMFDC:375-376`). libwayland's server maps a client's `wl_shm` pool `PROT_READ\|PROT_WRITE` `MAP_SHARED` with no fallback and posts `WL_SHM_ERROR_INVALID_FD` when the map fails (`WLSHMC:398-404`); Smithay, under niri, maps the same way (`src/wayland/shm/pool.rs:262-268` at `7ff0ede4`, fetched by the audit, unpinned). So no compositor of either kind could map a pool `prog/demo/wl-client.chiral:200-203` sends, and the `native-window` arc's pool path (`docs/arcs/native-window-arc.md:30-31`) would end at the compositor. The sealed `GROW` also refuses the client-side `ftruncate` that `wl_shm_pool.resize` needs, which `native-window/W3` (`:55`) may want. Shape D was rejected without weighing this; it is weighed again in §4 |
+| 20 | How the pool's type carries its kind | RESOLVED: K1, `(porttype Pool (n I64) (k PoolShare))` over `(data PoolShare () (share-ro) (share-rw))` | §4 and the call; the decision §6's first item. The in-tree precedent for a guarantee fixed at creation is an index (`SN1`'s `CryptoForm`, `docs/arcs/shrednet-arc.md:169`; `E212`'s `TagLen`, `docs/elements/ledger.md:483`). `n` then `k`, so every `(Pool n …)` reads as it does. Named under `SN41`'s rulings: compound program-level names, and `share`, `ro`, `rw` sit on neither reserved list (`docs/arcs/parts/shrednet-SN41.md:270`); `PoolShare`, `share-ro`, `share-rw`, `pool-create-rw`, `nb-pool-make`, `nb-pool-create-rw` are exact-free at `8e06ce12` by `git grep -w`. The SPEC lists them in the name gate's outside file beside question 14's (`SN41` question 5). A constructor index at a porttype is read from source and measured only at a `data` (§2): the SPEC's first probe loads and lowers `(Pool 4096 share-ro)` in a signature and as an erased argument, and a refusal returns this row to design |
+| 21 | Which creator keeps the name | RESOLVED: `pool-create` makes `share-ro`; `pool-create-rw` makes `share-rw` | canonical carries the most hardened handling (`records/author-calls.md:605`, `:612`), the decision §3's per-kind reading; `-rw` after `open-rw` beside `open-ro` (`lib/ports/file.port:14`, `:16`). So the only caller whose crossing name changes is the window path's (question 24) |
+| 22 | `share-rw`'s seal set and allocation | RESOLVED: word 3, `SHRINK \| SEAL`, after the creator's map, by the one body; `fallocate(fd, 0, 0, n)` kept; read 35 at every `memfd_noexec` level the creator admits | the write bits forced clear (`WLSHMC:398-404`) and `GROW` clear for `W3`'s resize (`WLSHMC:326-347`); `SHRINK` and `SEAL` admitted (Q2) and the most hardened, `SEAL` keeping any holder from sealing the compositor out later, the `:317` class restated for this kind; the allocation because libwayland trusts a `SHRINK`-sealed pool past its `SIGBUS` trap (`WLSHMC:386-387`, `:736-737`; `LXSHMEMC:198-199`). With no write bit the order is free, and one body keeps it uniform |
+| 23 | Does the `Fd` carry the kind | RESOLVED: no; `PoolR`'s `fd` stays `Fd` | P3 types the crossings whose kernel act depends on the kind (the decision §2), and the `Fd`'s do not: `sendmsg`, `close` and `read` act alike on either file, and no holder of the `Fd` changes the kind, both words carrying `SEAL` (Q2) and `E298` closing the program's `fcntl` to two commands. A typed hand-off would need the send to know the message it rides, and `wl_shm`'s `create_pool` is the program's own bytes (`prog/demo/wl-client.chiral:201-202`); a kinded `Fd` converted back to `Fd` for `sock-send-fd` re-admits the misroute. The misroute fails closed at the peer: `pool-map` answers `pm-unsealed 35` (gate, the `share-rw` row), and a compositor posts `WL_SHM_ERROR_INVALID_FD` on a sealed pool (`WLSHMC:400-404`) |
+| 24 | Where each built caller lands | RESOLVED: by its peer | the table below |
+| 25 | `concurrency/CC4`'s typestate | DEFERRED: `concurrency/CC4` | K1 answers the first half of its design question: the state is a further index on the one `Pool`. Which kinds it covers is its own, since lending is the release protocol of whoever maps the pool (`docs/arcs/concurrency-arc.md:151`) |
+| 26 | Resizing `share-rw`, and a grown region's allocation | DEFERRED: `native-window/W3` | the kind leaves `GROW` clear for it (`docs/arcs/native-window-arc.md:55`); the crossing, `(Pool n share-rw)` to `(Pool m share-rw)`, and the allocation of `[n, m)` are its (the decision §6) |
+| 27 | Does `PoolView` carry the kind | RESOLVED: no | the receiver's check makes a view from any file sealed `SHRINK` and a write bit, a foreign pool's included (question 1); the creator's type never reaches the receiver (the decision §2, P5) |
 
-**FLAG, for the author.** *Which pools carry the write seal?* Today's design
-seals every pool `pool-create` makes, so a Wayland compositor (libwayland's
-`wl_shm`, Smithay under niri) can no longer map any pool the tree creates.
-(a) every pool, and the window path gets its own pool kind later; (b)
-`pool-create` allocates and seals only `SHRINK` and `GROW`, and a separate
-crossing adds `FUTURE_WRITE` and `SEAL` before a pool's `Fd` goes to a
-shrednet receiver; (c) the seal set chosen at creation and carried in the
-pool's type, so `pool-map` accepts only the sealed kind and a compositor gets
-the other. Shapes A to D do not settle it. Whichever is chosen, the re-run
-rewrites §4's creator, Shape D's rejection and the mint packet. The answer
-feeds the re-audit.
+**Question 24, the callers** (§2's census at `8e06ce12`):
 
-**Answered 2026-11-18 by derivation, (c):** `records/author-calls.md:794`,
-`docs/decisions/decision-pool-seal-kind.md`. The author keeps a veto; the
-re-design rewrites §4 and §6 from it.
+| caller | its pool's peer | kind | change |
+|---|---|---|---|
+| `prog/demo/wl-client.chiral:200` | a compositor, by `sock-send-fd` (`:201-202`) | `share-rw` | `pool-create-rw 16384`; each `(Pool 16384)` and each erased bound gains `share-rw` |
+| `prog/demo/tomodachi.chiral`, `node-render.chiral`, `sprites.chiral`, `profile-tomodachi.chiral`, `profile-node-render.chiral` | hold wl-client's pool | `share-rw` | types and calls gain `share-rw`; `sprites`' `draw` and the profiles' `require draw` at `share-rw` |
+| `grid-new`, `lib/protocol/grid.chiral:157` | none: the `Fd` closed at once (`:159`) | `share-ro` | the name kept; `Grid`'s field (`:30`) and `fill-blank` (`:130`) at `share-ro`, and its five pool calls pass it. Either kind serves (the decision §7). `share-ro` is the hardened one and costs it nothing: `FUTURE_WRITE` spares the creator's map that `pool-write` copies into, and `fill-blank` writes all `n` bytes at once (`:148`, `:160`), so the creator's allocation takes no page `fill-blank` would not |
+| `lib/memory/mem-linear.chiral`, `mem-region.chiral` | none | generic | `(0 k PoolShare)` beside `(0 n I64)` |
+| `tools/bench/neuron-loop.sh:43`, `tools/test/samples/e120_pool_roundtrip.prog:23`, `prog/scriba/samples/t4_grid.prog`, `t4_minimal.prog` | none | `share-ro` | the name kept; types and calls gain `share-ro` |
+| `prog/gate-default-arm.chiral:143` | none | `share-ro` | none: `(case (pool-create 4096) (_ 0))` names no type |
+| `tools/test/samples/e170_port_twin.prog`, `e170_port_zeros.prog`, `e170_reject_pool_size.prog`, `e277/r06_c4.chiral` | none, type fixtures | `share-ro` | each `(Pool …)` and `(PoolR …)` gains `share-ro`; the size refusal stays a size refusal |
+| `E199`'s fixtures (SPEC `:227`, `:247`, `:260`), `E339`'s (SPEC `:194`, `:227`, `:238`) | a socket peer that holds or reads the `Fd` | `share-ro` | the name kept; their pool calls gain `share-ro`, rebased by whichever lands second (§6) |
+
+**FLAG, for the author, answered.** *Which pools carry the write seal?* Raised
+by the audit 2026-11-18 with options (a), (b), (c); dissolved 2026-11-18 by
+derivation to (c), its adversarial check holding: `records/author-calls.md:794`,
+`docs/decisions/decision-pool-seal-kind.md`. The author keeps a veto. Questions
+20 to 27 take what the decision left open (its §6).
 
 **Owed research**, to one `FD` row, none of it this run's: `fs/attr.c`'s
 `inode_newsize_ok` at `v6.12.109`, the `SIGXFSZ` branch question 2 leans on;
 Smithay's `src/wayland/shm/pool.rs` at `7ff0ede4`, question 19;
-T1 to T9 re-run by the SPEC on its HEAD. Unread and not leaned on: hugetlbfs's
-fault and `fallocate` paths under a write seal (`fs/hugetlbfs/inode.c` beyond
-`LXHUGETLBFSC:760`), which is why the `f_type` test admits only the file system
-whose guarantee SN-02 read from source.
+T1 to T9, and the decision's Q1 to Q4, C1 and C2, re-run by the SPEC on its
+HEAD; the SPEC's first probe, a constructor index at a porttype (question 20).
+Unread and not leaned on: hugetlbfs's fault and `fallocate` paths under a write
+seal (`fs/hugetlbfs/inode.c` beyond `LXHUGETLBFSC:760`), which is why the
+`f_type` test admits only the file system whose guarantee SN-02 read from source.
 
 ## The position: the crossing
 
@@ -497,92 +637,118 @@ each class against this element, then the rows the previous design found
 | the receiver's own `fallocate` raising `SIGXFSZ`, `offset + len` past `i_size` under a small `RLIMIT_FSIZE` | 400 | the order of question 2: `SHRINK` read, then `st_size = n`, so `offset + len = n` never passes `i_size` (`LXSHMEMC:3512-3515`; the audit's probe). Gate: the size rows; the branch itself named in "Parts no row reaches" |
 | a receiver made to allocate memory by a sparse foreign pool | 400 | named limit (question 16): at most `n`, the receiver's own; cgroup answers never `SIGBUS` |
 | the creator's flag word refused or reshaped by `vm.memfd_noexec` | 1188 | `MFD_NOEXEC_SEAL` in word 11 (`LXMEMFDC:338-351`, `:476-477`); seal bits tested as bits. Gate: the `MFD_NOEXEC_SEAL`-dropped mutant |
+| a `share-rw` pool's creator killed by its peer's punch, the refault under strict overcommit raising `SIGBUS` | 400 | named limit, forced: only a write seal stops a punch (`LXSHMEMC:3485`), and a write seal refuses the compositor's read-write map (`LXMEMFDC:375-376`, `WLSHMC:398-404`). The creator's own allocation covers creation, and no crossing of the tree punches. Unstaged ("Parts no row reaches, the kinds") |
+| a pool handed to the peer of the other kind | 843 | type, where a def names the kind (the kind-by-type rows); otherwise at the peer: `pm-unsealed 35` (the `share-rw` row), `WL_SHM_ERROR_INVALID_FD` (`WLSHMC:400-404`). Question 23 |
+| a kind claimed by a forged declaration, an extern redeclared to return the other kind | 686, 843 | at the peer as the row above, since the receiver re-reads the seals (the decision §2, P5); the extern table is `enforcement/N70`'s, as in the extern-type row of the first table |
+| a holder changing a kind after creation: a write seal or `GROW` added to a `share-rw` pool, refusing the compositor's map or the resize | 400 | `SEAL` in both words (Q2: a later `FUTURE_WRITE` `EPERM`); `E298` closes the program's `fcntl`. Gate: the word-2 mutant |
+| a `share-rw` pool's bytes changed by its peer between two reads by the creator | 367 | as the double-fetch row: one `nb-copy` per read into a fresh `Bytes`, decisions taken on the copy |
 
 **Residue, not peer-reachable** (SN-02): a swap read error or a poisoned page
 can still raise `SIGBUS`; a swap-in under memory pressure can call the OOM
-killer, which chooses its victim by size, not by who mapped what; a kernel before 6.3 fails `pool-create` (question 17).
+killer, which chooses its victim by size, not by who mapped what; a kernel before 6.3 fails `pool-create` and `pool-create-rw` (question 17).
 
 ## 6. The mint packet
 
-- **Elements:** **one.** The porttype, the sums, the externs, the six TAL
-  functions, the creator's flag word, allocation and seal call, the manifest and
-  table rows constrain each other: the wrapper's tags are the sum's order, the
-  check's bits are the bits the creator writes, the view's read is the pool's
-  body at the pool's witness, and the gate's ok row exists only when both halves
-  do.
+- **Elements:** **one.** The kind, the index, both creators, the porttype, the
+  sums, the externs, the TAL functions, the manifest and table rows and the
+  re-typed callers constrain each other: the receiver's bits are the bits
+  `pool-create`'s word writes, `pool-create-rw`'s word is what the misroute row
+  reads as `pm-unsealed 35`, both creators are one body, the index re-types the
+  faces both creators return, the view's read is the pool's body at the pool's
+  witness, and the gate's ok row exists only when both halves do. The decision
+  places both kinds in this element (its §3, question 6).
 - **Band:** `UNASSIGNED`. [[arcs/shrednet-arc]] reserves none
   (`docs/arcs/shrednet-arc.md:16-19`); `docs/decisions/decision-lane-split.md:60-61`
-  takes the next free number. Measured 2026-11-19 by the audit, the highest in
-  the catalog and ledger is **E344**.
+  takes the next free number. Measured 2026-11-18 in the working tree, the
+  highest in the catalog and ledger is **E346**.
 - **Mechanics.** The row reads `designed` (`docs/arcs/shrednet-arc.md:172`);
   once the audit passes, `pack.py shrednet/SN4 --mint` writes the two rows
   below.
 - **Catalog row** (beside `E122` at `docs/elements/catalog.md:452`, columns
   `| E# | Element | State / location | Reference (class) | Track |`):
 
-  `| E<NN> | `pool-map`, one writer per pool: a held `Fd` mapped `PROT_READ` `MAP_SHARED` as a read-only `(PoolView n)` only when `fstatfs` reads `TMPFS_MAGIC`, `F_GET_SEALS` succeeds with `F_SEAL_SHRINK` and a write seal set, `fstat`'s `st_size` equals `n`, and the receiver's own `fallocate(fd, 0, 0, n)` succeeds, in that order; `PoolMapR` (`pm-r` seals, view and `Fd`; `pm-kind`; `pm-unsealed` seals; `pm-size` size; `pm-err` positive errno), the `Fd` returned on every arm; `pool-view-read` on `pool-read`'s body, `pool-view-close` an unmap with no zeroing. `pool-create` makes its memfd `MFD_CLOEXEC \| MFD_ALLOW_SEALING \| MFD_NOEXEC_SEAL`, allocates `[0, n)`, maps, then seals `SHRINK \| GROW \| FUTURE_WRITE \| SEAL`, so every pool the tree mints is mappable and its creator its one writer | Not built: no read-only region, no map of a held descriptor, no seal read or add, no `fallocate`, `nb-pool-create` passes memfd flags 0. Design `docs/arcs/parts/shrednet-SN4.md` | `memfd_create(2)`, `F_GET_SEALS(2const)`, `fallocate(2)`, `mmap(2)`, `fstatfs(2)` (`SPEC`) | SH |`
+  `| E<NN> | `pool-map`, one writer per pool, and the pool's kind in its type: `(porttype Pool (n I64) (k PoolShare))` over `(data PoolShare () (share-ro) (share-rw))`; `pool-create` makes `share-ro`, its memfd `MFD_CLOEXEC \| MFD_ALLOW_SEALING \| MFD_NOEXEC_SEAL`, `[0, n)` allocated, mapped, then sealed `SHRINK \| GROW \| FUTURE_WRITE \| SEAL`, so its creator is its one writer; `pool-create-rw` makes `share-rw` by the same body sealed `SHRINK \| SEAL`, the kind a compositor maps read-write and a resize can grow; `pool-write`, `pool-read` and `pool-close` generic in the kind. A held `Fd` mapped `PROT_READ` `MAP_SHARED` as a read-only `(PoolView n)` only when `fstatfs` reads `TMPFS_MAGIC`, `F_GET_SEALS` succeeds with `F_SEAL_SHRINK` and a write seal set, `fstat`'s `st_size` equals `n`, and the receiver's own `fallocate(fd, 0, 0, n)` succeeds, in that order; `PoolMapR` (`pm-r` seals, view and `Fd`; `pm-kind`; `pm-unsealed` seals; `pm-size` size; `pm-err` positive errno), the `Fd` returned on every arm; `pool-view-read` on `pool-read`'s body, `pool-view-close` an unmap with no zeroing | Not built: one pool kind and one creator, no read-only region, no map of a held descriptor, no seal read or add, no `fallocate`, `nb-pool-create` passes memfd flags 0. Design `docs/arcs/parts/shrednet-SN4.md`; decision `docs/decisions/decision-pool-seal-kind.md` | `memfd_create(2)`, `F_GET_SEALS(2const)`, `fallocate(2)`, `mmap(2)`, `fstatfs(2)`; libwayland `wl_shm` (`SPEC`) | SH |`
 
 - **Ledger row** (`MEM · Memory & substrate floor`, beside `E122` at
   `docs/elements/ledger.md:184`, columns `| E# | Module | State | Title | Cites | Track |`):
 
-  `| E<NN> | pool | design | `pool-map`: `(porttype PoolView (n I64))`, `PoolMapR` and `PoolViewReadR` in `pool.port`; `nb-pool-map` refuses `n <= 0`, then calls `nb-sys-fstatfs-type` (138), `nb-sys-get-seals` (72, command 1034), `nb-sys-fstat-size` (5, byte 48), `nb-sys-fallocate` (285, mode 0, offset 0), `nb-sys-mmap` (9, `PROT_READ`), testing the tmpfs magic, the seal read's `-22`, the `SHRINK` bit and the write bits as bits, `st_size = n` and the allocation, and assembles the five-arm sum via `ti-cona` with the `Fd` on every arm; `pool-view-read` routed to `nb-pool-read`, `pool-view-close` to `nb-pool-unmap`; `nb-pool-create`'s memfd flags 11, `nb-sys-fallocate` after `ftruncate`, `nb-sys-add-seals` (72, command 1033, word 23) after `mmap`; four manifest rows, each helper bounding its fd; three `crossing-wraps` rows. Gate, one process: ok (seals 55, the view reads the creator's later write, close leaves the pool intact, cloexec, `st_blocks` before and after the map), staged creators from scratch `lib/`s (sealed 17, 7, 18; sparse, the receiver's allocation observed), size, kind by `f_type` and by the seal read, unsealed (`/dev/shm`), not writable (`pm-err 9`), `pool-write` and `pool-close` on a view refused at check; creator and receiver mutants | →`shrednet/SN4` | SH |`
+  `| E<NN> | pool | design | `pool-map` and the pool's kind: `(data PoolShare () (share-ro) (share-rw))`, `(porttype Pool (n I64) (k PoolShare))`, `PoolR` and `PoolReadR` indexed, `pool-write`, `pool-read`, `pool-close` generic in `k`; `nb-pool-create`'s body becomes `nb-pool-make (n, word)` with memfd flags 11, `nb-sys-fallocate` after `ftruncate`, `nb-sys-add-seals` (72, command 1033, the word) after `mmap`; wrappers `nb-pool-create` (23, `share-ro`) and `nb-pool-create-rw` (3, `share-rw`); `(porttype PoolView (n I64))`, `PoolMapR` and `PoolViewReadR` in `pool.port`; `nb-pool-map` refuses `n <= 0`, then calls `nb-sys-fstatfs-type` (138), `nb-sys-get-seals` (72, command 1034), `nb-sys-fstat-size` (5, byte 48), `nb-sys-fallocate` (285, mode 0, offset 0), `nb-sys-mmap` (9, `PROT_READ`), testing the tmpfs magic, the seal read's `-22`, the `SHRINK` bit and the write bits as bits, `st_size = n` and the allocation, and assembles the five-arm sum via `ti-cona` with the `Fd` on every arm; `pool-view-read` routed to `nb-pool-read`, `pool-view-close` to `nb-pool-unmap`; four manifest rows, each helper bounding its fd; four `crossing-wraps` rows; the 18 caller files re-typed by kind; `E277`'s census at thirteen seats. Gate, one process: ok (seals 55, the view reads the creator's later write, close leaves the pool intact, cloexec, `st_blocks` before and after the map), staged creators from scratch `lib/`s (sealed 17, 7, 18; sparse, the receiver's allocation observed), size, kind by `f_type` and by the seal read, unsealed (`/dev/shm`), not writable (`pm-err 9`), `pool-write` and `pool-close` on a view refused at check; the kinds (`share-ro` refuses a read-write map and a grow; `share-rw` takes both, refuses a shrink, takes a peer's write, and `pool-map` answers `pm-unsealed 35`), each kind refused at the other's seat at check, seat `c13`; creator, receiver and kind mutants | →`shrednet/SN4` | SH |`
 
-- **Size.** Eight files, the gate's fixtures and one generated doc, a ninth
-  file where `E267` lands first; the fixpoint dominating.
+- **Size.** Five `lib/` and tool files, a sixth where `E267` lands first, 17
+  caller files beyond `pool.port`, `E277`'s three, the gate's fixtures and one
+  generated doc; the fixpoint dominating.
 
   | file | change | lines | basis |
   |---|---|---|---|
-  | `lib/ports/pool.port` | `PoolView`, `PoolMapR`, `PoolViewReadR` with comments stating the tags, the order of the tests and the one-writer rule; three externs after `pool-close` (`:31`); the header (`:1-8`) names the view and the seals | about 28 | `PoolR` and `PoolReadR` with their comments are 7 lines (`:15-19`) |
-  | `lib/lowering/tal/sys.chiral` | `nb-sys-get-seals-t`, `nb-sys-add-seals-t`, `nb-sys-fstat-size-t`, `nb-sys-fallocate-t`, `nb-pool-map-t`, `nb-pool-unmap-t` with header comments; `nb-pool-create-t`'s flag constant and two guarded calls; six `sys-lib` entries (`:2917-2921`) | about 190 | a helper with the fd bound is about 12 (`E298`'s `nb-sys-fcntl`, SPEC `:242-265`, is 24 for two commands); `nb-sys-fstat-ino` is 11 (`:697-707`); `nb-pool-close` is 13 (`:1288-1300`); the map body is `nb-pool-create`'s 52 lines (`:1173-1224`) with four more tests; each guarded call in the creator is about 8 |
+  | `lib/ports/pool.port` | `PoolShare`; the index on `Pool`, `PoolR`, `PoolReadR`; `pool-create` re-typed and `pool-create-rw` added; `pool-write`, `pool-read`, `pool-close` gain `(0 k PoolShare)`; `PoolView`, `PoolMapR`, `PoolViewReadR` and three externs after `pool-close` (`:31`), with comments stating the kinds, the tags, the order of the tests and the one-writer rule; the header (`:1-8`) names both kinds, the view and the seals | about 45 | `PoolR` and `PoolReadR` with their comments are 7 lines (`:15-19`); the kind and its two creators about 12 |
+  | `lib/lowering/tal/sys.chiral` | `nb-sys-get-seals-t`, `nb-sys-add-seals-t` (its word an argument), `nb-sys-fstat-size-t`, `nb-sys-fallocate-t`, `nb-pool-map-t`, `nb-pool-unmap-t`; `nb-pool-create-t`'s body moved to `nb-pool-make-t` with the flag constant and two guarded calls; the wrappers `nb-pool-create-t` and `nb-pool-create-rw-t`; eight `sys-lib` entries (`:2917-2921` at HEAD) | about 210 | a helper with the fd bound is about 12 (`E298`'s `nb-sys-fcntl`, SPEC `:242-265`, is 24 for two commands); `nb-sys-fstat-ino` is 11 (`:697-707`); `nb-pool-close` is 13 (`:1288-1300`); the map body is `nb-pool-create`'s 52 lines (`:1173-1224`) with four more tests; each guarded call in the creator about 8; each wrapper about 8 |
   | `lib/lowering/tal/target-linux.manifest` | `nb-sys-get-seals -> 72`, `nb-sys-add-seals -> 72`, `nb-sys-fstat-size -> 5`, `nb-sys-fallocate -> 285` | 4 | `nb-sys-fstat-ino -> 5` beside `nb-sys-fcntl -> 72` is the precedent for a second name on one number (`:25`, `:70`) |
-  | `lib/lowering/tal/crossing-wraps.chiral` | `(pair "pool-map" "nb-pool-map")`, `(pair "pool-view-read" "nb-pool-read")`, `(pair "pool-view-close" "nb-pool-unmap")` after `pool-close` (`:62`) | 3 | the shared-wrapper rows `:51-53` |
-  | `tools/syscall-map/syscall-map.py`, and `docs/definitions/syscall-map.md` regenerated with `--md` | `"pool-map": ["fstatfs", "fcntl", "fstat", "fallocate", "mmap"]`, `"pool-view-read": []`, `"pool-view-close": ["munmap"]`; `"pool-create"` gains `"fallocate"` and `"fcntl"` (`:146`) | 3, and the generated doc | `E199`'s and `E339`'s entry edits |
-  | gate | fixtures under `tools/test/samples/e<NN>/`, two check-refusal fixtures, judge `prog/gate-pool-map.chiral`, front end `tools/test/pool-map.sh` holding the `st_blocks` reads and building the four staged creators' compilers, one `run_phase` line in `tools/test/run-tests.sh` at the next free phase | about 620 | `SN3`'s gate estimate is 520 with a mutant sender (`docs/arcs/parts/shrednet-SN3.md:399`); this one needs no socket, adds a twice-blocked fixture the front end reads through `/proc`, four staged creators where `SN3` has two senders, and creator and receiver mutants |
+  | `lib/lowering/tal/crossing-wraps.chiral` | `(pair "pool-create-rw" "nb-pool-create-rw")`, `(pair "pool-map" "nb-pool-map")`, `(pair "pool-view-read" "nb-pool-read")`, `(pair "pool-view-close" "nb-pool-unmap")` after `pool-close` (`:62`) | 4 | the shared-wrapper rows `:51-53` |
+  | `tools/syscall-map/syscall-map.py`, and `docs/definitions/syscall-map.md` regenerated with `--md` | `"pool-map": ["fstatfs", "fcntl", "fstat", "fallocate", "mmap"]`, `"pool-view-read": []`, `"pool-view-close": ["munmap"]`, `"pool-create-rw"` as `"pool-create"`; `"pool-create"` gains `"fallocate"` and `"fcntl"` (`:146`) | 4, and the generated doc | `E199`'s and `E339`'s entry edits |
+  | the 18 caller files of §2 less `pool.port`: `lib/memory/mem-linear.chiral`, `mem-region.chiral`, `lib/protocol/grid.chiral`, six under `prog/demo/`, two under `prog/scriba/samples/`, `tools/bench/neuron-loop.sh`, four under `tools/test/samples/`, `e277/r06_c4.chiral` | each type site and each erased bound gains the kind, placed by question 24; `wl-client.chiral:200` calls `pool-create-rw` | about 75 lines touched, 77 sites | §2's census: 38 type sites, 6 of them `pool.port`'s, and 45 calls |
+  | `E277`: `prog/gate-dep-seat.chiral`, `tools/test/samples/e277/c13.chiral`, `tools/test/dep-seat.sh` | a C13 row (`:258`), its seat in the seat map (`:452`) and the census string (`:471`), the header's seat list (`:41-43`); the fixture; `C13:c13` in the row list (`:62`) | about 16 | `c11.chiral` is 12 lines; C11's three lines in the judge |
+  | gate | fixtures under `tools/test/samples/e<NN>/`, four check-refusal fixtures, judge `prog/gate-pool-map.chiral`, front end `tools/test/pool-map.sh` holding the `/proc` reads and acts and building the four staged creators' compilers, one `run_phase` line in `tools/test/run-tests.sh` at the next free phase | about 740 | the audited estimate of 620 (`SN3`'s gate is 520 with a mutant sender, `docs/arcs/parts/shrednet-SN3.md:399`), plus two kind fixtures with one `/proc` block each, two check refusals and six kind mutants |
   | `lib/lowering/upper/lower.chiral`, only where `E267` lands first | `(thr-row "pool-view-read" "PoolViewReadR" "pvr-r" (tt-bytes) 1 0)` in `thr-rows` | 1 | `E267`'s one row (SPEC `:231-234`) |
 
-  `sys.chiral`, the manifest, the table and `pool.port` sit in
-  `prog/compiler.prog`'s closure, so the build rule runs: generations from one
-  blob until two consecutive agree, each through `tools/contain/contain.sh`, a
-  stop at `C4`. One lib-touching build in flight at a time.
+  `sys.chiral`, the manifest, the table, `pool.port`, `mem-linear` and
+  `mem-region` sit in `prog/compiler.prog`'s closure where the compiler
+  imports them, so the build rule runs: generations from one blob until two
+  consecutive agree, each through `tools/contain/contain.sh`, a stop at `C4`.
+  One lib-touching build in flight at a time.
 
   **Build order.** No dependency on `E199` or `E339`: the gate maps a pool's own
   descriptor. Shared text, rebased by whichever lands second: with `E298`, the
   `sys-lib` run, its reach row's key count (`R`'s want, SPEC `:479`), which this
-  element raises by three, and its admission table (`:393-402`), which must admit
+  element raises by four (`pool-create-rw`, `pool-map`, `pool-view-read`,
+  `pool-view-close`), and its admission table (`:393-402`), which must admit
   the key `pool-view-close` for `munmap` 11 argument 0 from the view's own
   witness, as it admits `pool-close`, and its pointer-position table (SPEC
   `:388-392`), which must list `fallocate` 285 with no pointer seat: a number
   absent from that table counts every argument as a pointer, so `n` at
-  `fallocate`'s length seat would refuse both `pool-map` and `pool-create`.
+  `fallocate`'s length seat would refuse both `pool-map` and both creators. The
+  seal word reaches `fcntl` 72 argument 2, a pointer position in that table,
+  from a `ti-const` in each wrapper and never from a key's parameter, so neither
+  creator key needs admitting; the SPEC confirms it against `R`'s run.
   With `E267`, more than neighbouring text: it makes `nb-pool-read` return the
   `Bytes` alone and has the lowering build `PoolReadR` from a one-row
   threaded-result table keyed by the crossing's name (SPEC `:229-247`), so a
   second key on `nb-pool-read` needs its own row. Whichever lands second adds
   `pool-view-read`'s row (size table); without it the view's read returns a
   bare `Bytes` word where the program reads a `PoolViewReadR` cell, and ok's
-  `pool-view-read` row reddens. With `E339`, `syscall-map.py`'s hand map. A
-  build on an older base is re-run on HEAD before it lands.
+  `pool-view-read` row reddens. The index is erased, so `pool-read`'s own row
+  is unchanged. With `E199` and `E339`, `syscall-map.py`'s hand map and their
+  SPEC fixtures' pool calls, which gain `share-ro` (question 24). A build on an
+  older base is re-run on HEAD before it lands.
 
 - **Related:** [[arcs/shrednet-arc]] requirement 1; `shrednet/SN3` (`E339`),
   `SN5`, `SN7`, `SN10`, `SN41`; `substrate-floor/SU10` (`E122`), `SU11` (`E120`);
-  `memory-discipline/M15`, `M16` (`E298`); `E267`; `lowering-and-emit/LE41`
-  (`E300`); `sys-face/SF5`, `SF12`; [[banks/attack-position]] Shard 7;
-  [[banks/memory]]; [[banks/port]].
+  `memory-discipline/M15`, `M16` (`E298`); `E267`; `E277`;
+  `lowering-and-emit/LE41` (`E300`); `sys-face/SF5`, `SF12`;
+  `concurrency/CC4`; `native-window/W3`, `W5` (`E199`);
+  `docs/decisions/decision-pool-seal-kind.md`; [[banks/attack-position]]
+  Shard 7; [[banks/memory]]; [[banks/port]].
 
 **Owed by the orchestrator, none of it this run's:**
 
 - the owed research above, to one `FD` row;
 - Shard 7's rows at `docs/banks/attack-position.md:250` and `:313-319` restated
   against this design (`:315` and `:317` changed), its double-fetch row (`:237`)
-  pointed here, and the seven added classes to Shard 7 and
+  pointed here, and the twelve added classes to Shard 7 and
   `docs/definitions/bug-classes.md`;
-- the author-calls row for question 19, opened from §5's FLAG;
 - `SN41`'s naming table (`docs/arcs/parts/shrednet-SN41.md:259-260`) gaining
-  question 14's names, and its question 7 citations into this file
-  (`:270`), which name lines of `f9d03cf0`; `pool-create-sealed` is now a
-  rejected shape's name (Shape D).
+  question 14's and question 20's names, and its question 7 citations into this
+  file (`:270`), which name lines of `f9d03cf0`; `pool-create-sealed` is now a
+  rejected shape's name (Shape D);
+- the roster rows restated for the kinds: `SN4` (`docs/arcs/shrednet-arc.md:172`)
+  naming `pool-create-rw` and `(Pool n k)`, `SN7` (`:175`) its bus over
+  `(Pool n share-ro)`; `native-window/W3` and `W5`
+  (`docs/arcs/native-window-arc.md:55`, `:57`) naming `share-rw`;
+  `concurrency/CC4` (`docs/arcs/concurrency-arc.md:151`) its index joining `k`;
+- `E342`'s SPEC cites this file at `:306` and `:520-523`
+  (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:55`, `:72`,
+  `:300`), lines of `1b548795`.
 
-Done since the design was written, measured by the audit 2026-11-19:
+Done since the design was written, measured by the audit 2026-11-18:
 `memory-discipline/M15` names `pool-view-read` beside `pool-read`
 (`docs/arcs/memory-discipline-arc.md:238`), and the roster rows `SN5` and `SN7`
 read one writer per pool (`docs/arcs/shrednet-arc.md:173`, `:175`).
@@ -592,3 +758,9 @@ which reopened the previous design on FD-209 (`records/findings.md:6132`).
 Citations into this file by line from before the re-run (`records/shrednet.md:31`,
 `records/findings.md:6135`, `docs/arcs/parts/shrednet-SN41.md:270`) name lines
 of `f9d03cf0`.*
+
+⚑ *2026-11-18: §4 to §6 re-run from `docs/decisions/decision-pool-seal-kind.md`
+(question 19 dissolved to (c)); status back to `draft` for re-audit. Lines 1
+to 320 keep their count, so the decision's `:318` still names Shape D's line;
+the lines after it moved. The audit's date, written 2026-11-19 here, is
+corrected to 2026-11-18, its commit's date (`954c2f44`).*
