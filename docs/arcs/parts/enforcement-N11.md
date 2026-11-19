@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 6
 status: draft
-updated: 2026-10-04
+updated: 2026-11-19
 ---
 
 # enforcement/N11: every gate row names a mutant that is actually run, checked mechanically
@@ -165,8 +165,8 @@ data format.** §5 draws the line.
    run mutant; a declaration with no reason or no owning row; a required gate absent; a required mutant
    unrun; a live mutant with neither an owed fixture nor an equivalent entry; a phase log with no trace
    and no declaration; a log with no parseable tally, Reading 1's 50 rows, convicted on its first run.
-3. **A declaration.** One comment line per unmutated row in the gate's own file, `no-mutant: <row>
-   <owning-row> <reason>`, on registration's `not-a-phase:` shape. It explains the row and exempts none:
+3. **A declaration.** One `no-mutant` entry per unmutated row, a `GjEntry` of site, reason and owning row in a declared residue
+   module read by E208's `gj-residue` (§7 item 4). It explains the row and exempts none:
    the row prints gated, unproven, never reads as enforced, and owes a run mutant, whose cost picks only
    its tier. `defunc-blame.sh` R1, `transport.sh` and GA-08's `(memory ...)` rows are the cases today.
 
@@ -215,9 +215,9 @@ fold reads both), deriving either set (`N48`, `N49`), and the `PEND` gates' disp
   - W8 to W10: a required gate dropped from the run, a required mutant left unrun, and a live mutant with its owed fixture and equivalent entry both removed, each of which must redden.
 
   W4 and W5 are what keep the witness off AM's and AL's shape. A run that reaches no verdict reads red.
-- **Costs:** one edit per helper, 36 in 22 scripts plus one in `mutant.sh` for five (⚑ Audit 2026-10-04: 20 and three at `271c712`); stable row
-  ids where a script has none; the trace parser in a `lib/evidence/` module; one native judge on N10's floor, built by the promoted binary and
-  outside the compiler's closure, and built after `N48`'s and `N49`'s elements, whose sets it reads.
+- **Costs:** one trace function in the judge floor, called by each native judge's mutant row, and one edit per grading helper in the 24 shell gates that carry mutants (§7 item 5); stable row
+  ids where a script has none; the trace parser in a `lib/evidence/` module; one native judge on N10's floor, raw `.chiral` with `.port` crossings, built by the promoted binary and
+  outside the compiler's closure; its derived-set half lands after `N48`'s and `N49`'s elements, whose sets it reads, and the rest does not wait (§7 item 6).
 - **Forbids:** a counted row with no run mutant and no declaration with its reason and owning row; a
   stale or unowned declaration; a stated reason reading as enforced; a required gate or mutant missing from the run; a gate that stops printing its trace;
   a tally format the suite cannot read. All wanted.
@@ -271,18 +271,18 @@ No question stands open, so `status: draft`: Q4 to Q6 are ruled at
   `| E<NN> | **The mutant witness: every counted gate row is turned red by a mutant the suite ran, or reads gated and unproven with its reason in its own file** | Not built. Each gate's mutant helper prints a trace line per mutant carrying the observed per-row vector, from the function that graded the base; a native judge on `enforcement/N10`'s floor, beside its registration witness, run by `run-tests.sh` after the table, folds the phase logs of the same run and reddens on a row in no run mutant's red set, a phase with no trace, and a log with no parseable tally. It also blocks on a required gate absent, a required mutant unrun, and a live mutant with neither an owed fixture nor an equivalent entry, read from `enforcement/N48`'s and `enforcement/N49`'s derived sets. A row with no run mutant prints gated, unproven, and its `no-mutant:` line gives a reason and an owning row and exempts nothing; an undeclared row, a stale line or an unowned line blocks. On failure it prints the blocking items as a tree, directory, gate script, `file:line`, each with why and its one fix; on a pass, the full tree with each node's change since the last dated reading. Measured 2026-09-29: 34 counted rows uncovered in three phases where a vector is printed, 111 of 196 mutant rows printing no vector, and 50 rows missing from the assertion count | `OURS`; the hand audit `records/gate-audit.md` GA-04, GA-07, GA-21 | SH |`
 - **Ledger row:** six cells, `| E# | Module | State | Title | Cites | Track |`, Cites the origin row as E208 to E210's are (`docs/elements/ledger.md`, last rows). ⚑ Audit 2026-10-04: Cites held dependency arrows, and the Title a reserved class column.
   `| E<NN> | gate-witness | design | The mutant witness: a trace line per mutant from each gate's helper, its parser in a lib/evidence/ module E209 also imports; a coverage fold over one suite run's logs as a native judge on E208's floor beside E168's test floor; blocks on E210's required gate set and E211's required mutant set and live census; an in-file no-mutant: declaration with its reason and owning row that explains a row and exempts none, blocking when undeclared, stale or unowned; the census tree view against a dated reading; ten falsifiers W1 to W10; tally repair on five phases. Its per-row vectors are the input E208's port protocol compares | enforcement/N11 | SH |`
-- **Size.** Basis: `tools/test/registration.sh` is 300 lines for six rows and
-  seven mutants; a helper edit is a `printf` of the vector the helper already
+- **Size.** Basis: the native judges run 206 to 1,367 lines (`prog/gate-registration.chiral`, 11 rows and
+  18 mutants, is the largest); a helper edit is a `printf` of the vector the helper already
   computes.
 
   | file | change | lines |
   |---|---|---|
-  | the witness, a `.prog` judge on N10's floor (new), its trace parser in a `lib/evidence/` module (new, imported by E209 too), and the dated reading it writes, whose home is the SPEC's | trace parser, fold, derived-set blocks, gated-unproven report, the tree view against the dated reading, W1 to W10 | unmeasured native; 250 to 350 was the shell estimate |
-  | 22 gate scripts, 36 helpers | print the trace line | 2 to 8 each, 100 to 250 in all |
+  | the witness, a raw `.chiral` judge on N10's floor (new), its trace parser and trace function in `lib/evidence/` (new, the parser imported by E209 too), its residue module (new), and the dated reading it writes, a `CR-` row in `records/census-readings.md` (§7 items 2 to 4) | trace parser, fold, derived-set blocks, gated-unproven report, the tree view against the dated reading, W1 to W11 | unmeasured native; 250 to 350 was the shell estimate |
+  | 33 native judges' mutant rows, 24 shell gates' grading helpers | call the floor's trace function; print the trace line | 2 to 8 each, unmeasured in all (§7 item 5) |
   | `tools/test/mutant.sh` | the library's trace line, reaching phases 3, 4, 6, 36, 37 | 5 to 10 |
   | 5 gate scripts | tally line to `N passed, M failed` | 1 each |
   | gate scripts with unstable row ids | stable ids | unmeasured; `face.sh`, `pretty.sh`, `doc.sh` are the candidates |
-  | uncovered rows | one `no-mutant:` line each, with its reason and owning row, at landing (Q7) | 34 or more |
+  | uncovered rows | one `no-mutant` entry each in the residue module, with its reason and owning row, at landing (Q7) | 34 or more |
   | `tools/test/run-tests.sh` | invoke the witness after registration | 10 to 20 |
 
   One judge outside the compiler's closure, as N10's floor is
@@ -326,3 +326,42 @@ class fold (`enforcement/N21`), the gate ports (N10's residue).
   requirement 6 (`docs/arcs/enforcement-arc.md:376`).
 - `tools/test/defunc-blame.sh` R1 is an honest shortfall stated in its header
   (`:96-98`) with no machine-readable form. Part 3 gives it one.
+
+## 7. Against the tree at `bb70f1ab`, 2026-11-19
+
+The trigger, read first: `E209`'s SPEC (`docs/elements/specs/E209-ledger-check-SPEC.md:116`, `:155-158`, `:382-392`) found `E213` with no SPEC, no gate printing `trace mutant` (`grep -rln 'trace mutant' tools lib prog`, empty at HEAD), and its step 5 waiting on this element; the rulings since 2026-10-04 (`records/author-calls.md:545-547`, `:552`, `:553`, `:556-558`, `:625`, `:698`, `:703`); `E208` built (`docs/elements/ledger.md:479`); the native judges built since. Shape T stands: trace, fold, declaration, one native judge. Each item below is one fold, and each ⚑ names the line it corrects.
+
+1. **What `E209` reads holds.** Step 5 needs five facts from each trace: the label, `built`, `matched`, whether the vector differs from base, each row's verdict (`E209-ledger-check-SPEC.md:388-390`). Shape T's grammar (`:200-201`) carries the first three and the vector, and the parser computes the fourth against the same phase's `trace base` line. The grammar is unchanged.
+2. **File kind, ruled at `records/author-calls.md:698`.** The witness is a raw `.chiral` entry module with its crossings imported from `.port` files, its entry a def named by `--entry`, as every judge on the floor is (`docs/arcs/parts/enforcement-N10.md:222`).
+⚑ `:280` read "a `.prog` judge" until 2026-11-19.
+3. **The dated reading has its home.** `E208`'s SPEC puts a census reading in `records/census-readings.md` as `CR-<census>-<n>`, written only by the witness's `--record` route, the previous row set `RETIRED` in the same write, and names this witness as using the same home under its own census name (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:160-182`; `records/census-readings.md:16-22`). The census name is the SPEC's.
+⚑ `:280` read "whose home is the SPEC's" until 2026-11-19, EN-52's owed item.
+4. **The declaration is a residue entry.** `E208` built the accounting [[decisions/decision-census-gates]] asks for (`:32-34`, entries *"listed in a declared residue file"*): `gj-residue` over `GjEntry (site why owner)` returns `gj-unlisted`, `gj-stale`, `gj-unreasoned` and `gj-unowned` (`lib/evidence/gate-judge.chiral:296-349`), which are Part 3's four blocks and W6's three cases. Its SPEC names the residue accounting as what this witness needs from it (`E208-gate-judge-floor-adopted-native-SPEC.md:1017-1019`), and the reach census (`tools/test/census/gate-reach.chiral`) and `E209`'s ledger residue use it. So a declaration is a `GjEntry` in a residue module under `tools/test/census/`: site the row's grading `file:line` as the base trace prints it, why the reason, owner the owning row. The witness hands `gj-residue` the uncovered rows as its sites, so a row a run mutant now reddens leaves its entry stale.
+⚑ `:168-169` read "one comment line per unmutated row in the gate's own file, `no-mutant: <row> <owning-row> <reason>`, on registration's `not-a-phase:` shape" until 2026-11-19; `:213` (W6), `:221-222`, `:254-256` and `:271`, `:273` say "line" where the carrier is now an entry, and their semantics hold.
+⚑ `:285` read "one `no-mutant:` line each" until 2026-11-19.
+5. **The native judges print most of a trace line, each its own way.** 33 of the 58 `run_phase` lines at HEAD build a native judge, 25 are shell, 24 of those with mutants, `transport.sh` none (`tools/test/transport.sh:34-37`). 29 of the 33 tracked `prog/gate-*.chiral` print a mutant row carrying the observed red set in one of two forms, `<M>: RUN, killed, red set [...]` in 22 and `<M>: RUN, red set [...]` in 7 (`prog/gate-open-ro.chiral:252-256`, `prog/gate-default-arm.chiral:216-220`); `gate-zero-contract` and `gate-i64-str` print theirs in forms of their own, and `gate-test-floor` also prints `RUN, killed, the row went red` (`:572`). That row carries the name, a vector differing from base (`killed`, else `survived: every row green`) and the bad rows. It does not carry `matched` or `built` as fields (each is a `FAIL` reason, `gate-default-arm.chiral:209`, `:212`), nor the base row list with grading lines, nor one grammar. Each judge re-implements the same four-way check, the edit changed nothing, unbuilt, survived, red set against pinned, which is Reading 3's per-script re-implementation reproduced natively; the floor has no mutant-row function (`gate-judge.chiral:248-279` grades rows only), and no judge uses `E168`'s `MutRun` (`grep -c 'mu-killed' prog/gate-*.chiral`, zero). A sample over an in-progress suite's 32 phase logs, working tree and no measurement, reads 0 `trace ` lines and nine forms after `RUN`. So the trace has one source on the native side: a floor function beside `gj-row`, taking the name, `matched`, `built`, the base vector, the observed vector and the pinned set, which prints the trace line and grades the mutant's row in the same call, so a judge's row and its trace cannot disagree and the judges' copies of the four-way check go. Each shell gate prints from its grading helper until `N39` ports it. The helper grep of Reading 3 reads 70 definitions in 52 scripts at HEAD, the native judges' front ends among them, which build mutants and grade none, so it no longer counts trace sites. `mutant.sh` is sourced by six scripts (`check-cli.sh:118`, `profile-target.sh:258`, `linear-mint.sh:437`, `membrane.sh`, `extern-honesty.sh`, `run-cgroup.sh`).
+⚑ `:218` read "one edit per helper, 36 in 22 scripts plus one in `mutant.sh` for five" until 2026-11-19, and `:281` "22 gate scripts, 36 helpers".
+⚑ `:274-275` read "`tools/test/registration.sh` is 300 lines for six rows and seven mutants" until 2026-11-19; that shell witness is now an 88-line front end for `prog/gate-registration.chiral`.
+6. **The derived-set half lands after `E210` and `E211`; the rest does not wait.** Both are minted with no SPEC and unbuilt (`docs/elements/ledger.md:481-482`), and `E209` step 5 waits on this element (`E209-ledger-check-SPEC.md:382`). Condition 4 quantifies over gate rows (`records/author-calls.md:99`), which the trace, the fold and the declaration over the gates' own mutants cover whole. The blocks on `N48`'s and `N49`'s sets, W8 to W10, are requirement 6's widening (`docs/arcs/enforcement-arc.md:565`) and land with those elements; until then the view prints `derived: unread, E210 unbuilt` or `E211 unbuilt` and never reads that half as passed, the treatment `E209`'s SPEC gives its own two waits (F9, F10, `:155-160`).
+⚑ `:220` read "built after `N48`'s and `N49`'s elements, whose sets it reads" until 2026-11-19.
+7. **A host stop is its own verdict.** `E257` built after this design: a phase stopped for a host reason exits 99 with `HOST: not run for a host reason: ` as its last line, never green and never a failure (`tools/test/judge.sh:27-35`, `tools/test/run-tests.sh:139`). Such a log carries no trace by construction, so the fold prints it HOST in the tree, neither covered nor blocking, as `E209` does (F7). W11 joins the falsifiers: a HOST log read as covered, and a HOST log convicted as a missing trace, each of which must redden.
+⚑ `:204-217` read W1 to W10 until 2026-11-19.
+8. **Phase 1 writes no log.** Its inline rows are counted in the assertion line (`run-tests.sh:484-488`) and so are gate rows under Q1, and `run_phase` alone tees a log (`:132-138`); Phase 2 tees its own (`:112`), registration `$T/registration.log` (`:460`), Phase 7 none and asserts nothing (`E209-ledger-check-SPEC.md` F6). The SPEC tees Phase 1 to a log or the witness blocks on it, W4's case.
+9. **`E211`'s seam is owed to the first of the two SPECs.** `N49`'s derived mutants run as full compilers under the phases a manifest names (`docs/arcs/parts/enforcement-N49.md:291-292`), and its matrix is one scratch TSV per run (`:338`). Whether a derived mutant's phase run prints in this grammar, a `trace mutant <derived-name>` line taken from the phase's base trace under that compiler, or the witness reads the TSV for it, is unstated in both designs. One grammar and one parser serve this witness, `E209` and `N10`'s port protocol clause (a) (`enforcement-N10.md:239-242`); the choice is the SPEC's.
+10. **Citations re-taken at `bb70f1ab`.** Moved:
+- `run-tests.sh:134-138` (Reading 1, residue `:309`) is `:141-146`, still with no `else`;
+- `:397`, `:414` is `:456-474`, the registration block;
+- Q2's `:397-419` is `:438-476`;
+- Q1's `:447` is `:488` and `:450` is `:491`;
+- `apply-word.sh:290` is `:332`; the other four tally lines hold, all five still print `N ok, M FAIL`;
+- `profile-target.sh:220` is `:258`;
+- `syscall-manifest.sh:113-121` is the poison helper, and the four poison rows are `:151-162`;
+- `registration.sh:22-40`, `:103-104`, `:57-60`, `:77-82` cite the shell witness `E208` replaced; the rows are `prog/gate-registration.chiral:24-48` and the needles assembled at `:62`, `:77`;
+- `test-floor.chiral:394-396` and `:423-425` are `MutRun` at `:486-488`, `:534` is `Gate` at `:622`, and `:399-406` is the forgeability note at `:462-475`;
+- `enforcement-N10.md:237-242` is `:239-242`; `:275` (Shape N) is Q4, and Q5 is `:276`; N10's residue `:334-354` begins at `:345`;
+- `records/lenses/problems.md:770` is `:771` (PRB-55) and `:784` is `:785` (PRB-56);
+- `records/gate-audit.md:12` is `:13`.
+Held: `check-cli.sh:118`, `linear-mint.sh:437`, `mutant.sh:39-57`, `shape-census.sh:34-46`, `transport.sh:34-37`, `defunc-blame.sh:29`, `testing-floors.md:287-292`, `:389-390`, `verification.md:95-97`, `:260-264`, `gaps.md:33-44`, `docs/goals/enforcement.md:52-60`, `decision-census-gates.md:32-34`, `:44`, `:48-51`, `:64-68`, `enforcement-N38.md:330`, `:348`, `MAP.md:30`, `enforcement-N49.md:287-296`, `decision-lane-split.md:31-36`, `records/author-calls.md:99`, `:548-550`.
+⚑ `defunc-blame.sh:96-100` now names R1, R5 and R6 reddened by nothing; `:104`, `:171` and `:327` read R1 alone until 2026-11-19. Reading 2's counts and Reading 1's 441 against 491 are dated 2026-09-29 and were not re-taken: no suite ran in this revisit.
+11. **Prior art.** FD-73 holds the kill matrix, rows mutants and columns tests (MUTMINIMAL:406), and per-change mutation (MUTGOOGLE:240), of which a trace line is one matrix row over a gate's rows. Stryker's mutation report schema, fetched 2026-11-19 and unpinned, records per mutant a status (`Killed`, `Survived`, `NoCoverage`, `CompileError`, `RuntimeError`, `Timeout`, `Ignored`, `Pending`) and `killedBy`, the test ids that killed it, and allows one id where the run bails on the first failure. The trace keeps the whole vector, the full-line pin of GA-18 (LIM-14), and `built=no` is `CompileError`'s case. `records/findings.md` grepped for Stryker, pitest, killedBy, mutation-testing-report and mutmut: no hits. Owed: one `research` run pinning that schema and PIT's XML report.
+12. **Status.** No question stands open; `status: draft`. The DESIGN audit re-runs before the SPEC (`pack.py E213 --audit design`): items 4 to 8 are new since the PASS that minted it at `a831c90`, and no audit has read them. On PASS the part reads `status: audited` and `design-to-spec` runs.
