@@ -581,8 +581,8 @@ HEAD where they land.
   - **The live mode.** `witness.sh --live <dir>` hands in the following lines:
     - `table`, the `run-tests.sh` path;
     - `phases <dir>/phases`;
-    - `trace <n> <dir>/p<n>.trace` for each that exists, and
-      `trace reg <dir>/registration.trace`;
+    - `ptrace <n> <dir>/p<n>.trace` for each that exists, and
+      `ptrace reg <dir>/registration.trace`; ⚑ *2026-11-19, E209's revisit EN-97: these keys read `trace`, which `gj-start` takes as the judge's own trace path; `ptrace` is the phase-trace key in both judges.*
     - `log <n> <dir>/p<n>.log` and `log reg <dir>/registration.log`;
     - `readings`.
 
