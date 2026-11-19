@@ -1,0 +1,7 @@
+id: LXFREEZERC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/freezer.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: f5ce8f448780c6785a1c05bf537f6ed044182ce7a8c34069b51859e69773c91c
+lines: 238
+bytes: 5828
