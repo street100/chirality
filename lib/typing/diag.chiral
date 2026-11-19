@@ -119,6 +119,7 @@
   (jg-dep-effectful)
   (jg-seal-type)          (jg-seal-unit)
   (jg-buf-type)           (jg-buf-ctor)          (jg-buf-unit)
+  (jg-entry-type)
   (jg-not-positive)       (jg-linear-field-decl) (jg-field-nontype))
 
 ; ---- a DECLARATION, as the loader knows one ---------------------------------
@@ -516,6 +517,7 @@
         ((jg-buf-type)          (str-cat "a buffer operation must be declared at its fixed type: " n))
         ((jg-buf-ctor)          (str-cat "a buffer operation's carriers must have no constructor: " n))
         ((jg-buf-unit)          (str-cat "a buffer operation's Unit must be one constructor unit with no field: " n))
+        ((jg-entry-type)        (str-cat "entry type takes I64 or Unit and returns I64: " n))
         ((jg-field-nontype)     "field type is not a type")))))
 
 ; WHICH noun the two counts are counting, read off the subject instead of off a

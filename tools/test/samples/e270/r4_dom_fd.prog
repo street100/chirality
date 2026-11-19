@@ -1,0 +1,5 @@
+; E270 R4: an Fd domain is refused; the stub's 0 is a capability no extern minted (design P7, SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> (1 h Fd) I64) (lam (h) (case (fd-close h) (unit 9))))

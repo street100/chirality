@@ -1,0 +1,5 @@
+; E270 R5: a Str codomain is refused; the stub reads eax as the exit status (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> I64 Str) (lam (n) "entry"))

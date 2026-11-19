@@ -1,0 +1,5 @@
+; E270 A1: (=> I64 I64), the census shape, is admitted and runs to exit 9 (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> I64 I64) (lam (n) (+ n 9)))

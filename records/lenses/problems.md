@@ -1854,8 +1854,8 @@
 - level:    element
 - about:    the program boundary: the value `bin/chirality run` passes to `compile-main` against its declared refinement
 - claim:    A value of a refinement type satisfies its refinement.
-- measured: **2026-11-06**, found by the rule probes as E-F7 and re-run at `3c373a40`. A `compile-main` typed `(=> (refine I64 (> 100)) I64)` that prints its argument and returns 9 checks clean. `bin/chirality run` prints `entry got 0` and exits 9. The program is `tools/test/samples/punch/runs_entry_refinement_trusted.prog`. No check stood between the runtime's 0 and a body that assumes `(> 100)`. The neighbouring trust boundary, an extern declared with a refined result (E-F8), is not measured here.
-- evidence: `tools/test/samples/punch/runs_entry_refinement_trusted.prog`
+- measured: **2026-11-06**, found by the rule probes as E-F7 and re-run at `3c373a40`. A `compile-main` typed `(=> (refine I64 (> 100)) I64)` that prints its argument and returns 9 checks clean. `bin/chirality run` prints `entry got 0` and exits 9. The program is `tools/test/samples/punch/runs_entry_refinement_trusted.prog`. No check stood between the runtime's 0 and a body that assumes `(> 100)`. The neighbouring trust boundary, an extern declared with a refined result (E-F8), is not measured here. ⚑ *2026-11-18, `E270` built (2,122,104 B, `6b355a06`): the entry's declared type is judged against the stub's contract after `front-load`, and this program is refused at check, exit 1, `load: entry type takes I64 or Unit and returns I64: compile-main`. So are design P5 `(=> Str I64)`, which segfaulted at exit 139 on `e6a7a6cb`, P7 `(=> (1 h Fd) I64)`, which closed the stub's 0 as an `Fd`, and SPEC §2's R5 `(=> I64 Str)`, which exited with a pointer's low byte, 87. For the owner's run to close through the lens tool.*
+- evidence: `tools/test/samples/e270_reject_entry_refinement_trusted.prog`, refused by Phase 12 on its `; want:` line and by Phase 68 row R1 (`tools/test/entry-type.sh`, `prog/gate-entry-type.chiral`) ⚑ *moved from `punch/` under its `runs_` name on 2026-11-18*
 - checked:  2026-11-06
 - owner:    `checker-core/CK33`
 - from:     none

@@ -1,0 +1,5 @@
+; E270 R6: a two-argument entry is refused; its codomain at the stub's one argument is an arrow (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> I64 I64 I64) (lam (n m) 7))

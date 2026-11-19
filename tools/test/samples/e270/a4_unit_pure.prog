@@ -1,0 +1,5 @@
+; E270 A4: (-> Unit I64) is admitted (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (-> Unit I64) (lam (u) 9))

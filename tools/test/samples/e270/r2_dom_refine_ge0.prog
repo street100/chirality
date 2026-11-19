@@ -1,0 +1,5 @@
+; E270 R2: a (>= 0) domain is refused; the stub's 0 is in range, but the domain does not admit every I64 (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> (refine I64 (>= 0)) I64) (lam (n) (do (put (str-cat "entry got " (str-cat (i64->str n) "\n"))) 9)))

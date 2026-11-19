@@ -1,0 +1,5 @@
+; E270 A6: a binder at quantity 1 is admitted; the quantity is unread (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> (1 n I64) I64) (lam (n) n))

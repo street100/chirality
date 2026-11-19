@@ -1,0 +1,5 @@
+; E270 A5: a refined codomain forgets to its base and is admitted (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> I64 (refine I64 (>= 0))) (lam (n) 9))

@@ -1,0 +1,5 @@
+; E270 R7: a non-function entry is refused (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main I64 0)

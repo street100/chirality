@@ -512,7 +512,9 @@
 ; and the bridge under `ex`, the dispatcher arms the previous round's lowering
 ; measured as not lowering, so `compile-all` loads once and re-runs the pass
 ; alone.  `compile-front` is the one composed with the other at nil, round one,
-; for the readers outside the compiler that stop at the front.
+; for the readers outside the compiler that stop at the front.  Both callers
+; judge the entry's type (`entry-gate`, E270) on `fl-ok`, after every gate inside
+; `front-load` (`tot-gate`, then `port-gate`).
 (data FL () (fl-ok (sig Sig)) (fl-err (msg Str)))
 (def front-load (-> Str FL)
   (lam (src)
@@ -525,10 +527,37 @@
             (case (port-gate sig)
               ((port-out r) (fl-err (str-cat "profile (ports): " (dg-msg r))))
               ((port-ok)    (fl-ok (seal-erase (specialize-singletons sig)))))))))))
+;
+; E270 -- the entry's type is judged against the stub's contract. The stub
+; (`entry-stub-v2`, lowering/compile-emit.chiral:106-109) passes the constant 0
+; in edi, calls the entry once, and reads eax back as the exit status. So the
+; entry is a Pi whose domain admits every I64 (`subtype 0 I64 D`) or is Unit
+; (`conv 0 D Unit`), and whose codomain at a fresh variable is below I64; any
+; other declared type is refused as jg-entry-type, before the closure rounds.
+; The binder's quantity, the arrow's row and its mark are unread: the stub calls
+; once. An entry the Sig lacks is emit's refusal, "no emitted label for entry".
+; Design: docs/arcs/parts/checker-core-CK33.md, rules 1 to 4.
+(def entry-dom-ok (-> Value Bool)
+  (lam (d) (or (subtype 0 (v-primty "I64") d) (conv 0 d (v-tcon "Unit" nil)))))
+(def entry-cod-ok (-> Clos Bool)
+  (lam (c) (subtype 1 (clos-apply c (fresh 0)) (v-primty "I64"))))
+(def entry-refused (-> Str FL)
+  (lam (e) (fl-err (str-cat "load: " (dg-msg (r-judged (subj-def e) (jg-entry-type)))))))
+(def entry-gate (-> Sig Str FL)
+  (lam (sig e)
+    (case (sig-global-ty sig e)
+      ((none) (fl-ok sig))
+      ((some ty)
+        (case (eval-term nil ty)
+          ((v-pi q s d c m)
+            (case (and (entry-dom-ok d) (entry-cod-ok c))
+              (true (fl-ok sig))
+              (false (entry-refused e))))
+          (_ (entry-refused e)))))))
 (def front-round (-> Sig Str (List (Pair Str (Pair I64 Str))) FR)
   (lam (sig name ex) (bridge-sig (closconv-sig-x sig ex) name)))
 (def compile-front (-> Str Str FR)
   (lam (src name)
     (case (front-load src)
       ((fl-err m) (fr-err m))
-      ((fl-ok sig) (front-round sig name nil)))))
+      ((fl-ok sig0) (case (entry-gate sig0 name) ((fl-err m) (fr-err m)) ((fl-ok sig) (front-round sig name nil)))))))

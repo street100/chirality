@@ -1,0 +1,5 @@
+; E270 A3: (=> Unit I64), casing its argument on unit, is admitted (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> Unit I64) (lam (u) (case u (unit (do (put "unit cased\n") 9)))))

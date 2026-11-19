@@ -1,0 +1,5 @@
+; E270 R3: a Str domain is refused; the stub's 0 is no string (design P5, SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=> Str I64) (lam (s) (do (put s) 9)))

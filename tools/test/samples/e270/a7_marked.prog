@@ -1,0 +1,5 @@
+; E270 A7: a marked arrow is admitted; the mark is unread and the stub calls once (SPEC §4)
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/fd")
+(def compile-main (=>1 I64 I64) (lam (n) (+ n 9)))

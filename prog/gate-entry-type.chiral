@@ -1,0 +1,337 @@
+; gate-entry-type.chiral -- E270's native judge, suite phase 68
+; (docs/elements/specs/E270-entry-type-SPEC.md §3 step 1, §4). A raw entry
+; module (records/author-calls.md:698), its entry `gate-entry-type-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/entry-type.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>            the compiler under test
+;   tmp <dir>            where every compile's ELF is written
+;   fx <name> <blob>     a root, resolved once under lib:prog: R1 is the moved
+;                        Phase 12 fixture
+;                        tools/test/samples/e270_reject_entry_refinement_trusted.prog,
+;                        the rest sit under tools/test/samples/e270/. The roots
+;                        import prelude/prelude, ports/stdio and ports/fd,
+;                        which no mutant edits, so one blob serves every
+;                        compiler
+;   probe <label> <blob> prog/e270-entry-probe.prog resolved over lib/ (`base`)
+;                        or over mutant <label>'s scratch lib/: it imports
+;                        the front a mutant edits
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                        prog/compiler.prog over a scratch lib/ with one edit,
+;                        the file it edited, and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>`: a gj-run child inherits the judge's stdin, already read
+; to EOF, so the shell opens the blob, and the exit and stderr read are the
+; compiler's (prog/gate-seal.chiral's form). Every deadline is here.
+;
+; The rows, each on the meaning of its program (SPEC §4):
+;   R1-R7  refused at exit 1, stderr holding `load: entry type takes I64 or
+;          Unit and returns I64: compile-main`: a (> 100) and a (>= 0)
+;          domain, a Str and an Fd domain, a Str codomain, two arguments, a
+;          non-function. The stub passes 0 and reads eax back
+;   A1-A7  admitted: the compile exits 0 with an ELF. A1, the census shape,
+;          also runs to exit 9
+;   C1     an (=> I64 I64) entry whose body passes its argument to a refined
+;          domain is refused by the kernel, `load: cannot prove refinement`,
+;          and not by the entry text: the body's refusal precedes the judgment
+;   F1 F2  the probe over R1 and over A1: compile-front's own site refuses R1
+;          and admits A1
+;   M0     the six mutant labels are each handed in once, in order
+;   ME1-ME6 each mutant compiler differs from `cc`, runs every row, the probe
+;          resolved over its lib/, its source asserted to differ from the base,
+;          its whole red set pinned. A mutant whose red set is empty fails, and
+;          one whose set misses its pin prints each red row's observation
+;          beneath it.
+;
+; The judge declares no extern and no porttype, and imports none of
+; lowering/compile-front, lowering/compile-all and typing/diag
+; (records/author-calls.md:545).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gety-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gety-get key r)))))))
+
+(def gety-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gety-all key r)))
+          (false (gety-all key r)))))))
+
+(def gety-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare gety-nth (-> I64 (List Str) Str))
+(def gety-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gety-nth (- i 1) r)))))))
+
+(def gety-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gety-cdl Deadline (dl-ms 120000))
+(def gety-rdl Deadline (dl-ms 20000))
+
+(def gety-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gety-cdl gr-none)))
+
+; a run's observation: `exit N`, then ` stdout <text>` when it wrote any
+(def gety-ran (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (let (o (gj-obs-text out))
+          (case (=i (str-len o) 0)
+            (true (obs-show x))
+            (false (gety-c3 (obs-show x) " stdout " o)))))
+      (_ (gj-run-show r)))))
+
+(def gety-elf (-> Str Str Str Str) (lam (tmp label fx) (gety-c3 tmp "/" (gety-c3 label "." fx))))
+
+; the observation of one root: `refused: <stderr>` when the compile failed;
+; when it built a non-empty ELF, the ELF's run if `run`, else `compiled`
+(def gety-observe (=> Str (List Str) Str Str Str Bool Str)
+  (lam (cc ls tmp label fx run)
+    (let (out (gety-elf tmp label fx))
+      (let (blob (gety-get (str-cat "fx " fx) ls))
+        (case (=i (str-len blob) 0)
+          (true (str-cat "no fx line for " fx))
+          (false
+            (let (r (gety-compile cc blob out))
+              (case r
+                ((gj-ran x o e)
+                  (case (str-eq (obs-show x) "exit 0")
+                    (false (str-cat "refused: " (gety-c3 (obs-show x) ", " (gj-obs-text e))))
+                    (true (case (<i 0 (blen (gety-read out)))
+                            (false "compiled, ELF empty")
+                            (true (case run
+                                    (true (gety-ran (gj-run out gety-rdl gr-none)))
+                                    (false "compiled")))))))
+                (_ (str-cat "compile " (gj-run-show r)))))))))))
+
+; the probe under `label`: its own blob compiled by `cc`, then run with the
+; root `fx`'s blob on stdin; the observation is its stdout
+(def gety-probe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (pb (gety-get (str-cat "probe " label) ls))
+      (let (fb (gety-get (str-cat "fx " fx) ls))
+        (let (pe (gety-c3 tmp "/" (str-cat label ".probe")))
+          (case (or (=i (str-len pb) 0) (=i (str-len fb) 0))
+            (true (str-cat "no probe or fixture line for " label))
+            (false
+              (let (r (gety-compile cc pb pe))
+                (case r
+                  ((gj-ran x o e)
+                    (case (str-eq (obs-show x) "exit 0")
+                      (false (str-cat "the probe did not build: " (gj-obs-text e)))
+                      (true
+                        (let (p (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\"" (cons pe (cons fb nil))))) gety-rdl gr-none))
+                          (case p
+                            ((gj-ran x2 o2 e2) (gj-obs-text o2))
+                            (_ (str-cat "the probe " (gj-run-show p))))))))
+                  (_ (str-cat "the probe's compile " (gj-run-show r))))))))))))
+
+; ---- the rows --------------------------------------------------------------
+; kind 0: the ELF's run is `want`; 1: a refusal at exit 1 holding `want`;
+; 2: the probe's stdout is `want`; 3: compiled; 4: a refusal at exit 1 holding
+; `want` and not the entry text
+(data GetyChk () (gety-chk (id Str) (fx Str) (kind I64) (want Str) (title Str)))
+
+(def gety-entry Str "load: entry type takes I64 or Unit and returns I64: compile-main")
+
+(def gety-chks (List GetyChk)
+  (cons (gety-chk "R1" "R1" 1 gety-entry "e270_reject_entry_refinement_trusted: (=> (refine I64 (> 100)) I64) is refused; the stub's 0 is outside the domain (PRB-132, design P1)")
+  (cons (gety-chk "R2" "r2_dom_refine_ge0" 1 gety-entry "(=> (refine I64 (>= 0)) I64) is refused: the domain does not admit every I64 (design P4)")
+  (cons (gety-chk "R3" "r3_dom_str" 1 gety-entry "(=> Str I64) is refused: the stub's 0 is no string (design P5)")
+  (cons (gety-chk "R4" "r4_dom_fd" 1 gety-entry "(=> (1 h Fd) I64) is refused: the stub's 0 is a capability no extern minted (design P7)")
+  (cons (gety-chk "R5" "r5_cod_str" 1 gety-entry "(=> I64 Str) is refused: the stub reads a pointer as the exit status")
+  (cons (gety-chk "R6" "r6_two_args" 1 gety-entry "(=> I64 I64 I64) is refused: the codomain at one argument is an arrow")
+  (cons (gety-chk "R7" "r7_not_pi" 1 gety-entry "(def compile-main I64 0) is refused: the entry is no function")
+  (cons (gety-chk "A1" "a1_i64_eff" 0 "exit 9" "(=> I64 I64), the census shape, compiles and runs to exit 9")
+  (cons (gety-chk "A2" "a2_i64_pure" 3 "compiled" "(-> I64 I64) is admitted: the row is unread")
+  (cons (gety-chk "A3" "a3_unit_eff" 3 "compiled" "(=> Unit I64), casing its argument on unit, is admitted")
+  (cons (gety-chk "A4" "a4_unit_pure" 3 "compiled" "(-> Unit I64) is admitted")
+  (cons (gety-chk "A5" "a5_cod_refine" 3 "compiled" "(=> I64 (refine I64 (>= 0))) is admitted: a refined codomain forgets to its base")
+  (cons (gety-chk "A6" "a6_q1_binder" 3 "compiled" "(=> (1 n I64) I64) is admitted: the binder's quantity is unread")
+  (cons (gety-chk "A7" "a7_marked" 3 "compiled" "(=>1 I64 I64) is admitted: E260's mark is unread, the stub calls once")
+  (cons (gety-chk "C1" "c1_body_refine" 4 "load: cannot prove refinement" "an (=> I64 I64) entry passing its argument to a (> 100) domain is the kernel's refusal, not the entry's (design P2)")
+  (cons (gety-chk "F1" "R1" 2 (str-cat "front refused: " (str-cat gety-entry "\n")) "the probe over R1: compile-front's site refuses the entry")
+  (cons (gety-chk "F2" "a1_i64_eff" 2 "front ok\n" "the probe over A1: compile-front's site admits the census shape")
+        (the (List GetyChk) nil)))))))))))))))))))
+
+; one row's observation under `cc` and `label`
+(def gety-row-obs (=> Str (List Str) Str Str GetyChk Str)
+  (lam (cc ls tmp label k)
+    (case k ((gety-chk i f n w t)
+      (cond ((=i n 2) (gety-probe cc ls tmp label f))
+            ((=i n 0) (gety-observe cc ls tmp label f true))
+            (else     (gety-observe cc ls tmp label f false)))))))
+
+; why a row is red under its observation, "" when it passed
+(def gety-refusal-why (-> Str Str Str)
+  (lam (w o)
+    (case (str-starts-with "refused: exit 1, " o)
+      (false (str-cat "not refused at exit 1, " o))
+      (true (case (str-contains o w) (true "") (false (gety-c3 "no \"" w (gety-c3 "\" in \"" o "\""))))))))
+
+(def gety-why (-> GetyChk Str Str)
+  (lam (k o)
+    (case k ((gety-chk i f n w t)
+      (cond ((=i n 1) (gety-refusal-why w o))
+            ((=i n 4) (let (y (gety-refusal-why w o))
+                        (case (=i (str-len y) 0)
+                          (false y)
+                          (true (case (str-contains o gety-entry)
+                                  (true (gety-c3 "the entry text in \"" o "\""))
+                                  (false ""))))))
+            (else (case (str-eq o w) (true "") (false (gety-c3 "got \"" o (gety-c3 "\", want \"" w "\""))))))))))
+
+; every row observed once under one compiler
+(declare gety-obs-all (=> Str (List Str) Str Str (List GetyChk) (List (Pair Str Str))))
+(def gety-obs-all
+  (lam (cc ls tmp label ks)
+    (case ks
+      (nil (the (List (Pair Str Str)) nil))
+      ((cons k r) (case k ((gety-chk i f n w t)
+        (cons (pair i (gety-row-obs cc ls tmp label k)) (gety-obs-all cc ls tmp label r))))))))
+
+(declare gety-lookup (-> (List (Pair Str Str)) Str Str))
+(def gety-lookup
+  (lam (os n)
+    (case os
+      (nil (str-cat "not observed: " n))
+      ((cons p r) (case p ((pair k v) (case (str-eq k n) (true v) (false (gety-lookup r n)))))))))
+
+(def gety-clip (-> Str Str)
+  (lam (o) (case (<i 300 (str-len o)) (true (str-cat (str-sub o 0 300) "...")) (false o))))
+
+(def gety-red (-> Str Str (Pair Str Str))
+  (lam (id why)
+    (case (=i (str-len why) 0)
+      (true (pair "" ""))
+      (false (pair (str-cat id " ") (gety-c3 "          " id (gety-c3 ": " (gety-clip why) "\n")))))))
+
+(def gety-pcat (-> (Pair Str Str) (Pair Str Str) (Pair Str Str))
+  (lam (a b) (case a ((pair i d) (case b ((pair j e) (pair (str-cat i j) (str-cat d e))))))))
+
+(declare gety-reds (-> (List GetyChk) (List (Pair Str Str)) (Pair Str Str)))
+(def gety-reds
+  (lam (ks os)
+    (case ks
+      (nil (pair "" ""))
+      ((cons k r) (case k ((gety-chk i f n w t)
+        (gety-pcat (gety-red i (gety-why k (gety-lookup os i))) (gety-reds r os))))))))
+
+(declare gety-print (=> GjCount (List GetyChk) (List (Pair Str Str)) GjCount))
+(def gety-print
+  (lam (c ks os)
+    (case ks
+      (nil c)
+      ((cons k r) (case k ((gety-chk i f n w t)
+        (let (lab (gety-c3 i " " t))
+          (let (why (gety-why k (gety-lookup os i)))
+            (let (c2 (case (=i (str-len why) 0) (true (gj-ok c lab)) (false (gj-fail c lab why))))
+              (gety-print c2 r os))))))))))
+
+; ---- the mutants -------------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-11-18 on
+; the candidate of E270 step 1.
+(def gety-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "ME1") "R1 R2 R3 R4 F1 ")
+          ((str-eq label "ME2") "R5 R6 ")
+          ((str-eq label "ME3") "A3 A4 ")
+          ((str-eq label "ME4") "R7 ")
+          ((str-eq label "ME5") "R1 R2 R3 R4 R5 R6 R7 ")
+          ((str-eq label "ME6") "F1 ")
+          (else "?"))))
+
+(def gety-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "ME1") "entry-dom-off: entry-dom-ok's I64 question answers true")
+          ((str-eq label "ME2") "entry-cod-off: entry-cod-ok's question answers true")
+          ((str-eq label "ME3") "entry-unit-off: entry-dom-ok's Unit question answers false")
+          ((str-eq label "ME4") "entry-nonpi-ok: entry-gate's non-Pi arm admits")
+          ((str-eq label "ME5") "entry-all-site-off: compile-all's fl-ok arm skips the judgment")
+          ((str-eq label "ME6") "entry-front-site-off: compile-front's fl-ok arm skips the judgment")
+          (else "an unknown mutant"))))
+
+(def gety-mut-row (=> GjCount Str (List Str) Str Str GjCount)
+  (lam (c cc ls tmp line)
+    (let (w (str-split " " line))
+      (let (label (gety-nth 0 w))
+        (let (lab (gety-c3 label " " (gety-what label)))
+          (let (base (gety-read (gety-nth 2 w)))
+            (let (mut (gety-read (gety-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (mcc (gety-read (gety-nth 1 w)))
+                    (case (or (=i (blen mcc) 0) (str-eq (bytes->str mcc) (bytes->str (gety-read cc))))
+                      (true (gj-fail c lab "no mutant compiler was built, or it equals the compiler under test; it measures nothing"))
+                      (false
+                        (case (gety-reds gety-chks (gety-obs-all (gety-nth 1 w) ls tmp label gety-chks)) ((pair reds why)
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gety-pinned label))
+                                (true (gj-ok c (gety-c3 lab ": RUN, killed, red set [" (str-cat reds "]"))))
+                                (false (let (c2 (gj-fail c lab (gety-c3 "red set [" reds (gety-c3 "], pinned [" (gety-pinned label) "]"))))
+                                         (do (put why) c2))))))))))))))))))))
+
+(declare gety-muts (=> GjCount Str (List Str) Str (List Str) GjCount))
+(def gety-muts
+  (lam (c cc ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gety-muts (gety-mut-row c cc ls tmp m) cc ls tmp r)))))
+
+(def gety-mut-names Str "ME1 ME2 ME3 ME4 ME5 ME6 ")
+
+(declare gety-labels (-> (List Str) Str))
+(def gety-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gety-c3 (gety-nth 0 (str-split " " m)) " " (gety-labels r))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gate-entry-type-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gety-get "cc" ls))
+        (let (tmp (gety-get "tmp" ls))
+          (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
+            (true (gj-tally "entry-type" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
+            (false
+              (let (os (gety-obs-all cc ls tmp "base" gety-chks))
+                (let (c1 (gety-print gj-zero gety-chks os))
+                  (let (ms (gety-all "mut" ls))
+                    (let (c2 (let (got (gety-labels ms)) (let (lab "M0 the six mutants are each handed in once, in order")
+                               (case (str-eq got gety-mut-names)
+                                 (true (gj-ok c1 lab))
+                                 (false (gj-fail c1 lab (gety-c3 "got [" got (gety-c3 "], want [" gety-mut-names "]"))))))))
+                      (gj-tally "entry-type" (gety-muts c2 cc ls tmp ms)))))))))))))

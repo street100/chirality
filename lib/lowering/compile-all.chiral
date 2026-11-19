@@ -66,7 +66,7 @@
   (lam (src entry)
     (case (front-load src)
       ((fl-err m) (ca-err m))
-      ((fl-ok sig) (ca-round sig entry nil)))))
+      ((fl-ok sig0) (case (entry-gate sig0 entry) ((fl-err m) (ca-err m)) ((fl-ok sig) (ca-round sig entry nil)))))))
 
 ; read ALL of fd into one Bytes: 64K chunks until a read returns empty (EOF).
 (def read-fd-go (=> I64 Bytes Bytes)

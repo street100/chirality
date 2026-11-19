@@ -1,0 +1,28 @@
+; e270-entry-probe.prog -- the E270 probe, read by Phase 68's rows F1 and F2
+; (docs/elements/specs/E270-entry-type-SPEC.md §4).
+;
+; It reads a fixture's blob on stdin and runs `compile-front` at the entry
+; `compile-main`, the readers' face of the front, so the judgment at
+; compile-front's own `fl-ok` site is in its path: `compile-all`'s site is read
+; by the gate's check rows, and this probe is the one reader of the other. It
+; prints one line, `front refused: <m>` or `front ok`, asserts nothing and
+; always exits 0. The verdict is the judge's, `prog/gate-entry-type.chiral`,
+; over these bytes. After prog/e258-seal-probe.prog.
+(import "prelude/prelude")
+(import "lowering/compile-front")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def e270-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (e270-read-go fd (bcat acc chunk)))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (e270-read-go 0 (str->bytes ""))))
+      (case (compile-front src "compile-main")
+        ((fr-err m) (do (put (str-cat "front refused: " (str-cat m "\n"))) 0))
+        ((fr-ok ds dt ps po dk) (do (put "front ok\n") 0))))))
