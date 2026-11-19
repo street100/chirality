@@ -1735,7 +1735,7 @@ NEXT bin/chirality-bin: 294b32ac for E269 (after 5ac3cc62's E322). E269 is build
 
 ## Web elements track, resume here (74287982, 2026-11-18)
 
-Opened 2026-11-18: shrednet (`docs/goals/own-web.md` condition 3, §Shrednet) and the canvas ahead of any general UI. Arc `docs/arcs/shrednet-arc.md`, 41 rows. The author's direction: every part built now, the parts that need crypto in an insecure form typed `clear` and upgraded in place (`records/author-calls.md`, the shrednet scope row).
+Opened 2026-11-18: shrednet (`docs/goals/own-web.md` condition 3, §Shrednet) and the canvas ahead of any general UI. Arc `docs/arcs/shrednet-arc.md`, 42 rows. The author's direction: every part built now, the parts that need crypto in an insecure form typed `clear` and upgraded in place (`records/author-calls.md`, the shrednet scope row).
 
 - **Ruled 2026-11-18:** `:81` (fd passing with `native-window/W5`, `E199`; listen, accept and bind with `sys-face/SF5`, `E29`), and `SN6` (`socket` is an endpoint's address, IP and port as one value; the connection's parts form one fixed skeleton; no name may collide with an assigned one, `node` being any member of a route: the client end, the destination end, or a hop).
 - **On the build list, the socket floor first:** `W6` design, then `E199 --spec` and build (`sock-send-fd` lowers); `E29`'s server half per `SF5` (`sock-listen`, `sock-accept`, `bind`); then `shrednet/SN1` (the `clear`/`sealed` index), `SN3`, `SN4`, `SN5` (the two-process gate). The screen and shrednet's local transport share this floor.
