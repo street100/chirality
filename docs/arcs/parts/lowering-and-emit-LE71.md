@@ -40,9 +40,10 @@ and unbuilt; their forms are cited from those files, since none exists under `li
 - **Serves:** requirement 4 of [[arcs/lowering-and-emit-arc]], as `LE68` does
   (`docs/arcs/parts/lowering-and-emit-LE68.md:40-46`): a `bx-proved` mark on an
   access fed by an element read is a state claim, and this row makes it name
-  `ck-fn`'s verdict. ⚑ The roster cell's requirement column reads `1`
+  `ck-fn`'s verdict. The roster cell's requirement column reads `4`
   (`docs/arcs/lowering-and-emit-arc.md:712`); its phase serves requirement 1 as
-  every gated row does, and residue R8 names the cell.
+  every gated row does. ⚑ *DESIGN audit 2026-11-19: this read "reads `1`" until
+  `fdb401b0` amended the cell (residue R8).*
 - **Rulings:** `records/author-calls.md:98` (D), a site sheds its check only
   where the language proves the index; `:762`, nothing refused outright; `:775`,
   the checker one forward walk; `:776`, cited for scope alone; `:782`, the
@@ -181,11 +182,19 @@ No `List`, `Maybe` or user data type is applied to a refinement anywhere.
   The producer is untrusted, FD-175 §1 (`records/findings.md:5586`).
 - **Not found.** Queries over `records/findings.md` for "variance", "covarian",
   "invariant" beside "mutable", "nomicon", "ArrayStore", "read-only" and
-  "parametricity" found FD-62, FD-152 and FD-195 alone. The rule that a mutable
-  reference is invariant in its referent and a shared one covariant (Rust's
-  reference, *Subtyping and Variance*; the JLS's covariant arrays and
-  `ArrayStoreException`) is unpinned: owed research (residue R6). Shape E's
-  variance rests on the alias argument of §4 alone.
+  "parametricity" found FD-62, FD-152 and FD-195 alone.
+- **A writable container is invariant in its element, a read-only one
+  covariant.** FD-232 (`records/findings.md:6650`): Rust's `&mut T` invariant in
+  `T` against `&T` covariant (`RUSTREFSUBTY:58-59`); Kotlin's mutable `Array<T>` invariant
+  (`KOTLINGENERICS:221`) and covariant only through a read-only projection,
+  `KOTLINGENERICS:228 "fun copy(from: Array<out Any>, to: Array<Any>) { ... }"`;
+  Java's covariant arrays kept sound only by a run-time store check that needs a
+  reified element (`JLS10:203`), which an erased refinement lacks. Interior
+  mutability forfeits covariance, `NOMICONSUBTY:162` (`Cell<T>`), so a read-only
+  seat is sound only while every write path is excluded: question 7's gate. No
+  published system makes a writable, freely aliased container covariant with no
+  run-time check (FD-232, *Not found*). ⚑ *DESIGN audit 2026-11-19: this read
+  "unpinned: owed research (residue R6)" until FD-232 landed.*
 
 ## 3. The delta
 
@@ -226,8 +235,9 @@ fact reaches through generic code.
   lowers to `tt-rng` inside the carrier's arguments, re-keyed as `E363`'s T1. In
   the walk a carrier register holds an **element tie** `p ~ elem(X)` beside
   `E363`'s capacity tie: set at entry from the carried parameter, at a table
-  producer's result from its instantiation, copied by an `i-cast`, dropped when
-  `p` is redefined. An element read through `p` takes `X`'s facts; an element
+  producer's result from its instantiation, at a call's result from the
+  callee's carried result seat, copied by an `i-cast`, dropped when `p` is
+  redefined. An element read through `p` takes `X`'s facts; an element
   write and a producer's `A`-seated argument meet `X`. A `Buf` seat is
   **invariant** in its element, as the kernel's is; a `Buf` seat whose function
   neither writes through the parameter nor lets it leave is typed **read-only**
@@ -291,18 +301,18 @@ fact reaches through generic code.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which carriers | RESOLVED: `Buf` and `Arr`, at their `A` argument, depth one; an element that is itself a carrier or data type lowers at its base | `buf.chiral:34-38`, the two carriers with an element type; the others' elements carry F12's range (`E346 SPEC:88`); depth one keeps S4 (`E346 SPEC:75`) for every other argument |
-| 2 | Variance | RESOLVED: a `Buf` seat invariant in its element, compared per atom under substitution; a `tt-ro` `Buf` seat and every `Arr` seat covariant (`entails` from the argument's atoms to the seat's) | the kernel is invariant (`kernel.chiral:866-870`, Phase 61 T5a to T5c); covariance is sound where no alias writes, and an `Arr` has no write form (`check.chiral:229-234`, `slot-put-carriers`: `Buf`, `Bbuf`, `Hbuf`); Shape C's counterexample is the cost of covariance at a writer |
-| 3 | Where the fact lives in the walk | RESOLVED: an element tie `p ~ elem(X)` in `E363`'s tie table: set at entry (E1t), at a table producer's result (E2t), copied by `i-cast` (E3t), dropped by F8 on a redefinition of `p` (E4t); a register holds the carrier at its base element, as `E363` holds the capacity (`LE68.md:413-416`) | a fact about a cell is reached through the register that holds it; one table for capacity and element keeps one drop rule |
+| 2 | Variance | RESOLVED: a `Buf` seat invariant in its element, compared per atom under substitution; a `tt-ro` `Buf` seat and every `Arr` seat covariant (`entails` from the argument's atoms to the seat's) | the kernel is invariant (`kernel.chiral:866-870`, Phase 61 T5a to T5c); covariance is sound where no alias writes, and an `Arr` has no write form (`check.chiral:229-234`, `slot-put-carriers`: `Buf`, `Bbuf`, `Hbuf`); Shape C's counterexample is the cost of covariance at a writer; FD-232 finds the same rule in Rust, Kotlin and the JLS (`records/findings.md:6650`), and Java's repair for a covariant writer, a run-time store check, needs a reified element an erased refinement lacks |
+| 3 | Where the fact lives in the walk | RESOLVED: an element tie `p ~ elem(X)` in `E363`'s tie table: set at entry (E1t), at a table producer's result (E2t), at an `i-call` result whose callee's result seat carries an element (E2c, as `E363`'s C2 gives a call's result its capacity, `LE68.md:443`), copied by `i-cast` (E3t), dropped by F8 on a redefinition of `p` (E4t); a register holds the carrier at its base element, as `E363` holds the capacity (`LE68.md:413-416`) | a fact about a cell is reached through the register that holds it; one table for capacity and element keeps one drop rule. E2c is forced by question 6: a tied register may leave as a returned value at a result seat, and the caller already holds another register on the same cell, so an untied call result would be a second handle whose writes nothing meets (question 4) ⚑ *DESIGN audit 2026-11-19: E2c added; the tie sources read entry, producer and cast alone* |
 | 4 | An element read and write | RESOLVED: `i-sget` through a tied `p` gives its destination `X`'s interval and symbolic facts beside the annotation's file type (R-el); `i-sput` through a tied `p` is accepted only where the value `entails` `X` (W-el); an untied handle reads with no fact and writes unconstrained | `i-sget`'s annotation stays the producer's unchecked file type (`N15.md:356-358`); the fact comes from the tie, which `ck-fn` set; an untied handle cannot alias a cell whose tie holds atoms (question 6) |
-| 5 | Producers | RESOLVED: a table of five, `buf-new`, `buf-grow`, `buf-snapshot`, `buf-from-arr`, `seal-arr exit`. At a call the lowering writes the erased `A`, folded as `E363`'s T1 in the caller's scope, as the element of the `i-prim` annotation; the walk accepts it where each argument at an `A` seat (`buf-new`'s and `buf-grow`'s fill) `entails` it and each carrier argument's tie `entails` it (a copy, or the seal's retyping into a frozen cell), and ties the result to it (E2t). No other prim's result carries an element | each type is a loader-fixed trust root, parametric in `A` (`buf.chiral:26-30`, `:41`, `:44-46`, `:67`); the copy and fill routines are trusted with `E363`'s extent law until `LE56` types the library (`LE68.md:351`); `seal-arr exit` keeps `A` from `sle-exit` (`seal-erase.chiral:114-116`) |
-| 6 | An alias the walk cannot see | RESOLVED: a register whose element tie holds atoms may be a slot handle, an argument at a seat, a returned value at a result seat, or an `i-cast` source; any other use (an `i-con` field, an `i-sput` value, an argument of a prim outside the table, a source in a function outside the image) is refused (E5t). S drops the atoms of every cell class such a use reaches, so the settled image holds none | no fact rests on an alias held in memory: a cell refined in a register never enters a field or a slot while refined, so every register that holds it got its tie from a seat or a producer `ck-fn` met; T8 and T9 (`E363 SPEC:67`, `:41-43`) base what lies outside the image |
-| 7 | Read-only seats | RESOLVED: S infers, before its rounds, the greatest set of `Buf` parameters whose register (and its `i-cast` copies) is used only as an `i-sget` handle or as an argument at a `tt-ro` seat of a function in the image, and wraps each as `(tt-ro t)`; the walk re-checks each use (RO) and `tal-sub?` meets a `Buf` at a `tt-ro` seat covariantly; `tt-ro` erases to its inner type | the inference is untrusted and syntactic, so it is computed once and does not enter S's monotone rounds; `ck-fn` re-checks it, and a wrong inference fails the compile closed (FD-175 §1); `t2-get` (`t2_carried.prog:6-7`) is the case: a generic reader that leaves the caller's atoms intact |
+| 5 | Producers | RESOLVED: a table of five, `buf-new`, `buf-grow`, `buf-snapshot`, `buf-from-arr`, `seal-arr exit`. At a call the lowering writes the erased `A`, folded as `E363`'s T1 in the caller's scope, as the element of the `i-prim` annotation; the walk accepts it where each argument at an `A` seat (`buf-new`'s and `buf-grow`'s fill) `entails` it and each carrier argument's tie `entails` it (a copy, or the seal's retyping into a frozen cell), and ties the result to it (E2t). No other prim's result carries an element | each type is a loader-fixed trust root, parametric in `A` (`buf.chiral:26-30`, `:41`, `:44-46`, `:67`); the copy and fill routines are trusted with `E363`'s extent law until `LE56` types the library (`LE68.md:351`); `seal-arr exit` keeps `A` from `sle-exit` (`seal-erase.chiral:114-116`). A tie per cell needs each producer's result to alias none of its arguments: the four copying producers allocate a fresh cell (`ti-bnew`, `lib/lowering/tal/bytes.chiral:900-933`, `:955-965`), a property trusted with the routines; `seal-arr exit` retypes its source with no copy (`buf.chiral:12-13`), and its premise covers that alias, since every write through the source meets the source's element, which `entails` the `Arr`'s |
+| 6 | An alias the walk cannot see | RESOLVED: a register whose element tie holds atoms may be a slot handle, an argument at a seat, a returned value at a result seat, or an `i-cast` source; any other use (an `i-con` field, an `i-sput` value, an argument of a prim outside the table, a source in a function outside the image) is refused (E5t). S drops the atoms of every cell class such a use reaches, so the settled image holds none | no fact rests on an alias held in memory: a cell refined in a register never enters a field or a slot while refined, so every register that holds it got its tie from a seat, a producer or a call result `ck-fn` met (E1t, E2t, E2c); T8 and T9 (`E363 SPEC:67`, `:41-43`) base what lies outside the image |
+| 7 | Read-only seats | RESOLVED: S infers, before its rounds, the greatest set of `Buf` parameters whose register (and its `i-cast` copies) is used only as an `i-sget` handle or as an argument at a `tt-ro` seat of a function in the image, and wraps each as `(tt-ro t)`; the walk re-checks each use (RO) and `tal-sub?` meets a `Buf` at a `tt-ro` seat covariantly; `tt-ro` erases to its inner type | the inference is untrusted and syntactic, so it is computed once and does not enter S's monotone rounds; `ck-fn` re-checks it, and a wrong inference fails the compile closed (FD-175 §1); `t2-get` (`t2_carried.prog:6-7`) is the case: a generic reader that leaves the caller's atoms intact. Both the inference and RO are lists of allowed uses, so every write path falls outside them whether or not it was foreseen: an `i-sput` handle, a writing seat, a producer argument, an `i-con` field, an `i-sput` value, a prim outside the table, a returned value, a function outside the image; a cast keeps the mark on its copy (E3t). FD-232 (a) is that requirement: a read-only view is covariant only while every write path is excluded, the `Cell` case (`NOMICONSUBTY:162`); the gate's read-only rows (§6) name one per path |
 | 8 | Symbolic element atoms | RESOLVED: carried, re-keyed as T1; an erased `I64` binder an element atom names takes a ghost (`E363`'s T5 widened); at an invariant edge an atom is matched under the caller's substitution, a key pinned `[v, v]` collapsing as F7k | `t2-gen`'s `(< m)` against `(Buf s I64 m)` (`t2_carried.prog:8-9`) is the row's own case (`LE68.md:127`); dropping symbolic atoms, as `E363`'s T3 does for a field, would leave it open |
 | 9 | S | RESOLVED: element atoms at seats and at producer instantiations join S's candidates; a failed W-el, a failed producer premise, an unmatched atom at an invariant edge and an E5t use each drop the failing atoms, at an invariant edge from the side holding them; rounds repeat until nothing drops | every verdict is monotone in the atoms held: fewer atoms meet every write and producer premise sooner, an invariant edge's atom survives only where its partner's does, and E5t passes once a class holds none; so `E363`'s statement (`E363 SPEC:80`) extends and the result is the unique greatest subset |
 | 10 | An `i-cast` | RESOLVED: a cast copies its source's element tie to its destination (E3t); a cast whose target holds a `tt-rng` element, or a `tt-ro`, is refused (C-el) | a cast is unchecked (`E345 SPEC:26-35`), so it may move no fact; the producer never writes such a target, since `E363`'s env and `expected` are base (`E363 SPEC:69`) |
 | 11 | A data type's element (a list of in-range indices) | RESOLVED: not carried by this element; a field typed by a type parameter lowers at `tt-word` and a constructor's annotation at an absent list, as today | carrying it needs parameters in a lowered data declaration and their instantiation at `i-con` and at a branch bind, a type variable in `TalTy`, which `E185` resolved against (`decision-tal-word-top.md:313`) and `E345`'s K2 assumes away; zero data types are applied to a refinement in the tree (§2). Owed: the `revisit` R1 and the row R2 |
 | 12 | `records/author-calls.md:796` | DEFERRED(`records/author-calls.md:796`, unreviewed) | as `LE68` question 11 (`LE68.md:354`): the forms, the walk and S read the same under each option |
-| 13 | Order, and the row's blocking condition | RESOLVED: after `E363` steps 1 to 4, which bring `E330`, `E346` steps 1 to 3 and `enforcement/N8`. `E345` orders this element and blocks none of it: `tal-sub?` decides a carrier's element argument before it delegates, as it decides `tt-ix` (`LE68.md:409-413`), so the wildcard never meets a refined element; `E345` adds `i-cast`, a new flow, and whichever lands second writes E3t and C-el | E's rules read every register flow the walk has; the row's blocking condition names `enforcement/N15`, and residue R3 names the cell |
+| 13 | Order, and the row's blocking condition | RESOLVED: the build comes after `E363` steps 1 to 4, which bring `E330`, `E346` steps 1 to 3 and `enforcement/N8`; the mint waits on nothing. `enforcement/N15` (`E345`) is neither a blocker nor an order. No rule here reads `E345`'s relation: `tal-sub?` decides a carrier's element argument and a `tt-ro` seat before it delegates, as it decides `tt-ix` (`LE68.md:409-413`), so whether the delegate is today's `tal-ty=?` or `E345`'s order, its `tt-word` wildcard never meets a refined element, and a generic writer's seat refuses a refined cell by invariance (question 2), which closes the element half of the wildcard route `docs/definitions/bug-classes.md:468` assigns to `N15` then this row. `E345`'s one new flow, `i-cast`, is a seam: whichever of the two lands second writes E3t and C-el, as the cast seam R4 records for `tt-rng`, `tt-ix` and `tt-ghost` (`docs/arcs/enforcement-arc.md:569`, `E346 SPEC:624`) | E's rules read every register flow the walk has; residue R3 carries this verdict to the roster cell (`docs/arcs/lowering-and-emit-arc.md:712`), whose blocking condition reads "`LE68` designed, `enforcement/N15`": `LE68` is minted as `E363`, and `N15` is the cast seam alone |
 | 14 | Speculation past a branch a fact rests on | DEFERRED(`records/author-calls.md:656`, unreviewed) | as `E346` question 14 (`LE64.md:387`) |
 | 15 | Shape V: carry the element through a generic writer, a generic result and a data type's field by a lower type variable | author question, non-blocking: the call stands under either answer | the spelling is `E185`'s, routed there by the author (`records/author-calls.md:143-146`), and reopened by a `revisit` (residue R1); the cost reaches every polymorphic signature the compiler lowers, the coverage reaches zero programs in `lib/` and `prog/` today (§2); under V, E's tie, invariance, producer rule, weakening and gate rows stand, and the read-only inference and the producer table give way to instantiation |
 
@@ -327,7 +337,10 @@ level gain type variables for this?
   for every other argument.
 - `TalTy` gains `(tt-ro (t TalTy))`, only around a `Buf` parameter type.
   `tal-ty=?` gains an arm answering false against everything; `erase` reads
-  through it (no byte).
+  through it (no byte). `tal-sub?` decides every pair with a `tt-ro` on either
+  side before it delegates, so `tal-ty=?`'s `tt-word` left arm, which answers
+  true for any right side (`check.chiral:68-77`), never meets one, as `LE68`
+  keeps `tt-ix` from it (`LE68.md:409-413`).
 - `tal-sub?`, before it delegates: a `Buf` argument against a `Buf` seat whose
   elements hold atoms on either side meets per atom in both directions, after the
   callee's positions are substituted by the caller's operands (invariant); against
@@ -352,6 +365,7 @@ level gain type variables for this?
 |---|---|
 | E1t | at entry a parameter at `Buf` or `Arr` with element `tt-rng c` gives `p ~ elem(c)`; a `tt-ro` parameter the same, marked read-only |
 | E2t | a table producer's `i-prim` whose annotation's element is `tt-rng c` is accepted where each `A`-seated argument `entails` `c` and each carrier argument's tie `entails` `c`, and gives the destination `~ elem(c)` |
+| E2c | an `i-call` result at a callee's result seat at `Buf` or `Arr` with element `tt-rng c` gives the destination `~ elem(c)`, positions substituted by the caller's argument registers, as C2 |
 | E3t | an `i-cast` of a tied register copies the tie, read-only mark included |
 | E4t | F8 drops every element tie naming a redefined register, on either side, and every symbolic atom of a tie keyed to a redefined register |
 | R-el | `i-sget` through `p ~ elem(c)` gives the destination `c`'s interval and symbolic facts |
@@ -388,20 +402,20 @@ An element read feeds an index into a table: [[banks/attack-position]] Shard 6
 |---|---|---|---|
 | an index not validated against its table | 129 (`:112`) | an element read takes its annotation unchecked (`check.chiral:269-271`) and the refinement is dropped (`compile-front.chiral:99`) | type: R-el gives only the facts of a tie `ck-fn` set; an access it feeds is proved by A2 to A4 or stays open |
 | a read past either end, off by one | 125 (`:108`), 787 (`:639`), 193 (`:168`) | `LE68` §5b | type: `LE68`'s rows; R-el adds facts and no rule |
-| an element fact broken through an alias | 843 (`:678`) | handles unrestricted (`buf.chiral:10`); `i-sput` takes any word (`check.chiral:235`); `docs/definitions/bug-classes.md:468` | type: invariant `Buf` seats, W-el at every write, E5t for every alias outside a register; construction: a covariant seat only where RO verifies no write |
+| an element fact broken through an alias | 843 (`:678`) | handles unrestricted (`buf.chiral:10`); `i-sput` takes any word (`check.chiral:235`); `docs/definitions/bug-classes.md:468` | type: invariant `Buf` seats, W-el at every write, E2c tying a call's result so a returned cell is never an untied second handle, E5t for every alias outside a register; construction: a covariant seat only where RO verifies no write |
 | a mutable carrier read covariantly | 843 (`:678`) | `E345`'s covariant argument lists (`N15.md:351`) | type: `tal-sub?` decides a refined element before it delegates; Shape C refused |
 | a generic callee writing a value outside the element | 843 (`:678`), 20 (`:12`) | the lower level has no parametricity (`compile-front.chiral:100`) | type: a generic writer's seat is invariant against a `tt-word` element, so the argument's atoms drop in S; limit: the fact is lost there (question 15) |
 | a fact forged by an unchecked cast | 704 (`:598`), 843 (`:678`) | `E345`'s `i-cast` is unchecked (`E345 SPEC:26-35`) | type: C-el; E3t copies a tie and makes none |
 | a producer claiming an element its fill or source never met | 345 (`:303`) | none | type: E2t's premises at the five producers; the copy routines a trust root until `LE56` |
 | a tie outliving its register | 367 (`:322`) | none | type: E4t, with F8 and C3 |
-| a read-only claim a callee breaks | 345 (`:303`) | none | type: RO in the callee, re-checked by `ck-fn`; the inference untrusted |
+| a read-only claim a callee breaks | 345 (`:303`) | none | type: RO in the callee, re-checked by `ck-fn`, a list of allowed uses so every write path falls outside it (FD-232 (a)); the inference untrusted |
 | an element fact a caller never proved | 345 (`:303`), 20 (`:12`) | none | type: F7el at every call; T8 and T9 base every seat outside the image |
 | an offset that wraps | 190 (`:165`), 680 (`:578`) | `LE68` §5b | construction: as `LE68`; R-el computes nothing |
 | an index read under speculation | 1342 (`:922`) | no barrier under `lib/lowering` | limit until `records/author-calls.md:656` (question 14) |
 | a secret index used as an address | 208 (`:182`) | none | limit: `LE64` §5b's row; a carried fact changes no timing |
 
 **For [[bug-classes]]**, one class the register may lack: a range fact forged by
-an unchecked downward cast (residue R7). The alias route is `:468`'s.
+an unchecked downward cast (residue R7). The alias route is `:468`'s. ⚑ *DESIGN audit 2026-11-19: R7 is done, the class is `docs/definitions/bug-classes.md:725`.*
 
 ## 6. The mint packet
 
@@ -412,9 +426,9 @@ an unchecked downward cast (residue R7). The alias route is `:468`'s.
   weakening reaches `N8`'s check unmet.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **A carrier's element refinements carried into lowered code**: the lowering translates a refined element of a Buf or Arr at a def's parameter or result into E346's tt-rng inside the carrier, re-keyed to lowered positions, and the erased element at five loader-fixed producers into the call's annotation; ck-fn's walk ties a carrier register to its element, gives an element read the element's facts, meets every element write and producer fill, holds a Buf seat invariant and a read-only (tt-ro) Buf seat and every Arr seat covariant, refuses a tied register stored in a field or slot and a cast that would make an element fact; E363's settle step infers the read-only seats and drops each element atom a write, a producer, an invariant seat or an escape fails, until nothing drops; no emitted byte moves | law | DTAL's element type in the array type (DTAL); Liquid Types' refined instantiation (CKJLIQ); Houdini's weakening (HOUDINI); FD-62, FD-152, FD-175, FD-195, FD-214, FD-228 | PAPER | records/author-calls.md:98's shed half for an index read from a table: an element the kernel refined reaches chirality lower with its facts, re-proved by ck-fn; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE71 | SH |`
+  `| E<NN> | **A carrier's element refinements carried into lowered code**: the lowering translates a refined element of a Buf or Arr at a def's parameter or result into E346's tt-rng inside the carrier, re-keyed to lowered positions, and the erased element at five loader-fixed producers into the call's annotation; ck-fn's walk ties a carrier register to its element, gives an element read the element's facts, meets every element write and producer fill, holds a Buf seat invariant and a read-only (tt-ro) Buf seat and every Arr seat covariant, refuses a tied register stored in a field or slot and a cast that would make an element fact; E363's settle step infers the read-only seats and drops each element atom a write, a producer, an invariant seat or an escape fails, until nothing drops; no emitted byte moves | law | DTAL's element type in the array type (DTAL); Liquid Types' refined instantiation (CKJLIQ); Houdini's weakening (HOUDINI); FD-62, FD-152, FD-175, FD-195, FD-214, FD-228, FD-232 | PAPER | records/author-calls.md:98's shed half for an index read from a table: an element the kernel refined reaches chirality lower with its facts, re-proved by ck-fn; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE71 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Element refinements carried: T10, T11, T12, T5', T7' in compile-front.chiral, seal-erase.chiral and compile-back.chiral (a Buf or Arr element at signature seats, five producers' instantiations, seal-arr's A kept); tt-ro and the element exemption in ssa.chiral and tck-sig-wf; E1t to E5t, R-el, W-el, RO, C-el, F7el, F10el and tal-sub?'s element arm in check.chiral beside E363's walk; read-only inference and element atoms in settle.chiral; a per-function element census | lowering-and-emit/LE71, records/author-calls.md:98, :762 | SH |`
+  `| E<NN> | lower-level | design | Element refinements carried: T10, T11, T12, T5', T7' in compile-front.chiral, seal-erase.chiral and compile-back.chiral (a Buf or Arr element at signature seats, five producers' instantiations, seal-arr's A kept); tt-ro and the element exemption in ssa.chiral and tck-sig-wf; E1t to E5t, E2c, R-el, W-el, RO, C-el, F7el, F10el and tal-sub?'s element arm in check.chiral beside E363's walk; read-only inference and element atoms in settle.chiral; a per-function element census | lowering-and-emit/LE71, records/author-calls.md:98, :762 | SH |`
 - **The gate**, rows added to `E363`'s Phase 164 (`tools/test/carried-refine.sh`,
   `prog/gate-carried-refine.chiral`, fixtures `tools/test/samples/e363/`), or a
   phase of its own numbered at SPEC; every judgment native, every row a run
@@ -443,7 +457,16 @@ an unchecked downward cast (residue R7). The alias route is `:468`'s.
     does not entail (E2t); an element read after the handle's register is
     redefined, its access refused (E4t); a cast to a refined element (C-el); a
     tied register as an `i-con` field (E5t); a read-only register returned (RO);
-    an invariant edge whose symbolic atom does not match after substitution.
+    an invariant edge whose symbolic atom does not match after substitution; a
+    value outside the element written through a call's result whose callee
+    returned its refined `Buf` parameter, the caller's original register then
+    read (W-el through E2c). One read-only row per write path RO must see
+    (FD-232 (a)): a `tt-ro` register as an `i-sput` handle, at a writing `Buf`
+    seat, as a producer's carrier argument, as an `i-con` field, as an `i-sput`
+    value, as an argument of a prim outside the table, at a seat of a function
+    outside the image, and its `i-cast` copy at a writing seat; each refused
+    naming RO; and the inference leaving unmarked a parameter whose only write
+    is two calls deep, through a callee that is not `tt-ro`.
   - **Image rows:** every corpus ELF of `tools/test/samples/e39/corpus.tsv`
     byte-identical to the base, the fixtures above byte-identical with and
     without the element carried, and the build rule converging at `C1 == C2`.
@@ -455,18 +478,20 @@ an unchecked downward cast (residue R7). The alias route is `:468`'s.
     row demotes); E4t dropped; E5t dropped (the field row keeps its atoms); RO
     dropped; C-el dropped; the read-only inference admitting a writer (`ck-fn`
     refuses, the compile fails closed); S not dropping at an edge (`N8` refuses);
-    T11 writing no instantiation (the `t1` row demotes); T12 skipped (the seal
+    E2c dropped (the call-result row's write is admitted through an untied
+    handle); E3t keeping the tie and losing the read-only mark (the cast-copy
+    row is admitted); T11 writing no instantiation (the `t1` row demotes); T12 skipped (the seal
     row demotes); T10's re-key off by one (the `t2-gen` row demotes); `tt-ro`
     kept through `erase` (the corpus moves).
-- **Size:** about 520 lines of compiler code: the translation about 120 (T10 40,
+- **Size:** about 530 lines of compiler code: the translation about 120 (T10 40,
   T11 50, T12 10, T5' and T7' 20); the forms and `tck-sig-wf` 20; the walk's
-  additions about 250 (the tie, E1t to E4t, 50; R-el and W-el 40; `tal-sub?`'s
+  additions about 260 (the tie, E1t to E4t and E2c, 60; R-el and W-el 40; `tal-sub?`'s
   element arm 50; E2t 50; E5t, RO and C-el 45; F7el and F10el 15); the settle
   step about 130 (read-only inference 60, element candidates, edges and drops 70);
-  and the census 30, outside the 520. The gate about 500 (fixtures 250, judge
-  170, mutants 80). The basis: `E363`'s counts for the walk and S it extends
+  and the census 30, outside the 530. The gate about 540 (fixtures 280, judge
+  175, mutants 85). The basis: `E363`'s counts for the walk and S it extends
   (`E363 SPEC:225-228`, `:263-266`) and `compile-front.chiral:111-120`.
-- **The trusted checker's growth:** the walk's additions, about 250 lines, join
+- **The trusted checker's growth:** the walk's additions, about 260 lines, join
   `check.chiral`; the five producers' parametric types join the trust roots
   `load-extern-buf` fixes, as `E363`'s extent law does. The translation, the
   read-only inference, S and the census stay outside: a wrong one weakens a
@@ -485,23 +510,29 @@ an unchecked downward cast (residue R7). The alias route is `:468`'s.
   type's element refinement (a list of in-range indices), its blocking condition
   R1's verdict. **(R3)** the roster cell at `docs/arcs/lowering-and-emit-arc.md:712`
   names `enforcement/N15` as a blocking condition; question 13 finds it an
-  ordering, and the cell may be amended. **(R4)** the seam between `E345` and
+  ordering, and the cell may be amended. ⚑ *DESIGN audit 2026-11-19, verdict:
+  `N15` is neither a blocker nor an order, only the `i-cast` seam (question
+  13); the cell's condition reads `LE68` minted (`E363`) for the mint, and
+  `E363` steps 1 to 4 for the build. `E363 SPEC:51-52` names this row "after `enforcement/N15`" in the same sense, and `docs/definitions/bug-classes.md:468`'s owner column "`N15` ... then `LE71`" likewise.* **(R4)** the seam between `E345` and
   `E346`/`E363`: `E345`'s order has no arm for `tt-rng`, `tt-ix` or `tt-ghost`,
   and an `i-cast` whose target holds one, at the top level, would make a range,
   capacity or ghost fact unchecked; whichever of those lands second refuses it,
-  as C-el does for an element. **(R5)** `docs/arcs/parts/enforcement-N15.md:351-358`
+  as C-el does for an element. ⚑ *Done 2026-11-19: `docs/arcs/enforcement-arc.md:569`
+  and `E346 SPEC:624`.* **(R5)** `docs/arcs/parts/enforcement-N15.md:351-358`
   and `decision-tal-word-top.md:320-325` state that covariance opens nothing at
   the slot face; once this element builds, the slot face carries an element, and
   the variance is this element's (question 2); a `doc-audit` after the build.
   **(R6)** research: the variance of a mutable against a shared reference (Rust's
   reference, *Subtyping and Variance*; the JLS on array covariance and
   `ArrayStoreException`), pinned with an `FD` row, against question 2. ⚑ *2026-11-19: done, [[records/findings]] FD-232; it backs question 2, and Rust's `Cell` row puts every write path under question 7's gate.* **(R7)**
-  in [[bug-classes]], a range fact forged by an unchecked downward cast. **(R8)**
-  the roster cell's requirement column reads `1`; this design serves 4.
+  in [[bug-classes]], a range fact forged by an unchecked downward cast. ⚑ *Done
+  2026-11-19: `docs/definitions/bug-classes.md:725`.* **(R8)** the roster cell's
+  requirement column reads `1`; this design serves 4. ⚑ *Done 2026-11-19,
+  `fdb401b0`.*
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE51` (`E330`), `LE56`, `LE64`
   (`E346`), `LE68` (`E363`), `LE72`; [[arcs/enforcement-arc]] `N8` (`E18`), `N15`
   (`E345`), `N18`, `N19`; `E185`, `E259`; `records/findings.md` FD-62, FD-152,
-  FD-175, FD-195, FD-214, FD-228; [[banks/erasure]], [[banks/memory]],
+  FD-175, FD-195, FD-214, FD-228, FD-232; [[banks/erasure]], [[banks/memory]],
   [[banks/attack-position]].
 
 Every `E#` named here is minted. `LE56` and `LE72` are rows; `N18` and `N19` are
