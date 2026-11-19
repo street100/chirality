@@ -325,7 +325,7 @@ is popped" reverts to its earlier binding. Both read 2026-11-19 at
 `https://ocaml.org/manual/5.2/api/Map.S.html` and
 `https://llvm.org/doxygen/ScopedHashTable_8h_source.html`; **neither is pinned**,
 and a query of `records/findings.md` for `physically equal`, `Map.remove`,
-`ScopedHashTable` and `scoped hash` matches nothing. Owed research: both
+`ScopedHashTable` and `scoped hash` matches nothing. ⚑ *Pinned 2026-11-19 in FD-229 (OCAMLMAPML, LLVMSHT, GCCSCOPEDCC): OCaml, Haskell and Clojure return the map itself on a miss with nothing allocated, so R1's one `none` cell is the remaining gap (E297 or the SPEC's `Bool` helper removes it); `ScopedHashTable` has no removal and restores by shadow chains, so GCC's `const_and_copies` trail is R4's closer precedent. R4 is not taken; no step moves.* Owed research: both
 pinned by a `research` run. No step relies on either: the call rests on §2's
 measurement.
 
