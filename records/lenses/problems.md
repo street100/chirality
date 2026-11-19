@@ -3070,3 +3070,18 @@
 - checked:  2026-11-19
 - owner:    `sys-face/SF1`, the syscall map
 - from:     none
+
+### PRB-233 three tracked documents give three meanings for a `direct` roster row
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    doc
+- about:    docs/arcs/README.md, docs/decisions/decision-design-before-mint.md, .planning/protocol/workflow.md
+- found:    2026-11-19, by `lowering-and-emit/LE74`'s DESIGN audit (session 5ac3cc62)
+- claim:    a `direct` row has one meaning across the pipeline's documents.
+- measured: `docs/arcs/README.md:78` says a `direct` row carries no design and no SPEC; `docs/decisions/decision-design-before-mint.md:92-93` says such a row closes without minting; `.planning/protocol/workflow.md:66` says it mints with no SPEC. `AL11` minted `E313` and `LE74` minted `E375` under the third.
+- evidence: the three lines above; `docs/arcs/parts/lowering-and-emit-LE74.md` §6; `aad189df`
+- checked:  2026-11-19
+- owner:    a `doc-audit` of `docs/decisions/decision-design-before-mint.md` against the other two, settling one meaning
+- from:     none

@@ -1866,3 +1866,4 @@ LOCK bin/chirality-bin: 294b32ac for E176 steps 1-2 (SPEC `ba3ce26d`, Phase 115)
 5ac3cc62 owed: a revisit of E369's SPEC on MS4/D9 (LE78 R1) before E369 step 1 builds.
 **294b32ac: `E373` SPEC drafted (`829378f7`, Phase 171), audit running.** For `concurrency/CC6`'s lane: its mutant targets `nb-drain`, which E373 deletes; CC6 owes a revisit when E373 lands. If E373 lands before `E330`, E330 owes Phase 171's `SYS=` line.
 **5ac3cc62: `LE74` audited PASS (8 fixes) and minted `E375` (direct: st-pois-defunc and CState's dsk deleted, seven stale comments; no SPEC, the gate is the build rule and the ledger Check; lands before E367). NEXT: its build, a lib-touching turn on the lock.**
+5ac3cc62 note: records/lenses/problems.md holds two different PRB-232 rows (the A2 grade at :3050, the syscall map at :3059), from other sessions; whoever owns the later one renumbers it. PRB-233 (direct's three meanings) opened from here.
