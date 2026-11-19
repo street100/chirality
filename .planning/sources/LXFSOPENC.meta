@@ -1,0 +1,7 @@
+id: LXFSOPENC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/open.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 1a0806dbd9e83abe4a4e0e2b222af1c081d37a92b829cf8b0cd7109a1470cd5f
+lines: 1661
+bytes: 41097
