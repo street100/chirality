@@ -237,7 +237,6 @@ The position `memory-discipline/M16` designs first: a cell passed to a system ca
 | a value read from shared memory twice, changed between the reads (double fetch) | 367 | not pinned by this search | open: `pool-create` maps its memory `MAP_SHARED` (found by `M16`'s revisit, MD-20), so a pool another process writes is a shared-memory crossing; `memory-discipline/M15` (the refined pool surface) sweeps it |
 | a call the program's effect row did not grant | 862 | | the effect row (`E39`), and `unknown-program/UP` rows for code nobody trusted |
 | a routine on the far side builds its result at the wrong tag, field count or field order, so the program reads one constructor as another | 843 | PRB-190: hand-TAL tags written as literals; reordering `lib/ports/sock.port:38-40` makes `sp-ok` read as `sp-err` (exit 1) | `lowering-and-emit/LE41`: every tag, form and field position read from the declaration at emit, a literal refused |
-
 | a socket file left on disk after its listener ends, so the next bind fails or a stale name is reached | 459 | | `sys-face/SF5`: a stale path is `lis-err`, never removed silently; removal is `sys-face/SF19` (`E149`) |
 | a socket name with no access control, reachable by any local process (the Linux abstract namespace) | 284 | | `sys-face/SF5`: the path guard refuses a leading NUL, so every listener is a pathname whose file permission gates it |
 | one failed accept ends the listener, so any client can stop a server | 400 | | `sys-face/SF5`: `acc-err` returns the `LSock` |
