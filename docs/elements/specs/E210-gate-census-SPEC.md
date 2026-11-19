@@ -80,9 +80,9 @@ correct, each with a ⚑ where the claim changed.*
     tags: `diagnostics/V11`.
   - The kernel's rules as data (`records/author-calls.md:624`):
     `checker-core/CK66`.
-  - A profile for `SkReason`, `TckR` or `TotalR`. Each is a declared entry,
-    owned by `lowering-and-emit/LE70`, `errors-as-values/EV7` and
-    `checker-core/CK21`.
+  - A profile for `SkReason`, `TckR` or `TotalR`. Each is a declared entry, owned by `lowering-and-emit/LE70`,
+    `errors-as-values/EV7` and `checker-core/CK21`, until `E361` lands after step 4 and moves the three to `tools/test/census/refusal-sums.chiral`, the one declared list (step 3, §5).
+    ⚑ *Revisit 2026-11-19, `E361`'s mint (`695e8670`): this read "Each is a declared entry" of this element's residue, with no move, until 2026-11-19.*
   - `E213`'s derived half and `E209`'s step 6. Each reads this element's
     library in its own revisit.
 
@@ -100,7 +100,7 @@ correct, each with a ⚑ where the claim changed.*
 | the templates (`diag.chiral:466-521`, §7 item 4) | a literal, or a literal joined to one name at either end; collisions read across the eight other arms' helpers | `dg-judg-msg` is `(lam (w j) (let (n (dg-subject-name w)) (case j …)))`; 52 arms; holes are `n` and the arm-bound `k` of `jg-kind-not-erased` (`:513`). The other helpers are reached from `dg-msg`'s arms (`:352-365`). Their bodies join literals to names and to calls: `dg-arity-msg` holds `(dg-arity-noun w)`, which renders `type parameters` with a space (`:527-557`) | **constrains**: the arm-to-helper map is read from `dg-msg`'s `case`, skipping the relays. A hole bound by the arm's pattern or by the `let` of `(dg-subject-name w)` is one reader symbol (bytes outside `is-delim`, `sexp.chiral:74-78`). Any other call is a text hole, non-empty, with no newline, so the collision check over-approximates and cannot miss. Two templates collide when their languages meet, decided by a product walk over the two piece lists |
 | `lib/evidence/gate-judge.chiral:130-135`, `:164-190`, `:219` | the child through `gj-run-argv`, HOST from `host-stop` alone, the rest failing rows (§7 item 4) | as assumed. `gj-run-argv` reads both pipes to their end under the deadline. No byte bound exists on the read | **constrains**: the judge refuses, as a failing fixture, any stderr over 65,536 bytes before comparing. A bound inside the read is the floor's, a named limit owned by `enforcement/N10` (§5) |
 | the compile form | `prog/gate-entry-type.chiral:23-26`, `:100` | `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'` over `cc`, a blob and an ELF path, because a `gj-run` child inherits the judge's stdin at EOF (`:23-25`); deadline 120 s (`:95`). On a refusal the `&&` leaves the compiler's exit 1 | **agrees**: the same argv |
-| `lib/evidence/gate-judge.chiral:296-349`, the residue | entries are `GjEntry`, judged by `gj-residue` (§7 item 7) | `gj-residue sites entries` reports a site in `sites` with no entry, and an entry whose site is absent from `sites`, empty `why` or empty `owner`. It has no duplicate finding (`:298-302`) | **constrains**: `sites` is the list of keys that owe an entry this run: unfixtured obligations, attribution keys, confirmation keys and declared sums. A fixtured obligation that keeps an entry reads stale, which is the shrink rule (`decision-census-gates.md:41`). The census adds two findings beside the floor's: a second entry for one key, and an owner outside the form `<arc>/<id>` (letters, digits and `-` either side of one `/`). Whether the row exists in its arc is not read |
+| `lib/evidence/gate-judge.chiral:296-349`, the residue | entries are `GjEntry`, judged by `gj-residue` (§7 item 7) | `gj-residue sites entries` reports a site in `sites` with no entry, and an entry whose site is absent from `sites`, empty `why` or empty `owner`. It has no duplicate finding (`:298-302`) | **constrains**: `sites` is the list of keys that owe an entry this run: unfixtured obligations, attribution keys, confirmation keys and declared sums, keyed `sum.<module-key>.<Name>`; from `E361`'s landing the declared sums leave for its discovered keys, every one not profiled, `rs-e` and `rs-x` alike (`enforcement-N90.md:245-247`). ⚑ *Revisit 2026-11-19, `E361`'s mint: this read "declared sums", with no successor, until 2026-11-19.* A fixtured obligation that keeps an entry reads stale, which is the shrink rule (`decision-census-gates.md:41`). The census adds two findings beside the floor's: a second entry for one key, and an owner outside the form `<arc>/<id>` (letters, digits and `-` either side of one `/`). Whether the row exists in its arc is not read |
 | the owner map (§5, Residue) | owners come from a declared arm-to-row map | an entry's `owner` is a `Str` field. A map consulted by the entry constructor keeps one owner per arm and still lets `gj-unowned` fire | **constrains**: the residue module declares `rk-owners`, arm to row, and builds each entry as `(rk-e <key> <why>)`, whose owner is the arm's row, or `""` for an arm the map lacks. A map line for an arm the sum lacks blocks as stale |
 | registration's judge set and G8 (`prog/gate-registration.chiral:31-38`, `:420-429`, `:474-487`; `tools/test/registration.sh:77`) | `lib/evidence/gate-census.chiral` and `prog/gate-census.chiral` (§7 item 7) | a judge is any `.chiral` under `prog/` or `tools/test/samples/` carrying the floor import. G8 refuses a non-comment run-set line containing a judge's basename (`gate-census.chiral`) unless it is a `judge_build` call or a variable assignment (`:481`) | **constrains**: the front end names the library's path only on an assignment line, since a mutant's edit line naming `evidence/gate-census.chiral` would read as a bypass. The fixture profile's index imports `evidence/gate-judge`, so it lives in `tools/test/census/`, outside registration's scan, as `gate-reach.chiral` does; the fixture source tree under `samples/e210/` imports nothing of the floor |
 | `tools/test/judge.sh:44-55` | the judge built by the promoted binary over a `tools/test/census` root | `judge_blob` resolves over `${JB_LIB:-lib}:prog:tools/test/census`. `JB_LIB` reaches a scratch `lib/`; the census root has no override | **constrains**: the judge's own falsifiers mutate `lib/evidence/gate-census.chiral` in a scratch `lib/` and rebuild with `JB_LIB`, as registration's MC mutants do. No mutant edits a census module; the index and residue checks are falsified over the fixture profile's module, compiled in beside the kernel's |
@@ -290,8 +290,8 @@ Every judge is built by `judge_build` with the promoted binary
     - `<profile>.attr.<arm>` for each arm with two or more sites and a fixture;
     - `<profile>.attr.positive` while any positive is bound;
     - `<profile>.confirm.<arm>` for each originating arm outside `inner`;
-    - `<profile>.sum.<name>` for each declared unprofiled sum that still has
-      a `data` form in the sources.
+    - `sum.<module-key>.<Name>` for each declared unprofiled sum whose module in the sources still holds its `data` form, until `E361` replaces this item with every discovered key not profiled (`enforcement-N90.md:245-246`).
+      ⚑ *Revisit 2026-11-19, `E361`'s mint: this read `<profile>.sum.<name>`, "a `data` form in the sources", with no successor, until 2026-11-19.*
     `gc-residue-findings` is `gj-residue` over `gc-owe` plus the duplicate
     key and the malformed owner.
   - **The exports.**
@@ -321,10 +321,10 @@ Every judge is built by `judge_build` with the promoted binary
 - **Change:**
   - **The judge's input**, lines on stdin: `mode full|fixture`, `cc <path>`,
     `tmp <dir>`, `table <path>`, `readings <path>`, `src <root> <path>` per
-    module, `fx <path> <blob>` per fixture, `fxcc <path>`, and in full mode
-    `mlib <label> <root>`, `mcc <label> <path>`, `mjudge <label> <path>`,
-    `minput <path>`, `record yes`, `date`, `commit`; plus `E213`'s `trace`.
+    module, `fx <path> <blob>` per fixture, `fxcc <path>`, and in full mode `mlib <label> <root>`, `mcc <label> <path>`, `mjudge <label> <path>`,
+    `minput <path>`, `record yes`, `date`, `commit`; plus `E213`'s `trace`; and from `E361`'s landing `dsrc <root> <path>` per `.chiral`, `.port` and `.prog` file under `lib/` and `prog/`, read by `gc-discover` alone, the site walk still reading `src` only (`enforcement-N90.md:398-401`).
     A missing line the mode needs fails the first row that reads it.
+    ⚑ *Revisit 2026-11-19, `E361`'s mint: the input held no `dsrc` line until 2026-11-19.*
   - **The fixture profile** under `tools/test/samples/e210/`:
     - `lib/fx/vocab.chiral`, a fixture `FxReason` and `FxJudg` with a
       container and one relay, and a renderer with a planted collision pair,
@@ -451,10 +451,10 @@ Every judge is built by `judge_build` with the promoted binary
       `enforcement/N39`; unfixtured positives under `checker-core/CK66`,
       the kernel-spec row, which owns generating them per rule (`enforcement-N48.md` Q6); `attr.<arm>` under
       `checker-core/CK25`; `attr.positive` under `enforcement/N49`;
-      `confirm.<arm>` under `diagnostics/V11`; `sum.SkReason` under
-      `lowering-and-emit/LE70`, `sum.TckR` under `errors-as-values/EV7`
-      (`docs/arcs/errors-as-values-arc.md:203`, which names `TckR`'s 14
-      arms), `sum.TotalR` under `checker-core/CK21`.
+      `confirm.<arm>` under `diagnostics/V11`; `sum.lowering.skip-diag.SkReason` under `lowering-and-emit/LE70`,
+      `sum.lowering.tal.check.TckR` under `errors-as-values/EV7` (`docs/arcs/errors-as-values-arc.md:203`, which names `TckR`'s 14 arms), `sum.typing.totality-check.TotalR` under `checker-core/CK21`.
+      `E361`'s landing moves these three to `rs-e` lines in `tools/test/census/refusal-sums.chiral`, same keys and owners, and they leave this module (`enforcement-N90.md:394-397`).
+      ⚑ *Revisit 2026-11-19, `E361`'s mint: the keys read `sum.SkReason`, `sum.TckR` and `sum.TotalR`, with no move, until 2026-11-19.*
   - **X11**, in both modes: `nonexh.prog` under `cc` exits 1 with
     `load: non-exhaustive case` and confirms against `jg-nonexhaustive`'s
     template, read from the live `typing/diag` with the live egress prefix.
@@ -512,8 +512,8 @@ Every judge is built by `judge_build` with the promoted binary
   blob is unchanged.
 - **Size:** L. About 200 native lines of judge, 40 shell lines, about 300
   lines of residue module (about 100 G1 negatives at HEAD, 38 positives, 10
-  `attr`, 8 `confirm`, 3 `sum`, the index, 60 owner lines), and one record
-  row.
+  `attr`, 8 `confirm`, 3 `sum`, the index, 60 owner lines), and one record row. `E361`'s landing takes the 3 `sum` out of the module.
+  ⚑ *Revisit 2026-11-19, `E361`'s mint: the 3 `sum` stayed in the module, with no move, until 2026-11-19.*
 
 ### Step 4: the dated reading, and the element's rows
 
@@ -593,9 +593,9 @@ Every judge is built by `judge_build` with the promoted binary
   - Profiles for `SkReason` (`lowering-and-emit/LE70`,
     `docs/arcs/lowering-and-emit-arc.md:711`), `TckR`
     (`errors-as-values/EV7`), `TotalR` (`checker-core/CK21`).
-  - Discovering a refusal sum the declared list omits. The census sees only
-    the sums a profile or an entry names: `enforcement/N90`
-    (`docs/arcs/enforcement-arc.md:1697`).
+  - Discovering a refusal sum the declared list omits. The census sees only the sums a profile or an entry names: `E361` (`enforcement/N90`, `docs/arcs/enforcement-arc.md:1697`), built after step 4 inside this element's library, judge and Phase 161.
+    It reads the `dsrc` lines and the one declared list, `tools/test/census/refusal-sums.chiral`, takes step 3's three `sum.` entries, adds the reading's `sums=` tokens, and adds X15, L9, MF15 to MF18 and MS9 to the phase, 55 rows by its design's list (`enforcement-N90.md:389-421`); its SPEC pins that count and MS5's red set, since `gc-discover` reads the scratch `lib/` MS5 edits (MS9's form, `:416-417`).
+    ⚑ *Revisit 2026-11-19, `E361`'s mint: this named the open row `enforcement/N90` until 2026-11-19.*
   - Inline shell fixtures: `enforcement/N39`, as each gate ports.
   - A byte bound inside the floor's read of a child's pipes:
     `enforcement/N10` (`E208`'s floor). The judge bounds after the read.
