@@ -3031,3 +3031,18 @@
 - measured: `opt-tfns` runs before `filter-erasable` (`lib/lowering/compile-back.chiral:275`, `:182-189`) and a crossing erases to a call into its entry (`lib/lowering/tal/erase.chiral:343`), so a TFn holding a crossing is rewritten and shipped. `lib/lowering/tal/eval.chiral` models no crossing, so the per-rewrite value check `N23` designs can only read such a rewrite `vacuous`. N23's design had claimed no effectful TFn reaches `opt-tfns`.
 - checked:  2026-11-18
 - owner:    `enforcement/N86`
+
+### PRB-231 the loader's cat-A crossing fence has no gate of its own
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    gate
+- about:    lib/module/loader.chiral
+- found:    2026-11-19, by `E347`'s SPEC run (session 74287982)
+- claim:    `lib/module/loader.chiral:295-300`'s `cat-fenced` refuses a module declaring `(cat A)` that reaches a crossing.
+- measured: the refusal is live under the promoted compiler (`E347`'s SPEC reads `load: module … declared (cat A) -- correctness by proof -- but reaches the crossing …`), and no phase in `tools/test/run-tests.sh` names a fixture that reaches it, so a mutant deleting the `cat-a` arm passes the suite. `E347`'s gate adds one row over its own module; the fence itself stays ungated for every other module.
+- evidence: `lib/module/loader.chiral:283-300`, `:329`; `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md` (the fence row and its mutant)
+- checked:  2026-11-19
+- owner:    `bridge/C2`, which gives `cat-fenced` its B and C arms with a mutant and takes the A arm's gate with them
+- from:     none
