@@ -620,3 +620,5 @@ divides nothing. F11 divides only to test an end, so `k = 0`, whose product is 0
 operand, skips the test. No other fork is new here; FD-214 holds the rest (§2).
 
 **FLAGs.** None.
+
+⚑ *2026-11-19, from `lowering-and-emit/LE71`'s design (R4): `E345`'s cast order has no arm for `tt-rng`, `tt-ix` or `tt-ghost`, so an `i-cast` whose target holds one at the top level would make a range, capacity or ghost fact unchecked. Whichever of `E345` and this element (or `E363`) lands second refuses that cast, as `LE71`'s C-el does for an element fact.*
