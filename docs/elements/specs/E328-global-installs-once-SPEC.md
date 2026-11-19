@@ -360,3 +360,5 @@ edits no scriba file. It appends two rows at the end of the roster table in
   `docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md`,
   `docs/elements/specs/E326-global-carries-usage-grade-kernel-SPEC.md`, `checker-core/CK19`,
   `CK23`, `CK26`, `CK61`, `CK62`.
+
+⚑ *2026-11-19: `E362` built first (`291543b2`). `gs-refs`, `term-refs`, `term-refs-l` and `term-refs-a` are gone from `lib/lowering/upper/specialize-singleton.chiral`; the prune answers from `sp-refd`'s one walk into an `E27` set. This SPEC's cites to them (`:83` and any other) re-aim at `sp-refd` when it builds.*
