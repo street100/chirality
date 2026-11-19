@@ -3,7 +3,7 @@ element: E360
 slug: program-states-where-secrets-may
 title: "**A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its …"
 design: arcs/parts/lowering-and-emit-LE58.md
-status: draft
+status: blocked
 updated: 2026-11-19
 ---
 
@@ -26,13 +26,13 @@ updated: 2026-11-19
   `execveat`s the descriptor it checked (`pg-launch-path`, `pg-launch`). Every seal and
   launcher failure exits with its own code and one line on fd 2. Phase 158 holds each
   check with a run mutant. A source with no profile and no label emits today's bytes.
-- **Chosen shape:** Shape A with M2 (design §5, `lowering-and-emit-LE58.md:411-435`): a
+- **Chosen shape:** Shape A with M2 (design §5, `lowering-and-emit-LE58.md:401-423`): a
   clause on the profile judged at emit over the closed image, and a registered seal
   routine run first by a generated entry wrapper. The entry path is `:790` ruled (f) with
   (g) (`records/author-calls.md:790`, `docs/decisions/decision-seal-entry-window.md` §8),
   with `:789` and `:792` settled (`decision-seal-user-namespace.md` §6,
   `decision-seal-pid-namespace.md` §5, §7). The obligations are PG1 to PG8 (design §5b,
-  `:492-701`). Not re-argued here.
+  `:480-689`). Not re-argued here.
 - **What lands, by file** (paths at `HEAD`; after `E330` they sit under
   `lib/lowering/lower/` and the stems carry `E330`'s names):
   - `lib/lowering/tal/target-linux.manifest`: ten rows, `seal-safe-crossings`,
@@ -75,8 +75,8 @@ every line cited below is `git show HEAD:<path>`.
 
 | prerequisite | E360 takes from it | state, measured | stops step |
 |---|---|---|---|
-| `E330`, chirality lower | the move of `lib/lowering/tal/` to `lib/lowering/lower/` and the stem renames every lowering target here reads | SPEC `audited` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md` frontmatter); ledger `design` (`docs/elements/ledger.md:583`); roster `specced` (`docs/arcs/lowering-and-emit-arc.md:692`); queued behind the bin LOCK (`.planning/DISPATCH-QUEUE.md`, last block). Its step 3 moves the files and counts 56 import lines in 40 files (`E330 SPEC:376-387`), and its step 5 renames the stems compile-front and compile-emit read (`:414`) | 1, 2, 3 |
-| `E301`, rd-packed | the label map `emit-elf-m` builds from `nfns` (`E301 SPEC:67`, `:447`), the emit path `seal-entry` joins as hand TAL | SPEC `audited`; ledger `design` (`ledger.md:554`) | 3 |
+| `E330`, chirality lower | the move of `lib/lowering/tal/` to `lib/lowering/lower/` and the stem renames every lowering target here reads | SPEC `audited` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md` frontmatter); ledger `design` (`docs/elements/ledger.md:583`); roster `specced` (`docs/arcs/lowering-and-emit-arc.md:692`). Its step 3 moves the files and counts 56 import lines in 40 files (`E330 SPEC:376-387`), and its step 5 renames the stems compile-front and compile-emit read (`:414`) | 1, 2, 3 |
+| `E301`, rd-packed | the label map `emit-elf-m` builds from `nfns` (`E301 SPEC:67`, `:447`), the emit path `seal-entry` joins as hand TAL | SPEC `audited`; ledger `design` (`ledger.md:554`); roster `specced` (`docs/arcs/emitted-speed-arc.md:582`) | 3 |
 | `E334`, a calling convention on the type | C5, the entry at `cv-own`; J2 and J3, a hand label is never `cv-known` and the entry row is refused at `cv-known` (`E334 SPEC:510-511`) | SPEC `audited`; ledger `design` (`ledger.md:587`); roster `specced` (`:695`) | 3 |
 | `E336`, a secret stays in registers | `Rung` and `SecSig` (its step 1), `sec-census` (its step 7, `E336 SPEC:369-371`) | SPEC `audited`; ledger `design` (`ledger.md:589`); roster `specced` (`:696`); `tt-sec`, `rung-mem` and `sec-census` appear nowhere under `lib/` or `prog/` (grep at `67bd95cb`), and `NFn` has no `secret` field (`lib/typing/erased-nf.chiral:53`) | 4 |
 | `crypto-primitives/K68` | a compiled label | roster `open`, `unminted` (`docs/arcs/crypto-primitives-arc.md:1346`) | 5 |
@@ -85,7 +85,7 @@ every line cited below is `git show HEAD:<path>`.
 | `ownership-and-trust/O15`, `unknown-program/UP24` | the user's install; the battery's sealed gate | roster `open`, `unminted` (`docs/arcs/ownership-and-trust-arc.md:68`, `docs/arcs/unknown-program-arc.md:175`) | none: residue |
 
 Step 0 lands now. Steps 1 to 5 stop until their rows land, and the table names which.
-The design's Order is the same (`lowering-and-emit-LE58.md:950-956`).
+The design's Order is the same (`lowering-and-emit-LE58.md:938-944`).
 
 ### The targets
 
@@ -95,18 +95,18 @@ The design's Order is the same (`lowering-and-emit-LE58.md:950-956`).
 | `Profile` and its match sites | one field across five sites | `(data Profile () (mk-profile name ports target memory total))` at `kernel.chiral:69-70`; matched at `kernel.chiral:273`, `port-gate.chiral:91`, `totality-check.chiral:134`, `compile-front.chiral:432`, built at `parse.chiral:1089`; no other `mk-profile` under `lib/`, `prog/` or `tools/` | agrees. `PlaceDecl`, `SecAx`, `ObsAx`, `Admit` sit beside `Profile` in `kernel.chiral` |
 | the projection to emit (PG2) | "carried to emit as the ports are (`:491`)" | the ports ride `fr-ok` (`compile-front.chiral:457-458`, `:490-491`), matched by 7 sites outside the compiler (`prog/e185-apply-word.prog:120`, `e188-apply-spine.prog:62`, `e259-region-buffer.prog:145`, `e270-entry-probe.prog:28`, `optimizer-census.prog:210`, `tail-area-census.prog:162`, `tools/test/samples/e284/op-probe.prog:102`). `ca-round` holds the `Sig` beside the `FR` (`compile-all.chiral:33-38`) and passes `ports` to `emit-elf-m` at `:51` | **constrains.** `placement-manifest` is defined in compile-front beside `ports-manifest` and called in `ca-round` on `(sig-profiles sig)`; `FR` keeps five fields and the seven sites stay as they are |
 | the emit entry | the requirement read at emit | `emit-elf-m nfns lits entry ports` (`compile-emit.chiral:450-493`), called by `compile-all.chiral:51` and by `prog/e263-n-ary-return.prog:114`, `prog/e266-tail-stack.prog:267`, `:281`, `:285`, `prog/tail-area-census.prog:167`; `emit-elf` is already a face of it (`:495-499`) | **constrains.** `emit-elf-p nfns lits entry ports place` is the entry; `emit-elf-m` becomes a face passing the empty meet, so its callers stay and the default still reads their census |
-| the image the seal joins | "the stub is unchanged", and a source with no profile and no label emits today's bytes (design §5a, row C4) | `link-lib` is `wrap-*` plus all of `sys-lib` (`sys-linkage.chiral:111-112`), appended to every image (`compile-emit.chiral:453`); `sys-lib` lists 108 routines, `nb-sys-execve-t` and `nb-sys-fork-t` among them (`sys.chiral:3063-3104`). `buf-lib` is linked only when the object uses it (`with-buf-lib`, `compile-emit.chiral:443-446`) | **constrains.** `nb-seal` and its crossings sit in `seal-lib`, appended only under a sealed requirement, and `nb-launch` in `launch-lib`, appended only to a launcher image. Added to `sys-lib` they would grow every image and redden C4 |
+| the image the seal joins | "the stub is unchanged", and a source with no profile and no label emits today's bytes (design §5a, row C4) | `link-lib` is `wrap-*` plus all of `sys-lib` (`sys-linkage.chiral:111-112`), appended to every image (`compile-emit.chiral:453`); `sys-lib` lists 112 routines, `nb-sys-execve-t` and `nb-sys-fork-t` among them (`sys.chiral:3063-3104`). `buf-lib` is linked only when the object uses it (`with-buf-lib`, `compile-emit.chiral:443-446`) | **constrains.** `nb-seal` and its crossings sit in `seal-lib`, appended only under a sealed requirement, and `nb-launch` in `launch-lib`, appended only to a launcher image. Added to `sys-lib` they would grow every image and redden C4 |
 | what "a crossing the image calls" is (PG5 (c)) | the seal-preserving set is "a list of registry names", the image judged by the rows it calls | a ti-sys is keyed by its enclosing function's name (`sys-check.chiral:43-46`, `:70-71`); the registry holds 53 rows (`target-linux.manifest:22-74`); the object reaches the outside through 46 crossings by their entries (`crossing-wraps.chiral:23-68`, `compile-emit.chiral:220-234`), some routed straight to a row (`mmap` to `nb-sys-mmap`, `:35`) and some to a hand routine that reaches several rows (`pool-create` to `nb-pool-create`, `:61`). `nb-pool-create` calls `nb-sys-mmap` with address 0, `PROT_READ\|PROT_WRITE` and `MAP_SHARED` fixed (`sys.chiral:1354-1358`); the `mmap` crossing passes all six arguments from the program (`process.port:16`, `sys.chiral:99-102`). A whole-image scan meets every row, since `sys-lib` is linked whole | **constrains.** The set is two lists in the manifest. `seal-safe-crossings` names the crossings a sealed object may call (H8's key, `compile-emit.chiral:276`); `seal-safe-rows` names the rows hand library code may reach. The judge walks `ti-callee` edges from the entry (`ir.chiral:57-77`; the TAL has no indirect call, `:21-39`) with `x64-self-calls` as seed edges (`mach.chiral:618`); at a crossing entry it checks the crossing and stops; a direct object call to a crossing's wrapper is refused, H8's `h8-around` (`compile-emit.chiral:304-306`) made profile-independent under `sealed`; any other function holding a ti-sys is checked against the row list. `mmap` stays out of the crossing list: `MAP_FIXED` over the seal's secretmem page releases the file and the hibernation inhibit with it (probe m4 below; LXSECRETMEMC:117-119, `:261`), and `nb-pool-create`, the seal and the launcher reach `nb-sys-mmap` only with fixed arguments |
-| today's crossings, classified (PG5 (c)) | "each of today's rows is classified at SPEC, `execve` and `execveat` against PG7" | the 46 crossings at `crossing-wraps.chiral:23-68` | **classified.** In `seal-safe-crossings`: `put`, `print`, `trace`, `halt`, `exit`, `read`, `open-ro`, `close`, `run-elf`, `poll`, `nb-poll`, `read-key`, `mprotect`, the six terminal `ioctl` crossings and `nb-tiocsctty`, `open-rw`, `open-create`, `write-fd`, the nine socket crossings, `fd-close`, `fcntl`, `nb-setsid`, `nb-dup2`, `spawn-in-pty`, the four `pool-*`, `raw-proc-spawn`, `wait`, `signal`, `heap-allocated`. A fork leaves the child dumpable 0 with the secretmem mapping and the dropped group (p5, PG7), and an `execve` leaves no old page and no group (PG7); none of these sets dumpable, changes an id or attaches a tracer. Out: `mmap`, the row above. A crossing added later is out until a commit classifies it (design `:530-534`) |
+| today's crossings, classified (PG5 (c)) | "each of today's rows is classified at SPEC, `execve` and `execveat` against PG7" | the 46 crossings at `crossing-wraps.chiral:23-68` | **classified.** In `seal-safe-crossings`: `put`, `print`, `trace`, `halt`, `exit`, `read`, `open-ro`, `close`, `run-elf`, `poll`, `nb-poll`, `read-key`, `mprotect`, the six terminal `ioctl` crossings and `nb-tiocsctty`, `open-rw`, `open-create`, `write-fd`, the nine socket crossings, `fd-close`, `fcntl`, `nb-setsid`, `nb-dup2`, `spawn-in-pty`, the four `pool-*`, `raw-proc-spawn`, `wait`, `signal`, `heap-allocated`. A fork leaves the child dumpable 0 with the secretmem mapping and the dropped group (p5, PG7), and an `execve` leaves no old page and no group (PG7); none of these sets dumpable, changes an id or attaches a tracer. Out: `mmap`, the row above. None unmaps or replaces a mapping it did not make, the class m4 opens: `pool-close` unmaps the base and size its linear `Pool` cell holds (`sys.chiral:1443-1455`), the only caller of `nb-sys-munmap`, and `mprotect` changes protection and unmaps nothing (audit leg m4b, §6). A crossing added later is out until a commit classifies it (design `:517-520`) |
 | the rows hand code reaches | (silent) | the seal reaches `nb-sys-open-ro`, `-read`, `-close`, `-ftruncate`, `-mmap`, `-write`, `-exit-group`, `-pidfd-open`, `-fstat-ino` and its new rows; the substrate reaches `nb-sys-mprotect` and `nb-arena-fail` (`compile-emit.chiral:230-234`); the crossings' own routines reach their rows | `seal-safe-rows` holds every row at `target-linux.manifest:22-74` except `nb-sys-execve`, `nb-sys-execveat`, `nb-sys-fork`, which only the classified spawning crossings reach and which are listed only through them, plus the ten new rows. A row no list names refuses by absence |
 | the seal's crossings | ten fixed-argument siblings | `nb-sys-open-ro` fixes `O_RDONLY` (`sys.chiral:30-37`); the `ioctl` siblings share row 16 (`target-linux.manifest:30-35`); a crossing that returns a field allocates its buffer and reads it back, `nb-sys-fstat-ino` (`sys.chiral:697-721`); `nb-sys-exec-elf` writes argv and envp in its own frame (`:277-301`) | agrees. The design's `:697` and `:711` for the `E257` crossings read `:687` (`nb-sys-pidfd-open`) and `:697` (`nb-sys-fstat-ino`) at `HEAD`; `:790` is `nb-sys-open-rw`'s comment naming `nb-sys-open-ro`'s fixed flag |
 | the wrapper (PG5 (a)) | a `TIFn` at `cv-own`, arity one, tail-calling the entry | the stub calls the entry with the 4 arena cells set and exits with its result (`compile-emit.chiral:118-122`); `entry-gate` holds the entry to one domain (`compile-front.chiral:546-556`); `arity-offender`, `tail-areas` and the stub's reservation read the entry label (`compile-emit.chiral:454`, `:467`, `:479`, `:493`); under `E334` a hand label is `cv-own` (J2) and an entry row at `cv-known` is refused (J3) | agrees. Under `sealed`, `emit-elf-p` hands `seal-entry` to those three readers as the entry; `seal-entry` is a hand label, so `cv-own` holds with no row in `E334`'s table |
 | the census (PG3, PG4) | `sec-census` over the placed defs | `E336` specs `sec-census : (List (Pair Str SecSig)) -> (List (Pair Str (Pair Bool Bool)))`, the def's name and two flags (`E336 SPEC:369-371`), over the map `emit-elf-m` builds from `nfns` (`:217-219`) | agrees; `pg-mem` names the def (design FIX 7) |
-| executed fixtures holding a hand-set label | (silent) | `E336`'s executed rows emit hand-labelled `NFn`s through `emit-elf-m` and run them (`tools/test/samples/e336/zero-exec.prog`, step 7; `signal-probe.prog`, step 9, `E336 SPEC:355`, `:398-412`) | **constrains.** Under the default these images become sealed and exit `seal-window` from the suite's readable build. Step 4 points each at `emit-elf-p` with an explicit `open`, the declaration a measuring instrument takes (design §5e rows 6 and 13) |
+| executed fixtures holding a hand-set label | (silent) | `E336`'s one executed labelled row is ZE1, `tools/test/samples/e336/zero-exec.prog` (step 7, `E336 SPEC:351-355`, `:486`), "placed by the shipping allocator, checked, emitted", with no emit entry named; its step 9 probe, `signal-probe.prog`, holds no label (`:398-405`). `E336`'s probes build in `prog/zero-subject.chiral`'s pattern (`E336 SPEC:141`, `:402`), which assembles `native-lib ++ link-lib` itself (`prog/zero-subject.chiral:99-103`) and never reaches `emit-elf-m` | **constrains.** A labelled image emitted through `emit-elf-m` or `emit-elf-p` becomes sealed under the default and exits `seal-window` from the suite's readable build. Step 4 points each such fixture at `emit-elf-p` with an explicit `open`, the declaration a measuring instrument takes (design §5e rows 6 and 13); a fixture assembled in `zero-subject`'s pattern never meets the default and is left as it is |
 | the launcher's input | "a chirality image emitted from one input, the sealed image's absolute install path" | the compiler binary reads one source from fd 0 and compiles `compile-main` (`prog/compiler.prog:9-18`); `bin/chirality` dispatches `compile`, `run`, `check`, `test` (`bin/chirality:217-220`) | **constrains.** A blob that is exactly one form `(launcher "<path>")` routes, in `prog/compiler.prog`, to `emit-launcher`; `bin/chirality launcher <abs-path> -o <out>` writes that blob. A source file is never that one form, since it compiles `compile-main` |
 | exit codes (PG6, PG8 (b)) | one code per cause, distinct from the stub, the runtime, the arena and the launcher | the stub and `wrap-halt` exit 1 (`compile-emit.chiral:132-136`, `sys-linkage.chiral:72-78`); `nb-arena-fail` and `nb-sys-exec-elf` exit a negative errno, 123 to 255 in the low byte (`sys.chiral:118-122`, `:847`); a spawned child's failed exec exits 127 (`:2658`, `:2709`); a judge's host stop is 99 (`tools/test/judge.sh:62-68`); the shell takes 126 and 127. A program's own result is any code and is outside the rule (design PG6) | **constrains.** `seal-window` 80, `seal-provenance` 81, `seal-group` 82, `seal-dumpable` 83, `seal-userns` 84, `seal-userns-unread` 85, `seal-proc` 86, `seal-traced` 87, `seal-perf` 88, `seal-hibernate` 89, `launch-open` 90, `launch-provenance` 91, `launch-exec` 92. Step 0 re-runs the census |
-| the gate's install | `root:G` 0710 and 2755 in a root-only chain, `G` outside every mapped range | measured below: `/tmp` is 1777, which PG8's walk refuses; `/`, `/var`, `/var/lib` are `root:root` 555, 755, 755 on virtiofs, which honours set-group-id and the mode bits for the guest; `/etc/subgid` holds `node:100000:65536`; gid 4242 is unassigned | **constrains.** The gate installs under a fresh `/var/lib/chirality-e360-<pid>/`, removed on exit; `G` is 4242 once step 0 shows it absent from `/etc/group` and every subgid range, else the phase host-stops |
-| the gate's starter | "the program and its observer at one unprivileged uid through `setpriv` with its groups cleared" | probe m1: `setpriv --reuid --regid --clear-groups --inh-caps=-all --bounding-set=-all IMAGE` executes a `root:4242` 0710 image the uid cannot reach, which enters at dumpable 1: `setpriv`'s own `execve` still holds root's effective capabilities, FD-208 P4. Probe m2: through a capless intermediate, `setpriv … /bin/sh -c 'exec IMAGE'`, the 0710 image is refused `EACCES`, a `root` 0711 image enters at 0, a 0755 image at 1, the 2755 launcher at egid 4242 and dumpable 0; FD-211's probes start the same way (`records/findings.md:6201`) | **constrains.** Every executed row starts its subject through the capless intermediate. Started straight from `setpriv`, X8, X9 and V1 read the wrong dumpable and pass the mode check |
+| the gate's install | `root:G` 0710 and 2755 in a root-only chain, `G` outside every mapped range | measured below: `/tmp` is 1777, which PG8's walk refuses; `/`, `/var`, `/var/lib` are `root:root` 555, 755, 755 on virtiofs, which honours set-group-id and the mode bits for the guest; `/etc/subgid` holds `node:100000:65536`; gid 4242 is unassigned | **constrains.** The gate installs under a fresh `/var/lib/chirality-e360-<pid>/`, removed by an `EXIT` trap so a killed run leaves no set-group-id file on the persistent root; `G` is 4242 once step 0 shows it absent from `/etc/group` and every subgid range, else the phase host-stops |
+| the gate's starter | "the program and its observer at one unprivileged uid through `setpriv` with its groups cleared" | probe m1: `setpriv --reuid --regid --clear-groups --inh-caps=-all --bounding-set=-all IMAGE` executes a `root:4242` 0710 image the uid cannot reach, which enters at dumpable 1: `setpriv`'s own `execve` still holds root's effective capabilities, FD-208 P4 (`records/findings.md:6123`; `decision-seal-entry-window.md:50-54`), whose P3 started through `setpriv … sh -c IMAGE` for the same reason. Probe m2: through a capless intermediate, `setpriv … /bin/sh -c 'exec IMAGE'`, the 0710 image is refused `EACCES`, a `root` 0711 image enters at 0, a 0755 image at 1, the 2755 launcher at egid 4242 and dumpable 0; FD-211's probes start the same way (`records/findings.md:6201`) | **constrains.** Every executed row starts its subject through the capless intermediate. Started straight from `setpriv`, X8, X9 and V1 read the wrong dumpable and pass the mode check |
 | observers that attach | `PTRACE_ATTACH`, `PTRACE_SEIZE`, a `PTRACE_TRACEME` tracer (`step-count.py`) | no gate in `tools/test/` attaches, runs `setpriv` or `unshare`, or calls `python3` beyond a comment (`check-cli.sh:4`); `strace`, `gdb` and `perf` are absent from the VM; `tools/bench/step-count.py` traces through a ctypes `ptrace` binding (`:62-68`), and the design names it as X4's tracer | **constrains.** `tools/test/samples/e360/observe.py` carries the attach, seize and `process_vm_readv` legs on `step-count.py`'s binding; X4 and X10 run `step-count.py` itself. A host without `python3` host-stops the rows that need it |
 | host facilities | memfd_secret, `PIDFD_GET_USER_NAMESPACE`, root | kernel 6.12.109, `suid_dumpable` 0, `perf_event_paranoid` 2, no Yama, `RLIMIT_MEMLOCK` 8192 KiB (probe m3); p7 and p13 measured both calls (design §2) | agrees. The phase host-stops (`tools/test/judge.sh:27-30`) when not root, below 6.11, or without `memfd_secret`, so a row never reads green on a host that cannot run it |
 | the phase number | first free, `records/author-calls.md:73` | `run_phase` lines reach 147 (`tools/test/run-tests.sh:437` at `HEAD`); SPEC claims run to 157 (156 `E359`, 157 `E198`); no SPEC, design or queue line names 158 | **Phase 158.** Step 0 re-checks |
@@ -119,16 +119,30 @@ The design's Order is the same (`lowering-and-emit-LE58.md:950-956`).
   as a one-form blob (step 2); the exit codes 80 to 92 (steps 1 and 2); labelled executed
   fixtures pointed at `open` (step 4); the gate's install under `/var/lib`, its starter
   through a capless shell, its attach legs in `observe.py` (step 1 onward).
-- **Refusals:** none. The code constrains the shape at the points above and admits it at
-  each. Two design sentences read narrower than the code: PG5 (c)'s "a list of registry
-  names" and PG6 step 4's bare `nb-sys-mmap`. The two lists keep the design's mechanism, an
-  allow-list in the target registry refusing by absence, and are recorded for the SPEC
-  audit to weigh against a `revisit`.
+- **Refusal, one: PG5 (c) as written.** Shape A with M2 stands. PG5 (c) does not admit
+  the live code and probe m4 together. It defines the set as registry rows, "a row enters
+  it once it is judged unable to undo the seal" (design `:514-520`), and names the
+  crossing "and its number". m4 shows row 9 undoes the seal under `MAP_FIXED`, so
+  `nb-sys-mmap` stays out by that rule, yet PG6 step 4 (`:612-614`) and every pool
+  (`sys.chiral:1354-1358`) reach it with fixed arguments, so the rule as written refuses
+  every sealed image. The design's kept-out list (`:523-529`) and its path row for a
+  program that undoes its own seal (`:715`) omit the general `mmap`, and no design line
+  says a sealed program loses that crossing. The two-list form and the walk above are
+  this SPEC's proposed amendment. They keep the design's mechanism, an allow-list in the
+  target registry refusing by absence, and the fixed-argument sibling's principle
+  (`:529-532`) applied to hand callers. PG6 step 4 itself is unchanged: it calls
+  `nb-sys-mmap` with fixed arguments. A `revisit` of
+  `docs/arcs/parts/lowering-and-emit-LE58.md` against m4 settles PG5 (c), the kept-out
+  list, the `:715` row, §5d's `pg-relax` line and the §6 catalog row's kept-out clause,
+  and corrects the stale `sys.chiral` cites of design `:128` and `:531` (the row "the
+  seal's crossings" above). The SPEC stays `blocked` until that revisit lands; steps 1
+  and 2 build none of PG5 (c), but no step starts on a blocked SPEC.
 
 ### Probes this run
 
 Run 2026-11-19 as root under `tools/contain/contain.sh -m 256 -t 60`, kernel 6.12.109,
-subjects at uid 65534. Sources in this session's scratchpad (`sgid/`), unarchived (§5).
+subjects at uid 65534. Sources archived at `records/probes/session-5ac3cc62-e360-sgid.tar.xz`
+(`sgid/`). The SPEC audit re-ran m1, m2 and m4 and added m4b (§6).
 
 - **m1.** A static C image copied as `root:4242` 0710, `root:root` 0711 and 0755, and as
   the launcher at `root:4242` 2755, under `/var/lib`, `/workspace` and a fresh tmpfs, each
@@ -167,10 +181,9 @@ subjects at uid 65534. Sources in this session's scratchpad (`sgid/`), unarchive
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same blob until
 > two consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. A
-> comment-only edit counts. One lib-touching build is in flight at a time; each takes the
-> `bin/chirality-bin` line in `.planning/DISPATCH-QUEUE.md`, builds in a worktree of
-> `HEAD` so another lane's uncommitted hunks never enter a blob, and re-runs on `HEAD`
-> before landing.
+> comment-only edit counts. One lib-touching build is in flight at a time; each builds in a
+> worktree of `HEAD` so another lane's uncommitted hunks never enter a blob, and re-runs on
+> `HEAD` before landing.
 
 Every step from 1 on opens with the same check: each row its §2 line names reads built in
 the ledger or roster, and the step quotes those states in its commit message, or stops.
@@ -186,7 +199,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   reaching `nb-sys-exit-group`, `nb-arena-fail` or a `ti-sys … 231` under `lib/`, read
   against 80 to 92; gid 4242 absent from `/etc/group` and every `/etc/subgid` range; one
   mutant compiler build's time and peak under `contain.sh`, since steps 1 to 4 declare
-  about eighteen (the `E308` precedent, `.planning/DISPATCH-QUEUE.md:1385`).
+  about eighteen (the `E308` precedent, `docs/elements/specs/E308-closed-integer-arithmetic-type-folds-SPEC.md:293-296`).
 - **Size:** S.
 
 ### Step 1: the registry rows, the seal's crossings and `nb-seal` (stops on `E330`)
@@ -215,7 +228,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     `nb-sys-write`, `nb-sys-exit-group`) as `(List Str)` beside `linux-syscalls`, holding
     names only, with §2's classification as one comment line per entry.
   - `nb-seal` (2 parameters, the admission flags), PG6 steps 0, 0b, 0c, 1, 1b, 2, 3, 4 in
-    that order (design `:558-637`), each failure writing one line naming its step to fd 2
+    that order (design `:550-625`), each failure writing one line naming its step to fd 2
     and exiting with §2's code, never falling through. Step 0b's predicate: regular file,
     uid 0, `mode & 07777 == 0710`, gid equal to the effective gid and different from the
     real gid. Step 4 maps through `nb-sys-mmap` with address 0, one page, `PROT_READ|
@@ -267,7 +280,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
 - **Mutants:** C6 and C7 as compiler mutants (`pg-launch-path` removed; the emitter
   calling `nb-sys-execve` by path, with `pg-launch-offender` intact to refuse it); each
   `nb-launch` check removed in a copy linked by a launcher probe, reddening V1, V2, V4,
-  V5 and X10.
+  V5 and X10; a copy passing its caller's `argv` and `envp` through, reddening X14.
 - **Size:** M. `nb-launch` 80; emit and judge 60; dispatch and CLI 30; the gate 150.
 - **Build rule:** applies. A new emit path no unprofiled source reaches: `C1 == C2`.
 
@@ -282,7 +295,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     `mf-memory-of`'s form; four `MfErr` arms, `mf-placement-shape`, `-axis`, `-value`,
     `-repeat`, the last also for a second `(placement …)` clause; `Profile` gains
     `(placement PlaceDecl)` with `PlaceDecl`, `SecAx`, `ObsAx`, `Admit` as the design
-    types them (`:453-457`); the five sites take the field.
+    types them (`:441-445`); the five sites take the field.
   - PG2: `placement-manifest : (List Profile) -> PlaceDecl`, per axis the strongest stated
     value, admissions intersected between `sealed` values, `(place-decl none none)` for
     no profile; `ca-round` passes `(placement-manifest (sig-profiles sig))` to
@@ -301,24 +314,25 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
 - **Phase 158 rows landing here:** P1 to P6, C2, C3, C4, C5, and X1 to X8, X11, X13 run
   again on compiled programs through the compiler (the probe's runs stay as the mutant
   legs' base).
-- **Mutants:** compiler mutants in `mutant.sh`: each `mf-placement-*` refusal removed
-  (P3 to P6); the meet taking the union of admissions (C5); `pg-entry-offender` removed
+- **Mutants:** compiler mutants in `mutant.sh`: `placement` dropped from
+  `mf-known-clause` (P1, P2); each `mf-placement-*` refusal removed (P3 to P6); the meet
+  taking the union of admissions (C5); `pg-entry-offender` removed
   with the emitter skipping the wrapper (C2); `pg-relax-offender` removed (C3);
   `seal-lib` linked whole (C4).
 - **Size:** L. Clause 80, `Profile` and sites 10, meet 40, seam, wrapper and judges 120,
   `lower.md` 15; the gate 200.
 - **Build rule:** applies. Every unprofiled source emits as before: `C1 == C2`; Phases 4,
-  5, 98, `E334`'s phase and 131 green.
+  5, 98, 129 (`E334`'s) and 131 green.
 
 ### Step 4: the census, `pg-mem` and the default (stops on step 3, `E336` steps 1 and 7)
 
 - **Target:** `compile-emit.chiral` (`emit-elf-p`); the executed fixtures holding a
-  hand-set label (at least `tools/test/samples/e336/zero-exec.prog` and
-  `signal-probe.prog`, the rest found by a grep at the step's `HEAD` for an `NFn` with a
-  non-empty `secret` field emitted and run, each named in the commit); `lower.md`.
+  hand-set label that emit through `emit-elf-m` or `emit-elf-p`, found by a grep at the
+  step's `HEAD` for an `NFn` with a non-empty `secret` field emitted that way and run
+  (`zero-exec.prog` is read first; §2's row), each named in the commit; `lower.md`.
 - **Change:** PG3: `sec-census` over the label map `emit-elf-p` already builds, giving
   `secret` (any def's L non-empty) and `mem` (the first def carrying `rung-mem`). The
-  meet's unstated axes default from `secret` (design `:475-484`). PG4: under
+  meet's unstated axes default from `secret` (design `:463-472`). PG4: under
   `registers`, a non-empty `mem` refuses `pg-mem` naming the def. Each fixture above
   passes an explicit `(place-decl none (some ob-open))`, or `memory` where it holds a
   `rung-mem` label.
@@ -351,7 +365,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   `/etc/group` or a subgid range.
 - **Baseline:** Phase 158 absent. No `placement` clause parses (`parse.chiral:959-962`
   refuses it `mf-clause-unknown`); no image seals; no launcher exists.
-- **Rows** (design §6, `:872-937`, carried with the constraints of §2):
+- **Rows** (design §6, `:860-925`, carried with the constraints of §2):
   - **P1 to P6**, the clause in `profile-target.sh`'s pattern: both axes, one, either
     order, one and two admissions accepted (P1, P2); `mf-placement-shape` (with `admit`
     under `open`), `-axis`, `-value`, `-repeat` (with a second clause) refused, each by
@@ -399,7 +413,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   Each mutant's red set is pinned in the front end, as `profile-target.sh` pins its own
   (`:214-230`).
 - **Expected:** after step 1, Phase 158 green on the probe rows and R1; after each later
-  step, green with that step's rows added; Phases 4, 5, 25, 98, `E334`'s and 131 green
+  step, green with that step's rows added; Phases 4, 5, 25, 98, 129 and 131 green
   throughout.
 - **Done when:** Phase 158 reads every row above green, each mutant reddens its pinned
   rows, and a source with no profile and no label still emits the base compiler's bytes.
@@ -420,11 +434,10 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     refused until a fixed-argument form a program needs is classified into
     `seal-safe-crossings`.
 - **Owed by this run, for the session:**
-  - The SPEC audit weighs §2's two-list form of PG5 (c) and PG6 step 4's fixed `mmap`
-    against a `revisit` of `docs/arcs/parts/lowering-and-emit-LE58.md`; if it holds,
-    design PG5 (c) and PG6 step 4 take a note.
-  - Archive probes m1 to m4 (`sgid/` in this session's scratchpad) beside the design's,
-    under `records/probes/`.
+  - A `revisit` of `docs/arcs/parts/lowering-and-emit-LE58.md` against probe m4, §2's
+    refusal: PG5 (c), its kept-out list, the `:715` row, §5d and the catalog row's
+    kept-out clause. The SPEC returns to `draft` for its re-audit once it lands.
+  - Archive the audit's leg m4b (§6), whose source sits in the audit run's scratchpad.
   - Research: OpenSSH's `sandbox-seccomp-filter.c` argument masks on `mmap` and
     `mprotect`, pinned, for §2's prior art.
   - The design's own residue stands (design §7): the eight `bug-classes` entries, the
@@ -441,3 +454,82 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   [[decisions/decision-seal-pid-namespace]], [[decisions/decision-profiles]];
   [[banks/profile]], [[banks/attack-position]]; `records/author-calls.md:769`, `:776`,
   `:789`, `:790`, `:792`; FD-207, FD-208, FD-211, FD-215.
+
+## 6. SPEC audit, 2026-11-19
+
+`pipeline-audit` at SPEC level, at `297fc720`. **Verdict: BLOCKED on a `revisit` of
+`docs/arcs/parts/lowering-and-emit-LE58.md`**, not on an author call: fourteen FIXes, no
+FLAG. Gated against design §5 to §7 and its re-audit (§9), `E330`'s, `E301`'s, `E334`'s
+and `E336`'s SPECs, FD-208, FD-211 and `decision-seal-entry-window.md`, every source cited
+at `HEAD`.
+
+**The departure.** The SPEC's two lists and the walk are sound against the code, and
+the audit would carry them. The design cannot stay as it reads beside them: PG5 (c)'s
+rule refuses `nb-sys-mmap` once m4 is known, which refuses the seal's own step 4 and every
+pool; the design's kept-out list and its self-undo path row omit the general `mmap`; and
+a sealed program losing the `mmap` crossing is a refusal a user meets that no design line
+or catalog clause states. That is new information against a settled design, so it goes
+to `revisit`, and the SPEC is `blocked` until it lands (`design-to-spec`'s rule for a §2
+refusal). If the revisit amends PG5 (c) to §2's form, the SPEC returns to `draft` and its
+re-audit reads the delta only.
+
+**The starter.** m1 agrees with FD-208 P4 (`records/findings.md:6123`): a launcher that
+still holds root's capabilities at its own `execve` enters an unreadable image at
+dumpable 1, and `decision-seal-entry-window.md:50-54` states it. FD-208 P3 and FD-211's
+G-series start through `setpriv … sh -c`. The capless shell is the constraint those
+probes already imply, carried at §4, not a departure from design §6's "through
+`setpriv`".
+
+**The install path.** `/tmp` is `root:root` 1777 here, and PG8 (b) refuses a held
+directory with the other-write bit whatever the sticky bit, so the walk refuses it; `/`,
+`/var` and `/var/lib` read `root:root` 555, 755, 755. `/var/lib` holds as chosen.
+
+**Phase 158.** Free: `run_phase` lines reach 147 at `HEAD` and in the working tree; SPEC
+claims run to 157 (`E213` 155, `E359` 156, `E198` 157); no design, arc, record or queue
+line names 158.
+
+**Prerequisites.** `E330`, `E301`, `E334`, `E336`: SPEC `audited`, ledger `design`
+(`ledger.md:583`, `:554`, `:587`, `:589`), roster `specced` (`lowering-and-emit-arc.md:692`,
+`:695`, `:696`; `emitted-speed-arc.md:582`). `K68`: `open`, `unminted`
+(`crypto-primitives-arc.md:1346`). `LE56` `designed`, `O15` and `UP24` `open`. All as §2
+states.
+
+**Re-run measurements**, as root under `tools/contain/contain.sh -m 256 -t 60`, kernel
+6.12.109, `suid_dumpable` 0, peak 8 MB: m1 and m2 reproduced on every mode (direct
+`setpriv`: 0710, 0711 and 0755 at dumpable 1, the launcher at egid 4242 and 0; through
+the shell: 0710 refused rc 126, 0711 at 0, 0755 at 1, the launcher at egid 4242 and 0); m4
+reproduced. **m4b**, added: on a fresh secretmem page, `mprotect(PROT_NONE)` leaves the
+`secretmem` line in `/proc/self/maps` and `munmap` removes it. Sources in the audit run's
+scratchpad (`audit-probe/`), unarchived (§5).
+
+**Prior art.** As §2 states; no new query. The OpenSSH seccomp argument-mask source stays
+owed research (§5).
+
+FIXes:
+
+1. Eight design cites moved 10 to 12 lines at `67bd95cb`: `:411-435` to `:401-423`,
+   `:492-701` to `:480-689`, `:950-956` to `:938-944`, `:453-457` to `:441-445`,
+   `:475-484` to `:463-472`, `:558-637` to `:550-625`, `:530-534` to `:517-520`,
+   `:872-937` to `:860-925`.
+2. Three cites into `.planning/` (the bin lock twice, the `E308` precedent) removed or
+   re-pointed to `E308 SPEC:293-296`: a tier violation.
+3. §2: `sys-lib` lists 112 routines, not 108 (`sys.chiral:3063-3104`).
+4. §2: `E301`'s roster state added (`emitted-speed-arc.md:582`, `specced`).
+5. §2 and step 4: `signal-probe.prog` holds no label, and `E336`'s probes assemble in
+   `zero-subject`'s pattern, which bypasses `emit-elf-m`; step 4 now finds the labelled
+   fixtures that emit through `emit-elf-m` or `emit-elf-p` and leaves the rest.
+6. §2: m1 cited to FD-208 P4 (`findings.md:6123`) and `decision-seal-entry-window.md:50-54`.
+7. §2: the install directory is removed by an `EXIT` trap, so a killed run leaves no
+   set-group-id file on the persistent root.
+8. §2: the crossing classification answers the class m4 opens, unmapping or replacing the
+   seal's page: `pool-close` unmaps only its `Pool` cell's range, `mprotect` unmaps
+   nothing (m4b).
+9. §2: "Refusals: none" rewritten as the PG5 (c) refusal it is; status `blocked`.
+10. §2: probes m1 to m4 are archived (`records/probes/session-5ac3cc62-e360-sgid.tar.xz`).
+11. Steps 3 and §4: `E334`'s phase named, 129.
+12. Step 3: a mutant for P1 and P2 (`placement` dropped from `mf-known-clause`); design §6
+    asks one for every parse row.
+13. Step 2: a mutant for X14 (a launcher copy passing `argv` and `envp` through).
+14. §5: the archive and audit bullets replaced by the revisit and the m4b archive owed.
+
+Next: `revisit` on `docs/arcs/parts/lowering-and-emit-LE58.md` against probe m4.
