@@ -406,3 +406,5 @@ skipping the continuation seat makes `ck-fn` refuse the jump.
   [[arcs/enforcement-arc]] `N8` (`E18`), `N15` (`E345`), `N17`, `N18`, `N19`, `N22`; `E259`,
   `E265`, `E275`, `E279`; [[records/findings]] FD-175, FD-214, FD-228; [[banks/erasure]],
   [[banks/memory]], [[banks/attack-position]].
+
+⚑ *2026-11-19, from `lowering-and-emit/LE72`'s design (R7, R8): S step 3 weakens every failed callee seat; once `LE56` puts library blocks under `ck-fn`, every declared library seat needs `LE72`'s S.3p pin (never weakened, the failing call recorded in the census), `nb-bslice-in`'s included. And T1 drops a carried fact naming `(str-len s)`, since it keys to no lowered position; `LE72`'s S.6 then proves such a call only where the caller re-derives the length.*

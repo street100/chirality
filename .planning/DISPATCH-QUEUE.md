@@ -1843,3 +1843,4 @@ LOCK bin/chirality-bin: 5ac3cc62 for E362 from `bcca1623` (binary `5e834762`, E3
 **5ac3cc62: `LE71` audited PASS (10 fixes, `e46edecc`) and minted `E368` (a carrier's element refinements carried into lowered code; blocked for the build on `E363` steps 1-4). Author call `records/author-calls.md:812` (lower-level type variables, non-blocking). NEXT: E368's SPEC after E367's.**
 NEXT bin/chirality-bin: 5ac3cc62 for E367 (SPEC audited, Phase 161 rows) once E210 and E361 are built, after its E362, E364, E366.
 NEXT bin/chirality-bin: 5ac3cc62 for E368 (SPEC audited, Phase 167) once E363 steps 1-4 are built, after its E362, E364, E366.
+5ac3cc62 owed (LE72 residue): R2, a bank for the bounds class (E176, E314, diagnostics/L7, L8, E302, enforcement/N18 to N22, E346, E363, LE72), via `doc.py new-bank`; R9, research on a compiler choosing the unchecked twin by its own proof (Go prove pass, HotSpot range-check elimination); R10, three bug classes after LE72's audit.
