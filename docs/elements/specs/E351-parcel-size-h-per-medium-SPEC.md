@@ -3,7 +3,7 @@ element: E351
 slug: parcel-size-h-per-medium
 title: "**Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a …"
 design: arcs/parts/shrednet-SN8.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -19,11 +19,13 @@ updated: 2026-11-19
   `Payload` (one constructor `payload (bytes Bytes)`) at `CryptoForm` then the
   pair `(n I64) (h I64)`, `payload-crypto-form`, `PayloadMade` (arms
   `payload-made`, `payload-wrong-length`, `payload-no-medium`), `medium-pair?`
-  over the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, and `payload-make`,
+  over the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, `payload-make`,
   `Payload`'s one introduction, which tests the row first and the length
-  second. Phase 151 (`tools/test/payload.sh`, a native judge
-  `prog/gate-payload.chiral`) is green on rows M1 to M5 and L1 to L5, and each
-  of the six mutants K1 to K5 and KC1 reads its pinned red set.
+  second, and `payload-bytes`, its one reader, so no consumer ever cases the
+  `payload` constructor open. Phase 151 (`tools/test/payload.sh`, a native
+  judge `prog/gate-payload.chiral`) is green on rows M1 to M6 and L1 to L5,
+  and each of the eight mutants K1 to K6, KC1 and KC2 reads its pinned red
+  set.
 - **Chosen shape:** Shape B, two erased `I64` indices, the pair set closed by
   construction (design §5, `docs/arcs/parts/shrednet-SN8.md:230-239`;
   decisions 1, 2, 9, 13 and 14 at `:243-244`, `:251`, `:255-256`; the face at
@@ -44,52 +46,62 @@ was compiled by the promoted `bin/chirality-bin` `efb42830` (2,150,776 B) over
 a scratch overlay root holding Step 1's text and a copy of `E341`'s kind,
 resolved by `chirality_blob_file "<overlay>:lib:prog"`, under
 `tools/contain/contain.sh` at the 3072 MB cap; probe sources sit in this run's
-scratchpad, outside the tree. **Measured, unpinned.**
+scratchpad, outside the tree. **Measured, unpinned.** The SPEC audit re-ran
+every probe at `21abf5a8` with the same compiler and overlay, the module
+carrying `payload-bytes`, and measured the reader, M6, K6 and KC2 beside the
+rest.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `lib/protocol/shrednet/`, `E341`'s kind module `crypto-form.chiral` (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-36`, Step 2 `:138-153`) | the directory and the kind exist (design §6 build order, `:354-355`) | neither exists at `7cd60dd9`; `E341` is SPEC audited and unbuilt, and its SPEC builds after `E342` (`:67`, Step 0 `:119-126`) | **constrains:** the build order is `E342`, then `E341`, then E351. Step 0 refuses to start unless both have landed |
 | `E341`'s census over the new module (its §4, rows at `:257-270`) | every data under the directory takes `CryptoForm` first; the one constant is spelled `<part>-crypto-form` (catalog row) | Phase 138 reads a `param` finding for a data under `lib/protocol/shrednet/` whose first kind is not `CryptoForm`, and counts every `insecure` atom outside a `(def <name> CryptoForm insecure)` of exactly four items under that root | agrees: `Payload` and `PayloadMade` take `CryptoForm` first, and the module's one `insecure` is the four-item constant. The judge and every fixture spell no `insecure`; the judge sits under `prog/`, which that census walks |
-| `E342`'s name check over the new module (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, split rule `:216-219`, reserved lists `:148-162`) | the nine names of decision 14 free and passing (`:256`) | re-grepped at `7cd60dd9` over `lib/` and `prog/`: no definition site of `Payload`, `payload` (a constructor head nowhere; a field at `lib/protocol/http.chiral:551` and a `let` binder at `lib/protocol/vt-parser.chiral:116`, neither a subject), `PayloadMade`, `payload-made`, `payload-wrong-length`, `payload-no-medium`, `payload-make`, `payload-crypto-form` or `medium-pair?`. Components `payload`, `made`, `wrong`, `length`, `no`, `medium`, `make`, `crypto`, `form`, `pair` (the `?` splits off): none is a component word, no name is a bare word. The subject root is `lib/protocol/shrednet/`, so the names are subjects with no entry in the outside file | agrees. The build runs Phase 139 once beside Phase 151, which reads nine more subjects and no finding (its L2 pins no count) |
+| `E342`'s name check over the new module (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, split rule `:216-219`, reserved lists `:148-162`) | the nine names of decision 14 free and passing (`:256`) | re-grepped at `7cd60dd9` over `lib/` and `prog/`, and at `21abf5a8` over `lib/`, `prog/` and `tools/`: no definition site of `Payload`, `payload` (a constructor head nowhere; a field at `lib/protocol/http.chiral:551` and a `let` binder at `lib/protocol/vt-parser.chiral:116`, neither a subject), `PayloadMade`, `payload-made`, `payload-wrong-length`, `payload-no-medium`, `payload-make`, `payload-crypto-form`, `medium-pair?`, or the reader this SPEC adds, `payload-bytes`. Components `payload`, `made`, `wrong`, `length`, `no`, `medium`, `make`, `crypto`, `form`, `pair`, `bytes` (the `?` splits off): none is a component word, no name is a bare word (the lists at `:148-162`). The subject root is `lib/protocol/shrednet/`, so the names are subjects with no entry in the outside file | agrees. The build runs Phase 139 once beside Phase 151, which reads ten more subjects and no finding (its L2 pins no count) |
 | the face, design `:258-269`; `and`, `or` at `lib/prelude/prelude.chiral:169`, `:172` | `medium-pair?` "the three rows, once", body elided | the probe's first body nested three `case`s, which spells `(true (=i h 8))` twice, so no single-line needle names one row. Written as `or` over three `and`s, each row is one line and occurs once | **constrains:** Step 1's text puts each row on its own line, the needles of K2 and K5 |
 | `payload-make` over `(w n I64) (w h I64)`, design P10 (`:88`) | the row test first, then the length | measured over the Step 1 text: 2048, 1024 and 256 B made at their rows; `n - 1` and `n + 1` answer `payload-wrong-length` at each row; 2048 B at `(2048 3)` answers `payload-no-medium`; 256 B at `(2048 8)` answers `payload-wrong-length 256`; a pair read at run time, `(+ x 7)` at both seats with `x` reading 0, answers `payload-no-medium` | agrees. M1 to M5 pin these lines |
-| `con-with-targs`, `lib/typing/kernel.chiral:1441-1449`; `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`) | the constructor stays callable until `N54` (decision 10, `:252`) | a generic def over `(0 n I64) (0 h I64)` building `(payload b)` builds at `(7 7)` and at `(2048 8)` alike (design Q1). `N54`'s row keeps both building a value and casing one open to the defining module | **constrains:** L5's twin builds at `(2048 8)` through that same def, so the refusal half differs from it only by the pair. The M fixture reads a made payload's bytes by casing `payload` open, as `E354`'s encode will from `parcel.chiral` (`docs/arcs/parts/shrednet-SN10.md:264-265`); both lose that read when `N54` lands (§5) |
-| the kernel's literal conversion, `lib/typing/kernel.chiral:860` | a departing pair refused at every seat (P4, P5, P10) | `((v-lit-i n) (case b ((v-lit-i m) (=i n m)) (_ false)))`: two `I64` literals convert when equal. L1, L2 and L5's refusals rest on this line alone; L3's on `t-global` staying stuck (`:785`, `checker-core/CK64`), L4's on the refinement entailment | **constrains:** a kernel mutant KC1 at `:860`, built as a compiler over a scratch `lib/` the way `tools/test/refine-empty.sh:79-93` builds its four. Measured: the build takes 7 s at a 671 MB peak, the result differs from `bin/chirality-bin` at byte 3,040, and under it L1, L2 and L5's refusals compile and exit 42 while L3 and L4 still refuse |
-| the design's gate, `:274-294` | K1 to K3 run; L1 to L5 refusals | K1 to K3 red only M rows; no L row reds under any of them | **constrains:** every L row carries an accept twin, its ELF exiting 42, and two module mutants join: K4 types the made value at `(2048 8)` whatever its pair (red L1 to L4), K5 sets the radio row's `h` to 8 (red M1, M2 and the radio twins). KC1 reds L5. §4 gives every red set |
+| `con-with-targs`, `lib/typing/kernel.chiral:1441-1449`; `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`) | the constructor stays callable until `N54` (decision 10, `:252`) | a generic def over `(0 n I64) (0 h I64)` building `(payload b)` builds at `(7 7)` and at `(2048 8)` alike (design Q1). `N54`'s row keeps both building a value and casing one open to the defining module | **constrains:** L5's twin builds at `(2048 8)` through that same def, so the refusal half differs from it only by the pair |
+| a reader of `Payload`'s bytes; `N54`'s row, *"only the defining module builds a value of it or cases one open"* (`docs/arcs/enforcement-arc.md:608`) | the face exports no reader (design `:258-269`); a consumer, the M fixture and `E354`'s encode over the parcel's `(Payload f n h)` field (`docs/arcs/parts/shrednet-SN10.md:264-265`, the field at `:272-273`, `enc-parcel` at `:288`), would case `payload` open from outside the module, the read `N54` refuses when it lands | a def in the module, `payload-bytes` over `(0 f CryptoForm) (0 n I64) (0 h I64) (Payload f n h)` answering `Bytes`, loads and returns the bytes made: a payload made from `ab` repeated 128 times reads back 97, 98 and 98 at offsets 0, 1 and 255. Under K4 a fixture casing `payload` open from outside still builds, while one reading through `payload-bytes` at its own `n h` is refused `load: type mismatch` | **constrains:** the module exports `payload-bytes`, its one reader, now, so no consumer ever cases the constructor and none is rewritten when `N54` lands. Every fixture reads bytes through it and none cases `payload`; M6 and K6 gate it. The one line `E354`'s encode uses is §5's |
+| the kernel's literal conversion, `lib/typing/kernel.chiral:860` | a departing pair refused at every seat (P4, P5, P10) | `((v-lit-i n) (case b ((v-lit-i m) (=i n m)) (_ false)))`: two `I64` literals convert when equal, and a literal converts with nothing else. L1, L2 and L5's refusals rest on the first arm; L3's on `t-global` staying stuck (`:785`) and on the fallthrough `(_ false)`, where the literal 1024 meets the stuck `pyf-tether-n`; L4's on the refinement entailment | **constrains:** two kernel mutants at `:860`, each built as a compiler over a scratch `lib/` the way `tools/test/refine-empty.sh:79-93` builds its four. KC1 makes the first arm `true`: the build takes 7 s at a 671 MB peak, the result differs from `bin/chirality-bin` at byte 3,040, and under it L1, L2 and L5's refusals compile and exit 42 while L3 and L4 still refuse. KC2 makes the fallthrough `(_ true)`: a 681 MB peak, the result differs at byte 1,882,528, and under it `l3r` compiles and exits 42 while every other fixture reads as the base. A second wildcard arm placed before the fallthrough builds a compiler byte-identical to the base, so KC2 edits the arm in place |
+| the design's gate, `:274-294` | K1 to K3 run; L1 to L5 refusals | K1 to K3 red only M rows; no L row reds under any of them | **constrains:** every L row carries an accept twin, its ELF exiting 42, and module mutants join: K4 types the made value at `(2048 8)` whatever its pair (red L1 to L4, and every M row, since the reader then refuses the M fixture at load), K5 sets the radio row's `h` to 8 (red M1, M2, M6 and the radio twins), K6 makes the reader answer other bytes of the same length (red M6). KC1 reds L5, KC2 the refusal half of L3. §4 gives every red set |
 | fixture names, `tools/test/arity.sh:39-44` | none named | three censuses grep `lib prog tools` for `^\((def\|data\|declare) <name>` | **constrains:** fixture names take `pyf-` (the data `PyfArm`), judge names `gpy-`; neither prefix has a site today |
 | the fixture directory, `tools/test/user-refusal.sh:62` | `tools/test/samples/e<NN>/` (design `:279`) | Phase 44 reads `tools/test/samples/*.chiral` at the top level alone | agrees: `tools/test/samples/e351/` |
 | the bounds census, `records/bounds-census.md:3-6` | none | every `str-sub` and `bslice` call in `lib/` and `prog/` carries a verdict | **constrains:** the module and the judge add none; the judge parses through `prelude/string`'s `str-split`, `str-trim`, `str-starts-with` |
 | the registration witness, `prog/gate-registration.chiral:31-38` | none | G7 and G8: every judge named by a `judge_build` call or the one assignment it reads | **constrains:** one `JUDGE=` line (precedent `tools/test/user-refusal.sh:40`) |
 | the compiler closure | a leaf (design §6 size, `:360-366`) | nothing the compiler imports reaches `protocol/shrednet/`; the judge imports no `typing/` or `protocol/` module | agrees: no generation is owed (`docs/definitions/working-discipline.md:23`, `:72`) |
 | `tools/test/run-tests.sh` | one phase line, its number at SPEC time (design `:364-365`) | the working copy carries another lane's uncommitted hunks (2 insertions, 3 deletions at `7cd60dd9`); the last dispatch line at HEAD is `run_phase 147` (`route.sh`), before the `# ---- registration` block | **constrains:** the patch is cut against the index's copy, as `E342`'s SPEC places its line |
-| the phase number | none | committed claims: 147 `E350` (built), 148 `E349`, 149 `E352` (`docs/elements/specs/E352-eval-crossing-SPEC.md:40`), 150 `E209` (`docs/elements/specs/E209-ledger-check-SPEC.md:30`). `Phase 151`, `phase 151` and `run_phase 151` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `prog/` or `lib/`, working tree included, at `7cd60dd9` | **constrains:** Phase 151, re-grepped at Step 0 |
+| the phase number | none | committed claims: 147 `E350` (built), 148 `E349`, 149 `E352` (`docs/elements/specs/E352-eval-crossing-SPEC.md:40`), 150 `E209` (`docs/elements/specs/E209-ledger-check-SPEC.md:30`). `Phase 151`, `phase 151` and `run_phase 151` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `prog/` or `lib/`, working tree included, at `7cd60dd9`, nor at `21abf5a8` outside this file (the draft `E354` SPEC claims no phase) | **constrains:** Phase 151, re-grepped at Step 0 |
 
 **The probes.** Each fixture imports `prelude/prelude` and
 `protocol/shrednet/payload` (the M fixture also `ports/ports`) and defines its
 own `compile-main`. Readings on the base text, then the line each mutant moves:
 
-| fixture | base | K1 | K2 | K3 | K4 | K5 | KC1 |
-|---|---|---|---|---|---|---|---|
-| `make` | 13 lines (§3 Step 2), exit 0 | the three `short` lines and `m4` read `made` | `m3 … made 2048` | `m3 … made 2048`, `m5 run-time made 7` | as base | `m1 256 3`, both `m2 256 3` lines read `no-medium` | as base |
-| `l1r` | `load: type mismatch` | | | | runs, 42 | | runs, 42 |
-| `l1a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | |
-| `l2r` | `load: type mismatch` | | | | | | runs, 42 |
-| `l2a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | |
-| `l3r` | `load: type mismatch` | | | | | | |
-| `l3a` | runs, 42 | | | | `load: type mismatch` | | |
-| `l4r` | `load: cannot prove refinement` | | | | `load: type mismatch` | | |
-| `l4a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | |
-| `l5r` | `load: type mismatch` | | | | | | runs, 42 |
-| `l5a` | runs, 42 | | | | | | |
+| fixture | base | K1 | K2 | K3 | K4 | K5 | K6 | KC1 | KC2 |
+|---|---|---|---|---|---|---|---|---|---|
+| `make` | 14 lines (§3 Step 2), exit 0 | the three `short` lines and `m4` read `made` | `m3 … made 2048` | `m3 … made 2048`, `m5 run-time made 7` | `load: type mismatch` | `m1 256 3`, both `m2 256 3` lines and `m6` read `no-medium` | `m6 256 3 read 97 97 97` | as base | as base |
+| `l1r` | `load: type mismatch` | | | | runs, 42 | | | runs, 42 | |
+| `l1a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | | | |
+| `l2r` | `load: type mismatch` | | | | | | | runs, 42 | |
+| `l2a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | | | |
+| `l3r` | `load: type mismatch` | | | | | | | | runs, 42 |
+| `l3a` | runs, 42 | | | | `load: type mismatch` | | | | |
+| `l4r` | `load: cannot prove refinement` | | | | `load: type mismatch` | | | | |
+| `l4a` | runs, 42 | | | | `load: type mismatch` | runs, 3 | | | |
+| `l5r` | `load: type mismatch` | | | | | | | runs, 42 | |
+| `l5a` | runs, 42 | | | | | | | | |
 
-An empty cell reads as the base. Peak 30 MB over every fixture compile.
+An empty cell reads as the base. Peak 30 MB over every fixture compile; the
+audit's re-run read 26 MB.
 
 - **Constraints carried into §3:** the build after `E342` and `E341`; one row
-  per line in `medium-pair?`; an accept twin per L row; K4, K5 and KC1 beside
-  K1 to K3; L5's twin through the same generic def; `pyf-` and `gpy-`; no
+  per line in `medium-pair?`; the reader `payload-bytes`, through which every
+  fixture reads; an accept twin per L row; K4 to K6, KC1 and KC2 beside K1 to
+  K3; L5's twin through the same generic def; `pyf-` and `gpy-`; no
   `str-sub` or `bslice`; the `JUDGE=` line; the index-cut phase commit;
   Phase 151.
 - **Refusals:** none. Every target admits Shape B.
+- **One addition beyond the face:** `payload-bytes`, the reader row above.
+  It eliminates and introduces nothing, so decision 9's one introduction
+  stands; it is a tenth name beside decision 14's nine, free under the same
+  rule. The design part is not this stage's to edit; §5 carries the note.
 
 **Prior art.** The design's rows stand: Sphinx, HORNET and Loopix each hold one
 packet geometry per network, the length a constant of the format (FD-53,
@@ -115,7 +127,8 @@ first finds FD-73, the others nothing new.
   `tools/test/run-tests.sh`; `lib/protocol/shrednet/crypto-form.chiral`
   tracked, holding `(data CryptoForm () (insecure))`, and `run_phase 138`.
   Either missing stops the run and returns to the session. Re-run §2's name
-  grep (no definition site of the nine names, nor of a `pyf-` or `gpy-` name),
+  grep (no definition site of the ten names, `payload-bytes` among them, nor
+  of a `pyf-` or `gpy-` name),
   confirm `lib/protocol/shrednet/payload.chiral`, `tools/test/samples/e351/`,
   `prog/gate-payload.chiral` and `tools/test/payload.sh` absent, and re-grep
   `Phase 151` and `run_phase 151`. Any hit stops the run.
@@ -128,8 +141,10 @@ first finds FD-73, the others nothing new.
   design, stating that the pair is the medium's payload bytes and hop count
   (`docs/banks/wire.md:249-253`), that a holder takes `(0 n I64) (0 h I64)`
   and spells a fixed pair as literals (decision 8), that `payload-make` is the
-  one introduction, and decision 10's limit as §5 quotes it. The comment
-  spells no needle of §4's table and no `insecure`.
+  one introduction and `payload-bytes` the one reader, so a consumer reads
+  the bytes through it and never cases the constructor, and decision 10's
+  limit as §5 quotes it. The comment spells no needle of §4's table and no
+  `insecure`.
 
   ```
   (import "prelude/prelude")
@@ -159,12 +174,17 @@ first finds FD-73, the others nothing new.
           (case (=i (blen bs) n)
             (false (payload-wrong-length (blen bs)))
             (true (payload-made (payload bs))))))))
+
+  (def payload-bytes (-> (0 f CryptoForm) (0 n I64) (0 h I64) (Payload f n h) Bytes)
+    (lam (f n h p)
+      (case p
+        ((payload bs) bs))))
   ```
 
   No `module` coordinate, as `E341`'s kind module carries none. Before and
   after: `chirality_blob_file lib:prog prog/compiler.prog` carries no
   `end-module "protocol/shrednet/payload"`.
-- **Size:** S, about 45 lines.
+- **Size:** S, about 50 lines.
 
 ### Step 2: the fixtures
 
@@ -173,18 +193,26 @@ first finds FD-73, the others nothing new.
 - **Change:** each imports `prelude/prelude` and `protocol/shrednet/payload`
   and defines its `compile-main`; `B` below is `(brepeat (str->bytes "a") k)`
   at the stated `k`, and an `rN` file's twin `aN` differs from it in the one
-  place named.
+  place named. No fixture cases the `payload` constructor open: a fixture
+  reads a payload's bytes through `payload-bytes` alone, and `l5r` and `l5a`
+  build with it as decision 10's limit allows, reading nothing.
   - `make.chiral` also imports `ports/ports`. `pyf-show` renders a
     `(PayloadMade payload-crypto-form n h)` at `(0 n I64) (0 h I64)` as
-    `made <blen>` (casing `payload-made` then `payload`), `wrong-length <len>`
+    `made <blen>` (casing `payload-made`, then
+    `(blen (payload-bytes payload-crypto-form n h p))`), `wrong-length <len>`
     or `no-medium`; `pyf-try` puts `<tag> <shown>` and a newline for one
-    `payload-make` call. `compile-main` over `x` prints, in order:
+    `payload-make` call. `pyf-read`, at the same seats, renders a made value
+    as `(bget bs 0)`, `(bget bs 1)` and `(bget bs 255)` of
+    `bs = (payload-bytes payload-crypto-form n h p)`, space-separated, and
+    the other arms as `pyf-show` does. `compile-main` over `x` prints, in order:
     `m1 2048 8 made 2048`, `m1 1024 8 made 1024`, `m1 256 3 made 256`;
     `m2 2048 8 short wrong-length 2047`, `m2 2048 8 long wrong-length 2049`,
     the same pair for 1024 (1023, 1025) and 256 (255, 257);
     `m3 2048 3 no-medium` (2048 B); `m4 2048 8 at 256 wrong-length 256`;
     `m5 run-time no-medium`, the call `(payload-make payload-crypto-form (+ x 7) (+ x 7) B)`
-    at `k` `(+ x 7)`; and `end`. Exit 0, asserting nothing.
+    at `k` `(+ x 7)`; `m6 256 3 read 97 98 98`, `pyf-read` over
+    `payload-make` at `256 3` of `(brepeat (str->bytes "ab") 128)`; and
+    `end`. Exit 0, asserting nothing.
   - `l1r.chiral`: `pyf-hold` at `(-> (Payload payload-crypto-form 2048 8) I64)`
     answering 42, handed the `payload-made` value of `payload-make` at
     `256 3` with `k` 256; the other arms answer 2 and 3. `l1a.chiral`: the
@@ -203,7 +231,7 @@ first finds FD-73, the others nothing new.
   - `l5r.chiral`: `pyf-mk` at `(-> (0 n I64) (0 h I64) Bytes (Payload payload-crypto-form n h))`
     building `(payload b)`, and `(pyf-hold (pyf-mk 7 7 (str->bytes "abc")))`
     with `pyf-hold` at `2048 8`. `l5a.chiral`: `(pyf-mk 2048 8 …)`.
-- **Size:** S, about 140 lines.
+- **Size:** S, about 150 lines.
 
 ### Step 3: the judge
 
@@ -215,7 +243,7 @@ first finds FD-73, the others nothing new.
   `insecure`. Names prefixed `gpy-`. Its header lists inputs, rows and mutants
   as `prog/gate-refine-empty.chiral:1-35` does. Inputs on stdin: `cc <path>`;
   `scratch <dir>`; `set base <dir>`; `mut <K> <dir>` per module mutant;
-  `mutc KC1 <compiler> <base-src> <mut-src>`; `mode full`. A set directory
+  `mutc <KC> <compiler> <base-src> <mut-src>` for KC1 and KC2; `mode full`. A set directory
   holds one `<fixture>.blob` per Step 2 module and `payload.chiral`, the
   module source it was resolved over. Each blob compiles as a child,
   `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc> <blob> <elf>`, through
@@ -224,10 +252,11 @@ first finds FD-73, the others nothing new.
   A refusal half reads: exit non-zero, no non-empty ELF, the last non-empty
   stderr line exactly its message. An accept half reads: a non-empty ELF that
   exits 42 with stderr empty. Rows over one set and one compiler:
-  - **M1 to M5** read `make`'s run, which must exit 0 with stderr empty and
-    stdout exactly the thirteen lines of Step 2 in order through `end`; else
+  - **M1 to M6** read `make`'s run, which must exit 0 with stderr empty and
+    stdout exactly the fourteen lines of Step 2 in order through `end`; else
     every M row is red. **M1** the three `m1` lines; **M2** the six `m2`
-    lines; **M3** the `m3` line; **M4** the `m4` line; **M5** the `m5` line,
+    lines; **M3** the `m3` line; **M4** the `m4` line; **M5** the `m5` line;
+    **M6** the `m6` line, the reader handing back the bytes made, in order;
     each equal to its pinned text.
   - **L1** `l1r` refused `load: type mismatch`, `l1a` accepted. **L2** `l2r`
     refused `load: type mismatch`, `l2a` accepted. **L3** `l3r` refused
@@ -239,11 +268,12 @@ first finds FD-73, the others nothing new.
   set is first checked to hold a `payload.chiral` differing from the base
   set's, and `mutc` to name a compiler differing from `cc` and a `mut-src`
   differing from `base-src`; an unapplied mutant reads red. Each is judged by
-  the same row functions (KC1 over the base set with its compiler) and its
+  the same row functions (KC1 and KC2 over the base set, each with its
+  compiler) and its
   whole red set compared with §4's table; a mismatch prints each red row's
   observation. Tally through `gj-tally`; the judge exits 0 only when every row
   is ok and every red set matches.
-- **Size:** M, about 230 lines.
+- **Size:** M, about 240 lines.
 
 ### Step 4: the front end
 
@@ -258,10 +288,12 @@ first finds FD-73, the others nothing new.
   `protocol/shrednet/payload.chiral` with `route.sh`'s `edit` (refused unless
   the needle matches once and the file changed; a refused edit hands in the
   base source so the judge reads that mutant red), and resolves its set. KC1
-  copies `lib/` likewise, applies its edit to `typing/kernel.chiral`, builds a
-  compiler from `prog/compiler.prog` over that copy with `$CC`, as
-  `tools/test/refine-empty.sh:79-93`, and hands `mutc KC1` its compiler and
-  the kernel source before and after. The judge is built with
+  and KC2 each copy `lib/` likewise, apply their edit to
+  `typing/kernel.chiral`, build a compiler from `prog/compiler.prog` over that
+  copy with `$CC`, as `tools/test/refine-empty.sh:79-93`, and hand
+  `mutc KC1` and `mutc KC2` each its compiler and the kernel source before and
+  after. The two builds run one after the other, each about 7 s at a 681 MB
+  peak or less, and each scratch `lib/` is removed before the next. The judge is built with
   `judge_build "$JUDGE" gate-payload-main` and run last under
   `ulimit -s unlimited`. No `timeout` and no stderr file: every deadline is the
   judge's (`records/author-calls.md:546`, `:547`).
@@ -286,7 +318,7 @@ first finds FD-73, the others nothing new.
 > a stop at `C4`. A comment-only edit counts. Steps 1 and 3 add leaves outside
 > the compiler closure, which Step 1's closure check confirms; the promoted
 > binary compiles them and nothing is promoted (`docs/definitions/working-discipline.md:23`,
-> `:72`). KC1's compiler is a scratch build inside the phase, never promoted.
+> `:72`). KC1's and KC2's compilers are scratch builds inside the phase, never promoted.
 > With no promotion the build takes no promotion lock on `bin/chirality-bin`
 > and holds no place in the order of compiler builds. It still changes `lib/`,
 > `prog/` and `tools/` and runs the suite, so it runs as the one gate stage
@@ -296,7 +328,7 @@ first finds FD-73, the others nothing new.
 
 - **Baseline:** no sized shrednet type, maker or table exists; Phase 151 is
   absent.
-- **Expected:** Phase 151 prints M1 to M5 and L1 to L5 ok on the base set, and
+- **Expected:** Phase 151 prints M1 to M6 and L1 to L5 ok on the base set, and
   each mutant's red set as pinned. Measured by this run's probe over the Step 1
   text and Step 2 fixtures (§2):
 
@@ -305,29 +337,41 @@ first finds FD-73, the others nothing new.
   | K1 | `(=i (blen bs) n)` → `(<=i (blen bs) n)` | a short payload is made | M2, M4 |
   | K2 | `(and (=i n 2048) (=i h 8))` → `(and (=i n 2048) (or (=i h 8) (=i h 3)))` | the table admits `(2048, 3)` | M3 |
   | K3 | `(case (medium-pair? n h)` → `(case true` | the maker skips the row test | M3, M5 |
-  | K4 | `(payload-made (p (Payload f n h)))` → `(payload-made (p (Payload f 2048 8)))` | the made value leaves its own pair | L1, L2, L3, L4 |
-  | K5 | `(and (=i n 256) (=i h 3))` → `(and (=i n 256) (=i h 8))` | the radio row's `h`: `H` not per medium | M1, M2, L1, L2, L4 |
+  | K4 | `(payload-made (p (Payload f n h)))` → `(payload-made (p (Payload f 2048 8)))` | the made value leaves its own pair | M1, M2, M3, M4, M5, M6, L1, L2, L3, L4 |
+  | K5 | `(and (=i n 256) (=i h 3))` → `(and (=i n 256) (=i h 8))` | the radio row's `h`: `H` not per medium | M1, M2, M6, L1, L2, L4 |
+  | K6 | `((payload bs) bs))))` → `((payload bs) (brepeat (str->bytes "a") (blen bs))))))` | the reader hands back other bytes of the same length | M6 |
   | KC1 | `lib/typing/kernel.chiral:860`, `((v-lit-i n)    (case b ((v-lit-i m) (=i n m)) (_ false)))` → `((v-lit-i n)    (case b ((v-lit-i m) true) (_ false)))` | any two `I64` literals convert | L1, L2, L5 |
+  | KC2 | `lib/typing/kernel.chiral:860`, `((v-lit-i n)    (case b ((v-lit-i m) (=i n m)) (_ false)))` → `((v-lit-i n)    (case b ((v-lit-i m) (=i n m)) (_ true)))` | a literal converts with any non-literal, a stuck index constant among them | L3 |
 
-  K1 to K5 edit `lib/protocol/shrednet/payload.chiral` in a scratch `lib/`;
-  KC1 is a compiler built over a scratch `lib/` with that one kernel edit.
+  K1 to K6 edit `lib/protocol/shrednet/payload.chiral` in a scratch `lib/`;
+  KC1 and KC2 are each a compiler built over a scratch `lib/` with that one
+  kernel edit. K4 reds every M row because the M fixture reads through
+  `payload-bytes` at its own `n h`, which refuses a value typed at
+  `(2048 8)`: the fixture does not load.
 - **Named phase:** Phase 151, `tools/test/payload.sh`, judge
   `prog/gate-payload.chiral`.
-- **Mutant:** the six above, each run on every run of the phase. Every row is
-  red under at least one: M1 under K5, M2 under K1 and K5, M3 under K2 and K3,
-  M4 under K1, M5 under K3, L1 to L4 under K4, L5 under KC1. Two refusal halves
-  have no mutant of their own here. L3's is `checker-core/CK64`'s open rule,
-  globals never unfolding in conversion (`lib/typing/kernel.chiral:785`): it is
-  gated and unproven under `records/author-calls.md:549`, and `CK64`'s build
-  re-pins it, since `l3r` then loads. L4's is the kernel's refinement
-  entailment, red under K4 only because the earlier argument mismatch changes
-  its line; that refusal's own mutants are the kernel phases'
+- **Mutant:** the eight above, each run on every run of the phase. Every row
+  is red under at least one: M1 under K4 and K5, M2 under K1, K4 and K5, M3
+  under K2, K3 and K4, M4 under K1 and K4, M5 under K3 and K4, M6 under K4, K5
+  and K6, L1 and L2 under K4, K5 and KC1, L3 under K4 and KC2, L4 under K4 and
+  K5, L5 under KC1. Every refusal half but L4's has a mutant of its own: L1,
+  L2 and L5 under KC1, L3 under KC2. L3's refusal rests on globals staying
+  stuck in conversion (`lib/typing/kernel.chiral:785`) and on the literal
+  arm's fallthrough at `:860`; KC2 opens the second, which every gate owes
+  under `records/author-calls.md:549`. `checker-core/CK64` would open the
+  first, but its row names a def whose body is a closed constructor
+  (`docs/arcs/checker-core-arc.md:682`), and `pyf-tether-n`'s body is the
+  literal 1024, so whether `l3r` loads after `CK64` is that row's design;
+  `CK64`'s build re-runs Phase 151 either way and re-pins L3 if it does. L4's
+  refusal is the kernel's refinement entailment, red under K4 only because
+  the earlier argument mismatch changes its line; its own mutants are the
+  kernel phases', the split `E259` states for its kernel refusals
   (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:383-384`).
 - **Build state:** no generation and no promotion; `git status --short bin/`
   empty at the commit. Phases 138 and 139 run once beside Phase 151 and read
   no finding with the new module among their subjects.
 - **Done when:** `tools/test/run-tests.sh` prints Phase 151 green with M1 to
-  M5 and L1 to L5 ok and K1 to K5 and KC1 each at its pinned red set, Phases
+  M6 and L1 to L5 ok and K1 to K6, KC1 and KC2 each at its pinned red set, Phases
   138 and 139 are green on the same tree, and the build state above holds.
 
 ## 5. Residue and links
@@ -339,27 +383,45 @@ first finds FD-73, the others nothing new.
   until then the maker is the module's one introduction by convention,
   `SN10`'s encode re-checks length and pair, and a value at an outside pair
   converts with no row seat (P4), so no medium carries one"*. L5 reads the
-  last clause; nothing in this build closes the first.
+  last clause; nothing in this build closes the first. The reader half of
+  `N54` is met ahead of it: `payload-bytes` is the one read a consumer
+  makes, so `N54` turning on refuses no reader of this module. The L5
+  fixtures, which build through the constructor as the limit allows, are
+  refused then, and `N54`'s build re-pins L5.
 - **Deliberately unbuilt:** the ceremonial row, `shrednet/SN22` (decision 3);
   a crossing between two pairs on a route, `shrednet/SN18` (decision 11); size
   classes, `shrednet/SN36` (decision 12); a content length inside the payload,
   `shrednet/SN17` and `shrednet/SN47` (decision 7); the parcel, frame and
   codec, `E354`, and the medium arms and any porttype handle, `E357`; the
-  unfolding of an index constant, `checker-core/CK64`, which re-pins L3.
+  unfolding of an index constant, `checker-core/CK64`, whose build re-runs
+  Phase 151 (§4).
 - **For the session, from this run:**
-  1. `Payload` has no reader. Its consumers read the bytes by casing `payload`
-     open: this gate's M fixture, and `E354`'s encode from `parcel.chiral`
-     (`docs/arcs/parts/shrednet-SN10.md:264-265`). `enforcement/N54`'s row
-     keeps casing open to the defining module as well as building
-     (`docs/arcs/enforcement-arc.md:608`), so when it lands every reader
-     outside `payload.chiral` is refused unless the module exports a reader or
-     `N54` keeps casing open within the directory. `N54`'s open questions (2)
-     and (3) cover it; the question belongs to `enforcement/N54` and its
-     consumer `shrednet/SN10`.
-  2. The ledger row (`docs/elements/ledger.md:604`) reads "run mutants K1 to
-     K3"; this SPEC runs six, K4, K5 and KC1 added by §2. The row is restated
-     at implement.
+  1. `Payload`'s reader is built here: `payload-bytes` (Step 1), gated by M6
+     and K6, so no consumer cases the `payload` constructor open and none is
+     rewritten when `enforcement/N54` keeps casing to the defining module
+     (`docs/arcs/enforcement-arc.md:608`). The one line `E354`'s encode uses,
+     in `enc-parcel` at `(w n I64) (w h I64)` over the parcel's
+     `(Payload parcel-crypto-form n h)` field `body`
+     (`docs/arcs/parts/shrednet-SN10.md:264-265`, `:272-273`, `:288`), is
+     `(payload-bytes parcel-crypto-form n h body)`; every other read of a
+     payload's bytes in `parcel.chiral` and its fixtures, the length re-check
+     and the round trip's field compare among them, is the same call, and
+     no `(payload ` pattern appears outside `payload.chiral`.
+  2. The ledger row (`docs/elements/ledger.md:604`) reads "load rows L1 to
+     L5, maker rows M1 to M5, run mutants K1 to K3" and names no reader. The
+     implement run restates it as: *"parcel size and H per medium: Payload
+     with (n I64) (h I64) after CryptoForm, payload-make as its one
+     introduction, payload-bytes as its one reader, medium-pair? and
+     payload-crypto-form in lib/protocol/shrednet/payload.chiral; the judge
+     prog/gate-payload.chiral and front end tools/test/payload.sh; load rows
+     L1 to L5, maker rows M1 to M6, run mutants K1 to K6 and kernel mutants
+     KC1 and KC2"*, and the catalog row (`docs/elements/catalog.md:782`)
+     gains `payload-bytes, its one reader` after `payload-make`'s clause.
   3. Build order: `E342`, then `E341`, then E351.
+  4. The design's face and decision 14 (`docs/arcs/parts/shrednet-SN8.md:256`,
+     `:258-269`) list nine names and no reader; this SPEC adds
+     `payload-bytes` (§2). Whether `SN8` records it is the session's; nothing
+     here depends on it.
 - **Owed research:** a mix or mesh network running more than one packet
   geometry, and its crossing rule (design `:127-131`), unpinned.
 - **Follow-on:** `pipeline-audit` at SPEC level on this file; implement after
@@ -368,3 +430,42 @@ first finds FD-73, the others nothing new.
   [[arcs/parts/shrednet-SN41]], [[arcs/shrednet-arc]], [[banks/wire]],
   `E208`, `E259`, `E271`, `E341`, `E342`, `E350`, `E354`, `E357`,
   `checker-core/CK64`, `enforcement/N54`, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-19
+
+**PASS** at `21abf5a8` after FIX. No author-tier FLAG. Every probe of §2 was
+re-run on the promoted `bin/chirality-bin` over a scratch overlay holding
+Step 1's text and `E341`'s kind, under `tools/contain/contain.sh` at the
+3072 MB cap; probe sources sit in the audit's scratchpad, outside the tree.
+
+- **Citation truth.** Every `file:line` in §2 to §5 was read in place and
+  holds, `E341`'s Step 0 (`:119-126`) and its Phase 138 claim (`:71`) among
+  them. FIX: `SN10`'s parcel field and `enc-parcel` cited at `:272-273` and
+  `:288` beside the face's `:264-265`.
+- **Code-forces honesty.** FIX, the reader. The SPEC reported that `Payload`
+  has no reader and left its consumers casing `payload` open, a read
+  `enforcement/N54` refuses outside the defining module
+  (`docs/arcs/enforcement-arc.md:608`). The module now exports
+  `payload-bytes` (Step 1); every fixture reads through it, M6 and K6 gate
+  it, and §5 item 1 names the one line `E354`'s encode uses. It introduces
+  nothing, so decision 9 stands; it is a tenth name, free under `E342`'s rule.
+  Under K4 the reader also refuses the M fixture at load where casing open
+  still builds, so K4's red set gains M1 to M6.
+- **Plan sizing.** Each step is one commit; the build rule's note covers
+  Steps 1 and 3 and both scratch kernel builds. Step 0 stops unless `E342`
+  then `E341` have landed, the order both of their SPECs give.
+- **Gate soundness.** Every pinned red set was re-measured: the accept twins
+  each exit 42 on the base and K4, K5 and KC1 red exactly L1 to L4, L1, L2,
+  L4 and L1, L2, L5 among the L rows. FIX, L3's refusal half. It was left to
+  `checker-core/CK64` with no mutant, against `records/author-calls.md:549`,
+  and `CK64`'s row names a def whose body is a closed constructor while
+  `pyf-tether-n`'s is a literal. KC2 edits `:860`'s fallthrough in place and
+  reds L3 alone (a duplicate wildcard arm builds a byte-identical compiler,
+  so it was not used). L4's refusal half stays with the kernel phases, the
+  split `E259` states. Phase 151 re-grepped at `21abf5a8`: it stands only in
+  this SPEC.
+- **Residue.** Every `E#` named is minted; every roster row named exists. FIX:
+  the ledger restatement owed at implement is now given verbatim, with the
+  catalog row's reader clause (§5 item 2).
+- **Prior art.** As §2 states, FD-73's rule-disable mutant per refusal site;
+  KC2 is that rule applied to L3's site.
