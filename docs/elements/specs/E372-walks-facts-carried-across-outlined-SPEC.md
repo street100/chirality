@@ -389,3 +389,5 @@ signal, and step 2 then stops and names a `revisit` on `E363` with R3b as trigge
   [[arcs/emitted-speed-arc]] `X18` (`E320`); [[arcs/enforcement-arc]] `N8`, `N19`;
   [[records/findings]] FD-19, FD-183, FD-197, FD-204, FD-228, FD-235; [[banks/erasure]],
   [[banks/attack-position]].
+
+⚑ *2026-11-19, from `E363`'s revisit (LE-28): the R3 hole is not real (the placeholder holds 0 at run time, and F7e applies a fact only at a value the callee's seats already checked), so R3p and R3b are unconditional on the keep-the-copy branch and MR3 has nothing to undo. Their exit-70 clause cannot fire on a `bget` today: `bget` emits no bounds check (`lib/lowering/x64/mach.chiral:717-723`; probe p8 in `records/probes/session-5ac3cc62-e363-r3.tar.xz` exits 0), its trap owed to `diagnostics/L7` and `enforcement/N19`. Until one lands, the rows read the census and the walk's pins only, or use a `str-sub`/`bslice` access under `E176`'s trap.*
