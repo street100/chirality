@@ -3,7 +3,7 @@ element: E338
 slug: socket-server-half-lowers
 title: The socket server half lowers
 design: arcs/parts/sys-face-SF5.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -22,16 +22,16 @@ updated: 2026-11-18
   `sock-accept` runs `accept4` with `SOCK_CLOEXEC` and returns `acc-r` with the
   listener and the connection, or `acc-err` with the listener back;
   `sock-connect` refuses the same paths before it opens a socket. A native
-  judge in Phase 133 runs it, with eight mutants.
-- **Chosen shape:** Shape A (design §5, `docs/arcs/parts/sys-face-SF5.md:263-269`):
+  judge in Phase 135 runs it, with nine mutants.
+- **Chosen shape:** Shape A (design §5, `docs/arcs/parts/sys-face-SF5.md:251-257`):
   the declared face, fused at the floor over single-syscall helpers, the path
   guard in the routine, the listener returned on accept error. Pathname only
-  (`:271-286`); the corpse kept on `lis-err` (Q5, `:322`); `AccR`'s error arm
-  gains `(1 l LSock)` (Q4, `:321`); close-on-exec on both descriptors (Q6,
-  `:323`); one guard shared with connect (Q8, `:325`). One element (`:359-364`).
-- **Non-goals:** no `bind` extern (Q2, `:319`); no abstract-namespace address;
+  (`:259-274`); the corpse kept on `lis-err` (Q5, `:310`); `AccR`'s error arm
+  gains `(1 l LSock)` (Q4, `:309`); close-on-exec on both descriptors (Q6,
+  `:311`); one guard shared with connect (Q8, `:313`). One element (`:347-352`).
+- **Non-goals:** no `bind` extern (Q2, `:307`); no abstract-namespace address;
   no removal of a stale socket path (`sys-face/SF19`, `E149`); no peer
-  credentials (Q13); no listener polling (`shrednet/SN7`); no AF_INET listen
+  credentials (Q13, `shrednet/SN43`); no listener polling (`shrednet/SN7`); no AF_INET listen
   (`native-protocol/N3`); no close-on-exec on the client crossings
   (`tool-authority/TA4`); no change to `send-err` and `recv-err` (PRB-228) or to
   `sock-send`'s `SIGPIPE` (PRB-229); no errno in any message; no socket-file
@@ -39,8 +39,9 @@ updated: 2026-11-18
 
 ## 2. What the code forces
 
-Re-read 2026-11-18 at `e418ac92`. The design measured the same day; its
-citations hold to within a line.
+Re-read 2026-11-18 at `e418ac92`; re-checked by the SPEC audit at `5442b960`,
+which changed nothing under `lib/`, `prog/` or `tools/test/`. The design measured
+the same day. Its line citations below are the file's own, re-lined by the audit.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -54,24 +55,24 @@ citations hold to within a line.
 | the sums, `lib/ports/sock.port:28-30`, `:41-43` | `acc-r` tag 0, `acc-err` tag 1; `lis-r` tag 0, `lis-err` tag 1 | as assumed; `acc-err` holds `(msg Str)` alone | **constrains:** `acc-err` becomes `(acc-err (msg Str) (1 l LSock))`, so the error `ti-cona` takes the message first and the listener second |
 | the custody law, `sock.port:3-8` | the header states accept as the arm where the operand survives | the header states every `*-err` arm a corpse, "the bridge/kernel is done with the fd" | **constrains:** rewritten in step 2 to the native law: no arm returns a handle the crossing never minted, the wrapper closes what it opened, and `acc-err` returns a listener the kernel left valid; `send-err` and `recv-err` named as PRB-228's |
 | the class of `LisR` and `AccR` (`lib/lowering/tal/erase.chiral:93-98`) | boxed sums | two constructors, each with a field: `dc-cell` | agrees |
-| the carrier, `lib/lowering/compile-front.chiral:44` | `LSock` peels to a word | `(str-eq n "LSock")` is in `porttype-word?` | agrees |
+| the carrier, `lib/lowering/compile-front.chiral:45` | `LSock` peels to a word | `(str-eq n "LSock")` is in `porttype-word?` | agrees |
 | erase's crossing arm, `erase.chiral:342-348` | a value crossing keeps the wrapper's cell | `cw-lookup` then `cw-entry op`; a non-`Unit` result stays in `dst` | agrees |
-| the entry stub, `lib/lowering/tal/sys-linkage.chiral:102-104` | not in the design | `cw-entry-fn c w k`, k from the first call's argument count (`lib/lowering/compile-emit.chiral:233-238`) | agrees: k = 1 for both crossings |
+| the entry stub, `lib/lowering/tal/sys-linkage.chiral:104-106` | not in the design | `cw-entry-fn c w k`, k from the first call's argument count (`lib/lowering/compile-emit.chiral:233-239`) | agrees: k = 1 for both crossings |
 | the table, `lib/lowering/tal/crossing-wraps.chiral:22-67` | two rows | `"sock-connect"` at `:49`, the `nil` run at `:67` | agrees: the rows go after `:49` and `:67` gains two `)` |
-| the E76 permit, `lib/lowering/tal/target-linux.manifest:20-72` | three rows | `nb-sys-socket` 41 at `:50`, `nb-sys-connect` 42 at `:51`, the `(nil)` run at `:72`. Numbers at `.planning/sources/LXSYSTBL64.txt:61` (bind 49), `:62` (listen 50), `:300` (accept4 288) | agrees: rows after `:51`, `:72` gains three `)`. The two wrappers and the guard issue no `ti-sys` and owe no row (the `:1022-1029` reason) |
+| the E76 permit, `lib/lowering/tal/target-linux.manifest:20-72` | three rows | `nb-sys-socket` 41 at `:50`, `nb-sys-connect` 42 at `:51`, the `(nil)` run at `:72`. Numbers at the pinned syscall table, `LXSYSTBL64:61` (bind 49), `:62` (listen 50), `:300` (accept4 288), the form the manifest's own comments cite | agrees: rows after `:51`, `:72` gains three `)`. The two wrappers and the guard issue no `ti-sys` and owe no row (the `:1022-1029` reason) |
 | `sys-lib`, `sys.chiral:2907-2942` | six entries | `(cons nb-sa-un-len-t` at `:2927`, the closing run at `:2942` | agrees: six entries after `:2927`, `:2942` gains six `)` |
-| H8 and the port gate, `compile-emit.chiral:265-273` | the rows end `ports->keys`' silent drop | `prog/demo/profile-node-sensor.chiral:13-14` names `sock-listen`, `sock-accept`, `lsock-close` | agrees |
+| H8 and the port gate, `compile-emit.chiral:262-274` | the rows end `ports->keys`' silent drop | `prog/demo/profile-node-sensor.chiral:13-14` names `sock-listen`, `sock-accept`, `lsock-close` | agrees |
 | extern honesty, `lib/module/loader.chiral:472-474` (E204) | not in the design | refuses a pure-spined extern whose name has a row; both externs are `=>` (`sock.port:64-65`) | agrees: refuses nothing live |
 | the one caller, `prog/demo/node-sensor.chiral:26` | one arm | `((acc-err em) (halt Unit …))`; no phase compiles `prog/demo/` (no hit for `node-sensor` under `tools/`), and the root's `env-open` has no row, so it cannot emit | **constrains:** the arm discharges `l` with `lsock-close` before `halt`; observed only by a land-check compile that must refuse at emit and never at check (§3 step 2) |
-| the gate's phase, design `:288` | Phase 20 shape, number unpicked | `run_phase` lines reach 122, HEAD and working copy alike; SPECs claim 123 (E323) through 132 (E199, `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md:76`); no SPEC, part or queue names 133 (grep 2026-11-18) | **constrains:** Phase 133, re-grepped at step 0 |
-| the gate's form, design `:288-291` | a Phase-20 shell runner over roots under `prog/samples/` | every gate is chirality and every row owes a run mutant (`records/author-calls.md:545`, `:546`, `:549`); a judge is a raw `.chiral` module with no `extern` (`:698`), built by `tools/test/judge.sh:51-58` on E208's floor (`lib/evidence/gate-judge.chiral`). E240's gate is the crossing precedent: `prog/gate-open-ro.chiral`, `tools/test/open-ro.sh`, fixtures in `tools/test/samples/e240/`. `gj-run-argv` (`gate-judge.chiral:168`) runs a whole argv, and E240 already runs `/bin/sh -c 'exec "$0" …'` through it (`prog/gate-open-ro.chiral:23-25`) | **constrains:** the judgment goes into `prog/gate-sock-listen.chiral`; fixtures under `tools/test/samples/e338/` (E199's reason: Phase 7 does not sweep them); each fixture run as `/bin/sh -c 'cd "$1" && exec "$0"' <elf> <fresh dir>`, S2's adding `ulimit -n 5 &&` |
+| the gate's phase, design `:276` | Phase 20 shape, number unpicked | `run_phase` lines reach 122, HEAD and working copy alike; SPECs claim 123 (E323) through 133: 131 by both E336 and E335 (theirs to settle), 132 by E199 (`docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md:76`), 133 by E333 (`docs/elements/specs/E333-fold-rules-SPEC.md:69`, committed `ee6a5578` before this SPEC), 134 by E335 (its SPEC audit's re-take, `docs/elements/specs/E335-raw-shape-SPEC.md:76-82`, in the working tree during this audit); nothing names 135 (grep of `docs/`, `records/`, `tools/`, `.planning/`, `prog/`, working tree included, 2026-11-18) | **constrains:** Phase 135, re-grepped at step 0 |
+| the gate's form, design `:276-279` | a Phase-20 shell runner over roots under `prog/samples/` | every gate is chirality and every row owes a run mutant (`records/author-calls.md:545`, `:546`, `:549`); a judge is a raw `.chiral` module with no `extern` (`:698`), built by `tools/test/judge.sh:51-58` on E208's floor (`lib/evidence/gate-judge.chiral`). E240's gate is the crossing precedent: `prog/gate-open-ro.chiral`, `tools/test/open-ro.sh`, fixtures in `tools/test/samples/e240/`. `gj-run-argv` (`gate-judge.chiral:168`) runs a whole argv, and E240 already runs `/bin/sh -c 'exec "$0" …'` through it (`prog/gate-open-ro.chiral:23-25`) | **constrains:** the judgment goes into `prog/gate-sock-listen.chiral`; fixtures under `tools/test/samples/e338/` (E199's reason: Phase 7 does not sweep them); each fixture run as `/bin/sh -c 'cd "$1" && exec "$0"' <elf> <fresh dir>`, S2's adding `ulimit -n 5 &&` |
 | NUL in a fixture's path | not in the design | the reader's escapes are `\n \t \" \\` (`lib/surface/sexp.chiral:179`); no `\0` | **constrains:** a fixture builds a NUL as `(bytes->str (bslice (pack-u16 0) 0 1))`, and a long path with `brepeat` (`lib/prelude/prelude.chiral:98-103`) |
-| close-on-exec, design's bound (`:312-314`) | set and unobserved: `fcntl` takes a raw integer and an `LSock` yields none | the kernel hands out the lowest free descriptor (measured below), and `(fcntl 1 0 0)`, `F_DUPFD` of stdout, returns the lowest free number (`lib/ports/fd.port:36`, row `crossing-wraps.chiral:54`) | **constrains:** observed. A fixture learns the numbers its sockets will take with `F_DUPFD` probes closed through `adopt-fd` and `fd-close`, then reads `F_GETFD` on them (rows X1 to X3) |
+| close-on-exec, design's bound (`:300-302`) | set and unobserved: `fcntl` takes a raw integer and an `LSock` yields none | the kernel hands out the lowest free descriptor (measured below), and `(fcntl 1 0 0)`, `F_DUPFD` of stdout, returns the lowest free number (`lib/ports/fd.port:36`, row `crossing-wraps.chiral:54`) | **constrains:** observed. A fixture learns the numbers its sockets will take with `F_DUPFD` probes closed through `adopt-fd` and `fd-close`, then reads `F_GETFD` on them (rows X1 to X3) |
 
 **Measured 2026-11-18**, kernel 6.12.109 in this sandbox, through `ctypes`
 calls to `socket`, `bind`, `listen`, `connect`, `accept4` and `fcntl` with the
 packer's exact address and length (2 + length + 1, zero-filled). These are the
-readings design `:294-295` and `:306-308` left to the SPEC.
+readings design `:282-283` and `:294-296` left to the SPEC.
 
 - `somaxconn` reads 4096. The first free descriptor is 3. A
   `SOCK_STREAM | SOCK_CLOEXEC` socket takes 3, its `F_GETFD` reads 1; bind and
@@ -90,51 +91,108 @@ readings design `:294-295` and `:306-308` left to the SPEC.
   closed, `accept4` returns 4 and reads the bytes. With the listener closed
   first (Shape D, mutant M6's reading), the second `accept4` is `EBADF` (-9).
 
-**Backlog: 128.** The face carries none (Q7, `:324`). `listen(2)` truncates a
-larger value to `somaxconn` silently. 128 is libwayland's `listen` constant and
-CPython's default cap: both from memory, unpinned, owed to the research row
-below. The gate needs a backlog of 1.
+**Backlog: 128.** The face carries none (Q7, `:312`). `listen(2)` truncates a
+larger value to `somaxconn` silently (unpinned, owed below). 128 is libwayland's
+`listen` constant, pinned by FD-206 (`records/findings.md:6071`,
+`WLSERVERC:1961`); CPython's default cap of 128 is from memory and unpinned. The
+gate needs a backlog of 1.
 
 - **Constraints carried into §3:** a one-byte needle cell for `nb-bfind`;
   connect's guard in registers 17 to 21; the `acc-err` field order
   (message, listener); each insertion point and closing-paren count above;
   `sock.port`'s header rewritten in the same build; `node-sensor`'s arm; Phase
-  133, fixtures in `tools/test/samples/e338/`, each run in a fresh directory
+  135, fixtures in `tools/test/samples/e338/`, each run in a fresh directory
   with a relative path; NUL through `pack-u16`; close-on-exec observed through
   `F_DUPFD` probes.
 - **Refusals:** none. Every target admits Shape A.
 
 ### Prior art
 
-`records/findings.md` holds no row on `AF_UNIX`, `accept4`, `SOCK_CLOEXEC`,
-`somaxconn`, `unix(7)` or `listen(2)` (grep 2026-11-18). The design's prior art
-(`:131-139`) stands unpinned: libwayland locks a `.lock` file, removes a stale
-path and binds; Go's `net.Listen("unix")` removes the path on `Close`; Rust's
-`UnixListener::bind` and CPython's `socket.bind` leave it to the caller. This
-element is the last of these, with removal at `sys-face/SF19`. Accepting with
-close-on-exec atomically (`accept4` and `SOCK_CLOEXEC`) is the same move E110
-made for `open`.
+FD-206 (`records/findings.md:6049-6076`, committed `2f2a1796` after this SPEC was
+written) pins the readings this element rests on. `unix(7)`: the 108-byte
+`sun_path` and the portable 107-byte path the guard keeps (`LXUNIX7:65`,
+`:162`); the abstract namespace and its lack of permissions (`:134`, `:247`);
+directory permissions on a pathname socket and the umask on its file (`:220`,
+`:221`, `:236`); a bind over an existing file is `EADDRINUSE` and nothing
+removes the file on close (`LXAFUNIXC:1331`, `LXUNIX7:766`), rows R5 and R6.
+The kernel accepts a 108-byte path at an `addrlen` of 110 (`LXAFUNIXC:366`); the
+packer's `addrlen` for that path is 111, which is the `EINVAL` measured above,
+so R3 holds under M2. `accept(2)`: `SOCK_CLOEXEC` sets `FD_CLOEXEC` on the new
+descriptor (`LXACCEPT2:134`), rows X2 and M8; `unix_accept` hands no pending
+network error to the caller, and the listener is open after every error it
+returns, which is the ground `acc-err`'s listener now stands on (design Q4, as
+re-grounded at `5442b960`). The published servers: libwayland takes a `flock`
+on a `.lock` file, unlinks a stale path only when it is owner- or
+group-writable, binds and calls `listen(…, 128)`, and accepts with `accept4`
+and `SOCK_CLOEXEC`; Go 1.23 unlinks on `Close` a path it created. Rust's
+`UnixListener::bind` and CPython's `socket.bind` leave the file to the caller,
+from memory and unpinned. This element is the last of these, with removal at
+`sys-face/SF19`. Accepting with close-on-exec atomically is the same move E110
+made for `open`, and libwayland's.
 
-Owed research, one `FD` row (design Q9, widened): pin `unix(7)` (the 108-byte
-`sun_path`, the abstract namespace, directory permissions, `SO_PEERCRED`),
-`accept(2)` (pending errors handed to accept, `EMFILE`), `listen(2)` (the
-`somaxconn` truncation), libwayland's `wayland-server.c` socket setup (lock,
-unlink, `listen(…, 128)`), and Go's and Rust's unix listeners. The gate rests on
-the measurements above, not on those pages.
+Owed research, one `FD` row, narrowed by FD-206 to what it did not pin:
+`listen(2)`'s silent truncation to `somaxconn`, CPython's default backlog, and
+Rust's and CPython's unix `bind`. The gate rests on the measurements above and
+on FD-206, not on those pages.
 
 ## 3. Change plan (ordered, commit-sized)
 
+### Build order against E199 and SN3
+
+Two other units edit the same four files: `E199` (`native-window/W5`, its SPEC
+being amended to Shape D, `records/native-window.md` NW-01) and `shrednet/SN3`
+(`docs/arcs/parts/shrednet-SN3.md`, designed, not minted). Each file's hunks:
+
+| file | E338 | E199 (Shape D) | SN3 |
+|---|---|---|---|
+| `lib/lowering/tal/sys.chiral` | six defs after `nb-sock-connect-in-t`; `nb-sock-connect-t`'s body wrapped by the guard; the comment above `nb-sa-un-pack-t`; six `sys-lib` entries after `(cons nb-sa-un-len-t` | `nb-sys-send-fd-t`'s flag word and empty-payload refusal; `nb-sock-send-fd-t` after `nb-sock-recv-t`; a `sendto` floor helper and `nb-sock-send-rest`; their `sys-lib` entries after `(cons nb-sock-recv-t` | `nb-sys-recvmsg-t`, `nb-sock-recv-fd-t`, two `sys-lib` entries |
+| `lib/lowering/tal/target-linux.manifest` | rows 49, 50, 288 after the `nb-sys-connect` row | one row, `sendto` 44 | one row, `recvmsg` 47 |
+| `lib/lowering/tal/crossing-wraps.chiral` | two rows after `"sock-connect"` | one row after `"sock-recv"`; the header, `:1-10` (PRB-87) | one row |
+| `lib/ports/sock.port` | the header, `:3-8`; `AccR`'s `acc-err` line | `SendFdR`'s comment (`:47-49`) and its `sfd-cut` constructor | `RecvFdR`, its comment and the extern |
+
+No def, row or comment is edited by two of them. What they share is the three
+closing-paren runs (`sys-lib`, the manifest list, the table) and the line
+numbers. Order is free, and E338 lands cleanly whichever goes first, on five
+rules:
+
+1. **Anchors are names.** Every insertion point in step 2 is a named def, entry
+   or row; each line number is the reading at `5442b960`. Whichever lands second
+   re-reads its anchors at step 0 and moves line numbers only. An E199 landing
+   first moves every E338 anchor in `sys.chiral` from `:1059` down by E199's
+   inserted lines, and E338 landing first moves E199's and SN3's citations below
+   `:1078` by about 12 lines (the guard) and below `:1153` by the six defs.
+2. **Closing runs are counted on HEAD.** Each run gains E338's own count (six,
+   three, two) over whatever HEAD's run holds, matched `(cons` for `)` against
+   the reader. Order within the manifest and the table carries no meaning: rows
+   are found by name (`sys-check`'s `row-find`, the `:1022-1029` comment), and no
+   two units add the same name or the same syscall number.
+3. **The `sock.port` header names no other unit's arm.** It states the custody
+   law, names `acc-err` as this element's instance and leaves each sum's arms to
+   that sum's own comment (step 2). It is true with `SendFdR` at two arms or at
+   three (`sfd-cut`) and with `RecvFdR` absent or present, so neither E199's
+   amendment nor SN3 owes it an edit, and it owes theirs none.
+4. **Builds are serial.** One lib-touching build in flight across the tree; a
+   fixpoint reached on a base that another unit has since landed on is re-run on
+   HEAD before it lands.
+5. **The gate reads neither.** E338's fixtures call `sock-listen`,
+   `sock-accept`, `sock-connect`, `sock-send`, `sock-recv`, `sock-close`,
+   `lsock-close`, `fcntl`, `adopt-fd` and `fd-close`, none of which E199 or SN3
+   changes; every mutant is anchored on an E338 def span or table row. Neither
+   order moves a pinned red set. E199 holds Phase 132 and E338 Phase 135; SN3's
+   gate takes the first free number after both.
+
 ### Step 0: re-measure (writes nothing)
 - **Phase number:** grep `tools/test/run-tests.sh` (HEAD and working copy),
-  `docs/elements/specs/`, `docs/arcs/parts/` and `tools/test/*.sh` for
-  `run_phase 133` and `Phase 133`. A claim found moves the gate to the next
+  `docs/`, `records/`, `.planning/` and `tools/test/*.sh` for
+  `run_phase 135` and `Phase 135`. A claim found moves the gate to the next
   free number, and §4 follows it.
 - **Anchors:** `crossing-wraps.chiral` holds no `sock-listen` or
   `sock-accept` row; `nb-sock-listen`, `nb-sock-accept`, `nb-sa-un-ok`,
   `nb-sys-bind`, `nb-sys-listen` and `nb-sys-accept4` name nothing in `lib/` or
-  `prog/`; the manifest holds no row for 43, 49, 50 or 288; E199's step 2 has
-  not landed in `sys-lib` or the table (if it has, the insertion points move by
-  its lines and nothing else changes).
+  `prog/`; the manifest holds no row for 43, 49, 50 or 288. Record whether E199's
+  step 2 or SN3's build has landed; for each that has, re-read every line
+  number in step 2 by its named anchor (the build order above) and nothing
+  else changes.
 - **Base reading:** the three fixtures of step 1 compiled with today's
   `bin/chirality-bin` each refuse; record the text (it may name a different
   extern, PRB-88). This is M1's red set on the shipped binary.
@@ -168,17 +226,20 @@ the measurements above, not on those pages.
     - C1: `sock-listen "c1.skt"` holds `l`; `sock-connect (str-cat "c1.skt"
       (str-cat NUL "x"))` is `conn-err`; a `conn-r s` closes `s` and prints
       red. `l` closed.
-  - `accept-emfile.prog`, rows P0, S2, run under `ulimit -n 5`: P0: two
+  - `accept-emfile.prog`, rows P0, S3, S2, run under `ulimit -n 5`: P0: two
     `F_DUPFD` probes return 3 and 4 and a third returns -24, so exactly two
     descriptors are free and the limit holds; the two closed. `sock-listen
-    "s2.skt"` (3), `sock-connect` (4), `sock-send` of 16 bytes; S2: the first
+    "s2.skt"` (3), `sock-connect` (4), `sock-send` of 16 bytes. S3: with no
+    descriptor free, `sock-listen "s3.skt"` is `lis-err` from `socket`'s
+    `EMFILE`, the wrapper's nothing-opened arm; a `lis-r l` closes `l` and
+    prints red. S2: the first
     `sock-accept` is `acc-err m l2`; `sock-close` on the client frees 4; a
     second `sock-accept l2` is `acc-r l3 s`; `sock-recv s 16` returns the
     bytes; closes. A first accept that succeeds prints `S2 red` with its own
     code: the limit did not bite.
   - Each header states its rows, codes and why each discriminates, as
     `prog/samples/e127_sock_connect_err.prog:1-14` does.
-- **Size:** S, about 170 lines.
+- **Size:** S, about 180 lines.
 
 ### Step 2: the floor, the wrappers, the rows, the sum (compiler source)
 - **Target:** `lib/lowering/tal/sys.chiral`,
@@ -235,7 +296,7 @@ the measurements above, not on those pages.
                 nil))
                 none))))
           nil))
-          none)))))
+          none))))))
 
   ; nb-sock-listen(path) -> LisR. lis-r=0 (1 l LSock), lis-err=1 (msg Str).
   (def nb-sock-listen-t TIFn
@@ -291,7 +352,7 @@ the measurements above, not on those pages.
                 nil))
                 none)))))))
           nil))
-          none)))))
+          none))))))
 
   ; nb-sock-accept(l) -> AccR. acc-r=0 (l, s), acc-err=1 (msg, l): the
   ; listener survives a failed accept (design Q4).
@@ -311,30 +372,37 @@ the measurements above, not on those pages.
             (t-seq (ti-cona 5 0 (cons 0 (cons 3 nil)))   ; (acc-r l s)
               (ti-ret 5)))
           nil))
-          none))))))
+          none)))))))
   ```
 
-  The implementer counts the closing parens against the reader; the shapes,
-  registers and constants above are the contract. The error arm's
+  The closing runs above balance (the audit counted each def); the
+  implementer still checks them against the reader. The shapes, registers and
+  constants are the contract. The error arm's
   `(ti-const 5 0)` is a line of its own so mutant M6 replaces exactly it.
 - **Change, `sys.chiral`, connect's guard:** `nb-sock-connect-t`'s frame 17
   becomes 22 and its body is wrapped, the old body unchanged as arm 1:
 
   ```
-  (ti-fn "nb-sock-connect" 1 22
-    (t-seq (ti-call 17 "nb-sa-un-ok" (cons 0 nil))   ; path guard
-    (t-seq (ti-const 18 0)
-    (t-seq (ti-prim 19 (op-eqi) 17 18)               ; refused ?  (true=tag0)
-      (ti-tcase 19 false
-        (cons (pair (pair 0 nil)
-          (t-seq (ti-bnew 20 18)
-          (t-seq (ti-cona 21 1 (cons 20 nil))        ; (conn-err msg)
-            (ti-ret 21))))
-        (cons (pair (pair 1 nil)
-          <the body from (t-seq (ti-const 1 1) … to its last none)>)
-        nil))
-        none))))
+  (def nb-sock-connect-t TIFn
+    (ti-fn "nb-sock-connect" 1 22
+      (t-seq (ti-call 17 "nb-sa-un-ok" (cons 0 nil))   ; path guard
+      (t-seq (ti-const 18 0)
+      (t-seq (ti-prim 19 (op-eqi) 17 18)               ; refused ?  (true=tag0)
+        (ti-tcase 19 false
+          (cons (pair (pair 0 nil)
+            (t-seq (ti-bnew 20 18)
+            (t-seq (ti-cona 21 1 (cons 20 nil))        ; (conn-err msg)
+              (ti-ret 21))))
+          (cons (pair (pair 1 nil)
+            <B>)
+          nil))
+          none))))))
   ```
+
+  `<B>` is the old body, today's `:1080-1112`, from `(t-seq (ti-const 1 1)`
+  through its last line's `none` and the first seven of that line's nine `)`,
+  which close its `ti-tcase` and its six `t-seq`s; the last two, which closed
+  the old `ti-fn` and `def`, are the new block's.
 
   Its header gains "refuses an empty path, 108 bytes or more, or any NUL
   (`nb-sa-un-ok`) before it opens a socket". The comment at `:1059` reads
@@ -352,13 +420,15 @@ the measurements above, not on those pages.
   `(cons (pair "sock-listen"   "nb-sock-listen")    ; E338  server acquisition: guard+socket+bind+listen`,
   `(cons (pair "sock-accept"   "nb-sock-accept")    ; E338  accept4, the listener returned on error`;
   `:67` gains two `)`.
-- **Change, `sock.port`:** `:30` becomes `(acc-err (msg Str) (1 l LSock)))`;
-  `:3-8` restated: every fallible op carries its error in its result sum
-  (E29); an error arm returns no handle the crossing never minted, and the
-  crossing closes what it opened (`sock-connect`, `sock-listen`); an operand
-  the kernel leaves valid comes back on the error arm (`acc-err` the `LSock`,
-  E338; `sfd-err` the `Sock` and the `Fd`); `send-err` and `recv-err` still
-  drop the `Sock` with its descriptor open, PRB-228.
+- **Change, `sock.port`:** `AccR`'s error line (`:30`) becomes
+  `(acc-err (msg Str) (1 l LSock)))`; the header (`:3-8`) restated: every
+  fallible op carries its error in its result sum (E29); an error arm returns
+  no handle the crossing never minted, and the crossing closes what it opened
+  (`sock-connect`, `sock-listen`); an operand the kernel leaves valid comes
+  back on the error arm, `acc-err`'s `LSock` the instance this element adds,
+  and each sum's own comment states which of its arms return what;
+  `send-err` and `recv-err` still drop the `Sock` with its descriptor open,
+  PRB-228. The header names no `SendFdR` or `RecvFdR` arm (build-order rule 3).
 - **Change, `node-sensor.chiral:26`:** `((acc-err em l2) (do (lsock-close l2)
   (halt Unit (str-cat "sensor: accept failed: " em))))`.
 - **Build rule:** `sys.chiral`, the manifest, the table and `sock.port` are in
@@ -370,8 +440,7 @@ the measurements above, not on those pages.
   adds library functions the emitter links and table rows erase reads, so the
   first agreement may land at `C2 == C3`. One lib-touching build in flight
   across the tree; a build on an older base is re-run on HEAD before it lands.
-  E199's step 2 touches the same `sys-lib` run and table; whichever lands
-  second rebases onto the first.
+  The order against E199 and SN3 is the build-order subsection above.
 - **Land checks, same commit:** the three fixtures built by `C(n)` and run by
   hand, each in a fresh directory (`accept-emfile` under `ulimit -n 5`): every
   row `ok`. Phase 5 (`syscall-manifest.sh`) and Phase 37
@@ -381,10 +450,10 @@ the measurements above, not on those pages.
   gated (`native-window/W6` owns a demo gate).
 - **Size:** M, about 150 lines of `lib/`, 2 of `prog/demo/`, and the fixpoint.
 
-### Step 3: the gate, Phase 133 (a later commit)
+### Step 3: the gate, Phase 135 (a later commit)
 - **Target:** `prog/gate-sock-listen.chiral` (the judge, entry
   `gate-sock-listen-main`), `tools/test/sock-listen.sh` (the front end), one
-  `run_phase 133 "the socket server half lowers and runs (E338)" sock-listen.sh`
+  `run_phase 135 "the socket server half lowers and runs (E338)" sock-listen.sh`
   line in `tools/test/run-tests.sh`.
 - **Change:** the front end copies `open-ro.sh`'s shape
   (`tools/test/open-ro.sh:33-148`): resolve each fixture under `lib:prog`,
@@ -398,7 +467,7 @@ the measurements above, not on those pages.
   each row as `ex-has "<row> ok"` over `ob-stdout` (`lib/evidence/expect.chiral`).
   A `gj-signaled` outcome is red for every row of that fixture and names its
   signal. A fixture with no ELF is compiled once by the judge to show why.
-  `P0` red stops S2 from counting either way, as a named precondition. The
+  `P0` red stops S2 and S3 from counting either way, as a named precondition. The
   header lists rows and mutants as `prog/gate-open-ro.chiral:1-41` does. The
   judge declares no `extern` and no `porttype` (`records/author-calls.md:698`).
 - `tools/test/run-tests.sh` carries another lane's uncommitted hunks today.
@@ -434,8 +503,9 @@ the measurements above, not on those pages.
 | A1 | refuse | a 107-byte path | `lis-r` |
 | C1 | refuse | connect to a live listener's path with `NUL "x"` appended | `conn-err` |
 | P0 | accept-emfile | two probes 3 and 4, a third -24 | the limit holds, two free |
+| S3 | accept-emfile | `sock-listen` with no descriptor free, `socket` refused `EMFILE` | `lis-err`, nothing opened |
 | S2 | accept-emfile | accept at the limit, client closed, accept again | `acc-err` with the listener, then `acc-r`, bytes identical |
-| M0 | | each mutant below handed in once | eight `mut` lines |
+| M0 | | each mutant below handed in once | nine `mut` lines |
 
 - **Mutants, each run** (each a compiler build, `records/author-calls.md:549`):
 
@@ -449,15 +519,19 @@ the measurements above, not on those pages.
 | M6 | in `nb-sock-accept-t`, `(ti-const 5 0)` made `(ti-call 5 "nb-sys-close" (cons 0 nil))`, Shape D's close | [S2]: the second accept is `EBADF` (measured, §2) |
 | M7 | in `nb-sock-listen-t`, `(ti-const 5 524289)` made `(ti-const 5 1)` | [X1] |
 | M8 | in `nb-sock-accept-t`, `(ti-const 2 524288)` made `(ti-const 2 0)` | [X2] |
+| M9 | in `nb-sock-listen-t`, `(ti-cona 10 1 (cons 9 nil))` made `(ti-cona 10 0 (cons 9 nil))`, the nothing-opened arm built at the wrong tag (PRB-190's class) | [S3]: `lis-r` over the empty-message cell |
 
 - **No mutant, by impossibility** (`:549` admits impossibility alone): the
-  close on a failed `listen`. `listen(2)` on a freshly bound unix stream socket
-  fails only with `EBADF`, `ENOTSOCK` or `EOPNOTSUPP`, none constructible from a
-  descriptor the wrapper just opened as `SOCK_STREAM`, so no fixture reaches
-  that arm.
+  close on a failed `listen`. `unix_listen` in the kernel FD-206 pins refuses a
+  socket that is not stream or seqpacket and one that is unbound or in a state
+  other than closed or listening (`LXAFUNIXC:797-805`); the wrapper calls it on
+  a `SOCK_STREAM` socket its own `bind` just bound, so neither is reachable,
+  and the descriptor lookup before it cannot fail on the wrapper's own fresh
+  descriptor. A security module's `listen` hook is the one refusal left, and no
+  unprivileged fixture can install one, so no fixture reaches that arm.
 - **Census rule:** the gate holds no count;
   `docs/decisions/decision-census-gates.md` does not reach it.
-- **Named phase:** Phase 133, `sock-listen.sh`. Run standalone through
+- **Named phase:** Phase 135, `sock-listen.sh`. Run standalone through
   `tools/contain/contain.sh -- bash tools/test/sock-listen.sh`.
 - **Stated bound:** the gate shows both crossings lower, run, refuse each path
   class, close what they open on failure, set close-on-exec, and keep a
@@ -468,8 +542,10 @@ the measurements above, not on those pages.
   collide and turn R1 green under the mutant; the real wrapper never binds one.
   P0 assumes nothing opens a descriptor between the probes and the sockets,
   which holds for a single-threaded root whose runtime maps memory anonymously.
+  Under M9 the fixture discharges the bogus `l` with `lsock-close`, a `close`
+  on a heap address, which is `EBADF` and touches no descriptor.
 - **Done when:** step 2 lands at a named fixpoint with its land checks green,
-  and step 3 lands Phase 133 with every row green and M1 to M8 each run on its
+  and step 3 lands Phase 135 with every row green and M1 to M9 each run on its
   pinned red set.
 
 ## 5. Residue and links
@@ -477,8 +553,8 @@ the measurements above, not on those pages.
 - **Deliberately unbuilt:**
   - removing a stale socket path: `sys-face/SF19` (`E149`); until it builds, a
     server restarting over its own path gets `lis-err` (R6).
-  - the peer-credential crossing on `Sock` (`SO_PEERCRED`, design Q13): owed a
-    row, unrostered, homed where `shrednet/SN23` or `SN7` can consume it.
+  - the peer-credential crossing on `Sock` (`SO_PEERCRED`, design Q13):
+    `shrednet/SN43` (`docs/arcs/shrednet-arc.md:211`, open).
   - polling a listener: `shrednet/SN7`.
   - AF_INET listen: `native-protocol/N3`.
   - close-on-exec on the client crossings (`sys.chiral:1081-1083`, `:1123-1125`,
@@ -489,16 +565,18 @@ the measurements above, not on those pages.
   - an errno in `lis-err` and `acc-err`: the empty-message precedent
     (`sock.port:35-36`); unrostered.
   - tags written as literals in the new `ti-cona` bodies: `E300`
-    (`lowering-and-emit/LE41`), PRB-190; S1, S2 and the R rows reach every arm
-    built.
-  - the socket file's mode under the umask: unrostered (design `:177`).
-- **Owed research:** the one `FD` row in §2, through `research`.
+    (`lowering-and-emit/LE41`), PRB-190; S1, S2, S3, C1 and the R rows reach
+    every arm built but the close on a failed `listen`, which nothing can reach
+    (§4).
+  - the socket file's mode under the umask: unrostered (design `:165`).
+- **Owed research:** the one `FD` row in §2's prior art, narrowed by FD-206, through `research`.
 - **Records the land moves:** E338 to `built` in `docs/elements/catalog.md`
   and `docs/elements/ledger.md`; E127's ledger cell
   (`docs/elements/ledger.md:213`), whose success arm S1 runs against a live
   peer; PRB-136's and GAP-36's unrouted counts drop by two, re-counted at land;
-  the design's owed re-measures of `docs/arcs/sys-face-arc.md:81-82`, `:168`,
-  `:182` and `docs/goals/own-web.md:76`, `:170-171`, which read `bind` missing.
+  the design's owed re-measures (`:402-403`) of `docs/arcs/sys-face-arc.md:80`,
+  `:168`, `:182` and `docs/goals/own-web.md:76`, `:170-171`, which read the
+  server half unlowered or `bind` missing.
   Owed a `doc-audit`: `docs/examples/E29-sockets.md:158`, `:202` (the old
   `acc-err` and its "listener is dead"), and the headers of
   `prog/samples/e127_sock_connect_err.prog:9-12` and
