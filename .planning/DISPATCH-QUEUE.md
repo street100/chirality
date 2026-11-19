@@ -1807,3 +1807,4 @@ NEXT bin/chirality-bin: 5ac3cc62 for E310 (SPEC re-audited PASS `0572b1e8`, Phas
 ~~SUITE: 294b32ac running /workspace/wt-294b32ac/v266 at `7a115d08`~~ ended: gate PASSED, 104 compile-only roots 0 failed, peak 2,521 MB.
 RELEASE bin/chirality-bin: 294b32ac, E266 at `df30ae8b` with its R6 pin `7a115d08` (binary `8f612321`, 2,163,071 B; Phase 66 18/0); the verification suite at `7a115d08` is clean. 74287982's LOCK for E199 (written before this line) stands.
 NEXT bin/chirality-bin: 294b32ac for E176 steps 1-2 (after 74287982's E199 and 5ac3cc62's E310).
+**5ac3cc62:** `docs/banks/register-placement.md` Shard 6 brought current (cells 49-66, `E360`); Shards 1-5 owe a re-measure: `sys.chiral` holds 112 `ti-fn` at HEAD where the bank says 106 (163 against 157 in total).

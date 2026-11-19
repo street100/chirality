@@ -2,9 +2,9 @@
 node: banks/register-placement
 layer: bank
 tier: depth
-related: [glossary, status-ledger, banks/attack-position, banks/unboxed-products, banks/custody, banks/verification, arcs/lowering-and-emit-arc, arcs/emitted-speed-arc, arcs/key-custody-arc, arcs/ownership-and-trust-arc, arcs/syscall-custody-arc, bug-classes, trust-boundary, certificate-discipline]
+related: [glossary, status-ledger, banks/attack-position, banks/unboxed-products, banks/custody, banks/verification, arcs/lowering-and-emit-arc, arcs/emitted-speed-arc, arcs/key-custody-arc, arcs/ownership-and-trust-arc, arcs/syscall-custody-arc, arcs/unknown-program-arc, banks/profile, decision-seal-user-namespace, decision-seal-entry-window, decision-seal-pid-namespace, bug-classes, trust-boundary, certificate-discipline]
 status: draft
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # Bank: register-placement
@@ -26,11 +26,12 @@ updated: 2026-11-18
 > `lowering-and-emit/LE54` owed it (`docs/arcs/parts/lowering-and-emit-LE54.md:521`),
 > naming its shards. `docs/implementation/reg-disciplines.md:9-17` stood in.
 > Build-state: `records/conformance-map.md` holds no row for `E263`, `E266`,
-> `E301`, `E319`, `E334` or `E336` (grep, 2026-11-18), so each cell's state
+> `E301`, `E319`, `E334`, `E336` or `E360` (grep, 2026-11-19), so each cell's state
 > comes from the ledger, the roster or the code.
 
 Measured 2026-11-18 at `HEAD` `41d8c95d`. No `lib/` file is modified in the
-working tree (`git status --short lib/`).
+working tree (`git status --short lib/`). Shard 6, C6, C7 and §5 re-measured
+2026-11-19 at `HEAD` `e72b5912`, after `LE58`'s re-audit minted `E360`.
 
 ---
 
@@ -69,7 +70,9 @@ designed, each in its own element or row.
   requirement at the entry (Shard 6).
 - **Built past the one convention.** No certificate, record, residency rung or program clause exists in
   `lib/`: `lib/lowering/mach/` holds no `place.chiral`, `conv.chiral` or
-  `rung.chiral` (`ls`, 2026-11-18).
+  `rung.chiral` (`ls`, 2026-11-18), and no seal, launcher or placement clause
+  exists in `lib/` or `prog/` (`grep -rn 'nb-seal\|nb-launch\|(placement'`,
+  2026-11-19).
 - **A layout for foreign callers.** No foreign callee is reachable from the
   image (`docs/arcs/parts/lowering-and-emit-LE54.md:86`), and `E334` refuses the
   kind with a gate (`:398`).
@@ -187,24 +190,42 @@ is that of the row owning the higher rung.
 | 47 | a hand function declaring a convention other than `cv-own` | a block's `BConv` | `E334`'s judge | designed | `LE56`; `E334` defers it (`docs/arcs/parts/lowering-and-emit-LE54.md:410`) |
 | 48 | a secret inside a block | the block register's `tt-sec` and rung | `E336` under question 5 (a); refused under (b) (`docs/arcs/parts/lowering-and-emit-LE56.md:369`) | designed | `LE56` over `E336` |
 
-### Shard 6: the program grain, a profile's requirement at the entry · **BUILD (unminted), designed**
-- **Home.** `lowering-and-emit/LE58`, roster `designed`, `unminted`
-  (`docs/arcs/lowering-and-emit-arc.md:699`). The seal's two entry questions
-  are dissolved by reconcile, each to a draft decision: `:789` (a user
-  namespace) and `:790` (the entry window). `:792` (a tracer from an ancestor
-  pid namespace) is under reconcile. Rung 1 per path, FD-207
-  (`records/findings.md:6078`).
+### Shard 6: the program grain, a profile's requirement at the entry · **BUILD (E360), designed**
+- **Home.** `lowering-and-emit/LE58`, re-audited PASS 2026-11-19
+  (`docs/arcs/parts/lowering-and-emit-LE58.md:1152-1272`) and minted `E360`
+  (`docs/elements/ledger.md:613`, `docs/elements/catalog.md:791`), roster
+  `minted` (`docs/arcs/lowering-and-emit-arc.md:699`). `lowering-and-emit/LE66`,
+  the image's provenance, is closed into it (`:707`). No SPEC is committed:
+  `docs/elements/specs/E360-program-states-where-secrets-may-SPEC.md` is an
+  untracked scaffold, `status: draft`, so the state is designed. The three seal
+  calls are settled: `records/author-calls.md:789` dissolved to (e)
+  (`docs/decisions/decision-seal-user-namespace.md` §6), `:790` ruled (f) with
+  (g) (`docs/decisions/decision-seal-entry-window.md` §8), and `:792` settled
+  with it (`docs/decisions/decision-seal-pid-namespace.md` §5). Rung 1, root
+  and root's install trusted (FD-207, `records/findings.md:6078`;
+  `docs/definitions/trust-boundary.md:123-129`). Gate rows P, C, X and V are
+  the design's §6 (`docs/arcs/parts/lowering-and-emit-LE58.md:860-925`).
 
 | # | case | stated by | checked by | state | owner |
 |---|---|---|---|---|---|
-| 49 | a profile's requirement, `(placement (secrets registers) (observer sealed))`, met over every profile, strongest by default when the image holds a secret | the clause (`docs/arcs/parts/lowering-and-emit-LE58.md:327-358`) | PG1 to PG7 at emit | designed | `LE58` |
-| 50 | a core dump: every page and every register | the seal's dumpable step | refused under `sealed` (`docs/arcs/parts/lowering-and-emit-LE58.md:461`; FD-210 item 2) | designed | `LE58` |
-| 51 | a debugger or tracer attaching after the entry, the ptrace-gated proc files, CPU-wide sampling | the seal | refused, root a rung-1 limit (`docs/arcs/parts/lowering-and-emit-LE58.md:462-465`) | designed | `LE58` |
-| 52 | an observer owning the user namespace the image runs in | an admission naming the owner | refused under canonical (`docs/arcs/parts/lowering-and-emit-LE58.md:467`) | designed; `records/author-calls.md:789` dissolved | `LE58` |
-| 53 | what a party set up between `execve` and the seal | step 0, `seal-window` | refused for an image its executor can read (`docs/arcs/parts/lowering-and-emit-LE58.md:466`) | designed; `records/author-calls.md:790` ruled (f) with (g), 2026-11-19 | `LE58`; `LE66` the image's provenance |
-| 54 | a tracer that seized the launcher from an ancestor pid namespace | none: `TracerPid` reads 0 from inside (FD-207) | none yet | designed, blocked on `records/author-calls.md:792` | `LE58` |
-| 55 | swap and hibernation | `reg` words in no page; `mem` content by PG4 | hibernation inhibited (`docs/arcs/parts/lowering-and-emit-LE58.md:469-470`) | designed | `LE58`; `key-custody/KC89` for `mem` content |
-| 56 | the kernel's register save area at a syscall, interrupt, NMI or SMI | none at rung 1 | a limit (`docs/arcs/parts/lowering-and-emit-LE58.md:471`) | open, a rung-1 limit | `ownership-and-trust/O14`, NMI and SMI excepted |
+| 49 | a profile's requirement, `(placement (secrets registers) (observer sealed (admit …)))`, met over every profile at the strongest with the admissions every `sealed` value states, strongest by default when the image holds a secret | the clause and its admission list (`docs/arcs/parts/lowering-and-emit-LE58.md:425-478`) | PG1 to PG4 at parse and emit (`:485-503`): the four `mf-placement-` refusals, `pg-mem`; rows P1 to P6, C1, C4, C5 | designed | `E360` |
+| 50 | a core dump: every page and every register | the entry at dumpable 0 under (g), then PG6 step 1 (`docs/arcs/parts/lowering-and-emit-LE58.md:584-585`) | refused under `sealed` (`:700`; FD-210 item 2), row X3; on a host at `suid_dumpable` 1, the race before step 0's refusal is a named limit (H5) | designed | `E360` |
+| 51 | a debugger or tracer attaching after the entry, the ptrace-gated proc files, CPU-wide sampling | the launcher's group until step 0c, dumpable 0 after it; PG6 step 3 for `perf_event_paranoid` | refused (`docs/arcs/parts/lowering-and-emit-LE58.md:701`, `:703-704`), rows X1, X2, X6, X13; root a rung-1 limit (`:710`) | designed | `E360` |
+| 52 | an observer owning the user namespace the image runs in | PG6 step 1b, `seal-userns`, failing closed as `seal-userns-unread` before 6.11 (`docs/arcs/parts/lowering-and-emit-LE58.md:586-595`) | refused under canonical (`:706`), rows X11, X12; admitted as a position under `(admit namespace-owner)` | designed; `records/author-calls.md:789` dissolved to (e) | `E360` |
+| 53 | what a party set up between `execve` and the seal | entry only through the launcher under (g); step 0, `seal-window`, as witness (`docs/arcs/parts/lowering-and-emit-LE58.md:550-558`) | refused (`:705`), row X8; admitted from a readable install under `(admit starting-party)` | designed; `records/author-calls.md:790` ruled (f) with (g), 2026-11-19 | `E360` |
+| 54 | a tracer present before the entry, one that seized the launcher from an ancestor pid namespace included | the kernel's set-id rule: it withholds the launcher's group under an unprivileged tracer from any pid namespace, and the image's `execve` fails, `launch-exec`; step 2 witnesses one pid namespace (`docs/arcs/parts/lowering-and-emit-LE58.md:596-608`) | refused (`:702`), rows X10, X4; under `(admit starting-party)` a tracer that stays is unseen from an ancestor namespace (FD-207 item 3), admitted | designed; `records/author-calls.md:792` settled with `:790` | `E360` |
+| 55 | swap and hibernation | `reg` words in no page; `mem` content by PG4; PG6 step 4's `memfd_secret` page (`docs/arcs/parts/lowering-and-emit-LE58.md:612-619`) | hibernation inhibited for the life of the process (`:711-712`), row X5 | designed | `E360`; `key-custody/KC89` for `mem` content |
+| 56 | the kernel's register save area at a syscall, interrupt, NMI or SMI | none at rung 1 | a limit (`docs/arcs/parts/lowering-and-emit-LE58.md:713`) | open, a rung-1 limit | `ownership-and-trust/O14`, NMI and SMI excepted |
+| 57 | the seal before the program's first instruction | PG5 (a): a generated `seal-entry` calls `nb-seal` on the meet's admissions and tail-calls the entry (`docs/arcs/parts/lowering-and-emit-LE58.md:505-509`) | PG5 (b), `pg-unsealed` (`:510-513`), row C2; each PG6 failure exits with its own code and none falls through (`:620-625`) | designed | `E360` |
+| 58 | a sealed program undoing its own seal: dumpable set back, credentials changed, `PTRACE_TRACEME` | the seal-preserving set beside the rows in `target-linux.manifest` | PG5 (c), `pg-relax`, by absence from the set (`docs/arcs/parts/lowering-and-emit-LE58.md:514-545`, `:715`), row C3 | designed | `E360` |
+| 59 | the entry path: one root-installed set-group-id launcher per sealed image, its path fixed at emit, a fixed argv and an empty environment | PG8 (a) and (b) (`docs/arcs/parts/lowering-and-emit-LE58.md:635-664`) | `pg-launch-path` and `pg-launch` at emit (`:669-674`); `launch-open`, `launch-provenance`, `launch-exec` at run; rows C6, C7, X14, X15 | designed | `E360`, `LE66`'s Shape C folded |
+| 60 | the image's provenance: bytes root installed in a root-only chain, the inode checked the inode entered | the launcher's walk on `O_PATH` descriptors and its `execveat` of the descriptor it checked; step 0b, `seal-provenance`, as witness (`docs/arcs/parts/lowering-and-emit-LE58.md:559-569`) | refused (`:707`), rows V1 to V5, X9; a change at rest or a rollback is a rung-1 limit (`:708`) | designed | `E360`; `ownership-and-trust/O15` the install, `O16` the measured stage at rung 2 |
+| 61 | the launcher's group held past its need | PG6 step 0c, `nb-sys-drop-group`, after step 0b and before step 1 (`docs/arcs/parts/lowering-and-emit-LE58.md:570-583`) | `seal-group` on failure; row X13; `:790`'s condition (ii) by construction (`:758`) | designed | `E360` |
+| 62 | process state a hostile caller sets at the launcher: environment, arguments, descriptors, limits, signals, timers, personality, namespaces, cgroups | the launcher reads nothing its caller wrote (PG8 (c), `docs/arcs/parts/lowering-and-emit-LE58.md:665-668`); the kernel's secure `execve` | §5f's third table, class by class (`:811-832`), row X14; a denial the same uid holds anyway is a rung-1 limit | designed | `E360` |
+| 63 | a party that already holds the launcher's group: a subordinate gid range, a user namespace map, the group database, a group password | the install, PG8 (e) (`docs/arcs/parts/lowering-and-emit-LE58.md:675-689`) | step 0b refuses a direct `execve` while it runs honestly; a tracer steers past it; a named limit of the seal at rung 1 (`:761`) | open | `ownership-and-trust/O15` (`docs/arcs/ownership-and-trust-arc.md:68`) |
+| 64 | a program nobody trusted, run under its admission | the canonical requirement as for any program (`docs/arcs/parts/lowering-and-emit-LE58.md:751`); `E359`'s floor names no secret-bearing capability on canonical (`docs/arcs/parts/unknown-program-UP25.md:307`) | holds trivially for use runs; the battery's register-reading instruments declare `open`; a sealed build runs on a privileged-filter cell without `no_new_privs` (`:304`, `:306`) | designed; `E359` specced (`docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md`, `status: audited`) | `E360`, `E359`; `unknown-program/UP24` the sealed-build gate (`docs/arcs/unknown-program-arc.md:175`), open, owing the launcher's rows |
+| 65 | a host with no `/proc` | PG6 steps 0b and 2 | fail closed (`docs/arcs/parts/lowering-and-emit-LE58.md:717`, `:745`), row X7 | designed | `E360` |
+| 66 | a program handing out its own memory through `/proc/self/mem` and `nb-sys-send-fd` | `reg` words in no page; `mem` content by PG4 | a limit: the program's own effect, inside its port set (`docs/arcs/parts/lowering-and-emit-LE58.md:716`) | designed | `E360` |
 
 ---
 
@@ -214,8 +235,9 @@ is that of the row owning the higher rung.
 Shard 7).** `LE54`'s sweep adds six classes to the crossing's table
 (`docs/arcs/parts/lowering-and-emit-LE54.md:436-441`); four of them, a placement
 disagreement, a callee changing a preserved register, a tail call through a
-mismatched convention and a foreign callee's unmet entry state, have no row in
-[[bug-classes]] (`:443-447`).
+mismatched convention and a foreign callee's unmet entry state, had no row in
+[[bug-classes]] (`:443-447`). It holds them now: the first as a dated note on
+`docs/definitions/bug-classes.md:87`, the other three at `:571-573`.
 
 **C2 · The secret's placement IS attack-position Shard 9 (Shard 4 ↔
 [[banks/attack-position]], `docs/banks/attack-position.md:253`).** That shard's
@@ -241,7 +263,16 @@ observer that reads registers is `key-custody/KC95`.
 **C6 · The program grain IS the seal (Shard 6 ↔ [[arcs/key-custody-arc]],
 [[trust-boundary]]).** Every path a register leaves the process by, the core
 notes, `ptrace`, `pt_regs`, the signal frame (FD-210), is a cell refused,
-declared or named a limit at its rung.
+declared or named a limit at its rung. The refusals hold because the image is
+entered only through the launcher root installs (cells 59 to 61, `:790` (g)).
+
+**C7 · The program grain IS attack-position Shard 10 (Shard 6 ↔
+[[banks/attack-position]], `docs/banks/attack-position.md:279-295`).** That
+shard is `LE58`'s first sweep and predates the fold; the design's §5f now
+holds three tables, the image read from outside, the image written from
+outside (`LE66`'s nine rows) and what a hostile caller controls at the
+launcher (`docs/arcs/parts/lowering-and-emit-LE58.md:777-832`), whose cells
+here are 50 to 54, 60, 62 and 63.
 
 ---
 
@@ -268,17 +299,21 @@ declared or named a limit at its rung.
 
 ## 5. What's genuinely new / unbuilt: the honest residue
 
-1. **Every checked cell is unbuilt.** Cells 13 to 56 are specced, designed or
+1. **Every checked cell is unbuilt.** Cells 13 to 66 are specced, designed or
    open. Cells 1 to 12 are built and hold by construction alone.
 2. **Order.** `E330`, then `E301`, then `E334`; `E319` either side of `E334`
    (`docs/arcs/parts/lowering-and-emit-LE54.md:413`); `E336` after `E301` and
-   `E334`; `LE56` and `LE58` unminted.
-3. **Open author calls.** `records/author-calls.md:788` blocks cell 46;
-   `:792` blocks cell 54.
+   `E334`; `E360` after `E330`, `E301`, `E334` and `E336`, its SPEC owed
+   (`docs/arcs/parts/lowering-and-emit-LE58.md:938-944`); `LE56` unminted. A
+   user's sealed program also needs `ownership-and-trust/O15`'s install step.
+3. **Open author calls.** `records/author-calls.md:788` blocks cell 46. The
+   seal's three, `:789`, `:790` and `:792`, are settled (Shard 6).
 4. **Owed research.** One `FD` row for LLVM's, Rust's and Zig's convention on
    the function and the call; the vDSO's convention for any row admitting a
    foreign callee (`docs/arcs/parts/lowering-and-emit-LE54.md:534-538`).
-5. **[[bug-classes]]** lacks the four classes of C1.
+5. **[[bug-classes]]** holds the four classes of C1 and the classes of
+   `LE58` §5f (`docs/definitions/bug-classes.md:578-580`, `:684-690`).
+   Nothing is owed there from this bank.
 6. **`docs/implementation/reg-disciplines.md`** still carries call 3, which
    `:769` superseded; this bank does not edit it.
 
@@ -286,12 +321,16 @@ declared or named a limit at its rung.
 
 ## 6. Relational anchors: thin notes that should link INTO this bank
 
-- [[arcs/lowering-and-emit-arc]]: `LE54`, `LE55`, `LE56`, `LE58`, `LE65`.
+- [[arcs/lowering-and-emit-arc]]: `LE54`, `LE55`, `LE56`, `LE58` (`E360`), `LE65`, `LE66` (closed into `E360`).
 - [[arcs/emitted-speed-arc]]: `X19`, `X23`, `X24`.
 - [[arcs/syscall-custody-arc]]: `SC8`.
 - [[arcs/key-custody-arc]]: `KC95`, `KC89`.
-- [[arcs/ownership-and-trust-arc]]: `O14`.
-- [[banks/attack-position]]: Shards 7 and 9 (C1, C2).
+- [[arcs/unknown-program-arc]]: `UP24`, `UP25` (`E359`), cell 64.
+- [[arcs/ownership-and-trust-arc]]: `O14`, `O15`, `O16`.
+- [[banks/attack-position]]: Shards 7, 9 and 10 (C1, C2, C7).
+- [[banks/profile]]: the clause of cell 49.
+- [[decision-seal-user-namespace]], [[decision-seal-entry-window]],
+  [[decision-seal-pid-namespace]]: the settled seal calls of Shard 6.
 - [[banks/unboxed-products]]: the result convention (C3).
 - [[banks/verification]], [[certificate-discipline]]: the checker (C4).
 - [[banks/custody]]: the register root (C5).

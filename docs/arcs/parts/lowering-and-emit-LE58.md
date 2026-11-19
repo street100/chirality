@@ -82,7 +82,7 @@ runs made are summarized in §2 and archived beside this design's
   referent (`:146-157`). Shard B now records `E261`'s `port-gate`
   (`:110-113`), and the bank lists this row's clause as designed and unminted
   (`:319-323`). [[banks/register-placement]] holds this row as Shard 6, the
-  program grain (`docs/banks/register-placement.md:190-207`), and
+  program grain (`docs/banks/register-placement.md:190-225`), and
   [[banks/attack-position]] holds this row's first sweep as Shard 10, the
   process image read from outside (`docs/banks/attack-position.md:279-297`).
   Both banks cite this file by line and predate the fold (§9).
