@@ -1,0 +1,1276 @@
+=== page 1 ===
+Hybrid Types, Invariants, and Renements
+For Imperative Objects
+Cormac Flanagan
+Department of Computer Science
+University of California, Santa Cruz
+Stephen N. Freund
+Department of Computer Science
+Williams College
+Aaron Tomb
+Department of Computer Science
+University of California, Santa Cruz
+Abstract
+To control the complexity of large object-oriented systems,
+objects should communicate via precisely-specied inter-
+faces. Static type checking catches many interface violations
+early in the development cycle, but decidability limitations
+preclude checking all desired properties statically. In con-
+trast, dynamic checking supports expressive specications
+but may miss errors on execution paths that are not tested.
+We present a hybrid approach for checking precise object
+specications that reasons statically, where possible, but also
+dynamically, when necessary. This hybrid approach supports
+a rich specication language with features such as object in-
+variants and renement types.
+1. Introduction
+The construction and validation of large software systems is
+extremely challenging. To control the complexity of such sys-
+tems, they are ideally constructed as a collection of objects
+that cooperate via precisely-specied interfaces. These inter-
+face specications then enable individual objects to change
+and evolve without the need to understand the entire sys-
+tem. Thus, a key challenge in the construction of any object-
+oriented system is to precisely specify object interfaces, and
+to verify (to the degree possible) that object implementa-
+tions respect these interfaces.
+Types can naturally describe some aspects of object inter-
+faces. An advantage of these type specications is that static
+type checking can then catch many errors at compile time,
+when they are cheaper to x. However, static type check-
+ing is possible only for certain kinds of specications, and
+extending the type language to support expressive specica-
+tions, such as arbitrary method preconditions and postcon-
+ditions, results in a type system that is not statically decid-
+able. Hence, traditional object type systems cannot express
+many useful interface specications, such as:
+ The method getCount returns a positive number.
+ The eld i of an object is a valid index into the array in
+the eld a.
+ This object contains a sorted list.
+ The method draw expects a Point object that is within
+a specied rectangle.
+Other static checkers suer from similar limitations. For
+example, ESC/Java [14] may reject valid programs due to
+the incompleteness of its theorem prover.
+Presented at the FOOL/WOOD Workshop, January, 2006.
+In contrast, precise object specications are straightfor-
+ward to check dynamically, either via assert statements [37]
+or via specialized contract languages [29, 11, 24, 16, 20, 26,
+34, 21]. However, dynamic checking imposes a certain per-
+formance overhead. More seriously, dynamic checking only
+detects errors on code paths and data values of actual exe-
+cutions. Thus, dynamic checking may not catch errors un-
+til very late in the development cycle, or possibly post-
+deployment, when they are signicantly more expensive to
+x.
+In summary, decidable static type checkers provide com-
+plete checking of limited specications, while dynamic ap-
+proaches provide limited coverage of expressive specica-
+tions. In this paper, we explore a hybrid approach to check-
+ing expressive object specications that combines the ad-
+vantages of these prior purely-static and purely-dynamic ap-
+proaches. In a nutshell, hybrid type checking involves:
+1. embracing expressive type languages that can document
+precise object interfaces, but which are therefore stati-
+cally undecidable;
+2. leveraging static type checking to detect as many errors
+as possible at compile time; and
+3. leveraging dynamic checking to check any remaining (not
+statically veried) correctness properties at run time.
+Our specication language extends an Abadi-Cardelli-
+style type system [1] with renement types and object invari-
+ants. A renement type denes a subset or renement of an
+existing type [28, 15, 8, 43, 42]. For example, the renement
+type fx : Int j x > 0g denotes the set of positive integers.
+For expressiveness, our type system requires only that re-
+nement predicates be pure; that is, renement predicates
+are arbitrary program expressions that do not access muta-
+ble data. Each object type also has an associated predicate,
+called an object invariant, which must hold on all objects of
+that type.
+We formalize the semantics of this expressive specica-
+tion language using a type system that is sound but necessar-
+ily undecidable. To enable useful checking, we then present a
+hybrid type checking algorithm with the following desirable
+features:
+1. The hybrid type checker statically rejects as many ill-
+typed programs as possible.
+2. Due to decidability limitations, the hybrid type checker
+may statically accept some subtly ill-typed programs, but
+it will insert sucient dynamic casts to guarantee that
+their specications are never violated. Any attempted
+specication violation is thus either caught statically
+=== page 2 ===
+(where possible) or via dynamic checks (where neces-
+sary).
+3. The output of the hybrid type checker is always a well-
+typed program (and so, for example, type-directed opti-
+mizations are applicable).
+In previous work, we explored this hybrid strategy in the
+simpler context of the pure functional lambda-calculus [12,
+18]. To help verify large object-oriented systems, this paper
+extends these earlier ideas to a more interesting imperative
+language that supports objects (with both nal and mutable
+methods, and imperative method update) and expressive ob-
+ject specications (with object subtyping, renement types,
+and object invariants).
+This initial work studies hybrid type checking in the
+context of an idealized object language, but we hope that
+this work will serve as a foundation for exploring more
+complex object languages and type systems. Our long term
+goal is to apply hybrid type checking to realistic object-
+oriented programming languages, such as Java [17], C# [10],
+or Objective CAML [35].
+The presentation of our results proceeds as follows. The
+next section informally describes our object language and
+type system. Section 3 applies this type language to docu-
+ment some precise specications. Section 4 and 5 formally
+describe the operational semantics and (undecidable) type
+system for this language. Section 6 presents our hybrid type
+checking algorithm, and Section 7 states the key correctness
+properties of our type system and compilation algorithm.
+Section 8 discusses related work, and Section 9 concludes.
+2. The Hoop Language
+We present our approach to hybrid checking of expressive
+object specications in terms of Hoop, an idealized hybrid
+object-oriented programming language based on the calculi
+of Abadi and Cardelli [1]. The syntax of this language is
+shown in Figure 1.
+2.1 Types
+We begin with an overview of the type language, since it
+contains a number of features that are unusual in object
+type systems, such as dependent types, renement types,
+and object invariants.
+A base type B is either Bool, Int, or Unit. Since these
+base types are fairly coarse and cannot, for example, express
+integer subranges, we introduce renement types such as
+fx : Int j x > 0g, which denotes the set of positive integers.
+More generally, the renement type fx : B j tg denotes the
+set of values c of type B that satisfy the boolean predicate
+t, i.e., for which the term t[x := c] evaluates to true. We use
+a base type B as an abbreviation for the renement type
+fx:B j trueg.
+Our renement types are inspired by prior work on de-
+cidable renement type systems [28, 15, 8, 43, 42] but are
+more expressive, which causes type checking to be undecid-
+able. In particular, subtyping between two renement types
+fx:B j t1g and fx:B j t2 g reduces to checking implication be-
+tween the corresponding (arbitrary) renement predicates,
+which is clearly undecidable. These decidability diculties
+are circumvented by our hybrid type checking algorithm.
+An object type in our language has the form
+x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n ]:t
+This type denotes an object containing n methods with
+distinct names l1::n . (As usual, elds can be encoded as
+Figure 1: Syntax
+s; t; u ::= Terms:
+x variable
+d object
+v value
+t:l(s) select
+t:l ( &(x;y)u update
+hT i t cast
+let x = s in t as T binding
+d ::= Objects:
+x:[li(y) = ti i21::n] as T object
+v; w ::= Values:
+c constant
+a object address
+a view T object view
+S; T; U ::= Types:
+fx:B j tg base renement type
+x:[li : fi  pi  Mi i21::n]:t object type
+M; N ::= Method Types:
+y:Ti ! T 0 i method type
+B ::= Unit j Bool j Int Base types:
+f ::= final j mutable Final modiers:
+p ::= pure j impure Purity modiers:
+methods.) Each method li has the dependent type (y:Ti !
+T 0 i ), meaning that it takes an argument of type Ti, and
+returns a result of type T 0 i , where the formal parameter
+y may occur free in T 0 i . We abbreviate (y : Ti ! T 0 i ) by
+(Ti ! T 0 i ) if y does not occur free in T 0 i . Since our type
+system contains dependent types that may refer to variables,
+each object type includes a binding for the self-reference
+variable x (often called this) that may be mentioned in
+method types. Each method li also has two method qualiers
+fi and pi.
+ The method qualier fi 2 ffinal; mutableg indicates
+whether the corresponding method can be updated. Ob-
+ject subtyping is invariant on mutable methods, and co-
+variant on immutable (or final) methods.
+ The method qualier pi 2 fpure; impureg indicates
+whether the method li is pure. Specically, an expres-
+sion is pure if its evaluation never accesses (i.e., invokes
+or updates) a mutable method. Purity qualiers are or-
+dered by pure @ impure, since it is safe to consider a
+pure method to be impure.
+Each object type includes an object invariant t, which
+is a boolean predicate over the self-reference variable x.
+This object invariant is guaranteed to hold for any object
+of this type, and so cannot evaluate to false. To ensure
+that this guarantee holds in the presence of method updates,
+we require that every object invariant be pure. Similarly,
+renement predicates must also be pure.
+=== page 3 ===
+2.2 Terms
+Hoop source terms include variables, constants, objects,
+method invocation and update, casts, and let-expressions.
+An object d has the form
+x:[li(y) = ti i21::n] as T
+and consists of a collection of methods l1::n with correspond-
+ing method bodies t1::n , where x and y provide bindings for
+the self-reference variable and the formal parameter, respec-
+tively. Each object is annotated with an explicit type T.
+Constants in Hoop include boolean and integer con-
+stants, as well as operations such as +, , and, and not.
+Although our examples use inx notation for primitive op-
+erations, Hoop internally represents these primitive opera-
+tions as method invocations. A cast hT i t dynamically con-
+verts (where possible) the value produced by t to type T,
+or else fails. For technical reasons, let bindings include an
+explicit type annotation.
+Hoop also includes object addresses a and object views
+(a view T). These constructs are used to formalize the op-
+erational semantics of the language, and should not appear
+in source programs.
+3. Examples
+In this section, we illustrate our type language and hybrid
+type checking through several informal examples. For read-
+ability, we omit final and pure modiers and assume meth-
+ods are immutable and pure unless specied otherwise.
+3.1 Renement Types
+We rst introduce some useful renements of Int:
+Pos , fz: Int j z > 0g
+Nat , fz: Int j z  0g
+Since (z > 0) ) (z  0), the expected subtype relation
+Pos <: Nat holds. Similarly, since (z  0) ) true, we also
+have that Nat <: Int.
+Subtyping between renement types is undecidable in
+general, and therefore so is type checking. For example,
+consider the method update:
+p:m ( &(x;y)t
+where x and y provide bindings for the self-reference variable
+and formal parameter, respectively. Suppose the mutable
+method p:m has type Int ! Nat, and that the term t has
+type fz : Int j z = y2g. To check if this method update is
+well-typed, the compiler needs to decide the subtype relation
+fz: Int j z = y2g <: Nat
+which in turn reduces to deciding the validity of the impli-
+cation:
+(z = y2) ) (z  0)
+If the compiler can prove this implication, then t has type
+Nat (via subsumption), and so the method update is well-
+typed. Conversely, if the compiler can refute this implica-
+tion, then t does not have type Nat, and the compiler can
+reject the program as ill-typed. (In this case, however, the
+implication is valid and so cannot be refuted.)
+Due to the expressiveness of the Hoop type language,
+the compiler may encounter situations where its algorithms
+can neither prove nor refute such implications, and so the
+compiler cannot decide whether or not expressions are well-
+typed. A key design question is how the compiler should
+handle such situations. Optimistically accepting such pro-
+grams means that type specications cannot be trusted,
+since they may be violated at run time, which is clearly unde-
+sirable. Pessimistically rejecting such programs would cause
+the compiler to reject some well-typed programs, which
+seems too brittle for use in practice, since it would be di-
+cult to predict which programs the compiler would accept.
+Hybrid type checking handles such situations by provi-
+sionally accepting the program but inserting a cast that
+dynamically enforces the specication of p:m, yielding the
+compiled code:
+p:m ( &(x; y)(hNati t)
+This compiled code is well-typed, and it dynamically en-
+sures that the specication of p:m is never violated, i.e., the
+method p:m only returns natural numbers. This example
+illustrates how hybrid type checking enforces precise spec-
+ications, such as Int ! Nat, even if those specications
+cannot be always veried statically. In comparison, a static
+type checker may be able to enforce only weaker specica-
+tions, such as Int ! Int.
+3.2 Pairs
+We next dene an object pair containing two integers and
+a method that computes their sum. We assign pair a con-
+ventional type Pair:
+pair , p:[a = 3; b = 5; sum( ) = p:a + p:b] as Pair
+Pair , p:[a : Int; b : Int; sum : Unit ! Int]:true
+Although Hoop does not directly support elds, we may
+encode a eld of type T as a method of type Unit ! T.
+We abbreviate such a eld type to simply T for readability.
+For sum, we use the parameter name to indicate that this
+value is not used in the method body.
+Alternatively, we could use renement types to specify
+that the second component of the pair is not less than the
+rst:
+OrderedPair , p:
+2
+4
+a : Int;
+b : fz: Int j z  p:ag;
+sum : Unit ! Int
+3
+5:true
+This type species that if the method b terminates, it must
+return an integer greater than p:a. Note that the predicate
+z  p:a must be pure. Our type system ensures that pure
+expressions cannot access mutable data. Without this re-
+striction, a program could use subtyping to hide the eld b
+and then break the predicate on b by modifying a. We permit
+covariant subtyping of immutable elds, meaning that
+OrderedPair <: Pair
+An alternative denition of OrderedPair uses an object
+invariant to express the ordering relation between a and b:
+OrderedPair0 , p:
+2
+4
+a : Int;
+b : Int;
+sum : Unit ! Int
+3
+5:(p:a  p:b)
+For any object p of this type OrderedPair0, the object
+invariant (p:a  p:b) must never return false; it can only
+return true, or it may diverge.1 In particular, the method
+calls p:a and p:b can diverge without violating this object
+invariant.
+1 Allowing object invariants to diverge avoids the complexity of
+reasoning about termination in the type system
+=== page 4 ===
+We require that the invariant of a subtype imply the
+invariant of its supertype. For example, since the implication
+(p:a  p:b) ) true holds, we have that:
+OrderedPair0 <: Pair
+We check invariant implication in a context in which
+we know the precise type of the self-reference variable.
+Thus, since for all p of type OrderedPair, the predicate
+(p:a  p:b) never evaluates to false, we can conclude that
+true ) (p:a  p:b), and hence that:
+OrderedPair <: OrderedPair0
+Thus, subtyping allows us to move information from method
+specications to the object invariant.
+One interesting dierence between object invariants and
+precise method specications is that the latter can specify
+the behavior of mutable methods. For example, the following
+type allows the method b to be updated with any integer
+that is not less than a:
+MutableOrderedPair ,
+p:
+2
+4
+a : Int;
+b : mutable impure fz: Int j z  p:ag;
+sum : impure Unit ! Int
+3
+5:true
+3.3 Geometric Objects
+As a nal example, consider the following types for points,
+rectangles, and squares:
+Point , p:[x : Int; y : Int]:true
+Rectangle , r:[b : Point; w : Nat; h : Nat]:true
+Square , r:[b : Point; w : Nat; h : Nat]:(r:w = r:h)
+Clearly, Square <: Rectangle. The following subtype of
+Point allows us to describe points must lie within a given
+Rectangle r:
+PtInRect(r) ,
+p:[x : Int; y : Int]:
+
+(r:b:x)  p:x  (r:b:x + r:w)
+^ (r:b:y)  p:y  (r:b:y + r:h)
+
+We can also specify a type of mutable points, and a subtype
+of mutable points that must stay within a given rectangle:
+MutablePoint , p:
+
+x : mutable impure Int;
+y : mutable impure Int
+
+:true
+MutablePtInRect(r) ,
+p:
+
+x : mut: imp: fz: Int j r:b:x  z  r:b:x + r:wg;
+y : mut: imp: fz: Int j r:b:y  z  r:b:y + r:hg
+
+:true
+The compiler will ensure that all updates to an object of type
+MutablePtInRect(r) are within the specied bounds, either
+via static reasoning, where possible, or else via implicit
+dynamic checks, if necessary.
+We can also specify more general relationships, such as
+the type of all points occurring within a particular Shape,
+where Shape has subtypes Rectangle and Circle, all of
+which implement a contains method:
+Shape , p:[contains : Point ! Bool]:true
+Rectangle , p:[contains : Point ! Bool; : : :]:true
+Circle , p:[contains : Point ! Bool; : : :]:true
+The following type then characterizes points that must lie
+within a particular Shape:
+PtInShape(s) , p:[x : Int; y : Int]:(s:contains(p))
+4. Hoop Operational Semantics
+We formalize the run-time behavior of Hoop programs using
+the small-step operational semantics shown in Figure 2.
+Evaluation is performed inside evaluation contexts, which
+are dened by the grammar:
+E ::=  j E:l(t) j v:l(E) j E:l ( &(x;y)u
+j hT i E j let x = E in t as T
+A store  maps object addresses a to objects d, and we
+use ; to denote the empty store. A state (; t) is a pair of a
+store and a term. The relation (; t)  ! (0; t0) performs a
+single evaluation step, and the relation  ! is the transitive
+closure of  !.
+The rst ve evaluation rules are fairly straightforward.
+The rule [E-Obj] adds a new object to the store at a fresh
+address. The rule [E-Sel-Obj] for a method invocation a:lj (v)
+extracts the method body tj from the object at address
+a, and replaces the self-reference variable x and the formal
+parameter y with the object address a and the argument v,
+respectively. The rule [E-Upd] for a method update a:lj (
+&(x;y)u replaces the method lj in the object at address a.
+We use -renaming to implicitly match the self-reference
+and parameter variables of the original and new methods.
+The rule [E-Let] for (let x = v in t as T) simply replaces
+x by v in t.
+Constants include both basic constants, such as true and
+3, and primitive operations, such as not and +. Primitive
+operations are actually objects with an apply method that
+provides the required functionality. The prex and inx syn-
+tax for primitive operations shown in the earlier examples
+is actually desugared into invocations of apply methods, as
+follows:
+not true , not:apply(true)
+3 + 4 , +:apply( (3 : Int; 4 : Int) )
+The desugaring for + uses the following notations for creat-
+ing objects representing pair of values:
+S  T , x:[fst : S; snd : T]:true
+(v1 : S; v2 : T) , x:[fst = v1 ; snd = v2 ] as (S  T)
+The rule [E-Const] evaluates a method invocation c:l(v)
+on a primitive operation c, and relies on the meaning func-
+tion [[]] to dene the behavior of primitive operations. Specif-
+ically, [[c]](l; v; ) returns the result of invoking the method
+l of the primitive operation c on the argument v in store .
+For example, if (a) contains the pair (3 : Int; 4 : Int), we
+have:
+[[not]](apply; true; ) = false
+[[+]](apply; a; ) = 7
+[[]](apply; a; ) = true
+[[and]](apply; a; ) = undened
+The rule [E-CastBase] casts a constant c to renement
+type fx : B j tg by checking that the predicate t holds on c,
+i.e., that t[x := c] evaluates to true. If t[x := c] returns
+false or diverges, then the cast is said to fail.
+Casts on object types are more complicated, since we
+need to check that every method of the resulting casted
+object returns a value of the appropriate type for all possible
+argument values. This check is performed in a lazy manner
+=== page 5 ===
+Figure 2: Evaluation Rules
+Evaluation (; t)  ! (0; t0)
+In the following rules, we assume:
+d = x:[li(y) = ti i21::n ] as S
+S = x:[li : fi  qi  (y:Si ! S0 i) i21::n]:s0
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::m ]:t0
+T 0 = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::m ]:true
+a 62 dom()
+(; E[d])  ! ([a := d]; E[a]) [E-Obj]
+(a) = d
+(; E[a:lj (v)])  ! (; E[tj [x := a; y := v]]) [E-Sel-Obj]
+(a) = d
+d0 = x:[li(y) = ti i21::j 1 ;
+lj (y) = u;
+li(y) = ti i2j+1::n ] as S
+(; E[a:lj ( &(x;y)u])
+ ! ([a := d0]; E[unit])
+[E-Upd-Obj]
+(; E[let x = v in t as T])
+ ! (; E[t[x := v]])
+[E-Let]
+[[c]](l; v; ) = v0
+(; E[c:l(v)])  ! (; E[v0]) [E-Const]
+(; t[x := c])  ! (0; true)
+(; E[hfx:B j tgi c])  ! (; E[c]) [E-Cast-Base]
+(a) = d m  n qi v pi 8i 2 1::m
+(; t0[x := (a view T 0)])  ! (0; true)
+(; E[hT i a])  ! (; E[a view T]) [E-Cast-Obj]
+(a) = d
+v0 = hSj [x := a]i v
+R = T 0 j [x := (a view T);y := v]
+(; E[(a view T):lj (v)])
+ ! (; E[hRi (a:lj (v0))])
+[E-Sel-View]
+(a) = d
+u0 = (hS0 j i (u[y := hTj i y][x := (a view T)]))
+(; E[(a view T):lj ( &(x;y)u])
+ ! (; E[a:lj ( &(x;y)u0])
+[E-Upd-View]
+(; E[hT i (a view S)])  ! (; E[hT i a]) [E-Cast-View]
+via object views. An object view \(a view T)" is a wrapper
+that ensures that the object (a) behaves according to
+the specication of type T. Views are introduced by the
+rule [E-Cast-Obj], which evaluates the cast hT i a to the
+view (a view T). In addition, this rule checks that the object
+(a) has all the methods mentioned in T (with compatible
+modiers), and that the object invariant of T holds on (a).
+We dene special evaluation rules for method invocation
+and update on views. These rules lazily enforce typing re-
+strictions on method parameters and results by performing
+appropriate checks on method invocations and updates. The
+rule [E-Sel-View] for a view invocation (a view T):lj (v) re-
+trieves the type S of a, which may be quite dierent from
+the view type T:
+S = x:[li : fi  qi  (y:Si ! S0 i) i21::n]:s0
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::m ]:t0
+The rule reduces the view invocation (a view T):lj (v) to the
+following method invocation, which contains two additional
+casts to ensure type safety:
+hT 0 j [x := (a view T); y := v]i (a:lj (hSj [x := a]i v))
+The cast hSj [x := a]i v transforms the argument v of type
+Tj to a value of the expected argument type Sj , where
+self-reference variable x is replaced by object’s address a.
+The cast hT 0 j [x := (a view T); y := v]i (: : :) transforms the
+method result into the expected type T 0 j , where self-reference
+variable x and formal parameter y are replaced by original
+view (a view T) and original argument v, respectively.
+These two casts ensure that method invocations on object
+views preserve type safety. To illustrate this guarantee,
+suppose:
+(a) = x:[fact(y) = : : :] as Fact
+Fact , x:[fact : Nat ! Nat]:true
+BadFact , x:[fact : Int ! Nat]:true
+and consider the term (hBadFacti a):fact( 3), which at-
+tempts to use the BadFact view to circumvent the Fact
+specication of the object (a). This term evaluates to
+hNati (a:fact(hNati  3)), at which point the cast (hNati  3)
+fails. Thus, the casts inserted by [E-Sel-View] enforce the
+specication of the fact method, which states that fact
+should be applied only to natural numbers.
+The rule [E-Upd-View] reduces a view update
+(a view T):lj ( &(x; y)u
+to a normal method update
+a:lj ( &(x; y)u0
+where u0 is the following modied version of u with addi-
+tional casts:
+u0 = (hS0 j i (u[y := hTj i y][x := (a view T)]))
+Here, the formal parameter y in u is replaced with hTj i y,
+which is guaranteed to be of the appropriate type Tj , even
+though y itself may not be. Similarly, the self-reference
+variable x is replaced with the view (a view T), which is
+of the expected type T, even though a may not be.2 Finally,
+the result of u is cast to type S0 j , which is the return type
+expected by (non-view) invocations of a:lj .
+The rule [E-Cast-View] evaluates hT i (a view S) to hT i a;
+thus, the original view is discarded when cast to a dierent
+view.
+In summary, casts allow the program to claim that a
+value of one type can be safely considered to be of another
+type, and the operational semantics performs sucient run-
+time checking to detect if this claim is ever violated. This
+2 The alternative of substituting (hT i x) for x would require
+redundant re-evaluation of T ’s object invariant.
+=== page 6 ===
+ability to perform dynamic casts is crucial for enabling
+our hybrid type checking algorithm to convert particularly
+dicult static checks into dynamic checks, when necessary.
+5. The Hoop Type System
+We next present the (undecidable) type system for the Hoop
+language as the collection of the type judgments and rules
+shown in Figures 3 and 4. Type environments are a sequence
+of variable-type bindings, and we assume that the variables
+bound in an environment are distinct.
+E ::= ; j E; x : T
+The judgment E ‘ t : T & p states that the term t has
+type T and purity p in environment E. This judgment is
+dened by the following rules:
+ The rule [T-Var] states that variable accesses are always
+pure, since variables are immutable.
+ The rule [T-Obj] deals with object creation, and checks
+that each method has the appropriate result type and pu-
+rity. In addition, a mutable method is considered impure,
+since any call to that method must be impure. Newly-
+created objects must have the trivial invariant true. A
+stronger invariant can later be added via subtyping or
+casting.
+ The rule [T-Let] for let x = t1 in t2 as T requires that
+the type T of t2 must be well-formed in the environment
+without x, in order to prevent x from escaping its scope.
+ The rule [T-Sel] for a method invocation t:lj (u) checks
+that the method lj has type y : Tj ! T 0 j , and that the
+argument u has type Tj [x := t]. The type of the method
+call is then T 0 j [x := t;y := u], where the self-reference
+variable x and the formal parameter y are replaced by
+the object t and the actual parameter u, respectively.
+Since the terms t and u may appear in the resulting
+type, these terms must be pure. Note that if one of these
+terms, say t, is not pure, the method call t:lj (u) can be
+refactored into (let x = t in x:lj (u) as R), provided the
+explicit result type R does not mention x.
+ The rule [T-Upd] for a method update checks that the
+updated method is mutable and that the new method
+body has the appropriate type and purity.
+ The rule [T-Const] assigns the type ty(c) to each con-
+stant c. Basic constants have precise renement types,
+such as:
+true : fb: Bool j bg
+false : fb: Bool j not bg
+n : fm: Int j m = ng
+Primitive operations are assigned object types that pre-
+cisely characterize their behavior. For example, the fol-
+lowing type for + states that the method +:apply takes
+two integer arguments, which are passed in the fst and
+snd elds of the pair object y, and that the method result
+is an integer r that is equal to (y:fst + y:snd).
++ : x :
+
+apply :
+ y : (Int  Int) !
+fr : Int j r = y:fst + y:snd g
+
+:true
+, : x :
+
+apply :
+ y : (Bool  Bool) !
+fr : Bool j r , (y:fst , y:snd)g
+
+:true
+not : x :
+
+apply :
+ y : Bool !
+fr : Bool j r , not yg
+
+:true
+= : x :
+
+apply :
+ y : (Int  Int) !
+fr : Bool j r , (y:fst = y:snd)g
+
+:true
+Figure 3: Type Rules
+Type Rules for Terms E ‘ t : T & p
+(x : T) 2 E
+E ‘ x : T & pure [T-Var]
+E ‘ T
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:true
+fi = mutable ) pi = impure 8i 2 1::n
+E; x : T; y : Ti ‘ si : T 0 i & pi 8i 2 1::n
+E ‘ (x:[li(y) = si i21::n] as T) : T & pure [T-Obj]
+E ‘ t1 : S & p1
+E; x : S ‘ t2 : T & p2
+E ‘ T
+E ‘ let x = t1 in t2 as T : T & (p1 t p2) [T-Let]
+E ‘ t : T & pure
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:s
+E ‘ u : Tj [x := t] & pure j 2 1::n
+E ‘ t:lj (u) : T 0 j [x := t; y := u] & pj [T-Sel]
+E ‘ t : T & p
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:s
+j 2 1::n fj = mutable
+E; x : T; y : Tj ‘ u : T 0 j & pj
+E ‘ t:lj ( &(x;y)u : Unit & impure [T-Upd]
+E ‘ c : ty(c) & pure [T-Const]
+E ‘ t : S & p E ‘ T
+E ‘ hT i t : T & p [T-Cast]
+E ‘ t : S & q E ‘ S <: T q v p
+E ‘ t : T & p [T-Sub]
+Type Rules for Types E ‘ T
+E; x : B ‘ t : Bool & pure
+E ‘ fx:B j tg [T-Base]
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n ]:t
+Sk = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::k ]:true
+E; x : Sj 1 ‘ Tj 8j 2 1::n
+E; x : Sj 1 ; y : Tj ‘ T 0 j 8j 2 1::n
+E; x : Sn ‘ t : Bool & pure
+E ‘ T [T-ObjTy]
+The apparent circularity where the type of + is dened
+in terms of + itself does not cause any technical di-
+culties in our development, since the meaning of the re-
+nement predicate is dened in terms of the operational
+semantics, and hence in terms of the meaning function
+[[+]].
+ The rule [T-Cast] allows a term of inferred type S to be
+cast to any other (well-formed) type T. Note that this
+cast may fail at run time.
+=== page 7 ===
+Figure 4: Subtyping
+Subtyping E ‘ S <: T
+E; x : B ‘ s ) t
+E ‘ fx:B j sg <: fx:B j tg [S-Base]
+S = x:[li : fi  qi  Mi i21::n]:s
+T = x:[li : fi  pi  Ni i21::m ]:t
+m  n qi v pi 8i 2 1::m
+fi = final
+) E; x : S ‘ Mi <: Ni 8i 2 1::m
+fi = mutable
+) E; x : S ‘ Mi = Ni 8i 2 1::m
+E; x : S ‘ s ) t
+E ‘ S <: T [S-Obj]
+Method Subtyping E ‘ M <: N
+E ‘ Ti <: Si E; y : Ti ‘ S0 i <: T 0 i
+E ‘ (y:Si ! S0 i) <: (y:Ti ! T 0 i ) [M-Sub]
+Method Equality E ‘ M = N
+E ‘ M <: N E ‘ N <: M
+E ‘ M = N [M-Equal]
+Implication E ‘ s ) t
+8: (E j=  ^ (;; (t))  ! (; false))
+) (;; (s))  ! (0; false)
+E ‘ s ) t [Imp]
+Consistent Substitutions E j= 
+; j=  [Sub-Empty]
+; ‘ t : T & pure
+E[x := t] j= [yi := ti i21::n ]
+x : T; E j= [x := t; yi := ti i21::n ] [Sub-Ext]
+Well-formed environments ‘ E
+‘ ; [WE-Empty]
+‘ E E ‘ T
+‘ E; x : T [WE-Ext]
+ The rule [T-Sub] allows the inferred type S of a term to
+be weakened to any super type T.
+The judgment E ‘ T checks that the type T is well-formed
+in environment E.
+ The rule [T-Base] states that renement predicates must
+have type Bool and be pure.
+ The rule [T-ObjTy] states that object invariants must
+have type Bool and be pure, and that each method type
+can only refer to methods declared earlier in the object.
+The most interesting part of our type system concerns
+the rules that dene the subtyping judgment E ‘ S <: T
+in Figure 4. This subtyping judgment is complicated by the
+expressiveness of renement predicates and object invari-
+ants, and it is dened in terms of the implication judgment
+E ‘ s ) t. Essentially, this implication judgment holds if
+whenever the term t evaluates to false, the term s must
+also evaluate to false. More formally, we dene a substi-
+tution  (from variables to terms) to be consistent with an
+environment E if  maps variables to terms in a manner that
+is consistent with the type bindings in E. The implication
+judgment E ‘ s ) t then holds if for all substitutions  con-
+sistent with E such that (t) evaluates to false, it follows
+that (s) also evaluates to false.
+Subtyping between renement types then reduces to an
+implication judgment between the renement predicates, via
+the rule [S-Base]. Subtyping between two object types S
+and T is covariant on immutable methods and invariant on
+mutable methods. Subtyping also involves checking impli-
+cation between object invariants. Note that this implica-
+tion check is performed in an environment where the self-
+reference variable has type S. This binding allows subtyping
+to refactor type information from method types to the ob-
+ject invariant. For example, suppose:
+S = x:[m : fz: Int j z  0g]:true
+T = x:[m : Int ]:(x:m  0)
+Clearly, if the variable x has type S, then the object invariant
+(x:m  0) returns true, or else diverges. Hence:
+x : S ‘ true ) (x:m  0)
+and so ; ‘ S <: T. This subtyping judgment has the eect
+of refactoring information about the method m from the
+method type to the object invariant.
+6. Hybrid Type Checking
+Given that type checking is undecidable, we now present
+a decidable compilation strategy for Hoop programs. This
+compilation strategy ensures (by inserting dynamic checks,
+if necessary) that specications can never be violated at run
+time, and it statically rejects clearly ill-typed programs.
+The compilation strategy relies on an algorithm to con-
+servatively approximate the logical implication judgment
+E ‘ s ) t. The result of this algorithm is denoted as:
+E ‘a alg s ) t
+where the mode a 2 fp; ; ?g indicates whether or not
+the algorithm is successful at verifying or refuting the given
+implication. In particular,
+ E ‘
+p
+alg s ) t means the algorithm successfully deter-
+mines that E ‘ s ) t.
+ E ‘ alg s ) t means the algorithm determines that the
+implication does not hold, i.e., E 6‘ s ) t.
+ E ‘? alg s ) t means the algorithm fails to either prove
+or disprove that E ‘ s ) t.
+However, we do not require that the algorithm be com-
+plete. For example, the trivial algorithm that always returns
+\?" satises our requirements, although it precludes per-
+forming any interesting reasoning in the compiler.
+=== page 8 ===
+Figure 5: Algorithmic Subtyping
+Algorithmic Subtyping E ‘a alg S <: T
+E; x : B ‘a alg s ) t
+E ‘a alg fx:B j sg <: fx:B j tg [AS-Base]
+S = x:[li : fi  qi  Mi i21::n ]:s
+T = x:[li : fi  pi  Ni i21::m]:t
+m  n qi v pi 8i 2 1::m
+fi = final
+) E; x : S ‘ai alg Mi <: Ni 8i 2 1::m
+fi = mutable
+) E; x : S ‘ai alg Mi = Ni 8i 2 1::m
+E; x : S ‘a alg s ) t
+a0 = a 
+ a1 
+ : : : 
+ am
+E ‘a0 alg S <: T [AS-Obj]
+Algorithmic Method Subtyping E ‘a alg M <: N
+E ‘a alg Ti <: Si E; y : Ti ‘a0 alg S0 i <: T 0 i
+E ‘(a
+a0)
+alg (y:Si ! S0 i ) <: (y:Ti ! T 0 i ) [AM-Sub]
+Algorithmic Method Equality E ‘a alg M = N
+E ‘a alg M <: N E ‘a0 alg N <: M
+E ‘(a
+a0)
+alg M = N
+[AM-Equal]
+Figure 5 denes algorithmic subtyping and algorith-
+mic type equality in terms of this implication algorithm.
+These rules closely match the corresponding rules in the
+type system. For example, algorithmic subtyping for base
+types directly reduces to an algorithmic implication test
+via [AS-Base]. For subtyping between object types, the rule
+[AS-Obj] uses the rules [AM-Sub] and [AM-Equal] to ensure
+the appropriate relationship between corresponding method
+types, and uses the implication algorithm to check implica-
+tion of object invariants. As with algorithmic implication,
+algorithmic subtyping may not always yield a denitive an-
+swer. If all sub-tests succeed (or at least one sub-test fails)
+then the algorithm can conclude with certainty that subtyp-
+ing does (or does not) hold. In other situations, the result of
+the whole test is uncertain. We use the 3-valued conjunction
+operator 
+ to compute the result of a subtype test based
+on the results of its subtests:
+
+ p  ?p p  ?
+   
+? ?  ?
+We now dene the hybrid compilation judgment
+E ‘ s ,! t : T & p
+which compiles the term s into the term t, which has type T
+and purity p. The compilation rules type check the program
+s and insert additional type casts to compensate for indef-
+inite answers returned by the subtyping algorithm, yield-
+ing the compiled program t. Successful compilation does not
+guarantee that the source program s is well-typed. However,
+Figure 6: Compilation Rules
+Compilation of Terms E ‘ s ,! t : T & p
+(x : T) 2 E
+E ‘ x ,! x : T & pure [C-Var]
+E ‘ S ,! T
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:true
+fi = mutable ) pi = impure 8i 2 1::n
+E; x : T; y : Ti ‘ si ,! ti # T 0 i & pi 8i 2 1::n
+E ‘ (x:[li (y) = si i21::n] as S)
+,! (x:[li (y) = ti i21::n ] as T) : T & pure
+[C-Obj]
+E ‘ s1 ,! t1 : T & pure
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:t0
+E ‘ s2 ,! t2 # Tj [x := t] & pure j 2 1::n
+E ‘ s1 :lj (s2 )
+,! t1 :lj (t2) : T 0 j [x := t1; y := t2 ] & pj
+[C-Sel]
+E ‘ s ,! t : T & p
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:t0
+j 2 1::n fj = mutable
+E; x : T; y : Ti ‘ u ,! u0 # T 0 j & pj
+E ‘ (s:lj ( &(x; y)u)
+,! (t:lj ( &(x;y)u0) : Unit & impure
+[C-Upd]
+E ‘ c ,! c : ty(c) & pure [C-Const]
+E ‘ s ,! t : U & p E ‘ S ,! T
+E ‘ hSi s ,! hT i t : T & p [C-Cast]
+E ‘ s1 ,! t1 : U & p1
+E ‘ S ,! T
+E; x : U ‘ s2 ,! t2 # T & p2
+E ‘ (let x = s1 in s2 as S)
+,! (let x = t1 in t2 as T) : T & (p1 t p2)
+[C-Let]
+Compilation of Types E ‘ T ,! T 0
+E; x : B ‘ s ,! t : fy: Bool j ug & pure
+E ‘ fx:B j sg ,! fx:B j tg [C-Base]
+S = x:[li : fi  pi  (y:Si ! S0 i ) i21::n ]:s
+Uk = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::k ]:true
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n]:t
+E; x : Uj 1 ‘ Sj ,! Tj 8j 2 1::n
+E; x : Uj 1 ; y : Tj ‘ S0 j ,! T 0 j 8j 2 1::n
+E; x : Un ‘ s ,! t : fy: Bool j ug & pure
+E ‘ S ,! T [C-ObjTy]
+Compilation and Checking E ‘ s ,! t : T & p
+E ‘ s ,! t : S & q E ‘
+p
+alg S <: T q v p
+E ‘ s ,! t # T & p [CC-Ok]
+E ‘ s ,! t : S & q E ‘? alg S <: T q v p
+E ‘ s ,! (hT i t) # T & p [CC-Chk]
+=== page 9 ===
+if s is well-typed, then all dynamic casts inserted into t will
+succeed. If s is not well-typed, then execution of t may po-
+tentially halt due to the failure of a compiler-inserted cast.
+We extend compilation to types as well, since they contain
+terms.
+The full set of compilation rules is shown in Figure 6.
+Many of these rules are straightforward. Variable refer-
+ences and constants never need additional casts, as evi-
+denced by rules [C-Var] and [C-Const]. To compile an object
+(x:[li(y) = si i21::n] as S), the rule [C-Obj] rst compiles the
+object type S into type
+T = x:[li : fi  pi  (y:Ti ! T 0 i ) i21::n ]:true
+and then compiles each method body si into ti, which must
+have type y:Ti ! T 0 i .
+We use the compilation and checking judgment
+E ‘ s ,! t # T & p
+to both compile s into t and to ensure that t has type T
+(and purity p). The rules dening this judgment exhibit the
+key ideas behind hybrid type checking for objects. After
+compiling the term s into t (with type S), the subtyping
+algorithm E ‘a alg S <: T is used to check if S is a subtype
+of T.
+- If the subtyping algorithm succeeds (i.e., E ‘
+p
+alg S <: T),
+then no casts are needed: see [CC-Ok].
+- If the subtyping algorithm disproves this subtyping re-
+quirement (i.e., E ‘ alg S <: T), the program fails to
+compile, since no compilation rule is applicable.
+- If the subtyping algorithm cannot either prove or refute
+this subtyping requirement (i.e., E ‘? alg S <: T), then a
+dynamic cast from S to T is inserted around t via the
+rule [CC-Chk].
+Ideally, the subtyping algorithm will be suciently complete
+to handle most cases denitively and casts will be inserted
+rarely. However, this crucial ability to add casts permits our
+compiler to support an unusually expressive object speci-
+cation language.
+The compiler compiles types wherever they are found
+in the source program (i.e., in [C-Cast] and [C-Obj]), to
+ensure that all types mentioned in the compiled program are
+well-formed, and that all environments constructed during
+compilation are well-formed.
+7. Correctness
+In this section, we establish important correctness proper-
+ties of the Hoop type system and the hybrid compilation
+algorithm.
+7.1 Correctness of the Type System
+We rst extend the type system to run-time states, which
+contain an object store as well as object addresses and object
+views. In particular, we extend each typing judgment to
+include an object store , resulting in the extended judgment
+forms:
+; E ‘ t : T & p ; E ‘ T ;E ‘ S <: T
+; E ‘ M = N ; E ‘ M <: N
+; E ‘ s ) t ; E j= 
+Most of the extended type rules are identical to the original
+rules, except that they pass the additional store argument
+ to their antecedents. The only exception is the following
+rule [Imp], which uses the store  when evaluating implica-
+tion predicates:
+8: (; E j=  ^ (; (t))  ! (0; false))
+) (; (s))  ! (00; false)
+; E ‘ s ) t [Imp]
+We introduce two new rules for checking object addresses
+and object views:
+(a) = x:[: : :] as T
+; E ‘ a : T & pure [T-Obj-Ref]
+(a) = x:[li(y) = ti i21::n] as S
+S = x:[li : fi  qi  Mi i21::n ]:s
+T = x:[li : fi  pi  Ni i21::m]:t
+T 0 = x:[li : fi  pi  Ni i21::m]:true
+m  n qi v pi 8i 2 1::m
+(; t[x := (a view T 0)])  ! (0; true)
+; E ‘ a view T : T & pure [T-Obj-View]
+Finally, we add rules for typing stores and states:
+dom() = fa1 ; : : : ; ang
+(ai) = x:[: : :] as Si 8i 2 1::n
+; ; ‘ (ai) : Si & pure
+‘  [T-Store]
+‘  ; ; ‘ t : T & p
+‘ (; t) : T [T-State]
+We assume that the type of each primitive operation is
+consistent with its operational behavior.
+Assumption 1 (Types of Primitives). If ‘ (; c:l(v)) : T
+and [[c]](l; v; ) = v0 then ‘ (; v0 ) : T.
+The extended type system then satises the preservation
+or subject reduction property [41]. The type system also
+satises the progress property (i.e., the evaluation of well-
+typed programs does not halt prematurely), with the caveat
+that type casts may fail. A state (; E[hT i v]) has a failed
+cast if it cannot be reduced via the rules [E-Cast-Base],
+[E-Cast-Obj], or [E-Cast-View]. Both theorems follow by
+induction over typing derivations.
+Theorem 2 (Preservation). If ‘ (; s) : T and (; s)  !
+(0; t) then ‘ (0; t) : T.
+Theorem 3 (Progress). All closed well-typed normal forms
+are values or contain a failed cast.
+7.2 Correctness of Hybrid Type System
+We now describe the correctness properties of our hybrid
+type system. We assume that the implication algorithm is a
+sound approximation of the implication judgment:
+Assumption 4 (Soundness of E ‘a alg s ) t). Suppose ‘ E.
+1. If E ‘
+p
+alg s ) t then E ‘ s ) t.
+2. If E ‘ alg s ) t then E 6‘ s ) t.
+Given this assumption, our subtyping algorithm is sound:
+Lemma 5 (Soundness of E ‘a alg S <: T). Suppose ‘ E.
+1. If E ‘
+p
+alg S <: T then E ‘ S <: T.
+=== page 10 ===
+2. If E ‘ alg S <: T then E 6‘ S <: T.
+Proof: By induction over algorithmic subtyping deriva-
+tions. 
+Also, the compilation algorithm inserts sucient dy-
+namic type casts to compensate for the inherent imprecisions
+of the subtyping algorithm, which ensures that compiled
+programs are always well-typed.
+Theorem 6 (Compiled Programs Are Well-typed). Suppose
+‘ E.
+1. If E ‘ s ,! t : T & p then E ‘ t : T & p.
+2. If E ‘ s ,! t # T & p and E ‘ T then E ‘ t : T & p.
+3. If E ‘ S ,! T then E ‘ T.
+Proof: By induction over compilation derivations. 
+An immediate consequence of this lemma, when com-
+bined with Theorem 3 (Progress), is that compiled programs
+only halt prematurely due to failed casts. Such casts may be
+explicit in the original program or implicitly inserted by the
+compiler. Thus, for some subtle specication violations, hy-
+brid type checking may only catch these errors via cast fail-
+ures at run time. However, we argue that this precise hybrid
+approach may be superior to using a coarser type language
+that could not express subtle specications at all.
+8. Related Work
+Much prior work has focused on dynamic checking of ex-
+pressive specications, or contracts [29, 11, 24, 16, 20, 26,
+34, 21]. An entire design philosophy, Contract Oriented De-
+sign, has been based on dynamically-checked specications.
+Hybrid type checking extends these prior purely-dynamic
+approaches by verifying (or detecting violations of) expres-
+sive specications statically, wherever possible.
+The programming language Eiel [29] supports a notion
+of hybrid specications by providing both statically-checked
+types as well as dynamically-checked contracts. Having sep-
+arate (static and dynamic) specication languages is awk-
+ward, since it requires the programmer to factor each spec-
+ication into its static and dynamic components. Further-
+more, the specication may need to be manually refactored
+to exploit improvements in static checking technology.
+Our work shares similar motivations with, and is partly
+inspired by, recent work on advanced type systems, includ-
+ing work on renement types [15, 28, 8] and practical depen-
+dent types [43, 42]. However, the requirement for full static
+decidability limits the expressiveness of these prior systems.
+Hybrid type checking side-steps these decidability diculties
+by being willing to check correctness properties dynamically
+when necessary.
+The static checking tool ESC/Java [14] supports expres-
+sive JML specications [24] and leverages powerful auto-
+matic theorem proving techniques. However, ESC/Java’s
+underlying theorem prover, Simplify [9], does not distinguish
+between failing to prove a theorem and nding a counter-
+example that actually refutes the theorem. Consequently,
+ESC/Java may produce error messages that are caused by
+limitations in its theorem prover. In contrast, hybrid type
+checking only produces error messages for programs it can
+prove are ill-typed.
+Abadi and Leino [3] developed and proved the sound-
+ness of a Hoare-style logic for reasoning about pre- and
+post-conditions in an imperative object language. As with
+ESC/Java, this logic reduces program correctness to the-
+orem proving, which is undecidable. Others have explored
+various semantic models [36] and extensions [19] to the
+Abadi-Leino system. Extending our work to support an im-
+perative object language would require studying a number
+of additional verication issues, such as frame conditions [6]
+and aliasing/ownership [7, 31], that arise in an imperative
+setting.
+There have been a number of projects focused on re-
+nement of specications and subtyping. These include the
+work of Liskov and Wing [25], Leavens [23], Lano and
+Haughton [22], and others. Our notion of subtyping is sim-
+pler than many of these studies, and does not, for example,
+include data abstraction. One interesting avenue for future
+work is to explore these richer notions of subtyping and ab-
+straction in the context of hybrid type checking.
+The limitations of purely-static and purely-dynamic ap-
+proaches have also motivated other work on hybrid analyses.
+For example, CCured [30] is a hybrid analysis for prevent-
+ing array bounds violations. Unlike our proposed approach,
+it does not detect errors statically - instead, the static anal-
+ysis is used to optimize the run-time analysis. Specialized
+hybrid analyses have been proposed for other problems as
+well, such as race condition checking [39, 32, 4].
+Recently, Ou et al presented a system leveraging depen-
+dent types and run-time checks [33], although their system
+does not include objects. In contrast to Hoop, their type
+system is decidable and leverages dynamic checks to reduce
+the need for precise type annotations in explicitly labeled
+regions of programs.
+The interaction between static typing and dynamic
+checks has been previously studied in context of exible
+type systems with types such as the type Dynamic, which
+can be converted to other types [2]. Quasi-static typing [38]
+automatically inserts the necessary coercions, in a manner
+similar to soft typing [27, 40, 5, 13]. This work is intended
+to support looser type specications. In contrast, our work
+uses similar, automatically-inserted casts to support more
+precise type specications. An interesting avenue for fur-
+ther exploration is the combination of both approaches to
+support a very large range of specications, from Dynamic
+(no static type information) at one extreme to very precise
+hybrid-checked specications at the other.
+9. Conclusions and Future Work
+This paper presents a hybrid type system that permits
+programmers to specify object interfaces precisely, using
+object invariants and type renements, and to delegate to
+the hybrid compiler decisions regarding which parts of these
+specications can be checked statically, and which must be
+checked dynamically. A number of issues remain for future
+work, including experimental validation.
+The desire for static decidability has often constrained
+traditional object type systems. We believe that hybrid type
+checking may facilitate the design of programming languages
+around expressive type systems that balance safety with
+exibility, and whose undecidability need not limit their
+practicality.
+Acknowledgments This work was supported by the Na-
+tional Science Foundation under Grants CCR-0341179 and
+CCR-0341387. We thank Martn Abadi for helpful com-
+ments on this work.
+References
+[1] M. Abadi and L. Cardelli. A Theory of Objects. Springer-
+Verlag, 1996.
+=== page 11 ===
+[2] M. Abadi, L. Cardelli, B. Pierce, and G. Plotkin. Dynamic
+typing in a statically-typed language. In Proceedings of the
+ACM Symposium on Principles of Programming Languages,
+pages 213{227, 1989.
+[3] M. Abadi and K. R. M. Leino. A logic of object-oriented
+programs. In Verication: Theory and Practice, pages 11{
+41, 2003.
+[4] R. Agarwal and S. D. Stoller. Type inference for parame-
+terized race-free Java. In Proceedings of the Conference on
+Verication, Model Checking, and Abstract Interpretation,
+pages 149{160, 2004.
+[5] A. Aiken, E. L. Wimmers, and T. K. Lakshman. Soft
+typing with conditional types. In Proceedings of the ACM
+Symposium on Principles of Programming Languages, pages
+163{173, 1994.
+[6] A. Borgida, J. Mylopoulos, and R. Reiter. On the frame
+problem in procedure specications. IEEE Trans. Software
+Eng., 21(10):785{798, 1995.
+[7] J. Boyland, J. Noble, and W. Retert. Capabilities for
+sharing: A generalisation of uniqueness and read-only. In
+Proceedings of the European Conference on Object Oriented
+Programming, pages 2{27, 2001.
+[8] R. Davies and F. Pfenning. Intersection types and compu-
+tational eects. In Proceedings of the ACM International
+Conference on Functional Programming, pages 198{208,
+2000.
+[9] D. Detlefs, G. Nelson, and J. B. Saxe. Simplify: a theorem
+prover for program checking. J. ACM, 52(3):365{473, 2005.
+[10] ECMA. Standard ECMA-334: C# Language Speci-
+cation (3rd edition), 2005. Available on the web as
+http://www.ecma-international.org/publications/-
+files/ecma-st/Ecma-334.pdf.
+[11] R. B. Findler and M. Felleisen. Contracts for higher-order
+functions. In Proceedings of the International Conference
+on Functional Programming, pages 48{59, 2002.
+[12] C. Flanagan. Hybrid type checking. In Proceedings of the
+ACM Symposium on Principles of Programming Languages,
+2006.
+[13] C. Flanagan, M. Flatt, S. Krishnamurthi, S. Weirich, and
+M. Felleisen. Finding bugs in the web of program invariants.
+In Proceedings of the ACM Conference on Programming
+Language Design and Implementation, pages 23{32, 1996.
+[14] C. Flanagan, K. R. M. Leino, M. Lillibridge, G. Nelson,
+J. B. Saxe, and R. Stata. Extended static checking for Java.
+In Proceedings of the ACM Conference on Programming
+Language Design and Implementation, pages 234{245, 2002.
+[15] T. Freeman and F. Pfenning. Renement types for ML.
+In Proceedings of the ACM Conference on Programming
+Language Design and Implementation, pages 268{277, 1991.
+[16] B. Gomes, D. Stoutamire, B. Vaysman, and H. Klawitter.
+A language manual for Sather 1.1, 1996.
+[17] J. Gosling, B. Joy, G. Steele, and G. Bracha. The Java
+Language Specication (3rd Edition). Addison-Wesley,
+2005.
+[18] J. Gronski, K. Knowles, A. Tomb, S. N. Freund, and
+C. Flanagan. Sage: Practical hybrid checking for
+expressive types and specications, extended report.
+http://www.soe.ucsc.edu/~cormac/papers/sage-full.ps,
+to appear, 2005.
+[19] M. Hofmann and F. Tang. Implementing a program logic of
+objects in a higher-order logic theorem prover. In Proceedings
+of the Conference on Theorem Proving in Higher Order
+Logics, pages 268{282, 2000.
+[20] R. C. Holt and J. R. Cordy. The Turing programming
+language. Communications of the ACM, 31:1310{1424,
+1988.
+[21] M. Kolling and J. Rosenberg. Blue: Language specication,
+version 0.94, 1997.
+[22] K. Lano and H. P. Haughton. Reasoning and renement in
+object-oriented specication languages. In Proceedings of
+the European Conference on Object Oriented Programming,
+pages 78{97, 1992.
+[23] G. T. Leavens. Reasoning about Object-Oriented Programs
+that Use Subtypes. PhD thesis, Massachusetts Institute of
+Technology, 1989.
+[24] G. T. Leavens and Y. Cheon. Design by contract with JML,
+2005. avaiable at http://www.cs.iastate.edu/~leavens/JML/.
+[25] B. Liskov and J. M. Wing. A behavioral notion of
+subtyping. ACM Transactions on Programming Languages
+and Systems, 16(6):1811{1841, 1994.
+[26] D. Luckham. Programming with specications. Texts and
+Monographs in Computer Science, 1990.
+[27] M. Fagan. Soft Typing. PhD thesis, Rice University, 1990.
+[28] Y. Mandelbaum, D. Walker, and R. Harper. An eective
+theory of type renements. In Proceedings of the Inter-
+national Conference on Functional Programming, pages
+213{225, 2003.
+[29] B. Meyer. Object-oriented Software Construction. Prentice
+Hall, 1988.
+[30] G. C. Necula, S. McPeak, and W. Weimer. CCured: type-
+safe retrotting of legacy code. In Proceedings of the ACM
+Symposium on Principles of Programming Languages, pages
+128{139, 2002.
+[31] J. Noble, J. Vitek, and J. Potter. Flexible alias protection. In
+Proceedings of the European Conference on Object Oriented
+Programming, pages 158{185, 1998.
+[32] R. O’Callahan and J.-D. Choi. Hybrid dynamic data race
+detection. In ACM Symposium on Principles and Practice
+of Parallel Programming, pages 167{178, 2003.
+[33] X. Ou, G. Tan, Y. Mandelbaum, and D. Walker. Dynamic
+typing with dependent types. In IFIP International
+Conference on Theoretical Computer Science, pages 437{
+450, 2004.
+[34] D. L. Parnas. A technique for software module specication
+with examples. Communications of the ACM, 15(5):330{
+336, 1972.
+[35] D. Remy and J. Vouillon. Objective ML: An eective object-
+oriented extension to ML. Theory And Practice of Object
+Systems, 4(1):27{50, 1998.
+[36] B. Reus and J. Schwinghammer. Denotational semantics
+for Abadi and Leino’s logic of objects. In Proceedings of
+the European Symposium on Programming, pages 263{278,
+2005.
+[37] D. S. Rosenblum. A practical approach to programming with
+assertions. IEEE Transactions on Software Engineering,
+21(1):19{31, 1995.
+[38] S. Thatte. Quasi-static typing. In Proceedings of the ACM
+Symposium on Principles of Programming Languages, pages
+367{381, 1990.
+[39] C. von Praun and T. Gross. Object race detection. In
+Proceedings of the ACM Conference on Object-Oriented
+Programming, Systems, Languages and Applications, pages
+70{82, 2001.
+[40] A. Wright and R. Cartwright. A practical soft type system
+for scheme. In Proceedings of the ACM Conference on Lisp
+and Functional Programming, pages 250{262, 1994.
+[41] A. Wright and M. Felleisen. A syntactic approach to type
+soundness. Info. Comput., 115(1):38{94, 1994.
+[42] H. Xi. Imperative programming with dependent types. In
+Proceedings of the IEEE Symposium on Logic in Computer
+Science, pages 375{387, 2000.
+[43] H. Xi and F. Pfenning. Dependent types in practical
+programming. In Proceedings of the ACM Symposium on
+Principles of Programming Languages, pages 214{227, 1999.

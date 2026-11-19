@@ -1,0 +1,398 @@
+\grass{} is paratemeterized by a collection of so called \emph{modes},
+each of which admits different graded structural rules.
+In this section we explain our novel weakening and contraction rules
+in the situation when this collection is instantiated to consist of only one mode.
+In this case, \grass{} simplifies to be an ordinary graded type theory,
+nearly identical to the purely graded fragment of
+\textsf{mGL} \cite{vollmer_mixed_2025},
+except with modified weakening and contraction rules.
+We will focus on the structural rules here;
+the full set of typing rules is given in
+\ifextended
+  \S\ref{asec:single-mode-spec} of the appendix.
+\else
+  the extended version of this paper \cite{extendedVersion}.
+\fi
+Before we begin with our treatment of the structural rules,
+we review weakening and contraction in existing graded systems,
+then explain how we control them further using modes.
+For contraction, the idea is to restrict it to a set of mutually contractible grades,
+subject to some conditions.
+For weakening the situation is simpler: It can just be toggled on or off.
+We end this section with a discussion of morphisms of modes,
+which capture the notion that one mode has more structure than another.
+
+\subsection{Weakening and contraction in existing systems}
+
+We review the behavior of graded weakening and contraction in existing systems.
+These structural rules are present in most graded type systems,
+either as explicit rules~\cite{%
+  ghica_bounded_2014,%
+  petricek_coeffects_2013,%
+  petricek_coeffects_2014,%
+  vollmer_mixed_2025},
+as admissible rules
+\cite{choudhury_graded_2021,%
+  gaboardi_combining_2016,%
+  moon_graded_2021},
+or even a mix of the two with an explicit weakening rule,
+but admissible graded contraction
+\cite{orchard_quantitative_2019}.
+In this section we will consider typing judgments of the form $ [[ rho @ G |- t : T ]] $
+where $ t $ is a term, $ T $ is a type and~$ \Gamma $ a typing context.
+Furthermore, $ [[ rho ]] $ is a list of grades of the same length as $ [[ G ]] $.
+Each entry of $ [[ rho ]] $ dictates the capabilties with which
+the variable in the corresponding position in $ [[ G ]] $ may be used by $ t $.
+The graded contraction and weakening rules are now
+\begin{mathpar}
+  \namedrules{grassS}{term}{contE,weakE}.
+\end{mathpar}
+The contraction rule allows sharing a variable
+across two sub-expressions in a term,
+but also requires its capabilities to be split between the two expressions.
+The weakening rule allows the introduction of additional variables into the context,
+marked by the grade $ 0 $.
+The graded structural rules can be seen as generalizations of the structural
+rules available using the of-course modality $ !A $ in Linear Logic,
+where they correspond to maps
+$ !A \lto !A \ox !A $ and $ !A \lto I $ respectively.
+The graded structural rules generalize these to
+$ \square_{q_1 + q_2} A \lto \square_{q_1} A \ox \square_{q_2} A $ and
+$ \square_0 A \lto I $,
+where the type $ \square_q A $ indicates use at grade $ q $.
+This allows fine grained tracking of the usage of each hypothesis.
+Depending on the grade algebra being used,
+the graded structural rules may simply correspond to the ones of linear logic,
+but by choosing different kinds of semirings we can enforce different styles
+of capability tracking.
+For example,
+if we use the natural numbers to grade our types we can track the precise number
+of times variables are being used rather than simply one or zero.
+
+\subsection{Modes}
+In this section we formalize a novel structure used to control weakening and
+contraction in the graded setting, which we call \emph{modes}.
+The main insight is that contraction can be controlled by specifying
+a set of mutually contractible grades called an \emph{ideal}.
+The notion of ideals is borrowed from ring theory,
+where ideals are a well-known concept (see e.g.\@ Lang~\cite{Lang_2002}).
+
+\begin{definition}
+  A \emph{semiring} is a set $ R $ together with binary operations
+  $ (+), (\cdot) \from R \times R \to R $
+  and elements $ 0, 1 \in R $ such that
+  $ (R, +, 0) $ is a commutative monoid,
+  $ (R, \cdot, 1) $ is a monoid
+  and such that
+  for all $ x, y, z \in R $
+  we have
+  $ x \cdot (y + z) = (x \cdot y) + (x \cdot z) $ and
+  $ (x + y) \cdot z = (x \cdot z) + (y \cdot z) $ and
+  $ 0 \cdot x = 0 = x \cdot 0 $.
+  A \emph{preordered semiring} is a semiring equipped with a
+  preorder $ (\le) $ such that $ (+) $ and $ (\cdot) $
+  are monotone with respect to $ (\le) $, i.e.\@
+  whenever $ x \le x' $ and $ y \le y' $, then $ x + y \le x' + y' $
+  and likewise for $ (\cdot) $.
+  Preordered semirings are also called \emph{grade algebras}
+  and their elements are called \emph{grades}.
+\end{definition}
+
+\begin{example}
+  \label{exmp:grade-algebras}
+  \begin{enumerate}
+  \item
+    The set of natural numbers $ \Nat $ with the usual arithmetic operations
+    forms a semiring.
+    There are several natural choices of preorder on $ \Nat $:
+    The usual ordering $ 0 \le 1 \le \mathellipsis $,
+    its opposite $ 0 \ge 1 \ge \mathellipsis $,
+    and the \emph{discrete ordering} $ n \le m \iff n = m $.
+
+  \item
+    The set $ \{0, 1\} $ can be equipped with two distinct semiring structures,
+    by either defining $ 1 + 1 = 0 $ or $ 1 + 1 = 1 $.
+    Only the latter structure will be of interest to us.
+    There are three interesting preorders,
+    defined by either $ 0 \le 1 $ or $ 0 \ge 1 $,
+    or the discrete ordering.
+
+  \item
+    The \emph{none-one-tons} semiring is the set $ \{ 0, 1, \omega \} $.
+    Addition and multiplication are fixed by the semiring axioms and the equations
+    $ 1 + 1 = 1 + \omega = \omega + \omega = \omega \cdot \omega = \omega $.
+    Again, there are multiple possible preorders,
+    for example, the preorder generated by $ 0 \le \omega $
+    or the one generated by $ 0 \le \omega \ge 1 $.
+
+  \item
+    There is a unique semiring with $ 0 = 1 $,
+    which we denote $ \top $.
+  \end{enumerate}
+\end{example}
+
+\begin{definition}
+  Let $ R $ be a semiring.
+  A \emph{(two sided) ideal} in $ R $ is a subset $ I \subseteq R $ such that
+  $ 0 \in I $,
+  and whenever $ x, y \in I $, then $ x + y \in I $,
+  and for any $ x \in I $ and $ r \in R $,
+  we have $ r \cdot x \in I $ and $ x \cdot r \in I $.
+\end{definition}
+
+\begin{example}
+  \label{exmp:ideals}
+  \begin{enumerate}
+  \item
+    Any semiring $ R $ admits the trivial ideals $ \{ 0 \} \subseteq R $
+    and $ R \subseteq R $.
+
+  \item
+    The sets $ \{0, \omega \} \subseteq \{0, 1, \omega \} $
+    and $ \Nat \setminus \{ 1 \} \subseteq \Nat $
+    are ideals.
+
+  \item
+    \label{point:generating-ideals}
+    Given a family of ideals $ I_j $,
+    the intersection $ \bigcap_j I_j $ is again an ideal.
+    Hence, given any subset $ X \subseteq R $ there exists a smallest ideal
+    containing $ X $:
+    There exists an ideal containing $ X $
+    since $ R \subseteq R $ is an ideal itself.
+    Now consider the set of all such ideals and take their intersection.
+  \end{enumerate}
+\end{example}
+
+\begin{definition}
+  A mode $ \mode m $
+  is a triple $ (R_{\mode m}, [[ Cont m ]], [[ Weak m ]]) $
+  where $ R_{\mode m} $ is a grade algebra,
+  $ [[ Cont m ]] \subseteq R_{\mode m} $ is an ideal
+  and $ [[ Weak m ]] \in \{\ms{true}, \ms{false} \} $.
+\end{definition}
+
+\begin{remark}
+  \label{rem:mode-control-details}
+  Our notion of modes is a generalization of the notion of modes given in
+  Adjoint Logic~\cite{pruiksma_adjointlogic_2018}.
+  There, a mode is equipped with two boolean values,
+  indicating whether weakening and contraction are permitted.
+  In the graded setting,
+  we can control weakening and contraction more granularly
+  by enabling them only for a subset of grades.
+  Contraction is modeled by a set of mutually contractible grades.
+  We will see below how the conditions that this set is an ideal arise
+  naturally in the syntax.
+  While it may appear that weakening is still controlled by a boolean,
+  the situation is a bit more subtle:
+  Most graded systems, including \grass{}, have a subsumption rule,
+  which states that grades need only be upper bounds on the actual usage
+  of variables.
+  Thus, when weakening is enabled,
+  unused variables can be introduced at any grade $ q \ge 0 $,
+  by applying weakening followed by subsumption.
+  We do not require $ 0 $ to be the bottom element of a grade algebra,
+  so weakening is controlled by the predicate $ [[ Weak m ]] $
+  and the choice of preorder.
+\end{remark}
+
+\begin{example}
+  The following modes will serve as running examples:
+  $ \ms U = (\top, \top, \ms{true}) $,
+  $ \ms R = (\top, \top, \ms{false}) $,
+  $ \ms A = (\{0, 1\}, \{ 0 \}, \ms{true}) $
+  and $ \ms L = (\Nat, \{ 0 \}, \ms{false}) $.
+  We will see in Example \ref{exmp:non-graded-logics}
+  how these modes can recover intuitionistic, relevant,
+  affine and linear logic respectively.
+\end{example}
+
+\subsection{Restricted structural rules}
+
+We can now describe the controlled structural of \grass{}.
+Fix a mode $ \mode m = (R_{\mode m}, [[ Cont m ]], [[ Weak m ]]) $.
+The new rules for contraction and weakening are as follows:
+\begin{mathpar}
+  \namedrules{grassS}{term}{cont,weak}.
+\end{mathpar}
+The weakening rule is straightforwardly modified:
+It can be toggled on or off by the mode.
+Contraction is only allowed when both grades are elements of $ [[ Cont m ]] $.
+The requirement that $ [[ Cont m ]] $ is an ideal arises naturally as follows.
+First, consider a judgment
+$
+  [[ rho, q1, q2, q3 @ G, x1: A, x2: A, x3: A |- t : B ]]
+$
+where $ [[ q1, q2, q3 in Cont m ]] $.
+We want $ [[ Cont m ]] $ to act as a set of mutually contractible grades,
+so it should be possible to contract this into a term
+$
+  [[ rho, q1 + q2 + q3 @ G, z: A |- [z/x1, z/x2, z/x3] t : B ]]
+$.
+Since the contraction rule only allows contracting two variables at a time,
+we must pick an order:
+We either contract $ x_1 $ with $ x_2 $ and then the result with $ x_3 $,
+or $ x_2 $ and $ x_3 $ first and then the result with $ x_1 $.
+The condition that $ [[ Cont m ]] $ is closed under addition means that
+both orderings are always possible,
+and in fact the resulting derivations should be considered equal.
+Similarly,
+the condition that $ [[ gZero in Cont m ]] $ ensures that
+contraction interacts well with weakening in the sense that
+for $ [[ q in Cont m ]] $ we have the derivation
+\[
+  \inferrule*
+  [Right = \rulename{grassS}{term}{cont}]
+  {
+    \inferrule*
+    [Right = \rulename{grassS}{term}{weak}]
+    {
+      [[ rho, q @ G, x: A |- e : B ]]
+    }
+    {
+      [[ rho, q, gZero @ G, x: A, y: A |- e : B ]]
+    }
+  }
+  {
+    [[ rho, q + gZero @ G, z: A |- [z/x]e : B ]]
+  }
+\]
+and the resulting term should be considered equal to $ e $.
+Finally, contraction should also interact well with substitution.
+In graded type systems, substitution takes the form
+\[
+  \inferrule*
+  {
+    [[ rho, r @ G, x : A |- e : B ]]
+    \and
+    [[ sigma @ D |- t : A ]]
+  }
+  {
+    [[ rho, r sigma @ G, D |- [t/x] e : B ]]
+  }.
+\]
+Given terms
+$ [[ rho, r @ G, x : A |- e : B ]] $
+and
+$ [[ sigma, q1, q2 @ D, z1: T, z2: T |- t : A ]] $
+with $ [[ q1, q2 in Cont m ]] $
+we can apply contraction, obtaining
+$
+  [[ sigma, q1 + q2 @ D, z: T |- [z/z1,z/z2] t : A ]]
+$
+then perform substitution.
+The condition that $ [[ Cont m ]] $ is an ideal ensures that the other ordering
+is possible too:
+If we substitute first, obtaining
+$
+  [[ rho, r sigma, r q1, r q2 @ G, D, z1: T, z2: T |- [t/x]e : B ]]
+$
+then we may still apply contraction.
+Note that both orders of these operations result in the same term.
+
+\begin{example}
+  \label{exmp:non-graded-logics}
+  We can recover non-graded logics by using appropriate modes.
+  \begin{enumerate}
+  \item
+    Using the mode $ \ms U = (\top, \top, \ms{true}) $
+    we recover intuitionistic logic:
+    Contraction and weakening are permitted.
+
+  \item
+    Using mode $ \ms R = (\top, \top, \ms{false}) $
+    recovers \emph{relevant logic}:
+    There is only one grade that may be contracted with itself,
+    so variables may be reused arbitrarily.
+    However, weakening is disabled, so unused variables are not allowed.
+
+  \item
+    Using the mode $ \ms A = (\{ 0, 1 \}, \{ 0 \}, \ms{true}) $
+    with ordering $ 0 \le 1 $, we recover \emph{affine logic}.
+    Variables graded $ 1 $ may be unused by applying a combination of the weakening
+    and subsumption rules.
+    Contraction is only allowed for unused variables graded $ 0 $,
+    so reuse is impossible.
+
+  \item
+    Using the mode $ (\{0, 1 \}, \{ 0 \}, \ms{false}) $ we almost recover linear logic.
+    Variables graded $ 1 $ are guaranteed to have linear usage.
+    The system we obtain here is not exactly linear logic (hence ``almost''),
+    since variables graded $ 0 $ can still be introduced explicitly using
+    the graded modality $ \square_0 A $,
+    or by applying the elimination rule for the unit type.
+    (The unit type has no computational content so its terms may be eliminated
+    at any grade.)
+
+  \item
+    Similarly, grading by the mode $ \ms L = (\Nat, \{ 0 \}, \ms{false}) $
+    with discrete ordering
+    tracks the number of free occurences of variables in a term exactly.
+    Since contraction and weakening are disabled,
+    variables graded by $ n \neq 1 $ must be introduced explicitly
+    via the graded modality $ \square_n A $,
+    or the unit type's elimination rule.
+    Thus, we recover another variant on linear logic.
+  \end{enumerate}
+\end{example}
+
+\begin{example}
+  \label{exmp:file-handle-mode}
+  Using the mode $ (R = \{0, 1, \omega\}, \{ 0, \omega \}, \ms{true}) $,
+  the grades mean unused $ (0) $, linear $ (1) $, and unrestricted~$ (\omega) $.
+  Furthermore, two variables graded $ 1 $ may not be contracted into one variable
+  graded $ 1 + 1 = \omega $.
+  This is useful, for example, when dealing with file handles:
+  Two file handles used linearly cannot be replaced by one file handle with
+  unrestricted use.
+  Similar considerations apply to the mode
+  $ (\Nat, \Nat \setminus \{ 1 \}, \ms{true}) $:
+  Contraction in only allowed for variables which are known to be used non-linearly.
+\end{example}
+
+\subsection{Comparing modes}
+\label{sec:mode-morphisms}
+
+\begin{definition}
+  A morphism of semirings $ R \to S $ is a function
+  $ f \from R \to S $ such that
+  $ f(0) = 0 $, $ f(1) = 1 $, and for all $ x, y \in R $,
+  $ f(x + y) = f(x) + f(y) $ and $ f(x \cdot y) = f(x) \cdot f(y) $.
+  %
+  A morphism of grade algebras $ f \from R \to S $ is a morphism of
+  semirings which is also monotone, i.e.\@~$ x \le y $ implies $ f(x) \le f(y) $.
+  %
+  A morphism of modes
+  $ \mode m \to \mode n $ is a morphism
+  $ f \from R_{\mode m} \to R_{\mode n} $ of the underlying grade algebras
+  such that for each $ x \in \Cont(\mode m) $, we have $ f(x) \in \Cont(\mode n) $
+  and such that the boolean formula $ \Weak(\mode m) \to \Weak(\mode n) $ is true.
+  This definition yields a category of modes, denoted $ \Mode $.
+\end{definition}
+
+A morphism of modes $ \phi \from \mode m \to \mode n $ implies
+that $ \mode n $ has ``more structure'' than $ \mode m $ in an appropriate way.
+We give some intuition for this:
+Given a derivable judgment
+$ [[ rho @ G |- t : A ]] $ under mode $ \mode m $
+there exists a corresponding judgment
+$ \phi(\rho) \at \Gamma \proves t : A $
+which is derivable under mode $ \mode n $.
+Here, $ \phi(\rho) $ is the result of applying $ \phi $ to each element of $ \rho $.
+In other words, there is a translation function.
+This translation is not quite the identity on types and terms,
+since some types and terms feature grade annotations,
+which also need to be transported along $ \phi $.
+The proof that this translation is sound is straightforward by induction,
+since morphisms of modes preserve all structure carried by a mode.
+In particular, each application of the weakening or contraction rules
+at mode $ \mode m $ can be mirrored at $ \mode n $,
+which we take to mean that $ \mode n $ has more structure than $ \mode m $.
+This intuition has two interesing special cases:
+The category $ \Mode $ has a terminal object $ \ms U $
+and an initial object $ \ms L $.
+We already saw in Example \ref{exmp:non-graded-logics}
+that these modes recover intuitionistic and linear logic respectively.
+Therefore it makes sense to think of the terminal and initial modes as
+having maximal and minimal structure respectively.
