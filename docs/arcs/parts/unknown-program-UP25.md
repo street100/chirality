@@ -252,6 +252,35 @@ cut of the admission reaches them. A grant ends at its own bound, at a refusal,
 expiry or revoke of the admission, or at the move to stage 3, where it is
 consumed because stage 3 admits use runs itself.
 
+**The published precedent, and what it leaves to key-custody.** Android's
+2026 advanced flow is the one published override built as a ceremony
+([[records/findings]] FD-224 item 3, `records/findings.md:6490`): a quick check
+"that no one is talking you into turning off your security" (ANDADV:86), a
+restart and fresh authentication (ANDADV:88), and a one-day wait before the
+person confirms (ANDADV:90). This design names no factor itself (question 17);
+the flow's parts are notes for the rows that own the pieces:
+
+| part | owner | the note |
+|---|---|---|
+| a restart that cuts any remote session, then fresh authentication | `KC83`, `KC75` | a factor taken fresh after every remote session to the trusted device is cut, so a remote-control party present at the device cannot answer the ask; `KC75`'s seam names the trusted device and the caller, and a remote-control session on that device is a reach the seam's type must exclude |
+| the not-coached check | `KC75`, `KC80` | prompt content: the question whether anyone is directing the person, with Chrome's warning that "Attackers may ask you to turn off or ignore warnings" (CHROMEDL:259); coercion is `KC80`'s, scheduled later by the author (`docs/arcs/key-custody-arc.md:504`) |
+| a cooling wait before the grant mints | `KC83`, `KC80` | a wait between the ask and the close, read from the instance clock with its trust state and failing closed as §5d's deadline does (`docs/banks/time.md:35-36`); a time lock is `KC80`'s, and whether the wait holds one run open or splits a request from a later confirming run is `KC82`'s |
+
+Which parts a profile requires is the profile's (`decision-ceremony.md:57-63`).
+The canonical profile names no holder for `early-use`, as Smart App Control
+has no per-app override (SACOV:755) and SmartScreen's administrator can remove
+"Run anyway" (SSREP:85, SSSET:767). The flow's grant covers the device, "for 7
+days or indefinitely" (ANDADV:92). The early-use grant here covers one
+admission's digest and run id and holds a count and a deadline inside the
+admission's term, so neither option carries over: a standing or device-wide
+grant would admit later admissions by a setting, which `:797` refuses ("a bare
+profile flag admits nothing") and a digest-bound grant cannot express.
+Android's and Chrome's warning at every install (ANDADV:92, CHROMEDL:259) is
+§5a's result mark at the reader's end.
+⚑ *2026-11-19: the prior art called the `early-use` ceremony's precedent
+unpinned and owed; FD-224 pins it, and the table above records what it
+bears.*
+
 What the envelope still holds for a use run in stage 2, on every profile:
 
 | hold | how |
@@ -329,6 +358,41 @@ whichever stage is live. `N89` places the revoker with its minter
 and this design hands it to no one else: the user and the owner's position
 reach the cut by withdrawing the grant, which the cell acts on.
 
+**The digest bar reaches live admissions.** A refusal bars the digest for
+good, and the cell reads the bar at every run start of every admission, as
+well as at a fresh mint. A live admission whose digest is barred, another
+person's admission of the same bytes among them, is cut by the cell under its
+own revoker and ends refused, its cause the barring entry; an entry written
+while an instance runs kills it, as the refused row does. Every published
+revocation reaches programs that already ran and blocks their next launch
+(APPLEPSG:6374-6376, IOSDMA:299, PLAYPROT:121, FD-224 "Across the six"), and
+macOS before Ventura checked at first launch alone (MITRE1553:119), which is
+the case for reading at every start. The bar is an input the cell reads, as
+the user model's withdrawal is, so the cell stays the one revoker
+(`decision-capability-model.md:36-46`, item 2). It narrows admissions under
+the default-deny of §5a, where no admission means no run, so it is no
+denylist in P1's sense (`docs/decisions/decision-syscall-governance.md:71-72`).
+Which writers besides the cell's own refusals may enter a digest is
+question 16.
+
+**The membrane.** Item 2 makes a revocable capability's forwarder a membrane:
+every capability a crossing through it returns is wrapped under the same
+revoker (`decision-capability-model.md:47-53`). The admission holds it: the
+successors and the early-use grants are minted under the admission's revoker;
+the floor's capabilities are realized from the admission value at each start
+and live only inside the instance a cut kills, so a capability a crossing
+returns during a run (a `Sock` from `sock-accept` where a port is named,
+`lib/ports/sock.port:33-34`) dies with it. The one way out is the cell's port.
+An output at a capability or token type leaves only wrapped under the
+admission's revoker, or is refused, so nothing an admitted program handed out
+outlives the cut. What already left as data no revoke undoes
+(`decision-ceremony.md:270-271`).
+⚑ *2026-11-19: §5d named the cell's own refusal and a withdrawal through
+the user model as the only causes of a cut, said nothing of where the bar
+is read (the SPEC reads it at a fresh mint alone, its step 4), and did not test the admission against item 2's membrane. FD-224's
+revocation precedent and EN-96's membrane condition
+(`records/enforcement-arc.md:954`) add the two paragraphs above.*
+
 The deadline is read from the instance clock with its trust state
 ([[banks/time]], `docs/banks/time.md:35-36`). An instant whose trust state is
 below the profile's floor counts as past the deadline, so an unreadable clock
@@ -348,7 +412,13 @@ which is a different holder from the cell (`KC82.md:248`, pieces disjoint):
   justified it;
 - each renewal, refusal, expiry and revoke, with its cause and, for a revoke,
   its revoker;
-- per run, the digest of the outputs that left the cell's port.
+- per run, the digest of the outputs that left the cell's port;
+- with each `admit` and `early-use` close, the digest of what its prompt
+  showed (the prior record, the verdict records, the classes pending), so an
+  override is recorded beside the evidence the person decided on. FD-224
+  found no published flow that records this ("No pin says that a person's
+  override is recorded with the evidence that was shown");
+- each bar entry, with its writer and the digest it bars (§5d).
 
 A broken record is answered as the profile sets (`decision-ceremony.md:243-258`),
 and the cell refuses every start while its record is broken, since every
@@ -438,10 +508,43 @@ is carried unchanged: `:758` rules it absent now.
 | 13 | The `admit`, `early-use` and `release` members of the `Use` type, their asks and labels | DEFERRED(`key-custody/KC82`) | `KC82.md:249` makes the ask a total function over the closed set; this design names the three members and requires `ask(early-use)` at or above `ask(admit)` on any profile that names a holder for `early-use`, a constraint between two asks that `KC82`'s profile conformance owes a form for |
 | 14 | A conditional dedication, released by a guard, for the lighter profile of question 6 | DEFERRED(`key-custody/KC84`) | the dedication's design owns its forms |
 | 15 | The goal condition | DEFERRED(queue MO192, `records/author-calls.md:772`) | ruled; the `goal-open` run is queued |
+| 16 | Who besides the cell's own refusals may write a digest into the bar (§5d)? | NEEDS-AUTHOR | Every published platform revokes from outside the machine, keyed to the program or signer (FD-224). The cell's refusals and the overturning revisit of question 8 are settled writers. A bar entry reaches every admission of the digest, other people's included, which no withdrawal through the user model reaches, and no decision or ruling names a writer of that reach. Stated in full below |
+| 17 | The advanced flow's parts as `early-use` factors and prompt content | DEFERRED(`key-custody/KC83`, `KC75`, `KC80`) | the notes in §5a's precedent table; the factor set is `KC83`'s, the seam and prompt `KC75`'s, coercion and time locks `KC80`'s |
 
 Question 3b was NEEDS-AUTHOR (audit 2026-11-19) and the author ruled it at
-`records/author-calls.md:797` on 2026-11-19. Every question is resolved or
-deferred to a roster row.
+`records/author-calls.md:797` on 2026-11-19. Question 16 is NEEDS-AUTHOR
+from the FD-224 revisit; every other question is resolved or deferred to a
+roster row.
+
+**Question 16 in plain words.** When the cell refuses a program, its bytes
+are barred, and every copy anyone admitted stops at its next start. Should
+anyone else be able to bar a program's bytes that way, for every person on
+the instance at once? Published systems do this from the vendor's side:
+Apple's revocation tickets, Google removing an app, Apple blocking a
+distributed app from launching. Options:
+
+- **(a) The cell alone.** Only the cell's own failing verdicts bar a digest,
+  and a revisit of the refusing gate lifts one. A person reaches only the
+  admissions they or their position granted, by withdrawing the grant.
+- **(b) A named position as well.** A position the user model names, holding
+  a "bar a digest" allowance (`KC92`), may enter a digest. The entry goes to
+  `KC74` with its writer, reaches every admission of the digest at its next
+  start, and runs no ceremony, since it lowers authority (question 7); a
+  forged entry yields refused runs and nothing more. Lifting an entry widens
+  authority, so it takes the writer's position and a fresh `admit` at the
+  canonical ask. A list from outside the instance (another instance's
+  refusals, a published feed) enters only through that position's work,
+  verified at the port and recorded with its source, as a means the profile
+  names.
+- **(c) (b) with a feed as a writer of its own.** An outside list is read
+  directly by the cell at each start, authenticated by its signer, with no
+  position in between.
+
+**Recommended: (b).** It keeps one writer kind under the user model
+(`decision-capability-model.md:65-66`, item 3) and the cell the one revoker
+(item 2), carries the published precedent's reach to programs that already
+ran, and records who barred what. (c) makes the feed's signer an authority
+beside the record, Shape B's defect (§4).
 
 ### 5h. Position sweep: Shard 8, a program nobody trusted, and the act that admits it
 
@@ -531,6 +634,22 @@ replay (`:496`). Named for the register.
   `research` run. The audit read seccomp(2) at man7.org and the kernel's
   Landlock userspace API page on 2026-11-19, and §5c quotes what it found;
   neither is pinned.
+  ⚑ *2026-11-19: the admission flows and the run-before-review overrides
+  above were unpinned and owed. FD-224 (`records/findings.md:6490`) pins
+  them; the next bullet carries what they bear. Deno's permission flags,
+  Landlock's rule set, flatpak's permission-store reset, snap's interface
+  disconnect and Firefox's download protection stay unpinned.*
+- **Published admission flows** (FD-224). Every admit binds to a program by
+  signature, hash or ticket, or to a source. The per-source grants (ANDALT:793,
+  IOSINST:85) admit whatever the source later sends, which a digest-bound
+  admission refuses, so the digest binding of §5h stands. Marking the
+  dangerous file leaks at the fetcher, since a fetcher may write no mark
+  (MITRE1553:121, OFFMOTW:268, CRQUAR:53); the cell's default-deny, where no
+  admission means no run, leaks at none of them. Published terms run 7 days
+  (ANDADV:92) and 90 days (IOSDMA:379), and Android resets permissions an app
+  has not used for 3 months (PLAYPROT:141, ANDPERM:9635), the precedent for
+  §5e's over-grant rule. Revocation reaches programs that already ran, which
+  §5d's bar now does. The early-use precedent is §5a's.
 
 ## 6. The mint packet
 
@@ -540,7 +659,9 @@ replay (`:496`). Named for the register.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/unknown-program-arc.md:25`).
 - **Catalog row:**
-  `| E<NN> | **Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends checked, refused, expired or revoked.** Three members join key-custody/KC82's Use set, admit, early-use and release. The admit run records the digest, the admitting user, the floor and target grants and a finite term in key-custody/KC74, and mints one linear, revocable (enforcement/N89) admission value held by the run cell (unknown-program/UP2). Stage 1, unchecked: only judges that execute nothing (UP11, UP12, UP13, the static halves of UP15, UP17, UP18). Stage 2, under battery: inside the envelope at the floor (an empty or named effect row, the SC3 filter refusing and recording, SC9 Landlock, no privilege gained, process rights at grade 0, no secret), the battery's runs alone on the canonical profile; another profile admits use runs only under an early-use grant, minted by an early-use ceremony or a guard the profile names over the battery record, the floor unchanged and each output verified at the port and marked unvetted. Stage 3, accepted: UP22's battery route, the runner's fuel as the bound form, the floor kept, use runs with outputs verified at the cell's port. Stage 4, checked: UP22's checker route, no live hole detector, and enforcement/N88's agreement between the checker's grades and the witnesses gathered since admission, then a release ceremony dedicating the target grants, unexercised ones dropped. A refusal cuts the admission and bars the digest; expiry and revoke allow a fresh admit run; the deadline fails closed on an untrusted clock | law | FD-175 §1 (proof-carrying code, the consumer validates); FD-65 (the caretaker); FD-71 (ambient authority remaining); admission flows of published systems owed research | published | records/author-calls.md:758 rules fuel plus the battery for code nobody trusted and no unbounded mark; docs/decisions/decision-capability-model.md item 5 keeps run-time enforcement at the unchecked boundary; the author on 2026-11-19 asked for a ceremony that forces unchecked code toward checked and secures its unchecked time. No ceremony use, stage, floor, term or record for an admitted program exists in the tree (UP25 §2) | SH |`
+  `| E<NN> | **Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends checked, refused, expired or revoked.** Three members join key-custody/KC82's Use set, admit, early-use and release. The admit run records the digest, the admitting user, the floor and target grants and a finite term in key-custody/KC74, and mints one linear, revocable (enforcement/N89) admission value held by the run cell (unknown-program/UP2). Stage 1, unchecked: only judges that execute nothing (UP11, UP12, UP13, the static halves of UP15, UP17, UP18). Stage 2, under battery: inside the envelope at the floor (an empty or named effect row, the SC3 filter refusing and recording, SC9 Landlock, no privilege gained, process rights at grade 0, no secret), the battery's runs alone on the canonical profile; another profile admits use runs only under an early-use grant, minted by an early-use ceremony or a guard the profile names over the battery record, the floor unchanged and each output verified at the port and marked unvetted. Stage 3, accepted: UP22's battery route, the runner's fuel as the bound form, the floor kept, use runs with outputs verified at the cell's port. Stage 4, checked: UP22's checker route, no live hole detector, and enforcement/N88's agreement between the checker's grades and the witnesses gathered since admission, then a release ceremony dedicating the target grants, unexercised ones dropped. A refusal cuts the admission and bars the digest; expiry and revoke allow a fresh admit run; the deadline fails closed on an untrusted clock | law | FD-175 §1 (proof-carrying code, the consumer validates); FD-65 (the caretaker); FD-71 (ambient authority remaining); FD-224 (admission flows of published systems) | published | records/author-calls.md:758 rules fuel plus the battery for code nobody trusted and no unbounded mark; docs/decisions/decision-capability-model.md item 5 keeps run-time enforcement at the unchecked boundary; the author on 2026-11-19 asked for a ceremony that forces unchecked code toward checked and secures its unchecked time. No ceremony use, stage, floor, term or record for an admitted program exists in the tree (UP25 §2) | SH |`
+  ⚑ *2026-11-19: the prior-art cell read "admission flows of published
+  systems owed research"; FD-224 pins them.*
 - **Ledger row,** under `## TR · Trust, custody & security`:
   `| E<NN> | admission | design | Admission of unchecked code: admit, early-use and release uses of KC82, a linear revocable admission value held by the run cell, four stages (unchecked, under battery, accepted at the fuel form, checked) guarded by UP22's predicate, the floor derived into SC3 and SC9, a finite term failing closed, every event a KC74 entry, and N88's agreement at the move to checked | SH |`
 - **Arc edits the mint makes:** `UP22`'s state to `folded` with this `E#`;
@@ -583,17 +704,26 @@ Every `E#` named here is already minted (`E77`). Every follow-on is a roster row
   cell keeps; a filter that logs and allows does not meet it. `UP2` also owes
   the image install of §5c, and `SC9`'s design owes the note that Landlock on
   6.12 holds TCP alone among protocols, so `SC3` refuses the other sockets.
+  Snap's devmode is the published log-and-allow mode, granting full access
+  and reporting each access no interface names (SNAPMODES:678, FD-224
+  item 5), a development mode and no confinement, which is the shape the
+  flag refuses.
 - **[[banks/ceremony]] Shard 2's use set** gains `admit`, `early-use` and `release`, and
   [[banks/attack-position]] Shard 8 gains the admitting sub-position of §5h.
   Both are bank edits for the session, by the bank's own rule
   (`docs/banks/attack-position.md` §1).
 - **[[bug-classes]]** lacks ten of the eleven admission classes by name (§5h).
-- **Research owed**, one `research` run: published admission flows and their
-  terms, Android's unused-permission reset, Landlock's rule set and scoping on
+- **Research owed**, one `research` run: Landlock's rule set and scoping on
   6.12, seccomp's `SECCOMP_RET_LOG` and logged refusals. The last two were
-  read at their live pages on 2026-11-19 for §5c and still owe pins. The
-  same run takes the run-before-review overrides named in the prior art, the
-  precedent for the `early-use` ceremony.
+  read at their live pages on 2026-11-19 for §5c and still owe pins.
+  ⚑ *2026-11-19: this bullet also owed the published admission flows, their
+  terms, Android's unused-permission reset and the run-before-review
+  overrides; FD-224 (`records/findings.md:6490`) pins them.*
+- **From the FD-224 revisit.** Question 16 for the author (§5g). Notes for
+  `key-custody/KC83`, `KC75` and `KC80` (question 17, §5a's precedent
+  table). `docs/elements/catalog.md`'s `E359` row names "admission flows of
+  published systems owed research" in its prior-art cell, which owes FD-224
+  in its place, an edit for the session.
 - **The goal condition** waits on MO192 (`records/author-calls.md:772`).
 
 ## Audit 2026-11-19
