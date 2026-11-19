@@ -3,7 +3,7 @@ element: E333
 slug: fold-rules
 title: "**fold's rules checked once: each arm of fold-prim and fold-cmp agrees with the definition and with the emitted instruction, in its folded …"
 design: arcs/parts/enforcement-N24.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -55,24 +55,25 @@ run. Nothing under the tree was written but this file.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `fold-prim` and `fold-cmp`, `lib/lowering/upper/optimize.chiral:60-73` | five arms and three arms, `/` and `%` refusing `b = 0`, an arm list readable as text | as assumed. Each arm is one `(str-eq op "<name>")` (`:62-66`, `:70-72`), eight in the file. The eleven mutant needles of §4 each occur exactly once at HEAD, counted with `grep -cF` | agrees |
-| literal operands, `lib/surface/sexp.chiral:7-8` and `prelude/prelude.chiral:150-161` | the folded column writes both operands as literals | the reader takes `-?[0-9]+` as one integer literal, so `-1` and `-9223372036854775808` are constants and pass through no fold arm. Measured: `(i64->str -9223372036854775808)` prints `-9223372036854775808`. `INT_MIN` parses through the unbounded digit fold PRB-108 names (owner `surface-syntax/SY6`), whose magnitude wraps to the right value | **constrains**: every operand is written as a literal, never as `(- 0 k)`, so an arm mutant's blast radius stays its own rows. The `INT_MIN` literal is in range, so SY6's repair must keep admitting it; R0 reddens if it does not |
+| literal operands, `lib/surface/sexp.chiral:7-8` and `lib/prelude/prelude.chiral:150-161` | the folded column writes both operands as literals | the reader takes `-?[0-9]+` as one integer literal, so `-1` and `-9223372036854775808` are constants and pass through no fold arm. Measured: `(i64->str -9223372036854775808)` prints `-9223372036854775808`. `INT_MIN` parses through the unbounded digit fold PRB-108 names (owner `surface-syntax/SY6`), whose magnitude wraps to the right value | **constrains**: every operand is written as a literal, never as `(- 0 k)`, so an arm mutant's blast radius stays its own rows. The `INT_MIN` literal is in range, so SY6's repair must keep admitting it; R0 reddens if it does not |
 | the runtime-opaque identity, `prog/e189-widening-multiply.prog:42-43` | `(bor (band n 0) x)` keeps an operand from both folds | fold models no `band` or `bor`, and `n` is `compile-main`'s run-time argument. The emitter's own constant environment (`lib/lowering/mach/emit-core.chiral:165-174`) sees a call result as unknown | agrees, and the A row guards it: an arm for `band` or `bor` added later reddens A before it can fold the identity |
 | the emitter's choice of form, `emit-core.chiral:159-174` | `bini:` when the second operand is a tracked constant, `bin:` otherwise | as assumed; the resident twins `mach-binir` and `mach-binr` run only with residency on, and the shipping `emit` passes `false` (`lib/lowering/x64/emit.chiral:11-12`, `emit-core.chiral:600-603`) | agrees |
 | the fused compare, `emit-core.chiral:395-409` (`fused-of`), `:490-513`; `lib/lowering/x64/mach.chiral:1212-1219` | one fused column (decision 5) | the emitter picks `x-fci` when the second operand is a tracked constant and `x-fcp` otherwise (`emit-core.chiral:504-511`), and `x-fci` splits on `imm32?` again (`mach.chiral:1216-1219`). Two separately written sequences | **constrains**: the fused column is printed in both operand forms, `fimm` and `freg`. Each fused case sits in tail position of its own def, so `fused-of`'s shape (the prim, then a `ti-tcase` on its result with nullary arms) holds by construction |
 | the comparison's folded column, `optimize.chiral:91-92` | the folded result is printed | `fold-cmp` hands back an `i-con` of `Bool`; a `case` on it would run fold's third rule, `enforcement/N42`'s | **constrains**: the folded comparison is passed to a helper `(fr-b c)` that cases on its parameter, so the folded column reads `fold-cmp` alone and no static dispatch |
-| the op bodies the byte scan reads, `mach.chiral:150-160`, `:236-262`, `:288-317`, `:362-382`, `:874-877`, `:932-1062` | the scan keys are today's `bin:`/`bini:` and are re-read from the shipping emitter (decision 9) | every form, slot and resident, emits the same op body on `rax` and `rcx`: `x-binr`, `x-binir`, `x-fcpr` and `x-fcir` (`:1563-1580`) reuse `op-bytes`, `bini-body`, `x-cmp-rcx` and `x-cmp-imm`. `rd-packed` keeps `rax` and `rcx` as the staging pair, so "`op-bytes` and every op body are reused unchanged" (`docs/arcs/parts/emitted-speed-X19.md:553-554`, `docs/elements/specs/E301-rd-packed-SPEC.md:136`) | **constrains**: the scan keys on op bodies and never on loads, stores or clobber keys, so its signatures hold under `rd-cache`, `rd-param` and `rd-packed` alike. The bytes are quoted from the pinned Intel SDM (below) |
-| the prelude's own arithmetic in the probe's blob | a fold mutant moves only the probe's rows (design reading 1) | the probe reaches only generated defs, the externs `put`, `str-cat`, `i64->str`, `bytes->str`, `read`, and `str->i64`, whose arithmetic is all on run-time values (`prelude/prelude.chiral:139-161`); a grep of `prelude/prelude.chiral` for a prim with two literal operands finds none | agrees as a prediction; §4's pins are measured at step 4 |
+| the op bodies the byte scan reads, `mach.chiral:150-162`, `:200-278`, `:288-317`, `:362-382`, `:870-876`, `:888`, `:932-1062` | the scan keys are today's `bin:`/`bini:` and are re-read from the shipping emitter (decision 9) | every form, slot and resident, emits the same op body on `rax` and `rcx`: `x-binr`, `x-binir`, `x-fcpr` and `x-fcir` (`:1563-1591`) reuse `op-bytes`, `bini-body`, `x-cmp-rcx` and `x-cmp-imm`. `rd-packed` keeps `rax` and `rcx` as the staging pair, so "`op-bytes` and every op body are reused unchanged" (`docs/arcs/parts/emitted-speed-X19.md:553-554`, `docs/elements/specs/E301-rd-packed-SPEC.md:136`) | **constrains**: the scan keys on op bodies and never on loads, stores or clobber keys, so its signatures hold under `rd-cache`, `rd-param` and `rd-packed` alike. The bytes are quoted from the pinned Intel SDM (below) |
+| the prelude's own arithmetic in the probe's blob | a fold mutant moves only the probe's rows (design reading 1) | the probe reaches only generated defs, the externs `put`, `str-cat`, `i64->str`, `bytes->str`, `read`, and `str->i64`, whose arithmetic is all on run-time values (`lib/prelude/prelude.chiral:139-161`); a grep of `lib/prelude/prelude.chiral` for a prim with two literal operands finds none | agrees as a prediction; §4's pins are measured at step 4 |
 | the composed probe, `bin/chirality-resolve.sh` and `tools/test/judge.sh` `judge_blob` | which root writes the probe is the SPEC's (decision 7) | a root that holds only import forms resolves to a blob ending in those forms, and text appended after it compiles as that root's body: `judge_blob` already appends the `compile-main` alias that way. Measured: a resolved head plus the generated rows compiles to an ELF byte-identical to the same probe compiled through the front end, and a `.chiral` head resolves to the same blob as a `.prog` one | **constrains**: the shell resolves one tracked head, `tools/test/samples/e333/probe-head.chiral`, once; the judge writes head plus generated rows to a path the front end hands it (`gj-write-path`, `lib/evidence/gate-judge.chiral:417`). No mutant edits the head's closure (prelude, `ports/stdio`, `ports/fd`), since every mutant edits `lowering/upper/optimize.chiral` alone, so one head blob serves every leg |
 | the trap rows, `mach.chiral:266-268`, `:288-317`, `:938-956` | each runs alone and reads the `ud2` exit | a trap ends the process. `gj-run-argv` reports a signal death as `gj-signaled` (`gate-judge.chiral:130-135`, `:168-189`) when the child replaces its shell | **constrains**: one trap probe per division operation reads a case index on stdin and runs that case, so the two guard mutants redden different rows; it runs once per case through `/bin/sh -c 'exec "$0" <"$1"'`, the index file written under the handed `tmp`. The expected observation is `gj-signaled 4` |
-| the definition column's label, `lib/evidence/expect.chiral:20-31`; E208's floor rule, `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:183-185` | each row's `ExProv` a `pv-meaning` naming its law (decision 8) | the floor admits constants derived outside the compiler as plain bytes the judge reads (E208 SPEC `:135-140`, `:183-185`). `Expect`'s `ex` takes one `ExProv` (`expect.chiral:137-139`). The tracked judges that read outside constants (`prog/gate-pin.chiral:267`, `prog/gate-shamir.chiral:285`) carry `pv-fixed` with an empty digest | agrees: every value check is `(ex (obk-given <row>) (ob-stdout <want>) (pv-meaning <law>))`, the law read from the file's own law lines, and the file is plain bytes (`.tsv`, E39's `corpus.tsv` precedent). Values compare as text: the judge computes no arithmetic on any operand |
+| the definition column's label, `lib/evidence/expect.chiral:20-31`; E208's floor rule, `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:183-185` | each row's `ExProv` a `pv-meaning` naming its law (decision 8) | the floor admits constants derived outside the compiler as plain bytes the judge reads (E208 SPEC `:135-140`), and labels such a constant "plain bytes with a `pv-fixed` label (path and digest)" (`:183-186`). `Expect`'s `ex` takes one `ExProv` (`expect.chiral:137-139`), so one row cannot carry both labels. The tracked judges that read outside constants (`prog/gate-pin.chiral:267`, `prog/gate-shamir.chiral:285`) carry `pv-fixed` with an empty digest | **constrains**: the file and its values are labelled apart. K, the row that reads the file, carries `pv-fixed` with the table's path and an empty digest, as the two tracked judges do. Every value check is `(ex (obk-given <row>) (ob-stdout <want>) (pv-meaning <law>))`, decision 8's label, the law read from the file's own law lines. The file is plain bytes (`.tsv`, E39's `corpus.tsv` precedent). Values compare as text: the judge computes no arithmetic on any operand |
 | the build half, `tools/test/effect-row.sh:108-135` | the base and eleven mutant generations from scratch `lib/` copies (§6) | E39's front end already builds one generation per mutant from `prog/compiler.prog` over a scratch `lib/` and hands `mut <label> <compiler> <base-src> <mut-src>`; `tools/test/op-agree.sh:50-59` refuses an edit whose needle does not occur once or that changes nothing | agrees: the front end copies both |
-| the phase number, `tools/test/run-tests.sh:357-363` and its `run_phase` lines (`:152-433`) | a numbered phase by the first-free rule (`records/author-calls.md:73`) | `run_phase` lines and SPEC claims cover 3 to 132: E334 129, E332 130, E336 131, E199 132. 21 to 23 are Lane B's; 8 to 12 are owed to unported old-tree phases | **constrains**: Phase 133. Step 0 re-greps |
+| the phase number, `tools/test/run-tests.sh:357-363` and its `run_phase` lines (`:152-434` at HEAD) | a numbered phase by the first-free rule (`records/author-calls.md:73`) | `run_phase` lines and SPEC claims cover 3 to 132: E331 128, E334 129, E332 130, E336 131, E199 132. E335's SPEC, committed after this one (`a8e10a75`), also claims 131. 21 to 23 are Lane B's; 8 to 12 are owed to unported old-tree phases. 133 appears in no `run_phase` line, SPEC, design or `records/` file (re-grepped at `a8e10a75`) | **constrains**: Phase 133. Step 0 re-greps |
 
 - **Constraints carried into §3:** literal operands; `fr-b` for the folded
   comparison; the fused column in two forms, each in tail position; one head
   resolved by the shell, the probes composed by the judge; one trap probe per
   division operation, selected on stdin; signatures on op bodies alone; values
-  compared as text under `pv-meaning`; E39's build half; Phase 133.
+  compared as text under `pv-meaning`, the file read under `pv-fixed`; E39's
+  build half; Phase 133.
 - **Refusals:** none. Every target admits the chosen shapes.
 
 ### Measured at `b999cb04`
@@ -127,13 +128,25 @@ emitter's `Bool` puts `true` at tag 0, so `=i` sets with SETNE
 (`mach.chiral:1224-1226` states the tag convention). Queries over
 `records/findings.md` for `csmith`, `equivalence modulo`, `EMI`, `souper` and
 `constant fold` found no other pinned row. **Owed research, not blocking:** a
-published source on differential and boundary-value testing of integer
-constant folding (Csmith, EMI). No claim here rests on it, as the design said.
+published source on boundary-value testing of integer constant folding, and
+EMI. No claim here rests on it, as the design said. ⚑ *SPEC audit 2026-11-18:
+those queries were case-sensitive. Csmith is pinned, in FD-73 item 4: a wrong
+answer every compiler shares passes a differential check, `CSMITH:636` "is an
+inherent limitation of differential testing without an oracle", which is the
+reason the emitted columns alone are not this gate's reference and the constant
+file is. FD-73 item 6 bounds the mutants: real faults coupled to no mutant
+(`MUTREALFAULT:156`), so the eleven pins measure adequacy against the edits
+named and against nothing else.*
 
 ## 3. Change plan (ordered, commit-sized)
 
-No step edits `lib/`, so none owes the build rule's cycle. The gate builds
-generations as test legs and promotes nothing.
+No step edits `lib/`, so none owes the build rule's cycle. Step 3 adds
+`prog/gate-fold-rules.chiral`, which sits outside `prog/compiler.prog`'s closure
+(the registration witness's C1 and C2, `prog/gate-registration.chiral:39-42`),
+so the compiler's sources are unchanged and the rule owes no cycle there either;
+`chirality_blob_file "lib:prog" prog/compiler.prog` reads byte-identical before
+and after each commit. The gate builds generations as test legs and promotes
+nothing.
 
 ### Step 0: base, order, re-reads (no edit)
 
@@ -148,9 +161,11 @@ generations as test legs and promotes nothing.
   does is re-taken from the base's line before step 3 writes the front end.
 - Order-conditional lines, each read on the base:
   - **E271, built** (`b3f9e7ea`): a kernel refusal at load. Nothing here moves.
-  - **After E270:** the entry's type is judged against the stub's contract.
-    Every root here, the three probes and the judge, keeps the standard
-    `(=> I64 I64)` entry.
+  - **After E270:** the entry's type is judged against the stub's contract,
+    `I64` or `Unit` in and `I64` out (E270 SPEC §1). Every generated root
+    (main, trap-div, trap-mod, null, sm) declares `compile-main` at
+    `(=> I64 I64)` and returns 0, and the judge enters through `judge_blob`'s
+    `(=> I64 I64)` alias (`tools/test/judge.sh:48`).
   - **After E266:** stack-argument tail calls in `emit-core`. Re-read
     `emit-instr` and the fused path (`emit-core.chiral:159-193`, `:477-513`);
     the op bodies are untouched, and step 4 re-measures the S counts.
@@ -162,15 +177,33 @@ generations as test legs and promotes nothing.
     reads a refusal as R0 or TB red.
   - **After E328:** a name installs once. The generator emits each name once,
     one `declare` and one three-item `def`.
-  - **After E283:** nothing here moves.
+  - **After E283:** a closed program emits the same bytes as today (E283 SPEC
+    §1). Every generated def is closed, each reading its own parameters, so
+    nothing here moves, the S counts included.
   - **After E331:** the head imports every owner the probes use directly:
-    `prelude/prelude` (`str-cat`, `i64->str`, `band`, `bor`, `str->i64`,
-    `bytes->str`, `prelude.chiral:67-92`, `:150`), `ports/stdio` (`put`), `ports/fd`
-    (`read`). The generated rows sit in the head root's extent. The judge's
-    imports follow `prog/gate-op-agree.chiral:53-59`.
+    `prelude/prelude` (the eight operations, `band`, `bor`, `str-cat`,
+    `i64->str`, `bytes->str`, `str->i64`; `lib/prelude/prelude.chiral:59-92`,
+    `:150`), `ports/stdio` (`put`), `ports/fd` (`read`). The generated rows sit
+    in the head root's extent. The judge's imports follow
+    `prog/gate-op-agree.chiral:53-59`. If `E337` has landed, the eight
+    operations, `band` and `bor` are owned by `ports/prim`, which the prelude
+    imports with `carry` once E331 is built
+    (`docs/arcs/parts/enforcement-N47.md:23`), so the prelude import still
+    reaches them and the head is unchanged; confirm with one compile of main.
   - **After E332:** its population is every `.prog` under `prog/` and
     `tools/test/samples/` that defines `compile-main`. The head is a `.chiral`
     with no entry and the probes live in scratch, so no census site appears.
+  - **After E335:** the providers write each module's kind into its
+    `end-module` marker (its steps 2 and 3), the loader judges every extent
+    before a form installs (step 4), and the `.chiral` arm refuses an `extern`
+    or `porttype` in a `.chiral` or the unmarked root once its residue is empty
+    (step 8). The head holds three imports, the generated text holds defs alone,
+    and the judge holds no `extern` or `porttype`, so no arm refuses them and no
+    residue site appears. The head is resolved on every run by the base tree's
+    `bin/chirality-resolve.sh`, and every generation is built from that same
+    tree, so the marker the resolver writes and the one the compilers read
+    agree; the generated rows appended after it are the unmarked root, as
+    `judge_blob`'s alias is. Step 4's run on the base reads it: R0 green.
   - **The emitted-speed arc (paused), and `records/author-calls.md:776`, ruled
     (a).** If E301 has landed, `rd-packed` ships: re-read its leaf encoders and
     confirm `op-bytes`, `bini-body`, `x-cmp-rcx` and `x-cmp-imm` are unchanged
@@ -247,8 +280,8 @@ What it generates, from the table alone (each a string, written with
    B))`, a comparison wrapped in `fr-b`; for a comparison row two more defs
    `fr-fi<k>` and `fr-fr<k>` `(-> I64 I64)` whose bodies are `(case (OP (fr-h n
    A) B) (true 1) (false 0))` and its register twin, printed fourth and fifth;
-   `compile-main` calling the rows in chunks of 16 through `do`. Every operand
-   is the table's literal text.
+   `compile-main` `(=> I64 I64)` calling the rows in chunks of 16 through `do`
+   and returning 0. Every operand is the table's literal text.
 2. **trap-div** and **trap-mod**: head, `fr-h`, and `fr-sel` `(-> I64 I64
    I64)` whose `case (=i k <i>)` chain holds the 24 trap cases of that
    operation (eight dividends by three forms) and answers -1 past them;
@@ -296,7 +329,8 @@ and:
 No `timeout` and no stderr file (`records/author-calls.md:546`, `:547`).
 **Size:** M. 120 to 160 lines.
 
-**`tools/test/run-tests.sh`:** one line after `:433`,
+**`tools/test/run-tests.sh`:** one line after E271's, the last `run_phase`
+line (`:434` at HEAD; another lane's uncommitted reorder may move it),
 `run_phase 133 "fold's rules agree with the definition and the emitted forms (E333)" fold-rules.sh`.
 
 ### Step 4: measure and pin
@@ -306,7 +340,10 @@ No `timeout` and no stderr file (`records/author-calls.md:546`, `:547`).
   and peak in the commit message. Estimated from parts, unmeasured whole: twelve
   generations at the self-build's 2.556 s median
   (`docs/benchmarks/compile-wall-clock.md`, §3, 2026-11-09), 39 probe compiles
-  at 0.2 to 0.8 s, 612 runs.
+  at 0.2 to 0.8 s, 612 runs. Each generation peaks near 638 MB (the same
+  table, contain peak) and the front end builds them one at a time, each
+  scratch tree removed once its generation exists, so the phase is one heavy
+  job under the 3072 MB cap and adds about a minute to the suite.
 - Confirm every MU pin by the run. A mutant whose red set differs from its
   prediction is written into its pin with the reason (the row, the def in the
   head's closure the mutated arm reached, and why), on `mul-widen.sh`'s
@@ -333,7 +370,7 @@ No `timeout` and no stderr file (`records/author-calls.md:546`, `:547`).
 
 | row | count | holds when |
 |---|---|---|
-| K | 1 | the table parses: one producer line naming a path outside `tools/test/`; every law a row names has its `law` line; 512 rows; each operation holds the 64 ordered pairs of the eight operands once; each expectation is a decimal or `trap` |
+| K | 1 | the table parses: one producer line naming a path outside `tools/test/`; every law a row names has its `law` line; 512 rows; each operation holds the 64 ordered pairs of the eight operands once; each expectation is a decimal or `trap`. Labelled `pv-fixed` with the table's path and an empty digest (§2, E208's floor) |
 | R0 | 1 | on the base leg, main compiles at exit 0 to a non-empty ELF, runs to exit 0, and prints one `v` line per non-trap row in table order. Red leaves V unevaluated |
 | V-`<op>`-`<form>` | 30 | every non-trap row of `<op>` prints, in that form's column, the table's decimal text. One `ex` per row, `ob-stdout` of the joined expected values against the joined printed ones, `pv-meaning` the law; a miss prints the first four `(a, b, got, want)` |
 | TB-div, TB-mod | 2 | the trap probe compiles at exit 0, and index 99 prints `-1` and exits 0. Red leaves its T rows unevaluated |
@@ -368,7 +405,7 @@ with the predicted pins** (step 4 measures them):
 | MA8 | `(some (bool->cn (<=i a b)))` to `(some (bool->cn (<i a b)))` | V-lei-fold |
 | MG1 | `(case (=i b 0) (true (none)) (false (some (/ a b))))` to `(some (/ a b))` | TB-div: the generation folds `/0` with its own guarded `/` and dies compiling trap-div, exit 132 through the shell |
 | MG2 | the same on `%` | TB-mod, likewise |
-| MN | a ninth arm before `fold-prim`'s last `(false (none))`, `(str-eq op "bxor")` to `(some (bxor a b))`, closed (`op-agree.sh`'s `PARSE_END` form) | A |
+| MN | needle `(false (none)))))))))))))`, `fold-prim`'s last line (`optimize.chiral:67`, thirteen closing parens, once at HEAD), to `(false (case (str-eq op "bxor") (true (some (bxor a b))) ` then the needle then `))`: a ninth arm, closed (`tools/test/op-agree.sh:128`, `:134`, `PARSE_END`'s form) | A |
 
 Each arm mutant changes its arm's value on some of the table's pairs: `+`
 against `-` wherever `b` is neither 0 nor `INT_MIN`, `=i` against `<=i` where
@@ -404,9 +441,73 @@ probe calls and the hide identity never uses.
 - **Follow-on:** the status ledger's arithmetic-prims row
   (`docs/definitions/status-ledger.md:249`) re-rungs when Phase 133 is green,
   a ledger edit at build time. `enforcement/N39` counts one more native gate.
-- **Owed research:** a pinned source on differential and boundary-value
-  testing of integer constant folding (§2, Prior art). Not blocking.
+- **Owed research:** a pinned source on boundary-value testing of integer
+  constant folding, and EMI (§2, Prior art); Csmith is FD-73's. Not blocking.
 - **Related:** [[arcs/parts/enforcement-N24]] · [[arcs/enforcement-arc]]
   requirement 7 · [[goals/enforcement]] condition 3 · [[banks/verification]]
-  shard 7 · [[records/findings]] FD-55, FD-140 · E17, E189, E208, E218, E284,
+  shard 7 · [[records/findings]] FD-55, FD-73, FD-140 · E17, E189, E208, E218, E284,
   E301, E318 · `enforcement/N42`, `N50`, `N39` · `surface-syntax/SY6`.
+
+## 6. SPEC audit, 2026-11-18
+
+`pipeline-audit` at SPEC level, at `a8e10a75` (`lib/`, `prog/`, `tools/` and `bin/`
+unchanged since `b999cb04`). **Verdict: PASS**, with fifteen FIXes and no FLAG. Every
+`file:line` in §2 to §4 was re-opened; the `X86SDMV2` lines were read in the pin. One
+`bin/chirality run` through `tools/contain/contain.sh` (peak 19 MB) printed
+`-9223372036854775808` for the `INT_MIN` literal, `INT_MIN` for `(/ INT_MIN -1)` folded and
+1 for `(% -7 2)`. No generation was built and the suite was not run.
+
+**Plan sizing.** Twelve generations at about 2.6 s and 638 MB each, built serially inside
+one contained run, are one heavy job; E39's, E189's and E284's phases already build
+generations the same way. Step 3 is one commit because G7 and G8 redden a judge with no
+`judge_build` call.
+
+**Gate soundness.** 79 rows re-summed (1 + 1 + 30 + 2 + 6 + 1 + 22 + 1 + 1 + 1 + 1 + 1 + 11).
+Each mutant's edit changes its arm on table pairs; each needle occurs once in
+`optimize.chiral` (`grep -cF`, eleven of eleven). MG1 and MG2 die compiling their trap
+probe, since the generation's own `/` and `%` are the guarded sequences. SM reddens all 22
+S rows by the counts §2 measured. The value rows carry `pv-meaning` (decision 8) and the
+file's row `pv-fixed` (E208's floor), as `:547` admits any `ExProv` label on a constant
+file from a swappable data tool.
+
+**`records/author-calls.md:776`.** Under `rd-packed` the instruction each arm is compared
+with keeps its op body on `rax` and `rcx` (`docs/arcs/parts/emitted-speed-X19.md:553-554`);
+the loads and stores around it change and the scan reads none of them. The V rows compare
+values and hold under any discipline. Step 0 re-measures the S counts when E301 lands.
+
+**Prior art.** FD-55 (Alive), FD-73 items 4 and 6 (Csmith, mutant coupling), FD-140 (the
+SDM). A case-insensitive query over `records/findings.md` for `csmith`, `equivalence
+modulo`, `souper` and `boundary.value` found Csmith in FD-73 alone; EMI and boundary-value
+testing of constant folding stay owed, not blocking.
+
+FIXes:
+
+1. §2, literal operands: `prelude/prelude.chiral:150-161` resolved nowhere; now
+   `lib/prelude/prelude.chiral:150-161`.
+2. §2, op bodies: the ranges missed the guard pieces (`:264-278`), the pieces of the
+   immediate division (`:200-230`), `x-imm-add`, `x-imm-sub` (`:870-872`),
+   `x-mov-rcx-imm` (`:888`) and the end of `x-setcc` (`:162`); `x-fcpr` and `x-fcir` sit at
+   `:1581-1591`, past the cited `:1580`.
+3. §2, the prelude's arithmetic: both `prelude/prelude.chiral` paths to `lib/`.
+4. §2, `ExProv`: E208's floor labels an outside constant `pv-fixed` (path and digest,
+   E208 SPEC `:183-186`), which the row elided while reading "agrees". K now carries
+   `pv-fixed` with an empty digest on the two tracked judges' precedent; the values keep
+   decision 8's `pv-meaning`. The constraints line and §4's K row say so.
+5. §2, phase: the last `run_phase` line is `:434` at HEAD (`:433` was a working tree with
+   another lane's reorder); E331 128 and E335's later claim on 131 named; 133 re-grepped
+   free.
+6. §3 preamble: the judge is a new `prog/` file; the build rule is answered by the
+   closure (C1, C2) and a blob comparison.
+7. Step 0, E270: five generated roots, not three; the contract and the judge's alias
+   cited.
+8. Step 0, E283: the reason nothing moves (a closed program emits today's bytes).
+9. Step 0, E331: the eight operations themselves were missing from the owners
+   (`:59-66`); E337's move to `ports/prim` under `carry` named.
+10. Step 0: E335 had no line.
+11. Step 3: `compile-main`'s type and return value stated in the generator.
+12. Step 3: the dispatch line's place, after E271's, `:434` at HEAD.
+13. Step 4: per-generation peak and the serial build stated against the cap.
+14. §4, MN: the needle and replacement written out; `PARSE_END` cited at
+    `tools/test/op-agree.sh:128`, `:134`.
+15. §2 Prior art, §5: Csmith is pinned (FD-73); owed research narrowed to EMI and
+    boundary-value testing; FD-73 added to Related.
