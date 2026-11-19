@@ -1,0 +1,7 @@
+id: SDEXEC
+url: https://raw.githubusercontent.com/systemd/systemd/v258.9/man/systemd.exec.xml
+origin: raw
+pinned: 2026-11-19
+sha256: 348e0dd2a532d2c244d810132d6d5759a83ba016960dd8c1bd933351234fe50a
+lines: 5152
+bytes: 332242

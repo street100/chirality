@@ -1,0 +1,7 @@
+id: CRSUIDSB
+url: https://raw.githubusercontent.com/chromium/chromium/b908469564a7a8144d1499104809887d582bd556/sandbox/linux/suid/sandbox.c
+origin: raw
+pinned: 2026-11-19
+sha256: 6ce337c8b508dbc534651846528c997c94663344576606639f50f49d03528dd0
+lines: 497
+bytes: 14430
