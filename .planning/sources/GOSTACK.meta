@@ -1,0 +1,7 @@
+id: GOSTACK
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/runtime/stack.go
+origin: raw
+pinned: 2026-11-19
+sha256: 1d13dda031b3feb8662d440455e7e4574f9a51a2f96fa837ab7a546f17f9ca5e
+lines: 1376
+bytes: 42050

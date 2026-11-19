@@ -1,0 +1,7 @@
+id: GOABIINT
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/cmd/compile/abi-internal.md
+origin: raw
+pinned: 2026-11-19
+sha256: c4fd61a26e69509f55aaff1122fe1a0fb8c1a0790686a6d85e930cd59a53a621
+lines: 973
+bytes: 41595

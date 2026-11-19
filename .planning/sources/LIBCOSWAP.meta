@@ -1,5 +1,5 @@
 id: LIBCOSWAP
-url: https://raw.githubusercontent.com/Tencent/libco/master/coctx_swap.S
+url: https://raw.githubusercontent.com/Tencent/libco/dc6aafcc5e643d3b454a58acdc78e223634bbd1e/coctx_swap.S
 origin: raw
 pinned: 2026-11-19
 sha256: 599f11ab326eda273405a193302cb0a7c981360af34a892bd40e7512a1a04fe3

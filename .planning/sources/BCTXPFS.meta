@@ -1,0 +1,7 @@
+id: BCTXPFS
+url: https://raw.githubusercontent.com/boostorg/context/boost-1.86.0/include/boost/context/posix/protected_fixedsize_stack.hpp
+origin: raw
+pinned: 2026-11-19
+sha256: 91dc7de6e1cffeaa8d673f572db6cf7ef22776d80e924ec54f6591a0468f1f61
+lines: 102
+bytes: 2937
