@@ -1,0 +1,7 @@
+id: LXSEQLOCKH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/linux/seqlock.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: e40b9af78929d61fa103d3891e01dc5b1511d14891ee80883b289df60759ee53
+lines: 1303
+bytes: 40124

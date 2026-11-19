@@ -1,0 +1,7 @@
+id: DISRSEQ
+url: https://raw.githubusercontent.com/LMAX-Exchange/disruptor/4.0.0/src/main/java/com/lmax/disruptor/Sequence.java
+origin: raw
+pinned: 2026-11-19
+sha256: 0f1512a46158aaa6ab36f3d20891dc1076a3d01a3a83edda9724b30f1120ee0d
+lines: 170
+bytes: 4480

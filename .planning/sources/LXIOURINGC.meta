@@ -1,0 +1,7 @@
+id: LXIOURINGC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/io_uring/io_uring.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 533c25841e5f585e6c39a505bcf6965451f095c0bdfb08e23a118a78a2295a80
+lines: 3871
+bytes: 106375

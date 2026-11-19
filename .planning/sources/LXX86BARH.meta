@@ -1,0 +1,7 @@
+id: LXX86BARH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/include/asm/barrier.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 90a2ef1a5d4801f97d3f3d27af19e9abb5a9d08917f6b34dd5975ca6c8fb7970
+lines: 83
+bytes: 2423

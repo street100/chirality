@@ -1,0 +1,7 @@
+id: LXPERFRBC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/events/ring_buffer.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 89e5af9bab37addc55d4d6e2e0e55849e5093e179576f479ac33454a2ec4be4e
+lines: 981
+bytes: 24044

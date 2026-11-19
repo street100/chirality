@@ -1,0 +1,7 @@
+id: DISRSPSEQ
+url: https://raw.githubusercontent.com/LMAX-Exchange/disruptor/4.0.0/src/main/java/com/lmax/disruptor/SingleProducerSequencer.java
+origin: raw
+pinned: 2026-11-19
+sha256: a633d7f54df9356db79496232f64e22f03a0758cc11c6f1c6b40538c113cb8c0
+lines: 296
+bytes: 8456
