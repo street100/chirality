@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 4
 status: draft
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # lowering-and-emit/LE56: a user surface for checked lower-level blocks
@@ -23,7 +23,7 @@ The level is chirality lower (`records/author-calls.md:782`). The roster row
 reads `designed` (`docs/arcs/lowering-and-emit-arc.md:697`) since `5c1ab83a`,
 which also opened owed row (1) as `LE64` (`:705`). Re-measured by the DESIGN
 audit at `5c1ab83a`: `git diff 70bf387f 5c1ab83a -- lib/ prog/` is empty, so
-every `lib/` count below stands at that `HEAD` (§7).
+every `lib/` count below stands at that `HEAD` (§7). ⚑ Re-measured at `c33b7022`, 2026-11-19, after `E338` added six functions: §8.
 
 ## 1. The obligation
 
@@ -67,12 +67,12 @@ every `lib/` count below stands at that `HEAD` (§7).
 
 ### The hand code, by form
 
-Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included.
+Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included; the `sys.chiral` row re-counted at `c33b7022`, 2026-11-19 (§8).
 
 | file | functions | instructions written | sys face | constructor literals | where linked |
 |---|---|---|---|---|---|
-| `sys.chiral` (2,942 L) | 106, listed in `sys-lib` (`:2907`) | 742 `ti-const`, 280 `ti-prim`, 471 `ti-call`, 81 `ti-bnew`, 13 `ti-bget`, 35 `ti-bput`, 19 `ti-blen` | 50 `ti-sys`, 47 `ti-bptr` | 67 `ti-cona`, 151 `ti-tcase` | `link-lib` (`sys-linkage.chiral:111-112`), whole into every image |
-| `bytes.chiral` (1,004 L) | 30 in `native-lib` (`:804`), 16 in `buf-lib` (`:999`) | 117 `ti-const`, 225 `ti-prim`, 46 `ti-call`, 21 `ti-bnew`, 38 `ti-bget`, 26 `ti-bput`, 16 `ti-blen`, 2 `ti-sget`, 4 `ti-sput` | none | 5 `ti-con`, 1 `ti-cona`, 20 `ti-tcase` | `native-lib` whole; `buf-lib` on use (`compile-emit.chiral:441`) |
+| `sys.chiral` (3,104 L) | 112, listed in `sys-lib` (`:3063`) | 757 `ti-const`, 289 `ti-prim`, 482 `ti-call`, 88 `ti-bnew`, 13 `ti-bget`, 35 `ti-bput`, 20 `ti-blen` | 53 `ti-sys`, 48 `ti-bptr` | 75 `ti-cona`, 160 `ti-tcase` | `link-lib` (`sys-linkage.chiral:111-112`), whole into every image |
+| `bytes.chiral` (1,004 L) | 30 in `native-lib` (`:804`), 16 in `buf-lib` (`:999`) | 117 `ti-const`, 225 `ti-prim`, 46 `ti-call`, 21 `ti-bnew`, 38 `ti-bget`, 26 `ti-bput`, 16 `ti-blen`, 2 `ti-sget`, 4 `ti-sput` | none | 5 `ti-con`, 1 `ti-cona`, 20 `ti-tcase` | `native-lib` whole; `buf-lib` on use (`compile-emit.chiral:453`) |
 | `sys-linkage.chiral` (125 L) | 4 wrappers `wrap-put`, `wrap-print`, `wrap-trace`, `wrap-halt` (`:29-78`), and `cw-entry-fn`, which builds one forwarding entry per crossing at emit (`:104-106`) | 11 `ti-const`, 8 `ti-call`, 2 `ti-bnew`, 2 `ti-bput` | none | none | `link-lib` |
 
 - **The forms are untyped.** `TIFn` is `(ti-fn name nparams nregs code)`
@@ -86,15 +86,15 @@ Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included.
   syscall or payload address (`ssa.chiral:27-37`); `check.chiral:11-13` says
   the sys and `bptr` rules are "OMITTED here".
 - **The calls are closed.** Every `ti-call` in the three files names one of the
-  156 hand functions (the 471, 46 and 8 callees against the 156 `ti-fn` names,
-  `comm -13` empty, 2026-11-18). No hand function calls lowered code.
-- **Registers are reused.** `LE59`'s census: twelve of the 152 in `sys.chiral`
+  162 hand functions (the 482, 46 and 8 callees against the 162 `ti-fn` names,
+  `comm -13` empty, 2026-11-19 at `c33b7022`). No hand function calls lowered code.
+- **Registers are reused.** `LE59`'s census: twelve of the 158 in `sys.chiral`
   and `bytes.chiral` redefine a register, 164 sites (`sys-lib` 9 functions, 74
   sites; `native-lib` 3, 90; `buf-lib` none,
   `docs/arcs/parts/lowering-and-emit-LE59.md:84-99`), and four of them would
   change a register's type (`nb-sys-winsz`, `nb-sys-tcgets`, `nb-sys-ptsno`,
   register 7 at `sys.chiral:514`, `:536`, `:771`; `nb-argv-fill`, register 12
-  at `:1320`, `:1323`). `LE59` closed on its DESIGN audit: the checker's walk
+  at `:1476`, `:1479`). `LE59` closed on its DESIGN audit: the checker's walk
   is sound under redefinition and nothing reads one type per register
   (`docs/arcs/lowering-and-emit-arc.md:700`).
 - **A raw address is passed as a cell.** The arena routines read and write a
@@ -102,9 +102,9 @@ Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included.
   `-8`, so the cell routine's payload skip lands on the slot
   (`sys.chiral:155-158`, `:179-182`). The pool does the same with an `mmap`
   base: "the raw mmap region at `base` is addressed by passing `base - 8` as
-  the cell" (`:1163-1164`), at `nb-pool-write` (`:1251`), `nb-pool-read`
-  (`:1263`, `(op-sub) 4 12`) and `nb-pool-close` (`:1295`), which hands it to
-  `nb-pool-zero` as a cell (`:1265-1266`, `:1297`). An integer becomes a cell
+  the cell" (`:1319-1320`), at `nb-pool-write` (`:1407`), `nb-pool-read`
+  (`:1419`, `(op-sub) 4 12`) and `nb-pool-close` (`:1451`), which hands it to
+  `nb-pool-zero` as a cell (`:1421-1422`, `:1453`). An integer becomes a cell
   pointer at five functions: `nb-arena-commit`, `nb-arena-grow`,
   `nb-pool-write`, `nb-pool-read`, `nb-pool-close`.
 - **A path crosses unterminated by the routine.** `nb-sys-open-ro` takes "a
@@ -121,7 +121,7 @@ Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included.
 | route | rows | where | checked |
 |---|---|---|---|
 | a pure prim lowered to a library call | 38 rows to 28 functions, `nb-id` alone the target of 8 (`str->bytes`, `bytes->str`, `adopt-fd`, `backend-open`, `be-base`, three seal exits) | `erase.chiral:157-202` | the upper name's type by `E262` once built (`enforcement/N70`, `docs/arcs/enforcement-arc.md:624`); the routine's side by nothing |
-| an effectful crossing routed to a wrapper | 44 rows to 40 targets, 39 of them hand functions and one, `nb-heap-allocated` (`crossing-wraps.chiral:66`), a label the conformer writes itself (`x64/mach.chiral:572-588`), with no hand function behind it | `crossing-wraps.chiral:22-` | as above; the entry `cw-entry-fn` forwards `k` registers with no type (`sys-linkage.chiral:104-106`) |
+| an effectful crossing routed to a wrapper | 46 rows to 42 targets, 41 of them hand functions and one, `nb-heap-allocated` (`crossing-wraps.chiral:68`), a label the conformer writes itself (`x64/mach.chiral:572-588`), with no hand function behind it | `crossing-wraps.chiral:22-` | as above; the entry `cw-entry-fn` forwards `k` registers with no type (`sys-linkage.chiral:104-106`) |
 | a call from inside the emitter's own encodings | `nb-arena-grow` alone (`x64/mach.chiral:566`) | `x64/mach.chiral:552-566` | by fixed bytes at `conv-own`'s positions (`docs/arcs/parts/lowering-and-emit-LE54.md:396`) |
 | a program's own block | none: a program cannot hand lower-level code to the compiler | | |
 
@@ -133,10 +133,10 @@ and yields the declared Unit" (`sys-linkage.chiral:27-28`).
 
 Five structural judges run on every compile over the erased image and none
 reads a type (`docs/arcs/parts/lowering-and-emit-LE51.md:98-111`): `E204`'s
-`pure-lib-offender` (`compile-emit.chiral:442`), `E76`'s `ck-tiprog` keyed by
-the function's name, default-deny by absence (`:445`, `sys-check.chiral:24-38`),
-H8's `manifest-offender` (`:448`), `first-dup-go` (`:451`) and `E263`'s
-`arity-offender` (`:454`). The typed checker `ck-fn` (`check.chiral:346`) is
+`pure-lib-offender` (`compile-emit.chiral:454`), `E76`'s `ck-tiprog` keyed by
+the function's name, default-deny by absence (`:457`, `sys-check.chiral:24-38`),
+H8's `manifest-offender` (`:460`), `first-dup-go` (`:463`) and `E263`'s
+`arity-offender` (`:466`). The typed checker `ck-fn` (`check.chiral:346`) is
 off the shipping path by PRB-70; its call site over lowered output is
 `enforcement/N8`'s (`docs/arcs/enforcement-arc.md:562`), and `LE51` places
 the check of hand-written blocks on this row
@@ -146,7 +146,7 @@ the check of hand-written blocks on this row
 
 - **No program route.** The three hand lists are constants inside the
   compiler, appended at emit
-  (`compile-emit.chiral:441`). Nothing a program writes reaches that list.
+  (`compile-emit.chiral:453`). Nothing a program writes reaches that list.
 - **The module coordinate.** `(module <name> (cat A|B|C) (alt upper|tal|metal))`
   is parsed at load (`lib/surface/parse.chiral:1235`). Category has a
   consumer: a module at `(cat A)` that binds a crossing is refused
@@ -189,11 +189,11 @@ the check of hand-written blocks on this row
 
 ### The cost of delivering a library as source
 
-Measured 2026-11-18 under `tools/contain/contain.sh -m 1024 -t 900`:
+Measured at `c33b7022`, 2026-11-19, under `tools/contain/contain.sh -m 1024 -t 900`:
 `prog/samples/e126_socketpair_drain.prog`, a socket program, resolves to a
-706-line, 33,360 B blob and compiles in 190, 205 and 230 ms at a 17 MB peak,
-to a 74,104 B ELF that carries `native-lib` and `link-lib` whole.
-`sys.chiral` and `bytes.chiral` are 3,946 lines and 182,958 B of source.
+711-line, 33,784 B blob; resolve and compile take 212 and 230 ms at a 20 MB peak, the compile alone 45 to 47 ms,
+to a 74,111 B ELF that carries `native-lib` and `link-lib` whole.
+`sys.chiral` and `bytes.chiral` are 4,108 lines and 190,398 B of source.
 
 ### Sibling rows that own adjacent halves
 
@@ -232,10 +232,10 @@ the kernel writes typed as a mutable cell (`docs/arcs/memory-discipline-arc.md:2
 1. **The typed form cannot hold the hand code.** No syscall, no payload
    address, no raw address, and no type for either; the checker omits the sys
    face.
-2. **156 functions and one entry generator are untyped**, with literal tags,
+2. **162 functions and one entry generator are untyped**, with literal tags,
    twelve register reuses, five functions laundering an integer into a cell,
    and one path terminated by the caller.
-3. **Nothing checks the join.** 38 prim rows, 43 crossing rows and one encoder
+3. **Nothing checks the join.** 38 prim rows, 45 crossing rows and one encoder
    call bind an upper name to a routine whose register shape no judge
    compares with the name's type; at least one wrapper returns another type
    than its name declares.
@@ -274,7 +274,7 @@ a program's image.
   def. Every hand def in `sys.chiral` and `bytes.chiral` is already such a tree
   at type `TIFn` (`grep -c '(let \|(lam '` reads 0 in `sys.chiral`; the 18 in
   `bytes.chiral` sit in six upper helpers at `:575-631`, none at `TIFn`). The
-  audit's walk over all 156 bodies found no atom but integers, strings and
+  audit's walk over all 156 bodies, and this revisit's over 162 (§8), found no atom but integers, strings and
   constructors (`cons`, `nil`, `pair`, `none`, `true`, `false`, `op-*`,
   `sw16`, `sw64` and the `ti-` and `t-` forms).
 - **Costs:** a reader of about 250 lines; the rewrite is in the notation the
@@ -316,8 +316,8 @@ a program's image.
 #### Shape D1: as source in every program's closure
 - **Form:** the library modules imported by the prelude; every compile reads,
   checks and erases them.
-- **Costs:** about 3,946 lines of source, more once typed, added to every
-  blob, against e126's 706 lines at 190 to 230 ms (§2).
+- **Costs:** about 4,108 lines of source, more once typed, added to every
+  blob, against e126's 711 lines at 212 to 230 ms (§2).
 - **Forbids:** nothing; a library edit reaches every program at its next
   compile.
 
@@ -327,7 +327,7 @@ a program's image.
   own closure holds the library modules, so its self-compile admits each block
   through the program route, every rule of §5a included. At a program's
   compile the constants are erased and appended as today.
-- **Costs:** an erase of 156 small functions per compile, about 5 ms by
+- **Costs:** an erase of 162 small functions per compile, about 5 ms by
   scaling the 70 ms the second erase of 1,990 functions costs
   (`docs/arcs/lowering-and-emit-arc.md` G7, `compile-back.chiral:184-193`).
   A program whose closure holds a library module pays admission of that
@@ -357,11 +357,11 @@ program route.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Where a block is written | RESOLVED: Shape A | above |
-| 2 | How the library reaches an image | RESOLVED: Shape D2 | above; at any compile whose closure holds a library module, the self-compile and the eleven importers of §4 alike, each block from the closure is admitted and takes its label, and the appended copy of that label is skipped, so `first-dup-go` (`compile-emit.chiral:451`) sees one; at the self-compile the compiler's library code and its data constants then both come from the new text and the build converges at `C1 == C2` once nothing else moves. Moving `bytes.chiral`'s six upper helpers (`:575-631`) and `SysBinding` out of the library modules, so those importers reach no block they do not call, is a SPEC step |
+| 2 | How the library reaches an image | RESOLVED: Shape D2 | above; at any compile whose closure holds a library module, the self-compile and the eleven importers of §4 alike, each block from the closure is admitted and takes its label, and the appended copy of that label is skipped, so `first-dup-go` (`compile-emit.chiral:463`) sees one; at the self-compile the compiler's library code and its data constants then both come from the new text and the build converges at `C1 == C2` once nothing else moves. Moving `bytes.chiral`'s six upper helpers (`:575-631`) and `SysBinding` out of the library modules, so those importers reach no block they do not call, is a SPEC step |
 | 3 | What "registers named" means at the block grain | RESOLVED: every register declared and typed; the boundary named by the block's convention; fixed operands named by the record of the instruction that fixes them | `:769`'s block grain; Jasmin and regalloc2 name registers at boundaries and fixed operands, the body's registers virtual (§2, prior art); `LE54`'s Shape B forbids a register named in a signature (`docs/arcs/parts/lowering-and-emit-LE54.md:258-259`), so a block names one through a record the image table holds (§5a, B9) |
 | 4 | A context switch, a kernel-side syscall entry | DEFERRED: the kernel-side syscall entry to `chirality-machine/CM15`; the user-level context switch to owed row (3) of §6 | the roster row names both as placements this surface must express (`docs/arcs/lowering-and-emit-arc.md:697`). The syscall entry runs at ring 0, and `CM15` holds "a privilege field in the machine state, a class of privileged instructions" (`docs/arcs/chirality-machine-arc.md:237`), though its row names no syscall entry: owed row (4) widens it to name the entry and the block convention its boundary declares. A context switch at ring 3 moves `rsp`, which is outside every record's universe (`LE54.md:312-315`, `E301`'s O7), needs no privilege, and no row holds it: `CM15` is privilege and `CM24` the raw instruction level (`:246`), and neither names it. Each is scheduled with its consumer (`docs/decisions/decision-primitive-with-consumer.md`) |
 | 5 | Hand code on the allocator | NEEDS-AUTHOR (the DESIGN audit, §7) | the design read `:776` as lifting the 2026-08-02 exemption (`rd-packed-cert.md:40-43`) once question 6 removes register reuse. `:776` does not reach that far: its subject is "the shipping register discipline for lowered defs", its option (a) "for lowered defs", and its scope sentence "every def the lowering emits"; the lowering emits no library block. The exemption is a sub-call of a document the author ratified ("the decided sub-calls stand as written", `rd-packed-cert.md:3-6`), and `E301`'s design keeps it by origin "whether or not it happens to be single-assignment" (`emitted-speed-X19.md:287`, `:539-542`), the design `:776` ruled on. Either answer is buildable: under (a) a block whose certificate is refused falls to `rd-param` with its refusal named and gated, as any lowered def (`emitted-speed-X19.md:286`); under (b) the library stays on slots by C6 (`LE54.md:363-369`) and program blocks take whichever the author names |
-| 6 | Register reuse in the library | RESOLVED: all twelve functions rewritten single-assignment, if question 5 answers (a) | `E301`'s allocator declines a def that is not (`emitted-speed-X19.md:539-542`), so under (a) eight left reusing would stay on slots for convenience. The row's ⚑ names four, from `LE59`'s Shape B, which closed; the checker forces none of the twelve (`docs/arcs/lowering-and-emit-arc.md:700`) and the allocator forces all twelve, 164 sites (re-measured by the audit, §7). Under (b) nothing forces a renumber |
+| 6 | Register reuse in the library | RESOLVED: all twelve functions rewritten single-assignment, if question 5 answers (a) | `E301`'s allocator declines a def that is not (`emitted-speed-X19.md:539-542`), so under (a) eight left reusing would stay on slots for convenience. The row's ⚑ names four, from `LE59`'s Shape B, which closed; the checker forces none of the twelve (`docs/arcs/lowering-and-emit-arc.md:700`) and the allocator forces all twelve, 164 sites (re-measured by the audit, §7, and at `c33b7022`, §8). Under (b) nothing forces a renumber |
 | 7 | Bounds of a block's byte access | RESOLVED: a block holding a byte access, a payload address, a raw address or a syscall is category B, and a `(cat A)` module holding one is refused | `docs/definitions/axis-typeability.md:21-24`: raw pointers and physical memory are B, "named, quarantined holes"; the checker proves types and no index is proven at the lower level. The rule extends `loader.chiral:284-303`'s crossing refusal. A proof of each index at the lower level, which would make such a block A, is owed as a roster row (§6) |
 | 8 | Order against `E300` | RESOLVED: `E300` first; this element retires `ti-conn` and `ti-ncase` and keeps `hand-resolve`'s pin reader | PRB-190 is a live hole `E300` closes complete in itself; the typed `i-con` names its constructor (`ssa.chiral:31`) and erase resolves the tag from the declaration (`erase.chiral:50-56`), so once the library is typed the named erased forms have no producer. The library's constructors resolve against `E262`'s pins through `E300`'s `pin-decl` (`E300 SPEC:20-24`, `:27-31`), the declarations every program must match |
 | 9 | Order against the other specced elements | RESOLVED: after `E330`, `E334`, `E262` and `E300`; either order with `E319`; step 6 after `E301` | `E330` moves every path; `E334` gives the kind B9 sets; one `lib`-touching build at a time. Blocks gain continuations when `E319` lands, being typed SSA |
@@ -386,7 +386,7 @@ and `ir.chiral`:
   `tt-i64` at the address's type, `sub` of two addresses of one type at
   `tt-i64`, and the comparisons over one type; no other form reads an address
   as an integer. `nb-argv-fill` needs the first: it adds an offset to a payload
-  address and stores the sum (`sys.chiral:1316-1319`).
+  address and stores the sum (`sys.chiral:1472-1475`).
 - `Instr` gains `(i-sys dst nr srcs)`, `(i-bptr dst src)`, `(i-rget dst w base
   off)` and `(i-rput w base off val)`, the last two a load and a store at a raw
   address plus an offset at `E259`'s widths (`ssa.chiral:15`), with no length
@@ -431,7 +431,7 @@ position and both types. Each `cw-entry-fn` entry is built at the crossing's
 lowered type and admitted by B5. With `E262` fixing `T` at load, the join is
 checked at both ends.
 
-**The library rewritten:** the 156 functions onto `LowerBlock` at their typed
+**The library rewritten:** the 162 functions onto `LowerBlock` at their typed
 signatures, every literal tag a named constructor, the twelve renumbered
 single-assignment if question 5 answers (a), the five laundering functions onto `tt-raw` and the raw
 forms with the arena's slot passed as `tt-raw`, the path termination moved
@@ -456,11 +456,11 @@ below is answered.
 | a value forged from an integer at an address or handle | 822, 843 | five functions pass an integer as a cell (§2) | type: `tt-addr` only from `i-bptr`, `tt-raw` only from a syscall row or a parameter, neither related to `tt-word`; the handle side is `E262`'s pin and `CK31`'s linearity |
 | an argument truncated at the crossing | 197, 681 | rows carry a name and a number (`sys-check.chiral:17`) | gate: `SC8`'s width column, read by B4 once it lands |
 | a path without its terminator, or with an interior zero byte | 170, 158 | the caller terminates (`sys.chiral:27-29`) | type: B4's `path` kind admits only `nb-cstr`'s result |
-| a kernel error code read as a value; one exit code carrying two meanings | 393, 252 | `nb-arena-fail` exits with `-22` from the pool (`sys.chiral:1179`) | errors as values, the errors-as-values arc, as the bank states; the rewrite keeps each code and moves none |
-| a value read twice from shared memory | 367 | `pool-create` maps `MAP_SHARED` (`sys.chiral:1200`) | `memory-discipline/M15`, as the bank states |
+| a kernel error code read as a value; one exit code carrying two meanings | 393, 252 | `nb-arena-fail` exits with `-22` from the pool (`sys.chiral:1335`) | errors as values, the errors-as-values arc, as the bank states; the rewrite keeps each code and moves none |
+| a value read twice from shared memory | 367 | `pool-create` maps `MAP_SHARED` (`sys.chiral:1356`) | `memory-discipline/M15`, as the bank states |
 | a call the effect row did not grant | 862 | `E76` and H8 at emit | gate: B4 at admission, `E76` at emit, H8; a program block holding a syscall needs a registry row, and who widens the registry is `syscall-custody/SC4`'s |
 | a routine builds a constructor at the wrong tag or field order | 843 | PRB-190 | construction: a typed `i-con` names its constructor; erase reads the tag from the declaration (question 8) |
-| the kernel reads pointers inside a cell it was handed (`execve`'s argument vector, a socket address, a poll array) | 822 | `nb-argv-fill` stores payload addresses into a cell through `nb-put-ptr` (`sys.chiral:1316-1319`) | limit: the kernel reads interior words the type of a byte cell cannot describe; held by the routine's construction, in a `(cat B)` module, and named for `M16`'s mutable cell types |
+| the kernel reads pointers inside a cell it was handed (`execve`'s argument vector, a socket address, a poll array) | 822 | `nb-argv-fill` stores payload addresses into a cell through `nb-put-ptr` (`sys.chiral:1472-1475`) | limit: the kernel reads interior words the type of a byte cell cannot describe; held by the routine's construction, in a `(cat B)` module, and named for `M16`'s mutable cell types |
 
 **Shard 8, a program nobody trusted** (`:142-173`), the classes a block
 reaches:
@@ -500,13 +500,13 @@ register).
 
 ## 6. The mint packet
 
-- **Elements:** one. The forms are drawn from what the 156 functions need
+- **Elements:** one. The forms are drawn from what the 162 functions need
   (§2), the admission rules and the connector read the forms, and the
   library's rewrite is the census that proves the forms suffice; each part
   constrains the others.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **Checked lower-level blocks, the hand library among them**: a def at LowerBlock, a closed literal tree of the lower level's constructors, is a block; admitted on every compile by B1 to B9 (literal text, the lower altitude, category B for any byte, address, raw or syscall form, each syscall argument of its registry row's kind, ck-fn under the image's environment, a label no program may take from the library, no allocation beneath the emitter's arena calls, single assignment, a boundary named by a convention record); a connector judge J compares every upper name bound to a block with the block's signature. TalTy gains tt-addr and tt-raw outside tt-word; Instr gains i-sys, i-bptr, i-rget, i-rput. The 156 hand functions in sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as typed single-assignment blocks, checked at the compiler's self-compile and carried as data, every block on the allocator | primitive | TAL's typed register file (TALTOPLAS); WebAssembly validation at load (WASMVALALG); Jasmin's register naming at boundaries and fixed operands, regalloc2's operand constraints (FD-202); FD-14, FD-175 | PAPER | records/author-calls.md:769's block grain under :776: the lower level was described as typed and authored while every authored function at it was untyped, and the lowering connector's named failure, an untyped bottom, was the hand library. One route, one checker and one connector for the compiler's blocks and a program's. Designed by lowering-and-emit/LE56 | SH |`
+  `| E<NN> | **Checked lower-level blocks, the hand library among them**: a def at LowerBlock, a closed literal tree of the lower level's constructors, is a block; admitted on every compile by B1 to B9 (literal text, the lower altitude, category B for any byte, address, raw or syscall form, each syscall argument of its registry row's kind, ck-fn under the image's environment, a label no program may take from the library, no allocation beneath the emitter's arena calls, single assignment, a boundary named by a convention record); a connector judge J compares every upper name bound to a block with the block's signature. TalTy gains tt-addr and tt-raw outside tt-word; Instr gains i-sys, i-bptr, i-rget, i-rput. The 162 hand functions in sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as typed single-assignment blocks, checked at the compiler's self-compile and carried as data, every block on the allocator | primitive | TAL's typed register file (TALTOPLAS); WebAssembly validation at load (WASMVALALG); Jasmin's register naming at boundaries and fixed operands, regalloc2's operand constraints (FD-202); FD-14, FD-175 | PAPER | records/author-calls.md:769's block grain under :776: the lower level was described as typed and authored while every authored function at it was untyped, and the lowering connector's named failure, an untyped bottom, was the hand library. One route, one checker and one connector for the compiler's blocks and a program's. Designed by lowering-and-emit/LE56 | SH |`
 - **Ledger row:**
   `| E<NN> | lower-level | design | Checked blocks: LowerBlock and BConv in ssa.chiral; tt-addr, tt-raw; i-sys, i-bptr, i-rget, i-rput through erased-nf, reify, ir, emit-core and the x64 encoder; the block reader in the front half; admission B1 to B9 with check.chiral's sys-face rules; the registry rows' argument kinds in target-linux.manifest; connector judge J at emit; sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as typed blocks at (cat B) (alt lower), nb-id at (cat A), nb-cstr added; ti-conn and ti-ncase retired; blocks into E301's allocator and E334's image table | lowering-and-emit/LE56, records/author-calls.md:769, :776, FD-202 | SH |`
 - **Rows held on question 5.** The catalog row's last clause, "every block on
@@ -532,7 +532,7 @@ register).
     taking `tt-i64` refused naming the position; J's census over the
     library's rows printed, zero mismatches, with the count before the rewrite
     recorded.
-  - **The library:** all 156 admitted, the count printed; `LE59`'s walker
+  - **The library:** all 162 admitted, the count printed; `LE59`'s walker
     reads zero redefinitions; every phase that runs hand code stays green
     (sockets, pty, pool, run-bounded, cgroup, buffers); after `E301`, Phase
     98's A1 accepts every library block's certificate, any refusal named.
@@ -545,11 +545,11 @@ register).
     emission, each listed; the BUILD RULE converges at `C1 == C2`.
 - **Size:** about 1,250 lines of compiler code (forms and carriers 150, the
   encoder 60, the reader 250, admission and the sys-face rules 300, J 180, the
-  manifest's argument kinds and their reader 130 with about 50 row edits,
+  manifest's argument kinds and their reader 130 with about 53 row edits,
   `E301` and `E334` seats 80, `nb-cstr` 40, retiring `ti-conn` and
-  `ti-ncase` 60); the library rewrite replaces 4,071 lines with about 5,000,
-  the typed form carrying a type on each of 2,305 `t-seq` instructions
-  (`LE51.md:76`) and on every parameter; the gate about 900 (fixtures 400,
+  `ti-ncase` 60); the library rewrite replaces 4,233 lines with about 5,200,
+  the typed form carrying a type on each of 2,383 `t-seq` instructions
+  (§8; `LE51.md:76` read 2,305) and on every parameter; the gate about 900 (fixtures 400,
   script 300, J's census and the walker 200). Steps in order: the forms and
   their carriers; the reader and admission with fixtures, the library still
   erased; J with its census; the library rewritten, one file per step; the
@@ -725,3 +725,51 @@ query was run.
 
 **Next step.** The author answers question 5; a re-audit of this file
 follows, then the mint.
+
+## 8. Counts at `c33b7022`
+
+⚑ 2026-11-19, the hand library grew. `E338` (`c0cdbb64`) added six functions
+to `sys.chiral`'s `sys-lib`: `nb-sys-bind`, `nb-sys-listen` and
+`nb-sys-accept4`, one syscall each (`:1183-1199`); `nb-sa-un-ok`, the path
+guard (`:1204-1232`); `nb-sock-listen` and `nb-sock-accept`, the fused wrappers
+(`:1236-1309`). It put a guard before `nb-sock-connect`'s body
+(`:1082-1091`, registers 17 to 21), two `crossing-wraps` rows and three
+registry rows. `E266` (`df30ae8b`) moved `compile-emit.chiral`'s emit judges
+down twelve lines. The design said 156 `ti-fn` (106, 46, 4); a walk over the
+three files at `HEAD` reads 162 with string names (112, 46, 4), all distinct,
+with `cw-entry-fn`'s template the fifth `ti-fn` in `sys-linkage.chiral`, so
+`grep -c '(ti-fn '` reads 163. Every one of the 535 literal callees (482, 46,
+7) names one of the 162. The path-sensitive redefinition walk reads the same
+twelve functions and 164 sites as §7, to the function and the site count; none
+of the six reuses a register and the guarded `nb-sock-connect` does not. The
+four register-type changes sit at `:514`, `:536`, `:771` (unmoved) and
+`nb-argv-fill`'s `:1476`, `:1479`. The six bodies are closed literal trees with
+the atoms of Shape A. `nb-arena-grow` and its B7 closure did not change. The
+`sys.chiral` row of §2's first table, the callee counts, the crossing rows
+(46, to 42 targets) and every moved `file:line` are corrected in place.
+`t-seq` reads 2,383 by the same grep (1,859, 501, 23), against 2,328 at
+`5c1ab83a`.
+
+⚑ The shape holds. The six use forms the design already carries: `ti-sys` in
+one-syscall helpers, `ti-bptr`, `ti-call`, `ti-cona` and `ti-tcase` in the
+wrappers. They add no route kind, since the two new crossing rows are J's
+existing route. They add no integer passed as a cell, no allocation beneath
+`nb-arena-grow` and no register reuse. Two argument shapes reach B4, and the
+rewrite handles them as it does the rest. `nb-sock-listen`'s `bind`
+(`:1259-1261`), like `nb-sock-connect`'s `connect` (`:1106-1108`), passes
+`addrlen` from `nb-sa-un-len`, which B4's `cell` kind refuses. The packed
+cell has that length by construction (`:1048-1053`, `:1060-1064`), so the
+rewrite takes `i-blen` of the packed cell. `nb-sock-accept` passes 0 as
+`accept4`'s `addr` and `addrlen` (`:1295-1297`), so the row reads those two
+positions as `int`. Question 5's options are unchanged: under (a) twelve
+functions renumber at 164 sites.
+
+⚑ The cost moved with the library. e126's blob read 706 lines and 33,360 B
+and its compile 190 to 230 ms at 17 MB. At `HEAD` it reads 711 lines and
+33,784 B. The 212 and 230 ms are the resolve and the compile together at a
+20 MB peak, which is what the old figure measured, and the compile alone takes
+45 to 47 ms at 18 MB. The ELF reads 74,111 B. `E338`'s compiler gives 74,104,
+the same as before it: the image moves in steps of 4,096 B, and
+gate-region-buffer moved by exactly that at `E338`. The source of `sys.chiral`
+and `bytes.chiral` is 4,108 lines and 190,398 B, and with `sys-linkage.chiral`
+4,233 lines.
