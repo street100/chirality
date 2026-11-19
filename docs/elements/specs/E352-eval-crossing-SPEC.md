@@ -3,7 +3,7 @@ element: E352
 slug: eval-crossing
 title: "**A crossing in the reference evaluator: tal-eval records each crossing as an event of its name, arguments and result, replays each value …"
 design: arcs/parts/enforcement-N86.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -66,7 +66,7 @@ re-reads every name from the landed tree.
 | 5. the outcomes, `eval.chiral:34-35` | `e-ok`, `ev-ok`, `e-halt`, `ev-halt` each gain the tape (T-a) | `E218`: `ev-ok (vs st)`, `ev-err`, `ev-oot`, `ev-halt (why)`; `ER` `e-ok (rf st)`, `e-err`, `e-oot`, `e-halt (why)` (`E218-eval-ops-SPEC.md:199-204`). `E348` adds `ev-blame` and `e-blame (fn dst ty)` (`E348-preserve-t1-SPEC.md:174-176`). A `case` missing a constructor refuses at load (`E218-eval-ops-SPEC.md:70`) | agrees: four constructors gain `(tp Tape)` last; `ev-err`, `ev-oot` and the blame pair carry none (T-a, `enforcement-N86.md:176-181`) |
 | 6. a value's fit, Q4 | `tt-data` fits an `ev-con` | `E348` adds `ev-cast-ok`, which tests an `ev-con` against `dn`'s constructors in `datas` and answers `evc-err` for a `dn` absent from the table (`E348-preserve-t1-SPEC.md:182-190`). Every caller but `E348`'s own passes `datas` as `nil` (`:197-199`) | agrees with Q4 as written: the fit is by kind (`tt-i64` a `v-i64`, `tt-str` a `v-str`, `tt-bytes` a `v-bytes`, `tt-data` an `ev-con`, `tt-word` any), its own small function `ev-fits`. Calling `ev-cast-ok` would refuse every data answer under a `nil` table. A constructor outside `dn`'s set passes, a named limit (§5) |
 | 7. the 46 declarations, the class table's source (Q9) | "written by hand from the 46 declarations" | 41 in `lib/ports/*.port`; `close` at `lib/module/resolve.chiral:50` and `lib/protocol/term.chiral:137`; `run-elf` at `lib/evidence/test-floor.chiral:97`; `raw-proc-spawn` and `wait` at `lib/runtime/proc.chiral:193`, `:201`; `poll` only at `tools/test/samples/punch/runs_profile_wrapper_alias_poll.prog:2`. By declared result: `unit` 8 (`put`, `print`, `trace`, `close`, `sock-close`, `lsock-close`, `fd-close`, `pool-close`); `terminal` 2 (`exit`, `halt`, `lib/ports/process.port:13-14`); `value` 36, of which `I64` 18, `Bytes` 5 (`read`, `read-key`, `nb-winsz-raw`, `nb-tcgets-raw`, `nb-ptsno-raw`) and data 13 (`run-elf`, `sock-send`, `sock-recv`, `socketpair`, `sock-connect`, `sock-listen`, `sock-accept`, `nb-sock-connect-in`, `pool-create`, `pool-write`, `pool-read`, `raw-proc-spawn`, `wait`) | **constrains**: each class row cites its declaration at `file:line`; `heap-allocated` (`process.port:36`) is `value I64` marked `internal-state` (`enforcement-N86.md:268`). No crossing declares a `Str` result, so the `tt-str` fit is reached only by a fit row |
-| 8. crossing rows other elements add | `E349`'s `pool-rw-` rows redden the set row until classed (audit note `:272`) | `E349` (SPEC draft, `c9d5a69d`) adds seven rows after `"pool-close"`; `E199` one after `"sock-recv"`; `E339` one after `"sock-send-fd"` (`docs/elements/specs/E349-pool-map-one-writer-per-SPEC.md:160`); `E262` turns the table into `(kx-cross-pairs known-externs)` (`:115`) | **constrains**: whichever of each pair lands second adds the class rows and vectors; with `E262` landed, `crossing-wraps` and `cw-lookup` are read as landed and nothing else moves |
+| 8. crossing rows other elements add | `E349`'s `pool-rw-` rows redden the set row until classed (audit note `:272`) | `E349` (SPEC draft, `c9d5a69d`) adds seven rows after `"pool-close"`; `E199` one after `"sock-recv"`; `E339` one after `"sock-send-fd"` (`docs/elements/specs/E349-pool-map-one-writer-per-SPEC.md:175`); `E262` turns the table into `(kx-cross-pairs known-externs)` (`:119`) | **constrains**: whichever of each pair lands second adds the class rows and vectors; with `E262` landed, `crossing-wraps` and `cw-lookup` are read as landed and nothing else moves |
 | 9. the consumers of `eval.chiral` | the files `E218` moves, `M23`, `E343`'s module, `E348`'s module if landed (size table, `:306-309`, `:315`) | after the three builds: `prog/e263-n-ary-return.prog:96-100` (`RunR`), `tools/test/samples/e314/e314_eval.prog:10-11` (`ER`) and `:16` (`eval-instr`'s arguments), `tools/test/samples/e314/mut/M23.old` and `.new` (`eval-instr` whole, `tools/test/guard-audit.sh:144`), `prog/e218-eval-ops.prog`, `lib/lowering/tal/rewrite-check.chiral` and `prog/rewrite-check.prog`, `lib/evidence/t1-bridge.chiral` and `prog/t1-agree.prog`, and `prog/e264-unbox.prog` where `E264` landed (`E348-preserve-t1-SPEC.md:85`) | **constrains**: every consumer moves in step 1's commit, each passing `nil` for the world; `M23`'s two texts move together so the needle matches once |
 | 10. `E343`'s renderer and classes (`E343-rewrite-check-SPEC.md:168-177`, `:181`, `:205`, `:249-256`, `:262-268`) | `rc-run-text` appends the trace; the `crossing` class goes; corpus entries carry a world (Q7, Q8) | `rc-run-text` renders `ok <v>,...`, `err`, `oot`, `halt <hex why>`, values `i`, `s`, `b`, `c`, `k<cn>(...)`; `rc-err-class` reads `unknown op <op>` as `crossing <op>` when `cw-lookup` finds it; `RcEntry` is `(fn args)`; stdin entry lines are `entry\t<tfn>\t<arg>...` with `i<n>` and `s<hex>` only; residue classes include `vacuous-crossing`, owner `N86` | **constrains**: no decoder for `b` or `k` tokens exists, so step 2 adds `rc-val-of` beside `rc-run-text` in the same module, one encoder and one decoder. The trace renders only when it is non-empty, so a run that crosses nothing keeps today's text and `E218`'s and `E348`'s readers see no change |
 | 11. `E343`'s judge, `E343-rewrite-check-SPEC.md:303-311`, rows `:414-422` | the comparison is value and trace (Q7) | a `halt` is compared by its first word, the payload shown on failure; `VAC` asserts `e343-cx` reads `vacuous-crossing`; `MD`'s red set reads `ez-line`'s dropped `put`s as `RES` | **constrains**: a halt compares its first word and its trace field, never `why`; `VAC` becomes a row asserting agreement with a trace; `MD` re-pins with `V` and `P` red through `e343-line`; the census gate refuses the stale `vacuous-crossing` entries until the same commit deletes them (`docs/decisions/decision-census-gates.md:32-51`) |
@@ -98,8 +98,9 @@ of `E343`'s subject, the scan `E343` and `E218` used.
 - **The observable is the trace of external calls, each with its result.**
   CompCert's behaviors carry "a trace of the input-output operations (system
   calls) performed during the execution", and preservation is both programs
-  having "exactly the same observable behaviors" (`COMPCERTCACM:137-147`, `:157`,
-  pinned under FD-55's evidence, `records/findings.md:1475`, `:1513`). Necula's
+  having "exactly the same observable behaviors" (`COMPCERTCACM:137-148`, `:157`,
+  pinned by FD-20, `records/findings.md:206`, and quoted in FD-55, `:1475`,
+  `:1513`). Necula's
   validator compares "observable behaviors where the set of observable events
   are function calls and returns" (`TVPLDI:455-457`, FD-23 item 5). Both are the
   design's sources (`enforcement-N86.md:74-102`) and this element's shape.
@@ -192,10 +193,10 @@ the evidence. A hash that moves stops the step: the closure has grown, and
 
 ### Step 2: the crossing, and `E343` and `E348` re-pinned (one commit)
 
-- **Target:** `eval.chiral`'s `i-prim` arm; `rewrite-check.chiral`,
-  `prog/rewrite-check.prog`, `tools/test/samples/e343/`,
-  `tools/test/census/rewrite-residue.chiral`, `prog/gate-rewrite-check.chiral`;
-  `gate-t1-agree.chiral`'s class list.
+- **Target:** `eval.chiral`'s `i-prim` arm; `M23.old` and `M23.new`;
+  `rewrite-check.chiral`, `prog/rewrite-check.prog`, `tools/test/samples/e343/`,
+  `tools/test/census/rewrite-residue.chiral`, `prog/gate-rewrite-check.chiral`,
+  `tools/test/rewrite-check.sh`; `E348`'s class list.
 - **Change, in `eval.chiral`:**
   - `(def ev-terminal (List Str) (cons "exit" (cons "halt" nil)))`.
   - `ev-fits : TalTy Val -> Bool`, by kind as §2 row 6 states.
@@ -206,14 +207,17 @@ the evidence. A hash that moves stops the step: the closure has grown, and
        `tp'` the tape with `(xend op vals)` consed on;
     3. `(is-unit-ty ty)` binds `dst` to `(ev-con "unit" nil)` and conses
        `(xev op vals (ev-con "unit" nil))`, `rest` untouched. This line is the
-       needle of `MX-unit` and of `E343`'s re-targeted `M-vacuous`;
+       needle of `MX-unit` and of `E343`'s re-targeted `M-vacuous`, so its text
+       occurs once in the file;
     4. otherwise `rest` empty answers
        `e-err (str-cat "crossing: the world has no answer for " op)`; a head that
        fails `ev-fits` answers
        `e-err (str-cat (str-cat "crossing: the world's answer for " op) " does not fit its type")`;
        a fitting head binds `dst`, conses `(xev op vals a)` and drops the head.
   - The `i-prim` arm: after `gather`, `(cw-lookup crossing-wraps op)` some goes to
-    `ev-cross`, none to `E218`'s `eval-prim` path unchanged.
+    `ev-cross`, none to `E218`'s `eval-prim` path unchanged. The arm sits inside
+    `eval-instr`, whose whole text is `M23`'s needle, so `M23.old` and `M23.new`
+    are re-cut over the new text in this commit, differing exactly as before.
   - A header paragraph after `E348`'s: the crossing set by erase's test, the
     order (terminal, Unit, value), the tape, the world, the `heap-allocated`
     limit, and the source side's contract owned by `LE32`
@@ -237,8 +241,12 @@ the evidence. A hash that moves stops the step: the closure has grown, and
   - `trap.prog` gains `e343-hx (=> I64 I64)` =
     `(case (<i 3 4) (true (+ (heap-allocated unit) a)) (false a))`, a `fold`
     rewrite whose input side takes a value crossing's answer from the world
-    (the call form as `prog/e265-self-heap.prog:19`); `corpus.txt` gives it
-    entries `1` with world `i4096` and `5` with world `i0`. If the step's first
+    (the call form as `prog/e265-self-heap.prog:19`; `trap.prog` imports
+    `ports/process`, `heap-allocated`'s registry, `lib/ports/process.port:36`,
+    where it does not already). `corpus.txt` gives it entries `1` with world
+    `i4096` and `5` with world `i0`, each as a line `world <tok>...` after its
+    `entry` line, and the judge writes that line into the member's stdin as
+    `world\t<tok>...` after the entry's line. If the step's first
     run shows `fold` leaving it unchanged, it takes `e343-cx`'s exact shape with
     the `put` replaced.
   - The judge: a `halt` compares its first word and the text from ` t` on;
@@ -251,14 +259,18 @@ the evidence. A hash that moves stops the step: the closure has grown, and
     whose trace loses `ez-line`'s `put`s), `RES` only for unreached unlisted
     sites. `MV`'s needle moves to step 2's Unit line, answering `(v-i64 0)` in
     place of the unit constructor; its red set `X` (the `unit` case on `put`'s
-    answer errs, so `e343-cx` turns `vacuous-other`) and `RES`. The header's
-    pins say why each moved, as `prog/gate-n-ary-return.chiral:50-52` does.
+    answer errs, so `e343-cx` turns `vacuous-other`) and `RES`. The `edit` that
+    applies `MV` lives in `tools/test/rewrite-check.sh`, which takes the new
+    needle and replacement. The header's pins say why each moved, as
+    `prog/gate-n-ary-return.chiral:50-52` does.
   - The residue: `vacuous-crossing` leaves the header's class list; every entry
     of that class the base leg turns stale is deleted, each named by the gate's
     view (`e343-cx`'s at least).
-- **Change, in `E348`'s files:** `vacuous-crossing` leaves
-  `gate-t1-agree.chiral`'s class list where it is listed; an entry of that
-  class in `t1-residue.chiral`, if the gate names one stale, is deleted.
+- **Change, in `E348`'s files:** `vacuous-crossing` leaves the class list in
+  `t1-residue.chiral`'s header (`E348-preserve-t1-SPEC.md:324-330`) and every
+  other `E348` file that names the class (`gate-t1-agree.chiral`, and the
+  code mapping `rc-err-class`'s `crossing` answer to it), as landed; an entry of
+  that class in `t1-residue.chiral`, if the gate names one stale, is deleted.
 - **Check:** blob hash equal to step 0's; Phase 140 green with `X` and `XW`
   passing and `MD` and `MV` each on its new pin; Phases 65, 116, 142 and 146 as
   before; a scratch probe reads `put` over `"hi"` as
@@ -282,7 +294,9 @@ Two row kinds:
   from §2 row 7's split.
 - `vec <id> <op> <ty> <args> <world> <expect-run> <expect-rest> <law>`: tokens
   space-separated in `E343`'s value form, `-` for none; `<expect-run>` the text
-  `rc-run-text` prints, or `err <prefix>`; `<expect-rest>` the world left over.
+  `rc-run-text` prints, or `err <prefix>`, the prefix the message's fixed text
+  through the op's name, so an error from another line (`E218`'s unknown-op
+  line among them) never passes it; `<expect-rest>` the world left over.
   One vector per class row: a `unit` crossing over its arguments with a world of
   one spare answer, which must survive; a `value` crossing with a world of its
   answer and one spare; each terminal crossing twice, at `unit` and at `i64`,
@@ -303,8 +317,10 @@ prints `<id>\t<run>\t<rest>`. Fixed rows after the stdin rows:
 - `Q2`: a caller that crosses, calls a callee that takes a value crossing's
   answer, and crosses again: the trace caller, callee, caller and the world
   consumed across the call;
-- `Q3`: a callee that `exit`s: the caller halts with the trace up to the `z`
-  event and none of its later crossings;
+- `Q3`: a caller that crosses, then calls a callee that `exit`s at an `i64`
+  position: the caller halts with its own event, then the `z` event, and none
+  of its later crossings (the caller's event is what `MX-call` loses, and the
+  `i64` type keeps `MX-order` off this row);
 - `Q4`: `exit` typed `Unit` halts (the audit's order, `enforcement-N86.md:264`);
 - `Q5`: `i-bnew` then `put` of the cell: `err crossing: a cell argument`;
 - `Q6`: `read` with an empty world: `err` naming `read`;
@@ -400,15 +416,15 @@ pathspec).
 
   | mutant | edit | must redden |
   |---|---|---|
-  | MX-drop | a value crossing binds its answer and conses no event | XV, XQ |
+  | MX-drop | a value crossing binds its answer and conses no event | XV, XQ, XF's five fits |
   | MX-unit | the Unit line also drops the world's head | XU (rest), XQ |
   | MX-term | the terminal test removed | XT, XQ (`Q3`, `Q4`) |
-  | MX-order | the terminal test moved after `is-unit-ty` | XT's `unit` rows, `Q4`; XT's `i64` rows stay green |
+  | MX-order | the terminal test moved after `is-unit-ty` | XT's `unit` rows, `Q4`; XT's `i64` rows and `Q3` stay green |
   | MX-fit | `ev-fits` answers `true` | XF's four misfits |
-  | MX-args | every event records `nil` arguments | XU, XV, XT |
-  | MX-unseen | the crossing test skips `read` | XV's `read` row, `Q1` |
+  | MX-args | every event records `nil` arguments | every row whose run holds an event over a non-empty argument list: XU, XV, XT, XQ, XF's five fits |
+  | MX-unseen | the crossing test skips `read` | every row that crosses on `read`: XV's `read` row, `Q1`, `Q6` (the unknown-op error fails its prefix) |
   | MX-call | the `i-call` arm starts its callee on `(tape nil nil)` | `Q2`, `Q3` |
-  | MX-rev | `tape-out` leaves the events newest first | `Q1`, `Q2` |
+  | MX-rev | `tape-out` leaves the events newest first | every row whose run holds two or more events: `Q1`, `Q2`, `Q3` |
   | MX-cell | the cell test removed | `Q5` |
   | MX-set | `crossing-wraps` gains `(pair "e352-extra" "wrap-put")` | SET alone |
 
