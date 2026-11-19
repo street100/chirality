@@ -1,0 +1,7 @@
+id: GOASMAMD
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/runtime/asm_amd64.s
+origin: raw
+pinned: 2026-11-19
+sha256: 9cd259c706917c0188a4aa9c2f8dfeb7619ffab29c4f1e39acbcea09e0dae689
+lines: 2143
+bytes: 61834

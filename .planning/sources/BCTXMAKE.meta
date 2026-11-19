@@ -1,0 +1,7 @@
+id: BCTXMAKE
+url: https://raw.githubusercontent.com/boostorg/context/boost-1.86.0/src/asm/make_x86_64_sysv_elf_gas.S
+origin: raw
+pinned: 2026-11-19
+sha256: 214cc3e7fc2924f47fbf4ad2d24d061e7534b2003d429151153cc2dd50d58282
+lines: 190
+bytes: 6801
