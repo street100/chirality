@@ -5,7 +5,7 @@ title: `tal-ty=?` stops standing in for type equality while failing to be an equ
 kind: law
 origin: new
 req: 3
-status: draft
+status: audited
 needs-author: []
 updated: 2026-11-18
 ---
@@ -271,13 +271,13 @@ runtime, which is the quantity erasure of [[banks/erasure]] shard A.
 ## 6. The mint packet
 
 - **Elements:** one. The relation, the cast instruction, its emission and the
-  gate constrain each other: the relation refuses 1,270 of the 1,984 TFns accepted
-  at HEAD until the producer casts (§7), and a cast means nothing unread.
+  gate constrain each other: the relation refuses 1,272 of the 1,988 TFns accepted
+  at `bd942ba6` until the producer casts (§7), and a cast means nothing unread.
 - **Band:** `UNASSIGNED`. Lane A's `E184-E189` is spent and
-  `docs/decisions/decision-lane-split.md:40-49` lets `--mint` take the lowest
+  `docs/decisions/decision-lane-split.md:40-49` lets `--mint` take the next
   number free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The checker's type relation is transitive, and a value leaves the erased word or an absent argument list only at a written cast.** `tal-ty=?` becomes a preorder read produced-below-expected, with `tt-word` on top and an absent argument list above a present one; `Instr` gains `i-cast`, written by the lowering wherever a word or an absent list meets a more specific position; `ck-scrut-dn`'s word recovery and `ck-handle?`'s word arm go (records/author-calls.md:540, :541) | law | FD-17 item 5 (System FC cast), JVM `oneWord`, decisions/decision-tal-word-top | published | PRB-74 and this row's census: the live relation accepts i64~word and word~str and refuses i64~str, and 1,270 of the 1,984 TFns it accepts at HEAD rest on the collapse, the wildcard or the recovery | SH |`
+  `| E<NN> | **The checker's type relation is transitive, and a value leaves the erased word or an absent argument list only at a written cast.** `tal-ty=?` becomes a preorder read produced-below-expected, with `tt-word` on top and an absent argument list above a present one; `Instr` gains `i-cast`, written by the lowering wherever a word or an absent list meets a more specific position; `ck-scrut-dn`'s word recovery and `ck-handle?`'s word arm go (records/author-calls.md:540, :541) | law | FD-17 item 5 (System FC cast), JVM `oneWord`, decisions/decision-tal-word-top | published | PRB-74 and this row's census: the live relation accepts i64~word and word~str and refuses i64~str, and 1,272 of the 1,988 TFns it accepts at bd942ba6 rest on the collapse, the wildcard or the recovery | SH |`
 - **Ledger row:**
   `| E<NN> | lowering/tal/check | design | The checker's type relation is a transitive preorder with the erased word on top; a value leaves the word or an absent argument list only at a written i-cast. Modules: `lowering/tal/ssa`, `lowering/tal/check`, `lowering/upper/lower`, `lowering/tal/erase`, `lowering/tal/eval`, `lowering/upper/optimize`; spelled `lower` if E330 lands first | SH |`
 - **Size:** six files under `lib/` and one gate, roughly 200 to 260 lines. `ssa.chiral`
@@ -290,7 +290,7 @@ runtime, which is the quantity erasure of [[banks/erasure]] shard A.
   with E330's rename of the same files. Basis: §7's census classes and site list.
 - **Related:** PRB-74, FD-16, FD-17, [[decisions/decision-erased-word-level]],
   [[decisions/decision-tal-word-top]], [[banks/erasure]], `enforcement/N8`, `N13`,
-  `N16`, `N17`, `E185`, `E259`, `E263`, `E330`, `records/author-calls.md:540-541`.
+  `N16`, `N17`, `E185`, `E259`, `E263`, `E330`, `E333`, `E343`, `E344`, `records/author-calls.md:540-541`.
 
 ### Needed and unrostered
 
@@ -306,6 +306,12 @@ runtime, which is the quantity erasure of [[banks/erasure]] shard A.
 ⚑ Row `:300` is due: Q1 is settled, so the revisit of `decision-erased-word-level.md` waits on nothing. `E330`'s stale-comment sweep also edits `ssa.chiral`, now `:18-21`; whichever of the two builds second leaves that comment naming the cast rule.
 ⚑ Row `:301` is half discharged: the bank's §5 items 1 and 2 have read `E185` and `E186` built since its doc-audit of 2026-11-18 (`docs/banks/erasure.md:216`, `:231`), and §2's "still read E185 and E186 as open" held until then. The shard F row (`:83`) still says nothing of transitivity.
 ⚑ Row `:303` moved further: HEAD measures `defs=1975 skipped=4` and `2,045 / 1,984 / 61`, one class, first `ra-words` (§7.2), against the pins' 1,519 and 1,549 / 1,518 / 31 at `tools/test/opt-census.sh:143-147`.
+⚑ 2026-11-18, DESIGN audit: the Elements line and the catalog row read "1,270 of the 1,984 TFns ... at HEAD" until this audit. HEAD is `bd942ba6` and measures 1,272 of 1,988 (§7.2); a count tied to HEAD rots once it sits in the catalog, so the row names its commit.
+⚑ 2026-11-18, DESIGN audit: the Band line read "the lowest number free tree-wide". `docs/decisions/decision-lane-split.md:48` reads "the next number free **tree-wide**", and `tools/pack/pack.py`'s `mint_mode` takes one above the highest number taken once a band is full.
+⚑ 2026-11-18, DESIGN audit: Q6 cited no settled text. The roster says it: `enforcement/N16` changes neither `tal-ty=?` nor `Instr` (`docs/arcs/enforcement-arc.md:570`; its design's Q2 and Q3, `docs/arcs/parts/enforcement-N16.md:192-193`), and `enforcement/N17` annotates three existing forms (`docs/arcs/enforcement-arc.md:571`).
+⚑ 2026-11-18, DESIGN audit: **the build order.** The relation alone refuses 1,272 of the 1,988 TFns the compiler emits (§7.2), so it never lands ahead of the casts. `check.chiral` is outside the compiler closure (PRB-70), so a tightened relation breaks no build. It reddens each gate that reads `ck-fn` over lowered TFns: `tools/test/opt-census.sh`, run by hand; Phase 61's `TC1` and `TC4` (`prog/gate-region-buffer.chiral:318-321`), over the `tc` lines `prog/e259-region-buffer.prog` prints, 28 of whose 386 verdicts over the 66 fixtures in `tools/test/samples/e259/` refuse under §7.1 with no cast (measured at `bd942ba6`, `r_arr` and `tc_direct` among them); and `E344`'s phase once built, whose residue is empty at its base and which blocks on any refused TFn it does not list. So the SPEC orders three steps. First, `i-cast` in `Instr` and its four exhaustive matchers. Second, the producer's casts, with `i-cast` checked by §7.1's order while every other comparison still reads the live relation, so the census, Phase 61 and `E344` hold at that step. Third, the relation, the wildcard and both word arms, in the same promotion as the casts or after it and never before. The third step's acceptance is the census back to the live accepted count (1,988 of 2,049 under `def-sigs` at `bd942ba6`, the 61 `call: unknown tal function` alone), Phase 61's `tc` lines as at its base, and, where `E344` landed first, its phase green over every root with nothing added to the residue. Landing the relation first and listing its refusals in `E344`'s residue under this row would file this row's own unbuilt half as residue.
+⚑ 2026-11-18, DESIGN audit: **gate rows the Size line did not name.** Phase 22 (`tools/test/tal-check.sh`, unregistered and run by hand, `tools/test/run-tests.sh:366-369` at HEAD) pins the recovery beside the wildcard: `G3` accepts a `tt-word` scrutinee under mutant `M1` (`tal-check.sh:52-53`), and `G13` and `G14` refuse with messages the recovery reaches (`:66-70`). Under §7.1 `G3` becomes a pair like `G1`; `G13` and `G14` refuse with `case on non-data register` where no cast is written; `M1` mutates the arm this row deletes and retires with it, since a mutant of a deleted arm is run by nothing, and `G11` loses its `[M1]` mark. Phase 61 (`tools/test/region-buffer.sh`) gains no row; its `TC` pins and its `MB` red sets are re-measured at the third step. `E330` renames the script `lower-check.sh` and the census class text `call: unknown function at chirality lower` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:414-425`), so whichever of the two builds second re-spells the pins.
+⚑ 2026-11-18, DESIGN audit: **the seams.** `enforcement/N13`: §3 item 5 lowers `i-cast` in `eval` to the identity, so T1 convicts a wrong cast only where a later value disagrees. The cast site itself is read only where `eval`'s arm tests the value against the target, `v-i64` for `tt-i64` and a `v-con` of one of the name's constructors for `tt-data` (`lib/lowering/tal/eval.chiral:28-32`), blame landing at the cast (FD-17 item 6). `eval` reads every `i-const`, a `tt-str` literal included, as `v-i64` (`eval.chiral:167`), so that test waits on `N13`'s evaluator repairs, and `N13`'s design names no `i-cast` yet: Q4 stays DEFERRED there and the hand-on is one-sided until that design names it. `E333` (`enforcement/N24`): `fold-prim` and `fold-cmp` are untouched and its probe's generated defs carry no word position, so its rows hold. `fold`'s known-constructor dispatch reads the scrutinee register's constant (`lib/lowering/upper/optimize.chiral:125-136`), so `fold`'s `i-cast` arm copies the source's constant to the destination; an arm that drops it stops that dispatch, and every constant routed through a word, from folding, which moves shipped bytes. `dead` drops an unused cast (`droppable?`, `:175`), `uses-instr` counts its source (`:149`) and `rmap-instr` renames both registers (`:208`). `E343` (`enforcement/N23`) reads `tal-eval`'s verdict over each rewrite and never `ck-prog`'s, so it meets this row only at `eval`'s arm. `E344` (`enforcement/N12`): the build order above; under `prog-fns` it accepts every TFn of the compiler at its base (2,045 of 2,045 at `41d8c95d`, `docs/arcs/parts/enforcement-N12.md:305-307`), and the third step keeps that. `E18` and `enforcement/N8`: unchanged, since `E344`'s call site is a gate's and the shipping path stays Q3's. `E330` (`records/author-calls.md:782`): the serialization §7.3 states, with the script and message renames above.
 
 ## 7. The rule at HEAD
 
@@ -325,7 +331,7 @@ Settled by `records/author-calls.md:540` (dissolved 2026-10-03,
   pointwise above the first's.
 - **Reading.** Every comparison reads produced below expected: `ck-args`
   (`lib/lowering/tal/check.chiral:156`), which carries arguments, constructor
-  fields from `ck-con` (`:195-206`) and returns from `ck-term` (`:312`); `ck-app`'s
+  fields from `ck-con` (`:195-207`) and returns from `ck-term` (`:312`); `ck-app`'s
   `tys=? sigrets tys` (`:175`, through `tys=?` at `:96-99`), callee results below
   the destination's annotations; `ck-carrier-in?` (`:222`); `ck-bytes-handle?`
   (`:240`). Each already passes the produced type first.
@@ -338,7 +344,7 @@ Settled by `records/author-calls.md:540` (dissolved 2026-10-03,
 - **Two word arms go, by `:540`'s "only at an `i-cast`" and `:541`.** `ck-scrut-dn`'s `tt-word` arm
   (`check.chiral:142-144`, called from `ck-term` at `:317`) reads a word
   scrutinee as data. The lowering writes an `i-cast` to the data type it already
-  recovers (`case-sty`, `lib/lowering/upper/lower.chiral:183-190`) before the case.
+  recovers (`case-sty`, `lib/lowering/upper/lower.chiral:183-191`) before the case.
   `ck-handle?`'s `tt-word` arm (`check.chiral:228`), built by `E259` after this
   design, passes a word handle to every slot arm; the lowering casts the handle
   to its carrier first.
@@ -368,6 +374,7 @@ error, a floor on sites.
 
 So 1,270 of the 1,984 TFns the live relation accepts rest on the collapse, the
 wildcard or the recovery, and 156 refuse first at a word scrutinee.
+⚑ 2026-11-18, DESIGN audit: re-taken at `bd942ba6` the same way, the probe built by the committed `bin/chirality-bin` under `tools/contain/contain.sh`, the scratch `tal-ty=?` casing on the expected side with `tt-word` on top, `targs=?` true for an empty expected list alone, and both word arms removed. Live: `tfns=2049 ok=1988 err=61 defs=1979 skipped=4`, one class. §7.1 whole: `ok=716 err=1333`, 295 argument, 313 con field, 543 return, 156 case on non-data, 26 unknown call. So 1,272 of the 1,988 the live relation accepts rest on the collapse, the wildcard or the recovery. The four TFns more are `E270`'s (`25b0c242`, 33 lines in `lib/lowering/compile-front.chiral`), which landed after `956f018a` and before the revisit's own commit `099794e2`, so the table above was taken over a base older than that commit's parent. Every proportion holds.
 
 ### 7.3 What moved since §2
 
@@ -379,6 +386,9 @@ wildcard or the recovery, and 156 refuse first at a word scrutinee.
 ⚑ §2's table of rows built that day held `N25` as `E39` designed until 2026-11-18. `E39` is built (2026-11-07) and `TalTy` (`ssa.chiral:22-23`) gained no component. `E330` (design) renames `tal-ty=?` to `lower-ty=?`, `TalTy` to `LowerTy` and `lowering/tal/` to `lowering/lower/` (`records/author-calls.md:782`); it edits the same files, so the two builds serialize and the second re-spells.
 ⚑ The census of §2 measured 1,562 TFns at `9a9b047`; HEAD emits 2,045, and §3 item 3's "1,531 accepted with the same single class of 31" reads 1,984 and 61 at HEAD (§7.2).
 ⚑ Unmoved at HEAD: `check.chiral:65-67`, `:68-77`, `:78-89`, `:90-95`, `:156`; `tools/test/tal-check.sh:48-49`, `:56-57`, `:61-62`, `:65`, `:71`, `:92-93`; `docs/decisions/decision-erased-word-level.md` and `decision-lane-split.md`, unchanged since 2026-09-04 and 2026-09-10.
+⚑ 2026-11-18, DESIGN audit: §2 called the census "the one runner of `ck-fn` in the tree". At HEAD `ck-fn` also runs in `prog/e259-region-buffer.prog` (Phase 61's `tc` lines over lowered TFns) and `prog/e263-n-ary-return.prog` (Phase 65's hand-typed `T` rows, whose one `tt-word`, in `t-wrap`, refuses on its result count first, so §7.1 moves none of them). `E344` (specced) is to be `ck-prog`'s first committed call site; `ck-prog` itself still has none.
+⚑ 2026-11-18, DESIGN audit: the "four consumers" are `Instr`'s four exhaustive matchers, and that holds. Two more modules match it through a wildcard, `lib/lowering/compile-back.chiral:156`, `:305` and `lib/lowering/upper/eff-lower.chiral:62-69`, and an `i-cast` passes both untouched. `optimize` sits in the compiler closure through `compile-back.chiral:16`, beside `lower` and `erase`.
+⚑ 2026-11-18, DESIGN audit: re-read at `bd942ba6`. Every citation above into `check.chiral`, `ssa.chiral`, `lower.chiral`, `compile-front.chiral` (`E270`'s hunks sit below `:512`), `closconv-driver.chiral`, `compile-back.chiral`, `tal-check.sh` and the two decisions holds, and `records/author-calls.md:540`, `:541` and `:782` are unmoved.
 
 ### 7.4 Prior art
 
