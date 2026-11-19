@@ -1,0 +1,7 @@
+id: HSMAPINT
+url: https://raw.githubusercontent.com/haskell/containers/v0.7/containers/src/Data/Map/Internal.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 541dd92c62307a6543edbc0269af44d95973b4de647149a75c5660697e5c2e56
+lines: 4420
+bytes: 161260

@@ -1,0 +1,7 @@
+id: HSPTREQ
+url: https://raw.githubusercontent.com/haskell/containers/v0.7/containers/src/Utils/Containers/Internal/PtrEquality.hs
+origin: raw
+pinned: 2026-11-19
+sha256: dbcc0027b15c554c8315fd743a38b8d5ef9a2f1785d3f2425e897f6c30195a1e
+lines: 42
+bytes: 1103
