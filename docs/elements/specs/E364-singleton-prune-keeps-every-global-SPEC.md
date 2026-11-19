@@ -3,7 +3,7 @@ element: E364
 slug: singleton-prune-keeps-every-global
 title: **The singleton prune keeps every global its returned Sig names**
 design: arcs/parts/lowering-and-emit-LE73.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -53,7 +53,7 @@ written `E362:<line>`. Step 0 re-reads the built file by symbol.
 | the two list walks the new arms need | "two one-line helpers (over `RfAtom` and `REnt` lists)" (design §4 K "Costs") | both recurse with `sp-refd` and are called from it, so each needs a declare above `E362:211`. `E362:181-184` hold the declares of `sp-refd`, `-l`, `-a`, `-gs`, one per line; a second declare joins `E362:182` and `E362:183`. `sp-refd-r` and `sp-refd-e` are free in `lib/`, `prog/`, `tools/`, `docs/` (grep) | constrains: declares joined, defs joined onto `E362:221-222` |
 | `specialize-singleton.chiral:226`, the entry walk | reads the type beside the body | today `gs-refs` reads `body` and binds `ty` unused; `E362:223`'s `sp-refd-gs` keeps that domain ("each entry's body, never its type", E362 SPEC `:84`). One line, in place | agrees |
 | the `prims` and `targets` walk | enters at `sp-finish`'s last line, since `prune-live` (`all`, `pr`) never sees the `Sig` (design §4 K) | `sp-finish` (`:230-232`) binds `p` and `tg` from `mk-sig` (`:230`) and passes them through (`:232`). `prims` is `(List (Pair Str Term))` and a target's `reqs` the same type (`kernel.chiral:68`, `:241-251`), so one list walk serves both. `prune-live`'s answer is the pruned names; a second filter over it, removing each name the externs and targets hold, keeps both types. `sp-refd-ps`, `sp-refd-tg`, `sp-refd-sig` are free (grep). Self-recursive inline-typed defs are the form `E362` already uses (E362 SPEC `:65`) | constrains: three inline-typed defs joined onto `E362:224-226`, `:232` in place |
-| line citations into the file | not addressed | `E362` §2 counts about 60 citations into `:185-232` across 28 files and holds every line (E362 SPEC `:58`, `:61-62`). `E316` cites `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232` (E316 SPEC `:91`); `E184` cites `:194-195`, `:202`, `:227-229` (E184 SPEC `:93-102`) | constrains: each edit fits the lines it replaces |
+| line citations into the file | not addressed | `E362` §2 counts about 60 citations into `:185-232` across 28 files and holds every line (E362 SPEC `:58`, `:61-62`). `E316` cites `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232` (E316 SPEC `:91`); `E184` cites `:194-195`, `:202`, `:227-232` (E184 SPEC `:93-102`) and its step 7 targets `:195`, `:202`, `:227-232` (E184 SPEC `:358-359`), so `:232` is a line both edit | constrains: each edit fits the lines it replaces; the ordering against `E184` in step 1 |
 | `E328` landed first | entries `(Pair Str (Pair Term Term))` | `E328` retypes them `(Pair Str (Pair Term GBody))`, and `E362`'s `E328`-first form of `sp-refd-gs` cases on the body (E362 SPEC `:155-160`); a `gb-declared` entry still has a declared type | constrains: the `E328`-first spelling in step 1 |
 | `E316` and `sp-finish`'s last line | whichever lands second re-aims that line (design §5 row 6) | `E316` removes `:229-232` and appends its block after `drop-pruned`, its `sp-finish` ending `(mk-sig (drop-pruned (prune-live all prune) all) p d la ld tg pf km sh)` (E316 SPEC `:564-568`), with `p` and `tg` bound by the same pattern | constrains: the ordering in step 1 |
 | Phase 58's pins | not addressed | `prog/prose-lint.prog:42` imports `lowering/compile-all`, which imports `lowering/compile-front` (`compile-all.chiral:13`), which imports this file (`compile-front.chiral:20`). Its row's `blob-sha256` and `elf-sha256` (`tools/test/samples/e39/corpus.tsv:37`) move with any edit here, as they did for `E322` (`6fd43edc`) | constrains: B3 re-records that row's two hash cells and no other |
@@ -121,11 +121,12 @@ rests on it, since the call rests on the comment's rule and the census.
   spelling. Confirm §2's layout by symbol; where a landed element moved a line,
   re-aim to the same symbols and keep the rule: each edit fits the lines it
   replaces. Read the highest `run_phase` claimed across `run-tests.sh`,
-  `docs/elements/specs/` and `.planning/DISPATCH-QUEUE.md`; take the next
+  `docs/elements/specs/` and the dispatch queue; take the next
   number if 165 is gone. Write step 1's gate files and run Phase 165 and Phase
-  163's re-aimed rows over the base `lib/`: P1 to P8, P10 and P11 read red,
-  P9 green; Phase 163's re-aimed K3a reads red (`pf` pruned), K3b and K3c
-  green. Record that reading beside step 1's result. Run K3b on the base and
+  163's re-aimed rows over the base `lib/`: P1 to P11 read red (P9 too, since
+  `c1` to `c8` are pruned beside `c0`); Phase 163's re-aimed K3a reads red
+  (`pf` pruned), K3c's fixture half red (`pf` dropped while a holder names
+  it), K3c's blob half and K3b green. Record that reading beside step 1's result. Run K3b on the base and
   keep its printed kept and pruned lists for B4.
 - **Size:** S.
 
@@ -157,9 +158,17 @@ rests on it, since the call rests on the comment's rule and the census.
   first, `E316`'s build carries `(sp-refd-sig p tg (prune-live all prune))`
   into that line of its Appendix A, adds the identity rule to Phase 165's
   `sp-finish` call and P11's `spr-ok` reading, and moves nothing else.
-- **Ordering against `E184`.** Its step 7 reads `drop-pruned`'s result, whose
-  type is unchanged, and edits `:195`, `:202`, `:229`, none of this step's
-  lines; if it landed first, the generator reads the `Sig` out of `sp-out`.
+- **Ordering against `E184`.** Its step 7 targets `:195`, `:202` and
+  `:227-232` (E184 SPEC `:358-359`) and names in `sp-dropped` what
+  `drop-pruned` deleted (`:362-364`); `drop-pruned`'s and `prune-live`'s types
+  are unchanged, and `:232` is the one line both edit. If `E184` landed first,
+  this step's last edit wraps every `(prune-live all prune)` in its
+  `sp-finish` as `(sp-refd-sig p tg (prune-live all prune))`, so the list
+  `drop-pruned` reads and the list `sp-dropped` names stay one list, and the
+  generator reads the `Sig` out of `sp-out`. If this lands first, `E184`'s
+  step 7 takes the deleted names from `(sp-refd-sig p tg (prune-live all prune))`,
+  not from `prune-live` alone, and moves P11's `specialize-singletons` call to
+  read the `Sig` out of `sp-out`, as it moves `prog/e186-capture-fields.prog:286`.
 - **Build rule:** lib source, so [[working-discipline]]'s recipe
   (`docs/definitions/working-discipline.md:19-47`): build-new from the edited
   blob, `C1` then `C2`, a non-empty check before each `cmp`, stop at `C4`.
@@ -186,7 +195,7 @@ rests on it, since the call rests on the comment's rule and the census.
 | # | question | disposition |
 |---|---|---|
 | 1 | where the gate lives and its number | RESOLVED: Phase 165, the first number no SPEC, queue line or `run_phase` claims (grep of `docs/elements/specs/` finds 163 `E362`, 164 `E363`; the queue and `run-tests.sh` claim neither 165 nor higher, `run-tests.sh` registering up to 147) |
-| 2 | the eight-site fixture in Phase 163 (design §6 "Size": "extending `E362`'s K3a fixture") or a phase of its own | RESOLVED: its own phase. The three `Sig` sites need a `Sig` and `sp-finish`, which K3a (an entry list into `prune-live`) does not build, and eight mutants on this element's arms belong with its rows. Phase 163 keeps what it owns, re-aimed: K3a's `pf`, K3b's scan, and K3c on its already loaded compiler `Sig` |
+| 2 | the eight-site fixture in Phase 163 (design §6 "Size": "extending `E362`'s K3a fixture") or a phase of its own | RESOLVED: its own phase. The extern and target sites need a `Sig` and `sp-finish` (the declared type alone is reached through `prune-live`'s entry list), which K3a (an entry list into `prune-live`) does not build, and eight mutants on this element's arms belong with its rows. Phase 163 keeps what it owns, re-aimed: K3a's `pf`, K3b's scan, and K3c on its already loaded compiler `Sig` |
 | 3 | how the fixture reaches the prune without singleton detection | RESOLVED: `sp-finish` on a hand-built `Sig` with `(sp-accr nil nil prune nil)`: no lifted entries, an empty projection map and no dict names, so `sp-rw-only` leaves every entry as built (`:205-206`, `sp-rw` with an empty map, `q0-dom` with no names) and only the prune acts |
 | 4 | where the closure check lives | RESOLVED: in each generator, outside `lib/`, so no lib mutant reaches it (E362's decision 4, E362 SPEC `:206`); the walk is total over the seventeen constructors and the two `Sig` lists, about 20 lines, carried in both generators |
 | 5 | the probe's source | RESOLVED: design §2's block, byte-identical, fed on stdin as `prog/e186-capture-fields.prog:281-283` reads its source; it uses no prelude name |
@@ -227,12 +236,12 @@ names, not types.
 | P3 | `c3` (an atom operand) | present | MK3: `(sp-refd-r w r (sp-refd w o acc))` to `(sp-refd-r w r acc)` |
 | P4 | `c4` (a row entry argument) | present | MK4: `(sp-refd-e w r (sp-refd-l w xs acc))` to `(sp-refd-e w r acc)` |
 | P5 | `c5` (a row variable) | present | MK5: `(sp-refd-l w vs (sp-refd-e w es acc))` to `(sp-refd-e w es acc)` |
-| P6 | `c6` (a declared type) | present | MK6: `(sp-refd w ty acc)` to `acc` |
+| P6 | `c6` (a declared type) | present | MK6: `(sp-refd w body (sp-refd w ty acc))` to `(sp-refd w body acc)`; on the `E328`-first spelling `(a2 (sp-refd w ty acc))` to `(a2 acc)`. The needle carries its neighbour because `sp-refd`'s `t-ann` arm may also spell `(sp-refd w ty acc)`, which `edit` refuses as two lines |
 | P7 | `c7` (an extern's type) | present | MK7: `(sp-refd-ps w ps (m-empty Str Unit))` to `(m-empty Str Unit)` |
 | P8 | `c8` (a target requirement) | present | MK8: `(sp-refd-tg w r (sp-refd-ps w rq acc))` to `(sp-refd-tg w r acc)` |
 | P9 | the returned globals, by name, in order | the input order with `c0` alone removed; `prims` and `targets` as built | each of MK1 to MK8 (one more name missing); MK9: `:232`'s `(sp-refd-sig p tg (prune-live all prune))` to `nil`, nothing pruned, `c0` survives |
 | P10 | the generator's closure walk over the returned `Sig`: every `t-global` in a type, a body, an extern type or a requirement names a returned entry | closed, no dangling name | each of MK1 to MK8: the name its row loses dangles in the holder that names it |
-| P11 | the LE73 probe (design §2) loaded by `load-source-batched`, then `specialize-singletons`: `the-dct` and `dct-f` among the returned globals, and the closure walk over the returned `Sig`; under `E316`, the result is `spr-ok` | both present, closed, `spr-ok` where `E316` stands | MK3 (`dct-f` is an atom operand's dead mention inside a `t-ann`); MK6 (`the-dct` is in `g`'s declared type) |
+| P11 | the LE73 probe (design §2) loaded by `load-source-batched`, then `specialize-singletons`: `the-dct` and `dct-f` among the returned globals, and the closure walk over the returned `Sig`; under `E316`, the result is `spr-ok` | both present, closed, `spr-ok` where `E316` stands | MK3 (both names are atom operands' dead mentions: `dct-f` inside a `t-ann`, `the-dct` inside `g`'s declared type); MK6 (`the-dct` is in `g`'s declared type) |
 
 **Phase 163, re-aimed** (rows of `E362`'s gate, edited by step 1):
 
@@ -259,9 +268,10 @@ Phase 165:
 
 - **Baseline:** Phase 165 does not exist. On `E362`'s base, P1 to P8, P10 and
   P11 read red (each name pruned while named; the probe's two names dangle),
-  P9 green; Phase 163's K3a, re-aimed, reads red.
+  and P9 red (`c1` to `c8` pruned beside `c0`); Phase 163's K3a, re-aimed,
+  reads red, and K3c's fixture half red.
 - **Expected:** after step 1, Phase 165's eleven rows green, MK1 to MK8
-  each red on its row, on P9 and on P10, and MK9 red on P9; Phase 163's six rows plus K3c green with
+  each red on its row, on P9 and on P10, MK3 and MK6 also on P11, and MK9 red on P9; Phase 163's six rows plus K3c green with
   its mutants red as named. The suite otherwise as its saved baseline.
 - **Mutants:** MK1 to MK9, nine runs, each one edit to one line of
   `specialize-singleton.chiral`, run by the front end every time Phase 165
