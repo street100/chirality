@@ -2,7 +2,7 @@
 node: decision-seal-user-namespace
 layer: decision
 related: [records/author-calls, records/findings, lowering-and-emit-LE58, decisions/decision-seal-entry-window, decisions/decision-profiles, decisions/decision-ceremony, trust-boundary, arcs/unknown-program-arc]
-status: draft
+status: settled
 updated: 2026-11-18
 ---
 
@@ -11,9 +11,10 @@ updated: 2026-11-18
 Derived 2026-11-18 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`,
 for `records/author-calls.md:789`, opened 2026-11-18 from the DESIGN audit of
 `lowering-and-emit/LE58` (`docs/arcs/parts/lowering-and-emit-LE58.md` §5e row
-16, §8). The adversarial check the protocol requires is the next serial
-dispatch and has not run; the note reads `draft` until it does. The author
-keeps a veto. The outside sources are pinned in `records/findings.md` FD-207
+16, §8). The adversarial check the protocol requires ran 2026-11-18 and
+holds (§8): no eliminated option revives, two removers are demoted, and the
+admission is restated as a position whose holders are wider than §2 and §6
+say. §8's corrections stand over §0 to §7. The author keeps a veto. The outside sources are pinned in `records/findings.md` FD-207
 and FD-208. Its sibling is `decision-seal-entry-window.md` (`:790`).
 
 **Scope.** The call's subject is a user namespace. FD-207 widened the
@@ -204,3 +205,36 @@ observer it admits, and every other step of PG6 and every other refusal holds.
 - **LE58's text.** §5b, §5c, §5d and §6 take the refusal, the admission, the
   detection crossings LE58 §8 lists, and their gate rows when the design
   returns to its audit.
+
+## 8. The adversarial check, 2026-11-18: holds
+
+Run under `.planning/protocol/reconcile.md` §What keeps a dissolution honest,
+at `968dde4d`, on this note and `records/author-calls.md:789`. Verdict:
+**holds**. Probes ran 2026-11-18 on kernel 6.12.109, `suid_dumpable` 0, no
+Yama, as root in the session VM under `tools/contain/contain.sh -m 1024 -t
+900` in a private mount namespace, each actor at uid 65534 through `setpriv`
+with its groups cleared. Sources (`sealee.c`, `trw.c`, `sup.c`, `launch.c`,
+`slp.c`, `att.c`, `runA.sh` to `runD.sh`) sit in the check's session scratch,
+unarchived; probes A to C are tabled in `decision-seal-entry-window.md` §7.
+
+| attempt | result |
+|---|---|
+| "admits by name": can the name be spoofed | Any name the seal could read can be. P1 measured it: `NS_GET_OWNER_UID` reads 0 inside a namespace uid 65534 made with `--map-root-user`, so an admission spelled as a uid or label checked at run time admits any unprivileged party that maps itself to that value. The admission names a position, the owner of the namespace the image runs in, and the seal checks nothing about who holds it. (e) claimed no run-time check, so nothing revives; §7's spelling question gains a bound: no value that reads as an identity check |
+| who holds the position | More parties than "the one observer". The owner is a uid: every process in the parent whose effective uid is the owner's holds every capability in the namespace (LXUSERNS7:233-234) and in its descendants (LXUSERNS7:220). In a rootless container that is every process of the user's uid on the host, which is the canonical seal's own adversary (§0). Under nesting, the owner of each ancestor namespace and each process privileged in one hold it too |
+| who writes the admission | The source that composes the program, at compile time; the meet keeps only admissions every composing profile states (§7), so a library cannot widen it. Nothing binds the build to the deployment it was written for: whoever launches an admission build in a namespace of their own becomes its admitted observer. It does not revive (b), since the canonical build refuses that namespace |
+| does `:790`'s kernel rule revive (b) | The namespace move at `execve` (LXEXECC:1271, `:1416-1417`) climbs only while the image's owner or group has no mapping, so it ends the owner's attach for some images and leaves it for others. Probe D: inside `unshare --user --map-current-user` made by uid 65534, a uid-65534 sibling in the parent attached after the seal to an image owned by uid 65534 at mode 0111, and was refused `EPERM` for a root-owned 0711 image. The remount leg stays in both. The refusal keeps its ground |
+| an option nobody listed: (f), refuse only where the owner keeps capabilities over the image | The process cannot read its `mm->user_ns`. A stat of its own image, `/proc/self/exe` included, resolves through a mount namespace the owner can remount. No test the owner cannot answer exists, so (f) falls with (d) on §1 |
+| a constraint that does not say what the note claims: `:612` against (a) with `open` its only opt-out | `:612`'s "full handling" governs what the canonical carries, and (a)'s canonical refusal meets it. The ruling is silent on what a configured profile keeps. Withdrawn as a remover of that option; P1 and P5 carry it alone, and their predicates hold: the stance cannot be stated, and four paths fall with nothing forcing it |
+| a ruling stretched past its subject: `:776` | Its verbatim scope rules `rd-packed`'s default (`emitted-speed/X19`). LE58 adopted the words as its own standard (`lowering-and-emit-LE58.md:44-46`), so they bind LE58's coverage and add nothing beyond P5 here. Demoted to a supporting leg |
+| `:758` | Conditional, as §3 says: `contain.sh:145` runs as root with no user namespace, and `UP2` is unbuilt. Supporting only |
+| what an admitted owner can do to the steps the admission keeps | Probe B: a same-uid launcher holding a seccomp user-notification filter answers the seal's `prctl` and `openat` with values of its choosing, so it forges what steps 2 to 4 read. Inside an admission the owner is admitted already, and the kept steps guard third parties, so (e) stands; the class belongs to the window and is carried by `:790`'s check |
+| composition with `:790`'s check | Its unlisted (g) gates entry on a set-group-id launcher. By LXEXECC:1649-1650 a set-id file whose owner or group has no mapping in the caller's user namespace grants nothing, so under (g) an unmapped namespace refuses a sealed build by the kernel's own rule, ahead of `seal-userns` and without the 6.11 floor (read, unmeasured). It removes no option here |
+
+**Corrections, standing over §2, §6 and §7.** Where §2 and §6 say (e) names
+"the one observer admitted", read: (e) names one position, held by every
+party the second row lists. §3's `:612` leg against (a) with `open` is
+withdrawn and its `:776` leg demoted; §6's table keeps P1 and P5 for that
+row. §7's admission limit gains two lines: the position is unbound to any
+deployment and spoofable by mapping, so the party that launches an admission
+build in its own namespace is the observer it admits; and for an image whose
+owner or group is mapped in the namespace, that observer attaches (D).
