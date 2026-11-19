@@ -2968,3 +2968,12 @@
 - measured: `prog/optimizer-census.prog` over the compiler's blob at `4d8d2278`, under contain.sh at 1536 MB, reads `tfns=2042 ok=1982 err=60 defs=1973 skipped=4`; all 60 rejects are the TFn's own `<name>$0` block. `tools/test/opt-census.sh` still pins the 2026-09-08 reading (1549, 1518, 31, 1519, 10), so it fails at HEAD, and no `run_phase` line in `tools/test/run-tests.sh` dispatches it, so no suite has run it since. `records/lenses/problems.md` PRB rows at `:535` and `:607` cite it as passing.
 - checked:  2026-11-18
 - owner:    `enforcement/N7`, the optimizer's re-check; `E332` (`enforcement/N14`) takes the census's residue-file form (`docs/decisions/decision-census-gates.md`), which the re-pin should follow
+
+### PRB-227 24 known-key externs sit in `.chiral` files the raw-layer rule holds to no crossing
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-18, by the `enforcement/N46` DESIGN audit (session 294b32ac)
+- measured: `lib/memory/buf.chiral:41-69` declares 23 externs (`E259`, `buf-new`, `buf-put` and the rest) and `lib/memory/seal.chiral:18` one (`E258`, `seal`). The raw-layer rule (`records/author-calls.md:551`, ruled; `E335`, minted from `enforcement/N46`) allows an extern only in a `.port`. Both elements landed after the 2026-10-02 ruling and neither SPEC cites it; no roster row moves them, and `E335`'s census would list them unowned.
+- checked:  2026-11-18
+- owner:    `memory-discipline/M17`
