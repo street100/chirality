@@ -111,7 +111,7 @@ AF_UNIX stream sockets and for AF_UNIX stream and datagram socket pairs"; and of
 unique name in the abstract namespace will be generated automatically". From
 man7.org `accept(2)`, unpinned: "Linux accept() (and accept4()) passes
 already-pending network errors on the new socket as an error code from accept()",
-and the application should "treat them like EAGAIN by retrying". `nb-sa-un-pack` checks none of
+and the application should "treat them like EAGAIN by retrying"; FD-206 (2026-11-18) pins that this covers TCP/IP only, and AF_UNIX's `unix_accept` passes no pending error, so question 4 rests on its other two grounds. `nb-sa-un-pack` checks none of
 the first two: a `Str` of 108 bytes or more packs a cell longer than the
 structure, and a `Str` whose first byte is 0 selects the abstract namespace with
 no sign in the type (`lib/lowering/tal/sys.chiral:1061-1071`).
