@@ -46,7 +46,7 @@ type (`docs/banks/memory.md:45`). [[banks/port]] Shard 8 holds the socket
 registry the descriptor arrives through. [[banks/capability]] carries the
 fd-passing crossing as the cross-node half of moving authority
 (`docs/banks/capability.md:216`). [[banks/attack-position]] Shard 7
-(`docs/banks/attack-position.md:224-251`) is the position this primitive
+(`docs/banks/attack-position.md:224-258`) is the position this primitive
 occupies; its double-fetch row names `pool-create`'s `MAP_SHARED` mapping as an
 open shared-memory crossing (`:237`), its kind row names this row (`:250`), and
 seven rows the previous design found sit at `:313-319`, written against the
@@ -656,7 +656,7 @@ seal (`fs/hugetlbfs/inode.c` beyond `LXHUGETLBFSC:760`), which is why the
 
 ## The position: the crossing
 
-[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-251`),
+[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-258`),
 each class against this element, then the rows the previous design found
 (`:313-319`) restated, then the classes this shape adds.
 

@@ -55,7 +55,7 @@ session scratchpad under `le66/src/`, unarchived.
 
 - **Bank:** no bank names an image's install or provenance. The nearest shard
   is [[banks/attack-position]] Shard 10, "the process image read from
-  outside" (`docs/banks/attack-position.md:279-297`), swept by `LE58`'s
+  outside" (`docs/banks/attack-position.md:286-304`), swept by `LE58`'s
   design. Its every seal-held row assumes the image that runs is the image the
   compile emitted; this row's classes are the same position read the other
   way, the image written from outside before or between entries. The sweep

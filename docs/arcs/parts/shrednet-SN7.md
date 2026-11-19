@@ -434,7 +434,7 @@ No question is left for the author.
 This row crosses (six new crossings), indexes (a ring slot chosen by a
 cursor its writer stores) and splits peer bytes into frames (the stream
 tail). Each position is swept in [[banks/attack-position]]: Shard 7, the
-crossing (`docs/banks/attack-position.md:224-252`); Shard 6, the index
+crossing (`docs/banks/attack-position.md:224-258`); Shard 6, the index
 (`:131-134`); Shard 4 for the parcel decoder (`:321-349`), which `E354` holds
 and this row feeds.
 

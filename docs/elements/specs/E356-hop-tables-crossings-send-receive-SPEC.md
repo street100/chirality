@@ -1000,7 +1000,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   §2's prior art reads from the pins (clerical); the design's residues 1 and 2
   (the AMD manual, x86-TSO and Aeron unread; three classes for
   `docs/definitions/bug-classes.md`); Shard 7's rows for the six crossings
-  (`docs/banks/attack-position.md:224-252`) gaining their gate rows.
+  (`docs/banks/attack-position.md:224-258`) gaining their gate rows.
 - **Records the land moves:** E356 to `built` in `docs/elements/catalog.md`
   and `docs/elements/ledger.md`; `docs/definitions/syscall-map.md` regenerated.
 - **Follow-on:** the build, from step 0, once `E349`'s step 2 has landed;

@@ -375,7 +375,7 @@ reads the marker.
 
 Not an exposed position in [[banks/attack-position]]'s sense: this row adds
 no crossing (the write is `SN7`'s, over crossings Shard 7 sweeps,
-`docs/banks/attack-position.md:224-252`), parses nothing (decoding is
+`docs/banks/attack-position.md:224-258`), parses nothing (decoding is
 `SN10`'s), and indexes nothing by a key from outside: the source map is keyed
 by local connection and link ids, and `E27` is a balanced tree, so Shard 11's
 collision class does not reach it. Four classes reach it anyway:

@@ -58,7 +58,7 @@ holds a primitive to its consumer.
   row runs against, "`rsp` and `rbp` outside the universe; every slot inside
   the frame" (`:133`), and Shard 4 (`:162-179`) is the secret's residency
   across calls. [[banks/attack-position]] holds no shard for a stack switch:
-  Shard 9 (`docs/banks/attack-position.md:253-277`) covers a secret across a
+  Shard 9 (`docs/banks/attack-position.md:260-284`) covers a secret across a
   call, a syscall and the grow stub, and no shard names a stack pointer, a
   second stack or a context. §5b sweeps the position for this design; the bank
   shard is owed (§6).

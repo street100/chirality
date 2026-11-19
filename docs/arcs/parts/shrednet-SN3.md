@@ -47,7 +47,7 @@ of moving authority (`docs/banks/capability.md:216`, cited by
 `docs/arcs/parts/native-window-W5.md:36-38`). [[banks/wire]] lists the wire as
 almost wholly unbuilt (`docs/banks/wire.md:96`). [[banks/attack-position]]
 Shard 7 is the position this row's primitive occupies, swept 2026-11-08
-(`docs/banks/attack-position.md:224-251`), and its receive-side rows
+(`docs/banks/attack-position.md:224-258`), and its receive-side rows
 (`:244-251`) came from this design; its table is answered after §5.
 
 | what exists | where | rung |
@@ -330,7 +330,7 @@ No NEEDS-AUTHOR. `records/author-calls.md` earns no row.
 
 ## The position: the crossing
 
-[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-251`),
+[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-258`),
 each class against this element, then the receive-side classes the sweep found.
 
 | class | CWE | today | held by |

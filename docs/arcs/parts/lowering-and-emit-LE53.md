@@ -52,7 +52,7 @@ Measured 2026-11-18 at HEAD `4abb998f`, every compile under
   them is owed (§5 row 9), and this design does not write it.
 - **Attack position:** [[banks/attack-position]] had no shard for a lookup
   keyed by input nobody trusted when this ran; Shard 11 now carries §5a
-  rows 1 to 6 (`docs/banks/attack-position.md:299-310`, added after this
+  rows 1 to 6 (`docs/banks/attack-position.md:306-317`, added after this
   design). Shard 6, the index into a table
   (`docs/banks/attack-position.md:131-134`), applies to Shape B's node read,
   an `arr-get` at a slot drawn from the hash, and its classes are answered in
@@ -340,13 +340,13 @@ buys nothing measurable and does not enter the list.
 | 9 | adoption | RESOLVED: in this element, step 3, at every name environment and data-declaration index on the compiler's hot path that holds an `E27` map or a list at the SPEC's census, and at `CK54`'s memo if `E317` has built. The census covers every row of §2's first table by name, the label table and `SigV`'s ctors included, save four exclusions each with its reason: `ctx-find` and `ctx-shape` (a de Bruijn index is the position), the register maps and `term-refs` (each a different structure, residue), and the kernel's signature and declaration lookups (`assoc-tt`, `assoc-t`, `find-decl`, `find-ctor`, `ctor-field-types`), which are checker-core's code and no row there names this map, so a checker-core row adopting it there is owed outright (residue). `CK54`'s memo is adopted here because `CK54` names this row as its seat. Where `LE25`, `LE26` or `E317` has built, the swap changes the key's map type and its constructor and leaves their conversion, threading and winner rules standing. Where one has not built, it builds against this map | the row's own text puts the ordered maps first and this map after them (`docs/arcs/lowering-and-emit-arc.md:694`); `LE25` §5 reason 2 states that a key-type swap leaves its conversion, threading and first-match rule standing (`docs/arcs/parts/lowering-and-emit-LE25.md:197-205`); `CK54` question 5 names this row the seat (`docs/arcs/parts/checker-core-CK54.md:459`) |
 | 10 | the order after the call roots | RESOLVED: kept, and the SPEC re-runs the probe after `X19`, `LE52`, `X22` and `X23` land, as a measurement that gates nothing | the author's order (`docs/arcs/lowering-and-emit-arc.md:694`). The ordered map's measured step cost is an unknown comparator call, which `X23`'s known-callee convention and the inliner act on (FD-201 §3), so the margin is expected to move |
 | 11 | a secret value as a key | DEFERRED: a named limit, §5a row 5; unrostered, §6 residue | lookup time varies with the key; the compiler's keys are names. A refusal of a secret-typed key would sit with `LE55`'s secret type (`E336`) |
-| 12 | the bank for maps and hashing, and the attack-position shard for a keyed lookup | DEFERRED to the orchestrating session: the skill places both outside a design run, and this run writes one file. The shard has since landed as Shard 11 (`docs/banks/attack-position.md:299-310`); the bank stays owed | §2's two bullets |
+| 12 | the bank for maps and hashing, and the attack-position shard for a keyed lookup | DEFERRED to the orchestrating session: the skill places both outside a design run, and this run writes one file. The shard has since landed as Shard 11 (`docs/banks/attack-position.md:306-317`); the bank stays owed | §2's two bullets |
 
 ### 5a. The position sweep: a lookup keyed by input nobody trusted
 
 Classes 1 to 6 come from research the tree pins (FD-57 §5) and the pinned
 CWE view, and are now [[banks/attack-position]]'s Shard 11
-(`docs/banks/attack-position.md:299-310`). Classes 7 to 9 are Shard 6's, the
+(`docs/banks/attack-position.md:306-317`). Classes 7 to 9 are Shard 6's, the
 index into a table, which Shape B's node read is.
 
 | class | CWE | today | how Shape B holds it |
@@ -417,7 +417,7 @@ census about 20 more; one line in
 | a native word-wide hash instance | §5 row 6 | the memopts line, beside the word load |
 | refusing a secret-typed key | §5 row 11, §5a row 5 | `LE55` (`E336`) or `key-custody` |
 | a bank for maps and hashing (the attack-position shard and the bug-classes row have landed, Shard 11 and `docs/definitions/bug-classes.md:634`) | §2, §5a | the orchestrating session |
-| Shard 11 copies two answers this audit corrected: its last row names the keyed instance as "a keyed configuration of `crypto-primitives/K4` (`E206`)", and its fourth reads the order class as held by the export surface alone (`docs/banks/attack-position.md:310`, `:308`); its Shard 6 neighbour now answers §5a rows 7 to 9 | the audit, §7 | a re-sync of Shard 11 against §5 rows 5 and 7 |
+| Shard 11 copies two answers this audit corrected: its last row names the keyed instance as "a keyed configuration of `crypto-primitives/K4` (`E206`)", and its fourth reads the order class as held by the export surface alone (`docs/banks/attack-position.md:317`, `:308`); its Shard 6 neighbour now answers §5a rows 7 to 9 | the audit, §7 | a re-sync of Shard 11 against §5 rows 5 and 7 |
 | ~~the probe kept~~ done: the sampler with its symbol and grouping scripts, and the five-structure program with its binary, inputs and loaded runs, are archived at `records/probes/session-5ac3cc62-le53.tar.xz`; the label-dump compiler is not in it | §2's figures rest on them | the audit re-ran `bench/` from the archive (§2) |
 
 ## 7. DESIGN audit, 2026-11-18

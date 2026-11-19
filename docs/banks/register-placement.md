@@ -240,7 +240,7 @@ mismatched convention and a foreign callee's unmet entry state, had no row in
 `docs/definitions/bug-classes.md:87`, the other three at `:571-573`.
 
 **C2 · The secret's placement IS attack-position Shard 9 (Shard 4 ↔
-[[banks/attack-position]], `docs/banks/attack-position.md:253`).** That shard's
+[[banks/attack-position]], `docs/banks/attack-position.md:260`).** That shard's
 rows for the physical register file, the zero instruction's flags and the
 signal frame are the cells 40, 43 and 33 here, pinned by FD-210.
 
@@ -267,7 +267,7 @@ declared or named a limit at its rung. The refusals hold because the image is
 entered only through the launcher root installs (cells 59 to 61, `:790` (g)).
 
 **C7 · The program grain IS attack-position Shard 10 (Shard 6 ↔
-[[banks/attack-position]], `docs/banks/attack-position.md:279-295`).** That
+[[banks/attack-position]], `docs/banks/attack-position.md:286-302`).** That
 shard is `LE58`'s first sweep and predates the fold; the design's §5f now
 holds three tables, the image read from outside, the image written from
 outside (`LE66`'s nine rows) and what a hostile caller controls at the

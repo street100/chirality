@@ -84,7 +84,7 @@ runs made are summarized in §2 and archived beside this design's
   (`:319-323`). [[banks/register-placement]] holds this row as Shard 6, the
   program grain (`docs/banks/register-placement.md:190-225`), and
   [[banks/attack-position]] holds this row's first sweep as Shard 10, the
-  process image read from outside (`docs/banks/attack-position.md:279-297`).
+  process image read from outside (`docs/banks/attack-position.md:286-304`).
   Both banks cite this file by line and predate the fold (§9).
 
 ### The profile carrier
@@ -828,7 +828,7 @@ from settled documents and the principles cited.
 ### 5f. Position sweep: the process image read from outside
 
 This design's first sweep is [[banks/attack-position]] Shard 10
-(`docs/banks/attack-position.md:279-297`). The nearest other shards are Shard
+(`docs/banks/attack-position.md:286-304`). The nearest other shards are Shard
 7, the crossing (`:224-251`), and Shard 8, a program nobody trusted
 (`:142-173`). The tables are assembled from the pinned CWE view (`CVCWECSV`),
 FD-131, FD-169, FD-175, FD-190, FD-191, FD-207, FD-208, FD-210, FD-211,

@@ -53,7 +53,7 @@ absent (`docs/banks/wire.md:96`). That line is stale now that E350 is built,
 and SN42's residue 2 already owes it a doc-audit
 (`docs/arcs/parts/shrednet-SN42.md:383-385`). [[banks/erasure]] has no shard
 for the crossing arm. [[banks/attack-position]] Shard 7, the crossing
-(`docs/banks/attack-position.md:224-252`), is swept, and §5a carries it.
+(`docs/banks/attack-position.md:224-258`), is swept, and §5a carries it.
 No bank is missing.
 
 **The primitive (E350, built 2026-11-19 at `c1005f2e`,
@@ -324,7 +324,7 @@ No NEEDS-AUTHOR.
 ## 5a. Position sweep: [[banks/attack-position]] Shard 7, the crossing
 
 This row routes a crossing's call, so it stands at Shard 7's position
-(`docs/banks/attack-position.md:224-252`). The values crossing, the wrappers'
+(`docs/banks/attack-position.md:224-258`). The values crossing, the wrappers'
 code and the kernel side are not changed by it. Each class Shard 7 holds is
 listed with what this row does to its holder. Four routing classes the shard
 does not name follow.
@@ -427,6 +427,9 @@ for homing:
    closing paragraph (`docs/banks/attack-position.md:313-319`), outside the
    Shard 7 table (`:224-251`). A `doc-audit` of [[banks/attack-position]]
    moves them.
+   ⚑ *2026-11-19: moved. The seven rows close the Shard 7 table at
+   `docs/banks/attack-position.md:252-258`; the cites into Shards 9 to 11
+   moved down seven lines, and the whole-table cites read `:224-258`.*
 6. **SPECs that cite what this row deletes.** E295's SPEC R5 names
    `cw-extern-of crossing-wraps` (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md:98`),
    which E261 retired. E262, E274, E297, E310, E319, E334, E340, E343 and

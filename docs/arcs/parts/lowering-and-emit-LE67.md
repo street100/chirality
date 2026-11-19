@@ -373,7 +373,7 @@ measurement.
 ## 5a. The position sweep
 
 [[banks/attack-position]] Shard 11, a lookup keyed by input nobody trusted
-(`docs/banks/attack-position.md:299-312`). The keys here are register numbers
+(`docs/banks/attack-position.md:306-319`). The keys here are register numbers
 the lowering assigns and global names from the source; a source nobody trusted
 (goal enforcement condition 6, `047cde93`) controls both counts.
 

@@ -249,6 +249,13 @@ The position `memory-discipline/M16` designs first: a cell passed to a system ca
 | a control of another level or type that carries a descriptor (`SCM_PIDFD`) skipped and leaked | 775 | | named limit in `shrednet/SN3`: unreachable while the tree has no `setsockopt` crossing; a row adding one reopens it |
 | a received descriptor of an unexpected kind (a directory, a device, a socket where a memfd is wanted) | 843 | | named limit: `Fd` carries no kind; the pool consumer checks size and seals (`shrednet/SN4`) |
 | the sender's descriptor left open after a successful send | 775 | measured by `SN3` K12 and `E199`'s SPEC audit | `E199`: the wrapper closes it after `sfd-ok` |
+| a shared file the sender shrinks after the receiver maps it, the receiver's next touch dying of `SIGBUS` | 367, 400 | | `shrednet/SN4`: the `F_SEAL_SHRINK` bit read before the size, refused otherwise |
+| a size read before the guarantee that holds it (check before seal) | 367 | | `shrednet/SN4`: the order kind, seals, size, map |
+| pages a sealed sender withdraws by punching a hole, refaulted from an exhausted pool (hugetlbfs) | 400 | a sealed hugetlb memfd still faults `SIGBUS` after a punch (`SN4` probes) | `shrednet/SN4`: every file system but tmpfs refused |
+| the mapped size chosen by the peer | 770 | | `shrednet/SN4`: `n` is the receiver's; the peer's `st_size` is compared, never used as a length |
+| a peer adding a seal after the hand-off to refuse a third party's map | 400 | | `shrednet/SN4`: the creator seals `F_SEAL_SEAL` at birth |
+| a pool's memfd inherited across `exec` | 403 | PRB-230: both memfd callers pass flags 0 | `shrednet/SN4` for `pool-create`; the exec path `sys-face/SF12` |
+| a peer-written offset driving a fatal bounds check, so any peer can end the receiver | 617, 400 | | open: `memory-discipline/M15`; the raw arms exit by design today |
 
 ### Shard 9: a secret value's placement in registers, memory and across calls · **swept by `lowering-and-emit/LE55`'s design (2026-11-18), minted `E336`, not built**
 
@@ -310,13 +317,6 @@ The position `LE53` takes (`docs/arcs/parts/lowering-and-emit-LE53.md` §5a): a 
 | recovering the hash or its key to aim the collision | 407 (`:352`) | | no hash exists | construction: the first row's bound holds with the hash public; the keyed instance, derived from `E244`'s keyed duplex (`records/author-calls.md:639`) with its key from `key-custody` (⚑ *2026-11-18: this read `K4`/`E206`, the unkeyed instance; `LE53`'s audit re-pointed it; which keyed function fills the seat is `records/author-calls.md:791`*), restores the expected case (`LE53` §5 row 5) |
 
 [[bug-classes]] carries a flood as a rate class (`docs/definitions/bug-classes.md:508`); the first row, cost inflated by a chosen input to one structure, is absent from it (`LE53` §5a). Shard 1's quadratic building (`:76`) shares CWE 407 at another seat.
-| a shared file the sender shrinks after the receiver maps it, the receiver's next touch dying of `SIGBUS` | 367, 400 | | `shrednet/SN4`: the `F_SEAL_SHRINK` bit read before the size, refused otherwise |
-| a size read before the guarantee that holds it (check before seal) | 367 | | `shrednet/SN4`: the order kind, seals, size, map |
-| pages a sealed sender withdraws by punching a hole, refaulted from an exhausted pool (hugetlbfs) | 400 | a sealed hugetlb memfd still faults `SIGBUS` after a punch (`SN4` probes) | `shrednet/SN4`: every file system but tmpfs refused |
-| the mapped size chosen by the peer | 770 | | `shrednet/SN4`: `n` is the receiver's; the peer's `st_size` is compared, never used as a length |
-| a peer adding a seal after the hand-off to refuse a third party's map | 400 | | `shrednet/SN4`: the creator seals `F_SEAL_SEAL` at birth |
-| a pool's memfd inherited across `exec` | 403 | PRB-230: both memfd callers pass flags 0 | `shrednet/SN4` for `pool-create`; the exec path `sys-face/SF12` |
-| a peer-written offset driving a fatal bounds check, so any peer can end the receiver | 617, 400 | | open: `memory-discipline/M15`; the raw arms exit by design today |
 
 ### Shard 4, the parcel decoder: a fixed-length frame from a neighbour · **swept (2026-11-19)**
 

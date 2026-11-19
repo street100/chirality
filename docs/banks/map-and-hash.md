@@ -195,7 +195,7 @@ Per lookup over the 2,088 names the compiler blob defines (mean 9.7 bytes).
 ### The attack-position sweep
 
 [[banks/attack-position]] Shard 11 carries the position, a lookup keyed by
-input nobody trusted (`docs/banks/attack-position.md:299-312`); Shard 6
+input nobody trusted (`docs/banks/attack-position.md:306-319`); Shard 6
 carries the node read. Summary, one cell per class:
 
 | class | CWE | held by | where |
