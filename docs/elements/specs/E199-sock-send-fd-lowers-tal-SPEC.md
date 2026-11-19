@@ -3,7 +3,7 @@ element: E199
 slug: sock-send-fd-lowers-tal
 title: "`sock-send-fd` lowers: the TAL wrapper joining `nb-sys-send-fd` to `SendFdR`, plus its `crossing-wraps` row"
 design: arcs/parts/native-window-W5.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -66,15 +66,16 @@ updated: 2026-11-18
 
 ## 2. What the code forces
 
-Re-read 2026-11-18 at `aedf2266`, and the rows Shape D reaches re-read at
-`bed8a2a4`. The design measured 2026-09-14; the tree has moved since, and most
-of its line citations have shifted with no change of substance.
+Re-read 2026-11-18 at `aedf2266`, the rows Shape D reaches re-read at
+`bed8a2a4`, and every live-source citation re-checked at `324cfb7b` by the SPEC
+audit. The design measured 2026-09-14; the tree has moved since, and most of
+its line citations have shifted with no change of substance.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the floor crossing, `lib/lowering/tal/sys.chiral:396-452` | `nb-sys-send-fd-t`, 3 params (sockfd, payload cell, fd int), returns bytes sent or `-errno`, flags hardwired 0 (Shape D: one byte, `MSG_NOSIGNAL`, empty refused, design `:305-313`) | at `:403-452`: `(ti-fn "nb-sys-send-fd" 3 50 …)`, header `:396-402` states the register contract; `iov_len` is `(ti-blen 22 1)` at `:424`, stored at iovec offset 8 by `:425`; `(ti-const 48 0)` at `:450` feeds `(ti-sys 49 46 (cons 0 (cons 47 (cons 48 nil))))` at `:451`. One straight-line chain, no branch. No other caller: `grep -rn nb-sys-send-fd lib/ prog/` finds only its def, its `sys-lib` entry and its manifest row | **constrains:** the empty check is a branch the chain lacks, so the body gains a `ti-tcase` head on `(ti-blen 50 1)` against 0 (`op-lei`, the `nb-sock-send-go-t` done test at `:953`), its empty arm returning `(ti-const 53 -22)` on the `nb-pool-read-t` precedent (`:1263`); `:424` becomes `(ti-const 22 1)` and `:450` `(ti-const 48 16384)`. The frame grows from 50 to 54 registers (§3 step 2) |
+| the floor crossing, `lib/lowering/tal/sys.chiral:396-452` | `nb-sys-send-fd-t`, 3 params (sockfd, payload cell, fd int), returns bytes sent or `-errno`, flags hardwired 0 (Shape D: one byte, `MSG_NOSIGNAL`, empty refused, design `:305-313`) | at `:403-452`: `(ti-fn "nb-sys-send-fd" 3 50 …)`, header `:396-402` states the register contract; `iov_len` is `(ti-blen 22 1)` at `:424`, stored at iovec offset 8 by `:425`; `(ti-const 48 0)` at `:450` feeds `(ti-sys 49 46 (cons 0 (cons 47 (cons 48 nil))))` at `:451`. One straight-line chain, no branch. No other caller: `grep -rn nb-sys-send-fd lib/ prog/` finds its def, its `sys-lib` entry, its manifest row and two comments naming it as a precedent (`:257`, `:271`) | **constrains:** the empty check is a branch the chain lacks, so the body gains a `ti-tcase` head on `(ti-blen 50 1)` against 0 (`op-lei`, the `nb-sock-send-go-t` done test at `:953`), its empty arm returning `(ti-const 53 -22)` on the `nb-pool-read-t` precedent (`:1263`); `:424` becomes `(ti-const 22 1)` and `:450` `(ti-const 48 16384)`. The frame grows from 50 to 54 registers (§3 step 2) |
 | its listing, `sys.chiral:2907` | in `sys-lib` (`:1308`, `:1338`) | `sys-lib` is at `:2907`; `(cons nb-sys-send-fd-t` at `:2937`; the siblings at `:2928-2931` | agrees; two new entries, `nb-sock-send-rest-t` and `nb-sock-send-fd-t`, go after `(cons nb-sock-recv-t` at `:2930` and the closing run of parens at `:2942` gains two `)` |
-| the E76 permit, `lib/lowering/tal/target-linux.manifest:40` | `nb-sys-send-fd -> 46`; the wrapper issues no `ti-sys` (design Q6 `:473`) | `(cons (sys-row "nb-sys-send-fd" 46)` at `:40`; 50 rows; `nb-sock-recv` at `:48`; the closing run `(nil)))…` at `:72` | **constrains:** the wrapper still issues no `ti-sys` and owes no row, as `nb-sock-send`, `nb-sock-connect` and `nb-pool-create` carry none (`sys.chiral:976-978`, `:1073-1074`, `:1158-1162`); its `ti-call` to `nb-sys-close` rides that crossing's row at `:24`. The worker issues `ti-sys 44` and owes `nb-sock-send-rest -> 44` (design `:319-320`), placed after `:48`, with one `)` added to `:72`. H7 refuses to emit an image whose `ti-sys` names an unregistered function (`tools/test/syscall-manifest.sh:13-16`). The design's Q6 row still reads Shape A's *"No"*; its Shape D form at `:319-320` governs |
+| the E76 permit, `lib/lowering/tal/target-linux.manifest:40` | `nb-sys-send-fd -> 46`; the wrapper issues no `ti-sys` (design Q6 `:473`) | `(cons (sys-row "nb-sys-send-fd" 46)` at `:40`; 50 rows; `nb-sock-recv` at `:48`; the closing run `(nil)))…` at `:72` | **constrains:** the wrapper still issues no `ti-sys` and owes no row, as `nb-sock-send`, `nb-sock-connect` and `nb-pool-create` carry none (`sys.chiral:976-978`, `:1073-1074`, `:1158-1162`); its `ti-call` to `nb-sys-close` rides that crossing's row at `:24`. The worker issues `ti-sys 44` and owes `nb-sock-send-rest -> 44` (design `:319-320`), placed after `:48`, with one `)` added to `:72`. H7 refuses to emit an image whose `ti-sys` names an unregistered function (`tools/test/syscall-manifest.sh:13-16`). The design's Q6 row (`:473`) reads Shape D's one row since `345074a5`, as `:319-320` does |
 | the tail's spine, `sys.chiral:949-974` | `nb-sock-send-rest(fd, ptr, len, off)` on `nb-sock-send-go-t`'s spine, `sendto` with six arguments as `nb-sys-mmap` passes them (design `:314-320`) | `nb-sock-send-go-t` at `:949-974`: `rem = len - off` (`:952`), `rem <= 0` done (`:953`), `cur = ptr + off` (`:959`), `ti-sys 1` with three arguments, `off' = off + r` and self-`ti-call`; `nb-sys-mmap-t` passes six arguments in one `ti-sys` at `:101`. The termination note at `:945-948` assumes a stream send never returns 0 for a non-empty slice | agrees: the worker copies the spine, issues `(ti-sys 9 44 …)` with six arguments (fd, cur, rem, 16384, 0, 0), returns 0 when nothing remains and the raw `-errno` otherwise, and carries the same termination note. A non-blocking socket returns `-EAGAIN`, never 0, so the measure still decreases on every non-negative return |
 | the wrapper family, `sys.chiral:908`, `:993`, `:1078` | `nb-sys-socketpair-t` `:749`, `nb-sock-recv-t` `:834-861`, `nb-sock-connect-t` `:919` | moved to `:908-933`, `:993-1020`, `:1078-1110`. Each splits on `(ti-prim k (op-lti) r zero)` and reads tag 0 as the error arm, *"true=tag0=ERROR"* (`:918`, `:999`, `:1085`); each builds its sum with `ti-cona` in declaration-order tags and fields. `nb-sock-connect-t` closes a descriptor from inside a wrapper with `(ti-call 13 "nb-sys-close" (cons 4 nil))` (`:1101`); `nb-sock-recv-t` nests a second split inside the first (`:1005-1016`) | agrees; constrains the wrapper's tag reading at both splits and gives the close and the nested split their precedents (§3 step 2) |
 | the payload pointer across calls | not in the design | `nb-sock-send-t` takes `ti-bptr` and `ti-blen` and passes them straight to its worker with no allocation between (`:979-985`); the floor crossing allocates four cells with `ti-bnew` | **constrains:** the wrapper takes the payload's `ti-bptr` and `ti-blen` after its calls to `nb-sys-send-fd` and `nb-sys-close`, so nothing allocates between the pointer and the worker's `sendto` |
@@ -91,7 +92,7 @@ of its line citations have shifted with no change of substance.
 | extern honesty, `lib/module/loader.chiral:472-474` (E204) | not in the design | refuses a pure-spined extern only when `cw-lookup crossing-wraps` finds its name (PRB-136, `records/lenses/problems.md:1913`) | agrees. Every in-tree declaration of `sock-send-fd` is `=>` (`sock.port:68`), so the new row refuses nothing live; a `->` redeclaration starts being refused, which is E204's intent |
 | the compiler closure, `prog/compiler.prog` | `sys.chiral` and `crossing-wraps.chiral` inside it, via `erase.chiral:26` and `compile-emit.chiral:17` | both imports present at those lines | agrees: the build rule is owed (§3 step 2) |
 | the syscall map, `tools/syscall-map/syscall-map.py:143-155` | not in the design | a hand table: `"sock-send-fd": ["sendmsg"]` at `:152`; `docs/definitions/syscall-map.md:74` lists 44 `sendto` as `FACED` through `sock-send`, which issues `write(2)` | **constrains:** the entry becomes `["sendmsg", "sendto"]` in step 2 and the doc is regenerated with `--md`. Row 44's `sock-send` attribution is E125's and stays (§5) |
-| the gate's phase, design `:530` | Phase 33, under the first-free rule at `records/author-calls.md:63` | the rule is now `records/author-calls.md:73`. `run_phase 33` is E200's `span-over.sh` (`tools/test/run-tests.sh:387`). `run_phase` lines reach 122, HEAD and working copy alike; SPECs claim 128 (E331), 129 (E334), 130 (E332, `docs/elements/specs/E332-peel-census-SPEC.md:66`, `:370`), 131 (E336, `docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:615`, and E335) and 133 (E333, E338); no file but this SPEC names 132 (re-grepped `bed8a2a4`); 21-23 stay Lane B's and 8-12 the unported old-tree phases | **constrains:** Phase 132, re-grepped at step 0 |
+| the gate's phase, design `:530` | Phase 33, under the first-free rule at `records/author-calls.md:63` | the rule is now `records/author-calls.md:73`. `run_phase 33` is E200's `span-over.sh` (`tools/test/run-tests.sh:387`). `run_phase` lines reach 122, HEAD and working copy alike; SPECs claim 128 (E331), 129 (E334), 130 (E332, `docs/elements/specs/E332-peel-census-SPEC.md:370`), 131 (E336, `docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:439`), 133 (E333) and 135 (E335 and E338 both, theirs to settle); 132 is named only by this SPEC and by E338 as this SPEC's (`docs/elements/specs/E338-socket-server-half-lowers-SPEC.md:181`, re-grepped `324cfb7b`); 21-23 stay Lane B's and 8-12 the unported old-tree phases | **constrains:** Phase 132, re-grepped at step 0 |
 | the gate's form, design `:409-450` | a Phase-20-shaped shell runner (`transport.sh`) over roots under `prog/samples/` | since 2026-10-03 every gate is chirality and every gate row owes a run mutant (`records/author-calls.md:545`, `:546`, `:549`); a judge is a raw `.chiral` module holding no `extern` (`:698`), built by the promoted binary through `tools/test/judge.sh:51-58`, on E208's floor (`lib/evidence/gate-judge.chiral`), whose outcomes include `gj-ran`, `gj-signaled` and `gj-timed-out`. E240's gate is the crossing precedent: `prog/gate-open-ro.chiral`, `tools/test/open-ro.sh`, fixtures in `tools/test/samples/e240/` | **constrains:** the judgment moves into `prog/gate-send-fd.chiral`; the compile-run-judge shape is unchanged. Fixtures go under `tools/test/samples/e199/` on E240's precedent, so Phase 7 does not sweep them; the phase builds and runs them itself |
 | the error trigger and the flag word, design `:424-437` | owed by the SPEC: a closed peer may raise `SIGPIPE` before `sfd-err`; three ways out, a flags argument among them | measured 2026-11-18 on this sandbox's kernel (6.12.109) with CPython's `socket.sendmsg` over a `socketpair`, the same syscall and cmsg: an fd of -1 or 999 returns `EBADF` (9) with no signal and leaves the peer's queue empty; a closed peer with flags 0 under `SIG_IGN` returns `EPIPE` (32), and under the default disposition kills the process, exit 141 (128 + `SIGPIPE`); a closed peer with `MSG_NOSIGNAL` (16384) under the default disposition returns `EPIPE` (32) and the process lives. FD-206 pins the flag's meaning and the kernel's raise only when nothing was sent (`records/findings.md:6055`) and the `EBADF` path (`:6053`) | **constrains:** with flags 0 the `sfd-err` arm `SendFdR` declares is unreachable for a vanished peer under the default disposition, the case the Wayland client meets when the compositor exits. Both flag words become `MSG_NOSIGNAL`, constants and no argument, so the element does not widen. The error rows are an unopened descriptor, `(adopt-fd -1)`, and a closed peer under the default disposition (§4 rows 3, 4). `adopt-fd` lowers to `nb-id` (`erase.chiral:166`) and runs (`tools/test/linear-mint.sh:253-262`) |
 | the read side, design `:133-136` | `sock-recv` reads the payload back | measured the same way: `read(2)` on the receiving half returns the payload bytes and the kernel drops the attached descriptor without installing it; one byte with the fd then 15 bare reads back as 1 then 15, the fd's byte a read barrier (design `:298`) | **constrains:** the success row reads twice with `sock-recv` (`nb-sock-recv-t`, one `read` each): 1 byte, then 15. All sends finish before the first read in a one-process fixture, so both counts are fixed |
@@ -145,6 +146,49 @@ Neither is a gate's premise.
 
 ## 3. Change plan (ordered, commit-sized)
 
+### Build order against E338 and SN3
+
+`E338` (`sys-face/SF5`, `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md`,
+its §3 build order) and `shrednet/SN3` (`docs/arcs/parts/shrednet-SN3.md`,
+designed) edit `sys.chiral`, the manifest, the table and `sock.port`. No def,
+row or comment is edited by two of them; they share the three closing runs and
+the line numbers. This plan lands cleanly in either order, on four rules:
+
+1. **Anchors are names.** E199's insertion points are `nb-sys-send-fd-t`'s
+   span; the end of `nb-sock-recv-t`'s def; `(cons nb-sock-recv-t` in
+   `sys-lib`; the `nb-sock-recv` manifest row; the `"sock-recv"` table row and
+   the table's header above its E261 paragraph; `SendFdR` and the comment over
+   it. E338's are `nb-sock-connect-t`, `nb-sock-connect-in-t`,
+   `(cons nb-sa-un-len-t`, the `nb-sys-connect` row, the `"sock-connect"` row
+   and `sock.port`'s header and `AccR`. SN3's design names no insertion point;
+   should its SPEC pick one of E199's, the second to land inserts directly
+   after the shared anchor, which is sound because no list here is read by
+   position. Line numbers here are readings at `324cfb7b`; whichever lands
+   second re-reads them at step 0 and moves numbers only.
+2. **Closing runs are counted on HEAD.** E199 adds two `)` to the `sys-lib`
+   run, one to the manifest's and one to the table's, over whatever HEAD's run
+   holds, matched `(cons` for `)` against the reader. Row order carries no
+   meaning: rows are found by name (`sys.chiral:1022-1029`), and the three
+   units add no shared name or syscall number (44 here; 43, 49, 50, 288 for
+   E338; 47 for SN3).
+3. **`sock.port`'s header is E338's.** `sock.port:3-8` calls every `*-err` arm
+   a corpse, false at HEAD for `sfd-err` and false for `sfd-cut`. E338's step
+   2 rewrites it to a law that leaves each sum's arms to that sum's own comment
+   and names neither `SendFdR` nor `RecvFdR` (its build-order rule 3). E199
+   edits `:47-52` alone, so the hunks never meet (§5).
+4. **Builds are serial; gates are disjoint.** One lib-touching build in
+   flight; a fixpoint reached on a base another unit has since landed on is
+   re-run on HEAD. E199's fixtures call `socketpair`, `pool-create`,
+   `pool-read`, `pool-close`, `sock-send-fd`, `sock-recv`, `sock-close`,
+   `fcntl`, `adopt-fd` and `fd-close`; E338 changes none of those bodies, SN3
+   adds a sum and an extern beside them, and every E199 mutant anchors on an
+   E199 def span or table row, so neither order moves a pinned red set. SN3's
+   gate sends through this crossing and so follows E199's build. Among the
+   three, `syscall-map.py` is E199's alone; `docs/definitions/syscall-map.md`
+   is generated from HEAD's `sys.chiral` (`tools/syscall-map/syscall-map.py:118`),
+   so step 2 regenerates it on the base it lands on and never hand-merges it.
+   Phase 132 is E199's, 135 E338's, and SN3 takes the first free after both.
+
 ### Step 0: re-measure (writes nothing)
 - **Phase number:** grep `tools/test/run-tests.sh` (HEAD and working copy),
   `docs/elements/specs/` and `tools/test/*.sh` for `run_phase 132` and
@@ -156,11 +200,17 @@ Neither is a gate's premise.
   `(ti-const 48 0)` each occur once; `nb-sys-send-fd` has no caller outside
   its def, `sys-lib` and the manifest; the manifest holds no row numbered 44;
   `SendFdR` has no `case` outside `prog/demo/wl-client.chiral`.
-- **Base reading:** the six fixtures of step 1 compiled with today's
-  `bin/chirality-bin` each refuse with `no emitted label for entry
-  compile-main`; record the binary's size and the blame text (it names a
-  different extern, PRB-88). This is M1's red set observed on the shipped
-  binary.
+- **Other units:** record whether `E338`'s step 2 or `SN3`'s build has landed.
+  For each that has, re-read every line number in §3 by its named anchor
+  (the build order below); nothing else changes.
+- **Base reading:** taken in step 2, not here. At HEAD `SendFdR` has two
+  constructors, so step 1's fixtures refuse on their `sfd-cut` arm before any
+  routing runs. Once step 2's `sock.port` edit is in the working tree and
+  before its first generation, the six fixtures built by the shipped
+  `bin/chirality-bin` over that `lib/` each refuse with `no emitted label for
+  entry compile-main`, since the shipped binary carries the old routing table;
+  record the binary's size and the blame text (it names a different extern,
+  PRB-88). This is M1's red set observed on the shipped binary.
 - **Size:** S.
 
 ### Step 1: the six fixtures
@@ -191,18 +241,18 @@ Neither is a gate's premise.
     be reused.
   - `send-badfd.prog`: `socketpair` → `sock-send-fd a <payload>
     (adopt-fd -1)` → on `sfd-err e a2 f2`, exit 42 when `e` is 9, else 2;
-    `sfd-ok` exits 1, `sfd-cut` 3. `f2` is discharged with `fd-close` (a
+    `sfd-ok` exits 1, `sfd-cut` 3, `sp-err` 4. `f2` is discharged with `fd-close` (a
     `close(-1)`, harmless) and both halves with `sock-close`.
   - `send-closed.prog`: no `signal` call, the default disposition →
     `socketpair` → `sock-close b` → `pool-create 4096` → `sock-send-fd a
     <payload> fd` → `sfd-err e …` exits 42 when `e` is 32, else 2; `sfd-ok`
-    exits 1, `sfd-cut` 3. A run killed by `SIGPIPE` returns no exit code and
+    exits 1, `sfd-cut` 3, `sp-err` 4. A run killed by `SIGPIPE` returns no exit code and
     is red.
   - `send-empty.prog`: `n` → `socketpair` → `sock-send-fd a (str->bytes "")
     (adopt-fd n)` → on `sfd-err e a2 f2`: exit 42 when `e` is 22 and
     `(fcntl n 1 0)` is `>= 0` (the `Fd` came back open), 2 when `e` is not
     22, 6 when `n` was closed; then `fd-close f2`. `sfd-ok` exits 1, `sfd-cut`
-    4.
+    4, `sp-err` 5.
   - `send-cut.prog`: `m1` = `(fcntl 1 0 0)`, `m2` = `(fcntl 1 0 0)`, both
     discharged with `fd-close (adopt-fd …)`, so `socketpair` takes `m1` and
     `m2` (design `:441-442`, measured) → `(fcntl m1 4 2048)` and `(fcntl m2 4
@@ -211,7 +261,7 @@ Neither is a gate's premise.
     `pr-r bs pl2` → `sock-send-fd a bs (adopt-fd n)` → on `sfd-cut e a2`:
     exit 42 when `e` is 11 and `(fcntl n 1 0)` is `-9`, 2 when `e` is not 11,
     6 when `n` is still open. `sfd-ok` exits 1, `sfd-err` 5, a failed
-    `F_SETFL` 7. The pool's own fd goes to `fd-close`, the pool to
+    `F_SETFL` 7, `sp-err` 4. The pool's own fd goes to `fd-close`, the pool to
     `pool-close 1048576 pl2`, both halves to `sock-close`. Nobody reads `b`,
     so the tail fills the send buffer and returns `-EAGAIN`.
   - Each header states its exit codes and why it discriminates, as
@@ -381,6 +431,8 @@ Neither is a gate's premise.
   Each generation runs through `tools/contain/contain.sh` at its 3072 MB
   default. One lib-touching build in flight across the tree at a time; a build
   on an older base is re-run on HEAD before it lands.
+- **Base reading, before `C1`:** step 0's, over the edited `lib/` with the
+  shipped binary.
 - **Land checks, same commit:** the six fixtures of step 1 built by `C(n)`
   and run by hand: 42 each; Phase 5 (`syscall-manifest.sh`) and Phase 37
   (`extern-honesty.sh`) green; `prog/demo/wl-client.chiral` resolved under
@@ -421,7 +473,7 @@ Neither is a gate's premise.
 ## 4. Conformance gate
 
 - **Baseline:** no fixture calls `sock-send-fd`; the shipped compiler refuses
-  any root that does (step 0 records the text). No phase observes the
+  any root that does (step 2 records the text, step 0's base reading). No phase observes the
   crossing.
 - **Expected:** the judge's rows hold.
 
@@ -448,7 +500,7 @@ Neither is a gate's premise.
 | M4 | inside `nb-sys-send-fd-t`, `(ti-const 48 16384)` made `(ti-const 48 0)` | [4]: the closed-peer send dies by signal 13 before any arm runs |
 | M5 | inside `nb-sock-send-fd-t`, `(ti-call 6 "nb-sys-close" (cons 2 nil))` made `(ti-const 6 0)` | [2 6]: `F_GETFD` finds the descriptor open after `sfd-ok` and after `sfd-cut`, exit 6 |
 | M6 | inside `nb-sys-send-fd-t`, `(ti-const 22 1)` made `(ti-blen 22 1)` | [1]: the descriptor rides all 16 bytes and the first read returns 16, exit 5; row 6 still cuts in the tail |
-| M7 | inside `nb-sys-send-fd-t`, `(ti-prim 52 (op-lei) 50 51)` made `(ti-prim 52 (op-lti) 50 51)` | [5]: the empty payload's send goes out with the descriptor and reads as `sfd-ok`, exit 1 |
+| M7 | inside `nb-sys-send-fd-t`, `(ti-prim 52 (op-lei) 50 51)` made `(ti-prim 52 (op-lti) 50 51)` | [5]: the empty payload's send goes out with the descriptor and one byte read past the empty cell, and reads as `sfd-ok`, exit 1 |
 | M8 | inside `nb-sock-send-fd-t`, `(ti-prim 11 (op-sub) 4 9)` made `(ti-prim 11 (op-sub) 9 4)` | [6]: the cut's `errno` reads -11, exit 2 |
 | M9 | inside `nb-sock-send-fd-t`, `(cons 0 (cons 7 (cons 8 (cons 3 nil))))` made `(cons 0 (cons 7 (cons 8 (cons 4 nil))))` | [1]: the tail starts at byte 0 and the second read returns 16, exit 7 |
 | M10 | inside `nb-sock-send-rest-t`, `(ti-prim 11 (op-add) 3 9)` made `(ti-prim 11 (op-add) 3 4)` | [1 2]: the offset never advances, the blocking tail fills the buffer and the run is `gj-timed-out`; row 6's non-blocking tail still ends in `EAGAIN` |
@@ -478,10 +530,14 @@ Neither is a gate's premise.
   `native-window/W5`.* NW-01 (`records/native-window.md`) settled both: the
   tail is `nb-sock-send-rest` over `sendto` under `MSG_NOSIGNAL`, and the arm
   is `sfd-cut` at tag 2 with the sender's copy closed.
-- **Design residue:** the design's Q6 row (`:473`) still reads Shape A's
-  *"No"* to an E76 row of its own; its Shape D form (`:319-320`) owes
-  `nb-sock-send-rest -> 44`, and this SPEC follows the form. Owed to the
-  design's next revisit, not to this element.
+- **Design residue, closed:** the design's Q6 row (`:473`) read Shape A's
+  *"No"* to an E76 row of its own; `345074a5` set it to Shape D's
+  `nb-sock-send-rest -> 44`, the row this SPEC plans (NW-02).
+- **`sock.port`'s header until E338 lands:** `lib/ports/sock.port:3-8` says
+  every `*-err` arm drops its operand and only success and `recv-closed`
+  thread a live socket. `sfd-err` already returns both caps, and `sfd-cut`
+  returns the `Sock`. E338's step 2 owns the rewrite (§3 build order, rule
+  3); E199 leaves those lines to it.
 - **Deliberately unbuilt:**
   - `sock-send`'s own `SIGPIPE`: `nb-sock-send-go-t` writes with `write(2)`
     (`sys.chiral:960`), which takes no flags, so a client that loses its peer
@@ -491,8 +547,8 @@ Neither is a gate's premise.
     retires `nb-sock-send-go`'s E76 row (`target-linux.manifest:47`), with no
     new floor crossing (design Q9 `:476`). `docs/definitions/syscall-map.md:74`
     attributes 44 to `sock-send` through the hand map and goes true when that
-    fix lands. Owed a `PRB-` row naming `sys.chiral:949-974`; no owner holds
-    it today.
+    fix lands. PRB-229 (`records/lenses/problems.md:2996`) holds it, owner
+    `sys-face/SF15`.
   - the server half, `sock-listen`, `sock-accept` and a `bind` extern: owner
     `sys-face/SF5` (`docs/arcs/sys-face-arc.md:182`). The design's proposed
     `native-window/W7` (`:195`) was never opened, and SF5's row names it.
@@ -516,8 +572,8 @@ Neither is a gate's premise.
   refused); its example at `docs/examples/E30-fd-passing.md:151` and `:179`
   reads flags 0 and the whole payload, and is owed a `doc-audit`. The `FD`
   row owed in §2 goes through `research`.
-- **Follow-on:** SPEC audit of this amendment; `native-window/W6`; W1 to W4
-  ride this crossing.
+- **Follow-on:** the build, from step 0; `native-window/W6`; W1 to W4 ride
+  this crossing.
 - **Related:** [[arcs/native-window-arc]] requirement 1, [[goals/native-stack]]
   condition 2, [[arcs/parts/native-window-W5]],
   `docs/examples/E30-fd-passing.md`, `docs/examples/E125-sock-use.md`,
