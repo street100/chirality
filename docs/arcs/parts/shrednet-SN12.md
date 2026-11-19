@@ -81,7 +81,7 @@ wire bank.
 | the AEAD's open has one failure arm, `op-bad`, for every way a sealed blob fails | `lib/crypto/poly1305.chiral:228`, `:244-247` | ENFORCED, unreached |
 | the region buffer: `buf-new` at `(w n)`, `buf-put`, `arr-get` at `(refine I64 (>= 0) (< n))`, `seal-arr` the block's exit; nothing frees | `lib/memory/buf.chiral:15`, `:41-47`, `:67` | BUILT, Phase 61 (`E259`) |
 | the names `HopView`, `HolderView`, `AskerView` for the three views; a bare `View` fails (`render.chiral:61`); "slot" kept for header slots | `docs/arcs/parts/shrednet-SN41.md:241`, `:255` | audited (`E342`) |
-| the candidate names `ParcelAudience`, `parcel-audience`, `pa-idle`, `pa-unopened`, `pa-hop`, `pa-destination`, `HopView`, `hop-view`, `hop-view-next`, `hop-view-key`, `hop-view-check`, `OnwardParcel`, `onward-parcel`, `enc-onward`, `HolderView`, `AskerView` | `git grep -w` over tracked `.chiral`, `.prog` and `.port` files finds none; no component is a reserved component word and no whole name a reserved bare word (`docs/arcs/parts/shrednet-SN41.md:270`); the `pa-` prefix is used once, by `prog/paren-audit.prog` (`pa-st`, `pa-min`, `pa-scan`, `pa-scan-lines`), none of them one of the four arms, and `E342`'s exact rule judges names under the shrednet subject root alone (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:205-213`) | free |
+| the candidate names `ParcelAudience`, `parcel-audience`, `pa-idle`, `pa-unopened`, `pa-hop`, `pa-destination`, `HopView`, `hop-view`, `hop-view-next`, `hop-view-key`, `hop-view-check`, `hop-view-onward` (added by revisit SN-06, free 2026-11-19), `OnwardParcel`, `onward-parcel`, `enc-onward`, `HolderView`, `AskerView` | `git grep -w` over tracked `.chiral`, `.prog` and `.port` files finds none; no component is a reserved component word and no whole name a reserved bare word (`docs/arcs/parts/shrednet-SN41.md:270`); the `pa-` prefix is used once, by `prog/paren-audit.prog` (`pa-st`, `pa-min`, `pa-scan`, `pa-scan-lines`), none of them one of the four arms, and `E342`'s exact rule judges names under the shrednet subject root alone (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:205-213`) | free |
 
 ### This run's probes
 
@@ -248,19 +248,19 @@ transformation (FD-53).
 | 2 | the holder's and the asker's views: `HolderView` and `AskerView` are the two readings of `pa-destination`'s payload by verb, an ask's for the holder and a give's for the asker, built by `SN17`'s decode of that `Payload` and never from bytes or a `Parcel`. Constraints carried to it: the holder's view holds what the ask carries of the mark and no field naming the asker or its route; the asker's holds the bytes and the verdict of the check against the mark it asked; names as `SN41` spells them | DEFERRED(`shrednet/SN17`) | the wanted value is a mark (`SN16`, `docs/arcs/shrednet-arc.md:184`) inside the ask's payload grammar, and the value is the give's bytes checked against it (`SN17`, `:185`; `.planning/REACH-MODEL.md:35`); defining either here designs `SN17`'s grammar in this row. What crosses the wire of the mark is separate from what the asker holds (`:88-90`), which `SN17` and `SN16` settle. A true dependency: the destination's slice at the parcel level is the whole `Payload`, built here complete, and nothing stands in for the two views |
 | 3 | `HopView`: `next`, the link id refined to 1 to 65534; `key` and `check`, its own layer's two crypto fields; `onward`, an `OnwardParcel`. No field is a `Payload`, a `Parcel`, a slot of another node, a `Route` or a count | RESOLVED | `:493`; the layer is the hop's own slice, opened per packet (`:593`); `SN19` keys its replay cache over the slot (`docs/arcs/shrednet-arc.md:187`); requirement 5 keeps the crypto fields from the first build so `SN30` and `SN31` fill them and add none (`:156-159`), as `SN10`'s parcel does (`shrednet-SN10.md:219-227`); `SN42` decision 9 (`shrednet-SN42.md:292`); Q5, Q5b, Q7 |
 | 4 | the length: the view's pair `(n h)`, in its type and no field. Every parcel on a link has the one length its medium fixes, so the hop learns nothing from it its link did not tell it, and nothing counts its position | RESOLVED | `:493` with `SN42` §2 fact 5, the length being the parcel's (`shrednet-SN42.md:110-111`); `:324`; `SN10` decision 9, no length field (`shrednet-SN10.md:249`); Q8 |
-| 5 | `OnwardParcel`: one constructor over the peeled parcel, what is left: the header shifted one slot, an idle slot appended so it keeps `h`, the body and the tag unchanged. The peel is made inside `parcel-audience`, so the onward never carries the hop's own slot | RESOLVED; sending it on the link and the replay cache DEFERRED(`shrednet/SN19`) | `.planning/REACH-MODEL.md:280-282`, open its own layer and send what is left; `:593-595`, open, peel and re-pad are one hop's per-packet step, all in the producer once `SN31` seals; `SN10` item 3 (`shrednet-SN10.md:347-349`); Q2, Q2b, Q2c |
+| 5 | `OnwardParcel`: one constructor over the peeled parcel, what is left: the header shifted one slot, an idle slot appended so it keeps `h`, the body and the tag unchanged. The peel is made inside `parcel-audience`, so the onward never carries the hop's own slot | RESOLVED; its put on the link `E357`'s `hop-table-forward` (decision 17); whether to forward and the replay cache DEFERRED(`shrednet/SN19`) | `.planning/REACH-MODEL.md:280-282`, open its own layer and send what is left; `:593-595`, open, peel and re-pad are one hop's per-packet step, all in the producer once `SN31` seals; `SN10` item 3 (`shrednet-SN10.md:347-349`); Q2, Q2b, Q2c |
 | 6 | `pa-destination` holds the `Payload` alone: no header field and no tag, so the destination reads no slot of the route and no hop reads the payload | RESOLVED | `:494-495`; the destination is last, and the route behind it is the sender's (`shrednet-SN42.md:292`); `Payload`'s one field is `Bytes` (`shrednet-SN8.md:258-269`); Q8c |
 | 7 | `pa-unopened`: slot 0's key or check holding a nonzero byte, or, at `slot-deliver`, the tag holding one; and a pair outside the medium rows. It carries no reason. A hop arm never reads the tag. After `SN30` and `SN31` it is a check that fails or a layer that does not open, in the same arm | RESOLVED | the insecure decoder refuses the same bytes (`shrednet-SN10.md:248`), so this arm fires on a parcel built by the open constructor, the encode re-check's reason (`:251`); requirement 5 forbids `SN30` adding an arm every consumer must face (`docs/arcs/shrednet-arc.md:156-159`); the AEAD's open answers one failure arm (`lib/crypto/poly1305.chiral:228`), so malformed and not-for-me read alike, this design's answer to the open question at `.planning/REACH-MODEL.md:814-815`; a hop cannot verify the end-to-end tag in the sealed form, so the insecure form does not either; Q4, Q4b |
 | 8 | `parcel-audience` takes `(w n) (w h)`, typed at `parcel-crypto-form`, and is total: the pair tested a medium row, then slot 0 read by the two-guard form | RESOLVED | `SN10` decisions 10 and 15 (`shrednet-SN10.md:250`, `:255`); `buf-new` takes its length at `w` (`lib/memory/buf.chiral:41`); `SN10` probe R4b |
 | 9 | what the type enforces now, at load: no field of `HopView` is the payload (Q5, Q5b); `next` within 1 to 65534 (Q7); a view's onward, and a destination arm's payload, at the parcel's pair (Q8, Q8c); `pa-destination` reaches no header by any path, since `Payload` holds one `Bytes`; a consumer facing every arm (Q10); `parcel-audience` takes a `Parcel` and no `Bytes`, so it is no second reader of the frame (`SN10`'s CWE 436 row, `shrednet-SN10.md:383`). A `Parcel` or a view built by its constructor is decision 10's (Q4, Q9) | RESOLVED | `con-with-targs` and `con-check` (`lib/typing/kernel.chiral:1441-1466`); the refinement; `jg-nonexhaustive` (`:1756`) |
-| 10 | what waits on `enforcement/N54`: any importer can case `OnwardParcel` and `Parcel` open and read the payload and the onward slots (Q6: destination, position and lastness all learnable), and can build a `HopView` naming a link the parcel did not (Q9: choosing where to send). After `N54`: `HopView` and `OnwardParcel` keep their constructors in the codec's module; a hop reads `next`, `key` and `check` by `hop-view-next`, `hop-view-key` and `hop-view-check`; `OnwardParcel` has no exported eliminator but `enc-onward` (decision 17), so a hop's code reads the onward only by its bytes, as decision 17 names; `ParcelAudience` exports its constructors, since a forged `pa-hop` needs a kept `HopView` and a forged `pa-destination` hands its maker nothing it lacked | named limit, the hold `N54`'s | `docs/arcs/enforcement-arc.md:608`; the same limit `E350` names (`lib/prelude/route.chiral:12`) and `E357` names for `Connection` (`shrednet-SN7.md:372`, decision 3) |
+| 10 | what waits on `enforcement/N54`: any importer can case `OnwardParcel` and `Parcel` open and read the payload and the onward slots (Q6: destination, position and lastness all learnable), and can build a `HopView` naming a link the parcel did not (Q9: choosing where to send). After `N54`: `HopView` and `OnwardParcel` keep their constructors in the codec's module; a hop reads `next`, `key` and `check` by `hop-view-next`, `hop-view-key` and `hop-view-check`, and takes the view's `onward` by `hop-view-onward` (decision 17); `OnwardParcel` has no exported eliminator but `enc-onward` (decision 17), so a hop's code reads the onward only by its bytes, as decision 17 names; `ParcelAudience` exports its constructors, since a forged `pa-hop` needs a kept `HopView` and a forged `pa-destination` hands its maker nothing it lacked | named limit, the hold `N54`'s | `docs/arcs/enforcement-arc.md:608`; the same limit `E350` names (`lib/prelude/route.chiral:12`) and `E357` names for `Connection` (`shrednet-SN7.md:372`, decision 3) |
 | 11 | the home: `lib/protocol/shrednet/parcel.chiral`, `E354`'s module | RESOLVED | after `N54`, a view module elsewhere would need `parcel.chiral` to export a slot reader and a `Parcel` builder for the peel, and an exported builder undoes `N54` for `E354`'s parcel (its pair, its zeros); `SN10` decision 18 already expects the slot's id to leave through a def that module exports, *"which that design names"* (`shrednet-SN10.md:258`). **`E354`'s audited design is not reopened and owes no revisit:** no `SN10` decision changes; the face is added after `E354`'s and its imports stay `memory/buf` and `payload` (`shrednet-SN10.md:264-265`); the re-pad moves from `SN19`'s share of decision 18 to this row's, both unminted; `E355` reads `ParcelField`'s arms alone (`shrednet-SN11.md:196-197`), and this element adds no wire field; `E354`'s SPEC was in draft during this audit and builds `E354`'s face alone; this element builds after it, so any count `E354`'s gate pins over `parcel.chiral`'s names is this element's SPEC to move |
 | 12 | R12, how many envelope slices: **two kinds, and per parcel one slice per header slot a node reads plus one end to end: r + 1 for a route filling r of the h slots, at most h + 1.** Each forwarding hop reads its `slot-next` slot and the destination its `slot-deliver` slot, each slot's key and check its own slice; the payload and tag are the end-to-end slice, read by the destination. A pad slot is read by no node. The holder and the asker are each the destination of its own parcel, the ask going out and the give coming back, so neither needs a slice of its own. At the sender that is r + 1 derivations a message; at a node, one open of its slot. Whether a pad slot's bytes are derived too, so that it reads like a keyed one, is `SN31`'s, and it raises the sender's count toward h + 1 and no hop's | RESOLVED | `SN10`'s layout, `h` slots each with key material and a check plus one tag (`shrednet-SN10.md:247`); `.planning/REACH-MODEL.md:35`, `:511-512`, `:579` (*"n symmetric seals, padded to `H`"*); decision 1. `K23` (`E207`) reads its kinds and the bound from here (`docs/banks/wire.md:209-211`) |
 | 13 | R13, whether the type-level opening claim survives lowering: **as a claim about which code runs, as far as lowering preserves the checked program; as a claim about what the process can read, it never held.** The kernel refuses a hop program naming the payload by a field (decision 9) and, after `N54`, by a case (decision 10); reading the onward's bytes by `enc-onward` and `dec-parcel` stays open to it (decision 17), and lowering adds no read the checked program lacks unless it miscompiles, which the preservation rungs `E343` and `E348` are to gate and do not yet (`docs/elements/ledger.md:596`, `:601`, both `design`). At run time `OnwardParcel` is its parcel's word (`E265`, `lib/lowering/tal/erase.chiral:94-98`), and the bytes are in the hop's memory and, in the insecure form, on the wire, readable by any reader below the language ([[banks/attack-position]] Shard 10). What survives lowering whole is the sealed form's: the hop does not hold the key its onward is sealed under (`SN31`), and erasure cannot hand it one | RESOLVED | measured and cited; Abadi's full-abstraction result is the prior art, owed (§2) |
 | 14 | `HopView`, `OnwardParcel` and `ParcelAudience` take `CryptoForm` first and are typed at `parcel-crypto-form`; `SN30` and `SN31` change `parcel-audience`'s body in this module (verify the check, open the layer, peel the payload, verify the tag at the destination) and no consumer | RESOLVED | `E341` (`E341-…-SPEC.md:28-40`); `SN10` decision 15; requirement 5 |
 | 15 | names: §2's list; the views keep `SN41`'s `HopView`, `HolderView`, `AskerView`; the sum's arms take the `pa-` prefix of `ParcelAudience`, the tree's arm convention (`shrednet-SN41.md:215-218`); `destination` is the settled end node (`docs/arcs/shrednet-arc.md:208`); "onward" is `E357`'s word for a parcel to forward (`shrednet-SN7.md:353-354`); "audience" is the reach model's (`.planning/REACH-MODEL.md:488`, `:491`); `pa-idle` keeps `SlotId`'s `slot-idle` (`shrednet-SN10.md:243`); "unopened" is the reach model's slice a hop *"cannot open"* (`:814-815`) and `SN31`'s *"opened one"* (`docs/arcs/shrednet-arc.md:199`); `enc-onward` takes `enc-parcel`'s prefix (`shrednet-SN10.md:264-290`). No coined part: every word is the reach model's or a settled part's, and none names a part the vocabulary already holds under another word (`records/author-calls.md:798`, ruled 2026-11-18) | RESOLVED | `git grep -w`, §2; `shrednet-SN41.md:270` |
 | 16 | the way a give returns: the reach model's return route, which the recipient holds and cannot read (`.planning/REACH-MODEL.md:327-329`, `:614`), is the same idiom as `OnwardParcel` | DEFERRED(`shrednet/SN49`), opened by the session in `0fc67eab` at `docs/arcs/shrednet-arc.md:216` | §3 item 5. `SN17`'s holder view needs it to answer, so it is designed before `SN17`. The id collides with the capability row at `:217`, `SN48` since `5bc8a50c`; residue 2 |
-| 17 | `enc-onward`, `OnwardParcel`'s one eliminator: it encodes the onward's parcel exactly as `enc-parcel` does, at `(w n) (w h)`, answering `ParcelEncoded`. The module order forces it: after `N54` no def outside `parcel.chiral` cases the onward, and `parcel.chiral` cannot import the hop table that holds the links (§2), so what leaves the module for a link is the frame's bytes, which the beat writer already writes for every frame it builds. Putting the frame on the link `next` names, the outbox's element type for it, and the replay cache stay `SN19`'s. Named limit: a hop's code can read the onward by `enc-onward` then `dec-parcel`, two calls by name; the row accepts it, since in the `insecure` form the bytes are the wire's, and after `SN31` they are sealed under keys the hop lacks (decision 13). Answering the onward as a `Parcel` instead is Shape B | RESOLVED | `docs/arcs/shrednet-arc.md:180`, *"the bytes are readable on the wire and the hop's code still has no field to name the payload"*; `shrednet-SN7.md:135`, `:316`, decision 10 (`:379`); `SN10` decision 11 (`shrednet-SN10.md:251`); Q11 |
+| 17 | `enc-onward`, `OnwardParcel`'s one eliminator: it encodes the onward's parcel exactly as `enc-parcel` does, at `(w n) (w h)`, answering `ParcelEncoded`. `hop-view-onward`, the fourth accessor, is `HopView`'s eliminator for its `onward` field: it answers the `OnwardParcel` and nothing more, so the onward leaves the view as a value whose one eliminator is still `enc-onward`. The module order forces both: after `N54` no def outside `parcel.chiral` cases the view or the onward, and `parcel.chiral` cannot import the hop table that holds the links (§2), so `E357`'s `hop-table-forward` takes the onward by `hop-view-onward` and its link by `hop-view-next` from one view and puts it on that link's outbox as an `OutboxParcel`, and the beat writer encodes it by `enc-onward` (`shrednet-SN7.md:354`, decision 21 at `:390`). Reading the onward does not consume the view: `HopView` holds no quantity-1 field, so it is unrestricted (`shrednet-SN7.md:152`, P2), and `hop-view-onward` takes it at ω like the other three accessors, since a quantity-1 parameter on an unrestricted type binds no caller (Q12b). A linear `HopView` was weighed and refused: `pa-hop` and every `Heard` arm holding it turn linear (Q12c's first load: `linear field declared non-1`), a generic list refuses it at its constructor seat (Q12c), a generic function's seat drops it unchecked (`checker-core/CK35`), and a parcel replayed on the wire arrives as a fresh view, so linearity would not spare `SN19` its replay cache, the receiver-side answer to a duplicate (FD-115, `RFC4120:1708`), which sees an in-process duplicate as well. Whether to forward and the replay cache stay `SN19`'s. Named limits: a forwarder that calls `hop-table-forward` twice on one view sends its onward twice, held by `SN19`'s placement and not by type; and a hop's code can read the onward by `hop-view-onward`, `enc-onward` then `dec-parcel`, three calls by name, which the row accepts, since in the `insecure` form the bytes are the wire's, and after `SN31` they are sealed under keys the hop lacks (decision 13). Answering the onward as a `Parcel` instead is Shape B. ⚑ *2026-11-19: named no eliminator for the view's `onward`, so after `N54` no def outside `parcel.chiral` could take it and forwarding could not be written, and left the frame's put on a link and the outbox's element type to `SN19`; revisit SN-06 against SN-05.* | RESOLVED | `docs/arcs/shrednet-arc.md:180`, *"the bytes are readable on the wire and the hop's code still has no field to name the payload"*; `shrednet-SN7.md:135`, `:316`, `:354`, decisions 10 and 21 (`:379`, `:390`); `SN10` decision 11 (`shrednet-SN10.md:251`); Q11, Q12, Q12b, Q12c |
 
 No question is left for the author.
 
@@ -281,8 +281,8 @@ for the SPEC to fix:
 (def hop-view-next  (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (refine I64 (>= 1) (<= 65534))) …)
 (def hop-view-key   (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) Bytes) …)
 (def hop-view-check (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) Bytes) …)
-(def enc-onward (-> (w n I64) (w h I64) (OnwardParcel parcel-crypto-form n h)
-                    (ParcelEncoded parcel-crypto-form)) …)          ; enc-parcel of its parcel
+(def hop-view-onward (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (OnwardParcel f n h)) …)   ; at ω, the view not consumed
+(def enc-onward (-> (w n I64) (w h I64) (OnwardParcel parcel-crypto-form n h) (ParcelEncoded parcel-crypto-form)) …) ; enc-parcel of its parcel
 ```
 
 `parcel-audience`: a pair outside the rows is `pa-unopened`; else slot 0 by
@@ -291,7 +291,7 @@ the two-guard form; a nonzero byte in its key or check is `pa-unopened`;
 of the body, with a nonzero tag `pa-unopened`; `slot-next v` is `pa-hop` of
 `(hop-view v key check (onward-parcel p'))`, `p'` the parcel with its header
 peeled and re-padded. The probes' 25-line implementation is the existence
-proof; `enc-onward` is one case and one call (Q11).
+proof; `enc-onward` is one case and one call (Q11), `hop-view-onward` one case (Q12).
 
 ### What the call fixes for other rows
 
@@ -302,20 +302,20 @@ proof; `enc-onward` is one case and one call (Q11).
    and no `Parcel`; `connection-hear`'s delivered arm carries the `Payload` and
    its onward arm the `HopView`, each with the arrival. A node then holds no
    heard `Parcel` past one step, the parcel-side twin of `SN42` decision 9.
-   Its outbox, which holds `Parcel` today (`shrednet-SN7.md:316`), takes the
-   onward's frame through `enc-onward` (decision 17), its element type `SN19`'s
-   with the revisit. `E357`'s design is audited and minted, so this reaches it
+   Its outbox holds `OutboxParcel` (`shrednet-SN7.md:316`); `ob-onward` takes
+   the onward by `hop-view-onward` and leaves by `enc-onward` (decision 17).
+   `E357`'s design is audited and minted, so this reaches it
    by `revisit` (residue 1). Build order: `E354`, then this element, then
    `E357`.
-2. **`SN19`:** forwarding puts the onward on the link `next` names, through
-   `enc-onward`, its one exported eliminator after `N54` (decision 17); the
-   send lives on the hop table's side, since `parcel.chiral` cannot reach a
-   link (§2). It runs under a source no `Connection` holds, so no drain answers
-   a forwarded parcel to a caller (`E357` discards a forwarder's parcels at a
-   link's close, `shrednet-SN7.md:358`). It reads `next`, `key` and `check`
-   through the three accessors, and its replay cache keys over them. The
-   re-pad and the onward's encode are done (decisions 5, 17), so `SN19`'s row
-   narrows to the send and the cache (residue 3).
+2. **`SN19`:** the put is `E357`'s `hop-table-forward`, which takes the
+   onward by `hop-view-onward` and the link by `hop-view-next` from one view
+   (decision 17); it lives on the hop table's side, since `parcel.chiral`
+   cannot reach a link (§2). It runs under a source no `Connection` holds, so
+   no drain answers a forwarded parcel to a caller (`E357` discards a
+   forwarder's parcels at a link's close, `shrednet-SN7.md:358`). `SN19` reads
+   `key` and `check` through their accessors, and its replay cache keys over
+   them. The re-pad, the onward's encode and its put are done (decisions 5,
+   17), so `SN19`'s row narrows to whether to forward and the cache (residue 3).
 3. **`SN17`:** builds `HolderView` and `AskerView` from `pa-destination`'s
    payload under decision 2's constraints.
 4. **`SN30`, `SN31`:** fill `pa-unopened` with a failed check or open, and
@@ -362,41 +362,42 @@ Named for the session, which writes the bank.
   what that arm must carry to be forwarded without a payload field, and
   `pa-unopened` is the arm `SN30` fills; `enc-onward` is the one way the
   onward leaves the module once `N54` lands. The holder's and asker's views
-  are `SN17`'s (decision 2); forwarding is `SN19`'s.
+  are `SN17`'s (decision 2); whether to forward is `SN19`'s, the put `E357`'s.
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
 - **Build order:** after `E354` (the module and `Parcel`), `E351` (`Payload`),
   `E341` and `E342`; before `E357`, whose step calls `parcel-audience` once
   residue 1's revisit lands. `E259` and `E350` are built.
 - **Catalog row:**
-  `| E<NN> | **The audience views: one reader of a parcel's first slot answers which audience this node is, and a hop's value holds its next link and its own layer with no field naming the payload.** lib/protocol/shrednet/parcel.chiral, beside E354's codec, CryptoForm first per E341: ParcelAudience (pa-idle, pa-unopened, pa-hop, pa-destination) answered by parcel-audience at (w n) (w h), typed at parcel-crypto-form, total; HopView holds next (a link id refined 1 to 65534), its own layer's key and check, and an OnwardParcel, the parcel peeled one slot and re-padded to h, the pair in the type and no length field; pa-destination holds the Payload alone, no header and no tag; pa-unopened for a nonzero key or check in slot 0, a nonzero tag at delivery, or a pair outside the rows, one arm with no reason as the AEAD's op-bad; hop-view-next, hop-view-key, hop-view-check; enc-onward the onward's one eliminator, answering its frame bytes, since the hop table imports this module and it reaches no link. R12: per parcel one slice per header slot a node reads plus one end to end, at most h + 1. R13: the claim holds of the checked program and lowering erases it (E265), the sealed form's keys being what survives. Until enforcement/N54 an importer can case the onward open and forge a view, named limits; after it the onward's bytes stay readable through enc-onward and dec-parcel, as the row allows in the insecure form. The holder's and asker's views are shrednet/SN17's; forwarding is shrednet/SN19's | primitive | FD-53 (a hop's per-hop state sealed under its own secret, Sphinx's blinding, SPHINXOAK09:89-94 on position and path length), FD-117 (HORNET15:136-138, a node determines only its next hop); full abstraction of a translation (Abadi 1998) and Haskell's abstract export, owed | PAPER | requirements 3 and 4 of the shrednet arc: the per-hop envelope present in the first build, and a dumb hop that does not choose, cannot name the destination or count its position (the reach model's four smartnesses); shrednet/SN42 decision 9 places a node's own-step reading here; probes Q1 to Q11 | SH |`
+  `| E<NN> | **The audience views: one reader of a parcel's first slot answers which audience this node is, and a hop's value holds its next link and its own layer with no field naming the payload.** lib/protocol/shrednet/parcel.chiral, beside E354's codec, CryptoForm first per E341: ParcelAudience (pa-idle, pa-unopened, pa-hop, pa-destination) answered by parcel-audience at (w n) (w h), typed at parcel-crypto-form, total; HopView holds next (a link id refined 1 to 65534), its own layer's key and check, and an OnwardParcel, the parcel peeled one slot and re-padded to h, the pair in the type and no length field; pa-destination holds the Payload alone, no header and no tag; pa-unopened for a nonzero key or check in slot 0, a nonzero tag at delivery, or a pair outside the rows, one arm with no reason as the AEAD's op-bad; hop-view-next, hop-view-key, hop-view-check, and hop-view-onward answering the view's OnwardParcel at ω, the view unrestricted and not consumed, so E357's hop-table-forward takes the onward and its link from one view; enc-onward the onward's one eliminator, answering its frame bytes, since the hop table imports this module and it reaches no link. R12: per parcel one slice per header slot a node reads plus one end to end, at most h + 1. R13: the claim holds of the checked program and lowering erases it (E265), the sealed form's keys being what survives. Until enforcement/N54 an importer can case the onward open and forge a view, named limits; after it the onward's bytes stay readable through enc-onward and dec-parcel, as the row allows in the insecure form. The holder's and asker's views are shrednet/SN17's; whether to forward and the replay cache are shrednet/SN19's | primitive | FD-53 (a hop's per-hop state sealed under its own secret, Sphinx's blinding, SPHINXOAK09:89-94 on position and path length), FD-117 (HORNET15:136-138, a node determines only its next hop); full abstraction of a translation (Abadi 1998) and Haskell's abstract export, owed | PAPER | requirements 3 and 4 of the shrednet arc: the per-hop envelope present in the first build, and a dumb hop that does not choose, cannot name the destination or count its position (the reach model's four smartnesses); shrednet/SN42 decision 9 places a node's own-step reading here; probes Q1 to Q12c | SH |`
 - **Ledger row,** appended at the end of the ledger's last table (`E357` its
   last row, measured 2026-11-19):
-  `| E<NN> | parcel | design | the audience views: ParcelAudience, HopView, OnwardParcel, parcel-audience, hop-view-next, hop-view-key, hop-view-check, enc-onward in lib/protocol/shrednet/parcel.chiral; the judge prog/gate-parcel-audience.chiral and front end tools/test/parcel-audience.sh: rows V1 to V5, L1 to L5, C1, C2, the N54 rows K-A and K-B known-accept, mutants M1 to M6 | shrednet/SN12, E354, E351, E341, E342, E357, enforcement/N54, shrednet/SN17, shrednet/SN19, shrednet/SN30, shrednet/SN31 | SH |`
+  `| E<NN> | parcel | design | the audience views: ParcelAudience, HopView, OnwardParcel, parcel-audience, hop-view-next, hop-view-key, hop-view-check, hop-view-onward, enc-onward in lib/protocol/shrednet/parcel.chiral; the judge prog/gate-parcel-audience.chiral and front end tools/test/parcel-audience.sh: rows V1 to V6, L1 to L5, C1, C2, the N54 rows K-A and K-B known-accept, mutants M1 to M7 | shrednet/SN12, E354, E351, E341, E342, E357, enforcement/N54, shrednet/SN17, shrednet/SN19, shrednet/SN30, shrednet/SN31 | SH |`
 - **Gate rows,** for the SPEC to fix, on `E354`'s pattern:
   - **V1** per medium row, a parcel routed over `h - 1` links walks: each
-    `pa-hop`'s `next` is the route's next link in order, its onward taken
-    through `enc-onward` and `dec-parcel` at the pair and read by
-    `parcel-audience` again, and step `h` is `pa-destination` with the payload
-    byte-equal to the original (Q1, Q2, Q2b, Q11). The walk uses no case on
-    `OnwardParcel`, so it stays green when `N54` lands; Q2's walker cased the
-    onward open and is K-A's.
+    `pa-hop`'s `next` by `hop-view-next` is the route's next link in order, its
+    onward taken by `hop-view-onward` through `enc-onward` and `dec-parcel` at
+    the pair and read by `parcel-audience` again, and step `h` is
+    `pa-destination` with the payload byte-equal to the original (Q1, Q2, Q2b,
+    Q11, Q12). The walk cases neither `HopView` nor `OnwardParcel`, so it stays
+    green when `N54` lands; Q2's walker cased the onward open and is K-A's.
   - **V2** the onward's frame by `enc-onward` is the original's frame with the
     header moved down one 42 B slot and a zero slot at `42 (h - 1)`, the
     payload and tag bytes equal (`SN10` decision 7's offsets; Q2c). Read over
     bytes, it needs no case on `Parcel` and survives `N54`.
   - **V3** an all-idle parcel and a pad at slot 0 answer `pa-idle` (Q3).
   - **V4** a nonzero byte in slot 0's key, in its check, in the tag of a
-    delivery parcel: `pa-unopened` (Q4, Q4b). **V4b** a nonzero tag on a hop
-    parcel: `pa-hop`.
+    delivery parcel: `pa-unopened` (Q4, Q4b). **V4b** a nonzero tag on a hop parcel: `pa-hop`.
   - **V5** a parcel at `(7 7)` built by the constructor: `pa-unopened`.
+  - **V6** per medium row, `hop-view-onward` of one `pa-hop` view taken twice,
+    `hop-view-next` read between: both onwards' frames by `enc-onward` equal V2's,
+    and `next` is the same, so the read consumes nothing (Q12).
   - **L1** a hop function returning a view field as the `Payload`, refused
     (Q5, Q5b); **L2** `next` 0 and 65535 refused (Q7); **L3** a `(2048 8)` view
     holding a `(256 3)` onward refused (Q8); **L4** a consumer omitting an arm
     refused (Q10); **L5** a destination arm at another pair refused (Q8c).
   - **C1** a census of `HopView`'s declaration: no field type names `Payload`,
-    `Parcel`, `ParcelSlot` or `Route`; **C2** `pa-destination`'s one field is a
-    `Payload`.
+    `Parcel`, `ParcelSlot` or `Route`; **C2** `pa-destination`'s one field is a `Payload`.
   - **K-A** casing the onward open to the payload (Q6) and **K-B** a forged view
     (Q9), each loading today and pinned known-accept against `N54`, going red
     the day `N54` refuses them, as Phase 12's punch rows do.
@@ -404,16 +405,15 @@ Named for the session, which writes the bank.
     M2 the peel's fill taken from slot 0 (V2 red); M3 the tag tested at a hop
     (V4b red); M4 the zero test removed (V4 red); M5 `slot-idle` answered
     `pa-unopened` (V3 red); M6 `enc-onward` encoding the idle parcel in place
-    of its own (V1 red at step two).
-- **Size:** about thirteen files and 475 lines. `parcel.chiral` gains about
-  65: three data, `parcel-audience` and its peel (the probes' version is 25),
-  three accessors and `enc-onward`. The judge about 220, the front end about 50, on `E354`'s 300
+    of its own (V1 red at step two); M7 `hop-view-onward` answering an onward over the idle parcel (V6 red, V1 at step two).
+- **Size:** about thirteen files and 480 lines. `parcel.chiral` gains about
+  70: three data, `parcel-audience` and its peel (the probes' version is 25),
+  four accessors and `enc-onward`. The judge about 225, the front end about 50, on `E354`'s 300
   and 50 for a larger row set. About nine fixtures of 10 to 20 lines. One phase
   line in `tools/test/run-tests.sh`, its number taken when the SPEC lands. No
-  compiler generation: no file the compiler imports changes. Fourteen names in
-  `E342`'s subject set by directory (three data, six constructors, five defs;
-  constructors are a namespace it walks, `E342-…-SPEC.md:120-121`), none in its
-  outside file.
+  compiler generation: no file the compiler imports changes. Fifteen names in
+  `E342`'s subject set by directory (three data, six constructors, six defs;
+  constructors are a namespace it walks, `E342-…-SPEC.md:120-121`), none in its outside file.
 - **Opened rows:** none by this run, which edits no arc. Residue 2's row was
   opened by the session as `shrednet/SN49` (`docs/arcs/shrednet-arc.md:216`).
 - **Next step:** the mint; the DESIGN audit passed (§7).
@@ -437,8 +437,8 @@ This run writes only this file, so these are named for homing:
 3. **Re-spell three roster rows.** `shrednet/SN12` (`docs/arcs/shrednet-arc.md:180`)
    to the parcel-level views with the holder's and asker's moved to `SN17`;
    `shrednet/SN17` (`:185`) to carry `HolderView` and `AskerView` under decision
-   2; `shrednet/SN19` (`:187`) to the send and the replay cache, its slot read,
-   re-pad and the onward's encode now this element's.
+   2; `shrednet/SN19` (`:187`) to whether to forward and the replay cache, its slot read,
+   re-pad and the onward's encode now this element's, its put `E357`'s.
 4. **[[banks/wire]] Shard 4** (`docs/banks/wire.md:200-216`): R12 and R13 settled
    here; a `doc-audit` moves its home and build-state lines once this mints.
 5. **`.planning/REACH-MODEL.md:762-763`:** R12 and R13 move to closed with this
@@ -508,3 +508,25 @@ This run writes only this file, so these are named for homing:
 - **Prior art.** FD-53 and FD-117 pinned; Abadi 1998 owed (residue 6).
 - **Next step:** the mint (`pack.py shrednet/SN12 --mint`), held for the
   orchestrating session.
+
+⚑ *2026-11-19: amended in place against `shrednet/SN7`'s revisit SN-05
+(`records/shrednet.md`; `docs/arcs/parts/shrednet-SN7.md:354`, decision 21 at
+`:390`), revisit SN-06; lines 1 to 510 keep their count, so citations into
+them by line still hold, though `:251`, `:256`, `:263`, `:281-285`, `:305-318`
+and the §6 packet now read the amended text. The design exported
+`hop-view-next`, `hop-view-key` and `hop-view-check` and no eliminator for the
+view's `onward`, so after `N54` no def outside `parcel.chiral` could take it and
+`E357`'s `hop-table-forward` could not be written. Now `hop-view-onward`
+answers the view's `OnwardParcel` at ω, the view unrestricted and not consumed,
+`enc-onward` still the onward's one eliminator (decision 17; decisions 5 and 10,
+the face, §5 items 1 and 2, the catalog and ledger rows, V1, V6, M7, the size
+and residue 3 follow). §2 stays as measured before `E358` minted, its name list
+apart. Probes on the promoted `bin/chirality-bin` (sha256 prefix `8f612321`),
+source beside Q1 to Q11, each on `head.inc`:*
+
+| # | form | result |
+|---|---|---|
+| Q12 | `hop-view-onward` at ω taken twice from one `pa-hop` view of `bus-parcel`, each onward read again by `parcel-audience`, plus `hop-view-next` | exit 9: 5 + 258 + 258 mod 256, both onwards the peeled parcel |
+| Q12b | the same with the accessor's view parameter at quantity 1 | loads, exit 9: a quantity-1 parameter on an unrestricted type binds no caller |
+| Q12c | `HopView` made linear by a `(1 live Unit)` field; then `pa-hop`'s field at 1 and the view put in a `List` | `load: linear field declared non-1: view`; then `load: linear field hd` |
+| Q12d | the linear view dropped | `load: field binder usage mismatch` |
