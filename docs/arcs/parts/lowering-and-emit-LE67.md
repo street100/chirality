@@ -20,8 +20,12 @@ updated: 2026-11-19
   constant env, the emitter's constant env, and the singleton prune's
   `term-refs` scan) each get the structure their measured access pattern needs,
   or keep the one they have with the measured reason, so that `E340`'s census
-  plus this row covers every keyed lookup `LE53` §2 sampled (`records/author-calls.md:776`'s
-  full scope: every site covered or its refusal named).
+  plus this row covers every keyed lookup `LE53` §2 sampled, every site covered
+  or its refusal named. That standard is the roster row's reading of
+  `records/author-calls.md:776`, whose ruling is on `rd-packed`'s scope ("every
+  def the lowering emits is covered or its refusal is named and gated") and
+  whose author quote asks to "cover everything we can"; the row carries it to
+  keyed lookups, and this design cites it as the row does.
 - **Serves:** requirement 7 of [[arcs/lowering-and-emit-arc]], "A compile does
   each piece of its work once, finds a name without scanning a list, and lowers
   only what the entry reaches", in two of its limbs: "every name environment
@@ -42,9 +46,25 @@ B and compiles to 2,163,071 B equal to that binary. Every run below went through
 the probe first on `prog/samples/e108_shift.prog` (8,927 B blob, peak 9 MB)
 before the compiler blob.
 
-- **Bank:** [[banks/map-and-hash]]. Shard 1 lists both sites under this row,
-  "open" (`docs/banks/map-and-hash.md:79-80`), the register maps "blocked on
-  `E340` built"; §4's
+⚑ *Re-read 2026-11-19 by the DESIGN audit at HEAD `eb9e2ab1`.* `E199`'s
+promotion (`bc5a1a94`) moved `bin/chirality-bin` to sha256 `68a8914b…`,
+2,179,455 B, and changed the library tal in `lib/lowering/tal/sys.chiral`;
+`optimize.chiral`, `emit-core.chiral`, `specialize-singleton.chiral` and every
+other file this section cites under `lib/` are unchanged since `73c9c600`, so
+every `file:line` below holds at `eb9e2ab1`. The audit re-ran A there, on the
+same `git archive` route and cap: a compiler built from A's blob (1,135,753 B
+against HEAD's 1,135,410) compiles HEAD's blob to 2,179,455 B, `cmp` equal to
+HEAD's binary, peak 596 MB; HEAD's binary peaked 683 to 686 MB on the two
+scratch blobs it compiled in the same run, a reading beside §2's ten rounds; A's
+compiler rebuilds its own blob `C1 == C2`; and the hit-skip compiler (the hit
+arm answering `c`) still differs from HEAD's binary from byte 282, now in
+2,043,886 bytes. The 57 hits are `73c9c600`'s count; the library tal they sit
+in has moved since and the count was not re-taken.
+
+- **Bank:** [[banks/map-and-hash]]. Shard 1 lists both sites under this row
+  (`docs/banks/map-and-hash.md:79-80`): the register maps "designed 2026-11-19
+  without `E340` (R1, T1)", `term-refs` still "open", since this design's
+  commit `7733ecf3` amended the first cell and not the second; §4's
   translation table already says "dense `I64` keys may want an array (`LE67`)"
   (`:234`); §5 carries them as residue (`:249`). Shard 3 and Shard 4 are
   `E340`'s seat and trie, specced and unbuilt (`docs/elements/ledger.md:593`).
@@ -58,6 +78,19 @@ before the compiler blob.
   §6 placed them the same way (`docs/arcs/parts/lowering-and-emit-LE53.md:412-413`)
   and sampled them at 3.00% and 1.72% of a self-compile (`:102-103`, at
   `4abb998f`).
+- **R1's edit was measured once before, and left unowned.**
+  `memory-discipline/M3`'s design ran it on a scratch tree: "`cenv-pop` returns
+  its list on a miss", 27.2 MB of self-compile allocation off, and "`cenv-del`
+  the same", 22.5 MB off, each `cmp` equal
+  (`docs/arcs/parts/memory-discipline-M3.md:145-146`), and homed both in this
+  arc's G7 "under no named limb" with no row (`:267-272`). `memory-discipline/M4`
+  found the emitter's half on a hostile shape, a deep `case` nest, "the
+  constant environment, `cenv-del` at `:26-33`, walked per instruction", and
+  carried it out as an owed row (`docs/arcs/parts/memory-discipline-M4.md:99-103`,
+  `:269`; its line numbers are of an older `emit-core.chiral`, the function
+  now at `:25-32`), beside `cat2`'s per-level copy of each arm's body, which
+  is not a keyed lookup and is not this row's. This row is the first to
+  hold the `cenv` edits; nothing built does them.
 
 ### The register maps: the code
 
@@ -126,7 +159,7 @@ compiler blob (wall from the shell, peak from `contain.sh`):
 | A | **591 to 595 MB** | 4,022 ms (3,135 to 4,842) | **284 ms faster**, 8 of 10 rounds | equal to HEAD's binary, every round |
 | B | 679 to 683 MB | 3,860 ms (3,291 to 4,906) | 333 ms faster, 7 of 10 rounds | equal, every round |
 
-A removes 87 to 91 MB of a self-compile's 680 MB peak, which is the copy the
+A removes 83 to 91 MB of a self-compile's 680 MB peak, which is the copy the
 table predicts. The VM's wall noise (base alone spans 1.3 s) is wider than
 either wall effect, so the walls are readings and the peaks and the counts are
 the measurement.
@@ -187,7 +220,7 @@ once), and none moves to `E340`'s trie, so this row's build does not wait on
 - **Form:** `cenv-pop` and `cenv-del` ask `opt-cenv-get` / `cenv-get` first and
   answer the env itself on a miss; on a hit, today's filter. `cenv-set`,
   `cenv-put`, the `-all` forms, `cenv-step`'s type and every caller unchanged.
-- **Costs:** about 6 lines over two files. Measured (A above): 87 to 91 MB off
+- **Costs:** about 6 lines over two files. Measured (A above): 83 to 91 MB off
   the peak, median 284 ms paired, output byte-identical. The membership scan
   stays: one walk of the env per defining instruction, 3.8 million integer
   compares per self-compile with no allocation; quadratic in one function's
@@ -247,10 +280,21 @@ once), and none moves to `E340`'s trie, so this row's build does not wait on
   every global body inserts each `t-global` it meets that the set holds into a
   found set; `prune-live` keeps the names the found set lacks, in the prune
   list's own order; `drop-pruned` reads a set of the kept names. `term-refs`,
-  `term-refs-l`, `term-refs-a` and `gs-refs` lose their only caller and go.
+  `term-refs-l`, `term-refs-a` and `gs-refs` lose their only caller and go,
+  with their four `declare` lines (`specialize-singleton.chiral:181-184`); a
+  `git grep` of `lib/`, `prog/` and `tools/` at `eb9e2ab1` finds no other
+  caller of any of them. The walk keeps `gs-refs`'s domain and `term-refs`'s
+  arms exactly: every body in `all`, the prune list's own bodies and the lifted
+  globals included (`:226`, `:231`), and only the arms `:213-222` descend, so
+  a `t-refine`, a `t-row` and a `t-pi`'s seat row stay unread, as they are
+  today (`lib/surface/syntax.chiral:25`, `:38-39`). Whether those three should
+  count as references is a separate question this row does not move (§6,
+  owed).
 - **Costs:** about 25 lines in one file. Measured (B above): 77,070 nodes
   visited once against 3,323,742, peak unchanged, median 333 ms paired, output
-  byte-identical.
+  byte-identical. B's scratch edit replaced `prune-live` alone, importing
+  `prelude/map` and `prelude/string`; `drop-pruned`'s set and the retirements
+  are unmeasured, and remove at most 85,638 compares.
 - **Forbids:** nothing. Answers the same 46 questions: a name is live iff some
   body references it, which is `gs-refs`'s definition.
 
@@ -290,18 +334,28 @@ measurement.
 - **Chosen:** **R1** at both constant envs and **T1** at `term-refs`, one
   element.
 - **Reason.** The measured cost at the register maps is a copy per defining
-  instruction, and R1 removes exactly that (87 to 91 MB, byte-identical) while
+  instruction, and R1 removes exactly that (83 to 91 MB, byte-identical) while
   keeping deletion exact, persistence free, and every interface and stated
   contract unchanged. R2 and R3 cost more on both measured axes because the
   lookups already hit in the first two cells; R4 is not buildable without a new
   region form and the fold losing its purity, for compares no reading prices;
   R5 breaks the non-SSA contract the library's 57 hits exercise. T1 answers the
   prune's 46 questions in one walk with a structure already built.
-- **The blocking condition lifts.** The row reads "**Blocking condition**:
-  `E340` built" (`docs/arcs/lowering-and-emit-arc.md:708`). The call uses no face
-  of `E340`, so the build waits on nothing; the orchestrating session amends
-  the row and [[banks/map-and-hash]]'s Shard 1 row (`:79`) and §5 row
-  (`:249`), which read "blocked on `E340` built". Nothing in this run edits them.
+- **The blocking condition lifts.** The row read "**Blocking condition**:
+  `E340` built". The call uses no face of `E340`, so the build waits on
+  nothing; the orchestrating session amended the row to "**Blocking
+  condition**: none" (`docs/arcs/lowering-and-emit-arc.md:708`) and
+  [[banks/map-and-hash]]'s Shard 1 register-map row (`:79`) and §5 row (`:249`)
+  in `7733ecf3`. Shard 1's `term-refs` row (`:80`) still reads "open" (§6,
+  owed).
+- **`E328` shares one site.** `E328`'s audited SPEC names `gs-refs` (`:226`)
+  among the readers that "collect bodies", whose `gb-declared` arm answers
+  "`false` for that entry" (`docs/elements/specs/E328-global-installs-once-SPEC.md:83`),
+  and re-types the global entry to `(Pair Str (Pair Term GBody))` (`:28-29`).
+  T1 retires `gs-refs`, so whichever of the two lands second re-aims: landing
+  after `E328`, T1's walk takes `GBody` and its `gb-declared` arm continues the
+  walk, which is `gs-refs`'s `false`; landing before, `E328`'s step re-points
+  that row at T1's walk with the same arm. Neither changes the prune's answer.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -327,7 +381,7 @@ the lowering assigns and global names from the source; a source nobody trusted
 |---|---|---|---|
 | a chosen input inflating one structure's cost (the shard's first row) | 407 | both envs quadratic in a function's constant facts in time **and** allocation: 3.81 million cells copied on the self-compile, the largest function 610; the prune quadratic in projections times program size (46 x 77,070) | a limit for the envs: quadratic compares, no allocation on a miss, bounded by `enforcement/N33`'s budget (row 7); construction for the prune: one walk, O(program x log prune) |
 | keys sharing long hash prefixes | 407 | no hash | absent by construction: no site hashes |
-| memory consumed by inserts | 400 | about 92 MB of copies per self-compile (measured as the 87 to 91 MB A removes) | construction: a miss allocates nothing; a put is one pair and one cons; the found set holds at most the prune list; the rest is the program's fuel and peak gates (Shard 8, `:148-149`) and `N33` |
+| memory consumed by inserts | 400 | about 92 MB of copies per self-compile (measured as the 83 to 91 MB A removes) | construction: a miss allocates nothing; a put is one pair and one cons; the found set holds at most the prune list; the rest is the program's fuel and peak gates (Shard 8, `:148-149`) and `N33` |
 | output order drawn from a structure's order | determinism D-2 | lists, read by first match | construction: neither env is iterated; `prune-live` keeps the prune list's order and reads the found set by lookup only |
 | lookup time revealing a key | 208 | scan time varies with position | limit: register numbers and global names are public |
 | recovering the hash to aim a collision | 407 | no hash | absent by construction |
@@ -353,21 +407,35 @@ case is "the mediator runs over budget" (`docs/definitions/bug-classes.md:415`).
   ```
 - **Ledger row:**
   ```
-  | E<NN> | lowering | design | The constant envs copy only on a hit, the singleton prune walks once: cenv-pop and cenv-del check membership first and filter only on a hit; prune-live from one walk into an E27 set, drop-pruned on a set, term-refs and gs-refs retired. Check: the BUILD RULE at C1 == C2 equal to the prior binary on each pass, Phase 58's ELF pins unchanged, and a native judge in a new phase: K1 the fold keeps the kill on a hand-built TFn that redefines a constant register (no folded constant past the redefinition), K2 the emitter keeps the kill on a hand-built TIFn that does the same (no immediate past the redefinition), K3 the prune agrees with a reference per-name scan carried in the judge on the compiler's own Sig, K4 a million absent-key deletions over a 64-entry env run under a heap cap below one copy per deletion; mutants M1 fold's hit arm answers the env (K1), M2 the emitter's hit arm answers the env (K2, and the self-compile's bytes, measured: 2,028,297 differ), M3 the walk skips case arms (K3), M4 the filter restored on a miss (K4); the before and after peak and wall recorded beside LE67 §2, no bar | `lowering-and-emit/LE67` | SH |
+  | E<NN> | lowering | design | The constant envs copy only on a hit, the singleton prune walks once: cenv-pop and cenv-del check membership first and filter only on a hit; prune-live from one walk into an E27 set, drop-pruned on a set, term-refs and gs-refs retired. Check: the BUILD RULE at C1 == C2 on each pass, the promoted compiler compiling the prior source's blob to the prior binary byte for byte, Phase 58's ELF pins unchanged, and a native judge in a new phase: K1 the fold keeps the kill on a hand-built TFn that redefines a constant register (no folded constant past the redefinition), K2 the emitter keeps the kill on a hand-built TIFn that does the same (no immediate past the redefinition), K3 the prune agrees with a reference per-name scan carried in the judge on the compiler's own Sig, K4 a million absent-key deletions over a 64-entry env run under a heap cap below one copy per deletion; mutants M1 fold's hit arm answers the env (K1), M2 the emitter's hit arm answers the env (K2, and the self-compile's bytes, measured: 2,043,886 differ at eb9e2ab1), M3 the walk skips case arms (K3), M4 the filter restored on a miss (K4); the before and after peak and wall recorded beside LE67 §2, no bar | `lowering-and-emit/LE67` | SH |
   ```
 - **Size:** about 35 lines under `lib/` over three files (R1 about 6 lines over
   two; T1 about 25 added and about 20 retired in one), basis the two scratch
   edits measured in §2, which built and ran; a judge of about 150 lines (two
   hand-built fixtures, a reference prune scan, the absent-key loop) and a front
   end of about 80 on an existing gate's pattern; one `run_phase` line. No
-  signature changes type, so no caller outside the three files moves.
+  signature changes type, so no caller outside the three files moves. `E328`
+  shares `gs-refs`'s site and is re-aimed by whichever lands second (§5).
 - **Owed, not minted here:**
   - pinning OCaml's `Map.remove` and LLVM's `ScopedHashTable` by a `research`
     run (§4 *Prior art*);
-  - archiving this run's probe and the two scratch edits under `records/probes/`
-    (they sit in the session's scratchpad);
-  - the row's blocking condition and the bank's two "blocked on `E340`" cells
-    amended (§5);
+  - the probe archive `records/probes/session-5ac3cc62-le67.tar.xz` holds the
+    probe and the A, B and hit-skip diffs, but not their readings (the probe's
+    output and the round log), and carries eight files from unrelated probes
+    (`div*`, `lit*`, `drive.py`, `seize.py`, `tgt.sh`, `innerpid`): re-cut;
+  - Shard 1's `term-refs` cell (`docs/banks/map-and-hash.md:80`) still reads
+    "open" (§5);
+  - on T1's build, the prose that names `gs-refs` as the prune's test
+    (`docs/arcs/enforcement-arc.md:1238`, `:1274`, `:1316`,
+    `docs/decisions/decision-created-def-origin.md:181`,
+    `docs/decisions/decision-def-partition.md:96`,
+    `docs/examples/E184-def-fate-sum.md:710`) re-pointed; the rule they state
+    holds unchanged;
+  - a row for the walk's three unread arms (`t-refine`, `t-row`, a `t-pi`'s seat
+    row; §4 T1): a global referenced only there is pruned today, and T1 keeps
+    that byte for byte;
+  - `memory-discipline/M4`'s row 6 (`docs/arcs/parts/memory-discipline-M4.md:269`)
+    is half held here; its `cat2` half has no row;
   - `enforcement/N33` carries the compile-time residue (row 7); open, no new row.
 - **Related:** [[arcs/lowering-and-emit-arc]], [[arcs/parts/lowering-and-emit-LE53]],
   [[banks/map-and-hash]], [[banks/attack-position]], `E340`, `E27`, `E259`,

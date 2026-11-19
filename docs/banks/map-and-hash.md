@@ -77,7 +77,7 @@ structure is the right one.
 | `assoc-tt`, `assoc-t`, the kernel's signature | `Str` | `lib/typing/kernel.chiral:401`, `:404` | 0.76% | `checker-core/CK65`, blocked on `E340` built | open |
 | `find-decl`, `find-ctor`, `ctor-field-types` (kernel) | `Str` | `lib/typing/kernel.chiral:425`, `:1376`, `:1386` | part of 2.25%; the kernel's rows about 1.9% | `checker-core/CK65` | open |
 | `cenv-pop`, `cenv-del`, `cenv-set`, register constant maps | `I64` | `lib/lowering/upper/optimize.chiral:51`, `lib/lowering/mach/emit-core.chiral:24` | 3.00% | `lowering-and-emit/LE67`, designed 2026-11-19 without `E340` (R1, T1) | designed |
-| `term-refs`, `-l`, `-a`, a whole-term scan per name | name | `lib/lowering/upper/specialize-singleton.chiral:211-224` | 1.72% | `lowering-and-emit/LE67` | open |
+| `term-refs`, `-l`, `-a`, a whole-term scan per name | name | `lib/lowering/upper/specialize-singleton.chiral:211-224` | 1.72% | `lowering-and-emit/LE67` (`E362`, T1) | minted |
 | `cw-lookup` over `crossing-wraps`, 44 pairs rebuilt per reference | `Str` | `lib/lowering/tal/crossing-wraps.chiral:22`, `:69-74` | part of 1.48% | `lowering-and-emit/LE29` builds the constant once and adopts `E340`'s map (`docs/arcs/lowering-and-emit-arc.md:306`); blocked on `enforcement/N23` | open |
 | `offs-lookup`, five lookups per compile | `Str` | `lib/lowering/compile-emit.chiral:155-158` | part of 1.48% | none owed: reading `assemble`'s label table would change `AsmR` and three readers (`E340` SPEC §2) | none owed |
 | `name-in`, one type's constructors or one component | `Str` | `lib/surface/data.chiral:63-68` | part of 1.48% | none owed: each list is local and short | none owed |
