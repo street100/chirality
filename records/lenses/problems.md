@@ -3022,3 +3022,12 @@
 - checked:  2026-11-18
 - owner:    `sys-face/SF12`, close-on-exec hygiene; `pool-create`'s half by `shrednet/SN4`
 - from:     none
+
+### PRB-228 effectful TFns are rewritten by the optimizer and the reference evaluator cannot check them
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-18, by the `enforcement/N23` revisit (records/enforcement-arc.md EN-87, session 294b32ac)
+- measured: `opt-tfns` runs before `filter-erasable` (`lib/lowering/compile-back.chiral:275`, `:182-189`) and a crossing erases to a call into its entry (`lib/lowering/tal/erase.chiral:343`), so a TFn holding a crossing is rewritten and shipped. `lib/lowering/tal/eval.chiral` models no crossing, so the per-rewrite value check `N23` designs can only read such a rewrite `vacuous`. N23's design had claimed no effectful TFn reaches `opt-tfns`.
+- checked:  2026-11-18
+- owner:    `enforcement/N86`
