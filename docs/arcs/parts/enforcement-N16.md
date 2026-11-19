@@ -6,8 +6,8 @@ kind: primitive
 origin: new
 req: 3
 status: blocked
-needs_author: [Q1]
-updated: 2026-09-30
+needs_author: [Q8]
+updated: 2026-11-19
 ---
 
 # enforcement/N16: the defunctionalization family key splits its domains by the published criterion
@@ -230,3 +230,39 @@ this run was scoped to write none.
 - **Related:** [[records/findings]] FD-18, PRB-76, `enforcement/N2` (E185),
   `enforcement/N3` (E186), `enforcement/N15`, `enforcement/N13`,
   [[banks/erasure]], [[decisions/decision-erased-word-level]].
+
+## 7. Since the design
+
+Citations re-taken at `d1048cc3`, 2026-11-19, by reading; no probe changed a
+count here.
+
+⚑ Q1 read NEEDS-AUTHOR until 2026-11-19. Ruled 2026-10-03 at `records/author-calls.md:542`: (a), split, each domain compared as the codomain was. Its subject is the per-family key's domain comparison.
+
+⚑ §2's table and §3 read `shape-eq`, `cod-key-eq` and a per-family `arrow-key-eq` at `lib/lowering/upper/closconv.chiral:337-386` until 2026-11-19. `E256` (`enforcement/N63`, built 2026-11-06, `records/lenses/problems.md:1750`) retired all three. `arrow-key-eq` (`closconv.chiral:339-348`) compares domain counts and nothing else; one `$clo` sum serves the program; `$applyn<n>` is one dispatcher per application arity (`u-apply-body`, `:1461-1463`; `u-apply-ty`, `:1475`); `closconv-driver.chiral:249` states each as `$clo`, n words (`word-ptys`, `:134-136`) and the word returned. Live elsewhere: `fv-site` `closconv.chiral:828`, `term->ntalty`'s word rule `lib/lowering/compile-front.chiral:100-101`, the stated lookup `:232-240`, `peel-def` `:265`. Two comments still name `shape-eq` (`closconv-driver.chiral:124-127`, `compile-front.chiral:233-234`); they are `E256`'s residue.
+
+⚑ Shape C read slot keying as meeting the domain's variable half "on the same terms" as the codomain's (§2 "Why the domain erases", §4 Shape C's forbids) until 2026-11-19. `PRB-124` (`records/lenses/problems.md:1743-1758`) measured that rule wrong on the codomain: a ground-codomain closure reaching a variable-codomain family through a variable kept its tag and ran the wrong function, 126 where 45 is right, and through a field and inside a `List`, routes slot keying never reaches. Shape C puts the same rule on the domain. `enforcement/N63` Q1 (`docs/arcs/parts/enforcement-N63.md:278`) settles it: `POLYDEFUNCX:174-175` rules out a key per type under polymorphism, a split family gives a value two homes (`:131-132`), and route two is unspellable in `TalTy` (`records/findings.md:186`). The ruled shape is refuted and its code is gone.
+
+⚑ Q3 read 33 of 36 compiler dispatcher domains leaving the word until 2026-11-19. Under `E256` every dispatcher domain is the word by construction (`closconv-driver.chiral:249`), so each downward move at an arm is `E345`'s written cast (`docs/elements/specs/E345-written-casts-SPEC.md`, audited; `records/author-calls.md:540-541`). Q2 holds trivially: nothing here edits `tal-ty=?` or `Instr`, as `enforcement-N15.md:269` and `:311` cite.
+
+⚑ Q4 read "no, by the requirement's letter" until 2026-11-19. Requirement 7 widened to translations by `records/author-calls.md:556` (2026-10-03); the translation half is `enforcement/N50` (`docs/arcs/enforcement-arc.md:604`), which closes the residue row at `:208`.
+
+⚑ Q7 read "R2 inverts" until 2026-11-19. `tools/test/apply-word.sh:26-27` now asserts every domain of `$applyn1` is `nt-word`, the statement `E256` made for every dispatcher.
+
+⚑ §1 and §2 cited requirement 3 at `docs/arcs/enforcement-arc.md:123`, goal condition 2 at `docs/goals/enforcement.md:29-32`, `PRB-76` at `records/lenses/problems.md:1066` and shard E as the merge, until 2026-11-19. Requirement 3 is at `:126`; the goal's condition is 3, `docs/goals/enforcement.md:46-51`, rows `N12` to `N17` among them; `PRB-76` is at `:1067`, still `OPEN` with owner `enforcement/N16`; shard E (`docs/banks/erasure.md:82`) states `E256`'s arity key as built.
+
+⚑ Elements since that touch the delta: `E256` claims all of it, by replacing the key. `E260` (2026-11-18) adds a multiplicity to `c-pi`; the arity key reads no domain, so the mark never enters it. `E322` resolves case arms inside the scrutinee's own type and reads no family key. `E345` takes Q3's casts.
+
+⚑ §6 read as the packet to mint until 2026-11-19. Its code (`doms-key-eq`, a recursion in `cod-key-eq`, `dom-pty` in place of `word-ptys`, `shape-eq` retired) targets definitions `E256` removed. It is not minted.
+
+**Prior art.** `FD-18` (`records/findings.md:182`, `POLYDEFUNCX:172-175`): route one keys per arrow type and holds only where arrows are ground. `FD-149` (`records/findings.md:4984`): OCaml's `caml_applyN` and GHC dispatch an unknown call on the closure's run-time arity, the form `E256` built. No source read keeps a per-type key over erased polymorphism.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 8 | Does `enforcement/N16` close, superseded by `E256`, or does the ruling at `:542` stay owed as a new row | NEEDS-AUTHOR | SUPERSEDE is the author's. (a) close: `E256` is the coarsening stated with its cost (`enforcement-N63.md` §4, shard E), `E345` writes each downward move, and `:542`'s split is overtaken because its subject, the per-family key, no longer exists. (b) keep `:542`'s direction, domains carried as their own types under one sum: route two, a type-indexed closure sum with a polymorphic dispatcher, opened as its own row; `FD-18` and `N63` Q1 measured it as needing `TalTy` and `Instr` forms the target lacks, outside this row's zero-`TalTy` price. Session reading: (a) |
+
+**Blocker, plainly.** The design no longer describes the compiler. The split the
+author chose in October was for closure families that `E256` has since replaced
+with one program-wide closure type, and the same rule on the result side was
+measured running the wrong function (`PRB-124`). Nothing in this row can be built
+as written; whether it closes under `E256` or becomes a new typed-sum row is the
+author's call.
