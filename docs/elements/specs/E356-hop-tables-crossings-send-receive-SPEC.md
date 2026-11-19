@@ -3,7 +3,7 @@ element: E356
 slug: hop-tables-crossings-send-receive
 title: "**The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a Sock's descriptor number, one aligned …"
 design: arcs/parts/shrednet-SN7.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -30,7 +30,7 @@ updated: 2026-11-19
   `off mod 8 = 0`. `fd-dup` is `fcntl(fd, F_DUPFD_CLOEXEC, 0)` in its own body,
   answering `FdDupR` (both `Fd`s, or the errno and the original). Every
   descriptor is bounded to `[0, 2^31 - 1]` before its syscall. A native judge
-  in Phase 154 runs 22 rows, one staged compiler and 31 mutants.
+  in Phase 160 runs 22 rows, one staged compiler and 31 mutants.
 - **Chosen shape:** the design's element 1 (`docs/arcs/parts/shrednet-SN7.md`
   §6, `:506-516`), its crossings fixed by decisions 5, 7, 9, 14 and 19
   (`:374`, `:376`, `:378`, `:383`, `:388`), decision 14 as amended by revisit
@@ -50,7 +50,7 @@ updated: 2026-11-19
 ## 2. What the code forces
 
 Re-read 2026-11-19 at HEAD `300baad5`. `lib/`, `prog/` and `bin/` are
-unchanged since `2391cb34` (`git diff --stat` over them is empty); the promoted
+unchanged since `2391cb34` (`git diff --stat` over them is empty, and again at `f0665dea` for the SPEC audit); the promoted
 binary is `8f612321` (2,163,071 B), `E266`'s, landed at `df30ae8b`. `E199`,
 `E339` and `E349` are audited and unbuilt at HEAD. The working tree holds
 `E199`'s build in flight (uncommitted edits to `sys.chiral`, the manifest,
@@ -113,13 +113,13 @@ fit before a send comes back short (P5's count); the closed peer `-32` on send,
 | `sys-lib`, `sys.chiral:3063-3104` | eight entries | `E199` inserts after `(cons nb-sock-recv-t` (`:3092`), `E339` after `(cons nb-sock-send-fd-t`, `E349` after `(cons nb-pool-close-t` | agrees: eight entries after `E339`'s `(cons nb-rfd-drop-t`, the closing run gaining eight `)` |
 | the E76 permits, `lib/lowering/tal/target-linux.manifest:20-75` | three rows | numbers recur by name already (0 at `:22`, `:48`; 1 at `:23`, `:47`; 257 at `:36`, `:37`, `:46`); `row-find` looks rows up by name (`lib/lowering/tal/sys-check.chiral:22-27`); `E199` adds `nb-sock-send-rest 44`, `E349` two rows at 72 | agrees: 44 and 72 beside theirs are sound, since no name repeats. `E338`'s rule 2 sentence that no two units add the same number described its three units; the lookup is by name |
 | the table, `lib/lowering/tal/crossing-wraps.chiral:22-70` | six rows | `E339`'s `"sock-recv-fd"` row lands after `E199`'s `"sock-send-fd"` | agrees: six rows after `"sock-recv-fd"`, the closing run gaining six `)` |
-| the entry stub (`lib/lowering/compile-emit.chiral:233-240`) | not in the design | `cw-entry-fn` forwards `k` parameters from the first call's argument count; an erased `(0 n I64)` is no argument, as `pool-write`'s three show | agrees: `sock-send-some` 2, `sock-recv-some` 2, `sock-fd-number` 1, `pool-write-word` 3, `pool-view-read-word` 2, `fd-dup` 1 |
+| the entry stub (`lib/lowering/compile-emit.chiral:238-251`, `cw-entry-fn` at `lib/lowering/tal/sys-linkage.chiral:105`) | not in the design | `cw-entry-fn` forwards `k` parameters, `k` the first call's argument count (`compile-emit.chiral:251`); an erased `(0 n I64)` is no argument, as `pool-write`'s three show | agrees: `sock-send-some` 2, `sock-recv-some` 2, `sock-fd-number` 1, `pool-write-word` 3, `pool-view-read-word` 2, `fd-dup` 1 |
 | extern honesty, `lib/module/loader.chiral:472-474` | not in the design | a routed name with a `->` spine is refused; `pool-write`'s `(-> (0 n I64) (=> …))` is admitted | agrees: every face's routed arrow is `=>` |
 | `E277`'s dependent-seat walk (`prog/gate-dep-seat.chiral:471`) | not in the design | the walk counts `(w …)` seats (`:351-386`); `pool-write`'s `(0 n I64)` is none | agrees: the six faces add no seat, the census string unchanged |
 | image bytes | not in the design | `sys-lib` is linked into every image (`E349` SPEC §2, the image row) | **constrains:** the first agreement is `C2 == C3`; step 2 re-pins Phase 58's corpus and Phase 61's `Q`; Phase 25's R6 base (`tools/test/apply-word.sh:147`, `df30ae8b`) moves in a commit of its own after step 2, as `7a115d08` did for `E266` |
 | the hand map, `tools/syscall-map/syscall-map.py:143-155` | not in the design | `E199` edits the `"sock-send-fd":` line, `E339` adds a line after it, `E349` rewrites the `"pool-create":` line and adds one after it | **constrains:** one new line after the line holding `"spawn":`, which no other unit edits |
 | names | every name `git grep -w` free (decision 27, `:396`) | `grep -rlw` over `lib/`, `prog/`, `tools/` at HEAD, working tree included, of the 31 definition sites (§5) and the eight routines' labels: none occurs; none carries a reserved component word or equals a reserved bare word (`E342` SPEC `:149-160`) | agrees |
-| the phase number | the next free | `run_phase` lines reach 147 (HEAD and working copy); committed claims 148 `E349`, 149 `E352`, 150 `E209`, 151 `E351` and `E354`, 152 `E354` and `E358`, 153 `E355` (`E358` collides there and moves at its audit, `b0ea7552`), 155 `E213`, 156 `E198` and `E359`; `Phase 154`, `phase 154` and `run_phase 154` occur nowhere under `docs/`, `records/`, `.planning/`, `prog/` or `tools/`, working tree included, nor in history (`git log -S`) | **constrains:** Phase 154, re-grepped at step 0 |
+| the phase number | the next free | re-grepped by the SPEC audit at `f0665dea`: `run_phase` lines reach 147 (HEAD and working copy); committed claims 148 `E349`, 149 `E352`, 150 `E209`, 151 `E351`, 152 `E354`, 153 `E355`, 154 `E358` (committed at its audit, `d8416bb5`), 155 `E213`, 156 `E359`, 157 `E198`; the working tree's untracked SPECs claim 158 (`E360`) and 159 (`E357`, its §2 row S), each before this audit; `Phase 160`, `phase 160` and `run_phase 160` occur nowhere under `docs/`, `records/`, `.planning/`, `prog/` or `tools/`, working tree included, nor in history (`git log -S`) | **constrains:** Phase 160, re-grepped at step 0 |
 | the gate's form | native (dispatch; `E199` SPEC §2, the gate's form) | since 2026-10-03 every gate is chirality with a run mutant per row (`records/author-calls.md:545`, `:546`, `:549`); a judge is a raw `.chiral` module with no `extern` or `porttype` (`:698`), built by `tools/test/judge.sh:51-58` on `lib/evidence/gate-judge.chiral`; a judge reads a source file by `gj-read-path` and `read-all-str` (`prog/gate-dep-seat.chiral:117`, `:427`) | agrees: judge `prog/gate-hop-crossings.chiral`, front end `tools/test/hop-crossings.sh`, fixtures under `tools/test/samples/e356/` (Phase 7 does not sweep them). The body check reads `sys.chiral` with `surface/sexp` |
 | `E298`, `E262`, `E267`, `E342` landing on either side | not in the design | each unbuilt (`docs/elements/ledger.md`); `E298`'s reach rule counts every argument of a syscall number absent from its position table as a pointer and admits the `Pool`'s own mapping by key (its SPEC `:388-402`); `E262`'s leaf carries a row and pins per routed extern (its SPEC `:61`, `:68`); `E267` rewrites `nb-pool-read` alone (its SPEC `:230-231`); `E342` seeds `E339`'s twelve and leaves each row's names to that row (its SPEC `:55`) | **constrains:** rule 6 of §3 and step 4 |
 
@@ -127,7 +127,7 @@ fit before a send comes back short (P5's count); the closed peer `-32` on send,
   errno classes for both sums; the count refined `(> 0)`; the witness read by
   `ti-sget`; the overflow-free offset test; `E349` before this element; each
   insertion after an `E339` or `E349` anchor and each closing run counted on
-  HEAD; the hand map's own line; `C2 == C3` and the three image pins; Phase 154;
+  HEAD; the hand map's own line; `C2 == C3` and the three image pins; Phase 160;
   rule 6 for `E298`, `E262`, `E267`; step 4 for `E342`.
 - **Refusals:** none. Every target admits element 1's shape.
 
@@ -228,7 +228,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   `nb-fd-dup` occur nowhere under `lib/`, `prog/` or `tools/` (`grep -rlw`).
 - **Phase number:** grep `tools/test/run-tests.sh` (HEAD and working copy),
   `docs/`, `records/`, `.planning/`, `prog/` and `tools/test/*.sh` for
-  `run_phase 154`, `Phase 154` and `phase 154`. A `run_phase 154` line, or a
+  `run_phase 160`, `Phase 160` and `phase 160`. A `run_phase 160` line, or a
   claim committed before this SPEC's, moves the gate to the next free number,
   and §4 follows it.
 - **Baseline reading:** step 1's fixtures built by today's
@@ -242,7 +242,10 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   `(def compile-main (=> I64 I64) …)`, every arm of every case present and
   every live handle discharged; a value of a non-sum type such as `(Pool n)` is
   bound by `(let (1 x …) …)`, never by `case` (D6's first draft: `load: bad
-  case branch`). Bytes compare by `str-eq` over `bytes->str`. A probe is `p =
+  case branch`). Every pool call passes the erased `n` first, as `pool-close`'s
+  callers do (`prog/scriba/samples/t4_minimal.prog:13`), so `pool-write-word
+  pl 0 w` below reads `(pool-write-word 4096 pl 0 w)`. Bytes compare by
+  `str-eq` over `bytes->str`. A probe is `p =
   (open-ro devnull)` closed by `(fd-close (adopt-fd p))`, `devnull` in
   `prog/samples/e106_drain_control.prog:21`'s form (`E349` SPEC §2, the slot
   probe row); a slot check is `(fcntl p 1 0)`. Exit 42 is green; every other
@@ -746,10 +749,10 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - **Size:** M, about 330 lines of `lib/`, 1 of `tools/`, the regenerated doc,
   the fixpoint and two re-pins.
 
-### Step 3: the gate, Phase 154 (a later commit)
+### Step 3: the gate, Phase 160 (a later commit)
 - **Target:** `prog/gate-hop-crossings.chiral` (the judge, entry
   `gate-hop-crossings-main`), `tools/test/hop-crossings.sh` (the front end),
-  one `run_phase 154 "the hop table's crossings lower and run (E356)"
+  one `run_phase 160 "the hop table's crossings lower and run (E356)"
   hop-crossings.sh` line in `tools/test/run-tests.sh`.
 - **The staged compiler SB**, a scratch `lib/` with six `edit_def` calls on
   `lib/lowering/tal/sys.chiral`, each refused unless its needle occurs once in
@@ -850,38 +853,74 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 
 | mutant | edit, in a scratch `lib/` | rebuilds | pinned red set |
 |---|---|---|---|
-| MS1 | `nb-sys-send-some-t`: `(t-seq (ti-const 5 16448)` → `(t-seq (ti-const 5 64)`, `MSG_NOSIGNAL` dropped | CLOSED | [CLOSED]: `gj-signaled 13` (D12: rc 141) |
-| MS2 | the same line → `(t-seq (ti-const 5 16384)`, `MSG_DONTWAIT` dropped | SEND | [SEND]: `gj-timed-out`, the 1 MiB send waits for a reader |
-| MS3 | `nb-sock-send-some-t`: `(t-seq (ti-cona 7 0 (cons 4 (cons 0 nil)))` → `(cons 3 (cons 0 nil)))`, the payload length as the count | SEND | [SEND]: `k` reads 1048576, exit 5 |
-| MS4 | `nb-sock-send-some-t`: `(t-seq (ti-const 8 11)` → `(t-seq (ti-const 8 35)` | SEND | [SEND]: the second send reads `ss-err 11`, exit 12 |
-| MS5 | `nb-sock-send-some-t`: `(t-seq (ti-const 10 32)` → `(t-seq (ti-const 10 33)` | CLOSED | [CLOSED]: `ss-err 32`, exit 4 |
-| MS6 | `nb-sock-send-some-t`: `(t-seq (ti-cona 14 3 (cons 7 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))`, the raw return as the errno | EBADF | [EBADF]: `-9`, exit 5 |
-| MS7 | `nb-sock-send-some-t`: `(t-seq (ti-cona 10 1 (cons 0 nil))` → `(cons 7 nil))`, the errno in the `Sock`'s seat | SEND | [SEND]: the number after `ss-again` reads 11, exit 13 |
-| MR1 | `nb-sys-recv-some-t`: `(t-seq (ti-const 5 64)` → `(t-seq (ti-const 5 0)` | SEND | [SEND]: `gj-timed-out`, the drain's last read waits |
-| MR2 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 9 0 (cons 8 (cons 0 nil)))` → `(cons 2 (cons 0 nil)))`, the untruncated cell | BYTES | [BYTES]: the second read is 100 bytes, exit 23 |
-| MR3 | `nb-sock-recv-some-t`: `(t-seq (ti-const 9 11)` → `(t-seq (ti-const 9 35)` | SEND | [SEND]: the drain meets `rs-err 11`, exit 16 |
-| MR4 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 8 2 (cons 0 nil))` → `(t-seq (ti-cona 8 1 (cons 0 nil))`, end of stream read as again | CLOSED RESET | [CLOSED RESET]: `rs-again`, exits 11 and 21 |
-| MR5 | `nb-sock-recv-some-t`: `(t-seq (ti-const 11 104)` → `(t-seq (ti-const 11 105)` | RESET | [RESET]: `rs-err 104`, exit 12 |
-| MR6 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 13 3 (cons 8 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))` | EBADF | [EBADF]: `rs-err -9`, exit 13 |
-| MB1 | over SB, `nb-sys-send-some-t`: `(t-seq (ti-prim 7 (op-lti) 6 0)` → `(op-lti) 6 6)`, the upper bound dropped | BOUND | [BOUND]: `ss-sent`, exit 2 (D12) |
-| MB2 | over SB, `nb-sys-recv-some-t`: `(t-seq (ti-prim 4 (op-lti) 0 3)` → `(op-lti) 3 3)`, the lower bound dropped | BOUND | [BOUND]: `rs-again`, exit 11 (D12 read the arm; its probe coded it 12) |
-| MN1 | `nb-sock-fd-number-t`: the frame `1 2` → `1 3`; `(t-seq (ti-cona 1 0 (cons 0 (cons 0 nil)))` → `(t-seq (ti-const 2 -1) (t-seq (ti-cona 1 0 (cons 2 (cons 0 nil)))`; `(ti-ret 1))))` → `(ti-ret 1)))))` | NUMBER EBADF | [NUMBER EBADF]: the number reads `-1`, exit 2; EBADF closes nothing and the send succeeds, exit 2 |
-| MW1 | `nb-pool-write-word-t`: `(t-seq (ti-prim 13 (op-eqi) 12 3)` → `(op-eqi) 3 3)`, alignment unchecked | W-ODD WORD | [W-ODD]: exit 42 |
-| MW2 | `nb-pool-write-word-t`: `(t-seq (ti-prim 7 (op-lti) 1 3)` → `(op-lti) 3 3)` and `(t-seq (ti-prim 10 (op-lti) 9 1)` → `(op-lti) 1 1)` | W-NEG W-HIGH WORD | [W-NEG W-HIGH]: any reading other than exit 234 (a store at `base - 8` or `base + 4096`: exit 42 or signal 11) |
-| MW3 | `nb-pool-write-word-t`: `(t-seq (ti-prim 15 (op-div) 1 8)` → `(t-seq (ti-prim 15 (op-add) 1 3)`, the slot taken as the offset | WORD | [WORD]: any reading other than exit 42 (the word at 4088 lands at `base + 32704`) |
-| MC1 | `nb-pool-write-word-t`: `(t-seq (ti-sput (sw64) 14 15 2)` → `(t-seq (ti-call 16 "nb-put-u64" (cons 14 (cons 1 (cons 2 nil))))`, the byte-wise store | WORD, CW | [CW]: no `ti-sput`, a `nb-put-u64` call; WORD green (D12), so the round trip alone cannot see a torn word |
-| MRW1 | `nb-pool-view-read-word-t`: `(t-seq (ti-prim 13 (op-eqi) 12 3)` → `(op-eqi) 3 3)` | R-ODD WORD | [R-ODD]: exit 42 |
-| MRW2 | `nb-pool-view-read-word-t`: the two bound lines as MW2 | R-NEG R-HIGH WORD | [R-NEG R-HIGH]: any reading other than exit 234 |
-| MRW3 | `nb-pool-view-read-word-t`: `(t-seq (ti-cona 17 0 (cons 16 (cons 0 nil)))` → `(cons 1 (cons 0 nil)))`, the offset as the word | WORD | [WORD]: the word at 0 reads 0, exit 10 |
-| MC2 | `nb-pool-view-read-word-t`: `(t-seq (ti-sget 16 (sw64) 14 15)` → `(t-seq (ti-call 16 "nb-get-u64" (cons 14 (cons 1 nil)))`, the byte-wise load | WORD, CR | [CR]: the region read is a `nb-get-u64` call; WORD green |
-| MD1 | `nb-fd-dup-t`: `(t-seq (ti-const 5 1030)` → `(t-seq (ti-const 5 0)`, `F_DUPFD` | DUP | [DUP]: `F_GETFD` 0, exit 3 |
-| MD2 | `nb-fd-dup-t`: `(t-seq (ti-prim 4 (op-lti) 3 0)` → `(op-lti) 3 3)` | FORGED-HI | [FORGED-HI]: a copy made, exit 2 |
-| MD3 | `nb-fd-dup-t`: `(t-seq (ti-prim 2 (op-lti) 0 1)` → `(op-lti) 1 1)` | FORGED-LO | [FORGED-LO]: a copy made, exit 2 |
-| MD4 | `nb-fd-dup-t`: `(t-seq (ti-prim 8 (op-sub) 1 6)` → `(op-sub) 6 1)` | FULL | [FULL]: `-24`, exit 3 |
-| MD5 | `nb-fd-dup-t`: `(t-seq (ti-cona 8 0 (cons 0 (cons 6 nil)))` → `(cons 0 (cons 0 nil)))`, the original as the copy | DUP | [DUP]: `q` open after the copy's close, exit 5 |
-| ML1 | `pool.port`, `swap_line`: `(1 p (Pool n)) I64 I64 (Pool n)` → `(1 p (PoolView n)) I64 I64 (PoolView n)` | VIEW-WRITE | [VIEW-WRITE]: compiles |
-| ML2 | `sock.port`, `swap_line`: `(1 s Sock) (refine I64 (> 0)) RecvSomeR` → `(1 s Sock) I64 RecvSomeR` | ZERO | [ZERO]: compiles (D13) |
+| MS1 | `nb-sys-send-some-t`: `(t-seq (ti-const 5 16448)` → `(t-seq (ti-const 5 64)`, `MSG_NOSIGNAL` dropped | CLOSED | [CLOSED]: `gj-signaled 13` (A: rc 141) |
+| MS2 | the same line → `(t-seq (ti-const 5 16384)`, `MSG_DONTWAIT` dropped | SEND | [SEND]: `gj-timed-out`, the 1 MiB send waits for a reader (A: killed at 10 s) |
+| MS3 | `nb-sock-send-some-t`: `(t-seq (ti-cona 7 0 (cons 4 (cons 0 nil)))` → `(cons 3 (cons 0 nil)))`, the payload length as the count | SEND | [SEND]: `k` reads 1048576, exit 5 (A) |
+| MS4 | `nb-sock-send-some-t`: `(t-seq (ti-const 8 11)` → `(t-seq (ti-const 8 35)` | SEND | [SEND]: the second send reads `ss-err 11`, exit 12 (A) |
+| MS5 | `nb-sock-send-some-t`: `(t-seq (ti-const 10 32)` → `(t-seq (ti-const 10 33)` | CLOSED | [CLOSED]: `ss-err 32`, exit 4 (A) |
+| MS6 | `nb-sock-send-some-t`: `(t-seq (ti-cona 14 3 (cons 7 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))`, the raw return as the errno | EBADF | [EBADF]: `-9`, exit 5 (A) |
+| MS7 | `nb-sock-send-some-t`: `(t-seq (ti-cona 10 1 (cons 0 nil))` → `(cons 7 nil))`, the errno in the `Sock`'s seat | SEND | [SEND]: the number after `ss-again` reads 11, exit 13 (A) |
+| MR1 | `nb-sys-recv-some-t`: `(t-seq (ti-const 5 64)` → `(t-seq (ti-const 5 0)` | SEND | [SEND]: `gj-timed-out`, the drain's last read waits (A: killed at 10 s) |
+| MR2 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 9 0 (cons 8 (cons 0 nil)))` → `(cons 2 (cons 0 nil)))`, the untruncated cell | BYTES | [BYTES]: the second read is 100 bytes, exit 23 (A) |
+| MR3 | `nb-sock-recv-some-t`: `(t-seq (ti-const 9 11)` → `(t-seq (ti-const 9 35)` | SEND | [SEND]: the drain meets `rs-err 11`, exit 16 (A) |
+| MR4 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 8 2 (cons 0 nil))` → `(t-seq (ti-cona 8 1 (cons 0 nil))`, end of stream read as again | CLOSED RESET | [CLOSED RESET]: `rs-again`, exits 11 and 21 (A) |
+| MR5 | `nb-sock-recv-some-t`: `(t-seq (ti-const 11 104)` → `(t-seq (ti-const 11 105)` | RESET | [RESET]: `rs-err 104`, exit 12 (A) |
+| MR6 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 13 3 (cons 8 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))` | EBADF | [EBADF]: `rs-err -9`, exit 13 (A) |
+| MB1 | over SB, `nb-sys-send-some-t`: `(t-seq (ti-prim 7 (op-lti) 6 0)` → `(op-lti) 6 6)`, the upper bound dropped | BOUND | [BOUND]: `ss-sent`, exit 2 (A) |
+| MB2 | over SB, `nb-sys-recv-some-t`: `(t-seq (ti-prim 4 (op-lti) 0 3)` → `(op-lti) 3 3)`, the lower bound dropped | BOUND | [BOUND]: `rs-again`, exit 11 (A) |
+| MN1 | `nb-sock-fd-number-t`: `(ti-fn "nb-sock-fd-number" 1 2` → `(ti-fn "nb-sock-fd-number" 1 3`; `(t-seq (ti-cona 1 0 (cons 0 (cons 0 nil)))` → `(t-seq (ti-const 2 -1) (t-seq (ti-cona 1 0 (cons 2 (cons 0 nil)))`; `(ti-ret 1))))` → `(ti-ret 1)))))` | NUMBER EBADF | [NUMBER EBADF]: the number reads `-1`, exit 2; EBADF closes nothing and the send succeeds, exit 2 (A) |
+| MW1 | `nb-pool-write-word-t`: `(t-seq (ti-prim 13 (op-eqi) 12 3)` → `(op-eqi) 3 3)`, alignment unchecked | W-ODD WORD | [W-ODD]: exit 42; WORD green (A) |
+| MW2 | `nb-pool-write-word-t`: `(t-seq (ti-prim 7 (op-lti) 1 3)` → `(op-lti) 3 3)` and `(t-seq (ti-prim 10 (op-lti) 9 1)` → `(op-lti) 1 1)` | W-NEG W-HIGH WORD | [W-NEG W-HIGH]: any reading other than exit 234; measured `gj-signaled 11` on both, the store at `base - 8` and at `base + 4096` off the mapping; WORD green (A) |
+| MW3 | `nb-pool-write-word-t`: `(t-seq (ti-prim 15 (op-div) 1 8)` → `(t-seq (ti-prim 15 (op-add) 1 3)`, the slot taken as the offset | WORD | [WORD]: any reading other than exit 42; measured `gj-signaled 11`, the word at 4088 stored at `base + 32704` (A) |
+| MC1 | `nb-pool-write-word-t`: `(t-seq (ti-sput (sw64) 14 15 2)` → `(t-seq (ti-call 16 "nb-put-u64" (cons 14 (cons 1 (cons 2 nil))))`, the byte-wise store | WORD, CW | [CW]: no `ti-sput`, a `nb-put-u64` call; WORD green, so the round trip alone cannot see a torn word (A) |
+| MRW1 | `nb-pool-view-read-word-t`: `(t-seq (ti-prim 13 (op-eqi) 12 3)` → `(op-eqi) 3 3)` | R-ODD WORD | [R-ODD]: exit 42; WORD green (A, stand-in) |
+| MRW2 | `nb-pool-view-read-word-t`: the two bound lines as MW2 | R-NEG R-HIGH WORD | [R-NEG R-HIGH]: any reading other than exit 234; measured `gj-signaled 11` at `base - 8` and exit 42 at `base + 4096`, where the stand-in's load met a mapped page; WORD green (A, stand-in) |
+| MRW3 | `nb-pool-view-read-word-t`: `(t-seq (ti-cona 17 0 (cons 16 (cons 0 nil)))` → `(cons 1 (cons 0 nil)))`, the offset as the word | WORD | [WORD]: the word at 0 reads 0, exit 10 (A, stand-in) |
+| MC2 | `nb-pool-view-read-word-t`: `(t-seq (ti-sget 16 (sw64) 14 15)` → `(t-seq (ti-call 16 "nb-get-u64" (cons 14 (cons 1 nil)))`, the byte-wise load | WORD, CR | [CR]: the region read is a `nb-get-u64` call, no region `ti-sget`; WORD green (A, stand-in) |
+| MD1 | `nb-fd-dup-t`: `(t-seq (ti-const 5 1030)` → `(t-seq (ti-const 5 0)`, `F_DUPFD` | DUP | [DUP]: `F_GETFD` 0, exit 3 (A) |
+| MD2 | `nb-fd-dup-t`: `(t-seq (ti-prim 4 (op-lti) 3 0)` → `(op-lti) 3 3)` | FORGED-HI | [FORGED-HI]: a copy made, exit 2 (A) |
+| MD3 | `nb-fd-dup-t`: `(t-seq (ti-prim 2 (op-lti) 0 1)` → `(op-lti) 1 1)` | FORGED-LO | [FORGED-LO]: a copy made, exit 2 (A) |
+| MD4 | `nb-fd-dup-t`: `(t-seq (ti-prim 8 (op-sub) 1 6)` → `(op-sub) 6 1)` | FULL | [FULL]: `-24`, exit 3 (A) |
+| MD5 | `nb-fd-dup-t`: `(t-seq (ti-cona 8 0 (cons 0 (cons 6 nil)))` → `(cons 0 (cons 0 nil)))`, the original as the copy | DUP | [DUP]: `q` open after the copy's close, exit 5 (A) |
+| ML1 | `pool.port`, `swap_line`: `(1 p (Pool n)) I64 I64 (Pool n)` → `(1 p (PoolView n)) I64 I64 (PoolView n)` | VIEW-WRITE | [VIEW-WRITE]: compiles, and the root runs to 0 (A, against E349's `PoolView` line) |
+| ML2 | `sock.port`, `swap_line`: `(1 s Sock) (refine I64 (> 0)) RecvSomeR` → `(1 s Sock) I64 RecvSomeR` | ZERO | [ZERO]: compiles, and the root runs to 0 (A) |
 
+- **Measured by the SPEC audit (A)** (measured, unpinned; scratchpad
+  `/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/e356a/`):
+  `git archive` of HEAD `f0665dea`'s `lib` and `prog`, step 2's seven blocks
+  extracted from this file by script and applied verbatim, at HEAD's list ends
+  since the `E339` and `E349` anchors are unlanded; a compiler built from
+  `prog/compiler.prog` by the promoted `8f612321` through
+  `tools/contain/contain.sh -m 1024` (2,220,415 B, 698 MB peak; the 3072 MB
+  default waited unadmitted beside another lane's contained suite, and the
+  script's header names 1024 MB as the compile cap beside a suite); the twenty
+  roots written to step 1's codes. On that compiler every runnable row read
+  exit 42, each OOB row exit 234, CW and CR held over the applied text,
+  VIEW-WRITE refused `load: type mismatch` and ZERO `load: cannot prove
+  refinement`; SB built and BOUND read 42 on it. Each of the 31 mutants was
+  then applied by `edit_def` (MB1 and MB2 over SB's `lib/`) or `swap_line`,
+  its compiler built one at a time under the same cap (peak 796 MB), and the
+  rows it names rebuilt and run under a 10 s deadline, CW and CR read by a
+  script holding the two rules as written above. The pinned column above is
+  that run's reading; every rebuilt row outside a red set stayed green.
+- **Until `E349` lands** (`PoolView` and `pool-map` are its, unbuilt): A ran
+  WORD, R-NEG, R-HIGH, R-ODD, CR and MRW1 to MRW3 and MC2 on a stand-in, and
+  ML1 against a scratch copy of `E349`'s `(porttype PoolView (n I64))`
+  (`E349` SPEC `:388`). The stand-in changes two lines of step 2: `PoolViewWordR`'s
+  field and `pool-view-read-word`'s face take `(Pool n)` for `(PoolView n)`;
+  the table row and `nb-pool-view-read-word-t` are step 2's text unchanged,
+  and WORD's view reads go through the pool itself, so its codes 2 to 5 (the
+  map's arms) do not occur. It is honest for the body: `E349`'s view witness
+  is the pool's `[base|size]` cell (`E349` SPEC `:619-620`), so the same body
+  reads the same layout and every red set above on the read body is the
+  body's. What it cannot show is the load through a second, `PROT_READ`
+  mapping of the memfd, and R-HIGH's reading past the end, which depends on
+  what lies after that mapping (the stand-in met a mapped page and read 42;
+  the row is red on any reading other than 234 either way). The gate never
+  lands on the stand-in: step 0 stops until `E349`'s step 2 holds `PoolView`
+  and `pool-map`, the fixtures are step 1's, and the land checks and Phase
+  160's first run re-read WORD, the R rows, MRW1 to MRW3, MC2 and ML1 on the
+  real view.
 - **No row, by impossibility on this gate's floor:** the send's `-104` branch
   into `ss-closed` (`(t-seq (ti-const 12 104)` in `nb-sock-send-some-t`). On
   a unix stream a send after a reset answers `-32` (measured), so only an
@@ -900,7 +939,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - **Census rule:** CW and CR read two named defs and count accesses within
   each; they hold no tree-wide count, so
   `docs/decisions/decision-census-gates.md` does not reach them.
-- **Named phase:** Phase 154, `hop-crossings.sh`. 30 compiler builds (SB and
+- **Named phase:** Phase 160, `hop-crossings.sh`. 30 compiler builds (SB and
   29 mutants) at about 10 s and 700 MB each, one at a time; run standalone
   through `tools/contain/contain.sh -- bash tools/test/hop-crossings.sh`.
 - **Stated bound:** the gate shows the six crossings lower and run; a send
@@ -918,7 +957,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   opens a descriptor between a probe and the call checked, which holds for a
   single-threaded root.
 - **Done when:** this SPEC passes SPEC audit, step 2 lands at a named fixpoint
-  with its land checks green, the Phase 25 pin follows, step 3 lands Phase 154
+  with its land checks green, the Phase 25 pin follows, step 3 lands Phase 160
   with every row green and each of the 31 mutants run on its pinned red set,
   and step 4 lands once `E342` is committed.
 
