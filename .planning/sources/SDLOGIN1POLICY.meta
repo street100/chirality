@@ -1,0 +1,7 @@
+id: SDLOGIN1POLICY
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/login/org.freedesktop.login1.policy
+origin: raw
+pinned: 2026-11-19
+sha256: b2c416657bac00b38e66d37a3c4a541bdd0000d06aabe0a5f6e94580ea4c7807
+lines: 415
+bytes: 25154

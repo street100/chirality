@@ -1,0 +1,7 @@
+id: LXSECURITYC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/security/security.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 4502c95ba0a1ceeb3fb72bde8e2f5a8452fda859eb2454c318d72e09fba120b8
+lines: 5980
+bytes: 176625

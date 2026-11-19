@@ -1,0 +1,7 @@
+id: LXSECINODEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/security/inode.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 008fb7f7ddfa7ea54528a13864956cefbf0172956ab5c136189b1ca52c5616e1
+lines: 375
+bytes: 11527

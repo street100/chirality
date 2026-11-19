@@ -1,0 +1,143 @@
+{
+  "url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414",
+  "repository_url": "https://api.github.com/repos/QubesOS/qubes-issues",
+  "labels_url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414/labels{/name}",
+  "comments_url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414/comments",
+  "events_url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414/events",
+  "html_url": "https://github.com/QubesOS/qubes-issues/issues/2414",
+  "id": 187090546,
+  "node_id": "MDU6SXNzdWUxODcwOTA1NDY=",
+  "number": 2414,
+  "title": "Simulate Hibernation / Suspend-To-Disk",
+  "user": {
+    "login": "xloem",
+    "id": 279585,
+    "node_id": "MDQ6VXNlcjI3OTU4NQ==",
+    "avatar_url": "https://avatars.githubusercontent.com/u/279585?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/xloem",
+    "html_url": "https://github.com/xloem",
+    "followers_url": "https://api.github.com/users/xloem/followers",
+    "following_url": "https://api.github.com/users/xloem/following{/other_user}",
+    "gists_url": "https://api.github.com/users/xloem/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/xloem/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/xloem/subscriptions",
+    "organizations_url": "https://api.github.com/users/xloem/orgs",
+    "repos_url": "https://api.github.com/users/xloem/repos",
+    "events_url": "https://api.github.com/users/xloem/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/xloem/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 183969432,
+      "node_id": "MDU6TGFiZWwxODM5Njk0MzI=",
+      "url": "https://api.github.com/repos/QubesOS/qubes-issues/labels/R:%20duplicate",
+      "name": "R: duplicate",
+      "color": "BFDADC",
+      "default": false,
+      "description": "Resolution: Another issue exists that is very similar to or subsumes this one.",
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 184545373,
+      "node_id": "MDU6TGFiZWwxODQ1NDUzNzM=",
+      "url": "https://api.github.com/repos/QubesOS/qubes-issues/labels/C:%20core",
+      "name": "C: core",
+      "color": "cccccc",
+      "default": false,
+      "description": "This issue pertains to a Qubes core component.",
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 1291281785,
+      "node_id": "MDU6TGFiZWwxMjkxMjgxNzg1",
+      "url": "https://api.github.com/repos/QubesOS/qubes-issues/labels/P:%20default",
+      "name": "P: default",
+      "color": "fef2c0",
+      "default": false,
+      "description": "Priority: default. Default priority for new issues, to be replaced given sufficient information.",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "closed",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 5,
+  "created_at": "2016-11-03T15:20:09Z",
+  "updated_at": "2026-01-20T01:13:32Z",
+  "closed_at": "2026-01-20T01:13:19Z",
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": {
+    "id": 1230564,
+    "node_id": "IT_kwDOAJvXVc4AEsbk",
+    "name": "Feature",
+    "description": "A request, idea, or new functionality",
+    "color": "blue",
+    "created_at": "2024-01-25T12:18:20Z",
+    "updated_at": "2024-10-08T09:15:40Z",
+    "is_enabled": true
+  },
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "I think this is a known idea but I didn't find an issue for it.\r\n\r\nFor laptops, hibernation is great to just close the lid and come back to your work a week later.  For security, this is important because so much data is in RAM.\r\n\r\nXen does not support suspend-to-disk, but Qubes could emulate suspend-to-disk by hibernating all the VMs, and then simply shutting down.  It would be great if this were formally supported some day.",
+  "closed_by": {
+    "login": "andrewdavidwong",
+    "id": 10417133,
+    "node_id": "MDQ6VXNlcjEwNDE3MTMz",
+    "avatar_url": "https://avatars.githubusercontent.com/u/10417133?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/andrewdavidwong",
+    "html_url": "https://github.com/andrewdavidwong",
+    "followers_url": "https://api.github.com/users/andrewdavidwong/followers",
+    "following_url": "https://api.github.com/users/andrewdavidwong/following{/other_user}",
+    "gists_url": "https://api.github.com/users/andrewdavidwong/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/andrewdavidwong/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/andrewdavidwong/subscriptions",
+    "organizations_url": "https://api.github.com/users/andrewdavidwong/orgs",
+    "repos_url": "https://api.github.com/users/andrewdavidwong/repos",
+    "events_url": "https://api.github.com/users/andrewdavidwong/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/andrewdavidwong/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "reactions": {
+    "url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/QubesOS/qubes-issues/issues/2414/timeline",
+  "performed_via_github_app": null,
+  "state_reason": "duplicate",
+  "pinned_comment": null
+}

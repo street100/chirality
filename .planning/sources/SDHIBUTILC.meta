@@ -1,0 +1,7 @@
+id: SDHIBUTILC
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/shared/hibernate-util.c
+origin: raw
+pinned: 2026-11-19
+sha256: 7f158f207fb75ddcdc41b126bffff44098f39ae156b9fe4913fc616a5d375772
+lines: 517
+bytes: 19022

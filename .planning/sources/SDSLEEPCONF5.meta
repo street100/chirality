@@ -1,0 +1,7 @@
+id: SDSLEEPCONF5
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/systemd-sleep.conf.xml
+origin: raw
+pinned: 2026-11-19
+sha256: 2dac2a879cc8d10b7f3ca86aea5cec0220970376de1d3ad347e964f1cf9fdaed
+lines: 285
+bytes: 13318

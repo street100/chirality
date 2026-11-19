@@ -1,0 +1,7 @@
+id: TAILSSWAPON
+url: https://gitlab.tails.net/tails/tails/-/raw/61d68a77fc47ee62ecbedf5be8c9507b405fe9c0/config/chroot_local-hooks/05-replace_swapon
+origin: raw
+pinned: 2026-11-19
+sha256: d0aad82b5497eaec9ea6b46cbff179efe9ffe0ab805b2859a070b791454cca92
+lines: 14
+bytes: 357

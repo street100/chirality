@@ -1,0 +1,7 @@
+id: SDSLEEPCFGC
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/shared/sleep-config.c
+origin: raw
+pinned: 2026-11-19
+sha256: 341f644e906bfd709203efe72e25f0b8d826135c465b4ce6e6096a4030754744
+lines: 428
+bytes: 16244

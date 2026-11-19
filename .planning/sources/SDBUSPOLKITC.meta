@@ -1,0 +1,7 @@
+id: SDBUSPOLKITC
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/shared/bus-polkit.c
+origin: raw
+pinned: 2026-11-19
+sha256: 8c580ab2c0d0bc101a24779ec1b0eb113ddc72a4c26f675d6648ad7656924d87
+lines: 904
+bytes: 30780

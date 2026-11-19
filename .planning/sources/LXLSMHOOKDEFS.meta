@@ -1,0 +1,7 @@
+id: LXLSMHOOKDEFS
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/linux/lsm_hook_defs.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: ab01388507f9d4275cef5f6fe40d3110967beb4831a8b7f91866f9288a3bd0a0
+lines: 460
+bytes: 24343

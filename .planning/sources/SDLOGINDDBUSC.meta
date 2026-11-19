@@ -1,0 +1,7 @@
+id: SDLOGINDDBUSC
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/login/logind-dbus.c
+origin: raw
+pinned: 2026-11-19
+sha256: 972d188e8f343052989d0f5a5e4367093b7921d1c052b485cfd38b3e9abb28d3
+lines: 4869
+bytes: 184585

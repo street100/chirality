@@ -1,0 +1,7 @@
+id: LXSECKCONFIG
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/security/Kconfig?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 8c7e3705e139d0bbc7593d0fed181309b648c8d6f9b94b52db9486f7bc05f723
+lines: 284
+bytes: 10466

@@ -1,0 +1,7 @@
+id: SDSLEEPC
+url: https://raw.githubusercontent.com/systemd/systemd/v258/src/sleep/sleep.c
+origin: raw
+pinned: 2026-11-19
+sha256: fd69a8da1f22d9a6167c35fb71857fd36238adb4caa058e7b3a9df4255fe779a
+lines: 691
+bytes: 28997

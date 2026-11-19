@@ -1,0 +1,7 @@
+id: LXSUSPENDH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/linux/suspend.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 5a9a9cc8b0aff8efa1ef373fc6515058ce6cde2dac91d4bcbe091ab4fb85b65f
+lines: 585
+bytes: 21127

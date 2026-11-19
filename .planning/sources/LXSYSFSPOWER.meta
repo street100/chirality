@@ -1,0 +1,7 @@
+id: LXSYSFSPOWER
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/Documentation/ABI/testing/sysfs-power?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 9e349f83a9732a1c988d11ddb42a7f86620fe828b2f6c693831a095605d2cc51
+lines: 456
+bytes: 18007
