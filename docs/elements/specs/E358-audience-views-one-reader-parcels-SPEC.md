@@ -3,7 +3,7 @@ element: E358
 slug: audience-views-one-reader-parcels
 title: "**The audience views: one reader of a parcel's first slot answers which audience this node is, and a hop's value holds its next link and …"
 design: arcs/parts/shrednet-SN12.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -24,11 +24,11 @@ updated: 2026-11-19
   A parcel routed over `h - 1` links walks to its destination at each medium
   row through `parcel-audience`, `hop-view-onward`, `enc-onward` and
   `dec-parcel`, casing neither view type; the onward of `E354`'s routed
-  parcel encodes byte-equal to three committed golden files. Phase 153
+  parcel encodes byte-equal to three committed golden files. Phase 154
   (`tools/test/parcel-audience.sh`, native judge
   `prog/gate-parcel-audience.chiral`) is green on rows V1 to V7, L1 to L5,
-  C1, C2 and the known-accept rows K-A and K-B, and each of the fifteen
-  mutants M1 to M12, MC1, MC2 and KC1 reads its pinned red set.
+  C1, C2 and the known-accept rows K-A and K-B, and each of the seventeen
+  mutants M1 to M13, MC1, MC2, KC1 and KN1 reads its pinned red set.
 - **Chosen shape:** Shape A, the onward a one-constructor type whose one
   eliminator is its encode (design §5, `docs/arcs/parts/shrednet-SN12.md:232-245`;
   decisions 1 to 17 at `:247-263`; the face at `:267-294`).
@@ -57,7 +57,7 @@ in this run's scratchpad, outside the tree. **Measured, unpinned.**
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `lib/protocol/shrednet/parcel.chiral`, `E354`'s SPEC Step 1 and its anchor (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:139-417`, the anchor at `:414-417`) | built before this element, which appends to it (decision 11, `:257`; build order `:368-370`) | absent at `21a9dcb4`; `E354` is SPEC drafted and under audit, and builds after `E342`, `E341` and `E351` (`:122-137`) | **constrains:** the order is `E342`, `E341`, `E351`, `E354`, then E358, then `E357`. Step 0 refuses to start unless `E354` has landed |
-| `E354`'s eleven mutant needles, K1 to K10 with K2 carrying two (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:659-668`; its §5 item 5 at `:784-792`) | none (decision 11 puts any count `E354`'s gate pins over the module on this SPEC) | `parcel.sh` refuses an edit whose needle matches other than once, and the judge then reads that mutant red. Over the module with Step 1 appended each needle occurs once, and Step 1's text holds none of them (counted by script from the §4 table) | **constrains:** Step 0 counts the eleven over the committed module, and Step 1's land check counts them again over the module with the text appended, before Phase 152 is re-run. Any E358 line repeating one is rewritten, never the needle |
+| `E354`'s eleven mutant needles, K1 to K10 with K2 carrying two (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:659-668`; its §5 item 5 at `:784-792`) | none (decision 11 puts any count `E354`'s gate pins over the module on this SPEC) | `parcel.sh` refuses an edit whose needle matches other than once, and the judge then reads that mutant red. `route.sh`'s `edit` counts lines (`grep -cF`, `tools/test/route.sh:46-54`). Over the module with Step 1 appended each needle sits on one line and occurs once, and Step 1's text holds none of them (counted by script from the §4 table, by line and by occurrence; re-counted by the SPEC audit). `E355`'s eight module needles, MS1 to MS8 (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:357-364` at `5defe86c`, its audited text), likewise occur once and none in Step 1's text; `E355` and E358 both build after `E354`, in either order | **constrains:** Step 0 counts the eleven over the committed module, and Step 1's land check counts them again over the module with the text appended, before Phase 152 is re-run; where `run_phase 153` has landed, it counts `E355`'s module needles as that SPEC then stands and re-runs Phase 153. Any E358 line repeating one is rewritten, never the needle |
 | the peel, decision 5 (`:251`), the probes' `peel` (§2 head) | the header shifted one slot and an idle slot appended, made inside `parcel-audience` | `buf-new` takes `h` at `(refine I64 (>= 0) (< 576460752303423488))` (`lib/memory/buf.chiral:41`); a helper over a plain `(w h I64)` fails, so `parcel-audience` guards `(<i h 0)` and `(<i h 576460752303423488)` after its row test, `E354`'s guard (its §2, `:65`). `arr-get` at `j = i + 1` loads behind the four guards `i < 0`, `i < h`, `j < 0`, `j < h` | **constrains:** two helpers, `parcel-peel-fill` and `parcel-peel`. `parcel-peel` takes the re-pad slot as an argument, called with `E354`'s `parcel-slot-zero`, so the re-pad is a named value at the call (`SN31`'s derived pad slot, decision 12, goes in that seat) and mutant M2 can hand it slot 0 |
 | the zero tests, decision 7 (`:253`) | slot 0's key or check, and the tag at delivery, tested for a nonzero byte | `E354`'s `parcel-nonzero-at` (its Step 1, `docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:245-252`) answers `-1` or the first nonzero offset, and loads over each field by its own `blen` | **constrains:** no new zero helper; `parcel-audience` calls `parcel-nonzero-at` three times, one per field, so M4 and M8 each cut one test |
 | the row test, decision 8 (`:254`) | a pair outside the rows answers `pa-unopened` | `medium-pair?` is the module's one row test (`E354`'s §2, `E351`'s Step 1) | agrees: `parcel-audience` calls it first, and spells no row literal |
@@ -67,10 +67,10 @@ in this run's scratchpad, outside the tree. **Measured, unpinned.**
 | the load rows, design `:395-398` | L1 to L5 refused | measured: L1 `load: type mismatch` for the onward and for the key returned as a `Payload`; L2 `(hop-view 0 …)` and `(hop-view 65535 …)` `load: cannot prove refinement`; L3 `load: type mismatch`; L4 `load: non-exhaustive case`; L5 `load: type mismatch`. Each accept twin runs to exit 42 | **constrains:** every L row carries an accept twin, `E354`'s pattern |
 | K-A and K-B, design `:401-403` | each loads today, pinned against `N54` | measured: casing the onward open to the payload exits 7 (`7 + 2048` mod 256); a view rebuilt with `next` 77 answers 77 through `hop-view-next` | agrees |
 | C1 and C2, design `:399-400` | a census of the declarations | a judge reads the set's module source with `gj-read-path` and parses it with `surface/sexp`'s `read-all` (precedent `prog/gate-dep-seat.chiral:82`, a judge importing it); a probe of that walk reads `HopView`'s arm as four fields naming none of `Payload`, `Parcel`, `ParcelSlot`, `Route`, and `pa-destination` as one field headed `Payload` | **constrains:** the judge imports `surface/sexp`; it imports no `protocol/` and no `typing/` module |
-| the design's mutants M1 to M7 (`:404-408`) | each reds its named rows | M1 to M6 measured as named. M7 as sketched, *"an onward over the idle parcel"*, cannot be written: `hop-view-onward` holds `f`, `n` and `h` at quantity 0, and `parcel-idle` takes `(w n) (w h)` and answers at `parcel-crypto-form` alone | **constrains:** M7 answers an onward rebuilt with the view's check in the tag seat, the one wrong onward constructible at those quantities; `enc-onward` refuses it `width tag 8`, so V1, V2 and V6 read red. This is a mutant's form, and the face is unchanged |
-| the design's gate (`:376-408`) | V1 to V6 and L1 to L5 carry their mutants | the key and check accessors are read by no row; V4's tag test, V5's row test, `hop-view-next`, L2's refinement and C1, C2 have no mutant; L3 and L5 rest on the kernel | **constrains:** V7 reads both accessors; M8 (tag test cut), M9 (row test cut), M10 (key accessor answers the check), M11 (`hop-view-next` answers 1), M12 (`next`'s refinement dropped, with `hop-view-next`'s), MC1 (a payload field added to `HopView`), MC2 (`pa-destination` holding the `Parcel`) and KC1 (`E351`'s kernel mutant at `lib/typing/kernel.chiral:860`) join. A literal `65534` as M11's answer failed `load: cannot prove refinement`, as did `nx + 1` behind both guards; `(the (refine I64 (>= 1) (<= 65534)) 1)` loads |
+| the design's mutants M1 to M7 (`:404-408`) | each reds its named rows | M1 to M6 measured as named. M7 as sketched, *"an onward over the idle parcel"*, cannot be written over the face: `hop-view-onward` holds `f`, `n` and `h` at quantity 0, and `parcel-idle` takes `(w n) (w h)` and answers at `parcel-crypto-form` alone, so the sketch needs the accessor's signature changed at three seats, a different face | **constrains:** M7 answers an onward rebuilt with the view's check in the tag seat, the shortest wrong onward constructible at those quantities (an encodable one needs a byte-copy loop over the payload); `enc-onward` refuses it `width tag 8`, so V1, V2 and V6 read red. It kills what the design's M7 aimed at, a row that reaches the onward other than through `hop-view-onward`: V1, V2 and V6 each read red. That the walk and V2 see a well-formed wrong frame is M6's to show. V6 compares the two takes with each other, and the frame's equality with the file is V2's, whose `enc` child takes the onward through the same accessor; the design's V6 (`:392-394`) asked both, and the SPEC splits them. This is a mutant's form, and the face is unchanged |
+| the design's gate (`:376-408`) | V1 to V6 and L1 to L5 carry their mutants | the key and check accessors are read by no row; V4's tag test, V5's row test, `hop-view-next`, L2's refinement and C1, C2 have no mutant; L3 and L5 rest on the kernel | **constrains:** V7 reads both accessors; M8 (tag test cut), M9 (row test cut), M10 (key accessor answers the check), M11 (`hop-view-next` answers 1), M12 (`next`'s refinement dropped, with `hop-view-next`'s), MC1 (a payload field added to `HopView`), MC2 (`pa-destination` holding the `Parcel`) and KC1 (`E351`'s kernel mutant at `lib/typing/kernel.chiral:860`) join. A literal `65534` as M11's answer failed `load: cannot prove refinement`, as did `nx + 1` behind both guards; `(the (refine I64 (>= 1) (<= 65534)) 1)` loads. The SPEC audit added M13 (the key and onward accessors answering a `Payload`), the run mutant L1's two refused files owe (`records/author-calls.md:549`), and KN1, a kernel mutant cutting the exhaustiveness test at `lib/typing/kernel.chiral:1755`, which no gate in `tools/` or `prog/` mutates (`all-covered?` occurs in neither), for L4 |
 | `E341`'s census (Phase 138) | every data takes `CryptoForm` first; one `insecure` per module | the three data take `(f CryptoForm)` first; Step 1 adds no `insecure` | agrees. Fixtures and judge spell no `insecure` |
-| `E342`'s name check (Phase 139; rules at `docs/arcs/parts/shrednet-SN41.md:269-270`) | the seventeen face names free (design `:96`, re-checked for `hop-view-onward`) | re-grepped at `21a9dcb4` with `git grep -w` over `.chiral`, `.prog`, `.port` and `.sh`: no site of the face names nor of `parcel-peel` and `parcel-peel-fill`. Components `onward`, `parcel`, `hop`, `view`, `next`, `key`, `check`, `audience`, `pa`, `idle`, `unopened`, `destination`, `enc`, `peel`, `fill`: none a component word, no name a bare word. `peel` is the reach model's per-hop step (design §2 row at `:66`). The subject set gains seventeen names and the check pins no count | agrees. The build runs Phase 139 once beside Phase 153 |
+| `E342`'s name check (Phase 139; rules at `docs/arcs/parts/shrednet-SN41.md:269-270`) | the seventeen candidate names free (design `:84`, re-checked for `hop-view-onward`) | re-grepped at `21a9dcb4` with `git grep -w` over `.chiral`, `.prog`, `.port` and `.sh`: no site of the face names nor of `parcel-peel` and `parcel-peel-fill`. Components `onward`, `parcel`, `hop`, `view`, `next`, `key`, `check`, `audience`, `pa`, `idle`, `unopened`, `destination`, `enc`, `peel`, `fill`: none a component word, no name a bare word. `peel` is the reach model's per-hop step (design §2 row at `:66`). The subject set gains seventeen names and the check pins no count | agrees. The build runs Phase 139 once beside Phase 153 |
 | the fixture and judge prefixes, `tools/test/arity.sh:39-44` | none named | no site of a `pav-` or `gpa-` name; `pa-` is used by `prog/paren-audit.prog`, outside the subject root | **constrains:** fixtures `pav-`, judge `gpa-` |
 | the fixture language | none named | a case arm binding a variable as a catch-all is refused (`load: unknown name`); `put` answers `Unit` (`lib/ports/stdio.port:11`) | **constrains:** fixtures bind a scrutinee by `let` and use `_`; a printing helper cases `put`'s `unit` |
 | the shape census (`tools/test/shape-census.sh:94-107`) | none | its `WANT_LIVE` pins move with any def added to `lib/`, but no `run_phase` line in `tools/test/run-tests.sh` runs it | agrees: nothing to re-pin in the suite |
@@ -78,14 +78,15 @@ in this run's scratchpad, outside the tree. **Measured, unpinned.**
 | the registration witness, `prog/gate-registration.chiral:31-38` | none | every judge named by a `judge_build` call or one `JUDGE=` assignment | **constrains:** one `JUDGE=` line |
 | the compiler closure | a leaf (design `:409-415`) | nothing the compiler imports reaches `protocol/shrednet/` | agrees: no generation is owed (`docs/definitions/working-discipline.md:23`, `:72`) |
 | `tools/test/run-tests.sh` | one phase line | the working copy carries another lane's uncommitted hunks; the dispatch line at HEAD after `E350` is `run_phase 147` | **constrains:** the patch is cut against the index's copy, `E354`'s Step 6 (`:618-628`) |
-| the phase number | none | claims at `21a9dcb4`, working tree included: 150 `E209`, 151 `E351`, 152 `E354`. `Phase 153` and `run_phase 153` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/` or `prog/`; the untracked draft `E355` claims none | **constrains:** Phase 153, re-grepped at Step 0 |
+| the phase number | none | claims re-grepped by the SPEC audit at `50fdc38f`, committed and working tree: 150 `E209`, 151 `E351`, 152 `E354`, 153 `E355` (committed in `2395fd19`, `docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:18`, `:323`), 155 `E213` (`docs/elements/specs/E213-gate-witness-SPEC.md:28`). `Phase 154` and `run_phase 154` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/` or `prog/` | **constrains:** Phase 154, re-grepped at Step 0 |
 
 - **Constraints carried into §3:** the order `E342`, `E341`, `E351`, `E354`,
   E358, `E357`; `E354`'s eleven needles counted at Step 0 and at the land;
   `parcel-peel` taking its re-pad slot; `parcel-nonzero-at` per field;
   `medium-pair?` first; the `h` guards; M7's form; V7, M8 to M12, MC1, MC2,
-  KC1; accept twins; the `surface/sexp` import; `pav-` and `gpa-`; `let`
-  scrutinees; the `JUDGE=` line; the index-cut phase commit; Phase 153.
+  KC1, and M13 and KN1 from the audit; accept twins; the `surface/sexp`
+  import; `pav-` and `gpa-`; `let` scrutinees; the `JUDGE=` line; the
+  index-cut phase commit; Phase 154.
 - **Refusals:** none. Every target admits Shape A.
 
 **Prior art.** The design's rows stand: a hop determines only its next hop
@@ -94,7 +95,7 @@ transformation (FD-53, `SPHINXOAK09:89-94`, `:164-169`). This SPEC's fork,
 an onward frame checked byte for byte against files written from the offset
 table by a script separate from the codec, with one mutant per refusal site,
 is `E354`'s known-answer method (FD-54's KAT inventory,
-`records/findings.md:1409`) and FD-73's one-negative-fixture-per-premise
+`records/findings.md:1409`, `:1445`) and FD-73's one-negative-fixture-per-premise
 method. The known-accept rows pinned against a later refusal follow the
 suite's own reject-twin floor (`tools/test/run-tests.sh`, Phase 12). Queries
 over `records/findings.md` this stage: `known-accept`, `full abstraction`,
@@ -113,10 +114,13 @@ on R13, stays owed (design residue 6).
   `parcel-slot-zero`, `medium-pair?` (imported from `payload.chiral`),
   `enc-parcel` and `dec-parcel` at the signatures that SPEC gives. Count each
   of `E354`'s eleven needles (its §4, `:659-668`) in the committed module: each
-  occurs once. Re-run §2's name grep (no site of the seventeen names, nor of a
-  `pav-` or `gpa-` name); confirm `tools/test/samples/e358/`,
+  sits on one line. Where `run_phase 153` is present, count `E355`'s module
+  needles (its §4 rows editing `parcel.chiral`, eight at `5defe86c`) the
+  same way. Re-run §2's name grep (no site of the fifteen
+  face names, `parcel-peel` or `parcel-peel-fill`, nor of a `pav-` or `gpa-`
+  name); confirm `tools/test/samples/e358/`,
   `prog/gate-parcel-audience.chiral` and `tools/test/parcel-audience.sh`
-  absent; re-grep `Phase 153` and `run_phase 153`. Any miss or hit stops the
+  absent; re-grep `Phase 154` and `run_phase 154`. Any miss or hit stops the
   run and returns to the session.
 - **Size:** none.
 
@@ -213,9 +217,10 @@ on R13, stays owed (design residue 6).
   ```
 
   **Land check:** count `E354`'s eleven needles over the module with this
-  text appended (each once), then run Phase 152 on the base set: it stays
-  green with every red set unchanged, since no `E354` row reads a name this
-  step adds. Before and after: `chirality_blob_file lib:prog prog/compiler.prog`
+  text appended (each on one line), and `E355`'s module needles where
+  `run_phase 153` is present, then run Phase 152, and Phase 153 where present: each stays
+  green with every red set unchanged, since no `E354` or `E355` row reads a
+  name this step adds. Before and after: `chirality_blob_file lib:prog prog/compiler.prog`
   carries no `end-module "protocol/shrednet/parcel"`.
 - **Size:** S, 82 lines.
 
@@ -311,7 +316,7 @@ on R13, stays owed (design residue 6).
     parcel and `payload-bytes` of its body, answering `7 + blen`; `kb`, a
     view rebuilt from `pav-hop`'s accessors with `next` 77, answering its
     `hop-view-next`.
-- **Size:** M, about 330 lines over eighteen files.
+- **Size:** M, about 330 lines over sixteen files.
 
 ### Step 4: the judge
 
@@ -324,10 +329,10 @@ on R13, stays owed (design residue 6).
   prefixed `gpa-`. Its header lists inputs, rows and mutants as
   `E354`'s judge's does. Inputs on stdin: `cc <path>`; `scratch <dir>`;
   `gold <n> <h> <path>` for the three files; `set base <dir>` and
-  `mut <M> <dir>` for M1 to M12, MC1, MC2, a set holding `enc-<n>.blob` for
-  the three rows, `rows.blob`, the sixteen load and known-accept blobs, and
+  `mut <M> <dir>` for M1 to M13, MC1, MC2, a set holding `enc-<n>.blob` for
+  the three rows, `rows.blob`, the fourteen load and known-accept blobs, and
   `parcel.chiral`, the module text it was resolved over; `kc1 <compiler>`;
-  `mode full`. Each blob compiles as a child,
+  `kn1 <compiler>`; `mode full`. Each blob compiles as a child,
   `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc> <blob> <elf>`, through
   `gj-run-argv`, and an ELF then runs as a child. Rows over one set:
   - **V1** the three `v1` lines read `v1 2048 8 11 12 13 14 15 16 17 dest same`,
@@ -359,11 +364,11 @@ on R13, stays owed (design residue 6).
   whole. The base set must read every row ok. Under `mode full`, each `mut`
   set is first checked to hold a `parcel.chiral` different from the base
   set's (equal reads that mutant red as unapplied), then judged by the same
-  row functions, its whole red set compared with §4's table. KC1 compiles
-  the base set's fourteen L files with the `kc1` compiler, and its red set is
-  compared the same way. The judge prints one line per row and per mutant
+  row functions, its whole red set compared with §4's table. KC1 and KN1
+  each compile the base set's twelve L files with their compiler, and each
+  red set is compared the same way. The judge prints one line per row and per mutant
   and exits 0 only when every row is ok and every red set matches.
-- **Size:** L, about 340 lines.
+- **Size:** L, about 350 lines.
 
 ### Step 5: the front end
 
@@ -374,28 +379,29 @@ on R13, stays owed (design residue 6).
   line; `MOD=protocol/shrednet/parcel.chiral`. A `set_of LIB DIR` helper
   resolves `enc.chiral` once with `chirality_blob_file "<lib>:$REPO/prog"`,
   writes three copies with their appended `compile-main`, resolves
-  `rows.chiral` and the sixteen load and known-accept fixtures, and copies the
+  `rows.chiral` and the fourteen load and known-accept fixtures, and copies the
   module source it resolved over. The base set resolves over `$REPO/lib`. A
   `mutant LABEL NEEDLE REPL [NEEDLE REPL …]` helper copies `lib/` to a
   scratch directory (refusing a symlink), applies each pair to `$MOD` with
   `route.sh`'s `edit` (refused unless the needle matches once and the file
   changed; a refused edit hands in the base source, which the judge reads
-  red), and resolves its set. §4's fourteen module mutants are its calls. KC1
-  is built as `tools/test/refine-empty.sh:79-93` builds its compilers, its
-  edit applied to the scratch `lib/typing/kernel.chiral` with the same
-  `edit`; a failed build hands the judge `kc1 none`, which reads KC1 red as
-  unbuilt. The `gold` lines name the three files under
+  red), and resolves its set. §4's fifteen module mutants are its calls. KC1
+  and KN1 are built as `tools/test/refine-empty.sh:79-93` builds its
+  compilers, one at a time, each edit applied to its own scratch
+  `lib/typing/kernel.chiral` with the same `edit`; a failed build hands the
+  judge `kc1 none` or `kn1 none`, which reads that mutant red as unbuilt. The `gold` lines name the three files under
   `tools/test/samples/e358/`. The judge is built with
   `judge_build "$JUDGE" gate-parcel-audience-main` and run last, its lines on
   stdin under `ulimit -s unlimited`. No `timeout` and no stderr file: every
   deadline is the judge's (`records/author-calls.md:546`, `:547`).
-- **Size:** M, about 140 lines.
+- **Size:** M, about 150 lines.
 
 ### Step 6: the phase line
 
 - **Target:** `tools/test/run-tests.sh`.
-- **Change:** `run_phase 153 "the audience views: one reader of slot 0, a hop's view with no payload field (E358)" parcel-audience.sh`
-  after `E354`'s `run_phase 152`, found by name. The patch is cut against the
+- **Change:** `run_phase 154 "the audience views: one reader of slot 0, a hop's view with no payload field (E358)" parcel-audience.sh`
+  after `E355`'s `run_phase 153` where it has landed, else after `E354`'s
+  `run_phase 152`, found by name, so the dispatch reads in phase order. The patch is cut against the
   index's copy (`git show :tools/test/run-tests.sh`) and staged by
   `git apply --cached`, the line also added to the working copy, so no other
   lane's hunk enters it. A commit with no pathspec takes the whole index, so
@@ -410,22 +416,22 @@ on R13, stays owed (design residue 6).
 > compiler closure, which Step 1's closure check confirms: the promoted binary
 > compiles them and nothing is promoted (`docs/definitions/working-discipline.md:23`,
 > `:72`). With no promotion the build takes no promotion lock on
-> `bin/chirality-bin`; Phases 152 and 153 are run on the binary HEAD carries
-> before the commit. KC1's compiler is built inside the phase in its scratch
-> directory and replaces nothing. The stage changes `lib/`, `prog/` and
+> `bin/chirality-bin`; Phases 152 and 154 are run on the binary HEAD carries
+> before the commit. KC1's and KN1's compilers are built inside the phase in
+> their scratch directories and replace nothing. The stage changes `lib/`, `prog/` and
 > `tools/` and runs the suite, so it runs as the one gate stage live
 > (`docs/decisions/decision-dispatch-cadence.md:56-60`).
 
 ## 4. Conformance gate
 
-- **Baseline:** no view type exists and no phase reads one; Phase 153 is
+- **Baseline:** no view type exists and no phase reads one; Phase 154 is
   absent.
-- **Expected:** Phase 153 prints every row ok on the base set and each
+- **Expected:** Phase 154 prints every row ok on the base set and each
   mutant's red set as pinned. Each needle below occurs once in the module
   with Step 1 appended, `E354`'s text included (checked by script). The
   "measured" column is what this run's probe fixtures printed under each
   mutant; the judge's row grouping is §3 Step 4's, and the implementation's
-  first run of Phase 153 pins any difference or returns it to the session.
+  first run of Phase 154 pins any difference or returns it to the session.
 
   | mutant | edit to `lib/protocol/shrednet/parcel.chiral` (needle → replacement) | breaks | measured | red set |
   |---|---|---|---|---|
@@ -441,15 +447,20 @@ on R13, stays owed (design residue 6).
   | M10 | `((hop-view nx ky ck on) ky)` → `((hop-view nx ky ck on) ck)` | the key accessor | `v7 key 8 check 8` | V7 |
   | M11 | `((hop-view nx ky ck on) nx)` → `((hop-view nx ky ck on) (the (refine I64 (>= 1) (<= 65534)) 1))` | the next accessor | walks read `1 1 …`; `v6 … next 1`; `l2a` exits 45, `l3a` 38, `kb` 1 | V1, V6, L2, L3, K-B |
   | M12 | `(hop-view (next (refine I64 (>= 1) (<= 65534)))` → `(hop-view (next I64)`; `(def hop-view-next (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (refine I64 (>= 1) (<= 65534)))` → `(def hop-view-next (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) I64)` | the link id's range in the view | `l2r` and `l2s` compile and exit 44 and 43 | L2 |
+  | M13 | `(def hop-view-onward (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (OnwardParcel f n h))` → `(def hop-view-onward (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (Payload f n h))`; `((hop-view nx ky ck on) on)` → `((hop-view nx ky ck on) (case on ((onward-parcel q) (case q ((parcel sl b t) b)))))`; `(def hop-view-key (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) Bytes)` → `(def hop-view-key (-> (0 f CryptoForm) (0 n I64) (0 h I64) (HopView f n h) (Payload f n h))`; `((hop-view nx ky ck on) ky)` → `((hop-view nx ky ck on) (payload ky))` | the view's accessors hand out the payload | `l1r` and `l1s` compile and exit 42; `rows.chiral`, the three `enc` children, `l1a`, `l2a`, `l3a` and `kb` refuse `load: type mismatch`, `ka` `load: branch names a non-constructor`; L4, L5, C1, C2 hold | V1, V2, V3, V4, V4b, V5, V6, V7, L1, L2, L3, K-A, K-B |
   | MC1 | `(check Bytes) (onward (OnwardParcel f n h))))` → `(check Bytes) (onward (OnwardParcel f n h)) (carry (Payload f n h))))`; `(onward-parcel (parcel (parcel-peel h parcel-slot-zero sl) body tag)))` → `(onward-parcel (parcel (parcel-peel h parcel-slot-zero sl) body tag)) body)`; and each accessor's arm `((hop-view nx ky ck on) <x>)` → `((hop-view nx ky ck on cy) <x>)` for `<x>` `nx`, `ky`, `ck`, `on` | a field naming the payload added to the view | the census reads `c1 names`; every V row holds; the fixtures building a view refuse `load: hop-view wrong number of arguments (expected 5, actual 4)` | C1, L2, L3, K-B |
   | MC2 | `(pa-destination (body (Payload f n h))))` → `(pa-destination (body (Parcel f n h))))`; `(true (pa-destination body))` → `(true (pa-destination p))` | the destination handed the header | the census reads `c2 one Parcel`; `rows.chiral` refuses `load: type mismatch`; `l5a` refuses; V2 holds | C2, V1, V3, V4, V4b, V5, V6, V7, L5 |
-  | KC1 | `lib/typing/kernel.chiral:860`, `((v-lit-i n)    (case b ((v-lit-i m) (=i n m)) (_ false)))` → `((v-lit-i n)    (case b ((v-lit-i m) true) (_ false)))`, `E351`'s KC1 (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:343`), compiler built in-phase | two `I64` literals convert | `l3r` and `l5r` compile and exit 42; L1, L2 and L4's refusals hold (nine L files run; the twins only gain convertibility) | L3, L5 |
+  | KC1 | `lib/typing/kernel.chiral:860`, `((v-lit-i n)    (case b ((v-lit-i m) (=i n m)) (_ false)))` → `((v-lit-i n)    (case b ((v-lit-i m) true) (_ false)))`, `E351`'s KC1 (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:343`), compiler built in-phase | two `I64` literals convert | `l3r` and `l5r` compile and exit 42; the other ten L files read as the base, L1, L2 and L4 refused and every twin 42 (all twelve run by the audit) | L3, L5 |
+  | KN1 | `lib/typing/kernel.chiral:1755`, `(none (case (all-covered? decl covered)` → `(none (case true`, compiler built in-phase | a case omitting a constructor loads | `l4r` compiles and exits 42 (`pav-routed 2048 8 nil` reads `pa-destination`); the other eleven L files read as the base, `ka` 7 and `kb` 77. The build, from HEAD's `lib/` with the one edit: 692 MB peak, differing from `bin/chirality-bin` at byte 3,047 | L4 |
 
   Base readings on the probe: the V lines of §3 Step 4 exactly; the three
   onward frames byte-equal to the files; L1 to L5 as §2; `ka` 7, `kb` 77;
   `c1 clean 4`, `c2 one Payload`. M1 to M11, MC1 and MC2 were measured over
   the overlay before `E354`'s audit re-worded its anchor comment and the
-  base rows re-run after it; the code is the same text.
+  base rows re-run after it; the code is the same text. The SPEC audit
+  re-ran on `8f612321` under `tools/contain/contain.sh`: the base L, K-A and
+  K-B readings, M7's whole set, KC1 over all twelve L files, and M13 and KN1
+  for the first time.
 
 - **The position, each class held by a row.** The design's sweep (Shard 6
   and its own class, `docs/arcs/parts/shrednet-SN12.md:343-351`), each class
@@ -462,32 +473,35 @@ on R13, stays owed (design residue 6).
   | an index read under speculation (1342) | limit: no row; the indices are 0 to `h - 1` for every parcel and no secret | none |
   | a secret index used as an address (208) | limit: no row; no index depends on content, and the slot-0 id's lookup is `shrednet/SN19`'s | none |
   | offset arithmetic wrapping (190, 680) | V1 at each row: the one sum `i + 1` runs behind the row test and the four guards | M1 |
-  | a hop's code reading what its audience may not (200) | C1, L1, V4b; K-A and K-B pin the `N54` limit as known-accept; the onward's bytes by `enc-onward` and `dec-parcel` are the row's accepted limit (decision 17) | MC1, M3; L1's refusal is the kernel's with no mutant here |
+  | a hop's code reading what its audience may not (200) | C1, L1, V4b; K-A and K-B pin the `N54` limit as known-accept; the onward's bytes by `enc-onward` and `dec-parcel` are the row's accepted limit (decision 17) | MC1, M13, M3 |
   | one allocation per forwarded parcel, never freed (400) | limit: no row; reclaiming is `E82`'s, and the rate is `E357`'s read budget | none |
 
   Four classes are held by a row with a run mutant. Three are limits the
   design named and stay their owners'.
 
-- **Named phase:** Phase 153, `tools/test/parcel-audience.sh`, judge
+- **Named phase:** Phase 154, `tools/test/parcel-audience.sh`, judge
   `prog/gate-parcel-audience.chiral`.
-- **Mutant:** M1 to M12, MC1, MC2 and KC1 above, each run by the phase on
-  every run. Every row is red under at least one: V1 under M1, M6, M7, M11;
-  V2 under M1, M2, M6, M7; V3 under M5; V4 under M4 and M8; V4b under M3;
-  V5 under M9; V6 under M7 and M11; V7 under M10; L2 under M12; L3 and L5
-  under KC1; C1 under MC1; C2 under MC2; K-B under M11 and MC1. L1's
-  refusal is the kernel's conversion of two type names, and L4's is
-  `jg-nonexhaustive` (`lib/typing/kernel.chiral:1756`), each with an
-  accept twin and no mutant here. K-A has no mutant: it is a pin on a
-  limit, and the day `N54` lands it reads red by design.
+- **Mutant:** M1 to M13, MC1, MC2, KC1 and KN1 above, each run by the
+  phase on every run. Every row is red under at least one, and every
+  refused file of an L row compiles under at least one: V1 under M1, M6,
+  M7, M11, M13; V2 under M1, M2, M6, M7, M13; V3 under M5; V4 under M4 and
+  M8; V4b under M3; V5 under M9; V6 under M7 and M11; V7 under M10; L1
+  (`l1r`, `l1s`) under M13; L2 (`l2r`, `l2s`) under M12; L3 (`l3r`) and
+  L5 (`l5r`) under KC1; L4 (`l4r`) under KN1, the kernel's
+  `jg-nonexhaustive` (`lib/typing/kernel.chiral:1756`) cut at its test;
+  C1 under MC1; C2 under MC2; K-A under M13; K-B under M11, M13 and MC1.
+  K-A is a pin on a limit: the day `N54` lands it reads red by design, and
+  M13 shows meanwhile that it reads the onward through `hop-view-onward`.
 - **Build state:** no generation and no promotion.
   `chirality_blob_file lib:prog prog/compiler.prog` carries no
   `end-module "protocol/shrednet/parcel"` before and after Step 1, and the
   build leaves `bin/chirality-bin` unchanged (`git status --short bin/`
   empty at the commit).
-- **Done when:** `tools/test/run-tests.sh` prints Phase 153 green with every
-  row ok and the fifteen mutants each at its pinned red set, Phase 152 green
+- **Done when:** `tools/test/run-tests.sh` prints Phase 154 green with every
+  row ok and the seventeen mutants each at its pinned red set, Phase 152 green
   with its red sets unchanged and `E354`'s eleven needles each once in the
-  module, Phases 139 and 138 green over the module, the three golden files
+  module, Phase 153 green with its red sets unchanged where `E355` has
+  landed, Phases 139 and 138 green over the module, the three golden files
   match their sha256, and the build state above holds.
 
 ## 5. Residue and links
@@ -501,13 +515,34 @@ on R13, stays owed (design residue 6).
   reclaiming the peel's allocation, `E82`.
 - **For the session, from this run:**
   1. The ledger row (`docs/elements/ledger.md:611`) reads rows V1 to V6 and
-     mutants M1 to M7; this SPEC adds V7, M8 to M12, MC1, MC2 and KC1, and
-     M7's form differs (§2). The row is restated at implement.
-  2. A slot 0 whose key or check has the wrong width, built by the open
-     constructors, is not tested by `parcel-audience` and reaches the view;
-     `dec-parcel` never makes one, and `enc-onward` re-checks every slot the
-     onward keeps. It is decision 10's limit, closed by `N54`, and `SN19`,
-     which keys its cache over the view's key and check, should know it.
+     mutants M1 to M7; this SPEC adds `parcel-peel` and `parcel-peel-fill`,
+     V7, M8 to M13, MC1, MC2, KC1 and KN1, and M7's form differs (§2). The
+     implement run restates the row's state and text as, verbatim with its
+     commit and counts filled: *"built | the audience views: ParcelAudience,
+     HopView, OnwardParcel, parcel-audience, parcel-peel, parcel-peel-fill,
+     hop-view-next, hop-view-key, hop-view-check, hop-view-onward,
+     enc-onward in lib/protocol/shrednet/parcel.chiral; three golden onward
+     frames in tools/test/samples/e358/; the judge
+     prog/gate-parcel-audience.chiral and front end
+     tools/test/parcel-audience.sh: rows V1 to V7, L1 to L5, C1, C2, the N54
+     rows K-A and K-B known-accept; run mutants M1 to M13, MC1, MC2 and
+     kernel mutants KC1 and KN1; built <date> at `<commit>`, Phase 154
+     <ok>/<fail>"*, the dependency and lane cells unchanged.
+  2. What `parcel-audience` does not test, each reachable only through the
+     open constructors and measured by the SPEC audit on `8f612321`: a slot 0
+     whose key or check has the wrong width reaches the view (a 3 B key and
+     an empty check read `pa-hop`, key 3, check 0); a delivery parcel whose
+     body is not `n` bytes reaches `pa-destination` with that body (an 8 B
+     body at `(2048 8)`, design Q8d); and a delivery tag of the wrong width is
+     tested for zero bytes only (a 3 B zero tag reads `pa-destination`).
+     `dec-parcel` makes none of them, and `enc-onward` re-checks every field
+     the onward keeps, so none leaves a hop on the wire. They are decision
+     10's limit, `E351`'s open `payload` and `E354`'s open `parcel`, closed by
+     `N54`; `SN19`, which keys its cache over the view's key and check, and
+     `SN17`, which decodes the destination's payload, should know them. `N54`
+     keeps constructors and leaves defs exported, so `parcel-peel` and
+     `parcel-peel-fill` stay importable after it; each answers or fills an
+     `Arr`, and only the kept `parcel` constructor makes a `Parcel` of one.
   3. K-A and K-B, and the fixtures V3 pad, V4, V4b, V5, L2, L3 and L5,
      build values with open constructors; they move when `N54` lands, as
      `E354`'s M3 and E1 fixtures do, and K-A and K-B are re-pinned refused by
@@ -523,3 +558,53 @@ on R13, stays owed (design residue 6).
   [[arcs/parts/shrednet-SN7]], [[arcs/shrednet-arc]], [[banks/wire]],
   [[banks/attack-position]], `E259`, `E265`, `E341`, `E342`, `E351`,
   `E354`, `E357`, `shrednet/SN41`, `enforcement/N54`, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-19
+
+**PASS** at `50fdc38f` after FIX. No author-tier FLAG. Probes ran on the
+promoted `bin/chirality-bin` `8f612321` under `tools/contain/contain.sh` at
+the 3072 MB cap, over the SPEC run's overlay, which holds `E354`'s audited
+Step 1 text and this Step 1 byte for byte (diffed); sources sit in the
+audit's scratchpad, outside the tree.
+
+- **Citation truth.** The code, doc and design lines of §2 to §5 were read
+  in place. FIX: Phase 153 is `E355`'s, committed in `2395fd19` before this
+  SPEC's draft; E358 takes 154, free at `50fdc38f` in every tree and in the
+  untracked `E356` and `E359` drafts (§1, §2, Steps 0 and 6, §4). FIX: the
+  candidate names are design `:84`, not `:96`; FD-54's KAT table is `:1445`.
+- **Code-forces honesty.** Every addition beyond the design is forced or
+  owed. `parcel-peel` and `parcel-peel-fill` are what `buf-new`'s refined
+  length and the guarded `arr-get` force, and the pad argument is
+  `SN31`'s seat and M2's target. V7 gives the key and check accessors a
+  reader, M8 to M12 give V4's tag test, V5, V7, `hop-view-next` and L2 a
+  mutant each, MC1 and MC2 give C1 and C2 theirs, and KC1 gives L3 and L5
+  theirs. FIX: M7's form does kill what the design's M7 aimed at, a row
+  reaching the onward other than through `hop-view-onward` (measured: V1, V2
+  and V6 red, nothing else moves), but it is not the one wrong onward
+  constructible, and the design's sketch is writable only over a changed
+  signature; §2 says so, and says V6 compares the two takes while the
+  frame's equality with the file is V2's.
+- **Plan sizing.** Each step is one commit. FIX: the fixtures are sixteen
+  files, the load and known-accept blobs fourteen, the L files twelve. The
+  build-rule note covers Steps 1 and 4 and both scratch kernel builds.
+- **Gate soundness.** `E354`'s eleven needles each sit on one line and occur
+  once in the module with Step 1 appended, as do `E355`'s eight and every
+  needle of §4 (counted by line, `route.sh`'s rule). FIX, against
+  `records/author-calls.md:549`: L1's two refused files and L4's had no run
+  mutant. M13 (the key and onward accessors answer a `Payload`) compiles
+  `l1r` and `l1s` and gives K-A a mutant; KN1, the exhaustiveness test cut
+  at `lib/typing/kernel.chiral:1755`, compiles `l4r` alone and is the first
+  mutant of that test anywhere in `tools/` or `prog/`. Both measured, as is
+  KC1 over all twelve L files (the SPEC had run nine). FIX: Steps 0, 1 and 6
+  now meet `E355` landing in either order, its needles counted and its
+  phase kept ahead of 154.
+- **Residue.** Every `E#` named is minted. FIX: the ledger restatement owed
+  at implement is given verbatim (§5 item 1). FIX: the `N54` limits now
+  include, measured, a delivery body not `n` bytes and a delivery tag of the
+  wrong width reaching `pa-destination`, beside the wrong-width slot 0, and
+  that the two peel helpers stay exported after `N54` with no way to a
+  `Parcel` (§5 item 2).
+- **Prior art.** As §2 states, with FD-73's one mutant per refusal site the
+  rule M13 and KN1 apply. Queries over `records/findings.md` this stage:
+  `exhaustiv`, `mutation testing`, `information hiding`; none finds a row
+  on mutating an exhaustiveness check. Abadi 1998 stays owed.
