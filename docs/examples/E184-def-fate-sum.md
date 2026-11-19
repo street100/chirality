@@ -707,7 +707,7 @@ the conservation check. Every line citation was read at `309994c`.
      make.** Every deletion in this tree is already a specialization consequence:
      `process-mk` (`lib/lowering/upper/specialize-singleton.chiral:202`) builds
      the prune list as `(cons gname (projs->names ps))`, the singleton global plus
-     its projections, and `prune-live` (`:227`) drops a name only where `gs-refs`
+     its projections, and `prune-live` (`:227`) drops a name only where `sp-refd-gs`
      finds no surviving reference. A name is deleted **because** its content was
      lifted into `$i` globals and its projections rewritten onto them. So
      `ft-specialized` is not an arm awaiting an extension. It is the honest name

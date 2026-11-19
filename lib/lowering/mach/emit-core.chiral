@@ -22,18 +22,14 @@
 ; machine's bini (immediate form) instead of a slot load. Soundness does NOT
 ; assume SSA: every defining instruction deletes its dst's fact (cenv-step),
 ; so hand-authored tal that reuses scratch registers stays correct.
-(def cenv-del (-> (List (Pair I64 I64)) I64 (List (Pair I64 I64)))
+(def cenv-del-go (-> (List (Pair I64 I64)) I64 (List (Pair I64 I64)))
   (lam (c r)
     (case c
       (nil (the (List (Pair I64 I64)) nil))
       ((cons p rest)
         (case p ((pair k v)
-          (case (=i k r) (true (cenv-del rest r))
-            (false (cons p (cenv-del rest r))))))))))
-
-(def cenv-put (-> (List (Pair I64 I64)) I64 I64 (List (Pair I64 I64)))
-  (lam (c r v) (cons (pair r v) (cenv-del c r))))
-
+          (case (=i k r) (true (cenv-del-go rest r))
+            (false (cons p (cenv-del-go rest r))))))))))
 (def cenv-get (-> (List (Pair I64 I64)) I64 (Maybe I64))
   (lam (c r)
     (case c
@@ -41,6 +37,10 @@
       ((cons p rest)
         (case p ((pair k v)
           (case (=i k r) (true (some v)) (false (cenv-get rest r)))))))))
+(def cenv-del (-> (List (Pair I64 I64)) I64 (List (Pair I64 I64)))
+  (lam (c r) (case (cenv-get c r) (none c) ((some v0) (cenv-del-go c r)))))
+(def cenv-put (-> (List (Pair I64 I64)) I64 I64 (List (Pair I64 I64)))
+  (lam (c r v) (cons (pair r v) (cenv-del c r))))
 
 ; the fact update an instruction imposes: a const defines one; every other
 ; defining instruction kills its dst's stale fact (an n-result call, E263,

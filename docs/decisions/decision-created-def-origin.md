@@ -178,7 +178,7 @@ this tree's two creators do not.
 
 **B3 falls to the ruling and a measurement.** The ruling states `ft-specialized`
 as the exit of a departure, and `alloc-growing` does not depart: `prune-live`
-(`specialize-singleton.chiral:227`) keeps it wherever `gs-refs` finds a
+(`specialize-singleton.chiral:227`) keeps it wherever `sp-refd-gs` finds a
 reference. B3 also discards its skip, which R1 and R2 require stated.
 
 **B2 falls to R1's first sentence once A6 stands.** R1: every def maps to

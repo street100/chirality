@@ -438,6 +438,7 @@ run_phase 68 "the entry's type against the stub's contract (E270)"   entry-type.
 run_phase 147 "the route primitive: one value, at least one step, refusal none (E350)" route.sh
 run_phase 66 "tail calls past the argument registers (E266)"   tail-stack.sh
 run_phase 112 "a label the lowering invents is one no source name spells (E310)" label-space.sh
+run_phase 163 "the constant envs copy only on a hit, the prune walks once (E362)" env-prune.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

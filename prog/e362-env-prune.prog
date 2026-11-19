@@ -1,0 +1,177 @@
+; e362-env-prune.prog -- E362's generator, suite phase 163
+; (docs/elements/specs/E362-lowerings-constant-envs-copy-only-SPEC.md §4). It
+; imports what it measures, judges nothing, and prints one line per row,
+; `<id> <result>`, for prog/gate-env-prune.chiral to judge. Its stdin is the
+; blob of prog/compiler.prog resolved over lib/, the same input for every run,
+; which K3b loads. tools/test/env-prune.sh resolves it through
+; tools/test/judge.sh's `judge_blob` with e362-env-prune-main as compile-main,
+; over lib/ and over each mutant's scratch lib/. Row K2 is
+; prog/e362-env-listing.prog's.
+;
+;   K1      fold on a hand-built TFn that redefines a constant register: each
+;           instruction of the result, `;`-separated
+;   K3a     prune-live and drop-pruned on a hand-built entry list:
+;           `pruned=<names> kept=<names>`
+;   K3b     the compiler's own Sig: prune-live's answer and drop-pruned's
+;           surviving names (`K3b`), the same two from this file's own
+;           per-name reference scan (`K3b-ref`), and the counts (`K3b-count`)
+;   K4a/b   heap-allocated deltas around cenv-pop (a) and cenv-del (b) on a
+;           64-entry env: `dh=<one present-key deletion> dm=<100000 absent-key
+;           deletions>`
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/fd")                ; read
+(import "ports/stdio")             ; put
+(import "ports/process")           ; heap-allocated
+(import "lowering/upper/optimize")
+(import "lowering/mach/emit-core")
+(import "lowering/upper/specialize-singleton")
+(import "module/load-batch")       ; load-source-batched, and the loader
+
+(def ep-say (=> Str Str Unit) (lam (id s) (put (str-cat id (str-cat " " (str-cat s "\n"))))))
+
+; every byte of stdin, the chunks newest first, joined once
+(declare ep-chunks (=> I64 (List Bytes) (List Bytes)))
+(def ep-chunks (lam (fd acc)
+  (let (c (read fd 65536)) (case (=i (blen c) 0) (true acc) (false (ep-chunks fd (cons c acc)))))))
+(declare ep-join (-> (List Bytes) Bytes))
+(def ep-join (lam (bs) (case bs (nil (str->bytes "")) ((cons b r) (bcat b (ep-join r))))))
+(def ep-stdin (=> Unit Str) (lam (u) (bytes->str (ep-join (reverse Bytes (ep-chunks 0 (the (List Bytes) nil)))))))
+
+(declare ep-words (-> (List Str) Str))
+(def ep-words (lam (xs) (case xs (nil "") ((cons x r) (case r (nil x) (_ (str-cat x (str-cat " " (ep-words r)))))))))
+(declare ep-regs (-> (List I64) Str))
+(def ep-regs (lam (xs) (case xs (nil "") ((cons x r) (str-cat " r" (str-cat (i64->str x) (ep-regs r)))))))
+
+; ---- K1: fold keeps the kill -----------------------------------------------
+; r0 := const 5; r0 := r1 + r2; r3 := r0 + r0; ret r3, over three parameters
+(def ep-i1 (List TalTy) (cons (tt-i64) nil))
+(def ep-k1-fn TFn (tfn "k1" (cons (tt-i64) (cons (tt-i64) ep-i1)) ep-i1
+  (block (cons (i-const 0 (tt-i64) 5) (cons (i-prim 0 "+" (cons 1 (cons 2 nil)) (tt-i64))
+           (cons (i-prim 3 "+" (cons 0 (cons 0 nil)) (tt-i64)) nil)))
+    (t-ret (cons 3 nil))) 4))
+(def ep-instr (-> Instr Str)
+  (lam (i) (case i
+    ((i-const dst ty val) (str-cat "const r" (str-cat (i64->str dst) (str-cat " " (i64->str val)))))
+    ((i-prim dst op srcs ty) (str-cat "prim r" (str-cat (i64->str dst) (str-cat " " (str-cat op (ep-regs srcs))))))
+    (_ "other"))))
+(declare ep-instrs (-> (List Instr) Str))
+(def ep-instrs (lam (is) (case is (nil "") ((cons i r) (str-cat (ep-instr i) (str-cat "; " (ep-instrs r)))))))
+(def ep-k1 (-> TFn Str)
+  (lam (f) (case f ((tfn name ps rs body nr) (case body ((block is term)
+    (str-cat (ep-instrs is) (case term ((t-ret srcs) (str-cat "ret" (ep-regs srcs))) (_ "case")))))))))
+
+; ---- K3a: the prune on a hand-built entry list -----------------------------
+(def ep-ty Term (t-primty "I64"))
+(def ep-ent (-> Str Term (Pair Str (Pair Term Term))) (lam (nm b) (pair nm (pair ep-ty b))))
+(def ep-z Term (t-lit-i 0))
+(def ep-g (-> Str Term) (lam (nm) (t-global nm)))
+(def ep-pi (-> Term Term) (lam (dom) (t-pi (qw) (seat (t-row false nil nil)) dom ep-ty (qw))))
+(def ep-k3a-prune (List Str) (cons "pa" (cons "pb" (cons "pc" (cons "pd" (cons "pe" (cons "pf" nil)))))))
+(def ep-k3a-all (List (Pair Str (Pair Term Term)))
+  (cons (ep-ent "pa" ep-z) (cons (ep-ent "pb" ep-z) (cons (ep-ent "pc" ep-z)
+  (cons (ep-ent "pd" ep-z) (cons (ep-ent "pe" ep-z) (cons (ep-ent "pf" ep-z)
+  ; pa only inside a case arm's body
+  (cons (ep-ent "u1" (t-case ep-z (cons (karm "c" 0 (ep-g "pa")) nil) (none)))
+  ; pb only in a case default
+  (cons (ep-ent "u2" (t-case ep-z (cons (karm "c" 0 ep-z) nil) (some (ep-g "pb"))))
+  ; pc only in a t-pi domain inside a t-ann
+  (cons (ep-ent "u3" (t-ann ep-z (ep-pi (ep-g "pc"))))
+  ; pd only under t-con arguments
+  (cons (ep-ent "u4" (t-con "D" "mk" (cons ep-z (cons (ep-g "pd") nil))))
+  ; pf only as a t-refine base, which no walk reads (LE73)
+  (cons (ep-ent "u5" (t-ann ep-z (t-refine (ep-g "pf") nil)))
+    nil))))))))))))
+(declare ep-names (-> (List (Pair Str (Pair Term Term))) (List Str)))
+(def ep-names (lam (gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (cons nm (ep-names r))))))))
+
+; ---- K3b: the reference scan, today's term-refs over the same arms ---------
+(declare ep-refs (-> Str Term Bool))
+(declare ep-refs-l (-> Str (List Term) Bool))
+(declare ep-refs-a (-> Str (List KArm) Bool))
+(def ep-refs (lam (nm t)
+  (case t
+    ((t-global g)        (str-eq g nm))
+    ((t-app f a)         (or (ep-refs nm f) (ep-refs nm a)))
+    ((t-lam b)           (ep-refs nm b))
+    ((t-let q v b)       (or (ep-refs nm v) (ep-refs nm b)))
+    ((t-ann e ty)        (or (ep-refs nm e) (ep-refs nm ty)))
+    ((t-con home cn as)  (ep-refs-l nm as))
+    ((t-tcon cn as)      (ep-refs-l nm as))
+    ((t-pi q s dom cod _) (or (ep-refs nm dom) (ep-refs nm cod)))
+    ((t-case sc arms df) (or (ep-refs nm sc) (or (ep-refs-a nm arms)
+                            (case df (none false) ((some dd) (ep-refs nm dd))))))
+    (_ false))))
+(def ep-refs-l (lam (nm ts) (case ts (nil false) ((cons x r) (or (ep-refs nm x) (ep-refs-l nm r))))))
+(def ep-refs-a (lam (nm as) (case as (nil false) ((cons a r) (case a ((karm cn nv b) (or (ep-refs nm b) (ep-refs-a nm r))))))))
+; the body of every entry, never its type
+(declare ep-gs-refs (-> (List (Pair Str (Pair Term Term))) Str Bool))
+(def ep-gs-refs (lam (gs nm) (case gs (nil false) ((cons p r) (case p ((pair n2 tb) (case tb ((pair ty body) (case (ep-refs nm body) (true true) (false (ep-gs-refs r nm)))))))))))
+(declare ep-live (-> (List (Pair Str (Pair Term Term))) (List Str) (List Str)))
+(def ep-live (lam (all pr) (case pr (nil nil) ((cons nm r) (case (ep-gs-refs all nm) (true (ep-live all r)) (false (cons nm (ep-live all r))))))))
+(declare ep-mem (-> (List Str) Str Bool))
+(def ep-mem (lam (xs y) (case xs (nil false) ((cons x r) (case (str-eq x y) (true true) (false (ep-mem r y)))))))
+(declare ep-drop (-> (List Str) (List (Pair Str (Pair Term Term))) (List Str)))
+(def ep-drop (lam (pr gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case (ep-mem pr nm) (true (ep-drop pr r)) (false (cons nm (ep-drop pr r))))))))))
+
+(def ep-k3b (=> Str Unit)
+  (lam (src)
+    (case (load-source-batched src)
+      ((ld-err m) (ep-say "K3b" "err the compiler blob did not load"))
+      ((ld-ok s) (case s ((mk-sig g p d la ld tg pf km sh)
+        (case (collect-singles s d)
+          (nil (ep-say "K3b" "err no singleton in the compiler's Sig"))
+          ((cons c0 cr) (case (accumulate s (cons c0 cr)) ((sp-accr lifted pm prune dnames)
+            (let (all (app-g (sp-rw-only pm dnames g) lifted))
+              (let (live (prune-live all prune))
+                (let (rlive (ep-live all prune))
+                  (do (ep-say "K3b" (str-cat "pruned=" (str-cat (ep-words live) (str-cat " kept=" (ep-words (ep-names (drop-pruned live all)))))))
+                    (do (ep-say "K3b-ref" (str-cat "pruned=" (str-cat (ep-words rlive) (str-cat " kept=" (ep-words (ep-drop rlive all))))))
+                      (ep-say "K3b-count" (str-cat "prune=" (str-cat (i64->str (length Str prune))
+                        (str-cat " pruned=" (i64->str (length Str live)))))))))))))))))))))
+
+; ---- K4: what an absent-key deletion allocates -----------------------------
+(def ep-n I64 100000)
+(declare ep-env-a (-> I64 (List (Pair I64 CVal)) (List (Pair I64 CVal))))
+(def ep-env-a (lam (i e) (case (=i i 0) (true e) (false (ep-env-a (- i 1) (cenv-set e i (cv-i i)))))))
+(declare ep-loop-a (-> (List (Pair I64 CVal)) I64 (List (Pair I64 CVal))))
+(def ep-loop-a (lam (e n) (case (=i n 0) (true e) (false (ep-loop-a (cenv-pop e 1000) (- n 1))))))
+(declare ep-env-b (-> I64 (List (Pair I64 I64)) (List (Pair I64 I64))))
+(def ep-env-b (lam (i e) (case (=i i 0) (true e) (false (ep-env-b (- i 1) (cenv-put e i i))))))
+(declare ep-loop-b (-> (List (Pair I64 I64)) I64 (List (Pair I64 I64))))
+(def ep-loop-b (lam (e n) (case (=i n 0) (true e) (false (ep-loop-b (cenv-del e 1000) (- n 1))))))
+
+(def ep-k4-line (-> I64 I64 I64 I64 Str)
+  (lam (dh dm l1 l2)
+    (str-cat "dh=" (str-cat (i64->str dh) (str-cat " dm=" (str-cat (i64->str dm)
+      (str-cat " len=" (str-cat (i64->str l1) (str-cat "," (i64->str l2))))))))))
+
+(def ep-k4a (=> Unit Unit)
+  (lam (u)
+    (let (e (ep-env-a 64 nil))
+      (let (a0 (heap-allocated unit))
+        (let (e1 (cenv-pop e 32))
+          (let (a1 (heap-allocated unit))
+            (let (e2 (ep-loop-a e ep-n))
+              (let (a2 (heap-allocated unit))
+                (ep-say "K4a" (ep-k4-line (- a1 a0) (- a2 a1) (length (Pair I64 CVal) e1) (length (Pair I64 CVal) e2)))))))))))
+
+(def ep-k4b (=> Unit Unit)
+  (lam (u)
+    (let (e (ep-env-b 64 nil))
+      (let (a0 (heap-allocated unit))
+        (let (e1 (cenv-del e 32))
+          (let (a1 (heap-allocated unit))
+            (let (e2 (ep-loop-b e ep-n))
+              (let (a2 (heap-allocated unit))
+                (ep-say "K4b" (ep-k4-line (- a1 a0) (- a2 a1) (length (Pair I64 I64) e1) (length (Pair I64 I64) e2)))))))))))
+
+(def e362-env-prune-main (=> I64 I64)
+  (lam (n)
+    (do (ep-say "K1" (ep-k1 (fold ep-k1-fn)))
+      (do (ep-say "K3a" (str-cat "pruned=" (str-cat (ep-words (prune-live ep-k3a-all ep-k3a-prune))
+            (str-cat " kept=" (ep-words (ep-names (drop-pruned (prune-live ep-k3a-all ep-k3a-prune) ep-k3a-all)))))))
+        (do (ep-k4a unit)
+          (do (ep-k4b unit)
+            (do (ep-k3b (ep-stdin unit)) 0)))))))

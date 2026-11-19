@@ -100,7 +100,7 @@ each row below is the scan plus the byte compares it called.
 | data declaration, `Str` key | `dctor-index`, `class-or`, `ctor-in`, `ctor-tag`, `ctor-class`, `find-ddata` | `lib/lowering/tal/erase.chiral:51-113` | 8.18% |
 | data declaration | `find-decl` (kernel), `find-data`, `l-find-ctor`, `ctor-field-types`, `find-ctor`, `sv-ctor-fields` | `lib/typing/kernel.chiral:425`, `lower.chiral:168`, `:170`, `kernel.chiral:1386`, `:1376`, `closconv.chiral:873` | 2.25% |
 | register, `I64` key | `cenv-pop`, `cenv-del`, `cenv-set` | `lib/lowering/upper/optimize.chiral:51`, `lib/lowering/mach/emit-core.chiral:24` | 3.00% |
-| a whole-term scan per name | `term-refs`, `-l`, `-a` | `lib/lowering/upper/specialize-singleton.chiral:211-224` | 1.72% |
+| a whole-term scan per name | `term-refs`, `-l`, `-a` (since `E362` built, `sp-refd`, `-l`, `-a`, `-gs`) | `lib/lowering/upper/specialize-singleton.chiral:211-226` | 1.72% |
 | the E27 map already in use | `m-lookup`, `m-insert-new`, `su-cmp-bytes`, `m-height` | `lib/prelude/map.chiral:86`, `:113`; `lib/prelude/string.chiral:77` | 1.02% |
 
 Totals: name scans 57.19%, data-declaration walks 10.43%, both keyed by a

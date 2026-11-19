@@ -1235,7 +1235,7 @@ through `ft-specialized` naming its successors, and there is no other exit. Read
 at HEAD `0ffa1ae` for this run rather than carried from the ruling: `process-mk`
 (`lib/lowering/upper/specialize-singleton.chiral:202`) builds the prune list as
 `(cons gname (projs->names ps))`, the singleton global plus its projectors, and
-`prune-live` (`:227`) hands `drop-pruned` only the names `gs-refs` finds no
+`prune-live` (`:227`) hands `drop-pruned` only the names `sp-refd-gs` finds no
 surviving reference for. A name is deleted **because** its content was lifted
 into `$i` globals and its projections rewritten onto them, so every departure
 from the globals list is already a specialization consequence and the ruling
@@ -1271,7 +1271,7 @@ field (LLVMOUTLINER:950, :1002-1020). (b) Whether a definition that survives the
 pass and is also the origin of a created one takes one arm or two. The ruling
 narrows (b) without closing it: `ft-specialized` is stated as the exit of a
 **departure**, and `alloc-growing` does not depart, because `prune-live` keeps it
-wherever `gs-refs` finds a reference and E188's example measures it reaching
+wherever `sp-refd-gs` finds a reference and E188's example measures it reaching
 `compile-fn` and being skipped there (M-D). Reading that as *one arm, `skipped`*
 is the author's act and this run does not take it.
 
@@ -1313,7 +1313,7 @@ MEASURED TWICE ON 2026-09-09.** [[records/findings]] FD-21 and
 **In the tree.** `lift-lifted`
 (`lib/lowering/upper/specialize-singleton.chiral:195`) lifts a field body into a
 NEW global named `<gname>$<i>`, and `prune-live` (`:227`) deletes the singleton
-and its projectors only where `gs-refs` finds no surviving reference. `x64` stands
+and its projectors only where `sp-refd-gs` finds no surviving reference. `x64` stands
 beside `x64$0` whenever anything still refers to it, so the pass performs a create
 and a delete. On `prog/compiler.prog` it creates **13** names and offers **44**
 for pruning.

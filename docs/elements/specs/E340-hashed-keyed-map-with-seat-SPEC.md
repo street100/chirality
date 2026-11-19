@@ -415,8 +415,8 @@ emitted byte moved by a lookup would show there), Phase 137 green.
     3.00%): owed and unrostered, a dense `I64`-keyed structure over `E259` (design §6
     residue names [[arcs/emitted-speed-arc]] or this arc's G7); no arc row names
     them at this audit;
-  - `term-refs`, a whole-term scan per name
-    (`lib/lowering/upper/specialize-singleton.chiral:211-224`, 1.72%): owed and
+  - `term-refs`, a whole-term scan per name (since `E362` built, one walk, `sp-refd`)
+    (`lib/lowering/upper/specialize-singleton.chiral:211-226`, 1.72%): owed and
     unrostered, a reverse reference set (design §6 residue names this arc's G7); no
     arc row names it at this audit;
   - `ctx-find` and `ctx-shape`: none owed, a de Bruijn context's position is its index

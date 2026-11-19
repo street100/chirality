@@ -162,7 +162,7 @@ compiler blob (wall from the shell, peak from `contain.sh`):
 A removes 83 to 91 MB of a self-compile's 680 MB peak, which is the copy the
 table predicts. The VM's wall noise (base alone spans 1.3 s) is wider than
 either wall effect, so the walls are readings and the peaks and the counts are
-the measurement.
+the measurement. ⚑ *2026-11-19, built as `E362` (R1 and T1, binary `4014882b`): the promoted compiler on its own blob peaks 595 to 597 MB against the pre-change binary's 683 to 686 MB, walls 3,225 to 3,883 ms against 3,371 to 4,263 ms over interleaved rounds, emission unchanged (`records/lowering-and-emit.md` LE-26).*
 
 ### `term-refs`: the code and the measurement
 

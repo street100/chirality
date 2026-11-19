@@ -13,7 +13,7 @@
 ;
 ; Sig -> Sig, differential vs specialize.py. Operates on Term directly (no Core).
 ; ===========================================================================
-(import "module/loader") (import "lowering/label") ; Sig / Term / DataDecl / Field / Ctor / KArm / Qty / mk-sig / accessors
+(import "module/loader") (import "lowering/label") (import "prelude/map") (import "prelude/string") ; Sig / Term / DataDecl / Field / Ctor / KArm / Qty / mk-sig / accessors
 
 ; ---- Term walk: collect the `home` name of every t-con node (for the "built
 ; exactly once" count) --------------------------------------------------------
@@ -178,10 +178,10 @@
 (declare acc-merge (-> SpOneR SpAccR SpAccR))
 (declare sp-rw-only (-> (List (Pair Str Str)) (List Str) (List (Pair Str (Pair Term Term))) (List (Pair Str (Pair Term Term)))))
 (declare sp-one (-> (List (Pair Str Str)) (List Str) (Pair Str (Pair Term Term)) (Pair Str (Pair Term Term))))
-(declare term-refs (-> Str Term Bool))
-(declare term-refs-l (-> Str (List Term) Bool))
-(declare term-refs-a (-> Str (List KArm) Bool))
-(declare gs-refs (-> (List (Pair Str (Pair Term Term))) Str Bool))
+(declare sp-refd (-> (Map Str Unit) Term (Map Str Unit) (Map Str Unit)))
+(declare sp-refd-l (-> (Map Str Unit) (List Term) (Map Str Unit) (Map Str Unit)))
+(declare sp-refd-a (-> (Map Str Unit) (List KArm) (Map Str Unit) (Map Str Unit)))
+(declare sp-refd-gs (-> (Map Str Unit) (List (Pair Str (Pair Term Term))) (Map Str Unit) (Map Str Unit)))
 (declare prune-live (-> (List (Pair Str (Pair Term Term))) (List Str) (List Str)))
 (declare drop-pruned (-> (List Str) (List (Pair Str (Pair Term Term))) (List (Pair Str (Pair Term Term)))))
 (declare specialize-singletons (-> Sig Sig))
@@ -208,24 +208,24 @@
 ; singleton WHOLE to a q0-retyped param -- that reference stays at check level
 ; (the lowerer's q=0 erasure drops the arg later), so deleting the global would
 ; poison any later check with "unknown global".
-(def term-refs (lam (nm t)
-  (case t
-    ((t-global g)        (str-eq g nm))
-    ((t-app f a)         (or (term-refs nm f) (term-refs nm a)))
-    ((t-lam b)           (term-refs nm b))
-    ((t-let q v b)       (or (term-refs nm v) (term-refs nm b)))
-    ((t-ann e ty)        (or (term-refs nm e) (term-refs nm ty)))
-    ((t-con home cn as)  (term-refs-l nm as))
-    ((t-tcon cn as)      (term-refs-l nm as))
-    ((t-pi q s dom cod _) (or (term-refs nm dom) (term-refs nm cod)))
-    ((t-case sc arms df) (or (term-refs nm sc) (or (term-refs-a nm arms)
-                            (case df (none false) ((some dd) (term-refs nm dd))))))
-    (_ false))))
-(def term-refs-l (lam (nm ts) (case ts (nil false) ((cons x r) (or (term-refs nm x) (term-refs-l nm r))))))
-(def term-refs-a (lam (nm as) (case as (nil false) ((cons a r) (case a ((karm cn nv b) (or (term-refs nm b) (term-refs-a nm r))))))))
-(def gs-refs (lam (gs nm) (case gs (nil false) ((cons p r) (case p ((pair n2 tb) (case tb ((pair ty body) (case (term-refs nm body) (true true) (false (gs-refs r nm)))))))))))
-(def prune-live (lam (all pr) (case pr (nil nil) ((cons nm r) (case (gs-refs all nm) (true (prune-live all r)) (false (cons nm (prune-live all r))))))))
-(def drop-pruned (lam (prune gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case (mem-str prune nm) (true (drop-pruned prune r)) (false (cons p (drop-pruned prune r))))))))))
+(def sp-refd (lam (w t acc) (case t
+    ((t-global g)        (case (m-lookup Str Unit str-cmp g w) ((some u) (m-insert Str Unit str-cmp g unit acc)) (none acc)))
+    ((t-app f a)         (sp-refd w a (sp-refd w f acc)))
+    ((t-lam b)           (sp-refd w b acc))
+    ((t-let q v b)       (sp-refd w b (sp-refd w v acc)))
+    ((t-ann e ty)        (sp-refd w ty (sp-refd w e acc)))
+    ((t-con home cn as)  (sp-refd-l w as acc))
+    ((t-tcon cn as)      (sp-refd-l w as acc))
+    ((t-pi q s dom cod _) (sp-refd w cod (sp-refd w dom acc)))
+    ((t-case sc arms df) (case df (none (sp-refd-a w arms (sp-refd w sc acc))) ((some dd) (sp-refd w dd (sp-refd-a w arms (sp-refd w sc acc)))))) (_ acc))))
+(def sp-refd-l (lam (w ts acc) (case ts (nil acc) ((cons x r) (sp-refd-l w r (sp-refd w x acc))))))
+(def sp-refd-a (lam (w as acc) (case as (nil acc) ((cons a r) (case a ((karm cn nv b) (sp-refd-a w r (sp-refd w b acc))))))))
+(def sp-refd-gs (lam (w gs acc) (case gs (nil acc) ((cons p r) (case p ((pair n2 tb) (case tb ((pair ty body) (sp-refd-gs w r (sp-refd w body acc))))))))))
+(def sp-want (-> (List Str) (Map Str Unit) (Map Str Unit)) (lam (xs m) (case xs (nil m) ((cons x r) (sp-want r (m-insert Str Unit str-cmp x unit m))))))
+(def prune-keep (-> (Map Str Unit) (List Str) (List Str)) (lam (f pr) (case pr (nil nil) ((cons nm r) (case (m-lookup Str Unit str-cmp nm f) ((some u) (prune-keep f r)) (none (cons nm (prune-keep f r))))))))
+(def drop-keep (-> (Map Str Unit) (List (Pair Str (Pair Term Term))) (List (Pair Str (Pair Term Term)))) (lam (k gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case (m-lookup Str Unit str-cmp nm k) ((some u) (drop-keep k r)) (none (cons p (drop-keep k r))))))))))
+(def prune-live (lam (all pr) (prune-keep (sp-refd-gs (sp-want pr (m-empty Str Unit)) all (m-empty Str Unit)) pr)))
+(def drop-pruned (lam (prune gs) (drop-keep (sp-want prune (m-empty Str Unit)) gs)))
 (def specialize-singletons (lam (s) (case s ((mk-sig g p d la ld tg pf km sh) (case (collect-singles s d) (nil s) ((cons c0 cr) (sp-finish s (accumulate s (cons c0 cr)))))))))
 (def sp-finish (lam (s acc) (case s ((mk-sig g p d la ld tg pf km sh) (case acc ((sp-accr lifted pm prune dnames)
   (let (all (app-g (sp-rw-only pm dnames g) lifted))

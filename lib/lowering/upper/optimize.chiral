@@ -47,8 +47,8 @@
 ; ---- const env: reg -> CVal (assoc) ------------------------------------------
 (declare opt-cenv-get (-> (List (Pair I64 CVal)) I64 (Maybe CVal)))
 (def opt-cenv-get (lam (cenv r) (case cenv (nil (none)) ((cons p rest) (case p ((pair k v) (case (=i k r) (true (some v)) (false (opt-cenv-get rest r)))))))))
-(declare cenv-pop (-> (List (Pair I64 CVal)) I64 (List (Pair I64 CVal))))
-(def cenv-pop (lam (cenv r) (case cenv (nil nil) ((cons p rest) (case p ((pair k v) (case (=i k r) (true (cenv-pop rest r)) (false (cons p (cenv-pop rest r))))))))))
+(def cenv-pop-go (-> (List (Pair I64 CVal)) I64 (List (Pair I64 CVal))) (lam (cenv r) (case cenv (nil nil) ((cons p rest) (case p ((pair k v) (case (=i k r) (true (cenv-pop-go rest r)) (false (cons p (cenv-pop-go rest r))))))))))
+(def cenv-pop (-> (List (Pair I64 CVal)) I64 (List (Pair I64 CVal))) (lam (cenv r) (case (opt-cenv-get cenv r) (none cenv) ((some v0) (cenv-pop-go cenv r)))))
 (declare cenv-set (-> (List (Pair I64 CVal)) I64 CVal (List (Pair I64 CVal))))
 (def cenv-set (lam (cenv r v) (cons (pair r v) (cenv-pop cenv r))))
 (declare cenv-c (-> (List (Pair I64 CVal)) I64 (Maybe Str)))

@@ -1,0 +1,320 @@
+; gate-env-prune.chiral -- E362's native judge, suite phase 163
+; (docs/elements/specs/E362-lowerings-constant-envs-copy-only-SPEC.md §4). A raw
+; entry module (records/author-calls.md:698), its entry `gate-env-prune-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/env-prune.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF and every generator run goes
+;   cblob <path>          prog/compiler.prog resolved over lib/, K3b's input,
+;                         handed to every run of the prune generator on stdin
+;   gen <prune> <listing> prog/e362-env-prune.prog and
+;                         prog/e362-env-listing.prog resolved over lib/
+;   mut <label> <base-src> <mut-src> <prune> <listing>   the two generators over
+;                         a scratch lib/ with one edit, the file it edited, and
+;                         the edited copy
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generators import the optimizer, the emitter, the singleton pass and the
+; loader, compiled by the compiler under test and run as children in a
+; directory of their own; this file reads their lines. Every deadline is here.
+;
+; The rows, SPEC §4, each off a generator line:
+;   K1   fold keeps the kill: r3 := r0 + r0 after r0's redefinition stays a prim
+;   K2   the emitter keeps the kill: the listing line `r3 = r4 + r0`, no `#5`
+;   K3a  the prune on a hand-built entry list: pruned [pe pf], every other
+;        entry kept in order (pf pins LE73: a t-refine base is not read)
+;   K3b  the compiler's own Sig: prune-live's answer and drop-pruned's names
+;        equal the generator's reference scan; the prune list non-empty, at
+;        least one name live and one pruned
+;   K4a  cenv-pop: one present-key deletion allocates (Dh > 0), and 100,000
+;        absent-key deletions allocate below one eighth of a copy each
+;   K4b  the same for cenv-del
+;
+; The mutants, each the generators over a scratch lib/ with one edit, its source
+; asserted to differ from the base and its whole red set pinned:
+;   M1   cenv-pop's hit arm answers the env       K1 K4a
+;   M2   cenv-del's hit arm answers the env       K2 K4b
+;   M3   sp-refd's t-case arm walks the scrutinee alone   K3a
+;   M4a  cenv-pop's miss arm runs the filter      K4a
+;   M4b  cenv-del's miss arm runs the filter      K4b
+;   M5   drop-keep's membership answers none      K3a K3b
+; SPEC §4 names one row per mutant; the pins are the measured red sets. Under M1
+; and M2 a present-key deletion no longer copies, so K4's Dh, the copy the
+; bound is an eighth of, falls to the lookup's one cell and K4a (K4b) reds
+; beside K1 (K2). K3b reds under M5, whose drop keeps all 46 prune names, and
+; not under M3: each of the four live names the compiler's Sig holds is also
+; read outside a case arm. K3a carries M3 (SPEC §4).
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def ge-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (ge-get key r)))))))
+
+(def ge-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (ge-all key r)))
+          (false (ge-all key r)))))))
+
+(def ge-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare ge-nth (-> I64 (List Str) Str))
+(def ge-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (ge-nth (- i 1) r)))))))
+
+(def ge-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def ge-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def ge-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; the value of `key=` among a line's words, or ""
+(declare ge-field (-> Str (List Str) Str))
+(def ge-field
+  (lam (key ws)
+    (case ws
+      (nil "")
+      ((cons w r)
+        (case (str-starts-with (str-cat key "=") w)
+          (true (str-sub w (+ (str-len key) 1) (str-len w)))
+          (false (ge-field key r)))))))
+
+; ---- compiles and runs ------------------------------------------------------
+(def ge-cdeadline Deadline (dl-ms 300000))
+(def ge-gdeadline Deadline (dl-ms 300000))
+
+(def ge-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -s unlimited && \"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      ge-cdeadline gr-none)))
+
+; a generator runs in a directory of its own, its stdin the named file
+(def ge-gen-run (=> Str Str Str GjRunR)
+  (lam (elf dir input)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "mkdir -p \"$1\" && cd \"$1\" && ulimit -s unlimited && exec \"$0\" <\"$2\""
+                   (cons elf (cons dir (cons input nil))))))
+      ge-gdeadline gr-none)))
+
+(def ge-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; a generator compiled and run: ok with its exit and stdout, or the reason
+(data GeOut () (ge-out (ok Bool) (code I64) (text Str)))
+
+(def ge-gen (=> Str Str Str Str Str GeOut)
+  (lam (cc blob elf dir input)
+    (case (=i (blen (ge-read blob)) 0)
+      (true (ge-out false 0 "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (ge-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (ge-exit x) 0)
+                (false (ge-out false 0 (ge-c3 "compile exit " (i64->str (ge-exit x)) (str-cat ": " (ge-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (ge-gen-run elf dir input))
+                    (case r2
+                      ((gj-ran x2 o2 e2) (ge-out true (ge-exit x2) (gj-obs-text o2)))
+                      (_ (ge-out false 0 (str-cat "the generator " (gj-run-show r2)))))))))
+            (_ (ge-out false 0 (str-cat "the compile " (gj-run-show r))))))))))
+
+; the two generator runs of one variant
+(data GeVar () (ge-var (pr GeOut) (ls GeOut)))
+
+(def ge-variant (=> Str Str Str Str Str Str GeVar)
+  (lam (cc tmp cblob tag pb lb)
+    (let (dir (ge-c3 tmp "/" tag))
+      (ge-var (ge-gen cc pb (str-cat dir ".prune.gen") (str-cat dir "/prune") cblob)
+              (ge-gen cc lb (str-cat dir ".listing.gen") (str-cat dir "/listing") "/dev/null")))))
+
+; ---- rows ------------------------------------------------------------------
+(data GeRow () (ge-row (label Str) (ok Bool) (why Str)))
+
+(def ge-want (-> Str Str Str GeRow)
+  (lam (lab want got)
+    (case (str-eq got want)
+      (true (ge-row lab true ""))
+      (false (ge-row lab false (ge-c3 "got \"" got (ge-c3 "\", want \"" want "\"")))))))
+
+; the line for id from a generator's output, or why there is none
+(data GeLine () (ge-line (ok Bool) (text Str)))
+(def ge-line-of (-> GeOut Str GeLine)
+  (lam (o id)
+    (case o
+      ((ge-out ok code text)
+        (case ok
+          (false (ge-line false (str-cat "the generator: " text)))
+          (true
+            (let (got (ge-get id (str-split "\n" text)))
+              (case (=i (str-len got) 0)
+                (true (ge-line false (ge-c3 "no " id (str-cat " line; the generator exited " (i64->str code)))))
+                (false (ge-line true got))))))))))
+
+(def ge-k1-want Str "const r0 5; prim r0 + r1 r2; prim r3 + r0 r0; ret r3")
+(def ge-k2-want Str "r3 = r4 + r0")
+(def ge-k3a-want Str "pruned=pe pf kept=pa pb pc pd u1 u2 u3 u4 u5")
+
+(def ge-eq-row (-> GeOut Str Str Str GeRow)
+  (lam (o id lab want)
+    (case (ge-line-of o id)
+      ((ge-line ok t) (case ok (false (ge-row lab false t)) (true (ge-want lab want t)))))))
+
+(def ge-k3b-row (-> GeOut Str GeRow)
+  (lam (o lab)
+    (case (ge-line-of o "K3b")
+      ((ge-line ok1 t1) (case ok1 (false (ge-row lab false t1)) (true
+        (case (ge-line-of o "K3b-ref")
+          ((ge-line ok2 t2) (case ok2 (false (ge-row lab false t2)) (true
+            (case (ge-line-of o "K3b-count")
+              ((ge-line ok3 t3) (case ok3 (false (ge-row lab false t3)) (true
+                (let (np (str->i64 (ge-field "prune" (ge-words t3))))
+                  (let (nd (str->i64 (ge-field "pruned" (ge-words t3))))
+                    (case (str-eq t1 t2)
+                      (false (ge-row lab false (ge-c3 "the prune differs from the reference scan (" t3 ")")))
+                      (true (case (and (<i 0 nd) (<i nd np))
+                        (true (ge-row (ge-c3 lab ": " t3) true ""))
+                        (false (ge-row lab false (ge-c3 "want at least one name live and one pruned, got \"" t3 "\""))))))))))))))))))))))
+
+(def ge-n I64 100000)
+(def ge-k4-row (-> GeOut Str Str GeRow)
+  (lam (o id lab)
+    (case (ge-line-of o id)
+      ((ge-line ok t) (case ok (false (ge-row lab false t)) (true
+        (let (dh (str->i64 (ge-field "dh" (ge-words t))))
+          (let (dm (str->i64 (ge-field "dm" (ge-words t))))
+            (case (and (<i 0 dh) (<i (* 8 dm) (* ge-n dh)))
+              (true (ge-row (ge-c3 lab ": " t) true ""))
+              (false (ge-row lab false (ge-c3 "want dh > 0 and dm < 100000 * dh / 8, got \"" t "\""))))))))))))
+
+(def ge-rows (-> GeVar (List GeRow))
+  (lam (v)
+    (case v
+      ((ge-var pr ls)
+        (cons (ge-eq-row pr "K1" "K1 fold keeps the kill: r3 := r0 + r0 after r0 is redefined stays a prim" ge-k1-want)
+        (cons (ge-eq-row ls "K2" "K2 the emitter keeps the kill: r3's listing line is the bin form, no #5" ge-k2-want)
+        (cons (ge-eq-row pr "K3a" "K3a the prune on a hand-built entry list: pe and pf pruned, the rest kept in order" ge-k3a-want)
+        (cons (ge-k3b-row pr "K3b the prune on the compiler's own Sig equals the reference scan")
+        (cons (ge-k4-row pr "K4a" "K4a cenv-pop: an absent-key deletion allocates below one eighth of a copy")
+        (cons (ge-k4-row pr "K4b" "K4b cenv-del: an absent-key deletion allocates below one eighth of a copy")
+          (the (List GeRow) nil)))))))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare ge-reds (-> (List GeRow) Str))
+(def ge-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((ge-row l ok w)
+            (case ok
+              (true (ge-reds q))
+              (false (ge-c3 (ge-nth 0 (ge-words l)) " " (ge-reds q))))))))))
+
+(declare ge-print (=> GjCount (List GeRow) GjCount))
+(def ge-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((ge-row l ok w)
+            (case ok
+              (true (ge-print (gj-ok c l) q))
+              (false (ge-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def ge-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "K1 K4a ")
+          ((str-eq label "M2") "K2 K4b ")
+          ((str-eq label "M3") "K3a ")
+          ((str-eq label "M4a") "K4a ")
+          ((str-eq label "M4b") "K4b ")
+          ((str-eq label "M5") "K3a K3b ")
+          (else "?"))))
+
+(def ge-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "cenv-pop's hit arm answers the env")
+          ((str-eq label "M2") "cenv-del's hit arm answers the env")
+          ((str-eq label "M3") "sp-refd's t-case arm walks the scrutinee alone")
+          ((str-eq label "M4a") "cenv-pop's miss arm runs the filter")
+          ((str-eq label "M4b") "cenv-del's miss arm runs the filter")
+          ((str-eq label "M5") "drop-keep's membership answers none for every name")
+          (else "an unknown mutant"))))
+
+(def ge-mut-row (=> GjCount Str Str Str Str GjCount)
+  (lam (c cc tmp cblob line)
+    (let (w (ge-words line))
+      (let (label (ge-nth 0 w))
+        (let (lab (ge-c3 label " " (ge-what label)))
+          (let (base (ge-read (ge-nth 1 w)))
+            (let (mut (ge-read (ge-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (v (ge-variant cc tmp cblob label (ge-nth 3 w) (ge-nth 4 w)))
+                    (let (reds (ge-reds (ge-rows v)))
+                      (case (=i (str-len reds) 0)
+                        (true (gj-fail c lab "survived: every row green"))
+                        (false
+                          (case (str-eq reds (ge-pinned label))
+                            (true (gj-ok c (ge-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                            (false (gj-fail c lab (ge-c3 "red set [" reds (ge-c3 "], pinned [" (ge-pinned label) "]"))))))))))))))))))
+
+(declare ge-muts (=> GjCount Str Str Str (List Str) GjCount))
+(def ge-muts
+  (lam (c cc tmp cblob ms)
+    (case ms
+      (nil c)
+      ((cons m r) (ge-muts (ge-mut-row c cc tmp cblob m) cc tmp cblob r)))))
+
+(def ge-mut-names Str "M1 M2 M3 M4a M4b M5 ")
+
+(declare ge-labels (-> (List Str) Str))
+(def ge-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (ge-c3 (ge-nth 0 (ge-words m)) " " (ge-labels r))))))
+
+(def gate-env-prune-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (ge-get "cc" ls))
+        (let (tmp (ge-get "tmp" ls))
+          (let (cblob (ge-get "cblob" ls))
+            (let (g (ge-words (ge-get "gen" ls)))
+              (let (v (ge-variant cc tmp cblob "base" (ge-nth 0 g) (ge-nth 1 g)))
+                (let (c1 (ge-print gj-zero (ge-rows v)))
+                  (let (ms (ge-all "mut" ls))
+                    (let (c2 (gj-row c1 "M the six mutants SPEC §4 names are each handed in once"
+                               (ex (obk-given "M") (ob-bytes (str->bytes ge-mut-names)) (pv-meaning "docs/elements/specs/E362-lowerings-constant-envs-copy-only-SPEC.md §4 Mutants"))
+                               (ob-bytes (str->bytes (ge-labels ms)))))
+                      (gj-tally "env-prune" (ge-muts c2 cc tmp cblob ms)))))))))))))

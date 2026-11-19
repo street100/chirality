@@ -93,7 +93,7 @@ as the set standing before that pass *because that pass rewrites `x64` into
   (`lib/lowering/upper/specialize-singleton.chiral:195`) lifts a field body into a
   NEW global `<gname>$<i>`, **13** on `prog/compiler.prog`. `process-mk` (`:202`)
   offers the singleton global and every projector for pruning, **44** on the same
-  program, and `prune-live` (`:227`) hands `drop-pruned` only the names `gs-refs`
+  program, and `prune-live` (`:227`) hands `drop-pruned` only the names `sp-refd-gs`
   finds no surviving reference for. `x64` stands beside `x64$0` wherever a
   reference survives.
 - **The domain is the pre-pass def set plus what the pass created**, computed in

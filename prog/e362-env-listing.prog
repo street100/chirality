@@ -1,0 +1,38 @@
+; e362-env-listing.prog -- E362's listing generator, suite phase 163, row K2
+; (docs/elements/specs/E362-lowerings-constant-envs-copy-only-SPEC.md §4). It
+; emits one hand-built function through `emit-with listing`, the second Mach
+; instance (lib/lowering/listing/mach.chiral), and prints one line for
+; prog/gate-env-prune.chiral to judge:
+;
+;   K2 <the listing line defining r3>
+;
+; The function is r0 := const 5; r0 := r1 + r2; r3 := r4 + r0; ret r3. A kill
+; the emitter keeps prints the bin form `r3 = r4 + r0`; a stale fact for r0
+; prints the bini form `r3 = r4 + #5`. It is its own program for the reason
+; prog/e266-tail-listing.prog gives: one holding the x64 and the listing Mach
+; values together does not lower the Mach accessors. It asserts nothing and
+; exits 0.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "lowering/mach/emit-core")
+(import "lowering/listing/mach")
+(import "memory/alloc-growing")
+(import "ports/stdio")
+
+(def el-fn TIFn (ti-fn "k2" 5 6
+  (t-seq (ti-const 0 5) (t-seq (ti-prim 0 (op-add) 1 2) (t-seq (ti-prim 3 (op-add) 4 0) (ti-ret 3))))))
+
+(def el-trim (-> Str Str)
+  (lam (s) (case (str-starts-with " " s) (true (el-trim (str-sub s 1 (str-len s)))) (false s))))
+(declare el-find (-> (List Str) Str))
+(def el-find (lam (ls) (case ls
+  (nil "none")
+  ((cons l r) (let (t (el-trim l)) (case (str-starts-with "r3 = " t) (true t) (false (el-find r))))))))
+
+(def e362-env-listing-main (=> I64 I64)
+  (lam (n)
+    (case (emit-with listing alloc-growing (cons el-fn nil) nil)
+      ((asm-dup l) (do (put (str-cat "K2 err duplicate label " (str-cat l "\n"))) 0))
+      ((asm-ok code offs)
+        (do (put (str-cat "K2 " (str-cat (el-find (str-split "\n" (bytes->str code))) "\n"))) 0)))))
