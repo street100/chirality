@@ -18,6 +18,17 @@ updated: 2026-11-19
 > the working-tree binary. The roster row's `state` was left at `open`: the
 > dispatch allowed this one file, so `pack.py --start` was not run and the arc
 > file is untouched. The move to `designed` is the orchestrator's.
+>
+> ⚑ *2026-11-19, DESIGN audit at `c33b7022`: citations re-taken, measurements
+> 2 and 3 recomputed by an independent script, fixes noted in place. Status
+> stays `blocked` on `records/author-calls.md:799` to `:801`; with those
+> answered the design is ready to mint. Tier residue: this human-tier file
+> cites `.planning/` (`DISPATCH-QUEUE.md`, `CAPABILITY-USER-MODEL.md`,
+> `SEMIRING-MODELS-DISCUSSION.md`) where no human-tier text carries the fact.
+> The decision note must state inline what it takes from them: the witness
+> table (`CAPABILITY-USER-MODEL.md:180-188`), the five bound items
+> (`:272-282`), and the author's direction that the semiring itself is
+> verified (`:496-498`), which no `records/author-calls.md` row records yet.*
 
 ## 1. The obligation
 
@@ -92,9 +103,10 @@ so the bank is named here and not built; the census below stands in for its
   the target `(q, row, grades⟨usage×time×space×info-flow⟩, totality-mark, dom,
   cod)` with the seat count frozen.
 - **Already moved off the six.** `enforcement/N30` chose Shape B
-  (`docs/arcs/parts/enforcement-N30.md:190-191`): time and space leave the
-  coeffect product and ride an effect-side cost grade, a monoid in counted
-  units, per CI17. That row records the move as owed to this note (`:212`).
+  (`docs/arcs/parts/enforcement-N30.md:190-191`, the shape at `:151`): time and
+  space leave the coeffect product and ride an effect-side cost grade, a monoid
+  in counted units, per CI17 (`:211`). That row records the move as owed to
+  this note (`:212`).
 - **EN-42's reading.** `records/enforcement-arc.md:473-477`: the six stand as
   content; the frozen width, the closed usage carrier and the third layer
   reopen; the first refinement map is lax; share is partial; principal has no
@@ -106,7 +118,7 @@ so the bank is named here and not built; the census below stands in for its
 |---|---|---|
 | the grade set | `(data Qty () (q0) (q1) (qw))` | `lib/typing/qtt.chiral:14` |
 | the four tables | `qadd` `:17-22`, `qmul` `:24-29`, `qjoin` `:32-37`, `qfits` `:40-45` | total, coverage-checked |
-| the vector algebra | `uzero`, `uadd`, `uscale`, `ujoin` | `lib/typing/qtt.chiral:50-78`; reads only the four tables |
+| the vector algebra | `uzero`, `uadd`, `uscale`, `ujoin` | `lib/typing/qtt.chiral:50-78`; `uadd`, `uscale` and `ujoin` read only the tables, `uzero` builds `(q0)` itself (`:53`) |
 | "the swappable seat" | the comment names the E38 enrichment at frozen width | `lib/typing/qtt.chiral:7-10`; queue row `MO7` lists it as behind (`.planning/DISPATCH-QUEUE.md:999`) |
 | the Pi | `t-pi (q Qty) (s Seat) (dom Term) (cod Term) (m Qty)` | `lib/surface/syntax.chiral:25`; `v-pi` at `lib/typing/kernel.chiral:27` |
 | the effect seat | a one-field record over the row, kept a record so `N56` and `N30` can add a field | `lib/surface/syntax.chiral:14`; `VSeat` at `lib/typing/kernel.chiral:39`; the reason at `docs/arcs/parts/enforcement-N25.md:544` |
@@ -125,8 +137,12 @@ so the bank is named here and not built; the census below stands in for its
 `lowering/tal/bytes.chiral`. The kernel reads four facts off the constructors:
 "is zero" (erasure: `:387`, `:635`, `:1175`, `:1202`, `:1574-1575`), "is one"
 (linearity: `:348`, `:380`, `:727`), equality (`:637-642`), and the surface
-spelling as `0`, `1`, `2` (`i->qty`, `:1372`). The vector algebra alone is
-parametric.
+spelling (`i->qty`, `:1372`: `0`, `1`, and any other integer to `ω`). `:1175`
+builds a zero binding (`ctx-bind (q0)` in `infer-pi2`) and reads nothing. The
+vector algebra is parametric but for `uzero`'s zero.
+⚑ *2026-11-19 audit: "reads only the four tables", `:1175` listed as a zero read
+and the spelling "`0`, `1`, `2`" corrected against the lines; the 17 and 48
+counts re-measured and hold (`qtt.chiral` itself holds 14).*
 
 ### The effect side, live
 
@@ -140,8 +156,8 @@ that closed set, never a grant"*).
 
 ### The staging floor
 
-`lib/typing/reflect-floor.chiral:1-16`: `SigB`, `Frozen` and one linear
-`freeze`, seeded at the type level; `E45` is `design`
+`lib/typing/reflect-floor.chiral:1-16` (the header) and the code: `SigB`
+(`:27`), `Frozen` (`:29`) and one linear `freeze` (`:42`), seeded at the type level; `E45` is `design`
 (`docs/elements/ledger.md:239`). Nothing stages an algebra today.
 
 ### Measured in this run
@@ -169,6 +185,15 @@ neither factor zero. So the note's "the product's laws are each factor's laws"
 Atkey adds for substitution (GSATKEYQTT:213-216, used at the 0-fragment
 premise, GSATKEYQTT:331-335). FD-216 measured each family alone and did not
 measure the product.
+⚑ *2026-11-19 audit, recomputed by an independent script over the operations
+of `decision-grade-factors.md:73`, `:76`, `:78` (secrecy and availability each
+meet as `+`, join as `·`, `0` the top point): 22 holds as **ordered** pairs of
+the 144 (11 unordered), positivity 0, zero-product on the usage projection 0,
+and each factor alone 0. The failure needs only two factors with a non-unit
+zero: usage × secrecy fails at 4 of 36 ordered pairs, usage × availability at
+4 of 36, secrecy × availability at 2 of 16. So it is not availability's doing,
+and it would return for any second axis Shape B admits; the usage projection
+is what holds, as §5 row 3 requires.*
 
 **3. The coarsening is strict.** Let `h` send `[0,0] ↦ 0`, `[1,1] ↦ 1`, and every
 other interval to `ω`, and `e` be FD-216's map (`0 ↦ [0,0]`, `1 ↦ [1,1]`,
@@ -177,20 +202,36 @@ pairs: `h` preserves interval `+`, `·` and hull exactly (0 failures), is
 monotone from inclusion into `qfits`, `h ∘ e` is the identity, and
 `x ⊑ e(h(x))` for all 14. With both maps monotone this is a Galois insertion,
 `h(x) ≤ q ⟺ x ⊑ e(q)`, and `e`'s laxity (FD-216 §1: strict on `·`, lax on `+`
-and join) follows from it. Script in the session scratchpad
+and join) follows from it.
+⚑ *2026-11-19 audit, recomputed: 14 intervals, 196 pairs, `h` preserves `+`,
+`·` and hull with 0 failures, is monotone, `h ∘ e = id`, `x ⊑ e(h(x))` for all
+14, and `h(x) ≤ q ⟺ x ⊑ e(q)` at all 42 pairs. What follows from the insertion
+with `h` a homomorphism is the lax direction only: `e(a) + e(b) ⊑ e(h(e(a) +
+e(b))) = e(a + b)`, and likewise for join. Strictness on `·` does not follow; it
+is a separate fact of this pair, measured: `e` is strict on `·` at all nine
+pairs, and not strict on `+` at `(1, 1)`, `(1, ω)`, `(ω, 1)` (`e(1) + e(ω) =
+[1, ∞]`) nor on join at `(0, 1)`, `(1, 0)`. The checker of §5 item 3 has to
+check strictness where P1 leans on it, since the insertion does not give it.* Script in the session scratchpad
 (`n56-coarsen.py`), untracked.
 
 ### Prior art
 
+⚑ *2026-11-19 audit: three rows corrected against their pins. Pointwise
+products are FD-65 §4 and §6, not §1; the morphism claim is FD-216's "the
+only one found", and RNGRANULE:610 is `flatten`'s homomorphism; "the effect
+side in every source read" overstated FD-218, since Granule's `cap` is a set
+coeffect and Pony's authority is nominal. FD-217, uncited before, added.*
+
 | fork | published answer | pin |
 |---|---|---|
 | the signature | a semiring, positive and zero-product, for substitution | FD-216 §0; GSATKEYQTT:213-217, :331-335 |
-| a product of grades | Granule builds products pointwise; Abel and Bernardy publish the product as aspects "checked, but separately", or a finer ringoid of multisets | FD-65 §1; GSABELBERN:511-516 |
+| a product of grades | Granule builds products pointwise; Abel and Bernardy publish the product as aspects "checked, but separately", or a finer ringoid of multisets | FD-65 §4 and §6 (`records/findings.md:2156`, `:2170`; AUGIFCSEC:664-666); GSABELBERN:511-516 |
 | zero-product in a product | **not found.** A grep of `GSABELBERN` for "positiv" and "zero divisor" finds no such law in its ringoid (only `:301`, `:320`, on reals); Atkey states it for one semiring | this run |
-| the refinement map | the only published morphism of grade algebras is strict and monotone, with a translation of derivations | GSGRASS:358-364, :383; RNGRANULE:610 |
+| the refinement map | the only morphism of grade algebras FD-216 found is strict and monotone, with a translation of derivations; Granule's `flatten` is a homomorphism of the resource operations, merging nested modalities, not a map between two algebras | GSGRASS:358-364, :377-383; RNGRANULE:610 |
 | a lax map with conservativity | **not found**; FD-216's searches returned none | FD-216 evidence |
 | the Galois-insertion reading | standard abstract interpretation (Cousot and Cousot 1977) | **unpinned, owed** a `research` pin if the note leans on the name |
-| authority as a grade | privilege sets sit on the effect side in every source read | FD-218 §1, §7 (SACPSS:122-123, AUGHACKINTRO:56) |
+| authority as a grade | privilege sets ride row types or the caller's capability set in Hack and the typed Java work; Granule carries authority as a set coeffect, which FD-65 §5 reads as playing the row's part; Pony carries it as nominal types | FD-218 §1, §7 (SACPSS:122-123, AUGHACKINTRO:56); FD-65 §1, §5 (AUGGRPRIM:781) |
+| an effect as a definition, its kind from a closed compiler-held set | the effect side's kinds and what removing a built-in costs | FD-217 §2 to §4 |
 | fractions | a second modality beside the semiring, `p + q ≤ 1` a side condition | FD-216 §3 (GSFRACUNIQ:431-466) |
 | a static grade checked again at run time | casts, locks and caveats beside the types; none keyed to one shared algebra | FD-216 §7; FD-65 §3, §7 |
 | capabilities as types, the second judgment | pinned | FD-221; `docs/decisions/decision-capability-model.md:126-149` |
@@ -243,7 +284,7 @@ each law-checked, new axes staged into the same product.
   the row the arrow already checks (`docs/decisions/decision-grade-factors.md:155-159`),
   the shape `docs/decisions/decision-effect-facets.md` rejected under P2. It
   undoes `N30`'s Shape B. And it needs zero-product of the whole product,
-  which fails at 22 of 144 pairs on three factors (§2 measurement 2).
+  which fails at 22 of 144 ordered pairs on three factors (§2 measurement 2).
 - **Forbids:** nothing it can keep sound; it has to choose between dropping
   `(0, S)` (`docs/decisions/decision-grade-factors.md:105-108`) and dropping
   the substitution law.
@@ -263,7 +304,8 @@ each law-checked, new axes staged into the same product.
   compartment view chain `none < view < write` inside it per `:615`; the cost
   grade (`N30`); per-event counts (FD-216 §6); the rung as `(T0..T3, min, T3)`,
   "composition takes the weaker" read literally (`:616`; FD-216 §8 finds `min`
-  for both semiring operations fails, a monoid does not need two).
+  for both semiring operations fails, of AU0's evidence-tier chain, the rung's
+shape; a monoid does not need two).
 - **Outside the signature, each by its own construct:** fractions (`:615`),
   origin as a static disjointness index (`:615`), the user's allowance as a
   verifier checked beside possession (`:614`, FD-218 §6), the epoch as a
@@ -271,6 +313,18 @@ each law-checked, new axes staged into the same product.
 - **Costs:** two law kits instead of one (semiring, preordered monoid), both
   finite and exhaustive; one proof that erasure read on the usage projection
   keeps substitution admissible (P2, §5).
+  ⚑ *2026-11-19 audit: `records/author-calls.md:615` rules "one law kit in
+  the trusted checker". Its subject is the semiring signature, and the
+  alternative it declined was admitting partial commutative monoids beside the
+  semirings, which "needs a second law kit"
+  (`.planning/CAPABILITY-USER-MODEL.md:426-427`). The effect-side algebras are
+  total and graded on no binder, and the row and cost are already their own
+  constructs outside the semiring (`E39`, `N30`), which is where `:615` sends
+  what is not a semiring. So the coeffect side keeps the one semiring kit, and
+  the preordered-monoid check is the effect constructs' own staging check,
+  outside the semiring's trusted kit. If the author reads `:615` as covering
+  every algebra the checker stages, D2's effect-side check moves to each
+  construct's own gate and nothing else in the design moves.*
 - **Forbids:** an axis other than usage deciding run-time presence; a staged
   axis whose carrier is not finite (§5 row 6).
 
@@ -280,7 +334,8 @@ Usage is the only binder grade. Availability, secrecy and the rest become
 effect-side grades or erased indices.
 
 - **Costs:** secrecy is a property of a variable, and Granule carries it as a
-  coeffect for that reason (FD-65 §1, `AUGIFCSEC:682`); as an effect it labels
+  coeffect (FD-65 §4, `records/findings.md:2156`; `AUGIFCSEC:682`, lattices as
+  semirings; the "for that reason" is this tree's reading); as an effect it labels
   what a computation does and not what a binder holds, so a helper handed a
   secret has nowhere to record it. `(0, S)` and part 6 lose their carrier.
 - **Forbids:** per-binder secrecy and availability.
@@ -326,6 +381,10 @@ carrying the dispositions below:
    maps are monotone, `h ∘ e = id` and `x ⊑ e(h(x))`. The lax map is `e`, and
    its laxity is a consequence. Two proofs are carried in the note (P1, P2
    below).
+   ⚑ *2026-11-19 audit: the insertion gives `e`'s laxity and not its
+   strictness (§2 measurement 3's note). P1 leans on `e(0) = 0`, `e(1) = 1`
+   and `e` strict on `·`, so the checker verifies those three as well; `h ∘ e
+   = id` does not imply them on a general carrier.*
 4. **The witness rule (M3).** Below.
 5. **What moves:** the supersede and amend lines below, and the statements
    `N25` §8 question 1 asks for.
@@ -378,7 +437,13 @@ carrying the dispositions below:
 - **Agreement.** A witnessed grade agrees when it lies at or below the static
   grade in that axis's order, evaluated by the same staged axis. FD-216 §7
   finds no precedent for one algebra read by both halves, so the rule is this
-  tree's. The four disagreement classes and their engines are `N88`'s
+  tree's.
+  ⚑ *2026-11-19 audit, against EN-96's revisit of the capability model: the
+  staged axis is an input both halves read, and "a shared input passes both"
+  (`docs/decisions/decision-capability-model.md:87-90`). The digest catches an
+  algebra swapped after staging and the law checker catches a lawless one; a
+  lawful algebra that is the wrong one passes both halves and agreement
+  cannot see it. The note states this as a limit of agreement.* The four disagreement classes and their engines are `N88`'s
   (`docs/decisions/decision-capability-model.md:76-79`).
 - **Grade 0.** No token exists for a usage-0 right; a witness observed on one
   is `N88`'s third class.
@@ -391,12 +456,12 @@ carrying the dispositions below:
 | 1 | One semiring or a product | RESOLVED: a pointwise product of named axes | `decision-graded-kernel.md:39-41`, left standing by `:603`, which replaces the freeze only; Shape D forbids independent extension, against M1 |
 | 2 | Where authority lives: a coeffect axis (part 1 as ruled) or the effect row | **NEEDS-AUTHOR** (Q1) | Part 1's form is the author's (`:544`); PRB-232, FD-218 §7, the duplicate account against part 3 (`decision-grade-factors.md:155-159`) |
 | 3 | The product fails zero-product | RESOLVED: the law is required of the usage axis alone; erasure and linearity read the usage projection; P2 owed in the note | §2 measurement 2; the whole-product alternative drops `(0, S)` (`decision-grade-factors.md:105-108`, part 6 at `:544`) |
-| 4 | Usage intervals in phase 1, or `{0, 1, ω}` alone | **NEEDS-AUTHOR** (Q2) | M2 asks for values past `ω` with no date; `N87` is phase 1 (`docs/decisions/decision-capability-model.md:110-114`) |
+| 4 | Usage intervals in phase 1, or `{0, 1, ω}` alone | **NEEDS-AUTHOR** (Q2) | M2 asks for values past `ω` with no date; `N87` is phase 1 (`docs/decisions/decision-capability-model.md:36-42` names `N87`'s rights, `:110-114` places the model in phase 1; the author's direction of 2026-11-19 as `records/author-calls.md:800` records it) |
 | 5 | The refinement map and its proof | RESOLVED: stage a strict `h` down with a monotone section `e`, checked as a Galois insertion; P1 in the note | §2 measurement 3; GSGRASS:358-383 for the strict direction; FD-216's owed proof (`records/findings.md:6341`) |
-| 6 | Infinite carriers | RESOLVED: a staged axis has a finite carrier; an unbounded interval axis stages as the quotient `{0..N, ∞}` (values past `N` identified with `∞`, a congruence for `+` and `·`), sound by rounding up; built-in effect-side algebras with infinite carriers (the row's sets, `N30`'s counts) are in the trusted base with a finite truncation checked as a gate | FD-216 §1 (variable bounds need a solver, RNGRANULE:453, :1261) and §2 (indexed bounds undecidable, not needed in phase 1); proof-checked infinite extensions are **an owed row, not opened** (this run writes one file) |
+| 6 | Infinite carriers | RESOLVED (FD-217 §2 to §3 for the trusted built-in kinds): a staged axis has a finite carrier; an unbounded interval axis stages as the quotient `{0..N, ∞}` (values past `N` identified with `∞`, a congruence for `+` and `·`), sound by rounding up; built-in effect-side algebras with infinite carriers (the row's sets, `N30`'s counts) are in the trusted base with a finite truncation checked as a gate | FD-216 §1 (variable bounds need a solver, RNGRANULE:453, :1261) and §2 (indexed bounds undecidable, not needed in phase 1); proof-checked infinite extensions are **an owed row, not opened** (this run writes one file) |
 | 7 | Fractions for `N87`'s observe against control and the spawn split | **NEEDS-AUTHOR** (Q3) | `:615` keeps them outside "when one is needed"; whether phase 1 needs one is the author's |
-| 8 | A principal axis | RESOLVED: none | `:614` (a user is a verifier beside possession), `:620` (no holder enters the check); the powerset fails zero-product (FD-216 §4); the allowance keys off the kind (FD-218) |
-| 9 | The rung's form | RESOLVED: effect side, `(T0..T3, min, T3)`, subsumption against a requirement | `:616` read as written; FD-216 §8 |
+| 8 | A principal axis | RESOLVED: none | `:614` (a user is a verifier beside possession), `:620` (no holder enters the check); the powerset fails zero-product (FD-216 §4); the allowance keys off the kind (FD-218). ⚑ *2026-11-19 audit: FD-216 §4 and its summary also offer a principal axis that does stage, a chain or an erased index, for `N87`'s "one named holder". The rulings, not the algebra, exclude it: `:620` keeps holder identity out of the check* |
+| 9 | The rung's form | RESOLVED: effect side, `(T0..T3, min, T3)`, subsumption against a requirement | `:616` read as written; FD-216 §8. ⚑ *2026-11-19 audit: forced by two rulings together. `:616` makes the rung a grade whose composition takes the weaker; FD-216 §8 finds `min` for both semiring operations fails the laws; `:615` keeps the semiring to semirings. A grade that is no semiring has the effect side as its one home* |
 | 10 | Time and space | RESOLVED: off the product, `N30`'s effect-side cost grade | `docs/arcs/parts/enforcement-N30.md:190-191`, `:212`; CI17 |
 | 11 | What a crossing entry names (`N25` §8 Q1) | RESOLVED, conditional on Q1 yes: the capability kind, the definition's name at the kind; the minted instance is possession | FD-218 §1-§2; `docs/decisions/decision-capability-model.md:36-42`; `N62` and `N57` consume it |
 | 12 | `top` and A2's `1` (`N25` §8 Q1) | RESOLVED: the effect side has no `·`, so no `1` is claimed; `top` is the row's greatest element in its own order, which excludes regions and variables | `lib/typing/effect-row.chiral:11-14`; `docs/arcs/parts/enforcement-N25.md:524`; `docs/decisions/decision-effect-facets.md:209-210` corrected |
@@ -405,7 +470,7 @@ carrying the dispositions below:
 | 15 | Secrecy's default | DEFERRED(queue `CI3`, `crypto-primitives/K54`) | left open at `decision-grade-factors.md:193-197`; `.planning/DISPATCH-QUEUE.md:686` |
 | 16 | Availability's kernel rules | owed row, not opened | part 6 sent the check to `N30` (`decision-grade-factors.md:100-101`), whose Shape B is cost alone; no row holds it |
 | 17 | Who records forwarded authority in a witness | DEFERRED(`enforcement/N88`) | EN-96 (iii), `docs/arcs/enforcement-arc.md:1695` |
-| 18 | `N87`'s "one named holder" | RESOLVED for the grade: usage `[1,1]` or `1` on the capability value, the right as a kind the spawn component mints; "named holder" is no grade | `:620`; FD-216 §4; `N87`'s row text is a session's, carried to `N87`'s design |
+| 18 | `N87`'s "one named holder" | RESOLVED for the grade: usage `[1,1]` or `1` on the capability value, the right as a kind the spawn component mints; "named holder" is no grade | `:620`; `N87`'s row text is a session's, carried to `N87`'s design. ⚑ *2026-11-19 audit: FD-216 §4 was cited here in support; it reads "one named holder" as usage `1` times a principal chain or erased index, the reading `:620` rules out (row 8)* |
 
 ### The three NEEDS-AUTHOR questions, plainly
 
@@ -417,9 +482,27 @@ carrying the dispositions below:
   that ruling). Should authority be the effect row's set of capability kinds,
   with narrowing done on the bound (the profile already intersects, and a
   user's allowance is checked beside it), and no longer a binder grade?
-  **Recommended: yes.** It keeps one account of authority, matches every
-  published system read, and leaves the narrowing where the tree already does
-  it. *Ids: `records/author-calls.md:544` part 1, PRB-232, FD-218 §7.*
+  **Recommended: yes.** It keeps one account of authority, matches Hack, the
+  typed Java work and FD-65 §5's reading of Granule's set (the requirement set
+  playing the row), and leaves the narrowing where the tree already does it.
+  *Ids: `records/author-calls.md:544` part 1, PRB-232, FD-217 §2 and §4,
+  FD-218 §7. Registered at `records/author-calls.md:799`.*
+  ⚑ *2026-11-19 audit: under Shape B, PRB-232 alone no longer forces this
+  answer. Zero-product is required of usage only and the kernel reads "is
+  zero" off the usage projection (§5 row 3), so a set-valued authority axis
+  would pass the semiring kit and the kernel would not read `{a}·{b} = ∅` as
+  "unused". What still argues for yes is the duplicate account against part 3
+  (`decision-grade-factors.md:155-159`) and the precedent. `:799`'s plain words
+  lead with the broken law; they read true of Shape A and overstate it for
+  Shape B.*
+  **If yes:** the design stands as written. **If no:** authority returns as a
+  built-in coeffect axis (sets, `⊇`, `∪`, `∩`, `∅`) beside usage, availability
+  and secrecy, law-checked by the semiring kit with no zero-product demand;
+  row 11 drops (a crossing entry names whatever the axis carries); the row
+  stays the arrow's exercise check, and the note owes the rule that keeps the
+  two accounts equal, which part 3 asserts and nothing checks; the witness
+  rule moves authority's witness from the row to the axis; the mint packet
+  gains the axis and an agreement check between it and the row.
 - **Q2. Does usage get intervals in phase 1?** Today usage is `0`, `1` or
   "many", so a right granted once in two places sums to "many", and "at most
   once" (affine) or "at most n" cannot be written. Intervals (`[1,1]`,
@@ -431,7 +514,18 @@ carrying the dispositions below:
   law checker stays exhaustive, because the process rights are phase 1 and
   their counts are the first consumer. If yes, how an interval is written on
   a binder is a spelling the author has ruled on before (`:538`) and is owed
-  with it. *Ids: FD-216 §1, `enforcement/N87`.*
+  with it. *Ids: FD-216 §1, `enforcement/N87`. Registered at
+  `records/author-calls.md:800`.*
+  **If yes:** the interval quotient `{0..N, ∞}` is a built-in beside
+  `{0, 1, ω}`, the refinement check of §5 item 3 has its first subject and is
+  built in `E<NN>`, P1 is proved for that pair, the catalog row's conditional
+  clause becomes plain text, the size is the larger figure in §6, and the
+  binder spelling of an interval is owed to the author with it. **If no:**
+  `{0, 1, ω}` is the only usage instance; the refinement rule and P1 stay in
+  the note with no instance to check, built with the first refinement; the
+  catalog row loses its last clause; the size is about 350 lines; `N87`
+  writes its rights in `{0, 1, ω}`, where a right granted in two places sums
+  to "many" and "at most once" is unwritable.
 - **Q3. Is a fraction construct needed in phase 1?** Fractions let many
   observers share a process while only the whole may control it, and let
   shares recombine into control. The same split can be had without fractions:
@@ -441,10 +535,19 @@ carrying the dispositions below:
   loses only recombination. Should phase 1 use the two kinds, with a fraction
   construct opened as a row when a program needs recombination? **Recommended:
   yes, the two kinds now.** *Ids: `records/author-calls.md:615`, FD-216 §3,
-  `enforcement/N87`.*
+  `enforcement/N87`. Registered at `records/author-calls.md:801`.*
+  **If yes:** nothing in the signature moves; observe and control are kinds
+  on the effect side, owned by the spawn component
+  (`docs/decisions/decision-capability-model.md:36-42`), and §5 row 7
+  becomes RESOLVED. **If no:** a fraction construct is designed outside the
+  signature as its own construct (`:615`), a partial modality beside usage in
+  the shape GSFRACUNIQ:431-466 publishes; that is a row this design names and
+  does not open, `N87` blocks on it, and the witness rule gains the share as a
+  bound item. `E<NN>`'s packet does not change, since the construct is not an
+  axis.
 
-Each earns a row in `records/author-calls.md`, appended at the end; this run
-writes none.
+Each is registered in `records/author-calls.md`: Q1 at `:799`, Q2 at `:800`,
+Q3 at `:801`, all `unreviewed`.
 
 ### What the decision supersedes and amends
 
@@ -471,6 +574,16 @@ verifiers sit at crossings and are `enforcement/N88`'s and the crypto arc's
 (`.planning/CAPABILITY-USER-MODEL.md` §4); their position sweeps belong to
 those designs.
 
+⚑ *2026-11-19 audit: one class of [[banks/attack-position]] reaches the
+checker itself, the checker bomb (`docs/banks/attack-position.md:162`). The
+exhaustive kit is cubic in carrier size and row 6 bounds a carrier to finite,
+not to a size. Answer, by construction: an axis stages only before `freeze`,
+under the staging floor, and a change after it is a certified succession
+(§5, the reflective-floor amendment), so no program run after staging can
+declare an axis. Named limit: the staging authority can still stage a huge
+carrier; the note states a carrier bound, or `N74`'s fuel applied to checking
+covers the law check as it covers normalization.*
+
 ## 6. The mint packet
 
 **Two products.** The decision note takes no element number: it is a
@@ -489,6 +602,14 @@ does not absorb it: its title is queued to move to cost alone (`MO7`,
   refinement check are in scope; without a refinement instance the check has
   no subject in phase 1 and is specified in the note and built with the first
   refinement.
+
+⚑ *2026-11-19 audit: the packet is sound against the catalog (highest `E360`,
+next free tree-wide under `decision-lane-split.md:40-49`), and both rows name
+no unminted `E#`. Before `--mint` runs, the catalog row's "if Q2 answers phase
+1" clause is resolved by `:800`'s answer (kept as plain text, or dropped), and
+under a Q1 "no" the row gains the authority axis (§5, Q1's "If no"). `E38`'s
+move to cost alone rests on queue row `MO7`, agent tier; the catalog's `E38`
+row is the human-tier text to cite once it moves.*
 
 **The catalog row:**
 
