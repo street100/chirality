@@ -1,12 +1,12 @@
 ---
 row: enforcement/N23
 arc: enforcement
-title: the per-rewrite value check: every rewrite `opt-tfns` adopts runs under `lib/lowering/tal/eval.chiral` (`tal-eval`, `:98`) on its input and its output over a named corpus of TFns and arguments, and a disagreement refuses the rewrite and keeps the input. [[records/findings]] FD-55 §1 (`records/findings.md:1485`) measured this as nanopass's evaluable-language check and as `N13`'s T1 run per pass, cheaper than `N13` because both sides are the same IR. **Its standing falsifier exists**: `dead` alone grades `tools/test/row.sh` at `33 passed, 9 failed` and `ck-fn` accepts its residual (EN-24), so a check that stays green on `dead` measures nothing. **It quantifies over every pass `opt-tfns` adopts**, so the passes [[arcs/emitted-speed-arc]] schedules enter under it: an inlining step (`emitted-speed/X11`) owes its residual equal to the `let` it replaces under the evaluator (FD-55 §2, `:1493`), and a `specialize` call site (`emitted-speed/X10`) owes the Lambdamix shape, the residual equal to the original with its static inputs supplied (§3, `:1507`). Their effort and size counters are emitted-speed's and carry no correctness weight, because an aborted attempt keeps the call. **Two preconditions, read 2026-09-29 and not run.** `eval-prim` (`eval.chiral:86-95`) defines five of the eight operations `fold` rewrites and answers `(v-i64 0)` for `=i`, `<i` and `<=i`, which the lowering emits (`lib/lowering/tal/erase.chiral:97-99`), so the check would disagree with every comparison `fold` makes; that repair is E18's interpreter half, `N8`, and `N13` rests on the same evaluator. The evaluator omits the sysface (`eval.chiral:11`), so the corpus is pure TFns. **Where it runs is the author's**: on every self-compile inside the closure, or as a gate over the census the way `prog/optimizer-census.prog` runs `ck-fn` outside it. [[records/author-calls]] carries the call
+title: the per-rewrite value check: every rewrite `opt-tfns` adopts runs under `lib/lowering/tal/eval.chiral` (`tal-eval`, `:98`) on its input and its output over a named corpus of TFns and arguments, and a disagreement refuses the rewrite and keeps the input. [[records/findings]] FD-55 §1 (`records/findings.md:1485`) measured this as nanopass's evaluable-language check and as `N13`'s T1 run per pass, cheaper than `N13` because both sides are the same IR. **Its standing falsifier exists**: `dead` alone grades `tools/test/row.sh` at `33 passed, 9 failed` and `ck-fn` accepts its residual (EN-24), so a check that stays green on `dead` measures nothing. **It quantifies over every pass `opt-tfns` adopts**, so the passes [[arcs/emitted-speed-arc]] schedules enter under it: an inlining step (`emitted-speed/X11`) owes its residual equal to the `let` it replaces under the evaluator (FD-55 §2, `:1493`), and a `specialize` call site (`emitted-speed/X10`) owes the Lambdamix shape, the residual equal to the original with its static inputs supplied (§3, `:1507`). Their effort and size counters are emitted-speed's and carry no correctness weight, because an aborted attempt keeps the call. **Two preconditions, read 2026-09-29 and not run.** `eval-prim` (`eval.chiral:86-95`) defines five of the eight operations `fold` rewrites and answers `(v-i64 0)` for `=i`, `<i` and `<=i`, which the lowering emits (`lib/lowering/tal/erase.chiral:97-99`), so the check would disagree with every comparison `fold` makes; that repair is E18's interpreter half, `N8`, and `N13` rests on the same evaluator. The evaluator omits the sysface (`eval.chiral:11`), so the corpus is pure TFns. **Where it runs is the author's**: on every self-compile inside the closure, or as a gate over the census the way `prog/optimizer-census.prog` runs `ck-fn` outside it. [[records/author-calls]] carries the call ⚑ **Ruled: both.** `records/author-calls.md:117` (2026-09-29) took the gate now and the check inside every compile scheduled; this row carries the gate half and `N43` the in-compile half, which `:558` (2026-10-03) places in the type checker's process. §7 carries the rule as ruled
 kind: tool
 origin: connect
 req: 7
-status: blocked
-updated: 2026-09-29
+status: draft
+updated: 2026-11-18
 ---
 
 # enforcement/N23: the per-rewrite value check
@@ -30,7 +30,7 @@ updated: 2026-09-29
   does not hold". Condition 3 (`docs/goals/enforcement.md:34`) is touched only
   through the placement call in §5.
 
-## 2. What the tree holds
+## 2. What the tree holds (⚑ re-taken at `c59d2876` in §7.3)
 
 Measured 2026-09-29 at `95e8043`, working tree as the author left it.
 
@@ -174,7 +174,7 @@ on those.
   (`eval.chiral:135-144`), a second edit to E18's module.
 - **Forbids:** nothing; it is W's coverage at T's price per rewrite.
 
-### Axis 3: where the verdict is consumed, the author's
+### Axis 3: where the verdict is consumed, the author's (⚑ ruled 2026-09-29, §7.1)
 
 **Arm A, every self-compile.** `opt-tfns` consults the verdict and keeps `t`
 on `disagree`.
@@ -203,7 +203,7 @@ reddens the gate and the promote waits.
 - **Forbids:** goal condition 3's reading "running in the shipping compile"
   (`docs/goals/enforcement.md:34`).
 
-## 5. The call
+## 5. The call (⚑ §7.1 carries the rule as ruled, §7.2 the corrections)
 
 - **Chosen, Axis 1: Shape P, with the precondition scoped.** The evaluator's
   coverage is E18's, and three other consumers rest on it (§4 Shape S), so it
@@ -219,14 +219,14 @@ reddens the gate and the promote waits.
   single-TFn swap localizes a disagreement to the rewrite that caused it. R is
   the repair if W's cost is measured too high, and T is refused as the default
   because it grades inputs no program produces.
-- **Axis 3: carried, NEEDS-AUTHOR.** The row exists at
+- **Axis 3: ruled both 2026-09-29 (⚑ §7.1); read NEEDS-AUTHOR until 2026-11-18.** The row exists at
   `records/author-calls.md:116`. The verdict function, corpus and gate are the
   same under both arms; only the consumer differs, so the SPEC stage can plan
   items 2 to 4 of §3 before the ruling and must plan item 5 after it.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Where the verdict is consumed: every self-compile, or a gate outside the closure | **NEEDS-AUTHOR** | `records/author-calls.md:116`, `unreviewed`. PRB-70 (`records/lenses/problems.md:986`) points out, `docs/decisions/decision-self-verification.md:175` and `docs/goals/enforcement.md:34` point in. §4 Axis 3 prices both arms. No new row is opened |
+| 1 | Where the verdict is consumed: every self-compile, or a gate outside the closure | **RULED → both** (⚑ §7.2; NEEDS-AUTHOR until 2026-11-18) | `records/author-calls.md:116`, `unreviewed`. PRB-70 (`records/lenses/problems.md:986`) points out, `docs/decisions/decision-self-verification.md:175` and `docs/goals/enforcement.md:34` point in. §4 Axis 3 prices both arms. No new row is opened |
 | 2 | Who extends `eval-prim` and adds the literal table | **NEEDS A ROW** | E18 owns `eval.chiral` (`docs/elements/ledger.md:135`); `enforcement/N8`'s text holds no op coverage. Listed in the residue table below. A roster edit is outside this run's write surface |
 | 3 | Whether `N23` checks `specialize` and inlining | **DEFERRED → `emitted-speed/X10`, `X11`** | The row quantifies over whatever `opt-tfns` adopts. Adopting either is those rows' act (`docs/arcs/emitted-speed-arc.md:335-336`); the check needs no change, since a residual is a TFn |
 | 4 | Whether `dead` is repaired here | **DEFERRED → `enforcement/N7`** | `docs/arcs/enforcement-arc.md:538` re-admits `dead` only under this row. `N23` supplies the instrument and repairs nothing |
@@ -237,7 +237,7 @@ reddens the gate and the promote waits.
 Decision 1 sets `status: blocked`. It blocks the mint's consumer half and
 leaves items 2 to 4 of §3 designable.
 
-## 6. The mint packet
+## 6. The mint packet (⚑ §7.4 carries the packet as ruled)
 
 - **Elements: one.** The verdict, the corpus and the gate constrain each other:
   the corpus is chosen so the gate's `M-dead` row can redden, and a verdict with
@@ -314,3 +314,199 @@ repair.
 - Which TFn `dead` miscompiles. §2 reading 3 bounds the path from source.
 - How many TFns `fold` changes per self-compile, which sets Shape W's cost.
 - The wall and memory cost of either arm.
+
+## 7. As ruled, and the tree at `c59d2876`
+
+The ruling is `records/author-calls.md:117`, ruled 2026-09-29, verbatim:
+*"Gate now plus a check inside every compile *on the map queued* obviously."*
+Its subject is where the value-agreement check runs. §4 and §5 cite the row as
+`:116`; it stands at `:117`. Rulings since that reach this row: `:558` (the
+in-compile half's process), `:545` to `:547` (every gate is chirality), `:73`
+(a gate takes a phase number), `:55` (no standing budget bar). `:552` (T1 draws
+its inputs from the types) and `:760` (each pass re-checked at its grades) name
+other subjects, T1 and the grade re-check, and leave this row's Shape T refusal
+standing for the gate.
+
+### 7.1 The rule
+
+- **Axis 3, ruled: both arms, split across two rows.** `N23` builds Arm B, the
+  gate, now. Arm A is `enforcement/N43` (`docs/arcs/enforcement-arc.md:597`),
+  and `records/author-calls.md:558` placed it in the type checker's process,
+  outside the compiler: the compiler emits each rewrite as a before-and-after
+  pair, the checker judges each, and a failed rewrite refuses the compile,
+  naming the rewrite (ruled *"a"*, 2026-10-03). §4 Arm A priced a check inside
+  the compiler closure, which no row builds now; its costs are `N43`'s to
+  re-price under `:558`.
+- **The verdict serves both halves.** The verdict function takes its argument
+  tuples as data, a list of (entry TFn name, argument tuple). The gate feeds it
+  corpus entries under Shape W; `N43` feeds it tuples drawn from each
+  function's type, its third precondition. One module, outside
+  `prog/compiler.prog`'s closure for both.
+- **The consumer is a gate registered with a suite phase number.** A
+  disagreement reddens it and the promote waits. A gate takes the first free
+  number (`records/author-calls.md:73`, ruled 2026-09-06); the derivation under
+  `:117` refused the `not-a-phase` route by P4 as its option 5. The precedent
+  §5 decision 6 leaned on, `tools/test/opt-census.sh`, is dispatched by no
+  phase and fails at HEAD against pins from 2026-09-08 (PRB-226,
+  `records/lenses/problems.md:2963`).
+- **The gate is chirality.** `records/author-calls.md:545-547`: every gate is
+  chirality, no new gate is written in shell, and a judge sits on `E208`'s
+  floor (`docs/elements/ledger.md:479`, built), built by the promoted binary,
+  with no module in its import closure that defines what it judges. A shell
+  script is a front end that builds and judges nothing. The form to follow is
+  `E333`'s (`docs/elements/specs/E333-fold-rules-SPEC.md:251-312`): a judge
+  `prog/gate-<name>.chiral` and a front end `tools/test/<name>.sh` sourcing
+  `tools/test/judge.sh`.
+- **Mutants are derived per element.** `M-dead` and `M-vacuous` are the floor.
+  Requirement 4 as widened (`docs/arcs/enforcement-arc.md:383-390`, ruling
+  `records/author-calls.md:549`) derives the gate set from the rules' premises
+  and the minimal mutant set from the code (`N48`, `N49`), each unfixtured
+  premise a residue entry with a reason.
+- **Axis 2, Shape W at two grains.** The roster row quantifies over every pass
+  the shipping path adopts, in `opt-tfns` and on the typed pool after
+  `prune-fix` (`docs/arcs/enforcement-arc.md:577`), and three designed passes
+  name `N23` as their value check: `E264`, `E296`
+  (`docs/elements/specs/E296-value-numbering-over-typed-pool-SPEC.md:92`) and
+  `E318` (`docs/elements/specs/E318-call-site-specialization-over-typed-SPEC.md:379`).
+  Per TFn: a rewrite that keeps the TFn's name and signature and touches no
+  other TFn (`fold`, `dead`, `E296`'s merge) swaps that one TFn, as §4 states.
+  Per pass: a pass that changes a signature, adds a TFn or drops one (`E264`'s
+  workers and call sites, `E318`'s specializations, an inlined callee dropped)
+  evaluates each entry under the whole pool before the pass and the whole pool
+  after it, and a disagreement names the pass and the entry. A pass enters the
+  gate as a function from the shipped pool to a pool, named by the pass's own
+  row. A rewrite at erase, over `NInstr`, is outside `tal-eval`'s reach
+  (`docs/elements/specs/E297-constant-cells-constructor-value-built-SPEC.md:70`
+  refuses `N23` there) and is `enforcement/N50`'s.
+- **The before side.** `lower-pool` applies `opt-tfns` inside its loop
+  (`lib/lowering/compile-back.chiral:275`), so the shipped set holds only
+  rewritten TFns. The gate root reads the after side through `lower-pool` and
+  `prune-fix` (`:259-281`), as `enforcement/N12`'s redesign reads the shipped
+  set ([[records/enforcement-arc]] EN-86), so `M-dead`, a scratch-`lib/` edit
+  of `opt-tfns` (`:250-254`), reaches what the gate judges. The before side is
+  `compile-fn`'s output for the same def under the arguments `lower-pool`
+  passes it (`:260-268`), re-run by the root as `prog/optimizer-census.prog`
+  already does (`:49-55`). A control row asserts that the root's own
+  `opt-tfns` over its before side equals the shipped TFn, so a drifted replica
+  reddens. For a pool pass, before and after are the pass's input and output
+  pools.
+- **Verdict arms the evaluator now owes.** `E263` made results a list: `r-ok`
+  carries `(List Val)` and the `Store` (`lib/lowering/tal/eval.chiral:34`), so
+  agreement compares the lists entry by entry, `v-cell` dereferenced through
+  each side's store (§3 item 2). `E218` adds `r-halt` and `v-bytes`
+  (`docs/arcs/parts/enforcement-N35.md:146-150`, `:170`): two halts agree when
+  they name the same halt, a halt against a value disagrees, and `v-bytes`
+  compares by bytes.
+- **Axis 1 unchanged.** Shape P's precondition is a minted row:
+  `enforcement/N35`, `E218` (`docs/elements/ledger.md:489`, `design`), widened
+  2026-10-01 to the set §5 states ([[records/enforcement-arc]] EN-40). `N23`
+  builds after it.
+- **Budget.** `records/author-calls.md:55` (2026-11-18) records figures when
+  the work needs them and sets no standing bar. Shape R stays deferred until
+  Shape W's measured cost asks for it.
+
+### 7.2 Claims corrected
+
+⚑ `:8` read `status: blocked` until 2026-11-18; `:237`'s "Decision 1 sets `status: blocked`" no longer holds, since decision 1 is ruled.
+
+⚑ `:222-227` (Axis 3, NEEDS-AUTHOR at `records/author-calls.md:116`) read as open until 2026-11-18. The row is `:117`, ruled both; §7.1.
+
+⚑ §5 decision 1 (`:229`) read **NEEDS-AUTHOR** until 2026-11-18. **RULED → both**: the gate is this row's, the check on every compile `N43`'s.
+
+⚑ §5 decision 2 (`:230`) read **NEEDS A ROW** until 2026-11-18. The row is `enforcement/N35`, minted `E218`.
+
+⚑ §5 decision 3 (`:231`) named `X10` and `X11` until 2026-11-18. `X11`'s element `E306` is superseded by `emitted-speed/X22` (`docs/elements/ledger.md:559`); the pool passes naming `N23` are `E264`, `E296`, `E318`, with `X10` unbuilt. §7.1's pass grain covers each with no change to the check.
+
+⚑ §5 decision 6 (`:234`) read **RESOLVED → `not-a-phase:`** until 2026-11-18. Reversed: a phase number, and a native judge on `E208`'s floor (§7.1).
+
+⚑ §5 decision 7 (`:235`) read **DEFERRED → `lowering-and-emit/LE18`** until 2026-11-18. It moves with Arm A to `N43`. `zeros` is cleared by `E263`'s rename to `ev-zeros` (`lib/lowering/tal/eval.chiral:69`); `r-ok` and `r-err` still match `lib/surface/sexp.chiral:20-21`, and under `:558` they are priced against the checker process's closure.
+
+⚑ §4 Arm B (`:203`) read "Forbids: goal condition 3's reading 'running in the shipping compile'" until 2026-11-18. Condition 3 now reads "by each rewrite the optimizer adopts carrying value-agreement evidence" and names `N23` (`docs/goals/enforcement.md:46-51`); the per-compile half is `N43`'s.
+
+⚑ §1 (`:24`, `:27`) cited requirement 7 at `docs/arcs/enforcement-arc.md:471-507` and its observation at `:482-484` until 2026-11-18. It stands at `:487-523`, observation `:499-502`, widened to translations by `records/author-calls.md:556`, the translation half `N50`'s, and its text now reads "Every rewrite the optimizer adopts, and every translation that changes emitted code, carries evidence". Goal condition 2 stands at `docs/goals/enforcement.md:40-45`, condition 3 at `:46-51`.
+
+⚑ §2's sysface row (`:62`) and §3 (`:118-119`) read "no effectful TFn reaches `opt-tfns`" until 2026-11-18. `opt-tfns` runs on every TFn `compile-fn` emits, before `filter-erasable` (`lib/lowering/compile-back.chiral:275`, `:182-189`), and a crossing `i-prim` erases to a call into its entry (`lib/lowering/tal/erase.chiral:343`), so effectful TFns are rewritten and ship. `lowerable-prim?` (`compile-back.chiral:289-298`) is the skip diagnostic's helper and filters nothing on this path. Under `E218` a crossing op is an op `eval-prim` lacks and answers `r-err`, so an entry reaching one reads `vacuous`, counted. The share of shipped TFns this leaves unchecked is unmeasured.
+
+⚑ §2 reading 2 read "35 of the 40 lowerable op names" until 2026-11-18. `op-parse` names 16 ops and `prim2lib-table` 38 rows (`lib/lowering/tal/erase.chiral:136-156`, `:157-202`), 54 names; `eval-prim` answers 8 of them (five arithmetic, three seal exits, `eval.chiral:91-106`) and `(v-i64 0)` for the other 46 (`:99`, `:106`).
+
+⚑ §6 (`:247-251`) measured 203 free until 2026-11-18. The highest minted at `c59d2876` is `E341`; `pack.py --mint` recomputes.
+
+⚑ Residue rows `:290-291` named no owner until 2026-11-18. Both are `enforcement/N35`, `E218`. Row `:292`'s owner is `enforcement/N33` (`docs/arcs/enforcement-arc.md:587`, `:895`), and `records/author-calls.md:55` sets no standing bar.
+
+⚑ Residue drift `:296-299` read FD-55's citations as resolving in the working tree only until 2026-11-18. At HEAD they resolve: header `records/findings.md:1475`, §1 `:1479-1486`, §2 `:1487-1494`, §3 `:1495-1508`, §4 `:1509-1522`, §7 `:1535`, `element:` `:1544`.
+
+### 7.3 Citations re-taken at `c59d2876`
+
+| claim | cited | at `c59d2876` |
+|---|---|---|
+| `tal-eval` | `eval.chiral:98` | declared `:130`, defined `:147-148` |
+| the spine | `:111-187` | `:129-247` |
+| `eval-prim`, fallbacks | `:86-95`, `:88`, `:95` | `eval-prim` `:93-96` routes the seal exits, `eval-prim2` `:97-106`; fallbacks `:99`, `:106` |
+| `i-prim` arm | `:132-134` | `:168-170` |
+| every `i-const` read as `v-i64` | `:131` | `:167` |
+| a non-constructor scrutinee | `:180` | `:240` |
+| `i-call` arm | `:135-144` | `:171-182`, results a list since `E263` |
+| cell ids in allocation order | `:150` | `:188` |
+| sysface omitted | `:11` | holds |
+| importers of `lowering/tal/eval` | zero | two, neither in the compiler closure: `prog/e263-n-ary-return.prog:28`, `tools/test/samples/e314/e314_eval.prog:7` |
+| `opt-tfns` | `compile-back.chiral:246-250` | `:250-254`; called by `lower-pool` `:275` and by the dispatcher arm probe `:400`, which is diagnostic (`back-program-x` ships `pruned`, `:442-446`); import `:16` holds |
+| `lowerable-prim?` | `:280-289` | `:289-298` |
+| `fold-prim`, `fold-cmp`, the folded comparison | `optimize.chiral:60-67`, `:68-73`, `:92` | `:60-67`, `:68-74`, `:92` |
+| case on a known constructor | `:140` | `dispatch` `:136-142`; `fold` `:146` |
+| `dead` | `:166-174`, `:192` | `droppable?` `:174-182`, `dead` `:200` |
+| `optimize`, `specialize-raw` | `:262-263`, `:249-256` | `:272-273`, `:258-269`, `(dead (fold ...))` at `:266` |
+| op names, comparisons, byte-library rows | `erase.chiral:91-108`, `:97-99`, `:112-142` | `op-parse` `:136-156`, comparisons `:143-145`, `prim2lib-table` `:157-202` |
+| a string literal | `lower.chiral:241-244` | `:295` |
+| `TalTy` | `ssa.chiral:20-21` | `:22-23` |
+| the falsifier's path | `render.chiral:448-449`; `utf8.chiral:104-105`, `:42`, `:52-86` | `str-cols` `render.chiral:564-565`; `decode-utf8` `utf8.chiral:104-105`, `decode-from` `:95`, `utf8-decode1` `:46` |
+| the census root | `prog/optimizer-census.prog:49-53`, `:76-78` | imports `:49-55`, `re-check` `:76-79`; reads `tfns=2045 ok=1984 err=61` at `cec62520` (EN-86) |
+| PRB-70 | `records/lenses/problems.md:984-986` | heading `:982`, the ruling `:987` |
+| translation validation per compilation | `decision-self-verification.md:175` | holds |
+| `N7`, `N8` | `enforcement-arc.md:538`, `:539` | `:561`, `:562` |
+| `X10`, `X11` | `emitted-speed-arc.md:335-336` | `:336`, `:337` |
+| `dead` alone `33 passed, 9 failed` | EN-24, 2026-09-05 | not re-measured: it needs a mutant generation, owed at the SPEC's step 0 |
+
+### 7.4 The mint packet, as ruled
+
+- **Elements: one**, for §6's reason. The consumer is the gate; the
+  per-compile half is `N43`'s and mints there.
+- **Catalog row:**
+  `| E<NN> | **The per-rewrite value check: every rewrite the shipping path adopts agrees with its input under tal-eval over a named corpus, or the gate reddens.** A pure verdict over one rewrite or one pass (agree with the entry count, disagree with the first differing entry and both results, or vacuous), over argument tuples given as data so enforcement/N43's in-compile half reuses it; a corpus of named programs whose entries reach the rewritten TFns; a native judge on E208's floor with a suite phase number, whose M-dead mutant makes opt-tfns adopt dead and must redden. The in-compile half is enforcement/N43 (records/author-calls.md:117, :558) | Not built. Rests on E218: eval-prim covering fold's eight ops and dead's path, refusing an undefined op, and the literal table | OURS (prog/optimizer-census.prog, one stage later); nanopass's per-pass evaluation (PAPER, FD-55 §1); Alive2 over LLVM's unit tests and regalloc2's checker under fuzzing (FD-55 §4, FD-186) | SH |`
+- **Ledger row:**
+  `| E<NN> | rewrite-check | design | Per-rewrite value check under tal-eval: verdict, corpus, native gate with a phase number; per TFn and per pass; in-compile half is enforcement/N43 | enforcement/N23 | SH |`
+- **Size and closure.** Under `E330`'s rename, whichever lands first,
+  `lib/lowering/tal/` reads `lib/lowering/lower/` and `tal-eval` reads
+  `lower-eval`; the SPEC takes the names at its HEAD.
+
+  | file | change | lines | inside `prog/compiler.prog`'s closure |
+  |---|---|---|---|
+  | `lib/lowering/tal/rewrite-check.chiral` (new) | the verdict, per TFn and per pass, and `Val` equality over two stores with `E218`'s `r-halt` and `v-bytes` arms | 120 to 180 | no |
+  | `prog/rewrite-check.prog` (new) | the subject root: front end, `lower-pool`, `prune-fix`, the before side by `compile-fn`, the corpus run, one verdict line per rewrite | 180 to 260 | no |
+  | `prog/gate-rewrite-check.chiral` (new) | the judge on `E208`'s floor: the control rows, the replica row, `M-dead`, `M-vacuous` and the mutants `N49` derives | 300 to 450 | no |
+  | `tools/test/rewrite-check.sh` (new) | the front end: builds the subject and the mutant generations, judges nothing | 60 to 120 | no |
+  | `tools/test/samples/` | corpus fixtures, the program behind E174's G4 rows first | 2 to 4 files | no |
+  | `tools/test/run-tests.sh` | one `run_phase` line at the first free number | 1 to 3 | no |
+  | `lib/lowering/compile-back.chiral` | none | 0 | yes, untouched |
+  | `lib/lowering/tal/eval.chiral` | none from this element; `E218` edits it | 0 | no |
+
+  No `lib/` file inside the closure changes and no BUILD RULE cycle is owed.
+- **Related:** §6's list, and `enforcement/N12`, `N33`, `N35` (`E218`), `N43`,
+  `N48`, `N49`, `N50` · `E208`, `E256`, `E263`, `E264`, `E296`, `E318`,
+  `E330`, `E333` · [[records/findings]] FD-186, FD-200 · PRB-226.
+
+### 7.5 Residue
+
+| needed | evidence | arc it belongs to |
+|---|---|---|
+| the roster row's text matches the ruling: "a disagreement refuses the rewrite and keeps the input" names neither the gate's verdict (the promote waits) nor `:558`'s (the compile is refused, naming the rewrite) | `docs/arcs/enforcement-arc.md:577` | enforcement, a roster edit |
+| `tal-eval` models a crossing, so an effectful TFn's rewrite is checked instead of read `vacuous` | §7.2; `eval.chiral:11`; `chirality-machine/CM8` gives the step model in `spec.chiral` a crossing observable and leaves `tal-eval` out (`docs/arcs/chirality-machine-arc.md:230`) | unrostered: enforcement beside `N35`, or chirality-machine beside `CM8` |
+| `opt-census.sh` re-pinned and dispatched | PRB-226, owner `enforcement/N7`; the arc's residue items name `N12` | enforcement, already owned |
+
+Unmeasured, added to §Residue's list: the share of shipped TFns that reach a
+crossing; how many TFns each pool pass changes per self-compile.
+
+Prior art: the gate half has pinned precedent, FD-55 §1 (the nanopass driver)
+and §4 (Alive2 over LLVM's unit tests, `ALIVE2PLDI:33`), and FD-186 adds
+regalloc2's checker run on every fuzz case (`RA2FUZZION:47`). The per-compile
+half's precedent, CompCert's validator on every compile (FD-186,
+`REGALLOCVAL:890`) and FD-200 (d), bears on `N43`. Nothing owed.
