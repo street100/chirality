@@ -1,0 +1,715 @@
+                     The Design and Implementation of a Certifying Compiler
+                                               George C. Necula        Peter Lee
+                                                   School of Computer Science
+                                                   Carnegie Mellon University
+                                              Pittsburgh, Pennsylvania 15213{3891
+                                                   fnecula,petelg@cs.cmu.edu
+
+
+Abstract                                                                1 Introduction
+This paper presents the design and implementation of a                  The question of compiler correctness is as old as the
+compiler that translates programs written in a type-safe                  rst compiler implementations. In a paper published in
+subset of the C programming language into highly opti-                  1963, John McCarthy refers to this problem as \one of
+mized DEC Alpha assembly language programs, and a                       the most interesting and useful goals for the mathemati-
+certi er that automatically checks the type safety and                  cal science of computation" [9]. However, despite a large
+memory safety of any assembly language program pro-                     body of work in the area [5, 7, 10, 11, 17, 23, 24], we still
+duced by the compiler. The result of the certi er is                    lack the technology to prove automatically the correct-
+either a formal proof of type safety or a counterexam-                  ness of an optimizing compiler. Even manual proofs are
+ple pointing to a potential violation of the type system                rare, and they tend to verify only the algorithms rather
+by the assembly-language target program. The ensem-                     than the implementations. Plus, the correctness proofs
+ble of the compiler and the certi er is called a certifying             need to be redone after even the slightest modi cation
+compiler.                                                               or improvement to the compiler.
+    Several advantages of certifying compilation over                       Proving compiler correctness is just a means towards
+previous approaches can be claimed. The notion of                       the actual goal of ensuring that only correct output is
+a certifying compiler is signi cantly easier to employ                  ever produced by the compiler. In this paper we pro-
+than a formal compiler veri cation, in part because it                  pose a potentially more practical approach to the same
+is generally easier to verify the correctness of the result             goal. Instead of verifying the compiler once and for all,
+of a computation than to prove the correctness of the                   we check aspects of the correctness of every individual
+computation itself. Also, the approach can be applied                   compilation. This will not ensure that the compiler is
+even to highly optimizing compilers, as demonstrated                    bug-free, but it will signal most incorrect compiler out-
+by the fact that our compiler generates target code, for                puts as soon as they are produced. To reduce the com-
+a range of realistic C programs, which is competitive                   plexity of the checking process, we do not try to check
+with both the cc and gcc compilers with all optimiza-                   full equivalence of the source and target programs, but
+tions enabled. The certi er also drastically improves the               instead we verify only that the target program has cer-
+e ectiveness of compiler testing because, for each test                 tain key properties that can be veri ed using a small
+case, it statically signals compilation errors that might               amount of information about the source program.
+otherwise require many executions to detect. Finally,                       We present in this paper the design and implementa-
+this approach is a practical way to produce the safety                  tion of an optimizing compiler that translates a strongly
+proofs for a Proof-Carrying Code system, and thus may                   typed programming language (essentially a type-safe
+be useful in a system for safe mobile code.                             subset of C) into DEC Alpha assembly language, and
+    This research was sponsored in part by the Advanced Research        a certi er that checks the type safety of any assembly
+Projects Agency CSTO under the title \The Fox Project: Advanced         language program produced by the compiler. The re-
+Languages for Systems Software," ARPA Order No. C533, issued by         sult of the certi er is either a formal proof of type safety
+ESC/ENS under Contract No. F19628-95-C-0050. The views and              or a counterexample pointing to a potential violation of
+conclusions contained in this document are those of the authors and
+should not be interpreted as representing the ocial policies, either   the type system by the assembly-language target pro-
+expressed or implied, of the Advanced Research Projects Agency or       gram. We refer to the ensemble of the compiler and the
+the U.S. Government.                                                    certi er as a certifying compiler.
+Submitted to PLDI'98.                                                       Our approach provides several advantages:
+                           Type Specification
+        Compiler                                      Certifier                     Proof/Counterexample
+                            Annotated Code
+
+                                 Figure 1: Overview of the certifying compiler
+
+ This method is signi cantly easier to employ than                  we enable a circumspect software system to easily
+  a formal veri cation of the compiler, even if the                  verify (by checking that the attached proof is valid
+  formal veri cation is restricted to proving that                   and applies to the given target program) that the
+  only type-safe code is emitted. This is because                    program is type safe and memory safe. Thus, a
+  it is easier in general to verify the correctness of               certifying compiler can be at the base of a system
+  the result of a computation than to prove the cor-                 for safe execution of untrusted mobile code.
+  rectness of the computation itself. Furthermore,
+  with this approach, most compiler revisions and                 Finally, as an indirect result of this research, we have
+  improvements do not require any change to the               discovered that the symbolic evaluation algorithm that
+  certi er.                                                   is at the core of the certi er can be used as a general ver-
+                                                              i cation procedure for register allocation with spilling
+ This method can be applied to optimizing com-               and for code scheduling, independently of the rest of
+  pilers, because the design of the certi er does not         the certi er.
+  restrict the optimizations that the compiler is al-             This paper is organized as follows. In Section 2 we
+  lowed to perform. Our optimizing compiler gen-              give a high-level overview of the certifying compiler that
+  erates code that, for many programs, matches or             we have implemented, and we compare it with related
+  is within 15% of the performance of both gcc and            systems. Then we present some details of the source
+  cc with all optimizations enabled, the di erence
+  being due mostly to several optimizations that we           language compiled by our prototype compiler. We con-
+  have not yet implemented. Also, we have success-            tinue with the implementation details of the compila-
+  fully tested the certi er on hand-optimized assem-          tion and the certi cation phases. We discuss the certi-
+  bly language.                                                 cation phase rst (Section 4) because its design is of
+                                                              independent interest and because it sets up the require-
+ The presence of the certi er drastically improves           ments for the compiler subsystem, which is discussed in
+  the e ectiveness of compiler testing because, for           Section 5. Of all of the optimizations, we focus on ar-
+  each test case, it statically signals compilation er-       ray bounds-checking elimination and we show what ad-
+  rors that might otherwise require many executions           ditional output the compiler must produce so that the
+  to detect. Even though this approach does not en-           certi er can check the memory safety of the optimized
+  sure full compiler correctness, in our experience           code (Section 5.1). We conclude with experimental re-
+  the vast majority of compiler bugs lead the com-            sults on a range of realistic C programs (Section 7).
+  piler to generate unsafe target programs for at             The experiments show that the cost of generating and
+  least one of the test cases.                                checking the safety proofs is low, and also that we are
+                                                              indeed certifying a true optimizing compiler whose out-
+ This method is applicable to the compilation of             put code performance approaches that of both cc and
+  any type-safe language, as well as for certifying           gcc.
+  other properties of the target programs beyond
+  type safety. Also, a signi cant bene t of our de-
+  sign is that it requires relatively few modi cations        2 Overview of the Certifying Compiler
+  to the traditional compiler design, and hence it
+  should be possible to adapt existing compilers to           At a high-level, the certifying compiler is, as shown in
+  this technique.                                             Figure 1, a pipeline composed of a compiler and a cer-
+                                                              ti er. The compiler is a traditional compiler adapted
+ This method is a practical method for produc-               to produce type speci cations and code annotations in
+  ing, in an automatic manner, the safety proofs for          addition to the assembly language target program. De-
+  a Proof-Carrying Code [13, 14] system for type              termining whether the target programs are type safe
+  safety. By attaching the type-safety proof emitted          and memory safe is not an easy matter, due to the fact
+  by the certi er to the assembly language program,           that the compiler performs a wide range of global op-
+
+                                                          2
+                                  Safety predicate                          Proof
+                 VCGen                                       Prover                  Proof Checker
+
+
+                                        Figure 2: The structure of the certi er
+
+timizations. For example, the compiler performs global           the code that is relied upon to guarantee that no un-
+register allocation (with spilling and coalescing), and          safe target programs escape unnoticed includes only
+so a register might be used to store values of di er-            the VCGen and the proof checker. Neither the com-
+ent types within a single code block. Also, the compiler         piler nor the prover need to be correct in order to be
+aggressively analyzes and removes array-bounds checks,           guaranteed to detect incorrect compiler output. This
+thus making it nontrivial to deduce that the target code         is a signi cant advantage, since the VCGen and proof
+is memory safe. (The full range of optimizations per-            checker are signi cantly simpler than the compiler and
+formed by our compiler is described in Section 5.)               the prover. Our con dence in VCGen and the proof
+   The purpose of the code annotations is to make it             checker is further enhanced by the fact that they are
+possible for a simple certi er to understand enough of           borrowed unchanged from our Proof-Carrying Code sys-
+the code to verify its type safety and memory safety,            tem, [14] which has been in use since September 1996.
+despite the optimizations. Owing to the design of the
+certi er, the required annotations are limited to loop
+invariants that declare the types of the live registers at       3 The Source Language
+the beginning of a loop body. The type speci cations             The concept of the certifying compiler, and in fact most
+declare the type of argument and result registers for            of the implementation of the certi er subsystem are in-
+every function in the code. The type speci cations are           dependent of the particular typed language being com-
+thus the vehicle for propagating source level informa-           piled. Our prototype implementation of a certifying
+tion to the certi cation stage and to allow the certi er         compiler is for a strongly typed language, essentially a
+to verify that the target program retains at least the           type-safe subset of the C programming language. Un-
+typing characteristics of the source program, if not full        like C, all array subscripting operations are implicitly
+equivalence.                                                     guarded by bounds-checking conditionals. Also, in or-
+   The certi er subsystem is itself a pipeline composed          der to simplify the elimination of bounds-checking, an
+of three subsystems: the veri cation condition genera-           array is represented as a pair of values representing the
+tor (referred to as VCGen), the prover and the proof             base address and the array length. (This is in contrast
+checker, as shown in Figure 2. The VCGen scans the               to C's use of null-termination.) The length operator
+annotated assembly language program and, using the               refers to the length component, while the subscripting
+type speci cations and the code annotations, produces            operation refers to the base address component. This
+a safety predicate for each function in the code, such           arrangement is compatible with the common program-
+that the safety predicate has a proof if and only if the         ming practice of passing the array length value together
+assembly language program is memory-safe and type-               with the base address. Multidimensional arrays have a
+safe according to the typing speci cation. Due to the            length component for every dimension.
+code annotations and typing speci cations, the VCGen                 In addition to safe arrays, our compiler supports
+can be performed on a function-at-a-time basis and can           Java-style exceptions and exception handling (mostly
+be implemented as an ecient single pass through the             for a cleaner treatment of array subscript errors),
+program.                                                         dynamic allocation of data structures in the heap,
+   Following the VCGen phase, the safety predicate is            booleans as a separate type, and most of the arith-
+submitted to a prover for rst-order predicate logic that         metic expression constructs of the C programming lan-
+produces a formal proof of the predicate. Finally, the           guage. Common language features that are currently
+safety predicate and its proof are given to a very simple        missing are: recursive data structures, function point-
+proof checker that veri es that we actually have a valid         ers, oating point numbers, and allocation of data struc-
+proof of the required safety predicate, and therefore the        tures on the stack. Of these, only the function point-
+compiler output is memory safe and type safe.                    ers are expected to pose some diculties because they
+   An important characteristic of our system is that             are not currently supported by the certi cation sub-
+it has a small safety-critical infrastructure. That is,          system. And of course, we do not implement casts,
+
+                                                             3
+       int main(int a[])          f                               Vars x ::= rm j ri           (i = 0; : : : ; 31)
+          int i, s = 0;                                           Expr e ::= x j n j e1 + e2 j e1 e2 j
+          for(i=0;i<length(a);i++)             f                              sel (e1 ; e2 ) j upd (e1 ; e2 ; e3 )
+            s += a[i];                                            Types  ::= int j bool j array(; e)
+           g                                                      Pred P ::= true j P1 ^ P2 j P1  P2 j 8x:Px j
+       g                     (a)                                              e1 = e2 j e1 6= e2 j e1  e2 j e1 < e2
+                                                                              e :  j saferd (e1 ) j safewr (e2 ; e3 )
+      #a0 - base address, a1 - array length                       Inv  ::= ANN INV(P; fx1 ; : : : ; xk g)
+main: mov zero, v0           #s=0                                 Spec  ::= f : (Pre = P1 ; Post = P2 )
+      mov zero, t0           #i=0
+L1:   ANN INV(v0 : int        ^            f
+                         t0 >= 0, t0,t1,v0 )         g                Figure 4: The syntax of the safety predicates.
+      subl   t0,a1,t1        #i - length(a)
+      bge    t1,L2
+      s4addl t0,a0,t1        #t1=a0+4*t0                         register a1 . The return value is returned in register v0 ,
+      addl   t0,1,t0         #i++                                following the standard DEC Alpha calling convention.
+      ldl    t1,0(t1)        #a[i]                               Note also that our compiler is successful in removing
+      addl   t1,v0,v0                                            the bounds-checking operations in this example. The
+      br     L1                                                  syntax and meaning of the loop invariant code annota-
+L2:   ret                                                        tion appearing at label L1 in Figure 3b and the typing
+                             (b)                                 speci cations from Figure 3c are described in the next
+    main       : (Pre = a0 : array(int; a1 ) ^ a1  1;           section.
+                 Post = v0 : int)
+                              (c)                                4.1 The VCGen
+Figure 3: An example source program (a) and the corre-           The VCGen (also referred to as the symbolic evaluator
+sponding compiler output, consisting of the annotated            or veri cation-condition generator) is a symbolic inter-
+code (b) and the typing speci cation (c).                        preter for the DEC Alpha annotated assembly language.
+                                                                 As it scans the code, it performs some simple checks
+the address-of operator, pointer arithmetic and explicit         (e.g., that all branch targets are within the code bound-
+memory deallocation because they are not safe in gen-            aries) and it emits the safety predicate, which consists
+eral. Finally, the implementation of the language as-            mainly of veri cation conditions (VCs).1 Whenever the
+sumes the use of an automatic garbage collector.                 symbolic evaluator encounters a memory operation, it
+                                                                 emits a VC that states under what conditions the mem-
+                                                                 ory operation is considered safe. For example, in the
+4 Design Details of the Certi er                                 case of a read operation from address a, the condition
+                                                                 \saferd(a)" is emitted. For a write operation the con-
+The design of the certi er establishes the required code         dition \safewr(a; e)" is emitted (e denotes the value
+annotations and type speci cations that the compiler             being written). The meaning of the predicates saferd
+must produce. There are other important aspects of the           and safewr is de ned at the level of the prover (de-
+certi er's design, as well. Although we shall discuss only       scribed in Section 4.2) to allow for a greater exibility
+type and memory safety here, the certi er is general             in choosing the desired avor of memory safety.
+enough to be used for certifying other properties, and                The symbolic evaluator operates with the syntac-
+for handling safety properties in other languages.               tic entities shown in Figure 4.2 Among the variables
+   For a more concrete presentation of the certi cation          we have the 32 physical DEC Alpha registers (ri ; i =
+process we introduce a simple example program and the            0; : : : ; 31) and the memory pseudo-register rm . The lat-
+corresponding compiler output. The program in Fig-               ter is used to denote the contents of the memory during
+ure 3a computes the sum of all elements of an integer            execution. The contents of a memory address a is writ-
+array. Our compiler (which compiles one function at              ten as sel(rm ; a) and the e ect of updating the memory
+a time) compiles this program into the annotated code               1 Sometimes, branch targets cannot be checked with a simple scan
+shown in Figures 3b and the typing speci cation shown            of the code. In such cases, a veri cation condition is emitted that
+in 3c. Note that the source-level array argument is rep-         states the conditions under which the branch would be safe.
+resented in the target program as two values, namely                2 We only show here the syntax that is required for the examples.
+
+the base address in register a0 and the array length in          In practice, more a comprehensive language of expressions and pred-
+                                                                 icates is used.
+
+                                                             4
+           SE (i + 1; [rd (r1 + r2 )]; L)                              if i = addl r1 ; r2 ; rd
+           ((rs ) = 0  SE (i + n + 1; ; L)) ^                         if i = beq rs ; n
+           ((rs ) 6= 0  SE (i + 1; ; L))                                 i+n+1 = ANN INV if n < 0
+           saferd ((rs ) + n) ^                                         if i = ldl rd ; n(rs )
+           SE (i + 1; [rd (sel(rm ; rs + n))]; L)
+           safewr ((rd ) + n; (rs ))) ^                                if i = stl rs ; n(rd )
+           SE (i + 1; [rm (upd(rm ; rd + n; rs ))]; L)
+           (Pre ) ^ 8y1 : : : yk : (Post )  SE (i + 1;  ; L)
+                                    0                          0
+                                                                        if i = jsr f and f = (Pre ; Post )
+                                                                           ( ; fy1 ; : : : ; yk g) scramble(; Temp )
+                                                                               0
+
+
+           (Post ) ^ checkEq (; 0 ; CS )                             if i = ret
+           (P ) ^ 8y1 : : : yk : (P )  SE (i + 1;  ; L[i
+                                0                     0
+                                                                    ]) if i = INV P; s and i 62 Dom (L)
+                                                                    0
+
+
+                                                                           ( ; fy1 ; : : : ; yk g) scramble(; s)
+                                                                               0
+
+
+           (P ) ^ checkEq (; Li ; Regs s)                             if i = INV P; s and i 2 Dom (L)
+
+            scramble(  ; fx1 ; : : : ; xk g) = (^
+                                                 [x1 y1 ; : : : ; xk       yk ]; fy1; : : : ; yk g) , yi are new variables
+                      checkEq(; 0 ; s) =          (x) = 0 (x)
+                                                x s
+                                                  2
+
+
+
+
+                  Figure 5: The de nition of the symbolic evaluator function SE ;;0 ;Post (i; ; L)
+
+at address a with the expression e is modeled by the as-                postcondition is a predicate that must be made true by
+signment rm upd(rm ; a; e). We write CS and Temp                        the body of the function.
+to refer to the callee-save and temporary machine reg-                      In order to de ne the VCGen we rst introduce
+isters, as de ned by the DEC Alpha calling convention.                  some notation. Let  : Label ! Spec be the type
+    The language of predicates contains the rst-order                   speci cation for the entire program, represented as a
+predicate logic constructors, the memory-safety pred-                   map. We assume that the target program is an ar-
+icates and the typing predicate. Among the types                        ray  of instructions and code annotations. The state
+we consider here only the integers, booleans and one-                   of the symbolic evaluator consists of the current index
+dimensional arrays. Note that the type of the array                     i in the target program , the register state  and a
+encodes the element type and the array length, which                    list L of the loop invariants encountered on the path
+is guaranteed to be at least one. The type of pointers                  from the start of the function. (Recall that our com-
+to elements of type  is expressed as array(; 1).                      piler translates one function at a time.) The register
+    The only code annotations that we need for the pur-                 state is a mapping from register names to expressions
+pose of this paper are the loop invariant annotations.                   2 VarState = Vars ! Expr . We write [ri e] to
+Each such annotation contains an invariant predicate                    denote assigning of e to ri and we write (e) to denote
+and a set of registers that are modi ed in the loop body                the expression obtained after substituting the register
+(see the invariant at label L1 in Figure 3b). For a sim-                names with their values in . We extend the substitu-
+pler presentation we show the code annotations as part                  tion notation to predicates. The loop invariant map-
+of the code although in practice they are stored in the                 ping L maps the indices of loop invariants to the reg-
+data segment.                                                           ister states at the beginning of the corresponding loop
+    The typing speci cation of a function is a pair of a                body. These states are used to verify the set of changed
+precondition and a postcondition. The precondition is                   registers in a loop.
+essentially a description of the calling convention and it                  The core of VCGen is the symbolic evaluator, which
+declares the type of each argument register used by a                   can be described as a function SE ;;0 ;Post (i; ; L)
+function. The postcondition is a similar declaration of                 with seven parameters: the annotated program , the
+the types of the result registers (v0 and rm according                  type speci cation , the initial register state and the
+to the standard calling convention on the DEC Alpha).                   postcondition of the current function (0 and Post), and
+A function returning no result has the postcondition                    the current values of the instruction index i, the register
+true. The speci cations are easily derived from the
+type of the function (see Figure 3c). Intuitively, the                  state  and the loop state L.
+precondition is a predicate that can be assumed to be                       To compute the safety predicate of a function f with
+true when analyzing the body of the function, while the                 precondition Pre and postcondition Post , we rst ini-
+                                                                        tialize the registers with new variables x0 ; : : : ; x32 . If
+
+                                                                    5
+ 8a0 : 8a1 : 8rm :                                                                e : array(; l)      0i       i<l
+    (a0 : array(int; a1 ) ^ a1  1)                                                      saferd(   e + 4  i)
+      (0 : int ^ 0  0) ^
+      (8t0 :8t1 :8v0 :                                                            e : array(; l)    0i       i<l
+          (v0 : int ^ t0  0)                                                           sel(m; e + 4  i) : 
+            (t0 a1  0  v0 : int) ^
+            (t0 a1 < 0                                                Figure 7: Proof rules for proving the safety of array
+                      (saferd(a0 + 4  t0 ) ^                          accesses. Currently only base types can occur in arrays,
+                      t0 + 1  0 ^                                     thus the size of an array entry is four bytes.
+                      v0 + sel(rm ; a0 + 4  t0 ) : int)))
+
+                                                                       showing in Figure 6 the safety predicate that it pro-
+Figure 6: The safety predicate for the annotated code                  duces for the program of Figure 3.
+of Figure 3b
+                                                                       4.2 The Prover and the Proof Checker
+0 is the resulting initial register state, then the safety            To prove the safety predicates produced by VCGen we
+predicate is given by the formula:                                     need a theorem prover for rst-order logic. Many of
+  SP f = 8x0 : : : x32 :0 (Pre )  SE ;;0 ;Post (f; 0 ; [])       the existing theorem provers [1, 4, 6, 18] can be used
+                                                                       for this purpose, although they do not produce proofs
+To simplify the notation we omit the subscripts on the                 that can be checked independently. That is not an im-
+SE function from now on.                                               pediment as long as we agree to rely on the correct-
+    The de nition of the symbolic evaluation function is               ness of the prover, and to give up the possibility of
+given in Figure 5. For arithmetic operations the evalu-                using the certifying compiler as a front end to Proof-
+ator updates the symbolic register state and continues                 Carrying Code systems. However, we feel that these
+with the next instruction. In the case of a conditional                are important properties, and thus, to retain them we
+branch both branches are evaluated, each with the ap-                  have implemented a theorem prover that emits proofs.
+propriate assumption about the outcome of the con-                     The theorem prover is based on the Nelson-Oppen ar-
+ditional. A backward branch is veri ed to point to an                  chitecture for cooperating decision procedures [16], also
+invariant instruction. This is a simple way to verify that             implemented in the Stanford Pascal Veri er [3] and the
+all loops have at least one invariant and to ensure the                Extended Static Checking [4] systems.
+termination of the evaluator. For a memory operation,                      Theorem provers are traditionally viewed as logically-
+the appropriate safety predicate is emitted, in addition               incomplete systems that require human intervention in
+to updating the register state.                                        many instances. In our system, however, the theorem
+    For a function call, the evaluator emits the precon-               prover is guaranteed to be able to prove the safety predi-
+dition, then generates new variables to stand for the                  cates automatically because these predicates are implic-
+register values of the temporary registers after the call,             itly proved by the compiler itself during compilation.
+and continues the execution with the next instruction.                     For example, during bounds-checking elimination,
+The postcondition of the function is used as an assump-                the compiler eliminates those bounds-checking condi-
+tion for the rest of the code and the new register values              tionals that it can prove to be always true. Later,
+are quanti ed to ensure that they are \new" from the                   during certi cation, the corresponding array operation
+logical point of view. When the return instruction is                  prompts the symbolic evaluator to emit a predicate that
+encountered the symbolic evaluator emits the current                   captures exactly the arithmetic facts that were proved
+function's postcondition and also emits checks for the                 by the compiler. Thus, it is enough for the theorem
+preservation of the callee-save registers.                             prover to be \as good" at proving arithmetic facts as
+    A loop invariant annotation is dealt with in a man-                the compiler is. This is usually the case in practice,
+ner similar to a function call or a return instruction,                as theorem provers are much more powerful than the
+depending on whether this is the rst time when it is                   typical compiler analysis of arithmetic.
+encountered, or not. Instead of checking the preserva-                     Beyond the predicate calculus and simple linear
+tion of the callee-save registers, the symbolic evaluator              arithmetic, the theorem prover must also be able to
+emits checks for the preservation of the registers not                 interpret the typing and the memory-safety predicates
+declared as being changed by the loop body.                            that occur in the symbolic evaluator's output. This can
+    We conclude the presentation of the VCGen by                       be done in most theorem provers by specifying a col-
+
+                                                                   6
+lection of inference rules. Two such rules are shown                 The procedure described above is all that is neces-
+in Figure 7. The rst rule says that it is safe to read           sary for producing the type speci cations. For loop in-
+an element of an array if its index is within the array          variants, we have to emit typing predicates for the vari-
+boundaries, and the second rule says that the result             ables that are live at the beginning of the loop body,
+of this read operation has the type of the array ele-            and we also have to compute the set of registers that
+ments. By using these rules plus the usual predicate             are changed in the loop body. This is done by a separate
+calculus rules, the reader can verify informally that the        pass over the output program.
+safety predicate shown in Figure 6 is indeed valid, and              One of the goals of the compiler implementation is
+therefore the assembly language program of Figure 3b             to show that even the output of an optimizing compiler
+is memory safe.                                                  can be certi ed for type-safety. The main optimizations
+    The role of the proof checker is to verify that every        that we have implemented are: array bounds-checking
+step in the proof is valid and also that the proof proves        elimination, constant propagation with algebraic reduc-
+the required safety predicate and not another one. We            tions, dead-code elimination, common-subexpression
+use the proof checker of the Proof-Carrying Code sys-            elimination, loop invariant hoisting, in-register global
+tem, which is implemented as a generic type-checker for          variables, induction variable elimination, and global
+a simple typed -calculus (LF). To use it, we encode the         register allocation. Most of the implementation e ort
+proof as an LF expression and the safety predicate as an         was directed towards array bounds-checking elimination
+LF type. Then LF type-checking is enough to validate             both because bounds-checking is our most signi cant
+the proof. (The fact that this approach is sound is es-          handicap with respect to the C compilers compiling
+tablished in [8]. We have made some modi cations that            the same programs, and because it is notoriously dif-
+are described and proved to be sound in [15].) The ad-             cult to verify the memory safety of assembly language
+vantage of this arrangement is that the LF type-checker          programs whose bounds-checking code was eliminated.
+is independent of the logic and thus we are able to reuse        Our results in this area are a major advantage over TIL
+its implementation for checking proofs in many logics,           and Java bytecode veri cation.
+including the memory-safety and type-safety logic pre-               The type-safety aspect of the certi cation is always
+sented here. Also LF and LF type checking are very               insensitive to most optimizations that a compiler might
+simple, which leads to a small and fast implementation           perform, including all of the above. This is not true for
+of the proof checker.                                            the memory-safety aspect of the certi cation. The most
+                                                                 obvious complication for memory safety is generated by
+5 The Optimizing Compiler                                        array bounds-checking elimination. The only other op-
+                                                                 timization implemented in our compiler that compli-
+The compiler component of our system is not very dif-            cates the certi cation of memory-safety is the induction
+ferent from a traditional compiler for C. The di erences         variable elimination in the instance when it replaces the
+can be classi ed as due to changes in the language se-           array indexing with a running pointer inside the array.
+mantics and due to changes in the requirements on the            We discuss here only the array bounds-checking elimi-
+output. The former class includes the enforcement of             nation.
+the array bounds, as mentioned before. The latter class
+includes the mechanisms for emitting the code annota-            5.1 Array Bounds-Checking Elimination
+tions and type speci cations.
+   A common task in producing both the loop invari-              The array bounds-checking elimination is implemented
+ants and the type speci cations is the conversion of             in our compiler as an instance of the more general con-
+variable type declarations to typing predicates involving        ditional elimination, that is, the elimination of the con-
+machine registers. This is done in two stages. The rst           ditionals whose boolean expression can be statically
+stage happens in the compiler front-end and consists             proved to be always true or always false. The proof is
+of generating a predicate t :  for every source-level           attempted using a simple decision procedure for linear
+variable v of type  , where t is the intermediate lan-          arithmetic based on computing loop residues [19].
+guage temporary variable corresponding to v. Because                The conditional elimination analysis is implemented
+we have chosen the type components of predicates to be           as one pass through the intermediate representation.
+similar to the source-level types, this stage is very sim-       When a bounds-checking conditional is encountered, its
+ple. The second stage is done after register allocation          boolean expression is converted to the form x y +c  0,
+and consists of replacing the temporaries occurring in           where x and y are arbitrary expressions (usually vari-
+predicates with the register names chosen for them by            ables) and c is a constant. This form is submitted to
+the allocator.                                                   the loop residue decision procedure that returns a value
+                                                                 saying that, in the current state, the boolean is always
+
+                                                             7
+true, or always false, or that its value cannot be deter-        monotone variables, the compiler rst collects a set of
+mined statically. In the rst two cases the conditional           increments for each variable, and then using the same
+is replaced with the code of the appropriate branch,             loop-residue decision procedure veri es the sign of the
+otherwise the boolean expression is recorded in the de-          set elements. For a monotone variable with only posi-
+cision procedure's state and the \true" branch is con-           tive increments, the compiler generates a loop invariant
+sidered recursively. When the true branch is nished,             stating that the value of the variable is always greater
+the boolean is retracted and its negation is asserted in-        or equal than the value of the same variable on loop
+stead for processing the \false" branch. Because all             entry. This is how the conjunct t0  0 appeared in the
+conditionals involved in array bounds-checking are of            invariant annotation of Figure 3b.
+the form x  0 or x < y, and because the loop residue
+is complete for this fragment of arithmetic, our com-
+piler is able, in practice, to eliminate almost all bounds       6 A Simple Correctness Criterion for Reg-
+checks.                                                            ister Allocation and Code Scheduling
+    There are two situations when the above analysis
+does not succeed in eliminating bounds-checks. One is            An indirect result of the research presented here is the
+when the information required for the proof is external          discovery of a simple correctness criterion for register
+to the current function. This happens, for example, in           allocation with spilling and for code scheduling. Bugs
+the function                                                     in these compiler transformations are typically dicult
+                                                                 to nd because they lead to subtle errors in the output
+  int sub(int a[], int i)       freturn a[i];g                   that tend to surface as sporadic program malfunctions,
+because there is no way to verify statically that i is a         usually many instructions past the actual erroneous in-
+valid index for a. This situation would not occur if the         struction. Furthermore, the low-level nature of the out-
+function were inlined at the call site.                          put and the fact that such errors most likely occur in
+   To cover for the lack of interprocedural analysis,            large programs, makes the visual inspection of the out-
+we have extended the language to allow the program-              put quite tedious.
+mer to write simple function preconditions consisting                We have observed that the result of symbolic eval-
+of boolean expressions involving the formal parameters.          uation is insensitive to global register allocation with
+For example, to eliminate the bounds check in the above          spilling and to global code scheduling. This means that
+function the programmer can write:                               one can easily verify each run of these transformations
+                                                                 by comparing the safety predicates computed before
+  int sub(int a[], int i)                                        and after the transformation. This check can be imple-
+  PRECONDITION (0 <= i && i < length(a))           f             mented in any compiler, not only certifying compilers.
+      return a[i];                                                   A formal proof of the above claim is beyond the
+  g                                                              scope of this paper, but the reader can verify it on the
+The function preconditions are assumed true when ana-            annotated example of Figure 3b. In this example, the
+lyzing the function but are checked at the call site. The        register t1 is used to hold values of di erent types in
+preconditions are a convenient way to hoist the bounds           the body of the loop. If we rename the independent
+checks out of the function to the call site, where there         uses of r1 the safety predicate does not change, up to
+might be more information for eliminating them. In               the renaming of bound variables. A similar experiment
+our experiments, these checks are in most cases elimi-           can be done with code scheduling.
+                                                                     [The symbolic evaluator described in Section 4 needs
+nated by the same conditional elimination phase that
+eliminates the array bounds checks.                              to be extended for the invariance claim to hold in the
+    Another situation when the conditional elimination           presence of register spilling. In our real evaluator we
+analysis presented above might fail to eliminate bounds-         extend the register le with a number of frame registers
+checks is inside loops like the one in Figure 3a. In that        that are aliases for the spill locations in the stack frame.
+example, the upper bound of the index is given by the            Then we make the evaluator intercept the references to
+loop termination conditional, while the lower bound              the stack frame and treat them as move from/to the
+is implicit. It can be seen from the loop invariant in           frame registers. This explanation is omitted here for
+that example that the compiler discovers a lower bound           space reasons, but is included in the full paper.]
+(t0  0) and emits it as part of the invariant. To deal
+with such situations the compiler rst discovers mono-            7 Experimental Results
+tone variables. A variable v is monotone if, on all paths
+through the loop body, it is incremented by expressions          We have two purposes in reporting the results of our ex-
+that are either all positive or all negative. To detect          periments with the certifying compiler. First, we wish
+
+                                                             8
+                                                    12x
+
+
+
+
+                        Speedup vs. "GNU gcc -O0"
+                                                    10x
+                                                     8x
+                                                     6x
+                                                     4x
+                                                     2x
+                                                     0x
+                                                           blur       sharpen      qsort         simplex           kmp       unpack         bcopy   edge    GMEAN
+                            GNU gcc -O4                    2.33         3.82        3.51             2.97          2.44        2.62         5.50    2.92     3.17
+                            DEC cc -O4                     2.92         3.68        3.52             2.79          2.44        2.76         6.88    11.52    3.92
+                            Cert Comp                      2.64         3.89        3.52             3.86          1.93        2.20         4.00    9.16     3.48
+
+
+
+
+Figure 8: The e ect of optimizations in the certifying compiler, expressed as the ratio between the running time of
+the optimized code to the running time of the same code compiled with \GNU gcc -O0". For comparison, we also
+show for each benchmark the e ect of the optimizations in the GNU C compiler (\GNU gcc -O4") and the vendor
+C compiler (\DEC cc -O4"). The last column is the geometric mean over all the benchmarks.
+
+to support the claim that we are applying the certi ca-                                                          being to replace the use of pointer arithmetic with ar-
+tion technique to an optimizing compiler. And second,                                                            ray indexing. All results are the average of at least 1000
+we wish to show to the costs of certi cation are reason-                                                         runs on a DEC Alpha 21064 running at 175MHz.
+ably low. For the rst purpose, we compare the running                                                                In our experiments, the C compilers compile the
+times of several benchmarks compiled by our certifying                                                           programs unsafely (that is, without any bounds check-
+compiler against the running times of the same pro-                                                              ing), while the certifying compiler has the handicap
+grams compiled with the GNU gcc compiler and the
+                                                                                           sharpen              simplex            unpack
+
+                                                                                                                 of having to implement (and then hopefully remove)
+vendor-suplied compiler (DEC cc) with all optimiza-                                                              the array-bounds checks. The array-bounds checking
+tions enabled. For the second purpose, we measure the     Code Generation (ms)                                   elimination described in Section 5.1 is able to elimi-
+size of proofs and also the time consumed for VC gen-                                                            nate most of those checks whose proof is local to the
+eration, theorem proving, and proof checking. We com-                                                            current function, but is ine ective when the elimina-
+pare these with the code size and the compilation time                                                           tion requires global information. This weakness is a
+respectively.                                                                                                    problem in all of our benchmarks except for blur, edge
+    Our benchmark programs depend only on those lan-                                                             and bcopy. To substitute for the required global in-
+guage features that are currently implemented in the                                                             formation in these cases, we have added simple one-line
+certifying compiler (this ruled out oating-point bench-                                                          function preconditions to sharpen, qsort and simplex.
+marks, for example) with a bias towards programs for                                                             With the preconditions, our compiler succeeds in elim-
+which array-bounds checking elimination could make a                                                             inating all bounds-checking operations in all but the
+signi cant di erence in the running time. We further-                                                            kmp and unpack benchmarks. What makes these two
+more preferred programs that might be useful as native-                                                          benchmarks special is that array indices are computed
+code components in a safe mobile code system, in order                                                           based on the contents of some auxiliary data structures.
+to evaluate the certifying compiler as a front-end to a                                                          The formal safety argument for these array operations
+system for safe execution of Proof-Carrying Code.                                                                involves the proof of complicated global program invari-
+    These considerations led us to eight benchmarks.
+                                                                                 sharpen              simplex             unpack
+
+                                                                                                                 ants, and thus it is probably not reasonable to expect a
+Three of them, blur, sharpen, and edge are bidimen-                                                              compiler to be able to eliminate these bounds checks.
+sional convolutions used as image processing lters in                                                                Even though the preconditions are added to pro-
+the xv program. qsort is an implementation of the                                                                grams only for the bene t of the bounds-checking elim-
+quicksort algorithm for an array of integers. simplex                                                            ination in our compiler, we do not feel that this gives
+is the linear programming algorithm implemented for                                                              us an unfair advantage over the C compilers. To the
+rational numbers. kmp (an implementation of the KMP                                                              contrary, the preconditions make the job of the certi-
+search algorithm) and unpack (one of the gzip decom-                                                               er more dicult because the formal proof of redun-
+pression algorithms and the core of the Unix utility with                                                        dancy for the bounds-checks that are eliminated based
+the same name) were chosen as examples of cases where                                                            on global information is larger and more complicated
+array bounds-checking elimination is not e ective. The                                                           than for the locally-provable checks.
+bcopy program is an implementation of string copy for                                                                [The full paper contains data and graphs showing the
+non-overlapping strings. It is worth noting that these                                                           e ects of the preconditions on our benchmarks. We note
+are all fairly realistic C programs in both size and com-                                                        here brie y that the additional bounds-checking elimina-
+plexity, and all required only minor modi cations to                                                             tion enabled by the preconditions leads to a 7% reduction
+conform to our safe C dialect, with the main changes                                                             in code size and VCGen time, a 15% reduction of the
+
+                                                                                                            9
+                             16000                                                                                         6000.0
+
+
+                             14000
+                                                                                                                           5000.0
+
+                             12000
+                                                                                                                           4000.0
+  PCC binary size (bytes)
+
+
+
+
+                             10000
+
+
+
+
+                                                                                                            Time (ms)
+                                                                                                                           3000.0
+                              8000
+
+
+                              6000                                                                                         2000.0
+
+
+                              4000
+                                                                                                                           1000.0
+
+                              2000
+                                                                                                                              0.0
+                                                                                                                                    blur      sharpen   qsort     simplex   kmp      unpack   bcopy   edge
+                                 0
+                                     blur   sharpen   qsort   simplex   kmp    unpack   bcopy   edge        Proof Checking (ms)      7.7       23.5     16.3      120.3      9.6      92.5     3.6    14.7
+                             Proof   718     2774     1778    11810     1246   5636     250     1122        Proving (ms)            81.0       257.0    127.0     1272.0    108.0    1912.0   25.0    143.0
+                             Code    320     1248     560      3584     624    2496      64     640         VC Generation (ms)       6.3       20.9     11.5       73.9      8.4      70.6     3.5     9.7
+                                                                                                            Code Generation (ms)    271.0      818.0    560.0     4340.0    348.0    1885.0   136.0   697.0
+
+
+                            Figure 9: The relative sizes of proofs and code.
+                                                                                                            Figure 10: The distribution of time spent for the com-
+                                                                                                            pilation and certi cation of several benchmarks. The
+running time and a 17% increase of the proof sizes.]                                                        data in the table is expressed in milliseconds.
+    Figure 8 shows the e ect of optimizations on the run-
+ning time of the benchmark programs for the GNU gcc                                                         by rst optimizing the proof representations and then
+compiler, the DEC cc compiler, and the certifying com-                                                      employing a compression algorithm.
+piler. The C compilers were invoked with all optimiza-                                                          [The full paper includes a comparison of the code
+tions enabled (-O4). The running times are reported                                                         sizes produced by the certifying compiler with the code
+as speedups over the running time of the unoptimized                                                        sizes produced by gcc and cc. On average, the machine
+code as compiled with gcc -O0. The last set of bars                                                         code produced by the certifying compiler is 16% larger
+in Figure 8 is the geometric mean of the speedups for                                                       than code produced by gcc and 8% larger than code pro-
+each compiler. On the average, the certifying compiler                                                      duced by cc.]
+performs slightly better than gcc (by about 10%) and                                                            Figure 10 displays graphically the distribution of
+not quite as well as cc (the di erence being about 12%).                                                    time spent for compilation and certi cation. On the av-
+The programs for which the certifying compiler is not                                                       erage, 72% of the time is spent compiling, 22% is used
+                                                                                                                                    sharpen             simplex             unpack
+
+quite as good as the C compilers are kmp and unpack,                                                        for theorem proving and the rest of 6% is split evenly
+due to the bounds checks that cannot be eliminated,                                                         between VC generation and proof checking. Based on
+and bcopy, because of the lack of loop-unrolling in the                                                     these results we make two observations. First, the cost
+certifying compiler.                                                                                        of certi cation is only about a third of the cost of compi-
+    Hoping to have convinced the reader that we are in-                                                     lation, meaning that it is reasonable to use the certi er
+deed certifying optimized assembly language, we now                                                         throughout the life of the compiler, and not just dur-
+move to the presentation of the costs of certi cation.                                                      ing compiler development. Second, not only are VCGen
+For this purpose, we have measured the proof size and                                                       and the proof checker much simpler than the compiler
+the time required for VC generation, theorem prov-                                                          and the theorem prover, but they are also much faster.
+ing and proof checking, for the benchmarks discussed                                                        Hence, this safety-critical infrastructure is both small
+above.                                                                                                      and fast. This is important in situations when the certi-
+    Figure 9 shows the sizes of the safety proofs as com-                                                   fying compiler is used to produce Proof-Carrying Code,
+pared to the sizes of the machine code for each bench-                                                      because the system receiving the code needs to trust
+mark. The average ratio of proof size to code size is                                                       and run only the VCGen and the proof checker.
+2.5, which is consistent with our observations in experi-                                                       [The full paper includes a full comparison of the com-
+ments with PCC using hand-written assembly language.                                                        pilation time of the certifying compiler with the compi-
+While this factor seems large, one must consider that                                                       lation times of gcc and cc. On average, the certifying
+the proofs are not currently compressed. Preliminary                                                        compiler is 20% slower than gcc and 72% slower than
+measurements show that general-purpose compression                                                          cc. These rather large di erences are partly due to the
+algorithms can decrease the size of proofs by a factor of                                                   fact that the certifying compiler is an early prototype.]
+two. However, larger reduction are likely to be obtained
+
+                                                                                                       10
+8 Related Work                                                    also discuss our plans for extending the technique pre-
+                                                                  sented in this paper.]
+The idea of checking individual compilations instead
+of verifying the compiler also appears in the work of
+Cimatti et al. [2], though in the much simpler instance           10 Conclusion
+of a non-optimizing compiler from an expression lan-
+guage without loops or function calls to an RTL-like              This paper presents the design and the implementation
+language. On the other hand they have the more am-                of a certifying compiler composed of a traditional opti-
+bitious goal of verifying full equivalence of the source          mizing compiler for a typed language and a certi er that
+expression and the target program.                                automatically produces a proof of type safety for each
+                                                                  assembly language program resulting from the compi-
+    The compilation approach presented here resem-                lation. The main bene t of such a system over a tradi-
+bles in many respects the compilation strategy of the             tional compiler is that the certi er acts as an e ective
+TIL [22] compiler for Standard ML, which uses a typed             referee for the correctness of each compilation, thus sim-
+intermediate language that can be easily type-checked             plifying compiler testing and development. Only rare
+to achieve an independent validation of optimizations.            compilation errors that do not break the type-safety of
+However, the TIL type-system does not guarantee mem-              the target program are not detected by a certifying com-
+ory safety in the presence of certain optimizations such          piler. During the development of the certifying compiler
+as array bounds-checking elimination, and furthermore,            we have encountered only one such error, as opposed to
+it cannot be used after the register allocation phase             a large number of errors that were caught early by the
+when some variables (registers) are reused to hold val-           certi er. The certi er reduced the e ort required for
+ues of di erent types in the body of the same function.           the development of an optimizing compiler whose per-
+For this reason, types are dropped in TIL before the reg-         formance rivals that of production compilers, to only
+ister allocation phase and thus, no type-checking is pos-         three man-months.
+sible at the level of the compiler output. The problems               A second important bene t of a certifying compiler
+related to register allocation are solved by Morrisett            is that it can serve as an automatic front-end to a sys-
+et al. [12] by choosing a more expressive type system,            tem that uses Proof-Carrying Code to enable the safe
+but the issue of memory-safety in the presence of op-             execution of untrusted mobile code.
+timizations such as array bounds-checking elimination                 The main contribution of this research is the design
+still remains a problem.                                          of a certi er that does not restrict the optimizations
+    The purpose and the design of our certifying com-             that the compiler can perform, while requiring only a
+piler are also related to the Java [20] compiler and byte-        small amount of information from the compiler. As
+code veri er [21] systems. The similarity is that both            an indirect result, we have identi ed that the symbolic
+systems produce code that is annotated for the purpose            evaluation technique that is at the base of the certi er
+of enabling a certi cation system (the bytecode veri-             leads to a simple but e ective correctness criterion for
+  er, in the Java case) to verify the type safety. The            low-level optimizations such as register allocation and
+di erence is that our certi er has a more exible an-              code scheduling.
+notation language that permits the veri cation of arbi-
+trarily optimized assembly language while necessitating
+fewer annotations. The bytecode veri er only works                Acknowledgments
+on a specially designed bytecode intermediate language            The authors would like to thank Gary Lindstrom and
+where typing annotations are contained in the instruc-            Trevor Jim for the helpful comments and suggestions
+tion codes themselves. Furthermore, the Java bytecode             on earlier drafts of this paper.
+veri er prevents the compiler from doing several im-
+portant optimizations, such as array bounds-checking
+elimination and global register allocation, since these           References
+checks are built in to the de nition of the byte codes.
+                                                                   [1] Boyer, R., and Moore, J. S. A Computational
+                                                                       Logic. Academic Press, 1979.
+9 Discussion and Future Work
+                                                                   [2] Cimatti, A., et al. A provably correct embed-
+[In the full paper, this section discusses variations of               ded veri er for the certi cation of safety critical
+the certifying compiler scheme presented here, especially              software. In Computer Aided Veri cation. 9th In-
+as they relate to Java bytecode veri cation and type-                  ternational Conference. Proceedings (June 1997),
+checking in the type-system of Morrisett et al. [12]. We               Springer-Verlag, pp. 202{213.
+
+                                                             11
+ [3] D.C. Luckham, e. Stanford pascal veri er user                [16] Nelson, G., and Oppen, D. Simpli cation by
+     manual. Tech. Rep. STAN-CS-79-731, Dept. of                       cooperating decision procedures. ACM Transac-
+     Computer Science, Stanford Univ., Mar. 1979.                      tions on Programming Languages and Systems 1, 2
+ [4] Detlefs, D. An overview of the Extended Static                    (Oct. 1979), 245{257.
+     Checking system. In Proceedings of the First                 [17] Oliva, D. P., Ramsdell, J. D., and Wand, M.
+     Formal Methods in Software Practice Workshop                      The VLISP veri ed PreScheme compiler. Lisp and
+     (1996).                                                           Symbolic Computation, 8 (1995), 111{182.
+ [5] Dybjer, P. Using domain algebras to prove the                [18] Owre, S., Rushby, J. M., and Shankar, N.
+     correctness of a compiler. Lecture Notes in Com-                  PVS: A prototype veri cation system. In 11th
+     puter Science, 182 (1986).                                        International Conference on Automated Deduction
+ [6] Gordon, M. HOL: A machine oriented formula-                       (CADE) (Saratoga, NY, June 1992), D. Kapur,
+     tion of higher-order logic. Tech. Rep. 85, University             Ed., vol. 607 of Lecture Notes in Arti cial Intel-
+     of Cambridge, Computer Laboratory, July 1985.                     ligence, Springer-Verlag, pp. 748{752.
+ [7] Guttman, J. D., Ramsdell, J. D., and Wand,                   [19] Shostak, R. Deciding linear inequalities by com-
+     M. VLISP: a veri ed implementation of Scheme.                     puting loop residues. Journal of the ACM 28, 4
+     Lisp and Symbolic Computation, 8 (1995), 5{32.                    (Oct. 1981), 769{779.
+ [8] Harper, R., Honsell, F., and Plotkin, G.                     [20] Sun Microsystems. The Java language speci -
+     A framework for de ning logics. Journal of the                    cation. Available as
+     Association for Computing Machinery 40, 1 (Jan.                  ftp://ftp.javasoft.com/docs/javaspec.ps.zip,
+     1993), 143{184.                                                  1995.
+ [9] McCarthy, J. Towards a mathematical theory of                [21] Sun Microsystems. The Java Virtual Machine
+     computation. In Proceedings of the International                  speci cation. Available as
+     Congress on Information Processing (1963), C. M.                  ftp://ftp.javasoft.com/docs/vmspec.ps.zip,
+     Popplewell, Ed., North-Holland, pp. 21{28.                        1995.
+[10] Moore, J. S. A mechanically veri ed language                 [22] Tarditi, D., Morrisett, J. G., Cheng, P.,
+     implementation. Journal of Automated Reasoning,                   Stone, C., Harper, R., and Lee, P. TIL:
+     5 (1989), 461{492.                                                A type-directed optimizing compiler for ML. In
+                                                                       PLDI'96 Conference on Programming Language
+[11] Morris, F. L. Advice on structuring compilers                     Design and Implementation (May 1996), pp. 181{
+     and proving them correct. In Proceedings of the                   192.
+     First ACM Symposium on Principles of Program-
+     ming Languages (1973), pp. 144{152.                          [23] Thatcher, J. W., Wagner, E. G., and
+                                                                       Wright, J. B. More on advice on structuring
+[12] Morrisett, G., Walker, D., and Crary, K.                          compilers and proving them correct. LNCS'94:
+     From system F to typed assembly language. In                      Proceedings of a Workshop on Semantics-Directed
+     The 25th Annual ACM Symposium on Principles                       Compiler Generation, 94 (1980), 165{188.
+     of Programming Languages (Jan. 1998), ACM. To
+     appear.                                                      [24] Young, W. D. A mechanically veri ed code gen-
+[13] Necula, G. C. Proof-carrying code. In The 24th                    erator. Journal of Automated Reasoning, 5 (1989),
+     Annual ACM Symposium on Principles of Pro-                        493{518.
+     gramming Languages (Jan. 1997), ACM, pp. 106{
+     119.
+[14] Necula, G. C., and Lee, P. Safe kernel exten-
+     sions without run-time checking. In Second Sympo-
+     sium on Operating Systems Design and Implemen-
+     tations (Oct. 1996), Usenix, pp. 229{243.
+[15] Necula, G. C., and Lee, P. Ecient representa-
+     tion and validation of logical proofs. Technical Re-
+     port CMU-CS-97-172, Computer Science Depart-
+     ment, Carnegie Mellon University, Oct. 1997.
+
+                                                             12
+

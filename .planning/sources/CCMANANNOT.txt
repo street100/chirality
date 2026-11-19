@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="generator" content="hevea 2.38-dev">
+<link rel="stylesheet" type="text/css" href="manual.css">
+<title>Language extensions</title>
+</head>
+<body >
+<a href="manual005.html"><img src="previous_motif.svg" alt="Previous"></a>
+<a href="index.html"><img src="contents_motif.svg" alt="Up"></a>
+<a href="manual007.html"><img src="next_motif.svg" alt="Next"></a>
+<hr>
+<h1 id="sec51" class="chapter">Chapter 6 Language extensions</h1>
+<p> <a id="extensions"></a>
+
+</p><p>This chapter describes several extensions to the C99 standard
+implemented by CompCert:
+compiler pragmas (section <a href="#pragmas">6.1</a>),
+attributes (section <a href="#attributes">6.2</a>),
+built-in functions (section <a href="#builtin">6.3</a>),
+code annotation mechanisms (sections <a href="#embedded-annotations">6.4</a> and <a href="#annotations">6.5</a>),
+and GCC-style extended inline assembly (section <a href="#extended-asm">6.6</a>).</p>
+<h2 id="sec52" class="section">6.1 Pragmas</h2>
+<p> <a id="pragmas"></a></p><p>This section describes the pragmas supported by CompCert C.
+The compiler emits a warning for an unrecognized pragma.</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">#pragma reserve</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">register</span></span><span class="bf"> </span><span class="it">reg-name</span></dt><dd class="dd-description">
+Ensure that all subsequent function definitions do not use register
+<span class="it">reg-name</span> in their compiled code, and therefore preserve the
+value of this register. The register must be a callee-save register.
+The following register names are allowed:
+<div class="center">
+<table style="border-spacing:6px;border-collapse:separate;" class="cellpading0"><tr><td style="text-align:left;white-space:nowrap" >On PowerPC:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">R14</span>, <span class="tt">R15</span>, …, <span class="tt">R31</span> (general-purpose registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">F14</span>, <span class="tt">F15</span>, …, <span class="tt">F31</span> (float registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >On ARM:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">R4</span>, <span class="tt">R5</span>, …, <span class="tt">R11</span> (integer registers)</td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">F8</span>, <span class="tt">F9</span>, …, <span class="tt">F15</span> (float registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >On x86-32:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">EBX</span>, <span class="tt">ESI</span>, <span class="tt">EDI</span>, <span class="tt">EBP</span> (32-bit integer registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >On x86-64:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">RBX</span>, <span class="tt">RBP</span>, <span class="tt">R12</span>, <span class="tt">R13</span>, <span class="tt">R14</span>, <span class="tt">R15</span> (64-bit integer registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >On RISC-V:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">X8</span>, <span class="tt">X9</span>; <span class="tt">X18</span>, <span class="tt">X19</span>, …, <span class="tt">X27</span> (integer registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">F8</span>, <span class="tt">F9</span>; <span class="tt">F18</span>, <span class="tt">F19</span>, …, <span class="tt">F27</span> (float registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >On AArch64:</td><td style="text-align:left;white-space:nowrap" ><span class="tt">X19</span>, <span class="tt">X20</span>, …, <span class="tt">X29</span> (integer registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">D8</span>, <span class="tt">D9</span>, …, <span class="tt">D15</span> (float registers) </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">Wn</span> is an alias for register <span class="tt">Xn</span> </td></tr>
+<tr><td style="text-align:left;white-space:nowrap" >&nbsp;</td><td style="text-align:left;white-space:nowrap" ><span class="tt">Vn</span>, <span class="tt">Qn</span>, <span class="tt">Sn</span>, <span class="tt">Hn</span>, and <span class="tt">Bn</span> are aliases for register <span class="tt">Dn</span>
+</td></tr>
+</table>
+</div></dd><dt class="dt-description"><span class="bf"><span class="tt">#pragma section</span></span><span class="bf"> </span><span class="it">ident</span><span class="bf"> </span><span class="bf"><span class="tt">"</span></span><span class="it">iname</span><span class="bf"><span class="tt">"</span></span><span class="bf"> </span><span class="bf"><span class="tt">"</span></span><span class="it">uname</span><span class="bf"><span class="tt">"</span></span><span class="bf"> </span><span class="it">addr-mode</span><span class="bf"> </span><span class="it">access-mode</span></dt><dd class="dd-description">
+Define a new linker section, or modify the characteristics of an
+existing linker section. The parameters are as follows:
+<dl class="description"><dt class="dt-description"><span class="it">ident</span></dt><dd class="dd-description"> The compiler internal name for the section.
+</dd><dt class="dt-description"><span class="it">iname</span></dt><dd class="dd-description"> The linker section name to be used for
+initialized variables and for function code.
+</dd><dt class="dt-description"><span class="it">uname</span></dt><dd class="dd-description"> The linker section name to be used for
+uninitialized variables.
+</dd><dt class="dt-description"><span class="it">addr-mode</span></dt><dd class="dd-description"> The addressing mode used to access variables
+located in this section. On PowerPC, setting <span class="it">addr-mode</span> to
+<span class="tt">near-data</span> denotes a small data area, which is addressed by
+16-bit offsets relative to the corresponding small data area
+register. On PowerPC, setting <span class="it">addr-mode</span> to <span class="tt">far-data</span> denotes a
+relocatable data area, which is addressed by 32-bit offsets relative
+to the corresponding register. Any other value of <span class="it">addr-mode</span>
+denotes standard absolute addressing.
+</dd><dt class="dt-description"><span class="it">access-mode</span></dt><dd class="dd-description"> One or several of <span class="tt">R</span> to denote a read-only
+section, <span class="tt">W</span> to denote a writable section, and <span class="tt">X</span> to denote an
+executable section.
+</dd></dl><p>Functions and global variables can be explicitly placed into
+user-defined sections using the <span class="tt">#pragma use</span><span class="tt">_</span><span class="tt">section</span> directive (see
+below). Another, more indirect, less recommended way is to modify the
+characteristics of the default sections in which the compiler
+automatically place function code, global variables, and auxiliary
+compiler-generated data. These default sections are as follows:
+</p><div class="center">
+<table border=1  style="border-spacing:0;" class="cellpadding1"><tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" >Internal name</td><td style="vertical-align:top;text-align:left;border:solid 1px;" >What is put there </td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">DATA</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >global, non-<span class="tt">const</span> variables of size greater than <span class="it">N</span> bytes.
+<span class="it">N</span> defaults to 0 and can be set using the <span class="tt">-fsmall-data</span>
+command-line option.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">CONST</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >global, <span class="tt">const</span> variables of size greater than <span class="it">N</span> bytes.
+<span class="it">N</span> defaults to 0 and can be set using the <span class="tt">-fsmall-const</span>
+command-line option.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">SDATA</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >global, non-<span class="tt">const</span> variables of size less than or equal to
+<span class="it">N</span> bytes. <span class="it">N</span> defaults to 0 and can be set using the
+<span class="tt">-fsmall-data</span> command-line option.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">SCONST</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >global, <span class="tt">const</span> variables of size less than or equal to <span class="it">N</span>
+bytes. <span class="it">N</span> defaults to 0 and can be set using the
+<span class="tt">-fsmall-const</span> command-line option.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">STRING</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >string literals
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">CODE</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >machine code for function definitions
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">LITERAL</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >constants (e.g. floating-point literals) referenced from
+function code
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">JUMPTABLE</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >jump tables generated for <span class="tt">switch</span> statements
+</td></tr>
+</table>
+</div><p>A simpler, alternate way to control placement into sections is to use
+the <span class="tt">section</span> attribute.</p><p><span class="bf">Example:</span>  explicit placement into user-defined sections.
+We first define four new compiler sections.
+</p><pre>
+    #pragma section MYDATA "mydata_i" "mydata_u" standard RW
+    #pragma section MYCONST "myconst" "myconst" standard R
+    #pragma section MYSDA "mysda_i" "mysda_u" near-data RW
+    #pragma section MYCODE "mycode" "mycode" standard RX
+</pre><p>
+We then use the <span class="tt">#pragma use</span><span class="tt">_</span><span class="tt">section</span> to place variables and functions
+in these sections, then define the variables and functions in
+question.
+</p><pre>
+    #pragma use_section MYDATA a b
+    int a;                // uninitialized; goes into linker section "mydata_u"
+    double b = 3.1415;    // initialized; goes into linker section "mydata_i"
+    #pragma use_section MYCONST c
+    const short c = 42;   // goes into linker section "myconst"
+    #pragma use_section MYSDA d e
+    int d;                // goes into linker section "mysda_u"
+    double e = 2.718;     // goes into linker section "mysda_i"
+    #pragma use_section MYCODE f
+    int f(void) { return a + d; }
+                          // goes into linker section "mycode"
+                          // accesses <span class="tt">d</span> via small data relative addressing
+                          // accesses <span class="tt">a</span> via absolute addressing
+</pre><p><span class="bf">Example:</span>  implicit placement by modifying the compiler
+default sections. In this example, we assume that the options
+<span class="tt">-fsmall-data 8</span> and <span class="tt">-fsmall-const 0</span> are given.
+</p><pre>
+    #pragma section DATA "mydata_i" "mydata_u" standard RW
+    #pragma section CONST "myconst" "myconst" standard R
+    #pragma section SDATA "mysda_i" "mysda_u" near-data RW
+    #pragma section CODE "mycode" "mycode" standard RX
+    #pragma section LITERAL "mylit" "mylit" standard R
+
+    int a;            // small data, uninitialized; goes into "mysda_u"
+    char b[16];       // big data, uninitialized; goes into "mydata_u"
+    const int c = 42; // big const data, initialized; goes into "myconst"
+    double f(void) { return c + 3.14; }
+                      // code goes into "mycode"
+                      // literal <span class="tt">3.14</span> goes into "mylit"
+</pre><p><span class="bf">Caveat:</span>  when using non-standard sections, the linker must,
+in general, be informed of these sections and how to place them in the
+final executable, typically by providing an appropriate mapping file
+to the linker.</p></dd><dt class="dt-description"><span class="bf"><span class="tt">#pragma use</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">section</span></span><span class="bf"> </span><span class="it">ident</span><span class="bf"> </span><span class="it">var</span><span class="bf"> …</span></dt><dd class="dd-description">
+Explicitly place the global variables or functions <span class="it">var</span>,
+… in the compiler section named <span class="it">ident</span>. The <span class="tt">use</span><span class="tt">_</span><span class="tt">section</span>
+pragma must occur before any declaration or definition of the
+variables and functions it mentions.
+See <span class="tt">#pragma section</span> above for additional explanations and examples.</dd></dl>
+<h2 id="sec53" class="section">6.2 Attributes</h2>
+<p> <a id="attributes"></a></p><p>Like the GCC compiler, the CompCert C compiler allows the programmer
+to attach attributes to various parts of C source code.</p><p>An attribute qualifier is of the form
+<span class="tt">_</span><span class="tt">_</span><span class="tt">attribute((</span><span class="it">attribute-list</span><span class="tt">))</span> or
+<span class="tt">_</span><span class="tt">_</span><span class="tt">attribute</span><span class="tt">_</span><span class="tt">_</span><span class="tt">((</span><span class="it">attribute-list</span><span class="tt">))</span>,
+where <span class="it">attribute-list</span> is a possibly empty, comma-separated lists of
+attributes. Each attribute is of the following form:
+</p><div class="center">
+<table style="border-spacing:6px;border-collapse:separate;" class="cellpading0"><tr><td style="text-align:right;white-space:nowrap" ><span class="it">attribute</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="it">ident</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" ><span class="it">ident</span><span class="tt">(</span><span class="it">attr-arg</span><span class="tt">,</span>…<span class="tt">,</span><span class="it">attr-arg</span><span class="tt">)</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">attr-arg</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="it">ident</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" ><span class="tt">"</span><span class="it">string-literal</span><span class="tt">"</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" ><span class="it">const-expr</span>
+</td></tr>
+</table>
+</div><p>
+Each attribute carries a name and zero or more arguments,
+which can be identifiers, string literals, or C expressions of integer
+types that are compile-time constants.</p><p>Attribute names can be specified with <span class="tt">_</span><span class="tt">_</span> (two underscore characters)
+preceding and following each name. For instance, <span class="tt">_</span><span class="tt">_</span><span class="tt">aligned</span><span class="tt">_</span><span class="tt">_</span><span class="tt">(</span><span class="it">N</span><span class="tt">)</span>
+and <span class="tt">aligned(</span><span class="it">N</span><span class="tt">)</span> denote the same attribute.</p><p>For compatibility with other C compilers, the keyword <span class="tt">_</span><span class="tt">_</span><span class="tt">packed</span><span class="tt">_</span><span class="tt">_</span> is
+also recognized as an attribute:
+</p><div class="center">
+<table style="border-spacing:6px;border-collapse:separate;" class="cellpading0"><tr><td style="text-align:right;white-space:nowrap" ><span class="tt">_</span><span class="tt">_</span><span class="tt">packed</span><span class="tt">_</span><span class="tt">_</span><span class="tt">(</span><span class="it">params</span><span class="tt">)</span></td><td style="text-align:center;white-space:nowrap" >is equivalent to</td><td style="text-align:left;white-space:nowrap" > <span class="tt">_</span><span class="tt">_</span><span class="tt">attribute((packed(</span><span class="it">params</span><span class="tt">)))</span> </td></tr>
+</table>
+</div><p>In C source files, attribute qualifiers can occur anywhere a standard
+type qualifier (<span class="tt">const</span>, <span class="tt">volatile</span>) can occur, and also just after
+the <span class="tt">struct</span> and <span class="tt">union</span> keywords. For partial compatibility with
+GCC, the CompCert parser allows attributes to occur in several other
+places, but may silently ignore them.</p><p><span class="bf">Warning.</span> Some standard C libraries, when used in conjunction
+with CompCert, deactivate the <span class="tt">_</span><span class="tt">_</span><span class="tt">attribute</span><span class="tt">_</span><span class="tt">_</span> keyword: the standard
+includes, or CompCert itself, define <span class="tt">_</span><span class="tt">_</span><span class="tt">attribute</span><span class="tt">_</span><span class="tt">_</span> as a macro that
+erases its argument. This is the case for the Glibc standard library
+under Linux, and the Xcode header files under macOS. For this
+reason, please use the <span class="tt">_</span><span class="tt">_</span><span class="tt">attribute</span> keyword in preference to the
+<span class="tt">_</span><span class="tt">_</span><span class="tt">attribute</span><span class="tt">_</span><span class="tt">_</span> keyword.</p><p>The following attributes are recognized by CompCert. For unrecognized
+attributes CompCert issues a warning.</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">aligned(</span></span><span class="it">N</span><span class="bf"><span class="tt">)</span></span></dt><dd class="dd-description"> (name attribute)
+Specify the alignment to use for a variable or a <span class="tt">struct</span> member. The
+argument <span class="it">N</span> is the desired alignment, in bytes. It must be a power
+of 2. This attribute is equivalent to the qualifier <span class="tt">_</span><span class="tt">Alignas(</span><span class="it">N</span><span class="tt">)</span>.</dd><dt class="dt-description"><span class="bf"><span class="tt">noinline</span></span></dt><dd class="dd-description"> (function attribute)
+Prevents a function from being considered for inlining.</dd><dt class="dt-description"><span class="bf"><span class="tt">noreturn</span></span></dt><dd class="dd-description"> (function attribute)
+Indicate that a function never returns normally. This information is
+currently not used for code optimization, but only to produce more
+precise warnings. This attribute is similar to the <span class="tt">_</span><span class="tt">Noreturn</span>
+function specifier from ISO C 2011, but it can also appear in function
+pointer types.</dd><dt class="dt-description"><span class="bf"><span class="tt">packed(</span></span><span class="it">max-member-alignment</span><span class="bf"><span class="tt">, </span></span><span class="it">min-struct-alignment</span><span class="bf"><span class="tt">, </span></span><span class="it">byte-swap</span><span class="bf"><span class="tt">)</span></span></dt><dd class="dd-description"> (structure attribute)
+This attribute is recognized only if the <span class="tt">-fpacked-structs</span> option is
+active (section <a href="manual003.html#opt-language">3.2.9</a>).<p>The <span class="tt">packed</span> attribute applies to a <span class="tt">struct</span> declarations and affects
+the memory layout of the members of this <span class="tt">struct</span>. Zero, one, two or
+three integer arguments can be provided.</p><p>If the <span class="it">max-member-alignment</span> parameter is provided, the natural
+alignment of every member (field) of the structure is reduced to at most
+<span class="it">max-member-alignment</span>. In particular, if
+<span class="it">max-member-alignment</span> = 1, members are not aligned, and no
+padding is ever inserted between members.</p><p>If the <span class="it">min-struct-alignment</span> parameter is provided, the natural
+alignment of the whole structure is increased to at least
+<span class="it">min-struct-alignment</span>.</p><p>If the <span class="it">byte-swap</span> parameter is provided and equal to 1, accesses
+to structure members of integer or pointer types are performed using
+the opposite endianness than that of the target platform. For
+PowerPC, accesses are done in little-endian mode instead of the
+natural big-endian mode; for x86 and RISC-V accesses are done in big-endian
+mode instead of the natural little-endian mode; for ARM — where the
+endianness is configuration dependent — accesses are done in big-endian
+mode when configured as little-endian and vice versa.</p><p><span class="bf">Examples:</span> 
+</p><pre>
+    struct __attribute__((packed(1))) s1 {    // suppress all padding
+      char c;           // at offset 0
+      short s;          // at offset 1
+      int i;            // at offset 3
+    };                 // total size is 7, structure alignment is 1
+
+    struct __attribute__((packed(4,16,1))) s2 {
+      char c;           // at offset 0
+      short s;          // at offset 4 (because 4-aligned); byte-swap at access
+      int i;            // at offset 8 (because 4-aligned); byte-swap at access
+    };                 // total size is 16, structure alignment is 16
+
+    struct s3 {        // default layout
+      char c;           // at offset 0
+      short s;          // at offset 2 (because 2-aligned)
+      int i;            // at offset 4
+    };                 // total size is 8, structure alignment is 4
+</pre><p><span class="bf">Limitations:</span>  For a byte-swapped structure, all members
+should be of integer or pointer types, or arrays of those types.</p><p>Reduced member alignment should not be used on the ARM platform, since
+unaligned memory accesses on ARM can crash the program or silently
+produce incorrect results. Only the PowerPC, x86 and RISC-V platforms
+support unaligned memory accesses.</p><p>Bit fields are not supported inside byte-swapped structures and
+reduced-alignment structures.</p></dd><dt class="dt-description"><span class="bf"><span class="tt">packed</span></span></dt><dd class="dd-description"> (structure attribute)
+This form of the <span class="tt">packed</span> attribute is equivalent to <span class="tt">packed(1)</span>. It
+causes the structure it modifies to be laid out
+with no alignment padding between the members. The size of the
+resulting structure is therefore the sum of the sizes of its members.
+The alignment of the resulting structure is 1.</dd><dt class="dt-description"><span class="bf"><span class="tt">section("</span></span><span class="it">section-name</span><span class="bf"><span class="tt">")</span></span></dt><dd class="dd-description"> (object attribute)
+Specify the linker section <span class="it">section-name</span> where to place functions
+and global variables whose types carry this <span class="tt">section</span> attribute. The
+linker section is declared as executable read-only if the attribute
+applies to a function definition; as read-only if the attribute
+applies to a <span class="tt">const</span> variable definition; and as read-write if the
+attribute applies to a non-<span class="tt">const</span> variable definition.<p>The <span class="tt">#pragma section</span> and <span class="tt">#pragma use</span><span class="tt">_</span><span class="tt">section</span> directives can be used
+to obtain finer control on user-defined sections (section <a href="#pragmas">6.1</a>).</p></dd><dt class="dt-description"><span class="bf"><span class="tt">unused</span></span></dt><dd class="dd-description"> (object attribute)
+This attribute, attached to a variable or function parameter, means that
+the variable/parameter is meant to be possibly unused. CompCert will not
+produce a warning for it.
+</dd></dl><p><span class="bf">Interpretation of attributes.</span>  Attributes are attached to parts of
+the program in a way that depends on the kind of the attribute:
+</p><ul class="itemize"><li class="li-itemize">Type attributes are treated like the standard
+type qualifiers <span class="tt">const</span>, <span class="tt">volatile</span>, etc.
+</li><li class="li-itemize">Structure attributes such as <span class="tt">packed</span> apply to <span class="tt">struct</span>, <span class="tt">union</span>
+and <span class="tt">enum</span> types.
+</li><li class="li-itemize">Name attributes such as <span class="tt">aligned</span> apply to the name being
+defined: variable, function, type name (<span class="tt">typedef</span>), struct, union,
+enum, or member of struct or union.
+</li><li class="li-itemize">Function attributes such as <span class="tt">noreturn</span> apply to function
+declarations or definitions.
+</li><li class="li-itemize">Object attributes such as <span class="tt">section</span> apply to the variable or
+function being declared or defined.
+</li></ul><p>
+For example, consider
+</p><pre class="verbatim">  __attribute((noreturn, section("foo"))) void (*fptr) (int x);
+</pre><p>
+The <span class="tt">section</span> attributes applies to variable <span class="tt">fptr</span> while the <span class="tt">noreturn</span>
+attribute applies to the function type. The meaning, therefore,
+is that <span class="tt">fptr</span> is a variable in section <span class="tt">foo</span> that has type
+“pointer to non-returning functions from int to void”.
+</p><pre class="verbatim">  __attribute((aligned(16))) char * p;
+  typedef __attribute((aligned(16))) char char16;
+  char16 * q;
+</pre><p>
+The <span class="tt">aligned</span> attribute applies to the variable name <span class="tt">p</span> and to the
+type name <span class="tt">char16</span>. Consequently, <span class="tt">p</span> is a 16-aligned pointer to
+naturally-aligned <span class="tt">char</span>, while <span class="tt">q</span> is a naturally-aligned pointer
+to 16-aligned <span class="tt">char</span>.</p>
+<h2 id="sec54" class="section">6.3 Built-in functions</h2>
+<p> <a id="builtin"></a></p><p>Built-in functions are functions that are predefined in the initial
+environment — the environment in which the compilation of a source
+file starts. In other words, these built-in functions are always
+available: there is no need to include header files.</p><p>Built-in functions give access to interesting capabilities of the
+target processor that cannot be exploited in standard C code. For
+example, most processors provide an instruction to quickly compute the
+absolute value of a floating-point number. In CompCert C, this
+instruction is made available to the programmer via the
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">fabs</span> function. It provides a faster alternative to the
+<span class="tt">fabs</span> library function from <span class="tt">&lt;math.h&gt;</span>.</p><p>Invocations of built-in functions are automatically inlined by the
+compiler at point of use. It is a compile-time error to take a
+pointer to a built-in function.</p><p>Some built-in functions are available on all target platforms
+supported by CompCert. Others are specific to a particular platform.</p>
+<h3 id="sec55" class="subsection">6.3.1 Common built-in functions</h3>
+<p> <a id="common-builtin"></a></p><p><span class="bf">Integer arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">bswap32(unsigned int x)</span></span></dt><dd class="dd-description">
+Return <span class="tt">x</span> with the order of the 4 bytes reversed. If <span class="tt">x</span> is of the form
+<span class="tt">0xaabbccdd</span>, the result is <span class="tt">0xddccbbaa</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">bswap(unsigned int x)</span></span></dt><dd class="dd-description">
+A synonym for <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">bswap32</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned short </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">bswap16(unsigned short x)</span></span></dt><dd class="dd-description">
+Return <span class="tt">x</span> with the order of the 2 bytes reversed. If <span class="tt">x</span> is of the form
+<span class="tt">0xaabb</span>, the result is <span class="tt">0xbbaa</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">bswap64(unsigned long long x)</span></span></dt><dd class="dd-description">
+Return <span class="tt">x</span> with the order of the 8 bytes reversed. If <span class="tt">x</span> is of the form
+<span class="tt">0xaabbccddeeffgghh</span>, the result is <span class="tt">0xhhggffeeddccbbaa</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">clz(unsigned int x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">clzl(unsigned long x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">clzll(unsigned long long x)</span></span></dt><dd class="dd-description">
+Count the number of consecutive zero bits in <span class="tt">x</span>, starting with the
+most significant bit.
+On x86 the result is undefined if <span class="tt">x</span> is 0, otherwise the result is
+between 0 and 31 inclusive if the type of <span class="tt">x</span> is 32-bit wide, or
+between 0 and 63 inclusive if the type of <span class="tt">x</span> is 64-bit wide. On
+other target architectures, the result is between 0 and 32 inclusive
+if the type of <span class="tt">x</span> is 32-bit wide, or between 0 and 64 inclusive if
+the type of <span class="tt">x</span> is 64-bit wide.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">ctz(unsigned int x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">ctzl(unsigned long x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">ctzll(unsigned long long x)</span></span></dt><dd class="dd-description">
+Count the number of consecutive zero bits in <span class="tt">x</span>, starting with the
+least significant bit.
+On x86 the result is undefined if <span class="tt">x</span> is 0, otherwise the result is
+between 0 and 31 inclusive if the type of <span class="tt">x</span> is 32-bit wide, or
+between 0 and 63 inclusive if the type of <span class="tt">x</span> is 64-bit wide. On
+other target architectures, the result is between 0 and 32 inclusive
+if the type of <span class="tt">x</span> is 32-bit wide, or between 0 and 64 inclusive if
+the type of <span class="tt">x</span> is 64-bit wide.
+</dd></dl><p><span class="bf">Floating-point arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fabs(double x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">float </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fabsf(float x)</span></span></dt><dd class="dd-description">
+Return the floating-point absolute value of its argument, or NaN if
+the argument is NaN. The <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">fabs</span> function is equivalent to
+the <span class="tt">fabs()</span> function from the <span class="tt">&lt;math.h&gt;</span> standard library, 
+and <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">fabsf</span> is equivalent to <span class="tt">fabsf()</span>, but the built-in
+functions execute faster.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fsqrt(double x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">sqrt(double x)</span></span></dt><dd class="dd-description">
+Return the square root of <span class="tt">x</span>, like the <span class="tt">sqrt</span> function from the
+<span class="tt">&lt;math.h&gt;</span> standard library. On PowerPC the corresponding
+instruction is optional and not supported by all processors.
+<em>Note:</em> PowerPC e5500 does <em>not</em> support the <span class="tt">fsqrt</span> instruction.
+</dd></dl><p><span class="bf">Conditionals</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">TYPE </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">sel(</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, TYPE iftrue, TYPE iffalse)</span></span></dt><dd class="dd-description">
+Return <span class="tt">iftrue</span> if <span class="tt">cond</span> is true, <span class="tt">iffalse</span> if <span class="tt">cond</span> is false.
+<span class="tt">TYPE</span> may be any integer, enumeration, pointer, or floating-point type.
+Expands to a branch-free instruction sequence if supported by the target
+architecture.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">constant</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">p(EXPR)</span></span></dt><dd class="dd-description">
+Return 1 if the argument expression <span class="tt">EXPR</span> is a compile-time constant (as
+defined by ISO C 99, section 6.6), 0 otherwise. The argument can be
+of any type.
+</dd></dl><p><span class="bf">Block copy with known size and alignment</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">memcpy</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">aligned</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (void * dst, const void * src, size</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">t sz, size</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">t al</span></span><span class="bf">)</span></dt><dd class="dd-description">
+Copy <span class="tt">sz</span> bytes from the memory area at <span class="tt">src</span> to the memory area at
+<span class="tt">dst</span>. The source and destination memory areas must be either
+disjoint or identical; the behavior is undefined if they overlap.
+The pointers <span class="tt">src</span> and <span class="tt">dst</span> must be aligned on an <span class="tt">al</span> byte
+boundary, where <span class="tt">al</span> is a power of 2. The <span class="tt">sz</span> and <span class="tt">al</span> arguments
+must be compile-time constants. A typical invocation is
+<pre class="verbatim">    __builtin_memcpy_aligned(&amp;dst, &amp;src, sizeof(dst), _Alignof(type_dst));
+</pre>
+where <span class="tt">dst</span> and <span class="tt">src</span> are two objects of the same complete type type_dst.
+An invocation of <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">memcpy</span><span class="tt">_</span><span class="tt">aligned(dst,src,sz,al)</span> behaves
+like <span class="tt">memcpy(dst,src,sz)</span> as defined in the <span class="tt">&lt;string.h&gt;</span> standard
+library. Knowing the size and alignment at compile-time enables the
+compiler to generate very efficient inline code for the copy.
+</dd></dl><p><span class="bf">Synchronization</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">membar(void)</span></span></dt><dd class="dd-description">
+Software memory barrier. Prevent the compiler from moving memory
+loads and stores across the call to <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">membar</span>. No processor
+instructions are generated, hence the hardware can still reorder
+memory accesses. To generate hardware memory barriers, see the
+“synchronization” built-in functions specific to each processor.
+</dd></dl><p><span class="bf">Optimization hints</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">expect(long exp, long cst)</span></span></dt><dd class="dd-description">
+Inform the compiler that the expression <span class="tt">exp</span> is likely to evaluate to
+value <span class="tt">cst</span> (usually a compile-time constant). The return value is
+that of <span class="tt">exp</span>. For example:
+<pre class="verbatim">    if (__builtin_expect(p == NULL, 0)) { ... } else { ... }
+</pre>
+This tells the compiler that <span class="tt">p</span> is usually not <span class="tt">NULL</span> and, therefore,
+that the <span class="tt">else</span> branch is more likely to be executed than the <span class="tt">then</span> branch.</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">unreachable(void)</span></span></dt><dd class="dd-description">
+Inform the compiler that the point of the <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">unreachable</span> is
+never reached during program execution. (If control flow does reach
+this point, the program is undefined.)
+For example, <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">unreachable()</span> can be added after a call to a
+function that does not return but was not declared <span class="tt">_</span><span class="tt">Noreturn</span>.
+</dd></dl>
+<h3 id="sec56" class="subsection">6.3.2 PowerPC built-in functions</h3>
+<p><span class="bf">Integer arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">mulhw(int x, int y)</span></span></dt><dd class="dd-description">
+Return the high 32 bits of the full 64-bit product of two signed integers.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">mulhwu(unsigned int x, unsigned int y)</span></span></dt><dd class="dd-description">
+Return the high 32 bits of the full 64-bit product of two unsigned integers.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">mulhd(long long x, long long y)</span></span></dt><dd class="dd-description">
+Return the high 64 bits of the full 128-bit product of two signed long longs (only available for 32/64-bit hybrid PowerPC).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">mulhdu</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (unsigned long long x, unsigned long long y)</span></span></dt><dd class="dd-description">
+Return the high 64 bits of the full 128-bit product of two unsigned long longs (only available for 32/64-bit hybrid PowerPC).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">isel(</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, int iftrue, int iffalse)</span></span></dt><dd class="dd-description"></dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">uisel</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, unsigned int iftrue, unsigned int iffalse)</span></span></dt><dd class="dd-description"></dd><dt class="dt-description"><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">bsel(</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool iftrue, </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool iffalse)</span></span></dt><dd class="dd-description">
+Return <span class="tt">iftrue</span> if <span class="tt">cond</span> is true, <span class="tt">iffalse</span> if <span class="tt">cond</span> is false.
+Expands to an <span class="tt">isel</span> instruction on Freescale EREF processors or a simple <span class="tt">mr</span> instruction in the case that <span class="tt">iftrue</span> and <span class="tt">iffalse</span> are in the same
+register, and to a branch-free instruction sequence on other PowerPC processors.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">signed long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">isel64</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, signed long long iftrue, signed long long iffalse)</span></span></dt><dd class="dd-description"></dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">uisel64</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool cond, unsigned long long iftrue, unsigned long long iffalse)</span></span></dt><dd class="dd-description">
+Return <span class="tt">iftrue</span> if <span class="tt">cond</span> is true, <span class="tt">iffalse</span> if <span class="tt">cond</span> is false.
+Expands to an <span class="tt">isel</span> instruction on Freescale EREF processors, or a simple <span class="tt">mr</span> instruction in the case that <span class="tt">iftrue</span> and <span class="tt">iffalse</span> are in the same
+register, and to a branch-free instruction sequence on other PowerPC processors (only available for 32/64-bit hybrid PowerPC).
+</dd></dl><p><span class="bf">Floating-point arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add. Compute <span class="tt">x*y + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub. Compute <span class="tt">x*y - z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add-negate. Compute <span class="tt">-(x*y + z)</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub-negate. Compute <span class="tt">-(x*y - z)</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">frsqrte(double x)</span></span></dt><dd class="dd-description">
+Compute an estimate (with relative accuracy 1/32) of
+1 / √<span style="text-decoration:overline"><span class="tt">x</span></span>, the reciprocal
+of the square root of <span class="tt">x</span>. The corresponding PowerPC instruction is
+optional and not supported by all processors
+(PowerPC e5500 supports this instruction).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">float </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fres(float x)</span></span></dt><dd class="dd-description">
+Compute an estimate (with relative accuracy 1/256) of the
+single-precision reciprocal of <span class="tt">x</span>. The corresponding PowerPC
+instruction is optional and not supported by all processors
+(PowerPC e5500 supports this instruction).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fsel(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Return <span class="tt">y</span> if <span class="tt">x</span> is greater or equal to 0.0. Return <span class="tt">z</span> if <span class="tt">x</span> is
+less than 0.0 or is NaN. The corresponding PowerPC instruction is
+optional and not supported by all processors
+(PowerPC e5500 supports this instruction).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fcti(double x)</span></span></dt><dd class="dd-description">
+Round the given floating-point number <span class="tt">x</span> to an integer and
+return this integer. The difference with the standard C conversion
+<span class="tt">(int)x</span> is that the latter rounds <span class="tt">x</span> towards zero, while
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">fcti(x)</span> rounds <span class="tt">x</span> according to the current rounding mode
+(by default: to the nearest integer, ties round to even).
+</dd></dl><p><span class="bf">Memory accesses with reversed endianness</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">unsigned short </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">read16</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed(const unsigned short * ptr)</span></span></dt><dd class="dd-description">
+Read a 16-bit integer at address <span class="tt">ptr</span> and reverse its endianness by
+swapping the two bytes of the result, as <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">bswap16</span> does.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">read32</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed(const unsigned int * ptr)</span></span></dt><dd class="dd-description">
+Read a 32-bit integer at address <span class="tt">ptr</span> and reverse its endianness by
+swapping the four bytes of the result, as <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">bswap32</span> does.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">read64</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt">(const unsigned long long * ptr)</span></span></dt><dd class="dd-description">
+Read a 64-bit integer at address <span class="tt">ptr</span> and reverse its endianness by
+swapping the eight bytes of the result, as <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">bswap64</span> does.
+(Currently only available for 32/64-bit hybrid PowerPC.)
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">write16</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed(unsigned short * ptr, unsigned short x)</span></span></dt><dd class="dd-description">
+Reverse the endianness of <span class="tt">x</span> by swapping its two bytes, then write
+the 16-bit result at address <span class="tt">ptr</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">write32</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed(unsigned int * ptr, unsigned int x)</span></span></dt><dd class="dd-description">
+Reverse the endianness of <span class="tt">x</span> by swapping its four bytes, then write
+the 32-bit result at address <span class="tt">ptr</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">write64</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">reversed</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt">(unsigned long long * ptr, unsigned long long x)</span></span></dt><dd class="dd-description">
+Reverse the endianness of <span class="tt">x</span> by swapping its eight bytes, then write
+the 64-bit result at address <span class="tt">ptr</span>.
+(Currently only available for 32/64-bit hybrid PowerPC.)
+</dd></dl><p><span class="bf">Synchronization instructions</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">eieio(void)</span></span></dt><dd class="dd-description">
+Issue an <span class="tt">eieio</span> barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">sync(void)</span></span></dt><dd class="dd-description">
+Issue a <span class="tt">sync</span> barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">isync(void)</span></span></dt><dd class="dd-description">
+Issue an <span class="tt">isync</span> barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">lwsync(void)</span></span></dt><dd class="dd-description">
+Issue an <span class="tt">lwsync</span> barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">mbar(int level)</span></span></dt><dd class="dd-description">
+Issue a <span class="tt">mbar</span> barrier. The integer argument must be 0 or 1.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">trap(void)</span></span></dt><dd class="dd-description">
+Abort the program on an unconditional <span class="tt">trap</span> instruction.
+</dd></dl><p><span class="bf">Cache control instructions</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dcbf(void * addr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dcbi(void * addr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dcbtls(void * addr, int level)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dcbz(void * addr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">icbi(void * addr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">icbtls(void * addr, int level)</span></span></dt><dd class="dd-description">
+Issue the corresponding cache control instruction. <span class="tt">addr</span> is the
+address of the cache block affected. <span class="tt">level</span> must be the constant
+0 (L1 cache) or 2 (L2 cache).
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">prefetch(void * addr, int for</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">write, int level)</span></span></dt><dd class="dd-description">
+Issue a <span class="tt">dcbt</span> instruction if <span class="tt">for</span><span class="tt">_</span><span class="tt">write</span> is 0 and a <span class="tt">dcbtst</span>
+instruction if <span class="tt">for</span><span class="tt">_</span><span class="tt">write</span> is 1.
+</dd></dl><p><span class="bf">Access to special registers</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">unsigned int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">get</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">spr(int spr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">unsigned long long </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">get</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">spr64(int spr)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">set</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">spr(int spr, unsigned int value)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">set</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">spr64(int spr, unsigned long long value)</span></span></dt><dd class="dd-description">
+The <span class="tt">spr</span> argument is the number of the special register accessed. It
+must be a compile-time constant.
+</dd></dl><p><span class="bf">Atomic (sequentially-consistent) memory operations</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">atomic</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">exchange(int * addr, int * new, int * old)</span></span></dt><dd class="dd-description">
+Store the current value of <span class="tt">*addr</span> in <span class="tt">*old</span> and set
+<span class="tt">*addr</span> to the value <span class="tt">*new</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">atomic</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">load(int * p, int * val)</span></span></dt><dd class="dd-description">
+Read the current value of <span class="tt">*p</span> and store it into <span class="tt">*val</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">Bool </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">atomic</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">compare</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">exchange</span></span><span class="bf"><br>
+</span><span class="bf"><span class="tt"> (int * p, int * expected, int * desired)</span></span></dt><dd class="dd-description">
+Compare the current value of <span class="tt">*p</span> with <span class="tt">*expected</span>. If equal,
+set <span class="tt">*p</span> to the value <span class="tt">*desired</span> and return 1. If different, set
+<span class="tt">*expected</span> to the current value of <span class="tt">*p</span> and return 0.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">sync</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fetch</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">and</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">add(int * p, int delta)</span></span></dt><dd class="dd-description">
+Add <span class="tt">delta</span> to the contents of <span class="tt">*p</span>. Return the initial value of <span class="tt">*p</span>
+before the addition.
+</dd></dl><p>
+<em>Note:</em> CompCert does not model multi-threaded execution and only gives
+the same guarantees for the atomic memory operations as it does for all other
+built-in functions. The built-in itself expand to a sequence of PowerPC
+instructions that are suitable to implement a sequentially-consistent variant
+of these atomic memory operations.</p><p><em>Note:</em> CompCert uses the <span class="tt">lwarx</span> and <span class="tt">stwcx.</span> instructions in the
+expansion of the atomic builtins. Therefore, memory areas accessed by the
+builtins must be naturally aligned and should be in pages that are marked
+as <span class="tt">WIMGE = 001xx</span>. Otherwise, exceptions may occur.</p>
+<h3 id="sec57" class="subsection">6.3.3 x86 built-in functions</h3>
+<p><span class="bf">Floating-point arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmax(double x, double y)</span></span></dt><dd class="dd-description">
+Return the greater of <span class="tt">x</span> and <span class="tt">y</span>. If <span class="tt">x</span> or <span class="tt">y</span> are NaN, the result
+is either <span class="tt">x</span> or <span class="tt">y</span>, but it is unspecified which.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmin(double x, double y)</span></span></dt><dd class="dd-description">
+Return the smaller of <span class="tt">x</span> and <span class="tt">y</span>. If <span class="tt">x</span> or <span class="tt">y</span> are NaN, the result
+is either <span class="tt">x</span> or <span class="tt">y</span>, but it is unspecified which.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add. Compute <span class="tt">x*y + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>. Requires a processor that supports the
+FMA3 extensions.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub. Compute <span class="tt">x*y - z</span> without rounding the
+intermediate product <span class="tt">x*y</span>. Requires a processor that supports the
+FMA3 extensions.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-negate-add. Compute <span class="tt">-(x*y) + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>. Requires a processor that supports the
+FMA3 extensions.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-negate-sub. Compute <span class="tt">-(x*y) - z</span> without rounding the
+intermediate product <span class="tt">x*y</span>. Requires a processor that supports the
+FMA3 extensions.
+</dd></dl>
+<h3 id="sec58" class="subsection">6.3.4 ARM built-in functions</h3>
+<p><span class="bf">Synchronization instructions</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dmb(void)</span></span></dt><dd class="dd-description">
+Issue a <span class="tt">dmb</span> (data memory) barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">dsb(void)</span></span></dt><dd class="dd-description">
+Issue a <span class="tt">dsb</span> (data synchronization) barrier.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">isb(void)</span></span></dt><dd class="dd-description">
+Issue an <span class="tt">isb</span> (instruction synchronization) barrier.
+</dd></dl>
+<h3 id="sec59" class="subsection">6.3.5 RISC-V built-in functions</h3>
+<p><span class="bf">Floating-point arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmax(double x, double y)</span></span></dt><dd class="dd-description">
+Return the greater of <span class="tt">x</span> and <span class="tt">y</span>. If both <span class="tt">x</span> and <span class="tt">y</span> are NaN, the
+default NaN is returned. If <span class="tt">x</span> is NaN but not <span class="tt">y</span>, <span class="tt">y</span> is returned.
+If <span class="tt">y</span> is NaN but not <span class="tt">x</span>, <span class="tt">x</span> is returned.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmin(double x, double y)</span></span></dt><dd class="dd-description">
+Return the smaller of <span class="tt">x</span> and <span class="tt">y</span>. If both <span class="tt">x</span> and <span class="tt">y</span> are NaN, the
+default NaN is returned. If <span class="tt">x</span> is NaN but not <span class="tt">y</span>, <span class="tt">y</span> is returned.
+If <span class="tt">y</span> is NaN but not <span class="tt">x</span>, <span class="tt">x</span> is returned.</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add. Compute <span class="tt">x*y + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub. Compute <span class="tt">x*y - z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add-negate. Compute <span class="tt">-(x*y) - z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub-negate. Compute <span class="tt">-(x*y) + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd></dl>
+<h3 id="sec60" class="subsection">6.3.6 AArch64 built-in functions</h3>
+<p><span class="bf">Integer arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">cls(int x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">clsl(long x)</span></span></dt><dd class="dd-description"> </dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">clsll(long long x)</span></span></dt><dd class="dd-description">
+Count the number of consecutive bits equal to the sign bit in <span class="tt">x</span>,
+starting with the most significant bit. The count does not include
+the sign bit itself, so the result will be in the range 0 to 31
+(for <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">cls</span>) and in the range 0 to 63 (for <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">clsl</span> and
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">clsll</span>).
+</dd></dl><p><span class="bf">Floating-point arithmetic</span> 
+</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmax(double x, double y)</span></span></dt><dd class="dd-description">
+Return the greater of <span class="tt">x</span> and <span class="tt">y</span>. If <span class="tt">x</span> or <span class="tt">y</span> are NaN, a NaN is
+returned.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmin(double x, double y)</span></span></dt><dd class="dd-description">
+Return the smaller of <span class="tt">x</span> and <span class="tt">y</span>. If <span class="tt">x</span> or <span class="tt">y</span> are NaN, a NaN is
+returned.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add. Compute <span class="tt">x*y + z</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub. Compute <span class="tt">(-x)*y + z</span> without rounding the
+intermediate product <span class="tt">(-x)*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmadd(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-add-negate. Compute <span class="tt">(-x)*y + (-z)</span> without rounding the
+intermediate product <span class="tt">(-x)*y</span>.
+</dd><dt class="dt-description"><span class="bf"><span class="tt">double </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">fnmsub(double x, double y, double z)</span></span></dt><dd class="dd-description">
+Fused multiply-sub-negate. Compute <span class="tt">x*y + (-z)</span> without rounding the
+intermediate product <span class="tt">x*y</span>.
+</dd></dl>
+<h2 id="sec61" class="section">6.4 Embedded program annotations for <span class="it">a</span><sup>3</sup></h2>
+<p> <a id="embedded-annotations"></a></p><p>CompCert C provides a mechanism to annotate C source code with information
+for AbsInt’s <span class="it">a</span><sup>3</sup> framework (<span class="it">a</span><sup>3</sup> is an acronym for <em>AbsInt
+Advanced Analyzer</em>) combining various analyzers modules like aiT,
+TimingProfiler, StackAnalyzer, or ValueAnalyzer.</p><p>The analyzer modules of <span class="it">a</span><sup>3</sup> typically operate on machine code in fully
+linked executables and usually expect external information for improved
+analysis precision to be also presented on this rather low level.</p><p>With CompCert’s annotation mechanism it is now possible to <em>reliably</em>
+annotate on C source code level and reason about C variables instead
+of using code addresses or processor registers. Furthermore it allows to
+add annotations in the AIS specification language of <span class="it">a</span><sup>3</sup> (refer
+[<a href="manual007.html#a3manual">4</a>]). These annotations are automatically carried through the
+compilation chain and the linked executable into <span class="it">a</span><sup>3</sup> without the need
+of external annotation files.</p><p>The annotation mechanism is available for all target architectures with
+ELF binary format.</p><p><span class="bf">Concept</span> 
+CompCert collects all annotations of a compilation unit and stores them
+in encoded form in a special section named <span class="tt">_</span><span class="tt">_</span><span class="tt">compcert</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annotations</span>
+in the object file. <span class="it">a</span><sup>3</sup> can automatically extract them from this
+section and utilize them in analyses.</p><p>For CompCert, annotations via <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> look like a call to an
+external variadic function similar to <span class="tt">printf</span>: The first argument contains
+the AIS annotation and is also a format string. It can contain format specifiers
+(section <a href="#embedded-ais-ref-description">6.4.2</a>) that are replaced with the
+AIS representation of the additional arguments to <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span>. In
+contrast to <span class="tt">printf</span> most format specifiers are tagged with numbers and refer
+to a specific argument independent of the order. It is also possible to refer
+to an argument more than once.</p><p>In the context of optimizations, the builtin is also a <em>robust</em>
+mechanism to attach annotations at specific code locations. It does not
+rely on the rather ambiguous line information of the DWARF debug information
+but rather utilizes the label mechanism of the assembler and linker to
+generate annotations with actual code addresses.</p><p>With the builtin-mechanism it is possible for CompCert to e.g. remove unreachable
+code together with the contained annotations or do code transformations like
+reordering code blocks without breaking the annotations.
+Consider the following C snippet:</p><pre>
+    static void func(int count)
+    {
+      int i;
+      for (int i = 0; i &lt; count; i++) {
+        __builtin_ais_annot("<span style="color:blue">try loop %here bound: %e1;</span>", count);
+        ...
+      }
+      ...
+    }
+</pre><p>If constant propagation can prove that <span class="tt">count</span> is always zero, CompCert can remove
+the whole loop since it will never be executed. In such a situation the annotation
+will also be removed. In contrast to this, a conventional source code annotation
+via special formatted C comments (e.g. <span class="tt">// ai: …</span>) would remain visible
+and probably cause problems since <span class="it">a</span><sup>3</sup> collects such annotations by scanning the
+source code.
+The same is true, when source code uses the C preprocessor for conditional
+compilation: CompCert can remove not used annotations while conventional source
+code annotations will remain visible for <span class="it">a</span><sup>3</sup>.</p>
+<h3 id="sec62" class="subsection">6.4.1 Examples</h3>
+<p>
+The following paragraphs depict some motivating examples on how to use the annotation
+mechanism with <span class="it">a</span><sup>3</sup>, e.g. in a software library that will be integrated in an
+embedded system.</p><p><span class="bf">Label definitions</span> 
+AIS labels can be used to create robust references to code locations, e.g. for
+the location of the different branches in an if-statement:</p><pre>
+    void funcExecTask(int)
+    {
+      __builtin_ais_annot("<span style="color:blue">label 'funcExecTask_before_cond': %here;</span>");
+
+      if (condition) {
+        __builtin_ais_annot("<span style="color:blue">label 'funcExecTask_cond_then': %here;</span>");
+        ...
+      } else {
+        __builtin_ais_annot("<span style="color:blue">label 'funcExecTask_cond_else': %here;</span>");
+        ...
+      }
+      ...
+    }
+</pre><p>A user of <span class="it">a</span><sup>3</sup> can then easily use the defined label references for his analysis specific annotations:</p><pre>
+    <span style="color:blue">## User ais annotations for specific analyses</span><p><span style="color:blue"># annotations for code within then and else branches
+try instruction label('funcExecTask_cond_then') ...;
+try instruction label('funcExecTask_cond_else') ...;</span></p><p><span style="color:blue"># annotation for the actual branch instruction
+try instruction label('funcExecTask_before_cond') -&gt; conditional(1) ...;</span>
+</p></pre><p><span class="bf">Excluding critical code snippets</span> 
+Labels can also be used to exclude critical code snippets from analysis. First
+a label is defined to reference the beginning of a critical code section. Behind
+the critical code, a second annotation excludes the code snippet between the
+defined label and the current address (<span class="tt">%here</span>) from analysis:</p><pre>
+    void funcExecTask(int taskNo)
+    {
+      ...
+
+      // Label before critical code section
+      __builtin_ais_annot("<span style="color:blue">label 'execTask_begin_critical': %here;</span>");
+
+      // The critical code, not suitable for analysis
+      ...
+
+      // End of critical code: cut it away and annotate execution time, etc.
+      // depending on function parameter
+      __builtin_ais_annot("<span style="color:blue">try instruction label('execTask_begin_critical')</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> snippet {</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> continue at: %here;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> not analyzed;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> takes: %e1 * 42 cycles;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> ...</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> }</span>", taskNo);
+
+      ...
+    }
+</pre><p><span class="bf">Loop and recursion annotations</span> 
+A (probably overestimated) annotation can be specified in the source code of a common
+library routine to ensure that <span class="it">a</span><sup>3</sup> can compute reasonable results without annotation
+effort or to increase analysis precision at specific code loations. If necessary, a user
+of <span class="it">a</span><sup>3</sup> can improve this annotation by giving more specific annotations for the actual
+analysis context. For example:</p><p>Specifying a bound for a data dependent loop:</p><pre>
+    int strncmp_x(char s[], char t[], int len)
+    {
+      int i;
+      for (i = 0; i &lt; len &amp;&amp; ...; i++) {
+        __builtin_ais_annot("<span style="color:blue">try loop %here bound: 0..%e1;</span>", len);
+        ...
+      }
+      return 0;
+    }
+</pre><p>Providing unrolling hints for loops for improved precision in <span class="it">a</span><sup>3</sup>:</p><pre>
+    void strcpy_x(char s[], char t[])
+    {
+      int i = 0;
+      while (( s[i] = t[i] ) != '<code class="verb">\</code>0') {
+        __builtin_ais_annot("<span style="color:blue">try loop %here mapping { default unroll: 50; }</span>");
+        ...
+      }
+    }
+</pre><p>Specifying a time bound for a busy waiting loop:</p><pre>
+    void openCanSocket(volatile struct device_t* device)
+    {
+      ...
+      // Busy wait for ACK. Assume a worst-case timing of 23 us
+      while(device-&gt;bus_data != 0x00) {
+        __builtin_ais_annot("<span style="color:blue">try loop %here takes: 23 us;</span>");
+      }
+      ...
+    }
+</pre><p>Specifying a recursion bound and an incarnation bound for a recursive routine.</p><pre>
+    void errorHook(unsigned char err_code)
+    {
+      __builtin_ais_annot("<span style="color:blue">try routine %e1 {</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> recursion bound: 1;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> incarnation limit: 1;</span><code class="verb">\</code>n"
+                          "<span style="color:blue">}</span>", &amp;errorHook);
+      ...
+    }
+</pre><p><span class="bf">Refining values</span> 
+In this example a double value with a known range is converted to an integer and used
+as an index, e.g. to access a data array. <span class="it">a</span><sup>3</sup> has currently no knowledge of floating
+point values and needs help to restrict the range of <span class="tt">i</span> (and derived from it, a memory
+access) to a small range:</p><pre>
+    double func(double x)
+    {
+      double data[10] = { ... };
+
+      // x is known to be always &gt;= 0.0 and &lt; 10.0
+      int i = x;
+
+      // Refine the value in the location holding variable i
+      __builtin_ais_annot("<span style="color:blue">try instruction %here { enter with: %l1 = 0..9; };</span>",
+                          i);
+
+      return data[i];
+    }
+</pre><p>This will result in the following PowerPC assembly code, where <span class="tt">%here</span> will be replaced
+by CompCert together with the assembler/linker with the address of label <span class="tt">.L118</span>:</p><pre>
+    ; int i = x;
+      fctiwz  f13, f1
+      stfdu   f13, -8(r1)
+      lwz     r5, 4(r1)
+      addi    r1, r1, 8
+
+    .L117:
+    ; __builtin_ais_annot("try instruction %here { enter with: %l1 = 0..9; };",
+    ;                     i);
+
+    .L118: .L119:
+    ; return data[i];
+      addi    r3, r1, 16
+      rlwinm  r4, r5, 3, 0, 28 ; 0xfffffff8
+      lfdx    f1, r3, r4
+
+    .L120:
+      addi    r1, r1, 96
+
+    .L121:
+      blr
+
+    ...
+
+    .section  "__compcert_ais_annotations",,n
+    .ascii "# file:test.c line:25 function:func<code class="verb">\</code>ntry instruction "
+    .byte 7,4
+    .4byte .L118
+    .ascii " { enter with: reg("r5") = 0..9; };"
+    .ascii "<code class="verb">\</code>n"
+</pre><p>The annotation, as extracted by <span class="it">a</span><sup>3</sup> will then look as follows:</p><pre>
+    <span style="color:blue"># test.c line:25 function:func
+instruction 0x10013c { enter with: reg("r5") = 0..9; };</span>
+</pre><p>Another possibility for refinement of values and improved analysis precision
+in <span class="it">a</span><sup>3</sup> is to insert <span class="tt">assert</span> annotations about known value ranges of variables or
+function parameters. <span class="it">a</span><sup>3</sup> utilizes those assertions and may also be able to report
+violations.</p><pre>
+    int func(int a, int b, int c)
+    {
+      __builtin_ais_annot("<span style="color:blue">try instruction %here {</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> assert always enter with: %e1 in (0..7);</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> assert always enter with: %e2 in (0..7);</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> assert always enter with: %e3 in (0..7);</span><code class="verb">\</code>n"
+                          "<span style="color:blue">};</span>", a, b, c);
+      ...
+    }
+</pre><p><span class="bf">Areas</span> 
+The contents of memory areas can also be specified for <span class="it">a</span><sup>3</sup>.</p><p>The following example assumes an embedded device that is rather slow when executing
+code located in ROM, and faster when running code from RAM. It is a common pattern
+in such a context to dynamically copy (e.g. once at system boot time) tiny hotspot
+functions from ROM into RAM buffers and execute the code from those buffers instead
+of calling the actual routine.
+Without further annotations <span class="it">a</span><sup>3</sup> usually cannot know which code will be executed and
+hence may report unresolved computed branches in function <span class="tt">ISR1</span><span class="tt">_</span><span class="tt">hwcheck</span>.</p><p>A source level annotation can specify for <span class="it">a</span><sup>3</sup> which code is copied into RAM buffers:</p><pre>
+    typedef unsigned char(*CryptFktPtr_t)(unsigned char);
+
+    // Assume this routine to be a hotspot and copied to crypt_ram buffer
+    unsigned char crypt_function (unsigned char input)
+    {
+      return (input ^ 0xCAFE);
+    }
+
+    // Code buffer for execution from RAM
+    volatile char crypt_ram[50];
+
+    // Setup routine at boot time
+    void init_crypt_ram()
+    {
+      __builtin_ais_annot("<span style="color:blue">copy area %e1 width %e2 from %e3;</span>",
+                          &amp;crypt_ram,
+                          sizeof(crypt_ram),
+                          &amp;crypt_function);
+
+      memcpy((void *)crypt_ram, &amp;crypt_function, 50);
+    }
+
+    void ISR1_hwcheck(void)
+    {
+      CryptFktPtr_t f = (CryptFktPtr_t)((char *)crypt_ram);
+      ...
+      cs = f(s);
+    }
+</pre><p>Memory areas that are used for communication with external devices can be marked accordingly:</p><pre>
+    volatile char* buffer_in[128];
+
+    void init_device()
+    {
+      __builtin_ais_annot("<span style="color:blue">area %e1 width %e2 {</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> readable: true;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> writable: false;</span><code class="verb">\</code>n"
+                          "<span style="color:blue"> volatile;</span><code class="verb">\</code>n"
+                          "<span style="color:blue">};</span>", &amp;buffer_in, sizeof(buffer_in));
+
+      ...
+    }
+</pre>
+<h3 id="sec63" class="subsection">6.4.2 Reference description</h3>
+<p>
+<a id="embedded-ais-ref-description"></a>
+</p><p><span class="bf">Format specifiers</span> 
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> supports the following format specifiers that
+are replaced with information in AIS-Syntax on export:</p><ul class="itemize"><li class="li-itemize"><span class="tt">%here</span> is replaced with the absolute address of the annotation
+location in the final executable. For example consider an annotation like:<pre>
+    __builtin_ais_annot("<span style="color:blue">instruction %here -&gt; call(1) { ... };</span>");
+</pre><p><span class="it">a</span><sup>3</sup> will see this as:</p><pre>
+    <span style="color:blue"># file:... line:... function:...
+instruction 0x1000 -&gt; call(1) { ... };</span>
+</pre><p>Note that no debug information is necessary for the %here-replacement.
+Instead it relies only on the label mechanism of the assembler and linker.</p></li><li class="li-itemize">Expressions, i.e. <span class="tt">%e1</span>, <span class="tt">%e2</span>, …: they are replaced with an AIS
+expression for the value of the first, second, … additional argument. The resulting AIS
+expressions have the form:<ul class="itemize"><li class="li-itemize">An integer constant if the argument is a constant expression or could
+be optimized to one. This can e.g. happen for C variables that are used as
+constants within the code.</li><li class="li-itemize">A register value, e.g. <span style="color:blue"><span class="tt">reg("r1")</span></span>. This may be
+generated for values of variables that are currently held in single registers.</li><li class="li-itemize">An expression for a composed value, e.g. <span style="color:blue"><span class="tt">(reg("r1")*0x10000000)+reg("r2")</span></span>.
+This is the output for the value of 64bit variables that are currently
+held in a register pair.</li><li class="li-itemize">A value in a stack cell, e.g. <span style="color:blue"><span class="tt">mem(reg("r1") + 8, 4)</span></span>.
+This is generated for values of variables that are located on the stack.</li><li class="li-itemize">An address in the local stackframe, e.g. <span style="color:blue"><span class="tt">(reg("r1") + 8)</span></span>.
+Using the address-of operator on a local variable or a function parameter
+forces CompCert to locate that variable in the stack frame instead of a
+register.</li><li class="li-itemize">An address in global memory, e.g. <span style="color:blue"><span class="tt">(0x1234 + 0)</span></span>,
+where <span style="color:blue"><span class="tt">0x1234</span></span> is the start address of a global symbol.</li><li class="li-itemize">A value in a global memory cell, e.g. <span style="color:blue"><span class="tt">mem(0x1234 + 0, 4)</span></span>.</li><li class="li-itemize">The sum of two AIS expressions, e.g. to compose a complex address <span style="color:blue">(</span><span style="color:blue"><span class="it">expr</span></span><sub><span style="color:blue">1</span></sub><span style="color:blue"> + </span><span style="color:blue"><span class="it">expr</span></span><sub><span style="color:blue">2</span></sub><span style="color:blue">)</span>.</li></ul></li><li class="li-itemize">L-values, i.e. <span class="tt">%l1</span>, <span class="tt">%l2</span>, …: similar to expressions, they are replaced
+with an AIS expression for the value of the first, second, … additional argument. The difference
+is that <span class="tt">%ln</span> is intended for use in an L-value position within an AIS expression,
+which reduces the available AIS syntax to three cases:<ul class="itemize"><li class="li-itemize">A register value, e.g. <span style="color:blue"><span class="tt">reg("r1")</span></span>.
+</li><li class="li-itemize">A stack cell, e.g. <span style="color:blue"><span class="tt">mem(reg("r1") + 8, 4)</span></span>
+</li><li class="li-itemize">A global memory cell, e.g. <span style="color:blue"><span class="tt">mem(0x1234 + 0, 4)</span></span>
+</li></ul><p>For parameters that cannot be expressed in one of the three forms, CompCert
+will issue a warning and ignore the annotation. Apart from this restriction,
+<span class="tt">%l</span> and <span class="tt">%e</span> produce the same output.
+</p></li></ul><p><span class="bf">Extraction order</span> 
+When using the <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> feature, CompCert collects all annotations
+contained in a compilation unit and stores them in encoded form in a special
+section of the object file (<span class="tt">_</span><span class="tt">_</span><span class="tt">compcert</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annotations</span>). While creating the
+final executable, the linker collects all annotation sections from the object
+files, concatenates them, and stores the result in the executable.</p><p>The order in which annotations are exported into the final executable is
+explicitly undefined. This applies to the extraction within each compilation
+unit as well as the merging process done by the linker. It is therefore not
+possible to rely on a specific order in which <span class="it">a</span><sup>3</sup> will see the annotations.</p><p><span class="bf">Semantics</span> 
+Semantically, CompCert treats <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> as a call to an external function.
+CompCert will not generate actual code for a call to an external function, but the
+parameters of the builtin will be evaluated, as it is mandatory in C semantics.</p><p>If needed, architecture specific nop instructions will be inserted in order to
+prevent merging of a generated label with a following label. For example if an
+annotation is directly followed by a <span class="tt">do-while</span> and the annotation label would be
+otherwise merged with the loop head.</p><p>If all additional arguments are non-volatile C variables or compile-time constant
+expressions, it is guaranteed that no additional code will be generated for
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span>. Moreover, the location displayed as a replacement for the
+<span class="tt">%e</span> or <span class="tt">%l</span> sequence is guaranteed to be the location where the corresponding
+variable resides. If one or several additional arguments are complex expressions
+(neither non-volatile variables nor constant expressions), useless code is generated
+to compute their values and leave them in temporary registers or stack locations.
+The location displayed as a replacement for the <span class="tt">%e</span> or <span class="tt">%l</span> sequence is that of the
+corresponding temporary.</p><p>It should be noted that using symbols in parameter expressions to
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> may have an effect on the liveness of those symbols and
+hence prevent some optimizations. Furthermore, since <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> is
+considered a call to an external function it also acts as a barrier for many
+optimizations.</p><p>In the current implementation, <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> can only be used at places
+where C statements are valid, i.e. within a function definition, but not on the
+toplevel.</p><p>Lastly, CompCert has no knowledge about the AIS syntax and does neither a
+syntactical nor a semantical check on the annotations.</p>
+<h3 id="sec64" class="subsection">6.4.3 Best practices</h3>
+<p><span class="bf">Avoiding side effects</span> 
+Annotations with <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> should be pure code, i.e. side effects
+with the application code should be avoided in the parameter expressions
+of the builtin. This improves the clarity of the application code and also
+allows compatibility with other compilers, e.g. via conditional compilation.</p><pre>
+    // Bad style: a builtin-call modifying 'len'
+    __builtin_ais_annot("<span style="color:blue">loop %here bound: 0..%e1;</span>", ++len);"
+</pre><p><span class="bf">Multiline annotations</span> 
+AIS annotations often span multiple lines. The simplest way to reproduce this
+visually with the builtin is by utilizing the automatic concatenation of string
+literals in C. Newline characters have to be inserted as an escape sequence <span class="tt">\</span><span class="tt">n</span>.
+For example, consider the annotation:</p><pre>
+    __builtin_ais_annot("<span style="color:blue"># a comment</span>"
+                        "<span style="color:blue"> and </span>"
+                        "<span style="color:blue">another comment</span><code class="verb">\</code>n"
+                        "<span style="color:blue">annotation line 1</span><code class="verb">\</code>n"
+                        "<span style="color:blue">annotation line 2</span>");
+</pre><p>
+This is equivalent to an AIS file containing:</p><pre>
+    <span style="color:blue"># a comment and another comment
+annotation line 1
+annotation line 2</span>
+</pre><p><span class="bf">String literals and quoting</span> 
+AIS annotations themselves can also contain string literals, e.g. to refer
+to symbol names. Translating this directly to a string literal for use
+with <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">ais</span><span class="tt">_</span><span class="tt">annot</span> would require quoting of all special characters.
+It is therefore recommended to use single quoted string literals in AIS
+annotations where possible. Example:</p><pre>
+    <span style="color:blue">routine "name" { ... };</span>
+</pre><p>Directly translating this would result in:</p><pre>
+    __builtin_ais_annot("<span style="color:blue">routine </span><code class="verb">\</code><span style="color:blue">"name</span><code class="verb">\</code><span style="color:blue">" { ... };</span>");
+</pre><p>Note the escape characters <code class="verb">\</code> which are necessary to encode <code class="verb">"</code> into
+the C string literal. Using single quotes on AIS-level results in a more
+readable annotation:</p><pre>
+    __builtin_ais_annot("<span style="color:blue">routine 'name' { ... };</span>");
+</pre><p>There are two levels of quoting: the first one on C-level to encode the
+AIS content as a string literal. The second one is the quoting on AIS-level
+to encode special characters in the AIS-syntax.</p><p><span class="bf">Separate analyses of tasks</span> 
+Currently <span class="it">a</span><sup>3</sup> can extract either all annotations embedded in an executable
+or none. Analyses that cover only a portion of the binary code – e.g. when
+doing a separate analysis for each task of the executable – may
+therefore issue warnings for annotations of unreachable program points.
+The <span class="tt">try</span> keyword of AIS can be used to suppress such warnings:</p><pre>
+    __builtin_ais_annot("<span style="color:blue">try instruction 'name' -&gt; computed(1) { ... };</span>");
+</pre><p>If <span class="tt">name</span> is not reachable from the starting point of a specific analysis,
+no warning will be generated by <span class="it">a</span><sup>3</sup>.</p>
+<h2 id="sec65" class="section">6.5 General program annotations</h2>
+<p> <a id="annotations"></a></p><p>In addition to the <span class="it">a</span><sup>3</sup> specific program annotations described in
+chapter <a href="#embedded-annotations">6.4</a> CompCert C provides a more general
+but lower-level mechanism to attach free-form annotations
+(text messages possibly mentioning the values of variables) to C
+program points, and have these annotations transported
+throughout compilation, all the way to the generated assembly code.
+Analysis tools can extract the annotation information from comments in
+the generated assembly code and process them further for their needs.</p><p>The general annotation mechanism is presented as a pseudo built-in
+function called <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span>, taking as arguments a string literal
+and zero or more local variables.
+For example, the binary search routine <span class="tt">bsearch</span> in the
+following C code snippet can be annotated with two important pieces of
+information: First, the <span class="tt">while</span> loop executes at most
+⌈ log<sub>2</sub>(100) ⌉ = 7 iterations. Second, the array index
+<span class="tt">m</span> is always between 0 and 99, ensuring that the memory access <span class="tt">tbl[m]</span>
+is always within bounds.</p><pre>
+    int bsearch(int tbl[100], int v)
+    {
+      int l = 0, u = 99;
+      <span style="color:red">__builtin_annot("loop bound: 0..7");</span>
+      while (l &lt;= u) {
+        int m = (l + u) / 2;
+        <span style="color:red">__builtin_annot("%1 = 0..99", m);</span>
+        if (tbl[m] &lt; v) l = m + 1;
+        else if (tbl[m] &gt; v) u = m - 1;
+        else return m;
+      }
+      return -1;
+    }
+</pre><p>After compiling this function using <span class="tt">ccomp -Wa,-a -c bsearch.c</span> the generated
+assembly listing looks as follows:</p><pre>
+    ...
+     4                    bsearch:
+     5 0000 9421FFF0              stwu    r1, -16(r1)
+     6 0004 7C0802A6              mflr    r0
+     7 0008 90010008              stw     r0, 8(r1)
+     8 000c 39200000              addi    r9, r0, 0
+     9 0010 39400063              addi    r10, r0, 99
+    10                    <span style="color:red"># annotation: loop bound: 0..7</span>
+    11                    .L100:
+    12 0014 7C095000              cmpw    cr0, r9, r10
+    13 0018 41810040              bt      1, .L101
+    14 001c 7CE95214              add     r7, r9, r10
+    15 0020 7CE50E70              srawi   r5, r7, 1
+    16 0024 7CA50194              addze   r5, r5
+    17                    <span style="color:red"># annotation: r5 = 0..99</span>
+    18 0028 54A8103A              rlwinm  r8, r5, 2, 0, 29 # 0xfffffffc
+    19 002c 7CC3402E              lwzx    r6, r3, r8
+    20 0030 7C062000              cmpw    cr0, r6, r4
+    21 0034 4180001C              bt      0, .L102
+    ...
+</pre><p>One can see that CompCert does not generate machine code for the two
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> source statements. Instead, CompCert produces assembly
+comments at the exact program points corresponding to those in the
+source function. These comments consist of the string literal carried
+by the annotation, where positional parameters <span class="tt">%1</span>, <span class="tt">%2</span>, etc, are
+replaced by the locations (processor registers or stack slots) of the
+corresponding variable arguments.</p><p>Generalizing from the example above, we see that <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span>
+statements offer a flexible mechanism to mark program points and local
+variables in C source files, then track them all the way to assembly
+language. Besides helping with static analysis at the machine code
+level, this mechanism also facilitates manual traceability analysis
+between C and assembly code.</p><p><span class="bf">Reference description</span>  CompCert’s annotation mechanism is
+presented by the following two pseudo built-in functions.</p><dl class="description"><dt class="dt-description"><span class="bf"><span class="tt">void </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">annot(const char * msg, ...)</span></span></dt><dd class="dd-description">
+The first argument must be a string literal. It can be followed by
+arbitrarily many additional arguments, of integer, pointer or
+floating-point types. In the intended uses described above, the
+additional arguments are names of local variables, but arbitrary
+expressions are allowed.<p>The formal semantics of <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> is that of a <em>pro
+forma</em> “print” statement: the compiler assumes that every time a
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> is executed, the message and the values of the
+additional arguments are displayed on an hypothetical output device.
+In other words, an invocation of <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> is treated as an
+observable event in the program execution. The compiler, therefore,
+guarantees that <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> statements are never removed,
+duplicated, nor reordered; instead, they always execute at the times
+prescribed by the semantics of the source program, and in the same
+order relative to other observable events such as calls to I/O
+functions or volatile memory accesses.</p><p>As described in the motivational example above, the actual effect of a
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span> statement is simply to generate a comment in the
+assembly code. This comment consists of the message carried by the
+annotation, where <span class="tt">%</span><span class="it">n</span> sequences are replaced by the machine
+location containing the value of the <span class="it">n</span>-th additional argument, or by
+its value if the <span class="it">n</span>-th additional argument is a compile-time
+constant expression of numerical type.</p><p>The location of an argument is either a machine register, an integer
+or floating-point constant, the name of
+a global variable, or a stack memory location of the form
+<span class="tt">mem(</span><span class="it">sp</span><span class="tt"> + </span><span class="it">offset</span><span class="tt">, </span><span class="it">size</span><span class="tt">)</span> where <span class="it">sp</span> is the
+stack pointer register, <span class="it">offset</span> a byte offset relative to the
+value of <span class="it">sp</span>, and <span class="it">size</span> the size in bytes of the argument.
+For example, on the PowerPC, register locations are
+<span class="tt">R3</span>…<span class="tt">R31</span> and <span class="tt">F0</span>…<span class="tt">F31</span>, and stack locations are of the
+form <span class="tt">mem(R1 + </span><span class="it">offset</span><span class="tt">, </span><span class="it">size</span><span class="tt">)</span>.</p><p>If all additional arguments are non-volatile C variables or compile-time
+constant expressions, it is guaranteed that
+no code (other than the assembly comment) will be generated for
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span>. Moreover, the location displayed as a replacement
+for the <span class="tt">%</span><span class="it">n</span> sequence is guaranteed to be the location where the
+corresponding variable resides.</p><p>If one or several additional arguments are complex expressions
+(neither non-volatile variables nor constant expressions), useless
+code is generated to compute their
+values and leave them in temporary registers or stack locations. The
+location displayed as a replacement for the <span class="tt">%</span><span class="it">n</span> sequence is that of
+the corresponding temporary. This behavior is not particularly useful
+for static analysis at the machine level, and can generate useless
+code. It is therefore highly recommended to use only non-volatile variable
+names or constant expressions as additional parameters to <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span>.</p></dd><dt class="dt-description"><span class="bf"><span class="tt">int </span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">builtin</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">annot</span></span><span class="bf"><span class="tt">_</span></span><span class="bf"><span class="tt">intval(const char * msg, int x)</span></span></dt><dd class="dd-description">
+In contrast with <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span>, which is used as a statement,
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span><span class="tt">_</span><span class="tt">intval</span> is intended to be used within expressions, to
+track the location containing the value of a subexpression and return
+this value unchanged. A typical use is within array indexing
+expressions, to express an assertion over the array index:
+<pre class="verbatim">    int x = tbl[__builtin_annot_intval("%1 = 0..99", (lo + hi)/ 2)];
+</pre><p>The formal semantics of <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span><span class="tt">_</span><span class="tt">intval</span> is also the <em>pro
+forma</em> effect of displaying the message <span class="tt">msg</span> and the value of the
+integer argument <span class="tt">x</span> on a hypothetical output device. In addition,
+the value of the second argument <span class="tt">x</span> is returned unchanged as the result of
+<span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span><span class="tt">_</span><span class="tt">intval</span>.</p><p>In the compiled code, <span class="tt">_</span><span class="tt">_</span><span class="tt">builtin</span><span class="tt">_</span><span class="tt">annot</span><span class="tt">_</span><span class="tt">intval</span> evaluates its
+argument <span class="tt">x</span> to some temporary register, then
+inserts an assembly comment equal to the text <span class="tt">msg</span> where occurrences
+of <span class="tt">%1</span> are replaced by the name of this register.
+</p></dd></dl>
+<h2 id="sec66" class="section">6.6 Extended inline assembly</h2>
+<p> <a id="extended-asm"></a></p><p>Like in GCC and Clang, inline assembly code using the <span class="tt">asm</span> statement
+can be parameterized by C expressions as operands. The actual
+locations of the operands (registers and memory locations), as
+determined during compilation, are inserted in the given assembly code
+fragment.</p><p>Warning: Indiscriminate use of <span class="tt">asm</span> statements can ruin all the
+semantic preservation guarantees of CompCert. For this reason,
+support for <span class="tt">asm</span> statements is turned off by default and must be
+activated through the <span class="tt">-finline-asm</span> or <span class="tt">-fall</span> options. For the
+generated code to behave properly, it is the responsibility of the
+programmer to list (in the <span class="tt">asm</span> statement) the registers and memory
+that are modified by the assembly code, and to avoid modifying memory
+that is private to the compiled code, such as return addresses stored
+in the stack.</p><p><span class="bf">Examples</span>  Here is how to use the PowerPC <span class="tt">mulhw</span>
+instruction to compute the high 32 bits of the 64-bit integer product
+<span class="tt">x * y</span>:
+</p><pre class="verbatim">    int prod;
+    asm ("mulhw %0,%1,%2" : "=r"(prod) : "r"(x), "r"(y));
+</pre><p>
+The two arguments <span class="tt">x</span> and <span class="tt">y</span> are evaluated into registers, which get
+substituted for <span class="tt">%1</span> and <span class="tt">%2</span> (respectively) in the assembly template.
+Likewise, <span class="tt">%0</span> is substituted by the register associated with variable
+<span class="tt">prod</span>. The three <span class="tt">r</span> constraints indicate that all three
+operands are expected in registers. The <span class="tt">=</span> constraint in <span class="tt">=r</span> means
+that the operand is an output.</p><p>To designate operands, symbolic names can be used instead of operand
+numbers. Using named operands, the <span class="tt">mulhw</span> example above can be
+written as:
+</p><pre class="verbatim">    asm ("mulhw %[res],%[arg1],%[arg2]"
+         : [res]"=r"(prod)
+         : [arg1]"r"(x), [arg2]"r"(y));
+</pre><p>Sometimes, inline assembly code has no result value, but modifies
+memory. An example is the <span class="tt">dcba</span> instruction of PowerPC, which
+allocates a cache block without reading its contents from main memory:
+</p><pre class="verbatim">    asm volatile ("dcba 0, %[addr]" : : [addr]"r"(p) : "memory");
+</pre><p>
+Note the absence of output operand, the <span class="tt">volatile</span> modifier indicating
+that the assembly code has side effects, and the <span class="tt">"memory"</span> annotation
+indicating that the assembly code modifies memory in ways that are not
+predictable by the compiler. CompCert treats all <span class="tt">asm</span> statements as
+volatile and clobbering memory, but other compilers need these
+annotations to produce correct code.</p><p>Some instructions operate over memory locations instead of registers.
+In this case, the <span class="tt">m</span> constraint should be used instead of <span class="tt">r</span>. For
+example, the x86 instruction <span class="tt">fnstsw</span> stores the FP control word in a
+memory location:
+</p><pre class="verbatim">    unsigned short cw;
+    asm ("fnstsw %0" : "=m" (cw));
+</pre><p>
+Note that this <span class="tt">asm</span> statement has no inputs, hence the second colon
+can be omitted.</p><p>Other instructions demand arguments that are integer constants,
+instead of registers or memory locations. In this case, the <span class="tt">i</span>
+constraint should be used, and the corresponding argument must be a
+compile-time constant expression. For example, here is how to use the
+PowerPC <span class="tt">mfspr</span> and <span class="tt">mtspr</span> instructions to read and write special
+registers:
+</p><pre class="verbatim">    #define read_spr(regno,res) \
+       asm ("mfspr %0,%1" : "=r"(res) : "i"(regno))
+    #define write_spr(regno,val) \
+       asm volatile ("mtspr %0,%1" : : "i"(regno), "r"(val))
+</pre><p>We already used the <span class="tt">"memory"</span> annotation telling the compiler that
+the assembly code “clobbers” (modifies unpredictably) the memory
+state. Likewise, if the assembly code modifies registers other than
+that of the output operand, the names of those registers must be given in
+the clobber list. For example, here is an implementation of atomic
+test-and-set using the x86 locked-exchange instruction:
+</p><pre class="verbatim">    int testandset(int * p)
+    {
+      // store 1 in *p and return the previous value of *p
+      int res;
+      asm volatile
+        ("movl $1, %%eax\n\t"
+         "xchgl (%[addr]), %%eax\n\t"
+         "movl %%eax, %[oldval]"
+         : [oldval]"=r"(res) : [addr]"r"(p) : "eax", "memory");
+      return res;
+    }
+</pre><p>
+Note that the assembly template can contain several instructions,
+using <span class="tt">\</span><span class="tt">n</span><span class="tt">\</span><span class="tt">t</span> in the template to separate the instructions. Also note
+the use of <span class="tt">%%</span> in the assembly template to stand for a single
+<span class="tt">%</span> character in the generated assembly code.</p><p>Since the template uses <span class="tt">eax</span> as a temporary register, we must list
+register <span class="tt">eax</span> as clobbered. Besides informing the compiler that the
+previous contents of <span class="tt">eax</span> are destroyed, this clobber annotation also
+ensures that none of the <span class="tt">asm</span> operands (<span class="tt">res</span> and <span class="tt">p</span>) are
+allocated to <span class="tt">eax</span>.</p><p>On 32-bit target platforms,
+register operands of type <span class="tt">long long</span> or <span class="tt">unsigned long long</span> (64-bit
+integers) need special handling, since CompCert allocates them into
+pairs of 32-bit registers. The assembly template must use <span class="tt">%R</span> to
+refer to the most significant half of the register pair, and <span class="tt">%Q</span> to refer
+to the least significant half. For example, here is how to use the
+x86 <span class="tt">rdtsc</span> instruction to read the time stamp counter as an unsigned
+64-bit integer:
+</p><pre class="verbatim">    unsigned long long rdtsc(void)
+    {
+      unsigned long long res;
+      asm("rdtsc\n\t"
+          "movl %%eax, %Q0\n\t"
+          "movl %%edx, %R0\n\t"
+          : "=r" (res) : : "eax", "edx");
+      return res;
+    }
+</pre><p><span class="bf">Reference description</span> 
+The syntax of extended inline assembly is as follows:
+</p><table class="display dcenter"><tr style="vertical-align:middle"><td class="dcell"><table style="border-spacing:6px;border-collapse:separate;" class="cellpading0"><tr><td style="text-align:right;white-space:nowrap" ><span class="it">statement</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" >… ∣
+<span class="tt">asm</span>   (<span class="tt">const</span>|<span class="tt">volatile</span>)*  
+<span class="tt">(</span>   <span class="tt">"</span><span class="it">template</span><span class="tt">"</span>   <span class="it">asm-operands</span>   <span class="tt">)</span>
+</td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">asm-operands</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="tt">: </span><span class="it">asm-output</span><span class="tt"> : </span> <span class="it">asm-inputs</span><span class="tt"> : </span> <span class="it">asm-clobbers</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" ><span class="tt">: </span><span class="it">asm-output</span><span class="tt"> : </span> <span class="it">asm-inputs</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" ><span class="tt">: </span><span class="it">asm-output</span> </td></tr>
+<tr><td style="text-align:right;white-space:nowrap" >&nbsp;</td><td style="text-align:right;white-space:nowrap" >∣</td><td style="text-align:left;white-space:nowrap" >&nbsp;</td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">asm-outputs</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="it">asm-arg</span> ?
+</td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">asm-inputs</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="it">asm-arg</span> <span class="tt">, </span> … <span class="tt">, </span> <span class="it">asm-arg</span>
+</td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">asm-clobbers</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" ><span class="tt">"</span><span class="it">resource</span><span class="tt">"</span> <span class="tt">, </span> … <span class="tt">, </span> <span class="tt">"</span><span class="it">resource</span><span class="tt">"</span>
+</td></tr>
+<tr><td style="text-align:right;white-space:nowrap" ><span class="it">asm-arg</span></td><td style="text-align:right;white-space:nowrap" >::=</td><td style="text-align:left;white-space:nowrap" >(<span class="tt">[</span> <span class="it">name</span> <span class="tt">]</span>)? <span class="tt"> "</span><span class="it">constraint</span><span class="tt">" ( </span> <span class="it">expr</span> <span class="tt"> ) </span>
+</td></tr>
+</table></td></tr>
+</table><p>
+An <span class="tt">asm</span> statement carries an assembly template (a string literal) and
+up to 3 lists of operands separated by colons: a list of zero or one output
+expressions (results produced by the assembly code); a list of zero,
+one or several input expressions (arguments used by the assembly
+code); and a list of zero, one or several resources (e.g. processor
+registers) that are “clobbered” by the assembly code.</p><p>The assembly template is a string literal possibly containing
+placeholders marked with a <span class="tt">%</span> (percent) character: either numbered
+placeholders (<span class="tt">%0</span>, <span class="tt">%1</span>, etc) or named placeholders (<span class="tt">%[</span><span class="it">name</span><span class="tt">]</span>).
+During compilation, the placeholders are replaced by the locations of
+the corresponding operands, then the resulting text is given to the
+assembler as is. A <span class="tt">%%</span> sequence in the template is translated to a single
+<span class="tt">%</span> character in the text. Operands are numbered consecutively
+starting with <span class="tt">%0</span> for the first output operand (if any) and continuing
+with the input operands. Instead of numbers, the template can also
+refer to operands by their optional names, using the <span class="tt">%[</span><span class="it">name</span><span class="tt">]</span>
+notation.</p><p>The assembly outputs and the inputs are comma-separated, possibly
+empty lists of C expressions preceded by an optional name between
+brackets and a mandatory constraint (a string literal). CompCert can
+handle zero or one output; two outputs or more cause a compile-time
+error. For inputs, the following constraints are supported:
+</p><div class="center">
+<table border=1  style="border-spacing:0;" class="cellpadding1"><tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" >Input constraint</td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Meaning </td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">"r"</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Register. The expression is evaluated into a processor
+register, whose name is inserted in the assembly template.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">"m"</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Memory location. The expression is evaluated into a memory
+location, whose address is inserted (as a valid processor addressing mode)
+in the assembly template.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">"i"</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Integer immediate. The expression must be a compile-time
+constant. Its value is inserted in the assembly template as a decimal
+literal.
+</td></tr>
+</table>
+</div><p>
+For outputs, the C expressions must be l-values, and the following
+constraints are supported:
+</p><div class="center">
+<table border=1  style="border-spacing:0;" class="cellpadding1"><tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" >Output constraint</td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Meaning </td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">"=r"</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Register. This is either the register allocated to the
+output expression (if it is a local variable allocated to a register),
+or a temporary register chosen by CompCert, whose value is assigned to
+the expression just after the assembly code.
+</td></tr>
+<tr><td style="vertical-align:top;text-align:left;border:solid 1px;white-space:nowrap" ><span class="tt">"=m"</span></td><td style="vertical-align:top;text-align:left;border:solid 1px;" >Memory location. This is the memory location of the output
+expression. Its address is inserted (as a valid processor addressing mode)
+in the assembly template.
+</td></tr>
+</table>
+</div><p>
+The fourth, optional component of an <span class="tt">asm</span> statement is a
+comma-separated list of resources that are “clobbered” by the
+assembly code fragment, i.e. set to unpredictable values. The
+resources, given as string literals, are either processor register
+names or the special resources <span class="tt">"memory"</span> and <span class="tt">"cc"</span>, denoting
+unpredictable changes to the memory and the processor’s condition
+codes, respectively. CompCert always assumes that inline assembly can
+modify memory and condition codes in unpredictable ways, even if the
+<span class="tt">"memory"</span> and <span class="tt">"cc"</span> clobbers are not specified. The register
+names are case-insensitive and depend on the target processor, as follows:
+</p><div class="center">
+<table border=1  style="border-spacing:0;" class="cellpadding1"><tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >Processor</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >Register names </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >ARM</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"r0"</span>, <span class="tt">"r1"</span>, …, <span class="tt">"r12"</span>, <span class="tt">"r14"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >VFP registers: <span class="tt">"f0"</span>, <span class="tt">"f1"</span>, …, <span class="tt">"f15"</span>
+</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >PowerPC</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"r0"</span>, <span class="tt">"r3"</span>, …, <span class="tt">"r12"</span>, <span class="tt">"r14"</span>, …, <span class="tt">"r31"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >FP registers: <span class="tt">"f0"</span>, <span class="tt">"f1"</span>, <span class="tt">"f2"</span>, …, <span class="tt">"f31"</span>
+</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >x86 32 bits</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"eax"</span>, <span class="tt">"ebx"</span>, <span class="tt">"ecx"</span>, <span class="tt">"edx"</span>,
+<span class="tt">"esi"</span>, <span class="tt">"edi"</span>, <span class="tt">"ebp"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >XMM registers: <span class="tt">"xmm0"</span>, <span class="tt">"xmm1"</span>, …, <span class="tt">"xmm7"</span>
+</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >x86 64 bits</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"rax"</span>, <span class="tt">"rbx"</span>, <span class="tt">"rcx"</span>, <span class="tt">"rdx"</span>,
+<span class="tt">"rsi"</span>, <span class="tt">"rdi"</span>, <span class="tt">"rbp"</span>,</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" ><span class="phantom">integer registers:</span> <span class="tt">"r8"</span>, …, <span class="tt">"r15"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >XMM registers: <span class="tt">"xmm0"</span>, <span class="tt">"xmm1"</span>, …, <span class="tt">"xmm15"</span>
+</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >RISC-V</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"x5"</span>, <span class="tt">"x6"</span>, …, <span class="tt">"x29"</span>, <span class="tt">"x30"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >FP registers: <span class="tt">"f0"</span>, <span class="tt">"f1"</span>, …, <span class="tt">"f30"</span>, <span class="tt">"f31"</span>
+</td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >AArch64</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >integer registers: <span class="tt">"X0"</span>, <span class="tt">"X1"</span>, …, <span class="tt">"X30"</span> </td></tr>
+<tr><td style="text-align:left;border:solid 1px;white-space:nowrap" >&nbsp;</td><td style="text-align:left;border:solid 1px;white-space:nowrap" >FP registers: <span class="tt">"D0"</span>, <span class="tt">"D1"</span>, …, <span class="tt">"D31"</span>
+</td></tr>
+</table>
+</div><p>
+On AArch64, <span class="tt">Wn</span> is an alias for the integer register <span class="tt">Xn</span>.
+Similarly, <span class="tt">Vn</span>, <span class="tt">Qn</span>, <span class="tt">Sn</span>, <span class="tt">Hn</span>, and <span class="tt">Bn</span> are aliases for the FP register <span class="tt">Dn</span>.</p><p>Registers not listed above are reserved for use by the compiler and
+must not be modified by inline assembly code. For example, the stack
+pointer register (<span class="tt">r13</span> for ARM, <span class="tt">r1</span> for PowerPC, <span class="tt">esp</span>/<span class="tt">rsp</span> for
+x86, <span class="tt">x2</span> for RISC-V) must be preserved.
+</p><hr>
+<a href="manual005.html"><img src="previous_motif.svg" alt="Previous"></a>
+<a href="index.html"><img src="contents_motif.svg" alt="Up"></a>
+<a href="manual007.html"><img src="next_motif.svg" alt="Next"></a>
+</body>
+</html>

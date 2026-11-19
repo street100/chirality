@@ -1,0 +1,829 @@
+                  TIL: A Type-Directed Optimizing Compiler for ML
+                          D. Tarditi, G. Morrisett, P. Cheng, C. Stone, R. Harper, and P. Lee
+                                                      School of Computer Science
+                                                      Carnegie Mellon University
+                                                         5000 Forbes Avenue
+                                                      Pittsburgh, PA 15213-3891
+
+
+1 Introduction                                                            structures (e.g., arrays) or recursive data structures (e.g.,
+                                                                          lists).
+We are investigating a new approach to compiling Standard                     Intensional polymorphism and tag-free garbage collection
+ML (SML) based on four key technologies: intensional poly-                eliminate the need to use a universal representation when
+morphism [23], nearly tag-free garbage collection [12, 46, 34],           compiling polymorphic languages. TIL uses these technolo-
+conventional functional language optimization, and loop op-               gies to represent many data values \naturally". For ex-
+timization. To explore the practicality of our approach, we               ample, TIL provides tag-free, unallocated, word-sized in-
+have constructed a compiler for SML called TIL, and are                   tegers; aligned, unboxed oating-point arrays; and unallo-
+thus far encouraged by the results: On DEC ALPHA work-                    cated multi-argument functions. These natural representa-
+stations, programs compiled by TIL are roughly three times                tions and calling conventions not only improve the perfor-
+faster, do one- fth the total heap allocation, and use one-               mance of SML programs, but also allow them to interoperate
+half the physical memory of programs compiled by SML of                   with legacy code written in languages such as C and Fortran.
+New Jersey (SML/NJ). However, our results are still pre-                  When types are unknown at compile time, TIL may produce
+liminary | we have not yet investigated how to improve                    machine code which is slower and bigger than conventional
+compile time; TIL takes about eight times longer to compile               approaches. This is because types must be constructed and
+programs than SML/NJ. Also, we have not yet implemented                   passed to polymorphic functions, and polymorphic functions
+the full module system of SML, although we do provide sup-                must examine the types at run-time to determine appropri-
+port for structures and separate compilation. Finally, we                 ate execution paths. However, when types are known at
+expect the performance of programs compiled by TIL to im-                 compile time, no overhead is incurred to support polymor-
+prove signi cantly as we tune the compiler and implement                  phism or garbage collection.
+more optimizations.                                                           Because these technologies make polymorphic functions
+    Two key issues in the compilation of advanced languages               slower, it becomes important to eliminate as many polymor-
+such as SML are the presence of garbage collection and type               phic functions at compile time as is possible. Inlining and
+variables. Most compilers use a universal representation for              uncurrying are well-known techniques for eliminating poly-
+values of unknown or variable type. In particular, values are             morphic and higher-order functions. We have found that
+forced to t into a tagged machine word; values larger than                for the benchmarks used here, these techniques eliminate all
+a machine word are represented as pointers to tagged, heap-               polymorphic functions and all but a few higher-order func-
+allocated objects. This approach supports fast garbage col-               tions when programs are compiled as a whole.
+lection and ecient polymorphic functions, but can result in                  We have also found that applying traditional loop op-
+inecient code when types are known at compile time. Even                 timizations to recursive functions, such as common sub-
+with recent advances in SML compilation, such as Leroy's                  expression elimination and invariant removal, is important.
+representation analysis [28], values must be placed in a uni-             In fact, these optimization reduce execution time by a me-
+versal representation before being stored in updateable data              dian of 39%.
+     This research was sponsored in part by the Advanced Research             An important property of TIL is that all optimizations
+Projects Agency CSTO under the title \The Fox Project: Advanced           and the key transformations are performed on typed inter-
+Languages for Systems Software", ARPA Order No. C533, issued by           mediate languages (hence the name TIL). Maintaining cor-
+ESC/ENS under Contract No. F19628-95-C-0050, and in part by the
+National Science Foundation under Grant No. CCR-9502674, and in
+                                                                          rect type information throughout optimization is necessary
+part by the Isaac Newton Institute for Mathematical Sciences, Cam-        to support both intensional polymorphism and garbage col-
+bridge, England. David Tarditi was also partly supported by an            lection, both of which require type information at run time.
+AT&T Bell Labs PhD Scholarship. The views and conclusions con-            By using strongly-typed intermediate languages, we ensure
+tained in this document are those of the authors and should not be in-
+terpreted as representing ocial policies, either expressed or implied,
+                                                                          that type information is maintained in a principled fash-
+of the Advanced Research Projects Agency, the U.S. Government, the        ion, instead of relying upon ad hoc invariants. In fact, us-
+National Science Foundation or AT&T.                                      ing the intermediate forms of TIL, an \untrusted" compiler
+                                                                          can produce fully optimized intermediate code, and a client
+                                                                          can automatically verify the type integrity of the code. We
+To appear in the ACM SIGPLAN '96 Conference on                            have found that this ability has a strong engineering bene t:
+Programming Language Design and Implementation                            type-checking the output of each optimization or transfor-
+                                                                          mation helps us identify and eliminate bugs in the compiler.
+    In the remainder of this paper, we describe the technolo-       2.2 Conventional and Loop-Oriented Opti-
+gies used by TIL in detail, give an overview of the structure
+of TIL, present a detailed example showing how TIL com-
+                                                                        mizations
+piles ML code, and give performance results of code pro-            Program optimization is crucial to reducing the cost of in-
+duced by TIL.                                                       tensional polymorphism,improving loops and recursive func-
+                                                                    tions, and eliminating higher-order and polymorphic func-
+                                                                    tions. TIL employs optimizations found in conventional
+2 Overview of the Technologies                                      functional language compilers, including inlining, uncurry-
+                                                                    ing, dead-code elimination, and constant-folding. In addi-
+This section contains a high-level overview of the technolo-        tion, TIL does a set of generalized \loop-oriented" optimiza-
+gies we use in TIL.                                                 tions to improve recursive functions. These optimizations in-
+                                                                    clude common-subexpression elimination, invariant removal,
+2.1 Intensional Polymorphism                                        and array-bound check removal. In spite of the large num-
+                                                                    ber of di erent optimizations, each optimization produces
+Intensional polymorphism [23] eliminates restrictions on data       type-correct code.
+representations due to polymorphism, separate compilation,              TIL applies optimizations across entire compilation units.
+abstract datatypes, and garbage collection. It also supports        This makes it more likely that inlining and uncurrying will
+ecient calling conventions (multiple arguments passed in           eliminate higher-order functions, which are likely to interfere
+registers) and tag-free polymorphic, structural equality.           with the loop-oriented optimizations. Since the optimiza-
+    With intensional polymorphism, types are constructed            tions are applied to entire compilation units (which may be
+and passed as values at run time to polymorphic functions,          whole programs), we paid close attention to algorithmic e-
+and these functions can branch based on the types. For              ciency of individual optimization passes. Most of the passes
+example, when extracting a value from an array, TIL uses a          have an O(N logN ) worst-case asymptotic complexity (ex-
+typecase expression to determine the type of the array and          cluding checking types for equality), where N is program
+to select the appropriate specialized subscript operation:          size.
+     fun sub[ ](x: array, i: int) =
+                 typecase     of
+                    int => intsub(x, i)
+                                                                    2.3 Nearly Tag-Free Garbage Collection
+                 |    oat => floatsub(x, i)                         Nearly tag-free garbage collection uses type information to
+                 | ptr( ) => ptrsub(x, i)                          eliminate data representation restrictions due to garbage
+                                                                    collection. The basic idea is to record enough represen-
+If the type of the array can be determined at compile-time,         tation information at compile time so that, at any point
+then an optimizer can eliminate the typecase:                       where a garbage collection can occur, it is possible to deter-
+     sub[ oat](a, 5) ,! floatsub(a, 5)                              mine whether or not values are pointers and hence must be
+                                                                    traced by the garbage collector. Recording the information
+    However, intensional polymorphism comes with two costs.         at compile time makes it possible for code to use untagged
+First, we must construct and pass representations of types to       representations. Unlike so-called conservative collectors (see
+polymorphic functions at run time. Furthermore, we must             for example [10, 14]), the information recorded by TIL is
+compile polymorphic functions to support any possible rep-          sucient to collect all unreachable objects.
+resentation and insert typecase constructs to select the ap-            Collection is \nearly" tag-free because tags are placed
+propriate code paths. Hence, the code we generate for poly-         only on heap-allocated data structures (records and arrays);
+morphic functions is both bigger and slower, and minimizing         values in registers, on the stack, and within data structures
+polymorphism becomes quite important.                               remain tagless. We construct the tags for monomorphic
+    Second, in order to use type information at run time, for       records and arrays at compile time. For records or arrays
+both intensional polymorphism and tag-free garbage collec-          with unknown component types, we may need to construct
+tion, we must propagate types through each stage of compi-          tags partially at run time. As with other polymorphic oper-
+lation. To address this second problem, almost all compila-         ations, we use intensional polymorphism to construct these
+tion stages, including optimization and closure conversion,         tags.
+are expressed as type-directed, type-preserving translations            Registers and components of stack frames are not tagged.
+to strongly-typed intermediate languages.                           Instead, we generate tables at compile time that describe
+    The key diculty with using typed intermediate lan-             the layout of registers and stack frames. We associate these
+guages is formulating a type system that is expressive enough       tables with the addresses of call sites within functions at
+to statically type check terms that branch on types at run          compile time. When garbage collection is invoked, the col-
+time, such as sub. The type system used in TIL is based             lector scans the stack, using the return address of each frame
+on the approach suggested by Harper and Morrisett [23, 33].         as an index into the table. The collector looks up the lay-
+Types themselves are represented as expressions in a simply-        out of each stack-frame to determine which stack locations
+typed -calculus extended with an inductively generated             to trace. We record additional liveness information for each
+base kind (the monotypes), and a corresponding induction            variable to avoid tracing pointers that are no longer needed.
+elimination form. The induction elimination form is es-                 This approach is well-understood for monomorphic lan-
+sentially a \Typecase" at the type level; this allows us to         guages requiring garbage collection [12]. Following Tolmach
+write type expressions that track the run-time control ow           [46], we extended it to a polymorphic language as follows:
+of term-level typecase expressions. Nevertheless, the type          when a variable whose type is unknown is saved in a stack
+system used by TIL remains both sound and decidable. This           frame, the type of the variable is also saved in the stack
+implies that at any stage during optimization, we can auto-         frame. However, unlike Tolmach, we evaluate substitutions
+matically verify the type integrity of the code.
+
+                                                                2
+of ground types for type variables eagerly instead of lazily.        and a pointer to the record containing the value and the
+This is due in part for technical reasons (see [33, Chapter             list value. The tag is a small integer value used to distin-
+7]), and in part to avoid a class of space leaks that might          guish among the constructors of a datatype (e.g., nil vs.
+result with lazy substitution.                                       ::). Constructor attening rewrites all constructors that
+                                                                     take records as arguments so that the components of the
+                                                                     records are attened. In addition, constructor attening
+3 Compilation Phases of TIL                                          eliminates tag components when they are unneeded. For
+Figure 1 shows the various compilation phases of TIL. The            example, cons applied to (hd,tl) is simply represented as a
+phases through and including closure conversion use a typed          pointer to the pair (hd,tl), since such a pointer can always
+intermediate language. The phase after closure conversion            be distinguished from nil. If the constructor takes an argu-
+use an untyped language where variables are annotated with           ment of unknown type, then we use typecase to determine
+garbage collection information. The low-level phases of the          the proper representation, according to the instantiation of
+compiler use languages where registers are annotated with                at run time.
+garbage collection information.                                           Because lists are used often in SML, the SML/NJ com-
+    The following sections describe the phases of TIL and            piler also attens cons cells (and other constructors). How-
+the intermediate languages they use in more detail.                  ever, in violation of the SML De nition [31], SML/NJ pre-
+                                                                     vents programmers from abstracting the type of these con-
+                                                                     structors, in order to prevent representation mismatches be-
+3.1 Front-end                                                        tween de nitions of abstract datatypes and their uses [3]. In
+                                                                     contrast, TIL supports fully abstract datatype components,
+The rst phase of TIL uses the front-end of the ML Kit                but uses intensional polymorphism to determine representa-
+compiler [8] to parse and elaborate (type check) SML source          tions of abstract datatypes, potentially at run time.
+code. The Kit produces annotated abstract syntax for all of               In addition to specializing calling conventions and datatypes,
+SML and then compiles a subset of this abstract syntax to            the conversion from Lambda to Lmli makes polymorphic
+an explicitly-typed core language called Lambda. The com-            equality explicit as a term in the language. Also, arrays are
+pilation to Lambda eliminates pattern matching and various           specialized into one of three cases: int arrays, oat arrays,
+derived forms.                                                       and pointer arrays. Intensional polymorphism is used to
+    We extended Lambda to support signatures, structures             select the appropriate creation, subscript, and update oper-
+(modules), and separate compilation. Each source module              ations for polymorphic arrays.
+is compiled to a Lambda module with an explicit list of                   Finally, TIL boxes all oating point values, except for
+imported modules and their signatures. Imported signa-               values stored in oating-point arrays. We chose to box
+tures may include transparent de nitions of types de ned in            oats to make record operations faster, since typical SML
+other modules; hence TIL supports a limited form of translu-         code manipulates many records but few oats. The is-
+cent [22] or manifest types [29]. Currently, the mapping to          sue is that oating-point values are 64 bits, while other
+Lambda does not handle signatures, nested structures, or             scalars and pointers are 32 bits. If oats were unboxed, then
+functors. In principle, however, all of these constructs are         record o set calculations could not always be done at com-
+supported by TIL's intermediate languages.                           pile time. Fortunately, the optimizer later eliminates un-
+                                                                     ecessary box/unbox operations during the constant-folding
+3.2 Lmli and Type-Directed Optimizations                             phase, so straight-line oating point code still runs fast.
+                                                                          In all, the combination of type-directed optimizations re-
+Lmli, which stands for ML
+                         i [23], is an intensionally polymor-        duce running times by roughly 40% and allocation by 50%
+phic language that provides explicit support for construct-          [33, Chapter 8]. However, much of this improvement can
+ing, passing, and analyzing types at run-time. We use these          be realized by other techniques; For example, SML/NJ uses
+constructs in the translation of Lambda to Lmli to provide           Leroy's unboxing technique to achieve comparable improve-
+ecient data representations for user-de ned datatypes, multi-       ments for calling conventions [42]. The advantage of our
+argument functions, tag-free polymorphic equality, and spe-          approach is that we use a single mechanism (intensional
+cialized arrays.                                                     polymorphism) to specialize calling conventions, atten con-
+    After the conversion from Lambda to Lmli, TIL performs           structors, unbox oating-point arrays, and eliminating tags
+a series of type-directed optimizations. SML provides only           for both polymorphic equality and garbage collection.
+single-argument functions; multiple arguments are passed in
+a record. The rst optimization, argument attening, trans-            3.3 Optimizations
+lates each function which takes a record as an argument to
+a function which takes the components of the record as mul-          TIL employs an extensive set of optimizations. The opti-
+tiple arguments. These arguments are passed in registers,            mizations include most of those typically done by compilers
+avoiding allocation to create the record and memory op-              for functional languages. They also include loop-oriented
+erations to access record components. If a function takes            optimizations, such as invariant removal, applied to recur-
+an argument of variable type , then we use typecase to               sive functions.
+determine the proper calling convention, according to the                TIL rst translates Lmli to a subset of Lmli called Bform.
+instantiation of at run time.                                        Bform, based on A-Normal-Form [18], is a more regular in-
+    As with functions, datatype constructors in SML take             termediate language than Lmli that facilitates optimization.
+a single argument. For example, the cons data construc-              The translation from Lmli names all intermediate computa-
+tor (::) for an list takes a single record, consisting of            tions and binds them to variables by a let-construct. It
+an value and an list value. Naively, such a construc-                also names all potentially heap-allocated values, including
+tor is represented as a pair consisting of a tag (e.g., cons),       strings, records and functions. Finally, it allows nested
+
+                                                                 3
+                                                        parse, elaborate, eliminate
+                             Front end                  pattern matching
+
+
+                                                        introduce intensional polymorphism,
+                         Conversion to Lmli             choose data representations
+
+
+                                                        flatten args,
+Typed intermediate         Type-directed                flatten constructors,
+languages                   optimization                box floats
+
+
+                                                        do inlining, uncurrying, constant-
+                          Conventional and
+                                                        folding, CSE, invariant removal,
+                          loop optimizations
+                                                        etc.
+
+
+                                                        close functions,
+                          Closure conversion            choose environment representations
+
+
+
+                        Conversion to untyped           calculate gc info for variables,
+                        language with gc info.          choose representation for types
+
+
+                                                        choose machine representation
+                         Conversion to RTL              for variables, introduce tagging
+                                                        for records and arrays
+  Registers annotated
+  with gc info
+                                                        do graph-coloring register
+                         Register allocation            allocation, construct tables for gc
+
+
+
+                             Assembly
+
+
+
+                              Figure 1: Phases of the TIL compiler
+
+
+
+
+                                                 4
+let expressions only within switches (branch expressions).                  the nested if statement is replaced by e1 , since z is
+Hence, the translation from Lmli to Bform linearizes and                    always true at that point.
+names nested computations and values.
+   After translation to Bform, TIL performs the following                  invariant removal: Using the call graph, we calcu-
+conventional transformations:                                               late the nesting depth of each function. (Nesting-depth
+                                                                            is analogous to loop-nesting depth in languages like C.)
+    alpha-conversion: Bound variables are uniquely re-                     TIL assigns a let-bound variable and the expression
+     named.                                                                 it binds a nesting depth equal to that of the nearest
+                                                                            enclosing function. For every pure expression e, if all
+    dead-code elimination: unreferenced, pure expres-                      free variables of e have a nesting depth less than e, TIL
+     sions and functions are eliminated.                                    moves the de nition of e right after the de nition of
+    uncurrying: Curried functions are transformed to                       the free variable with the highest lexical nesting depth.
+     multi-argument functions, when possible.                              hoisting: All constant expressions are hoisted to the
+    constant folding: Arithmetic operations, switches,                     top of the program. An expression is a constant ex-
+     and typecases on constant values are reduced, as well                  pression if it uses only constants or variables bound to
+     as projections from known records.                                     constant expressions.
+    sinking: Pure expressions used in only one branch of                  eliminating redundant comparisons: A set of sim-
+     a switch are pushed into that branch. However, such                    ple arithmetic relations of the form x < y is propagated
+     expressions are not pushed into function de nitions.                   top-down through the program. A \rule-of-signs" ab-
+                                                                            stract interpretation is used to determine signs of vari-
+    inlining: Non-escaping functions that are called only                  ables. This information is used to eliminate array-
+     once are always inlined. Small, non-recursive functions                bounds checks and other tests.
+     are inlined in a bottom-up pass. Recursive functions                 TIL applies the optimizations as follows: rst, it per-
+     are never (directly) inlined.                                    forms a round of reduction optimizations, including dead-
+    inlining switch continuations: The continuation of               code elimination, constant folding, inlining functions called
+     a switch is inlined when all but one branch raises an            once, CSE, eliminating redundant switches, and invariant
+     exception. For example, the expression                           removal. These optimizations do not increase program size
+                                                                      and should result in faster code. It iterates these optimiza-
+        let x = if y then e2 else raise e3                            tions until no further reductions occur. Then it performs
+        in e4                                                         switch-continuation inlining, sinking, uncurrying, compar-
+        end                                                           ison elimination, x minimizing, and inlining. The entire
+     is transformed to                                                process, starting with the reduction optimizations, is iter-
+                                                                      ated two or more times.
+        if y then let x = e2 in e4 end else raise e3 .
+
+      This makes expressions in e2 available within e4 for            3.4 Closure conversion
+      optimizations like common sub-expression elimination.           TIL uses a type-directed, abstract closure conversion in the
+    minimizing x: Mutually-recursive functions are bro-
+                                                                      style suggested by Minamide, Morrisett, and Harper [32] to
+      ken into sets of strongly connected components. This            convert Lmli-Bform programs to to Lmli-Closure programs.
+      improves inlining and dead code elimination, by sepa-           Lmli-Closure is an extension of Lmli-Bform that provides
+      rating non-recursive and recursive functions.                   constructs for explicitly constructing closures and their en-
+                                                                      vironments.
+   In addition to these standard functional language trans-               For each escaping Bform function, TIL generates a closed
+formations, TIL also applies loop-oriented optimizations to           piece of code, a type environment, and a value environment.
+recursive functions:                                                  The code takes the free type variables and free value vari-
+                                                                      ables of the original function as extra arguments. The types
+    common subexpression elimination (CSE): Given                    and values corresponding to these free variables are placed in
+      an expression                                                   records. These records are paired with the code to form an
+                                                                      abstract closure. TIL uses a at environment representation
+     let x = e1                                                       for type and value environments [5].
+     in e2                                                                For known functions, TIL generates closed code but avoids
+     end                                                              creating environments or a closure. Following Kranz [27], we
+     if e1 is pure or the only e ect it may have is to raise an       modify the call sites of known functions to pass free variables
+     exception, then all occurrences of e1 in e2 are replaced         as additional arguments.
+     with x. The only expressions that are excluded from                  TIL closes over only variables which are function argu-
+     CSE are side-e ecting expressions and function calls.            ments or are bound within functions. The locations of other
+                                                                      \top-level" variables are resolved at compile-time through
+    eliminating redundant switches: Given an expres-                 traditional linking, so their values do not need to be stored
+     sion                                                             in a closure.
+     let x = if z then
+                 let y = if z then e1 else e2
+                 in ...
+
+
+                                                                  5
+3.5 Conversion to an untyped language                                    The function sub2 is a built-in 2-d array subscript function
+To simplify the conversion to low-level assembly code, TIL               which the front end expands to
+translates Lmli-Closure programs to an untyped language                       fun sub2 (fcolumns,rows,vg, s :int, t:int) =
+called Ubform. Ubform is a much simpler language than                           if s <0 orelse s>=rows orelse t<0 orelse
+Lmli, since similar type-level and term-level constructs are                    t>=columns then raise Subscript
+collapsed to the same term-level constructor. For exam-                         else unsafe sub1(v,s * columns + t)
+ple, in the translation from Lmli-Closure to Ubform, TIL
+replaces typecase with a conventional switch expression.                     Figures 2 through 7 show the actual intermediate code
+This simpli es generation of low-level code, since there are             created as dot and sub2 pass through the various stages
+many fewer cases.                                                        of TIL. For readability, we have renamed variables, erased
+    TIL annotates variables with representation information              type information, and performed some minor optimizations,
+that tells the garbage collector what kinds of values variables          such as eliminating selections of elds from known records.
+must contain (e.g., pointers, integers, oats, or pointers to                 Figure 2 shows the functions after they have been con-
+code). The representation of a variable x may be unknown                 verted to Lmli. The sub2 function takes a type as an ar-
+at compile time, in which case the representation informa-               gument. A function parameterized by a type is written as
+tion is the name of the variable y that will contain the type            t., while a function parameterized by a value is written as
+of x at run time.                                                        i. In the dot function, the sub2 function is rst applied to
+                                                                         a type and then applied to its actual values. Each function
+                                                                         takes only one argument, often a record, from which elds
+3.6 Conversion to RTL                                                    are selected. The quality of code at this level is quite poor:
+Next TIL converts Ubform programs to RTL,a register-transfer             there are eight function applications, four record construc-
+language similar to ALPHA or other RISC-style assembly                   tions, and numerous checks for array bounds.
+language. RTL provides an in nite number of pseudo-registers                 Figure 3 shows the Lmli fragment after it has been con-
+each of which is annotated with representation informa-                  verted to Lmli-Bform. Functions have been transformed to
+tion. Representation information is extended to include                  take multiple arguments instead of records and every inter-
+locatives, which are pointers into the middle of objects.                mediate compuation is named.
+Pseudo-registers containing locatives are never live across a                Figure 4 shows the Lmli-Bform fragment after it has been
+point where garbage collection can occur. RTL also provides              optimized. All the function applications in the body of the
+heavy-weight function call and return mechanisms, and a                  loop have been eliminated. psub ai(av,a) is an applica-
+form of interprocedural goto for implementing exceptions.                tion of the (unsafe) integer array subscript primitive. All of
+    The conversion of Ubform to RTL decides whether Ub-                  the comparisons for array bounds checking have been safely
+form variables will be represented as constants, labels, or              eliminated, and the body of the loop consists of 9 expres-
+pseudo-registers. It also eliminates exceptions, inserts tag-            sions. This loop could be improved even further; we have yet
+ging operations for records and arrays, and inserts garbage              to implement any form of strength reduction and induction
+collection checks.                                                       variable elimination.
+                                                                             Figure 5 shows the Lmli-Bform fragment after it has been
+                                                                         converted to Ubform. Each variable is now annotated with
+3.7 Register allocation and assembly                                     representation information, to be used by the garbage col-
+Before doing register allocation, TIL converts RTL programs              lector. INT denotes integers and TRACE denotes pointers to
+to ALPHA assembly language with extensions similar to                    tagged objects. The function is now closed, since it was
+those for RTL. Then TIL uses conventional graph-coloring                 closure converted before converting to Ubform.
+register allocation to allocate physical registers for the pseudo-           Figure 6 shows the Ubform fragment after it has been
+registers. It also generates tables describing layout and                converted to RTL. Every pseudo-register is now annotated
+garbage collection information for each stack frame, as de-              with precise representation information for the collector.
+scribed in Section 2.3. Finally, TIL generates actual ALPHA              The representation information has been extended to in-
+assembly language and invokes the system assembler, which                clude LOCATIVE, which denotes pointers into the middle of
+does instruction scheduling and creates a standard object                tagged objects. Locatives cannot be live across garbage-
+ le.                                                                     collection points. The (*) indicates points where the psub ai
+                                                                         primitive has been expanded to two RTL instructions. This
+                                                                         indicates that induction-variable elimination would also be
+4 An example                                                             pro table at the RTL level. The return instruction's operand
+                                                                         is a pseudo-register containing the return address.
+This section shows an ML function as it passes through the                   Figure 7 shows the actual DEC ALPHA assembly lan-
+various stages of TIL. The following SML code de nes a dot               guage generated for the dot function. The code between
+product function that is the inner loop of the integer matrix            L1 and L3 corresponds to the RTL code. The other code
+multiply benchmark:                                                      is epilogue and prologue code for entering and exiting the
+                                                                         function. Note that no tagging operations occur anywhere
+val sub2 : 'a array2 * int * int -> 'a
+                                                                         in this function.
+fun dot(cnt,sum) =
+  if cnt<bound then
+   let val sum'=sum+sub2(A,i,cnt)*sub2(B,cnt,j)
+                                                                         5 Performance
+   in dot(cnt+1,sum')                                                    In this section, we compare the performance of programs
+   end                                                                   compiled by TIL against programs compiled by the SML/NJ
+ else sum
+
+
+                                                                     6
+sub2 =
+               
+   let fix f = ty.
+        let fix g = arg.
+            let a = (#0 arg)
+                 s = (#1 arg)
+                 t = (#2 arg)
+                                                               fix dot =
+                 columns = (#0 a)
+                 rows = (#1 a)
+                                                                    cnt,sum.
+                                                                     let test = plst i(cnt,bound)
+                 v = (#2 a)
+                                                                         r = Switch enum test of
+                 check =
+                                                                                1 =>
+                   let test1 = plst i(s,0)
+                   in Switch enum test of
+                                                                                .
+                                                                                 let a = t1 + cnt
+                         1 => .enum(1)
+                                                                                     b = psub ai(av,a)
+                      | 0 => .
+                                                                                     c = columns * cnt
+                          let test2 = pgte i(s,rows)
+                                                                                     d = j + c
+                          in Switch enum test2 of
+                                                                                     e = psub ai(bv,d)
+                               1 => .enum(1)
+                                                                                     f = b*e
+                             | 0 => .
+                                                                                     g = sum+f
+                               let test3 = plst i(t,0)
+                                                                                     h = 1+cnt
+                               in Switch enum test3 of
+                                                                                     i = dot(h,g)
+                                   1 => .enum(1)
+                                                                                 in i
+                                 | 0 => .pgte i(t,columns)
+                                                                                 end
+                               end
+                                                                             | 0 => .sum
+                          end
+                                                                     in r
+                   end
+                                                                     end
+            in Switch enum check of
+                   1 => .raise Subscript
+                 | 0 => .unsafe sub1 [ty] fv,t + s * columnsg
+             end
+                                                                       Figure 4: Lmli-Bform after optimization
+        in g
+   in f
+   end
+
+fix dot=
+    i.let cnt = (#0 i)
+            sum = (#1 i)
+            d = plst i(cnt,bound)
+        in Switch enum d
+            of 1 => .let sum' = sum +
+                           ((sub2 [int]) fA,i,cntg) *
+                          ((sub2 [int]) fB,cnt,jg)
+                       in dotfcnt+1,sum'g                      fix dot =
+                       end                                      bound:INT,columns:INT,bv:TRACE,av:TRACE,t1:INT,
+             | 0 => .sum                                          j:INT,cnt:INT,sum:INT.
+        end                                                                let test:INT = pgtt i(bound,cnt)
+                                                                               r:INT =
+                                                                                 Switchint test of
+            Figure 2: After conversion to Lmli                                     1 =>
+                                                                                   let a:INT = t1 + cnt
+                                                                                       b:INT = psub ai(av,a)
+sub2 = ...
+                                                                                       c:INT = columns * cnt
+fix dot = cnt,sum.
+                                                                                       d:INT = j + c
+          let test = plst i(cnt, bound)
+                                                                                       e:INT = psub ai(bv,d)
+              r =
+                                                                                       f:INT = b*e
+               Switch enum test of
+                                                                                       g:INT = sum+f
+                    1 => .
+                                                                                       h:INT = 1+cnt
+                     let a = sub2[int]
+                                                                                       i:INT = dot(bound,columns,bv,
+                          b = a(A,i,cnt)
+                                                                                                   av,t1,j,h,g)
+                          c = sub2[int]
+                                                                                   in i
+                          d = c(B,cnt,j)
+                                                                                   end
+                          e = b*d
+                                                                                | 0 => sum
+                          f = sum+e
+                                                                           in r
+                          g = cnt+1
+                                                                           end : INT
+                          h = dot(g,f)
+                     in h
+                     end
+                  | 0 => .sum
+                                                                         Figure 5: After conversion to Ubform
+          in r
+          end
+
+
+        Figure 3: Lmli-Bform before optimization
+
+                                                           7
+dot(([bound(INT),columns(INT),bv(TRACE),
+    av(TRACE),t1(INT),j(INT),cnt(INT),
+    sum(INT)],[]))
+f L0: pgt bound (INT) , cnt(INT) , test(INT)
+        bne test(INT),L1
+        mv sum(INT),result (INT)
+        br L2
+   L1: addl t1(INT) , cnt(INT) , a(INT)
+(*)     s4add a(INT) , av(TRACE) , t2(LOCATIVE)
+(*)     ldl b(INT) , 0(t2(LOCATIVE))
+        mull columns(INT) , cnt(INT) , c (INT)
+        addl j(INT) , c(INT) , d (INT)
+(*)     s4add d (INT) , bv(TRACE) , t3(LOCATIVE)
+(*)     ldl e (INT) , 0(t3 (LOCATIVE))                                       .ent Lv2851 dot 205955
+        mull/v b (INT) , e (INT) , f(INT)                             # arguments : [$bound,$0] [$columns,$1] [$bv,$2]
+        addl/v sum(INT) , f (INT) , g (INT)                           #             [$av,$3] [$t1,$4] [$j,$5]
+        addl/v cnt(INT) , 1 , h (INT)                                 #             [$cnt,$6] [$sum,$7]
+        trapb                                                         # results    : [$result,$0]
+        mv h (INT),cnt(INT)                                           # return addr : [$retreg,$26]
+        mv g (INT),sum(INT)                                           # destroys   : $0 $1 $2 $3 $4 $5 $6 $7 $27
+        br L0                                                        Lv2851 dot 205955:
+   L2: return retreg(LABEL) g                                                .mask (1 << 26), -32
+                                                                             .frame $sp, 32, $26
+                                                                             .prologue 1
+             Figure 6: After conversion to RTL                               ldgp         $gp, ($27)
+                                                                             lda         $sp, -32($sp)
+                                                                             stq         $26, ($sp)
+compiler. We measure execution time, heap allocation, phys-                  stq         $8, 8($sp)
+ical memory requirements, executable size, and compile time.                 stq         $9, 16($sp)
+We also measure the e ect of loop optimizations. Further             L1:
+                                                                             mov         $26, $27
+
+performance analysis of TIL appears in Morrisett's [33] and                  cmplt         $6, $0, $8
+Tarditi's theses [45].                                                       bne         $8, L2
+                                                                             mov         $7, $1
+
+5.1 Benchmarks                                                       L2:
+                                                                             br         $31, L3
+
+
+Table 1 describes the benchmark programs, which range in                     addl         $4, $6, $8
+size from 62 lines to about 2000 lines of code. Some of these                s4addl
+                                                                             ldl
+                                                                                            $8, $3, $8
+                                                                                         $8, ($8)
+programs have been used previously for measuring ML per-                     mull         $1, $6, $9
+formance [5, 16]. The benchmarks cover a range of appli-                     addl         $5, $9, $9
+cation areas including scienti c computing, list-processing,                 s4addl         $9, $2, $9
+systems programming, and compilers.                                          ldl         $9, ($9)
+    We compiled the programs as single closed modules. For                   mullv         $8, $9, $8
+Lexgen and Simple, which are standard benchmarks [5], we                     addlv         $7, $8, $7
+eliminated functors by hand because TIL does not yet sup-                    addlv         $6, 1, $6
+port the full SML module language. Because whole pro-                        trapb
+grams were given to the compiler, we found that the opti-            L3:
+                                                                             br         $31, L1
+
+mizer naturally eliminated all polymorphic functions. Con-                   mov         $1, $0
+sequently, for this benchmark suite, there was no run-time                   mov         $27, $26
+cost to support intensional polymorphism.                                    ldq         $8, 8($sp)
+    We extended the built-in ML types with safe 2-dimensional                ldq         $9, 16($sp)
+arrays. The 2-d array operations do bounds checking on each                  lda         $sp, 32($sp)
+dimension and then use unsafe 1-d array operations. Arrays                   ret         $31, ($26), 1
+are stored in column-major order.                                            .end Lv2851 dot 205955
+
+
+5.2 Comparison against SML/NJ                                            Figure 7: Actual DEC ALPHA assembly language
+We compared the performance of TIL against SML/NJ in
+several dimensions: execution time, total heap allocation,
+physical memory footprint, the size of the executable, and
+compilation time.
+    For TIL, we compiled programs with all optimizations
+enabled. For SML/NJ, we compiled programs using the de-
+fault optimization settings. We used a recent internal release
+of SML/NJ (a variant of version 1.08), since it produces code
+that is about 35% faster than the current standard release
+(0.93) of SML/NJ [41].
+
+                                                                 8
+          Program      lines                                   Description
+          Checksum     241 Checksum fragment from the Foxnet [7], doing 5000 checksums on a 4096-byte
+                             array.
+          FFT          246 Fast fourier transform, multiplying polynomials up to degree 65,536
+          Knuth-Bendix 618 An implementation of the Knuth-Bendix completion algorithm.
+          Lexgen       1123 A lexical-analyzer generator [6], processing the lexical description of Standard
+                             ML.
+          Life         146 The game of Life implemented using lists [39].
+          Matmult      62    Integer matrix multiply, on 200x200 integer arrays.
+          PIA          2065 The Perspective Inversion Algorithm [47] deciding the location of an object in a
+                             perspective video image.
+          Simple       870 A spherical uid-dynamics program [17], run for 4 iterations with grid size of 100.
+
+                                                Table 1: Benchmark Programs
+
+    TIL always pre xes a set of operations on to each mod-
+ule that it compiles, in order to facilitate optimization. This       125%
+\inline" prelude contains 2-d array operations, commonly-
+used list functions, and so forth. To avoid handicapping
+SML/NJ, we created separate copies of the benchmark pro-              100%
+grams for SML/NJ, and placed equivalent \prelude" code
+at the beginning of each program by hand.                             75%
+    Since TIL creates stand-alone executables, we used the
+exportFn facility of SML/NJ to create stand-alone programs.
+The exportFn function of SML/NJ dumps part of the heap                50%
+to disk and throws away the interactive system.
+    We measured execution time on DEC ALPHA AXP 3000/-                25%
+300LX workstations, running OSF/1, version 2.0, using the
+UNIX getrusage function. For SML/NJ, we started timing
+after the heap had been reloaded. For TIL, we measured the
+entire execution time of the process, including load time. We                 Cksum FFT    KB   lexgen Life Mmult PIA SIMPLE
+made 5 runs of each program on an unloaded workstation
+and chose the lowest execution time. Each workstation had                    Figure 8: TIL Execution Time Relative to SML/NJ
+96MBytes of physical memory, so paging was not a factor in
+the measurements.
+    We measured total heap allocation by instrumenting the                Figure 10 presents the relative maximum amounts of
+TIL run-time system to count the bytes allocated. We used             physical memory used. On average, TIL programs use half
+existing instrumentation in the SML/NJ run-time system.               the memory used by SML/NJ programs. We see that oating-
+We measured the maximum amount of physical memory                     point programs use the least amount of memory relative to
+during execution using getrusage. We used the size pro-               comparable SML/NJ programs. We speculate that this is
+gram to measure the size of executables for TIL. For SML/NJ,          due to TIL's ability to keep oating values unboxed when
+we used the size program to measure the size of the run-              stored in arrays.
+time system and then added the size of the heap created                   TIL stand-alone programs are about half the size of stand-
+by exportFn. Finally, we measured end-to-end compilation              alone heaps and the runtime system of SML/NJ. The di er-
+time, including time to assemble les produced by TIL.                 ence in size is mostly due to the di erent sizes of the runtime
+    Figures 8 through 11 present the measurements (the raw            systems and standard libraries for the two compilers. (TIL's
+numbers are in Appendix ??). For each benchmark, mea-                 runtime system is about 100K, while SML/NJ's runtime is
+surements for TIL were normalized to those for SML/NJ                 about 425K.) The program sizes for TIL con rm that gener-
+and then graphed. SML/NJ performance is the 100% mark                 ating tables for nearly tag-free garbage collection consumes
+on all the graphs.                                                    a modest amount of space, and that the inlining strategy
+    Figure 8 presents relative running times. On average,             used by TIL produces code of reasonable size.
+programs compiled by TIL run 3.3 times faster than pro-                   Figure 11 compares compilation times for TIL and SML/NJ.
+grams compiled by SML/NJ. In fact, all programs except                SML/NJ does much better than TIL when it comes to com-
+Knuth-Bendix and Life are substantially faster when com-              pilation time, compiling about eight times faster. However,
+piled by TIL. We speculate that less of a speed-up is seen            we have yet to tune TIL for compilation speed.
+for Knuth-Bendix and Life because they make heavy use of
+list-processing, which SML/NJ does a good job of compiling.           5.3 Loop-Oriented Optimizations
+    Figure 9 compares the relative amounts of heap alloca-
+tion. On average, the amount of data heap-allocated by the            We also investigated the e ect of the loop-oriented optimiza-
+TIL program is about 17% of the amount allocated by the               tions (CSE, invariant removal, hoisting, comparison elimi-
+SML/NJ program. This is not surprising, because TIL uses              nation, and redundant switch elimination). For each bench-
+a stack while SML/NJ allocates frames on the heap.                    mark, we compared performance with the loop optimiza-
+
+                                                                  9
+                                                                                    Exec timeopt /Exec timenoopt
+                                                                                   Heap Allocopt /Heap Allocnoopt
+                                                                125%
+100%
+                                                                100%
+ 75%
+                                                                75%
+ 50%
+                                                                50%
+ 25%
+                                                                25%
+         Cksum FFT    KB   Lexgen Life Mmult PIA SIMPLE
+                                                                       Cksum FFT    KB   Lexgen Life   Mmult PIA SIMPLE
+        Figure 9: TIL Heap Allocation Relative to SML/NJ
+                                                                          Figure 12: E ects of Loop Optimizations
+
+                                                                tions against performance without the loop optimizations.
+                                                                Figure 12 presents the ratios of execution time with the loop
+                                                                optimizations to execution time without the loop optimiza-
+                                                                tions, and similar ratios for total heap allocation. The loop
+100%
+                                                                optimizations reduce execution time by 0 to 83%, with a
+                                                                median reduction of 39%. The e ect on heap allocation
+                                                                ranges from an increase of 20% to a decrease of 96.5%, with
+ 75%                                                            a median decrease of 10%.
+                                                                    For matmult, the matrix multiplication function is small
+ 50%                                                            enough that the optimizer inlines it, making the array di-
+                                                                mensions known. If the array dimensions are held unknown,
+                                                                then the loop optimizations speed up matmult by a factor of
+ 25%                                                            2.5.
+
+         Cksum FFT    KB   Lexgen Life Mmult PIA SIMPLE         6 Related Work
+ Figure 10: TIL Physical Memory Used Relative to SML/NJ         Morrison et al. used an \ad-hoc" approach to implement
+                                                                polymorphism in their implementation of Napier '88 [35]. In
+                                                                particular, they passed representations of types to polymor-
+                                                                phic routines at run-time to determine behavior. However,
+                                                                to our knowledge, Napier '88 did not use types to implement
+                                                                tag-free garbage collection. Also, there is no description of
+                                                                the internals of the Napier '88 compiler, nor is there an ac-
+                                                                count of the performance of code generated by the compiler.
+                                                                    Peyton Jones and Launchbury suggested that types could
+                                                                be used to unbox values in a polymorphic language [26].
+2000%                                                           However, they only supported a limited set of \unboxed
+                                                                types" (ints and oats) and restricted these types from in-
+                                                                stantiating type variables. Later, Leroy suggested a gen-
+1500%                                                           eral approach for unboxing values based on the ML type
+                                                                system [28]. Leroy's approach has been extended and
+1000%                                                           implemented elsewhere [38, 24, 42], including the SML/NJ
+                                                                compiler. It does not support unboxed array components
+                                                                nor attened, recursive datatypes. Tolmach [46] combined
+500%                                                            Leroy's approach with tag-free garbage collection. However,
+                                                                he used an ad hoc approach to propagate type information
+100%                                                            to the collector.
+         Cksum FFT    KB   Lexgen Life Mmult PIA SIMPLE             Other researchers have suggested that polymorphism should
+                                                                be eliminated entirely at compile time [9, 25, 21], in the style
+    Figure 11: Til Compilation Time Relative to SML/NJ          of C++ templates [44]. This prevents separate compilation
+                                                                of a polymorphic de nition from its uses. In contrast, in-
+                                                                tensional polymorphism, and in particular the intermediate
+
+                                                           10
+forms of TIL, support separate compilation of polymorphic             References
+de nitions, though we have yet to take advantage of this.
+    Tag-free garbage collection was originally proposed for            [1] Shail Aditya, Christine Flood, and James Hicks. Garbage
+monomorphic languages like Pascal, but has been used else-                 collection for strongly-typed languages using run-time type
+where [12, 11, 48, 15]. Britton suggested associating type                 reconstruction. In LFP '94 [30], pages 12{23.
+information with return addresses on the stack [12]. Appel             [2] Alfred V. Aho, Ravi Sethi, and Je rey D. Ullman. Com-
+suggested extending this technique to ML by using uni ca-                  pilers: Principles, Techniques, and Tools. Addison{Wesley
+tion [4]. Goldberg and Gloger improved Appel's algorithm                   Publishing Company, 1986.
+[20, 19]. None of the uni cation-based algorithms were im-             [3] Andrew Appel. A critique of Standard ML. Journal of Func-
+plemented due to the complexity of the algorithms and the                  tional Programming, 3(4):391{429, October 1993.
+overhead of performing uni cation during garbage collec-               [4] Andrew W. Appel. Runtime tags aren't necessary. Lisp and
+tion.                                                                      Symbolic Computation, (2):153{162, 1989.
+    Aditya, Flood, and Hicks used type-passing to support              [5] Andrew W. Appel. Compiling with Continuations. Cam-
+fully tag-free garbage collection for Id [1]. Independently,               bridge University Press, 1992.
+Tolmach [46] implemented a type-passing garbage collec-                [6] Andrew W. Appel, James S. Mattson, and David Tarditi.
+tion algorithm for ML. Our approach di ers from others                     A lexical analyzer generator for Standard ML. Distributed
+by using \nearly" tag-free collection. In particular, records              with Standard ML of New Jersey, 1989.
+and arrays on the heap are tagged. Another di erence is                [7] Edoardo Biagioni, Robert Harper, Peter Lee, and Brian
+that we calculate type environments eagerly, while the other               Milnes. Signatures for a network protocol stack: A systems
+implementations construct type environments lazily during                  application of Standard ML. In LFP '94 [30], pages 55{64.
+garbage collection.                                                    [8] Lars Birkedal, Nick Rothwell, Mads Tofte, and David N.
+    Loop-oriented optimizations are well-known for imper-                  Turner. The ML Kit, Version 1. Technical Report 93/14,
+ative languages [2]. However, few results are reported for                 DIKU, 1993.
+Lisp, Scheme, and ML. Appel [5] and Serrano [40] report                [9] Guy E. Blelloch. NESL: A nested data-parallel language
+common-subexpression elimination optimizations similar to                  (version 2.6). Technical Report CMU-CS-93-129, School of
+ours. Appel found that CSE was not useful in the SML/NJ                    Computer Science, Carnegie Mellon University, April 1993.
+compiler. Serrano restricted CSE to pure expressions, while           [10] Hans-Juergen Boehm. Space-ecient conservative garbage
+our CSE handles expressions which may raise exceptions.                    collection. In PLDI '93 [36], pages 197{206.
+                                                                      [11] P. Branquart and J. Lewi. A scheme for storage allocation
+                                                                           and garbage collection for Algol-68. In Algol-68 Implementa-
+7 Conclusions and future work                                              tion. North-Holland PublishingCompany, Amsterdam, 1970.
+Our results show that for core-SML programs compiled as               [12] Dianne Ellen Britton. Heap storage management for the
+a whole, intensional polymorphism can remove restrictions                  programming language Pascal. Master's thesis, University
+                                                                           of Arizona, 1975.
+on data representation, yet cost literally nothing due to the         [13] Fred C. Chow. Minimizing register usage penalty at proce-
+e ectiveness of optimization. They also show that loop op-                 dure calls. In Proceedings of the ACM SIGPLAN '88 Con-
+timizations can improve program performance signi cantly.                  ference on Programming Language Design and Implementa-
+    These results suggest that ML can be compiled as well as               tion, pages 85{94, Atlanta, Georgia, June 1988. ACM.
+conventional languages such as Pascal. TIL produces code              [14] A. Demers, M. Weiser, B. Hayes, H. Boehm, D. Bobrow,
+that is similar in many important respects to code produced                and S. Shenker. Combining generational and conservative
+by Pascal and C compilers. For example, most function calls                garbage collection: Framework and implementations. In
+are known, since few higher-order functions are left, integers             Conference Record of the 17th Annual ACM SIGPLAN-
+are untagged, and most code is monomorphic.                                SIGACT Symposium on Principles of Programming Lan-
+    There are numerous areas that we would like to investi-                guages, San Francisco, California, January 1990. ACM.
+gate further. We would like to explore the e ect of separate          [15] Amer Diwan, Eliot Moss, and Richard Hudson. Compiler
+compilation. With separate compilation, polymorphic func-                  support for garbage collection in a statically typed language.
+tions may be compiled separately from their uses, leading to               In Proceedings of the ACM SIGPLAN '92 Conference on
+some cost for intensional polymorphism. We would like to                   Programming Language Design and Implementation, pages
+measure this cost and explore what kinds of optimizations                  273{282, San Francisco, CA, June 1992. ACM.
+can reduce it.                                                        [16] Amer Diwan, David Tarditi, and Eliot Moss. Memory-
+    Another direction we would like to investigate is how this             System Performance of Programs with Intensive Heap Al-
+approach performs for larger programs. We would like to                    location. Transactions on Computer Systems, August 1995.
+add support for more of the ML module system, since large             [17] K. Ekanadham and Arvind. SIMPLE: An exercise in fu-
+ML programs make extensive use of the module system. We                    ture scienti c programming. Technical Report Computation
+would also like to improve TIL's compile times, so that large              Structures Group Memo 273, MIT, Cambridge, MA, July
+programs can also be compiled as a whole.                                  1987. Simultaneously published as IBM/T. J. Watson Re-
+    Finally, we would like to continue improving the per-                  search Center Research Report 12686, Yorktown Heights,
+formance of ML programs. We would like to extend our                       NY.
+register allocation strategy along the lines of Chow [13] or          [18] Cormac Flanagan, Amr Sabry, Bruce F. Duba, and Matthias
+Steenkiste [43]. We would also like to investigate more                    Felleisen. The essence of compiling with continuations. In
+loop optimizations, such as strength-reduction, induction-                 PLDI '93 [36], pages 237{247.
+variable elimination, and loop unrolling. On a more specu-            [19] Benjamin Goldberg. Tag-free garbage collection in strongly
+lative note, we would like to explore stack allocation of data             typed programming languages. In Proceedings of the ACM
+structures.                                                                SIGPLAN '91 Conference on Programming Language De-
+                                                                           sign and Implementation, pages 165{176, Toronto, Canada,
+                                                                           June 1991. ACM.
+
+                                                                 11
+[20] Benjamin Goldberg and Michael Gloger. Polymorphic type              [38] Eigil Rosager Poulsen. Representation analysis for ecient
+     reconstruction for garbage collection without tags. In Pro-              implementation of polymorphism. Technical report, Depart-
+     ceedings of the 1992 ACM Conference on Lisp and Func-                    ment of Computer Science (DIKU), University of Copen-
+     tional Programming, pages 53{65, San Francisco, California,              hagen, April 1993. Master Dissertation.
+     June 1992. ACM.                                                     [39] Chris Reade. Elements of Functional Programming.
+[21] Cordelia Hall, Simon L. Peyton Jones, and Patrick M. San-                Addison-Wesley, Reading, Massachusetts, 1989.
+     som. Unboxing using specialisation. In D. Turner K. Ham-            [40] Manual Serrano and Pierre Weis. 1+1 = 1: an optimizing
+     mond, P.M. Sandom, editor, Functional Programming, 1994.                 CAML compiler. Technical Report 2264, INRIA, June 1994.
+     Springer-Verlag, 1995.
+[22] Robert Harper and Mark Lillibridge. A type-theoretic ap-            [41] Zhong Shao. Compiling Standard ML for Ecient Execu-
+     proach to higher-order modules with sharing. In POPL '94                 tion on Modern Machines. PhD thesis, Princeton University,
+     [37], pages 123{137.                                                     Princeton, New Jersey, November 1994.
+[23] Robert Harper and Greg Morrisett. Compiling polymor-                [42] Zhong Shao and Andrew W. Appel. A type-based compiler
+     phism using intensional type analysis. In Conference Record              for Standard ML. In Proceedings of the ACM SIGPLAN '95
+     of the 22nd Annual ACM SIGPLAN-SIGACT Symposium                          Conference on Programming Language Design and Imple-
+     on Principles of Programming Languages, pages 130{141,                   mentation, pages 116{129, La Jolla, California, June 1994.
+     San Francisco, California, January 1995. ACM.                            ACM.
+[24] Fritz Henglein and Jesper Jrgensen. Formally optimal box-          [43] Peter Steenkiste. Advanced register allocation. In Peter Lee,
+     ing. In POPL '94 [37], pages 213{226.                                    editor, Topics in Advanced Language Implementation. MIT
+[25] M.P. Jones. Partial evaluation for dictionary-free overload-             Press, 1990.
+     ing. Research Report YALEU/DCS/RR-959, Yale Univer-                 [44] Bjarne Stroustrup. The C++ Programming Language, 2nd
+     sity, New Haven, Connecticut, USA, April 1993.                           Edition. Addison-Wesley, 1991.
+[26] Simon Peyton Jones and John Launchbury. Unboxed values              [45] David R. Tarditi. Optimizing ML. PhD thesis, School of
+     as rst-class citizens. In Proceedings of the Conference on               Computer Science, Carnegie Mellon University, 1996. Forth-
+     Functional Programming and Computer Architecture, vol-                   coming.
+     ume 523 of Lecture Notes on Computer Science, pages 636{            [46] Andrew Tolmach. Tag-free garbage collection using explicit
+     666. ACM, Springer-Verlag, 1991.                                         type parameters. In LFP '94 [30], pages 1{11.
+[27] David Kranz, Richard Kelsey, Jonathan Rees, Paul Hudak,             [47] Kevin G. Waugh, Patrick McAndrew, and Greg Michaelson.
+     James Philbin, and Norman Adams. ORBIT: An Optimizing                    Parallel implementations from function prototypes: a case
+     Compiler for Scheme. In Proceedings of the SIGPLAN '86                   study. Technical Report Computer Science 90/4, Heriot-
+     Symposium on Compiler Construction, pages 219{233, Palo                  Watt University, Edinburgh, August 1990.
+     Alto, California, June 1986. ACM.
+[28] Xavier Leroy. Unboxed objects and polymorphic typing.               [48] P.L. Wodon. Methods of garbage collection for Algol-68. In
+     In Conference Record of the 19th Annual ACM SIGPLAN-                     Algol-68 Implementation. North-Holland Publishing Com-
+     SIGACT Symposium on Principles of Programming Lan-                       pany, Amsterdam, 1970.
+     guages, pages 177{188, Albuquerque, NM, January 1992.
+     ACM.
+[29] Xavier Leroy. Manifest types, modules, and separate compi-
+     lation. In POPL '94 [37], pages 109{122.
+[30] Proceedings of the 1994 ACM Conference on Lisp and Func-
+     tional Programming, Orlando, Florida, June 1994. ACM.
+[31] Robin Milner, Mads Tofte, and Robert Harper. The De ni-
+     tion of Standard ML. MIT Press, 1990.
+[32] Y. Minamide, G. Morrisett, and R. Harper. Typed clo-
+     sure conversion. In Conference Record of the 23rd Annual
+     ACM SIGPLAN-SIGACT Symposium on Principles of Pro-
+     gramming Languages, St. Petersburg, Florida, January 1996.
+     ACM.
+[33] Greg Morrisett. Compiling with Types. PhD thesis, School of
+     Computer Science, Carnegie Mellon University, Pittsburgh,
+     PA, December 1995. Published as Technical Report CMU-
+     CS-95-226.
+[34] Greg Morrisett, Matthias Felleisen, and Robert Harper. Ab-
+     stract models of memory management. In ACM Confer-
+     ence on Functional Programming and Computer Architec-
+     ture, pages 66{77, La Jolla, June 1995.
+[35] R. Morrison, A. Dearle, R. C. H. Connor, and A. L. Brown.
+     An ad hoc approach to the implementationof polymorphism.
+     ACM Transactions on Programming Languages and Sys-
+     tems, 13(3):342{371, July 1991.
+[36] Proceedings of the ACM SIGPLAN '93 Conference on Pro-
+     gramming Language Design and Implementation, Albu-
+     querque, New Mexico, June 1993. ACM.
+[37] Conference Record of the 21st Annual ACM SIGPLAN-
+     SIGACT Symposium on Principles of Programming Lan-
+     guages, Portland, Oregon, January 1994. ACM.
+
+                                                                    12
+

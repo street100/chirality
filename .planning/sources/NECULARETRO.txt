@@ -1,0 +1,139 @@
+RETROSPECTIVE:
+
+
+
+  The Design and Implementation of a Certifying Compiler
+
+                              George C. Necula                                                  Peter Lee
+               Electrical Engineering and Computer Science Department                    School of Computer Science
+                           University of California at Berkeley                           Carnegie Mellon University
+                               Berkeley, CA, 94720, USA                                  Pittsburgh, PA, 15213, USA
+                                 necula@cs.berkeley.edu                                        petel@cs.cmu.edu
+
+
+
+   Optimizing compilers continue to be critical tools in all            erties of the code to the code’s producer.
+software development processes. Even more than in 1998                     Of course, the major practical question left largely unan-
+when this paper first appeared, production-quality compil-              swered in [9] was how to produce such proofs. While prov-
+ers have become so complex that they defy any attempt                   ing program correctness properties is very hard in general,
+at formal verification. Compilers are debugged using large              proofs of type safety can be constructed easily for programs
+numbers of test cases, some of which are distilled at consider-         that are written according to certain typing rules. This ob-
+able expense from large application programs. Besides being             servation suggests that it should be possible to engineer a
+expensive and time-consuming, the effectiveness of testing is           compiler to, in essence, “preserve” such type-safety proofs
+reduced by the practical impossibility of adequately covering           through all of its optimization and code-generation phases.
+the execution paths of the compiled programs.                           In previous work, the TIL compiler achieved this by ex-
+   In this paper we proposed a technique for checking the               pressing typing proofs using type systems of increasing ex-
+result of each compilation instead of verifying the compiler’s          pressiveness and complexity as it moves farther from the
+source code. This was inspired in part by the technique of              source code, and then depending on a typechecker to do the
+run-time result checking [14] and the observation that it is            checking. (The original paper on TIL [13] also appears in
+often easier to check the output of a program than to verify            this special volume.) In our certifying compiler we chose an
+the correctness of the program itself. In addition to the               approach that requires fewer changes to the compiler and
+claim that this fundamental concept could be made practical             makes it easier (albeit less systematic) to handle the com-
+for realistic compilers, we made two additional claims of               plex reasoning needed to verify aggressive optimizations all
+engineering benefits for compiler writers. First, we claimed            the way to machine code. We essentially adapted a conven-
+that this approach would be far less brittle than full compiler         tional compiler in a minimal way so that it preserved not the
+verification, so that the process of checking each compilation          whole proof but just the typing loop invariants discovered
+could be insensitive to most kinds of changes that might be             by the type checker. We could then we reconstruct the proof
+made in the compiler during its development. Second, we                 using a standard verification condition generator (VCGen)
+claimed that failed checking attempts would point out the               and a simple theorem prover.
+precise places in the compiled code that did not correspond                This paper briefly describes a compiler that was devel-
+with the source code semantics, thereby simplifying greatly             oped as part of the first author’s Ph.D thesis [7]. It is a
+the diagnosis of compiler bugs. In a nutshell, we claimed               simplified replica of a real optimizing compiler and compiles
+that certifying compilation was not only feasible, but also             a very small type-safe subset of the C programming lan-
+offered great engineering advantages.                                   guage. While the language was small, the test programs
+   For our research, this paper was significant because it gave         were still realistic in their overall structure and complexity.
+us our first opportunity to present concrete evidence of our            Subsequently we have applied the same idea to a compiler
+claims. In order to simplify matters, we checked only that              for the full Java language [2]. The Java Touchstone compiler
+the compiled code is type safe instead of checking its full             uses exactly the same principles as the one described in our
+correspondence with the source code. This simplified the                1998 paper, but the large scale of the programs required nu-
+checking procedure significantly, and it reduced only slightly          merous changes in the infrastructure. We have learned that
+the effectiveness of the approach as a bug-finding tool.                it is very important to select an appropriate language for
+   Our focus on compilers for type-safe languages was not ac-           expressing the invariants. We have also learned that it is
+cidental. This paper came a short time after we developed               important to place the invariants in strategic places in order
+the idea of proof-carrying code (PCC) [9, 6], which allows              to control the inherently exponential nature of the VCGen
+the receiver of an untrusted program to verify quickly and              algorithm. More specifically, we have learned that a certi-
+reliably that the code is safe to execute. To make this pos-            fying compiler should place invariants not just one for each
+sible, the code producer must also produce an easy-to-check             loop but one for each join point in the control-flow graph.
+proof of the code’s safety. Thus, PCC essentially provides a            Overall, however, we have verified our original observation
+mechanism to shift the burden of verifying the safety prop-             that there are few changes necessary to transform a conven-
+                                                                        tional compiler into a certifying one.
+                                                                           We have also demonstrated in that a large number of
+20 Years of the ACM/SIGPLAN Conference on Programming Language
+Design and Implementation (1979-1999): A Selection, 2003.               compilation errors can be caught cheaply by using the cer-
+Copyright 2003 ACM 1-58113-623-4 ...$5.00.                              tification approach. For example, we have found errors in
+the compilation of exception-handling code that would have         broad range of applications domains the current approaches
+been hard to find by testing. But we have also learned that        to certifying compilation must make the transition to han-
+there are limits to the kinds of errors that are detected if       dling other properties than what can be expressed in tra-
+we check only the type safety of the output. Most notably          ditional type systems, for example the resource constraints
+we have noticed that many compilation errors involving the         which we considered in [10]. In the future, we predict that
+use of the floating point unit on the Intel x86 lead to in-        as the range of properties increases, the engineering advan-
+correct yet type-safe computation. An illustrative example         tages will be so compelling that all compilers eventually will
+is a bug that incorrectly swaps the order of operands in a         be certifying to at least some extent.
+subtraction; the resulting code is obviously not correct yet
+it is still well-typed. For those kinds of errors we must rely     REFERENCES
+on traditional compiler debugging techniques.
+                                                                    [1] Andrew W. Appel, Edward W. Felten, and Zhong Shao.
+   In a subsequent paper [8] we extended the ideas of a cer-            Scaling proof-carrying code to production compilers and
+tifying compiler to go beyond type safety and to verify full            security policies. Technical Report YALEU/DCS/TR-1182,
+correspondence of the output code with the source one. We               Computer Science Department, Yale University, January
+applied the technique of symbolic evaluation (or verification           1999.
+condition generation) followed by theorem proving to ver-           [2] Christopher Colby, Peter Lee, George C. Necula, Fred Blau,
+ify the correctness of compilations for the GNU C compiler              Mark Plesko, and Kenneth Cline. A certifying compiler for
+                                                                        Java. ACM SIGPLAN Notices, 35(5):95–107, May 2000.
+(gcc). We have shown that these techniques can be used to
+                                                                    [3] Luke Hornof and Trevor Jim. Certifying compilation and
+verify the majority of the optimizations performed by g      cc        run-time code generation. Higher-Order and Symbolic
+and that these technique scale to certifying the compilation            Computation, 12(4):337–375, December 1999.
+of large bodies of code such as the code the the g  cc compiler    [4] Greg Morrisett, Karl Crary, Neal Glew, and David Walker.
+itself or that of the Linux kernel. This line of work has simi-         Stack-based typed assembly language. In Second
+lar goals with the concurrent work on translation validation            International Workshop on Types in Compilation, pages
+by Pnueli, Siegel, and Singerman [11].                                  95–117, Kyoto, March 1998. Published in Xavier Leroy and
+                                                                        Atsushi Ohori, editors, Lecture Notes in Computer Science,
+   The idea of certifying compilation has now been developed            volume 1473, pages 28–52. Springer-Verlag, 1998.
+further by several research groups. In a continuation of the        [5] Greg Morrisett, David Walker, Karl Crary, and Neal Glew.
+TIL approach to certifying compilation, Morrisett, Walker,              From system F to typed assembly language. ACM
+Crary and Glew showed [5] how to implement a certifying                 Transactions on Programming Languages and Systems,
+compiler that uses a successively refined type system culmi-            21(3):527–568, May 1999.
+nating with a typed assembly language (TAL). The appeal             [6] George C. Necula. Proof-carrying code. In The 24th Annual
+of such an approach is that it is able to use type theory. The          ACM Symposium on Principles of Programming
+                                                                        Languages, pages 106–119. ACM, January 1997.
+disadvantage is that certain compiler optimizations are hard
+                                                                    [7] George C. Necula. Compiling with Proofs. PhD thesis,
+or impossible to express in a traditional type system. This             Carnegie Mellon University, September 1998. Also available
+has prompted the TAL team to develop several novel refine-              as CMU-CS-98-154.
+ments of the TAL type system, for example to endow it with          [8] George C. Necula. Translation validation for an optimizing
+the ability to handle stack locations [4], or with the ability          compiler. ACM SIGPLAN Notices, 35(5):83–94, May 2000.
+to keep track of aliasing information [12]. Hornof and Jim          [9] George C. Necula and Peter Lee. Safe kernel extensions
+have since extended the TAL type system with constructs                 without run-time checking. In Second Symposium on
+for run-time code generation [3]. Also of note is the project           Operating Systems Design and Implementations, pages
+                                                                        229–243. Usenix, October 1996.
+by Appel, Felten, and Shao [1], which continues to investi-
+                                                                   [10] George C. Necula and Peter Lee. Safe, untrusted agents
+gate scaling issues in certifying compilation.                          using proof-carrying code. In Giovanni Vigna, editor, LNCS
+   The closest related work in the commercial domain is Sun             1419: Special Issue on Mobile Agent Security, pages 61–91.
+Microsystems’ Kilo Virtual Machine with the Connected De-               Springer-Verlag, June 1998.
+vice Configuration (KVM/CLDC) for Java. The KVM is a               [11] Amir Pnueli, M. Siegel, and Eli Singerman. Translation
+virtual machine that is designed for small mobile devices.              validation. In Bernhard Steffen, editor, Tools and
+                                                                        Algorithms for Construction and Analysis of Systems, 4th
+One of its features is that it uses a simpler and faster byte-          International Conference, TACAS ’98, volume LNCS 1384,
+code verifier than regular JVM’s, partly due to a design de-            pages 151–166. Springer, 1998.
+cision that requires Java compilers to produce typing loop         [12] Frederick Smith, David Walker, and Greg Morrisett. Alias
+invariants that can be verified easily, just like in the Touch-         types. In Gert Smolka, editor, Ninth European Symposium
+stone certifying compiler.                                              on Programming, volume 1782 of Lecture Notes in
+   We believe that the technique of certifying compilation              Computer Science, pages 366–381. Springer-Verlag, April
+                                                                        2000.
+continues to have significant potential. Advanced program
+                                                                   [13] David Tarditi, J. Gregory Morrisett, Perry Cheng, Chris
+analysis tools and domain-specific languages provide practi-            Stone, Robert Harper, and Peter Lee. TIL: A type-directed
+cal ways to collect more and more information about source              optimizing compiler for ML. In PLDI’96 Conference on
+programs. A traditional compiler is designed to focus on                Programming Language Design and Implementation, pages
+the executable content of the source program and to drop                181–192, May 1996.
+all other source-level information such as types or special in-    [14] Hal Wasserman and Manuel Blum. Software reliability via
+variants enforced in a domain-specific language. A certifying           run-time result-checking. Journal of the ACM,
+                                                                        44(6):826–849, November 1997.
+compiler on the other hand can translate such information,
+thereby allowing an external checker to ensure that the com-
+piler preserves critical properties. This allows a mistrustful
+recipient of the compiled code to ensure that the code has
+certain required invariants. But for this to be possible on a
+
