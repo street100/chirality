@@ -244,13 +244,13 @@ data layer to a compositor.
 
 ### Shard 6 · the wire budget per medium, and `H` · **DECISION**
 - **What.** The budget table prices each field and who reads it
-  (`.planning/REACH-MODEL.md:618-626`), then four profiles (`:628-633`):
+  (`.planning/REACH-MODEL.md:618-626`), then four profiles (`:628-633`), re-measured at `E354`'s widths below; the field table and the grammar `E355` reads are at "Shard 6, the parcel budget tables" at the end:
 
   | profile | `H` | payload | header | total |
   |---|---|---|---|---|
-  | pool, LAN segment | 8 | 2048 B | ~304 B | ~2.4 KB |
-  | tether | 8 | 1024 B | ~304 B | ~1.3 KB |
-  | radio, 500 B MTU | 3 | 256 B | ~134 B | ~390 B |
+  | pool, LAN segment | 8 | 2048 B | 336 B | 2400 B |
+  | tether | 8 | 1024 B | 336 B | 1376 B |
+  | radio, ceiling 500 B | 3 | 256 B | 126 B | 398 B |
   | ceremonial, rotating tag | 8 | 2048 B | ~384 B, no blinding element | ~2.4 KB |
 
   The radio row binds: a 500 B MTU cannot carry the LAN profile at any hop
@@ -263,9 +263,9 @@ data layer to a compositor.
   gate: a primitive whose stated output exceeds its field's line fails, and a
   field with no line has no budget until the reach model writes one
   (`docs/arcs/crypto-primitives-arc.md:161`).
-- **Home.** `.planning/REACH-MODEL.md` §12, gated by crypto-primitives
+- **Home.** The parcel budget tables at the end of this file, `E355`'s authority (`docs/arcs/parts/shrednet-SN11.md` decision 2); the pricing stays in `.planning/REACH-MODEL.md` §12, gated by crypto-primitives
   requirement 7 under `records/author-calls.md:628`.
-- **Build-state.** No gate row exists. Every size is derived from the field set
+- **Build-state.** The parcel budget check is `E355`, designed (`shrednet/SN11`); requirement 7's gate is `crypto-primitives/K77`, opened 2026-11-19. Every size is derived from the field set
   or recalled, and §11's sizes carry the reach model's own VERIFY caveat
   (`.planning/REACH-MODEL.md:528-530`). The table holds no line for an erased
   field, a cache entry, a batch's tag or a plaintext size class
@@ -824,3 +824,44 @@ Open items, each left open.
 - [[banks/custody]], [[banks/ceremony]], [[banks/port]], [[banks/capability]],
   [[banks/evidence-and-split]], [[banks/effect-and-alarm]], [[banks/render]],
   [[banks/erasure]]: §3.
+
+### Shard 6, the parcel budget tables · **`E355`'s authority, 2026-11-19**
+
+The field table is what a parcel admits, one row per budget line, each citing the line and ruling it takes its widths from; the reach model keeps the pricing. `E355` reads both tables on every run against the widths `parcel-field-width` states (`docs/arcs/parts/shrednet-SN11.md`).
+
+| field | parcel field | admits | line |
+|---|---|---|---|
+| per-hop link id | `pf-link-id` | 1 to 2 B | `.planning/REACH-MODEL.md:620` |
+| per-hop key material | `pf-key` | 16 to 32 B | `.planning/REACH-MODEL.md:621` |
+| per-hop check | `pf-check` | 8 or 16 B | `.planning/REACH-MODEL.md:622`; 8 B by `records/author-calls.md:637`, `:696` |
+| the above, times H | none (arithmetic, the profile table's header) | ×H | `.planning/REACH-MODEL.md:623` |
+| the blinding element | none (`shrednet/SN31`) | 32 B classical | `.planning/REACH-MODEL.md:624` |
+| the payload | `pf-payload` | medium | `.planning/REACH-MODEL.md:625` |
+| the end-to-end tag | `pf-tag` | 16 B | `.planning/REACH-MODEL.md:625`; `records/author-calls.md:637`, `:696` |
+| a mark's digest | none (`shrednet/SN16`, inside the payload) | 32 B | `.planning/REACH-MODEL.md:626` |
+
+| profile | pair | H | payload | ceiling | header | total |
+|---|---|---|---|---|---|---|
+| pool, LAN segment | `(2048 8)` | 8 | 2048 B | none | 336 B | 2400 B |
+| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1376 B |
+| radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 398 B |
+| ceremonial, rotating tag | none (a route kind, no pair of its own) | 8 | 2048 B | none | ~384 B, no blinding element | ~2.4 KB |
+
+The header is H slots of link id, key and check, 42 B a slot at E354's
+widths; the total is header, payload and the 16 B tag, which is
+`parcel-length`. The reach model's `~304 B` and `~134 B` take a 16 B key,
+a 16 B MAC and a 32 B blinding element and leave the tag out
+(`docs/arcs/parts/shrednet-SN10.md:62`). The ceremonial row's figures are
+the reach model's estimates (`:633`) and the check reads neither. The
+500 B ceiling is the reach model's figure (`:632`): no radio is named
+and no source is pinned.
+
+**The grammar the check reads.** A table is found by its header row,
+exactly as printed. `parcel field` is one backticked arm of
+`ParcelField` or `none (<owner>)`. On a row naming an arm, `admits` is
+`<a> B`, `<a> to <b> B`, `<a> or <b> B` or `medium`, the profile's
+payload; on a `none` row it is the line's figure in prose and is not
+read. `line` is provenance and is not read. `pair` is a backticked
+`(<n> <h>)` or `none (<reason>)`, and H and payload equal it. `ceiling`
+is `<n> B` or `none`. Header and total are exact bytes on a row with a
+pair, and prose, not read, on a `none` row.
