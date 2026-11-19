@@ -122,11 +122,11 @@ Census by regex, 2026-11-19, over `lib/**/*.chiral`, `prog/**/*.prog` and
 length read of the same subject elsewhere in the def. That is an upper bound on D9's shape.
 Whether the further read guards the slice, and whether the guard reaches F5 (an `and` of
 two comparisons is not a `tt-case` on one), is unread. A live instance:
-`lib/protocol/wire.chiral:44-47`, guard `(<=i size (blen buf))`, slice
+`lib/protocol/wire.chiral:41-47`, guard `(<=i size (blen buf))`, slice
 `(bslice buf size (blen buf))`, two `blen` applications. The optimizer folds constants and
 drops dead code and holds no common-subexpression pass (`lib/lowering/upper/optimize.chiral:100-146`,
-`:184-200`, `opt-tfns` at `:251-254`), so the two reads stay two registers on the shipping
-path.
+`:184-200`), and the shipping path runs `fold` alone (`opt-tfns`,
+`lib/lowering/compile-back.chiral:251-254`), so the two reads stay two registers there.
 
 ### 2f. The ledger rung
 
@@ -138,7 +138,10 @@ path.
 
 One reading is missing: an equivalence over registers that the tie table already implies,
 `x ≡ y` iff `x = y`, or `x ~ len(p)` and `y ~ len(p)` for one register `p` whose file type is
-not `Bbuf`. Nothing produces a new fact or a new tie; the delta is the three identity matches
+not `Bbuf`, closed transitively. The closure is needed because a register can carry two
+ties: F3 ties `i-bnew p n`'s size register to `p` (`LE64.md:425`) where F2 may already have
+tied `n` to `q` (`:424`), so `x ~ len(p)`, `n ~ len(p)`, `n ~ len(q)` and `y ~ len(q)` give
+`x = n = y` with no subject shared by `x` and `y`. Nothing produces a new fact or a new tie; the delta is the three identity matches
 of §2b and the seat meet in `ck-args` reading keys through it. Measured consequences: D9
 rewritten; a carried `E363` seat `(s-lt, k)` naming a `tt-len` position met by a caller that
 guarded against another tie to the same cell; `E372`'s F7q met where the record names one
@@ -158,18 +161,21 @@ tie `r ~ len(p)` exists, enter `d = r` as a class edge, G2's alias generalized
 second table beside the ties, and F8 must re-root a class whose root is redefined, since
 C3's rule (drop the alias) would split `d` from a third member `e` that still equals it.
 About 45 trusted lines. *Forbids:* nothing more than Shape R; it stores what Shape R
-computes. The classes it builds are exactly "tied to one `p`", since ties are the only
-source, so the structure buys no reach.
+computes. The classes it builds are exactly the components of the tie table that Shape R
+reads, since ties are the only source, so the structure buys no reach.
 
-**Shape R, a canonical representative per subject, read from the tie table.** No new
-state. `tck-rep x` answers the least register tied to the same `p` as `x` where `p`'s file
-type is not `Bbuf`, and `x` otherwise. Every identity match reads through it: `ck-args`
+**Shape R, a canonical representative per class, read from the tie table.** No new
+state. `tck-rep x` answers the least register of `x`'s class: the registers reached from
+`x` by joining, until nothing is added, any two registers tied to one subject `p` whose file
+type is not `Bbuf` (§3's closure); `x` itself where it holds no such tie. The closure runs
+over the tie table at one instruction, a few entries. Every identity match reads through it: `ck-args`
 maps the held and the seat `Constraint`'s symbolic keys through `tck-rep` before `entails`;
 M1 compares `tck-rep` of the atom's key with `tck-rep` of the argument; F7q compares
 operands the same way. An aliased ghost resolves through G2's alias first, then `tck-rep`.
 Kills need nothing: F8 already drops the ties, so the next read sees the smaller class.
-*Costs:* about 25 trusted lines (`tck-rep` 12, the key map 6, `ck-args` 3, M1 2, F7q 2) and
-a linear scan of the tie table per key read, which holds a few entries per function.
+*Costs:* about 33 trusted lines (`tck-rep` 20, the closure 8 of them; the key map 6,
+`ck-args` 3, M1 2, F7q 2) and a scan of the tie table per key read, repeated until the
+class stops growing, over a table of a few entries per function.
 *Forbids:* equating two ties to one `Bbuf`; equating through anything but a tie.
 Go's `prove` takes this shape for slice lengths: GOPROVE:1436 "// Set all len Values for the
 same slice as equal in the poset.", keyed on the slice's value id with the first `OpSliceLen`
@@ -208,19 +214,19 @@ function, so the equality holds the same at a direct call, a carried seat, a jum
 return and an outlined block; it adds no state, so F8 maintains it with no new kill; and it
 is the precedent of both Go's `prove` and the tree's own G2 alias. Shape U stores the same
 classes at a higher cost, Shape M splits the verdict at an outline, Shape L leaves a
-measured shape unproved for a rule of about 25 lines.
+measured shape unproved for a rule of about 33 lines.
 
 | # | decision | disposition |
 |---|---|---|
 | 1 | Where the equality lives | RESOLVED, Shape R, read through `tck-rep` at every identity match (§4) |
 | 2 | Which subjects | RESOLVED: every tie source but `Bbuf`, whose length word `bbuf-used` lowers to a write (`lower.chiral:240`) and whose tie `E346` question 9 reads as an upper bound (`LE64.md:382`, question 9) |
-| 3 | The representative | RESOLVED: the least register tied to `p`; only equality of representatives is read, so any total choice gives the same verdicts, and the least is deterministic |
-| 4 | Soundness | RESOLVED: two ties to one `p` each hold the word at offset 0 of `p`, written once for these types (§2c); F8 drops a tie at any redefinition of either side; a verdict under `tck-rep` is one the walk would reach had the call passed the guard's own register |
+| 3 | The representative | RESOLVED: the least register of the class, the class closed transitively over shared subjects because a register can hold two ties (F3 over a register F2 already tied, `LE64.md:424-425`; §3), as Go's poset closes its length equalities, GOPROVE:1437 "// The poset handles transitive relations, so Values related to"; only equality of representatives is read, so any total choice over the class gives the same verdicts, and the least is deterministic |
+| 4 | Soundness | RESOLVED: each tie holds the word at offset 0 of its subject and each register holds one value, so two registers joined by a chain of ties hold one value. A non-`Bbuf` word is written once, at allocation (§2c); after it a length word moves only by `bbuf-used`'s store (a `Bbuf`, excluded) or by a write below index 0, which `LE64` questions 4 and 9 leave to `(cat B)` code (`LE64.md:377`, `:382`), the boundary `E346`'s own ties take. The exclusion reads the subject's file type, and the one retype of a `Bbuf` cell to `tt-bytes` is the seal's exit (`lib/lowering/compile-back.chiral:70`), which in lowered code follows every `bbuf-used` on that cell, since no `Bbuf` outlives its block (`lib/memory/buf.chiral:9-13`). F8 drops a tie at any redefinition of either side; a verdict under `tck-rep` is one the walk would reach had the call passed the guard's own register |
 | 5 | Monotonicity, for `E363`'s S (`E363 SPEC:80`) | RESOLVED: fewer ties give a finer equivalence, so every verdict that fails under the held facts fails under fewer; no rule reads a tie's absence |
 | 6 | The walk stays one pass (`records/author-calls.md:775`) | RESOLVED: `tck-rep` reads the state at one instruction; no fixpoint, no second walk |
-| 7 | Trusted-base growth | RESOLVED: about 25 lines join `check.chiral`, as `E369`'s F2s, M1 and J1 joined it (`E369 SPEC:268-269`); an equality used in a verdict cannot sit outside the checker |
+| 7 | Trusted-base growth | RESOLVED: about 33 lines join `check.chiral`, as `E369`'s F2s, M1 and J1 joined it (`E369 SPEC:268-269`); an equality used in a verdict cannot sit outside the checker |
 | 8 | M1's justification | RESOLVED: M1 stays identity, of representatives; FD-234's ask was identity and the forward path, never an inferred direction (`E369 SPEC:126-130`), and `tck-rep` maps keys and never a `SymOp`, so D11 and D12 do not move |
-| 9 | Equality beyond ties: an `=i` guard, a register copy, two registers holding one cell | RESOLVED as a named limit of this element: no tie, no equality. The lowering binds a `let` to the value's own register, so copies are rare; no row is opened (residue R5) |
+| 9 | Equality beyond ties: an `=i` guard, a register copy, two registers holding one cell | RESOLVED as a named limit of this element: no tie, no equality, and the call keeps its check, `records/author-calls.md:98` (D)'s shed only where the language proves it. The lowering binds a `let` to the value's own register (`lib/lowering/upper/lower.chiral:311-313`), so copies are rare; no row is opened (residue R5) |
 | 10 | One element, or folded into `E369` by revisit | RESOLVED, one element: the rule reaches `E363`'s carried seats and `E372`'s F7q and K, past `E369`'s scope, and `E369`'s audited SPEC builds first (§6) |
 
 No NEEDS-AUTHOR.
@@ -261,7 +267,7 @@ touches:
 
 | class | CWE | today | how Shape R holds it |
 |---|---|---|---|
-| an unsound range transfer, or a fact re-keyed to the wrong position | 190 | gate: `E275`'s rules; re-key mutants in `E363` and `E372` (`docs/banks/bounds.md` §3 table) | type: `tck-rep` equates only two ties to one subject register; MR4 (ties to two cells equated) and MR5 (`Bbuf` equated) are run mutants |
+| an unsound range transfer, or a fact re-keyed to the wrong position | 190 | gate: `E275`'s rules; re-key mutants in `E363` and `E372` (`docs/banks/bounds.md` §3 table) | type: `tck-rep` equates only registers joined by ties to one non-`Bbuf` subject register, closed transitively; MR4 (ties to two unjoined cells equated) and MR5 (`Bbuf` equated) are run mutants, and MR6 (the closure dropped) pins the join |
 | a read or write past either end | 125, 787 | type: the access below the tied length (`LE64.md:458`) | unchanged: A2 already takes any tie; a seat met under `tck-rep` is met by a value equal to the one the guard compared |
 | a fact outliving its register | 367 | type: F8 kills a fact or tie naming a redefined register (`LE64.md:430`) | type: `tck-rep` reads the tie table after F8, so a killed tie equates nothing; row MR-K |
 | a fact a callee assumes that some caller never proved | 345, 20 | type: F7 at every call; `ck-fn` re-checks the settled image | type: F7 meets the seat through `tck-rep`, which is inside `ck-fn`; S.6 and K stay untrusted proposers |
@@ -276,25 +282,34 @@ No class lacks an answer, and none is new to [[bug-classes]].
   is Shape M's split.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **Two ties to one subject's length read as one value**: ck-fn's walk reads two registers each tied to the length of one subject register, whose length word no checked instruction writes after allocation (every tie source but Bbuf), as one value through tck-rep, the least register tied to that subject; ck-args maps held and seat symbolic keys through it before entails, M1 compares representatives, E372's F7q matches a comparison record's operands by representative and K re-keys a fact to a position passing an equal register; no fact or tie is produced; F8's kills maintain it; E369's D9 becomes a proved row and S.6's candidate search collapses | law | Go's prove equating every length of one slice in its poset (GOPROVE); eBPF's linked scalar ids (LXBPFVERC); E363's G2 alias; FD-214, FD-234 | published-pattern | records/author-calls.md:98's shed half where the walk proved a bound on one length read and the call passes another of the same subject: E369's row D9 enters the check-free entry, and a carried or outlined seat naming a length position meets a caller guarded on a second read; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE78 | SH |`
+  `| E<NN> | **Two ties to one subject's length read as one value**: ck-fn's walk reads two registers each tied to the length of one subject register, whose length word no checked instruction writes after allocation (every tie source but Bbuf), as one value through tck-rep, the least register joined to it by ties to one such subject, the join closed transitively since F3 can tie one register to two cells; ck-args maps held and seat symbolic keys through it before entails, M1 compares representatives, E372's F7q matches a comparison record's operands by representative and K re-keys a fact to a position passing an equal register; no fact or tie is produced; F8's kills maintain it; E369's D9 becomes a proved row and S.6's candidate search collapses | law | Go's prove equating every length of one slice in its poset (GOPROVE); eBPF's linked scalar ids (LXBPFVERC); E363's G2 alias; FD-214, FD-234 | published-pattern | records/author-calls.md:98's shed half where the walk proved a bound on one length read and the call passes another of the same subject: E369's row D9 enters the check-free entry, and a carried or outlined seat naming a length position meets a caller guarded on a second read; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE78 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Ties read as one value: tck-rep in check.chiral (least register tied to one non-Bbuf subject), read by ck-args before entails, by M1 and by F7q; K's projection in settle.chiral re-keying through it; S.6's candidate search reduced to j-if-tied, else the least tied register | lowering-and-emit/LE78, E346, E369, E372, records/author-calls.md:98, :762, :775 | SH |`
+  `| E<NN> | lower-level | design | Ties read as one value: tck-rep in check.chiral (least register joined by ties to one non-Bbuf subject, closed transitively), read by ck-args before entails, by M1 and by F7q; K's projection in settle.chiral re-keying through it; S.6's candidate search reduced to j-if-tied, else the least tied register | lowering-and-emit/LE78, E346, E369, E372, records/author-calls.md:98, :762, :775 | SH |`
 - **The gate**, rows added to `E369`'s Phase 168 (`tools/test/slice-entry.sh`), hand-built
   rows through its subject's `check` and `settle`, end-to-end fixtures under the promoted
   compiler; every row but the image rows carries a run mutant:
   - **Proved:** D9 re-pinned rewritten, run prints the slice, mutant MR1 `tck-rep` unread:
     kept, `order`. A carried seat: callee `(p tt-bytes) (n tt-len 0) (i (s-lt, 1))`, caller
     guarding `i <i n1` and passing `n2`, both `blen p`: accepted; MR1: refused, or S weakens
-    the seat and the census moves.
+    the seat and the census moves. A join through a register tied to two cells: `w` and `n`
+    from `(blen q)`, then `i-bnew p n` (F3 ties `n` to `p` as well), `m` from `(blen p)`, `i`
+    guarded `i <i w`, a call at `(c tt-bytes) (k tt-len 0) (i (s-lt, 1))` passing `p`, `m`,
+    `i`: accepted, `m` and `w` joined through `n`; MR6 `tck-rep` reading one subject per
+    register, the closure dropped: refused at F7 (`m` resolves to `n`, `w` to `w`).
   - **Refused or kept:** two ties to two cells: `bslice b i j` under `(<=i 0 i)`,
     `(<=i i j)`, `(<=i j n)` with `n` from `(blen c)`, `c` longer than `b`, and a register
     `m` from `(blen b)` in scope; `j` at run time between `len b` and `len c`: kept, `end`,
     the run exits 70; MR4 `tck-rep` ignoring the subject: rewritten, `ck-fn` sharing the
     mutant admits, the run reads past `b` and exits 0. `Bbuf`: `r1 = blen p`, `i <i r1`,
     `bbuf-used` shrinks `p`, `r2 = blen p`, a call at `(p Bbuf) (n tt-len 0) (i (s-lt, 1))`
-    passing `r2`: refused at F7; MR5 `tck-rep` admitting `Bbuf`: accepted. MR-K: `n`
-    redefined between the guard and the call, `m` a second tie: kept, `order`; `E346`'s F8
-    tie-kill mutant moves it.
+    passing `r2`: refused at F7; MR5 `tck-rep` admitting `Bbuf`: accepted. MR-K: D9's
+    pattern over `bslice` with `n` from `(blen b)`; after the guards, `b` redefined by a
+    smaller `i-bnew`, `m` read from `(blen b)` and the call `bslice b k m`, so `k`'s `(s-le, n)` survives and `n`'s tie
+    dies at `b`'s redefinition (F8, cell side): kept, `order`, and with `k` between the two
+    lengths the run exits 70 on `order`; `E346`'s cell-side tie-kill mutant (its row R7,
+    `E346 SPEC:372-373`, `:408-409`): rewritten, `ck-fn` sharing the mutant admits, the run
+    no longer exits 70. Redefining `n` itself would kill `k`'s fact by F8 and leave the row
+    unmoved by the tie kill.
   - **Rows for `E372`'s reads**, in Phase 170 (`tools/test/outline-facts.sh`) once it exists:
     a record `(<i, i, n)` met at a `tt-cmp` seat whose operands substitute to `i` and `m`,
     `n` and `m` tied to `len(b)`: accepted; MR3 F7q by identity: refused. A guard
@@ -304,8 +319,8 @@ No class lacks an answer, and none is new to [[bug-classes]].
   - **Image rows:** every corpus ELF byte-identical to the base except rows holding a call
     this rule rewrites, each listed with its count; `e369/census.tsv` re-pinned; the
     self-compile converges at `C2 == C3`.
-- **Size:** about 25 lines into the trusted `check.chiral` (`tck-rep` 12, the key map 6,
-  `ck-args` 3, M1 2, F7q 2); `settle.chiral` about minus 15 net (S.6's search removed, about
+- **Size:** about 33 lines into the trusted `check.chiral` (`tck-rep` 20, the closure 8 of
+  them; the key map 6, `ck-args` 3, M1 2, F7q 2); `settle.chiral` about minus 15 net (S.6's search removed, about
   20, against K's re-key through `tck-rep`, about 5); fixtures and rows about 140. Basis:
   `E369`'s step 2 sizes, F2s, M1 and J1 at 30 and S.6 with its order at 70
   (`E369 SPEC:265-266`), and `E372`'s F7q at 25 (`E372 SPEC:204`).
@@ -324,7 +339,11 @@ No class lacks an answer, and none is new to [[bug-classes]].
   substitutes to `m` under every candidate, so the first failing bound is `order` under
   both orders, against `E369 SPEC:88` ("with `r` the guard's register the end seat fails")
   and `:331`'s "kept, `end`". Phase 168 fails on a surviving mutant at `E369`'s own build,
-  which precedes this element. By reading; unverified by a run.
+  which precedes this element. By reading; unverified by a run. The DESIGN audit of
+  2026-11-19 re-read `E369 SPEC:51`, `:88` and `:331` and concurs: seat `i` precedes seat
+  `j`, its `(s-le, 2)` substitutes to `m` whichever candidate fills position 3, and S.6
+  records the first candidate's first failing seat, so MS4's ascending order records
+  `order` as the unmutated order does.
 - **R2.** The roster cell at `docs/arcs/lowering-and-emit-arc.md:719` moves `open` to
   `designed`.
 - **R3.** `docs/banks/bounds.md` §5 item 8 (`:221-223`) reads "with no row to lift it"; it
