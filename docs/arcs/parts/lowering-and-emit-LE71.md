@@ -495,7 +495,7 @@ an unchecked downward cast (residue R7). The alias route is `:468`'s.
   the variance is this element's (question 2); a `doc-audit` after the build.
   **(R6)** research: the variance of a mutable against a shared reference (Rust's
   reference, *Subtyping and Variance*; the JLS on array covariance and
-  `ArrayStoreException`), pinned with an `FD` row, against question 2. **(R7)**
+  `ArrayStoreException`), pinned with an `FD` row, against question 2. ⚑ *2026-11-19: done, [[records/findings]] FD-232; it backs question 2, and Rust's `Cell` row puts every write path under question 7's gate.* **(R7)**
   in [[bug-classes]], a range fact forged by an unchecked downward cast. **(R8)**
   the roster cell's requirement column reads `1`; this design serves 4.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE51` (`E330`), `LE56`, `LE64`
