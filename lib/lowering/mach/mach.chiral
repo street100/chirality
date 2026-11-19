@@ -32,11 +32,11 @@
   (mach
     (pro (-> I64 (List Asm)))                    ; prologue for nregs slots
     (stp (=> I64 I64 (List Asm)))                ; store incoming param: argpos slot (may halt past the register args)
-    (lda (=> I64 I64 (List Asm)))                ; load outgoing arg: argpos slot (may halt past the register args)
+    (lda (=> I64 I64 (List Asm)))                ; place a tail call's arg: argpos slot (E266: past the register args it writes the incoming area, the words our caller reserved; only a tail call places through it)
     (con (-> I64 I64 (List Asm)))                ; const: slot value
     (dcon (-> I64 I64 (List Asm)))               ; enum data as immediate: slot tag
     (bin (-> Op I64 I64 I64 (List Asm)))         ; binop op dst a b
-    (cal (-> (List I64) Str (List I64) (List Asm)))  ; call: dsts fname argslots (the target places ALL args -- registers AND, past 6, the SysV stack zone; E263: one dst or several, result 0 where one goes)
+    (cal (-> I64 (List I64) Str (List I64) (List Asm)))  ; call: zone dsts fname argslots (the target places ALL args -- registers AND, past 6, the SysV stack zone; E263: one dst or several, result 0 where one goes; E266: zone = the words to reserve, stack args, zone results and the callee's tail area, 0 for none)
     (ret (-> (List I64) (List Asm)))             ; return slots (loads + epilogue; E263: one slot or several, slot 0 where one goes)
     (lsc (-> I64 (List Asm)))                    ; load immediate scrutinee into the compare reg
     (cjne (-> I64 Str (List Asm)))               ; compare scrut to tag, jump to label if not equal
@@ -80,7 +80,7 @@
   (lam (m) (case m ((mach a b c d e f g h i j k l n o p q r s t u v w x y z fa fb fc fd fe ff fg fh fi fj fk fl fm fo) e))))
 (def mach-bin (-> Mach (-> Op I64 I64 I64 (List Asm)))
   (lam (m) (case m ((mach a b c d e f g h i j k l n o p q r s t u v w x y z fa fb fc fd fe ff fg fh fi fj fk fl fm fo) f))))
-(def mach-cal (-> Mach (-> (List I64) Str (List I64) (List Asm)))
+(def mach-cal (-> Mach (-> I64 (List I64) Str (List I64) (List Asm)))
   (lam (m) (case m ((mach a b c d e f g h i j k l n o p q r s t u v w x y z fa fb fc fd fe ff fg fh fi fj fk fl fm fo) g))))
 (def mach-ret (-> Mach (-> (List I64) (List Asm)))
   (lam (m) (case m ((mach a b c d e f g h i j k l n o p q r s t u v w x y z fa fb fc fd fe ff fg fh fi fj fk fl fm fo) h))))

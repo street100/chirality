@@ -33,6 +33,7 @@
 (def gate-reach-entries (List GjEntry)
   (cons (gj-entry "prog/e265-self-heap.prog" "a measuring root run by hand at E265's SPEC step 0 and step 1 (the self-compile's heap-allocated); a phase running it would compile the compiler on every suite run" "emitted-speed/X1")
   (cons (gj-entry "prog/paren-audit.prog" "wave 0's native paren audit; no gate or CLI subcommand runs it, and tools/paren-audit/paren-audit.py is still the one in use" "zero-python/Z6")
+  (cons (gj-entry "prog/tail-area-census.prog" "a measuring root run by hand at E266's SPEC step 1 (the tail-area census over the compiler's image, records/emitted-speed-arc.md ES-22); a phase running it would compile the compiler on every suite run" "emitted-speed/X13")
   (cons (gj-entry "prog/wield.prog" "the native wielder (compile a file by path, no shell resolver); no script, phase or CLI subcommand runs it" "enforcement/N55")
   (cons (gj-entry "tools/test/apply-spine.sh" "phase 28, judged in bash" gate-reach-n39)
   (cons (gj-entry "tools/test/apply-word.sh" "phase 25, judged in bash" gate-reach-n39)
@@ -65,4 +66,4 @@
   (cons (gj-entry "tools/test/syscall-manifest.sh" "phase 5, judged in bash" gate-reach-n39)
   (cons (gj-entry "tools/test/tal-check.sh" "declared out: it claims 22, inside Lane B's reserved 21-23 band; it judges in bash" gate-reach-n39)
   (cons (gj-entry "tools/test/transport.sh" "phase 20, judged in bash" gate-reach-n39)
-  (the (List GjEntry) nil))))))))))))))))))))))))))))))))))))
+  (the (List GjEntry) nil)))))))))))))))))))))))))))))))))))))

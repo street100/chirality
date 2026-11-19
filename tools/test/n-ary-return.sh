@@ -126,7 +126,7 @@ m MN4 lowering/tal/ret-arity.chiral '(lam (image entry) (ra-offender (image-arit
 m MN5 lowering/tal/ir.chiral '((ti-calln dsts fname args) (some fname))' '((ti-calln dsts fname args) (none))'
 m MN6 lowering/tal/check.chiral '((t-ret srcs) (case (len=? srcs ret)' '((t-ret srcs) (case true'
 m MN7 lowering/tal/check.chiral '(true (case (and (tys-len=? sigrets tys) (len=? dsts tys))' '(true (case true'
-m MN8 lowering/mach/emit-core.chiral '(case (regs-eq? dsts srcs)' '(case false'
+m MN8 lowering/mach/tail-area.chiral '(case (regs-eq? dsts srcs)' '(case false'
 m MN9 lowering/tal/erase.chiral '(_ (xi-ok (n-calln dsts f srcs)))))))' '(_ (xi-ok (n-call d f srcs)))))))'
 m MN10 lowering/mach/emit-core.chiral '((ti-calln dsts fname args) (cenv-del-all c dsts)))))' '((ti-calln dsts fname args) c))))'
 m MN11 "$X64" '(x-load-arg (res-argreg k) r)' \

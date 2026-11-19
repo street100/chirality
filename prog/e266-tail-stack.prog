@@ -1,0 +1,288 @@
+; e266-tail-stack.prog -- E266's generator, suite phase 66
+; (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §3 step 3,
+; §4). It imports what it measures, judges nothing, and prints one line per row,
+; `<id> <result>`, for prog/gate-tail-stack.chiral to judge. Each subject ELF it
+; emits through emit-elf-m is written to `<id>.elf` in its working directory;
+; the judge runs each under an 8 MB stack. tools/test/tail-stack.sh resolves it
+; through tools/test/judge.sh's `judge_blob` with e266-tail-stack-main as
+; compile-main, over lib/, over the G8 fixture lib/ (x64-self-calls also names
+; g1-go) and over each mutant's scratch lib/. G7, the listing, is
+; prog/e266-tail-listing.prog's: a program holding the x64 and the listing Mach
+; values together does not lower the Mach accessors (prog/e259-region-buffer.prog
+; states why), and this one emits through compile-emit, which holds x64.
+;
+;   G1-G4  subjects emitted for the judge to run: `ok` and <id>.elf, whose exit
+;          status is 0 when the checksum holds. Each entry keeps a constant in
+;          its last slot, nregs even so the slot sits at rsp, and adds it to the
+;          result after the call, so a store past the reservation reddens it;
+;          every stack argument changes on every transition
+;   G5     the stub of an entry of area 1: `sub=<7 bytes> mov=<5> j1=<2 at 52>
+;          j2=<2 at 104> call=<3 at 158> rel=<the call's target less the
+;          entry's offset>`, hex, read from the ELF at e_entry
+;   G6     G1's code: `run=<n> calls=<n>`, the count of the tail site's run
+;          (load, store into [rbp+16], teardown and jmp) inside g1-go, and of
+;          the calls naming g1-go from inside g1-go
+;   G8     G1 emitted over the G8 lib/: `ok`, or `err <the refusal>`
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")             ; open-create, write-fd, adopt-fd, fd-close, put
+(import "lowering/compile-emit")
+
+; a subject's bytes written whole to `path` in the working directory: 0, or not
+(def ts-write (=> Str Bytes I64)
+  (lam (path b)
+    (let (fd (open-create (bcat (str->bytes path) (bslice (pack-u32 0) 0 1))))
+      (case (<i fd 0)
+        (true fd)
+        (false
+          (let (n (write-fd fd b))
+            (let ((1 cap (adopt-fd fd)))
+              (do (fd-close cap)
+                (case (=i n (blen b)) (true 0) (false (- 0 5)))))))))))
+
+(def ts-say (=> Str Str Unit) (lam (id s) (put (str-cat id (str-cat " " (str-cat s "\n"))))))
+(def ts-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare ts-range (-> I64 I64 (List I64)))
+(def ts-range (lam (lo n) (case (<=i n 0) (true nil) (false (cons lo (ts-range (+ lo 1) (- n 1)))))))
+(declare ts-step2 (-> I64 I64 (List I64)))
+(def ts-step2 (lam (lo n) (case (<=i n 0) (true nil) (false (cons lo (ts-step2 (+ lo 2) (- n 1)))))))
+(declare ts-seq (-> (List NInstr) NCode NCode))
+(def ts-seq (lam (is t) (case is (nil t) ((cons i r) (n-seq i (ts-seq r t))))))
+(def ts-app (-> (List NInstr) (List NInstr) (List NInstr)) (lam (a b) (append NInstr a b)))
+(def ts-l3 (-> I64 I64 I64 (List I64)) (lam (a b c) (cons a (cons b (cons c nil)))))
+; n, then registers 1 to 5 (a to e passed through), then `more`
+(def ts-args (-> I64 (List I64) (List I64)) (lam (n more) (cons n (append I64 (ts-range 1 5) more))))
+; a two-armed case on a comparison already in `t`: true is tag 0, false tag 1
+(def ts-if (-> I64 NCode NCode NCode)
+  (lam (t yes no) (n-case t false (cons (pair (pair 0 nil) yes) (cons (pair (pair 1 nil) no) nil)) (none))))
+; the sum of r(acc) and `regs`, chained into d, d+1, ...: lands in d + len regs - 1
+(declare ts-sum (-> (List I64) I64 I64 (List NInstr)))
+(def ts-sum (lam (regs acc d)
+  (case regs (nil nil) ((cons r rest) (cons (en-prim d (op-add) acc r) (ts-sum rest d (+ d 1)))))))
+; consts 0..5 into r(lo)..r(lo+5)
+(declare ts-k (-> I64 I64 (List NInstr)))
+(def ts-k (lam (lo i) (case (<i i 6) (false nil) (true (cons (n-const (+ lo i) i) (ts-k lo (+ i 1)))))))
+
+(def ts-n I64 1000000)
+(def ts-konst I64 777)
+
+; the bitset helpers every subject links: e266-nz v bit = 0 when v is 0, else
+; bit; e266-ne a b bit = 0 when a = b, else bit
+(def ts-nz NFn (n-fn "e266-nz" 2 4
+  (n-seq (n-const 2 0) (n-seq (en-prim 3 (op-eqi) 0 2)
+    (n-case 3 false (cons (pair (pair 0 nil) (n-ret 2)) (cons (pair (pair 1 nil) (n-ret 1)) nil)) (none))))))
+(def ts-ne NFn (n-fn "e266-ne" 3 5
+  (n-seq (en-prim 3 (op-sub) 0 1) (n-seq (n-call 4 "e266-nz" (cons 3 (cons 2 nil))) (n-ret 4)))))
+(def ts-helpers (List NFn) (cons ts-nz (cons ts-ne nil)))
+
+; a G entry: the constant in its last slot (nregs - 1, nregs even), `pre`
+; landing the call's result in `res`, the constant read back as the FIRST
+; operand (the constant facts fold only a second one), compared with `want`
+(def ts-main (-> Str I64 (List NInstr) I64 I64 NFn)
+  (lam (name nregs pre res want)
+    (let (k (- nregs 1))
+      (n-fn name 1 nregs (ts-seq
+        (cons (n-const k ts-konst)
+          (ts-app pre
+            (cons (en-prim (+ res 1) (op-add) k res) (cons (n-const (+ res 2) (+ want ts-konst))
+            (cons (n-const (+ res 3) 1) (cons (n-call (+ res 4) "e266-ne" (ts-l3 (+ res 1) (+ res 2) (+ res 3))) nil))))))
+        (n-ret (+ res 4)))))))
+; the entry's prelude: n = 1M in r1, 0..5 in r2..r7
+(def ts-pre7 (List NInstr) (cons (n-const 1 ts-n) (ts-k 2 0)))
+
+; ---- G1: t7v's shape, the seventh argument changing every iteration ---------
+; g1-go n a b c d e f = n = 0 ? a+b+c+d+e+f : g1-go (n-1) a b c d e (f+1)
+(def ts-g1-go NFn (n-fn "g1-go" 7 18
+  (n-seq (n-const 7 0) (n-seq (en-prim 8 (op-eqi) 0 7)
+    (ts-if 8
+      (ts-seq (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 nil))))) 1 9) (n-ret 13))
+      (ts-seq (cons (n-const 14 1) (cons (en-prim 15 (op-sub) 0 14) (cons (en-prim 16 (op-add) 6 14)
+                (cons (n-call 17 "g1-go" (ts-args 15 (cons 16 nil))) nil))))
+        (n-ret 17)))))))
+; 0+1+2+3+4 + 5 + 1M
+(def ts-g1 (List NFn)
+  (cons ts-g1-go (cons (ts-main "g1-main" 16 (ts-app ts-pre7 (cons (n-call 8 "g1-go" (ts-range 1 7)) nil)) 8 1000015) nil)))
+
+; ---- G2: a cycle of f, one stack word, into g, three, past the rounding -----
+; g2-f n a..e x   = n = 0 ? a+..+e+x : g2-g (n-1) a..e (x+1) n x
+; g2-g n a..e x y z = n = 0 ? a+..+e+x+y+z : g2-f (n-1) a..e (y+z-n+1)
+; y is f's n and z f's x, so y+z-n+1 is x+1 when both words arrive: every
+; transition adds 1 to x, and an even count ends in f at 10 + 5 + 1M
+(def ts-g2-f NFn (n-fn "g2-f" 7 18
+  (n-seq (n-const 7 0) (n-seq (en-prim 8 (op-eqi) 0 7)
+    (ts-if 8
+      (ts-seq (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 nil))))) 1 9) (n-ret 13))
+      (ts-seq (cons (n-const 14 1) (cons (en-prim 15 (op-sub) 0 14) (cons (en-prim 16 (op-add) 6 14)
+                (cons (n-call 17 "g2-g" (ts-args 15 (cons 16 (cons 0 (cons 6 nil))))) nil))))
+        (n-ret 17)))))))
+(def ts-g2-g NFn (n-fn "g2-g" 9 24
+  (n-seq (n-const 9 0) (n-seq (en-prim 10 (op-eqi) 0 9)
+    (ts-if 10
+      (ts-seq (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 (cons 7 (cons 8 nil))))))) 1 11) (n-ret 17))
+      (ts-seq (cons (n-const 18 1) (cons (en-prim 19 (op-sub) 0 18) (cons (en-prim 20 (op-add) 7 8)
+                (cons (en-prim 21 (op-sub) 20 0) (cons (en-prim 22 (op-add) 21 18)
+                (cons (n-call 23 "g2-f" (ts-args 19 (cons 22 nil))) nil))))))
+        (n-ret 23)))))))
+(def ts-g2 (List NFn)
+  (cons ts-g2-f (cons ts-g2-g (cons (ts-main "g2-main" 16 (ts-app ts-pre7 (cons (n-call 8 "g2-f" (ts-range 1 7)) nil)) 8 1000015) nil))))
+
+; ---- G3: a six-argument wrapper in a cycle with a seven-argument go ---------
+; g3-w n a..e    = n = 0 ? a+..+e : g3-go (n-1) a..e n
+; g3-go n a..e f = n = 0 ? a+..+e+f : g3-w (n-1) a b c d (e + f - n)
+; f is w's n, so e + f - n is e + 1: an even count ends in w at 10 + 1M/2.
+; The entry calls w with six arguments, so only w's area reserves go's word
+(def ts-g3-w NFn (n-fn "g3-w" 6 16
+  (n-seq (n-const 6 0) (n-seq (en-prim 7 (op-eqi) 0 6)
+    (ts-if 7
+      (ts-seq (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 nil)))) 1 8) (n-ret 11))
+      (ts-seq (cons (n-const 12 1) (cons (en-prim 13 (op-sub) 0 12)
+                (cons (n-call 14 "g3-go" (ts-args 13 (cons 0 nil))) nil)))
+        (n-ret 14)))))))
+(def ts-g3-go NFn (n-fn "g3-go" 7 20
+  (n-seq (n-const 7 0) (n-seq (en-prim 8 (op-eqi) 0 7)
+    (ts-if 8
+      (ts-seq (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 nil))))) 1 9) (n-ret 13))
+      (ts-seq (cons (n-const 14 1) (cons (en-prim 15 (op-sub) 0 14) (cons (en-prim 16 (op-sub) 6 0)
+                (cons (en-prim 17 (op-add) 5 16)
+                (cons (n-call 18 "g3-w" (cons 15 (cons 1 (cons 2 (cons 3 (cons 4 (cons 17 nil))))))) nil)))))
+        (n-ret 18)))))))
+(def ts-g3 (List NFn)
+  (cons ts-g3-w (cons ts-g3-go (cons (ts-main "g3-main" 16 (ts-app ts-pre7 (cons (n-call 8 "g3-w" (ts-range 1 6)) nil)) 8 500010) nil))))
+
+; ---- G4: a self tail call of seven arguments and nine results ---------------
+; through (t-seq (ti-calln ds f a) (ti-retn ds)); at n = 0 result k is
+; a+..+e+x+k. The entry takes all nine by ti-calln, results 7 and 8 out of the
+; zone, and weighs result k by k+1: 45 (1000015) + 240
+(declare ts-g4-res (-> I64 (List NInstr)))
+(def ts-g4-res (lam (k) (case (<i k 9) (false nil)
+  (true (cons (n-const (+ 14 (* 2 k)) k) (cons (en-prim (+ 15 (* 2 k)) (op-add) 13 (+ 14 (* 2 k))) (ts-g4-res (+ k 1))))))))
+(def ts-g4-loop NFn (n-fn "g4-loop" 7 44
+  (n-seq (n-const 7 0) (n-seq (en-prim 8 (op-eqi) 0 7)
+    (ts-if 8
+      (ts-seq (ts-app (ts-sum (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 nil))))) 1 9) (ts-g4-res 0)) (n-retn (ts-step2 15 9)))
+      (ts-seq (cons (n-const 32 1) (cons (en-prim 33 (op-sub) 0 32) (cons (en-prim 34 (op-add) 6 32)
+                (cons (n-calln (ts-range 35 9) "g4-loop" (ts-args 33 (cons 34 nil))) nil))))
+        (n-retn (ts-range 35 9))))))))
+; the weighted sum of r10..r18 into r46, step k at 19 + 3k
+(declare ts-wsum (-> I64 (List NInstr)))
+(def ts-wsum (lam (k) (case (<i k 9) (false nil)
+  (true (cons (n-const (+ 20 (* 3 k)) (+ k 1)) (cons (en-prim (+ 21 (* 3 k)) (op-mul) (+ 10 k) (+ 20 (* 3 k)))
+        (cons (en-prim (+ 22 (* 3 k)) (op-add) (+ 19 (* 3 k)) (+ 21 (* 3 k))) (ts-wsum (+ k 1)))))))))
+(def ts-g4 (List NFn)
+  (cons ts-g4-loop (cons (ts-main "g4-main" 52
+    (ts-app ts-pre7 (cons (n-calln (ts-range 10 9) "g4-loop" (ts-range 1 7)) (cons (n-const 19 0) (ts-wsum 0))))
+    46 45000915) nil)))
+
+; ---- G5: an entry that tail-calls g1-go with seven arguments, its area 1 ----
+(def ts-g5 (List NFn)
+  (cons ts-g1-go (cons (n-fn "g5-main" 1 10 (ts-seq (ts-app ts-pre7 (cons (n-call 8 "g1-go" (ts-range 1 7)) nil)) (n-ret 8))) nil)))
+
+; ---- reading bytes ----------------------------------------------------------
+(def ts-hexd (-> I64 Str) (lam (d) (str-sub "0123456789abcdef" d (+ d 1))))
+(declare ts-hex (-> Bytes I64 I64 Str))
+(def ts-hex (lam (b i n)
+  (case (<=i n 0)
+    (true "")
+    (false (case (<i i (blen b))
+      (false "?")
+      (true (let (v (bget b i)) (str-cat (ts-hexd (/ v 16)) (str-cat (ts-hexd (% v 16)) (ts-hex b (+ i 1) (- n 1)))))))))))
+; the signed 32-bit little-endian word at i
+(def ts-s32 (-> Bytes I64 I64)
+  (lam (b i)
+    (let (u (+ (bget b i) (+ (* 256 (bget b (+ i 1))) (+ (* 65536 (bget b (+ i 2))) (* 16777216 (bget b (+ i 3)))))))
+      (case (<i u 2147483648) (true u) (false (- u 4294967296))))))
+; the byte pattern at i, -1 matching any byte
+(declare ts-at (-> Bytes I64 (List I64) Bool))
+(def ts-at (lam (b i pat) (case pat (nil true)
+  ((cons p r) (case (<i i (blen b)) (false false)
+    (true (case (or (<i p 0) (=i (bget b i) p)) (true (ts-at b (+ i 1) r)) (false false))))))))
+(declare ts-count (-> Bytes I64 I64 (List I64) I64 I64))
+(def ts-count (lam (b i end pat acc) (case (<i i end) (false acc)
+  (true (ts-count b (+ i 1) end pat (case (ts-at b i pat) (true (+ acc 1)) (false acc)))))))
+; e8 <rel32> at i landing on `to`
+(declare ts-calls (-> Bytes I64 I64 I64 I64 I64))
+(def ts-calls (lam (b i end to acc) (case (<i i end) (false acc)
+  (true (ts-calls b (+ i 1) end to
+    (case (and (=i (bget b i) 232) (<i (+ i 4) (blen b)))
+      (true (case (=i (+ (+ i 5) (ts-s32 b (+ i 1))) to) (true (+ acc 1)) (false acc)))
+      (false acc)))))))
+
+; the image emit-elf-m builds, emitted the way it emits it, for the offsets
+(def ts-image (-> (List NFn) (List TIFn))
+  (lam (nfns)
+    (let (obj (reify-all nfns))
+      (app-tfn native-lib (app-tfn link-lib (with-buf-lib (app-tfn obj (cross-entries obj))))))))
+(declare ts-names (-> (List TIFn) (List Str)))
+(def ts-names (lam (fs) (case fs (nil nil) ((cons f r) (cons (tifn-nm f) (ts-names r))))))
+; the least function label offset above `lo`, else `hi`
+(declare ts-next (-> (List (Pair Str I64)) (List Str) I64 I64 I64))
+(def ts-next (lam (offs ns lo hi)
+  (case ns (nil hi) ((cons n r)
+    (case (offs-lookup offs n)
+      (none (ts-next offs r lo hi))
+      ((some o) (ts-next offs r lo (case (and (<i lo o) (<i o hi)) (true o) (false hi)))))))))
+
+; 48 8b 85 <d32> 48 89 85 10 00 00 00 48 89 ec 5d e9: the seventh argument
+; loaded from its slot, stored to [rbp+16], the frame torn down, the jump
+(def ts-run-pat (List I64)
+  (cons 72 (cons 139 (cons 133 (cons (- 0 1) (cons (- 0 1) (cons (- 0 1) (cons (- 0 1)
+  (cons 72 (cons 137 (cons 133 (cons 16 (cons 0 (cons 0 (cons 0
+  (cons 72 (cons 137 (cons 236 (cons 93 (cons 233 nil))))))))))))))))))))
+
+(def ts-g6 (=> Unit Unit)
+  (lam (u)
+    (let (image (ts-image (append NFn ts-g1 ts-helpers)))
+      (case (emit image nil)
+        ((asm-dup l) (ts-say "G6" (str-cat "err duplicate label " l)))
+        ((asm-ok code offs)
+          (case (offs-lookup offs "g1-go")
+            (none (ts-say "G6" "err no g1-go label"))
+            ((some go)
+              (let (end (ts-next offs (ts-names image) go (blen code)))
+                (ts-say "G6" (ts-c3 "run=" (i64->str (ts-count code go end ts-run-pat 0))
+                               (str-cat " calls=" (i64->str (ts-calls code go end go 0)))))))))))))
+
+(def ts-g5-line (=> Bytes Unit)
+  (lam (b)
+    (case (emit (ts-image ts-g5) nil)
+      ((asm-dup l) (ts-say "G5" (str-cat "err duplicate label " l)))
+      ((asm-ok code offs)
+        (case (offs-lookup offs "g5-main")
+          (none (ts-say "G5" "err no g5-main label"))
+          ((some off)
+            (let (s code-off)
+              (ts-say "G5"
+                (ts-c3 "sub=" (ts-hex b s 7)
+                (ts-c3 " mov=" (ts-hex b (+ s 7) 5)
+                (ts-c3 " j1=" (ts-hex b (+ s 52) 2)
+                (ts-c3 " j2=" (ts-hex b (+ s 104) 2)
+                (ts-c3 " call=" (ts-hex b (+ s 158) 3)
+                  (str-cat " rel=" (i64->str (- (+ 165 (ts-s32 b (+ s 161))) (+ entry-stub-len off)))))))))))))))))
+
+; emit one subject; `ok` and <id>.elf, or the refusal
+(def ts-emit-b (=> Str Str (List NFn) (Maybe Bytes))
+  (lam (id entry fns)
+    (case (emit-elf-m fns nil entry (none))
+      ((elf-err m) (do (ts-say id (str-cat "err " m)) (the (Maybe Bytes) none)))
+      ((elf-ok b) (case (=i (ts-write (str-cat id ".elf") b) 0)
+        (true (do (ts-say id "ok") (some b)))
+        (false (do (ts-say id "err the ELF was not written") (the (Maybe Bytes) none))))))))
+(def ts-emit (=> Str Str (List NFn) Unit)
+  (lam (id entry fns) (case (ts-emit-b id entry fns) ((some b) unit) (none unit))))
+
+(def e266-tail-stack-main (=> I64 I64)
+  (lam (n)
+    (do (ts-emit "G1" "g1-main" (append NFn ts-g1 ts-helpers))
+        (ts-emit "G2" "g2-main" (append NFn ts-g2 ts-helpers))
+        (ts-emit "G3" "g3-main" (append NFn ts-g3 ts-helpers))
+        (ts-emit "G4" "g4-main" (append NFn ts-g4 ts-helpers))
+        (case (emit-elf-m ts-g5 nil "g5-main" (none))
+          ((elf-err m) (ts-say "G5" (str-cat "err " m)))
+          ((elf-ok b) (ts-g5-line b)))
+        (ts-g6 unit)
+        (case (emit-elf-m (append NFn ts-g1 ts-helpers) nil "g1-main" (none))
+          ((elf-err m) (ts-say "G8" (str-cat "err " m)))
+          ((elf-ok b) (ts-say "G8" "ok")))
+        0)))

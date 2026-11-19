@@ -1,0 +1,373 @@
+; gate-tail-stack.chiral -- E266's native judge, suite phase 66
+; (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §3 step 3,
+; §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-tail-stack-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/tail-stack.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF and every generator run goes
+;   gen <lib> <blob>      prog/e266-tail-stack.prog with e266-tail-stack-main as
+;                         compile-main over lib/ (b) and over the G8 fixture
+;                         lib/ (s); prog/e266-tail-listing.prog over lib/ (l)
+;   root <id> <blob>      the S roots, t7v (S1) and c7 (S2)
+;   mut <label> <base-src> <mut-src> <b> <s> <l> <cc-blob|->   the generators
+;                         over scratch lib/s with one edit each, the file it
+;                         edited, the edited copy, and for MD prog/compiler.prog
+;                         over its lib/
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generators import the emitter and are compiled by the compiler under test and
+; run as children in directories of their own; this file reads their lines and
+; runs the ELFs they wrote. Each compile is a child, `/bin/sh -c '"$0" <"$1"
+; >"$2" && chmod +x "$2"' <cc> <blob> <out>` (prog/gate-region-buffer.chiral's
+; form). Every subject and root runs under `ulimit -s 8192`. Every deadline is
+; here.
+;
+; The rows, SPEC §4:
+;   S1  t7v from source, the seventh argument changing every iteration:
+;       sum=1000015, exit 0, under 8 MB
+;   S2  c7 from source, a seven-argument tail call through $applyn1:
+;       sum=1000009, exit 0, under 8 MB
+;   G1  t7v's shape in TAL, 1M iterations under 8 MB, the checksum exact
+;   G2  a cycle of f (one stack word) into g (three), past the rounding
+;   G3  a six-argument wrapper in a cycle with a seven-argument go, called from
+;       the entry with six arguments
+;   G4  a ti-calln/ti-retn self tail call of seven arguments and nine results,
+;       7 and 8 read from the zone
+;   G5  an entry of area 1: its stub at e_entry reads 48 81 ec 10 00 00 00 then
+;       b8 09 00 00 00, eb 78 at +52, eb 44 at +104, 31 ff e8 at +158, and the
+;       call lands on the entry's label
+;   G6  G1's g1-go holds the run 48 8b 85 <d32>, 48 89 85 10 00 00 00,
+;       48 89 ec 5d e9 once, and no call naming g1-go
+;   G7  G1 through `emit-with listing`: a `tailcall g1-go` line in g1-go and no
+;       line ending `= call g1-go` there, and g1-main's `zone` line before its
+;       call
+;   G8  over a lib/ whose x64-self-calls also names g1-go, G1's emit refused by
+;       the E266 text naming g1-go
+;
+; The mutants, each the generators over scratch lib/s with one edit, its source
+; asserted to differ from the base and its whole red set pinned. Where the pin
+; differs from SPEC §4's column it says why:
+;   MD  tail-pair's budget at six on both arms     S1 S2 G1 G2 G3 G4 G5 G6 G7
+;   MS  lda's past-5 store at [rsp + 8(ap-6)]      G1 G2 G3 G4 G6
+;   MA  tail-areas skips the flood                 G2 G3 G5
+;   MC  a call of six or fewer reserves nothing    G3
+;   MZ  the stub's imm32 fixed at 0                G5
+;   ME  tail-pair's ti-retn arm keeps the budget   G4
+;   MH  emit-elf-m's self-call refusal removed     G8
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gt-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gt-get key r)))))))
+
+(def gt-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gt-all key r)))
+          (false (gt-all key r)))))))
+
+(def gt-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gt-nth (-> I64 (List Str) Str))
+(def gt-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gt-nth (- i 1) r)))))))
+
+(def gt-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(declare gt-last-of (-> (List Str) Str Str))
+(def gt-last-of (lam (ls acc) (case ls (nil acc) ((cons l r) (gt-last-of r (case (=i (str-len l) 0) (true acc) (false l)))))))
+(def gt-last (-> Str Str) (lam (t) (gt-last-of (str-split "\n" t) "")))
+(def gt-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def gt-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- compiles and runs ------------------------------------------------------
+(def gt-cdeadline Deadline (dl-ms 300000))
+(def gt-gdeadline Deadline (dl-ms 300000))
+(def gt-rdeadline Deadline (dl-ms 60000))
+
+(def gt-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gt-cdeadline gr-none)))
+
+; the generator runs in a directory of its own, where it writes its subjects
+(def gt-gen-run (=> Str Str GjRunR)
+  (lam (elf dir)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "mkdir -p \"$1\" && cd \"$1\" && exec \"$0\"" (cons elf (cons dir nil)))))
+      gt-gdeadline gr-none)))
+
+(def gt-run (=> Str GjRunR)
+  (lam (elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "chmod +x \"$0\" && ulimit -s 8192 && exec \"$0\"" (cons elf nil))))
+      gt-rdeadline gr-none)))
+
+(def gt-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; a child compiled and run: ok with its exit and stdout, or the reason
+(data GtOut () (gt-out (ok Bool) (code I64) (text Str)))
+
+(def gt-built (=> Str Str Str (Maybe Str))
+  (lam (cc blob elf)
+    (case (=i (blen (gt-read blob)) 0)
+      (true (some "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (gt-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gt-exit x) 0)
+                (false (some (gt-c3 "compile exit " (i64->str (gt-exit x)) (str-cat ": " (gt-head (gj-obs-text e))))))
+                (true none)))
+            (_ (some (str-cat "the compile " (gj-run-show r))))))))))
+
+(def gt-gen (=> Str Str Str Str GtOut)
+  (lam (cc blob elf dir)
+    (case (gt-built cc blob elf)
+      ((some why) (gt-out false 0 why))
+      (none
+        (let (r2 (gt-gen-run elf dir))
+          (case r2
+            ((gj-ran x2 o2 e2) (gt-out true (gt-exit x2) (gj-obs-text o2)))
+            (_ (gt-out false 0 (str-cat "the generator " (gj-run-show r2))))))))))
+
+; a root compiled by `cc` and run under 8 MB: its exit and stdout
+(def gt-root (=> Str Str Str GtOut)
+  (lam (cc blob elf)
+    (case (gt-built cc blob elf)
+      ((some why) (gt-out false 0 why))
+      (none
+        (let (r (gt-run elf))
+          (case r
+            ((gj-ran x o e) (gt-out true (gt-exit x) (gj-obs-text o)))
+            (_ (gt-out false 0 (str-cat "the root " (gj-run-show r))))))))))
+
+; one variant: the three generator runs, the two roots, the directory
+(data GtVar () (gt-var (b GtOut) (s GtOut) (l GtOut) (s1 GtOut) (s2 GtOut) (dir Str)))
+
+(def gt-variant (=> Str Str Str Str Str Str GtOut GtOut GtVar)
+  (lam (cc tmp tag bb sb lb s1 s2)
+    (let (dir (gt-c3 tmp "/" tag))
+      (gt-var (gt-gen cc bb (str-cat dir ".b.gen") (str-cat dir "/b"))
+              (gt-gen cc sb (str-cat dir ".s.gen") (str-cat dir "/s"))
+              (gt-gen cc lb (str-cat dir ".l.gen") (str-cat dir "/l"))
+              s1 s2 dir))))
+
+(def gt-src-out (-> GtVar Str GtOut)
+  (lam (v src) (case v ((gt-var b s l s1 s2 dir)
+    (cond ((str-eq src "s") s) ((str-eq src "l") l) ((str-eq src "S1") s1) ((str-eq src "S2") s2) (else b))))))
+
+(def gt-src-dir (-> GtVar Str Str)
+  (lam (v src) (case v ((gt-var b s l s1 s2 dir) (gt-c3 dir "/" src)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GtRow () (gt-row (label Str) (ok Bool) (why Str)))
+; kind "line": the generator's line for id equals want; kind "run": the line is
+; `ok` and the subject <id>.elf the generator wrote exits 0 under 8 MB; kind
+; "root": the root's own run exits 0 and prints want
+(data GtSpec () (gt-spec (id Str) (title Str) (kind Str) (src Str) (want Str)))
+
+(def gt-specs (List GtSpec)
+  (cons (gt-spec "S1" "t7v from source, its seventh argument changing every iteration, runs in constant stack under 8 MB" "root" "S1" "sum=1000015\n")
+  (cons (gt-spec "S2" "c7 from source, a seven-argument tail call through $applyn1, runs under 8 MB" "root" "S2" "sum=1000009\n")
+  (cons (gt-spec "G1" "t7v's shape in TAL runs 1M iterations under 8 MB, the checksum exact" "run" "b" "ok")
+  (cons (gt-spec "G2" "a cycle of one stack word into three, past the rounding, runs under 8 MB" "run" "b" "ok")
+  (cons (gt-spec "G3" "a six-argument wrapper in a cycle with a seven-argument go, called with six, runs under 8 MB" "run" "b" "ok")
+  (cons (gt-spec "G4" "a ti-calln/ti-retn self tail call of seven arguments and nine results runs under 8 MB" "run" "b" "ok")
+  (cons (gt-spec "G5" "an entry of area 1: the stub reserves 16 bytes first, every displacement after it holds" "line" "b"
+          "sub=4881ec10000000 mov=b809000000 j1=eb78 j2=eb44 call=31ffe8 rel=0")
+  (cons (gt-spec "G6" "g1-go stores its seventh argument at [rbp+16] and jumps, and calls nothing named g1-go" "line" "b" "run=1 calls=0")
+  (cons (gt-spec "G7" "the listing: a tailcall line in g1-go, no call of g1-go there, a zone line before the entry's call" "line" "l"
+          "tailcall=1 call=0 zone=1 zone-first=yes")
+  (cons (gt-spec "G8" "a routine the conformer calls by itself with a positive area refuses the emit by name" "line" "s"
+          "err E266 tail area REFUSED emit: g1-go has area 1 words, and the conformer calls it reserving nothing")
+    (the (List GtSpec) nil))))))))))))
+
+(def gt-want (-> Str Str Str GtRow)
+  (lam (lab want got)
+    (case (str-eq got want)
+      (true (gt-row lab true ""))
+      (false (gt-row lab false (gt-c3 "got \"" got (gt-c3 "\", want \"" want "\"")))))))
+
+(def gt-row-of (=> GtVar GtSpec GtRow)
+  (lam (v s)
+    (case s
+      ((gt-spec id title kind src want)
+        (let (lab (gt-c3 id " " title))
+          (case (gt-src-out v src)
+            ((gt-out ok code text)
+              (case ok
+                (false (gt-row lab false (str-cat "the build: " text)))
+                (true
+                  (case (str-eq kind "root")
+                    (true (case (=i code 0)
+                      (false (gt-row lab false (gt-c3 "the root exited " (i64->str code) (str-cat ", printed " (gt-head text)))))
+                      (true (gt-want (str-cat lab ": exit 0") want text))))
+                    (false
+                      ; a generator that halts part way still vouches for the
+                      ; lines it printed first; a row whose line is missing is
+                      ; red with the exit beside it
+                      (case (and (not (=i code 0)) (=i (str-len (gt-get id (str-split "\n" text))) 0))
+                        (true (gt-row lab false (gt-c3 "the generator exited " (i64->str code) (str-cat " before this row's line; last line " (gt-last text)))))
+                        (false
+                          (let (got (gt-get id (str-split "\n" text)))
+                            (case (str-eq kind "run")
+                              (false (gt-want lab want got))
+                              (true (case (str-eq got "ok")
+                                (false (gt-want lab "ok" got))
+                                (true
+                                  (let (r (gt-run (gt-c3 (gt-src-dir v src) "/" (str-cat id ".elf"))))
+                                    (case r
+                                      ((gj-ran x o e)
+                                        (case (=i (gt-exit x) 0)
+                                          (true (gt-row (str-cat lab ": exit 0") true ""))
+                                          (false (gt-row lab false (gt-c3 "the subject exited " (i64->str (gt-exit x)) (str-cat " " (obs-show x)))))))
+                                      (_ (gt-row lab false (str-cat "the subject " (gj-run-show r))))))))))))))))))))))))
+
+(declare gt-rows (=> GtVar (List GtSpec) (List GtRow)))
+(def gt-rows
+  (lam (v sp)
+    (case sp
+      (nil (the (List GtRow) nil))
+      ((cons s rest) (let (row (gt-row-of v s)) (cons row (gt-rows v rest)))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare gt-reds (-> (List GtRow) Str))
+(def gt-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gt-row l ok w)
+            (case ok
+              (true (gt-reds q))
+              (false (gt-c3 (gt-nth 0 (gt-words l)) " " (gt-reds q))))))))))
+
+(declare gt-print (=> GjCount (List GtRow) GjCount))
+(def gt-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gt-row l ok w)
+            (case ok
+              (true (gt-print (gj-ok c l) q))
+              (false (gt-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gt-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MD") "S1 S2 G1 G2 G3 G4 G5 G6 G7 ")
+          ((str-eq label "MS") "G1 G2 G3 G4 G6 ")
+          ((str-eq label "MA") "G2 G3 G5 ")
+          ((str-eq label "MC") "G3 ")
+          ((str-eq label "MZ") "G5 ")
+          ((str-eq label "ME") "G4 ")
+          ((str-eq label "MH") "G8 ")
+          (else "?"))))
+
+(def gt-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MD") "tail-pair's argument budget restored at six on both arms")
+          ((str-eq label "MS") "lda's past-5 store addressed at [rsp + 8(ap-6)], the frame being torn down")
+          ((str-eq label "MA") "tail-areas returns each function's need, the flood skipped")
+          ((str-eq label "MC") "a call of six or fewer arguments reserves nothing whatever the callee's area")
+          ((str-eq label "MZ") "the stub's imm32 fixed at 0")
+          ((str-eq label "ME") "tail-pair's ti-retn arm keeps the six-argument budget")
+          ((str-eq label "MH") "emit-elf-m's self-call-offender refusal removed")
+          (else "an unknown mutant"))))
+
+; the S roots of a mutant: rebuilt by its own compiler when it hands one in,
+; else the base variant's
+(def gt-mut-roots (=> Str Str Str Str Str Str GtOut GtOut (Pair GtOut GtOut))
+  (lam (cc tmp label ccb r1 r2 b1 b2)
+    (case (str-eq ccb "-")
+      (true (pair b1 b2))
+      (false
+        (let (mc (gt-c3 tmp "/" (str-cat label ".cc")))
+          (case (gt-built cc ccb mc)
+            ((some why) (pair (gt-out false 0 (str-cat "the mutant compiler: " why)) (gt-out false 0 (str-cat "the mutant compiler: " why))))
+            (none (pair (gt-root mc r1 (gt-c3 tmp "/" (str-cat label ".S1")))
+                        (gt-root mc r2 (gt-c3 tmp "/" (str-cat label ".S2")))))))))))
+
+(def gt-mut-row (=> GjCount Str Str Str Str GtOut GtOut Str GjCount)
+  (lam (c cc tmp r1 r2 b1 b2 line)
+    (let (w (gt-words line))
+      (let (label (gt-nth 0 w))
+        (let (lab (gt-c3 label " " (gt-what label)))
+          (let (base (gt-read (gt-nth 1 w)))
+            (let (mut (gt-read (gt-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (gt-mut-roots cc tmp label (gt-nth 6 w) r1 r2 b1 b2)
+                    ((pair m1 m2)
+                      (let (v (gt-variant cc tmp label (gt-nth 3 w) (gt-nth 4 w) (gt-nth 5 w) m1 m2))
+                        (let (reds (gt-reds (gt-rows v gt-specs)))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gt-pinned label))
+                                (true (gj-ok c (gt-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                                (false (gj-fail c lab (gt-c3 "red set [" reds (gt-c3 "], pinned [" (gt-pinned label) "]"))))))))))))))))))))
+
+(declare gt-muts (=> GjCount Str Str Str Str GtOut GtOut (List Str) GjCount))
+(def gt-muts
+  (lam (c cc tmp r1 r2 b1 b2 ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gt-muts (gt-mut-row c cc tmp r1 r2 b1 b2 m) cc tmp r1 r2 b1 b2 r)))))
+
+(def gt-mut-names Str "MD MS MA MC MZ ME MH ")
+
+(declare gt-labels (-> (List Str) Str))
+(def gt-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gt-c3 (gt-nth 0 (gt-words m)) " " (gt-labels r))))))
+
+(def gate-tail-stack-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gt-get "cc" ls))
+        (let (tmp (gt-get "tmp" ls))
+          (let (r1 (gt-get "root S1" ls))
+            (let (r2 (gt-get "root S2" ls))
+              (let (b1 (gt-root cc r1 (str-cat tmp "/base.S1")))
+                (let (b2 (gt-root cc r2 (str-cat tmp "/base.S2")))
+                  (let (v (gt-variant cc tmp "base" (gt-get "gen b" ls) (gt-get "gen s" ls) (gt-get "gen l" ls) b1 b2))
+                    (let (c1 (gt-print gj-zero (gt-rows v gt-specs)))
+                      (let (ms (gt-all "mut" ls))
+                        (let (c2 (gj-row c1 "M the seven mutants SPEC §4 names are each handed in once"
+                                   (ex (obk-given "M") (ob-bytes (str->bytes gt-mut-names)) (pv-meaning "docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §4 Mutants"))
+                                   (ob-bytes (str->bytes (gt-labels ms)))))
+                          (gj-tally "tail-stack" (gt-muts c2 cc tmp r1 r2 b1 b2 ms)))))))))))))))

@@ -1,0 +1,96 @@
+; e266-tail-listing.prog -- E266's listing generator, suite phase 66, row G7
+; (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §4). It
+; emits G1 of prog/e266-tail-stack.prog through `emit-with listing`, the second
+; Mach instance (lib/lowering/listing/mach.chiral), and prints one line for
+; prog/gate-tail-stack.chiral to judge:
+;
+;   G7 tailcall=<n> call=<n> zone=<n> zone-first=<yes|no>
+;
+; the lines `tailcall g1-go` and those ending `= call g1-go` inside g1-go's
+; section, the `zone ` lines inside g1-main's, and whether g1-main's first
+; `zone ` line comes before its `= call g1-go` line. A section runs from one
+; prologue line, `enter nregs=`, to the next, in the order of the function list.
+; It is its own program because one holding the x64 and the listing Mach values
+; together does not lower the Mach accessors (prog/e259-region-buffer.prog), and
+; prog/e266-tail-stack.prog emits through compile-emit, which holds x64. It
+; asserts nothing and exits 0.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "lowering/tal/reify")
+(import "lowering/mach/emit-core")
+(import "lowering/listing/mach")
+(import "memory/alloc-growing")
+(import "ports/stdio")
+
+(declare tl-range (-> I64 I64 (List I64)))
+(def tl-range (lam (lo n) (case (<=i n 0) (true nil) (false (cons lo (tl-range (+ lo 1) (- n 1)))))))
+(declare tl-seq (-> (List NInstr) NCode NCode))
+(def tl-seq (lam (is t) (case is (nil t) ((cons i r) (n-seq i (tl-seq r t))))))
+(def tl-if (-> I64 NCode NCode NCode)
+  (lam (t yes no) (n-case t false (cons (pair (pair 0 nil) yes) (cons (pair (pair 1 nil) no) nil)) (none))))
+(declare tl-k (-> I64 I64 (List NInstr)))
+(def tl-k (lam (lo i) (case (<i i 6) (false nil) (true (cons (n-const (+ lo i) i) (tl-k lo (+ i 1)))))))
+
+; G1 as prog/e266-tail-stack.prog builds it: g1-go, and an entry calling it
+; with seven arguments and adding the constant in its last slot
+(def tl-go NFn (n-fn "g1-go" 7 18
+  (n-seq (n-const 7 0) (n-seq (en-prim 8 (op-eqi) 0 7)
+    (tl-if 8
+      (tl-seq (cons (en-prim 9 (op-add) 1 2) (cons (en-prim 10 (op-add) 9 3) (cons (en-prim 11 (op-add) 10 4)
+              (cons (en-prim 12 (op-add) 11 5) (cons (en-prim 13 (op-add) 12 6) nil))))) (n-ret 13))
+      (tl-seq (cons (n-const 14 1) (cons (en-prim 15 (op-sub) 0 14) (cons (en-prim 16 (op-add) 6 14)
+                (cons (n-call 17 "g1-go" (cons 15 (append I64 (tl-range 1 5) (cons 16 nil)))) nil))))
+        (n-ret 17)))))))
+(def tl-main NFn (n-fn "g1-main" 1 16
+  (tl-seq (cons (n-const 15 777) (cons (n-const 1 1000000) (append NInstr (tl-k 2 0)
+            (cons (n-call 8 "g1-go" (tl-range 1 7)) (cons (en-prim 9 (op-add) 15 8) nil)))))
+    (n-ret 9))))
+
+(declare tl-tifns (-> (List NFn) (List TIFn)))
+(def tl-tifns (lam (fs) (case fs (nil nil) ((cons f r) (cons (reify-fn f) (tl-tifns r))))))
+
+; the sections: lines grouped from each `enter nregs=` line
+(declare tl-sections (-> (List Str) (List Str) (List (List Str))))
+(def tl-sections (lam (ls cur)
+  (case ls
+    (nil (cons (reverse Str cur) nil))
+    ((cons l r)
+      (case (str-starts-with "enter nregs=" l)
+        (true (case cur
+          (nil (tl-sections r (cons l nil)))
+          ((cons c cs) (cons (reverse Str cur) (tl-sections r (cons l nil))))))
+        (false (tl-sections r (cons l cur))))))))
+(declare tl-nth (-> I64 (List (List Str)) (List Str)))
+(def tl-nth (lam (i xs) (case xs (nil nil) ((cons x r) (case (=i i 0) (true x) (false (tl-nth (- i 1) r)))))))
+
+(def tl-ends-with (-> Str Str Bool)
+  (lam (suf s) (let (n (str-len s)) (let (k (str-len suf))
+    (case (<i n k) (true false) (false (str-eq (str-sub s (- n k) n) suf)))))))
+(def tl-trim (-> Str Str)
+  (lam (s) (case (str-starts-with "  " s) (true (tl-trim (str-sub s 2 (str-len s)))) (false s))))
+(declare tl-count (-> (-> Str Bool) (List Str) I64))
+(def tl-count (lam (p ls) (case ls (nil 0) ((cons l r) (+ (case (p (tl-trim l)) (true 1) (false 0)) (tl-count p r))))))
+; the index of the first line satisfying p, or -1
+(declare tl-first (-> (-> Str Bool) (List Str) I64 I64))
+(def tl-first (lam (p ls i) (case ls (nil (- 0 1)) ((cons l r) (case (p (tl-trim l)) (true i) (false (tl-first p r (+ i 1))))))))
+
+(def tl-is-tail (-> Str Bool) (lam (l) (str-eq l "tailcall g1-go")))
+(def tl-is-call (-> Str Bool) (lam (l) (tl-ends-with "= call g1-go" l)))
+(def tl-is-zone (-> Str Bool) (lam (l) (str-starts-with "zone " l)))
+
+(def e266-tail-listing-main (=> I64 I64)
+  (lam (n)
+    (case (emit-with listing alloc-growing (tl-tifns (cons tl-go (cons tl-main nil))) nil)
+      ((asm-dup l) (do (put (str-cat "G7 err duplicate label " (str-cat l "\n"))) 0))
+      ((asm-ok code offs)
+        (let (secs (tl-sections (str-split "\n" (bytes->str code)) nil))
+          (let (go (tl-nth 0 secs))
+            (let (mn (tl-nth 1 secs))
+              (let (z (tl-first tl-is-zone mn 0))
+                (let (c (tl-first tl-is-call mn 0))
+                  (do (put (str-cat "G7 tailcall=" (str-cat (i64->str (tl-count tl-is-tail go))
+                        (str-cat " call=" (str-cat (i64->str (tl-count tl-is-call go))
+                        (str-cat " zone=" (str-cat (i64->str (tl-count tl-is-zone mn))
+                        (str-cat " zone-first=" (str-cat (case (and (<=i 0 z) (<i z c)) (true "yes") (false "no")) "\n")))))))))
+                      0))))))))))

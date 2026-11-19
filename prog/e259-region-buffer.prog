@@ -59,7 +59,7 @@
       (_ (e259-asm-text r)))))))
 
 (def e259-listing (=> TIFn Str)
-  (lam (f) (case (emit-fn listing alloc-growing f 0 false) ((emit-r a lbl) (e259-asm-text a)))))
+  (lam (f) (case (emit-fn listing alloc-growing (tail-areas (cons f nil)) f 0 false) ((emit-r a lbl) (e259-asm-text a)))))
 
 ; ---- the access instructions, counted per kind --------------------------------
 (data E259Acc () (e259-acc (sg64 I64) (sg16 I64) (sp64 I64) (sp16 I64) (bg I64) (bp I64)))

@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "71208900f5a4734a0ad0fb2f1a75a676c5401aa4d86b2897d8cc83fdd4d2b8d4")
+    (cond ((str-eq w "@Q@") "5e26e21aa60279b749f8083710b2ea3d3b9d68d88277e833b483e8f6bdd4ced3")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
@@ -554,6 +554,12 @@
                                  (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
                       (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))
 
+; ⚑ Q RE-PINNED BY E266 STEP 2 (2026-11-19). The entry stub's first
+; instruction now reserves the entry's tail area, sub rsp, imm32, 7 B in every
+; stub, so every ELF's bytes move from the stub on: 74,104 bytes and 71208900
+; under efb42830's binary, 74,111 bytes and 5e26e21a under E266's (8f612321),
+; differing from char 97. The pin moved in place at :331.
+;
 ; ⚑ Q RE-PINNED BY E338 (2026-11-19). Six routines joined sys-lib, which
 ; every image carries (nb-sock-listen, nb-sock-accept, nb-sa-un-ok and the bind,
 ; listen and accept4 helpers), so q_no_buffer's ELF grew a page: 70,008 bytes

@@ -609,6 +609,13 @@
 
 )
 
+; E266: the routines the conformer calls by itself, reserving nothing. A TIFn
+; with a positive tail area would store into words its caller never reserved,
+; so emit refuses one listed here that has one (compile-emit.chiral emit-elf-m).
+; x-fin calls nb-arena-grow (the e-call above, after eight pushes) and is the
+; one such call to a TIFn (lowering/tal/sys.chiral nb-arena-grow-t). x-galo and
+; x-gbnw call arena-grow, a label of x-fin and no TIFn, so it is not listed.
+(def x64-self-calls (List Str) (cons "nb-arena-grow" nil))
 
 
 ; ---------------------------------------------------------------- byte cells
@@ -1680,33 +1687,22 @@
 
 
 
-(def x-cal1 (-> I64 Str (List I64) (List Asm))
-
-  (lam (dst fname args)
-
-    (let (n (length I64 args))
-
-      (case (<=i n 6)
-
-        (true (append Asm (x-cal-regs args 0)
-
-                (cons (a-rel 5 e-call fname) (wrap (x-store-rax dst)))))
-
-        (false
-
-          (let (s (frame (- n 6)))
-
-            (append Asm (x-cal-regs args 0)
-
-              (cons (a-bytes (x-sub-rsp s))
-
-                (append Asm (x-cal-stack args 0)
-
-                  (cons (a-rel 5 e-call fname)
-
-                    (cons (a-bytes (x-add-rsp s))
-
-                      (wrap (x-store-rax dst)))))))))))))
+; E266: z is the words to reserve (emit-core call-zone): at least the stack
+; arguments past six, and the callee's tail area. Zero keeps the bare call; a
+; call of six or fewer into a positive area gains sub and add rsp, 14 B.
+(def x-cal1 (-> I64 I64 Str (List I64) (List Asm))
+  (lam (z dst fname args)
+    (case (<=i z 0)
+      (true (append Asm (x-cal-regs args 0)
+              (cons (a-rel 5 e-call fname) (wrap (x-store-rax dst)))))
+      (false
+        (let (s (frame z))
+          (append Asm (x-cal-regs args 0)
+            (cons (a-bytes (x-sub-rsp s))
+              (append Asm (x-cal-stack args 0)
+                (cons (a-rel 5 e-call fname)
+                  (cons (a-bytes (x-add-rsp s))
+                    (wrap (x-store-rax dst))))))))))))
 
 ; E263: the n-result convention. Result 0 is rax and result 1 rdx, as the
 ; psABI returns two words; results 2 to 6 are rdi rsi rcx r8 r9, the other
@@ -1714,8 +1710,9 @@
 ; arg-modrm index); results 7 and past go in the outgoing zone, result k at
 ; the callee's [rbp + 16 + 8(k-7)], stk-arg-disp's base, which is the caller's
 ; [rsp + 8(k-7)]. The caller reserves the larger of its stack argument words
-; and its zone result words, stores every result, and pops last. Every result
-; register is one a call already clobbers (clb-all).
+; and its zone result words, stores every result, and pops last (E266: and the
+; callee's tail area, the z words x-cal hands in). Every result register is
+; one a call already clobbers (clb-all).
 
 (def res-argreg (-> I64 I64)
 
@@ -1755,9 +1752,8 @@
 
           (false (x-caln-zone dsts k)))))))
 
-(def x-caln (-> (List I64) Str (List I64) (List Asm))
-
-  (lam (dsts fname args)
+(def x-caln (-> I64 (List I64) Str (List I64) (List Asm))
+  (lam (z dsts fname args)
 
     (case dsts
 
@@ -1766,9 +1762,6 @@
       ((cons d0 more)
 
         (let (stores (cons (a-bytes (x-store-rax d0)) (x-caln-regs more 1)))
-
-          (let (z (max (- (length I64 args) 6) (- (length I64 dsts) 7)))
-
             (case (<=i z 0)
 
               (true (append Asm (x-cal-regs args 0) (cons (a-rel 5 e-call fname) stores)))
@@ -1784,14 +1777,12 @@
                       (append Asm (x-cal-stack args 0)
 
                         (cons (a-rel 5 e-call fname)
+                          (append Asm stores (wrap (x-add-rsp s)))))))))))))))
 
-                          (append Asm stores (wrap (x-add-rsp s))))))))))))))))
-
-; the conformer's cal: one result keeps x-cal1's bytes, two or more take x-caln
-
-(def x-cal (-> (List I64) Str (List I64) (List Asm))
-
-  (lam (dsts fname args)
+; the conformer's cal: one result keeps x-cal1's bytes, two or more take x-caln;
+; both reserve the z words emit-core hands in (E266)
+(def x-cal (-> I64 (List I64) Str (List I64) (List Asm))
+  (lam (z dsts fname args)
 
     (case dsts
 
@@ -1801,9 +1792,8 @@
 
         (case more
 
-          (nil (x-cal1 dst fname args))
-
-          ((cons d1 rest) (x-caln dsts fname args)))))))
+          (nil (x-cal1 z dst fname args))
+          ((cons d1 rest) (x-caln z dsts fname args)))))))
 
 ; E263: the n-result return. The zone results first, with rax as scratch, then
 ; the register results, then result 0 into rax, then the epilogue.
@@ -1879,8 +1869,10 @@
       (false (wrap (bcat (x-load-rax-rbp (stk-arg-disp ap)) (x-store-rax slot))))))
 
     (lam (ap slot) (case (<=i ap 5) (true (wrap (x-load-arg ap slot)))   ; lda
-
-      (false (halt (List Asm) "emit(x64): call/def with >6 args; SysV passes the 7th+ on the stack, unimplemented"))))
+      ; E266: past the registers a tail call stores into its own incoming
+      ; area, the caller-reserved words at [rbp + 16 + 8(ap-6)], before the
+      ; frame comes down: mov rax, [rbp+slot]; mov [rbp+disp], rax
+      (false (wrap (bcat (x-load-rax slot) (x-store-rax-rbp (stk-arg-disp ap)))))))
 
     (lam (slot val) (wrap (bcat (x-mov-rax-imm val) (x-store-rax slot))))  ; con
 

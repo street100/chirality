@@ -435,6 +435,7 @@ run_phase 67 "a default arm judged as the named arms it stands for (E269)" defau
 run_phase 69 "an uninhabitable refinement refused where it is written (E271)" refine-empty.sh
 run_phase 68 "the entry's type against the stub's contract (E270)"   entry-type.sh
 run_phase 147 "the route primitive: one value, at least one step, refusal none (E350)" route.sh
+run_phase 66 "tail calls past the argument registers (E266)"   tail-stack.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

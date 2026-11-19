@@ -1,0 +1,13 @@
+; t7v -- E266 phase 66 row S1 (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §4).
+; A seven-argument self tail call, the seventh changing every iteration, 1M
+; iterations: sum=1000015 under an 8 MB stack. Before E266 the tail call past six
+; arguments was a call and ret and this exited 139 under 8 MB. The design's
+; audit probe, records/probes/session-5ac3cc62.tar.xz ./e266-spec/t7v.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/process")
+(declare compile-main (=> I64 I64))
+(def say (=> I64 I64) (lam (s) (let (_ (put (str-cat "sum=" (str-cat (i64->str s) "\n")))) 0)))
+(declare go (-> I64 I64 I64 I64 I64 I64 I64 I64))
+(def go (lam (n a b c d e f) (case (=i n 0) (true (+ a (+ b (+ c (+ d (+ e f)))))) (false (go (- n 1) a b c d e (+ f 1))))))
+(def compile-main (lam (arg) (say (go 1000000 0 1 2 3 4 5))))

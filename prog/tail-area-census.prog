@@ -1,0 +1,183 @@
+; tail-area-census.prog -- E266's census of the tail-call area over a program's
+; emitted image (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md
+; §3 step 1). It reads a blob on stdin, the compiler's own in the SPEC's
+; measurement, runs the shipping path as compile-all does (front-load, the
+; entry gate, the closure rounds, back-program-x, a round re-run while emit
+; refuses and the excluded set grows), builds the image emit-elf-m builds
+; (lowering/compile-emit.chiral emit-elf-m: the object, each crossing's entry,
+; buf-lib on use, link-lib, native-lib), and prints, one per line:
+;
+;   round <k> elf=<bytes>        the round that emitted and its ELF's size
+;   fns <n>                      the image's function count
+;   area <fn> <words>            each function of positive area
+;   applyn <fn> <words>          each $applyn<n> dispatcher, any area
+;   tail-past <fn> <callee> args=<n> res=<k>
+;                                each tail site past six arguments or seven
+;                                results, a call and ret before E266
+;   edge-grow <f> <g> need=<f> need=<g>
+;                                each tail edge whose callee's need rounds to
+;                                a larger frame than the caller's
+;   call14 <fn> <callee> args=<n> z=<words>
+;                                each non-tail call reserving nothing before
+;                                and z after, which gains sub and add rsp, 14 B
+;   callgrow <fn> <callee> old=<words> z=<words>
+;                                each non-tail call whose reserved frame grows,
+;                                no byte added
+;   entry <fn> <words>           the entry's area, the stub's reservation
+;   totals ...                   the counts of each kind and the code growth
+;                                before any build, 14 B per call14 plus the
+;                                stub's 7 B
+;
+; It asserts nothing and exits 0. A prog/ leaf outside prog/compiler.prog's
+; closure, built on prog/optimizer-census.prog's pattern.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "prelude/map")
+(import "lowering/compile-all")
+(import "lowering/mach/tail-area")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def tc-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (tc-read-go fd (bcat acc chunk)))))))
+
+(def tc-say (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+(declare tc-says (=> (List Str) Unit))
+(def tc-says (lam (ls) (case ls (nil unit) ((cons l r) (do (tc-say l) (tc-says r))))))
+(def tc-i (-> I64 Str) (lam (n) (i64->str n)))
+(def tc-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; the image emit-elf-m builds from the object NFns
+(def tc-image (-> (List NFn) (List TIFn))
+  (lam (nfns)
+    (let (obj (reify-all nfns))
+      (app-tfn native-lib (app-tfn link-lib (with-buf-lib (app-tfn obj (cross-entries obj))))))))
+
+; x64's frame in bytes for a word count (lowering/x64/mach.chiral frame)
+(def tc-frame (-> I64 I64)
+  (lam (w) (let (f (* 8 w)) (case (=i (% f 16) 0) (true f) (false (+ f 8))))))
+
+; ---- the sites -------------------------------------------------------------
+(def tc-call-line (-> (Map Str I64) Str Str I64 I64 (List Str))
+  (lam (am fn g n k)
+    (let (old (max 0 (max (- n 6) (- k 7))))
+      (let (z (max old (area-of am g)))
+        (case (<=i old 0)
+          (true (case (<i 0 z)
+            (true (cons (tc-c3 "call14 " fn (tc-c3 " " g (tc-c3 " args=" (tc-i n) (str-cat " z=" (tc-i z))))) nil))
+            (false (the (List Str) nil))))
+          (false (case (<i (tc-frame old) (tc-frame z))
+            (true (cons (tc-c3 "callgrow " fn (tc-c3 " " g (tc-c3 " old=" (tc-i old) (str-cat " z=" (tc-i z))))) nil))
+            (false (the (List Str) nil)))))))))
+
+(def tc-instr (-> (Map Str I64) Str TInstr (List Str))
+  (lam (am fn i)
+    (case i
+      ((ti-call d g args) (tc-call-line am fn g (length I64 args) 1))
+      ((ti-calln ds g args) (tc-call-line am fn g (length I64 args) (length I64 ds)))
+      (_ (the (List Str) nil)))))
+
+(def tc-tail-line (-> Str TInstr Str I64 (List Str))
+  (lam (fn i g n)
+    (let (k (case i ((ti-calln ds h a) (length I64 ds)) (_ 1)))
+      (case (or (<i 6 n) (<i 7 k))
+        (true (cons (tc-c3 "tail-past " fn (tc-c3 " " g (tc-c3 " args=" (tc-i n) (str-cat " res=" (tc-i k))))) nil))
+        (false (the (List Str) nil))))))
+
+(declare tc-code (-> (Map Str I64) Str TCode (List Str)))
+(declare tc-brs (-> (Map Str I64) Str (List (Pair (Pair I64 (List I64)) TCode)) (List Str)))
+(def tc-code (lam (am fn c)
+  (case c
+    ((t-seq i rest)
+      (case (tail-pair i rest)
+        ((some p) (case p ((pair g args) (tc-tail-line fn i g (length I64 args)))))
+        (none (append Str (tc-instr am fn i) (tc-code am fn rest)))))
+    ((ti-ret s) (the (List Str) nil))
+    ((ti-retn ss) (the (List Str) nil))
+    ((ti-tcase s bx brs dflt)
+      (append Str (tc-brs am fn brs) (case dflt (none (the (List Str) nil)) ((some d) (tc-code am fn d))))))))
+(def tc-brs (lam (am fn brs)
+  (case brs (nil (the (List Str) nil)) ((cons b r) (case b ((pair hd code)
+    (append Str (tc-code am fn code) (tc-brs am fn r))))))))
+
+(declare tc-edges (-> (Map Str I64) Str I64 (List Str) (List Str)))
+(def tc-edges (lam (ar f nf gs)
+  (case gs (nil (the (List Str) nil)) ((cons g r)
+    (let (ng (case (m-lookup Str I64 str-cmp g ar) (none 0) ((some x) x)))
+      (case (<i (tc-frame nf) (tc-frame ng))
+        (true (cons (tc-c3 "edge-grow " f (tc-c3 " " g (tc-c3 " need=" (tc-i nf) (str-cat " need=" (tc-i ng)))))
+                (tc-edges ar f nf r)))
+        (false (tc-edges ar f nf r))))))))
+
+; each function's need, keyed by name, for the edge lines
+(declare tc-needs (-> (Map Str I64) (List TIFn) (Map Str I64) (Map Str I64)))
+(def tc-needs (lam (ar fs nm)
+  (case fs (nil nm) ((cons f r) (case f ((ti-fn n np nr code)
+    (tc-needs ar r (m-insert Str I64 str-cmp n (tail-need ar f) nm))))))))
+
+(declare tc-fns (-> (Map Str I64) (Map Str I64) (List TIFn) (List Str)))
+(def tc-fns (lam (am nd fs)
+  (case fs (nil (the (List Str) nil)) ((cons f r) (case f ((ti-fn nm np nr code)
+    (let (a (area-of am nm))
+      (append Str
+        (case (<i 0 a) (true (cons (tc-c3 "area " nm (str-cat " " (tc-i a))) nil)) (false (the (List Str) nil)))
+        (append Str
+          (case (str-starts-with "$applyn" nm) (true (cons (tc-c3 "applyn " nm (str-cat " " (tc-i a))) nil)) (false (the (List Str) nil)))
+          (append Str (tc-code am nm code)
+            (append Str (tc-edges nd nm (area-of nd nm) (tail-edges code)) (tc-fns am nd r))))))))))))
+
+(declare tc-count (-> Str (List Str) I64))
+(def tc-count (lam (pre ls)
+  (case ls (nil 0) ((cons l r) (+ (case (str-starts-with pre l) (true 1) (false 0)) (tc-count pre r))))))
+
+(def tc-census (=> (List NFn) Str I64 I64 Unit)
+  (lam (nfns entry k elf)
+    (let (image (tc-image nfns))
+      (let (am (tail-areas image))
+        (let (nd (tc-needs (image-arities image) image (m-empty Str I64)))
+          (let (ls (tc-fns am nd image))
+            (let (n14 (tc-count "call14 " ls))
+              (do (tc-say (tc-c3 "round " (tc-i k) (str-cat " elf=" (tc-i elf))))
+                  (tc-say (str-cat "fns " (tc-i (length TIFn image))))
+                  (tc-says ls)
+                  (tc-say (tc-c3 "entry " entry (str-cat " " (tc-i (area-of am entry)))))
+                  (tc-say (str-cat "totals area="
+                    (str-cat (tc-i (tc-count "area " ls))
+                    (str-cat " tail-past=" (str-cat (tc-i (tc-count "tail-past " ls))
+                    (str-cat " edge-grow=" (str-cat (tc-i (tc-count "edge-grow " ls))
+                    (str-cat " call14=" (str-cat (tc-i n14)
+                    (str-cat " callgrow=" (str-cat (tc-i (tc-count "callgrow " ls))
+                    (str-cat " growth-bytes=" (tc-i (+ 7 (* 14 n14)))))))))))))))))))))))
+
+(declare tc-round (=> Sig Str (List (Pair Str (Pair I64 Str))) I64 Unit))
+(def tc-round
+  (lam (sig entry ex k)
+    (case (front-round sig entry ex)
+      ((fr-err m) (tc-say (str-cat "absent front: " m)))
+      ((fr-ok defs datas prims ports dsk)
+        (case (back-program-x defs datas prims dsk) ((pair br fails)
+          (case br
+            ((br-err m) (tc-say (str-cat "absent back: " m)))
+            ((br-ok fns lits skips)
+              (case (emit-elf-m fns lits entry ports)
+                ((elf-ok b) (tc-census fns entry k (blen b)))
+                ((elf-err m)
+                  (let (ex2 (exn-new fails ex))
+                    (case (=i (exn-count ex2) (exn-count ex))
+                      (false (tc-round sig entry ex2 (+ k 1)))
+                      (true (tc-say (str-cat "absent emit: " m)))))))))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (tc-read-go 0 (str->bytes ""))))
+      (case (front-load src)
+        ((fl-err m) (do (tc-say (str-cat "absent load: " m)) 0))
+        ((fl-ok sig0)
+          (case (entry-gate sig0 "compile-main")
+            ((fl-err m) (do (tc-say (str-cat "absent entry: " m)) 0))
+            ((fl-ok sig) (do (tc-round sig "compile-main" nil 1) 0))))))))

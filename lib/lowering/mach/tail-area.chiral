@@ -1,0 +1,155 @@
+; E266: the tail-call area, one least fixpoint over the image's tail edges.
+;
+; A tail call places its arguments past the sixth, and its results past the
+; seventh, into the words the caller's caller reserved above the return
+; address, [rbp + 16 + 8(i - 6)], then tears its own frame down and jumps. The
+; words are sound only when every caller reserved enough of them for every
+; function the call can jump into, by any chain of tail calls. So each
+; function carries an area:
+;
+;   need f = the larger of (nparams - 6) and (nres - 7), floored at 0
+;   area f = the largest need over every function f reaches by tail calls,
+;            f included
+;
+; and a call reserves the larger of its own stack argument words, its own
+; stack result words and the callee's area; the entry stub reserves the
+; entry's (lowering/compile-emit.chiral). Design:
+; docs/arcs/parts/emitted-speed-X13.md, Shape B; SPEC
+; docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md.
+;
+; tail-pair is the one tail predicate. emit-core jumps on exactly the pairs it
+; answers and tail-edges reads the same pairs, so the area and the jump agree
+; by construction. It carries no argument budget: past the registers a tail
+; call stores into the incoming area (lda's past-5 arm on x64).
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/ord")
+(import "prelude/map")
+(import "prelude/string")
+(import "lowering/tal/ir")
+(import "lowering/tal/ret-arity")      ; image-arities: each function's result count
+
+; the pointwise match of a ti-calln's results against the ti-retn's sources
+(def regs-eq? (-> (List I64) (List I64) Bool)
+  (lam (xs ys)
+    (case xs
+      (nil (case ys (nil true) ((cons y yr) false)))
+      ((cons x xr) (case ys (nil false) ((cons y yr) (case (=i x y) (true (regs-eq? xr yr)) (false false))))))))
+
+; the callee and the arguments a tail site places
+(def tp-hit (-> Str (List I64) (Maybe (Pair Str (List I64))))
+  (lam (f args) (some (pair f args))))
+
+; a (t-seq (ti-call dst f args) (ti-ret dst)) pair, or a (t-seq (ti-calln ds f
+; args) (ti-retn ds)) pair with ds equal pointwise, is a tail call: the callee's
+; results are returned unchanged. E263's arity judge holds the callee's result
+; count equal to ours, so its zone results land in the words our own caller
+; reserved for our results.
+(def tail-pair (-> TInstr TCode (Maybe (Pair Str (List I64))))
+  (lam (i rest)
+    (case rest
+      ((ti-ret rr)
+        (case i
+          ((ti-call dst fname args)
+            (case (=i dst rr) (true (tp-hit fname args)) (false none)))
+          (_ none)))
+      ((ti-retn srcs)
+        (case i
+          ((ti-calln dsts fname args)
+            (case (regs-eq? dsts srcs) (true (tp-hit fname args)) (false none)))
+          (_ none)))
+      (_ none))))
+
+; every callee a code reaches by a tail pair. Exhaustive over TCode with no
+; `_`, so the next code form is read here first.
+(declare tail-edges (-> TCode (List Str)))
+(declare tail-edges-brs (-> (List (Pair (Pair I64 (List I64)) TCode)) (List Str)))
+(def tail-edges (lam (c)
+  (case c
+    ((t-seq i rest)
+      (case (tail-pair i rest)
+        ((some p) (case p ((pair f args) (cons f (tail-edges rest)))))
+        (none (tail-edges rest))))
+    ((ti-ret s) (the (List Str) nil))
+    ((ti-retn ss) (the (List Str) nil))
+    ((ti-tcase s bx brs dflt)
+      (append Str (tail-edges-brs brs)
+        (case dflt (none (the (List Str) nil)) ((some d) (tail-edges d))))))))
+(def tail-edges-brs (lam (brs)
+  (case brs (nil (the (List Str) nil)) ((cons b r) (case b ((pair hd code)
+    (append Str (tail-edges code) (tail-edges-brs r))))))))
+
+; a function's own words past the registers: stack arguments or zone results
+(def tail-need (-> (Map Str I64) TIFn I64)
+  (lam (ar f)
+    (case f
+      ((ti-fn nm np nr code)
+        (let (nres (case (m-lookup Str I64 str-cmp nm ar) (none 1) ((some k) k)))
+          (max (max 0 (- np 6)) (max 0 (- nres 7))))))))
+
+; ---- the fixpoint ----------------------------------------------------------
+; the reverse tail edges, callee to its tail callers, in one pass
+(declare ta-rev-add (-> Str (List Str) (Map Str (List Str)) (Map Str (List Str))))
+(def ta-rev-add (lam (f gs rv)
+  (case gs (nil rv) ((cons g r)
+    (ta-rev-add f r (m-insert Str (List Str) str-cmp g
+      (cons f (case (m-lookup Str (List Str) str-cmp g rv) (none (the (List Str) nil)) ((some fs) fs))) rv))))))
+(declare ta-rev (-> (List TIFn) (Map Str (List Str)) (Map Str (List Str))))
+(def ta-rev (lam (fs rv)
+  (case fs (nil rv) ((cons f r) (case f ((ti-fn nm np nr code)
+    (ta-rev r (ta-rev-add nm (tail-edges code) rv))))))))
+
+; the sources, every function of positive need, grouped by need
+(declare ta-group (-> (Map Str I64) (List TIFn) (Map I64 (List Str)) (Map I64 (List Str))))
+(def ta-group (lam (ar fs gm)
+  (case fs (nil gm) ((cons f r)
+    (let (n (tail-need ar f))
+      (case (<=i n 0)
+        (true (ta-group ar r gm))
+        (false (ta-group ar r (m-insert I64 (List Str) i64-cmp n
+          (cons (case f ((ti-fn nm np nr code) nm))
+            (case (m-lookup I64 (List Str) i64-cmp n gm) (none (the (List Str) nil)) ((some xs) xs))) gm)))))))))
+; flattened in descending need: the fold runs ascending and conses
+(declare ta-desc-step (-> (List (Pair I64 Str)) I64 (List Str) (List (Pair I64 Str))))
+(def ta-desc-step (lam (acc n xs)
+  (case xs (nil acc) ((cons x r) (cons (pair n x) (ta-desc-step acc n r))))))
+(def ta-sources (-> (Map Str I64) (List TIFn) (List (Pair I64 Str)))
+  (lam (ar fs)
+    (m-fold I64 (List Str) (List (Pair I64 Str)) ta-desc-step (the (List (Pair I64 Str)) nil)
+      (ta-group ar fs (m-empty I64 (List Str))))))
+
+; one source's flood over the reverse edges, assigning its need to every
+; function not yet assigned and stopping at one that is
+(declare ta-fill (-> (Map Str (List Str)) I64 (List Str) (Map Str I64) (Map Str I64)))
+(def ta-fill (lam (rv n work am)
+  (case work (nil am) ((cons g r)
+    (case (m-lookup Str I64 str-cmp g am)
+      ((some k) (ta-fill rv n r am))
+      (none (ta-fill rv n
+              (append Str (case (m-lookup Str (List Str) str-cmp g rv) (none (the (List Str) nil)) ((some fs) fs)) r)
+              (m-insert Str I64 str-cmp g n am))))))))
+; the sources in descending need, each flooding in turn. A function reached
+; first from the largest source carries that source's need, the closed form;
+; a function where a flood stops was assigned by an earlier source at least as
+; large, whose own flood already covered everything behind it. So the map is
+; exact and each function and each edge is visited once after the grouping.
+(declare ta-flood (-> (Map Str (List Str)) (List (Pair I64 Str)) (Map Str I64) (Map Str I64)))
+(def ta-flood (lam (rv srcs am)
+  (case srcs (nil am) ((cons s r) (case s ((pair n g)
+    (ta-flood rv r (ta-fill rv n (cons g nil) am))))))))
+
+; every function's area; a function absent has area 0
+(def tail-areas (-> (List TIFn) (Map Str I64))
+  (lam (fs)
+    (let (ar (image-arities fs))
+      (ta-flood (ta-rev fs (m-empty Str (List Str))) (ta-sources ar fs) (m-empty Str I64)))))
+
+(def area-of (-> (Map Str I64) Str I64)
+  (lam (am f) (case (m-lookup Str I64 str-cmp f am) (none 0) ((some k) k))))
+
+; the first listed name with a positive area: emit refuses it, since the
+; conformer calls each listed routine itself and reserves nothing
+(declare self-call-offender (-> (Map Str I64) (List Str) (Maybe Str)))
+(def self-call-offender (lam (am ns)
+  (case ns (nil (none)) ((cons n r)
+    (case (<i 0 (area-of am n)) (true (some n)) (false (self-call-offender am r)))))))

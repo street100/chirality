@@ -1,0 +1,15 @@
+; c7 -- E266 phase 66 row S2 (docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md §4).
+; lp takes a closure and six words and tail-calls it through $applyn1; mk builds
+; the next closure and tail-calls lp with seven arguments. 1M transitions:
+; sum=1000009 under an 8 MB stack, where before E266 it exited 139. The design's
+; audit probe, records/probes/session-5ac3cc62.tar.xz ./x13-audit/c7.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/process")
+(declare compile-main (=> I64 I64))
+(def say (=> I64 I64) (lam (s) (let (_ (put (str-cat "sum=" (str-cat (i64->str s) "\n")))) 0)))
+(declare lp (-> (-> I64 I64) I64 I64 I64 I64 I64 I64 I64))
+(declare mk (-> I64 I64 I64 I64 I64 I64 I64))
+(def lp (lam (k n a b c d e) (case (=i n 0) (true (+ a (+ b (+ c (+ d e))))) (false (k n)))))
+(def mk (lam (a b c d e n) (lp (mk (+ a 1) b c d e) (- n 1) a b c d e)))
+(def compile-main (lam (arg) (say (lp (mk 0 1 2 3 4) 1000000 0 1 2 3 4))))

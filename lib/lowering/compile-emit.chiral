@@ -18,14 +18,15 @@
 (import "lowering/x64/elf")                 ; elf-file : Bytes -> Bytes (+ pack-u16/u32/bcat/bslice)
 (import "lowering/tal/erase")               ; E204: prim2lib-table, the pure prims' native-lib targets
 (import "lowering/tal/ret-arity")           ; E263: arity-offender, the result-arity judge over the image
+(import "lowering/mach/tail-area")          ; E266: tail-areas, the entry's area and the self-call refusal
 
 ; E89: checked arena init. On mmap failure exits 1.
 ; scaffold/chirality/native.py `_entry_stub`. `e_entry` points HERE. It zeroes the
 ; dummy arg0, calls the batch entry (rip-relative), moves the i64 result to the
 ; exit status, and exit_group(231)s. `entry-off` is the entry fn's byte offset
 ; within the full code ONCE this stub is prepended; the `call` displacement is
-; `entry-off - 7` (the call instruction sits at stub offset 2, its next
-; instruction at 7). The single crossing (231) matches nb-sys-exit-group-t.
+; `entry-off - 165` (the call instruction sits at stub offset 160, its next
+; instruction at 165). The single crossing (231) matches nb-sys-exit-group-t.
 ;
 ; No pack-u8 exists in the pure bytes fragment; a single opcode byte is the low
 ; byte of a pack-u16 (Euclidean, LE). rel32/imm32 are pack-u32 (LE), matching
@@ -40,11 +41,19 @@
 ; (ET_EXEC's fixed load base makes `mov [moffs64], rax` addressing available)
 ; before calling main: heapptr=base, heapbase=base, heapend=base+init-commit,
 ; heapreserve=base+reserve-bytes. Both syscalls are checked; on failure it writes
-; "can't allocate arena\n" to fd 2 and exit_group(1)s. 224 bytes; MIRRORS
-; native.py `_entry_stub` byte-for-byte (test_entry_stub_matches_native_byte_for_
-; byte). Crossings: mmap (9), mprotect (10), write (1), exit_group (231).
+; "can't allocate arena\n" to fd 2 and exit_group(1)s. 231 bytes; it MIRRORED
+; native.py `_entry_stub` byte-for-byte at 224 until E266 put its first
+; instruction in front. Crossings: mmap (9), mprotect (10), write (1),
+; exit_group (231).
+; E266: the first instruction reserves the entry's tail area, `sub rsp,
+; frame(area)` (7 B, present in every stub, 0 for an entry of area 0), so a tail
+; call the entry makes past the argument registers stores into reserved words.
+; It sits at offset 0 so every displacement inside the stub stays: the two
+; failure jumps (eb 78 at 52, eb 44 at 104) still land on the failure tail, now
+; at 174. Nothing pushes or reads rsp after it and frame rounds to 16, so rsp
+; stays aligned at the call and no add follows.
 ; `entry-off` = stub-len + entry code offset; the `call` next instruction sits at
-; stub offset 158, so rel32 = entry-off - 158. The `48 a3` moffs64 store writes
+; stub offset 165, so rel32 = entry-off - 165. The `48 a3` moffs64 store writes
 ; RAX only, so every base+K sum is built in rax first (mov rax,rdi; movabs rsi,K;
 ; add rax,rsi). reserve-bytes/init-commit MUST equal native.py RESERVE_BYTES /
 ; INIT_COMMIT (they are cross-checked by the byte-identity test).
@@ -58,8 +67,9 @@
   (bcat (b1 99) (bcat (b1 97) (bcat (b1 116) (bcat (b1 101) (bcat (b1 32)
   (bcat (b1 97) (bcat (b1 114) (bcat (b1 101) (bcat (b1 110) (bcat (b1 97)
         (b1 10)))))))))))))))))))))) ; 20 bcat + def
-(def entry-stub-v2 (-> I64 I64 I64 I64 I64 Bytes)
-  (lam (entry-off heapptr-abs heapbase-abs heapend-abs heapreserve-abs)
+(def entry-stub-v2 (-> I64 I64 I64 I64 I64 I64 Bytes)
+  (lam (area entry-off heapptr-abs heapbase-abs heapend-abs heapreserve-abs)
+    (bcat (x-sub-rsp (frame area))             ; 48 81 ec sub rsp, imm32 (E266: the entry's tail area)
     (bcat (byte1 184)                          ; b8       mov eax, imm32
     (bcat (pack-u32 9)                         ; 9 = mmap
     (bcat (pack-u16 65329)                     ; 31 ff    xor edi, edi   (addr = 0)
@@ -105,7 +115,7 @@
     (bcat (pack-u64 heapreserve-abs)           ; &heapreserve <- base+reserve-bytes
     (bcat (pack-u16 65329)                     ; 31 ff    xor edi, edi (dummy arg0 = 0)
     (bcat (byte1 232)                          ; e8       call <entry>
-    (bcat (pack-u32 (- entry-off 158))         ; rel32 (LE) = entry-off - 158
+    (bcat (pack-u32 (- entry-off 165))         ; rel32 (LE) = entry-off - 165
     (bcat (pack-u16 51081)                     ; 89 c7    mov edi, eax (result -> status)
     (bcat (byte1 184)                          ; b8       mov eax, imm32
     (bcat (pack-u32 231)                       ; 231 (exit_group)
@@ -124,7 +134,7 @@
     (bcat (byte1 191)                          ; bf       mov edi, imm32
     (bcat (pack-u32 1)                         ; 1
     (bcat (pack-u16 1295)                      ; 0f 05    exit_group syscall
-          arena-fail-msg))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          arena-fail-msg)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 ; ---- reify a list of neutral NFns into tal-ir TFns ----------------------------
 (declare reify-all (-> (List NFn) (List TIFn)))
@@ -135,16 +145,18 @@
 ; `code` is the emitter's output; `entry-code-off` is the entry fn's offset
 ; WITHIN `code` (from the emit offsets). Prepend the 16-byte stub (so the entry
 ; fn sits at 16 + its offset), then wrap in elf-file. Pure `->`.
-; the entry stub's byte length (mirrors native.py _ENTRY_STUB_LEN).
-(def entry-stub-len I64 224)
+; the entry stub's byte length (native.py _ENTRY_STUB_LEN was 224, before E266's
+; 7-byte reservation).
+(def entry-stub-len I64 231)
 
 ; A cell's absolute vaddr = load-base + code-off + stub-len + its code offset
 ; (load-base/code-off imported from elf). heapptr/heapend offsets come from the
 ; emit `offs` list (x-fin emits both labels once per program).
-(def assemble-elf (-> Bytes I64 I64 I64 I64 I64 Bytes)
-  (lam (code entry-code-off heapptr-off heapbase-off heapend-off heapreserve-off)
+; `area` is the entry's tail area in words (E266), the stub's reservation.
+(def assemble-elf (-> Bytes I64 I64 I64 I64 I64 I64 Bytes)
+  (lam (code entry-code-off heapptr-off heapbase-off heapend-off heapreserve-off area)
     (elf-file
-      (bcat (entry-stub-v2 (+ entry-stub-len entry-code-off)
+      (bcat (entry-stub-v2 area (+ entry-stub-len entry-code-off)
                         (+ (+ load-base code-off) (+ entry-stub-len heapptr-off))
                         (+ (+ load-base code-off) (+ entry-stub-len heapbase-off))
                         (+ (+ load-base code-off) (+ entry-stub-len heapend-off))
@@ -439,6 +451,7 @@
   (lam (nfns lits entry ports)
     (let (obj (reify-all nfns))
     (let (image (app-tfn native-lib (app-tfn link-lib (with-buf-lib (app-tfn obj (cross-entries obj))))))
+    (let (am (tail-areas image))
     (case (pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)
       ((some m) (elf-err (str-cat "E204 pure library REFUSED emit: " m)))
       (none
@@ -453,6 +466,12 @@
       (none
     (case (arity-offender image entry)
       ((some m) (elf-err (str-cat "E263 result arity REFUSED emit: " m)))
+      (none
+    ; E266: a routine the conformer calls by itself reserves nothing, so a
+    ; positive tail area there would store into words no caller reserved
+    (case (self-call-offender am x64-self-calls)
+      ((some f) (elf-err (str-cat "E266 tail area REFUSED emit: " (str-cat f (str-cat " has area "
+                  (str-cat (i64->str (area-of am f)) " words, and the conformer calls it reserving nothing"))))))
       (none
     (case (emit image (strs->bytes lits))
       ((asm-dup l) (elf-err (str-cat "duplicate label (the emitter defines this label for itself): " l)))
@@ -471,7 +490,7 @@
                       ((some he)
                         (case (offs-lookup offs "heapreserve")
                           (none    (elf-err "no heapreserve cell in emitted offsets"))
-                          ((some hr) (elf-ok (assemble-elf code off hp hb he hr))))))))))))))))))))))))))))
+                          ((some hr) (elf-ok (assemble-elf code off hp hb he hr (area-of am entry))))))))))))))))))))))))))))))))
 
 ; the manifest-free face: a caller with no Sig in hand (the legacy 3-RT shuttle,
 ; and any embedder that only has NFns) emits under H7 alone -- no profile to
