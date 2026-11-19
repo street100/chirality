@@ -58,8 +58,8 @@ Unmoved by every prerequisite: `tools/test/samples/e259/`.
 - **Chosen shape:** Shape S with the comparison seat (design §5, `:235-241`), specified at
   §5a (`:243-271`), Q1 to Q6 and K1 to K8, dispositioned at decisions 1 to 7
   (`:277-283`). This file sequences it and states what the live files force on it.
-- **Non-goals:** K7 at an `E320` continuation entry (decision 5, `:281`; owed to `E320`,
-  §5); a refined Boolean result (decision 7, `:283`); a fact keyed to a temporary the call
+- **Non-goals:** K7 at an `E320` continuation entry (decision 5, `:281`; `E320`'s own step 4
+  since its revisit, `records/emitted-speed-arc.md` ES-23); a refined Boolean result (decision 7, `:283`); a fact keyed to a temporary the call
   does not pass (decision 4, `:280`); the trap (`enforcement/N19`); `ck-fn`'s shipping
   call site (`enforcement/N8`, beneath `E363`); `E363`'s R3 verdict, which stays
   `E363`'s (§4 says how this gate exposes it).
@@ -87,7 +87,7 @@ Unmoved by every prerequisite: `tools/test/samples/e259/`.
 | `E369`'s S.6 (`E369 SPEC:50-62`); `E363`'s and `E368`'s "no emitted byte moves" | "No emitted byte moves" (design `:49-50`) | K writes types only, and every one erases; S.6 reads the settled walk and rewrites each proved slice call to `nb-bslice-in`, an emission change | constrains the gate and the build: where `E369` step 2 has landed, every image holding a slice call K's facts newly prove moves, and the compiler's own where its pool holds one, so step 2 converges at `C2 == C3` and re-pins Phase 58's moved rows, Phase 61's `Q` and Phase 25's base revision (step 2b), each listed. Where it has not, step 2 converges at `C1 == C2` and no image moves. `N19`, once built, moves bytes the same way |
 | `prog/settle-census.chiral`; `tools/test/samples/e363/census.tsv`, `e368/census.tsv`, `e369/census.tsv` (`E368 SPEC:93`, `E369 SPEC:98`) | a census of written, weakened and unprojectable seats (the ledger row, design `:316`) | each element's census is a section of its own, pinned in its own file; K changes what S settles, so `E363`'s weakened and proved counts, `E368`'s element census and `E369`'s rewritten counts all move | constrains: K's census is a section of its own, pinned at `tools/test/samples/e372/census.tsv`; step 2 re-pins Phase 164's C1c and C2c, Phase 167's C1e and Phase 168's C1 (where built) in its commit, each moved line listed |
 | `tools/test/carried-element.sh` row D6 (`E368 SPEC:276`); `tools/test/slice-entry.sh` row D10 (`E369 SPEC:332`) | D6 and D10 become proved rows at this build (R4, `:388-389`) | both rows pin a limit and carry no mutant; the mutants that convict their promotion are K's | constrains: step 2 retires D6 from Phase 167 and D10 from Phase 168 (where built), each replaced by a comment naming Phase 170's PK1, PK2 and PK3; Phase 170 holds them with mutants |
-| `E320` step 3 (`E320 SPEC:22-28`) | outlining is the shipping path (K7 deferred) | once `p-cont` joins `shipping-passes`, no shipping `TFn` outlines; without it the lowering outlines as today | constrains the gate: where `E320` step 3 has landed, every Phase 170 fixture compiles at `shipping-passes` without `p-cont`, the off path, through `E280`'s `compile-all-p` as `E320`'s own rows do |
+| `E320` step 3 (`E320 SPEC:22-28`) | outlining is the shipping path (K7 is `E320`'s step 4 after this element's step 2, ES-23) | once `p-cont` joins `shipping-passes`, no shipping `TFn` outlines; without it the lowering outlines as today | constrains the gate: where `E320` step 3 has landed, every Phase 170 fixture compiles at `shipping-passes` without `p-cont`, the off path, through `E280`'s `compile-all-p` as `E320`'s own rows do |
 | `tools/test/mutant.sh`; `check.chiral` in the closure once `N8` lands | every row a run mutant (`:317-351`) | a compiler rebuild per mutant is one heavy job under `contain.sh`'s fixed cap | constrains: walk and K mutants run on a subject over a scratch `lib/`, `E369`'s instrument (`E369 SPEC:99`, `:194-202`); the end-to-end fixtures run under the promoted compiler, each tied to a subject twin that carries its mutants (row TW). A mutant of the lowering (MT7, and MR3 where `E363` places its refusal there) never reaches a hand-built pool, so it runs through `tools/test/mutant.sh`'s compiler rebuild on its `fix` row, `E368`'s venue for a translation mutant (`E368 SPEC:204-205`) |
 
 - **Constraints carried into §3:** the hook as two `tck-fn-acc` records; K's walk-order
@@ -371,7 +371,7 @@ signal, and step 2 then stops and names a `revisit` on `E363` with R3b as trigge
     alone (`lower.chiral:370`, `:379`), so a fix carried in the placeholder's env type
     reaches it and a mark kept anywhere else does not, and K's `[0, 0]` at the
     placeholder's position re-opens the hole there. Rows R3p and R3b test it.
-  - (2) `E320`'s SPEC carries a ⚑ for K7 (`E320 SPEC:374`) and no rows. Its build, or a
+  - (2) ⚑ *2026-11-19: discharged. `E320`'s revisit (ES-23, `484d0baa`) made K7 its step 4, after this element's step 2, with Phase 120 rows CK1 to CK8 and their mutants; its ⚑ moved to `E320 SPEC:519`.* Before that revisit: `E320`'s SPEC carried a ⚑ for K7 and no rows. Its build, or a
     `revisit` on it with this SPEC as trigger, states K7's rows: a continuation's reads
     from the projection at its binding, its parameter from every jump. Until then, once
     `E320` step 3 ships, the walk's facts reach no continuation entry on the shipping
