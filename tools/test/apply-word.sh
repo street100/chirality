@@ -37,12 +37,12 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the last promoted compiler is recoverable
-# from git.  E185_BASE_REV names the revision and defaults to `c3c88e3b`, E273
-# step 1's promotion (the note at this file's end).  It was `ccff8e8`, the last commit
+# from git.  E185_BASE_REV names the revision and defaults to `df30ae8b`, E266
+# step 2's promotion (the note at this file's end).  It was `ccff8e8`, the last commit
 # before E185's own promotion, until E200 moved every root's bytes, then
 # `30b288b`, E200's promotion, until E241 step 1 moved them, then `e299c0e` until
 # step 2, `526cab9` until step 3, `34af25c` until M11, `e8607b9a` until E257 step 2,
-# and `13238271`, E257 step 2's, until E273 moved them, each the promotion of the change before.  E185_BASE_CC overrides it
+# and `13238271`, E257 step 2's, until E273 moved them, then `c3c88e3b` until E338 and `c0cdbb64`, E338's, until E266, each the promotion of the change before.  E185_BASE_CC overrides it
 # with a path.  With neither, R6 scores `nobase` and this script exits 1: an
 # unscored control is not a passing one.
 #
@@ -144,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-c0cdbb64}"
+BASE_REV="${E185_BASE_REV:-df30ae8b}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -382,3 +382,4 @@ exit 0
 # because the lines above it are cited by number.
 # ⚑ E265 STEP 1 IS THE EIGHTH SUCH CHANGE, AND THE PIN MOVED AGAIN. `nb-bover-t`, the last routine of `native-lib`, lost its two Cover and Pix unwraps when a one-field type became its field's word. The fixture's image stays 70,008 bytes and differs from char 275 under `6d9fcd28`'s lineage (ff0f419d) and the E265 binary (c455d4ad). Measured 2026-11-08 before the move: R6 was green on the unmodified worktree and red only for this change, with R1 to R5 ok. The default moves from `6d9fcd28` to `<landing commit>`, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
 # ⚑ E338 IS THE NINTH SUCH CHANGE, AND THE PIN MOVES AGAIN. Six routines joined `sys-lib`, which every image carries (`nb-sock-listen`, `nb-sock-accept`, `nb-sa-un-ok` and the bind, listen and accept4 helpers), so the fixture's image grew a page: 70,008 bytes under `6b355a06`'s binary, 74,104 under E338's (`efb42830`). Measured 2026-11-19 before the move: `c3c88e3b`'s binary and `6b355a06`'s emit the fixture byte for byte (R6 green in the 1,430/0 suite at `6b355a06`), and R6 is red against `6b355a06` only for this change, with R1 to R5 ok. The default at :147 moves from `c3c88e3b` to E338's landing commit, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
+# ⚑ E266 STEP 2 IS THE TENTH SUCH CHANGE, AND THE PIN MOVES AGAIN. The entry stub's first instruction now reserves the entry's tail area, `sub rsp, imm32`, 7 B in every stub, so every image moves from the stub on: the fixture is 74,104 bytes under `c0cdbb64`'s binary (efb42830) and 74,111 under E266's (8f612321), differing from char 97. Measured 2026-11-19 before the move: R6 green against `c0cdbb64` with the promoted binary on an unmodified copy of HEAD (12 ok, 0 FAIL), and red against it only for this change with E266's candidate, R1 to R5 ok. The default at :147 moves from `c0cdbb64` to E266's landing commit, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
