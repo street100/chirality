@@ -602,3 +602,5 @@ and `E252`'s specced chain for one class as what A avoids.
   class, at the guard.
 - **`:796`**, already open: this design follows its recommendation (b) and
   works under any answer.
+
+⚑ 2026-11-19, from `enforcement/N77`'s revisit (EN-102, `docs/arcs/parts/enforcement-N77.md:344`): `alarm`, this design's marker, already names a constructor, `(data Alarm () (alarm (deadline I64) (rid I64)))` at `lib/runtime/supervisor.chiral:39`, built at `:87`, matched at `:50`, `:72`, and used in `prog/samples/e42_supervisor_*.prog`. `E365`'s walk counts a marker only where it resolves to this row's through the import closure; the collision itself is this row's to settle before the build, by renaming one side or by resolution alone.

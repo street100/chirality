@@ -3,7 +3,7 @@ element: E365
 slug: check-census
 title: **Every run-time safety check through the guard**
 design: arcs/parts/enforcement-N77.md
-status: blocked
+status: draft
 updated: 2026-11-19
 ---
 
@@ -24,20 +24,22 @@ each `ti-fn` form, and applies rules T and S as the design states them
 for the SPEC's figures only; step 0 re-takes every figure with the native
 walk. Nothing under `lib/`, `prog/` or `tools/` was edited.
 
-**Blocked.** §2 finds rule T's ending closure, applied to the live
-`sys.chiral`, absorbing `nb-cmd-child` and hiding its five checks, and rule S
-leaving a wrapper of `exit` uncounted. Both are rule definitions the design
-decided (question 2, `:299`), so this run does not re-decide them: a
-`revisit` of `docs/arcs/parts/enforcement-N77.md` is owed, with this run as
-the trigger. The rest of the SPEC is written so that only §3's pins wait on
-that revisit.
+This run first found rule T's closure absorbing `nb-cmd-child` and rule S
+leaving a wrapper of `exit` uncounted. The revisit of the design, EN-102
+(`records/enforcement-arc.md`), settled both by principle: an ending holds no
+decision of its own, and every rule is closed to a fixpoint
+(`enforcement-N77.md:336-345`). The figures below are this run's probe under
+the amended rules: E 3, T 23, S 11, so 37. What still blocks the build is
+build order alone: `E210`'s Phase 161 step, `E361`'s landing, `N76` built,
+and for step 5 `E176`'s routine and `diagnostics/L9`'s classes.
 
 ## 1. Deliverable
 
 - **After this runs:** Phase 161 finds every hand-written check in emitted
   code and `lib/`, an ending reached from code that is not one, at three
-  levels (rule E, x64 references to a `ud2` constant; rule T, TAL calls into
-  the exit closure; rule S, `lib/` calls into the source ending closure),
+  levels (rule E, x64 and mach references to a trap, a `ud2` constant or an
+  `a-rel` to an ending's label; rule T, TAL calls into the exit closure;
+  rule S, `lib/` calls into the source ending closure),
   reads `N76`'s verdict file per root, and blocks unless every such site and
   every kept guard has one entry in `tools/test/census/hand-checks.chiral`
   with a reason and an owner, or is gone; a stale or unowned entry, a guard
@@ -77,26 +79,28 @@ that revisit.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | rule E (`enforcement-N77.md:76-87`) | two trap constants, `x-trap` (`lib/lowering/x64/mach.chiral:468`) and `x-trap-if-zero` (`:266`); 3 sites, `:294`, `:500`, `:685` | the same at HEAD: `x-guarded` (`:288`) holds `:294`; `x-alo` (`:490`) holds `:500`; `x-bnw` (`:671`) holds `:685` | **agrees**: 3 sites |
-| rule T's closure (`:89-95`) | "every path of which ends in the exit syscall (`ti-sys _ 231`) or a call to an ending, closed to a fixpoint ... So the closure is those three" (`nb-arena-fail`, `nb-sys-exit-group`, `wrap-halt`) | the fixpoint as stated reaches **four**: `nb-cmd-child` (`lib/lowering/tal/sys.chiral:2736`) is the forked child's routine, and every path of it ends in `nb-sys-exit-group` before its sentinel `ti-ret` (`:2843-2845`, `:2855-2857`), as `wrap-halt-t` does (`lib/lowering/tal/sys-linkage.chiral:77-78`). Its five calls (`:2752`, `:2803`, `:2815`, `:2843`, `:2855`) then sit inside an ending and are no sites, and `nb-run-bounded`'s call to it on the fork's child arm (`:3081`) becomes one. Rule T reads **19 sites**, not 23. An ending holding no `ti-tcase` (a straight-line ending) reproduces the design's three and its 23 | **refuses**: the rule decided at question 2 (`:299`) does not yield the design's own site table (`:97-104`), question 7's 23 moves (`:304`) or the catalog row's "23 TAL". Which reading is the rule, and where a decision inside a routine that never returns counts, is the design's to settle. Revisit item 1 |
-| rule S (`:112-126`) | "a call of `halt` or `exit` in a parsed `lib/` source", 7 sites, `host-stop.chiral:86` excluded as `E257`'s own ending | `host-stop` (`lib/evidence/host-stop.chiral:83-86`) is a `lib/` def every path of which ends in `exit`; its five `lib/` callers (`lib/evidence/gate-judge.chiral:173`, `:184`, `:203`; `lib/evidence/test-floor.chiral:157`, `:162`) are endings reached from code that is not one, question 2's definition, which rule S's text does not reach. Closed to a fixpoint as E and T are (`:239-240`), rule S reads **11 sites** and `:86` sits inside an ending. Unclosed, a new `(def die ...)` wrapping `halt` hides every caller behind one site | **refuses**, for the same reason: rule S's text and question 2's definition disagree at HEAD. Revisit item 2 |
-| rule T's call forms | `ti-call` | `TInstr` has a second named call, `ti-calln` (`lib/lowering/tal/ir.chiral:27`); `ti-callee` returns the name of both (`:60-68`) | **constrains**: rule T reads a callee through both forms |
+| rule T's closure (`:89-95`) | "every path of which ends in the exit syscall (`ti-sys _ 231`) or a call to an ending, closed to a fixpoint ... So the closure is those three" (`nb-arena-fail`, `nb-sys-exit-group`, `wrap-halt`) | the fixpoint as stated reaches **four**: `nb-cmd-child` (`lib/lowering/tal/sys.chiral:2736`) is the forked child's routine, and every path of it ends in `nb-sys-exit-group` before its sentinel `ti-ret` (`:2843-2845`, `:2855-2857`), as `wrap-halt-t` does (`lib/lowering/tal/sys-linkage.chiral:77-78`). Its five calls (`:2752`, `:2803`, `:2815`, `:2843`, `:2855`) then sit inside an ending and are no sites, and `nb-run-bounded`'s call to it on the fork's child arm (`:3081`) becomes one. Rule T read **19 sites**, not 23. An ending holding no `ti-tcase` (a straight-line ending) reproduces the design's three and its 23 | **agrees**, after EN-102: an ending holds no `ti-tcase` (`enforcement-N77.md:89-95`, ⚑ `:338`), so `nb-cmd-child`'s five calls are sites and `:3081` none. 23 sites |
+| rule S (`:112-126`) | "a call of `halt` or `exit` in a parsed `lib/` source", 7 sites, `host-stop.chiral:86` excluded as `E257`'s own ending | `host-stop` (`lib/evidence/host-stop.chiral:83-86`) is a `lib/` def every path of which ends in `exit`; its five `lib/` callers (`lib/evidence/gate-judge.chiral:173`, `:184`, `:203`; `lib/evidence/test-floor.chiral:157`, `:162`) are endings reached from code that is not one, question 2's definition, which rule S's text does not reach. Closed to a fixpoint as E and T are (`:239-240`), rule S reads **11 sites** and `:86` sits inside an ending. Unclosed, a new `(def die ...)` wrapping `halt` hides every caller behind one site | **agrees**, after EN-102: a source ending is a `lib/` def holding no `case` whose body ends in a source ending's call, closed (`enforcement-N77.md:112-113`, ⚑ `:340`). 11 sites, the five callers `excluded`, owner `E257` |
+| rule T's call forms | `ti-call` | `TInstr` has a second named call, `ti-calln` (`lib/lowering/tal/ir.chiral:27`); `ti-callee` returns the name of both (`:60-68`) | **agrees**, after EN-102 (`enforcement-N77.md:95`): rule T reads a callee through both forms |
 | rule T's population | hand-written `TIFn`s | 174 `ti-fn` forms under `lib/` and `prog/` carry a literal name; 19 more take their name or code from a variable (`lib/lowering/compile-emit.chiral:187`, `:268`, `:326`, `:404`, `:441`; `lib/lowering/mach/emit-core.chiral:546`; `lib/lowering/mach/tail-area.chiral:86`, `:99`, `:110`; `lib/lowering/tal/reify.chiral:61`; `lib/lowering/tal/ret-arity.chiral:45`, `:106`; `lib/lowering/tal/sys-check.chiral:71`; five in `prog/`): routines the lowering builds, no hand-written check | **constrains**: the closure is computed over literal `ti-fn` forms under `lib/`; a site is any `ti-call` or `ti-calln` with a literal callee in the closure, in any `lib/` def, outside a closure routine's own form, so a hand-written call spliced into a builder is still found |
 | `E176`, in flight (`a864caf3`: steps 1 and 2 at `E364`'s release) | three endings | `E176` step 1 adds `nb-bounds-fail-t` to `sys-linkage.chiral` (`docs/elements/specs/E176-str-sub-bounds-SPEC.md:259-290`), which calls `nb-sys-write` and `nb-sys-exit-group` and holds no `ti-tcase`; step 3 (waits on `diagnostics/L6`) adds three hand-written trap arms to `nb-bslice-t` (`:335-342`) | **constrains**: the fixpoint takes `nb-bounds-fail` under either reading of item 1, and step 3's arms are three more rule T sites, residue owned by `enforcement/N77` and moved at step 5 with the 23 when `L9` declares `bounds`. Pins are re-taken at step 0 |
-| rule E and `E176`'s inline stub | an x64 check is a reference to a `ud2` constant | `E176` fixes the inline stub `E250` and `E252` will emit as `mov edi, <code>` then a `jmp` to the label `nb-bounds-fail` (`E176-str-sub-bounds-SPEC.md:128-135`), an x64 ending reach holding no `ud2`. No x64 file names an ending's label at HEAD (`grep -rn 'nb-arena-fail\|nb-sys-exit-group\|nb-bounds-fail\|wrap-halt' lib/lowering/x64/` is empty) | **constrains, and owed to the revisit**: rule E as written misses those stubs when `E250` and `E252` build. Revisit item 3. Nothing at HEAD moves |
-| the guard markers (`:241`, ⚑ `:334`) | the walk finds `(guard `, `alarm`, `recover`, `tg-guard` applications | `alarm` is already a constructor: `(data Alarm () (alarm (deadline I64) (rid I64)))`, `lib/runtime/supervisor.chiral:39`, built at `:87` and matched at `:50`, `:72`; three more uses in `prog/samples/e42_supervisor_*.prog`. `(guard `, `recover` and `tg-guard` occur nowhere | **constrains**: a marker is counted only where its symbol resolves, through the referring module's import closure (`E361`'s `gc-resolve`, `E361-refusal-sums-SPEC.md:161-162`), to `N76`'s marker, never to a local constructor. The name collision itself is `N76`'s build to settle (the orchestrator to register) |
+| rule E and `E176`'s inline stub | an x64 check is a reference to a `ud2` constant | `E176` fixes the inline stub `E250` and `E252` will emit as `mov edi, <code>` then a `jmp` to the label `nb-bounds-fail` (`E176-str-sub-bounds-SPEC.md:128-135`), an x64 ending reach holding no `ud2`. No x64 file names an ending's label at HEAD (`grep -rn 'nb-arena-fail\|nb-sys-exit-group\|nb-bounds-fail\|wrap-halt' lib/lowering/x64/` is empty) | **agrees**, after EN-102: a trap also holds an `a-rel` naming a rule T ending, read in `lowering/x64/` and `lowering/mach/`, holding no `case`; an inline reach in a deciding def is a site; aliases close (`enforcement-N77.md:76-79`, ⚑ `:342`). Rule E reads rule T's closure, so T runs first. 3 sites at HEAD; the stubs are sites when `E250` and `E252` build |
+| the guard markers (`:241`, ⚑ `:334`) | the walk finds `(guard `, `alarm`, `recover`, `tg-guard` applications | `alarm` is already a constructor: `(data Alarm () (alarm (deadline I64) (rid I64)))`, `lib/runtime/supervisor.chiral:39`, built at `:87` and matched at `:50`, `:72`; three more uses in `prog/samples/e42_supervisor_*.prog`. `(guard `, `recover` and `tg-guard` occur nowhere | **constrains**: a marker is counted only where its symbol resolves, through the referring module's import closure (`E361`'s `gc-resolve`, `E361-refusal-sums-SPEC.md:161-162`), to `N76`'s marker, never to a local constructor. The name collision itself is `N76`'s build to settle, noted at the end of `docs/arcs/parts/enforcement-N76.md` |
 | the verdict file (`enforcement-N76.md:319-324`, `:409-424`) | four fields, def, ordinal, class, verdict; "the file format and the reader are the SPEC's and `N77`'s" | `N76` is unminted (`docs/arcs/enforcement-arc.md:1676`), so no writer, flag or path exists | **constrains**: the reader is written to the four-field grammar of `N76`'s table; the writer's flag and path are read from `N76`'s SPEC at step 0. A verdict row keys on (def, ordinal) within one root's closure, where a def name is unique (`lib/module/loader.chiral:751`, `:773` refuse a redeclared name, `E361-refusal-sums-SPEC.md:76`) |
 | the verdict roots | "one per root whose closure holds a guard" (`:242`) | `prog/compiler.prog` imports `lowering/compile-all` alone, and no `evidence/` module is in its closure (`E210-gate-census-SPEC.md:113`) | **constrains**: `hand-checks.chiral` lists the roots, `prog/compiler.prog` first; a guard site in a module no listed root's closure holds is a finding (fail closed). The roots' check cost is a step 0 measurement |
 | the residue (`lib/evidence/gate-judge.chiral:296-349`) | entry, reason and owner are `gj-residue`'s | `GjEntry (site why owner)` at `:296`; `gj-residue` reports an unlisted site, a stale entry, an empty `why` or `owner` | **agrees**: one key list, sites and kept guards, through `gj-residue`; the account (`moved`, `residue`, `excluded`) shows only in the view, as `E361`'s `rs-e` and `rs-x` do (`E361-refusal-sums-SPEC.md:78`) |
 | the keys | `file:line` in each entry (`docs/decisions/decision-census-gates.md:32-34`) | `E210` keys by module, def and ordinal and prints `file:line` in the view, under 64 bytes in `[A-Za-z0-9._-]` (`E210-gate-census-SPEC.md:112`) | **constrains**: a site key is `chk.<e\|t\|s>.<module>.<def>.<n>`, a kept guard's `grd.<module>.<def>.<n>`; the longest at HEAD, `chk.t.lowering.tal.sys.nb-spawn-in-pty-t.8`, is 42 bytes. A key out of alphabet or over 64 bytes blocks unprinted |
-| the moves' statuses (question 8, `:305`) | "a child-setup exit reads 127 to its parent", kept through `L9`'s status per class | 5 of 13 child exits read 127 (`nb-cmd-child`, `:2751-2752` and the four beside it). The 8 in `nb-spawn-in-pty` exit with the failing call's own return: `setsid` (`:879`), `open` (`:884`), `TIOCSCTTY` (`:889`), three `dup2` (`:895`, `:901`, `:907`), `exec` (`:911`, `:912`). `nb-pool-create`'s `:1438`, `:1445`, `:1456` exit with the crossing's return; `:1429`, `:1490`, `:1497`, `:1512` with `-22`; `:140` with 1, `:152` with 2. `L9`'s row reads one status per class (`docs/arcs/diagnostics-arc.md:310`) | **constrains**: 11 sites carry a status computed at run time, which one status per class cannot keep. Each stays residue owned by `diagnostics/L9` until `L9` declares a class whose routine exits with its argument; the fact is revisit item 4 |
+| the moves' statuses (question 8, `:305`) | "a child-setup exit reads 127 to its parent", kept through `L9`'s status per class | 5 of 13 child exits read 127 (`nb-cmd-child`, `:2751-2752` and the four beside it). The 8 in `nb-spawn-in-pty` exit with the failing call's own return: `setsid` (`:879`), `open` (`:884`), `TIOCSCTTY` (`:889`), three `dup2` (`:895`, `:901`, `:907`), `exec` (`:911`, `:912`). `nb-pool-create`'s `:1438`, `:1445`, `:1456` exit with the crossing's return; `:1429`, `:1490`, `:1497`, `:1512` with `-22`; `:140` with 1, `:152` with 2. `L9`'s row reads one status per class (`docs/arcs/diagnostics-arc.md:310`) | **constrains**: 11 sites carry a status computed at run time, which one status per class cannot keep. Each stays residue owned by `diagnostics/L9` until `L9` declares a class whose routine exits with its argument. The design's question 8 carries the fact after EN-102 (`enforcement-N77.md:305`, ⚑ `:344`), and `L9`'s roster row carries the note (`docs/arcs/diagnostics-arc.md:310`) |
+| the emitter's no-default tails (`enforcement/N82` question 7, `docs/arcs/parts/enforcement-N82.md:229`) | not in the design | `emit-code`'s two tails (`lib/lowering/mach/emit-core.chiral:482`, `:529`) return the scrutinee word, `(ti-ret src)`; no rule finds them, as none reaches an ending | **agrees**, after EN-103 (`enforcement-N77.md:346`): no site at HEAD. When `N82` step 2 ends them through the `invariant` alarm, each is one entry at its definition site, by whichever rule its spelling meets (T, a literal `ti-call`; E, an `a-rel`; a kept guard, `tg-guard`), reason "dead on every case the lowering covers after `N82` step 1; the floor under hand-written `TIFn`s and representation faults", owner `enforcement/N8`. `N82` step 2's commit adds the two entries |
 | `:911`, `:912` | predicate tests (`enforcement-N76.md` decision 9) | each is an unconditional exit after `nb-sys-exec-elf` returns, which it does only on failure; no compare precedes it | **constrains**: the move writes `tg-guard` over a compare of `exec`'s return against 0, a test today's code omits; the success arm is the existing sentinel `ti-ret`. `:2843` and `:2855` have the same shape |
 | the four pattern halts | kept pattern guards (`enforcement-N76.md:501-519`) | `fused-of` (`lib/lowering/mach/emit-core.chiral:406-420`) answers `Bool` and has one caller (`:473`), which re-matches what it tested and halts on the miss (`:497`, `:498`) | **constrains**, and `N76` leaves the choice here (`enforcement-N76.md:513-516`): `fused-of` returns its matched fields, `(Maybe FusedM)`, and `:497`, `:498` are deleted by construction, counted as moves. `asm-reloc.chiral:88` and `emit-core.chiral:388` become pattern guards |
 | memory (⚑ `:334`) | about 10 more walks past `E361`'s 2048 MB line | not measured: `gc-checks` does not exist. `E361` measured 123 MB per discovery and 11 in one process (`E361-refusal-sums-SPEC.md:84`) | **constrains**: step 0 measures Phase 161's contained peak; the source mutants run on `E210`'s `mjudge` child route (`E210-gate-census-SPEC.md:324`) from the start |
 | the phase | Phase 161, no second phase (`:287-289`, the catalog row) | `run-tests.sh` at HEAD holds no `run_phase 161`; `E210` step 2 adds it (`E210-gate-census-SPEC.md:413`), and `E361` and `E367` share it | **agrees**: Phase 161 |
 
 - **Constraints carried into §3:**
-  - Rules T and S read per the revisit; until it lands, step 3's pins are
-    unset.
+  - Every ending holds no decision of its own, and rules E, T and S each
+    close to a fixpoint (EN-102); rule E reads ending `a-rel`s in
+    `lowering/x64/` and `lowering/mach/` and closes over aliases only.
   - `ti-calln` read beside `ti-call`; the closure over literal `ti-fn`s in
     `lib/`, sites over every `lib/` def.
   - `E176`'s `nb-bounds-fail` in the closure; step 3's three arms as sites if
@@ -108,26 +112,13 @@ that revisit.
   - Keys `chk.` and `grd.`, 64 bytes, alphabet checked.
   - 11 run-time statuses residue under `L9`; `:911`, `:912`, `:2843`, `:2855`
     gain a compare; `fused-of` returns its fields.
+  - `N82`'s two tails: one entry each when its step 2 lands, owner
+    `enforcement/N8`.
   - The peak measured, source mutants on `mjudge`.
-- **Refusals:** two, both against `docs/arcs/parts/enforcement-N77.md`
-  question 2 and §2's rules. The revisit owes:
-  1. **Rule T's ending.** As written, the closure takes `nb-cmd-child` and
-     yields 19 sites; a straight-line ending yields 23. The first hides five
-     checks inside a routine that never returns and counts the fork's child
-     arm (`:3081`); the second misses every caller of an ending that decides
-     before it exits. The revisit picks the reading, or a third (for one, an
-     ending call inside a `ti-tcase` arm counts wherever it sits), and
-     re-pins the table at `:97-104`, question 7 and the catalog row.
-  2. **Rule S's closure.** Text and definition disagree on `host-stop`: 7
-     sites unclosed, 11 closed, `:86` a site only in the first. The revisit
-     settles it and the account of the five `host-stop` callers (they end on
-     a host refusal received, `E257`'s).
-  3. **Rule E's reach.** An x64 jump to an ending's label, `E176`'s fixed
-     stub for `E250` and `E252`, holds no `ud2`. None exists at HEAD.
-  4. **Question 8's fact.** 8 child exits carry the failing call's return,
-     not 127; with the 3 crossing exits, 11 statuses one status per class
-     cannot keep. A line in `diagnostics/L9`'s design is owed (the
-     orchestrator to register).
+- **Refusals:** none standing. This run raised two against the design's
+  question 2 (rule T's ending, rule S's closure) and two facts (rule E's
+  reach, question 8's statuses); EN-102 settled all four in the design
+  (`enforcement-N77.md:336-345`) and EN-103 the emitter's tails (`:346`).
 
 ### Prior art
 
@@ -163,8 +154,8 @@ lib-touching build in flight at a time.
 - **Target:** the tree, after `E210` step 4, `E361`'s landing and `N76`
   built.
 - **Change:** none. Record in the step's report:
-  - The revisit of `enforcement-N77` landed, and its readings of rules T, S
-    and E. Without it, stop.
+  - Whether `N82` step 2 has landed: if so, its two tail entries are in
+    `hand-checks.chiral` and the rule its spelling meets finds them.
   - Phase 161's row count and its free ids (`X`, `L`, `MF`, `MS`); the names
     `gc-resolve`, `GcSrc`, `gc-owe`, `gc-vis`, `dsrc`, `mjudge`, `gj-mut` as
     built. A moved name is carried into steps 1 to 4.
@@ -182,17 +173,21 @@ lib-touching build in flight at a time.
 ### Step 1: the library
 - **Target:** `lib/evidence/gate-census.chiral`.
 - **Change:**
-  - **Rule E.** The trap set: every def under `lowering/x64/` whose body holds
-    the adjacent pair `(b1 15) (b1 11)`, closed over defs that reference a
-    member; plus what the revisit's item 3 adds. A site is a reference to a
-    member from a def outside the set.
+  - **Rule E.** The trap set: every def under `lowering/x64/` or
+    `lowering/mach/` holding no `case` whose body holds the adjacent pair
+    `(b1 15) (b1 11)` or an `a-rel` naming a rule T ending, closed over
+    parameterless `Bytes` defs built of members and literal bytes. A site is
+    a reference to a member from a def outside the set, or the pair or an
+    ending `a-rel` written inline in a def holding a `case`. Computed after
+    rule T, whose closure it reads.
   - **Rule T.** Every literal `(ti-fn "<name>" n m CODE)` under `lib/`; the
     ending test over `TCode` (`t-seq`, `ti-ret`, `ti-retn`, `ti-tcase`), seeded
-    by `ti-sys _ 231` and `ti-sys _ 60`, to a fixpoint, under the revisit's
-    reading. A site is a `ti-call` or `ti-calln` naming a closure member, in a
-    `lib/` def, outside a member's own form.
-  - **Rule S.** Seeded by `halt` and `exit` as resolved names; closed or not
-    per the revisit's item 2. A site is an application in expression position
+    by `ti-sys _ 231` and `ti-sys _ 60`, to a fixpoint; an ending holds no
+    `ti-tcase`. A site is a `ti-call` or `ti-calln` naming a closure member,
+    in a `lib/` def, outside a member's own form.
+  - **Rule S.** Seeded by `halt` and `exit` as resolved names, closed over
+    `lib/` defs holding no `case` whose body ends in an application of a
+    member. A site is an application of a member in expression position
     in a `lib/` def outside the closure; `data`, `declare`, `extern`, `import`
     and `porttype` forms are skipped, so `gate-judge.chiral:131`'s field is
     no call.
@@ -221,11 +216,12 @@ lib-touching build in flight at a time.
   `tools/test/samples/e365/` (new).
 - **Change:**
   - **Fixture lib**, under `samples/e365/lib/`: an x64 module with a `ud2`
-    constant, a second def referencing it and a reference from a third; a TAL
-    module with a raw-exit routine, a straight-line ending calling it, a
-    routine every path of which ends after a decision (the `nb-cmd-child`
-    shape, read per item 1), a `ti-calln` site and a call spliced into a
-    builder def; a source module with a `halt` wrapper and two callers, a
+    constant, an alias constant built from it, a reference to the alias from
+    a deciding def, a stub holding an `a-rel` to the fixture ending and a
+    reference to the stub; a TAL module with a raw-exit routine, a
+    straight-line ending calling it, a routine every path of which ends
+    after a decision (the `nb-cmd-child` shape: its calls are sites, a call
+    to it is none), a `ti-calln` site and a call spliced into a builder def; a source module with a `halt` wrapper and two callers, a
     `halt` in a string and a constructor field named `exit`; a module whose
     local constructor is named `alarm`; guard markers per `N76`'s form.
   - **Fixture verdict files**: one well-formed; one per grammar class of §4's
@@ -243,16 +239,19 @@ lib-touching build in flight at a time.
   - **Library mutants**, each an edit of `evidence/gate-census.chiral` in a
     scratch `lib/` built with `JB_LIB`, red set pinned at X18:
     - MF28 the fixpoint stopped after one pass: the wrapper's callers and the
-      second x64 reference missed.
+      alias's reference missed.
     - MF29 `ti-calln` not read.
     - MF30 a marker counted by bare name: the local `alarm` found.
     - MF31 a marker with no row read as `discharged`.
     - MF32 the reader takes a fifth field.
     - MF33 the reader keeps the first of two rows per key.
     - MF34 the reader accepts a control byte.
-- **Gate:** Phase 161 at its step 0 count plus 8: X18 green, MF28 to MF34
+    - MF35 the ending test ignores `ti-tcase`: the `nb-cmd-child`-shaped
+      routine joins the closure, its calls missed and the call to it found.
+    - MF36 rule E's `a-rel` clause off: the stub's reference missed.
+- **Gate:** Phase 161 at its step 0 count plus 10: X18 green, MF28 to MF36
   each killed on its pin. Registration passes. The closure blob is unchanged.
-- **Size:** M. About 40 judge lines, 15 shell lines, about 120 lines of
+- **Size:** M. About 45 judge lines, 15 shell lines, about 130 lines of
   fixtures and verdict files, 40 of fixture list.
 
 ### Step 3: the live half and the residue
@@ -269,14 +268,14 @@ lib-touching build in flight at a time.
       outside its closure;
     - `hc-owners`, module prefix to row, longest whole-segment match, as
       `E361`'s `gc-owner` (`E361-refusal-sums-SPEC.md:188-193`);
-    - one entry per site at HEAD, per the revisit's counts. Today's reading:
-      the 3 rule E sites `residue`, owner `lowering-and-emit/LE49`; each rule
-      T site `residue`, owner `enforcement/N77` where its class is declared
-      and its status a constant, else `diagnostics/L9`; the rule S sites per
-      item 2, `mem-region.chiral:44` and `asm-reloc.chiral:96` owner
+    - one entry per site at HEAD, 37 by the amended rules: the 3 rule E
+      sites `residue`, owner `lowering-and-emit/LE49`; each of the 23 rule
+      T sites `residue`, owner `enforcement/N77` where its class is declared
+      and its status a constant, else `diagnostics/L9`; the 11 rule S sites,
+      `mem-region.chiral:44` and `asm-reloc.chiral:96` owner
       `enforcement/N77`, the two pattern halts `diagnostics/L9` until it
       declares `invariant`, `emit-core.chiral:497`, `:498` owner
-      `enforcement/N77` (step 5 deletes them), the host stop and its callers
+      `enforcement/N77` (step 5 deletes them), `host-stop`'s five callers
       `excluded`, owner `E257`;
     - one entry per kept guard the verdict files hold.
   - **L10** every site and kept guard accounted through `gj-residue`, no
@@ -299,7 +298,7 @@ lib-touching build in flight at a time.
   - **Front-end mutants:** MV1 the verdict file of `prog/compiler.prog`
     deleted: L13. MV2 a fixture program run by the judge prints a
     verdict-shaped line: every row unmoved.
-  - The status-ledger key gains `X18 L10 … L13 MF28 … MF34 MS10 … MS15 MV1
+  - The status-ledger key gains `X18 L10 … L13 MF28 … MF36 MS10 … MS15 MV1
     MV2`.
 - **Gate:** Phase 161 at step 2's count plus 12, every mutant killed on its
   pin, MV2 green. The closure blob is unchanged. The contained peak recorded.
@@ -327,9 +326,9 @@ lib-touching build in flight at a time.
 - **Change:**
   - Each rule T site whose class `L9` declares and whose status is a constant
     onto `tg-guard`: `:140`, `:152` (capacity, crossing), `:1429`, `:1490`,
-    `:1497`, `:1512` twice (capacity, bounds), and `nb-cmd-child`'s five, per
-    the revisit. `:911`, `:912` gain the `exec` compare. The 11 run-time
-    statuses wait on item 4.
+    `:1497`, `:1512` twice (capacity, bounds), and `nb-cmd-child`'s five.
+    `:911`, `:912` gain the `exec` compare. The 11 run-time statuses stay
+    residue owned by `diagnostics/L9`.
   - `mem-region.chiral:44` and `asm-reloc.chiral:96` onto `(guard capacity
     ...)` and `(guard invariant ...)`; `mem-region`'s `pool-close` before
     the `halt` is dropped (the kernel closes at `exit_group`, `enforcement-N77.md:139-141`).
@@ -361,8 +360,8 @@ lib-touching build in flight at a time.
 
 - **Baseline:** Phase 161 at its count when step 0 runs (58 at `E361`'s step
   4, 69 after `E367`'s). It counts no hand-written check and reads no verdict.
-- **Expected:** Phase 161 at the baseline plus 20: X18, L10 to L13 green;
-  MF28 to MF34, MS10 to MS15 and MV1 each `RUN, killed` on its pin; MV2
+- **Expected:** Phase 161 at the baseline plus 22: X18, L10 to L13 green;
+  MF28 to MF36, MS10 to MS15 and MV1 each `RUN, killed` on its pin; MV2
   green. The reading carries the `checks=` tokens.
 - **Named phase:** 161, `tools/test/refusal-census.sh`.
 - **Mutant:** MS10 deletes one guard's check, the row's mutant: its `grd.`
@@ -371,7 +370,7 @@ lib-touching build in flight at a time.
   pass them. Each runs on every suite run; one that matches nothing, fails
   to build or leaves every row green fails its own row through `gj-mut`.
 - **The gate log** (FD-220, `docs/banks/attack-position.md:351-365`), carried
-  from `enforcement-N77.md:365-375`:
+  from `enforcement-N77.md:377-387`:
 
 | class | CWE | held by |
 |---|---|---|
@@ -385,7 +384,7 @@ lib-touching build in flight at a time.
 | a file too large | 400 | a row over 256 bytes refused; the file stands apart from program output |
 | a forged host stop | 117 | not at this reader; `E210`'s witness reads a host stop only from exit 99 |
 
-- **Done when:** a suite run shows Phase 161 at the baseline plus 20 with
+- **Done when:** a suite run shows Phase 161 at the baseline plus 22 with
   every mutant killed on its pin, `hand-checks.chiral` holds every site and
   kept guard with a reason and an owner, and after step 5 no rule T or S site
   stands whose class `L9` declares with a constant status.
@@ -393,8 +392,8 @@ lib-touching build in flight at a time.
 ## 5. Residue and links
 
 - **Deliberately unbuilt:**
-  - The revisit's four items, `docs/arcs/parts/enforcement-N77.md`, this run
-    the trigger.
+  - `N82`'s two emitter tails, entered by its step 2, owner
+    `enforcement/N8` (EN-103).
   - The 3 x64 sites: `lowering-and-emit/LE49`.
   - The 11 run-time statuses and the classes: `diagnostics/L9`.
   - The `alarm` collision with `lib/runtime/supervisor.chiral:39`: `N76`'s

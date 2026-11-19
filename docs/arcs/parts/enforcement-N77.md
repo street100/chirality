@@ -73,10 +73,10 @@ below.
 Three rules find a check without reading prose. Each is an ending reached
 from code that is not itself an ending.
 
-**Rule E, the x64 emitter.** A trap constant is a def in `lib/lowering/x64/`
-whose bytes hold the `ud2` pair `(b1 15) (b1 11)`: `x-trap`
-(`lib/lowering/x64/mach.chiral:468`) and `x-trap-if-zero` (`:266`). A site is
-a reference to one outside its def.
+**Rule E, the emitter below TAL.** A trap is a def in `lib/lowering/x64/` or `lib/lowering/mach/`, holding no `case`, whose bytes hold the `ud2` pair `(b1 15) (b1 11)`
+or whose `a-rel` names an ending of rule T (an out-of-line jump, `:741`'s shape), and any parameterless `Bytes` def built of traps and literal bytes: `x-trap`
+(`lib/lowering/x64/mach.chiral:468`) and `x-trap-if-zero` (`:266`) today. A site is
+a reference to a trap outside its def, or the pair or such an `a-rel` written inline in a def holding a `case`.
 
 | site | what it guards | class |
 |---|---|---|
@@ -86,13 +86,13 @@ a reference to one outside its def.
 
 3 sites (`grep -rn '\bx-trap\b\|x-trap-if-zero' lib/`, comments dropped).
 
-**Rule T, hand-written TAL.** An ending is a `TIFn` every path of which ends
-in the exit syscall (`ti-sys _ 231`) or a call to an ending, closed to a
-fixpoint. Two raw exits exist, both inside endings
+**Rule T, hand-written TAL.** An ending is a `TIFn` holding no `ti-tcase`
+whose straight line ends in the exit syscall (`ti-sys _ 231`, `_ 60`) or a call
+to an ending, closed to a fixpoint. Two raw exits exist, both inside endings
 (`lib/lowering/tal/sys.chiral:122` in `nb-arena-fail`, `:244` in
 `nb-sys-exit-group`); `wrap-halt` (`lib/lowering/tal/sys-linkage.chiral:72-78`)
 ends by calling `nb-sys-exit-group` at `:77`. So the closure is those three.
-A site is a `ti-call` to an ending from a routine outside the closure.
+A site is a `ti-call` or `ti-calln` naming an ending, in any `lib/` def outside an ending's own form.
 
 | routine | sites | lines (`lib/lowering/tal/sys.chiral`) | class |
 |---|---|---|---|
@@ -109,8 +109,8 @@ A site is a `ti-call` to an ending from a routine outside the closure.
 hand-written `TIFn` calls `wrap-halt`; source `halt` reaches it through the
 crossing map (`lib/lowering/tal/crossing-wraps.chiral:26`).
 
-**Rule S, `lib/` source.** A site is a call of `halt` or `exit` in a parsed
-`lib/` source. 7 sites:
+**Rule S, `lib/` source.** A source ending is `halt`, `exit`, or a `lib/` def holding no `case` whose body ends in a call of a source ending, closed to a fixpoint.
+A site is a call of a source ending in a parsed `lib/` def outside one. 11 sites:
 
 | site | scrutinee of the arm | class |
 |---|---|---|
@@ -119,19 +119,19 @@ crossing map (`lib/lowering/tal/crossing-wraps.chiral:26`).
 | `lib/lowering/mach/asm-reloc.chiral:88` | `m-lookup`'s `none` | invariant, constructor match |
 | `lib/lowering/mach/emit-core.chiral:388` | a list's `nil` | invariant, constructor match |
 | `lib/lowering/mach/emit-core.chiral:497`, `:498` | default `_` arms | invariant, constructor match |
-| `lib/evidence/host-stop.chiral:86` | `(exit A host-code)` | the host stop's own ending (`E257`) |
+| `lib/evidence/gate-judge.chiral:173`, `:184`, `:203`; `lib/evidence/test-floor.chiral:157`, `:162` | a host refusal received, through the ending `host-stop` (`lib/evidence/host-stop.chiral:83-86`) | the host stop (`E257`) |
 
 `grep -n '(halt '` finds the six `halt`s; `grep -n '(exit '` over `lib/`
 finds two lines, and `lib/evidence/gate-judge.chiral:131` is a constructor
-field named `exit`, which a parsed walk does not read as a call.
+field named `exit`, which a parsed walk does not read as a call; the other, `host-stop.chiral:86`, sits inside the ending `host-stop`, whose five callers are the sites.
 
-**Total: 33 sites** in emitted code and `lib/` (3 + 23 + 7). Against `N76`'s
+**Total: 37 sites** in emitted code and `lib/` (3 + 23 + 11). Against `N76`'s
 32: the rule adds `sys.chiral:911` (the other arm's exit after a failed
-`exec`, twin of `:912`, which `N76` counted) and `host-stop.chiral:86`, and
+`exec`, twin of `:912`, which `N76` counted) and `host-stop`'s five callers, and
 drops `nb-bslice`'s inverted-range clamp (`lib/lowering/tal/bytes.chiral:147-151`),
 which reaches no ending. The clamp is held below, by `E198`.
 
-Of the 7 source sites, 2 decide a comparison and fit `N76`'s `P` ("a
+Of the 11 source sites, 5 are the host stop's, excluded (question 7); of the other 6, 2 decide a comparison and fit `N76`'s `P` ("a
 comparison or (with `E312`) a conjunction of comparisons over `I64`
 operands", `docs/arcs/parts/enforcement-N76.md:297-299`). Four decide a
 constructor match, and the guard's `P` cannot carry them: `resolve-label`
@@ -179,7 +179,7 @@ whose failure returns a value, so no ending-reach rule can find it;
 
 ### Ledger rung
 
-`N76` unminted, so every guard is at DESIGNED. The 33 sites are IMPLEMENTED
+`N76` unminted, so every guard is at DESIGNED. The 37 sites are IMPLEMENTED
 as hand checks and reached on the shipping path. No gate counts them, so
 nothing about them is ENFORCED; `E314`'s Phase 116 is the only built census
 on the bounds class ([[status-ledger]]).
@@ -213,8 +213,8 @@ extern whose check is missing or returns a value, the `nb-bslice` clamp
 included. What stays is the **definition site**: the place a check is
 written. Subtracting §2, five things are missing.
 
-1. **A rule.** The 33 are known only by hand count and grep, and the hand
-   count is already off by three. Nothing parses the tree for an ending
+1. **A rule.** The 37 are known only by hand count and grep, and the hand
+   count is already off by seven. Nothing parses the tree for an ending
    reached outside an ending.
 2. **A residue.** No site has an entry, a reason or an owner.
 3. **The kept-guard half.** `:762` puts every kept guard in a residue with an
@@ -278,8 +278,8 @@ site.
 - **Costs.** TAL and x64 sites are data terms: an ending is a string inside a
   `TIFn` the kernel types as data, and `lowering/tal/check` stays outside the
   compiler closure (`records/lenses/problems.md` PRB-70), so no refusal at
-  that level runs on the shipping path. A source-level refusal covers 7 of
-  33. `:762` puts kept guards in a residue regardless.
+  that level runs on the shipping path. A source-level refusal covers 11 of
+  37. `:762` puts kept guards in a residue regardless.
 - **Forbids.** The source-level hand check outright; nothing below it.
 
 ## 5. The call
@@ -296,13 +296,13 @@ site.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | The 4 constructor-match halts (`asm-reloc.chiral:88`, `emit-core.chiral:388`, `:497`, `:498`): how do they go through the guard? | **RESOLVED** 2026-11-19 by `N76` decision 10 (EN-101) | each is `(guard invariant (is e PAT) …)`, kept; the note below |
-| 2 | What is a check, for the census | RESOLVED | an ending reached from code that is not an ending (rules E, T, S). A refusal returned as a value is the caller's to handle and its type shows it (`nb-sys-send-fd`'s `-22`, `sys.chiral:413-416`, which `N76` counts as "a value, no trap", `docs/arcs/parts/enforcement-N76.md:133`). A clamp hides its failure and is `E198`'s by behaviour; `:96` rules it out at `nb-bslice` |
+| 2 | What is a check, for the census | RESOLVED | an ending reached from code that is not an ending (rules E, T, S). A refusal returned as a value is the caller's to handle and its type shows it (`nb-sys-send-fd`'s `-22`, `sys.chiral:413-416`, which `N76` counts as "a value, no trap", `docs/arcs/parts/enforcement-N76.md:133`). A clamp hides its failure and is `E198`'s by behaviour; `:96` rules it out at `nb-bslice`. An ending holds no decision of its own (no `ti-tcase`, no `case`), so a decision inside a routine that never returns, `nb-cmd-child`'s, is a check and a call to that routine is none; each rule closes its endings to a fixpoint (⚑ after §5's shape note) |
 | 3 | `prog/` in the population | RESOLVED, out | the row bounds the census to emitted code and the prelude, and `N76` §2 counts `lib/`. The 43 demo endings end on refusals the program received, and every primitive they precede guards itself, so no safety property rests on them. The view prints the `prog/` count as a measured line; a widening is a revisit of this row |
 | 4 | The 701 call sites | DEFERRED to `E314` (built), `diagnostics/L7`, `enforcement/N18` | §3. This row never recounts a call site |
 | 5 | The clamp at `bytes.chiral:147-151` | DEFERRED to `E198`'s cases `t`, `u`, owner `E176` | one entry per finding across censuses. When `E176` builds the trap through `tg-guard`, its commit deletes `E198`'s two entries and adds the kept guard's entry here |
 | 6 | Kept guards need entries | RESOLVED | `:762`: the unprovable site "sits in a census residue with its reason and owning row" |
-| 7 | Who moves what | RESOLVED | this row moves the 23 TAL and 6 source sites onto `tg-guard` and `(guard ...)`, each under a class `diagnostics/L9` has declared at build time; a site whose class is undeclared stays residue owned by `diagnostics/L9`. The 3 x64 sites are residue owned by `lowering-and-emit/LE49`, whose row lowers a kept guard to a compare and an out-of-line jump (`:741`). `host-stop.chiral:86` is excluded, owner `E257` |
-| 8 | Exit statuses through a move | RESOLVED, a SPEC obligation | a child-setup exit reads 127 to its parent and a crossing exit its own code; each move keeps the status through `L9`'s status per class (`docs/arcs/parts/enforcement-N76.md:117`, `:313-314`) and the SPEC lists each site's status before and after |
+| 7 | Who moves what | RESOLVED | this row moves the 23 TAL and 6 source sites onto `tg-guard` and `(guard ...)`, each under a class `diagnostics/L9` has declared at build time; a site whose class is undeclared stays residue owned by `diagnostics/L9`. The 3 x64 sites are residue owned by `lowering-and-emit/LE49`, whose row lowers a kept guard to a compare and an out-of-line jump (`:741`). `host-stop`'s five callers are excluded, owner `E257`, and `:86` sits inside the ending. The emitter's two no-default tails (`emit-core.chiral:482`, `:529`) are no site until `enforcement/N82` step 2 ends them through the `invariant` alarm; then each is one entry at its definition site, owner `enforcement/N8` (⚑ after §5's shape note) |
+| 8 | Exit statuses through a move | RESOLVED, a SPEC obligation | a constant status is kept through `L9`'s status per class (`docs/arcs/parts/enforcement-N76.md:117`, `:313-314`) and the SPEC lists each site's status before and after. 5 of the 13 child exits read 127 (`nb-cmd-child`'s); the 8 in `nb-spawn-in-pty` and `nb-pool-create`'s `:1438`, `:1445`, `:1456` exit with the failing call's return, a status computed at run time that one status per class cannot keep, so those 11 stay residue owned by `diagnostics/L9` (⚑ after §5's shape note) |
 | 9 | Build order | DEFERRED to `N76`, `E210`, `E176`, `diagnostics/L9` | census and gate land first and touch no compiler source; the moves are a second, lib-touching step serialized as promotions are |
 
 **Question 1, NEEDS-AUTHOR until 2026-11-19, RESOLVED (the note below).** Four `halt`s in `lib/` end the compiler on an
@@ -332,6 +332,18 @@ owned by `diagnostics/L9` until it declares `invariant`.
 ⚑ 2026-11-19, design audit, question 1 settled. `N76`'s decision 10 (`docs/arcs/parts/enforcement-N76.md:426-553`, EN-101, re-audited `f1da8d75`) widened the test to `P` or `(is e PAT)`, recommended (a) above taken by revisit, so §1's form reads `(guard class T BODY [else V])` and the 4 constructor-match halts go through the one form: each is a pattern guard under `invariant`, kept on today's kernel, residue owned by `diagnostics/L9` until `L9` declares the class (`enforcement-N76.md:501-511`), where this design read `enforcement/N76`. The §2 sentence "the guard's `P` cannot carry them" (`:137`) is history. Moves are 29: 23 TAL onto `tg-guard`, 6 `lib/` onto `(guard ...)` (2 comparisons, 4 patterns); 3 x64 stay residue owned by `LE49`; `host-stop.chiral:86` excluded, owner `E257`. Question 7 gains `N76`'s option (`enforcement-N76.md:513-516`): the SPEC may have `fused-of` return its matched fields, deleting `emit-core.chiral:497`, `:498` by construction, which the census counts as moves. Question 8 gains `asm-reloc.chiral:88`'s message, which names the label `l`, an operand value decision 1 drops; whether an `invariant` line carries it is `L9`'s per-class line content (`enforcement-N76.md:516-519`).
 
 ⚑ 2026-11-19, design audit, Shape A: the walk's syntactic guard sites read `(guard ` forms only; `N76` makes a hand-written `case` with an `alarm` arm a guard (`enforcement-N76.md:228-229`, `:476`), so the walk also finds `alarm` and `recover` applications, else such a guard has a verdict row and no site and reddens as stale. Costs: `dsrc` lines arrive with `E361`'s landing (`docs/elements/specs/E210-gate-census-SPEC.md:325-327`), so the shape waits on `E361` as well as `E210`'s step. "Adds one more" discovery understated it: `E361` measured 123 MB per discovery and 11 in one process (`E361-refusal-sums-SPEC.md:84`, about 1.35 GB); this row adds a base walk and M1 to M9, about 10 more if each re-walks, past `E361`'s 2048 MB line, so the SPEC plans its mutants on `E210`'s `mjudge` child route (`E210-gate-census-SPEC.md:324`) and measures the contained peak. The fold still holds: the sources, the judge and `gj-residue` are shared, and Shape B's second walk costs the same memory in another process.
+
+⚑ 2026-11-19, revisit against `E365`'s SPEC (`docs/elements/specs/E365-check-census-SPEC.md` §2, `d2f7ed5b`), EN-102. The edits above keep their line count. Each rule now states what a check is, a decision whose failing arm ends the process, and an ending holds no decision of its own; each is closed to a fixpoint. The counts follow from that and were not the test. Prior art: FD-137's Go `goPanicIndex` and Rust `panic_bounds_check` are straight-line routines with the compare at the caller (`records/findings.md:4473`); `grep -n -i 'noreturn\|never.return' records/findings.md` finds no source on whether a census attributes a check inside a never-returning routine to it or its caller, which joins §2's owed question.
+
+⚑ 2026-11-19, EN-102, rule T. It read "a `TIFn` every path of which ends in the exit syscall (`ti-sys _ 231`) or a call to an ending". At HEAD that fixpoint takes `nb-cmd-child` (`lib/lowering/tal/sys.chiral:2736-2857`, every path ending in `nb-sys-exit-group` before its sentinel `ti-ret`), hides its five checks and makes the fork's child-arm call (`:3081`), which decides nothing, a site: 19 sites. A routine that decides is where checks are written, so an ending now holds no `ti-tcase`; the closure stays three and the sites 23. Rule T also reads `ti-calln` (`lib/lowering/tal/ir.chiral:27`, `:68`); none names an ending at HEAD.
+
+⚑ 2026-11-19, EN-102, rule S. It read "a call of `halt` or `exit`", unclosed, 7 sites with `host-stop.chiral:86` among them, where question 2 defines a check as an ending reached from code that is not one. `host-stop` (`lib/evidence/host-stop.chiral:83-86`) holds no `case` and ends in `exit`, an ending by that definition, and an unclosed rule lets one `lib/` wrapper of `halt` hide every caller behind one site. Closed as T is, rule S reads 11: the 6 that move, `:86` inside the ending, and its five callers (`lib/evidence/gate-judge.chiral:173`, `:184`, `:203`; `lib/evidence/test-floor.chiral:157`, `:162`), each a host refusal received, excluded, owner `E257`. The moves stay 29; the total goes from 33 to 37.
+
+⚑ 2026-11-19, EN-102, rule E. It read only the `ud2` pair in `lib/lowering/x64/`. `:741` rules one out-of-line routine per class with inline `ud2` eliminated, and `E176` fixes the stub `E250` and `E252` will emit as `mov edi, <code>` then a jump to the label `nb-bounds-fail` (`docs/elements/specs/E176-str-sub-bounds-SPEC.md:128-135`): a rule blind to that jump goes blind as the ruled shape lands. A trap now also holds an `a-rel` (`lib/lowering/mach/asm-reloc.chiral:29`) naming a rule T ending, read in `lib/lowering/mach/` beside `lib/lowering/x64/`, and holds no `case`, so such a reach written inline in a deciding def is a site where it stands. The closure is over aliases only (a parameterless `Bytes` def built of traps and literal bytes): a trap's bytes carry their own jump, so the def that splices one after its compare is where the check is written, and a closure over every referencing def would carry `mach.chiral:294` out to `op-div`'s table. No `a-rel` in either directory names an ending at HEAD (`x-fin`'s `"nb-arena-grow"`, `lib/lowering/x64/mach.chiral:566`, returns), so 3 sites. A trap that is the guard's own lowering is excluded, owner `lowering-and-emit/LE49`, as `host-stop` is `E257`'s.
+
+⚑ 2026-11-19, EN-102, question 8. It read "a child-setup exit reads 127 to its parent". 5 of the 13 do (`sys.chiral:2752`, `:2803`, `:2815`, `:2843`, `:2855`); the 8 in `nb-spawn-in-pty` (`:879`, `:884`, `:889`, `:895`, `:901`, `:907`, `:911`, `:912`) exit with the failing call's return, as `nb-pool-create`'s `:1438`, `:1445`, `:1456` do. One status per class (`docs/arcs/diagnostics-arc.md:310`) cannot keep those 11; they stay residue owned by `diagnostics/L9`, whose roster row carries the note. `alarm` already names `Alarm`'s constructor (`lib/runtime/supervisor.chiral:39`): the walk counts a marker only where it resolves to `N76`'s, and the collision is noted in `N76`'s design.
+
+⚑ 2026-11-19, `enforcement/N82`'s question 7 (`docs/arcs/parts/enforcement-N82.md:229`, `3caa8d08`), EN-103. The emitter's two no-default tails (`lib/lowering/mach/emit-core.chiral:482`, `:529`) return the scrutinee word today, reach no ending and are no site; the hole is `N82`'s. Once `N82` step 2 ends them through the `invariant` alarm, each is a check written by hand once, and the census lists it once at its definition site, never once per case the emitter writes: a rule T site if spelled as a literal `ti-call` in the tail's `TCode`, a rule E site if spelled as an `a-rel` to the routine's label, a kept guard if spelled through `tg-guard`. It is no move, being already `:741`'s out-of-line form, so it stays with reason "dead on every case the lowering covers after `N82` step 1; the floor under hand-written `TIFn`s and representation faults", owner `enforcement/N8`, whose call site for `covers-all?` (`lib/lowering/tal/check.chiral:303-307`) is the proof that would discharge it. `N82` step 2's commit adds the two entries, as question 5's `E176` commit does.
 
 ### What `:809`, `:810` and `:796` change
 
@@ -403,7 +415,7 @@ it at this reader:
   printing a verdict-shaped line, which must move nothing.
   ⚑ 2026-11-19, design audit: the blocking condition read "question 1 ruled", settled by `N76` decision 10, and lacked `E361`'s `dsrc` lines, which Shape A reads. M1 targets a predicate guard: a pattern guard's `BODY` needs `PAT`'s binders, and its deletion leaves a one-arm case the loader refuses unless the type has one constructor (`enforcement-N76.md:437`, a2), which `N76`'s own phase gates. Conditional rows: R6, under `:810` (b) only, a handled verdict on a class `L9` declares fatal refused by the reader; M10, under `:809` (b) only, a kept guard's reaching def with its alarm entry dropped, refused. The mutants run on `E210`'s `mjudge` child route where the peak needs it (Shape A's note).
 - **Catalog row:**
-  `| E<NN> | **Every run-time safety check through the guard**: gc-checks in E210's walk finds every check written by hand, an ending reached from code that is not one, at three levels (x64 references to a ud2 constant, TAL calls into the exit closure, lib/ halt and exit), and reads N76's verdict file; each site moved onto the guard, or listed in tools/test/census/hand-checks.chiral with reason and owner, every kept guard with an entry per :762; Phase 161 blocks on an unlisted site, a stale or unowned entry and a deleted guard. The 23 TAL and 6 lib/ sites (4 as pattern guards) move under L9's classes | law | Go's and Rust's one out-of-line check routine (FD-137); a halting check counted as enforcement (FD-63) | PAPER | records/author-calls.md:762's direction, traps proved in one place, and its residue; docs/decisions/decision-census-gates.md; E314 holds the call sites, E198 the clamps | SH |`
+  `| E<NN> | **Every run-time safety check through the guard**: gc-checks in E210's walk finds every check written by hand, an ending reached from code that is not one, at three levels (x64 and mach references to a trap, a ud2 constant or a jump to an ending's label; TAL calls into the exit closure; lib/ calls into the source ending closure), and reads N76's verdict file; each site moved onto the guard, or listed in tools/test/census/hand-checks.chiral with reason and owner, every kept guard with an entry per :762; Phase 161 blocks on an unlisted site, a stale or unowned entry and a deleted guard. The 23 TAL and 6 lib/ sites (4 as pattern guards) move under L9's classes | law | Go's and Rust's one out-of-line check routine (FD-137); a halting check counted as enforcement (FD-63) | PAPER | records/author-calls.md:762's direction, traps proved in one place, and its residue; docs/decisions/decision-census-gates.md; E314 holds the call sites, E198 the clamps | SH |`
 - **Ledger row** (`docs/elements/ledger.md`, the section with a Cites column):
   `| E<NN> | check-census | design | every run-time safety check through N76's guard: rules E, T, S over E210's walk, N76's verdict file read under Shard 3's gate-log rows, hand-checks.chiral residue with moved, residue and excluded accounts, kept guards entered per :762, Phase 161 rows and mutants M1 to M9, then 29 sites moved onto tg-guard and guard | enforcement/N77, records/author-calls.md:762, docs/decisions/decision-census-gates.md, E210, E314, E198 | SH |`
 - **Size:** about 9 files and 650 lines. Step 1: `gc-checks` with the two
