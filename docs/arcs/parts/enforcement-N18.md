@@ -6,7 +6,7 @@ kind: primitive
 origin: pair
 req: 1
 status: blocked
-updated: 2026-09-18
+updated: 2026-11-19
 ---
 
 # enforcement/N18: the bounds relation has no carrier, and the vocabulary already refuses the half that has one
@@ -453,7 +453,8 @@ read `:363` until this pass. Call 3's two columns are untouched and still open.
 | 6 | The stale `38` in this row's `what` cell and in `records/enforcement-arc.md` EN-31 | **REPORTED, not edited** | `Judg` holds 36 (`lib/typing/diag.chiral:99-111`). `records/author-calls.md:356-360` tabulates the 38-to-36 shrink and [[goals/enforcement]] `:97-100` already reads 36. A design run may not write the arc file or an append-only record |
 | 7 | The stale `250` in this row's `what` cell | **REPORTED, not edited**, and routed | `records/bounds-residue.md` `BR-06` measured 134 + 108 = **242** with the method stated, re-verified here, and routes the count to `E176`'s SPEC stage together with two other stale statements in the same cells |
 | 8 | **Which arc owns the bounds class** | **RULED 2026-09-18 by the author: BOTH**, enforcement and diagnostics each own it | `records/author-calls.md:85`, `ruled`. The author's words: *"probably can give to enforcement and diagnostics its really part of both realistically"*. **This artifact does not move and keeps its id**, so the §4 table's first column is the one that applies. ⚑ The division underneath, diagnostics owning the ROUTINE and enforcement the JUDGMENT AND THE GATE, is the register row's derivation from the call's two candidate readings and not the author's words, so a later pass tests it rather than inherits it. ⚑ The region half is untouched: `E22` and `E41` stay unseated and `substrate-floor/SU15` and `SU16` stay `open`. This cell read `records/author-calls.md:363` until 2026-09-18, which is a different section and was wrong before the ruling too |
-| 9 | **Is a clamp an enforcement outcome, or does it discharge the class by hiding it** | **NEEDS-AUTHOR** | `records/author-calls.md:364`, `unreviewed`, and the same fork as `docs/arcs/parts/diagnostics-L5.md` §5 question 9, clamp against trap. It governs `E176`'s repair shape, which is a different row. It governs this row only in one place: whether anything beyond Shape 6 is owed here after `E176` builds. §6 states the packet under both answers |
+| 9 | **Is a clamp an enforcement outcome, or does it discharge the class by hiding it** | **RULED 2026-10-01 by the author: (c), two properties** | `records/author-calls.md:96`, `ruled`, after FD-63; the clamp itself was ruled out at `:97`, *"E: trap"*. *No access leaves its buffer* is held by a trap on every access path (`E176`, `diagnostics/L7`, `L8`, `enforcement/N19`). *No reachable call traps* is cell J, *"owed by `enforcement/N18` to `N22`"*. So §6's second branch is the live one. ⚑ This cell read NEEDS-AUTHOR, citing `:364`, until 2026-11-19 |
+| 10 | **Does cell J refuse a call the checker cannot prove in range, or discharge the proven calls and keep the rest as census residue** | **NEEDS-AUTHOR**, opened 2026-11-19 | `records/author-calls.md:96` calls cell J *"the compile-time refusal"*. `:762`, ruled 2026-11-17 for long-lived regions, reads the bounds class's two properties as the pattern for what cannot be proved: a run-time trap, the site in a census residue with its reason and owning row, the check discharged where it is proved, *"Nothing is refused outright"*. The two readings give this row different elements. The ⚑ block below this table puts the choice |
 
 ⚑ **2026-09-11: questions 4 and 5 are re-dispositioned, and the other seven are
 untouched by this trigger.** **Question 4**, *who owns widening the refinement
@@ -466,6 +467,130 @@ named by an artifact after all, `docs/elements/specs/E41-region-types-SPEC.md`
 measurement on 2026-09-10. The reason this design declined to coin an id stands
 and was the right call: `BR-03` measured what coining `text-tools/L6` cost, and
 the id that landed came from the arc that owns it. §2's ⚑ carries the citations.
+
+⚑ **2026-11-19: the rulings and the drift since 2026-09-18, re-taken at HEAD
+`cf7c20b9`.** These notes sit here because a line added above this table would
+move lines other files cite.
+
+⚑ **The rulings.** Question 9 is ruled (c) at `records/author-calls.md:96` and
+Shape E at `:97`, so §4 Shape 5 is `E176`'s trap: its SPEC
+(`docs/elements/specs/E176-str-sub-bounds-SPEC.md`) is `status: audited` since
+2026-11-18 and unbuilt, ending through `nb-bounds-fail` at status 70 under
+`docs/decisions/decision-bounds-trap-form.md` §4 (a). §4's table reads in its
+first column and its last: call 2 BOTH, call 3 a clamp that does not discharge.
+Register rows moved under this file's citations: call 8 sits at `:95` (cited
+`:85`), call 9 at `:96` (cited `:364`, a different section by then), the band
+ruling at `:69` (cited `:60`), and the 38-to-36 tabulation at `:174-178`
+(cited `:356-360`). The region half the 2026-09-18 ruling left unseated was
+seated 2026-10-03 at `:119` with [[arcs/memory-discipline-arc]], and `:761`
+(2026-11-17) leaves `E41` its linear sum, offsets and bounds, with its title
+dropping region types (`docs/elements/catalog.md:171`). Neither reaches the
+application operand.
+
+⚑ **The class split in two.** `docs/definitions/bug-classes.md:46`, cited in
+§2, §3 and §5, is now two rows: `:54`, an access leaves its buffer, held by the
+trap, and `:55`, a reachable call traps, cell J `part` because
+`jg-refine-unproved` can say it, state `none`, owner *"`enforcement/N22`, then
+`N18`, `N19`, `N20` (E198)"*. The `I64`-only row cited at `:75` reads at `:84`,
+and the no-constructor sentence cited at `:123-125` reads at `:133-136`, still
+naming bounds.
+
+⚑ **The mechanism, re-taken.** `operand-ok?` sits at
+`lib/typing/kernel.chiral:1830-1834` (cited `:1390-1394`) and admits the same
+two forms; `check-ratoms` at `:1857-1871`, `jg-refine-opnd-form` at `:1869`,
+`jg-refine-unproved` at `:1889-1890`. `Constraint`'s `sym` field is still keyed
+by operand level (`lib/typing/refine.chiral:13-18`), `:7`'s arrow to `E41`
+still stands, and the file is 203 lines with `E275`'s rules at `:169-203`. Five
+refinement elements built since and none widens the operand: `E271`
+(`jg-refine-empty`), `E275` (bitwise transfer, `bt-entails?` at `:1920` on
+`check-against`'s refused branch, which proves a constant ceiling such as
+`(band i 255)` and relates nothing to a length), `E277` (a dependent seat is
+pure), `E278` (`n-unresolved`, `t-refine` poisons on it) and `E279`
+(`fold-atoms` at `:1783` answers `Maybe`, `seat-check` refuses
+`jg-refine-opnd-bind` at `:1222`). `Judg` holds **51** arms at
+`lib/typing/diag.chiral:101-124` (cited `:99-111`, 36), seven of them
+refinement arms and none saying bounds; `dg-judg-msg` at `:466`, the closed-sum
+comment at `:99-100`, `r-judged` at `:149`. `narrow-branch`, `narrow-side` and
+`ctx-narrow` sit at `:1987`, `:1973`, `:1937`; the status-ledger line cited at
+`:188` reads at `:231`, and the SEEDED definition cited at `:134-135` at `:155`.
+`E312`, connective narrowing, is at `design`.
+
+⚑ **Three probes**, each one `bin/chirality check` under
+`tools/contain/contain.sh -m 3072`, `ulimit -s unlimited`, peak 8 MB:
+`(=> (w s Str) I64 (refine I64 (<= (str-len s))) Str)` answers `load:
+refinement operand must be a constant or a bare variable`; the 2026-09-10
+spelling `(=> (s Str) …)` answers `load: unknown name s`; the erased-index call
+`(sub-safe 3 "abc" 0 99)` answers `load: cannot prove refinement`. So a `=>`
+binder written with its quantity is visible to the atoms of later seats, and
+the operand's form is the one ground left. The 2026-09-10 probe wrote the
+binder without a quantity. §2's measurement holds and narrows: `operand-ok?`
+is the single binding constraint, and question 1 stands.
+
+⚑ **The consumer half.** `E314`, built 2026-11-18, gives every call a verdict:
+**433** sites, 302 `str-sub` and 131 `bslice`, C1 80, C2 327, C3 26
+(`records/bounds-census.md:19-48`). C1 is in range by construction, C2 by a
+guard a reader can verify at the path or in a proved contract, C3 unguarded or
+guarded wrongly (`docs/arcs/parts/diagnostics-L6.md:119-122`). The 242 of §2
+is superseded. The 26 C3 rows are owned by `E176` step 3 and
+`scriba/S13`-`S15`. The mapping cited at `erase.chiral:115` reads at `:161`,
+and `bget` lowers apart at `:181` to `nb-bget`, its trap `diagnostics/L7`.
+`nb-bslice-t` sits at `lib/lowering/tal/bytes.chiral:147-166` and checks
+nothing yet; the GEN3 note at `:134-146`. The corpse doctrine cited at
+`sys.chiral:1006-1009` reads at `:1321-1324`; `nb-arena-fail-t` at `:120-123`,
+`nb-arena-commit-t` at `:133`.
+
+⚑ **Other citations moved.** Requirement 1 reads at
+`docs/arcs/enforcement-arc.md:43-52` (cited `:42-48`), widened 2026-10-01 to
+every class whose owner cell names this arc; this row's roster line at `:572`
+(cited `:509`); `N22` at `:576`, `open`, unminted, no design. The catalog rows
+cited at `:100` and `:168` read at `:103` (E9) and `:171` (E41); the ledger rows
+cited at `:312` and `:167` read at `:318` (E176) and `:171` (E41).
+`lib/memory/mem-region.chiral:23` is now `(data BumpArena ((n I64))`; `Region`
+is gone and an indexed data type still parses. [[goals/enforcement]] was
+rewritten 2026-10-01 (`2182b1a1`) under
+[[decisions/decision-full-enforcement]], and the bar §1 quotes at `:93-95` and
+the count at `:97-100` no longer appear in it. `docs/arcs/README.md:100-104` no
+longer carries the half-a-row rule; `docs/decisions/decision-primitive-with-consumer.md:34`
+does. `lib/surface/syntax.chiral`'s `RfAtom`, `t-primty` and `t-refine` read at
+`:17`, `:33`, `:38` (cited `:15`, `:29`, `:34`). `prelude.chiral:83`, `:97`
+and `:98` are unchanged.
+
+⚑ **What since claims part of the delta.** Nothing claims the relation.
+`enforcement/N76` (`docs/arcs/enforcement-arc.md:1676`, `open`) claims the
+discharge: where `operand-ok?`'s entailment (`N22`) proves a guard's predicate,
+*"the guard is discharged at compile time and emits nothing"*.
+`lowering-and-emit/LE64` (`E346`, specced) proves indices at the lower level and
+names `N18` and `N22` as the upper carrier
+(`docs/arcs/parts/lowering-and-emit-LE64.md:86`, `:156-157`). `crypto-primitives/K74`'s
+range guard and the `Bits` loads name cell J as further consumers, *"`enforcement/N18`
+to `N22`"* (`docs/decisions/decision-state-map-range-guard.md:229-231`,
+`docs/decisions/decision-bounds-trap-form.md:40`).
+
+⚑ **Question 10, plainly.** When the checker cannot prove a `str-sub`, `bslice`
+or `bget` call in range, is the program refused?
+
+- **(a) Refuse.** The three externs carry their bound in their types and an
+  unproved call is refused at check time. Cell J reaches ENFORCED in one step.
+  Every one of the 433 sites must prove, the 26 C3 rows and every C2 row resting
+  on a contract the checker cannot read included; 35 sit in the compiler.
+- **(b) Discharge and count.** The trap stays on every unproved call, a proved
+  call sheds it through `N76`, and the unproved sites stay a census residue with
+  reason and owner, which `E314`'s table already is. Nothing is ever refused, and
+  cell J stays `part`.
+- **(c) Ratchet.** (b) now, and (a)'s refusal when the residue reads zero, the
+  signatures taking the bound then.
+
+**Recommended: (c).** It is `:762`'s pattern applied to the class that pattern
+names as its source, and it keeps `:96`'s compile-time refusal as the end state.
+Published provers divide the same way ([[records/findings]] FD-214): DTAL and
+the eBPF verifier refuse what they cannot prove, TALx86 keeps the check at run
+time, and FD-63 finds no source that asks for the proof first. FD-26 holds the
+carrier side: four of ten systems put the length on the value and let a
+refinement name the preceding binder. Because `:762` already ruled this shape
+for regions, a `reconcile` run can test it before the author's batch.
+
+**`status: blocked` on question 10.** The element is also owed behind `N22`,
+which is a build order and blocks no audit.
 
 ### The two calls, carried verbatim
 
@@ -519,7 +644,13 @@ From `records/author-calls.md:364`:
 > today." The call decides what state that row may read after `E176` builds, and
 > `E176` is the next thing to build
 
+⚑ **RULED 2026-10-01 by the author: *"(c) Two properties"*** (`records/author-calls.md:96`),
+and Shape E beside it, *"E: trap"* (`:97`). The register row reads that cell J is
+*"owed by `enforcement/N18` to `N22`"*.
+
 `status: blocked` until both are said. This design answers neither.
+
+⚑ Both are said since 2026-10-01. The status stays `blocked`, on question 10.
 
 ## 6. The mint packet
 
@@ -557,6 +688,15 @@ decides it. The stage that writes the ledger row writes `enforcement/N22`, which
 is `open` and `unminted`. [[working-discipline]]'s deferral rule bars an `E#`
 here.
 
+⚑ **2026-11-19: the row to write moved off `E176`'s ledger row.** Under
+`records/author-calls.md:96` `E176`'s trap holds the first property, and cell J
+has a class row of its own, `docs/definitions/bug-classes.md:55`, which reads
+`none` and names `enforcement/N22`, then `N18`. Requirement 1's 2026-10-01
+widening counts that class row. What it lacks is the reason in mechanical
+terms: `operand-ok?` (`lib/typing/kernel.chiral:1830-1834`) admits a literal
+and a bare variable, so no atom names a length. The stage that owns
+`bug-classes.md` writes that sentence.
+
 ### The element owed, and the answer it waits on
 
 **If author call 9 rules that a clamp discharges the class**, this row closes
@@ -578,14 +718,20 @@ packet's own content is unchanged by this trigger: its catalog row, ledger row,
 size estimate and gate all describe the carrier and the judgment, and none of
 them names `E41`.
 
+⚑ **2026-11-19: questions 8 and 9 are ruled, so the second branch is live and
+the first paragraph above is history.** The element is owed behind
+`enforcement/N22`, `open` with no design. What it refuses is question 10's: the
+catalog row below reads the refusal as (a) and as (c)'s end state; under (b) its
+last clause reads that a call the checker proves in range sheds its trap.
+
 - **Elements:** one. The carrier and the judgment constrain each other: a
   `Judg` arm with no issuing rule is half a row, and a bound that names a buffer
   with no arm to refuse it cannot be reported. One element covers both.
 - **Band:** `UNASSIGNED`.
 - **Catalog row:**
-  `| E<NN> | The bounds relation: a refinement atom names a buffer's length, and `str-sub`, `bslice` and `bget` carry a bound that refuses an out-of-range index at check time | primitive | Dependent ML index refinement (Xi/Pfenning), Liquid Types (Rondon/Jhala) (`PAPER`) | `OURS` over `lib/typing/refine.chiral` | The decision procedure is built and in the blob, the bound is already carried for `(Pool n)`, and the only missing term is the one relating an index to its buffer. 242 calls through `nb-bslice` under two surface names, plus `bget`'s | SH |`
+  `| E<NN> | The bounds relation on the byte floor: `str-sub`, `bslice` and `bget` carry their bound in their types, over `enforcement/N22`'s atom naming a buffer's length, and a call the checker cannot prove in range is refused at check time | primitive | Dependent ML index refinement (Xi/Pfenning), Liquid Types (Rondon/Jhala) (`PAPER`) | `OURS` over `lib/prelude/prelude.chiral` | The decision procedure is built and in the blob, the bound is already carried for `(Pool n)`, and `N22` widens the operand to name a length; this element is its byte-floor consumer. 433 calls through `nb-bslice` under two surface names, `E314`'s census C1 80, C2 327, C3 26, plus `bget`'s | SH |`
 - **Ledger row:**
-  `| E<NN> | typing | lib/typing/kernel.chiral, lib/typing/refine.chiral, lib/typing/diag.chiral, lib/prelude/prelude.chiral | design | SH |`
+  `| E<NN> | typing | lib/prelude/prelude.chiral, lib/typing/diag.chiral, tools/test/ | design | SH |`
 - **Size:** four files under `lib/`, plus one gate under `tools/test/`.
   `operand-ok?` is 5 lines (`lib/typing/kernel.chiral:1390-1394`) and its
   widening pulls `Constraint`'s `sym` field
@@ -604,6 +750,21 @@ them names `E41`.
   holding."* `enforcement/N21` is the row for the mechanical half of that over
   every class at `none`.
 
+⚑ **2026-11-19: the size above is `enforcement/N22`'s, and the two rows read
+otherwise until today.** The catalog row read *"a refinement atom names a
+buffer's length"*, `OURS` over `lib/typing/refine.chiral`, and 242 calls; the
+ledger row listed `lib/typing/kernel.chiral` and `lib/typing/refine.chiral`
+first. Widening `operand-ok?` (now `lib/typing/kernel.chiral:1830-1834`, still
+5 lines) and re-keying `Constraint`'s `sym` field (`lib/typing/refine.chiral:13-18`,
+in 203 lines) is `N22`'s primitive by its roster row
+(`docs/arcs/enforcement-arc.md:576`), so this element keeps the three extern
+signatures (`lib/prelude/prelude.chiral:83`, `:97`, `:98`), the `Judg` arm and
+its `dg-judg-msg` arm (`lib/typing/diag.chiral:101-124`, `:466`), and the gate.
+The call-site cost is measured in kind by `E314`: under question 10's (a) all
+433 sites prove or are refused, 35 of them in the compiler (C1 8, C2 26, C3 1);
+under (c) `records/bounds-census.md` is the residue the ratchet reads. A line
+count waits on `N22`'s design, which fixes what the widened fragment proves.
+
 ### Owed elsewhere, named and not opened
 
 - **A roster row for whether a saturated application is inside `E41`'s scope**,
@@ -617,6 +778,16 @@ them names `E41`.
 - **The `38`, the `250`, and `records/enforcement-arc.md` EN-31's `:97-110`
   span**, §5 questions 6 and 7. Reported here, written by the stages that own
   those files.
+
+  ⚑ **2026-11-19: still owed, and four more.** The roster row
+  (`docs/arcs/enforcement-arc.md:572`) still reads 38 constructors at
+  `diag.chiral:97-110`, 250 calls and `text-tools/L6`; `Judg` holds 51 and the
+  census 433. `docs/definitions/bug-classes.md:55` cites `jg-refine-unproved`
+  at `diag.chiral:107`, which reads at `:112`. [[goals/enforcement]]'s State
+  section reads *"38 `Judg`"*, measured 2026-10-01. `enforcement/N22`'s roster
+  row reads that both of its grounds reproduce at HEAD, and the 2026-11-19
+  probe in §5 finds one, the operand's form, for a binder written with its
+  quantity. Question 10 is unregistered in [[records/author-calls]].
 
 - **Related:** [[arcs/enforcement-arc]] `enforcement/N19`, `N20`, `N21`;
   [[arcs/diagnostics-arc]] `E176` and `docs/arcs/parts/diagnostics-L5.md`;
