@@ -1,0 +1,7 @@
+id: RUSTEXTABI
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_abi/src/extern_abi/mod.rs
+origin: raw
+pinned: 2026-11-19
+sha256: e64e0d0102064aa1360add298300696064e2046ef5cbc09739fe01416a4274ff
+lines: 334
+bytes: 12410

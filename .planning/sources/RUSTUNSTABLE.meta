@@ -1,0 +1,7 @@
+id: RUSTUNSTABLE
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_feature/src/unstable.rs
+origin: raw
+pinned: 2026-11-19
+sha256: d5cfea288fc87c29d8785f178b7b5e73fc2b42ee405575e403ef22b542a0f7ae
+lines: 725
+bytes: 37638

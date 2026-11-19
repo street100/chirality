@@ -1,0 +1,7 @@
+id: ZIGX64ABI
+url: https://raw.githubusercontent.com/ziglang/zig/0.14.1/src/arch/x86_64/abi.zig
+origin: raw
+pinned: 2026-11-19
+sha256: 36e6a7698a3bb9c01826dcd44608418ce115700d76f3b60dc756ccf03f541c4d
+lines: 598
+bytes: 23617

@@ -1,0 +1,7 @@
+id: RUSTHIRCALLEE
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_hir_typeck/src/callee.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 8a9a413f46ad081c5c0bd31985185d63b5b31bd44489c2b1e748d10c70f0bf30
+lines: 974
+bytes: 40871

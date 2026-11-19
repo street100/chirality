@@ -1,0 +1,7 @@
+id: RUSTCGLLVMABI
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_codegen_llvm/src/abi.rs
+origin: raw
+pinned: 2026-11-19
+sha256: e51030b7a0d9e0201dffe4ebd49a5c9c9dd1798bc89e9f9f605e93f8f0558398
+lines: 683
+bytes: 28255

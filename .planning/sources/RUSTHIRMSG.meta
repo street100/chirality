@@ -1,0 +1,7 @@
+id: RUSTHIRMSG
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_hir_typeck/messages.ftl
+origin: raw
+pinned: 2026-11-19
+sha256: 245b04e84927a3c0734f9d8c5b2524c2e7b7c5b170259282cf793b5174779cf9
+lines: 207
+bytes: 11015

@@ -1,0 +1,7 @@
+id: ZIGBUILTIN
+url: https://raw.githubusercontent.com/ziglang/zig/0.14.1/lib/std/builtin.zig
+origin: raw
+pinned: 2026-11-19
+sha256: 5de0d6b98c627ef5bf4f50ab2af2fd1da49820894933b712b413404e5a63cf6a
+lines: 1159
+bytes: 41777

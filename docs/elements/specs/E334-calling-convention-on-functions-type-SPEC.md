@@ -79,11 +79,13 @@ design disposes (design §5.2) has a step below and a gate row in §4.
 - **One record per convention, stated once.** LLVM states each convention as one
   TableGen record: `CC_X86_64_C` (LLVMX86CCTD:533) with its integer argument registers
   (LLVMX86CCTD:573), `RetCC_X86_64_C` (LLVMX86CCTD:372), and its preserved set as one
-  callee-saved list, `CSR_64` (LLVMX86CCTD:1142), beside `CSR_64_MostRegs` for
-  `preserve_most` (LLVMX86CCTD:1183). FD-189 pins it and reads the clobber set as that
+  callee-saved list, `CSR_64` (LLVMX86CCTD:1142), beside `CSR_64_RT_MostRegs` for
+  `preserve_most` (LLVMX86CCTD:1171-1172; LLVMX86REGINFO:312-314; ⚑ *FD-213: this read
+  `CSR_64_MostRegs` at :1183, which is `coldcc`'s list and differs in R11 and XMM0-15*). FD-189 pins it and reads the clobber set as that
   list's complement, which is how `conv-clobbers` computes the `cal` and `sys` rows here.
   The reading of one record by both call lowering and formal-argument lowering lives in
-  LLVM's `X86ISelLoweringCall.cpp`, which no pin holds; owed (§5).
+  LLVM's `X86ISelLoweringCall.cpp` (LLVMX86CALL at `llvmorg-19.1.0`, :1698 and :2034, both
+  reading `CC_X86`; ⚑ *FD-213: this read "which no pin holds; owed"*).
 - **The call boundary in a checker.** CompCert asserts `no_caller_saves` across a call
   (COMPCERTALLOC:1083) and regalloc2 drops each clobber in its walk (RA2CHECKER:619), both
   under FD-202 §2; C1's drop of every register outside `Rg.saved ∪ Rg.kept` is that
@@ -560,7 +562,7 @@ re-taken needles, row P8, A1p's continuation leg), each forced in §2.
   `substrate-floor/SU2`'s finished shape); argument width at the syscall crossing
   (`syscall-custody/SC8`); the signal handler argument refined to `SIG_DFL` and `SIG_IGN`,
   owed a row by the session, `enforcement/N70`'s extern table the nearest home (design §7).
-- **Owed research:** one `FD` row pinning LLVM's `X86ISelLoweringCall.cpp` where call
+- **Owed research (discharged 2026-11-18 by FD-213):** one `FD` row pinning LLVM's `X86ISelLoweringCall.cpp` where call
   lowering and formal-argument lowering read one convention record, for the claim in §2's
   prior art; the design's owed rows stand (LLVM, Rust and Zig on the function and the
   call; the vDSO's convention; Linux `arch/x86/kernel/signal_64.c` at v6.12).

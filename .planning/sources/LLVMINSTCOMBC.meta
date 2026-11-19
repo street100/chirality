@@ -1,0 +1,7 @@
+id: LLVMINSTCOMBC
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/Transforms/InstCombine/InstCombineCalls.cpp
+origin: raw
+pinned: 2026-11-19
+sha256: a364d5ecf3792d0ba372946e2a1e3d3248c416e1e8c01727682a0a48876b4fc5
+lines: 4483
+bytes: 174829

@@ -1,0 +1,7 @@
+id: RUSTTAILCK
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_mir_build/src/check_tail_calls.rs
+origin: raw
+pinned: 2026-11-19
+sha256: ad049e5dd231fa03e30f1473b5099bb2caa8dead7c4f06ce920bc9acc70358c7
+lines: 389
+bytes: 13880

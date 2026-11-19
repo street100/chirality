@@ -1,0 +1,7 @@
+id: RUSTTYABI
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_ty_utils/src/abi.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 4a60134511d90466235454a280c46c4949e226249e9e64fbb13987467bc17d34
+lines: 782
+bytes: 34474

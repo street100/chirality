@@ -1,0 +1,7 @@
+id: RUSTRELATE
+url: https://raw.githubusercontent.com/rust-lang/rust/1.85.0/compiler/rustc_type_ir/src/relate.rs
+origin: raw
+pinned: 2026-11-19
+sha256: c14a99f0f8f38b07955f48ab73811e20ea1eafcfc264e7196b1f0b3f851f5250
+lines: 660
+bytes: 24017
