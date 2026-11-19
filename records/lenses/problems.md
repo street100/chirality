@@ -3046,3 +3046,12 @@
 - checked:  2026-11-19
 - owner:    `bridge/C2`, which gives `cat-fenced` its B and C arms with a mutant and takes the A arm's gate with them
 - from:     none
+
+### PRB-232 the capability report's A2 grade, a set of capabilities under intersection, fails the zero-product law
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-19, by the `enforcement/N60` research (FD-218 section 7, session 294b32ac), by arithmetic and no source
+- measured: `.planning/CAPABILITY-USER-MODEL.md:75` row A2 takes sets of capabilities with `∪` as `+`, `∩` as `·` and `∅` as `0`. For two distinct kinds, `{a}·{b} = ∅` with neither factor `0`, so the zero-product law a QTT-style checker relies on fails, the same way FD-216 found for a powerset of principals. Every precedent FD-218 read carries privilege sets on the effect side, not as the usage grade.
+- checked:  2026-11-19
+- owner:    `enforcement/N56`, the grade signature decision (queue GS2), which must not adopt A2 as the usage semiring as written
