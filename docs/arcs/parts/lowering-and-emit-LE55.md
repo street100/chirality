@@ -727,3 +727,14 @@ FIXes:
 
 **Next step:** `python3 tools/pack/pack.py lowering-and-emit/LE55 --mint`,
 run by the session.
+
+⚑ *2026-11-18: §7's owed research is discharged by FD-210 (zero idioms,
+SDM flag statements, the signal frame, the kernel's register copies) and
+FD-207 (the process image). Points for E336's next touch: when a handler has
+no `SA_RESTORER`, the forced `SIGSEGV` dumps core, and that dump carries
+`NT_PRSTATUS` and `NT_X86_XSTATE` unless the core limit is 0 and
+`core_pattern` is not a pipe. That path is `LE58`'s. A zero idiom frees the
+physical register at rename and overwrites nothing (Zenbleed, RFDS), so the
+physical-register row stays a `KC95` limit, now pinned. `sub r32,r32`
+defines all six status flags, where `xor` leaves AF undefined. A signal frame's
+bytes stay below the stack pointer after `rt_sigreturn`.*
