@@ -354,8 +354,8 @@ from this design's sweep after it was written (`:240-243`).
   (`tools/pack/pack.py:1343-1345`), so this mint is written by hand, as
   `checker-core/CK14` did for `E7` (`docs/arcs/parts/checker-core-CK14.md:296`):
   allocate the next free number, place the two rows below in their sections, set
-  the roster row's element cell to `` `E29`, `E<NN>` `` and its state to
-  `minted`, and replace E29's two cells as given. `--spec --start E<NN>` then
+  the roster row's element cell to `` `E29`, `E338` `` and its state to
+  `minted`, and replace E29's two cells as given. `--spec --start E338` then
   finds this row by element.
 - **Band:** `UNASSIGNED`. [[arcs/sys-face-arc]] reserves none
   (`docs/arcs/sys-face-arc.md:20`); `docs/decisions/decision-lane-split.md:60-61`
@@ -363,17 +363,17 @@ from this design's sweep after it was written (`:240-243`).
   ledger is E337.
 - **Catalog row** (section IV, `docs/elements/catalog.md:135`, columns `| E# | Element | State / location | Reference (class) | Track |`):
 
-  `| E<NN> | The socket server half lowers: `sock-listen` as socket (SOCK_CLOEXEC), bind and listen on a pathname unix address, `sock-accept` as accept4 (SOCK_CLOEXEC), each a fused TAL wrapper over single-syscall helpers, with its `crossing-wraps` row; a path guard (1 to 107 bytes, no NUL, so never the abstract namespace) shared with `sock-connect`; `AccR`'s error arm returns the listener | Not built: the face is declared at `lib/ports/sock.port:64-66` and the sums at `:28-30`, `:41-43`; `nb-sys-socket` and `nb-sa-un-pack` are built (`lib/lowering/tal/sys.chiral:1033`, `:1061`); no body, manifest row or table row exists for bind (49), listen (50) or accept4 (288). Design `docs/arcs/parts/sys-face-SF5.md` | Linux socket ABI, `unix(7)` (`SPEC`); numbers pinned at `.planning/sources/LXSYSTBL64.txt:61`, `:62`, `:300` | SH |`
+  `| E338 | The socket server half lowers: `sock-listen` as socket (SOCK_CLOEXEC), bind and listen on a pathname unix address, `sock-accept` as accept4 (SOCK_CLOEXEC), each a fused TAL wrapper over single-syscall helpers, with its `crossing-wraps` row; a path guard (1 to 107 bytes, no NUL, so never the abstract namespace) shared with `sock-connect`; `AccR`'s error arm returns the listener | Not built: the face is declared at `lib/ports/sock.port:64-66` and the sums at `:28-30`, `:41-43`; `nb-sys-socket` and `nb-sa-un-pack` are built (`lib/lowering/tal/sys.chiral:1033`, `:1061`); no body, manifest row or table row exists for bind (49), listen (50) or accept4 (288). Design `docs/arcs/parts/sys-face-SF5.md` | Linux socket ABI, `unix(7)` (`SPEC`); numbers pinned at `.planning/sources/LXSYSTBL64.txt:61`, `:62`, `:300` | SH |`
 
 - **Ledger row** (`SYS` section, beside E29 at `docs/elements/ledger.md:193`, columns `| E# | Module | State | Title | Cites | Track |`):
 
-  `| E<NN> | sys-net | design | Socket server half lowers: `nb-sock-listen` (guard, socket SOCK_CLOEXEC, bind, listen, close on each failure) and `nb-sock-accept` (accept4 SOCK_CLOEXEC, listener returned on error) over `nb-sys-bind`/`nb-sys-listen`/`nb-sys-accept4`, the `nb-sa-un-ok` path guard also called by `nb-sock-connect`; pathname unix only. Gate: round trip S1, accept-failure survival S2, refusals R1-R6 | →`sys-face/SF5` | SH |`
+  `| E338 | sys-net | design | Socket server half lowers: `nb-sock-listen` (guard, socket SOCK_CLOEXEC, bind, listen, close on each failure) and `nb-sock-accept` (accept4 SOCK_CLOEXEC, listener returned on error) over `nb-sys-bind`/`nb-sys-listen`/`nb-sys-accept4`, the `nb-sa-un-ok` path guard also called by `nb-sock-connect`; pathname unix only. Gate: round trip S1, accept-failure survival S2, refusals R1-R6 | →`sys-face/SF5` | SH |`
 
 - **E29, by hand, replacing `docs/elements/catalog.md:144`:**
 
-  `| E29 | Sockets: the typed face, `Sock`/`LSock` and every fallible op's error carried in its result sum | BUILT: the sums at `lib/ports/sock.port:22-46`, the externs at `:54-74`. Native lowering is other elements': the client acquisition E127 and E129, use E125, the pair E126, fd passing E199, the server half E<NN> | Linux socket ABI (`SPEC`) | SH |`
+  `| E29 | Sockets: the typed face, `Sock`/`LSock` and every fallible op's error carried in its result sum | BUILT: the sums at `lib/ports/sock.port:22-46`, the externs at `:54-74`. Native lowering is other elements': the client acquisition E127 and E129, use E125, the pair E126, fd passing E199, the server half E338 | Linux socket ABI (`SPEC`) | SH |`
 
-- **E29, by hand, `docs/elements/ledger.md:193`:** title cell to `Sockets: the typed face and result sums (lowering is E125-E127, E129, E199, E<NN>)`, state `built`; and `:452`'s note to point at E<NN>.
+- **E29, by hand, `docs/elements/ledger.md:193`:** title cell to `Sockets: the typed face and result sums (lowering is E125-E127, E129, E199, E338)`, state `built`; and `:452`'s note to point at E338.
 
 - **Size.** Five files in the element, the fixpoint dominating.
 
