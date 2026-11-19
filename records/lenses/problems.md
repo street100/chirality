@@ -2967,7 +2967,7 @@
 - found:    2026-11-18, by the `enforcement/N14` DESIGN audit (session 294b32ac)
 - measured: `prog/optimizer-census.prog` over the compiler's blob at `4d8d2278`, under contain.sh at 1536 MB, reads `tfns=2042 ok=1982 err=60 defs=1973 skipped=4`; all 60 rejects are the TFn's own `<name>$0` block. `tools/test/opt-census.sh` still pins the 2026-09-08 reading (1549, 1518, 31, 1519, 10), so it fails at HEAD, and no `run_phase` line in `tools/test/run-tests.sh` dispatches it, so no suite has run it since. `records/lenses/problems.md` PRB rows at `:535` and `:607` cite it as passing.
 - checked:  2026-11-18
-- owner:    `enforcement/N7`, the optimizer's re-check; `E332` (`enforcement/N14`) takes the census's residue-file form (`docs/decisions/decision-census-gates.md`), which the re-pin should follow
+- owner:    `enforcement/N12`, whose design (rewritten 2026-11-18) absorbs `opt-census.sh`'s registration and mutants into the TFn census gate ⚑ *`enforcement/N7` until 2026-11-18*
 
 ### PRB-227 24 known-key externs sit in `.chiral` files the raw-layer rule holds to no crossing
 
