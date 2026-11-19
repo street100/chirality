@@ -2992,3 +2992,18 @@
 - checked:  2026-11-18
 - owner:    `sys-face/SF15`, socket use
 - from:     none
+
+### PRB-229 a socket send to a closed peer kills the sender by SIGPIPE
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/lowering/tal/sys.chiral
+- found:    2026-11-18, by `E199`'s SPEC audit (session 74287982)
+- claim:    `sock-send` reports a failed send as `send-err`.
+- measured: `E125`'s body sends with `write(2)` (`lib/lowering/tal/sys.chiral:960`, syscall 1), which carries no flags, so a peer that has closed its end raises SIGPIPE and the default disposition ends the process before `send-err` is built. `E199`'s SPEC measured the same death for `sendmsg` with flags 0 on this kernel (exit 141) and folds `MSG_NOSIGNAL` into `E199`; `sock-send` keeps the hole. A Wayland client dies this way when its compositor goes away; libwayland sends with `MSG_NOSIGNAL`.
+- evidence: `lib/lowering/tal/sys.chiral:960`, `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md` (the SIGPIPE measurement and the `MSG_NOSIGNAL` fold)
+- checked:  2026-11-18
+- owner:    `sys-face/SF15`, socket use; `native-window/W5`'s revisit (2026-11-18) may take it with the tail send
+- from:     none
