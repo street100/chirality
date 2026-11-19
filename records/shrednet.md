@@ -3,7 +3,7 @@ node: records-shrednet
 layer: navigation
 related: [records/README, arcs/shrednet-arc, goals/own-web, index]
 status: current
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # Shrednet arc
@@ -40,3 +40,12 @@ change to the files it cites is unverified.
 - evidence: docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md §2 (S0 to S3); lib/typing/kernel.chiral:884, :1441-1455; lib/surface/parse.chiral:621-636; lib/surface/surface.chiral:207-219; docs/arcs/parts/shrednet-SN1.md:92-110, :148-159, :175, :180, :190-193, :238-246, :253, :257, :269-305; docs/elements/catalog.md:772; docs/elements/ledger.md:594; docs/arcs/enforcement-arc.md:608; docs/arcs/shrednet-arc.md:169
 - checked:  2026-11-18
 - element:  E341
+
+### SN-04 SN7's bus ring holds on FD-219's pins, and its close now reads the cursor at one size only
+
+- state:    FIXED
+- claim:    `docs/arcs/parts/shrednet-SN7.md` (minted `E356`, `E357`) rested decisions 13 and 14 on owed x86-64 pins, numbered the SDM sections 9.1.1 and 9.2.2 "in recent editions" (§2, and the mint packet's `E356` row), counted the Linux seqlock, io_uring, the LMAX Disruptor and Aeron as precedent for the ring, named no lowering for the word crossings, and closed the bus by a word store of `−1` then `pool-close`, the marker surviving the byte zeroing of its own word because the zeroing runs upward (decision 16, probe P9).
+- measured: revisit against FD-219 (`records/findings.md:6393`), verdict AMEND; the artifact side moved. The window, the second load and the aligned word hold against the SDM at 325384-093US, the sections numbered 11.1.1 and 11.2.2 there (NISDM3:17871, :18165); the second load needs a compiler barrier and no fence on x86-64. Only the seqlock lets a writer overwrite what a reader copies; io_uring, perf and the Disruptor are precedent for publication alone. The word crossings are one `ti-sput` or `ti-sget` at `sw64`, since `nb-get-u64` and `nb-put-u64` tear (P8). Decision 16 read a quadword over byte stores on one location, for which the SDM states no rule and on a signalling word advises against (NISDM3:17976-17978); it now stores 0 into the cursor by one word store before `pool-close`, so each of `pool-close`'s byte stores on the cursor writes the 0 already there and every value a reader loads is one a word store wrote, resting on per-access atomicity and store order (NISDM3:18286, :18204) alone; the zeroing's direction no longer matters, and linearity fixes the order, since `pool-close` consumes the pool. Probe P10 (C, `gcc -O2`, no `mfence`, two processes over one memfd, through `tools/contain/contain.sh -m 256`): a live cursor with every byte nonzero, a word store of 0, bytes zeroed from byte 7 down, 200,000 cycles: 0 mixed loads of about 100 million; with the word store skipped, 4,619,634. The E357 gate row and mutants now read the cursor through a peer's view between the word store and `pool-close`. Prior art: the seqlock read side (LXSEQLOCKH, LXX86BARH via FD-219); a search of `records/findings.md` for mixed-size ordering finds FD-219's own NOT FOUND, and x86-TSO, Aeron and the AMD manual stay unread, owed research.
+- evidence: records/findings.md:6393-6397 (FD-219); docs/arcs/parts/shrednet-SN7.md:182-185, :194-207, :360, decisions 13, 14, 16 at :382, :383, :385, :467, :509, :511, :521, :523, :524-532, :428-430, :549-552, :569-570, and the ⚑ at its end; docs/elements/catalog.md:787-788; docs/elements/ledger.md:609-610; lib/lowering/x64/mach.chiral:730-748; lib/lowering/tal/bytes.chiral:483-520, :534-566; lib/lowering/tal/sys.chiral:1319-1321, :1424-1456. Probe source `/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/sn7r/p10.c`, outside the repo, 2026-11-19.
+- checked:  2026-11-19
+- element:  E356, E357
