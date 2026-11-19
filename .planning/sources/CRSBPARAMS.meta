@@ -1,0 +1,7 @@
+id: CRSBPARAMS
+url: https://raw.githubusercontent.com/chromium/chromium/149.0.7827.238/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc
+origin: raw
+pinned: 2026-11-19
+sha256: cc4a59c7b81f04566d05b719758e916aec07078e1518146768f56ef0b7cd4005
+lines: 588
+bytes: 19878

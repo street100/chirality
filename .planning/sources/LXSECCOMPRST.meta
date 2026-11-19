@@ -1,0 +1,7 @@
+id: LXSECCOMPRST
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/Documentation/userspace-api/seccomp_filter.rst?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: cd51ec8cf62f5029614e8c14d43d52ce1b69efbdb73e1f8c7d1c93d646b06ad7
+lines: 376
+bytes: 16587

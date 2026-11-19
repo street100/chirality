@@ -1,0 +1,7 @@
+id: FFSBFILTER
+url: https://raw.githubusercontent.com/mozilla-firefox/firefox/FIREFOX_160_0_RELEASE/security/sandbox/linux/SandboxFilter.cpp
+origin: raw
+pinned: 2026-11-19
+sha256: d60004d815a980192d5f7b431fffecc6aa2a85233323e5ae76d913960b26f25b
+lines: 2532
+bytes: 88985

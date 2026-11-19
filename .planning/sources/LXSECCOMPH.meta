@@ -1,0 +1,7 @@
+id: LXSECCOMPH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/uapi/linux/seccomp.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 38a129b0b1e0c5cbae3b01bb159810a5cc290d7823d4c386f71d70b16e93d8dd
+lines: 157
+bytes: 6032

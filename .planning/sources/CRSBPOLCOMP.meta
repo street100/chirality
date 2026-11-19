@@ -1,0 +1,7 @@
+id: CRSBPOLCOMP
+url: https://raw.githubusercontent.com/chromium/chromium/149.0.7827.238/sandbox/linux/bpf_dsl/policy_compiler.cc
+origin: raw
+pinned: 2026-11-19
+sha256: eb906494c36c7c2aecbb498521f8d9f5d524101c8c4a24eec5ee413c933aa2a6
+lines: 461
+bytes: 16778

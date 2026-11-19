@@ -1,0 +1,7 @@
+id: LSECRULEADD3
+url: https://raw.githubusercontent.com/seccomp/libseccomp/v2.6.1/doc/man/man3/seccomp_rule_add.3
+origin: raw
+pinned: 2026-11-19
+sha256: 7d9f366caacd74712445add2953bf2ae32628fb8e609f85403e303dc99a825ac
+lines: 460
+bytes: 14594

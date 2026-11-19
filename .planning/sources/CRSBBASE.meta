@@ -1,0 +1,7 @@
+id: CRSBBASE
+url: https://raw.githubusercontent.com/chromium/chromium/149.0.7827.238/sandbox/linux/seccomp-bpf-helpers/baseline_policy.cc
+origin: raw
+pinned: 2026-11-19
+sha256: 66e40c0b4f33402303941368910f9d624b1175aac65b61160144f8279b447fd7
+lines: 435
+bytes: 13884

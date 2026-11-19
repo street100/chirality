@@ -1,0 +1,7 @@
+id: OSSHSBSECCOMP
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/sandbox-seccomp-filter.c
+origin: raw
+pinned: 2026-11-19
+sha256: 489d2fe65133c95a2d01f2836eb45c2be27d69c0a4171ba92e19094f0237b905
+lines: 573
+bytes: 17446
