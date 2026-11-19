@@ -41,7 +41,7 @@ nothing.
 2. **The canvas.** One value reaches many hosts through view functions whose
    port sets are frozen and checked. [[arcs/canvas-arc]].
 3. **Shrednet, the reach.** One instance gets a value from another with no global
-   namespace and no authority, through one socket for every protocol.
+   namespace and no authority, through one connection type for every protocol.
    [[arcs/shrednet-arc]], opened 2026-11-18; §Shrednet below names it.
 4. **The primitives.** Every layer's crypto is chirality's own, post-quantum,
    with the configuration derived from the target. [[arcs/crypto-primitives-arc]],
@@ -130,11 +130,11 @@ place without changing a shape.
 
 ### What the condition observes
 
-1. **One socket.** A single socket type carries program to program on one
+1. **One connection.** A single connection type carries program to program on one
    machine and across devices. Observed: two programs exchange a typed value
-   through it, and no second socket type exists in `lib/`.
-2. **A protocol is a narrowing.** Each kind of sending is a named profile of the
-   base socket, and a profile that reaches an operation outside its set fails to
+   through it, and no second connection type exists in `lib/`.
+2. **A protocol is a narrowing.** Each kind of sending is a protocol narrowing the
+   base connection, and a protocol that reaches an operation outside its set fails to
    compile, by the same profile gate `canvas/G3` instantiates.
 3. **Resolution by identity, under rules.** A party is reached by its identity,
    never by a global name, and a rule is what puts a canvas up. Observed: the
@@ -153,7 +153,7 @@ place without changing a shape.
 
 | built now, insecure form | condition 4 upgrades it to |
 |---|---|
-| the socket as a type, which `.planning/SHREDNET-WALKTHROUGH.md` step 1 names missing | unchanged |
+| the connection as a type, and the socket as an address, which `.planning/SHREDNET-WALKTHROUGH.md` step 1 names missing | unchanged |
 | the narrowing profiles, one per kind of sending | unchanged |
 | the transport: unix listen, accept, bind and fd passing locally, and IP across devices | the same transport under the seal |
 | a mark whose digest is a non-cryptographic hash, FNV-1a-64, already built in `lib/protocol/apc.chiral:122` and named in the mark's `alg` field | the same mark under the crypto arc's hash. No hash is built today: `lib/crypto/keccak-p.chiral` holds the constants only, its steps waiting on `E205` |
