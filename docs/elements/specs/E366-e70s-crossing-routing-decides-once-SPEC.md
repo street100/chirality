@@ -3,7 +3,7 @@ element: E366
 slug: e70s-crossing-routing-decides-once
 title: "**E70's crossing routing decides once: one router answers a two-step route, and the erased call carries it to emit**"
 design: arcs/parts/lowering-and-emit-LE69.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -60,7 +60,7 @@ are as the design read them at `e94aa8ac`. `crossing-wraps.chiral` and
 |---|---|---|---|
 | `crossing-wraps.chiral`, the import line (symbol: the line after the header) | the leaf imports `prelude/route` beside `prelude/prelude` (design §5 row 9) | since `E310` the line is `(import "prelude/prelude") (import "lowering/label")`; `E310` joined its import onto the existing line so no line moved (E310 SPEC `:160-163`). `lowering/label` and `prelude/route` share no name (git grep `-w` of `Route`, `RouteNext`, `route-of`, `route-next`, `rn-last`, `rn-step` over `lib/` finds only `route.chiral`) | constrains: `(import "prelude/route")` joins the same line |
 | `crossing-wraps.chiral`, `cw-lookup`, `cw-entry`, `cw-entry-of` | the router is 5 to 7 lines, `cw-lookup` and `cw-entry-of` deleted (design §3) | the router needs a scan of its own once `cw-lookup` goes. The file defines in order with `declare` for recursion, and `cw-entry` stands after `cw-lookup`. `cw-route-go` is free in `lib/`, `prog/`, `tools/` and every SPEC (grep) | constrains: `cw-entry` first, then `cw-route-go` (declared, recursive) and `crossing-route`; the comment above `cw-entry` restated for the label alone |
-| `typing/erased-nf.chiral:25`, `:28-42` | `erased-nf` imports `prelude/route` and gains `n-cross` (design §4 A) | `:25` is the prelude import, `:41` closes `NInstr` with `n-sput`, `:42` is blank, `:43-44` the `NCode` comment. 56 citations in `docs/` and `records/` point into the file, `:53` the most cited | constrains: the import joins `:25`; `n-cross` takes `:42`, `:41` gives up one closing paren, so no line moves |
+| `typing/erased-nf.chiral:25`, `:28-42` | `erased-nf` imports `prelude/route` and gains `n-cross` (design §4 A) | `:25` is the prelude import, `:41` closes `NInstr` with `n-sput`, `:42` is blank, `:43-44` the `NCode` comment. 56 citations in `docs/` and `records/` point into the file, `:53` and `:26` the most cited, eight each | constrains: the import joins `:25`; `n-cross` takes `:42`, `:41` gives up one closing paren, so no line moves |
 | `typing/erased-nf.chiral:21-24`, the 1:1 claim | amended with a named exception and the named limit (design §5 rows 12, 13) | four comment lines | constrains: restated within `:21-24`; the limit sentence rides on the `n-cross` line's trailing comment |
 | `tal/reify.chiral:24-38`, `reify-instr` | one line (design §6) | the one exhaustive match over `NInstr` in `lib/`; `:38` closes it | constrains: the `n-cross` arm joins `:38` before its closing parens, so `reify-code` (`:40`) keeps its line |
 | `tal/erase.chiral:236-239`, `seam-lowered?` | `crossing-route` some/none | the `none` arm is one line; Phase 90's MQ needles that exact text (`tools/test/transparent.sh:105`) | constrains: the line becomes `(none (case (crossing-route op) ((some r) true) (none false))))))`, and MQ re-aims to it |
@@ -74,10 +74,15 @@ are as the design read them at `e94aa8ac`. `crossing-wraps.chiral` and
 | `sys-linkage.chiral`, `cw-entry-fn` | keeps its type, its first argument becomes the entry label (design §4 A) | the body calls `(cw-entry c)` once; `E176` (queued, SPEC step 1) edits `link-lib` and adds routines in the same file | agrees: cited by symbol; the body's `(cw-entry c)` becomes the parameter |
 | callers outside `lib/` | two `prog/` callers of `cross-entries`, M6, M7, MQ (design §2) | as the design lists. One more: Phase 65's MN5, `ti-callee` answering `none` for `ti-calln` (`n-ary-return.sh:126`), pins the red set `W1 W2 W3` (`prog/gate-n-ary-return.chiral:300`). W1 is H8's around rule on a hand-built `n-calln "wrap-put"`, which H8 read through `ti-callee`. Over `NInstr` H8 reads no `ti-callee`, so MN5 no longer reaches W1 | constrains: MN5's pinned set re-pins to `W2 W3`, justified in place; Phase 166's MK8 takes over the `n-calln` arm (§4) |
 | `prog/e266-tail-stack.prog:213-216`, `prog/tail-area-census.prog:56-59` | change with `cross-entries`' type (design §4 A) | each is a pure `->` helper answering `(List TIFn)` | constrains: each cases `cross-entries nfns`; on `xe-err` it answers `nil`, the empty image, which G6 reads as `err no g1-go label` and the census as `fns 0`. Neither input holds a hand-built `n-cross`, so the arm is unreached |
-| Phase 58's corpus | only `prose-lint` re-pins (design §3) | an import walk of every root in `tools/test/samples/e39/corpus.tsv` over `lib/` finds two reaching the seven files: `prose-lint` (all seven, through `lowering/compile-all`) and `holds` (`module/loader` and `crossing-wraps`, through `surface/parse`). `holds`' row carries `-` in both hash cells and pins its stdout, which no change here reaches | agrees: `prose-lint`'s two cells re-pin, as `E310` re-recorded them at `5dce260a` |
-| the build lock | serialised with every lib build | `E310` released at `5dce260a`; queued ahead: `E339`, `E176` steps 1-2, `E362`, `E364` (`.planning/DISPATCH-QUEUE.md`, the last NEXT lines) | constrains: E366 builds on the HEAD that carries every lib build landed before it, one at a time |
+| Phase 58's corpus | only `prose-lint` re-pins (design §3) | an import walk of every root in `tools/test/samples/e39/corpus.tsv` over `lib/` finds two reaching the seven files or `tal/ir.chiral` (step 1's comment edit): `prose-lint` (all eight, through `lowering/compile-all`) and `holds` (`module/loader` and `crossing-wraps`, through `surface/parse`). `holds`' row carries `-` in both hash cells and pins its stdout, which no change here reaches | agrees: `prose-lint`'s two cells re-pin, as `E310` re-recorded them at `5dce260a` |
+| the build lock | serialised with every lib build | `E310` released at `5dce260a`; `E339`, `E176` steps 1-2, `E362` and `E364` are queued ahead of this build by the orchestrating session | constrains: E366 builds on the HEAD that carries every lib build landed before it, one at a time |
 
 **Refusals:** none. The code admits Shape A and A1 as the design states them.
+One narrowing is reported here and not hidden: the design reads `route-next`
+on the first-seen entry's `onward` alone (design §4 A); this SPEC reads it on
+every `n-cross` before the first-seen test (the first-seen row above, decision
+5). The two agree on every compile-path program, and the narrowing only
+refuses more.
 
 **Prior art.** WebAssembly resolves each import by its two-level name once, at
 instantiation, and matches its type there (FD-154 point 6,
@@ -85,11 +90,17 @@ instantiation, and matches its type there (FD-154 point 6,
 the call then names the import by index. That is the fork taken: decide by name
 once and carry the result. The design's other two precedents, the ELF PLT stub
 (an entry that tail-jumps to a shared target) and LLVM's `call` holding the
-resolved callee as its operand, stay unpinned. A query of `records/findings.md`
-on 2026-11-19 for `procedure linkage table` (no hit), `psABI` (one hit, FD on
-`x86-64-v2` levels, unrelated) and `LangRef` (Zig's reference only) finds no row
-for either. The pins stay owed research (design §7 residue 2); no step relies on
-them, since the call rests on the design's measurement of the tree.
+resolved callee as its operand, have no `FD` row. Their sources are pinned:
+`LLVMLANGREF` states `call`'s callee operand, `<fnptrval>` (LLVMLANGREF:13718,
+LLVMLANGREF:13867), and `PSABILEVELS` names the PLT entry through its
+relocations and code models (PSABILEVELS:1509, PSABILEVELS:2048) without the
+stub's tail jump. A query of `records/findings.md` on 2026-11-19 for
+`procedure linkage table` (no hit), `psABI` (FD-153's return registers, FD-189's
+clobber set and others, none on the PLT) and `LangRef` (LLVM's, cited for
+`tailcc` and `sret`, and Zig's; none on `call`'s callee) finds no row for
+either. An `FD` row quoting the two pins stays owed research (design §7 residue
+2); no step relies on it, since the call rests on the design's measurement of
+the tree.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -174,10 +185,12 @@ them, since the call rests on the design's measurement of the tree.
       passes `(cw-wrappers crossing-wraps)`, the entries, `(ports->keys ps)`.
     - `emit-elf-m`: `obj` as today; then `(case (cross-entries nfns)`, whose
       `xe-err m` answers `(elf-err (str-cat "E366 crossing route REFUSED emit: " m))`
-      and whose `xe-ok ents` binds `image` with `ents` where
+      and whose `xe-ok xents` binds `image` with `xents` where
       `(cross-entries obj)` stood; the H8 call becomes
-      `(manifest-offender ports nfns (plib-names ents))` on one line (MK2's
-      needle). The four needle texts of §2 stay verbatim.
+      `(manifest-offender ports nfns (plib-names xents))` on one line (MK2's
+      needle). The binder is `xents`, free in `lib/`, because `E297` binds
+      `ents` in this function for its data entries (its SPEC `:147-149`). The
+      four needle texts of §2 stay verbatim.
     - The comments at `:220-234` and `:239-240` say the entry rides in
       `n-cross`, emit reads the carried route, and the around set is the
       wrappers plus the entries built.
@@ -198,9 +211,16 @@ them, since the call rests on the design's measurement of the tree.
     replacement `(none false)` as today; `prog/gate-transparent.chiral:368`'s
     label text names `crossing-route` in place of `cw-lookup`. The pinned set
     stays `S6` (`:354`).
-  - `prog/gate-n-ary-return.chiral:300`, MN5's pinned set `W2 W3`, with a dated
-    note beside it: H8 reads `NInstr` since E366, so `ti-callee` no longer feeds
-    W1, and Phase 166's MK8 holds the `n-calln` arm.
+  - `prog/gate-n-ary-return.chiral:300`, MN5's pinned set `"W2 W3 "` (the
+    trailing space kept, as every pin there carries one), with a dated note
+    beside it: H8 reads `NInstr` since E366, so `ti-callee` no longer feeds W1,
+    and Phase 166's MK8 holds the `n-calln` arm. The header's mutant table
+    (`:57`) reads `W2 W3` for MN5 in the same edit.
+  - `lib/lowering/tal/ir.chiral:57-59`, a comment: `ti-callee`'s header lists
+    "H8's manifest" among the walks that read a call through it; after this
+    step H8 reads `NInstr`, so the list names E204's pure library and E259's
+    buf-lib link alone, re-wrapped within the three lines. No needle sits on
+    them (grep of `tools/` and `prog/`), and MN5's needle (`:68`) is untouched.
   - `tools/test/samples/e39/corpus.tsv:37`, `prose-lint`'s two hash cells (§4 B3a).
   - Phase 166's files (§4) and one
     `run_phase 166 "the crossing route decided once, carried from erase to emit (E366)" cross-route.sh`
@@ -212,7 +232,8 @@ them, since the call rests on the design's measurement of the tree.
   through `tools/contain/contain.sh -m 3072` with `ulimit -s unlimited`, one
   heavy job at a time; the generator is a new program, so its first run is
   slice-measured on the candidate before the mutant loop.
-- **Size:** about +90 and -80 in `lib/` over seven files; about 300 lines of
+- **Size:** about +90 and -80 in `lib/` over seven files, and a comment in
+  `tal/ir.chiral`; about 300 lines of
   generator, judge and front end; about 15 lines in the four existing gate
   files and two probes.
 
@@ -258,7 +279,9 @@ this one's step 1.
   `xw-instr` gives `n-kref` `(none)`, `reify-instr`'s `n-cross` arm ignores the
   table, and `kc-table`'s walk, where exhaustive, gives `n-cross` no cell. This
   lands first: `E297` adds the `n-kref` arm to `xw-instr` and gives `n-cross` an
-  arm in `kc-table`'s walk.
+  arm in `kc-table`'s walk. Either way, Phase 166's K6 calls `erase-fn` with
+  `E297`'s `KX` switched off once `erase-fn` takes it (its SPEC `:141`), and
+  `E297`'s `ents` stays clear of this step's `xents`.
 - **`E319`** (audited SPEC): lands first, `NCode` and `TCode` carry `n-cont` and
   `n-jump` and `xe-code` and `xw-code` carry `E319`'s `TCode` arms (its SPEC
   `:70`, `:173`); this step moves them to `NCode` with the matching `NCode` arms,
@@ -267,8 +290,8 @@ this one's step 1.
   `xw-code` as `NCode` walkers, and its step adds their arms over `NCode`.
 - **`E334`** (audited SPEC): lands first, `emit-elf-m` builds its convention
   table from an image holding `(cross-entries obj)` (its SPEC `:57`); this step
-  hands that table `ents` from the `xe-ok` arm. This lands first: `E334`'s `:57`
-  re-reads the entries as `ents`.
+  hands that table `xents` from the `xe-ok` arm. This lands first: `E334`'s `:57`
+  re-reads the entries as `xents`.
 - **`E340`** (audited SPEC): lands first, it adopts no map for `crossing-wraps`
   (its SPEC `:534`), so nothing changes here. This lands first: its candidate
   list (`:117`, `:133`, `:480`) names `cw-route-go`'s scan where it named
@@ -281,6 +304,24 @@ this one's step 1.
   `emit-elf-m` and its `xw-code` row (its SPEC `:53`) reads `TCode`; this step
   keeps the resolver's place and walks `NCode`. This lands first: its `:53`
   re-reads `xw-*` over `NCode`.
+- **`E360`** (audited SPEC): lands first, `emit-elf-m` is the face of
+  `emit-elf-p`, and under a sealed meet H8's wrapper test (`h8-around`) runs
+  whether or not a profile names ports (its SPEC `:313-322`); this step's route
+  refusal and `xents` go where `emit-elf-p` builds the image, and the sealed
+  around test is `xw-plain`'s, over the `NFn`s with the wrappers and the
+  entries built, so an entry called plainly is refused there too. This lands
+  first: `E360`'s around test calls the `NFn` walk with `xents`' names, by a
+  revisit; its `ti-callee` walk over the image and `h8-key` (its SPEC `:112`)
+  are unchanged here.
+- **Siblings that add an `NInstr` arm or an `NFn` field** (audited SPECs):
+  `E83`, `E250` and `E252` add `NInstr` arms, `E346` adds a field to eight
+  forms, and `E301`, `E334` and `E336` append an `NFn` field. Lands first: step
+  0's grep finds each, `xw-instr` gives a new arm `(none)` unless it calls, and
+  `xe-fns` and `xw-fns` match `n-fn` at its new arity; a sibling that took
+  `erased-nf.chiral:42` leaves `n-cross` the next free line, and the
+  no-line-moves count is re-measured. This lands first: each adds its arm to
+  `xw-instr`, whose exhaustive match refuses the build otherwise, and counts
+  `xe-fns` and `xw-fns` among `n-fn`'s matches.
 - **`E295`** (audited SPEC): its R5 takes the crossing's name from H8's text
   (its SPEC `:98`, which still cites `cw-extern-of`, retired by `E261`). The
   `h8-outside` text is unchanged here, so either order holds R5.
@@ -321,13 +362,13 @@ entry `gate-cross-route-main`, holds every verdict.
 
 | row | what it reads | correct | the mutant that reds it |
 |---|---|---|---|
-| K1 | `emit-elf-m` on `k1-main`: `n-cross 1 "put" (cw-entry "put") (route-of "wrap-put" nil) (0)`, then `n-ret 1`, under `(some ("print"))` | `err E76 profile REFUSED emit: crossing put (in k1-main) is outside the declared profile port set` | MK7 |
+| K1 | `emit-elf-m` on `k1-main`: `n-cross 1 "put" (cw-entry "put") (route-of "wrap-put" nil) (0)`, then `n-ret 1`, under `(some ("print"))` | `err E76 profile REFUSED emit: crossing put (in k1-main) is outside the declared profile port set` | MK7: `xw-instr`'s `n-cross` arm answers `(none)`; K1 and K2 read `ok` |
 | K2 | the same with the crossing field `"print"` and the entry `(cw-entry "put")`, under `(some ("print"))` | `err ... crossing print (in k2-main) is outside the declared profile port set`: the entry is judged, the carried crossing named (A1) | MK1: `(names-mem allow e)` to `(names-mem allow (h8-key c))`; the row reads `ok`. MK7 |
-| K3 | `k3-main`: K1's `n-cross` on `"put"`, then `n-calln (2 3) (cw-entry "put") (0)`, under `(some ("put"))` | `err E76 profile REFUSED emit: entry <spell> (in k3-main) is called as a plain function, around its crossing` | MK2: `(manifest-offender ports nfns (plib-names ents))` to `(manifest-offender ports nfns nil)`; MK8: `((n-calln ds f args) (xw-plain wr en fn f))` to `((n-calln ds f args) (none))`. Each reads `ok` or the assembler's refusal |
+| K3 | `k3-main`: K1's `n-cross` on `"put"`, then `n-calln (2 3) (cw-entry "put") (0)`, under `(some ("put"))` | `err E76 profile REFUSED emit: entry <spell> (in k3-main) is called as a plain function, around its crossing` | MK2: `(manifest-offender ports nfns (plib-names ents))` to `(manifest-offender ports nfns nil)`; MK8: `((n-calln ds f args) (xw-plain wr en fn f))` to `((n-calln ds f args) (none))`. Each passes H8 and reads `err E263 result arity REFUSED emit: ...`, a ti-calln of two words into an entry that returns one (`ret-arity.chiral` rule 4) |
 | K4 | `n-cross 1 "put" (cw-entry "put") (route-of "wrap-put" (cons "wrap-put" nil)) (0)`, no profile | `err E366 crossing route REFUSED emit: crossing put's onward route holds more than one step, and its entry tail-jumps to one wrapper` | MK6: the `rn-step` arm answers as `rn-last` does with its step; the row reads `ok` |
 | K5 | `cross-entries` on `k5-main` calling `fd-close`, `close`, `put`, `fd-close` by `n-cross`, each `onward` its row's wrapper; the generator prints each entry's label and the callee of its one `ti-call` | three entries, in that order: `fd-close`'s and `close`'s to `nb-sys-close`, `put`'s to `wrap-put` | MK4: the first-seen test keyed on the wrapper (a one-line helper answering whether a built entry's `ti-call` names `w`, added before `xe-instr`'s declare); `close` gets no entry |
 | K6 | `erase-fn nil` on a hand-built `TFn` whose block is `i-prim 1 "put" (0) (tt-data "Unit" nil)`, `i-prim 2 "heap-allocated" nil (tt-i64)`, `t-ret 2`; the generator prints each instruction | `n-cross 1 put <spell> last wrap-put`, `n-con 1 0`, `n-cross 2 heap-allocated <its label> last nb-heap-allocated`, no second `n-con` | MK5: `cw-route-go`'s hit answers `(some (route-of w nil))`; erase refuses with `crossing put: its route has no entry step (E366)` |
-| K7 | `cross-entries` on `n-cross 1 "put" (cw-entry "put") (route-of "wrap-print" nil) (0)` | one entry, `<spell>` to `wrap-print`: the entry is built from the carried route (design §5 row 13 names this as the limit) | MK3: `cw-entry-fn`'s wrapper read from `crossing-route c`'s second step in place of `w`; the entry jumps to `wrap-put` |
+| K7 | `cross-entries` on `n-cross 1 "put" (cw-entry "put") (route-of "wrap-print" nil) (0)` | one entry, `<spell>` to `wrap-print`: the entry is built from the carried route (design §5 row 13 names this as the limit) | MK3: in `xe-instr`'s `rn-last w` arm, the wrapper handed to `cw-entry-fn` read from `crossing-route c`'s second step in place of `w` (`cw-entry-fn` holds no crossing once it takes the label); the entry jumps to `wrap-put` |
 | K8 | the front end's census over the `lib/` under test: occurrences of `cw-lookup` and `cw-entry-of` in `lib/`; files defining `crossing-route`; whether `erase-instr-onto`'s crossing arm holds `route-next` | 0, 0, `lib/lowering/tal/crossing-wraps.chiral` alone, yes | MK9: the scratch `lib/` with `cw-lookup`'s old def appended to `crossing-wraps.chiral` |
 
 **Re-aimed and re-pinned rows in other phases**, each run by its own phase
@@ -402,7 +443,8 @@ recorded, not by Phase 166:
   - SPECs citing what this deletes or moves take a `revisit` when they build
     after it: `E262` (`:165`), `E274` (`:68`), `E297`, `E300` (`:53`), `E319`
     (`:70`), `E334` (`:57`), `E340` (`:117`), `E343` (`:175`), `E352` (`:217`),
-    per §3's orderings.
+    `E360` (`:313-322`), and the `NInstr` and `NFn` siblings, per §3's
+    orderings.
 - **Follow-on:** `E274` moves the loader site onto `E262`'s leaf; no new row is
   owed.
 - **Related:** [[arcs/parts/lowering-and-emit-LE69]],
