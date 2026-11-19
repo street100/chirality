@@ -1,0 +1,577 @@
+White Paper
+
+
+Intel® Trust Domain Extensions
+
+Table of Contents                                        01. Introduction
+01. Introduction ................................... 1   Providing better protection for data in the enterprise and cloud environments has
+                                                         long been a high concern of IT departments, governments, and users of personal
+02. Intel TDX –
+                                                         services. The rise in number and size of data breaches has highlighted how much
+Technical Explanation ....................... 2
+                                                         personal data is essential to many businesses and services that we have become
+  A. MEMORY CONFIDENTIALITY                              dependent on and how this datafication is being monetized by many companies. The
+  AND INTEGRITY .............................. 3         security concerns around this datafication trend were further heightened in 2013
+  B. ADDRESS-TRANSLATION                                 when Edward Snowden made revelations about unwarranted access to data.
+  INTEGRITY ........................................ 4   The reaction to this datafication trend by the major technology companies is changing
+  C. CPU-STATE CONFIDENTIALITY                           their stances on the protection and privacy of data they are processing as being an
+  AND INTEGRITY ............................... 5        important asset to protect. So much that big technology providers are now turning
+                                                         privacy into a marketable advantage, and the increase in the distrust of third-party
+  D. SECURE INTERRUPT AND                                processing vendors has increased that some are looking to become blind to the
+  EXCEPTION DELIVERY ................... 5               computations they host.
+  E. REMOTE ATTESTATION ............ 6
+                                                         The release of Intel(r) Software Guard Extensions (SGX) in 2015, put the ability to do
+  F. LIVE MIGRATION ......................... 7          application computations that were much harder to introspect by the owner of the
+                                                         platform within reach of every-day PC platforms and their server derivatives, and it
+  G. TD PARTITIONING ...................... 8
+                                                         sparked a paradigm and a race to build-out ecosystems where this could be done at
+  H. VM PRESERVING UPDATES ...... 8                      scale. We call this paradigm Confidential Computing.
+03. Threat Model Overview .............. 8               The main premise behind this paradigm is that those that are controlling the platform
+04. Summary........................................ 8    and those that have data on the platform being processed are two separate entities. In
+                                                         typical installations the platform owner has full access to what is being processed on
+                                                         the platform. This is the hierarchical nature of memory management and access
+                                                         control on modern computing platforms.
+                                                         In this paper we introduce Intel® Trust Domain Extensions (Intel® TDX). An
+                                                         architectural technology to deploy hardware-isolated, Virtual Machines (VMs) called
+                                                         Trust Domains (TDs). Intel TDX is designed to isolate TD VMs from the Virtual-
+                                                         Machine Manager (VMM), hypervisor and other non-TD software on the host
+                                                         platform. Intel TDX may be used to enhance confidential computing by helping
+                                                         protect TDs from a broad range of software attacks and which also helps reduce the
+                                                         TD Trusted Computing Base (TCB). Intel TDX is designed to enhance a platform
+                                                         user’s control of data security and IP protection. Intel TDX can also enhance the
+                                                         Cloud-Service Providers (CSP) ability to provide managed cloud services without
+                                                         exposing tenant data to adversaries.
+                                                         In this paper we describe Intel TDX technology and how it forms one of the pillars of
+                                                         our Confidential Compute offering. We provide details of how it helps provide
+                                                         memory confidentiality and integrity, address translation integrity, CPU state
+                                                         confidentiality and integrity, secure interrupt and exception delivery, and remote
+                                                         attestation support. Finally, we provide a summary of the threat model and
+                                                         mitigations against common software and hardware attacks provided by TDX.
+ White Paper | Intel® Trust Domain Extensions
+
+02. Intel TDX – Technical Explanation                          by the SEAM-range register (SEAMRR). Under the design,
+                                                               the CPU only allows access to SEAM-memory range to
+The Intel-TDX solution is built using a combination of Intel
+                                                               software executing inside the SEAM-memory range, and all
+Virtual Machine Extensions (VMX) instruction-set-
+                                                               other software accesses and direct-memory access (DMA)
+architecture (ISA) extensions, Intel total memory-
+                                                               from devices to this memory range are aborted. SEAM is
+encryption multi-key, (Intel® TME-MK) technology, and a
+                                                               also designed to not have any memory-access privileges to
+CPU-attested software module.
+                                                               other protected, memory regions in the platform, including
+Intel TDX solution can provide the following capabilities to   the System-Management Mode (SMM) memory or Intel®
+TDs:                                                           Software Guard Extensions (Intel® SGX) protected memory
+                                                               (Figure 5.2).
+• Memory and CPU state confidentiality and integrity to
+  help keep the sensitive IP and workload data secure
+  from most software-based attacks and many hardware-
+  based attacks. The workload now has a tool that
+  supports excluding the firmware, software, devices, and
+  operators of the cloud platform from the trusted-
+  computing base (TCB). The workloads can use this tool
+  to foster more secure access to CPU instructions,
+  security, debug, and other technologies. The workload
+  can now have this ability irrespective of the cloud
+  infrastructure used to deploy the workload.
+• Remote attestation enables a relying party (either the
+  owner of the workload or a user of the services provided
+  by the workload) to establish that the workload is
+                                                                                 Figure 2 SEAM Module Flow
+  running on an Intel-TDX-enabled platform located within
+  a TD prior to providing that workload data. Remote
+                                                               The     SEAM-memory        range   offers    cryptographic
+  attestation aims to allow the owners and consumers of
+                                                               confidentiality protection using AES in XTS mode with an
+  the service to digitally determine the version of the TCB
+                                                               ephemeral 128-bit, memory-encryption key and can
+  on which they are relying on to help secure their data.
+                                                               operate in one of two available modes for memory
+Intel TDX also augments defense of the TD against limited      integrity protection (to enable various memory
+forms of attacks that use physical access to the platform      configurations). Memory integrity may be enforced by
+memory, such as offline, dynamic-random- access memory         either (the default) cryptographic-integrity protection
+(DRAM) analysis (e.g., cold-boot attacks) and active attacks   scheme or a logical-integrity protection scheme. The
+of DRAM interfaces, including capturing, modifying,            cryptographic-integrity scheme uses a SHA-3-based,
+relocating, splicing, and aliasing memory contents. Intel      message-authentication code (MAC) (28-bit) that helps
+TDX does not defend against replay of memory through           prevent host/system software accesses as well as detects
+physical attacks.                                              state-tamper from software (e.g., rowhammer) and some
+                                                               hardware attacks. The logical-integrity protection scheme
+                                                               is designed to prevent host/system software accesses
+                                                               only.
+                                                               In order to install the module for Intel TDX, a new, Intel®
+                                                               Trusted Execution Technology (Intel® TXT) authenticated-
+                                                               code module (ACM), called the SEAM Loader (SEAMLDR), is
+                                                               provided to help verify the digital signature on the Intel
+                                                               TDX module and load it into the SEAM-memory range. By
+                                                               design, the measurement and security-version number
+                                                               (SVN) of the module are recorded into hardware-
+                                                               measurement registers by the SEAMLDR and then loaded
+                                                               into SEAM-memory range in response to the VMM
+                                                               invoking the SEAMLDR ACM in order to load the module,
+                                                               which has no persistence. The cloud- service provider can
+                 Figure 1 Trust Boundaries for TDX             additionally apply its own security policies on the
+                                                               acceptable version of Intel TDX that should be loaded on
+The VMM continues to be the resource manager, and TDs          its servers.
+do not have privileges to deny service to the VMM.
+Protecting a TD against denial of service by the VMM is not    A SEAMCALL instruction introduced for the VMM is
+a security objective of Intel TDX.                             designed to place the CPU in SEAM-VMX-root operation
+                                                               and invoke the module. The Intel TDX module is designed
+To help enforce the security policies for the TDs, a new       to provide an interface to the VMM to create, delete, and
+mode of the CPU called Secure-Arbitration Mode (SEAM) is       schedule execution of TDs. The Intel TDX module acts as
+introduced to host an Intel-provided, digitally signed, but    the trusted intermediary to help implement security
+not encrypted, security-services module. The Intel-TDX         policies, actions, and necessary mitigations for the TDs.
+module is hosted in a reserved, memory space identified
+
+
+                                                                                                                             2
+ White Paper | Intel® Trust Domain Extensions
+As part of TD creation, the VMM provides the memory              state- save area by the module.
+pages for the TD code, data, and TD-associated-metadata
+                                                                 A SEAMREPORT instruction is introduced for the Intel TDX
+structures such as the virtual-machine-control structure
+                                                                 module to help create an evidence structure—a report—
+(VMCS) and the state-save area used to save the TD state
+                                                                 that is cryptographically bound to the platform hardware
+when it is not executing.
+                                                                 with a MAC. The report structure created by SEAMREPORT
+Intel TDX uses Intel® 64 architecture, including the VMX         subsequently helps generate a remote-attestation quote.
+architecture, to help manage the TDs. The Intel-TDX
+                                                                 A SEAMRET instruction is introduced for the module to
+module is designed to perform VM entry to SEAM-VMX,
+                                                                 return execution control to the VMM.
+non-root operation using VMRESUME and VMLAUNCH-
+VMX instructions to execute the TD.                              Intel TDX 1.0 was designed to provide a TD the following
+                                                                 capabilities:
+The Intel-TDX module helps ensure that the execution
+controls active for a TD do not allow the VMM or other            A. Memory Confidentiality and Integrity
+untrusted entities to intercept TD accesses to TD-assigned
+resources like control registers, model-specific registers        B. Address-Translation Integrity
+(MSRs),    debug      registers,   performance-monitoring         C. CPU-State Confidentiality and Integrity
+counters, Time-Stamp Counter, etc. The TDX module aims
+to implement security policies for the TDs. An example of         D. Secure Interrupt and Exception Delivery
+such policy would be the module using the Indirect-               E. Remote Attestation
+Branch- Prediction Barrier (IBPB) when switching TDs to
+help keep a TD-indirect-branch prediction from being             Future updates will be looking to bring new features to the
+influenced by code in a previously executed TD.                  Intel TDX module, namely:
+
+The TD would have full use of debug and performance-              F. Live Migration
+monitoring features if such use is authorized for the TD at
+                                                                  G. TD Partitioning
+creation. If they are not authorized, these features would
+be disabled when the TD executes. Debug and                       H. VM Preserving Updates
+performance monitoring attributes of the TD are included
+in the TD- attestation report.                                   A. MEMORY CONFIDENTIALITY AND INTEGRITY
+Intel TDX is designed to allow a VMM to limit the features       CRYPTOGRAPHY.
+made available to the TD for various reasons like
+                                                                 Intel TDX uses the TME-MK engine to enable memory
+virtualizing the hardware capabilities. Intel TDX can restrict
+                                                                 encryption and enhances it by adding modes for integrity
+capabilities of the VMM to either hide or allow the TD to
+                                                                 protection. Intel TDX may be enabled with a
+use the feature. If the VMM chooses to allow the TD to use
+                                                                 cryptographic-integrity protection mode using a SHA-3
+the feature, Intel TDX seeks to prevent the VMM from
+                                                                 based MAC (28-bit) on each cache line in addition to AES-
+modifying the enumerations and information provided by
+                                                                 XTS 128-bit memory encryption. In this mode, SHA-3-256
+instructions like CPUID, capability MSRs, and control
+                                                                 (KECCAK [512]) is used as the underlying function for MAC
+registers when accessed by the TD. The TD aims to reliably
+                                                                 generation with the 256b output truncated to 28b for
+use these hardware instructions without needing special,         storage and verification. To help prevent ciphertext
+operating-system       modifications    but    with    similar   disclosure, a 1-bit TD-ownership tag is maintained with
+performance that software in a legacy VM would expect.           each cache line to identify if the line is associated with a
+Intel TDX is designed to enforce execution controls on the       memory page assigned to a TD. In this mode, the TD-
+TD to cause execution of certain instructions like IN/OUT,       ownership-bit is included in the MAC. Optionally, a logical-
+HLT, RD/WRMSR, etc. in a TD to then cause a Virtualization       integrity mode may be used, which maintains the 1-bit TD-
+Exception (#VE) to the TD OS, so that these instructions can     ownership tag, however there is no cryptographic MAC
+be emulated by the TD OS in a secure manner for the TD           maintained per cache line in the logical-integrity mode.
+software.
+                                                                 Each key supported by TME-MK is identified by a KeyID or
+The intention is that a VM exit to enter SEAM-VMX-root           key identifier. The CPU is designed to provide a PCONFIG
+operation occurs in response to certain instructions and         instruction used by the Intel-TDX module to program a
+events in SEAM-VMX-non-root operation. A TDCALL                  CPU- generated, unique, and ephemeral AES-XTS 128-bit
+instruction is provided to help the TD call for service by       key to each KeyID. The keys programmed into the TME-MK
+enabling a VM exit to the module.                                are tailored not to be accessible by software or by using
+                                                                 external interfaces to an SOC.
+When a TD exits to the module, the module is designed to
+save registers (e.g., the general-purpose registers, control     FUNCTIONAL SHARING OF KEYID(S).
+register, MSRs, debug registers, performance-monitoring          The set of KeyID(s) supported by TME-MK can be
+counters, extended-state registers, and other CPU state          partitioned into two groups of KeyID(s) —a set of private
+associated with the TD) into the state-save area allocated       KeyID(s) and a set of Shared KeyID(s). PCONFIG is designed
+for that TD. The module then scrubs these registers before       to only allow private KeyIDs to be programmed with keys
+returning execution control to the VMM, to help prevent          when called from SEAM mode (i.e., by the TDX-SEAM
+leakage of TD state. When a TD is subsequently resumed,          module).
+the CPU state of the TD is meant to be restored from this
+
+
+
+                                                                                                                                3
+ White Paper | Intel® Trust Domain Extensions
+
+TD ACQUIRING KEYID(S).                                          physical access are not detected or protected-against by
+On TD creation, the module is intended to assign each TD        the current generation of memory protection for Intel TDX.
+a unique, private KeyID (Fig. 3.)
+                                                                B. ADDRESS-TRANSLATION INTEGRITY.
+                                                                TDs have access to two classes of memory—private
+                                                                memory that holds the confidential data of the TD and
+                                                                shared memory used to communicate with untrusted
+                                                                entities external to a TD. The private memory of the TD
+                                                                improves cryptographic confidentiality and integrity
+                                                                protection using a unique, ephemeral-memory-encryption
+                                                                key assigned to that TD.
+
+
+
+
+                             Figure 3
+
+ACCESS CONTROL TO PRIVATE KEYID(S).
+The CPU is designed to disallow software other than the
+Intel TDX module and TDs from making memory accesses
+using a private KeyID. Attempting to access a private KeyID
+by software outside the SEAM mode would cause a page-
+fault exception (#PF). Similarly, DMA from devices using a
+private KeyID would be aborted.
+
+MEMORY ENCRYPTED BY PRIVATE KEYID(S).
+The TD-ownership bit associated with the line in memory
+seeks to detect software or device attempts to read
+memory encrypted with private KeyID, using a shared                                      Figure 4
+KeyID, to reveal the ciphertext. On such invalid accesses,
+the TME-MK returns a fixed pattern to help prevent              Shared memory is used to communicate with the agents
+ciphertext analysis.                                            outside the TD to perform I/O operations such as network
+                                                                access, storage services, invoking hypervisor services, etc.
+When cryptographic-integrity protection is enabled, the
+MAC helps ensure that the TD reads back the same data it        The highest order bit of the guest-physical address (GPA)
+had last written to its private memory. If the memory           is designated as a “Shared” bit in order to indicate if that
+integrity was violated per the attack model, then a             GPA maps private memory (when “Shared” bit is 0) or
+subsequent access by a TD to that corrupted memory              maps shared memory (when “Shared” bit is 1). The TD is
+would lead to a MAC-verification failure. With logical-         designed to locate all its private code and data in private
+integrity a similar property is obtained for software attacks   memory mapped using a private GPA. The TD- assigned,
+based on access control via the TD-ownership bit.               private key helps encrypt and integrity-protect all memory
+                                                                accesses that use GPA with “Shared” bit set to 0. All
+A MAC-verification or a TD-ownership check failure would        shared-memory accesses that use GPA with “Shared” bit
+be fatal to the TD and lead to its termination, but other       set to 1 may be encrypted and integrity-protected with the
+TDs and platform software would not be impacted.                aid of a shared key that the hypervisor manages (Figure 5).
+Encryption of TD-private memory helps defend against
+some classes of physical attacks on memory (e.g., cold-         The VMM helps allocate and map memory used by the TDs
+boot attacks). Cryptographic-integrity mode adds                into the GPA of the TD using an extended-page table (EPT)
+cryptographic defense to defend against software tamper         that provides the GPA to physical-address (PA) translation.
+attacks (e.g., rowhammer) and some hardware-based               When a TD is executing, the design designates that two
+corruption attacks. In contrast, the logical-integrity mode     EPTs will be active for the TD: a secure EPT used to
+is designed to prevent software access to TD ciphertext.        provide private GPA to PA translations and a shared EPT
+Sophisticated attacks such as replay of memory via              used to provide shared GPA to PA translations (Figure 6).
+
+
+
+
+                                                                                                                               4
+ White Paper | Intel® Trust Domain Extensions
+                                                             The Intel-TDX module is designed to maintain a tracking-
+                                                             data structure called Physical-Address-Metadata Table
+                                                             (PAMT) so that a page mapped into the secure-EPT of a TD
+                                                             cannot be mapped into secure EPT of any other TD. The
+                                                             module for Intel TDX also uses PAMT to help map a page
+                                                             to only one GPA in the secure EPT and provide functions to
+                                                             the VMM to add 4K, 2M, or 1G translations to the secure
+                                                             EPT. This module is then designed to track the page sizes
+                                                             and page types in the PAMT to track the correctness of the
+                                                             secure-EPT operations and the required invalidations of
+                                                             TLB entries when a page is unmapped from the secure
+                                                             EPT. The PAMT helps ensure that all memory allocated to a
+                                                             TD is initialized to a known state before first access by the
+                                                             TD.
+                             Figure 5
+                                                             Virtual address translated to physical addresses using
+The Intel-TDX module helps provide secure-EPT                either the secure EPT or shared EPT would be cached in
+management functions to the VMM to add or remove             the CPU TLB. The TLB is designed to associate a tag with
+mappings from the secure EPT and enforce security            the translation to identify the TD that created the
+policies around those operation with the aim of preserving   translations.
+the integrity of the memory layout. The memory used to
+build secure EPT is designed to be encrypted and             The secure-EPT-based, address-translation architecture
+integrity- protected using the unique, per-TD, memory-       enables mapping large/huge pages into the secure/shared
+encryption key.                                              EPT as well as caching the translations as large/huge
+                                                             pages when appropriate. Address translations for a TD are
+The CPU helps prevent a TD from locating page-table          similar to a legacy VM and involve two levels of page walk.
+structures and executable code in shared memory. CPU         Therefore, software in a TD would incur similar overhead
+would cause a page fault (#PF) on code fetches or page-      as compared to address-translation overhead for software
+table accesses if they are in shared memory.                 in a legacy VM.
+
+                                                             C. CPU-STATE CONFIDENTIALITY & INTEGRITY
+                                                             When a TD is created, the module for Intel TDX would
+                                                             require the VMM to provide a set of memory pages to be
+                                                             used to host the virtual-machine-control structures
+                                                             (VMCS), the state- save area for the TD, etc. The goal of the
+                                                             module is to use its page-allocation trackers to enforce
+                                                             that these pages have not been simultaneously assigned to
+                                                             other TDs by the VMM. The Intel-TDX module would then
+                                                             initialize and configure these structures using the TD-
+                                                             assigned, private key to help provide cryptographic
+                                                             confidentiality and integrity protection to the TD-CPU
+                                                             state (Figure 7).
+
+                                                             D. SECURE INTERRUPT & EXCEPTION DELIVERY
+                                                             Interrupts and exception delivery to the TD are designed
+                                                             to use the VMX-APIC virtualization and virtual-interrupts
+                                                             architecture. The APIC-virtualization architecture aims to
+                                                             provide CPU emulation of many registers of the APIC, track
+                                                             the state of the virtual APIC, and deliver virtual interrupts.
+                                                             The CPU would do all the above in VMX-non-root
+                                                             operation without requiring a VM exit from the TD. The use
+                                                             of VMX- APIC virtualization and virtual-interrupts
+                                                             architecture would then deliver interrupts into TD(s)
+                                                             efficiently and avoid the need for modifications to the
+                                                             operating system in the TD to emulate the APIC.
+                                                             The goal of the CPU is to track the state of the virtual APIC
+                                                             using a virtual-APIC page and related state in the VMCS of
+                                                             that TD. The virtual-APIC page and the VMCS would be
+                                                             initialized by the Intel-TDX module using the TD-private
+                                                             key at TD creation.
+
+
+                             Figure 6
+
+
+
+
+                                                                                                                              5
+ White Paper | Intel® Trust Domain Extensions
+                                                             • The goal is for this information to be provided by the
+                                                               software in the TD when requesting an attestation. For
+The VMX-posted-interrupts-processing architecture is
+                                                               example, the TD software might include the public key it
+designed to allow a VMM or devices to deliver virtual
+                                                               would like to use to communicate with the relying party
+interrupts directly to a TD through a posted-interrupt
+                                                               as part of the attestation.
+descriptor processed by the CPU hardware in response to
+a notification interrupt. The virtual interrupts in the      TD Measurements provided by Intel-TDX module
+posted- interrupt descriptor would then be delivered to      • At TD creation, the Intel TDX module is designed to
+the TD through the virtual APIC by the CPU. The VMX            initialize the measurement registers for the TD. As part
+architecture is enhanced to help block any attempts to         of the TD creation, the VMM would request the module
+deliver exception vectors to a TD as virtual interrupts.       to add a set of pages to the TD. The module would then
+                                                               extend a static- measurement register called TD-
+                                                               measurement register (TDMR) with the measurements of
+                                                               the initial pages added to the TD along with metadata
+                                                               associated with these pages. It also seeks to provide the
+                                                               TD a set of runtime-extendable- measurement registers
+                                                               (RTMR) that would be extended by the code in the TD
+                                                               with measurements of additional code and data at
+                                                               runtime. The goal of the attestation is to include all
+                                                               measurement registers.
+                                                             Details of additional unmeasured state provided by Intel
+                                                             TDX module
+                                                             • Some states of the TD, like the attributes of the TD,
+                                                               identities of the TD owner (MROWNER), etc. would not
+                                                               be measured but included in the attestation results for
+                                                               the TD.
+                                                             SVNs of elements in TDX TCB provided by CPU HW
+                                                             • Each element of the Intel-TDX TCB would be assigned an
+                                                               SVN. A TCB is considered up to date if all components of
+                                                               the TCB have SVNs greater than or equal to a threshold
+                                                               published by the author of the component(s). For the
+                                                               hardware, these SVNs are known collectively as the
+                                                               CPUSVN and include the SEAMLDR SVN. The module is
+                                                               designed to be in the TCB of the TD, and the module’s
+                                                               SVN should also be reflected in the attestation.
+
+                                                             A goal of Intel TDX is to use an Elliptic-Curve-Digital-
+                                                             Signature-Algorithm       (ECDSA)-based,       asymmetric-
+                                                             attestation key representing the Intel-TDX-TCB version in
+                                                             order to sign an assertion (a Quote) with the information
+                                                             listed above. Intel TDX was designed so that, if a
+                                                             vulnerability is mitigated or otherwise addressed by an
+                                                             update to the platform, relying parties can verify that the
+                                                             update has been installed. The process of updating the
+                                                             platform attestation to reflect the update is called TCB
+                             Figure 7
+                                                             Recovery. A new attestation key would be created to
+The TD-interrupt-virtualization architecture helps deliver   reflect the update in the platform’s attestations. The new
+interrupts into a TD without violating TD assumptions such   TCB would be reflected in the attestations that occur
+as interrupt priorities and masking. The VMX architecture    following the replacement of the attestation key.
+is designed to disallow injection of exceptions into a TD.
+                                                             The Intel-TDX architecture is designed to utilize an Intel-
+Intel- TDX module provides functions the VMM can use to
+                                                             SGX enclave, called the TD-quoting enclave, to generate
+deliver virtual, non-maskable interrupt (NMI) into a TD
+                                                             the remote attestation for a TD. The CPU would provide a
+without violating the x86 NMI architecture.
+                                                             new instruction, SEAMREPORT, to be invoked only by
+E. REMOTE ATTESTATION                                        Intel-TDX module and create an evidence structure that is
+Remote attestation helps a remote provider (also known as    cryptographically bound to the platform hardware for
+a relying party) have increased confidence that the          consumption by the TD-quoting enclave.
+software is running inside a TD, on a genuine, Intel-TDX     The SEAMREPORT instruction is designed to take the
+system, and at a given security level, which is also         attestation information provided by the TD software, the
+referenced as the TCB version. Attestation results can       TD measurements, and additional information provided by
+provide:                                                     the Intel-TDX module as input and generate a “Report”
+Data that TDs associate with itself                          structure that includes the SVNs of the TDX-TCB elements.
+
+
+
+                                                                                                                           6
+ White Paper | Intel® Trust Domain Extensions
+
+
+
+
+                                                                 Figure 8
+
+
+This “Report” structure is designed to be integrity-                 PCE is designed to authenticate the request and issue a
+protected using a MAC. The CPU would then provide an                 certificate-like structure identifying the TD-quoting
+EVERIFYREPORT2 instruction to be used by enclaves to                 enclave and the Attestation Key (3). This structure would
+verify the MAC on the report structure to help ensure the            then be signed by a device and TCB-specific, signing key
+report structure was created on the same platform as the             called the Provisioning-Certification Key (PCK). Intel aims
+one on which it is executing.                                        to publish certificates and certificate-revocation lists
+                                                                     (CRLs) for the PCKs in all genuine, Intel platforms. This
+The TD-quoting enclave is designed to then generate the
+                                                                     would result in a complete, signature chain from the
+Quote for the report using an asymmetric attestation key.
+                                                                     Quotes to an Intel-certification authority (CA) (4). The
+When a TD receives an attestation request, shown in Fig 8,
+                                                                     resulting Quote would be verified by anyone with the
+from an off-platform challenger (1), the TD would then
+                                                                     complete, certificate chain and CRLs.
+request the module provides the TD a report (2) that
+includes the attestation information along with TD-                  Platform configuration differences such as whether
+provided data. The Intel-TDX module would also invoke                cryptographic vs. logical-integrity mode is enabled are
+the SEAMREPORT instruction (3) to request the CPU                    reflected via the Provisioning Certificates.
+generate a “Report” structure (4) that includes the TD-
+provided data, the measurements of the TD as maintained
+by the module, and SVNs of all elements in TDX TCB. The
+report structure is designed to be handed to the TD (5),
+and then the TD would request the VMM (6) convert the
+report into a remote attestation (a Quote) (7, 8, and 9) by
+the TD-quoting Enclave. The TD-quoting enclave would
+then verify the MAC on the report using EVERIFYREPORT2
+and convert the report, if verified, into a Quote by signing
+the report using the TD’s asymmetric-attestation key. The
+Quote would next return to the challenger (10). Finally, the
+challenger is designed to use an attestation-verification
+service (11 and 12) to perform quote verification.
+To support attestation infrastructure for Intel TDX, Intel
+has built a general-certification infrastructure, built upon
+the Intel® Software Guard Extensions Data Center
+Attestation Primitives (Intel® SGX DCAP), to help certify
+TD-quoting Enclaves with a certificate chain rooted to an
+Intel-issued    certificate.  The foundation         of   this
+infrastructure, shown in Fig. 9, is an Intel-provided enclave                                 Figure 9
+called the Provisioning- Certification Enclave (PCE), which
+is designed to act as a local, Certificate Authority for local       F. LIVE MIGRATION
+TD-quoting Enclaves (i.e., running on the same platform as           TDX Live Migration is analogous to legacy VM migration,
+each other). The TD-quoting Enclave(s) would then                    where a cloud-service provider (CSP) may want to
+generate their own Attestation Keys using their preferred            relocate/migrate an executing Trust Domain from a source
+method and algorithm (1). The TD- quoting Enclave aims to            TDX platform to a destination TDX platform in the cloud
+provide the PCE with the attestation- public key (2). The            environment. The Live Migration architecture enables the
+
+
+
+                                                                                                                                   7
+ White Paper | Intel® Trust Domain Extensions
+hypervisor to support this flow while maintaining the          A Hardware adversary has physical access to the platform
+primary security objective of TD memory and CPU state          and the ability to read and write the physical memory of
+confidentiality and integrity during migration across          the platform. It can thus launch attacks like DRAM freeze
+compatible platforms.                                          attacks, where physical memory can be read and analyzed
+                                                               offline, as well as an ability to inject content/overwrite
+G. TD PARTITIONING                                             physical memory and capture & replay physical memory at
+TD Partitioning provides the ability to support unmodified     same or different location. TDX does not prevent all types
+or unenlightened legacy VM as TD, thus providing CSP           of hardware attacks rather it uses cryptographic
+customers with the ability to lift and shift workloads into    protections on memory to improve defenses against a
+hardware isolated VMs or Trust Domains (TDs) without           limited set of techniques.
+having to make any changes to the Guest OS. TD
+Partitioning extends the base TDX architecture by allowing     TDX uses Intel TME-MK to provide per-VM encryption or
+TDs to contain multiple virtual machines (VMs). A TD may       confidentiality protection. However, for technologies like
+contain up to 4 VMs. The primary VM (known as the L1           TME and TME-MK, the Hypervisor or VMM is within the
+VM) may act as a virtual machine monitor (known as the L1      trust boundary or the TCB. TDX adds integrity protection,
+VMM). Up to 3 nested VMs (known as the L2 VMs) serve as        etc. with the goal of having all system software, including
+the guest of the L1 VMM.                                       the Hypervisor, out of the trust boundary of the platform
+                                                               user’s data or the workload. Thus, TDX would provide
+H. VM PRESERVING UPDATES                                       better protection or mitigation against compromised
+TD Preserving Architecture provides the ability to update      Hypervisor/software attacks. But the hypervisor still
+TDX Module at runtime, while persisting TD State and           manages and controls the platform resource allocation like
+minimum TD interruption. The Trusted Compute Base              memory for a Guest VM, so providing protection against
+(TCB) associated with each TD will be recovered and a new      denial-of-service attack from compromised VMM is out of
+TCB tied to the updated TDX Module is consumed as part         scope for TDX. Below is a table summarizing some
+of new TD(s) launch with subsequent attestation. Existing      common software and hardware attacks and which of
+TDs and their relevant metadata state will be securely         these technologies (TME, TME-MK or TDX) provide
+saved in encrypted memory owned by the ACM thus                mitigation against them.
+protecting the secure surface. For Cloud Service Providers     Software Attacks                                      TME   TME-MK TDX
+(CSP), using traditional TDX Module update methodologies       Kernel Ma ppi ng Attacks                               N      Y     Y
+will require reboot on the node, resulting in downtime in      Freed Da ta Lea ks                                     N      Y     Y
+orders of minutes on the platform and offered Cloud            Compromi s ed VMM takes over memory mgmt               N      N     Y
+Services. TD Preserving Update Flows will furnish updates      Ca pture a nd Repl a y (di ff doma i ns )              N      Y     Y
+in orders of milliseconds, this making the 99.999% Cloud       Ca pture a nd Repl a y (s a me doma i n)               N      N     Y
+availability goal of CSPs attainable.                          Di rect content i njection (pl a i n text)             N      Y     Y
+
+03. Threat Model Overview
+                                                               Di rect content i njection (chos en ci pher text)      N      N     Y
+                                                               Da ta Exfi tra tion (extra ct pl a i ntext da ta)
+                                                                                                                      N      Y     Y
+In order to meet the goals of Confidential Computing,          - di ctiona ry a tta ck
+platform owners need the ability to isolate tenant VMs         Row Ha mmer a tta ck                                   N      N     Y
+(Workloads) from the VMM and other system software on          EPT Rema ppi ng a tta ck                               N      N     Y
+the platform.                                                  Hardware Attacks
+                                                               Col d boot a tta cks                                   Y      Y     Y
+In this context TDX architecture considers 2 primary           Key Wea rout a tta cks                                 N      Y     Y
+adversaries:                                                   Da ta Exfi tra tion (extra ct pl a i ntext da ta)      N      Y     Y
+1. System Software Adversary: Administrative insiders (e.g.,   Ca pture a nd Repl a y content (between doma i ns )
+                                                                                                                      N      Y     Y
+                                                               - cros s doma i n i njection a tta ck
+   DC Admin, developer or technician), VMM, SMM, BIOS,
+                                                               Ca pture a nd Repl a y (s a me doma i n)               N      N     N
+   which can launch a malicious SW-only attempt to either
+   extract workload secrets and assets or spoof workload
+   data/memory in an operational environment.                  04. Summary
+2. Hardware Adversary: CSP insiders (e.g., technician) that    Intel is introducing new architectural elements to help
+   can attempt a HW attack to extract Cloud Tenant’s           deploy hardware isolated VMs called trust domains (TDs).
+   secrets or spoof Tenants data/memory by hooking into        TDX1.0 Introduces:
+   system interfaces (DDR bus).
+                                                               • Secure-Arbitration Mode (SEAM) – a new mode of the
+A System Software adversary has the ability to read and          CPU designed to host an Intel-provided, digitally-signed,
+write system memory, including private memory of TDs,            security-services module called the Intel-TDX module.
+access to TD CPU state and registers, ability to execute
+from TD memory, ability to program critical system             • Shared bit in GPA to help allow TD to access shared
+hardware devices (e.g., DMA engines), ability to program         memory.
+page tables/EPT to cause faults or aliasing, and the ability   • Secure EPT designed to translate private GPA to provide
+to inject virtual interrupts/exceptions into TDs. Thus, some     address-translation integrity and to prevent TD-code
+examples of the software attacks include direct                  fetches from shared memory. Encryption and integrity
+content/memory injection, capture and replay of                  protection of private-memory access using a TD-private
+content/memory, EPT remapping attacks.                           key is the goal.
+
+
+                                                                                                                                        8
+ White Paper | Intel® Trust Domain Extensions
+• Physical-address-metadata table (PAMT) to help track
+  page allocation, page initialization, and TLB consistency.
+• Multi-key, total-memory-encryption (TME-MK) engine
+  designed to provide memory encryption using AES-128-
+  XTS and integrity modes (cryptographic-integrity using
+  28-bit MAC that also includes the TD-ownership bit, and
+  logical-integrity using only the TD-ownership bit.
+• Remote attestation designed to provide evidence of
+  TDexecuting on a genuine, Intel-TDX system and its TCB
+  version.
+In order to accelerate deployment of TDX especially for
+cloud deployments, future TDX Modules will support new
+features like TD Partitioning, Live Migration, and TD and
+VM preserving Host/OS updates.
+
+
+
+
+ Intel provides these materials as-is, with no express or implied warranties.
+ All products, dates, and figures specified are preliminary, based on current expectations, and are subject to change without notice.
+ The products described might contain design defects or errors known as errata, which might cause the product to deviate from published specifications. Current, characterized errata are
+ available on request.
+ Intel technologies might require enabled hardware, software, or service activation. Some results have been estimated or simulated. Your costs and results might vary. No product or
+ component can be absolutely secure.
+ © Intel Corporation. Intel, the Intel logo, and other Intel marks are trademarks of Intel Corporation or its subsidiaries. Other names and brands might be claimed as the property of others.
+ 0720/RR/MESH/PDF 343961-003US
+
+
+
+
+                                                                                                                                                                                                 9
+

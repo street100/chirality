@@ -1,0 +1,1397 @@
+ CLKSCREW: Exposing the Perils of Security-
+      Oblivious Energy Management
+Adrian Tang, Simha Sethumadhavan, and Salvatore Stolfo, Columbia University
+ https://www.usenix.org/conference/usenixsecurity17/technical-sessions/presentation/tang
+
+
+
+
+         This paper is included in the Proceedings of the
+                26th USENIX Security Symposium
+                  August 16–18, 2017 • Vancouver, BC, Canada
+                                 ISBN 978-1-931971-40-9
+
+
+
+
+                                             Open access to the Proceedings of the
+                                              26th USENIX Security Symposium
+                                                   is sponsored by USENIX
+          CLK SCREW: Exposing the Perils of Security-Oblivious Energy
+                               Management
+
+               Adrian Tang                     Simha Sethumadhavan                 Salvatore Stolfo
+            Columbia University                 Columbia University              Columbia University
+
+
+
+                       Abstract                               maximize performance. Take as an example, Dynamic
+                                                              Voltage and Frequency Scaling (DVFS) [47], a ubiq-
+The need for power- and energy-efficient computing has
+                                                              uitous energy management technique that saves energy
+resulted in aggressive cooperative hardware-software en-
+                                                              by regulating the frequency and voltage of the proces-
+ergy management mechanisms on modern commodity
+                                                              sor cores according to runtime computing demands. To
+devices. Most systems today, for example, allow soft-
+                                                              support DVFS, at the hardware level, vendors have to de-
+ware to control the frequency and voltage of the under-
+                                                              sign the underlying frequency and voltage regulators to
+lying hardware at a very fine granularity to extend bat-
+                                                              be portable across a wide range of devices while ensur-
+tery life. Despite their benefits, these software-exposed
+                                                              ing cost efficiency. At the software level, kernel devel-
+energy management mechanisms pose grave security im-
+                                                              opers need to track and match program demands to oper-
+plications that have not been studied before.
+                                                              ating frequency and voltage settings to minimize energy
+   In this work, we present the CLK SCREW attack,             consumption for those demands. Thus, to maximize the
+a new class of fault attacks that exploit the security-       utility of DVFS, hardware and software function cooper-
+obliviousness of energy management mechanisms to              atively and at very fine granularities.
+break security. A novel benefit for the attackers is that
+                                                                 Despite the ubiquity of energy management mecha-
+these fault attacks become more accessible since they can
+                                                              nisms on commodity systems, security is rarely a consid-
+now be conducted without the need for physical access to
+                                                              eration in the design of these mechanisms. In the absence
+the devices or fault injection equipment. We demonstrate
+                                                              of known attacks, given the complexity of hardware-
+CLK SCREW on commodity ARM/Android devices. We
+                                                              software interoperability needs and the pressure of cost
+show that a malicious kernel driver (1) can extract secret
+                                                              and time-to-market concerns, the designers of these
+cryptographic keys from Trustzone, and (2) can escalate
+                                                              mechanisms have not given much attention to the secu-
+its privileges by loading self-signed code into Trustzone.
+                                                              rity aspects of these mechanisms; they have been focused
+As the first work to show the security ramifications of en-
+                                                              on optimizing the functional aspects of energy manage-
+ergy management mechanisms, we urge the community
+                                                              ment. These combination of factors along with the per-
+to re-examine these security-oblivious designs.
+                                                              vasiveness of these mechanisms makes energy manage-
+                                                              ment mechanisms a potential source of security vulnera-
+1   Introduction                                              bilities and an attractive target for attackers.
+                                                                 In this work, we present the first security review of a
+The growing cost of powering and cooling systems has          widely-deployed energy management technique, DVFS.
+made energy management an essential feature of most           Based on careful examination of the interfaces between
+commodity devices today. Energy management is cru-            hardware regulators and software drivers, we uncover
+cial for reducing cost, increasing battery life, and im-      a new class of exploitation vector, which we term as
+proving portability for systems, especially mobile de-        CLK SCREW. In essence, a CLK SCREW attack exploits
+vices. Designing effective energy management solutions,       unfettered software access to energy management hard-
+however, is a complex task that demands cross-stack de-       ware to push the operating limits of processors to the
+sign and optimizations: Hardware designers, system ar-        point of inducing faulty computations. This is dangerous
+chitects, and kernel and application developers have to       when these faults can be induced from lower privileged
+coordinate their efforts across the entire hardware/soft-     software across hardware-enforced boundaries, where
+ware system stack to minimize energy consumption and          security sensitive computations are hosted.
+
+
+
+USENIX Association                                                          26th USENIX Security Symposium        1057
+   We demonstrate that CLK SCREW can be conducted                          vector that exploits software-exposed frequency and
+using no more than the software control of energy                          voltage hardware regulators to subvert trusted com-
+management hardware regulators in the target devices.                      putation.
+CLK SCREW is more powerful than traditional physi-
+                                                                        3. We introduce a methodology for examining and
+cal fault attacks [19] for several reasons. Firstly, un-
+                                                                           demonstrating the feasibility of the CLK SCREW at-
+like physical fault attacks, CLK SCREW enables fault at-
+                                                                           tack against commodity ARM devices running a full
+tacks to be conducted purely from software. Remote ex-
+                                                                           complex OS such as Android.
+ploitation with CLK SCREW becomes possible without
+the need for physical access to target devices. Secondly,               4. We demonstrate that the CLK SCREW attack can be
+many equipment-related barriers, such as the need for                      used to break the ARM Trustzone by extracting se-
+soldering and complex equipment, to achieve physical                       cret cryptographic keys and loading self-signed ap-
+fault attacks are removed. Lastly, since physical attacks                  plications on a commodity phone.
+have been known for some time, several defenses, such
+as special hardened epoxy and circuit chips that are hard              The remainder of the paper is organized as follows.
+to access, have been designed to thwart such attacks. Ex-           We provide background on DVFS and its associated
+tensive hardware reverse engineering may be needed to               hardware and software support in § 2. In § 3, we de-
+determine physical pins on the devices to connect the               tail challenges and steps we take to achieving the first
+fault injection circuits [45]. CLK SCREW sidesteps all              CLK SCREW fault. Next, we present two attack case
+these risks of destroying the target devices permanently.           studies in § 4 and § 5. Finally, we discuss countermea-
+   To highlight the practical security impact of our attack,        sures and related work in § 6, and conclude in § 7.
+we implement the CLK SCREW attack on a commodity
+ARMv71 phone, Nexus 6. With only publicly available
+knowledge of the Nexus 6 device, we identify the operat-            2     Background
+ing limits of the frequency and voltage hardware mecha-
+nisms. We then devise software to enable the hardware to            In this section, we provide the required background in
+operate beyond the vendor-recommended limits. Our at-               energy management to understand CLK SCREW. We first
+tack requires no further access beyond a malicious kernel           describe DVFS and how it relates to saving energy. We
+driver. We show how the CLK SCREW attack can sub-                   then detail key classes of supporting hardware regulators
+vert the hardware-enforced isolation in ARM Trustzone               and their software-exposed interfaces.
+in two attack scenarios: (1) extracting secret AES keys
+embedded within Trustzone and (2) loading self-signed
+code into Trustzone. We note that the root cause for                2.1      Dynamic Voltage & Frequency Scaling
+CLK SCREW is neither a hardware nor a software bug:                 DVFS is an energy management technique that trades off
+CLK SCREW is achievable due to the fundamental design               processing speed for energy savings. Since its debut in
+of energy management mechanisms.                                    1994 [60], DVFS has become ubiquitous in almost all
+   We have responsibly disclosed the vulnerabilities                commodity devices. DVFS works by regulating two im-
+identified in this work to the relevant SoC and device              portant runtime knobs that govern the amount of energy
+vendors. They have been very receptive to the disclosure.           consumed in a system – frequency and voltage.
+Besides acknowledging the highlighted issues, they were                To see how managing frequency and voltage can save
+able to reproduce the reported fault on their internal test         energy, it is useful to understand how energy consump-
+device within three weeks of the disclosure. They are               tion is affected by these two knobs. The amount of en-
+working towards mitigations.                                        ergy2 consumed in a system is the product of power and
+   In summary, we make the following contributions in               time, since it refers to the total amount of resources uti-
+this work:                                                          lized by a system to complete a task over time. Power3 ,
+  1. We expose the dangers of designing energy man-                 an important determinant of energy consumption, is di-
+     agement mechanisms without security in mind by                 rectly proportional to the product of operating frequency
+     introducing the concept of the CLK SCREW attack.               and voltage. Consequently, to save energy, many energy
+     Aggressive energy-aware computing mechanisms                   management techniques focus on efficiently optimizing
+     can be exploited to influence isolated computing.              both frequency and voltage.
+
+  2. We present the CLK SCREW attack to demonstrate a                   2 Formally, the total amount of energy consumed, E , is the integral
+                                                                                                                               TR
+     new class of energy management-based exploitation              of instantaneous dynamic power, Pt over time T : ET = 0T Pt dt.
+                                                                        3 In a system with a fixed capacitative load, at any time t, the instan-
+   1 As of Sep 2016, ARMv7 devices capture over 86% of the world-   taneous dynamic power is proportional to both the voltage, Vt and the
+wide market share of mobile phones [7].                             frequency Ft as follows: Pt ∝ Vt2 × Ft .
+
+
+
+
+1058     26th USENIX Security Symposium                                                                             USENIX Association
+                                   Voltage output        SoC Processor                                                                          SoC Processor
+                                to other peripherals       (Nexus 6)               PLL                                                            (Nexus 6)
+              Voltage output                                                   (fixed rate)
+                 to cores
+                                   0
+                                   1   PMA8084
+                                   2
+                                   3    PMIC                                                                                Clock Domain (per-core)
+                                                                                                                 300 MHz
+                                                                                                                            0
+                                            Input
+
+                                                                                 HFPLL                       N * 19.2 MHz       Clock
+                 Core
+                  Core000
+                   Core                   SPM                                                                               1                   Core
+                    Core 0                                                    (variable rate)                                   MUX
+                                       (All cores)
+                                                                                                    Half   N/2 * 19.2 MHz
+                                                                                                                          2
+               Voltage Domain                  Voltage                                             Divider
+                  (All cores)                  Control                                  N Multiplier                                    Source Selector
+
+
+
+ Figure 1: Shared voltage regulator for all Krait cores.
+
+                                                                          Figure 2: Separate clock sources for each Krait core.
+   DVFS regulates frequency and voltage according to
+runtime task demands. As these demands can vary dras-
+tically and quickly, DVFS needs to be able to track these
+                                                                         to direct voltage changes. We highlight these software-
+demands and effect the frequency and voltage adjust-
+                                                                         exposed controls as yellow-shaded circles in Figure 1.
+ments in a timely manner. To achieve this, DVFS re-
+quires components across layers in the system stack. The                 Frequency PLL-based Regulators. The operating fre-
+three primary components are (1) the voltage/frequency                   quency of application cores is derived from the frequency
+hardware regulators, (2) vendor-specific regulator driver,               of the clock signal driving the underlying digital logic
+and (3) OS-level CPUfreq power governor [46]. The                        circuits. The frequency regulator contains a Phase Lock
+combined need for accurate layer-specific feedback and                   Loop (PLL) circuit, a frequency synthesizer built into
+low voltage/frequency scaling latencies drives the preva-                modern processors to generate a synchronous clock sig-
+lence of unfettered and software-level access to the fre-                nal for digital components. The PLL circuit generates an
+quency and voltage hardware regulators.                                  output clock signal of adjustable frequency, by receiving
+                                                                         a fixed-rate reference clock (typically from a crystal os-
+                                                                         cillator) and raising it based on an adjustable multiplier
+2.2    Hardware Support for DVFS                                         ratio. The output clock frequency can then be controlled
+                                                                         by changing this PLL multiplier.
+Voltage Regulators. Voltage regulators supply power
+to various components on devices, by reducing the volt-                     For example, each core on the Nexus 6 has a dedicated
+age from either the battery or external power supply to a                clock domain. As such, the operating frequency of each
+range of smaller voltages for both the cores and the pe-                 core can be individually controlled. Each core can oper-
+ripherals within the device. To support features, such as                ate on three possible clock sources. In Figure 2, we illus-
+camera and sensors that are sourced from different ven-                  trate the clock sources as well as the controls (shaded in
+dors and hence operating at different voltages, numerous                 yellow) exposed to the software from the hardware reg-
+voltage regulators are needed on devices. These regu-                    ulators. A multiplexer (MUX) is used to select amongst
+lators are integrated within a specialized circuit called                the three clock sources, namely (1) a PLL supplying a
+Power Management Integrated Circuit (PMIC) [53].                         fixed-rate 300-MHz clock signal, (2) a High-Frequency
+   Power to the application cores is typically supplied                  PLL (HFPLL) supplying a clock signal of variable fre-
+by the step-down regulators within the PMIC on the                       quency based on a N multiplier, and (3) the same HFPLL
+System-on-Chip (SoC) processor. As an example, Fig-                      supplying half the clock signal via a frequency divider
+ure 1 shows the PMIC that regulates the shared voltage                   for finer-grained control over the output frequency.
+supply to all the application cores (a.k.a. Krait cores) on                 As shown in Figure 2, the variable output frequency of
+the Nexus 6 device. The PMIC does not directly ex-                       the HFPLL is derived from a base frequency of 19.2MHz
+pose software interfaces for controlling the voltage sup-                and can be controlled by configuring the N multiplier.
+ply to the cores. Instead, the core voltages are indirectly              For instance, to achieve the highest core operating fre-
+managed by a power management subsystem, called the                      quency of 2.65GHz advertised by the vendor, one needs
+Subsystem Power Manager (SPM) [2]. The SPM is a                          to configure the N multiplier to 138 and the Source Se-
+hardware block that maintains a set of control registers                 lector to 1 to select the use of the full HFPLL. Similar
+which, when configured, interfaces with the PMIC to ef-                  to changing voltage, privileged software can initiate per-
+fect voltage changes. Privileged software like a kernel                  core frequency changes by writing to software-exposed
+driver can use these memory-mapped control registers                     memory-mapped PLL registers, shown in Figure 2.
+
+
+
+USENIX Association                                                                            26th USENIX Security Symposium                              1059
+2.3    Software Support for DVFS                                                          FFsrc           Intermediate          FFdst
+                                                                                                        combinatorial logic
+                                                                   input                                                                      output
+On top of the hardware regulators, additional software                                  Dsrc     Qsrc            ...          Ddst     Qdst
+
+support is needed to facilitate DVFS. Studying these sup-        common                    clk            ...           ...      clk
+                                                               clock
+                                                               common signal
+                                                                         clock
+porting software components for DVFS enables us to               provider
+                                                                   signal
+better understand the interfaces provided by the hard-
+ware regulators. Software support for DVFS comprises                                                      Tclk
+two key components, namely vendor-specific regulator                            1
+                                                              clock pulse
+drivers and OS-level power management services.                                 0
+                                                                                1
+   Besides being responsible for controlling the hardware     input (0     1)
+regulators, the vendor-provided PMIC drivers [5, 6] also                        0
+                                                                                1
+provide a convenient means for mechanisms in the up-              Qsrc
+per layers of the stack, such as the Linux CPUfreq power                        0                           Tmax_path
+                                                                                1
+governor [46] to dynamically direct the voltage and fre-          Ddst
+                                                                                0
+quency scaling. DVFS requires real-time feedback on
+                                                                                1
+the system workload profile to guide the optimization         output (0    1)
+                                                                                0
+of performance with respect to power dissipation. This
+feedback may rely on layer-specific information that may                                   TFF                    Tsetup         TFF
+only be efficiently accessible from certain system layers.
+For example, instantaneous system utilization levels are      Figure 3: Timing constraint for error-free data propaga-
+readily available to the OS kernel layer. As such, the        tion from input Qsrc to output Ddst for entire circuit.
+Linux CPUfreq power governor is well-positioned at that
+layer to initiate runtime changes to the operating voltage
+and frequency based on these whole-system measures.           logic elements. These back-to-back flip-flops are build-
+This also provides some intuition as to why DVFS can-         ing blocks for pipelines, which are pervasive throughout
+not be implemented entirely in hardware.                      digital chips and are used to achieve higher performance.
+                                                              Circuit timing constraint. For a single flip-flop to
+                                                              properly propagate the input to the output locally, there
+3     Achieving the First CLK SCREW Fault                     are three key timing sub-constraints. (1) The incoming
+                                                              data signal has to be held stable for T setup during the re-
+In this section, we first briefly describe why erroneous      ceipt of the clock signal, and (2) the input signal has to be
+computation occurs when frequency and voltage are             held stable for T FF within the flip-flop after the clock sig-
+stretched beyond the operating limits of digital circuits.    nal arrives. (3) It also takes a minimum of T max_path for
+Next, we outline challenges in conducting a non-physical      the output Qsrc of FF src to propagate to the input Ddst of
+probabilistic fault injection attack induced from soft-       FF dst . For the overall circuit to propagate input Dsrc →
+ware. Finally, we characterize the operating limits of        output Qdst , the minimum required clock cycle period4 ,
+regulators and detail the steps to achieving the first        T clk , is bounded by the following timing constraint (1)
+CLK SCREW fault on a real device.                             for some microarchitectural constant K:
+                                                                                    T clk ≥ T FF + T max_path + T setup + K                     (1)
+3.1    How Timing Faults Occur                                Violation of timing constraint. When the timing con-
+To appreciate why unfettered access to hardware regula-       straint is violated during two consecutive rising edges
+tors is dangerous, it is necessary to understand in general   of the clock signal, the output from the source flip-flop
+why over-extending frequency (a.k.a. overclocking) or         FF src fails to latch properly in time as the input at the
+under-supplying voltage (a.k.a. undervolting) can cause       destination flip-flop FF dst . As such, the FF dst continues
+unintended behavior in digital circuits.                      to operate with stale data. There are two situations where
+                                                              this timing constraint can be violated, namely (a) over-
+   Synchronous digital circuits are made up of mem-
+                                                              clocking to reduce T clk and (b) undervolting to increase
+ory elements called flip-flops (FF). These flip-flops store
+                                                              the overall circuit propagation time, thereby increasing
+stateful data for digital computation. A typical flip-flop
+                                                              Tmax_path . Figure 4 illustrates how the output results in
+has an input D, and an output Q, and only changes the
+                                                              an unintended erroneous value of 0 due to overclocking.
+output to the value of the input upon the receipt of the
+                                                              For comparison, we show an example of a bit-level fault
+rising edge of the clock (CLK) signal. In Figure 3, we
+                                                              due to undervolting in Figure 15 in Appendix A.1.
+show two flip-flops, FF src and FF dst sharing a com-
+mon clock signal and some intermediate combinatorial             4T
+                                                                      clk is simply the reciprocal of the clock frequency.
+
+
+
+
+1060    26th USENIX Security Symposium                                                                                  USENIX Association
+                                                                                     3.5
+                                                                                                                       Nexus 6
+                          Tclk’                                                              Maximum OPP
+                                                                                             Vendor stock OPP
+                  1                                                                  3.0
+  clock pulse
+                  0
+                  1                                                                  2.5
+  input (0   1)
+
+
+
+
+                                                                   Frequency (GHz)
+                  0
+                                                                                     2.0
+                  1
+      Qsrc
+                  0               Tmax_path                                          1.5
+
+                  1
+      Ddst                                                                           1.0
+                  0
+                                                    glitched
+                  1
+                                                     output                          0.5
+ output (0   0)
+                                                        0
+                  0
+                                                                                     0.0
+                                                                                       0.5   0.6      0.7       0.8       0.9       1.0   1.1   1.2   1.3
+                            Tsetup            TFF                                                                     Voltage (V)
+
+
+
+
+Figure 4: Bit-level fault due to overclocking: Reducing        Figure 5: Vendor-stipulated voltage/frequency Operat-
+clock period T clk → T clk 0 results in a bit-flip in output   ing Performance Points (OPPs) vs. maximum OPPs
+1 → 0.                                                         achieved before computation fails.
+
+
+3.2      Challenges of CLK SCREW Attacks                       ation. For example, in the attack scenario described in
+                                                               Section § 5.3, we seek to inject a fault into a memory-
+Mounting a fault attack purely from software on a real-        specific operation that takes roughly 65,000 clock cycles
+world commodity device using its internal voltage/fre-         within an entire RSA certificate chain verification opera-
+quency hardware regulators has numerous difficulties.          tion spanning over 1.1 billion cycles.
+These challenges are non-existent or vastly different
+from those in traditional physical fault attacks (that com-
+monly use laser, heat and radiation).
+                                                               3.3                     Characterization of Regulator Limits
+Regulator operating limits. Overclocking or under-             In this section, we study the capabilities and limits of
+volting attacks require the hardware to be configured far      the built-in hardware regulators, focusing on the Nexus
+beyond its vendor-suggested operating range. Do the op-        6 phone. According to documentation from the vendor,
+erating limits of the regulators enable us to effect such      Nexus 6 features a 2.7GHz quad-core SoC processor. On
+attacks in the first place? We show that this is feasible      this device, DVFS is configured to operate only in one
+in § 3.3.                                                      of 15 possible discrete5 Operating Performance Points
+Self-containment within same device. Since the attack          (OPPs) at any one time, typically by a DVFS OS-level
+code performing the fault injection and the victim code to     service. Each OPP represents a state that the device can
+be faulted both reside on the same device, the fault attack    be in with a voltage and frequency pair. These OPPs are
+must be conducted in a manner that does not affect the         readily available from the vendor-specific definition file,
+execution of the attacking code. We present techniques         apq8084.dtsi, from the kernel source code [3].
+to overcome this in § 3.4.                                        To verify that the OPPs are as advertised, we need
+                                                               measurement readings of the operating voltage and fre-
+Noisy complex OS environment. On a full-fledged OS             quency. By enabling the debugfs feature for the reg-
+with interrupts, we need to inject a fault into the tar-       ulators, we can get per-core voltage6 and frequency7
+get code without causing too much perturbation to non-         measurements. We verify that the debugfs measurement
+targeted code. We address this in § 3.4.                       readings indeed match the voltage and frequency pairs
+Precise timing. To attack the victim code, we need to          stipulated by each OPP. We plot these vendor-provided
+be relatively precise in when the fault is induced. Using      OPP measurements as black-star symbols in Figure 5.
+two attack scenarios that require vastly different degrees     No safeguard limits in hardware. Using the software-
+of timing precision in § 4 and § 5, we demonstrate how         exposed controls described in § 2.2, while maintaining a
+the timing of the fault can be fine-tuned using a range of     low base frequency of 300MHz, we configure the volt-
+execution profiling techniques.                                age regulator to probe for the range during which the de-
+Fine-grained timing resolution. The fault needs to be
+                                                                   5 A limited number of discrete OPPs, instead of a range of continu-
+transient enough to occur during the intended region of
+                                                               ous voltage/frequency values, is used so that the time taken to validate
+victim code execution. We may need the ability to tar-         the configured OPPs at runtime is minimized.
+get a specific range of code execution that takes orders           6 /d/regulator/kraitX/voltage
+
+of magnitude fewer clock cycles within an entire oper-             7 /d/clk/kraitX_clk/measure
+
+
+
+
+USENIX Association                                                                                 26th USENIX Security Symposium                     1061
+vice remains functional. We find that when the device                       Prep Phase                           Attack Phase
+is set to any voltage outside the range 0.6V to 1.17V, it                                                                Targeted subset of
+                                                                                                                        entire victim execution
+either reboots or freezes. We refer to the phone as be-                                    ...
+                                                                                                                                                  Victim
+                                                                                                                                                  thread
+                                                               Corevictim
+ing unstable when these behaviors are observed. Then,                           Clearing                                       5           6
+stepping through 5mV within the voltage range, for each                       1 residual         2   Profiling     4 Pre-delay
+                                                                                states
+operating voltage, we increase the clock frequency until                                   ...                                                    Attack
+                                                                                                                                                  thread
+                                                               Coreattack
+the phone becomes unstable. We plot each of these max-                                                            3
+                                                                                                                      Timing
+                                                                                                                      anchor
+                                                                                                                                   Fault
+
+imum frequency and voltage pair (as shaded circles) to-
+gether with the vendor-stipulated OPPs (as shaded stars)
+                                                              Figure 6: Overview of CLK SCREW fault injection setup.
+in Figure 5. It is evident that the hardware regulators
+can be configured past the vendor-recommended limits.
+This unfettered access to the regulators offers a powerful    the Nexus 6P and Pixel phones can also be configured be-
+primitive to induce a software-based fault.                   yond their vendor-stipulated limits to the extent of seeing
+                                                              instability on the devices. We show the comparison of
+  ATTACK E NABLER (G ENERAL ) #1: There are no safe-          the vendor-recommended and the actual observed OPPs
+  guard limits in the hardware regulators to restrict the     of these devices in Figures 16 and 17 in Appendix A.3.
+  range of frequencies and voltages that can be configured.
+
+                                                              3.4      Containing the Fault within a Core
+Large degree of freedom for attacker. Figure 5 illus-
+trates the degree of freedom an attacker has in choos-        The goal of our fault injection attack is to induce errors
+ing the OPPs that have the potential to induce faults.        to specific victim code execution. The challenge is doing
+The maximum frequency and voltage pairs (i.e. shaded          so without self-faulting the attack code and accidentally
+circles in Figure 5) form an almost continuous upward-        attacking other non-targeted code.
+sloping curve. It is noteworthy that all frequency and           We create a custom kernel driver to launch separate
+voltage OPPs above this curve represent potential candi-      threads for the attack and victim code and to pin each
+date values of frequency and voltage that an attacker can     of them to separate cores. Pinning the attack and vic-
+use to induce a fault.                                        tim code in separate cores automatically allows each of
+   This “shaded circles” curve is instructive in two ways.    them to execute in different frequency domains. This
+First, from the attacker’s perspective, the upward-sloping    core pinning strategy is possible due to the deployment
+nature of the curve means that reducing the operating         of increasingly heterogeneous processors like the ARM
+voltage simultaneously lowers the minimum required            big.LITTLE [12] architecture, and emerging technolo-
+frequency needed to induce a fault in an attack. For ex-      gies such as Intel PCPS [35] and Qualcomm aSMP [48].
+ample, suppose an attacker wants to perform an over-          The prevailing industry trend of designing finer-grained
+clocking attack, but the frequency value she needs to         energy management favors the use of separate frequency
+achieve the fault is beyond the physical limit of the fre-    and voltage domains across different cores. In particular,
+quency regulator. With the help of this frequency/voltage     the Nexus 6 SoC that we use in our attack is based on a
+characteristic, she can then possibly reduce the operating    variant of the aSMP architecture. With core pinning, the
+voltage to the extent where the overclocking frequency        attack code can thus manipulate the frequency of the core
+required is within the physical limit of the regulator.       that the victim code executes on, without affecting that
+                                                              of the core the attack code is running on. In addition to
+  ATTACK E NABLER (G ENERAL ) #2: Reducing the op-
+                                                              core pinning, we also disable interrupts during the entire
+  erating voltage lowers the minimum required frequency       victim code execution to ensure that no context switch
+  needed to induce faults.                                    occurs for that core. These two measures ensure that our
+                                                              fault injection effects are contained within the core that
+   Secondly, from the defender’s perspective, the large       the target victim code is running on.
+range of instability-inducing OPPs above the curve sug-
+gests that limits of both frequency and voltage, if any,        ATTACK E NABLER (G ENERAL ) #3: The deployment
+must be enforced in tandem to be effective. Combination         of cores in different voltage/frequency domains isolates
+                                                                the effects of cross-core fault attack.
+of frequency and voltage values, while individually valid,
+may still cause unstable conditions when used together.
+Prevalence of Regulators. The lack of safeguard lim-
+                                                              3.5       CLK SCREW Attack Steps
+its within the regulators is not specific to Nexus 6. We
+observe similar behaviors in devices from other ven-          The CLK SCREW attack is implemented with a kernel
+dors. For example, the frequency/voltage regulators in        driver to attack code that is executing at a higher priv-
+
+
+
+1062   26th USENIX Security Symposium                                                                                   USENIX Association
+    Parameter   Description
+                                                                                        Core0
+    Fvolt       Base operating voltage                                       Trusted mode     Normal mode
+    Fpdelay     Number of loops to delay/wait before the fault                                 (Insecure)
+    Ffreq_hi    Target value to raise the frequency to for the fault              Trusted             Untrusted
+    Ffreq_lo    Base value to raise the frequency from for the fault               code                 code
+    Fdur        Duration of the fault in terms of number of loops                                                          Hardware-enforced
+                                                                                                                           isolation
+                                                                                     voltage/frequency changes
+       Table 1: CLK SCREW fault injection parameters.                                                                      Regulator
+                                                                               Voltage and Frequency Regulators
+                                                                                                                           HW-SW interface
+                                                                                     Shared power domain
+
+
+ilege than the kernel. Examples of such victim code are                Figure 7: Regulators operate across security boundaries.
+applications running within isolation technologies such
+as ARM Trustzone [11] and Intel SGX [9]. In Figure 6,
+we illustrate the key attack steps within the thread ex-               get point determined by T anchor , the attacker has to find
+ecution of the attack and victim code. The goal of the                 optimal values for the following parameters to maximize
+CLK SCREW attack is to induce a fault in a subset of an                the odds of inducing the desired fault. We summarize the
+entire victim thread execution.                                        fault injection parameters required in Table 1.
+ 1 Clearing residual states. Before we attack the vic-                     Fθ |T anchor = {F volt , F pdelay , F freq_hi , F dur , F freq_lo }
+tim code, we want to ensure that there are no microarchi-
+tectural residual states remaining from prior executions.
+Since we are using a cache-based profiling technique in                3.6      Isolation-Agnostic DVFS
+the next step, we want to make sure that the caches do
+not have any residual data from non-victim code before                 To support execution of trusted code isolated from un-
+each fault injection attempt. To do so, we invoke both                 trusted one, two leading industry technologies, ARM
+the victim and attack threads in the two cores multiple                Trustzone [11] and Intel SGX [9], are widely deployed.
+times in quick succession. From experimentation, 5-10                  They share a common characteristic in that they can
+invocations suffice in this preparation phase.                         execute both trusted and untrusted code on the same
+                                                                       physical core, while relying on architectural features
+2  / 3 Profiling for an anchor. Since the victim code
+                                                                       such as specialized instructions to support isolated exe-
+execution is typically a subset of the entire victim thread
+                                                                       cution. It is noteworthy that on such architectures, the
+execution, we need to profile the execution of the victim
+                                                                       voltage and frequency regulators typically operate on
+thread to identify a consistent point of execution just be-
+                                                                       domains that apply to cores as a whole (regardless of
+fore the target code to be faulted. We refer to this point
+                                                                       the security-sensitive processor execution modes), as de-
+of execution as a timing anchor, T anchor to guide when
+                                                                       picted in Figure 7. With this design, any frequency or
+to deliver the fault injection. Several software profiling
+                                                                       voltage change initiated by untrusted code inadvertently
+techniques can be used to identify this timing anchor. In
+                                                                       affects the trusted code execution, despite the hardware-
+our case, we rely on instruction or data cache profiling
+                                                                       enforced isolation. This, as we show in subsequent sec-
+techniques in recent work [40].
+                                                                       tions, poses a critical security risk.
+ 4 Pre-fault delaying. Even with the timing anchor, in
+some attack scenarios, there may still be a need to fine-                  ATTACK E NABLER (G ENERAL ) #4: Hardware regula-
+tune the exact delivery timing of the fault. In such cases,                tors operate across security boundaries with no physical
+we can configure the attack thread to spin-loop with a                     isolation.
+predetermined number of loops before inducing the ac-
+tual fault. The use of these loops consisting of no-op
+operations is essentially a technique to induce timing de-
+lays with high precision. For this stage of the attack, we
+                                                                       4     TZ Attack #1: Inferring AES Keys
+term this delay before inducing the fault as F pdelay .
+                                                                       In this section, we show how AES [43] keys stored
+5  / 6 Delivering the fault. Given a base operating                    within Trustzone (TZ) can be inferred by lower-
+voltage F volt , the attack thread will raise the frequency of         privileged code from outside Trustzone, based on the
+the victim core (denoted as F freq_hi ), keep that frequency           faulty ciphertexts derived from the erroneous AES en-
+for F dur loops, and then restore the frequency to F freq_lo .         cryption operations. Specifically, it shows how lower-
+   To summarize, for a successful CLK SCREW attack,                    privileged code can subvert the isolation guarantee by
+we can characterize the attacker’s goal as the following               ARM Trustzone, by influencing the computation of
+sub-tasks. Given a victim code and a fault injection tar-              higher-privileged code using the energy management
+
+
+
+USENIX Association                                                                          26th USENIX Security Symposium                1063
+mechanisms. The attack shows that the confidentiality                                6 1e−5
+                                                                                                Target thread                                                9 1e5
+                                                                                                                                                                         Attack thread
+
+
+
+
+                                                                                                                              CCNTattack (in clock cycles)
+                                                              Normalized frequency
+of the AES keys that should have been kept secure in                                 5                                                                       8
+
+Trustzone can be broken.                                                             4
+                                                                                                                                                             7
+                                                                                                                                                             6
+Threat model. In our victim setup, we assume that there                              3
+                                                                                                                                                             5
+is a Trustzone app that provisions AES keys and stores                               2
+                                                                                                                                                             4
+these keys within Trustzone, inaccessible from the non-                              1                                                                       3
+Trustzone (non-secure) environment. The attacker can                                 0
+                                                                                     0.0    0.5 1.0 1.5 2.0 2.5 3.0
+                                                                                                                                                             2
+                                                                                                                                                             1.0    1.5 2.0 2.5 3.0 3.5 4.0
+repeatedly invoke the Trustzone app from the non-secure                                    CCNTtarget (in clock cycles) 1e6                                                                     1e5
+                                                                                                                                                                 # of pre-fault delay loops, Fpdelay
+
+environment to decrypt any given ciphertext, but is re-
+stricted from reading the AES keys directly from Trust-       Figure 8: Execution duration (in clock cycles) of the vic-
+zone memory due to hardware-enforced isolation. The           tim and attack threads.
+attacker’s goal is to infer the AES keys stored.
+
+                                                              enable this cycle counting feature within our custom ker-
+4.1    Trustzone AES Decryption App                           nel driver. With this feature, we can now measure how
+For this case study, since we do not have access to a         long it takes for our Trustzone app to decrypt a single
+real-world AES app within Trustzone, we rely on a text-       ciphertext, even from the non-secure world.
+book implementation of AES as the victim app. We
+implement a AES decryption app that can be loaded                                    ATTACK E NABLER (TZ- SPECIFIC ) #5: Execution tim-
+within Trustzone. Without loss of generality, we re-                                 ing of code running in Trustzone can be profiled with
+strict the decryption to 128-bit keys, operating on 16-                              hardware counters that are accessible outside Trustzone.
+bit plaintext and ciphertext. A single 128-bit encryp-
+tion/decryption operation comprises 10 AES rounds,               Using the hardware cycle counter, we track the dura-
+each of which is a composition of the four canon-             tion of each AES decryption operation over about 13k in-
+ical sub-operations, named SubBytes, ShiftRows,               vocations in total. Figure 8 (left) shows the distribution
+MixColumns and AddRoundKey [43].                              of the execution length of an AES operation. Each op-
+   To load this app into Trustzone as our victim pro-         eration takes an average of 840k clock cycles with more
+gram, we use a publicly known Trustzone vulnerabil-           than 80% of the invocations taking between 812k to 920k
+ity [17] to overwrite an existing Trustzone syscall han-      cycles. This shows that the victim thread does not exhibit
+dler, tzbsp_es_is_activated, on our Nexus 6 device            too much variability in terms of its execution time.
+running an old firmware8 . A non-secure app can then ex-         Recall that we want to deliver a fault to specific region
+ecute this syscall via an ARM Secure Monitor Call [26]        of the victim code execution and that the faulting param-
+instruction to invoke our decryption Trustzone app. This      eter F pdelay allows us to fine-tune this timing. Here, we
+vulnerability serves the sole purpose of allowing us to       evaluate the degree to which the use of no-op loops is
+load the victim app within Trustzone to simulate a AES        useful in controlling the timing of the fault delivery. Us-
+decryption app in Trustzone. It plays no part in the at-      ing a fixed duration for the fault F dur , we measure how
+tacker’s task of interest – extracting the cryptographic      long the attack thread takes in clock cycles for different
+keys stored within Trustzone. Having the victim app ex-       values of the pre-fault delays F pdelay . Figure 8 (right)
+ecute within Trustzone on a commodity device allows us        illustrates a distinct linear relationship between F pdelay
+to evaluate CLK SCREW across Trustzone-enforced se-           and the length of the attack thread. This demonstrates
+curity boundaries in a practical and realistic manner.        that number of loops used in F pdelay is a reasonably good
+                                                              proxy for controlling the execution timing of threads, and
+                                                              thus the timing of our fault delivery.
+4.2    Timing Profiling
+As described in § 3.5, one of the crucial attack steps to     4.3                             Fault Model
+ensure reliable delivery of the fault to a victim code ex-
+ecution is finding ideal values of F pdelay . To guide this   To detect if a fault is induced in the AES decryption, we
+parameter discovery process, we need the timing profile       add a check after the app invocation to verify that the de-
+of the Trustzone app performing a single AES encryp-          crypted plaintext is as expected. Moreover, to know ex-
+tion/decryption operation. ARM allows the use of hard-        actly which AES round got corrupted, we add minimal
+ware cycle counter (CCNT) to track the execution dura-        code to track the intermediate states of the AES round
+tion (in clock cycles) of Trustzone applications [10]. We     and return this as a buffer back to the non-secure environ-
+                                                              ment. A comparison of the intermediate states and their
+  8 Firmware version is shamu MMB29Q (Feb, 2016)              expected values will indicate the specific AES round that
+
+
+
+1064   26th USENIX Security Symposium                                                                                                                                  USENIX Association
+                       0.7                                                     0.6                                                                    10
+
+
+
+
+                                                                                                                                Corrupted AES round
+                       0.6                                                                                                                            9
+Normalized frequency
+
+
+
+
+                                                        Normalized frequency
+                                                                               0.5
+                                                                                                                                                      8
+                       0.5
+                                                                               0.4                                                                    7
+                       0.4                                                                                                                            6
+                                                                               0.3                                                                    5
+                       0.3
+                                                                                                                                                      4
+                                                                               0.2
+                       0.2                                                                                                                            3
+                                                                               0.1                                                                    2
+                       0.1
+                                                                                                                                                      1
+                       0.0                                                     0.0                                                                    0
+                             1 2 3 4 5 6 7 8                                        1 3 5 7 9 11 13 15
+                              # of faulted AES rounds                           # of faulted bytes within one round                                    0.0        0.2     0.4      0.6     0.8      1.0
+                                                                                                                                                           Cycle length ratio: CCNTattack =CCNTtarget
+
+Figure 9: Fault model: Characteristics of observed faults
+induced by CLK SCREW on AES operation.                                                                                Figure 10: Controlling pre-fault delay, F pdelay , allows us
+                                                                                                                      to control which AES round the fault affects.
+
+is faulted and the corrupted value. With these validation
+checks in place, we perform a grid search for the param-                                                              intermediate state in that round, with a corrupted input
+eters for the faulting frequency, F freq_hi and the duration                                                          to the eighth AES round, this DFA can reduce the num-
+of the fault, F dur that can induce erroneous AES decryp-                                                             ber of AES-128 key hypotheses from the original 2128 to
+tion results. From our empirical trials, we found that the                                                            212 , in which case the key can be brute-forced in a trivial
+parameters F freq_hi = 3.69GHz and F dur = 680 can most                                                               exhaustive search. We refer readers to Tunstall et al.’s
+reliably induce faults to the AES operation.                                                                          work [56] for a full cryptanalysis for this fault model.
+   For the rest of this attack, we assume the use of these                                                            Degree of control of attack. To evaluate the degree of
+two parameter values. By varying F pdelay , we investigate                                                            control we have over the specific round we seek to in-
+the characteristics of the observed faults. A total of about                                                          ject the fault in, we induce the faults using a range of
+360 faults is observed. More than 60% of the faults are                                                               F pdelay and track which AES rounds the faults occur in.
+precise enough to affect exactly one AES round, as de-                                                                In Figure 10, each point represents a fault occurring in
+picted in Figure 9 (left). Furthermore, out of these faults                                                           a specific AES round and when that fault occurs during
+that induce corruption in one AES round, more than half                                                               the entire execution of the victim thread. We use the ratio
+are sufficiently transient to cause random corruptions of                                                             of CCNT attack /CCNT target as an approximation of latter.
+exactly one byte, shown in Figure 9 (right). Being able to                                                            There are ten distinct clusters of faults corresponding to
+induce a one-byte random corruption to the intermediate                                                               each AES round. Since CCNT target can be profiled be-
+state of an AES round is often used as a fault model in                                                               forehand and CCNT attack is controllable via the use of
+several physical fault injection works [18, 56].                                                                      F pdelay , an attacker is able to control which AES round
+                                                                                                                      to deliver the fault to for this attack.
+                                                                                                                      Actual attack.           Given the faulting parameters,
+4.4                          Putting it together                                                                      Fθ , AES-128 = {F volt = 1.055V, F pdelay = 200k, F freq_hi =
+                                                                                                                      3.69GHz, F dur = 680, F freq_lo = 2.61GHz}, it took, on
+Removing use of time anchor. Recall from § 3.5 that                                                                   average, 20 faulting attempts to induce a one-byte fault to
+CLK SCREW may require profiling for a time anchor to                                                                  the input to the eighth AES round. Given the pair of this
+improve faulting precision. In this attack, we choose not                                                             faulty plaintext and the expected one, it took Tunstall et
+to do so, because (1) the algorithm of the AES operation                                                              al.’s DFA algorithm about 12 minutes on a 2.7GHz quad-
+is fairly straightforward (one KeyExpansion round, fol-                                                               core CPU to generate 3650 key hypotheses, one out of
+lowed by 10 AES rounds [43]) to estimate F pdelay , and                                                               which is the AES key stored within Trustzone.
+(2) the execution duration of the victim thread does not
+exhibit too much variability. The small degree of vari-
+ability in the execution timing of both the attack and vic-                                                           5     TZ Attack #2: Loading Self-Signed Apps
+tim threads allows us to reasonably target specific AES
+rounds with a maximum error margin of one round.                                                                      In this case study, we show how CLK SCREW can sub-
+                                                                                                                      vert the RSA signature chain verification – the primary
+Differential fault attack. Tunstall et al. present a dif-
+                                                                                                                      public-key cryptographic method used for authenticating
+ferential fault attack (DFA) that infers AES keys based
+                                                                                                                      the loading of firmware images into Trustzone. ARM-
+on pairs of correct and faulty ciphertext [56]. Since AES
+                                                                                                                      based SoC processors use the ARM Trustzone to provide
+encryption is symmetric, we leverage their attack to infer
+                                                                                                                      a secure and isolated environment to execute security-
+AES keys based on pairs of correct and faulty plaintext.
+                                                                                                                      critical applications like DRM widevine [28] trustlet9 and
+Assuming a fault can be injected during the seventh AES
+round to cause a single-byte random corruption to the                                                                     9 Apps within Trustzone are sometimes referred to as trustlets.
+
+
+
+
+USENIX Association                                                                                                                                           26th USENIX Security Symposium               1065
+Algorithm 1 Given public key modulus N and exponent          ticate and load a given app into Trustzone using the
+e, decrypt a RSA signature S. Return plaintext hash, H.      QSEOS_APP_START_COMMAND [4] Secure Channel Man-
+ 1: procedure D ECRYPT S IG(S, e, N)                         ager10 command. The attacker can repeatedly invoke this
+ 2:    r ← 22048                                             operation, but only from the non-secure environment.
+ 3:    R ← r2 mod N
+ 4:    Nrev ← F LIP E NDIANNESS(N)
+ 5:    r−1 ← M OD I NVERSE(r, Nrev )
+                                                             5.1     Trustzone Signature Authentication
+ 6:    f ound_ f irst_one_bit ← f alse                       To formulate a CLK SCREW attack strategy, we first ex-
+ 7:    for i ∈ {bitlen(e) − 1 .. 0} do                       amine how the verification of RSA signatures is im-
+ 8:        if f ound_ f irst_one_bit then
+                                                             plemented within the TEE. This verification mechanism
+ 9:             x ← M ONT M ULT(x, x, Nrev , r−1 )
+                                                             is implemented within the bootloader firmware. For
+10:             if e[i] == 1 then
+11:                  x ← M ONT M ULT(x, a, Nrev , r−1 )      the Nexus 6 in particular, we use the shamu-specific
+12:             end if                                       firmware image (MOB31S, dated Jan 2017 [1]), down-
+13:        else if e[i] == 1 then                            loaded from the Google firmware update repository.
+14:             Srev ← F LIP E NDIANNESS(S)                     The RSA decryption function used in the signature
+15:             x ← M ONT M ULT(Srev , R, Nrev , r−1 )       verification is the function, D ECRYPT S IG11 , summarized
+16:             a←x                                          in Algorithm 1. At a high level, D ECRYPT S IG takes, as
+17:              f ound_ f irst_one_bit ← true               input, a 2048-bit signature and the public key modulus,
+18:        end if                                            and returns the decrypted hash for verification. For ef-
+19:    end for                                               ficient modular exponentiation, D ECRYPT S IG uses the
+20:    x ← M ONT M ULT(x, 1, Nrev , r−1 )
+                                                             function M ONT M ULT to perform Montgomery multipli-
+21:    H ← F LIP E NDIANNESS(x)
+                                                             cation operations [38, 44]. M ONT M ULT performs Mont-
+22:    return H
+23: end procedure
+                                                             gomery multiplication of two inputs x and y with respect
+                                                             to the Montgomery radix, r [38] and modulus N as fol-
+                                                             lows: M ONT M ULT(x, y, N, r−1 ) ← x · y · r−1 mod N.
+                                                                In addition to the use of M ONT M ULT, D ECRYPT S IG
+key management keymaster [27] trustlet. These vendor-        also invokes the function, F LIP E NDIANNESS12 , multiple
+specific firmware are subject to regular updates. These      times at lines 4, 14 and 21 of Algorithm 1 to reverse the
+firmware update files consist of the updated code, a sig-    contents of memory buffers. F LIP E NDIANNESS is re-
+nature protecting the hash of the code, and a certificate    quired in this implementation of D ECRYPT S IG because
+chain. Before loading these signed code updates into         the inputs to D ECRYPT S IG are big-endian while M ONT-
+Trustzone, the Trusted Execution Environment (TEE)           M ULT operates on little-endian inputs. For reference, we
+authenticates the certificate chain and verifies the in-     outline the implementation of F LIP E NDIANNESS in Al-
+tegrity of the code updates [49].                            gorithm 2 in Appendix A.2.
+RSA Signature Validation. In the RSA cryptosystem
+[51], let N denote the modulus, d denote the private ex-
+                                                             5.2     Attack Strategy and Cryptanalysis
+ponent and e denote the public exponent. In addition,
+we also denote the SHA-256 hash of code C as H(C)            Attack overview. The overall goal of the attack is to de-
+for the rest of the section. To ensure the integrity and     liver a fault during the execution of D ECRYPT S IG such
+authenticity of a given code blob C, the code originator     that the output of D ECRYPT S IG results in the desired
+creates a signature Sig with its RSA private key: Sig ←      hash H(CA ) of our attack code CA . This operation can be
+(H(C))d mod N. The code blob is then distributed to-         described by Equation 2, where the attacker has to sup-
+                                                                                       0
+gether with the signature and a certificate containing the   ply an attack signature SA , and fault the execution of D E -
+signing modulus N. Subsequently, the code blob C can         CRYPT S IG at runtime so that D ECRYPT S IG outputs the
+be authenticated by verifying that the hash of the code      intended hash H(CA ). For comparison, we also describe
+blob matches the plaintext decrypted from the signature      the typical decryption operation of the original signature
+using the public modulus N: Sige mod N == H(C). The          S to the hash of the original code blob, C in Equation 3.
+public exponent is typically hard-coded to 0x10001; only                                             0           f ault
+the modulus N is of interest here.                                 Attack : D ECRYPT S IG(SA , e, N) −−−→ H(CA ) (2)
+Threat model. The goal of the attacker is to provide           Original : D ECRYPT S IG(S, e, N) −−→ H(C)                          (3)
+an arbitrary attack app with a self-signed signature and        10 This is a vendor-specific interface that allows the non-secure world
+have the TEE successfully authenticate and load this         to communicate with the Trustzone secure world.
+self-signed app within Trustzone. To load apps into             11 D ECRYPT S IG loads at memory address 0xFE8643C0.
+
+Trustzone, the attackers can invoke the TEE to authen-          12 F LIP E NDIANNESS loads at memory address 0xFE868B20
+
+
+
+
+1066    26th USENIX Security Symposium                                                                      USENIX Association
+                                                                                                                    0
+   For a successful attack, we need to address two ques-      Cryptanalysis. The goal is to derive SA (as input to
+tions: (a) At which portion of the runtime execution of       D ECRYPT S IG) given an expected corrupted modulus NA ,
+                 0
+D ECRYPT S IG(SA , e, N) do we inject the fault? (b) How      the original vendor’s modulus N, and the signature of the
+              0
+do we craft SA to be used as an input to D ECRYPT S IG?       attack code, SA . For brevity, all line references in this
+                                                              section refer to Algorithm 1. The key observation is that
+                                                              after being derived from F LIP E NDIANNESS at Line 4,
+5.2.1   Where to inject the runtime fault?
+                                                              Nrev is next used by M ONT M ULT at Line 15. Line 15
+Target code of interest. The fault should target op-          marks the beginning of the modular exponentiation of
+erations that manipulate the input modulus N, and ide-        the input signature, and thus, we focus our analysis here.
+                                                                                                        0
+ally before the beginning of the modular exponentiation          First, since we want D ECRYPT S IG(SA , e, N) to result
+operation. A good candidate is the use of the function        in H(CA ) as dictated by Equation 2, we begin by ana-
+F LIP E NDIANNESS at Line 4 of Algorithm 1. From ex-          lyzing the invocation of D ECRYPT S IG that will lead to
+perimentation, we find that F LIP E NDIANNESS is espe-        H(CA ). If we were to run D ECRYPT S IG with inputs SA
+cially susceptible to CLK SCREW faults. We observe that       and NA , D ECRYPT S IG(SA , e, NA ) should output H(CA ).
+N can be corrupted to a predictable NA as follows:            Based on the analysis of this invocation of D ECRYPT S IG,
+                  f ault                                      we can then characterize the output, xdesired , of the oper-
+           NA,rev ←−−− F LIP E NDIANNESS(N)                   ation at Line 15 of D ECRYPT S IG(SA , e, NA ) with Equa-
+Since NA,rev is NA in reverse byte order, for brevity, we     tion 4. We note that the modular inverse of r is computed
+refer to NA,rev as NA for the rest of the section.            based on NA at Line 5, and so we denote this as rA−1 .
+Factorizable NA . Besides being able to fault N to NA ,                 xdesired ← SA · (r2 mod NA ) · rA−1 mod NA                (4)
+another requirement is that NA must be factorizable. Re-         Next, suppose our CLK SCREW fault is delivered in
+                                                                                             0
+call that the security of the RSA cryptosystem depends        the operation D ECRYPT S IG(SA , e, N) such that N is cor-
+on the computational infeasibility of factorizing the mod-    rupted to NA at Line 4. We note that while N is faulted
+ulus N into its two prime factors, p and q [21]. This         to NA at Line 4, subsequent instructions continue to in-
+means that with the factors of NA , we can derive the         directly use the original modulus N because R is derived
+corresponding keypair {NA , dA , e} using the Carmichael      based on the uncorrupted modulus N at Line 3. Herein
+                                                                                                               0
+function in the procedure that is described in Razavi et      lies the complication. The attack signature SA passed
+al.’s work [50]. With this keypair {NA , dA , e}, the hash    into D ECRYPT S IG gets converted to the Montgomery
+of the attack code CA can then be signed to obtain the        representation at Line 15, where both moduli are used:
+signature of the attack code, SA ← (H(CA ))dA mod NA .                                             0
+   We expect the faulted NA to be likely factorizable due          x f ault ← M ONT M ULT(SA , r2 mod N, NA , rA−1 )
+to two reasons: (a) NA is likely a composite number of           We can then characterize the output, x f ault , of
+more than two prime factors, and (b) some of these fac-       the operation at the same Line 15 of a faulted
+                                                                              0
+tors are small. With sufficiently small factors of up to      D ECRYPT S IG(SA , e, N) as follows:
+60 bits, we use Pollard’s ρ algorithm to factorize NA                                   0
+                                                                         x f ault ← SA · (r2 mod N) · rA−1 mod NA                 (5)
+and find them [42]. For bigger factors, we leverage
+the Lenstra’s Elliptic Curve factorization Method (ECM)          By equating x f ault = xdesired (i.e. equating results from
+                                                                                                                         0
+that has been observed to factor up to 270 bits [39]. Note    (4) and (5)), we can reduce the problem to finding SA for
+                                                                                2              −1
+that all we need for the attack is to find a single NA that   constants K = (r mod N) · rA and xdesired , such that:
+is factorizable and reliably reproducible by the fault.                        0
+                                                                            SA · K mod NA ≡ xdesired mod NA
+                                               0                 Finally, subject to the condition that xdesired is divis-
+5.2.2   How to craft the attack signature SA ?
+                                                              ible13 by the greatest common divisor of K and NA , de-
+Before we begin the cryptanalysis, we note that the attack    noted as gcd(K, NA ), we use the Extended Euclidean Al-
+             0                                                                                              0
+signature SA (an input to D ECRYPT S IG) is not the signed    gorithm14 to solve for the attack signature SA , since there
+                                                                                              0
+hash of the attack code, SA (private-key encryption of the    exists a constant y such that SA · K + y · NA = xdesired . In
+                      0
+H(CA )). We use SA instead of SA primarily due to the         summary, we show that the attack signature SA (to be
+                                                                                                                  0
+
+pecularities of our implementation. Specifically, this is                                           0
+                                                              used as an input to D ECRYPT S IG(SA , e, N)) can be de-
+because the operations that follow the injection of the
+                                                              rived from N, NA and SA .
+fault also use the parameter values derived before the
+                                                                13 We empirically observe that gcd(K, N ) = 1 in our experiments,
+point of injected fault. Next, we sketch the cryptanal-                                                     A
+                                                              thus making xdesired trivially divisible by gcd(K, NA ) for our purpose.
+ysis of delivering a fault to D ECRYPT S IG to show how         14 The Extended Euclidean Algorithm is commonly used to compute,
+               0                                    0
+the desired SA is derived, and demonstrate why SA is not      besides the greatest common divisor of two integers a and b, the inte-
+trivially derived the same way as SA .                        gers x and y where ax + by = gcd(a, b).
+
+
+
+
+USENIX Association                                                                 26th USENIX Security Symposium              1067
+5.3     Timing Profiling
+Each trustlet app file on the Nexus 6 device comes with
+a certificate chain of four RSA certificates (and signa-
+tures). Loading an app into Trustzone requires validating
+
+
+
+
+                                                                        ‘Gap duration’, g values
+                                                                                                                          feat_cache2
+the signatures of all four certificates [49]. By incremen-
+tally corrupting each certificate and then invoking the                                                                                               feat_cache1
+
+loading of the app with the corrupted chain, we measure
+                                                                                                                                                                    k1
+the operation of validating one certificate to take about
+270 million cycles on average. We extract the target                                                                                            k2
+
+function F LIP E NDIANNESS from the binary firmware                                                                     Sample ID over time
+image and execute it in the non-secure environment to
+measure its length of execution. We profile its invoca-                  Figure 11: Cache eviction profile snapshot with cache-
+tion on a 256-byte buffer (the size of the 2048-bit RSA                  based features.
+modulus) to take on average 65k cycles.
+   To show the feasibility of our attack, we choose to at-
+tack the validation of the fourth and final certificate in               count to indicate that the associated cache lines have
+the chain. This requires a very precise fault to be in-                  been evicted. The eviction patterns of the monitored
+duced within in a 65k-cycle-long targeted period within                  cache set provides an indication that the monitored code
+an entire chain validation operation that takes 270 mil-                 address has been executed.
+lion x 4 = 1.08 billion cycles, a duration that is four or-
+                                                                                                   ATTACK E NABLER (TZ- SPECIFIC ) #6: Memory ac-
+ders of magnitude longer than the targeted period. Due to                                          cesses from the non-secure world can evict cache lines
+the degree of precision needed, it is thus crucial to find a                                       used by Trustzone code, thereby enabling Prime+Probe-
+way to determine a reliable time anchor (see Steps 2 / 3                                           style execution profiling of Trustzone code.
+in § 3.5) to guide the delivery of the fault.
+Cache profiling To determine approximately which re-                         While we opt to use the Prime+Probe cache pro-
+gion of code is being executed during the chain vali-                    filing strategy in our attack, there are alternate side-
+dation at any point in time, we leverage side-channel-                   channel-based profiling techniques that can also be used
+based cache profiling attacks that operate across cores.                 to achieve the same effect. Other microarchitectural
+Since we are profiling code execution within Trustzone                   side channels like branch predictors, pipeline contention,
+in a separate core, we use recent advances in the cross-                 prefetchers, and even voltage and frequency side chan-
+core instruction- and data-based Prime+Probe15 cache                     nels can also conceivably be leveraged to profile the vic-
+attack techniques [31, 40, 62]. We observe that the cross-               tim execution state. Thus, more broadly speaking, the at-
+core profiling of the instruction-cache usage of the vic-                tack enabler #6 is the presence of microarchitectural side
+tim thread is more reliable than that of the data-cache                  channels that allows us to profile code for firing faults.
+counterpart. As such, we adapt the instruction-based                     App-specific timing feature. For our timing anchor, we
+Prime+Probe cache attack for our profiling stage.                        want a technique that is more fine-grained. We devise a
+   Within the victim code, we first identify the code ad-                novel technique that uses the features derived from the
+dress we want to monitor, and then compute the set                       eviction timing to create a proxy for profiling program
+of memory addresses that is congruent to the cache set                   phase behavior. First, we maintain a global increment-
+of our monitored code address. Since we are doing                        ing count variable as an approximate time counter in the
+instruction-based cache profiling, we need to rely on                    loop. Then, using this counter, we track the duration be-
+executing instructions instead of memory read opera-                     tween consecutive cache set evictions detected by our
+tions. We implement a loop within the fault injection                    Prime+Probe profiling. By treating this series of evic-
+thread to continuously execute dynamically generated                     tion gap duration values, g, as a time-series stream, we
+dummy instructions in the cache-set-congruent memory                     can approximate the execution profile of the chain vali-
+addresses (the Prime step) and then timing the execu-                    dation code running within Trustzone.
+tion of these instructions (the Probe step) using the clock                  We plot a snapshot of the cache profile characterizing
+cycle counter. We determine a threshold for the cycle                    the validation of the fourth and final certificate in Fig-
+                                                                         ure 11. We observe that the beginning of each certifi-
+   15 Another prevalent class of cross-core cache attacks is the
+                                                                         cation validation is preceded by a large spike of up to
+Flush+Reload [61] cache attacks. We cannot use the Flush+Reload
+technique to profile Trustzone execution because Flush+Reload re-
+                                                                         75,000 in the g values followed by a secondary smaller
+quires being able to map addresses that are shared between Trustzone     spike. From experimentation, we found that F LIP E NDI -
+and the non-secure environment. Trustzone, by design, prohibits that.    ANNESS runs after the second spike. Based on this obser-
+
+
+
+
+1068     26th USENIX Security Symposium                                                                                                       USENIX Association
+                70                                                                                         250                                                            270
+                                                        fault failure
+                                                                                                                                                                          265
+
+
+
+
+                                                                         position of first glitched byte
+                                                        fault success
+
+
+
+
+                                                                                                                                                                                (feat_cache1 + feat_cache2)
+                60                                                                                         200
+                                                                                                                                                                          260
+  feat_cache1
+
+
+
+
+                                                                                                                                                                          255
+                50                                                                                         150
+                                                                                                                                                                          250
+
+                40                                                                                         100                                                            245
+
+                                                                                                                                                                          240
+                30                                                                                         50
+                                                                                                                                                                          235
+
+                                                                                                                                                                          230
+                20                                                                                          0
+                 180   190   200         210     220         230                                            2.0   2.5   3.0   3.5   4.0   4.5    5.0   5.5   6.0    6.5
+                                   feat_cache2                                                                            pre-fault delay loops, Fpdelay           1e4
+
+
+
+
+  Figure 12: Observed faults using the timing features.                                                     Figure 13: Variability of faulted byte(s) position.
+
+
+vation, we change the profiling stage of the attack thread               Each faulting attempt is considered a success if any bytes
+to track two hand-crafted timing features to characterize                within Nrev are corrupted during the fault.
+the instantaneous state of victim thread execution.                      Adaptive pre-delay. While we see faults within the tar-
+Timing anchor. We annotate the two timing features                       get buffer, there is some variability in the position of the
+on the cache profile plot in Figure 11. The first feature,               fault induced within the buffer. In Figure 13, each value
+feat_cache1, tracks the length of the second spike minus                 of F pdelay is observed to induce faults across all parts of
+a constant k1 . The second feature, feat_cache2, tracks                  the buffer. To increase the precision in faulting, we mod-
+the cumulative total of g after the second spike, until the              ify the fault to be delivered based on an adaptive F pdelay .
+g > k2 . We use a value of k1 = 140 and k2 = 15 for
+our experiments. By continuously monitoring values of
+                                                                         5.4                                     Fault Model
+g after the second spike, the timing anchor is configured
+to be the point when g > k2 .                                            Based on the independent variables feat_cache1 and
+   To evaluate the use of this timing anchor, we need a                  feat_cache2, we build linear regression models to predict
+means to assess when and how the specific invocation of                  F pdelay that can best target a fault at an intended posi-
+the F LIP E NDIANNESS is faulted. First, we observe that                 tion within the Nrev buffer. During each faulting attempt,
+the memory buffer used to store Nrev is hard-coded to an                 F pdelay is computed only when the timing anchor is de-
+address 0x0FC8952C within Trustzone, and this buffer is                  tected. To evaluate the efficacy of the regression models,
+not zeroed out after the validation of each certificate. We              we collect all observed faults with the goal of injecting a
+downgrade the firmware version to MMB29Q (Feb, 2016),                    fault at byte position 141. Figure 14 shows a significant
+so that we can leverage a Trustzone memory safety viola-                 clustering of faults around positions 140 - 148.
+tion vulnerability [17] to access the contents of Nrev after                More than 80% of the faults result in 1-3 bytes be-
+the fourth certificate in the chain has been validated16 .               ing corrupted within the Nrev buffer. Many of the faulted
+Note that this does not affect the normal operation of the               values suggest that instructions are skipped when the
+chain validation because the relevant code sections for                  fault occurs. An example of a fault within a segment of
+these operations is identical across version MMB29Q (Feb,                the buffer is having corrupted the original byte sequence
+2016) and MOB31S (Jan, 2017).                                            from 0xa777511b to 0xa7777777.
+   With this timing anchor, we perform a grid search for
+the faulting parameters, F freq_hi , F dur and F pdelay that can
+                                                                         5.5                                     Putting it together
+best induce faults in F LIP E NDIANNESS. The parame-
+ters F freq_hi = 3.99GHz and F dur = 1 are observed to be                We use the following faulting parameters to target faults
+able to induce faults in F LIP E NDIANNESS reliably. The                 to specific positions within the buffer: Fθ , RSA = {F volt =
+value of the pre-fault delay parameter F pdelay is crucial               1.055V, F pdelay = adaptive, F freq_hi = 3.99GHz, F dur =
+in controlling the type of byte(s) corruption in the tar-                1, F freq_lo = 2.61GHz}.
+get memory buffer Nrev . With different values of F pdelay ,             Factorizable modulus NA . About 20% of faulting at-
+we plot the observed faults and failed attempts based on                 tempts (1153 out of 6000) result in a successful fault
+the values of feat_cache1 and feat_cache2 in Figure 12.                  within the target Nrev buffer. This set of faulted N values
+  16 We are solely using this vulnerability to speed up the search for   consists of 805 unique values, of which 38 (4.72%) are
+the faulting parameters. They can be replaced by more accurate and       factorizable based on the algorithm described in § 5.2.
+precise side-channel-based profiling techniques.                         For our attack, we select one of the factorizable NA ,
+
+
+
+USENIX Association                                                                                                      26th USENIX Security Symposium                     1069
+Frequency of faults   30
+                                                                                             extends even to cloud computing providers. Since 2015,
+                      25                                                                     Amazon AWS offers EC2 VM instances [16] where
+                      20                                                                     power management controls are exposed within the vir-
+                      15                                                                     tualized environment. In particular, EC2 users can fine-
+                      10                                                                     tune the processor’s performance using P-state and C-
+                      5                                                                      state controls [8]. This warrants further research to as-
+                      0
+                           0          50           100          150           200      250
+                                                                                             sess the security ramifications of such user-exposed en-
+                                   Position of first faulted byte in the Nrev buffer         ergy management controls in the cloud environment.
+
+Figure 14: Histogram of observed faults and where the
+faults occur. The intended faulted position is 141.                                          6.2    Hardware-Level Defenses
+                                                                                             Operating limits in hardware. CLK SCREW requires
+where two bytes at positions 141 and 142 are corrupted.                                      the hardware regulators to be able to push voltage/fre-
+We show an example of this faulted and factorizable                                          quency past the operating limits. To address this, hard
+modulus in Appendix A.4.                                                                     limits can be enforced within the regulators in the form
+                                                                                             of additional limit-checking logic or e-fuses [55]. How-
+Actual attack. Using the above selected NA , we embed
+                        0                                                                    ever, this can be complicated by three reasons. First,
+our attack signature SA into the widevine trustlet. Then
+                                                                                             adding such enforcement logic in the regulators requires
+we conduct our CLK SCREW faulting attempts while in-
+                                                                                             making these design decisions very early in the hardware
+voking the self-signed app. On average, we observe one
+                                                                                             design process. However, the operational limits can only
+instance of the desired fault in 65 attempts.
+                                                                                             be typically derived through rigorous electrical testing in
+                                                                                             the post-manufacturing process. Second, manufacturing
+6                          Discussion and Related Works                                      process variations can change operational limits even for
+                                                                                             chips of the same designs fabricated on the same wafer.
+6.1                            Applicability to other Platforms                              Third, these hardware regulators are designed to work
+                                                                                             across a wide range of SoC processors. Imposing a one-
+Several highlighted attack enablers in preceding sections                                    size-fits-all range of limits is challenging because SoC-
+apply to other leading architectures. In particular, the                                     specific limits hinder the portability of these regulators
+entire industry is increasingly moving or has moved to                                       across multiple SoC. For example, the PMIC found on
+fine-grained energy management designs that separate                                         the Nexus 6 is also deployed on the Galaxy Note 4.
+voltage/frequency domains for the cores. We leave the
+                                                                                             Separate cross-boundary regulators. Another mitiga-
+exploration of these architectures to future research.
+                                                                                             tion is to maintain different power domains across secu-
+Intel. Intel’s recent processors are designed with the                                       rity boundaries. This entails using a separate regulator
+base clock separated from the other clock domains for                                        when the isolated environment is active. This has two
+more scope of energy consumption optimization [32,35].                                       issues. First, while trusted execution technologies like
+This opens up possibilities of overclocking on Intel pro-                                    Trustzone and SGX separate execution modes for secu-
+cessors [23]. Given these trends in energy management                                        rity, the different modes continue to operate on the same
+design on Intel hardware and the growing prevalence                                          core. Maintaining separate regulators physically when
+of Intel’s Secure Enclave SGX [34], a closer look at                                         the execution mode switches can be expensive. Sec-
+whether the security guarantees still hold is warranted.                                     ond, DVFS components typically span across the system
+ARMv8.        The ARMv8 devices adopt the ARM                                                stack. If the trusted execution uses dedicated regulators,
+big.LITTLE design that uses non-symmetric cores (such                                        this implies that a similar cross-stack power manage-
+as the “big” Cortex-A15 cores, and the “LITTLE”                                              ment solution needs to be implemented within the trusted
+Cortex-A7 cores) in same system [36]. Since these cores                                      mode to optimize energy consumption. Such an imple-
+are of different architectures, they exhibit different en-                                   mentation can impact the runtime of the trusted mode
+ergy consumption characteristics. It is thus essential that                                  and increase the complexity of the trusted code.
+they have separate voltage/frequency domains. The use                                        Redundancy/checks/randomization. To mitigate the
+of separate domains, like in the 32-bit ARMv7 architec-                                      effects of erroneous computations due to induced faults,
+ture explored in this work, expose the 64-bit ARMv8                                          researchers propose redesigning the application core chip
+devices to similar potential dangers from the software-                                      with additional logic and timing redundancy [13], as well
+exposed energy management mechanisms.                                                        as recovery mechanisms [33]. Also, Bar-El et al. suggest
+Cloud computing providers. The need to improve en-                                           building duplicate microarchitectural units and encrypt-
+ergy consumption does not just apply to user devices; this                                   ing memory bus operations for attacks that target mem-
+
+
+
+1070                           26th USENIX Security Symposium                                                                     USENIX Association
+ory operations [13]. Luo et al. present a clock glitch       scenarios ranging from browsers [30], virtualized en-
+detection technique that monitors the system clock sig-      vironments [50], privilege escalation on Linux ker-
+nal using another higher frequency clock signal [41].        nel [52] and from Android apps [57]. Like Rowham-
+While many of these works are demonstrated on FP-            mer, CLK SCREW is equally pervasive.              However,
+GAs [58] and ASICs [54], it is unclear how feasible it       CLK SCREW is the manifestation of a different at-
+is on commodity devices and how much chip area and           tack vector relying on software-exposed energy man-
+runtime overhead it adds. Besides adding redundancy,         agement mechanisms. The complexity of these cross-
+recent work proposes adding randomization using recon-       stack mechanisms makes any potential mitigation against
+figurable hardware as a mitigation strategy [59].            CLK SCREW more complicated and challenging. Fur-
+                                                             thermore, unlike Rowhammer that corrupts DRAM
+6.3   Software-Level Defenses                                memory, CLK SCREW targets microarchitectural oper-
+                                                             ations. While we use CLK SCREW to induce faults in
+Randomization. Since CLK SCREW requires some de-             memory contents, CLK SCREW can conceivably affect a
+gree of timing precision in delivering the faults, one       wider range of computation in microarchitectural units
+mitigation strategy is to introduce randomization (via       other than memory (such as caches, branch prediction
+no-op loops) to the runtime execution of the code to         units, arithmetic logic units and floating point units).
+be protected. However, we note that while this miti-
+gates against attacks without a timing anchor (AES at-       7   Conclusions
+tack in § 4), it may have limited protection against at-
+tacks that use forms of runtime profiling for the timing     As researchers and practitioners embark upon increas-
+guidance (RSA attack in § 5).                                ingly aggressive cooperative hardware-software mecha-
+Redundancy and checks. Several software-only de-             nisms with the aim of improving energy efficiency, this
+fenses propose compiling code with checksum integrity        work shows, for the first time, that doing so may create
+verification and execution redundancy (executing sensi-      serious security vulnerabilities. With only publicly avail-
+tive code multiple times) [13, 15]. While these defenses     able information, we have shown that the sophisticated
+may be deployed on systems requiring high dependabil-        energy management mechanisms used in state-of-the-art
+ity, they are not typically deployed on commodity de-        mobile SoCs are vulnerable to confidentiality, integrity
+vices like phones because they impact energy efficiency.     and availability attacks. Our CLK SCREW attack is able
+                                                             to subvert even hardware-enforced security isolation and
+                                                             does not require physical access, further increasing the
+6.4   Subverting Cryptography with Faults
+                                                             risk and danger of this attack vector.
+Boneh et al. offer the first DFA theoretical model to           While we offer proof of attackability in this paper, the
+breaking various cryptographic schemes using injected        attack can be improved, extended and combined with
+hardware faults [22]. Subsequently, many researchers         other attacks in a number of ways. For instance, using
+demonstrate physical fault attacks using a range of so-      faults to induce specific values at exact times (as opposed
+phisticated fault injection equipment like laser [24, 25]    to random values at approximate times) can substan-
+and heat [29]. Compared to these attacks including all       tially increase the power of this technique. Furthermore,
+known undervolting [14, 45] and overclocking [20] ones,      CLK SCREW is the tip of the iceberg: more security vul-
+CLK SCREW does not need physical access to the tar-          nerabilities are likely to surface in emerging energy opti-
+get devices, since it is initiated entirely from software.   mization techniques, such as finer-grained controls, dis-
+CLK SCREW is also the first to demonstrate such at-          tributed control of voltage and frequency islands, and
+tacks on a commodity device. We emphasize that while         near/sub-threshold optimizations.
+CLK SCREW shows how faults can break cryptographic              Our analysis suggests that there is unlikely to be a
+schemes, it does so to highlight the dangers of hard-        single, simple fix, or even a piecemeal fix, that can en-
+ware regulators exposing software-access interfaces, es-     tirely prevent CLK SCREW style attacks. Many of the
+pecially across security trust boundaries.                   design decisions that contribute to the success of the at-
+                                                             tack are supported by practical engineering concerns. In
+                                                             other words, the root cause is not a specific hardware or
+6.5   Relation to Rowhammer Faults
+                                                             software bug but rather a series of well-thought-out, nev-
+Kim et al. first present reliability issues with DRAM        ertheless security-oblivious, design decisions. To pre-
+memory [37] (dubbed the “Rowhammer” problem).                vent these problems, a coordinated full system response
+Since then, many works use the Rowhammer is-                 is likely needed, along with accepting the fact that some
+sue to demonstrate the dangers of such software-             modest cost increases may be necessary to harden en-
+induced hardware-based transient bit-flips in practical      ergy management systems. This demands research in a
+
+
+
+USENIX Association                                                         26th USENIX Security Symposium         1071
+number of areas such as better Computer Aided Design                   [11] ARM. Security Technology - Building a Secure System using
+(CAD) tools for analyzing timing violations, better val-                    TrustZone Technology. ARM Technical White Paper (2009).
+idation and verification methodology in the presence of                [12] ARM. Power Management with big.LITTLE: A technical
+                                                                            overview. https://community.arm.com/processors
+DVFS, architectural approaches for DVFS isolation, and
+                                                                            /b/blog/posts/power-management-with-big-l
+authenticated mechanisms for accessing voltage and fre-                     ittle-a-technical-overview, sep 2013.
+quency regulators. As system designers work to invent                  [13] BAR -E L , H., C HOUKRI , H., NACCACHE , D., T UNSTALL , M.,
+and implement these protections, security researchers                       AND W HELAN , C. The sorcerer’s apprentice guide to fault at-
+can complement these efforts by creating newer and ex-                      tacks. Proceedings of the IEEE 94, 2 (2006), 370–382.
+citing attacks on these protections.                                   [14] BARENGHI , A., B ERTONI , G., PARRINELLO , E., AND P ELOSI ,
+                                                                            G. Low voltage fault attacks on the rsa cryptosystem. In Fault Di-
+                                                                            agnosis and Tolerance in Cryptography (FDTC), 2009 Workshop
+Acknowledgments                                                             on (2009), IEEE, pp. 23–31.
+                                                                       [15] BARENGHI , A., B REVEGLIERI , L., KOREN , I., P ELOSI , G.,
+                                                                            AND R EGAZZONI , F. Countermeasures against fault attacks on
+We thank the anonymous reviewers for their feedback
+                                                                            software implemented AES: effectiveness and cost. In Proceed-
+on this work. We thank Yuan Kang for his feedback,                          ings of the 5th Workshop on Embedded Systems Security (2010),
+especially on the case studies. This work is supported by                   ACM, p. 7.
+a fellowship from the Alfred P. Sloan Foundation.                      [16] BARR , J. Now Available - New C4 Instances. https://aw
+                                                                            s.amazon.com/blogs/aws/now-available-new-c
+                                                                            4-instances/, jan 2015.
+References
+                                                                       [17] B EAUPRE , S. TRUSTNONE - Signed comparison on unsigned
+ [1] Firmware update for Nexus 6 (shamu). https://dl.goo                    user input. http://theroot.ninja/disclosures/TR
+     gle.com/dl/android/aosp/shamu- mob31s- fac                             USTNONE_1.0-11282015.pdf.
+     tory-c73a35ef.zip. Factory Images for Nexus and Pixel             [18] B ERZATI , A., C ANOVAS , C., AND G OUBIN , L. Perturbat-
+     Devices.                                                               ing RSA public keys: An improved attack. In International
+ [2] MSM Subsystem Power Manager (spm-v2). https://andr                     Workshop on Cryptographic Hardware and Embedded Systems
+     oid.googlesource.com/kernel/msm.git/+/andr                             (CHES) (2008), Springer, pp. 380–395.
+     oid-msm-shamu-3.10-lollipop-mr1/Documentat                        [19] B IHAM , E., C ARMELI , Y., AND S HAMIR , A. Bug attacks. In
+     ion/devicetree/bindings/arm/msm/spm-v2.txt.                            Annual International Cryptology Conference (2008), Springer,
+     Git at Google.                                                         pp. 221–240.
+ [3] Nexus 6 Qualcomm-stipulated OPP. https://android.go               [20] B LÖMER , J., DA S ILVA , R. G., G ÜNTHER , P., K RÄMER , J.,
+     oglesource.com/kernel/msm/+/android-msm-sha                            AND S EIFERT, J.-P. A practical second-order fault attack against
+     mu-3.10-lollipop-mr1/arch/arm/boot/dts/qc                              a real-world pairing implementation. In Fault Diagnosis and
+     om/apq8084.dtsi. Git at Google.                                        Tolerance in Cryptography (FDTC), 2014 Workshop on (2014),
+                                                                            IEEE, pp. 123–136.
+ [4] QSEECOM source code. https://android.googleso
+     urce.com/kernel/msm/+/android-msm-shamu-3.                        [21] B ONEH , D. Twenty years of attacks on the RSA cryptosys-
+     10-lollipop-mr1/drivers/misc/qseecom.c. Git at                         tem. Notices of the American Mathematical Society (AMS) 46,
+     Google.                                                                2 (1999), 203–213.
+
+ [5] Qualcomm Krait PMIC frequency driver source code. https:          [22] B ONEH , D., D E M ILLO , R. A., AND L IPTON , R. J. On the
+     //android.googlesource.com/kernel/msm/+/an                             Importance of Checking Cryptographic Protocols for Faults. In
+     droid-msm-shamu-3.10-lollipop-mr1/drivers/                             Proceedings of the 16th Annual International Conference on The-
+     clk/qcom/clock-krait.c. Git at Google.                                 ory and Application of Cryptographic Techniques (Berlin, Hei-
+                                                                            delberg, 1997), EUROCRYPT’97, Springer-Verlag, pp. 37–51.
+ [6] Qualcomm Krait PMIC voltage regulator driver source code. ht
+                                                                       [23] BTARUNR. Rejoice! Base Clock Overclocking to Make a Come-
+     tps://android.googlesource.com/kernel/msm/
+                                                                            back with Skylake. https://www.techpowerup.com/
+     +/android-msm-shamu-3.10-lollipop-mr1/arch
+                                                                            218315/rejoice- base- clock- overclocking- t
+     /arm/mach-msm/krait-regulator.c. Git at Google.
+                                                                            o-make-a-comeback-with-skylake, Dec 2015. Tech-
+ [7] Mobile Hardware Stats 2016-09. http://hwstats.unit                     Powerup.
+     y3d.com/mobile/cpu.html, Sep 2016. Unity.                         [24] C ANIVET, G., M AISTRI , P., L EVEUGLE , R., C LÉDIÈRE , J.,
+ [8] A MAZON. Processor State Control for Your EC2 Instance. ht             VALETTE , F., AND R ENAUDIN , M. Glitch and Laser Fault
+     tp://docs.aws.amazon.com/AWSEC2/latest/Use                             Attacks onto a Secure AES Implementation on a SRAM-Based
+     rGuide/processor_state_control.html. Amazon                            FPGA. Journal of Cryptology 24, 2 (2011), 247–268.
+     AWS.                                                              [25] D OBRAUNIG , C., E ICHLSEDER , M., KORAK , T., L OMNÉ , V.,
+ [9] A NATI , I., G UERON , S., J OHNSON , S., AND S CARLATA , V.           AND M ENDEL , F. Statistical Fault Attacks on Nonce-Based Au-
+     Innovative technology for cpu based attestation and sealing. In        thenticated Encryption Schemes. Springer Berlin Heidelberg,
+     Proceedings of the 2nd international workshop on hardware and          Berlin, Heidelberg, 2016, pp. 369–395.
+     architectural support for security and privacy (HASP) (2013),     [26] E DGE , J. KS2012: ARM: Secure monitor API. https://lw
+     vol. 13.                                                               n.net/Articles/513756/, Aug 2012.
+[10] ARM. c9, Performance Monitor Control Register. http://            [27] E KBERG , J.-E., AND KOSTIAINEN , K. Trusted Execution Envi-
+     infocenter.arm.com/help/index.jsp?topic=/c                             ronments on Mobile Devices. https://www.cs.helsink
+     om.arm.doc.ddi0344b/Bgbdeggf.html. Cortex-A8                           i.fi/group/secures/CCS-tutorial/tutorial-s
+     Technical Reference Manual.                                            lides.pdf, Nov 2013. ACM CCS 2013 tutorial.
+
+
+
+
+1072    26th USENIX Security Symposium                                                                              USENIX Association
+[28] G OOGLE. Multiplatform Content Protection for Internet Video        [46] PALLIPADI , V., AND S TARIKOVSKIY, A. The ondemand gover-
+     Delivery. https://www.widevine.com/wv_drm.html.                          nor. In Proceedings of the Linux Symposium (2006), vol. 2, sn,
+     Widevine DRM.                                                            pp. 215–230.
+[29] G OVINDAVAJHALA , S., AND A PPEL , A. W. Using Memory               [47] PATTERSON , D. A., AND H ENNESSY, J. L. Computer Archi-
+     Errors to Attack a Virtual Machine. In Proceedings of the 2003           tecture: A Quantitative Approach. Morgan Kaufmann Publishers
+     IEEE Symposium on Security and Privacy (S&P), pp. 154–165.               Inc., San Francisco, CA, USA, 1990.
+[30] G RUSS , D., M AURICE , C., AND M ANGARD , S. Rowhammer.            [48] Q UALCOMM. Snapdragon S4 Processors: System on Chip Solu-
+     js: A remote software-induced fault attack in javascript. In De-         tions for a New Mobile Age. https://www.qualcomm.c
+     tection of Intrusions and Malware, and Vulnerability Assessment.         om/documents/snapdragon-s4-processors-sys
+     Springer, 2016, pp. 300–321.                                             tem-chip-soluti
+[31] G RUSS , D., S PREITZER , R., AND M ANGARD , S. Cache                    ons-new-mobile-age, jul 2013.
+     Template Attacks: Automating Attacks on Inclusive Last-Level        [49] Q UALCOMM. Secure Boot and Image Authentication - Technical
+     Caches. In 24th USENIX Security Symposium (USENIX Security               Overview. https://www.qualcomm.com/documents
+     15) (Washington, D.C., 2015), USENIX Association, pp. 897–               /secure-boot-and-image-authentication-tec
+     912.                                                                     hnical-overview, Oct 2016.
+[32] H AMMARLUND , P., K UMAR , R., O SBORNE , R. B., R AJWAR ,          [50] R AZAVI , K., G RAS , B., B OSMAN , E., P RENEEL , B., G IUF -
+     R., S INGHAL , R., D’S A , R., C HAPPELL , R., K AUSHIK , S.,            FRIDA , C., AND B OS , H. Flip feng shui: Hammering a nee-
+     C HENNUPATY, S., J OURDAN , S., ET AL . Haswell: The fourth-             dle in the software stack. In 25th USENIX Security Symposium
+     generation Intel core processor. IEEE Micro, 2 (2014), 6–20.             (USENIX Security 16) (Austin, TX, 2016), USENIX Association,
+[33] H UU , N. M., ROBISSON , B., AGOYAN , M., AND D RACH , N.                pp. 1–18.
+     Low-cost recovery for the code integrity protection in secure em-   [51] R IVEST, R. L., S HAMIR , A., AND A DLEMAN , L. A method for
+     bedded processors. In Hardware-Oriented Security and Trust               obtaining digital signatures and public-key cryptosystems. Com-
+     (HOST), 2011 IEEE International Symposium on (2011), IEEE,               munications of the ACM 21, 2 (1978), 120–126.
+     pp. 99–104.
+                                                                         [52] S EABORN , M., AND D ULLIEN , T. Exploiting the DRAM
+[34] I NTEL. Intel Software Guard Extensions (Intel SGX). https:              rowhammer bug to gain kernel privileges. Black Hat (2015).
+     //software.intel.com/en-us/sgx.
+                                                                         [53] S HEARER , F. Power Management in Mobile Devices. Newnes,
+[35] I NTEL. The Engine for Digital Transformation in the Data Cen-           2011.
+     ter. http://www.intel.com/content/dam/www/pu
+     blic/us/en/documents/product-briefs/xeon-e                          [54] S TAMENKOVI Ć , Z., P ETROVI Ć , V., AND S CHOOF, G. Fault-
+     5-brief.pdf. Intel Product Brief.                                        tolerant ASIC: Design and implementation. Facta universitatis-
+                                                                              series: Electronics and Energetics 26, 3 (2013), 175–186.
+[36] J EFF , B. big.LITTLE system architecture from arm: Saving
+     power through heterogeneous multiprocessing and task context        [55] STM ICROELECTRONICS. E-fuses. http://www.st.com/e
+     migration. In Proceedings of the 49th Annual Design Automation           n/power-management/e-fuses.html?querycrite
+     Conference (DAC) (2012), ACM, pp. 1143–1146.                             ria=productId=SC1532. How-swap power management.
+[37] K IM , Y., DALY, R., K IM , J., FALLIN , C., L EE , J. H., L EE ,   [56] T UNSTALL , M., M UKHOPADHYAY, D., AND A LI , S. Differen-
+     D., W ILKERSON , C., L AI , K., AND M UTLU , O. Flipping bits            tial Fault Analysis of the Advanced Encryption Standard using
+     in memory without accessing them: An experimental study of               a Single Fault. In IFIP International Workshop on Information
+     DRAM disturbance errors. In 2014 ACM/IEEE 41st Interna-                  Security Theory and Practices (2011), Springer, pp. 224–233.
+     tional Symposium on Computer Architecture (ISCA) (June 2014),
+                                                                         [57] VAN DER V EEN , V., F RATANTONIO , Y., L INDORFER , M.,
+     pp. 361–372.
+                                                                              G RUSS , D., M AURICE , C., V IGNA , G., B OS , H., R AZAVI , K.,
+[38] KOC , C. K. High-speed RSA implementation. Tech. rep., Tech-             AND G IUFFRIDA , C. Drammer: Deterministic Rowhammer At-
+     nical Report, RSA Laboratories, 1994.                                    tacks on Mobile Platforms. In Proceedings of the 2016 ACM
+[39] L ENSTRA J R , H. W. Factoring integers with elliptic curves. An-        SIGSAC Conference on Computer and Communications Security
+     nals of mathematics (1987), 649–673.                                     (CCS) (Nov 2016).
+
+[40] L IPP, M., G RUSS , D., S PREITZER , R., M AURICE , C., AND         [58] V ELEGALATI , R., S HAH , K., AND K APS , J.-P. Glitch Detec-
+     M ANGARD , S. Armageddon: Cache attacks on mobile de-                    tion in Hardware Implementations on FPGAs Using Delay Based
+     vices. In 25th USENIX Security Symposium (USENIX Security                Sampling Techniques. In Proceedings of the 2013 Euromicro
+     16) (Austin, TX, 2016), USENIX Association, pp. 549–564.                 Conference on Digital System Design (Washington, DC, USA,
+                                                                              2013), DSD ’13, IEEE Computer Society, pp. 947–954.
+[41] L UO , P., L UO , C., AND F EI , Y. System Clock and Power Supply
+     Cross-Checking for Glitch Detection. Cryptology ePrint Archive,     [59] WANG , B., L IU , L., D ENG , C., Z HU , M., Y IN , S., AND W EI ,
+     Report 2016/968, 2016. http://eprint.iacr.org/                           S. Against Double Fault Attacks: Injection Effort Model, Space
+     2016/968.                                                                and Time Randomization Based Countermeasures for Reconfig-
+                                                                              urable Array Architecture. IEEE Transactions on Information
+[42] M ENEZES , A. J., VANSTONE , S. A., AND O ORSCHOT, P. C. V.              Forensics and Security 11, 6 (2016), 1151–1164.
+     Handbook of Applied Cryptography, 1st ed. CRC Press, Inc.,
+     Boca Raton, FL, USA, 1996.                                          [60] W EISER , M., W ELCH , B., D EMERS , A., AND S HENKER , S.
+                                                                              Scheduling for Reduced CPU Energy. In Proceedings of the 1st
+[43] M ILLER , F. P., VANDOME , A. F., AND M C B REWSTER , J. Ad-             USENIX Conference on Operating Systems Design and Imple-
+     vanced Encryption Standard. Alpha Press, 2009.                           mentation (OSDI) (1994).
+[44] M ONTGOMERY, P. L. Modular multiplication without trial divi-
+                                                                         [61] YAROM , Y., AND FALKNER , K. FLUSH+RELOAD: A High
+     sion. Mathematics of computation 44, 170 (1985), 519–521.
+                                                                              Resolution, Low Noise, L3 Cache Side-Channel Attack. In
+[45] O’F LYNN , C. Fault Injection using Crowbars on Embedded Sys-            23rd USENIX Security Symposium (USENIX Security 14) (2014),
+     tems. Tech. rep., IACR Cryptology ePrint Archive, 2016.                  pp. 719–732.
+
+
+
+
+USENIX Association                                                                        26th USENIX Security Symposium                 1073
+[62] Z HANG , X., X IAO , Y., AND Z HANG , Y. Return-Oriented Flush-   A.3 Vendor-Stipulated vs Observed OPPs
+     Reload Side Channels on ARM and Their Implications for An-
+     droid Devices. In Proceedings of the 2016 ACM SIGSAC Confer-
+     ence on Computer and Communications Security (CCS) (2016),                               2.5
+                                                                                                                     Nexus 6P (A57 cluster core)
+                                                                                                      Maximum OPP
+     pp. 858–870.                                                                                     Vendor stock OPP
+
+
+                                                                                              2.0
+
+A Appendix
+
+
+
+
+                                                                            Frequency (GHz)
+                                                                                              1.5
+
+A.1 Timing Violation due to Undervolting
+                                                                                              1.0
+
+
+                                Tclk
+                   1                                                                          0.5
+  clock pulse                                                                                  0.65   0.70    0.75       0.80       0.85     0.90     0.95   1.00   1.05
+                                                                                                                                 Voltage (V)
+                   0
+                   1
+  input (0    1)
+                   0                                                   Figure 16: Vendor-stipulated vs maximum voltage/fre-
+                   1                                                   quency OPPs for Nexus 6P.
+      Qsrc
+                   0                   Tmax_path’
+                   1
+      Ddst                                                                                    3.0
+                                                                                                                Pixel ("Performance" cluster core)
+                   0                                                                                  Maximum OPP
+                                                           glitched                                   Vendor stock OPP
+                   1
+                                                            output                            2.5
+  output (0   0)
+                   0
+                                                               0
+
+
+                       TFF             Tsetup        TFF                    Frequency (GHz)   2.0
+
+
+
+                                                                                              1.5
+
+Figure 15: Glitch due to undervolting: Increasing propa-
+                                                                                              1.0
+gation time of the critical path between the two consecu-
+tive flip-flops, clock period T max_path → T max_path 0 results                               0.5
+in a bit-flip in output 1 → 0.
+                                                                                              0.0
+                                                                                                0.3    0.4       0.5            0.6       0.7        0.8     0.9     1.0
+                                                                                                                                 Voltage (V)
+
+A.2 F LIP E NDIANNESS Implementation
+                                                                       Figure 17: Vendor-stipulated vs maximum voltage/fre-
+                                                                       quency OPPs for Pixel.
+Algorithm 2 Reverse the endianness of a memory buffer.
+ 1: procedure F LIP E NDIANNESS(src)
+ 2:    d←0                                                             A.4 Example Glitch in RSA Modulus
+ 3:    dst ← {0}
+ 4:    for i ∈ {0 .. len(src)/4 − 1} do
+                                                                       Original Modulus N:
+                                                                       ...f35a...
+ 5:        for j ∈ {0 .. 2} do
+ 6:            d ← (src[i ∗ 4 + j] | d)  8                            Corrupted Modulus NA :
+ 7:        end for                                                     c44dc735f6682a261a0b8545a62dd13df4c646a5ede482cef85892
+ 8:        d ← src[i ∗ 4 + 3] | d
+                                                                       5baa1811fa0284766b3d1d2b4d6893df4d9c045efe3e84d8c5d036
+ 9:        k ← len(src) − i ∗ 4 − 4
+                                                                       31b25420f1231d8211e2322eb7eb524da6c1e8fb4c3ae4a8f5ca13
+10:        dst[k .. k + 3] ← d
+                                                                       d1e0591f5c64e8e711b3726215cec59ed0ebc6bb042b917d445288
+11:    end for
+12:    return dst                                                      87915fdf764df691d183e16f31ba1ed94c84b476e74b488463e855
+
+13: end procedure                                                      51022021763a3a3a64ddf105c1530ef3fcf7e54233e5d3a4747bbb
+                                                                       17328a63e6e3384ac25ee80054bd566855e2eb59a2fd168d3643e4
+                                                                       4851acf0d118fb03c73ebc099b4add59c39367d6c91f498d8d607a
+                                                                       f2e57cc73e3b5718435a81123f080267726a2a9c1cc94b9c6bb681
+                                                                       7427b85d8c670f9a53a777511b
+
+                                                                       Factors of NA :
+                                                                       0x3, 0x11b, 0xcb9, 0x4a70807d6567959438227805b12a19...
+
+                                                                       Private Exponent dA :
+                                                                       04160eecc648a3da19abdc42af4cfb41a798e5eb8b1b49c2c29...
+
+
+
+
+1074         26th USENIX Security Symposium                                                                                                         USENIX Association
+

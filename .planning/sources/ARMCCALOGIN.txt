@@ -1,0 +1,520 @@
+            Enabling Realms with the Arm Confidential Compute Architecture
+
+          Xupeng Li                        Xuheng Li                      Christoffer Dall               Ronghui Gu
+      Columbia University              Columbia University                   Arm Ltd                 Columbia University
+                            Jason Nieh                       Yousuf Sait               Gareth Stockwell
+                        Columbia University                   Arm Ltd                      Arm Ltd
+
+
+   The Armv9 architecture will have a new secure execution             of Realm code and data in use - that is, data in CPU registers
+environment, called Realms. Realms includes minimal hard-              and memory - but makes no guarantees regarding their avail-
+ware changes, relying on firmware for most of its features, so         ability. Confidentiality means that any change that a Realm
+that existing applications can run unchanged yet be secured.           makes to its private data cannot be observed by other Realms
+In this article, we explain how Realms works, how we used              or untrusted system software. Integrity means that a Realm
+Coq to prove the correctness of the firmware, run benchmarks           will not observe any changes to its private data that it did not
+to compare performance using Realms, and contrast Realms               make.
+with existing secure enclaves.                                            Arm CCA avoids hardware complexity by only introducing
+                                                                       core hardware mechanisms for attestation and basic address
+1   Introduction                                                       space protection, then relying on firmware to manage the use
+                                                                       of those mechanisms. Specifically, Arm CCA relies on an
+The use of sensitive private data in many applications from            Arm architecture feature called the Realm Management Ex-
+advertising to healthcare, often in the context of machine             tension (RME). RME introduces Realm world, a new physical
+learning models, has raised concerns regarding the privacy             address space for Realms orthogonal to privilege levels and
+of data in computing. These applications increasingly run on           separate from the existing Non-Secure (NS) world used today
+commodity cloud providers. For example, data and compu-                for running software stacks. Within each world, the normal
+tation may be contained in virtual machines (VMs) running              privilege levels apply and instructions retain their existing
+on shared hardware in the cloud, relying on a hypervisor to            semantics, but software in NS world cannot access CPU state
+preserve VM isolation to protect applications and their data           and memory used by software in Realm world. Arm CCA
+in VMs.                                                                introduces the Realm Management Monitor (RMM), a new
+   Software stacks generally require applications to trust sys-        firmware component which runs in Realm world at a higher
+tem software which they rely on, such as hypervisors and               privilege level than Realms. Untrusted system software such
+operating systems (OSes). Although hypervisors and OSes                as a hypervisor running in NS world can make requests to
+are supposed to protect applications and their private data,           RMM to manage Realms, including creating and running
+their large codebases contain vulnerabilities that can risk data       Realms. RMM protects the confidentiality and integrity of
+confidentiality and integrity. Vulnerable system software run-         Realms while handling such requests. System software in NS
+ning at more privileged levels that can access application data        world is expected to retain full control of the dynamic allo-
+is a significant security issue.                                       cation of hardware resources to Realms, including memory
+   To address this problem, the Arm Confidential Compute               allocation and CPU scheduling.
+Architecture (Arm CCA) introduces Realms, secure execution                We implemented, evaluated, and verified an early prototype
+environments that are completely opaque to privileged, un-             of Arm CCA firmware. Although RME hardware is not yet
+trusted system software such as OSes and hypervisors. Arm              available, we demonstrated Arm CCA on a functionally accu-
+CCA retains the ability of existing system software to man-            rate Arm Fast Model with Arm CCA support. We modified
+age hardware resources for Realms, while preventing it from            the Linux KVM hypervisor [15–17] to use RMM interfaces
+violating Realm confidentiality and integrity. For example,            to manage Realm VMs, and ran various VM workloads on the
+Arm CCA allows a hypervisor to dynamically allocate mem-               model. We also ported Arm CCA firmware to current Arm
+ory to or free memory from a Realm VM, but disallows it                hardware to obtain preliminary data on Arm CCA perfor-
+from accessing the protected memory contents of a Realm                mance, which shows that KVM on Arm CCA incurs modest
+VM. Arm CCA guarantees the confidentiality and integrity               overhead versus vanilla KVM on real application workloads.
+
+
+                                                                   1
+Because CCA relies on firmware to guarantee the security
+                                                                                   Realm                 Non-Secure
+of Realms, we verify that firmware using the Coq proof as-
+                                                                                      VM
+sistant [37]. We verified the correctness of both the C and
+Arm assembly Arm CCA firmware implementation, including                 EL0     App          App     App           App
+RMM, proving its implementation refines its specification.                                                               Secure
+We proved the specification has equivalent behavior to an ide-          EL1       Guest OS                 Host OS
+alized secure machine model to verify the confidentiality and                              RSI
+
+integrity guarantees of Realms. This is the first proof of the          EL2           RMM                 Hypervisor
+security guarantees of a confidential computing architecture.                                      RMI
+
+
+RME is an optional feature of the Arm A-Profile architecture
+                                                                        EL3                              Monitor
+as of Armv9.3-A, and CCA firmware is open source.
+                                                                              Figure 1: Arm Confidential Compute Architecture.
+2   Threat Model
+                                                                      VM are intermediate physical addresses (IPAs), which are
+We consider an attacker without physical access to the ma-            translated by an NPT to physical addresses for the hardware.
+chine and assume the attacker’s goal is to compromise the             Physical memory not mapped to the NPT is not accessible
+confidentiality and integrity of VM data. Confidentiality and         to the VM. However, NPTs are under full control of the un-
+integrity attacks in scope include compromising the hypervi-          trusted hypervisor, providing no protection against hypervisor
+sor or any other software to read or modify private VM mem-           access to VM data. While it would be possible to introduce
+ory or register state, including by controlling DMA-capable           an additional data structure to track memory ownership for
+devices, or via memory remapping and aliasing attacks. We             each frame of physical memory [3], this approach comes with
+assume a VM does not voluntarily reveal its own private data          several problems. First, the amount of information required
+whether on purpose or by accident, but attacks from other             for each frame of memory would be substantial and signif-
+compromised VMs, including confidentiality and integrity              icantly impact TLB design and performance. Second, this
+attacks, are in scope. Availability attacks by a compromised          data structure would have to be managed either via a separate
+hypervisor are out of scope. Protection against known soft-           more privileged software entity than the hypervisor or via
+ware error injection attacks and side-channel attacks require         complex instructions capable of capturing measurements of
+appropriate usage of architectural mitigations and are beyond         data assigned to a Realm. Such complex CISC-like instruc-
+the scope of this article. DRAM attacks, such as cold boot            tions would almost certainly require introducing extensive
+attacks, live probing, or replay, require additional hardware         microcode into an architecture, which does not currently use
+and are outside of the scope of the threat model.                     any.
+                                                                         Arm CCA avoids these problems by only introducing sim-
+3   Arm CCA Design                                                    ple hardware mechanisms orthogonal to existing privilege
+                                                                      levels and then relies on firmware to manage the use of those
+A key challenge with introducing Realms is how to provide             mechanisms. This reduces hardware complexity at the cost of
+backwards compatibility with a widely-used existing archi-            depending on the firmware for the security guarantees of the
+tecture that, like other CPU architectures, was designed based        architecture. As a result, verifying Arm CCA firmware is of
+on the fundamental assumption that more privileged levels             crucial importance.
+have greater control and access than less privileged levels of           Figure 1 shows how Arm CCA extends the Arm archi-
+software. One issue is understanding the potential interactions       tecture. Armv8-A provided two statically partitioned worlds,
+of Realms with all the features in the Arm architecture. For          NS world used by most software stacks and Secure world
+example, debug registers defined in the Arm architecture are          to host platform security services, with an orthogonal Moni-
+explicitly designed to allow hypervisors to peer into VM state,       tor Mode at EL3 [5]. RME introduces Realm world, which
+which is fundamentally at odds with Realms. The behavior of           is fully compatible with NS world so that existing software
+each instruction could be redefined in the context of Realms,         stacks that run in NS world can also run in Realm world.
+but this would be an enormous undertaking with unclear com-           RME provides three privilege levels in each of the NS, Realm
+patibility implications, given that the Arm instruction set was       and Secure worlds: EL0 for user, EL1 for kernel, and EL2 for
+designed over multiple decades.                                       hypervisor. Because Realm and Secure worlds are mutually
+   Another issue is how to provide memory protection and              distrusting, RME introduces a fourth, more privileged Root
+isolation for Realms. The way this works for VMs is that              world to manage switching between the other worlds.
+hypervisors manage nested page tables (NPTs) [9] to iso-                 Each world has its own Physical Address Space (PAS).
+late physical memory between VMs and protect hypervisor               Each 4 KB frame of physical memory, which we refer to as
+memory from VMs. The physical addresses perceived by a                a memory granule, belongs to one PAS at any given time.
+
+
+                                                                  2
+                                       PAS                               Command                Description
+        Security State
+                         NS      Secure   Realm     Root                 Version              Query RMI ABI version.
+        NS               Allow   Block    Block     Block                Granule.Delegate     Change granule (from NS) to Delegated.
+        Secure           Allow   Allow    Block     Block                Granule.Undelegate Change granule (from Delegated) to NS.
+        Realm            Allow   Block    Allow     Block                Realm.Create         Create Realm Descriptor (RD).
+        Root             Allow   Allow    Allow     Allow                Realm.Destroy        Destroy Realm identified by RD.
+Table 1: RME access control policy. The entity accessing a granule       Realm.Activate       Change Realm (from New) to Active.
+                                                                         REC.Create           Create Realm Execution Context (REC).
+belongs to a security state, while the Physical Address Space(PAS)
+                                                                         REC.Destroy          Destroy REC.
+is a property only of the granule being accessed.                        REC.Run              Enter REC (i.e. run VCPU).
+                                                                         Data.CreateUnknown Change granule to Data with unknown content.
+                                                                         Data.Create          Change granule to Data, copy NS content.
+Individual memory granules can be dynamically transitioned
+                                                                         Data.Destroy         Change Data granule to Delegated, zeroed.
+from NS PAS to Realm PAS; there is no static partitioning of             RTT.Create           Create Realm Translation Table (RTT).
+resources between NS and Realm worlds. RME hardware per-                 RTT.Destroy          Destroy RTT.
+forms a PAS check on each memory access against a Granule                RTT.MapProtected     Map Data granule in RTT.
+                                                                         RTT.UnmapProtected Remove mapping from RTT.
+Protection Table (GPT) that tracks the PAS of each memory                RTT.MapUnprotected Map NS granule in RTT.
+granule and enforces the access control policy shown in Ta-              RTT.UnmapUnprotected Remove NS mapping from RTT.
+ble 1, forbidding invalid accesses. NS world can only access             RTT.ReadEntry        Return content of an RTT entry.
+its own memory. Realm and Secure worlds can access their                       Table 2: RMM Realm Management Interface (RMI).
+own respective memory and NS memory, but cannot access
+each other’s memory. RME hardware requires all DMA ac-                   limits. The untrusted hypervisor always has the ability to stop
+cesses be subject to GPT checks, protecting the Realm PAS                scheduling a Realm and can always reclaim memory assigned
+against DMA-based attacks. We focus on the interactions be-              to a Realm, but in no circumstances does it have access to
+tween NS and Realm worlds and omit further discussion of                 Realm CPU or memory state.
+Secure world due to space constraints.                                      This split of responsibility between an untrusted hypervisor
+   Arm CCA relies on two trusted firmware components:                    and RMM, where the untrusted hypervisor allocates memory,
+RMM and the EL3 Monitor (EL3M). RMM runs at EL2 in                       and RMM provides integrity and confidentiality guarantees
+Realm world. It controls the execution of Realms and provides            for the data and code stored in that memory, is accomplished
+services to untrusted system software running in NS world.               through a simple but powerful delegation concept. The hy-
+It isolates Realms from each other using existing virtualiza-            pervisor delegates memory to Realm world, and undelegates
+tion technologies such as NPTs and CPU register save/restore             memory back to NS world. All memory used by Realms must
+sequences. Because RMM only enforces the security guaran-                first be delegated by the hypervisor; RMM does not itself
+tees of Arm CCA, it can be orders of magnitude smaller than              manage a pool of memory for Realms. Once memory is del-
+bare-metal hypervisors which must also provide virtualization            egated to Realm world, the hypervisor can request RMM to
+functionality. For example, to run Realm VMs, RMM protects               use it for various purposes, such as storing metadata or data
+the confidentiality and integrity of Realms while relying on             for a Realm. Whenever a memory granule is delegated to
+existing hypervisors for everything else, including resource             Realm world but not used by RMM, RMM ensures that the
+allocation and scheduling, physical hardware support, and                granule contains only zeros, reducing the risk of accidental
+complex device emulation.                                                information flow when a granule is reused or undelegated.
+   EL3M runs in Root world at EL3, the highest level of priv-               RMM provides a Realm Management Interface (RMI) for
+ilege. It is responsible for context switching CPU execution             the hypervisor to request RMM to delegate memory, create
+among the three other worlds and managing the GPT. EL3M                  Realms, execute Realms, and allocate memory to Realms.
+can access memory in any PAS. Only EL3M can change the                   Each RMI command is implemented as an SMC, so when the
+PAS of a granule, which involves updating its entry in the GPT.          hypervisor invokes the command, it traps to EL3M, which in
+Software running in the three other worlds can issue a Secure            turn switches execution to RMM in Realm world to handle
+Monitor Call (SMC) to EL3M to request a PAS change.                      the command. Upon completion of the RMI command, RMM
+   In the current version of Arm CCA, the Realm isolation                issues an SMC to EL3M, which switches execution back to
+boundary is at the level of entire VMs. This solution can                the hypervisor in NS world. Table 2 lists the RMI commands.
+be used to secure containers, but within virtual machines, as               RMM must know the state of each memory granule on the
+demonstrated by the Confidential Containers project (Coco)               system to uphold the security guarantees of Realms, which it
+[40]. Application level containerisation is not available in             accomplishes by maintaining its own Granule Status Table
+the current version of Arm CCA but might be considered                   (GST) to track the delegation status and current use of each
+in future work [38]. Similar to normal VMs, a Realm VM                   granule. RMM uses the GST to ensure that a granule is in a
+can concurrently run multiple virtual CPUs (VCPUs) and the               valid state to perform the requested action. For example, when
+number of Realm VMs on a system is only limited by the                   the hypervisor delegates a memory granule, RMM checks its
+amount of physical memory available, not by any arbitrary                GST to confirm the granule has not already been delegated,
+
+
+                                                                     3
+then issues an SMC to EL3M to request a change to Realm               contiguous delegated memory can be mapped to a Realm in
+PAS. EL3M checks that the granule is currently in NS PAS,             blocks larger than 4 KB granules to optimize TLB usage.
+then updates the GPT to move it to Realm PAS. Finally,                   The hypervisor can reclaim memory from a Realm at any
+RMM updates its GST to record that the granule has been               time. RMM zeros a granule before undelegating it and return-
+delegated. If the hypervisor attempts to delegate a granule           ing it to the hypervisor. Subsequent accesses from a Realm to
+which is already delegated, or undelegate a granule which is          the IPA where the memory was reclaimed result in a stage 2
+in active use by RMM, RMM returns an error code to the                abort to RMM which prevents further execution of the Realm
+untrusted hypervisor. This pattern of checking valid states           and preserves the Arm CCA integrity guarantee. The hypervi-
+and either performing a discrete action or returning an error         sor cannot subsequently map a granule to a previously-backed
+is used for all RMI commands, allowing RMM to remain                  IPA within a PAR without Realm permission.
+in overall control of the consistency of the system, while               As a system designed to scale to many cores, RMM makes
+complex logic for policy and resource allocation remains in           extensive use of fine-grained locking to support a high degree
+the hypervisor. Unlike the GPT, the GST is not checked by             of concurrent operation. For example, each memory granule
+hardware and is only a software bookkeeping mechanism.                has its own lock so many granule operations can be done
+By maintaining a separate GST from the GPT, the GPT can               in parallel. Similarly, an RTT is a multi-level page table, for
+be kept simple so that it only needs to contain information           which each level has its own lock, and hand-over-hand locking
+required for hardware-enforced checks.                                is used to support concurrent operations on RTTs. For exam-
+    The hypervisor creates Realms, Realm Execution Contexts           ple, two Realm VCPUs can each cause a stage 2 page fault
+(RECs), and Realm Translation Tables (RTTs) using the re-             at the same time but at different IPAs, which can be resolved
+spective commands in Table 2. RECs correspond to VCPUs                by the hypervisor in parallel on two CPUs to improve per-
+and RTTs correspond to NPTs for normal VMs. RTTs are                  formance. This is a key requirement to support large Realms.
+Arm stage 2 page tables that translate from an IPA to a physi-        Although most of RMM is written in C, Arm assembly code is
+cal address. RTTs use the same format and topological layout          also used to implement memory accesses with acquire/release
+in Realm world as NS stage 2 page tables, but also provide a          semantics where lockless concurrent accesses are used for
+bit which allows Realms to access NS granules under the con-          performance reasons, and to implement the locking primitives
+trol of RMM, for example, for virtual I/O between a Realm             themselves.
+and the hypervisor. On each of the Realm, REC, and RTT                   Arm CCA firmware is designed for security following best
+create commands, RMM checks the GST entry for the ad-                 practices. Systems such as Linux map all physical memory to
+dress provided to confirm the granule is already delegated,           the kernel page table. RMM and EL3M do not. RMM’s own
+and updates the GST entry to track that it is being used for          page table statically maps code and metadata exclusively ac-
+Realm, REC, and RTT metadata, respectively. We refer to a             cessed by RMM, such as the GST and locks for each granule.
+Realm’s metadata as its Realm Descriptor (RD).                        Additional entries in RMM’s page table are used to statically
+    The IPA space of a Realm includes a Protected Address             assign a virtual address range to each physical CPU in the
+Range (PAR), which RMM ensures can only be mapped to                  system, resulting in a fixed number of virtual address slots
+Realm PAS granules. For accesses within the PAR, RMM                  per CPU. Memory is then mapped on demand when needed.
+guarantees confidentiality and integrity to the Realm; outside        RMM maps Data granules and metadata granules, such as RD
+the PAR, the hypervisor is free to map NS PAS granules                and REC, on demand, and unmaps them once the respective
+or emulate accesses. This provides an OS running inside a             operation is completed. EL3M’s own page table only statically
+Realm VM with a reliable mechanism to determine whether               maps the EL3M code, a small fixed size stack, and the GPT;
+it is accessing its own private memory, or memory which can           no other memory is mapped to its page table. Furthermore,
+be shared with untrusted agents, for example, buffers used for        SMC parameters are only interpreted as values in EL3M,
+untrusted DMA with virtual or physical network and block              never as pointers used to access memory. Even if a bug is
+devices.                                                              introduced in some future version of Arm CCA firmware that
+    During Realm creation, the hypervisor can assign a granule        is not completely verified, these defense-in-depth measures
+to the Realm at a specific IPA within the PAR and copy data to        make it much harder for a return-oriented or jump-oriented
+it from an NS granule. The IPA and data are cryptographically         programming attack to succeed.
+hashed and the hash is included in the attestation token of the
+Realm. The attestation token allows a Realm owner to reason           4   Verification and Evaluation
+about its initial state and content. Once a Realm has been
+activated, the measurement is fixed, and memory can only              We have implemented, verified, and evaluated an early Arm
+be added to otherwise unused IPAs with unknown content.               CCA prototype [29]. Verification was done in Coq and used
+We refer to delegated granules used to store data for a Realm         to guarantee the correctness of the firmware and the security
+as Data granules. The hypervisor can request that RMM                 of Realms. We proved the CCA firmware implementation
+maps NS granules outside the PAR at any time. Physically              refines its layered specification in Coq, then use the top-level
+
+
+                                                                  4
+specification to prove the system’s security properties hold for       Name      Description
+                                                                       Apache    Apache server v2.4.41 handling 100 concurrent requests via
+the implementation. The most challenging refinement proofs                       TLS/SSL from remote ApacheBench [1] v2.3 client, serving
+were for verifying RMM’s RTT implementation. RTT prim-                           the index.html of the GCC 7.5.0 manual.
+itives use hand-over-hand locking to synchronize access to             Hackbench Hackbench [34] using Unix domain sockets and 20 process
+dynamically allocated 4-level page tables, allowing fine-grain                   groups running in 500 loops.
+                                                                       Kernbench Compilation of the Linux kernel v4.18 using allnoconfig for
+concurrent operation on different page table levels. Verifying                   Arm with GCC 9.3.0.
+the RTT implementation required us to develop new verifica-            Memcached Memcached v1.5.22 handling requests from a remote
+tion techniques to verify the correctness of hand-over-hand                      memtier [32] v1.2.11 client with default parameters.
+locking in a real system for the first time. To verify security        MongoDB MongoDB server v3.6.8 handling requests from a remote
+                                                                                 YCSB [11] v0.17.0 client running workload A with 16 concur-
+properties even though untrusted system software is in full                      rent threads and operationcount=500000.
+control of system resources, we proved the specification sim-          MySQL     MySQL v8.0.27 running sysbench v1.0.11 with 32 concurrent
+ulates an idealized secure machine model whose definition                        threads and TLS encryption.
+                                                                       Redis     Redis v4.0.9 server handling requests from a remote redis-
+forbids behaviors that compromise Realm confidentiality or
+                                                                                 benchmark client (redis-tools v5.0.7) [33] running GET/SET
+integrity. A key feature of the proof is that it only needs to                   with 50 parallel connections and 12 pipelined requests.
+trust roughly 200 lines of Coq specification, making the for-                          Table 3: Application benchmarks.
+mal guarantees of the confidentiality and integrity of Realm
+code and data in use easy to read and understand. The veri-            that require exiting to userspace, will be overly conservative as
+fication outcomes, including the discovery of several latent           controlling timer interrupt behavior requires those operations
+bugs, were confirmed by Arm’s development team and used                to write to the Arm Generic Interrupt Controller (GIC) on
+to further improve the firmware implementation. The im-                the N1SDP which is slow, whereas real RME hardware will
+plementation has since been open sourced and continues to              have system registers that can be used by RMM to achieve the
+evolve [4], and formal methods continue to be applied to its           same functionality. Finally, the prototype evaluated for this
+development [19].                                                      article lacks support for directly injecting virtual interrupts
+   We have run the CCA software stack, including RMM,                  without hypervisor intervention, but this is expected to be
+EL3M, and modifications to the Linux KVM hypervisor to                 available in future RME hardware.
+use Realms, on an Arm Fast Model which implements the                     We ran application workloads in VMs on unmodified KVM
+Realm Management Extensions (RME) CPU architecture.                    and CCA KVM in Linux 5.12 on the N1SDP, which has two
+However, Fast Models do not provide any cycle accurate mea-            dual-core 2.6 GHz Neoverse N1 CPUs, 6 GB RAM, a 240 GB
+sure of real performance. To provide a preliminary measure             SATA3 SSD and a Intel 82574L 1 Gbps NIC. We used QEMU
+of Arm CCA performance even though Armv9-A hardware                    4.2.0 [8] to run VMs. VMs were run using KVM or CCA
+with RME support is not yet available, we have ported the              KVM with 4 cores and 1 GB RAM with the VM capped at 2
+Arm CCA software prototype to run on currently available               VCPUs and 512 MB RAM; VCPUs were pinned to individual
+Arm hardware, an Arm N1 System Development Platform                    cores. VHOST networking was used and virtual block storage
+(N1SDP) [6] with an Armv8.2-A Neoverse N1 SoC. This                    devices were configured with cache=none [20, 24, 35]. Arm
+version of EL3M is based on the the Trusted Firmware-A                 VHE [7, 13, 14] was used for all measurements. For client-
+(TFA) codebase. The N1SDP does not provide GPT or Realm                server workloads, clients ran on an x86 machine with a 16-
+world hardware, so it cannot enforce the security guarantees           core Intel Xeon E5-2690 2.9 GHz CPU, 378 GB RAM and an
+of Realms, but we can use it to mimic the performance costs            Intel I350 1 Gbps NIC, connected to the N1SDP via a Linksys
+of Realms by modifying the EL3M code. Context switching                LGS108 1 Gbps switch.
+between NS and Realm worlds is mimicked by modifying                      Table 3 lists the application workloads we ran. We also ran
+EL3M to switch between two separate contexts within NS                 the workloads on native hardware running the same kernel
+world. EL3M is further modified to support the RMI as well as          to provide a baseline for comparison, restricting the system
+handle GPT update requests from RMM. We did not include                to use 2 CPUs and 512 MB RAM to provide a comparable
+EL3M code that controls GPT registers as they do not exist             configuration to the VMs. For each platform, we ran each
+on the N1SDP, but data is still written to the GPT, although           workload 50 times and measured the average, worst, and best
+without any effect.                                                    performance.
+   This setup necessarily will have some performance dif-                 Figure 2 shows the average performance for each bench-
+ferences from real RME hardware, but it provides a useful              mark for unmodified KVM versus CCA KVM, with error bars
+approximation of actual Realm performance. The cost of GPT             indicating worst and best performance. Performance was nor-
+checks by RME hardware are not included since no GPT hard-             malized to average native execution on the N1SDP hardware;
+ware is available, but are expected to exhibit good caching            lower is better. Unlike microbenchmark performance, the ap-
+behavior and will not affect the relative performance of VMs           plication benchmark performance shows that CCA KVM and
+versus Realm VMs since they apply equally in NS and Realm              KVM have much more modest performance differences on
+worlds. The cost of some hypervisor operations, such as those          more realistic workloads.
+
+
+                                                                   5
+ 1.4                                                                 formance overhead. Support for Realm device passthrough
+        KVM    CCA KVM                                               will be added a future version of Arm CCA. Overall, our mea-
+ 1.2
+                                                                     surements indicate that Arm CCA’s security guarantees can
+ 1.0
+                                                                     be delivered with acceptable performance overheads for real
+ 0.8                                                                 application workloads.
+ 0.6
+ 0.4                                                                 5   Related Work
+ 0.2
+ 0.0                                                                 Hardware-enforced trusted execution environments have be-
+       he      ch      ch      ed     B
+   Apac Hackben Kernben Memcach MongoD MySQ
+                                            L      Redis             come an important feature of major computer architectures.
+                                                                     Arm TrustZone [5] can be used to statically partition and
+                                                                     isolate a memory region in Secure world, but most imple-
+        Figure 2: Application benchmark performance.
+                                                                     mentations only support a small number of such memory
+   CCA KVM has less than 8% overhead versus unmodified               regions, limiting its scalability. Intel Software Guard Exten-
+KVM for most workloads, but in the worst case, overhead was          sions (SGX) [23] can be used by application developers to
+18% for MongoDB, an I/O intensive workload. The I/O in-              protect userspace memory from other programs, including a
+tensive workloads have higher overhead for a couple reasons.         potentially malicious OS or hypervisor. SGX is not suitable
+The main reason is because the VM exits more frequently,             for securing VMs.
+so the cost of exits has a more significant impact on perfor-           AMD Secure Encrypted Virtualization (SEV) [2] and Intel
+mance. An exit to the hypervisor is more expensive on CCA            Trust Domain Extensions (TDX) [22] provide protection at
+KVM, taking an extra 1.5 µs. If there are many exits as will         the level of VMs with similar threat models to Arm CCA. The
+be case for I/O intensive workloads, this additional cost can        initial version of SEV ensured confidentiality by encrypting
+become significant. For example, Memcached incurs roughly            VM memory at runtime, but did not ensure memory data in-
+a million VM exits to the hypervisor. This results in roughly        tegrity, which has been utilized as an attack vector such that
+1.5 s of additional overhead, or .75 s of overhead per core if       a compromised hypervisor can tamper with or steal private
+the exits are split evenly across cores for a VM with 2 VC-          VM data [21, 25, 30, 31, 39]. Secure Nested Paging (SNP) [3]
+PUs. Memcached takes 9 s to run on vanilla KVM, so this              now provides the previously missing integrity protection ca-
+is 8% overhead due to the extra latency for exits on CCA             pability. SEV-SNP allows an untrusted hypervisor to directly
+KVM, which roughly matches the actual overhead measured              manage NPTs, but checks accesses against a reverse map
+for Memcached on CCA KVM versus vanilla KVM.                         table, an additional data structure managed by a security co-
+   A secondary reason is because CCA KVM needs to use                processor. In contrast, Intel TDX runs a TDX module in a
+a bounce buffer while vanilla KVM does not. CCA KVM                  privileged SEAM (Secure-Arbitration Mode) root CPU mode.
+needs a bounce buffer to support virtio because Realm mem-           The firmware manages NPTs used by protected VMs in re-
+ory is protected from the hypervisor. KVM uses the default           sponse to requests issued by the untrusted hypervisor. Unlike
+virtio mechanism to directly access VM memory, so it does            Arm CCA, the security of SGX, SEV, SEV-SNP and TDX
+not require bounce buffers and does not need to perform the          relies on complex implementations in unverified microcode
+additional data copying. Since KVM can also be configured            and firmware [10, 12]. They are difficult to update, either to
+to use a bounce buffer, we also measured KVM with this               patch security flaws or introduce new features.
+configuration to isolate the impact of using a bounce buffer            Komodo [18] draws on ideas from SGX, but is imple-
+on performance. The overhead with versus without a bounce            mented as a software monitor in verified Arm assembly code
+buffer was negligible in most cases, but in the worst case           on top of TrustZone instead of requiring hardware to sup-
+as high as 3-4% for the more disk I/O intensive workloads,           port complex enclave-manipulation instructions. This avoids
+MongoDB and MySQL.                                                   hardware complexity and enables deployment of new enclave
+   We expect the overheads for I/O intensive workloads on            features independently of CPU upgrades. Komodo does not
+real RME hardware to be less than what we measured on                support multiprocessor execution, largely due to the challenge
+the N1SDP hardware. Exits are expected to occur less fre-            of verifying low-level concurrent code. Arm CCA retains the
+quently on real RME hardware when support for direct virtual         advantages of Komodo’s approach by relying on a verified
+interrupt injection is added. Exits that go to userspace are         software monitor to implement Realms, but supports verified
+expected to cost less on real RME hardware as the expensive          VM protection and multiprocessor execution.
+GIC writes required for N1SDP hardware will be eliminated,              The idea of retrofitting a commodity hypervisor so that its
+though this was not a dominant factor in our results with the        security guarantees are enforced by a small trusted core was
+use of VHOST networking. This cost can be further miti-              first explored by SeKVM [26–28,36]. SeKVM was the first to
+gated by using device passthrough instead of paravirtual I/O,        show how this retrofitting approach, known as microverifica-
+which will largely avoid these exits and their associated per-       tion, makes it possible to verify that a commodity hypervisor
+
+
+                                                                 6
+guarantees the confidentiality and integrity of VMs. Arm                   TechDocs/55766_SEV-KM%20API_Spec.pdf,
+CCA allows hypervisors to be modified to support Realm                     February 2018.
+VMs, whose confidentiality and integrity are protected by
+a verified monitor, reminscient of SeKVM. While SeKVM                  [3] Advanced Micro Devices. AMD SEV-SNP: Strength-
+uses existing Arm hardware, RME introduces new hardware                    ening VM Isolation with Integrity Protection
+mechanisms that protect VMs from untrusted software run-                   and More.       https://www.amd.com/system/
+ning in both NS and Secure world, and allow hypervisors to                 files/TechDocs/SEV-SNP-strengthening-vm-
+make full use of Arm virtualization features such as VHE                   isolation-with-integrity-protection-and-
+for better performance. Furthermore, Arm CCA firmware is                   more.pdf, January 2020.
+designed to support a higher degree of scalability and concur-         [4] ARM Ltd. TF-RMM: the Trusted Firmware Im-
+rent operation by allowing data races, leveraging fine-grain               plementation of the Realm Management Monitor
+synchronization, and enabling the hypervisor to provide fully              (RMM).      https://www.trustedfirmware.org/
+dynamic memory allocation for all VM-related metadata.                     projects/tf-rmm/.
+
+6   Conclusions                                                        [5] ARM Ltd.      ARM Security Technology Build-
+                                                                           ing a Secure System using TrustZone Technol-
+Arm CCA introduces Realms, secure execution environments                   ogy. https://documentation-service.arm.com/
+that protect the confidentiality and integrity of VMs against              static/5f212796500e883ab8e74531, April 2009.
+untrusted system software such as hypervisors. Realms are              [6] ARM Ltd.     Arm Neoverse N1 Core Technical
+made possible by hardware support for Realm world, a new                   Reference Manual. https://developer.arm.com/
+physical address space for Realms inaccessible to untrusted                documentation/100616/0400/, April 2019.
+system software, and a firmware monitor that runs in Realm
+world to control RME hardware to secure and manage Realms,             [7] ARM Ltd. Virtualization Host Extensions. https:
+including handling requests from untrusted hypervisors to                  //developer.arm.com/documentation/102142/
+create Realms, run Realms, and allocate memory to Realms.                  0100/Virtualization-Host-Extensions,
+This design maintains compatibility with the Arm architecture              January 2019.
+without introducing complex hardware mechanisms by rely-
+ing on firmware, and avoids complexity in the firmware by              [8] Fabrice Bellard. QEMU, a Fast and Portable Dynamic
+relying on existing hypervisors to provide virtualization func-            Translator. In Proceedings of the USENIX 2005 An-
+tionality. We formally verified Arm CCA firmware, demon-                   nual Technical Conference, FREENIX Track (FREENIX
+strating the feasibility of relying on trustworthy firmware for            2005), pages 41–46, Anaheim, CA, April 2005.
+the security guarantees of the architecture. Arm CCA pro-              [9] Edouard Bugnion, Jason Nieh, and Dan Tsafrir. Hard-
+vides its security guarantees with only modest performance                 ware and Software Support for Virtualization. Synthesis
+overhead compared to running VMs with the Linux KVM                        Lectures on Computer Architecture. Morgan and Clay-
+hypervisor without verified VM protection.                                 pool Publishers, February 2017.
+
+7   Acknowledgments                                                   [10] Anrin Chakrabortid, Reza Curtmola, Jonathan Katz, Ja-
+                                                                           son Nieh, Ahmad-Reza Sadeghi, Radu Sion, and Yin-
+Charles Garcia-Tobin and Mark Knight provided helpful                      qian Zhang. Cloud Computing Security: Foundations
+feedback on earlier drafts. This work was supported in part                and Research Directions. Foundations and Trends in
+by Arm, OPPO, an Amazon Research Award, a Guggen-                          Privacy and Security, 3(2):103–213, February 2022.
+heim Fellowship, DARPA contract N66001-21-C-4018, and
+                                                                      [11] Brian F. Cooper, Adam Silberstein, Erwin Tam, Raghu
+NSF grants CCF-1918400, CNS-2052947, and CCF-2124080.
+                                                                           Ramakrishnan, and Russell Sears. Benchmarking Cloud
+Ronghui Gu is the Founder of and has an equity interest in
+                                                                           Serving Systems with YCSB. In Proceedings of the 1st
+CertiK.
+                                                                           ACM Symposium on Cloud Computing (SoCC 2010),
+                                                                           pages 143–154, Indianapolis, IN, June 2010.
+References
+                                                                      [12] Victor Costan and Srinivas Devadas. Intel SGX Ex-
+ [1] ab, The Apache Software Foundation. http://                           plained. Cryptology ePrint Archive, Report 2016/086,
+     httpd.apache.org/docs/2.4/programs/ab.html,                           January 2016. https://ia.cr/2016/086.
+     April 2015.
+                                                                      [13] Christoffer Dall, Shih-Wei Li, Jin Tack Lim, Jason Nieh,
+ [2] Advanced Micro Devices. Secure Encrypted Virtualiza-                  and Georgios Koloventzos. ARM Virtualization: Perfor-
+     tion API Version 0.16. https://support.amd.com/                       mance and Architectural Implications. In Proceedings
+
+
+                                                                  7
+     of the 43rd International Symposium on Computer Ar-           [24] KVM contributors.    Tuning KVM.     http:
+     chitecture (ISCA 2016), pages 304–316, Seoul, South                //www.linux-kvm.org/page/Tuning_KVM,  May
+     Korea, June 2016.                                                  2015.
+[14] Christoffer Dall, Shih-Wei Li, and Jason Nieh. Optimiz-       [25] Mengyuan Li, Yinqian Zhang, Zhiqiang Lin, and Yan
+     ing the Design and Implementation of the Linux ARM                 Solihin. Exploiting Unprotected I/O Operations in
+     Hypervisor. In Proceedings of the 2017 USENIX An-                  AMD’s Secure Encrypted Virtualization. In Proceed-
+     nual Technical Conference (USENIX ATC 2017), pages                 ings of the 28th USENIX Security Symposium (USENIX
+     221–234, Santa Clara, CA, July 2017.                               Security 2019), pages 1257–1272, Santa Clara, CA, Au-
+[15] Christoffer Dall and Jason Nieh. KVM/ARM: Expe-                    gust 2019.
+     riences Building the Linux ARM Hypervisor. Tech-              [26] Shih-Wei Li, John S. Koh, and Jason Nieh. Protecting
+     nical Report CUCS-010-13, Department of Computer                   Cloud Virtual Machines from Commodity Hypervisor
+     Science, Columbia University, June 2013.                           and Host Operating System Exploits. In Proceedings of
+[16] Christoffer Dall and Jason Nieh. Supporting KVM on                 the 28th USENIX Security Symposium (USENIX Secu-
+     the ARM Architecture. LWN Weekly Edition, pages                    rity 2019), pages 1357–1374, Santa Clara, CA, August
+     18–22, July 2013.                                                  2019.
+
+[17] Christoffer Dall and Jason Nieh. KVM/ARM: The De-             [27] Shih-Wei Li, Xupeng Li, Ronghui Gu, Jason Nieh, and
+     sign and Implementation of the Linux ARM Hypervisor.               John Zhuang Hui. A Secure and Formally Verified Linux
+     In Proceedings of the 19th International Conference                KVM Hypervisor. In Proceedings of the 2021 IEEE
+     on Architectural Support for Programming Languages                 Symposium on Security and Privacy (IEEE S&P 2021),
+     and Operating Systems (ASPLOS 2014), pages 333–347,                pages 1782–1799, San Francisco, CA, May 2021.
+     Salt Lake City, UT, March 2014.
+                                                                   [28] Shih-Wei Li, Xupeng Li, Ronghui Gu, Jason Nieh, and
+[18] Andrew Ferraiuolo, Andrew Baumann, Chris Haw-                      John Zhuang Hui. Formally Verified Memory Protec-
+     blitzel, and Bryan Parno. Komodo: Using verification to            tion for a Commodity Multiprocessor Hypervisor. In
+     disentangle secure-enclave hardware from software. In              Proceedings of the 30th USENIX Security Symposium
+     Proceedings of the 26th Symposium on Operating Sys-                (USENIX Security 2021), pages 3953–3970, Vancouver,
+     tems Principles (SOSP 2017), pages 287–305, Shanghai,              BC Canada, August 2021.
+     China, October 2017.
+                                                                   [29] Xupeng Li, Xuheng Li, Christoffer Dall, Ronghui Gu,
+[19] Anthony C. J. Fox, Gareth Stockwell, Shale Xiong,                  Jason Nieh, Yousuf Sait, and Gareth Stockwell. Design
+     Hanno Becker, Dominic P. Mulligan, Gustavo Petri, and              and Verification of the Arm Confidential Compute Ar-
+     Nathan Chong. A Verification Methodology for the                   chitecture. In Proceedings of the 16th USENIX Sympo-
+     Arm® Confidential Computing Architecture: From a                   sium on Operating Systems Design and Implementation
+     Secure Specification to Safe Implementations. Proc.                (OSDI 2022), pages 465–484, Carlsbad, CA, July 2022.
+     ACM Program. Lang., 7(OOPSLA1), April 2023.
+                                                                   [30] Mathias Morbitzer, Manuel Huber, and Julian Horsch.
+[20] Stefan Hajnoczi. An Updated Overview of the QEMU
+                                                                        Extracting Secrets from Encrypted Virtual Machines. In
+     Storage Stack. In LinuxCon Japan 2011, Yokohama,
+                                                                        Proceedings of the 9th ACM Conference on Data and
+     Japan, June 2011.
+                                                                        Application Security and Privacy (CODASPY 2019),
+[21] Felicitas Hetzelt and Robert Buhren. Security Analysis             pages 221–230, Dallas, TX, March 2019.
+     of Encrypted Virtual Machines. In Proceedings of the
+     13th ACM SIGPLAN/SIGOPS International Conference              [31] Mathias Morbitzer, Manuel Huber, Julian Horsch, and
+     on Virtual Execution Environments (VEE 2017), pages                Sascha Wessel. SEVered: Subverting AMD’s Virtual
+     129–142, Xi’an, China, April 2017.                                 Machine Encryption. In Proceedings of the 11th Eu-
+                                                                        ropean Workshop on Systems Security (EuroSec 2018),
+[22] Intel Corporation. Intel Trust Domain Extensions.                  pages 1–6, Porto, Portugal, April 2018.
+     https://www.intel.com/content/www/us/
+     en/developer/articles/technical/intel-                        [32] Redis Labs.    Memtier Benchmark.   https:
+     trust-domain-extensions.html, October 2014.                        //github.com/RedisLabs/memtier_benchmark,
+                                                                        January 2018.
+[23] Intel Corporation.  Intel Software Guard Ex-
+     tensions Programming Reference.       https:                  [33] Redis Labs. Redis Benchmark. https://redis.io/
+     //software.intel.com/sites/default/files/                          docs/reference/optimization/benchmarks/,
+     managed/48/88/329298-002.pdf, May 2021.                            March 2022.
+
+
+                                                               8
+[34] Rusty  Russell.     Hackbench.     http://
+     people.redhat.com/mingo/cfs-scheduler/
+     tools/hackbench.c, January 2008.
+
+[35] SUSE.      Performance Implications of Cache
+     Modes. https://www.suse.com/documentation/
+     sles11/book_kvm/data/sect1_3_chapter_
+     book_kvm.html, September 2016.
+
+[36] Runzhou Tao, Jianan Yao, Xupeng Li, Shih-Wei Li, Ja-
+     son Nieh, and Ronghui Gu. Formal Verification of a
+     Multiprocessor Hypervisor on Arm Relaxed Memory
+     Hardware. In Proceedings of the 28th ACM Symposium
+     on Operating Systems Principles (SOSP 2021), pages
+     866–881, Virtual Event, Germany, October 2021.
+[37] The Coq development team. The Coq Proof Assistant.
+     http://coq.inria.fr. Accessed on December 13,
+     2022.
+[38] Alexander Van’t Hof and Jason Nieh. BlackBox: A
+     Container Security Monitor for Protecting Containers
+     on Untrusted Operating Systems. In Proceedings of the
+     16th USENIX Symposium on Operating Systems Design
+     and Implementation (OSDI 2022), Carlsbad, CA, July
+     2022.
+[39] Luca Wilke, Jan Wichelmann, Mathias Morbitzer, and
+     Thomas Eisenbarth. SEVurity: No Security Without
+     Integrity Breaking Integrity-Free Memory Encryption
+     with Minimal Assumptions. In Proceedings of the 2020
+     IEEE Symposium on Security and Privacy (IEEE S&P
+     2020), pages 1483–1496, San Francisco, CA, May 2020.
+[40] Willen Yang, Arm Ltd.      Confidential Con-
+     tainers (Coco) on Arm CCA.         https://
+     linaroconnect2023.sched.com/event/1K86S/
+     lhr23-315-confidential-containerscoco-
+     on-arm-cca, April 2023.
+
+
+
+
+                                                             9
+

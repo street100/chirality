@@ -1,0 +1,7 @@
+id: LXCOCOTHREAT
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/Documentation/security/snp-tdx-threat-model.rst?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: be2391feb5fa370ef7c294104c4e30931d5ef9c0903c5355854eeb661e61d666
+lines: 253
+bytes: 13012

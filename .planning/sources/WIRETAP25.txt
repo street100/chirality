@@ -1,0 +1,1098 @@
+      WireTap: Breaking Server SGX via DRAM Bus Interposition
+                                Alex Seto                    Oytun Kuday Duran                      Samy Amer
+                          Purdue University                        Georgia Tech                     Georgia Tech
+                        West Lafayette, IN, USA                  Atlanta, GA, USA                 Atlanta, GA, USA
+
+          Jalen Chuang                     Stephan van Schaik                   Daniel Genkin                    Christina Garman
+           Georgia Tech                       van Schaik, LLC                     Georgia Tech                    Purdue University
+         Atlanta, GA, USA                    Ann Arbor, MI, USA                 Atlanta, GA, USA                West Lafayette, IN, USA
+
+Abstract                                                                    Server SGX via DRAM Bus Interposition. In Proceedings of the 2025 ACM
+Intel’s Software Guard eXtension (SGX) aims to offer strong integrity       SIGSAC Conference on Computer and Communications Security (CCS ’25),
+                                                                            October 13–17, 2025, Taipei, Taiwan. ACM, New York, NY, USA, 17 pages.
+and confidentiality properties, even in the presence of root-level at-
+                                                                            https://doi.org/10.1145/3719027.3765204
+tackers. However, while Intel clearly indicates that SGX offers no
+security against attackers with physical access, many current real
+world SGX deployments are actually done in potentially adversarial
+environments, where node operators have a financial incentive to            1   Introduction
+subvert computations performed inside SGX enclaves. While the
+                                                                            Trusted Execution Environments (TEEs) promise to revolutionize
+two threat models clearly differ, a common conception is that phys-
+                                                                            computing, giving confidentiality and integrity guarantees even in
+ical attacks on SGX require expensive laboratory equipment, thus
+                                                                            the presence of root-level adversaries with nearly unlimited soft-
+putting them out of reach of hobbyist-level attackers.
+                                                                            ware capabilities. Using TEEs, clients can now offload their data and
+   In this work we challenge this belief, showing how simple memory
+                                                                            computation to untrusted cloud providers, while obtaining strong
+bus interposition hardware can be constructed cheaply and easily
+                                                                            guarantees about the correctness of their offloaded computation and
+in basic environments, using equipment easily purchased on the
+                                                                            the confidentiality of their secret data. While many examples such
+internet. We then combine our setup with SGX’s recent migration
+                                                                            as AMD’s SEV or ARM’s TrustZone exist, perhaps the most mature
+from client CPUs to servers, which resulted in a weaker (and deter-
+                                                                            TEE example is Intel’s Software Guard eXtensions (SGX), which has
+ministic) memory encryption being used to encrypt the machine’s
+                                                                            recently been migrated from low-end client CPUs to full fledged
+physical memory. Applying our acquisition setup to SGX’s attesta-
+                                                                            data-center grade Xeon Scalable processors.
+tion enclaves, we are able to extract an SGX attestation key from a
+                                                                               Recognizing the potential of strong integrity and confidential-
+machine in fully trusted status.
+                                                                            ity guarantees at near native-level performance, SGX has thus far
+   Finally, we study the real world implication of such SGX breaches,
+                                                                            received adoption primarily in the blockchain community, where
+by examining how SGX-backed blockchain deployments perform
+                                                                            (confidential) transactions are executed by enclaves, allowing their
+in the presence of these adversaries. As many of these deployments
+                                                                            contents to be protected by SGX’s security guarantees. Starting from
+allow any SGX machine in trusted status to perform critical network
+                                                                            humble origins of initial academic prototypes [7, 33, 75], SGX has
+functionality, we show end-to-end attacks on both confidentiality
+                                                                            now seen usage in many real-world Web3 deployments, from simple
+and integrity guarantees of deployments with multi-million dollar
+                                                                            confidential transactions [51], to confidential smart contracts [46],
+market caps, allowing attackers to disclose confidential transactions
+                                                                            to even complicated schemes of arbitrary delegation of computation
+or illegitimately obtain transaction rewards.
+                                                                            or storage [10, 13]. Together, these deployments service numerous
+                                                                            users and have a combined market cap of hundreds of millions of dol-
+CCS Concepts
+                                                                            lars, ushering in a new age of hardware-backed privacy guarantees.
+• Security and privacy → Side-channel analysis and counter-                    However, when comparing SGX’s threat model to its actual de-
+measures; Hardware-based security protocols; Hardware re-                   ployments, an unsettling gap arises. More specifically, while Intel
+verse engineering; • Hardware → Buses and high-speed links.                 claims that SGX does not offer complete mitigation in the presence of
+                                                                            hardware attackers with physical access [22, 23], Web3-related SGX
+Keywords                                                                    deployments are often permissionless, meaning any node can join
+Side Channels, TEE, Hardware Security, Memory, DRAM, Blockchain             the network regardless of its physical location, by merely presenting
+ACM Reference Format:                                                       a trusted attestation status. Indeed, real-world deployments often
+Alex Seto, Oytun Kuday Duran, Samy Amer, Jalen Chuang, Stephan van          acknowledge SGX’s checkered security record [58, 62, 76], often ar-
+Schaik, Daniel Genkin, and Christina Garman. 2025. WireTap: Breaking        guing that SGX attacks are only possible in carefully-controlled and
+                                                                            unrealistic lab settings while requiring expensive hardware attack
+                                                                            equipment [52]. Thus, given the clear gap in SGX threat modeling,
+This work is licensed under a Creative Commons Attribution-NonCommercial-   in this paper we ask the following questions:
+ShareAlike 4.0 International License.
+CCS ’25, Taipei, Taiwan                                                       What are the true costs of mounting physical attacks on SGX hard-
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1525-9/2025/10                                          ware? In particular, can such attacks be mounted by low-budget hob-
+https://doi.org/10.1145/3719027.3765204                                     byists? And if so, how can one best defend against them?
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                                Alex Seto et al.
+
+
+Our Contributions                                                                that aim, we first verify Intel’s use of deterministic XTS encryp-
+In this paper we positively answer the above questions, demonstrat-              tion, characterizing its dependence on the data’s physical address.
+ing how memory interposition attacks on server-grade SGX can be                  We then continue to attacking SGX’s DCAP attestation mechanism
+done cheaply and simply, by hobbyists with under $1000 budget. We                inside Intel’s quoting enclave, using a machine in a fully trusted
+empirically show how our interposition setup is able to extract secret           attestation status. Here, we apply the techniques from the previous
+attestation keys from machines in fully trusted status, allowing us to           step to observe encrypted memory traffic during ECDSA signing
+run enclaves outside of SGX’s protections. Finally, with SGX’s con-              operations, essentially obtaining a ciphertext equality oracle during
+fidentiality and integrity guarantees successfully breached, we pro-             ECDSA’s scalar by point operation. With this method, we are able
+ceed with evaluating the implications of SGX attestation key extrac-             to extract the machine’s attestation key within 45 minutes, with the
+tion attacks on real-world SGX deployments totaling a market cap of              main limitation being the limited IO bandwidth of our Pentium III
+over $135M USD. Examining three main case studies, we show how                   based logic analyzer. Finally, to the best of our knowledge, this is the
+SGX breaches result in loss of both transaction privacy and integrity            first demonstration of SGX DCAP attestation key extraction from
+guarantees, in some cases even allowing attackers to undetectably                Xeon Scalable servers in fully trusted status.
+reap rewards and profit without doing any actual legitimate work.                Breaking Enclave Confidentiality. Having recovered the ma-
+Constructing a Cheap Memory Interposition Setup. While                           chine’s attestation key, we now proceed to investigate how real
+prior work cites costs of memory interposition setups to be around               world SGX deployments fail in the presence of key compromise. We
+$170,000 [34], we begin by showing that such numbers are vastly                  noticed that when faced with such an attack, numerous deployments
+overestimated, allowing hobbyist-level attackers to perform DIMM                 have complete breakdowns of their confidentiality guarantees, re-
+interposition attacks with under $1000. We achieve this by first                 sulting in passive data decryption. As such, we begin by analyzing
+showing how to significantly slow down DDR4 bus transactions by                  phala and secret, two privacy-preserving smart contract networks
+modifying the DIMM’s internal metadata, thus significantly simpli-               with $79M USD and $55M USD market caps respectively. These
+fying our acquisition setup. We then show how DIMM interposition                 networks utilize SGX enclaves to ensure the confidentiality of smart
+probes can be constructed from readily-available supplies from sec-              contract data, as well as for key derivation, distribution, and storage.
+ondhand electronic marketplaces, using just tweezers and simple                  We demonstrate how an attacker can extract various keys used to
+soldering irons. Finally, we show how both can be used to observe                encrypt contract data from the enclaves by forging quotes using a
+DDR4 DRAM traffic, using outdated (and thus cheap) logic analyz-                 custom quoting enclave, allowing us to breach confidentiality and
+ers not originally intended for DDR4 analysis (or even capable of                carry out network wide decryption of smart contract state.
+operating near DDR4 clock speeds). See Figure 1.                                 Breaking Enclave Integrity. We then proceed to study crust, a de-
+                                                                                 centralized blockchain storage system that utilizes SGX enclaves to
+                                                                                 guarantee proof of storage of files. Unlike phala and secret, crust
+                                                                                 relies on SGX and its attestation mechanism primarily to ensure
+                                                                                 integrity of computation. The attestation process should guarantee
+                                                                                 the integrity and correctness of actions performed by a network
+                                                                                 node, that is, that the node is running a trusted, unmodified binary
+                                                                                 inside an enclave. We demonstrate how, using our extracted key and
+                                                                                 custom quoting enclave, an attacker can run a modified enclave and
+                                                                                 fake proofs of storage, thus allowing them to claim rewards without
+                                                                                 ever actually storing files.
+                                                                                 Summary of Contributions. We contribute the following:
+Figure 1: Our memory interposition setup, with target machine (left) and logic   • We show how DDR4 bus interposition can be performed cheaply
+analyzer (right). Notice the gray wires from the DIMM interposer (middle).
+                                                                                   using equipment available on electronic marketplaces (Section 4).
+                                                                                 • We demonstrate how to achieve control over SGX enclaves, forcing
+Obtaining Enclave Control. With our interposition setup in place,                  enclave data to be visible to our interposition setup (Section 5).
+we proceed to gain a sufficient level of control over SGX enclaves in            • We breach SGX’s security guarantees by extracting an attestation
+production status. First, as our interposition setup is only capable of            key from a Xeon server in a fully trusted status (Section 6).
+observing traffic to a single DDR4 DIMM out of a minimum of eight                • We show how a compromised attestation key allows breaking con-
+required for SGX activation, we must reverse engineer the system’s                 fidentiality of execution inside SGX enclaves by extracting secret
+mapping between physical address and DIMM locations. With the                      keys for phala and secret confidential smart contracts (Section 7).
+system’s mappings in hand, our next step is to modify the SGX driver             • We forge proofs of storage on the crust network, thereby showing
+to place the enclave place of interest on the DIMM connected to our                how enclave breaches affect the integrity guarantees of applica-
+logic analyzer. Finally, to make the traffic observable on the DRAM                tions that use SGX for enforcing execution correctness (Section 8).
+bus we overcome the system’s caching by flushing, using an enclave               Disclosure. Following the practice of coordinated vulnerability
+control channel to precisely synchronize cache flushing events.                  disclosure, we have shared our findings with Intel, as well as the
+Attacking SGX Attestation. Having achieved the level of en-                      security teams of the affected SGX deployments. Intel and all af-
+clave control required for observing enclave memory traffic, we                  fected deployments have acknowledged our findings and will make
+proceed to attacking SGX’s cryptographic security mechanisms. To                 statements simultaneously with the public release of this paper.
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                    CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+Ethics. Keeping with ethical research practices, we extracted the        the entire address space using AES-XTS with a key determined at
+attestation key only from our own local machine. Additionally, all       boot time [22], writing ciphertexts to memory instead of plaintext
+blockchain case studies and attack PoCs were performed either on         data at a granularity of 128-bit blocks. Furthermore, AES-XTS for
+our own isolated local network setups or project testnets designated     TME includes a tweak function that incorporates the physical ad-
+for such testing purposes. This allowed us to carefully ensure that      dress, guaranteeing that data written to different physical addresses
+no real user data, keys, or other sensitive material was ever accessed   produce different ciphertexts. For the rest of this paper, we focus on
+or exposed, beyond our own created to verify our proof of concepts.      Scalable SGX, which is present in all Intel Xeon Scalable processors
+                                                                         starting from the 3rd generation (IceLake).
+2 Background and Related Work
+2.1 Intel Software Guard Extensions                                      2.2    Remote Attestation
+Intel’s Software Guard eXtensions (SGX) extend the x86_64 instruc-       One of the compelling features of SGX is that an enclave can attest
+tion set with instructions to create trusted execution environments,     to a remote verifying party that it is indeed running on genuine and
+called enclaves, that support secure code execution. SGX aims to         trustworthy Intel hardware, guaranteeing the confidentiality and
+prevent the inspection and modification of both code and data within     integrity of data inside it. This for example ensures that the remote
+enclaves, even in the presence of root-level adversaries, with full      party can subsequently provision that enclave with secrets, with the
+control over the systems software stack. In addition, Intel SGX pro-     assurance that these secrets never leave. In this paper, we specifically
+vides an attestation process that allows remote parties to ensure that   focus on the remote attestation process used by Intel’s Xeon Scalable
+enclaves are running on genuine and trustworthy Intel hardware.          servers, called SGX Data Center Attestation Primitive (SGX DCAP).
+                                                                         We note that an earlier primitive (Enhanced Privacy ID — EPID) origi-
+Enclave Identification. To identify enclaves, SGX maintains a mea-
+                                                                         nally meant for client platforms has been recently deprecated by Intel
+surement of the enclave’s initial state (mrenclave) and the enclave
+                                                                         [25]. We now proceed to overview the DCAP attestation mechanism.
+developer’s identity (mrsigner) for each enclave. The mrsigner
+value is a cryptographic hash of the public RSA key that the enclave     Local Attestation. When an enclave wants to prove (or attest)
+developer used to sign the enclave. The mrenclave value represents       to a remote verifier, it first needs to prove its own identity to the
+the enclave’s initial state and is a measurement of the enclave’s        Quoting Enclave (QE) through a process called local attestation. First,
+contents (code and data) chosen by the developer.                        the proving enclave issues the ereport instruction to generate a re-
+Trusted Compute Base (TCB). The SGX TCB consists of the                  port containing the mrenclave and mrsigner values of the proving
+trusted components that must operate correctly, and thus may not         enclave. This report is then signed using a key that is only accessible
+be malicious or compromised, for SGX to operate securely. More           to the QE. Finally, the proving enclave passes the report to the QE,
+specifically, among these components are the CPU itself and its mi-      which proceeds with the remote attestation process.
+crocode, as well as the CPU’s Provisioning Certificate Key (PCK). For    Remote Attestation. Upon completing local attestation, the QE
+software, SGX relies on the correctness of Intel-provided Provision-     uses the data from the report to produce and sign a "Quote", which
+ing and Quoting enclaves, which handle the machine’s attestation         is used to authenticate the proving enclave to remote parties. More
+key. Notably, other system components, such as the machine’s DRAM        specifically, Intel’s QE issues the egetkey instruction to request the
+bus, BIOS, or even the DIMM modules themselves, remain untrusted,        sealing key from which it derives a repeatable signing key that is
+and thus are not part of SGX’s TCB.                                      unknown to Intel. While any QE can use its own preferred methods
+Enclave Page Cache. A subsection of the physical address space,          and algorithms to generate their own attestation key with which to
+named the Enclave Page Cache (EPC), is reserved for SGX enclave          sign the quote, the Intel-provided QE uses IETF RFC 6090 compliant
+memory. This section can only be occupied by enclave related pages       256-bit ECDSA signatures over the NIST p-256 curve [39, 60].
+and is managed by the SGX driver in the Linux kernel.                    Provisioning Certificates. To ensure that an arbitrary key pair
+Memory Encryption in Client SGX. Intel SGX client platforms              cannot be used to sign and verify quotes, the QE provides the public
+implement a Memory Encryption Engine (MEE) to guarantee the con-         attestation key to Intel’s PCE. The PCE derives a device-specific PCK,
+fidentiality, integrity and freshness of SGX memory [14]. While confi-   which is also a 256-bit ECDSA key used to sign the certificate iden-
+dentiality is guaranteed through the use of AES encryption, the MEE      tifying the QE and its attestation key. Intel additionally publishes
+in Intel SGX client platforms employs Merkle trees, stored on-die,       certificates and certificate revocation lists for the PCKs in all genuine
+to guarantee integrity. In addition, it uses a "tweaked" AES counter     Intel platforms, ensuring a complete signature chain from the DCAP
+mode to guarantee freshness, storing a counter for each cache line       quotes to the Intel Certificate Authority. Using these, anyone can ver-
+and incrementing it on every write operation. Being part of every In-    ify that the resulting quote originates from a genuine Intel platform.
+tel platform from Skylake to CometLake (6th to 10th generation), the
+now-deprecated client SGX implementation avoided the use of deter-       2.3    Attacks on TEEs
+ministic encryption at the cost of limiting SGX memory to 512 MB.        SGX. While attacks such as microarchitectural data sampling
+Memory Encryption in Scalable SGX. With SGX’s migration                  (MDS) [5, 61, 66] demonstrate how an attacker can exfiltrate data
+from client to scalable server platforms, Intel has increased the size   from enclaves, Foreshadow, CacheOut and AEPICLeak [3, 65, 67]
+of available SGX memory up to 512GB per processor on high-end            show various ways of how attackers can extract SGX attestation
+CPU models. This was done by deploying a new memory encryption           keys. Crosstalk [59] demonstrates how to extract the ECDSA nonces
+engine called Intel Total Memory Encryption (TME). More specif-          from an SGX enclave using IPP crypto’s ECDSA implementation,
+ically, TME is implemented in the DRAM controller and encrypts           and how to recover the ECDSA key from these nonces. In general,
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                          Alex Seto et al.
+
+
+SGX.Fail [68] provides an overview of SGX attacks and demonstrates          works proposed many different techniques to perform such attacks,
+how these can be used to attack applications. However, all of these         most notably Flush+Reload attacks [15, 72] and Prime+Probe
+works focus on (now deprecated) Intel SGX platforms implementing            attacks [27, 32, 37, 55, 56].
+EPID, rather than Xeon Scalable platforms implementing DCAP.
+AMD SEV. While using a similar 128-bit AES-XEX memory encryp-               2.5    Memory
+tion, unlike SGX, AMD SEV does not prevent the hypervisor from              Memory Organization. The memory system is organized into
+issuing memory accesses to read enclave ciphertexts. Exploiting this,       multiple channels, each potentially with multiple DIMMs. A single
+Cipherleaks [36] breaks AMD SEV-SNP by observing ciphertexts                DIMM consists of a number of RAM chips, organized into ranks,
+corresponding to the encrypted VM Save Area (VMSA), allowing                banks, rows and columns, which uniquely define the address of each
+them to breach the constant-time ECDSA and RSA implementations              byte available within the DIMM. Within a chip, each die contains an
+of OpenSSL. Li et al. [35] extend Cipherleaks’ result that ciphertext       array of capacitors, with each capacitor corresponding to a single bit.
+side-channel attacks can be applied to all memory pages, rather than        In the case where the system contains multiple DIMMs, DIMMs on
+just the VMSA. Finally, CipherSteal [74] and HyperTheft [73] show           different channels can be accessed in parallel, while modules sharing
+that attackers can exploit ciphertext side channels to recover input        a channel must be accessed sequentially. Finally, Intel CPUs use pro-
+data and weights from TEE-shielded neural networks respectively.            prietary addressing functions to map the physical address space onto
+Hardware Attacks. DRAMA demonstrates that by observing the la-              DRAM locations, with prior works [28, 57] reverse engineering these
+tency of DRAM accesses, an attacker can infer whether the victim has        functions for common processors up to 4 DIMM configurations.
+recently accessed the same row [57]. Attacking older client-oriented        DDR4 Memory Bus Overview. Each DDR4 DIMM contains 288
+Core series CPUs, Membuster [34] shows how an attacker can use              pins, which are used by the CPU’s memory controller to issue DIMM
+a professional $170,000 memory interposition setup to extract fine-         commands as well as send and receive data read and written from
+grained memory access patterns of hardware enclaves. However,               the system’s physical memory. From these pins, DDR4 ECC-RAM
+due to the cryptographic protections used by older SGX systems,             uses 24 pins for address and commands, as well as 72 bits for data
+Membuster is unable to fully breach SGX and recover the attestation         transfer. This includes 64 bits of data and 8 bits of ECC encoding.
+key. Next, Buhren et al. [4] present a voltage glitching attack where       Data is sent after a certain amount of clock cycles, known as the
+adversaries can execute custom SEV firmware on the AMD-SP, allow-           DIMM’s CAS value. See [30] for additional details.
+ing them to decrypt a VM’s memory as well as extract endorsement            Memory Bus Speed. The operations of the DRAM bus are gov-
+keys while VoltPillager [6] demonstrates a similar attack where the         erned by a clock signal generated by the CPU’s memory controller
+attacker can control the CPU core’s voltage to mount fault-injection        for all modules present in the system. DIMM commands take one
+attacks to breach the confidentiality and integrity of SGX enclaves.        clock cycle, and are only transmitted on rising clock edges. On DDR
+Finally, BadRAM [12] enables memory aliasing attacks by modify-             (double data rate) memory, each data burst also takes a single cycle,
+ing the DIMM’s SPD data, sidestepping SEV’s aliasing checks. This           but with bursts being transmitted on both rising and falling clock
+results in a DIMM where two physical addresses are mapped into the          edges. This effectively doubles the DIMM’s data transferring speed,
+same memory cells, thereby allowing [12] to break SEV attestation           while allowing for slower (and thus more reliable) transmission of
+via replaying launch token digests.                                         DIMM commands. Finally, the DDR4 JEDEC standardizes speeds of
+                                                                            1600 MT/s (mega transfers per second) til 3200 MT/s, using 800–1600
+2.4     Caches                                                              MHz clock frequencies, respectively [31].
+To overcome the increasing performance gap between CPUs and                 Serial Presence Detect (SPD). The SPD is an additional chip
+memory, processors employ small buffers called caches. Caches ex-           present on DIMM modules, which contains the module configuration
+ploit locality by storing recently and frequently used data closer to the   data written to non-volatile memory. This data includes values such
+CPU to hide the memory’s access latency. Modern Intel processors            as the DIMM’s memory size and supported speeds (among others).
+implement a hierarchy of caches, with a shared last-level cache (LLC).      Communication with the SPD chip is done via two dedicated pins,
+Cache Organization. In a typical Intel CPU, the caching hierarchy           and is implemented via the 𝐼 2𝐶 protocol [29]. During boot, the SPD
+consists of three levels. First, each core has two L1 caches, one for       of all DIMMs present in the system is read by the BIOS, and is used to
+data and one for instructions. Next, the core also has a unified L2         configure the system’s memory controller. Finally, the DIMM’s SPD
+cache. Additionally, the CPU has a last level cache (LLC), which is         data is programmable either via BIOS or via external SPD program-
+shared between all of the cores. When accessing memory, the pro-            ming boards, and is often used by overclockers to speed up memory
+cessor first checks if the data is in L1. If not, the search continues      access times by forcing the DIMM into higher speed regimes.
+down the hierarchy. Caches consist of multiple cache sets that each
+host a number of cache lines or ways. To provide Quality of Service,        3     Threat Model and Target Setup
+some Intel processors feature Intel Cache Allocation Technology             Adversarial Capabilities. We assume a threat model where the
+(CAT) [19], which can be used to allocate a different number of ways        attacker has physical and supervisor access to the target machine.
+to each CPU core, and consequently to each guest virtual machine,           While SGX was not designed to protect against physical attacks, in
+to prevent trashing, therefore improving performance.                       Sections 7 and 8 and Appendix B we instantiate this threat model
+Cache Attacks. Timing access to memory can reveal informa-                  by examining realistic Web3 SGX deployments.
+tion on the status of the cache, giving rise to side-channel attacks,          More specifically, we assume that the adversary is capable of run-
+which extract information by monitoring the cache state. Previous           ning a custom modified kernel, manipulating memory management
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                      CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+in an adversarial manner, and changing page permissions. For phys-       have observed that installing a single such slow DIMM has the effect
+ical access, we assume capabilities of a trained computer technician,    of slowing down all the DIMMs in the system to 1333 MT/s, presum-
+capable of modifying and installing parts into the target machine.       ably as the CPU’s memory controller only generates a single clock sig-
+However, we do not allow for a more advanced adversarial capabil-        nal for all the DIMMs present in the system. Next, as the DIMM’s SPD
+ities such as silicon-level circuit editing (e.g., using a focused ion   parameters are not part of SGX’s TCB, using this method we were able
+beam machine). Finally, we assume a modest attack budget of under        to produce a fully trusted DDR4 system which only uses a 667 MHz
+$1000 USD, putting our work within reach of most hobbyists.              clock for its memory bus, greatly simplifying our acquisition setup.
+Target Machine Configuration. For the target machine, we use a
+computer equipped with an Intel Xeon Silver 4310T (Ice Lake) CPU         4.2    Building a DDR4 Bus Interposition Setup
+and a Supermicro X12SPL-F motherboard. Next, as enabling SGX             Having obtained a slow running DIMM, we now build a bus interpo-
+requires all memory controller DIMM slots to be populated, our           sition probe to physically connect our logic analyzer to the system’s
+machine was equipped with eight 16 GB sticks of DDR4 RAM. For            DRAM bus. While prior work [12, 34] argues that such probes are rare
+software, our machine is using Ubuntu 24.04.2 LTS (noble), with          and expensive, requiring tens of thousands of dollars, we show how
+kernel version 6.10.6. Finally, we used BIOS version 2.2 containing      such a probe can be constructed by hobbyists, costing under $1000.
+CPU microcode version 0xd0003f5, allowing our machine to pass            Starting Point: A DIMM Slot Protector. Our starting point is
+DCAP attestation in a fully trusted status.                              a DDR4 DIMM riser board, which is a simple pass-through PCB
+                                                                         consisting of a female DDR4 DIMM socket and an edge connector,
+4     Building a Cheap DRAM Interposition Setup                          see Figure 3(left), which provides easy physical access to the DIMM’s
+We now describe the construction of our hardware acquisition setup,      traces. With the DIMM’s traces accessible, ideally the most basic
+as well as its capabilities to observe traffic on the DRAM bus.          construction of a DDR4 interposer would be to simply attach an addi-
+                                                                         tional wire to each such trace, connecting the other side of the wire to
+4.1     Slowing Down Bus Transactions                                    the logic analyzer input. However, such a design forces the system to
+The cost of data acquisition equipment is often governed by three        drive signal to both the DIMM and the wires leading to the logic ana-
+main factors: the number of input channels, the amount of memory         lyzer. This in turn overloads the driver built into the CPU, preventing
+available to store acquired data, and the maximum supported acqui-       the system from booting (in some cases permanently, as we empir-
+sition speed. While our attack does not require a large amount of        ically discovered, by damaging the CPU’s ability to detect RAM).
+memory as we are only interested in observing individual transac-
+tions at a time, slowing down the system’s bus speed will enable us
+to use simpler and readily available acquisition hardware. To that
+aim, in this section we describe our setup for modifying the DIMM’s
+SPD parameters, allowing us to produce slow operating DIMMs.
+Experimental Setup. While prior work [12] demonstrates how to
+construct an SPD writer for as low as $10, we instead elected to use a    Figure 3: (left) DDR4 riser board. (right) Probe isolation network schematic
+pre-built unbranded SPD writer, available on e-commerce websites
+for $75. We then used the supplied software to modify the SPD of         Step 2: Designing a Probe Isolation Network. Aiming to mitigate
+a Micron MTA18ASF2G72PZ-2G3B1QG 16 GB DIMM rated for 2400                this issue, we observed the construction of Keysight’s SoftTouch
+MT/s, experimenting with different speed settings. See Figure 2. Fi-     series probes, intended for high frequency buses. Here, we discover
+nally, while [12] creates memory aliasing by changing the DIMM’s         that each of the probe’s channels contains 3 components: an inductor
+SPD to indicate a larger capacity, our work uses the DIMM’s SPD to       connected in series to a capacitor and a resistor, with the last two
+report lower supported speeds (thus slowing down bus transactions),      components connected in parallel, see Figure 3(right). A particu-
+leaving the DIMM’s reported capacity unchanged.                          larly helpful example of such construction was a Keysight (formally
+                                                                         known as Agilent) N4252A Transition Probe Adapter, which con-
+                                                                         tains 102 channels, all outfitted with such a design, and available on
+                                                                         a second hand marketplace for around $40 at the time of purchase.
+                                                                         While documentation about the N4252A is scarce, writing on our
+                                                                         probe suggests it was used for debugging Intel’s QuickPath Intercon-
+                                                                         nect protocol, used by Intel between 2008 and 2017 [69]. Moreover,
+                                                                         while using very different pinouts, QPI is very similar to DDR4 mem-
+            Figure 2: SPD Writer for modifying DIMM SPD values           ory from an analog signal integrity perspective, with both protocols
+                                                                         using both rising and falling clock edges, as well as a 3.2 GHz clock.
+Results. While the JEDEC standardizes DDR4 speeds in the range           Step 3: DDR4 Interposer Construction. To build our DDR4 inter-
+of 1600–3200 MT/s [31], using 800–1600 MHz clock frequencies, we         position probe, we used a hot air gun to heat up the N4252A’s PCB,
+were unable to find any DDR4 server ECC RDIMMs operating below           manually collecting the stacked pairs of capacitors and resistors
+2133 MT/s (1066 MHz clock). However, by modifying our DIMM’s             using tweezers. Using a soldering iron, we then placed a capacitor-
+SPD values, we have empirically observed that our system will still      resistor pair on every signal carrying trace in the DIMM slot protector,
+boot even when the DIMM’s speed is set to 1333 MT/s. Moreover, we        allowing us to isolate the logic analyzer hardware from the target
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                                Alex Seto et al.
+
+
+                                                                             4.3     Observing Bus Transactions
+                                                                             Figure 5(top) shows an example of acquired read transactions, as cap-
+                                                                             tured by our logic analyzer, which is then parsed into a listing in Fig-
+                                                                             ure 5(bottom). As can be seen, the logic analyzer allows us to observe a
+                                                                             significant amount of information about the CPU’s memory activity,
+                                                                             including memory commands, addresses, as well as read/write data.
+
+Figure 4: (left) Homemade DDR4 interposer. (right) Zoomed-in view on the
+probe isolation networks
+
+
+machine. See Figure 4(left). This in turn allowed our machine to
+reliably boot, without reporting any memory reliability issues.
+Step 4: Logic Analyzer Hookup. The final step is to connect the
+other side of the probe isolation network to the analyzer. To that aim,
+we used two Keysight N4834 SoftTouch probes ($22 each, second-
+hand), maintaining their top 90-pin pods and cutting off their bottom
+SoftTouch connector. We then soldered the signal wires for each
+channel directly to the terminals of the capacitor-resistor pairs placed
+earlier on the slot protector’s PCB. This resulted in a reliable logic an-
+alyzer connection to the system’s DDR4 bus, allowing us to observe
+signals at full DDR4 rates of 3200 MT/s without the target machine re-
+porting memory reliability errors. See Figure 4(right). Moreover, our
+probe uses standard 90-pin Keysight logic analyzer pods, allowing
+it to be connected to a large variety of Keysight equipment.
+Step 5: Logic Analyzer Selection. With our probe successfully
+constructed, our next step is to obtain a suitable logic analyzer ca-
+pable of tracking signals on the DDR4 bus. Here, we use our ability
+to slow the system’s memory to 1333 MT/s (or 667MHz) from Sec-               Figure 5: (top) Waveform View of Acquisition Data and (bottom) Parsed Listing
+                                                                             View of Acquisition Data
+tion 4.1 to our advantage, allowing us to use highly obsolete (and
+thus cheap) Keysight acquisition hardware. More specifically, we
+used five Agilent 16950B acquisition cards, each featuring 4MB sam-
+ple storage RAM, and capable of stateful acquisition of 667MHz               5     Controlling Enclave Memory Layouts
+signals by tracking the system’s clock. The cards were placed inside         Having obtained the capability of observing activity on the DRAM
+a Keysight 16902A logic analyzer chassis, equipped with a Pentium            bus of a single DIMM, we recall that to enable SGX, Intel requires
+III 1GHz single core CPU and 512MB of system RAM. Purchased for              that all channels for all memory controllers present in the system be
+$550 from a secondhand marketplace (including cards), we upgraded            populated [21]. Overall, we must configure our system to use eight
+our chassis to use Windows XP SP3, replaced the original spinning            DIMMs, each being 16 GB. However, as our logic analyzer setup is
+drive with an SSD ($30) and installed Agilent’s Logic and Protocol           able to observe data on only a single DDR4 DIMM, we need to over-
+Analyzer application version 5.9, the latest supporting this gener-          come several challenges in order to ensure that the enclave’s memory
+ation. See Figure 1 for a picture of our end-to-end acquisition setup        traffic is indeed directed to the DIMM connected to the logic analyzer.
+and Table 1 for a bill of materials and cost breakdown.                      C1 First, we must be able to map system physical addresses to DRAM
+                                                                                 addresses and their corresponding DIMMs.
+           Item                                Qty.   Total Cost             C2 Next, we must ensure that the enclave page of interest is mapped
+           SPD writer                          1      $70                        to the DIMM connected to the logic analyzer.
+           DDR4 Riser                          1      $15                    C3 Finally, we must control the execution of the target enclave,
+           Agilent N4252A Probe                1      $40                        ensuring its ciphertexts are observable on the logic analyzer.
+           Keysight N4834 Probe                2      $44
+           Agilent 16902A Chassis +                                          5.1     Reverse Engineering DRAM Addressing
+                                               1      $550
+              Five Agilent 16950B Modules
+                                                                             In order to map physical addresses to their corresponding DRAM
+           256GB Sata SSD                      1      $30
+                                                                             addresses we must recover the DRAM addressing function. Prior
+           Sata to IDE Adapter                 1      $8
+                                                                             works [28, 57] rely on the row-buffer conflict side channel to detect
+           Lab supplies (solder, flux, etc.)   1      $100
+                                                                             physical addresses mapped to the same memory bank, and based on
+           Total                                      $857                   that information solve for the addressing function. However, as the
+       Table 1: Bill of Materials for our DDR4 Bus Interposition Setup
+                                                                             addressing functions grow more complex and the number of memory
+                                                                             channels and DIMMs increases, two separate problems emerge: the
+                                                                             row buffer side channel becomes noisier, and deliberately inducing
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                     CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+these conflicts becomes much harder. Rather than using row buffer          5.2    Pinning SGX Memory
+conflicts, we instead develop an approach using Intel’s Memory Ad-         Now that we can translate system addresses to their corresponding
+dress Translation (ADXL) ACPI methods [20]. While this has the             DRAM addresses, we need to ensure that we can map our target
+benefit of recovering DRAM addressing functions without the need           enclave page of interest to the DIMM that is attached to the logic ana-
+to induce row buffer conflicts or deal with system noise, this method      lyzer. While previous works have used the ewb (Enclave Write-Back)
+is only applicable on platforms that support ADXL (e.g., Intel Xeon        and eldu (Enclave Load) leaf instructions to swap out enclave pages
+Scalable processors).                                                      and reload those [3, 65, 67, 68], we instead resort to modifying Intel’s
+Memory Address Translation. Recent BIOSes supporting Intel                 SGX driver to provide a pinning mechanism. More specifically, we
+CPUs provide an ACPI device-specific method (DSM) for decoding             use the address translation functions recovered in Section 5.1 to deter-
+physical addresses to DRAM addresses. Intel BIOS reference code            mine which EPC pages map to the single DIMM whose traffic can be
+contains address translation functions, but these are not directly         inspected by our logic analyzer. We then reserve these pages by filter-
+accessible by the OS [20]. Instead, the DSM interface allows the OS        ing them from the driver’s internal linked list structure used to track
+to query decoding of physical addresses and receive their DRAM             free pages. Although the OS cannot directly access EPC pages, it is re-
+address components. Finally, the Linux kernel has implemented              sponsible for allocating them to different enclaves running on the sys-
+an interface for accessing ADXL methods, which is normally only            tem. This is not considered a security risk as the processor-controlled
+triggered when decoding memory error information [38].                     EPC Map ensures valid mappings by the OS between EPC pages and
+Reverse-Engineering using ADXL Feedback. To reverse engi-                  enclaves, preventing aliasing attacks by the OS. In addition, we mod-
+neer the machine’s DRAM address functions using feedback from              ify the flag variable of these pages to ensure that the driver’s garbage
+the ADXL mechanism we implemented a simple kernel driver di-               collection and sanitization processes ignore these reserved pages.
+rectly exposing this interface to userspace. Next, using the ADXL          When allocating memory, the SGX memory allocator provided as
+methods, we have the ability to decode specific physical addresses         part of the driver simply inspects whether the request originates from
+and observe information on their DRAM address (memory controller           one of our target enclaves and whether the virtual address is included
+ID, channel ID, bank group and address, row address), which are            in the list of of targeted addresses, deciding whether to back the re-
+required to precisely determine an address’s DRAM location. With           quest using a physical page located on an interposed DIMM or not.
+this primitive, we recover DRAM addressing functions as follows.
+   We start with an arbitrary valid baseAddr, and decode it into its
+                                                                           5.3    Forcing DRAM Traffic
+components. Then, for each set of 𝑛 bits 𝑆 = {𝑖 1 ...𝑖𝑛 }, we decode the
+physical address baseAddr + 2𝑖 1 +...+2𝑖𝑛 and compare their resulting      With the ability to pin the target enclave page of interest to the DIMM
+DRAM address components. Any differences in the DRAM address-              attached to the logic analyzer, the final challenge is to ensure the
+ing must be due to the differences in one or more 𝑖𝑥 , allowing us to      enclave’s memory accesses miss the CPU’s cache, allowing us to
+include 𝑆 in the set of bits that affect this part of the DRAM address.    observe the ciphertexts corresponding to the enclave’s data via the
+For example, if the 𝑗th bit of the bank group is different between the     logic analyzer. To overcome this hurdle, we need to be able to control
+two addresses, then some 𝑖𝑥 is a bit used to calculate 𝑗. At the end       the enclave’s execution flow and then evict the enclave’s data from
+we are left with a set of physical address bits that affect each bit of    the cache such that it is observable on the memory bus.
+the DRAM address. Next, we calculate which of these relationships          Enclave Control Channel. To that aim, our first step is to obtain
+are linear via Gaussian elimination. For those that are linear, we         the ability to halt the enclave at points of interest. As Intel SGX pre-
+then directly assign physical address bits to DRAM address bits. For       vents debugging production enclaves with tools such as gdb, we rely
+the non-linear relationships, we proceed to populate a truth table         on controlled-channel attacks [71] to control the execution flow of
+using each physical address bit as inputs and each affected DRAM           production enclaves. More specifically, we use mprotect to change
+address bit as outputs. Finally, we minimize the truth table, resulting    the protection of the target enclave page of interest, such that access-
+in functions that can be used to derive the DRAM address bits.             ing it causes a segmentation fault. Although the OS cannot directly
+   See Figure 6 for an example of a recovered DIMM selection func-         access EPC pages, mprotect is able to modify the permissions of
+tion, as well as Appendix A for additional functions recovered via         pages in the OS-controlled page table. We can then rely on ptrace
+our method.                                                                to temporarily change the protection of our victim’s pages, halt the
+                                                                           enclave as it triggers a segmentation fault and then revert the protec-
+                                                                           tion to resume execution. This allows us to follow the execution of
+                                                                           the enclave at a page granularity until we reach our points of interest.
+                                                                           Overcoming Caching. As the CPU keeps the enclave’s data cached
+                                                                           rather than directly sending it out to DRAM, the resulting cipher-
+                                                                           texts are not immediately visible on the logic analyzer. Thus, to
+                                                                           be able to observe the ciphertexts on the memory bus, we have to
+                                                                           ensure that the CPU evicts the relevant cachelines from the cache.
+              Row11 ← ¬𝑏 31 ∧ (𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )              While it is normally possible to mark specific pages as uncacheable,
+          Figure 6: DIMM Selection Functions on our SGX Machine            the Processor Reserved Memory Range Registers (PRMRRs) control
+                                                                           the cacheability of the EPC pages [9]. As we cannot override this
+                                                                           cacheability, we can neither mark individual EPC pages or individual
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                                 Alex Seto et al.
+
+
+pages as uncacheable. Therefore we have to resort to other means
+of evicting the data of interest from the CPU’s caches.
+   As discussed in Section 2, many works have demonstrated sophis-
+ticated cache attacks such as Flush+Reload [15, 72] and Prime+
+Probe [27, 32, 37, 55, 56]. However, in this case we note the logic
+analyzer’s triggering functionality, which (among others) allows
+the logic analyzer to begin acquisition only when a certain DIMM
+location is accessed. Thus, we can simply resort to trashing the entire
+cache, relying on the logic analyzer to initiate acquisition for specific
+addresses. Implementing this, we run a process on a sibling CPU core
+that traverses an array that is twice the size of the LLC, thus evicting
+the victim’s data from the LLC. Finally, to reduce noise from irrel-
+evant data, and to more easily evict the victim’s cache lines, we rely
+                                                                                      Figure 7: Observing SGX’s deterministic XTS encryption
+on Intel CAT to minimize the number of cache ways that the victim
+process can use, thus reducing the amount of irrelevant DRAM data.
+                                                                            address in EPC and observed that the encrypted data on the bus was
+6     Attacking SGX Encryption                                              identical for both. This confirmed that the virtual address does not
+As discussed in Section 2, Intel server platforms implement SGX on          contribute any tweak functionality to the encryption.
+top of TME, which encrypts the entire address space using AES-XTS           Behavior on Physical Address. Next, to check whether the phys-
+with a key determined at boot time [22]. Encryption is done by having       ical address has an effect on encryption, we chose two different
+the memory controller write ciphertexts to memory instead of plain-         physical addresses (both in EPC) mapped to the DIMM connected
+text data, at a granularity of 128-bit blocks. Furthermore, AES-XTS in      to the logic analyzer. Using our modified SGX driver, we mapped
+TME includes a tweak function incorporating the physical address.           two identical arrays inside enclaves to these addresses, see Figure 8
+                                                                            (right), and observed that the encrypted data on the bus was different.
+6.1     Verifying Determinism                                               This confirms that there is a physical address tweak for memory
+To verify Intel’s use of deterministic encryption as well as to em-         encryption and identical data only varies in physical memory if the
+pirically observe its behavior, we selected a fixed virtual address         physical address is different.
+and a physical address located in the Enclave Page Cache (EPC) that
+would be mapped to the DIMM interposed by our logic analyzer.
+Within an enclave, as shown in Listing 1, we executed a sequence of
+memory accesses involving writes after reads. After the second read,
+we modified the data by incrementing it by one and wrote it back
+to memory. Then, following the third read, we decremented the data
+by one, restoring it to its original value before the final write.
+Observing Determinism. Figure 7 below shows (a filtered) output
+from our logic analyzer. As can be seen, the ciphertext data written to     Figure 8: Encryption behavior of different enclaves with identical data to same
+memory is indeed deterministic, with the values of the first and third      (left) and different (right) physical address.
+memory reads being the same. Meanwhile, the value in the second
+read is completely different, corresponding with an encryption of
+a different data value on our program’s second iteration.                   6.2     Attacking SGX Attestation
+Behavior on Virtual Address. To examine the effects of the vir-             Having empirically confirmed Intel’s use of deterministic XTS en-
+tual address on SGX’s encryption, we prepared two identical arrays          cryption for enclave memory, in this section we proceed to outline
+inside enclaves located at different virtual addresses as illustrated       the necessary details of Intel’s implementation of DCAP attestation,
+in Figure 8(left). We adjusted the page offsets so that both arrays         with key extraction attacks presented in Section 6.3.
+would appear in the DIMM connected to the logic analyzer. Using our
+                                                                            DCAP Signature Chain. Before provisioning machines with
+modified SGX driver, we mapped these arrays to the same physical
+                                                                            secrets, clients must first verify that the requester is the intended
+                                                                            enclave running in production SGX enclave mode on a machine
+Listing 1 Enclave code performing a pattern of memory accesses              in a fully trusted attestation status. To accomplish this, enclaves
+to understand deterministic encryption behavior                             go through a remote attestation process. More specifically, a client
+ 1    sgx_ecall_access_memory(usize_t offset, uint64_t *data) {             requests a quote, which is a report of the enclave state signed by a
+ 2       uint64_t mod[3] = { 0, 1, (uint64_t)-1 };                          Quoting Enclave (QE). The quote contains the signed enclave report,
+ 3       for (i = 0; i < 3; i++) {                                          a signed report of the QE, and relevant certificates to verify the sig-
+ 4          *data = read_uncached(enclave_memory + offset);
+ 5          *data += mod[i];                                                natures. The QE is signed by a Provisioning Certification Enclave.
+ 6          write_uncached(enclave_memory + offset, *data);                 This signature chain ends with a signature made by Intel’s private
+ 7       }
+ 8    }
+                                                                            key. Clients can verify the quote by verifying the signature chain.
+                                                                            See Section 2.2 for a more extended discussion.
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                       CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+Elliptic-Curve Digital Signature Algorithm (ECDSA). The                     Constructing a Ciphertext Dictionary. To recover 𝑘, we first con-
+signature scheme used in DCAP is ECDSA over curve p-256. Given a            struct a ciphertext dictionary mapping the values of [𝑘𝑖 ]𝐺 to their
+generator 𝐺 of a group of order 𝑛 over p-256, key generation consists       corresponding ciphertexts, for all possible values of 𝑘𝑖 . Moreover,
+of generating a random integer 1 ≤𝑑 ≤ 𝑛−1 and computing 𝑄 = [𝑑]𝐺            as the ciphertexts produced by SGX are address dependent, we fix
+using a scalar by point multiplication operation. Signing a message         a specific physical address addr, which is also mapped to the DIMM
+𝑚 is done by first hashing 𝑚 and subsequently converting the first          interposed by our logic analyzer. Noting that 𝑘𝑖 ranges from −16
+⌈𝑙𝑜𝑔2𝑛⌉ bits into an integer 𝑧. Next, a random nonce 𝑘 ∈ {1,𝑛−1} is         to 16, we created a simple dictionary building (DB) enclave, which
+generated and multiplied with 𝐺 using scalar by point multiplica-           computes [𝑡]𝐺 for all possible 33 values. Our enclave then writes
+tion, resulting in (𝑥,𝑦) = [𝑘]𝐺. The signature (𝑟,𝑠) is computed by         each [𝑡]𝐺 to addr, forcing the enclave to use addr via the pinning
+setting 𝑟 = 𝑥 mod 𝑛 and 𝑠 = 𝑘 −1 (𝑧 +𝑟𝑑) mod 𝑛. Finally, verifying a        mechanism described in Section 5.2. We then flush addr out of the
+signature (𝑟,𝑠) on 𝑚 is done by computing 𝑧 as above, computing             machine’s cache, thereby inducing a DRAM write transaction. As
+𝑤 = 𝑠 −1 mod 𝑛, 𝑢 = 𝑧𝑤 mod 𝑛, 𝑣 = 𝑟𝑤 mod 𝑛, (𝑥,𝑦) = [𝑢]𝐺 + [𝑣]𝑄             addr is mapped to a DIMM interposed by our logic analyzer, we are
+and then checking that 𝑥 ≡𝑟 (mod 𝑛).                                        able to observe the ciphertext 𝑐𝑡 corresponding to [𝑡]𝐺, allowing our
+Scalar by Point Multiplication. While other leakage sources                 enclave to proceed to the next value of 𝑡. Overall, using this method
+might exist, we focus on the scalar multiplication as implemented by        we are able to obtain 33 ciphertexts 𝑐 −16,···,𝑐 16 , corresponding to all
+the Intel IPP library, used during SGX DCAP attestation. Algorithm 1        possible values of [𝑡]𝐺 as written to memory to address addr.
+is (simplified) pseudocode of IPP’s scalar by point multiplication          Nonce Recovery. Having constructed our ciphertext dictionary,
+routine. Here, the nonce 𝑘 is converted into a series of booth-recoded      we now proceed to recover an ECDSA nonce𝑘 used to sign a report𝑚,
+digits 𝑘 0,···,𝑘𝑛 , with each −16 ≤ 𝑘𝑖 ≤ 16. Given a group generator        resulting in a quote containing an ECDSA signature. To that aim, we
+𝐺, in lines 1-4, the algorithm constructs a pre-computation table 𝑄,        launch the machine’s quoting enclave in production mode, triggering
+where each 𝑄 [𝑖] = [𝑖] ·𝐺, for 𝑖 = 0,...,16. Next, in line 5, Algorithm 1   an attestation request via Intel’s sample DCAP attestation program
+initializes an accumulator 𝐴, setting 𝐴 to be [𝑘𝑛 ]𝐺. Next, for each        [24]. Using the mechanism from Section 5.2, we ensure that the vari-
+booth-recoded digit 𝑘𝑖 of 𝑘, the accumulator is multiplied by 25 and        able 𝐵 from line 8 of Algorithm 1 lands on the physical address addr
+the value of [|𝑘𝑖 |]𝐺 is stored in a temporary variable 𝐵, being negated    used to generate the ciphertext dictionary. Next, we use the approach
+in case 𝑘𝑖 is negative (line 9). The value of 𝐵 (which is now equal         from Section 5.3 to halt the quoting enclave’s (QE) scalar by point
+to [𝑘𝑖 ]𝐺) is then added to the accumulator 𝐴 (line 10), allowing the       multiplication operation at line 10 of Algorithm 1, namely at the end
+algorithm to proceed to handling the next nonce digit. Finally, Algo-       of each iteration of the main multiplication loop. By trashing the ma-
+rithm 1 returns 𝐴 once all digits of 𝑘 have been processed. Inspecting      chine’s cache at this point, we ensure that the memory access reading
+IPP’s implementation, we find that all memory accesses and control          the value of 𝐵 misses the caching hierarchy, triggering a DRAM read
+flow operations appear to be performed in constant time, without            operation. Since addr is mapped to a DIMM interposed by our logic
+any immediate microarchitectural side channel weaknesses.                   analyzer, we are able to observe the ciphertext corresponding to the
+                                                                            value of 𝐵 for each iteration of the main loop of Algorithm 1.
+                                                                               With the encrypted values of 𝐵 in hand, we note that Intel’s SGX
+Algorithm 1 Simplified representation of scalar by point multipli-
+                                                                            implementation uses the same memory encryption key for all en-
+cation in Intel’s IPP library
+                                                                            claves present in the system. In particular, our DB enclave uses the
+Input: A scalar 𝑘 where 𝑘 0 ...𝑘𝑛 are booth-recoded digits of 𝑘 with        same TME memory encryption key as Intel’s own QE. Thus, as both
+     each −16 ≤ 𝑘𝑖 ≤ 16 and a group generator 𝐺.                            the QE and our DB enclave accessed the same physical address addr,
+  1: 𝑄 [0] = 0                                                              we are able to use the dictionary constructed earlier, and map the en-
+  2: 𝑄 [1] =𝐺                                                               crypted values of 𝐵 to their corresponding values of [𝑘𝑖 ]𝐺. With the
+  3: for 𝑖 = 2 to 16 do                                                     booth-recoded digits 𝑘 0,···,𝑘𝑛 of 𝑘 in hand, we are able to completely
+  4:     𝑄 [𝑖] = 𝑄 [𝑖 −1] +𝐺                                                recover the nonce 𝑘 used for producing the ECDSA signature during
+  5: 𝐴 =𝑄 [𝑘𝑛 ]                              ⊲ done in constant-time        the machine’s attestation process.
+  6: for 𝑖 =𝑛−1 to 0 do                                                     Attestation Key Extraction. Having obtained the ECDSA signing
+  7:     𝐴 = 25 𝐴                ⊲ using 5 point doubling operations        nonce, our next step is to recover the machine’s attestation key. To
+  8:     𝐵 =𝑄 [|𝑘𝑖 |]                        ⊲ done in constant-time        that aim, we notice that unlike the attestation flow used on prior
+  9:     if 𝑘𝑖 < 0 then 𝐵 = −𝐵               ⊲ done in constant-time        SGX implementations running on client machines [11], the SGX
+ 10:     𝐴 =𝐴+𝐵                                                             DCAP attestation flow does not encrypt the attestation quote before
+ 11: return 𝐴                                                               sending it to the DCAP attestation server. Thus, by observing the
+                                                                            signed quote, we are able to obtain the values 𝑟 and 𝑠 which form the
+                                                                            quote’s ECDSA signature. Finally, we obtain the key 𝑑 by solving
+                                                                            𝑠 =𝑘 −1 (𝑧 +𝑟𝑑) mod 𝑛, where 𝑧 is a hash of the machine’s quote.
+6.3     Recovering DCAP Attestation Keys                                    Experimental Results. To obtain an SGX attestation key from a
+To recover the machine’s ECDSA attestation key 𝑑, it is sufficient          machine in a fully trusted status, we executed Intel’s sample DCAP
+to recover the nonce 𝑘 used during a scalar by point multiplication         attestation program on our target machine from Section 3. Trigger-
+operation during a single attestation attempt. With the nonce 𝑘 as          ing a DCAP attestation, we used the above-described approach to
+well as the signature (𝑟,𝑠) on a message 𝑚 in hand, it is possible to       successfully recover 51 out 52 booth-recoded digits 𝑘 0,···,𝑘𝑛 of 𝑘. As
+obtain 𝑑 by solving 𝑠 =𝑘 −1 (𝑧 +𝑟𝑑) mod 𝑛, see Section 6.2.                 the first booth-digit 𝑘𝑛 of 𝑘 is not accessed during the main loop (line
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                          Alex Seto et al.
+
+
+6) of Algorithm 1, we have iterated over all possible 33 options and      The worker is assigned a confidence tier based on the trust level
+attempted ECDSA key recovery for each, until the correct key was          of the attestation result, with tiers 1-3 being suggested for highly
+found. Overall, our nonce extract phase took 50 seconds per nonce         secure applications such as financial computations, and tiers 4-5
+digit (∼ 45 minutes total), with the main bottleneck being the slow IO    recommended for other use cases [44]. This ensures that messages
+speed of our Pentium III based logic analyzer. The subsequent key ex-     signed with the WorkerKey come from a trusted enclave.
+traction step was completed using an MacBook Air (Apple M1, 16GB          Phat Contracts. Confidential smart contracts executed in phala
+RAM), taking about 16.44 milliseconds. To the best of our knowledge,      are known as phat contracts, which, in addition to privacy, provide
+this is the first end-to-end key extraction attack on an SGX system       wider capabilities than traditional smart contracts as they are exe-
+using DCAP attestation from a machine in a fully trusted status.          cuted off-chain in enclaves. Specifically, phat contracts are able to
+                                                                          access public networks and other chain data [48].
+7     Breaching Confidentiality of Enclave Data                               While phat contracts are also submitted in the clear, their state
+Equipped with an attestation key from a machine in trusted status,        remains encrypted in the SGX runtime. Execution requests for phat
+we proceed to investigate how real world SGX deployments fail in          contracts are encrypted under their individual ContractKeys then
+the presence of such key compromise. Here, we noticed that numer-         submitted to the blockchain, providing confidentiality for contract
+ous systems which rely on SGX for confidentiality fail in a similar       inputs. Execution requests are directed to specific clusters of workers,
+manner, allowing attackers equipped with an attestation key to forge      which have independent contract data and state. Clusters may re-
+quotes and extract data at will. We focus here on two primary SGX         quire different fees for execution of phat contracts, and each worker
+deployments, the phala network and secret network, and due to             can only belong to one cluster. We note that at the time of writing,
+space constraints discuss integriTEE in Appendix B.                       the main phala network only consists of a single cluster, whose
+   Both phala and secret provide confidential smart contract ex-          admittance is controlled by the chain’s governance system.
+ecution in SGX enclaves. Smart contracts are stateful programs in         Secrets. Not all SGX enclaves perform the same role in the phala
+blockchain systems with which users can interact. By only encrypt-        network. The most trusted workers are gatekeepers, which store a
+ing and decrypting data with keys available inside enclaves, these        MasterKey, from which all ClusterKeys are derived [50]. In order
+networks ensure that only the enclave should have access to the           to prevent a leak of the MasterKey compromising all historical data,
+contents of contracts and data they operate on. However, we find a        it is periodically rotated. New gatekeepers are approved by vote on
+compromised attestation key allows for breaking this confidentiality      the chain, and gatekeepers never directly execute phat contracts.
+of execution. We show how an attacker can extract multiple secret         Other workers belong to clusters and store a common ClusterKey,
+keys used for encryption from the networks by modifying enclaves          which itself is used to derive individual ContractKeys. These cluster
+with a forged quote. With these keys, an attacker can decrypt all         workers perform the actual execution of the phat contracts inside the
+confidential transactions on the networks without being detected.         enclave. When communicating off-chain during contract execution,
+   Finally, we also demonstrate how even without attestation keys,        workers use their WorkerKey to identify themselves and prove they
+one can directly extract secrets from within enclaves and thus break      are communicating from inside the enclave.
+confidentiality. We show this by directly recovering a private ECDSA
+signing key from an enclave, without mounting attacks on the ma-          7.2    Removing the Layers of Phat Contracts
+chine’s attestation process.                                              Having extracted an attestation key (Section 6.3), we now proceed
+                                                                          to evaluate the resistance of phala to key compromises.
+7.1     phala Overview                                                    Node Setup. We use an HPE ProLiant ML30 Gen10 Plus server
+phala provides confidential computation on top of a blockchain.           equipped with an Intel Xeon E-2334 CPU running microcode 0x63
+phala users can request execution of arbitrary phat (smart) contracts,    and BIOS version 2.20. Our machine is running Ubuntu 24.04 with
+which are then executed off-chain in SGX enclaves. The blockchain         Linux kernel 6.11.0-21-generic. For software, we emulate our
+itself ensures consensus of transactions and validates the results of     own custom quoting enclave on the system, using the attestation
+this confidential contract execution [46]. Enclaves are also used for     key recovered in Section 6.3. This allows us to create and sign arbi-
+key derivation, distribution, and storage. Users running enclaves         trary quotes, containing any data we choose. Moreover, by signing
+are rewarded with tokens on the blockchain. If consensus detects          enclaves in debugging mode as having production status, we are able
+malicious behavior such as mis-execution of a contract, workers are       to perform arbitrary inspections of SGX enclaves running on the
+punished by reducing rewards [45]. However, there is no method for        system without being detected by SGX’s attestation mechanisms.
+detecting confidentiality attacks such as a breach of contract data.      Network Setup.            Running a gatekeeper with the high-
+Node Registration. phala uses signing and encryption keys                 est tier of confidence on phala requires confidence tiers
+generated in SGX enclaves to prove that messages come from an             1 to 3, which is equivalent to passing quote attestation in
+enclave running trusted code. It uses the Gramine library to run its      CONFIGURATION_AND_SW_HARDENING_NEEDED status or better [44].
+code under SGX and produce a DCAP quote on request containing a              We set up a local testnet based on the phala documentation, using
+worker’s public key (i.e., WorkerKey), which itself is generated and      officially provided Docker images to get official enclave builds [2, 49].
+sealed by the enclave [47]. phala collects the collateral for the quote   We first start a node with fresh chain state and use the same enclave
+from a phala server and submits it to the blockchain along with the       whitelist as the main network. We then create two workers with the
+quote, which is verified on-chain. The mrenclave and mrsigner are         official signed enclave, assigning one as a gatekeeper, and creating
+checked against a whitelist, and if present, the worker is accepted.      a cluster with the other. Finally, we also create the attacker enclave.
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                        CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+Modifying the phala Enclave. In order to show the conse-                   7.4    Extracting Secrets from secret
+quences of an enclave breach on phala’s security guarantees, we
+                                                                           Setup. We utilize the same hardware setup and emulated quoting en-
+modify the application code where workers are registered. After
+                                                                           clave from earlier. To setup our own validator machine with this, we
+fetching the quote from our running enclave, instead of directly
+                                                                           ran the official unmodified secret binary on their Pulsar-3 testnet.
+uploading this quote to the blockchain, we first overwrite the quote
+measurements with those of the officially signed enclave. We re-sign       Masquerading as a secret Enclave. We first generate our own
+the quote with our emulated QE and upload the new forged quote,            ephemeral keypair outside of the enclave, retrieve the DCAP quote
+which always passes the whitelist and DCAP attestation. Then, we           from the local filesystem and replace the the public key in the DCAP
+modify the enclave code to print out all secret keys when received.        quote with our own public key. We sign the DCAP quote with the
+Extracting Keys. We first enter our attacker enclave into a cluster        extracted ECDSA attestation key and produce the combined attes-
+and note it is given access to the cluster key. Although the cluster key   tation report, which we then broadcast onto secret’s blockchain.
+is not directly distributed to our worker upon joining a cluster, we       After an existing node validates our attestation report, we can then
+initiate a transfer of the key from any other node in the cluster. This    proceed to retrieve the encrypted_seed for our public key. We can
+transfer is completed without on-chain interaction, given our worker       verify that our forged DCAP quote is indeed perceived as genuine
+is part of the cluster. This cluster key can then be used to decrypt       by the existing nodes, as the encrypted_seed would otherwise not
+all contract interactions within the cluster. Finally, when our testnet    be available for our public key. Using the ECDH algorithm with our
+accepted our node’s enclave as a gatekeeper, we directly receive a         private key and the consensus exchange seed public key, we derive
+copy of the master key, which is used to derive all cluster keys and       the shared secret key to decrypt the concatenated ciphertexts to
+therefore all contract keys, allowing us to decrypt the entire testnet.    produce the initial and the current consensus seeds. As AES-SIV
+                                                                           provides authenticated encryption with associated data (AEAD),
+7.3     secret Overview                                                    we can easily verify whether we have the correct shared secret key
+secret Network. Similar to phala, secret is also a privacy-                or not, as we would otherwise fail to authenticate, and thus not be
+preserving smart contract system. secret network was one of the            able to decrypt the individual ciphertexts.
+first TEE-based blockchains to reach significant adoption, launching       Decrypting Transactions. With access to the initial and
+its privacy-preserving smart contracts feature in 2020.                    the current consensus seeds we were able to directly decrypt
+secret’s Architecture. secret consists of an SGX-based smart               any transactions on secret’s test network, thus allowing us to
+contract execution layer adapted to run within an enclave, with an         completely breach secret’s confidentiality guarantees.
+independent consensus layer. To send messages to smart contracts,
+users derive an encryption key from a master key (io_master_key),
+                                                                           7.5    Directly Attacking Enclave Secrets
+and include the ciphertext in a transaction. The corresponding
+private key, derived from the consensus seed, is replicated throughout     Beyond attacks on DCAP attestation, we note that SGX’s deter-
+the network and sealed by the SGX enclaves. To provide the ability         ministic memory encryption allows us to attack enclaves directly,
+to roll the consensus seed in the event of compromise, the secret          potentially extracting the secrets within them. Thus, hardening the
+network maintains both the initial and current consensus seeds.            Intel-supplied SGX attestation primitives is not sufficient to mitigate
+Registering Validator Nodes. New validator nodes use remote at-            our attack. Demonstrating this, we attack OpenSSL’s constant-time
+testation to register with secret network. First, the new node creates     ECDSA implementation as described in Cipherleaks [36]. To that
+an ephemeral keypair for use with the Curve25519 ECDH (Elliptic-           aim, we create a victim enclave that performs an ECDSA signing
+Curve Diffie-Hellman) key agreement scheme. More specifically,             operation using the Intel SGX SSL library, which itself is based on
+Diffie-Hellman lets the new node and any validator node already part       OpenSSL version 3.0.14 [26].
+of secret’s network derive the same shared secret from their own pri-      OpenSSL Scalar by Point Multiplication.                      Recalling the
+vate key and the other node’s public key. This shared secret serves as     description in Section 6.2 of ECDSA and how an ECDSA key
+the key to encrypt and decrypt the consensus seeds using 128-bit AES-      can be recovered from a nonce 𝑘, we now focus on OpenSSL’s
+SIV with the new node’s public key as additional data. Next, the node      implementation of scalar by point multiplication, which differs from
+creates an attestation report used to authenticate with the blockchain,    Intel’s IPP library used in Algorithm 1.
+which also contains the new node’s public key. To join the network,            More specifically, Algorithm 2 shows simplified pseudocode of the
+the new node broadcasts a transaction containing the sender address        Montgomery ladder scalar by point multiplication implemented in
+of its wallet and the attestation report to the blockchain.                OpenSSL [54]. The algorithm takes an elliptic curve point 𝑝 and scalar
+    Existing nodes in the network observe this transaction and use         𝑘 with 𝑁 bits. First, in Lines 1-2, the points 𝑠 and 𝑟 are initialized to 2𝑝
+their own enclave to verify the attestation report. If the checks pass,    and 𝑝 respectively, and a bit prev is initialized to 1. Lines 3-7 loop over
+the node unseals the original and current consensus seeds, and             the bits of 𝑘, setting 𝑖 to the index of the current bit. Then, a swap bit is
+encrypts them with the ECDH-derived shared secret key. Finally, the        computed as bit =𝑘𝑖 ⊕prev in Line 4. Next, the ConditionalSwap
+node updates the transaction with the concatenated ciphertexts as          method is performed on variable bit and points 𝑟 , 𝑠. The Condition-
+the encrypted_seed. Next, the joining node queries the blockchain          alSwap method swaps the memory contents of the points if and only
+for the encrypted_seed with its own public key to retrieve the             if the bit is 1. We note the implementation ensures the conditional
+ciphertexts, and decrypts each of them using the ECDH-derived              swap is done in constant-time, avoiding leakage via branching. Line
+shared secret key to retrieve the consensus seeds. Finally, it seals       6 computes the Montgomery ladder step, updating 𝑟 = 2𝑟 and 𝑠 =𝑟 +𝑠.
+these consensus seeds inside its enclave to ensure confidentiality.        Next, the prev bit is updated as prev = prev ⊕ bit, and the loop
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                            Alex Seto et al.
+
+
+continues or ends at Line 7. After the loop, Line 8 performs a final      SGX to ensure data is stored honestly without trusting the storage
+ConditionalSwap on 𝑟 and 𝑠, using prev as the condition.                  operators. Storage merchants run storage services that consist of an
+                                                                          IPFS node and an SGX enclave, which produces proofs of file storage,
+Algorithm 2 Simplified representation of scalar multiplication            and a proof of available storage space. Nodes must stake currency as
+using a constant-time Montgomery ladder in OpenSSL.                       collateral while storing files in order to receive rewards [40]. Users
+Input: An elliptic curve point 𝑝, and an 𝑁 -bit scalar 𝑘, where 𝑘𝑖        execute storage orders on the blockchain with a request to store
+    is the 𝑖th bit of 𝑘.                                                  a file, and the first four storage merchants that produce a proof of
+ 1: 𝑟 = 2𝑝, 𝑠 =𝑝
+                                                                          storage of this file are immediately paid a portion of the storage fee.
+ 2: prev = 1
+                                                                          If the storage merchant fails to produce a proof of storage for the
+ 3: for 𝑖 = 𝑁 −1 to 0 do
+                                                                          file regularly, they will lose collateral.
+ 4:      bit =𝑘𝑖 ⊕prev                                                    New Node Registration. The crust SGX enclave produces its
+ 5:      𝑟, 𝑠 = ConditionalSwap(bit, 𝑟 , 𝑠)                               proofs of storage by signing data with an ECDSA key (the node key)
+ 6:      𝑟 = 2𝑟, 𝑠 =𝑟 +𝑠                                                  that is generated and stored solely inside the enclave. To register
+ 7:      prev = prev⊕bit                                                  a new storage node on the network, the enclave first generates its
+ 8: 𝑟, 𝑠 = ConditionalSwap(prev, 𝑟 , 𝑠)                                   node key and then creates a DCAP quote containing the mrenclave
+ 9: return 𝑟                                                              and key, and additionally signs the quote with this same key. This
+                                                                          quote is sent to a trusted DCAP remote attestation server operated
+OpenSSL Key Extraction. First, we identify the memory location            by crust which verifies the quote using Intel’s quote verification
+of the variable of interest, the encrypted values of which could be       library and returns a new signature over both the enclave’s node
+used to reveal the nonce𝑘. While we use𝑟 going forward, we note that      key and its mrenclave identifier. The DCAP server’s public key
+a similar attack could be done using 𝑠 as well. Next, as our memory       is pre-approved and stored by the crust blockchain as the root of
+interposition setup can only monitor a single DIMM, we ensure that        trust, along with a whitelist of allowed mrenclave values. Assuming
+𝑟 is visible by pinning its page to an observable physical address (see   the SGX quote is legitimate and its signature chain can be verified
+Section 5.2). Moreover, as Line 5 of Algorithm 2 operates over a single   up to Intel’s certificate authority, this guarantees the node key was
+conditional bit at a time, we avoid the use of the pre-built ciphertext   generated inside a trusted crust enclave binary.
+dictionary enclave used in Section 6.3, instead setting up our logic      Generating Proofs of Available Storage Space. The crust
+analyzer to trigger on reads to 𝑟 ’s address. We then run the victim      enclave produces proofs of storage space by signing messages with
+enclave, overcoming caching as described in Section 5.3. We utilize       its generated node key. This proof is produced by the enclave by
+our enclave control channel to interrupt the victim enclave before        first storing a requested amount of sealed random data, with the
+and after each conditional swap, and obtain the encryption of 𝑟 at        enclave computing a cryptographic hash of the random data as
+each point. In Algorithm 2, this corresponds to obtaining 𝑟 twice—        it is being generated. To later prove the storage space exists, it
+once at Line 4, and again immediately after the execution of Line 5 but   re-computes the hash on the stored data. If the hashes match, then
+before Line 6. Because of SGX’s deterministic memory encryption,          the enclave uses the node key to produce a message and signature
+we know that if we obtain the same ciphertext twice, then a swap          attesting that the requested amount of storage physically exists.
+did not occur in Line 5 (and vice versa). With the swap information,      This message-signature pair is then broadcast to the network.
+we recover the value of bit for each iteration and thus the value of      Generating Proofs of File Storage. The proof of file storage
+𝑘. Finally, replicating [36], we have empirically demonstrated this       operates similarly. When a file is initially stored, it is hashed, and
+attack using the interposition setup outlined in Section 4, extracting    this hash is stored in an SGX-sealed database on disk. To later prove
+random nonces from OpenSSL-based ECDSA signing operations,                to others that the correct file is still stored, the enclave hashes the file
+thus compromising the signing key inside our victim enclave.              again and verifies the hash has not changed. A recent storage report
+                                                                          signed by the node key must be uploaded to the blockchain every
+8     Compromising Integrity Guarantees                                   600 blocks, or files are considered lost by the worker. Similarly, if
+For our third case study, we focus on crust, a decentralized              verification of a file fails, this is included in the report. Additionally,
+blockchain storage system that utilizes SGX enclaves to guarantee         within each storage report, the enclave includes a hash computed
+proof of storage of files on the network. More specifically, we look      over all stored file hashes. When a report is uploaded, this hash is
+at how a compromised attestation key can affect the integrity guar-       verified by the chain, ensuring the contents of files are correct. If the
+antees of applications that solely rely on SGX to enforce correctness     storage state changes between reports, nodes additionally check the
+of execution. We demonstrate how an attacker can fake proofs of           file state transition is valid. Finally, an off-chain worker known as
+storage by running a modified enclave, forging a valid quote for the      the spower worker checks these reports and performs calculations
+verified enclave’s state. This forged proof allows an attacker to claim   to determine rewards and maintain storage records [42].
+rewards for storage without actually storing the required data.           crust Integrity Guarantees. crust relies solely on the initial
+                                                                          node registration and SGX attestation to guarantee that the node is
+8.1     crust Network Overview                                            running a trusted, unmodified binary which will correctly execute
+crust is a blockchain network that provides decentralized guar-           proofs. However, as seen earlier, an attacker with an attestation
+anteed storage of files built on the peer-to-peer IPFS file sharing       private key can sign arbitrary report information. This means that
+protocol [41]. crust allows users to store arbitrary data, utilizing      an attacker can modify the enclave code at will but produce a quote
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                     CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+attesting that the enclave’s mrenclave is any desired value (includ-       explicitly to prevent attackers from observing the same ciphertexts
+ing that of a trusted crust binary). Similarly, an attacker could also     when the same plaintext is stored at the same physical address [9].
+register a node key generated outside the enclave. Either of these at-     Unfortunately, storing these Merkle trees also carries substantial
+tacks completely violate the integrity of the crust system, allowing       overhead, which in turn limited the EPC size to 512 MB. Determining
+the attacker to forge proofs at will and collect illegitimate rewards.     how to reconcile these goals and obtain scalable implementations of
+                                                                           encrypted memory without sacrificing security guarantees, remains
+8.2     Storing Gigabytes of Data with Only 32 Bytes                       an open, but clearly necessary, research problem.
+Setup. Running a storage merchant on crust requires one to                 Accordion Cipher Mode. Recently, NIST has been considering
+show a DCAP-capable CPU where Intel’s quote verification library           proposals for accordion mode for block ciphers, which would allow
+does not reject the quote (i.e., that is not invalid or revoked). We       for adjustable block sizes beyond standardized 128, 192 or 256 bits
+use the same hardware setup and emulated quoting enclave from              [53]. We note that these modes are unlikely to prevent dictionary at-
+Section 7.2 to emulate this configuration.                                 tacks such as ours, as cryptographic algorithms typically do not have
+    We then setup our own local testnet based on the crust                 sufficiently high entropy in their internal state during individual loop
+documentation and the latest officially published Docker images            operations. Thus, to prevent dictionary-based attacks, is imperative
+[1, 43]. We first start two nodes that peer with each other on a           to ensure there is sufficient entropy inside each encryption block.
+fresh chain state, and an API service to interact with the chain.          Quote Encryption. Prior client-oriented SGX implementations
+Once we start our nodes, we set the allowed mrenclave and DCAP             used a defense-in-depth countermeasure, which encrypted the
+attestation server public key to the same as that of the main crust        EPID signature inside the attestation quote using the public key
+network. Next, we initialize an spower node to verify and calculate        of the attestation server [11]. Doing so for Intel’s DCAP protocol
+storage rewards, an enclave manager, and IPFS node. Finally, we            would mitigate our attestation key extraction attacks, as it would
+start an enclave, and can send storage orders on the network.              prevent us from obtaining the information necessary to convert
+                                                                           our extracted nonce to an attestation key. We note however that
+Modifying the crust Enclave. To demonstrate the impact of
+                                                                           this mitigation is far from a complete solution, as attackers can still
+an SGX breach on crust, we modify crust’s application code by
+                                                                           potentially directly target sensitive data not related to attestation.
+hooking the SGX library functions sgx_qe_get_quote_size and
+                                                                           Faster Bus Speeds. Our attacks were made significantly simpler
+sgx_qe_get_quote. When crust requests a quote for a locally
+                                                                           by being able to slow the machine’s memory speed to 1333 MT/s,
+verifiable report, we overwrite the mrenclave identifier with the
+                                                                           which is below JEDEC DDR4 specifications. While being far from
+original signed enclave’s. We then directly assemble and sign a quote
+                                                                           a complete mitigation, imposing higher bus speeds such as 3200
+with our attestation private key. Then, we follow the same steps as
+                                                                           MT/s, will raise the bar for low-budget bus-level attackers.
+in Section 7.2 to produce a valid quote by utilizing a reference quote.
+                                                                           Permissioned Systems and Secure Multiparty Computation
+Forging Storage Proofs. Since the network always trusts the                (MPC). A common issue we observed with many SGX deployments
+node’s stated value of available storage space (as the integrity of        is that they are permissionless, meaning a node solely needs to
+this measurement should be guaranteed by the enclave’s security            present a trusted attestation status, with no additional context, to
+properties), we report our node as having an arbitrary amount of           be entrusted with security-critical roles. This has the unfortunate
+storage space up to the network’s limit of 2 PB. To produce proofs of      implication that secrets are often physically placed in adversarial
+storage, we must still store the hash of each file though. We modify       hands, resulting in their extraction. Thus, SGX developers should
+the enclave to simply store the hash instead of the file’s data. This      consider either limiting the location of their nodes to highly
+hash is only 32 bytes regardless of the size of the file, which could      reputable cloud operators with strong physical security practices,
+be up to 32 GB as dictated by IPFS limits. With this, we can prove         or accept the possibility that enclaves will be breached occasionally.
+we store files without actually storing any of the file’s contents.        To mitigate the latter, MPC-based systems can be used to distribute
+    Utilizing this, we instantly store any size file, beating honest       trust among multiple parties, requiring their simultaneous breach
+storage merchants and claiming storage fee shares. Furthermore, we         for key extraction [70]. However, given the overhead resulting
+easily maintain proof of storage of an arbitrary amount of files, and      from MPC-based constructions, we leave the task of efficiently
+thus will never be penalized or caught by the network’s on-chain           implementing them in SGX deployments to future work.
+validation mechanisms. However, when a user tries to retrieve their        SGX as a Single Point of Failure. We observed that many systems
+file, they will not be able to get a copy from our IPFS node. Instead,     relied on SGX as a root of trust, resulting in SGX being a single point
+another IPFS node (from the original four storing the file) will           of failure. Although some systems require permissions by barring
+transparently serve the file to the user, leaving our attack undetected.   registration from unknown sources, they still contain single points of
+                                                                           failure such as provisioning a single master key to all SGX enclaves.
+9     Mitigations and Future Work                                          This can be mitigated by designing the system to distribute trust,
+Avoiding Deterministic Encryption. One of the fundamental                  ensuring no single party is able to control a single point of failure.
+issues we observed was the use of 128-bit AES-XTS deterministic            AEX-Notify and Other Mitigations. Recently introduced on Intel
+memory encryption by modern Intel SGX server machines. Drawing             platforms, AEX-notify allows enclaves to register a trusted handler
+inspiration from AEGIS [63, 64], older (and now deprecated) client         to be run after an interrupt or exception, thereby thwarting determin-
+SGX implementations used on-die Merkle trees to provide the EPC            istic single-stepping [8]. While making interposition attacks such as
+with confidentiality and integrity guarantees. Most importantly,           ours harder, we note that this still will not completely mitigate the
+these implementations provided freshness guarantees, designed              issue, as memory accesses to deterministically-encrypted secrets
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                                                     Alex Seto et al.
+
+
+are still performed during computations. These memory accesses                                  for confidentiality-preserving, trustworthy, and performant smart contracts. In
+in turn can be potentially intercepted without single stepping, albeit                          EuroS&P.
+                                                                                            [8] Scott Constable, Jo Van Bulck, Xiang Cheng, Yuan Xiao, Cedric Xing, Ilya
+requiring more sophisticated LA triggers. Finally, software mitiga-                             Alexandrovich, Taesoo Kim, Frank Piessens, Mona Vij, and Mark Silberstein.
+tions might be used to harden enclaves against bus interposition                                2023. AEX-Notify: Thwarting precise Single-Stepping attacks through interrupt
+                                                                                                awareness for intel SGX enclaves. In USENIX Security.
+attacks. However, these require collaboration from Intel (to harden                         [9] Victor Costan and Srinivas Devadas. 2016. Intel SGX Explained. IACR Cryptology
+Intel-provided enclaves), and a suitable compiler for countermeasure                            ePrint Archive 2016/086.
+deployment, as well as the re-compilation of all SGX software.                             [10] Crust. 2025. Crust. https://crust.network/
+                                                                                           [11] Fergus Dall, Gabrielle De Micheli, Thomas Eisenbarth, Daniel Genkin, Nadia
+AMD SEV and Intel TDX. While our setup is transferable to AMD                                   Heninger, Ahmad Moghimi, and Yuval Yarom. 2018. CacheQuote: Efficiently
+platforms which also use deterministic encryption, AMD SEV-SNP                                  recovering long-term secrets of SGX EPID via cache attacks. TCHES (2018).
+                                                                                           [12] Jesse De Meulemeester, Luca Wilke, David Oswald, Thomas Eisenbarth, Ingrid
+already allows the hypervisor to issue memory accesses for reading                              Verbauwhede, and Jo Van Bulck. 2024. BadRAM: Practical Memory Aliasing
+SEV ciphertexts. Indeed, this has been exploited by prior work [35,                             Attacks on Trusted Execution Environments. In IEEE S&P.
+                                                                                           [13] Oasis Protocol Foundation. 2025. Oasis. https://oasis.net/
+36, 73, 74] to mount ciphertext attacks on SEV-SNP using software-                         [14] Shay Gueron. 2016. A memory encryption engine suitable for general purpose
+only means, negating the need for our techniques. Finally, another                              processors. Cryptology ePrint Archive (2016).
+application of deterministic encryption appears to be Intel Trust Do-                      [15] David Gullasch, Endre Bangerter, and Stephan Krenn. 2011. Cache games–Bringing
+                                                                                                access-based cache attacks on AES to practice. In IEEE S&P.
+main Extension (TDX). However, as our current setup is only able to                        [16] Integritee. 2021. Integritee Lightpaper. https://www.integritee.network/docs/
+capture DDR4 traffic and with TDX only being available on systems                               Integritee_%20Lightpaper_2021.pdf
+which use DDR5 memory, we leave the task of constructing a cheap                           [17] Integritee. 2024. Integritee Network Docs. https://docs.integritee.network/
+                                                                                           [18] Integritee. 2025. Enclave Dashboard for Integritee Network.                https:
+DDR5 interposition setup, supporting DDR5’s significantly higher                                //enclaves.integritee.network/?rpc=wss://paseo.api.integritee.network
+bus speeds and multi-cycle transmission protocol, to future work.                          [19] Intel. 2015. Improving real-time performance by utilizing Cache Allocation
+                                                                                                Technology. https://www.intel.com/content/dam/www/public/us/en/documents/
+                                                                                                white-papers/cache-allocation-technology-white-paper.pdf.
+10     Conclusion                                                                          [20] Intel. 2018. Memory Address Translation DSM Interface.           https://cdrdv2-
+                                                                                                public.intel.com/603354/338177-address-translate-dsm-specification-001.pdf
+In this paper we set out to examine the gap between SGX’s stated                           [21] Intel. 2021. Intel ® Software Guard Extensions (Intel® SGX) for SuperMicro*
+threat model and those of actual real world deployments. We demon-                              Servers Enabling Guide. https://cdrdv2-public.intel.com/646654/646654_Intel_
+                                                                                                SGX_Enabling_Guide_Rev1p0.pdf
+strated how the security guarantees of scalable SGX can be under-                          [22] Intel. 2021. Intel® Hardware Shield – Intel® Total Memory Encryption.
+mined by hobbyists, constructing a logic analyzer based memory                                  https://www.intel.com/content/dam/www/central-libraries/us/en/documents/
+interposition setup for under $1,000. Combining our setup with the re-                          white-paper-intel-tme.pdf.
+                                                                                           [23] Intel. 2021.     Supporting Intel SGX on multi-socket platforms.           https:
+cent shift towards server deployments and scalable SGX, which relies                            //web.archive.org/web/20220822150148/https://www.intel.com/content/
+on Intel TME’s deterministic encryption mechanism, we were able to                              dam/www/public/us/en/documents/white-papers/supporting-intel-sgx-on-
+                                                                                                mulit-socket-platforms.pdf.
+perform a new ciphertext side channel attack to extract a DCAP attes-                      [24] Intel. 2024. SGXDataCenterAttestationPrimitives. https://github.com/intel/
+tation key from a Xeon Scalable server in fully trusted status for the                          SGXDataCenterAttestationPrimitives
+first time. Moreover, we investigated a number of case studies, show-                      [25] Intel. 2025. Intel Software Guard Extensions Attestation Service Utilizing Intel
+                                                                                                Enhanced Privacy ID. https://www.intel.com/content/www/us/en/developer/
+ing how this can breach the confidentiality and integrity guarantees                            archive/tools/sgx-attestation-service-utilizing-epid.html
+of real world SGX deployments such as phala, crust, and secret,                            [26] Intel. 2025. Intel® Software Guard Extensions SSL for SGX SDK 2.25, with
+allowing an attacker to recover private data and obtain illegitimate                            OpenSSL 3.0.14. https://github.com/intel/intel-sgx-ssl/releases/tag/3.0_Rev4
+                                                                                           [27] Gorka Irazoqui, Thomas Eisenbarth, and Berk Sunar. 2015. S$A: A Shared Cache
+rewards. Finally, we discussed several potential mitigations.                                   Attack that Works Across Cores and Defies VM Sandboxing–and its Application
+                                                                                                to AES. In IEEE S&P.
+                                                                                           [28] Patrick Jattke, Max Wipfli, Flavien Solt, Michele Marazzi, Matej Bölcskei, and
+Acknowledgments                                                                                 Kaveh Razavi. 2024. ZenHammer: Rowhammer Attacks on AMD Zen-based
+                                                                                                Platforms. In USENIX Security.
+This research was supported by the Air Force Office of Scientific                          [29] JEDEC. 2019. Annex L: Serial Presence Detect (SPD) for DDR4 SDRAM Modules.
+Research (AFOSR) under award number FA9550-24-1-0079; the                                       JEDEC Standard 21-C, Section 4.1.2.L-4. https://www.jedec.org/standards-
+Alfred P Sloan Research Fellowship; and gifts from Qualcomm,                                    documents/docs/spd412l-4
+                                                                                           [30] JEDEC. 2021. DDR4 SDRAM STANDARD. https://www.jedec.org/standards-
+Zama and Zellic.                                                                                documents/docs/jesd79-4a
+                                                                                           [31] JESD79-4C 2020. DDR4 SDRAM. Standard. JEDEC.
+                                                                                           [32] Mehmet Kayaalp, Nael Abu-Ghazaleh, Dmitry Ponomarev, and Aamer Jaleel.
+References                                                                                      2016. A High-Resolution Side-Channel Attack on Last-Level Cache. In DAC.
+ [1] 2025. Crustio | Docker Hub. https://hub.docker.com/u/crustio                          [33] Ahmed Kosba, Andrew Miller, Elaine Shi, Zikai Wen, and Charalampos Papaman-
+ [2] 2025. phalanetwork | Docker Hub. https://hub.docker.com/u/phalanetwork                     thou. 2016. Hawk: The blockchain model of cryptography and privacy-preserving
+ [3] Pietro Borrello, Andreas Kogler, Martin Schwarzl, Moritz Lipp, Daniel Gruss, and           smart contracts. In IEEE S&P.
+     Michael Schwarz. 2022. ÆPIC Leak: Architecturally Leaking Uninitialized Data          [34] Dayeol Lee, Dongha Jung, Ian T Fang, Chia-Che Tsai, and Raluca Ada Popa. 2020.
+     from the Microarchitecture. In USENIX Security.                                            An Off-Chip attack on hardware enclaves via the memory bus. In USENIX Security.
+ [4] Robert Buhren, Hans-Niklas Jacob, Thilo Krachenfels, and Jean-Pierre Seifert.         [35] Mengyuan Li, Luca Wilke, Jan Wichelmann, Thomas Eisenbarth, Radu Teodorescu,
+     2021. One glitch to rule them all: Fault injection attacks against AMD’s Secure            and Yinqian Zhang. 2022. A systematic look at ciphertext side channels on AMD
+     Encrypted Virtualization. In ACM SIGSAC.                                                   SEV-SNP. In IEEE S&P.
+ [5] Claudio Canella, Daniel Genkin, Lukas Giner, Daniel Gruss, Moritz Lipp, Marina        [36] Mengyuan Li, Yinqian Zhang, Huibo Wang, Kang Li, and Yueqiang Cheng. 2021.
+     Minkin, Daniel Moghimi, Frank Piessens, Michael Schwarz, Berk Sunar, Jo                    CIPHERLEAKS: Breaking constant-time cryptography on AMD SEV via the
+     Van Bulck, and Yuval Yarom. 2019. Fallout: Leaking Data on Meltdown-resistant              ciphertext side channel. In USENIX Security.
+     CPUs. In ACM CCS.                                                                     [37] Fangfei Liu, Yuval Yarom, Qian Ge, Gernot Heiser, and Ruby B. Lee. 2015.
+ [6] Zitai Chen, Georgios Vasilakis, Kit Murdock, Edward Dean, David Oswald, and                Last-Level Cache Side-Channel Attacks are Practical. In IEEE S&P.
+     Flavio D Garcia. 2021. VoltPillager: Hardware-based fault injection attacks against   [38] Tony Luck. 2018.            ACPI/ADXL: Add address translation interface
+     Intel SGX enclaves using the SVID voltage scaling interface. In USENIX Security.           using an ACPI DSM.                   https://github.com/torvalds/linux/commit/
+ [7] Raymond Cheng, Fan Zhang, Jernej Kos, Warren He, Nicholas Hynes, Noah                      4cf841e398503990df640f7a7c5b2ea56f11c08c
+     Johnson, Ari Juels, Andrew Miller, and Dawn Song. 2019. Ekiden: A platform
+WireTap: Breaking Server SGX via DRAM Bus Interposition                                                                            CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+[39] David McGrew, K Igoe, and M Salter. 2011. RFC 6090: Fundamental Elliptic Curve        [70] Pengfei Wu, Jianting Ning, Jiamin Shen, Hongbing Wang, and Ee-Chien
+     Cryptography Algorithms.                                                                   Chang. 2022. Hybrid Trust Multi-party Computation with Trusted Execution
+[40] Crust Network. 2021. Storage Merchant. https://github.com/crustio/crust-wiki/              Environment. In NDSS.
+     blob/f27cab9fcb7ba792903c96907b08014df17c88bb/docs/storage-merchant.md                [71] Yuanzhong Xu, Weidong Cui, and Marcus Peinado. 2015. Controlled-channel
+[41] Crust Network. 2022. Crust Storage 101. https://github.com/crustio/crust-                  attacks: Deterministic side channels for untrusted operating systems. In IEEE S&P.
+     wiki/blob/49eaaee592c553afe4cb6c87ede49bf4ea3c2a5f/docs/build-101.md                  [72] Yuval Yarom and Katrina Falkner. 2014. Flush+Reload: A High Resolution, Low
+[42] Crust Network. 2024.          Crust Network System Optimization: Enhanc-                   Noise, L3 Cache Side-Channel Attack. In USENIX Security.
+     ing On-Chain Computation Efficiency and File Spower Processing.                       [73] Yuanyuan Yuan, Zhibo Liu, Sen Deng, Yanzuo Chen, Shuai Wang, Yinqian Zhang,
+     https://medium.com/crustnetwork/crust-network-system-optimization-                         and Zhendong Su. 2024. HyperTheft: Thieving Model Weights from TEE-Shielded
+     enhancing-on-chain-computation-efficiency-and-file-spower-e49c006cd99c                     Neural Networks via Ciphertext Side Channels. In ACM CCS.
+[43] Crust Network. 2024. Crust Node.                https://github.com/crustio/crust-     [74] Yuanyuan Yuan, Zhibo Liu, Sen Deng, Yanzuo Chen, Shuai Wang, Yinqian Zhang,
+     wiki/blob/1cd68f06abee7336b588b252576186f3e7862ee0/docs/build-node.md                      and Zhendong Su. 2025. CipherSteal: Stealing Input Data from TEE-Shielded
+[44] Phala Network. 2023. Confidence Level & SGX Function. https://github.com/Phala-            Neural Networks via Ciphertext Side Channels. In IEEE S&P.
+     Network/phala-docs/blob/ebcd4355ca8a3f8911fa07fc6647f660488cf2c3/                     [75] Fan Zhang, Ethan Cecchetti, Kyle Croman, Ari Juels, and Elaine Shi. 2016. Town
+     compute-providers/basic-info/confidence-level-and-sgx-function.md                          crier: An authenticated data feed for smart contracts. In ACM CCS.
+[45] Phala Network. 2024. Gemini Tokenomics (Worker Rewards). https://github.com/          [76] Shunfan (Shelven) Zhou. 2022. Technical Analysis of why Phala will not be affected
+     Phala-Network/phala-docs/blob/3aed43d8faeec26a9c1a610155d609eada2ff84e/                    by the Intel SGX chip vulnerabilities. https://phala.network/posts/technical-
+     compute-providers/basic-info/worker-rewards.md                                             analysis-of-why-phala-will-not-be-affected-by-the-intel-sgx-chip-
+[46] Phala Network. 2024. Phala Blockchain in Detail. https://github.com/Phala-                 vulnerabilities-e045b0189dc2
+     Network/phala-docs/blob/f64960997c1dbcf912e1d5295f75eeb151add2ba/tech-
+     specs/blockchain/README.md
+[47] Phala Network. 2024. phala-blockhain: pal_gramine.rs. https://github.com/Phala-
+     Network/phala-blockchain/blob/c8b71e935999993b2931cbb0739c1426c675f658/
+     standalone/pruntime/src/pal_gramine.rs#L46                                            A Miscellaneous Mapping Functions
+[48] Phala Network. 2024. Phat Contracts. https://phala.network/phat-contract
+[49] Phala Network. 2024. Run Local Testnet.                 https://github.com/Phala-     A.1 ChannelAddress
+     Network/phala-docs/blob/3aed43d8faeec26a9c1a610155d609eada2ff84e/
+     references/advanced-topics/run-local-testnet.md
+[50] Phala Network. 2024. Secret Key Hierarchy.              https://github.com/Phala-
+     Network/phala-docs/blob/f64960997c1dbcf912e1d5295f75eeb151add2ba/tech-                 ChannelAddress Bits               Physical Address Bits
+     specs/blockchain/secret-key-hierarchy.md
+[51] Secret Network. 2025. Secret Network. https://scrt.network/                            𝑏 [0..7]                          𝑏 [0..7]
+[52] Secret Network. 2025. Secret Network Graypaper. https://scrt.network/graypaper
+[53] NIST. 2025. PRE-DRAFT Call for Comments: NIST Launches Development of
+                                                                                            𝑏 [8..27]                         𝑏 [11..30]
+     Cryptographic Accordions. https://csrc.nist.gov/pubs/sp/800/197/a/iprd                 𝑏 28                              ¬𝑏 31 ∧ (𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+[54] OpenSSL. 2021. openssl/crypto/ec/ec_mult.c.           https://github.com/openssl/
+     openssl/blob/openssl-3.0.14/crypto/ec/ec_mult.c#L352                                   𝑏 29                              (𝑏 31 ∨𝑏 32 ∨¬𝑏 33 ) ∧ (¬𝑏 32 ∨𝑏 33 ) ∧ (¬𝑏 31 ∨𝑏 33 )
+[55] Dag Arne Osvik, Adi Shamir, and Eran Tromer. 2006. Cache Attacks and
+     Countermeasures: the Case of AES. In CT-RSA.
+                                                                                                                                     ∧(𝑏 31 ∨𝑏 32 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+[56] Colin Percival. 2005. Cache Missing for Fun and Profit. In BSDCan.                     𝑏 30                              (𝑏 31 ⊕𝑏 32 ) ∧ (𝑏 31 ∧𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+[57] Peter Pessl, Daniel Gruss, Clémentine Maurice, Michael Schwarz, and Stefan
+     Mangard. 2016. DRAMA: Exploiting DRAM Addressing for Cross-CPU Attacks.                𝑏 31                              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨¬𝑏 34 ) ∧ (¬𝑏 33 ∨𝑏 34 )
+     In USENIX Security, Thorsten Holz and Stefan Savage (Eds.).
+[58] Zheng Leong Chua Peyman Momeni, Setareh Ghorshi. 2024.                        Mul-
+                                                                                                                                     ∧(¬𝑏 31 ∨𝑏 34 ) ∧ (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 35 ∨𝑏 36 )
+     timodal Cryptography Series – Accountable MPC + TEE.                         https:    𝑏 32                              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨¬𝑏 35 ) ∧ (¬𝑏 34 ∨𝑏 35 )
+     //hackmd.io/\spacefactor\@m{}Fairblock/rkSiU78TR
+[59] Hany Ragab, Alyssa Milburn, Kaveh Razavi, Herbert Bos, and Cristiano Giuffrida.                                                 ∧(¬𝑏 33 ∨𝑏 35 ) ∧ (¬𝑏 32 ∨𝑏 35 )
+     2021. CROSSTALK: Speculative Data leaks Across Cores Are Real. In IEEE S&P.                                                     ∧(𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 36 )
+[60] Vinnie Scarlata, Simon Johnson, James Beaney, and Piotr Zmijewski. 2018.
+     Supporting third party attestation for Intel SGX with Intel Data Center Attestation    𝑏 33                              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ) ∧𝑏 36
+     Primitives.       https://www.intel.com/content/dam/develop/external/us/en/
+     documents/intel-sgx-support-for-third-party-attestation-801017.pdf. (2018).
+[61] Michael Schwarz, Moritz Lipp, Daniel Moghimi, Jo Van Bulck, Julian Stecklina,
+     Thomas Prescher, and Daniel Gruss. 2019. ZombieLoad: Cross-Privilege-Boundary         A.2      RankAddress
+     Data Sampling. In ACM CCS.
+[62] Aaditya Shidham. 2025. Trusted Execution Environments (TEEs): A primer. https:
+     //a16zcrypto.com/posts/article/trusted-execution-environments-tees-primer/
+[63] G Edward Suh, Dwaine Clarke, Blaise Gassend, Marten Van Dijk, and Srinivas             RankAddress Bits              Physical Address Bits
+     Devadas. 2003. AEGIS: Architecture for tamper-evident and tamper-resistant
+     processing. In ACM International Conference on Supercomputing.                         𝑏 [0..7]                      𝑏 [0..7]
+[64] G Edward Suh, Charles W O’Donnell, and Srinivas Devadas. 2007. AEGIS: A
+     single-chip secure processor. IEEE Design & Test of Computers (2007).
+                                                                                            𝑏 [8..27]                     𝑏 [11..30]
+[65] Jo Van Bulck, Marina Minkin, Ofir Weisse, Daniel Genkin, Baris Kasikci, Frank          𝑏 28                          ¬𝑏 31 ∧ (𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+     Piessens, Mark Silberstein, Thomas F Wenisch, Yuval Yarom, and Raoul Strackx.
+     2018. Foreshadow: Extracting the Keys to the Intel SGX Kingdom with Transient          𝑏 29                          (𝑏 31 ∨𝑏 32 ∨¬𝑏 33 ) ∧ (¬𝑏 32 ∨𝑏 33 ) ∧ (¬𝑏 31 ∨𝑏 33 )
+     Out-of-Order Execution. In USENIX Security.
+[66] Stephan van Schaik, Alyssa Milburn, Sebastian Österlund, Pietro Frigo, Giorgi
+                                                                                                                                 ∧(𝑏 31 ∨𝑏 32 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+     Maisuradze, Kaveh Razavi, Herbert Bos, and Cristiano Giuffrida. 2019. Rogue            𝑏 30                          (𝑏 31 ⊕𝑏 32 ) ∧ (𝑏 31 ∧𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )
+     In-flight Data Load. In IEEE S&P.
+[67] Stephan van Schaik, Marina Minkin, Andrew Kwong, Daniel Genkin, and Yuval              𝑏 31                          (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨¬𝑏 34 ) ∧ (¬𝑏 33 ∨𝑏 34 )
+     Yarom. 2021. CacheOut: Leaking Data on Intel CPUs via Cache Evictions. In IEEE                                              ∧(¬𝑏 31 ∨𝑏 34 ) ∧ (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 35 ∨𝑏 36 )
+     S&P.
+[68] Stephan van Schaik, Alex Seto, Thomas Yurek, Adam Batori, Bader AlBassam,              𝑏 32                          (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨¬𝑏 35 ) ∧ (¬𝑏 34 ∨𝑏 35 )
+     Daniel Genkin, Andrew Miller, Eyal Roonen, Yuval Yarom, and Christina Garman.
+     2021. SoK: SGX.Fail: How Stuff Gets eXposed. In IEEE S&P.                                                                   ∧(¬𝑏 33 ∨𝑏 35 ) ∧ (¬𝑏 32 ∨𝑏 35 )
+[69] Wikipedia. 2025. Intel QuickPath Interconnect. https://en.wikipedia.org/wiki/                                               ∧(𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 36 )
+     Intel_QuickPath_Interconnect
+                                                                                            𝑏 33                          (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ) ∧𝑏 36
+CCS ’25, October 13–17, 2025, Taipei, Taiwan                                                                                                 Alex Seto et al.
+
+
+A.3        Column                                                                   Uniquely, they also offer attestation infrastructure: Attesteer is
+                 Column Bits          Physical Address Bits                      a service the integriTEE network provides for remote attestation.
+                                                                                 The network maintains a registry of properly attested enclaves
+                 𝑏 [0..2]            𝑏 [3..5]
+                                                                                 [18], along with their DCAP attestation status, which obviates the
+                 𝑏3                  𝑏 16                                        need to interact with Intel directly. When an enclave registers on
+                 𝑏4                  𝑏7                                          integriTEE, it provides a quote as part of the standard remote
+                 𝑏 [5..9]            𝑏 [11..15]                                  attestation process. Assuming it verifies, this quote is then saved by
+                                                                                 the network. When users look to perform some off-chain operations,
+A.4        BankGroup                                                             they can find a pre-populated list of enclaves that they could use
+                                                                                 immediately. Without Attesteer, the enclave would need to perform
+                BankGroup Bits          Physical Address Bits
+                                                                                 remote attestation with its client to prove enclavehood. But if the
+                𝑏0                      𝑏 6 ⊕𝑏 23                                client trusts this registry, then there is no need.
+                𝑏1                      𝑏 20 ⊕𝑏 24                               Components. The integriTEE blockchain is a member of the
+                                                                                 wider Polkadot ecosystem. These members, dubbed “parachains”,
+A.5        MemoryControllerId                                                    all share the same base “relay” blockchain (Polkadot) for consensus.
+       MemoryControllerId Bits                  Physical Address Bits            integriTEE has three principal components: an enclave worker
+      𝑏0                                        𝑏 8 ⊕𝑏 14 ⊕𝑏 22                  component, the Polkadot relay chain, and the integriTEE parachain
+                                                                                 itself. The parachain is a custom blockchain architected by integri-
+      𝑏1                                        𝑏 9 ⊕𝑏 15 ⊕𝑏 23
+                                                                                 TEE which implements its SGX feature set and hosts its native TEER
+A.6        ChannelId                                                             tokens. The relay chain is the overarching blockchain maintained
+                                                                                 by Polkadot itself that handles inter-chain communication and
+                ChannelId Bits         Physical Address Bits                     maintains overall consensus and shared security. The enclave
+                𝑏0                     𝑏 10 ⊕𝑏 16 ⊕𝑏 24                          worker component is responsible for handling integriTEE’s
+                                                                                 various features. This worker can be configured to be a sidechain
+A.7        Row                                                                   validator, a trusted off-chain worker, or an oracle. The sidechain
+     Row Bits             Physical Address Bits                                  validators and off-chain workers both increase the maximum
+    𝑏 [0..2]          𝑏 [17..19]                                                 throughput of the network in addition to providing support for
+                                                                                 private transactions and execution. Their oracle, named TEEracle,
+    𝑏 [3..10]         𝑏 [23..30]
+                                                                                 is a blockchain oracle framework that allows for on-chain contracts
+    𝑏 11              ¬𝑏 31 ∧ (𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )                    to access off-chain data. Typically, traditional smart contracts are
+    𝑏 12              (𝑏 31 ∨𝑏 32 ∨¬𝑏 33 ) ∧ (¬𝑏 32 ∨𝑏 33 ) ∧ (¬𝑏 31 ∨𝑏 33 )     limited to accessing only the data on the blockchain, but TEEracle
+                             ∧(𝑏 31 ∨𝑏 32 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )                    facilitates on-chain access to real-world data through SGX.
+    𝑏 13              (𝑏 31 ⊕𝑏 32 ) ∧ (𝑏 31 ∧𝑏 33 ∨𝑏 34 ∨𝑏 35 ∨𝑏 36 )            integriTEE Security Guarantees.                The aforementioned
+    𝑏 14              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨¬𝑏 34 ) ∧ (¬𝑏 33 ∨𝑏 34 )                use cases all require some guarantee provided by SGX. As an
+                             ∧(¬𝑏 31 ∨𝑏 34 ) ∧ (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 35 ∨𝑏 36 )   intermediary of data, TEEracle must not be able to lie and must
+                                                                                 faithfully represent real-world data. integriTEE uses TEEracle
+    𝑏 15              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨¬𝑏 35 ) ∧ (¬𝑏 34 ∨𝑏 35 )
+                                                                                 directly for fetching TEER exchange rates, for example. A malicious
+                             ∧(¬𝑏 33 ∨𝑏 35 ) ∧ (¬𝑏 32 ∨𝑏 35 )                    oracle operator could falsify the exchange rate to manipulate the
+                             ∧(𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 36 )                    market for their own gain. Ordinarily, blockchain consensus is
+    𝑏 16              (𝑏 31 ∨𝑏 32 ∨𝑏 33 ∨𝑏 34 ∨𝑏 35 ) ∧𝑏 36                      used to enforce integrity of execution, but here SGX fills that role
+                                                                                 instead. But replication of work is expensive and inefficient, so the
+A.8        Bank                                                                  sidechain validator and trusted off-chain worker both substitute
+                     Bank Bits      Physical Address Bits                        consensus with SGX for its guarantees of correct execution. Without
+                                                                                 it, validators could forge transactions and workers could claim credit
+                     𝑏0            𝑏 21 ⊕𝑏 25
+                                                                                 for work not done (like with Crust). Additionally, SGX provides
+                     𝑏1            𝑏 22 ⊕𝑏 26                                    privacy which allows for confidential transactions and computation.
+
+B Examining integriTEE                                                           Enclave Registration. When a node operator wishes to run a
+                                                                                 worker node, they must first deposit some TEER in the worker en-
+B.1 integriTEE Overview                                                          clave’s account. This deposit allows the node to interact with the
+integriTEE is a project in the Polkadot community aiming to address              network. The worker enclave then generates an asymmetric key pair
+the issues of scalability, interoperability, and confidentiality that            to facilitate communication and to serve as an identifier. Similar to
+typically affect blockchains [16]. To help solve the aforementioned              prior projects discussed, since this key is generated inside the enclave,
+problems, integriTEE looks towards TEEs, and SGX in particular.                  communication encrypted with this public key is ostensibly readable
+integriTEE users can benefit from a number of SGX-backed                         by the enclave itself only. During startup, the node will generate an
+offerings including: sidechains; trusted off-chain computation; and              enclave report including its public key in the report data. (Thus attest-
+oracles, which provide on-chain-access to off-chain data.                        ing that this public key is the enclave.) The enclave generates a quote
+WireTap: Breaking Server SGX via DRAM Bus Interposition                  CCS ’25, October 13–17, 2025, Taipei, Taiwan
+
+
+for this report and submits it to the network, where it is then veri-
+fied and stored. Since integriTEE maintains a registry of attested
+enclaves and their respective public keys, users and applications
+communicating with enclaves will not need to verify attestations
+themselves. They can simply check the registry for the node’s status.
+
+B.2     Extracting Data From integriTEE
+Setup. We use the same hardware setup as in all prior attacks.
+We first set up a node on the integriTEE testnet (with both the
+parachain and relay chain components), following the integriTEE
+documentation [17], and we allow them both to synchronize. Note
+that this setup is strictly unnecessary, as the quote verification
+happens on-chain. We could choose to submit our quote to any
+node, but we ran our own for easy log access during testing. We
+compile and run a worker configured as a sidechain validator.
+Modifying the integriTEE Enclave. We patch the worker
+enclave to return a custom report. Rather than its own mrsigner,
+we choose that of an unmodified production enclave. We chose a
+random mrenclave value, clear the debug flag and fill the rest of the
+report correctly. With the attestation key extracted in Section 6.3,
+we create our own quote and forge the signature. Then execution
+resumes as usual. The enclave sends the quote to the network where
+it verifies successfully and is placed on the registry. At this point
+it is as if we had a proper production enclave on the network.
+Reading Data From integriTEE. For ethical considerations, we
+created a local testnet to demonstrate the effects of our compromised
+enclave. Simply by using GDB (as our “production” enclave is really a
+debug one in disguise), we are able to access private transactions for
+integriTEE’s incognito accounts (and those of other parachains
+when shielded to the integriTEE network); and more generally,
+we can access any off-chain computations submitted to our node.
+We can also modify oracles to return falsified information of our
+choosing, thus causing them to provide any view of real world data
+to the chain that we choose.
+

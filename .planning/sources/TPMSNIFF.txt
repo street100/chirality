@@ -1,0 +1,604 @@
+<!DOCTYPE HTML>
+<html lang="en">
+    <head>
+
+  <title>Extracting BitLocker keys from a TPM</title>
+  <meta itemprop="keywords" content="TPM,sniffing,LPC,hacking,bitlocker,bit,locker,key,extraction,extracting,FPGA,logic,analyzer,sniffing,icestick,tpm1.2,tpm2.0,trusted,platform,module" />
+  <meta property="og:site_name" content="Pulse Security">
+  
+  <meta property="og:title" content="Extracting BitLocker keys from a TPM">
+  <meta property="og:type" content="article">
+  
+
+
+  
+  <meta name="description" content="Extracting BitLocker keys sealed with a TPM by sniffing the LPC bus">
+  <meta property="og:description" content="Extracting BitLocker keys sealed with a TPM by sniffing the LPC bus"/>
+  
+
+  <meta property="og:url" content="https://pulsesecurity.co.nz/articles/TPM-sniffing" />
+  
+  
+  <meta property="article:tag" content="TPM">
+  
+  <meta property="article:tag" content="sniffing">
+  
+  <meta property="article:tag" content="LPC">
+  
+  <meta property="article:tag" content="hacking">
+  
+  <meta property="article:tag" content="bitlocker">
+  
+  <meta property="article:tag" content="bit">
+  
+  <meta property="article:tag" content="locker">
+  
+  <meta property="article:tag" content="key">
+  
+  <meta property="article:tag" content="extraction">
+  
+  <meta property="article:tag" content="extracting">
+  
+  <meta property="article:tag" content="FPGA">
+  
+  <meta property="article:tag" content="logic">
+  
+  <meta property="article:tag" content="analyzer">
+  
+  <meta property="article:tag" content="sniffing">
+  
+  <meta property="article:tag" content="icestick">
+  
+  <meta property="article:tag" content="tpm1.2">
+  
+  <meta property="article:tag" content="tpm2.0">
+  
+  <meta property="article:tag" content="trusted">
+  
+  <meta property="article:tag" content="platform">
+  
+  <meta property="article:tag" content="module">
+  
+  
+
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if lte IE 8]><script src="assets/js/ie/html5shiv.js"></script><![endif]-->
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="canonical" href="https://pulsesecurity.co.nz/articles/TPM-sniffing">
+  
+  <!--[if lte IE 8]><link rel="stylesheet" href="assets/css/ie8.css" /><![endif]-->
+
+  
+  <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c4cc21650b3d4a5da33dde550f51a5e5"}'></script><!-- End Cloudflare Web Analytics -->
+
+  
+
+  <meta name="google-site-verification" content="ZS_2Qz6cP2gJ-Rd2YU_O2_RyNceWJTHQHnkrvkSHK40" />
+</head>
+
+	<body class="">
+
+		<!-- Header -->
+			<header id="header" class="">
+				<h1 id="logo"><a href="/index.html"><img width="200" src="/assets/images/pulse-security-logo-sm.png" alt="Pulse Security Logo" /></a></h1>
+				<nav id="nav">
+					<ul>
+            <li><a href="/">Home</a></li>
+            <li><a href="/team">Our Team</a></li>
+            <li>
+                <a href="/services/penetration-testing">Our Services</a>
+                <ul>
+                    
+                    
+                    <li><a href="/services/penetration-testing">Penetration Testing</a></li>
+                    
+                    <li><a href="/services/bespoke-cyber-security-review">Bespoke Cyber Security Review</a></li>
+                    
+                    <li><a href="/services/adaptive-defence-review">Adaptive Defence Review</a></li>
+                    
+                    <li><a href="/services/incident-response">Incident Response</a></li>
+                    
+                    <li><a href="/services/consultancy">Consultancy</a></li>
+                    
+                </ul>
+            </li>
+            <li><a href="/releases">Releases</a></li>
+            <li><a href="/careers">Careers</a></li>
+            
+            <li><a href="/#contact-us" class="button alt scrolly">Contact Us</a></li>
+            
+					</ul>
+				</nav>
+			</header>
+
+		<article id="main" class="wrapper style1" itemscope itemtype="http://schema.org/BlogPosting">
+  <div class="container box big bordered">
+    <header class="major special">
+      <h1 itemprop="name headline">Extracting BitLocker keys from a TPM</h1>
+      
+      <p itemprop="author" itemscope itemtype="http://schema.org/Person">
+        
+        by <span itemprop="name">Denis Andzakovic</span>
+      </p>
+      
+    </header>
+    <div class="row 200%">
+      <div class="4u 12u$(medium)">
+        <!-- Sidebar -->
+        <section id="sidebar">
+
+  <h3 class="sidebar-heading">Recent Releases</h3>
+  
+  
+  <h4>
+    advisories
+    <a class="see-all" href="/advisories">See all</a>
+  </h4>
+  <section>
+    <ul class="recent-post-list">
+      
+        <li>
+          <span class="post-meta">
+            12/6/24
+          </span>
+          <a class="post-link" href="/advisories/codimd-missing-image-access-controls">CodiMD Unauthorised Image Access</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            5/6/24
+          </span>
+          <a class="post-link" href="/advisories/slack-message-injection">Slack Web Hook Message Injection Advisory</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            18/3/24
+          </span>
+          <a class="post-link" href="/advisories/usbguard-bypass">Bypassing USBGuard on Linux</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            20/9/23
+          </span>
+          <a class="post-link" href="/advisories/hdf5-memory-corruption">HDF5 - Multiple Memory Corruption Vulnerabilities - CVE-2026-34734 CVE-2026-29043 CVE-2026-26200 CVE-2026-92627</a>
+        </li>
+      
+    </ul>
+  </section>
+  <hr />
+  
+  
+  <h4>
+    articles
+    <a class="see-all" href="/articles">See all</a>
+  </h4>
+  <section>
+    <ul class="recent-post-list">
+      
+        <li>
+          <span class="post-meta">
+            31/8/26
+          </span>
+          <a class="post-link" href="/articles/path-combine-file-upload">Path.Combine Can Lead to Security Vulnerabilities in .NET Applications</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            17/8/26
+          </span>
+          <a class="post-link" href="/articles/after-the-report-is-delivered">After the Report is Delivered: Remediation and Confirmation Testing</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            29/7/26
+          </span>
+          <a class="post-link" href="/articles/glorp-cdp-support">An HTTP Intercepting Proxy with Chrome DevTools Protocol (CDP)</a>
+        </li>
+      
+        <li>
+          <span class="post-meta">
+            21/7/26
+          </span>
+          <a class="post-link" href="/articles/quality-penetration-testing">What Makes a Quality Penetration Test</a>
+        </li>
+      
+    </ul>
+  </section>
+  
+  
+</section>
+
+      </div>
+      <div class="8u$ 12u$(medium) important(medium)">
+
+        <p>Mar 13 2019</p>
+
+        <!-- Content -->
+          <div id="content" class="post" itemprop="articleBody">
+            <p>TLDR: You can sniff BitLocker keys in the default config, from either a TPM1.2 or TPM2.0 device, using a <a href="https://www.digikey.com/products/en?mpart=ICE40HX1K-STICK-EVN&amp;v=220">dirt cheap FPGA</a> (~$40NZD) and <a href="https://github.com/denandz/lpc_sniffer_tpm">now publicly available code</a>, or with a sufficiently fancy logic analyzer. After sniffing, you can decrypt the drive. Don’t want to be vulnerable to this? Enable additional pre-boot authentication.</p>
+
+<p><strong>Pulse Security does not offer recovery services for BitLocker protected devices. This article details the recovery of a key from a TPM where Bitlocker unlock is functional. Backup your recovery keys folks!</strong></p>
+
+<hr />
+
+<p>By default, Microsoft BitLocker protected OS drives can be accessed by sniffing the LPC bus, retrieving the volume master key when it’s returned by the TPM, and using the retrieved VMK to decrypt the protected drive. This post will look at extracting the clear-text key from a TPM chip by sniffing the LPC bus, either with a logic analyzer or a cheap FPGA board. This post demonstrates the attack against an HP laptop logic board using a TPM1.2 chip and a Surface Pro 3 using a TPM2.0 chip. From bus wiring through to volume decryption. Source code included.</p>
+
+<p>This project kicked off for me when Hector Martin (<a href="https://twitter.com/marcan42">@marcan</a>) mentioned they were able to sniff the BitLocker VMK straight off the LPC bus. Hector used an FPGA to sniff the bus for a TPM1.2 chip; I wanted to see if I could achieve the same thing with a cheapie off-the-shelf logic analyzer and attempt the attack against a TPM2.0 chip. If you’re just interested in the practical attack, then I suggest skipping to the TPM2.0 section.</p>
+
+<h2 id="bitlocker-101">BitLocker 101</h2>
+
+<p>Windows uses BitLocker to encrypt drives. The data is encrypted using the Full Volume Encryption Key (FVEK). The FVEK is in turn encrypted with the Volume Master Key (VMK). The VMK is encrypted by multiple protectors. For example, in the default configuration there are two protectors. One is the TPM, the other is the Recovery Key. All of this exist so that if an attacker has physical access to the device, they can’t boot the laptop into a Linux live distro (or remove the drive) and access your data.</p>
+
+<p>When you enable BitLocker in its default configuration, no additional user interaction is required at boot. This is due to the TPM only being used to decrypt the VMK. The idea behind this is that if the laptop is stolen, and the attacker does not know your login password, they can not pull the drive and read the contents. Any modifications to the bios or boot loader code should change the PCR values, and the TPM will not unseal the VMK.</p>
+
+<p>As the decryption happens automatically, if we can sniff the VMK as its being returned by the TPM then we can enter that information into any number of BitLocker libraries and decrypt the drive.</p>
+
+<h2 id="trusted-platform-modules">Trusted Platform Modules</h2>
+
+<p>This post wont be going into much detail on TPM fundamentals. If you’re not familiar with what a TPM does, Microsoft has some good docs on <a href="https://docs.microsoft.com/en-us/windows/security/information-protection/tpm/tpm-fundamentals">TPM fundamentals</a>. The general gist here is that the TPM wont unseal keys unless its in an expected boot state (the PCR registers have a specific set of values in them). That’s why you can’t boot off an Ubuntu live image and just smash an unseal command at the TPM.</p>
+
+<p>The TPM hangs off the LPC, SPI or I2C bus. Check the data sheet for your specific chip. This blog post is looking at the LPC bus, specifically. I’ve added a link to the TPM client spec in the reading section at the end of this post. For SPI or I2C attacks, I’d start with a logic analyzer and go from there.</p>
+
+<h2 id="tpm12">TPM1.2</h2>
+
+<p>We’ll start with the TPM1.2 device, and aim to replicate @maracan’s work.</p>
+
+<h3 id="wiring">Wiring</h3>
+
+<p>The board I tested on has an Infineon <code class="language-plaintext highlighter-rouge">SLB96350</code> chip, which is connected via LPC. The following images show the chip on the board and the pin-out from the data-sheet:</p>
+
+<p><a href="/assets/images/releases/tpm_tpm12_1.jpg"><img src="/assets/images/releases/tpm_tpm12_1.jpg" alt="TPM1.2 board " style="width: 75%" /></a></p>
+
+<p><a href="/assets/images/releases/tpm_pinout.png"><img src="/assets/images/releases/tpm_pinout.png" alt="TPM Pinout" style="width: 33%" /></a></p>
+
+<p>To sniff the LPC bus, we need to connect seven wires in total. Clock, <code class="language-plaintext highlighter-rouge">LFRAME</code>, <code class="language-plaintext highlighter-rouge">LAD0</code>, <code class="language-plaintext highlighter-rouge">LAD1</code>, <code class="language-plaintext highlighter-rouge">LAD2</code>, <code class="language-plaintext highlighter-rouge">LAD3</code> and ground. I didn’t have any logic probes fine enough to clamp onto the 0.65mm pitch pins, so I would have had to solder fly leads directly to the TPM chip. I noticed that there is an unpopulated header to the left of the TPM chip (the purple box above), so decided to poke at this with a multimeter in continuity mode just in case its a debug header attached to the LPC bus.  Thankfully, this was indeed a header with LPC bus connectivity. I decided to solder the fly leads to these pads, instead of directly to the TPM. The reasoning was pretty simple, the header uses a bigger pitch and is easier to solder. If you don’t have a LPC debug header somewhere on the board, then either take care and solder directly to the TPM (more on this later!) or pick up some probes that can handle a TSSOP28 package.</p>
+
+<p>The following photo shows the soldered and wired pins:</p>
+
+<p><a href="/assets/images/releases/TPM_soldered.jpg"><img src="/assets/images/releases/TPM_soldered.jpg" alt="Soldered debug header" style="width: 75%" /></a></p>
+
+<p>At this point I had physical connectivity to the bus, so the next step was to connect something to read out the LPC messages.</p>
+
+<h3 id="extraction-with-a-logic-analyzer">Extraction with a Logic Analyzer</h3>
+
+<p>I picked up a DSLogic Plus 16 channel logic analyzer and wired it up. Given the LPC bus clock runs at 33MHZ, I decided to sample at 100MHZ, which the DSLogic can happily do across multiple channels. Booting the laptop and running the logic analyzer, I see valid LPC data that I can decode using DSView’s LPC decoder. DSView uses libsigrokdecode, so this should be same same in Pulseview.</p>
+
+<p><a href="/assets/images/releases/tpm_lpc_dsview.gif"><img src="/assets/images/releases/tpm_lpc_dsview.gif" alt="lpc decoding in DSView" style="width: 100%" /></a></p>
+
+<p>There are two problems I had to tackle. The first being the decoder reported the TPM messages as <code class="language-plaintext highlighter-rouge">reserved</code> and didn’t decode them correctly, the second is that the logic analyzer does not have enough storage to capture the complete boot process, so I was only seeing a snapshot of what was happening at boot time. DSLogic’s run-length-encoding meant that I could happily capture the entire boot process as long as I didn’t capture the clock signal. But without the clock signal, the decoders wouldn’t work and I’d have to decode everything by hand. Given the large number of LPC messages, decoding by hand wasn’t going to happen!</p>
+
+<h4 id="fixing-the-lpc-decoder">Fixing the LPC decoder</h4>
+
+<p>The TPM LPC transactions use a specific <code class="language-plaintext highlighter-rouge">START</code> field (0101), so the decoder needed to be modified to understand this. I won’t bore you with the details on fixing the decoder, instead I’ve sent a <a href="https://github.com/DreamSourceLab/DSView/pull/180">pull request</a> for the DSView repository and emailed the Sigrok dev mailing list with a patch.</p>
+
+<h4 id="splicing-in-a-clock">Splicing in a clock</h4>
+
+<p>The next issue was the lack of clock. My solution was hacky. Don’t do it this way, get a better logic analyzer instead.</p>
+
+<p>So with a single channel, I can capture 100MHZ in stream mode (meaning I can grab a full ten seconds of clock). My plan was to capture the 5 signals I need using a 10 second capture during boot, then capture 10 seconds worth of clock (multiple times, so I have a few tries to deal with phasing issues) and then mash these two together with reckless abandon. Again, you probably don’t want to do this and instead use a logic analyzer with a sufficient sample depth (6 channels @ 100MHZ for 10 seconds). Combining these was a case of unzipping the capture file, adding in the new data and modifying the <code class="language-plaintext highlighter-rouge">header</code> file to add in the additional probe.</p>
+
+<p>The end result was a huge number of LPC messages and a gross feeling inside.</p>
+
+<h4 id="retrieving-the-vmk">Retrieving the VMK</h4>
+
+<p>Now that the LPC messages were decoded (probably, don’t you love not being able to trust your tools?), all that remained was finding the VMK in the dumped data. I decided to search for the beginning of the VMK header: <code class="language-plaintext highlighter-rouge">0x2c 0x00 0x00 0x00</code>. If the header was there, I’d go through the messages in DSView by hand and make sure nothing was missed by the decoder. If the header wasn’t there, I’d try a different clock sample and try again. Thankfully, the header was there first try. The header data bytes were in a TPM <code class="language-plaintext highlighter-rouge">read</code> command on address <code class="language-plaintext highlighter-rouge">0x00000024</code>, so I focused on messages for that address.</p>
+
+<p>Going through the capture in DSView, I noted down the bytes. You can see a successfully decoded message versus one the decoder missed due to the clock hackery below:</p>
+
+<p><a href="/assets/images/releases/tpm_lpc_nodecode.gif"><img src="/assets/images/releases/tpm_lpc_nodecode.gif" alt="Failed decode" style="width: 100%" /></a></p>
+
+<p>Every time I came across a message, I made sure the memory read address was <code class="language-plaintext highlighter-rouge">0x0024</code> and then decoded the data byte. LPC data field is in little endian, with the least significant nibble first. I’ve tried to highlight the decoding process below:</p>
+
+<p><a href="/assets/images/releases/tpm_data_decode.png"><img src="/assets/images/releases/tpm_data_decode.png" alt="Decoding LPC DATA field" style="width: 100%" /></a></p>
+
+<p><a href="/assets/images/releases/tpm_calc_decode.ong"><img src="/assets/images/releases/tpm_calc_decode.png" alt="Decoding LPC DATA field" style="width: 33%" /></a></p>
+
+<p><a href="/assets/images/releases/TPM_lpc_decoding.jpg"><img src="/assets/images/releases/TPM_lpc_decoding.jpg" alt="Decoding LPC messages" style="width: 75%" /></a></p>
+
+<p>After going through the capture, I eventually ended up with the complete VMK (highlighted in pink):</p>
+
+<p><a href="/assets/images/releases/TPM_vmk1.jpg"><img src="/assets/images/releases/TPM_vmk1.jpg" alt="Retrieved VMK" style="width: 75%" /></a></p>
+
+<h3 id="la-summary">LA summary</h3>
+
+<p>You can indeed extract BitLocker keys with a logic analyzer. Don’t do what I did though, use a logic analyzer with a greater sample depth. Not being able to trust your tools is the worst.</p>
+
+<h2 id="tpm20">TPM2.0</h2>
+
+<p>TPM2.0 devices support command and response parameter encryption, which would prevent the sniffing attacks. Windows doesn’t configure this though, so the same attack a TPM1.2 device works against TPM2.0 devices.</p>
+
+<p>Originally, I didn’t want to use an FPGA for this, but they’re cheap and the LA approach above isn’t particularly pleasant. The sniffing for the TPM2.0 example was done using a Lattice ICEStick. This also had the bonus of giving me something I didn’t have to second-guess when we need to bust this out during a penetration testing or red team engagement. Onward with the FPGA! The following attack was performed against a Surface Pro 3.</p>
+
+<h3 id="lpc-sniffer-code">LPC Sniffer Code</h3>
+
+<p>I used <a href="https://github.com/lynxis/lpc_sniffer">https://github.com/lynxis/lpc_sniffer</a> with a few changes. The ICEStick will read the LPC messages and send the data back over UART. Fast-opto mode needs to be enabled on the second interface of the ICEStick’s FTDI chip.</p>
+
+<p>I tweaked the code base to look for the TPM specific start field. I ran into issues with the ring buffer overflowing (too many LPC messages), so I modified the code base to bump the baud rate and only record messages with address <code class="language-plaintext highlighter-rouge">0x00000024</code>. This seemed to solve the overflow issues and let me capture all the <code class="language-plaintext highlighter-rouge">0x00000024</code> addressed data during boot. If you’re using an ICEStick with this code base, keep your eyes peeled for the green overflow LED. If the ring buffer starts overflowing, then you will get incomplete data.</p>
+
+<p>The sniffer code is available here: <a href="https://github.com/denandz/lpc_sniffer_tpm">https://github.com/denandz/lpc_sniffer_tpm</a></p>
+
+<h3 id="wiring-1">Wiring</h3>
+
+<p>Wiring up the Surface Pro 3 was probably the least pleasant part of this entire project. Luckily, my device already had a faulty screen, so I didn’t feel too bad when I destroyed it further. You can follow the <a href="https://www.ifixit.com/Teardown/Microsoft+Surface+Pro+3+Teardown/26595">tear-down on iFixit</a> if you’re trying this yourself. My advice? Go slow, use liberal application of the heat gun and <em>do not</em> pry. If I had to do this again I think I could get the screen out without damaging it. I suppose it’s a case of practice and not cracking under pressure.</p>
+
+<p>After removing the logic board, the TPM chip is on the underside, an Infineon <code class="language-plaintext highlighter-rouge">SLB9665TT2.0</code>:</p>
+
+<p><a href="/assets/images/releases/tpm_chip_location.jpg"><img src="/assets/images/releases/tpm_chip_location.jpg" alt="tpm chip" style="width: 75%" /></a></p>
+
+<p>I opted to solder some fly leads directly to the TPM chip. There are a bunch of various unpopulated headers kicking around on this board, but they’re all fine pitch so figured I might as well try attaching to the chip directly. The Surface was then reassembled with the fly leads routed outside the case. I soldered fly leads to the <code class="language-plaintext highlighter-rouge">GND</code>, <code class="language-plaintext highlighter-rouge">LCLK</code>, <code class="language-plaintext highlighter-rouge">LFRAME#</code>, <code class="language-plaintext highlighter-rouge">LRESET#</code> and <code class="language-plaintext highlighter-rouge">LAD[0:3]</code> pins. I tinned the ends and labeled the leads using masking tape.</p>
+
+<p><a href="/assets/images/releases/tpm_soldered_flylead.jpg"><img src="/assets/images/releases/tpm_soldered_flylead.jpg" alt="soldered leads" style="width: 75%" /></a></p>
+
+<p><a href="/assets/images/releases/tpm_reassembled.jpg"><img src="/assets/images/releases/tpm_reassembled.jpg" alt="reassembled surface" style="width: 75%" /></a></p>
+
+<p>These leads were connected to the Lattice ICEStick, as per the README.md in the LPC sniffer repo.</p>
+
+<p><a href="/assets/images/releases/tpm_reassembled2.jpg"><img src="/assets/images/releases/tpm_reassembled2.jpg" alt="reassembled surface" style="width: 75%" /></a></p>
+
+<h3 id="key-extraction">Key Extraction</h3>
+
+<p>After wiring and flashing the FPGA, the VMK was retrieved by issuing the following command, then powering on the Surface:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>sudo python3 parse/read_serial.py /dev/ttyUSB1  | tee log1
+</code></pre></div></div>
+
+<p><a href="/assets/images/releases/tpm_la.gif"><img src="/assets/images/releases/tpm_la.gif" alt="fpga lpc sniffing gif" style="width: 100%" /></a></p>
+
+<p>The data returned from the FPGA is structured as <code class="language-plaintext highlighter-rouge">b'[32 bit address][8 bit data][read (00) or write (02)]'</code>.</p>
+
+<p>The following one-liner was used to retrieve the VMK:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>doi@buzdovan:~/tools/lpc_sniffer_tpm$ cut -f 2 -d\' log1 | grep '24..00$'  \
+&gt; | perl -pe 's/.{8}(..)..\n/$1/' | grep -Po "2c0000000100000003200000(..){32}"
+2c00000001000000032000009a126146b5b285c93f7c4bcd372f91d0181fe7eddc44e588459ebdb244d97baa
+</code></pre></div></div>
+
+<p>In this case, the VMK was <code class="language-plaintext highlighter-rouge">9a126146b5b285c93f7c4bcd372f91d0181fe7eddc44e588459ebdb244d97baa</code>.</p>
+
+<h2 id="decrypting-the-drive">Decrypting the Drive</h2>
+
+<p>Drive decryption was achieved by using the <a href="https://github.com/Aorimn/dislocker">Dislocker</a> code base to decrypt the FVEK, then mounting the drive. In the case of the Surface Pro 3, an image was taken of the drive first:</p>
+
+<p><a href="/assets/images/releases/tpm_msata.jpg"><img src="/assets/images/releases/tpm_msata.jpg" alt="msata usb adapter thingie" style="width: 75%" /></a></p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>doi@buzdovan:~/src/dislocker-0.7.1/src$ sudo dd status=progress if=/dev/sda of=surface_pro.img bs=8M
+127934660608 bytes (128 GB, 119 GiB) copied, 474 s, 270 MB/s
+15263+1 records in
+15263+1 records out
+128035676160 bytes (128 GB, 119 GiB) copied, 475.489 s, 269 MB/s
+</code></pre></div></div>
+
+<p>The encrypted FVEK, MAC and nonce was retrieved using the <code class="language-plaintext highlighter-rouge">dislocker-metadata</code> command:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>doi@buzdovan:~/src/dislocker-0.7.1/src$ ./dislocker-metadata -vvvv -V ./surface_pro.img -o $((1492992*512))  
+Mon Feb 18 22:08:44 2019 [DEBUG] Verbosity level to DEBUG (4) into 'stdout'
+Mon Feb 18 22:08:44 2019 [INFO] dislocker by Romain Coltel, v0.7.1 (compiled for Linux/x86_64)
+Mon Feb 18 22:08:44 2019 [INFO] Compiled version: :
+Mon Feb 18 22:08:44 2019 [DEBUG] Trying to open './surface_pro.img'...
+Mon Feb 18 22:08:44 2019 [DEBUG] Trying to open './surface_pro.img'...
+Mon Feb 18 22:08:44 2019 [DEBUG] Opened (fd #3).
+{...snip...}
+Mon Feb 18 22:08:44 2019 [DEBUG] Total datum size: 0x0050 (80) bytes
+Mon Feb 18 22:08:44 2019 [DEBUG] Datum entry type: 3
+Mon Feb 18 22:08:44 2019 [DEBUG]    `--&gt; ENTRY TYPE FVEK (FveDatasetVmkGetFvek)
+Mon Feb 18 22:08:44 2019 [DEBUG] Datum value type: 5
+Mon Feb 18 22:08:44 2019 [DEBUG]    `--&gt; AES-CCM -- Total size header: 36 -- Nested datum: no
+Mon Feb 18 22:08:44 2019 [DEBUG] Status: 0x1
+Mon Feb 18 22:08:44 2019 [DEBUG] Nonce: 
+Mon Feb 18 22:08:44 2019 [DEBUG] b0 b2 fb 7c b4 c6 d4 01 0f 00 00 00 
+Mon Feb 18 22:08:44 2019 [DEBUG] MAC: 
+Mon Feb 18 22:08:44 2019 [DEBUG] dc 5f 42 12 9a 4c 5f d5 12 97 e3 15 9b 83 10 56 
+Mon Feb 18 22:08:44 2019 [DEBUG] Payload:
+Mon Feb 18 22:08:44 2019 [DEBUG] 0x00000000 fb d6 5f 50 e3 82 92 60-71 16 5c 7a 4b d3 a9 92 
+Mon Feb 18 22:08:44 2019 [DEBUG] 0x00000010 a3 94 ff 09 ed bc 6b fb-16 cc 2e 08 ee 25 57 95 
+Mon Feb 18 22:08:44 2019 [DEBUG] 0x00000020 e9 7b 83 8b 8d 6f cd 0e-06 e9 5c 54 
+{...snip...}
+</code></pre></div></div>
+
+<p>The values above are then passed to a decrypt function, along with the VMK, to retrieve the FVEK:</p>
+
+<pre><code class="language-C">// In the dislocker main directory, run make then compile with: 
+//      /usr/bin/cc -I./include -fPIC -Wall -Wextra -fstack-protector -o fvek-decrypt fvek-decrypt.c \
+//          src/libdislocker.so.0.7.1 -lpthread /usr/lib/x86_64-linux-gnu/libmbedcrypto.so
+
+#include "dislocker/common.h"
+#include "dislocker/encryption/decrypt.h"
+
+int main ()
+{
+    dis_stdio_init(L_DEBUG, NULL);
+
+    unsigned char encrypted_fvek[] = {
+        0xfb, 0xd6, 0x5f, 0x50, 0xe3, 0x82, 0x92, 0x60, 0x71, 0x16, 0x5c, 0x7a,
+        0x4b, 0xd3, 0xa9, 0x92, 0xa3, 0x94, 0xff, 0x09, 0xed, 0xbc, 0x6b, 0xfb,
+        0x16, 0xcc, 0x2e, 0x08, 0xee, 0x25, 0x57, 0x95, 0xe9, 0x7b, 0x83, 0x8b,
+        0x8d, 0x6f, 0xcd, 0x0e, 0x06, 0xe9, 0x5c, 0x54
+    };
+
+    unsigned char mac[] = { 0xdc, 0x5f, 0x42, 0x12, 0x9a, 0x4c, 0x5f, 0xd5, 0x12, 0x97, 0xe3, 0x15, 0x9b, 0x83, 0x10, 0x56 };
+
+    unsigned char nonce[] = { 0xb0, 0xb2, 0xfb, 0x7c, 0xb4, 0xc6, 0xd4, 0x01, 0x0f, 0x00, 0x00, 0x00 };
+
+    unsigned char vmk[] = {
+        0x9a, 0x12, 0x61, 0x46, 0xb5, 0xb2, 0x85, 0xc9, 0x3f, 0x7c, 0x4b, 0xcd,
+        0x37, 0x2f, 0x91, 0xd0, 0x18, 0x1f, 0xe7, 0xed, 0xdc, 0x44, 0xe5, 0x88,
+        0x45, 0x9e, 0xbd, 0xb2, 0x44, 0xd9, 0x7b, 0xaa
+    };
+
+    void * output;
+
+    decrypt_key( encrypted_fvek, sizeof(encrypted_fvek), mac, nonce, vmk, sizeof(vmk) * 8, &amp;output);
+    hexdump(L_DEBUG, output, 0x2c);
+}
+</code></pre>
+
+<pre><code class="language-None">doi@buzdovan:~/src/dislocker-0.7.1$ ./fvek-decrypt 
+{...snip...}
+Mon Feb 18 22:35:37 2019 [DEBUG] Ending aes_ccm_compute_unencrypted_tag successfully!
+Mon Feb 18 22:35:37 2019 [DEBUG] Looking if MACs match...
+Mon Feb 18 22:35:37 2019 [DEBUG] They are just below:
+Mon Feb 18 22:35:37 2019 [DEBUG] 0x00000000 86 bb 9b 2d 98 84 85 40-3a ce ed 70 6e b4 a8 3f 
+Mon Feb 18 22:35:37 2019 [DEBUG] 0x00000000 86 bb 9b 2d 98 84 85 40-3a ce ed 70 6e b4 a8 3f 
+Mon Feb 18 22:35:37 2019 [DEBUG] Ok, they match!
+Mon Feb 18 22:35:37 2019 [DEBUG] 0x00000000 2c 00 00 00 01 00 00 00-04 80 00 00 c9 4e 3e 9a 
+Mon Feb 18 22:35:37 2019 [DEBUG] 0x00000010 18 e7 50 38 d5 c1 74 04-7f 50 3e 86 5b de 78 83 
+Mon Feb 18 22:35:37 2019 [DEBUG] 0x00000020 45 6b c4 ef 9b c1 00 d2-45 97 14 1b 
+</code></pre>
+
+<p>This solution is kind of hacky. There is an <a href="https://github.com/libyal/libbde/issues/35">open issue on the libbde repo</a> to implement passing the VMK directly. Hopefully once that’s in place all the junk above will be redundant.</p>
+
+<p>After retrieving the FVEK, we can pass that info to <code class="language-plaintext highlighter-rouge">bdemount</code> and gain access to the clear text info:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>doi@buzdovan:~/src/dislocker-0.7.1/src$ sudo bdemount -k c94e3e9a18e75038d5c174047f503e865bde7883456bc4ef9bc100d24597141b -o $((1492992*512)) surface_pro.img /mnt/bitlocker
+bdemount 20170902
+
+doi@buzdovan:~/src/dislocker-0.7.1/src$ sudo mkdir /mnt/ntfs
+doi@buzdovan:~/src/dislocker-0.7.1/src$ sudo mount -oro /mnt/bitlocker/bde1 /mnt/ntfs
+doi@buzdovan:~/src/dislocker-0.7.1/src$ cd /mnt/ntfs/
+doi@buzdovan:/mnt/ntfs$ ls -l
+total 5555352
+drwxrwxrwx 1 root root       4096 Feb 17 22:07  Config.Msi
+-rwxrwxrwx 1 root root 4195418112 Feb 18 14:25  hiberfil.sys
+drwxrwxrwx 1 root root          0 Feb 13 02:09  Intel
+-rwxrwxrwx 1 root root 1476395008 Feb 18 01:00  pagefile.sys
+drwxrwxrwx 1 root root          0 Feb 13 00:59  PerfLogs
+drwxrwxrwx 1 root root       4096 Feb 13 07:35  ProgramData
+drwxrwxrwx 1 root root       4096 Feb 13 07:35 'Program Files'
+drwxrwxrwx 1 root root       4096 Feb 13 07:35 'Program Files (x86)'
+drwxrwxrwx 1 root root          0 Feb 13 01:06  Recovery
+drwxrwxrwx 1 root root          0 Feb 13 04:05 '$Recycle.Bin'
+-rwxrwxrwx 1 root root   16777216 Feb 18 01:00  swapfile.sys
+drwxrwxrwx 1 root root       4096 Feb 13 01:06 '$SysReset'
+drwxrwxrwx 1 root root      40960 Feb 13 08:44 'System Volume Information'
+drwxrwxrwx 1 root root       4096 Feb 13 02:39  Users
+drwxrwxrwx 1 root root      24576 Feb 18 01:00  Windows
+</code></pre></div></div>
+
+<h2 id="defense">Defense</h2>
+
+<p>Enabling BitLocker with a TPM+PIN protector should mitigate this vulnerability, however user’s will be required to enter a PIN at boot. Smart cards or USB keys used as an additional pre-boot authentication in addition to the TPM should mitigate this issue as well.  I’d need to take a closer look at the different protector modes to be able to say for certain, maybe some future work.</p>
+
+<p>Microsoft detail BitLocker countermeasures <a href="https://docs.microsoft.com/en-us/windows/security/information-protection/bitlocker/bitlocker-countermeasures">here</a>, as well as going into protecting against different attacker types. I suggest reading the section on attacker countermeasures <a href="https://docs.microsoft.com/en-us/windows/security/information-protection/bitlocker/bitlocker-countermeasures#attacker-countermeasures">here</a>.</p>
+
+<p>As the system boots with no key material required from the user, there are a myriad of ways to attempt to retrieve the BitLocker key. DMA attacks come to mind, I wonder if there are any protections for physically lifting the TPM chip and talking to it directly? Even if request and response parameter encryption is enabled, vectors for retrieving the keys from the TPM likely still exist and enabling additional protectors (such as PIN codes) would be the way to go.</p>
+
+<p>I ended up sending the TPM2.0 attack details and sniffer source to MSRC, their advice was to enable additional pre-boot authentication if you’re worried about this attack:</p>
+
+<blockquote>
+  <p>We have completed our investigation, and the behavior that you reported is something we’re aware of. We don’t expect any further action on this item from MSRC and will be closing out the case.</p>
+
+  <p>There is nothing new or novel, nor is this unique to Surface, it applies to all dTPMs, both 1.2 &amp; 2.0.  Some fTPM resist this attack (MitM dTPM), but you could just do MitM on the memory (or freeze it).</p>
+
+  <p>We published guidance in 2008 that customers who care about these attacks need to custom configure a pre-boot authenticator:
+<a href="https://conference.hitb.org/hitbsecconf2006kl/materials/DAY%202%20-%20Douglas%20MacIver%20-%20Pentesting%20BitLocker.pdf">https://conference.hitb.org/hitbsecconf2006kl/materials/DAY%202%20-%20Douglas%20MacIver%20-%20Pentesting%20BitLocker.pdf</a>
+Unfortunately, the 2008 microsoft.com blog post on this topic has disappeared.</p>
+
+  <p>BitLocker documents that this attack is not in scope for the default configuration.  BitLocker recommends that if customers care about this level of attacks, that they use Pre-boot authentication.
+<a href="https://docs.microsoft.com/en-us/windows/security/information-protection/bitlocker/bitlocker-countermeasures#attacker-with-skill-and-lengthy-physical-access">https://docs.microsoft.com/en-us/windows/security/information-protection/bitlocker/bitlocker-countermeasures#attacker-with-skill-and-lengthy-physical-access</a></p>
+</blockquote>
+
+<p>So there you have it. Enable PINs.</p>
+
+<h2 id="reading">Reading</h2>
+
+<ul>
+  <li><a href="https://docs.microsoft.com/en-us/windows/security/information-protection/tpm/trusted-platform-module-top-node">Microsoft - Trusted Platform Module</a></li>
+  <li><a href="https://docs.microsoft.com/en-us/windows/security/information-protection/bitlocker/bitlocker-countermeasures">Microsoft - BitLocker Countermeasures</a></li>
+  <li><a href="https://trustedcomputinggroup.org/wp-content/uploads/TCG_PCClientTPMInterfaceSpecification_TIS__1-3_27_03212013.pdf">TCG PC Client Specific TPM Interface Specification v1.3</a></li>
+  <li><a href="https://trustedcomputinggroup.org/wp-content/uploads/TCG_PC_Client_Platform_TPM_Profile_PTP_2.0_r1.03_v22.pdf">TCG PC Client Platform TPM Profile (PTP) Specification - Family 2.0</a></li>
+  <li><a href="https://github.com/nccgroup/TPMGenie">NCC Group - TPM Genie</a></li>
+  <li><a href="https://github.com/libyal/libbde/blob/master/documentation/BitLocker%20Drive%20Encryption%20(BDE)%20format.asciidoc">BitLocker Drive Encryption (BDE) format</a></li>
+  <li><a href="https://www.intel.com/content/dam/www/program/design/us/en/documents/low-pin-count-interface-specification.pdf">Intel LPC Interface Specification</a></li>
+</ul>
+
+<h2 id="hardware">Hardware</h2>
+
+<ul>
+  <li><a href="https://www.digikey.com/products/en?mpart=ICE40HX1K-STICK-EVN&amp;v=220">Digikey - Latice ICEStick</a></li>
+  <li><a href="https://www.dreamsourcelab.com/product/dslogic-plus/">DSLogic Plus</a></li>
+</ul>
+
+<h2 id="software">Software</h2>
+
+<ul>
+  <li><a href="https://github.com/denandz/lpc_sniffer_tpm">lpc_sniffer_tpm</a></li>
+</ul>
+
+          </div>
+
+          <p>
+            
+          </p>
+          
+          <div style="text-align: center; margin-top: 60px">
+            <hr />
+            <i>Follow us on <a href="https://nz.linkedin.com/company/pulsesecurity">LinkedIn<a/></i>
+            <hr />
+          </div>
+      </div>
+    </div>
+  </div>
+</article>
+
+
+        <!-- Footer -->
+        <div id="footer">
+            <div class="container">
+                <div class="row 200% uniform">
+
+                    <section class="4u 6u(medium) 12u$(xsmall)">
+                        <h3>Contact Us</h3>
+                        <p>
+                            <span id="emid_footer" class="email">Email us: info at pulsesecurity.co.nz</span>
+                            <script type="text/javascript">
+                                (function(d){
+                                    d.innerHTML = '<a href="'+'mai'+'lto:info'+('f'=='d'||'@pul')+'sesecurity.co.'+'nz">info@pu'+('r'=='r'&&'lsesecurity')+'.co.nz'+'</a>';
+                                })(document.getElementById('emid_footer'));
+                            </script>
+                        </p>
+                        <p>
+                            +64 4 889 4756 (Wellington)<br />
+                            +64 9 889 6871 (Auckland)
+                        </p>
+
+                    </section>
+                    <section class="4u$ 6u$(medium) 12u$(xsmall)">
+                        <h3>&nbsp;</h3>
+                        <p class="postal-address">
+                            Pulse Security<br />
+                            PO Box 610<br />
+                            Wellington 6140<br />
+                            New Zealand
+                        </p>
+                    </section>
+                    <section class="4u 12u$(medium) 12u$(xsmall) footer-info">
+
+                    </section>
+                </div>
+            </div>
+            <div class="copyright">
+                &copy; Pulse Security Ltd. All rights reserved.
+            </div>
+        </div>
+
+		<!-- Scripts -->
+			<script src="/assets/js/jquery.min.js"></script>
+			<script src="/assets/js/jquery.dropotron.min.js"></script>
+			<script src="/assets/js/jquery.scrolly.min.js"></script>
+			<script src="/assets/js/jquery.scrollgress.min.js"></script>
+			<script src="/assets/js/skel.min.js"></script>
+			<script src="/assets/js/util.js"></script>
+			<!--[if lte IE 8]><script src="/assets/js/ie/respond.min.js"></script><![endif]-->
+			<script src="/assets/js/main.js"></script>
+      <!--
+        Frequency by Pixelarity
+      	pixelarity.com | hello@pixelarity.com
+      	License: pixelarity.com/license
+      -->
+	</body>
+</html>

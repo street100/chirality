@@ -1,0 +1,1138 @@
+                                                                                                                            ARTIFACT
+                                                                                                                           EVALUATED
+
+
+
+                                                                                                                            AVAILABLE
+
+
+
+
+     Battering RAM: Low-Cost Interposer Attacks on Confidential Computing via
+                          Dynamic Memory Aliasing
+
+                     Jesse De Meulemeester                                                 David Oswald
+              jesse.demeulemeester@esat.kuleuven.be                                david.f.oswald@durham.ac.uk
+                       COSIC, KU Leuven                                   University of Birmingham & Durham University
+                         Leuven, Belgium                                                  United Kingdom
+
+                       Ingrid Verbauwhede                                                  Jo Van Bulck
+               ingrid.verbauwhede@esat.kuleuven.be                                   jo.vanbulck@cs.kuleuven.be
+                        COSIC, KU Leuven                                                DistriNet, KU Leuven
+                          Leuven, Belgium                                                  Leuven, Belgium
+
+
+
+
+Abstract—Confidential computing, powered by trusted execu-              ulations, call for stronger security guarantees. Confidential
+tion environments (TEEs) like Intel SGX/TDX and AMD SEV-                computing addresses this need by enabling the processing
+SNP, is now widely available from major cloud providers.                of sensitive data within hardware-isolated Trusted Execution
+At the core of these technologies is hardware-level memory              Environments (TEEs) where both code and data are pro-
+encryption to protect against privileged attackers and physical         tected from the surrounding system, including the privileged
+threats such as bus snooping and cold boot attacks. Recent ex-          operating system and hypervisor. With the advent of com-
+tensions add access-control checks to defend against software-          mercial technologies like Intel’s Software Guard Extensions
+based ciphertext manipulation and aliasing attacks. In this             (SGX) and Trust Domain Extensions (TDX), AMD’s Secure
+work, we challenge the protection modern memory encryption              Encrypted Virtualization (SEV), and Arm’s Confidential
+technologies offer against physical adversaries by building a           Compute Architecture (CCA), confidential computing is
+low-cost (<$50) DDR4 interposer that dynamically tampers                now widely supported by major cloud providers.
+with address lines to bypass aliasing checks in current TEEs.               A key building block of confidential computing is
+    We demonstrate how the runtime nature of our interposer             efficient and scalable hardware-level memory encryption.
+bypasses boot-time firmware mitigations introduced by AMD               Unlike alternative, less practical data-in-use technologies
+and Intel in response to software-based memory aliasing at-             like homomorphic encryption, confidential computing al-
+tacks. Using our interposer, we present the first attack on Scal-
+                                                                        lows computations directly on plaintext within the CPU
+able SGX’s single-key domain, achieving arbitrary plaintext
+                                                                        package. Strict hardware-level access control mechanisms
+                                                                        ensure that plaintext data in CPU caches or registers cannot
+read/write access and extracting SGX’s platform provisioning
+                                                                        be accessed from outside the protected enclave environ-
+key, thereby dismantling trust in remote attestation. We further
+                                                                        ment. Meanwhile, a dedicated memory encryption engine,
+re-enable a full attestation breach on up-to-date AMD SEV-
+                                                                        integrated into the CPU’s memory controller, transparently
+SNP platforms, bypassing recent firmware defenses against
+                                                                        encrypts and decrypts all data moving between the CPU and
+static aliases. Our results challenge core assumptions about
+                                                                        untrusted Dynamic Random-Access Memory (DRAM). This
+encrypted memory security and highlight critical shortcomings
+                                                                        mechanism provides critical protection against untrusted
+in the performance-security trade-offs of current confidential          cloud providers who may attempt physical attacks, such as
+computing systems. Costing orders of magnitude less than                cold-boot attacks [1] or memory bus snooping [2].
+commercial DRAM interposers, our device underscores the                     Given its central role in confidential computing, security
+need for stronger protections against low-cost physical attacks         analysis of encrypted memory has received considerable
+in scalable TEE designs.                                                attention in recent years. Most research has centered on
+                                                                        software-level threats, uncovering vulnerabilities such as
+1. Introduction                                                         ciphertext side channels [3, 4] and memory aliasing at-
+                                                                        tacks [5]. In response, hardware vendors have deployed
+    The increasing reliance on cloud infrastructure has in-             firmware-level mitigations, such as Intel’s MCHECK and
+tensified concerns over data confidentiality, especially in the         Alias Checking Trusted Module (ACTM) [6] and AMD’s
+face of insider threats, privileged software vulnerabilities,           ALIAS_CHECK [7] and CiphertextHiding [8] features
+and coercive legal regimes. These risks, highlighted by the             to eliminate the software attack surface.
+Snowden revelations and reinforced by evolving privacy reg-                 In contrast, the resilience of modern memory encryp-
+
+
+                                                                    1
+tion schemes against physical adversaries—those with direct           innovative attack technique that exploits Scalable SGX’s
+hardware access—remains less well understood. Early de-               use of a single memory encryption key shared across all
+signs, such as Intel’s Client SGX [9], offered strong integrity       enclaves, combined with the privileged adversary’s control
+and freshness guarantees against physical adversaries, but            over physical memory allocation, to enable arbitrary plain-
+were limited to small protected memory regions (typically             text reads and writes for arbitrary victim enclaves via an
+128–256 MB). To enable lift-and-shift deployment of un-               attacker-controlled helper enclave. Armed with this powerful
+modified applications, newer architectures like Intel Scalable        capability, we extract the SGX platform provisioning key,
+SGX and TDX, AMD SEV, and Arm CCA all have scaled                     fundamentally undermining the trust model of SGX remote
+encryption to cover the full DRAM. However, this scalabil-            attestation. We then turn to AMD SEV-SNP and success-
+ity comes at the cost of relaxed cryptographic integrity pro-         fully reproduce prior BadRAM-style memory aliasing at-
+tections, increasing potential exposure to physical attacks.          tacks on fully updated platforms, even with AMD’s latest
+These risks have traditionally been considered impractical,           ALIAS_CHECK firmware mitigation in place, demonstrat-
+as successful exploitation was assumed to require high-               ing full compromise of remote attestation and effectively
+cost equipment such as active interposers priced upwards of           dismantling trust in the SEV ecosystem.
+$100,000. Reflecting this common belief, AMD describes                    Our findings provide valuable insights for the design
+physical attacks as “very complex and requir[ing] a signif-           of current and future TEEs, highlighting the fundamen-
+icant level of local access and resources” [10], and Intel            tal security-performance trade-off inherent in confidential
+characterizes the shift in Scalable SGX as a “performance             computing for large enclaves—an issue that, until now, has
+vs. security trade-off” while asserting that “critical benefits       received limited practical security attention and remained
+are still maintained” [6].                                            mostly theoretical. More broadly, this calls for a nuanced
+    In this paper, we challenge these assumptions, consider-          reassessment of the trust placed in confidential comput-
+ing the following fundamental research questions:                     ing compared to alternatives like homomorphic encryption,
+                                                                      which, though less practical, offer stronger theoretical guar-
+What level of protection do today’s memory encryption
+                                                                      antees for outsourced computation.
+technologies offer against physical adversaries? What are
+the technical and economic requirements for mounting a                Attacker Model and Scope. As per our research questions,
+successful attack? What are the practical implications of             we explicitly set out to investigate the level of protection
+breaking these protections for different TEEs?                        that modern TEEs offer against adversaries with (temporary)
+     To address these questions, we develop a minimal, low-           physical access to the motherboard. While we acknowledge
+cost memory interposer—built from off-the-shelf compo-                that vendors such as Intel and AMD currently consider “in-
+nents for under $50—that sits between the CPU and DDR4                vasive” physical attacks to be out of scope, physical attacks
+memory and dynamically reroutes address lines via a pro-              on TEEs remain an active and evolving area of academic
+grammable switch. Using this setup, we demonstrate for the            and practical research [2, 5, 11, 12, 13, 14, 15, 16]. More
+first time the existence of dynamic memory aliases, which             importantly, in the context of confidential computing in the
+can be introduced at runtime. This crucial property allows            cloud, the threat of physical access cannot be dismissed:
+us to completely bypass Intel’s MCHECK/ACTM and AMD’s                 adversaries may include untrusted cloud operators, rogue
+ALIAS_CHECK firmware mitigations for prior, software-                 personnel, supply-chain providers, or even local law en-
+based memory-aliasing BadRAM attacks [5]. In contrast to              forcement with temporary access to server hardware. Indeed,
+earlier off-chip TEE attacks such as Membuster [2], which             the very motivation behind hardware-level memory encryp-
+used commercial DDR4 interposers exceeding $100,000 for               tion is to protect sensitive data against such scenarios—
+passive side-channel observations, our custom interposer              particularly against attacks that exploit DRAM access, such
+enables much stronger, active manipulation at a fraction of           as cold boot or memory bus snooping.
+the cost. Moreover, our attack is highly practical and ac-                In this paper, we focus on widely deployed DDR4
+cessible, unlike invasive fault attacks like VoltPillager [11],       memory systems, which are compatible with modern TEEs
+which physically interposes on the CPU’s voltage regula-              such as Intel Scalable SGX and AMD SEV-SNP. Due to
+tion bus to trigger unstable sporadic faults. Our method              the technical complexities introduced in DDR5, in partic-
+avoids unpredictable microarchitectural behavior and instead          ular multi-cycle commands, our interposer is not currently
+leverages stable, completely deterministic address aliasing           compatible with DDR5 platforms. As a result, our attack
+effects, posing a significant and previously underestimated           does not apply to Intel TDX, which is only available on
+threat to modern memory encryption schemes.                           DDR5-capable systems. We further elaborate on the threat
+     Building on our minimal hardware interposer, we de-              model and system assumptions in Section 3.1, and reflect
+velop more complex exploitation primitives in software. We            on limitations and broader implications in Section 8.
+first examine Intel Scalable SGX, exposing for the first
+time the practical implications of the weakened memory                Contributions. In summary, our main contributions are:
+encryption integrity guarantees introduced several years ago             •   We construct a low-cost hardware interposer to dy-
+with little public scrutiny or acknowledgment. Specifically,                 namically introduce aliases in DDR4 memory.
+we show that our interposer trivially enables ciphertext                 •   We present the first breach of Scalable SGX, achiev-
+replay, capture, and tampering. Moreover, we present an                      ing arbitrary plaintext access to enclave memory,
+
+
+                                                                  2
+        highlighting the limitations of current aliasing miti-                       DIMM
+        gations and weakened memory encryption schemes.                                         SPD
+   •    We implement an end-to-end attack that compro-
+        mises Scalable SGX’s remote attestation.
+   •    We bypass AMD SEV-SNP’s firmware mitigations
+        to revive BadRAM-style attacks.
+   •    We analyze the broader implications of interposer                    Physical address
+        attacks for other TEEs and DDR5.                                               Row            Rank   Bank    Column
+
+Responsible Disclosure. We disclosed our novel DDR4                          Figure 1. Simplified visualization of DRAM addressing.
+interposer attack technique, including proof-of-concept ex-
+ploits that enable reading and writing arbitrary plaintext
+on up-to-date Scalable SGX platforms, to Intel’s Product              Scalable SGX [6]. Intel’s latest TEE, Trust Domain Exten-
+Security Incident Response Team (PSIRT) on January 29,                sions (TDX) [19], protects entire Virtual Machines (VMs),
+2025. Intel acknowledged our findings, which they shared              also referred to as Confidential VMs. AMD, similarly, pro-
+with selected customers, but noted that physical attacks are          vides Secure Encrypted Virtualization (SEV) [20]. Subse-
+currently considered out of scope for Intel Scalable SGX and          quent versions introduced confidentiality for the register file
+Intel TDX. To better reflect this position, Intel deposited the       with SEV Encrypted State (ES) [21], and memory layout in-
+whitepaper on Scalable SGX, previously removed from the               tegrity with SEV Secure Nested Paging (SNP) [10]. Finally,
+Intel website [6], permanently on arXiv [17]. Intel requested         Arm recently announced Confidential Compute Architecture
+an embargo until September 30, 2025, followed by a public             (CCA), protecting VMs on Arm processors [22]; however,
+security announcement.                                                no hardware supporting CCA is currently available.
+    On February 10, 2025, we also disclosed our attacks
+to AMD’s PSIRT, including proof-of-concept exploits that              Memory Encryption. All current TEEs implement memory
+bypass the newly introduced memory-aliasing mitigations               encryption to protect data in external memory. Client SGX,
+on up-to-date SEV-SNP platforms. AMD similarly clarified              one of the early TEEs, used strong cryptographic primitives
+that physical attacks are currently considered out of scope           to provide confidentiality, integrity, and freshness [9]. How-
+for AMD SEV-SNP. AMD similarly requested an embargo                   ever, through these constructs, it was limited to protecting
+to prepare a security brief (AMD-SB-3024).                            only up to 128 or 256 MB. To avoid this bottleneck, newer
+    On June 16, 2025, we reached out to Arm PSIRT re-                 “scalable” TEEs, including Scalable SGX, TDX, SEV, and
+garding the potential applicability of our attack to upcoming         CCA, trade off some of these guarantees to protect the entire
+Arm CCA processors that are not yet publicly available.               memory range. They employ a deterministic encryption
+Arm responded that physical attacks are beyond the security           scheme with an address-dependent tweak to ensure scala-
+guarantees provided by their intellectual property, including         bility while still maintaining confidentiality. Scalable SGX,
+CCA, but shared our findings with their licensees.                    for instance, builds upon Total Memory Encryption (TME),
+                                                                      which uses a single key to encrypt the entire memory range
+Open Science. The hardware design for our custom in-                  using AES-XTS [23]. Similarly, TDX relies on Total Mem-
+terposer and corresponding microcontroller firmware, along            ory Encryption-Multi-Key (TME-MK), with a dedicated key
+with the attack scenarios described in this paper, are avail-         for each Trust Domain (TD) [24]. SEV encrypts data using
+able at https://github.com/batteringramattack/batteringram.           AES-XEX with a separate key per guest [20]. Finally, CCA
+                                                                      employs either AES-XEX or QARMA.
+2. Background and Related Work                                        2.2. DRAM Addressing
+2.1. Trusted Execution Environments                                       Dynamic Random-Access Memory (DRAM) stores data
+                                                                      as electrical charge in capacitors arranged into a two-
+    Trusted Execution Environments (TEEs) are hardware-               dimensional grid, called a bank. To access data, the cor-
+enforced execution environments that ensure isolation of              responding row must first be activated by copying it into
+data and computations from the rest of the system, including          the row buffer. Once activated, read and write instructions
+privileged software such as the operating system or hypervi-          can be issued by specifying the column within that row.
+sor. They are relevant in cloud scenarios where the provider          Only one row per bank can be active at any given time.
+or infrastructure may not be fully trusted. TEEs aim to                   In DDR4, each DRAM chip typically consists of 16
+provide confidentiality and integrity against malicious co-           banks organized into four bank groups. Optionally, high-
+tenants, compromised hosts, and limited physical attackers.           density chips may use 3-Dimensional Stacking (3DS), where
+    One of the first commercial TEEs, Intel’s Client Soft-            multiple dies are integrated into a single package. Several
+ware Guard Extensions (SGX), enabled isolated memory                  DRAM chips operate in parallel to form a rank. Typi-
+regions, or enclaves, within applications on commodity Intel          cally, DDR4 Unbuffered Dual In-line Memory Modules
+processors [18]. Intel later extended SGX to servers with             (UDIMMs) contain 8 or 16 DRAM chips per rank, while
+
+
+                                                                  3
+         CS ACT BG BA CID A17 A16 A15 A14 A13 A12 A11 A10 A9-0                    Although expensive commercial interposers are capable
+ ACT     L    L   Bank CID                       Row                          of capturing DRAM traffic, they are, to our knowledge,
+ MRS     L    H    Reg   V RFU L         L   L              OP                limited to passive observation and would thus only support
+ REF     L    H   V V CID V L            L   H   V     V    V V    V          hardware-aided ciphertext side-channel analysis on Scalable
+ PRE     L    H   Bank CID V L           H   L   V     V    V L    V          SGX, similar to software-based ciphertext side-channel at-
+PREA     L    H   V V CID V L            H   L   V     V    V H    V
+                                                                              tacks on AMD SEV-SNP [3]. In contrast, Battering RAM
+ RFU
+                                                                              demonstrates much more powerful, active manipulation of
+         L    H        RFU     L         H   H             RFU
+                                                                              the DRAM bus with a low-cost setup, ultimately enabling
+  WR     L    H   Bank CID V        H    L   L   V BC V AP CA
+                                                                              arbitrary plaintext access to Scalable SGX enclave memory.
+  RD     L    H   Bank CID V        H    L   H   V BC V AP CA
+ZQCL     L    H   V V V V           H    H   L   V V V H V                    Memory Aliasing. De Meulemeester et al. manipulated
+ZQCS     L    H   V V V V           H    H   L   V V V L V                    the configuration data in a DIMM’s Serial Presence Detect
+ NOP     L    H   V V V V           H    H   H   V V V V V                    (SPD) flash chip to cause aliasing in the physical address
+ DES     H    X   X    X   X    X   X    X   X   X     X   X   X   X          space, circumventing CPU access control mechanisms [5].
+                                                                              They leveraged this “BadRAM” attack primitive, typically
+                                                                              requiring one-time physical access, to mount attacks on
+Figure 2. DDR4 command encoding [27]. Values can be either high (H),
+low (L), valid (V), or don’t care (X). BA, BG, and CA refer to bank           AMD SEV-SNP and Client SGX. However, they found
+group, bank address, and column address, respectively. Chip ID (CID) is       that newer Intel TEEs, including Scalable SGX and TDX,
+only defined for 3DS devices, otherwise valid. Note that some columns         already mitigate such attacks via boot-time alias checks [6].
+represent multiple lines (i.e., BG, BA, CID, and A9-0).                       In response, AMD introduced a similar firmware mitiga-
+                                                                              tion [7]. Hence, it is believed that major commercial TEEs
+                                                                              are no longer vulnerable to such static memory aliasing.
+Registered Dual In-line Memory Modules (RDIMMs) con-
+                                                                                  Focusing on hardware trojans beyond TEEs, Hopkins
+tain one or two additional chips that store Error-Correcting
+                                                                              et al. constructed an FPGA-based interposer to redirect
+Code (ECC) bits. DIMMs are organized in channels. Upon
+                                                                              addresses on DDR3 memory [29]. Their FPGA-based in-
+accessing a certain location, the memory controller trans-
+                                                                              terposer modifies DDR3 commands by downclocking the
+lates the physical address into the corresponding DRAM
+                                                                              bus to 400 MHz and extending SPD latencies. DDR4, how-
+address consisting of channel, rank, bank, column, row,
+                                                                              ever, has a minimum clock frequency of 800 MHz, which
+and optionally Chip ID (CID) bits. Figure 1 provides an
+                                                                              poses much stricter timing constraints. While high-end
+overview. In practice, physical address bits are not mapped
+                                                                              FPGAs could theoretically meet these timing constraints,
+one-to-one with DRAM addressing bits to improve perfor-
+                                                                              their cost and the engineering challenges, including timings,
+mance [25, 26].
+                                                                              impedance matching, and signal integrity, would consider-
+    Communication between the memory controller and
+                                                                              ably complicate the design. In contrast, we achieve similar
+DRAM occurs over the Command/Adress (CA) bus. This
+                                                                              functionality with a simple and low-cost setup.
+bus conveys commands such as row activation (ACT),
+read (RD), write (WR), and refresh (REF). On DDR4, the
+                                                                              Fault Injection. Developing low-cost custom hardware,
+CA bus consists of 26 lines, including 18 address lines
+                                                                              Chen et al. showed that by injecting malicious control pack-
+(A17-0) [27]. These bits are used to encode both the
+                                                                              ets into the bus between CPU and external voltage regulator,
+memory addresses (e.g., row or column), command types,
+                                                                              faults can be injected into enclaved computations in Client
+and additional options, depending on the specific command.
+                                                                              SGX [11]. These faults can then be leveraged to, e.g.,
+The command encoding is standardized by JEDEC and
+                                                                              recover cryptographic keys from SGX enclaves, depending
+shown in Figure 2.
+                                                                              on the nature of the target code. Buhren et al. adopted a
+    RDIMMs, commonly used in server platforms, include a                      similar approach to fully break AMD SEV, installing custom
+Registering Clock Driver (RCD) between the processor and                      firmware on AMD’s security co-processor [13].
+DRAM chips [28]. The RCD buffers data and commands,                               Techniques that target the physical data, address, and
+reducing the electrical load on the bus. It also performs                     control lines between a processor and its external memories
+parity checking on the CA bus to detect transmission errors.                  have been explored in the past to bypass security features:
+                                                                              a jailbreak of the Nintendo Wii gaming console is based
+2.3. Off-Chip Physical-Access Attacks                                         on shorting pins on the memory bus to create memory
+                                                                              aliasing [30]. To enter the (normally disabled) bootloader
+Memory Bus Snooping. Lee et al. employed a commer-                            of embedded devices such as LTE routers, Dixon used
+cial DDR4 interposer, costing approximately $170,000, to                      needles to short memory data lines to cause failure dur-
+passively snoop the memory address bus [2]. Since ad-                         ing the boot process [31]. Beyond physically connecting
+dresses are transmitted unencrypted, their interposer enabled                 to signals, other works have shown memory manipulation
+side-channel attacks by observing secret-dependent enclave                    attacks with proximity: Cui use electromagnetic pulses to
+memory access patterns. As Scalable SGX had not yet been                      corrupt data in memory and bypass TrustZone-based secure
+released, their analysis was limited to passive address side                  boot on an Arm processor [12]. Along similar lines, Mishra
+channels targeting Client SGX.                                                et al. characterize and exploit electromagnetic faults on
+
+
+                                                                          4
+the memory bus to attack TrustZone applications [16]. In
+contrast to our work, all of the aforementioned attacks rely
+on application-specific, probabilistic faults and are mostly
+limited to TrustZone.
+    To facilitate the analysis of Rowhammer effects, Cojocar
+et al. developed a low-cost DDR4 interposer to filter out
+refresh commands on the memory bus [32]. Gloor et al. re-
+cently proposed a similar platform for DDR5 memory [33].
+However, these interposers only filter refresh commands and
+thus cannot be used to bypass TEE security.
+
+3. Memory Interposer for Dynamic Aliasing                              Figure 3. Our DDR4 interposer, containing two analog switches (bottom
+                                                                       center) controlled by a microcontroller (left). The switches can dynamically
+                                                                       either pass through the command signals to the connected DIMM or
+    In this section, we present a minimal, low-cost DDR4               connect the respective lines to ground.
+interposer that enables dynamic memory aliasing at runtime,
+bypassing existing boot-time alias checks and reactivating a
+potent class of memory-aliasing attacks.                                   To introduce aliases, the attacker must modify or in-
+                                                                       terfere with the DRAM address (i.e., the row, column, or
+3.1. Attacker and System Model                                         bank bits) being transmitted over the memory bus. However,
+                                                                       modifying a single bit in a single command is challenging
+    We assume an adversary with root privileges on the tar-            due to the high frequency at which DDR4 operates. Such
+get system, consistent with the standard TEE threat model.             manipulations require very precise control logic operating
+Additionally, the attacker has (temporary) physical access             at multiple GHz. Instead, a more rudimentary solution is to
+to the device—sufficient to install an interposer. Our mini-           simply ground one (or more) CA lines. For instance, from
+mally invasive interposer design does not require permanent            Figure 2, we can see that all lines except A16-14, A12, and
+modifications and could be deployed, for example, in a                 A10 have no semantic role outside of the MRS command
+brief supply chain compromise to extract the Scalable SGX              other than containing bank, chip ID, and row or column
+attestation key (cf. Section 5).                                       bits. Outside of the commands that require these bits, these
+    At the system level, we focus on platforms with DDR4               lines only need to hold arbitrary (but valid) values. This
+memory, which remains widely deployed and is compat-                   makes them interesting targets for injecting faults; tying
+ible with both Intel Scalable SGX and AMD SEV-SNP.                     one of these lines to, e.g., ground, will effectively alter
+We assume systems are fully up to date with the latest                 the address received by the DIMM without impacting the
+firmware and hardware mitigations, including boot-time                 other commands. This creates aliases: two distinct system
+alias checks such as Intel’s MCHECK and ACTM [6], and                  addresses—one where the bit is set to zero and another
+AMD’s ALIAS_CHECK [7].                                                 where it is set to one—end up mapping to the same physical
+                                                                       location in DRAM. Since this interference occurs after the
+3.2. Interfering with DRAM addressing                                  CPU has issued its commands, the CPU remains unaware
+                                                                       of the manipulation.
+    While data sent between the CPU and DRAM is en-                        While an attacker could consider targeting bank-group
+crypted, the commands are not, allowing a physical attacker            or bank-address lines, these bank bits are usually mapped
+to interfere with them. By inserting themselves between                to the lower bits of the physical address [25, 26], making
+the CPU and DRAM, adversaries can, theoretically, arbi-                controlling the aliases difficult. Likewise, faulting one of
+trarily modify the sent commands, modifying, dropping,                 A9-0 would affect both a row and column bit, complicating
+or replaying them at will. In practice, however, building a            the aliasing. Additionally, CID bits are only defined for 3DS
+full interposer capable of real-time command manipulation              devices, restricting the impact of the interposer to only high-
+at DDR4 speeds is highly complex and poses significant                 density DIMMs. As a result, we target the row address bits
+engineering and cost challenges. As a result, such attacks             A11 and A13. These are present on all DDR4 DIMMs and,
+are largely considered impractical. Instead, a more practical          aside from the MRS command, are only used to define the
+attack may consider only tampering with a single or limited            11th and 13th row address bit. Since the MRS command is
+number of lines. In this section, we investigate the possibility       only used to configure the DRAM registers during boot, this
+of creating dynamic aliases in the CPU’s physical memory               will not create any conflicts at runtime.
+view by manipulating the CA lines on DDR4 DIMMs.
+                                                                       Physical Interposer. To facilitate the manipulation of A11
+Command Encoding. To reduce the number of required                     and A13, we designed a DDR4 interposer that sits between
+data lines between the CPU and DIMM, the different lines of            the CPU and DIMM, shown in Figure 3. The interposer
+the CA bus may take on different semantic roles depending              places analog switches on either of the two aforementioned
+on the command being sent. Figure 2 on page 4 summarizes               row address lines, allowing it to either pass the values
+the DDR4 command encoding.                                             undisturbed or break the connection and ground the line to
+
+
+                                                                   5
+                           Row bits not in
+                           use by DIMM                                              RCD A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+           DRAM A17 A16 A15 A14 A13 A12 A11 A10 A9
+
+                                                                            Interposer                         0
+     Interposer                                                             Row bits
+                                                                            not in use
+                                                                            by DIMM
+                                             0                                      CPU A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+            CPU A17 A16 A15 A14 A13 A12 A11 A10 A9
+                                                                                                       (a) Single switch.
+
+Figure 4. Interfering with DDR4 addressing. A switch, controlled by a
+microcontroller, dynamically pulls a DRAM line to ground.                           RCD A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+
+
+the DIMM. A schematic overview of the operation of this                     Interposer                         0
+interposer is given in Figure 4. During normal operations,
+all CA lines are directly connected to the CPU. However,
+through a switch, the attacker can force either A11 or A13
+                                                                                    CPU A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+to ground, creating aliases in the CPU’s physical address
+space. When active, the DRAM chips will always see this                                           (b) Redirecting address line.
+bit as low, regardless of the actual value sent out by the
+CPU. Note that the resulting aliasing only works in one                             RCD A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+direction; only the DRAM location with the bit not set can
+be accessed while the interposer is active.
+    The switches are controlled by a microcontroller (Rasp-                                                    0            0
+                                                                            Interposer
+berry Pi Pico 2), which enables their activation only for the
+duration of the attack. This microcontroller is connected to a
+second, attacker-controlled device, providing an interface to
+toggle the switches dynamically at runtime. This enables the                        CPU A17 A16 A15 A14 A13 A12 A11 A10 A9           PAR
+interposer to bypass any boot-time alias checking as present                                           (c) Dual switches.
+in Scalable SGX and SEV-SNP [6, 7].                                                        Figure 5. Bypassing RCD parity checks.
+    A complete bill of materials is provided in Table 1.
+Our design consists mainly of off-the-shelf components.
+The only custom part, the Printed Circuit Board (PCB),                      detect transmission errors between the CPU and DIMM.
+is a standard four-layer board that can be manufactured                     As a result, faulting a single bit on RDIMMs will cause a
+inexpensively, even in low quantities. The total cost of                    parity error that will result in the command being discarded,
+our interposer is less than $50, many orders of magnitude                   as shown in Figure 5a. Additionally, upon detection, the
+cheaper than existing attacks that employ commercial signal                 RCD will notify the CPU through the ALERTn line. To
+analyzers to snoop the memory bus [2].                                      avoid triggering parity errors, we identified three practical
+                                                                            techniques to bypass this verification.
+    TABLE 1. B ILL OF MATERIALS FOR OUR DDR4 INTERPOSER .
+
+   Item                   Part Number              Qty.     Cost
+                                                                            Disabling RCD Parity. The RCD only performs parity
+                                                                            checking if it is explicitly enabled in the F0RC0E configura-
+   Printed Circuit Board N/A                        1     $18.49            tion register. In theory, the RCD is connected to the SMBus,
+   DIMM connector           CONN-DDR4-288-SM        1     $16.00
+   Microcontroller          Raspberry Pi Pico 2     1      $5.00            exposing these registers to attackers. In our experiments,
+   Analog switch            ADG902BRMZ              2      $8.00            however, we found the I2 C communication of the RCD to
+   Voltage regulator        LD1117S25TR             1      $0.65            be disabled on both of our test platforms, preventing this.
+   Miscellaneous resistors/capacitors                      $0.50            While the I2 C interface should be enabled by default, the
+   Total                                                  $48.64            BIOS may choose to disable it through the F0RC2x register.
+                                                                            However, interestingly, we found that our AMD platform
+                                                                            exposed the parity configuration through the BIOS settings.
+3.3. Bypassing RCD Parity Checking
+                                                                            Redirecting Data Lines. While the RCD ensures the in-
+    Unlike UDIMMs, RDIMMs contain an RCD chip to                            tegrity of the command lines, it is agnostic to the actual size
+reduce the electrical load on the memory bus. In addition                   of the connected DRAM chips. As a result, it will perform
+to buffering commands, the RCD optionally performs parity                   the parity calculation over all received bits, regardless of
+checking on the CA bus. This (even) parity signal is sent                   whether they are connected to the DRAM chips. Since
+out by the memory controller and covers all CA bits to                      the parity calculation is simply an XOR of all CA bits,
+
+
+                                                                        6
+                                    TABLE 2. OVERVIEW OF EVALUATION SYSTEMS USED IN THIS PAPER .
+
+           System    TEE             Mainboard               CPU             DIMM(s)                       DRAM
+                                                                             1×MTA36ASF8G72PZ-3G2F1
+           AMD1      SEV-SNP         ASRock ROMED8-2T        EPYC 7313P                                    DDR4 RDIMM
+                                                                             1×MTA36ASF4G72PZ-3G2R1
+           Intel1    Client SGX      Dell D11S001            Core i5-6500    1×HMA41GU6AFR8N               DDR4 UDIMM
+           Intel2    Scalable SGX    Supermicro X12DPi-NT6   Xeon 6330       16×HMAA4GR7AJR8N-XN           DDR4 RDIMM
+
+
+
+swapping or redirecting bits will produce the same parity                 On AMD1 , we leveraged BIOS options to disable mem-
+output. Specifically, instead of only tying an address bit to         ory interleaving. This allowed us to map the entire lower
+ground, we can redirect its original value, sent by the CPU,          physical address space to an unaffected DIMM. On Intel2 ,
+to A17, the most significant row address bit, as shown in             a dual-socket system, the memory regions for each socket
+Figure 5b. If this bit is not in use, it will simply be ignored       are logically separated. Since we install a single interposer
+by the DRAM chips, similar to the principle used in [5].              on the second socket, the lower physical address space
+                                                                      associated with the first socket remains unaffected. Further-
+Multiple Switches. Since the parity function XORs all bits            more, the Linux kernel memmap parameter can be used to
+together, tampering with two bits will result in the same             reserve the entire physical memory range corresponding to
+parity bit. If both bits switch their value simultaneously, the       the second socket, preventing unintended allocations to the
+changes cancel out, and parity is preserved. More precisely,          interposer-connected DIMM that may affect system stability.
+both A11 and A13 can be fitted with a switch to simul-
+taneously ground these lines, shown in Figure 5c. Memory              Unstable Regions. On RDIMMs, the interposer may intro-
+locations where these two lines are high will be aliased with         duce unstable memory regions due to RCD parity checking,
+a different location where these bits are low, assuming the           as discussed in Section 3.3. When using two switches (cf.
+switches are active. Crucially, this technique only preserves         Figure 5c), parity checks fail if only one of the two asso-
+parity when both bits have the same value. When only a                ciated address lines is active, resulting in a system crash.
+single address line is high, grounding both will result in            To alleviate this, the ALERTn line can be disconnected,
+a parity mismatch. Therefore, the attacker must carefully             preventing the DIMM from reporting the parity error to
+control the memory layout to ensure that the system does not          the CPU [32]. Alternatively, since the physical-to-DRAM
+use these addresses. This aligns with the TEE threat model,           address mapping is deterministic, the affected regions can
+in which the adversary is assumed to have full control over           be reserved using the Linux kernel’s memmap parameter to
+the host operating system. As such, the attacker can control          prevent the OS from allocating them.
+the memory allocation to only allocate pages that will not                To identify the unstable regions on our platform, we
+crash the system.                                                     reverse-engineered the physical-to-DRAM mapping of the
+                                                                      two affected row address bits A11 and A13 by observing
+                                                                      which physical address ranges trigger system crashes when
+4. Interposer Evaluation                                              only a single switch is active. These crashes correspond
+                                                                      to cases where the respective CA line is driven high. On
+    We first evaluate the effectiveness and stability of our          AMD1 , the affected row address bits A11 and A13 corre-
+custom DDR4 interposer before mounting end-to-end at-                 spond to physical address bits 28 and 30, respectively. On
+tacks on Intel Scalable SGX (Section 5) and AMD SEV-                  Intel2 , they correspond to bits 31 and 33, respectively.
+SNP (Section 6).
+                                                                      4.2. Evaluation of RCD Parity Check Bypassing
+4.1. Experimental Setup
+                                                                      Single Switch. On Intel1 (Client SGX with UDIMM without
+                                                                      RCD parity checking), a single switch on either A11 or A13
+    We evaluated our interposer on three systems, listed in           reliably introduced aliases. These bits correspond to physical
+Table 2 and encompassing AMD SEV-SNP, Intel Scalable                  address bits 28 and 30, respectively.
+SGX, and Intel Client SGX. In each system, a single DDR4                  On both SEV-SNP and Scalable SGX server systems
+DIMM is equipped with our custom interposer. Figure 6                 equipped with RDIMMs, pulling a single address line causes
+shows the interposer installed in the AMD SEV-SNP and                 a system crash when accessing affected addresses due to
+Intel Scalable SGX platforms.                                         RCD parity checking (cf. Figure 5a). Interestingly, the BIOS
+                                                                      on our ASRock motherboard (AMD1 ) provides an option to
+Memory Layout. To avoid unintended aliasing of criti-                 disable RCD parity checking. We experimentally verified
+cal memory regions (e.g., kernel memory, ACPI memory-                 that disabling RCD parity checking this way indeed sup-
+mapped I/O, etc.) via the interposer, the attacker must               presses parity errors and enables aliasing.
+carefully control the memory layout. These sensitive regions
+typically reside within the lower 4 GB of the physical ad-            Redirecting Data Lines. To bypass RCD parity checking,
+dress space.                                                          we experimented with redirecting A11 or A13 to the unused
+
+
+                                                                  7
+                        (a) Intel2 .                                                                      (b) AMD1 .
+                             Figure 6. Battering RAM DDR4 interposer installed in our test systems (cf. Table 2).
+
+
+row bit A17 (cf. Figure 5b). This technique was successful                frequency. As such, our interposer has no discernible per-
+on AMD1 , but failed on our Intel system. We suspect this is              formance overhead and remains completely invisible to the
+because the Intel system explicitly disables the A17 input                operating system.
+buffer through an RCD configuration register (F0RC08),                        Additionally, as the physical-to-DRAM address mapping
+preventing it from participating in the parity calculation.               is fixed, the aliasing is fully deterministic. If the victim
+                                                                          location and its alias are known, its contents can be captured
+Multiple Switches. Finally, we evaluated both RDIMM                       and replayed with 100% accuracy.
+platforms using interposers with two switches (cf. Fig-
+ure 5c). We confirmed that pulling two bits simultaneously                Limitations. To enhance performance, modern systems may
+indeed bypasses RCD parity checking and successfully in-                  interleave memory across multiple DIMMs. As a result,
+troduces aliasing. This approach may still introduce unstable             on systems with multiple DIMMs, a single interposer can
+memory regions, where only one of the two bits is set, which              only observe a fraction of the memory lines belonging to a
+must be carefully mapped out to avoid crashes, as explained               page. For instance, on Intel2 , a dual-socket system with 16
+above.                                                                    DIMMs, a single interposer can access only 1/8th of the
+    As this technique is the most general, we use an inter-               cache lines for a given page within the socket it is attached
+poser with two switches on both Intel2 and AMD1 for the                   to. While installing an interposer on every DIMM would
+remainder of the paper.                                                   eliminate this limitation, we found that in practice, a single
+                                                                          interposer combined with careful memory allocation was
+Stability. To evaluate the impact of the interposer on                    sufficient to carry out our attacks.
+system stability, we performed memory stress tests using
+M EMTEST 86+ and stress-ng. Due to unstable memory                        5. Breaking Scalable SGX
+regions, M EMTEST 86+ can only be run when the interposer
+is inactive. We tested each system at its default memory                      In this section, we describe how the interposer can be
+speeds (i.e., DDR4-3200 for AMD1 , DDR4-2133 for Intel1 ,                 used to break the integrity and confidentiality of Scalable
+and DDR4-2933 for Intel2 ). During these memory stress                    SGX, Intel’s second-generation SGX for server environ-
+tests, we did not observe any crashes with the interposer,                ments. While Scalable SGX comes with built-in counter-
+whether inactive or active.                                               measures against aliasing attacks, making it immune to
+    We did, however, occasionally observe random crashes                  BadRAM attacks [5], we show how the dynamic nature of
+when accessing aliased Enclave Page Cache (EPC) pages                     the aliases introduced by the interposer, along with carefully
+when prototyping the Scalable SGX attacks on Intel2 . Al-                 allocated EPC pages, can bypass these mitigations. Addi-
+though the precise cause of these occasional crashes remains              tionally, we show how the interposer breaks Scalable SGX’s
+undiagnosed, they only required a system reboot and did not               confidentiality, relying on the static nature of the memory
+prevent successful memory aliasing attacks.                               encryption. Finally, we describe a severe end-to-end attack
+                                                                          that extracts the provisioning key from the Provisioning
+4.3. Discussion                                                           Certification Enclave (PCE), allowing an attacker to generate
+                                                                          valid quotes without access to the system.
+Feasibility. As demonstrated by the memory stress tests,                      The ability to perform these attacks stems from the de-
+the interposer remains stable at the default DRAM clock                   terministic encryption provided by Scalable SGX. While the
+
+
+                                                                      8
+original Client SGX provided a strong Memory Encryption               Allocating Aliasing Pages. To perform an aliasing attack
+Engine (MEE) [9], providing cryptographic confidentiality,            within the EPC, the attacker needs fine-grained control over
+integrity, and freshness, Intel has moved away from these             the EPC memory allocation to ensure attacker and victim
+strong protections due to their inherent limitations: integrity       reside at aliasing locations. To achieve this, we extended
+and freshness require cryptographic Message Authentication            the out-of-tree Linux SGX driver to provide precise control
+Codes (MACs) and an integrity tree, creating performance              over the allocated pages. We expose a new method in the
+and storage overhead and severely limiting the protected              driver’s ioctl interface that allows the attacker to specify
+memory size [6]. Scalable SGX, instead, relies on TME                 the desired physical address for the next EPC allocation(s).
+for confidentiality, using a single key for the entire SGX-           This is facilitated through minimal changes in the memory
+reserved memory range [6]. TME encrypts the entire mem-               allocator; instead of returning the first page in the free-page
+ory range using AES-XEX, a static memory encryption                   list, we iterate through the list until the physical address
+scheme with an address-based tweak. Contrary to Client                is found. If no specific address is specified, the modified
+SGX’s MEE, TME does not provide integrity or freshness                driver returns pages that are unaffected by the interposer
+and instead relies on additional access control mechanisms            (i.e., where both A11 and A13 map to zero).
+to prevent access to the ciphertexts.                                      To lay out aliasing victim and attacker enclaves, the
+                                                                      attacker performs the following steps: (1) create the victim
+5.1. Aliasing Mitigations                                             enclave, which will be allocated to unaffected memory pages
+                                                                      if no address is specified; (2) identify the physical address
+    Due to the deterministic nature of the memory encryp-             containing the secret and compute its alias; (3) configure the
+tion, additional measures are required to avoid ciphertext            modified driver to allocate the attacker’s buffer at the alias.
+side channels [3, 4] and ciphertext replay attacks [5] via
+memory aliasing. Intel distinguishes between two types                5.3. Arbitrary Plaintext Access
+of aliases: outside-in and inside-in aliases, where an EPC
+page aliases with another page outside or inside the EPC,                 Scalable SGX relies on TME to protect data in DRAM.
+respectively [6]. To this end, Scalable SGX features two              Unlike SEV and TME-MK, which use a different encryption
+defenses to prevent aliasing: the owner bit and a boot-time           key for every confidential VM, TME uses a single key,
+alias check.                                                          generated randomly at boot-time, for the entire memory
+Owner Bit. To prevent outside-in aliasing, SGX repurposes             range. While this provides confidentiality against single-read
+one of the ECC bits to store an owner bit, which indicates            attacks, such as cold boot attacks, it cannot defend against
+whether the cache line belongs to enclave or regular mem-             repeated reads or replay attacks. Furthermore, the use of a
+ory. The memory controller sets this bit on every memory              single key enables arbitrary plaintext access when capturing
+write, depending on the current execution context. On every           and replaying ciphertexts through aliases. Replayed cipher-
+read, it checks whether it matches the current domain. Upon           texts, whether decrypted by the victim or attacker, will yield
+a mismatch, the CPU will either return a fixed pattern of all         valid plaintext since the encryption function only relies on
+zeros (when reading an EPC cache line from a non-secure               the physical address.
+address) or disable SGX in the other case.
+                                                                      Arbitrary Plaintext Reading. Figure 7 provides a
+Boot-Time Alias Check. The owner bit is only effective                schematic overview of accessing plaintext data from victim
+against aliases that cross the security domain. Any aliases           enclaves. First, the attacker launches the victim enclave and
+between two EPC locations will remain undetected. To                  sets up its own attacker enclave with a buffer that aliases
+prevent inside-in aliases, MCHECK, or the Alias Checking              with the victim secret (➀). At this point, both enclaves are
+Trusted Module (ACTM) starting with 4th generation Xeon,              still independent and cannot yet interfere with each other.
+performs an alias check at boot time [34]. If any aliases             Next, the attacker enables the interposer (➁). Because the
+are detected, SGX is disabled. This check can effectively             attacker enclave was set up to alias with the victim, both en-
+mitigate attacks such as BadRAM [5], where the modified               clave buffers will now point to the same location in DRAM.
+SPD causes the aliases to be present from the start. However,         From here, the attacker can capture the victim’s ciphertext
+any aliases introduced dynamically at runtime, such as with           by reading its buffer and storing it in a second, non-aliasing
+our interposer, will remain undetected.                               buffer (➂). This access is allowed by the memory controller
+                                                                      because it is performed from another enclave, thus matching
+5.2. Interposer Attack                                                the owner bit, which indicates enclave memory. Afterward,
+                                                                      the attacker disables the interposer and terminates the victim
+    As discussed in the previous section, existing SGX                (➃). At this point, the attacker cannot yet access the plaintext
+countermeasures are insufficient to prevent interposer-based          because it was accessed from the alias and thus decrypted
+aliasing attacks. The boot-time alias checks can be bypassed          using a different tweak value.
+by only activating the switches during the attack. Similarly,              To retrieve the plaintext secret, the attacker launches
+the owner bit only provides logical isolation; aliases between        a second attacker-controlled enclave, using our modified
+two EPC pages are not detected. We exploit these limitations          driver to allocate it at the same physical address as the victim
+to build an end-to-end attack on Scalable SGX.                        (➄). After enabling the interposer (➅), the attacker can
+
+
+                                                                  9
+                          CPU                                  DRAM                captures the corresponding ciphertext from an alias using
+                                                                                   the interposer. Afterward, the attacker launches the victim,
+                                                                                   ensuring it is allocated at the same physical address, ac-
+                                                                                   tivates the interposer, and replays the previously captured
+       1
+Allocate aliasing
+                                                                                   ciphertext from the alias. Like before, TME’s use of a single
+ attack buffer                                                                     key means that the encryption relies solely on the physical
+                       dead beef                            27f3 dc66              address. When the victim reads the modified location, it will
+                                                                                   see the attacker’s plaintext as it was allocated to the same
+                                                  2 Enable interposer              physical address using our modified driver.
+
+                                                                                   Evaluation. To demonstrate the feasibility of this attack,
+                                                                                   we implemented a basic proof-of-concept on Intel2 , a dual-
+3 Capture ciphertext 02a9 1fb3                                                     socket system containing a total of 16 DIMMs. Instead of
+                                                                                   installing 16 interposers, we instead install a single inter-
+                                                                                   poser on the second socket. While this limits the aliasing to
+                       dead beef                            27f3 dc66              certain physical addresses, it allows us to reserve the entire
+                                                                                   physical memory range corresponding to the second socket,
+                                                  4 Disable interposer             preventing unintended allocations to the interposer DIMM
+                                                                                   that may affect system stability.
+                                                                                       Note that the eight DIMMs belonging to one socket
+                                                                                   are interleaved in the physical address space to improve
+                                                                                   performance. As a result, a single interposer only affects one
+                                                                                   out of eight cache lines within a physical page. The smallest
+    Allocate buffer
+                                                                                   contiguous size that could be aliased with a single interposer
+5                                                                                  on our system is 256 B. While installing eight interposers
+    at victim PA
+                                                                                   would solve this problem, we found that a single interposer
+                                                  6 Enable interposer              is sufficient to carry out our attacks.
+                                                                                       We create a dummy victim enclave that allocates a buffer
+                                                                                   and initializes it with a known value. Using our modified
+7 Replay ciphertext 02a9 1fb3                                                      SGX driver, we ensure that all victim pages are allocated on
+                                                                                   unaffected memory pages (i.e., A11 and A13 not set). We
+                                                                                   then interrupt the victim and retrieve the physical address
+                                                                                   of the buffer, from which we compute the aliasing location.
+8 Read plaintext       dead beef                            27f3 dc66
+                                                                                   After enabling the interposer, we capture the ciphertext
+                                                                                   through the attacker enclave. We then terminate the victim
+    Attacker enclave
+                                                                                   and launch the second attacker enclave, assigning its buffer
+                                                                                   to the same physical address as the victim’s buffer using our
+    Attacker enclave         Aliased memory             Passthrough                modified SGX driver. Finally, we enable the interposer and
+                                                                                   replay the ciphertext into our attacker buffer. We verified
+    Victim enclave           Unaffected memory          Active interposer
+                                                                                   that data read by the second attacker enclave matches the
+                                                                                   value set by our dummy victim, thus successfully extracting
+                                                                                   plaintext from SGX enclaves.
+Figure 7. Overview of interposer-enabled arbitrary plaintext access in
+Scalable SGX. A single key is used to encrypt all enclave memory, with
+the physical address of the access applied as a tweak. By aliasing victim          5.4. Extracting Provisioning Key
+enclave pages, a Battering RAM adversary can capture ciphertexts in a
+first attacker enclave and later replay them into a second attacker enclave            To demonstrate the practicality of interposer-based alias-
+mapped to the victim’s original physical address, recovering the plaintext.
+                                                                                   ing attacks on Scalable SGX, we perform a destructive end-
+                                                                                   to-end attack that fully breaks SGX’s remote attestation
+now replay the captured ciphertext into the second attacker                        guarantees. This serves as a convincing demonstration that
+enclave (➆). Because this second enclave was allocated at                          the platform is fundamentally compromised—akin to prior
+the same physical address as the original victim, reading                          high-impact attacks that extracted SGX attestation keys via
+from this location will yield the original plaintext as it is                      transient execution CPU vulnerabilities [35, 36, 37, 38, 39],
+now decrypted with the correct tweak (➇).                                          which have since been mitigated through microcode updates
+                                                                                   and Trusted Computing Base (TCB) recovery. While those
+Arbitrary Plaintext Writing. The same methodology can                              earlier attacks targeted Client SGX’s Enhanced Privacy ID
+also inject arbitrary plaintext into victim enclaves. Instead of                   (EPID)-based attestation model, we, for the first time, break
+capturing ciphertext from the victim, the attacker first writes                    Scalable SGX’s newer data-center third-party attestation
+controlled plaintext into an attacker-controlled enclave and                       framework [40]. First, we describe the attestation flow when
+
+
+                                                                              10
+          Intel                            PCE                         QE               even without access to the victim platform. This could,
+                                                                                        for instance, be exploited in a supply-chain attack. The
+                                                                                        extracted key would remain valid until a TCB recovery or
+                                                       1
+                                                                                        SGX factory reset. This compromises the certification chain
+                                                                                        and, thereby, the attestation in Scalable SGX.
+                                                                                            We extract the hardware provisioning key using the
+ PCK derivation       2                                                                 plaintext access discussed before, Figure 8 provides a sum-
+                                                    get_provisioning_key
+                                                                                        mary. We prepare the PCE by allocating its pages into
+   get_pce_priv_key
+  get_provision_key(&tmp, psvn);                    ...                                 aliasing memory through the modified SGX drivers. Using
+                                                    do_egetkey(...);
+  // Seed generation                                ...                                 the arbitrary read and write primitive described before, we
+  sgx_rijndael128_cmac_msg(&tmp, &seed);
+  ...                                                                                   are able to extract the provisioning key while it is loaded in
+                                                    sgx_calculate_ecdsa_priv_key
+  // ECDSA key derivation                           ...                                 memory. However, the provisioning key is only present on
+  sgx_calculate_ecdsa_priv_key(&seed, &priv_key);   sgx_ipp_newBN(...);
+                                                                                        the stack during PCK derivation and is cleared afterwards.
+  memset(&tmp, 0, sizeof(tmp));                     ...
+                                                                            3
+                                                                                        This derivation is performed each time the PCE certifies
+                                                                                        a new QEs (➀). In order to extract the key, the attacker,
+                                                                                        therefore, has to interrupt the PCE during key derivation
+Figure 8. Overview of the PCE attack. The attacker requests the PCE to                  (➁). More specifically, we modify the page tables to induce
+certify an enclave (➀). This ECDSA key is generated from the hardware
+provisioning key (➁). While this key is on the stack, the attacker interrupts
+                                                                                        a page fault at the code page containing sgx_ipp_newBN
+the PCE (➂), and retrieves it using our plaintext primitive (cf. Figure 7).             (➂), a helper function in Intel’s Integrated Performance
+                                                                                        Primitives (IPP) library used during the ECDSA key gener-
+                                                                                        ation. This page fault transfers control back to the attacker
+using a third-party Quoting Enclave (QE). During this pro-                              while the provisioning key remains on the stack, enabling
+cess, the third-party QE is certified by the PCE using a                                the attacker to capture it from the alias.
+hardware-provided key. Using the interposer, we show how                                    With the PCE interrupted, the attacker can set up the
+a physical attacker can extract this hardware key, allowing                             attacker enclave with a buffer at the aliasing address to
+them to certify arbitrary QEs, even without access to the                               the provisioning key’s stack location. After enabling the
+system.                                                                                 interposer, the attacker can capture the ciphertext containing
+                                                                                        the provisioning key by reading from the buffer set up in
+QE Certification. To enable attestation in scenarios where                              the attacker enclave. The attacker then disables the inter-
+SGX’s original EPID-based attestation is unsuitable, such                               poser, terminates the PCE, and launches the second attacker
+as offline environments, Intel introduced the Datacenter                                enclave with a buffer at the same physical addresses as the
+Attestation Primitives (DCAP) [40]. DCAP introduces a                                   original PCE. By enabling the interposer and replaying the
+range of tools and online services that enable third parties                            ciphertext, the attacker can now get a plaintext memory
+to create their own attestation infrastructure. In particular,                          dump of the PCE by reading from the second buffer. By cap-
+DCAP enables third-party QEs, allowing local attestation                                turing the stack contents using this technique, the attacker
+and quote generation instead of relying on Intel’s QE.                                  can locate and extract the provisioning key. In practice, the
+    Central to the DCAP attestation flow is the PCE, an                                 end-to-end PCE attack completes within seconds and exe-
+Intel-signed architectural enclave responsible for certifying                           cutes deterministically, with no noise (aside from occasional
+third-party QEs. The PCE issues certificates to QEs by                                  non-disruptive crashes that require a reboot).
+signing their public keys with a platform- and TCB-specific                                 While the PCE theoretically employs stack randomiza-
+ECDSA key, the Provisioning Certification Key (PCK). The                                tion, we found that the provisioning key is consistently
+PCE, in turn, is signed by Intel’s root certificate, creating                           located at offset 0x1c_eeaa. This offset was determined
+a verifiable certificate chain, enabling the authentication of                          by locating the constant string PAK_KEY_DER—used as
+the quote and platform state at the time of quote generation.                           input to AES-CMAC for key derivation—which is located
+    The PCK is derived from the provisioning key, a 128-bit                             at offset 0x20 from the provisioning key. We verified the
+AES key rooted in hardware, and only accessible to Intel-                               correctness of the extracted key by matching it against valid
+signed enclaves with the ProvisionKey attribute, such as                                signatures generated by the genuine PCE. The extracted
+the PCE. When certifying a new QE, the provisioning key                                 key allows an attacker to forge attestation certificates for
+is retrieved using EGETKEY and is used to derive the PCK,                               arbitrary QEs, fundamentally undermining SGX’s remote
+after which the key is cleared from memory. The derivation                              attestation guarantees, essentially enabling active man-in-
+ensures that the PCK is unique for a given platform and                                 the-middle attacks on any application enclave, or even
+TCB and does not require persistent storage to store the                                spoofing valid responses from the compromised platform
+private key.                                                                            without requiring further access to it.
+
+Provisioning Key Extraction. The PCE uses the PCK, de-                                  6. Breaking AMD SEV-SNP
+rived from the provisioning key, to sign and certify enclaves.
+If an attacker were to obtain the provisioning key or the                                  In this section, we demonstrate how our interposer
+PCK, they could forge certificates for arbitrary enclaves,                              can bypass the boot-time alias check introduced by AMD
+
+
+                                                                                   11
+in response to BadRAM [7]. This alias check is de-                     6.2. Attestation Attack
+signed to restore the integrity guarantees to SEV-protected
+VMs by disabling the system if aliases are detected. The                   We experimentally demonstrate that interposer-based
+result of the alias check is communicated through the                  aliases re-enable the attacks outlined in BadRAM. We re-
+ALIAS_CHECK_COMPLETE field of the guest attestation                    produce their attacks, including their full attestation breach.
+report and platform info.
+                                                                       Attack. During remote attestation, the SEV SP takes a
+6.1. Bypassing Alias Checks                                            launch measurement of the VM and stores this digest in
+                                                                       the guest context. This launch digest is later used to verify
+    While the alias check effectively mitigates SPD-based              the VM’s integrity by comparing it with the owner-provided
+aliasing attacks, the interposer enables the introduction of           ID block or dynamically validating it inside the guest VM.
+aliases at runtime. Since this check only runs once at boot            While the guest context is encrypted, the same key is used
+time, these aliases cannot be detected.                                for all guests. Because the employed AES-XEX encryption
+                                                                       scheme is deterministic, this enables replay attacks on the
+Setup. We evaluated our DDR4 interposer on AMD1 , run-                 guest context.
+ning the latest available Platform Initialization (PI) firmware            BadRAM exploited this by first launching a genuine,
+v1.0.0.D and SEV firmware v1.55.29. We experimentally                  unmodified guest and capturing the launch digest from the
+verified that this latest PI detects spoofed SPD contents,             guest context through the alias [5]. Next, the attacker ter-
+refusing to boot when creating memory aliases using                    minates the genuine VM and prepares to launch a modified
+BadRAM [5]. To ensure system stability, we equipped our                VM. By ensuring the guest context is allocated at the same
+system with two DDR4 DIMMs, one for regular memory                     physical address, the encryption tweak will be identical.
+and one module, installed on the interposer, for introducing           Next, the previously captured launch digest is replayed be-
+aliases. This setup is also shown in Figure 6b. We attached            fore finalizing the VM. Due to the static memory encryption,
+the microcontroller controlling the interposer to a separate           this will result in a valid launch digest that matches the
+machine, enabling us to synchronize the activation and                 genuine digest, even though the VM has been modified.
+deactivation of the switches on the interposer. While the
+BIOS on our system allowed us to disable RCD parity, we                Evaluation. We successfully reproduced BadRAM’s end-
+opted to leave it enabled, instead falling back to adding              to-end attack on our fully patched AMD system, showing
+switches to both A11 and A13 (cf. Figure 5c).                          that the mitigations introduced to stop SPD-based alias-
+    To avoid unintended interference with kernel or firmware           ing are ineffective against runtime aliases. As a result, a
+memory regions, we ensured all allocations were performed              physical adversary can bypass SEV’s integrity claims to
+to either the first, unaffected DIMM, or to the safe regions of        launch arbitrary VMs, breaking SEV’s attestation feature. In
+the interposer DIMM (i.e., where A11 and A13 are zero). To             practice, the end-to-end attestation attack requires booting
+achieve this, we disabled memory interleaving in the BIOS              two VMs and completes within seconds, executing fully
+and placed the unaffected DIMM in the lower address range,             deterministically without noise.
+covering the first 4 GB of physical memory. Additionally,
+we relocated the private memory regions (i.e., those used              6.3. Discussion
+by the Secure Processor (SP), System Management Unit
+(SMU), and CC6), which typically reside at the top of                      Besides re-enabling ciphertext replay attacks, the aliases
+physical memory, to the unaffected DIMM through BIOS                   introduced by the interposer also re-enable attacks architec-
+options. Finally, to prevent accidental aliasing, we reserved          turally mitigated in SEV-SNP. For instance, by changing
+all memory regions affected by the interposer (i.e., those             the ciphertext through the alias, attackers can launch fault
+with either A11 or A13 set).                                           injection attacks on cryptographic implementations [42].
+                                                                       Similarly, aliases enable attackers to modify the critical
+Evaluation. We verified that the alias check was completed             Reverse Map Table data structure, which was introduced
+successfully by querying the ALIAS_CHECK_COMPLETE                      in SEV-SNP to ensure memory layout integrity [5]. By
+bit in the guest attestation report. While the switches remain         maliciously altering these mappings, an attacker can decrypt
+deactivated, the interposer passes through the CA signals              arbitrary memory pages [43, 44].
+undisturbed at boot time, making it impossible to detect.
+     To test runtime aliases, we grounded both A11 and A13             Ciphertext Hiding. The latest, 5th generation EPYC pro-
+on the interposer. We then manually scanned the memory                 cessors introduce ciphertext hiding [8], which aims to isolate
+region, identifying aliasing regions and regions where the             guest and host memory. When enabled, the host cannot
+system crashed. On our system, we successfully identified              access guest-encrypted memory regions and only observes
+aliases and found that A11 and A13 corresponded to bit 28              a fixed value. This mitigates ciphertext side channels, which
+and 30 of the physical address, respectively, after subtracting        rely on observing the changes in ciphertext to deduce infor-
+the PCI bus offset due to memory hoisting [41]. As a result,           mation about the processed data [3, 4, 45, 46].
+the alias is found by XORing the offset physical address                   While the ABI specification does not provide imple-
+with 0x50000000.                                                       mentation details, we hypothesize that the ciphertext hiding
+
+
+                                                                  12
+   TABLE 3. V ULNERABILITY OF COMMERCIAL TEE S TO MEMORY                              which ciphertexts change, the attacker can determine which
+ALIASING ATTACKS , INDICATING CIPHERTEXT READ ( RD ), WRITE ( WR ),                   physical addresses the victim enclave wrote to.
+    OR REPLAY ( RPL ) OR PLAINTEXT ( PT ) ACCESS ON PLATFORMS
+    WITHOUT THE LATEST MITIGATIONS ( G    #) OR UP TO DATE ( ).
+                                                                                      Evaluation. We reproduce BadRAM’s attack on Client
+                                        BadRAM [5]            This work               SGX [5], using our interposer to introduce the aliases instead
+TEE                  Crypto        Rd. Wr. Rpl. Pt. Rd. Wr. Rpl. Pt.                  of SPD-based aliasing. We equipped our Intel1 system with
+Scalable SGX (§5)    AES-XTS        #     #    #     #
+                                                                                      an interposer on its single DIMM. Since Client SGX was
+SEV-SNP† (§6)        AES-XEX        G
+                                    #     G
+                                          #    G
+                                               #     #                     #          implemented on consumer processors, which use UDIMMs,
+Client SGX (§7.1)    AES-CTR              #    #     #          #    #     #          the attacker does not need to take into account parity;
+TDX (§7.2)           AES-XTS        #     #    #     #    #     #    #     #          grounding a single bit is sufficient. We confirm the ability to
+                     AES-XEX/                                                         observe the EPC through the aliases introduced by the inter-
+Arm CCA‡ (§7.3)                     –     –    –     –    –     –    –     –
+                     QARMA
+                                                                                      poser and reproduce the basic BadRAM proof-of-concept,
+† BadRAM mitigated in AMD firmware update. ‡ No commercial hardware available.
+                                                                                      which uses a dummy enclave to write to a random memory
+                                                                                      location. We verified that the EPC changes corresponded to
+                                                                                      the write pattern of the dummy enclave.
+feature is similar to SGX/TDX’s owner bit, splitting the
+memory into host and guest partitions. Under this assump-
+tion, aliasing attacks may circumvent this feature, similar                           7.2. Intel TDX
+to our Scalable SGX attack (cf. Section 5.2). However,
+as ciphertext hiding is available only on 5th generation
+EPYC processors, which only support DDR5, we cannot ex-                                   Intel’s latest generation TEE, Trust Domain Extensions
+perimentally verify its effectiveness under interposer-based                          (TDX), shifts the protection from individual enclaves to-
+aliasing attacks.                                                                     wards entire VMs, or Trust Domains (TDs). In contrast to
+                                                                                      SGX, TDX allows these TDs to utilize the entire physical
+                                                                                      address range. To protect memory contents against physical
+7. Interposer Attacks on Other TEEs                                                   attackers, TDX encrypts data stored to external memory us-
+                                                                                      ing AES-XTS. However, in contrast to Scalable SGX, which
+   Previous sections have investigated how our interposer                             uses a single memory encryption key for the entire physical
+can undermine the security guarantees provided by Scalable                            address range, TDX supports TME-MK [24], providing each
+SGX and SEV-SNP. In this section, we investigate other                                TD with a dedicated encryption key.
+commercial TEEs, including Client SGX, TDX, and Arm                                       However, all commercial TDX machines only support
+CCA. Table 3 provides an overview.                                                    DDR5, making them incompatible with our DDR4 inter-
+                                                                                      poser. While this prevents direct experimental verification
+7.1. Client Intel SGX                                                                 of TDX’s countermeasures, we investigate the impact of a
+                                                                                      DDR5 interposer on TDX below. We discuss DDR5-based
+    Intel’s first-generation commercial TEE, Client SGX,                              interposers in Section 8.1 but leave the exploration and
+features a Memory Encryption Engine (MEE) that pro-                                   design of such interposers to future work.
+vides strong cryptographic protections for data stored in                                 Similar to SEV-SNP and Scalable SGX, TME-MK fea-
+external memory, including confidentiality, integrity, and                            tures a deterministic encryption scheme that is, without
+freshness [9]. To ensure confidentiality, SGX encrypts cache                          additional safeguards, vulnerable to attacks such as cipher-
+lines using AES-CTR, with the counter incorporating spatial                           text side channels and ciphertext replay through aliases. To
+and temporal components. This randomizes the ciphertexts                              address this, TDX relies on the Alias Checking Trusted
+on each encryption and makes SGX immune to, for instance,                             Module (ACTM) to perform a boot-time alias check cover-
+ciphertext side channels. To protect against replay attacks,                          ing the entire physical address space. Additionally, similar
+the counters are included in a Merkle tree, which is updated                          to Scalable SGX, TDX provides logical integrity by repur-
+on every write and verified on every read, ensuring the value                         posing one ECC bit to store an owner bit. Furthermore,
+read was the latest value that was written. As counters are                           TDX adds cryptographic integrity via a 28-bit MAC in ECC
+updated on every write, replaying a value results in a counter                        bits [19, 47].
+mismatch, which is detected. Additionally, the integrity of                               While the logical integrity could be bypassed by aliasing
+each ciphertext is protected by a cryptographic MAC.                                  between two different TDs, as demonstrated in Section 5,
+    While SGX’s MEE provides robust cryptographic pro-                                the cryptographic integrity remains robust against simple
+tections against attackers with arbitrary read and write ac-                          aliasing attacks. This is because, while an interposer enables
+cess, it does not conceal the memory access pattern. Prior                            replay of the data bits containing the ciphertext, it cannot be
+work has shown that observing the ciphertexts reveals the                             used to replay the ECC bits, which store the cryptographic
+memory write pattern, potentially leaking information in                              MAC. Replaying both data and ECC bits, while theoretically
+non-constant-time applications [5]. Because the counters are                          possible, would require a full-fledged interposer capable
+updated on every write, the ciphertext will change, even if                           of intercepting and replaying the data contents. Such an
+the plaintext remains constant. As a result, by observing                             interposer poses significantly higher engineering challenges.
+
+
+                                                                                 13
+7.3. Arm CCA                                                                                                                      CA
+                                                                             CS   0       1        2       3       4      5   6        7   8       9       10   11   12    13
+     Confidential Compute Architecture (CCA) is Arm’s lat-                    L   L       L            Row 0–3              BA0–1              BG0–2                 CID
+est TEE, enabling confidential VMs, called Realms, in the             ACT
+                                                                              H                                          Row 4–16                                          R17
+cloud. CCA is realized through the Realm Management
+Extension (RME), which introduces Realms and partitions                RD
+                                                                              L   H       L        H       H H BL BA0–1                        BG0–2    CID
+the system into four physical address spaces: Non-secure,                     H   V                        Column 3–10                           V AP V V CID
+Secure, Realm, and Root [48]. The RME enforces memory
+                                                                              L   H       L        H       L H BL BA0–1                        BG0–2    CID
+isolation using the Granule Protection Table (GPT), which             WR
+                                                                              H   V                        Column 3–10                           V AP WP V CID
+tracks ownership and state of memory blocks called gran-
+ules [49]. Upon every memory access, a Granule Protection                                                              (a) UDIMM.
+
+Check (GPC) verifies the access rights based on the GPT.
+     CCA ensures the confidentiality of DRAM contents                                                                         CA
+                                                                                   CK         CS       0       1         2    3        4       5       6
+through memory encryption with address-based tweak, im-
+plementing either QARMA or AES-XEX [22]. Additionally,                                L       L L L      Row 0–3     BA0
+vendors may choose to provide additional security features                            H       L BA1 BG0–2        CID
+                                                                            ACT
+(e.g., by providing additional integrity and/or freshness).                           L       H       Row 4–10
+Critical data structures, such as the GPT, are either stored                          H       H     Row 11–16        R17
+in on-chip memory or protected through additional integrity
+                                                                                      L       L H L H H H BL BA0
+mechanisms when stored in external memory to limit ex-
+                                                                                      H       L BA1  BG0–2       CID
+posure. Direct ciphertext access is blocked through GPC                     RD
+                                                                                      L       H V       Column 3–8
+checks, preventing ciphertext side channels.
+     Similar to Scalable SGX and SEV, CCA’s determin-                                 H       H C9–10 V AP V V CID
+istic encryption scheme may make it vulnerable to inter-                              L       L H L H L H BL BA0
+poser attacks, potentially enabling ciphertext read and replay                        H       L BA1  BG0–2       CID
+attacks through aliases. Additionally, in systems without                   WR
+                                                                                      L       H V       Column 3–8
+Memory Encryption Context (MEC), all Realms share a                                   H       H C9–10 V AP WP V CID
+single encryption context, possibly enabling plaintext access
+                                                                                                                       (b) RDIMM.
+similar to Scalable SGX (cf. Section 5.3). However, no
+CCA-capable hardware is currently available, and emulation            Figure 9. Activate, read, and write command encoding for DDR5 UDIMM
+                                                                      and RDIMM [51]. CA values can be either high (H), low (L), valid (V),
+platforms [50] do not include memory encryption, making it            or don’t care (X). BA and BG refer to bank group and bank address,
+impossible to assert the provided security guarantees against         respectively. CID is only defined for 3DS devices, otherwise valid.
+physical memory interposers.
+
+8. Discussion and Mitigations                                             As a result, introducing aliases on DDR5 RDIMMs
+                                                                      using the primitive from Section 3 is impossible without af-
+8.1. Interposer Attacks on DDR5                                       fecting other critical command bits. While not introduced as
+                                                                      a security feature, these changes significantly complicate the
+    DDR5 introduces several architectural changes com-                ability to meddle with the bits using rudimentary switches.
+pared to DDR4, including the introduction of subchannels.             Introducing aliases on these systems using an interposer
+To support this, the width of the CA bus has been reduced             would either require the attacker to bypass the RCD parity
+from 26 bits for DDR4 to 14 bits for DDR5, with commands              checking or manipulate the command lines at DDR5 speeds.
+now multiplexed over two consecutive cycles. Figure 9a                While this leaves TDX out of scope for this work, DDR4
+shows a subset of the command encoding.                               RDIMMs, compatible with Scalable SGX and SEV-SNP,
+    This multiplexing complicates manipulation, as each               remain widely deployed in cloud environments.
+switch will now affect two logical bits. RDIMMs further
+complicate the matter, featuring an RCD that halves the CA            8.2. Mitigations
+width to only 7 bits. Each command is transmitted to the
+RCD in 7-bit chunks on a double data rate bus, as shown in                The interposer introduces aliases after the addresses have
+Figure 9b, along with a parity signal that ensures command            been sent out by the memory controller. Furthermore, their
+integrity. The RCD combines these to produce the full 14-bit          dynamic nature makes detecting them from software or
+CA encoding that is sent to the DRAM chips.                           firmware impossible. As a result, robust countermeasures
+    Pulling a single CA line will thus affect four logical            thus require hardware changes.
+command bits. However, each 7-bit chunk is accompanied
+by a parity bit, causing the RCD to detect the manipulation.          Memory Layout. Successful exploitation of the interposer-
+If RCD parity cannot be disabled, as we observed on our               based attacks requires positioning the victim’s pages to alias
+DDR4 Intel server, the attacker would need to manipulate              with the attacker’s. This requires precise control over the
+two lines simultaneously.                                             memory allocation on the target system. Reducing the ability
+
+
+                                                                 14
+of an adversary to perform this precise memory allocation             this capability to extract the hardware attestation key, break-
+would make exploitation of the attack considerably more               ing the SGX attestation chain. Furthermore, we showed
+challenging.                                                          how the interposer bypasses recently introduced mitigations
+                                                                      on SEV-SNP, re-enabling previously mitigated attacks. Our
+Compact CA Encoding. A compact encoding (such as                      $50 attack shows that low-cost physical adversaries form a
+in DDR5 RDIMMs) with commands spread over multiple                    practical, yet underestimated, threat. While DDR5 increases
+clock cycles makes it more difficult to introduce aliases             CA complexity, preventing our primitive at present, it does
+successfully using a passive interposer. Instead of affecting         not eliminate the underlying issue. We argue that memory
+a single bit, these multiplexed schemes result in multiple            encryption and TEE designs should consider the impact of
+faults, increasing the probability of corrupting other com-           these threats and provide strong, robust mitigations against
+mands. Additionally, the presence of a parity signal, such as         low-cost physical adversaries.
+on RDIMMs, significantly increases complexity as faulting
+a single line will be detected. While these are not princi-           Acknowledgements
+pled countermeasures and are mostly introduced to improve
+performance and reliability, they significantly increase the              This work was supported by the Research Fund KU
+complexity of these attacks.                                          Leuven, the Research Foundation – Flanders (FWO) via
+                                                                      grant #1261222N, and the Flemish Government (Cyberse-
+Integrated Memory. Integrated memory, such as high-
+                                                                      curity Research Program) via grant VOEWICS02. In addi-
+bandwidth memory, is typically integrated into the package
+                                                                      tion, this work is supported by the European Commission
+using 2.5D or 3D stacking. As a result, the command and
+                                                                      through Horizon 2020 (ERC #101020005 BELFORT). This
+data bus are internal to the package and thus inaccessi-
+                                                                      research was also partially funded by the Engineering and
+ble to a physical adversary. This effectively eliminates our
+                                                                      Physical Sciences Research Council (EPSRC) under grants
+interposer-based attacks. However, such integrated memory
+                                                                      EP/X03738X/1, EP/V000454/1, and EP/R012598/1. The re-
+is less flexible, more expensive, and limited in capacity,
+                                                                      sults feed into DsbDtech. Jesse De Meulemeester is funded
+making it unsuitable for systems requiring large or upgrad-
+                                                                      by an FWO fellowship (11PFE24N).
+able memory.
+
+Strong Crypto. The attacks in this paper are enabled by the           References
+migration of TEEs to deterministic encryption schemes that
+omit integrity and freshness in return for larger protected           [1]   S. F. Yitbarek, M. T. Aga, R. Das, and T. M. Austin, “Cold boot
+                                                                            attacks are still hot: Security analysis of memory scramblers in
+memory sizes. Strong cryptographic memory encryption                        modern processors,” in 2017 IEEE International Symposium on High
+schemes, such as Intel’s MEE in Client SGX [9], mitigate                    Performance Computer Architecture (HPCA), 2017, pp. 313–324.
+any physical tampering with the memory bus, including                 [2]   D. Lee, D. Jung, I. T. Fang, C. Tsai, and R. A. Popa, “An off-chip
+ciphertext replay attacks, though side-channel attacks are                  attack on hardware enclaves via the memory bus,” in 29th USENIX
+still possible [5]. These protections, however, come at a                   Security Symposium, 2020, pp. 487–504.
+significant cost: performance overhead due to integrity and           [3]   M. Li, Y. Zhang, H. Wang, K. Li, and Y. Cheng, “CIPHERLEAKS:
+freshness checks, storage overhead to store the MACs, and                   Breaking constant-time cryptography on AMD SEV via the ciphertext
+limited protected memory sizes due to integrity tree scaling                side channel,” in 30th USENIX Security Symposium, 2021, pp. 717–
+limitations. While recent academic works have improved                      732.
+upon this design [52, 53, 54, 55], they have yet to be adopted        [4]   M. Li, L. Wilke, J. Wichelmann, T. Eisenbarth, R. Teodorescu, and
+by commercial TEEs.                                                         Y. Zhang, “A systematic look at ciphertext side channels on AMD
+     More recently, Intel’s TDX re-introduces cryptographic                 SEV-SNP,” in 43rd IEEE Symposium on Security and Privacy (S&P),
+                                                                            2022, pp. 337–351.
+integrity by embedding a 28-bit MAC in the ECC bits.
+While this does not offer freshness, it does mitigate alias-          [5]   J. De Meulemeester, L. Wilke, D. Oswald, T. Eisenbarth, I. Ver-
+based replay attacks since those cannot replay ECC bits. It                 bauwhede, and J. Van Bulck, “BadRAM: Practical memory aliasing
+                                                                            attacks on trusted execution environments,” in 46th IEEE Symposium
+thus offers partial replay protection while maintaining low                 on Security and Privacy (S&P), May 2025.
+overhead and a large encrypted memory size.
+                                                                      [6]   S. Johnson, R. Makaram, A. Santoni, and V. Scarlata, “Supporting
+                                                                            Intel SGX on multi-socket platforms,” https://web.archive.org/web/
+9. Conclusion                                                               20220822150148/https://www.intel.com/content/dam/www/public/us/
+                                                                            en/documents/white-papers/supporting-intel-sgx-on-mulit-socket-pla
+    Scalable TEEs employ deterministic memory encryption                    tforms.pdf, Intel, White Paper, ID 843058, 2021.
+to protect data in DRAM. To prevent breaches through                  [7]   AMD, “Undermining integrity features of SEV-SNP with memory
+memory aliasing, they feature additional safeguards, such                   aliasing,” https://www.amd.com/en/resources/product-security/bullet
+as boot-time alias checks. In this paper, we introduced a                   in/amd-sb-3015.html, December 2024.
+DDR4 memory interposer that enables dynamic aliasing,                 [8]   ——, “SEV secure nested paging firmware ABI specification,” AMD,
+bypassing these mitigations. We demonstrated how our in-                    Tech. Rep. 56860, Rev. 1.57, January 2025.
+terposer enables arbitrary plaintext access to Scalable SGX           [9]   S. Gueron, “A memory encryption engine suitable for general purpose
+enclaves, by exploiting TME’s single key domain. We used                    processors,” IACR Cryptology ePrint Archive, 2016.
+
+
+
+                                                                 15
+[10] AMD, “AMD SEV-SNP: Strengthening VM isolation with integrity                    [31] B. Dixon, “pin2pwn: How to root an embedded Linux box with a
+     protection and more,” January 2020.                                                  sewing needle,” DEF CON 24, 2016.
+[11] Z. Chen, G. Vasilakis, K. Murdock, E. Dean, D. F. Oswald, and F. D.             [32] L. Cojocar, K. Loughlin, S. Saroiu, B. Kasikci, and A. Wol-
+     Garcia, “VoltPillager: Hardware-based fault injection attacks against                man, “mFIT: A bump-in-the-wire tool for plug-and-play analysis of
+     Intel SGX enclaves using the SVID voltage scaling interface,” in 30th                rowhammer susceptibility factors,” 2021.
+     USENIX Security Symposium, 2021, pp. 699–716.
+                                                                                     [33] S. Gloor, P. Jattke, and K. Razavi, “REFault: A Fault Injection
+[12] A. Cui, “BADFET: Defeating modern secure boot using Second-                          Platform for Rowhammer Research on DDR5 Memory,” in 1st Mi-
+     Order pulsed electromagnetic fault injection,” in 11th USENIX Work-                  croarchitecture Security Conference (µASC ’25), Feb. 2025.
+     shop on Offensive Technologies (WOOT 17), Aug. 2017.
+                                                                                     [34] Intel, “Intel Xeon scalable processors: NEX eagle stream platform,
+[13] R. Buhren, H. N. Jacob, T. Krachenfels, and J. Seifert, “One glitch to               Intel platform security,” Intel, Tech. Rep. 784473, August 2023.
+     rule them all: Fault injection attacks against AMD’s secure encrypted
+     virtualization,” in Proceedings of the 2021 ACM SIGSAC Conference               [35] J. Van Bulck, M. Minkin, O. Weisse, D. Genkin, B. Kasikci,
+     on Computer and Communications Security (CCS), 2021, pp. 2875–                       F. Piessens, M. Silberstein, T. F. Wenisch, Y. Yarom, and R. Strackx,
+     2889.                                                                                “Foreshadow: Extracting the keys to the Intel SGX kingdom with
+                                                                                          transient out-of-order execution,” in 27th USENIX Security Sympo-
+[14] Z. Chen and D. Oswald, “PMFault: Faulting and bricking server                        sium, Aug. 2018, pp. 991–1008.
+     CPUs through management interfaces or: A modern example of halt
+     and catch fire,” IACR Transactions on Cryptographic Hardware and                [36] G. Chen, S. Chen, Y. Xiao, Y. Zhang, Z. Lin, and T. H. Lai,
+     Embedded Systems (CHES), vol. 2023, no. 2, pp. 1–23, 2023.                           “SgxPectre: Stealing intel secrets from SGX enclaves via speculative
+                                                                                          execution,” in 2019 IEEE European Symposium on Security and
+[15] X. M. Saß, R. Mitev, and A.-R. Sadeghi, “Oops..! i glitched it again!
+                                                                                          Privacy (EuroS&P). IEEE, 2019, pp. 142–157.
+     how to Multi-Glitch the Glitching-Protections on ARM TrustZone-
+     M,” in 32nd USENIX Security Symposium (USENIX Security 23),                     [37] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck, J. Stecklina,
+     Aug. 2023, pp. 6239–6256.                                                            T. Prescher, and D. Gruss, “ZombieLoad: Cross-privilege-boundary
+[16] N. Mishra, A. Chakraborty, and D. Mukhopadhyay, “Faults in our                       data sampling,” in 26th ACM Conference on Computer and Commu-
+     bus: Novel bus fault attack to break ARM trustzone,” in 31st Annual                  nications Security (CCS), Nov. 2019, pp. 753–768.
+     Network and Distributed System Security Symposium, NDSS 2024,                   [38] J. Van Bulck, D. Moghimi, M. Schwarz, M. Lipp, M. Minkin,
+     San Diego, California, USA, February 26 - March 1, 2024. The                         D. Genkin, Y. Yuval, B. Sunar, D. Gruss, and F. Piessens, “LVI:
+     Internet Society, 2024.                                                              Hijacking transient execution through microarchitectural load value
+[17] S. Johnson, R. Makaram, A. Santoni, and V. Scarlata, “Supporting                     injection,” in 41st IEEE Symposium on Security and Privacy (S&P),
+     Intel SGX on multi-package platforms,” 2025. [Online]. Available:                    May 2020, pp. 54–72.
+     https://arxiv.org/abs/2507.08190                                                [39] S. Van Schaik, A. Kwong, D. Genkin, and Y. Yarom, “SGAxe: How
+[18] F. McKeen, I. Alexandrovich, A. Berenzon, C. V. Rozas, H. Shafi,                     SGX fails in practice,” 2020.
+     V. Shanbhogue, and U. R. Savagaonkar, “Innovative instructions and              [40] V. Scarlata, S. Johnson, J. Beaney, and P. Zmijewski, “Supporting
+     software model for isolated execution,” in 2nd ACM International                     third party attestation for Intel SGX with Intel data center attestation
+     Workshop on Hardware and Architectural Support for Security and                      primitives,” 2018.
+     Privacy (HASP), 2013.
+                                                                                     [41] P. Jattke, M. Wipfli, F. Solt, M. Marazzi, M. Bölcskei, and K. Razavi,
+[19] Intel, “Architecture specification: Intel trust domain extensions (Intel
+                                                                                          “ZenHammer: Rowhammer attacks on AMD Zen-based platforms,”
+     TDX) module,” Intel, Specification 344425-005US, Feb. 2023.
+                                                                                          in 33rd USENIX Security Symposium, 2024.
+[20] T. W. David Kaplan, Jeremy Powell, “AMD memory encryption,”
+     October 2016.                                                                   [42] R. Buhren, S. Gueron, J. Nordholz, J. Seifert, and J. Vetter, “Fault
+                                                                                          attacks on encrypted general purpose compute platforms,” in Proceed-
+[21] D. Kaplan, “Protecting VM register state with SEV-ES,” 2017.                         ings of the 7th ACM Conference on Data and Application Security
+                                                                                          and Privacy (CODASPY), 2017, pp. 197–204.
+[22] Arm, “Arm CCA security model,” Tech. Rep. Arm DEN 0096,
+     Version 1.0, August 2021.                                                       [43] M. Morbitzer, M. Huber, J. Horsch, and S. Wessel, “SEVered: Sub-
+[23] Intel, “Intel hardware shield – Intel total memory encryption,” Intel,               verting AMD’s virtual machine encryption,” in Proceedings of the
+     White Paper.                                                                         11th European Workshop on Systems Security (EuroSec), 2018, pp.
+                                                                                          1:1–1:6.
+[24] ——, “Intel architecture memory encryption technologies,” Intel,
+     Manual 336907-004US, Rev. 1.4, August 2022.                                     [44] M. Morbitzer, S. Proskurin, M. Radev, M. Dorfhuber, and E. Q.
+                                                                                          Salas, “SEVerity: Code injection attacks against encrypted virtual ma-
+[25] P. Pessl, D. Gruss, C. Maurice, M. Schwarz, and S. Mangard,                          chines,” in IEEE Security and Privacy Workshops (S&P Workshops),
+     “DRAMA: Exploiting DRAM addressing for cross-CPU attacks,” in                        2021, pp. 444–455.
+     25th USENIX Security Symposium, 2016, pp. 565–581.
+                                                                                     [45] Y. Yuan, Z. Liu, S. Deng, Y. Chen, S. Wang, Y. Zhang, and Z. Su,
+[26] M. Wang, Z. Zhang, Y. Cheng, and S. Nepal, “DRAMDig: A                               “Ciphersteal: Stealing input data from TEE-shielded neural networks
+     knowledge-assisted tool to uncover DRAM address mapping,” in 57th                    with ciphertext side channels,” in 46th IEEE Symposium on Security
+     ACM/IEEE Design Automation Conference (DAC), 2020, pp. 1–6.                          and Privacy (S&P), 2025.
+[27] JEDEC, “DDR4 SDRAM,” JEDEC, Standard JESD79-4B, Jun. 2017.                      [46] ——, “Hypertheft: Thieving model weights from tee-shielded neural
+[28] ——, “DDR4 registering clock driver definition (DDR4RCD02),”                          networks via ciphertext side channels,” in Proceedings of the 2024
+     JEDEC, Standard JESD82-31A.01, Jan. 2023.                                            ACM SIGSAC Conference on Computer and Communications Secu-
+                                                                                          rity (CCS), 2024.
+[29] B. D. Hopkins, J. Shield, and C. North, “Redirecting DRAM memory
+     pages: Examining the threat of system memory hardware trojans,” in              [47] P.-C. Cheng, W. Ozga, E. Valdez, S. Ahmed, Z. Gu, H. Jamjoom,
+     2016 IEEE International Symposium on Hardware Oriented Security                      H. Franke, and J. Bottomley, “Intel TDX demystified: A top-down
+     and Trust (HOST), 2016, pp. 197–202.                                                 approach,” ACM Computing Surveys, vol. 56, no. 9, pp. 1–33, 2024.
+[30] Wii Brew Wiki, “Tweezer Attack,” https://wiibrew.org/wiki/Tweezer               [48] Arm, “Arm realm management extension (RME) system architecture,”
+      Attack, 2023.                                                                       Tech. Rep. Arm DEN 0129, Version B.a, November 2023.
+
+
+
+                                                                                16
+[49] ——, “Learn the architecture - introducing Arm confidential compute          Appendix A.
+     architecture,” Tech. Rep. Arm DEN 0125, Version 3.0, June 2023.
+                                                                                 Meta-Review
+[50] A. Bertschi and S. Shinde, “OpenCCA: An open framework to enable
+     arm cca research,” in 8th Workshop on System Software for Trusted               The following meta-review was prepared by the program
+     Execution (SysTEX 2025), 2025.
+                                                                                 committee for the 2026 IEEE Symposium on Security and
+[51] JEDEC, “DDR5 SDRAM,” JEDEC, Standard JESD79-5, Jul. 2020.                   Privacy (S&P) as part of the review process as detailed in
+[52] E. Feng, X. Lu, D. Du, B. Yang, X. Jiang, Y. Xia, B. Zang, and              the call for papers.
+     H. Chen, “Scalable memory protection in the PENGLAI enclave,” in
+     15th USENIX Symposium on Operating Systems Design and Imple-
+     mentation (OSDI), 2021, pp. 275–294.                                        A.1. Summary
+[53] G. Saileshwar, P. J. Nair, P. Ramrakhyani, W. Elsasser, J. A. Joao,
+     and M. K. Qureshi, “Morphable counters: Enabling compact integrity
+                                                                                     This paper constructs a low-cost hardware interposer
+     trees for low-overhead secure memories,” in 51st Annual IEEE/ACM            (<$50) that enables dynamic aliasing between different
+     International Symposium on Microarchitecture (MICRO), 2018, pp.             pages of memory in DDR4 memory. It uses the interposer
+     416–427.                                                                    to read plaintexts from encrypted enclave memory in both
+[54] M. Taassori, A. Shafiee, and R. Balasubramonian, “VAULT: Re-                Intel Scalable SGX and AMD SEV-SNP.
+     ducing paging overheads in SGX with efficient integrity verification
+     structures,” in Proceedings of the 23rd International Conference on
+     Architectural Support for Programming Languages and Operating               A.2. Scientific Contributions
+     Systems (ASPLOS). ACM, 2018, pp. 665–678.
+[55] A. Inoue, K. Minematsu, M. Oda, R. Ueno, and N. Homma, “ELM: A
+                                                                                    •    Independent Confirmation of Important Results with
+     low-latency and scalable memory encryption scheme,” IEEE Transac-                   Limited Prior Research
+     tions on Information Forensics and Security, vol. 17, pp. 2628–2643,           •    Creates a New Tool to Enable Future Science
+     2022.                                                                          •    Identifies an Impactful Vulnerability
+                                                                                    •    Provides a Valuable Step Forward in an Established
+                                                                                         Field
+
+                                                                                 A.3. Reasons for Acceptance
+
+                                                                                    1)    The paper demonstrates the practicality and ease
+                                                                                          of physical attacks on DDR4-based Intel Scalable
+                                                                                          SGX and AMD SEV-SNP.
+                                                                                    2)    Open sourcing the hardware and software design of
+                                                                                          affordable DDR4 interposer will offer an important
+                                                                                          resource for the community.
+                                                                                    3)    The paper did a responsible disclosure including
+                                                                                          response from Intel and AMD.
+
+                                                                                 A.4. Noteworthy Concerns
+
+                                                                                    1)    It is known that a physical attacker capable of inter-
+                                                                                          posing on the DRAM bus can break modern TEE
+                                                                                          security guarantees, both Intel and AMD consider
+                                                                                          such physical attacks are out of the scope.
+                                                                                    2)    The attack is limited to DDR4 memory. For AMD,
+                                                                                          it only works on Zen3 processors (> 4 years old),
+                                                                                          and not on Zen4 or Zen5 (DDR5). For Intel, it
+                                                                                          does not work for 4th generation and above, which
+                                                                                          includes all CPUs with TDX support.
+
+
+
+
+                                                                            17
+

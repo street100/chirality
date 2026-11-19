@@ -1,0 +1,972 @@
+               Heracles: Chosen Plaintext Attack on AMD SEV-SNP
+              Benedict Schlüter                             Christoph Wech                               Shweta Shinde
+        benedict.schlueter@inf .ethz.ch                  chwech@student.ethz.ch                     shweta.shinde@inf .ethz.ch
+                  ETH Zurich                                  ETH Zurich                                   ETH Zurich
+                  Switzerland                                 Switzerland                                  Switzerland
+Abstract                                                                   AMD has been offering support for such CVMs in the form of
+Confidential computing needs hardware support that stops priv-          SEV [8], which has been followed up with subsequent enhance-
+ileged software from learning secrets of a guest virtual machine.       ments. AMD SEV, which stands for Secure Encrypted Virtualiza-
+AMD offers such hardware support in the form of SEV-SNP to cre-         tion, initially performed memory encryption for VM memory to
+ate confidential virtual machines, such that hardware encrypts all      protect it from untrusted privileged software. It was followed by
+the VM memory. Specifically, SEV-SNP uses the XEX encryption            SEV-ES, which added encryption of guest state to enforce confi-
+mode with address-dependent tweak values such that the same             dentiality [29], hence the suffix ES, which stands for Encrypted
+plaintext at different memory addresses yields different ciphertexts.   State. The latest iteration, called AMD SEV-SNP, further enforces
+   Heracles makes three observations: the hypervisor can move           integrity by ensuring that the hypervisor cannot tamper with the
+encrypted guest pages in DRAM using three APIs; when it moves           page mappings, hence the suffix SNP for Secure Nested Paging [3].
+the guest pages to a new DRAM address, pages are re-encrypted; re-         Both SEV-ES and SEV-SNP encrypt the guest, i.e., CVM memory
+encryption is deterministic. By re-encrypting guest data at precisely   state, including registers and physical memory page content. This
+chosen DRAM locations, we can create a chosen plaintext oracle          is also the case for past, contemporary, and future TEEs, namely
+allowing us to leak guest memory at block granularity. We build         Intel SGX [24], Intel TDX [26], and Arm CCA [9], respectively.
+four primitives that leverage the victim’s access patterns to amplify   AMD departs in one notable way—it allows the hypervisor to read
+Heracles’s impact to not only leak data at block but at byte granu-     the encrypted state of the CVM memory. This attacker capability,
+larity. In our case studies, we leak kernel memory, crypto keys, and    combined with the underlying cryptographic scheme (AES-XEX),
+user passwords, as well as demonstrate web session hijacking.           has been shown to be vulnerable to ciphertext side-channel leak-
+                                                                        age [31, 34]. In particular, the attacker can observe changes in the
+                                                                        ciphertext, or lack thereof, to infer the CVM’s execution state (e.g.,
+CCS Concepts
+                                                                        control variables). In other words, repeating plaintext that leads to
+• Security and privacy → Hardware attacks and countermea-               ciphertext collisions leaks information. Recent works have applied
+sures.                                                                  these insights to neural networks that exhibit execution patterns
+                                                                        that are prone to both model weight and input leakage [59, 60].
+Keywords                                                                Clearly, allowing the hypervisor to read the ciphertext of a vic-
+SEV-SNP, confidential computing, ciphertext attack, virtualization      tim’s memory during execution leaks information. However, the
+                                                                        adversary has limited control; the ciphertext changes only when
+ACM Reference Format:                                                   the memory content changes naturally during execution.
+Benedict Schlüter, Christoph Wech, and Shweta Shinde. 2025. Heracles:      In this paper, we present a new attack called Heracles. Our
+Chosen Plaintext Attack on AMD SEV-SNP. In . ACM, New York, NY, USA,    observation is rooted in: (a) the hypervisor’s capability to move
+14 pages. https://doi.org/10.1145/nnnnnnn.nnnnnnn                       the victim CVM pages in DRAM, such that it knows the source
+                                                                        physical address and controls the destination physical address;
+                                                                        (b) this moving of pages results in a re-encryption; (c) the AES-
+1    Introduction                                                       XEX [43] scheme uses physical addresses for generating tweak
+Confidential computing has been adopted in several use-cases, es-       values; (d) the victim CVM takes in hypervisor-controlled data
+pecially cloud deployments [1, 2, 18, 36]. Departing from Intel SGX     through several APIs. With our ability to move pages, coupled with
+enclave model for sub-process isolation [24], modern deployments        AMD’s tweak scheme, we construct a chosen plaintext oracle: the
+have shifted to a broader abstraction. Recent and upcoming hard-        attacker can provide several known plaintext values and observe
+ware support for trusted execution environments that support con-       the resulting ciphertext. To exploit this, we construct a dictionary
+fidential computing offer a confidential virtual machine (CVM) as       of plaintext-ciphertext pairs in the preparation step. During the
+the boundary of isolation. This is apt for cloud scenarios where        attack, we observe the victim’s ciphertext and use the dictionary
+customers can lift-and-shift their workloads from classic VMs to        to extract the corresponding plaintext. This departs from prior
+confidential VMs. Not only does this enforce hardware isolation,        ciphertext-side channel attacks that focused on passively observing
+it shields the user workloads and data from a buggy or even a           leakage. Instead, we actively move pages in the memory to trigger
+malicious hypervisor.                                                   re-encryption strategically, observe the ciphertext, and use the
+                                                                        oracle to correctly guess the plaintext.
+                                                                           Practically, the encryption granularity is 16 bytes, which leads
+This is the author’s version of the work.                               to a dictionary of size 2128 . If we assume a priori knowledge of
+CCS’25, October 2025, Taipei, Taiwan
+2025. ACM ISBN 978-x-xxxx-xxxx-x/YY/MM
+                                                                        the victim data (e.g., ASCII values for passwords), it can reduce
+https://doi.org/10.1145/nnnnnnn.nnnnnnn                                 the search space. However, for data that does not adhere to these
+CCS’25, October 2025, Taipei, Taiwan                                                            Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+distributions (e.g., cryptographic keys), the worst-case complexity      Responsible Disclosure. We reported our findings to AMD in
+is high. To this end, our second contribution makes Heracles             January 2025. AMD acknowledged the vulnerability and asked for
+practical by avoiding brute-force. We build four primitives that are     a coordinated disclosure with an embargo date. Additionally, AMD
+based on the victim’s execution that results in: changing data at        informed us that they will release a SEV-SNP specification and
+a byte granularity, changes to data in-place, either due to unique       firmware update that restricts the ability to move pages. They clari-
+or repeated values, and attacker-controlled padding boundaries.          fied that this is a feature update, and not a mitigation in response to
+Thus, we start by inspiration from prior works on ciphertext-based       our disclosure, that limits Heracles. This feature was made public
+side-channels that target in-place changes to data that has repeated     in May 2025 (SEV-SNP ABI version 1.58 [7]).
+values, and build three new primitives that are specific to Heracles.    Artifacts. To support open science, our code is public at
+We show that these strategies lead to a significant reduction in the     https://heracles-attack.github.io/
+search space and make Heracles practical.
+    We analyze the AMD SEV-SNP hypervisor interface and find             2     Overview
+three ways the hypervisor can move pages in memory. Next, we             Isolating virtual machines from the hypervisor has gained traction
+build a chosen plaintext oracle by bringing attacker-controlled          in recent years, sparking the term Confidential VMs (CVMs). CVMs
+plaintext into victim memory, swapping pages, and comparing
+                                                                         safeguard user data and code against an untrusted hypervisor.
+ciphertexts. Lastly, we showcase five victim applications where
+we apply the four primitives. Notably, we exploit the rep movsb          AMD Secure Encrypted Virtualization with Secure Nested
+construct often used in memory copies and force a byte-by-byte           Paging (SEV-SNP). AMD SEV-SNP lets users run entire VMs
+copy such that we can use Heracles. We recover passwords used            within a trusted execution environment. AMD hardware allows the
+in sudo and bash, cryptographic keys in mbedtls, and cookies from        hypervisor to read the encrypted memory and register state of a
+a web server.                                                            CVM. Furthermore, the hypervisor remains responsible for CVM
+    Mitigating Heracles requires disabling at least one of the two hy-   scheduling and memory management. For the latter, the hypervisor
+pervisor capabilities: (1) moving pages in DRAM; (2) reading CVM         can move encrypted CVM memory in DRAM—a highly privileged
+                                                                         operation. Thus, AMD does not allow the hypervisor to perform
+ciphertext. Although AMD can remove hypervisor access to inter-
+                                                                         this operation itself but asks a privileged co-processor to perform
+faces that move pages, it also hinders the hypervisor from doing
+efficient resource management (e.g., dynamic VM scaling). However,       the memory movement.
+this only requires a firmware update and can be rolled-out for ex-       Memory Encryption. SEV encrypts guest memory with a unique
+isting hardware in deployment, thus addressing (1). For addressing       per-CVM encryption key to guarantee confidentiality. It employs
+(2), unfortunately, prior defenses are not effective gainst Hera-        AES as the encryption algorithm, offering a key size of either 128
+cles [28, 41, 54, 55]. They do not stop the hypervisor from reading      or 256 bits. AES organizes the plaintext into 16-byte blocks and
+the ciphertext; they only address specific ciphertext side-channel       encrypts each one separately. To strengthen SEV against known
+leakage. On the other hand, revoking the hypervisor’s access to ci-      attacks, AMD adopts an encryption mode called XOR-Encrypt-XOR
+phertext to directly address (2) can not only stop Heracles but also     (XEX). XEX uses tweak values derived from the DRAM address
+all prior ciphertext side-channels on AMD SEV-SNP. In fact, AMD          used in the memory access. Tweak values are XORed (⊕) with the
+has announced a feature for 5th Generation AMD EPYC Processors           plaintext (before encryption) and the ciphertext (after encryption).
+codenamed Turin with Zen 5, where the hardware can limit visibil-        For decryption, the same applies but in reverse. Tweak values ensure
+ity of CVM ciphertext to the hypervisor [7]. We cannot estimate          identical plaintext pairs at different memory locations produce
+the performance impact of this feature because we were not able to       distinct ciphertexts [43] as shown in Figure 1.
+enable it on our Zen 5 CPUs, due to a lack of hardware, firmware,
+and/or BIOS support. It remains to be seen if the trade-off between      2.1    Ciphertext Attacks
+removing hypervisors ability to efficiently manage guest memory is       On AMD SEV-SNP, attackers can exploit the availability of cipher-
+worth it, or if the performance overheads of the hardware support        texts to deduce information about plaintexts. XEX mitigates these
+are modest.                                                              attacks to some extent by encrypting identical plaintexts at different
+    To summarize our key contributions in Heracles:                      memory locations into distinct ciphertexts. The XEX encryption
+                                                                         mode prevents the attacker from comparing ciphertexts across
+     • Chosen Plaintext Oracle. We use the hypervisor’s ability to       different memory locations. As each physical address results in a
+       move CVM memory in DRAM and read ciphertexts to build             unique tweak value, it produces different ciphertexts even for the
+       a chosen plaintext oracle.                                        same plaintext data. However, when XEX mode encrypts the same
+     • Primitives. To showcase the practicality of the chosen plain-     plaintext value at the same physical address, it generates identical
+       text oracle beyond brute force, we devise four primitives         ciphertext values as shown in Figure 2. Researchers have widely
+       that leverage the victim’s data patterns to reduce the search     exploited this lack of encryption freshness. Specifically, prior works
+       space.                                                            primarily leverage the availability of ciphertext as a side channel
+     • Impact on real applications. We show that Heracles is fea-        to uncover confidential information [31, 34, 59–61].
+       sible on real-world applications, such as leaking data from          Cipherleaks [34], the first ciphertext-based side-channel against
+       memory copies, authentication passwords in sudo and bash,         SEV-SNP, targeted the CVMs register state that was constantly
+       cryptographic keys in mbedtls, and session cookies for a web      written to the same memory location. The attacker could compile
+       server.                                                           a dictionary of register values and their matching ciphertexts to
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                               CCS’25, October 2025, Taipei, Taiwan
+
+
+                                       Tweak A                                                            Tweaks
+                         Plaintext                 Ciphertext                                Plaintext                 Ciphertext
+
+           Address A:      0xAA          ENC        0xCA                      Address A: 0xAA 0xBB          ENC        0xCA 0xCA
+                                                                         T0
+           Address B:      0xAA          ENC        0xBA                      Address B: 0xAA 0xAA          ENC        0xBA 0x90
+
+                                       Tweak B                                                            Tweaks
+                                                                                                          Tweaks
+                                                                                             Plaintext                 Ciphertext
+Figure 1: SEV-SNPs memory encryption with address-based
+tweak values. The same plaintext at different memory lo-                      Address A: 0xAA 0xAA          ENC        0xCA 0xF8
+cations encrypts to different ciphertexts. The tweak value               T1
+limits the impact of ciphertext-based attacks.
+                                                                              Address B: 0xAA 0xBB          ENC        0xBA 0x56
+                                                                                                                                    Attacker
+                           T0            T1          T2                                                   Tweaks
+                                                                                                                                  swaps pages
+       Plaintext:    0xAA 0xAA       0xBB 0xBB     0xAA 0xAA
+                                                                         Figure 3: T0: Attacker-controlled data resides on Page A and
+      Ciphertext:    0x1F 0x7A       0xB3 0xC7     0x1F 0x7A             secret data on Page B. The tweak value differs for Page A
+                                                                         and Page B, resulting in two fully different ciphertexts. T1:
+                                                                         Attacker swaps Page A and Page B. The re-encrypted plain-
+Figure 2: The same plaintext at the same memory location                 texts leak partial information about Page A’s content. The
+but different timestamps encrypts to the same ciphertext. An             Attacker infers the first byte of the secret is 0xAA because the
+attacker monitoring ciphertexts infers that the plaintexts at            ciphertexts match. This simplified example assumes a block
+T0 and T2 are equal.                                                     size of 1 byte, compared to 16 bytes for AES.
+
+
+exploit the deterministic encryption of the register state. Figure 2     Crucially, our first observation allows the attacker to expand its
+shows how the same value written to the same address at differ-          control beyond prior works. Combining all 3 observations, the
+ent times (T0 and T2) encrypts to the same ciphertext. Shortly           hypervisor can build a chosen plaintext oracle to infer secret non-
+before CVM suspension, the microcode writes the register state           repeating CVM data.
+always to the same address. If the attacker interrupts a CVM at             Figure 3 shows how the attacker swaps Page A and Page B of the
+two different timestamps and the register state ciphertexts match,       CVM and learns partial information about the plaintext stored on
+the attacker infers that the registers contain the same plaintext.       these pages. Specifically, the swapping causes the page content to
+From there, an attacker may extract sensitive data from registers        be re-encrypted with the same key but different tweak values (T1
+and compromise various cryptographic implementations. Cipher-            in Figure 3). By comparing the ciphertexts, the hypervisor infers
+leaks only targets the memory containing the register state. AMD         that the first plaintext bytes of the swapped pages are identical
+mitigated the vulnerability by adding freshness to the encryption        since the first byte of the ciphertext is identical after the swap.
+of the register state. During every register state write, a random       However, the fact that Page A and Page B share the same first byte
+microcode-derived value is XORed with all registers before the           does not leak any information about the byte content itself to the
+microcode writes the registers to memory. The added freshness            hypervisor. Thus, only relying on plaintext values already present
+results in distinct ciphertexts despite encrypting the same plaintext.   in the CVM leaks information in a limited fashion. Next, we explain
+   Other works exploit the same flaw but focus on general guest          how Heracles uses this observation to amplify the leakage.
+memory content (e.g., variables changing during program execu-
+                                                                         Building Chosen Plaintext Oracle. A Chosen Plaintext Oracle
+tion) rather than register state [31, 59, 60]. Thus, all prior attacks
+                                                                         lets an adversary create ciphertexts from chosen plaintexts. In the
+exploit repeating plaintext that leads to ciphertext collisions, where
+                                                                         Figure 3 example, we can build such an oracle if the attacker controls
+the success depends on the application. Due to its root-cause cou-
+                                                                         Page B’s content. Since we have hypervisor privileges, Heracles
+pled with the attacker’s limited control, prior SEV-SNP ciphertext-
+                                                                         can use various CVM I/O interfaces to inject plaintext data into
+based attack can only extract repeating values from a CVM.
+                                                                         the CVM. Now at T1 in Figure 3, when the attacker swaps the
+                                                                         victim page A with the attacker-controlled page B, by observing the
+2.2    Heracles Attack
+                                                                         ciphertext, it infers whether the guessed plaintext was identical to
+Heracles leaks non-repeating values, based on three observations.        the plaintext on the victim page. If the ciphertexts do not match, the
+   (1) The hypervisor can move guest pages in memory.                    attacker repeats until the guess is correct. Put together, Heracles
+   (2) Moving memory causes the memory controller to re-encrypt          can leak CVM memory content, even if it contains values that are
+       the moved memory with XEX ⊕ tweak values corresponding            not already present or not repeated in the CVM.
+       to the new DRAM address.                                          Challenge in using Chosen Plaintext Oracle (CPO) via Brute-
+   (3) XEX tweak values are constant through the CVM lifecycle.          force. The CPO, producing ciphertext for AES, takes a 16-byte value
+CCS’25, October 2025, Taipei, Taiwan                                                                  Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+as input and outputs a 16-byte ciphertext. Thus, guessing arbitrary                               Physical Address                             DRAM
+
+data with Heracles requires bruteforcing all 16 bytes. Without                          no                            Memory
+                                                                                                  0x...000...1000
+any prior knowledge, Heracles would need to exhaustively test                        decryption                      Controller
+                                                                                                                                               0x1000
+on average 2127 distinct plaintexts through the CPO. While a priori
+                                                                                     decrypt with                     Memory
+                                                                        Hypervisor                0x...800...1000                  decrypt   0x9FC713BA
+knowledge about the plaintext under attack reduces the search                          KeyID 0                       Controller
+space significantly, keys and other high-entropy data are random
+                                                                                     decrypt with                     Memory
+and do not offer a reduction in the search space. If we know the                                  0x...80F...1000                 decrypt
+                                                                                      KeyID 0xF                      Controller
+location of the key, we have to brute-force multiple 16-byte blocks
+                                                                          Guest      decrypt with                     Memory
+depending on the key length. Although this brute-force approach          ASID 0xF     KeyID 0xF
+                                                                                                  0x...80F...1000
+                                                                                                                     Controller
+                                                                                                                                  decrypt
+
+remains theoretically feasible, its practicality is impossible due to
+the extensive computational resources required. Consequently, we                     decrypt with                     Memory
+                                                                            PSP                   0x...80F...1000
+                                                                                      KeyID 0xF                      Controller
+introduce this solely as a theoretical primitive rather than a prim-
+itive usable to attack real-world systems. More importantly, this
+                                                                        Figure 4: Influence of the physical address on the decryp-
+motivates the need to build better attack strategies to demonstrate
+                                                                        tion/encryption operation of the memory controller
+that Heracles is practical.
+
+3     AMD Platform                                                      it indicates that the memory controller must decrypt the fetched
+This section introduces the relevant AMD platform components for        data before sending it to the cores. If the C-bit is set, the memory
+Heracles. We explain the details of AMD’s memory encryption             controller uses the higher bits of the physical address, that repre-
+and how the memory controller selects the correct keys.                 sent the Address Space Identifier (ASID), as an index into the data
+                                                                        structure that stores the encryption keys [4].
+3.1     SEV-SNP Memory Encryption                                           Next to the encryption key, the memory controller generates two
+SEV-SNP encrypts all guest memory in DRAM. AMD processors               tweak values based on the memory address. The first tweak value
+with SEV-SNP enabled may choose between AES-128 and AES-256             is XOR’ed to the plaintext before encryption, and the second is
+for memory encryption. AES encrypts blocks of 16 bytes individu-        XOR’ed to the ciphertext after encryption. For decryption, the same
+ally. AMD uses XOR-Encrypt-XOR (XEX) as the mode of operation           operation applies but in reverse. Wilke et al. reverse-engineered
+for the encryption algorithm. XEX does not chain ciphertext blocks,     the tweak values and discovered that it only provide 4 bytes of
+meaning each 16-byte block may be encrypted and decrypted in-           entropy [56]. Furthermore, they showed that both the tweak values
+dividually. Being able to encrypt and decrypt 16-byte blocks in-        used in one encryption are identical. Notably, the key index that
+dividually has performance advantages but comes at the cost of          the memory controller uses to select the corresponding key equals
+losing some security properties e.g., compared to GCM encryption        ASID of the SEV-SNP CVM. Thus, ASIDs must be unique to prevent
+mode. XEX uses tweak values to mask the plaintext before and            key collusion. ASID 0 is exclusively reserved for hypervisor usage.
+the ciphertext after encryption. The memory controller masks the        Depending on the system configuration, the memory controllers
+plaintext by XORing the tweak value to the plaintext, analogously       may also encrypt ASID 0 or treat it as a special case. The security
+for the ciphertext. Each DRAM address has a different tweak value.      of SEV-SNP relies on the fact that the hypervisor cannot demand
+Tweak values ensure the same plaintext encrypts to different ci-        the memory controller to decrypt memory with a guest key.
+phertexts depending on the memory location. SEV-SNP does not
+refresh the tweak values, which remain static for the lifecycle of      4     Page Moving APIs
+SEV-SNP guests. This results in the same plaintext being written        Moving encrypted pages in DRAM allows the hypervisor to select
+as the same ciphertext at the same memory location. The memory          the tweak values used to encrypt the page. We systematically ana-
+controller automatically decrypts and encrypts data on memory           lyze all publicly available SEV-SNP documents and code to identify
+reads and writes.                                                       all the interfaces that a hypervisor can use to move encrypted guest
+                                                                        pages in memory. We found two different privileged entities capa-
+3.2     Memory Controller                                               ble of moving pages, exposing in total three APIs to the untrusted
+The memory controllers interface the CPU cores and the physical         hypervisor.
+DRAM. A trusted co-processor (PSP, detailed in Section 4.1) pro-
+grams the encryption keys into the memory controller hardware           4.1       Platform Security Processor
+using a proprietary management protocol [4]. The PSP assigns a          One of the privileged entities is the Platform Security Processor
+unique encryption key to each SEV-SNP VM, freshly generated on          (PSP). The PSP, also known as the AMD Security Processor (ASP)
+CVM creation. SEV-SNP uses the upper physical address bits to           or just Security Processor (SP), enforces the security semantics of
+propagate key information through the bus to the memory con-            SEV-SNP. As the highest privilege component on the platform, the
+troller. Figure 4 shows different combinations of the propagation.      PSP generates and programs the encryption keys into the mem-
+Upon receiving a memory request, the memory controller checks           ory controller. It plays a vital role in SEV-SNP initialization and
+whether the destination address has the C-bit set (usually bit 51).     guest bootstrapping (i.e., ensuring CVM ASIDs are unique). The
+The C-Bit indicates that the data attached to the memory address        PSP captures the initial attestation value of a SEV-SNP CVM during
+should be encrypted for memory write requests. For read requests,       boot. Besides the guest boot, the PSP also plays an important role
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                                        CCS’25, October 2025, Taipei, Taiwan
+
+
+      Guest Address     SLAT Page        DRAM      DRAM                 Table 1: Attack capability overview of different ciphertext-
+         Space            Tables        Address     Data                based attacks on SEV-SNP. – Attack can leak data pattern;
+(a)     0x1000                          0x1000     0xABBA                 – Attack cannot leak data pattern; – Attack can leak data
+                                                                        theoretically but not practically.
+                                                            decrypt
+        0x1000                          0x1000
+                                                                         Primitive               Heracles   Cipherleaks [34]   Ciphersteal [60]   Hypertheft [59]
+(b)                                                          PSP                                            Li et al. [31]
+
+                                        0x2000     0xABBA                P0: Bruteforce
+                                                            encrypt      P1: Byte-By-Byte
+                                                                         P2: Chosen Boundary
+                                                                         P3: In-Place (repeat)
+                                                                         P4: In-Place (unique)
+Figure 5: (a) Initial Memory layout. (b) Memory layout after
+PSP has moved encrypted guest data from DRAM address
+0x1000 to 0x2000. The DRAM data shows the plaintext that
+the CVM sees when reading the memory.
+                                                                        page and a hypervisor destination page. The guest memory is en-
+                                                                        crypted with a special swap key and written to the hypervisor page.
+                                                                        Simultaneously, the PSP creates a metadata entry on another page
+in managing the lifecycle of a SEV-SNP CVM. It exposes interfaces       containing the hash value of the memory as well as other security-
+to the hypervisor and for SEV-SNP guests. The hypervisor uses a         relevant information. Importantly, the metadata entry does not
+set of MMIO registers to request services from the PSP [7]. Two         contain the DRAM location of the page. When swapping the page
+of these services move encrypted guest pages in DRAM. The hy-           in with SNP_PAGE_SWAP_IN, the hypervisor may choose whichever
+pervisor is not capable of directly moving pages as it would violate    DRAM location it likes as long as the hypervisor is the owner of
+security guarantees offered by SEV-SNP. To grant the hypervisor         that memory region. By combining swap-out with swap-in, we can
+the flexibility to reorganize the memory layout, AMD offers it an       move an encrypted guest page within the DRAM and effectively
+API, wherein the PSP—a higher privileged entity—actually executes       control the tweak values. It achieves the same effect as SNP_PAGE_-
+the move operation as shown in Figure 5 (b).                            MOVE but with one more API call.
+4.1.1 Move API. The function SNP_PAGE_MOVE moves encrypted
+guest pages in DRAM. It takes as input a source and a destination       4.2     DMA Engine
+address. The source and destination are subject to a variety of secu-   Next to the PSP, AMD EPYC processors include another trusted in-
+rity checks. The hypervisor must put these pages in a locked state      ternal component capable of moving encrypted guest pages. Public
+called Pre-Guest. The locking ensures that neither the hypervisor       documentation reveals a powerful internal Direct Memory Access
+nor the guest can write to the pages. Locking is necessary to pre-      (DMA) engine named MPDMA [5]. AMD introduced MPDMA to
+vent concurrent access to the DRAM since the PSP cannot move            move large amounts of (encrypted guest) memory between two
+an entire page atomically. Figure 3 shows how the hypervisor may        different memory backends (i.e., DRAM / CXL memory). Its API is
+swap the content of two pages using the PSP move API.                   likely much faster compared to the PSP since one command may
+    Specifically, SNP_PAGE_MOVE takes a guest memory source page        move up to 128 pages at once. Furthermore, unlike the PSP, it takes a
+and a hypervisor destination page. Upon request and after passing       list of up to 128 pages to be moved. MPDMA supports three different
+all security checks, the PSP copies the content of the source page      commands, one to move normal unencrypted memory and another
+to its internal buffer and writes it to the destination page. The PSP   one to move encrypted memory. The third command is a nop com-
+sets the guest ASID to the CVM ID to decrypt the page content. The      mand and exists solely for testing. MPDMA is a passive component
+same applies when the PSP writes the content to the destination         with respect to guest memory. It may change the physical location
+page. The memory controller automatically selects the correct key       where guest memory resides, but it does not actively change its
+and tweak values for the source and destination pages. If successful,   value or state. Thus, all MPDMA operations are transparent to the
+the PSP marks the destination page as guest memory and the source       guest, just like the previously introduced PSP operations. While
+page as hypervisor-owned.                                               AMD documents the MPDMA engine, we cannot use it as AMD
+    The API allows Heracles to encrypt a given page in guest mem-       disables it by default, and there is no public documentation on how
+ory with the tweak value of a hypervisor-chosen destination page.       to enable it. Checking the status registers from the documentation
+Moving pages is fully transparent to the guest, meaning the guest       shows the registers are either not set or the MPDMA is disabled [5].
+has no architectural way of detecting that the DRAM address of
+its data has been changed. This makes it especially interesting for
+attacks since the guest cannot detect if pages have been moved or
+                                                                        5     Heracles Primitive
+if the hypervisor moves the pages at the correct time, e.g., when       We expand on the details of Heracles attack summarized in Sec-
+the guest is not scheduled.                                             tion 2.2. Section 5.1 describes how Heracles builds the Chosen
+                                                                        Plaintext Oracle (CPO). In Section 5.2–5.4, we explain our three
+4.1.2 Swap API. The functions SNP_PAGE_SWAP_OUT and SNP_-               attack strategies to overcome the need for bruteforce. Table 1 com-
+PAGE_SWAP_IN allow moving encrypted guest pages to disk and             pares Heracles attack capabilities against previous ciphertext vul-
+back to memory. SNP_PAGE_SWAP_OUT takes a guest memory source           nerabilities.
+CCS’25, October 2025, Taipei, Taiwan                                                                                     Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+                    Placeholder Victim Page   Guess Pages    Victim Page        Guess Pages         Victim Page   Guess Pages         Victim Page    Guess Pages
+
+                      0xCCCC     0xCCCC       0xCCCC           0xAAAA           0xCCCC                0xBBBB      0xCCCC                0xCCCC       0xCCCC
+       Plaintext
+
+
+
+                                               0xBBBB                            0xBBBB                            0xBBBB
+                                                 0xAAAA                            0xAAAA
+                                 move page                  move page                               move page                        move page
+       Ciphertext
+
+
+
+
+                                                ...                               ...                               ...                                   ...
+                         ...     0xFAB0            ...         0xC0DE                ...              0xAFFE           ...              0xFAB0
+                                                      ...                               ...
+
+
+                                     1.                                 2./3.                             Repeat 2./3.                     Repeat 2./3.
+
+
+Figure 6: The Victim Page is the physical page where the CVM data under attack resides. The Guess Pages hold the data the
+attacker injects into the CVM. 1. The attacker moves the victim page to a temporary page. 2./3. The attacker swaps the Guess
+Pages to the previous DRAM address of the Victim Page and compares the resulting ciphertext with the one from the previously
+snapshot and repeats 2./3. until the ciphertexts match.
+
+
+5.1      Steps in Building CPO                                                                entire page with the guessed 16-byte blocks and eliminate the need
+Heracles builds a CPO to break SEV-SNPs’ confidentiality. This                                to precisely inject data at the correct offset.
+subsection explains the three steps involved in leaking 1 byte of                             Step 2: Swapping Pages. To swap pages, we can use one of the
+unknown guest memory. An attacker may repeat the steps to leak                                three APIs introduced in Section 4. We resort to only using the SNP_-
+an arbitrary amount of data. It can use the CPO to guess data of up                           PAGE_MOVE API. To swap the pages efficiently, we need a third page
+to the used block length of 16 bytes. Trivially bruteforcing 128 bits                         for temporary storage. Figure 6 visualizes the swapping process in
+is the first primitive P0 that Heracles introduces. However, using                            memory. We snapshot the ciphertext on the page containing the
+the CPO to brute force 16 bytes is computationally infeasible. If an                          secrets. Subsequently, we use the SNP API and move the secret
+adversary uses a CPO to guess up to 8 bits (1 byte), the number of                            page to another DRAM location. The DRAM location with the
+CPO queries does not exceed 28 = 256 in the worst case. Compared                              snapshotted ciphertext tweak values is now unoccupied. In the
+to 264 queries for a 64-bit value or 2128 queries for a 16 byte block.                        next step, we copy the guest memory page containing the plaintext
+Thus, we consciously limit Heracles’s CPO to guess only up to                                 we injected into the free DRAM slot.
+1 byte at a time. As we show in the next section, even with this                              Step 3: Comparing Ciphertexts. As a last step, we compare the
+restriction, we can leak almost all memory moved in a CVM. Figure 6                           ciphertext of the newly moved page with the snapshot. If they
+gives a high-level overview of the attack.                                                    match, we know our guess is correct. Otherwise, we go back to Step
+Finding sensitive data in memory. As a necessity, an adversary                                1 and repeat until we are successful. For each round, we need to
+must know where the sensitive data resides in the guest memory.                               invoke SNP_PAGE_MOVE twice. First to move the old page from the
+Nearly all previous SEV attacks have proposed techniques to find                              DRAM location associated with the tweak values of interest, and
+pages of interest [17, 31, 39, 42, 45, 46, 56]. All prior attacks use                         second to move the page containing the new data to that DRAM
+second-level address translation (SLAT) page faults to trace the                              location.
+execution state of a CVM. The hypervisor controls the SLAT page
+tables and can set bits such as the Non-Executable and Present
+bit. The corresponding guest access causes a page fault, revealing
+                                                                                              5.2     P1: Byte-By-Byte
+that the guest is trying to execute code on a page. To fine-tune
+the results, techniques may use performance counters [17, 31] or                              Heracles leaks data that changes byte-by-byte, as its most impact-
+resort to single-stepping [57]. Heracles uses previous page-fault                             ful attack primitive. As the name indicates, the data must be moved
+and single-stepping techniques to precisely find pages of interest.                           or changed in a byte-by-byte manner, and an attacker needs a priori
+                                                                                              knowledge about the initial memory content.
+Step 1: Getting attacker-controlled plaintext into victim mem-
+                                                                                                 Figure 7 shows how a victim copies the data from a source ad-
+ory. SEV and SEV-ES attacks inject attacker-controlled data in the
+                                                                                              dress byte-by-byte to the destination memory address. An adversary
+CVM [33, 42, 56]. As with finding pages in memory, prior work has
+                                                                                              interrupts the CVM between two subsequent byte copies and exe-
+extensively studied CVM I/O interfaces and the possibility of in-
+                                                                                              cutes the Heracles attack as described in Section 5.1. The adversary
+jecting attacker-controlled plaintext. Heracles uses ICMP packets
+                                                                                              must ensure to leak the data in consecutive order since the bytes of
+to inject data into the CVM. Compared to prior work [39], this has
+                                                                                              previous leaks are needed to construct the oracle plaintext for the
+the advantage that we control a full page (0x1000 bytes) rather than
+                                                                                              following bytes. Missing individual bytes increases the computa-
+just a small portion of a buffer. Only controlling a subsection of a
+                                                                                              tional complexity of guessing the next byte. If the attacker misses
+page may work for specialized cases where the page alignment of
+                                                                                              one byte, a subsequent guess must test 28 · 28 = 216 plaintext; for
+the secret data and the subsection align. For the CPO to succeed,
+                                                                                              two missed bytes, the complexity increases to 224 , and so on. Leak-
+the attack-controlled data must have the exact page offset as the
+                                                                                              ing the byte at position 4 in Figure 7 efficiently (i.e., only needing
+target data. By controlling a 0x1000 page, an attacker can fill the
+                                                                                              to test 28 plaintexts) requires all previous bytes to be known.
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                              CCS’25, October 2025, Taipei, Taiwan
+
+
+                                                   Chosen Plaintext                                                          Chosen Plaintext
+      Source Memory       Destination Memory                                   Block Boundary
+                                                     Oracle Input                                                              Oracle Input
+
+      CA FE B0 7F          00 00 00 00                                    Padding     01 02 03 04       00 00 00 00
+
+
+      CA FE B0 7F          CA 00 00 00             XX 00 00 00            Padding         01 02 03      04 00 00 00          XX 00 00 00
+
+
+      CA FE B0 7F          CA FE 00 00             CA XX 00 00            Padding               01 02   03 04 00 00          XX 04 00 00
+
+                                                                          Padding                  01   02 03 04 00          XX 03 04 00
+      CA FE B0 7F          CA FE B0 00             CA FE XX 00
+
+                                                                          Padding                       01 02 03 04          XX 02 03 04
+      CA FE B0 7F          CA FE B0 7F             CA FE B0 XX
+
+                                                                         Figure 8: An adversary controls the length of the padding. By
+Figure 7: Byte-By-Byte memory copy from source to destina-
+                                                                         controlling the length, he can offset the secret value to cross
+tion. Between individual byte copies, an adversary executes
+                                                                         block boundaries. Offsetting the secret value byte-by-byte
+Heracles to leak the byte marked in red. The green bytes are
+                                                                         allows Heracles to guess the secret byte-by-byte rather than
+known to the attacker.
+                                                                         guessing 4 bytes at one.
+
+   We observe byte-by-byte changing data in a variety of appli-                       Memory Storing
+cations. Linux memcpy resorts to moving data in a byte-by-byte            Key Bits                      Oracle Guess 0      Oracle Guess 1
+                                                                                        Variables
+pattern. Furthermore, an occurrence of byte-by-byte changing data              0     00 00 00 00        00 00 00 00         00 01 00 00
+includes all kinds of user inputs. A user only inputs one character at
+a time, and programs process the user input character-by-character             0     00 00 00 01        00 00 00 01         00 01 00 01
+(e.g., Bash and Sudo). Most notably, user inputs also include pass-
+words as they are entered by the user. Contrary to P0, we can                  1     00 01 00 02        00 00 00 02         00 01 00 02
+significantly reduce the search space to guess keys copied by mem-
+cpy. Instead of brute forcing the entire 16-byte block, we brute               0     00 00 00 03        00 00 00 03         00 01 00 03
+force each 1-byte value individually. Brute forcing the key byte-by-
+byte reduces the search space from 2128 to 28 · 16. As we show in
+the following sections, guessing 28 · 16 values is computationally             1     00 01 0F FF        00 00 0F FF         00 01 0F FF
+feasible in real-world systems.
+                                                                                     branch loop_var
+5.3     P2: Chosen Boundary
+Chosen boundary data is data whose block position is affected by         Figure 9: Positioning of Variable branch and loop_var from
+(malicious) user input or other external state. Depending on the         Listing 2 in memory. An adversary guesses 0 or 1 for the key
+input, the blockwise offset of the chosen boundary data changes          using Heracles’s CPO. The green boxes show a ciphertext
+in memory. An example is a format string taking a string as an           match with the loop variables, which leaks the key.
+argument. Based on the length of the string argument, all data
+following the input will be offset in memory.
+                                                                          1    for ( int loop_var = 0; loop_var <= 255; loop_var ++) {
+  1   printf (" User %s entered % d \ n " , user_var , input ) ;          2        int branch = key_bits [ loop_var ];
+                                                                          3        do_square () ;
+               Listing 1: Simple Format String in C                       4        if ( branch )
+                                                                          5              do_mul () ;
+Listing 1 shows an example. The content of user_var offsets every         6    }
+character following its position in the format string, depending on            Listing 2: Simplified Square and Multiply Algorithm
+the length. An empty string in user_var does not offset the follow-
+ing characters, whereas a string of length 5 offsets the following
+characters by 5 in memory.
+   Heracles leaks chosen boundary data if an attacker can induce         newly pushed into the new block. The attacker continues until the
+changes to the offsets on a byte-by-byte basis. Figure 8 shows an        entire secret has been successfully leaked
+example of an attacker using a chosen boundary privilege. The at-
+tacker controls the padding in front of a secret value. Subsequently,    5.4       P3-P4: In-Place
+the attacker increases the length of the padding (e.g., by sending       Some values change in-place (e.g., counter, branch variable). Rather
+network requests with more data) and pushes the secret byte-by-          than being copied from one memory location to another, like byte-
+byte in a new block. After each increment of the padding by one          by-byte changing data, the values remain static at one location. We
+byte, the attacker uses Heracles to leak the secret 1-byte value         distinguish between two types of in-place changing data.
+CCS’25, October 2025, Taipei, Taiwan                                                             Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+P3: Repeating Values. Repeating values will take the same value                                mov 1 mov 1             mov 1
+                                                                            (a) CPU Frontend                                     Execution Units
+over and over again throughout program execution. This can be a                                 byte byte               byte
+variable indicating whether a conditional branch should be taken            rep movsb
+or not (e.g., branch variable in Listing 2). An adversary may trace
+                                                                                               mov 96
+a change in the branch variable by observing the ciphertext if the          (b) CPU Frontend                                     Execution Units
+                                                                                                byte
+variable is the only changing data in an encryption block (16 bytes
+for AES). Even without Heracles, an attacker may easily leak
+patterns by observing changes in the ciphertext and subsequently          Figure 10: (a) expected rep movsb 𝜇ops breakdown according
+building a dictionary of plaintext-ciphertext pairs [31, 34].             to public documentation (b) observed rep movsb breakdown.
+P4: Unique Values. Unique values also change in-place but do not          Memory is moved in chunks of 96 bytes if size permits.
+repeat during program execution (e.g., non-overflowing counters).
+Real-world applications may have repeating values grouped with            with rep (rep movsb), and the microcode decides the optimal block
+unique values. A monotonously incrementing counter in a plaintext         size to move data rather than just copying data in 1-byte chunks.
+block will never have the same value throughout the lifecycle of a        According to Intel benchmarks, it outperforms SIMD instructions
+CVM, resulting in distinct ciphertext values. Listing 2 shows a code      such as AVX in most memory copy scenarios [25].
+example where unique and repeating values are naturally grouped
+                                                                          rep movsb. Linux uses rep movsb as its memcpy backend if the
+in the same encryption block. The compiler aligns loop_var and
+                                                                          CPUID flag FSRM is present. All modern AMD EPYC CPUs we tested
+branch such that they are in the same 16-byte encryption block
+                                                                          support FSRM, namely Zen 3/4/5. Code can use one rep movsb to
+(Figure 9 shows a simplified version where the block size is reduced
+                                                                          move gigabytes of memory. Despite being fast, it can still block the
+to 4 bytes). loop_var is incrementing throughout the loop, and thus,
+                                                                          core for a relatively long time. The CPU may receive interrupts to
+the 16-byte block will never have the same value despite branch
+                                                                          interrupt individually executing instructions or 𝜇ops to circumvent
+taking the same two values over and over. Despite the ciphertext
+                                                                          the long blockage. From the documented 𝜇ops [6], it may seem we
+never repeating, Heracles is still capable of leaking the secret key.
+                                                                          can trivially interrupt rep movsb between individual movsb instruc-
+Figure 9 visualizes how an attacker uses Heracles to bypass the
+                                                                          tions and use Heracles to leak the data. However, our experiments
+interleaving of two variables. The attacker must only guess two
+                                                                          single-stepping rep movsb reveal microcode optimizations. We
+variables, of which one is monotonously incrementing and the other
+                                                                          either get zero or single steps, but the single step moves 96 bytes
+one can either be zero or one. The program increments loop_var
+                                                                          at once. This shows the CPU pipeline recognizes rep movsb and
+in each loop iteration. Both variables are predictable, and thus, the
+                                                                          performs an uninterruptible optimization to move multiple bytes
+plaintext memory block of those two variables is also predictable.
+                                                                          atomically. Figure 10 (b) shows the simplified flow in the CPU.
+In each loop iteration, only two variations are possible, as depicted
+in Figure 9. An attack can use Heracles to leak the branch variable       Breaking the Optimization. Neither AMD nor Intel document
+through loop iterations, effectively leaking the key.                     the microcode optimizations, and public sources such as the LLVM
+                                                                          MCA [35] contain insufficient information regarding rep movsb.
+                                                                          Thus, we do not know what optimizations AMD uses and if they are
+6     Case-Studies                                                        reversible. Initially, we tried exhausting the store ports of the CPU
+We present 5 novel case studies showing the impact of Heracles.           with a co-located hyperthread but were unsuccessful. Ultimately, we
+While the first 4 case studies are exclusive to Heracles, the last        mapped the source and destination memory as uncachable through
+case study showcases how Heracles re-enables previous attacks.            the hypervisor-controlled SLAT page tables. The data pages be-
+                                                                          ing uncachable reverts the internal microcode optimization and
+6.1     Memcpy                                                            results in rep movsb being effectively unrolled into a sequence of
+Heracles leaks data moved by memcpy. We discuss how memcpy                movsb instructions. Figure 10 (a) shows the corresponding result
+works on modern processors and its use of hardware acceleration.          in the CPU pipeline. We use SEV-Step to single-step single movsb
+   Legacy memcpy implementations use a combination of 64, 32,             operations and Heracles to leak the copied data. Note that simply
+and 8-bit stores to move data. This kind of implementation has two        single-stepping rep movsb is not sufficient to leak any data; we
+downsides: it is slow due to non-optimized loads and stores, and          still need to use the primitive in combination with Heracles.
+implementing it might be cumbersome—software needs to mimic               Impact. Since the Linux kernel uses rep movsb for its memcpy im-
+the memory copy in a loop, and finding the optimal size may vary          plementation, this allows Heracles to leak data passed to memcpy.
+from CPU generation to CPU generation. The rep prefix allows to           As a second requirement, we need a priori knowledge about the des-
+repeat an instruction as many times as defined in a register The          tination memory address to successfully execute Heracles. In most
+rep prefix may only be used with a pre-defined set of instructions        cases, the requirement is fulfilled as Linux zeros out many buffers
+(e.g., movs instructions). Initially, the rep prefix was used to prefix   before use. We manually analyzed the kernel and found that the
+the movement of 8-byte memory blocks in memcpy (rep movsq).               pre-condition holds for the kTLS and DM-crypt key buffer. Table 2
+Not all memcpy’s are 8-byte aligned; thus, it was necessary to add        shows the memory copies of different sizes and whether the desti-
+additional code to copy the unaligned data.                               nation buffer is zeroed for all memcpy invocations in Linux. Zeroed
+   Intel and AMD introduced a microarchitectural optimization             destination buffers can always be leaked by Heracles, whereas
+called FSRM to move complexity from the software layer to the             non-zero buffers require a case-by-case analysis of the underlying
+microcode. FSRM allows taking the movsb instruction, prefixing it         function. We can see that most of the larger memory copies have
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                                            CCS’25, October 2025, Taipei, Taiwan
+
+
+Table 2: Linux kernel memcpy destination buffer contents prior                      Listing 4 shows how Sudo copies the password to the memory
+to the memcpy listed by size.                                                       location. Between each character, we use Heracles to leak the
+                                                                                    password byte-by-byte. We leak the password effectively since we
+                   0 to 8   8 to 16   16 to 64   64 to 128   128 to 1024   > 1024   know the initial memory values of the buffer.
+                   bytes    bytes     bytes      bytes       bytes         bytes
+       Zero        145917   66244     55306      13585       1689          24625
+       Non-Zero    187168   13828     27250      2373        257           5457     6.4     Mongoose
+       Zero-Rate   43.81%   82.73%    66.99%     85.13%      86.79%        81.86%
+                                                                                    Mongoose is a lightweight C/C++ webserver, with the reference
+                                                                                    usage requiring just a few lines of code to function. Heracles leaks
+the destination buffer zeroed and are thus valid targets. Our exper-                the session cookie to effectively hijack the user session. We verify
+iment shows that larger buffers are more likely to have a zeroed                    that during runtime of said reference, the text buffer containing
+memory compared to small (< 8-byte) buffers.                                        the HTTP request is located at a static memory address. Modern
+                                                                                    web applications often identify sessions using cookies or tokens,
+6.2     Bash                                                                        mostly consisting of character encoding data. As a consequence, an
+Bash is the default shell on nearly all Linux distributions. Inde-                  attacker, who can cause web requests to be issued from a context
+pendent of the terminal emulator, all characters entered by a user                  where the victim is authenticated and therefore has a cookie set,
+eventually end up in shell memory for further processing. Our                       can cause repeated requests containing this value with a different
+experiments show bash processes all characters the user enters                      length prefix. In combination with the requests of different lengths,
+unless another application (e.g., sudo, vim) runs in the session. SSH               we use Heracles to leak data using the chosen boundary primitive.
+sessions on the remote server also create a Bash shell in the CVM.                     A typical setting for this could include the user being signed
+We leak all characters a user types into a CVM Bash shell.                          in to the victim web application while also accessing a web page
+                                                                                    under the control of the attacker. The attacker can then, for example,
+  1     if ( rl_line_buffer == 0)
+  2       rl_line_buffer = ( char *) xmalloc (256) ;                                use window.location.replace or a similar API to cause repeated
+                                                                                    requests, which cause the cookie to be placed in carefully controlled,
+                    Listing 3: Bash input buffer init                               shifting locations on the server. Then, with the Heracles primitives,
+   Bash allocates a 256-byte buffer at startup using xmalloc (List-                 the attacker can leak and overtake the victims’ session. This attacker
+ing 3). The buffer holds all character inputs typed by a user. If the               model may seem strong. However, for example, a malicious cloud
+user presses Enter, the buffer is reset, and the length is set to 0,                provider can be a realistic and sufficient instance of such an attacker
+but there is no new allocation of memory. This implies the buffer’s                 in the real world.
+memory location remains static throughout the lifetime of the shell.
+Since no memory has been freed before initializing the buffer, all                  6.5     mbedtls
+the memory returned by malloc has an initial static value known to                  mbedtls is a C cryptographic library providing a TLS implementa-
+an attacker. As the user types, the entered characters are appended                 tion, as well as access to its building primitives. We observed that
+to the character buffer allocated at the beginning. No matter how                   the function responsible for computing the modular exponentia-
+fast the user types, Bash uses a read syscall with length 1 and                     tion, when built out of the box, places two important, exponent-
+only reads one character at a time. We use Heracles byte-by-byte                    dependent variables on well-aligned offsets on the stack. Namely,
+changing data primitive to leak all characters a user enters in Bash.               window_bits and window in Listing 5 are the only variables placed
+                                                                                    next to each other in a 16-byte block. A trace of these variables
+6.3     Sudo                                                                        provides enough information to fully reconstruct the exponent. We
+Sudo is used as the default utility to run commands as root on a                    use single-stepping to obtain such a trace and Heracles to decrypt
+majority of Linux distributions. Executing Sudo followed by a com-                  it. The variable space is limited by the maximal window size. In the
+mand requires the user to authenticate themselves for the command                   code, this is defined as 6; however, the default value is statically set
+to execute as root. There are multiple ways of authentication, but                  to 3. Therefore, we only have to test 3 ∗ 23 = 24 values. For many
+the most common one is by entering the password. Since Sudo is                      usages of this operation, the exponent is either the key itself, or
+running, the user password is not buffered by Bash memory but is                    at least key-dependent, thus resulting in a powerful attack against
+directly written into Sudo’s memory. Like Bash, Sudo processes the                  this implementation.
+password string character by character in a memory buffer. Sudo
+does not use malloc functions to allocate a buffer but resorts to                     1   do {
+memory in the BSS section. Sudo zeroes the memory before being                        2          /* [...] */
+                                                                                      3          /* Insert next exponent bit into window */
+used as a buffer for the password.                                                    4          ++ window_bits ;
+                                                                                      5          window < <= 1;
+  1   while ( true ) {
+                                                                                      6          window |= ( E [ E_limb_index ] >> E_bit_index ) & 1;
+  2       nr = read (fd , &c , 1) ;
+                                                                                      7
+  3       if (c == '\n ')
+                                                                                      8       /* [...] */
+  4             break ;
+                                                                                      9   } while (!( E_bit_index == 0 && E_limb_index == 0) );
+  5       [...]
+  6       * cp ++ = c;
+  7   }                                                                             Listing 5: mbedtls loop with exponent dependent variables
+                   Listing 4: Sudo Password Reading
+CCS’25, October 2025, Taipei, Taiwan                                                                 Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+7    Implementation & Evaluation                                           Table 4: Stepping precision of rep movsb for different timer
+                                                                           values.
+We perform our experiments on an EPYC 7313 processor with SEV
+firmware version 1.55:21 because SEV-Step [57] was developed
+                                                                                     0-Steps    1-Steps    2-Steps    0-Steps      1-Steps      2-Steps
+on the same CPU generation. The CPU runs microcode version                           Absolute   Absolute   Absolute   Percentage   Percentage   Percentage
+0x0a0011d5. We verified the availability and functionality of the             0𝑥53   283751     2449002    203        10.38%       89.61 %      0.007%
+SNP_PAGE_MOVE API on an EPYC 9135 and EPYC 9334 processor                     0𝑥54   331872     2449384    12         11.93%       88.07%       0.0004%
+                                                                              0𝑥55
+with SEV firmware version 1.55:44 and 1.55:32, respectively. SEV              0𝑥56
+                                                                                     197928
+                                                                                     211342
+                                                                                                2444132
+                                                                                                2432732
+                                                                                                           2638
+                                                                                                           8338
+                                                                                                                      7.48%
+                                                                                                                      7.96%
+                                                                                                                                   92.41%
+                                                                                                                                   91.71%
+                                                                                                                                                0.09%
+                                                                                                                                                0.314%
+firmware version 1.55:44 marks the latest version available to our
+motherboard at the time of writing. Table 3 contains the software
+version we use.                                                            uncachable likely causes a higher latency to fetch data, and thus,
+                                                                           needs a higher timer value to reliably single-step. Table 4 shows the
+           Table 3: Application Version and Commits.
+                                                                           zero, single, and double steps of rep movsb we achieve using a test
+                                                                           memcpy within the guest. We allocate two 0x256000 byte buffers
+        App             Branch         Commit/Version
+                                                                           in the guest Linux kernel, disable interrupts, and subsequently call
+        Sudo            master         627ae4b09c744a7c                    memcpy to copy data from the source to the destination.
+        Bash            master         6794b5478f660256                        We do not encounter any triple steps in our experiments, and
+        mbedtls         dev            c811fb79ad7cd6ad                    only rare occasions of double steps. An attacker needs to brute
+        mongoose        Release        v7.17                               force 216 bytes in case of double-steps. While brute forcing two
+        Linux           master         adc218676eef2557 (v6.12)            bytes roughly takes 256 times longer than brute forcing 1 byte,
+                                                                           it is still computationally feasible. It is easy for an adversary to
+Getting Data into the CVM. Heracles uses network packets to                distinguish between zero and single steps by observing a change
+inject attacker-controlled data for the CPO in the kernel. Specifically,   in the ciphertext in the destination memory. The adversary knows
+we develop a method to inject page-continuous data using ping              with 100% probability that there has been a single or a double-step if
+packets. Our method has the advantage that we can fill an entire           there has been a change in the ciphertext. By setting the timer value
+page with attacker content. As the hypervisor, we set the MTU to           to 0x54, we decrease the likelihood of double-steps to 0.0004%. Our
+9000 and send ping packets with the respective payload of up to            experiments do not show much difference between a timer value
+8900 bytes. The kernel places the payload in up to three additional        0x53 and 0x54 in terms of probability for different step sizes. We
+continuous pages. A payload of 8900 bytes exceeds the struct sk_-          assume that the timer value stabilizes and double steps are caused
+buff size, and thus, Linux resorts to so-called fragments to store the     by a specific sequence of microarchitectural events.
+additional data associated with the ping packet. The struct sk_-           Interrupting memcpy. Heracles uses techniques from WeSee [45]
+buff holds references to the fragments. Importantly, the fragments         and SEV-Step [57] to interrupt memcpy. We achieve single-stepping
+are contiguous in virtual kernel memory, which results in also being       the execution of memcpy through SEV-Step. After each character,
+contiguous in physical memory for 4KiB chunks.                             the attacker injects a virtio interrupt into the CVM, causing it to
+Leaking 1 byte of data. Leaking 1 byte of random data takes, in            copy attacker-controlled data into its memory. Linux copies and
+the worst case (256 tries), around 2.5 seconds. One-fifth of the time      processes (only for certain applications, e.g., ICMP packets) the data
+is attributed to swapping the pages, which takes 1 millisecond per         in an IRQ context. We repeat the process until Heracles succeeds.
+swap, accumulating to roughly 500 milliseconds. The remaining              Our experiments show that for random data, we need on average
+time is attributed to QEMU picking up the ping packet, QEMU                1.3 seconds per byte to leak. Whereas with reduced entropy data,
+sending the network packet to the virtio queue, QEMU sending               such as ASCII characters, we can halve the time to 0.7 seconds.
+the interrupt to the CVM, the CVM picking up the interrupt, and            Bash. Bash reads the input character by character. Bash processes
+ultimately the CVM copying the data from the untrusted hypervisor          the character on the fly, i.e., for auto-completion, and does not
+buffer into its address space. By finding optimized I/O interfaces,        wait for the full input. This makes it slightly more challenging
+earlier hookpoints, and integrating QEMUs functionality directly           to profile since Bash will not only process the password but also
+into the exploit code, it is possible to significantly reduce the time     call other functions to parse the input. We use two pages and no
+needed to leak one byte. However, 500 milliseconds poses the lower         single-stepping to monitor changes in the ciphertext. We fault on
+limit since swapping pages remains a necessity. The success prob-          the read syscall page and the userspace page of bash to read the
+ability is 100%. We leave the optimization of the attack for future        user input character-by-character. If we encounter a page fault on
+work.                                                                      the read page or Bash page, we mark the other page as non-present,
+Single Stepping rep movsb. We use SEV-Step [57] to single-step             resulting in another page fault when it is executed/accessed. On
+rep movsb. We perform our experiments on the same CPU gen-                 every page fault of the bash page, we check if there has been a
+eration, namely Zen 3, as SEV-Step. On newer EPYC generations,             change in the ciphertext and execute Heracles if that is the case.
+we experienced problems with setting up SEV-Step, and porting              Sudo. Unlike rep movsb, Sudo does not require precise single step-
+SEV-Step to newer generations is beyond the scope of this paper.           ping. It is sufficient to rely on page faults. Sudo reads the password
+   SEV-Step reports the highest accuracy with a timer value of 0x33.       character-by-character using the read system call. We have to exe-
+We use a higher timer value since we map some of the SEV guest             cute Heracles right after Sudo reads one character through read.
+pages as uncachable in the SLAT page tables. Mapping pages as              We profile it by page faulting on the page hosting the while-loop in
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                               CCS’25, October 2025, Taipei, Taiwan
+
+
+
+        ↵Authorization: ␣ Bearer ␣ MTMzNw..
+                                                                        8     Discussion
+                                                                        We discuss the trade-offs of Heracles, the root causes, and why
+      ↵Authorization: ␣ Bearer ␣ MTMzNw..                               current software mitigations are insufficient. We outline hardware
+                                                                        mitigations to eliminate each of the root causes.
+    ↵Authorization: ␣ Bearer ␣ MTMzNw..
+
+  ↵Authorization: ␣ Bearer ␣ MTMzNw..                                   8.1    Speed vs. Generality
+↵Authorization: ␣ Bearer ␣ MTMzNw..                                     Cipherleaks [34] and follow-up work [31] leak keys in 0.5–8.53 sec-
+                                                                        onds. They achieve such speeds because they only need to compare
+                                                                        the ciphertext to one value in their dictionary. Heracles achieves
+Figure 11: Illustration of how we use Heracles to leak Mon-             a similar speed for the case where we use P3 and P4 to leak data.
+goose cookies. By moving the unknown secret backwards in                However, with increased speed comes limitations in the variety
+the 16–byte block block under attack, we ensure that only 1             of leakage. While P3 and P4 have a small search space, P1 and P2
+byte of said block is unknown.                                          must test 128 values on average in each iteration. We trade off
+                                                                        performance in favor of leaking more generic data patterns.
+                                                                           When applied naively, Heracles takes up to 2.5 seconds to leak
+                                                                        one random byte in the worst case. While 80–90% of the time is
+                                                                        attributed to our non-optimized implementation, the remaining
+                                                                        10–20% is attributed to the PSP swapping the pages and cannot be
+Listing 4 and the read system call function. The buffer containing      optimized. Even with 250–500 milliseconds to leak one byte, the
+the password is zeroed and 0x100 byte aligned by the compiler for       lower bound is up to 256 seconds to leak a 1024-byte buffer. During
+security reasons. Sudo reads the password character-by-character        this time, the CVM thread stalls and may be unresponsive. This
+in the getln function. Sudo allocates the static buffer for the pass-   may seem limiting at first. However, we can split the attack into
+word within tgetpass function, where it is zeroed on every call         two phases: an active ciphertext collection phase, which is as fast
+to the function. The compiler injects the code to zero the buffer       as Cipherleaks [34], and a second active phase where we recover
+indirectly. This is the default behavior for Sudo since it was built    the plaintext. An attacker can recover the plaintext during the
+with many mitigations on by default. The buffer size is 0x400 bytes.    second active phase while the CVM has no active user connected.
+Our attack succeeds with 100% probability.                              This may be the case if the user disconnects from the CVM or the
+Mongoose. A simple web service, written using the Mongoose              cloud provider drops network packets to fake a network problem.
+framework [37], only has a single event loop, where received HTTP       The guest cannot differentiate between a network problem and an
+requests are parsed and then handed off to a callback specified by      attack, which can make Heracles invisible to the guest.
+the user. We found that the parsing step always leaves the textual         Further, depending on the leaking primitive, we can significantly
+representation of the HTTP request at the same address. Further-        reduce the attack time. First, ASCII only comprises 128 different
+more, much of the content of this buffer is inherently known due        characters, and some characters are more likely than others. Thus, if
+to the predictable fields in the header. Consequently, by causing       we leak an ASCII password, we only need 0.4 seconds on average for
+the victim’s web browser to repeatedly make requests containing         each character. To leak a 16-character password in sudo Heracles
+the secret shifted by some bytes, we can leak the secret value and,     only needs 6.5 seconds, which is comparable to prior works needing
+depending on the implementation, hijack the session. Figure 11          10–20 seconds [45, 61].
+illustrates the attack. On the server side, we use techniques from
+prior work to page fault once the webserver has filled the buffer.      8.2    Root Cause Analysis
+The attack proceeds in much the same way as the other case studies,
+by using prior knowledge of the content, and at most 256 tries of       Three different design flaws in SEV-SNP enable Heracles: (1) the
+brute forcing, to leak the next byte of the secret.                     ability of the hypervisor to read ciphertext; (2) the lack of freshness
+                                                                        of the memory encryption; and (3) the hypervisor’s ability to move
+mbedtls. We leak the exponent in mbedtls mbedtls_mpi_core_-
+                                                                        pages. While one of them alone does not impact SNP’s security
+exp_mod function. The function uses the sliding window algorithm
+                                                                        severely, grouped, they are a considerable threat. Changing one of
+for fast exponentiation. By leaking the window bits, we effectively
+                                                                        the flaws fully stops our proposed attacks and greatly improves
+reconstruct the exponent. The program parses the exponent bit-by-
+                                                                        SEV-SNPs’ security. Selected software fixes may apply to stopgap
+bit; therefore, the window variable changes bit-by-bit. Between each
+                                                                        our case studies introduced in Section 6, but addressing the leakage
+change, the algorithm executes between 34546–50512 instructions,
+                                                                        patterns in Section 5 requires hardware changes.
+depending on whether the window is being flushed. By tracing
+the accesses to the variable window and window_bits, which make
+up one block of ciphertext, we can trace the execution of the pro-      8.3    Software-Based Defenses
+gram. By observing the ciphertexts and using Heracles to infer the      Current ciphertext side-channel defenses exclusively focus on in-
+plaintext values, we successfully recover the used exponent with        place changing data (Section 5.4) [28, 41, 54] or userspace [55]. The
+100% probability. As the default configuration only ever produces 24    insight is to blind the plaintext value such that, despite being the
+different plaintext combinations and always uses the same tweak,        same plaintext, the ciphertext differs. Simply speaking, they add a
+we can build a dictionary of the corresponding ciphertexts.             software-defined tweak value to the plaintext. Depending on the
+CCS’25, October 2025, Taipei, Taiwan                                                            Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+application, the mitigations cause overhead, and the binary must         Restricting Ciphertext Visibility. Previous ciphertext attacks
+be specifically compiled with the mitigations in place.                  were application-specific and fixable by software. In contrast, Her-
+   In principle, adding software tweak values to memory stops            acles introduces generic leakage patterns, both in kernel and
+Heracles from leaking memory. Practically, all proposed defenses         userspace, observable to the hypervisor. We recommend restrict-
+exclusively protect userspace applications, but Heracles leaks not       ing ciphertext access as a mitigation to stop all ciphertext-based
+only userspace but also kernel memory. Thus, even if all userspace       attacks. Starting with Zen 5, the hypervisor may enable an addi-
+applications are hardened, Heracles still leaks userspace data pro-      tional security feature to limit the hypervisor’s visibility of guest
+cessed in the kernel (e.g., keys and file I/O). Applying the proposed    ciphertexts. Enabling it results in all memory read accesses of the
+defenses to kernelspace is not straightforward for multiple reasons.     hypervisor being checked by hardware. Previously, only write ac-
+All data structures interfering with hardware cannot use proposed        cesses were subject to those checks. This mitigation fully stops
+interleaving defenses as it would break the expected layout (e.g.,       Heracles as well as software-based ciphertext attacks in general.
+ring buffer queue, DMA engine) or masking, since the value is read       We believe this is the mitigation all cloud providers should deploy.
+at some point by hardware [28, 41]. Kernelspace must initialize the      Most of the deployed SEV-SNP installations do not have hardware
+defense and manage its memory, but at the same time, the kernel          support at the time of writing [7]. The feature is not enabled by
+must be protected by the defense, leading to a bootstrapping prob-       default and may induce high performance overhead [7]. We were
+lem. Multiple virtual addresses map to one physical address, making      unable to quantify the performance overhead of the ciphertext hid-
+masking-based defenses error-prone [28]. Lastly, SSE instructions        ing feature on Zen 5—either silicon or SEV firmware support or
+(needed for 16-byte atomic writes in Zebrafix [41]) are generally        both are missing for this feature. We use the newest SEV firmware
+not available at all places in the kernel (e.g., entry/exit paths) and   version 1.55:54 to perform our experiments. When setting the
+require invasive changes to those paths. In summary, at the time of      ciphertext hiding bit according to the SEV-SNP documentation [7],
+writing, software-based defenses do not mitigate all occurrences         the initialization fails with an INVALID_PLATFORM error code. As
+of Heracles attacks in practice, due to their focus on userspace.        per SEV-SNP specification [7], our firmware version should support
+Future defenses should be designed to protect the kernelspace.           ciphertext hiding. The CPUID flag, on our Zen 5 CPU, indicates
+                                                                         support for ciphertext hiding, yet the SNP initialization fails if we
+                                                                         enable it. Since some features may require the latest socket, we
+                                                                         contacted our motherboard supplier about the lack of feature sup-
+8.4     Hardware Mitigations                                             port. Our analysis concludes that despite the announced support
+                                                                         for the ciphertext-hiding feature, software/hardware support is still
+We discuss 3 potential hardware mitigations and their overhead.          missing.
+Fresh Tweak Values. Heracles relies on XEX tweak values being               For platforms without ciphertext-hiding support, we recommend
+static throughout the lifetime of a CVM. Generating a fresh value        limiting the availability of the hypervisor to move pages as a soft-
+on every memory write for every 16-byte block stops Heracles.            ware solution, as we summarized above. Disabling the move APIs
+However, generating fresh values on every memory write requires          limits the flexibility of the hypervisor but mitigates Heracles.
+invasive hardware changes. The memory controllers would need to
+allocate DRAM to store the random tweak values and must become
+capable of generating random values on the fly as memory requests        8.5    Applicability to other TEEs
+arrive. Furthermore, writing the tweak values to DRAM would              Other TEE platforms, such as Intel TDX [26], Intel SGX [24], and
+decrease the memory controller performance by a factor of at least       Arm CCA [9] restrict the availability of ciphertext. TDX, for in-
+two, which may not be a tolerable performance-security tradeoff.         stance, returns 0x00 if the hypervisor tries to read TD-owned mem-
+Using fresh tweak values is the correct cryptographic mitigation         ory. However, TDX allows physical pages to be relocated with
+to stopgap Heracles. It requires invasive changes and results in         the TDH.MEM.PAGE.RELOCATE API . According to the specification,
+performance degradation.                                                 TDX encrypts the same plaintext at different timestamps to the
+Limiting Move APIs. Without the capability of moving pages,              same ciphertext, since it uses the XTS encryption mode and does
+Heracles cannot circumvent the tweak values and thus cannot              not cycle its IVs [26]. Thus, Heracles may also apply to Intel TDX
+build a CPO. Disabling the hypervisor’s ability to dynamically move      if an attacker has the capability of snooping the DRAM bus. The
+pages through the PSP stops our attack at no direct performance          same applies to SEV-SNP when ciphertext-hiding is enabled.
+cost. However, there might be indirect costs since cloud providers
+rely on overprovisioning their machines and thus require a way
+of swapping out guest memory pages to disk. Furthermore, cloud
+                                                                         9     Related Work
+providers move pages to defragment their memory and create more          We discussed the closely related works in Section 2.1, and Table 1
+efficient memory regions, which reduces TLB pressure by combin-          summarizes the differences in attacker capabilities.
+ing smaller pages into larger ones. Limiting the move APIs can           Ciphertext Based Attacks. Cipherleaks [34] exploits the lack of
+be easily deployed without changes to the hardware. AMD an-              freshness in the VMSA register page to build a register dictionary
+nounced this feature with their SEV-SNP ABI specification 1.58 in        to leak cryptographic keys. Subsequently, Li et al. [31] look at other
+May 2025 [7]. However, the specification only limits the PSP API         memory locations where register data may be temporarily stored
+to move pages; it remains to be seen if the MPDMA engine is also         and exploit them similarly to Cipherleaks. Ciphersteal [60] and Hy-
+affected.                                                                pertheft [59] use a ciphertext side-channel on SEV-SNP to leak DNN
+Heracles: Chosen Plaintext Attack on AMD SEV-SNP                                                                           CCS’25, October 2025, Taipei, Taiwan
+
+
+weights and neural network input data, respectively. Beast [16] in-       improve the paper. Thanks to the authors of SEV-Step for open-
+troduces a plaintext recovery attack with chosen boundary privilege       sourcing their framework, which helped us in accelerating our
+against TLS 1.0/ SSL 3.0. Similarly, Bosman et al. [11] use the chosen    prototype design.
+boundary privilege in combination with memory deduplication to
+leak secrets. Li et al. [32, 33] build an encryption and decryption       References
+oracle on SEV. However, to construct the oracle, the authors use           [1] Alibaba. 2024. Build a TDX confidential computing environment .
+                                                                           [2] Amazon. [n. d.]. AWS Nitro Enclaves - Create additional isolation to further
+weaknesses specific to SEV, which are mitigated on SEV-SNP. Her-               protect highly sensitive data within EC2 instances. https://aws.amazon.com/ec2/
+acles builds a Chosen Plaintext Oracle by combining the weakness               nitro/nitro-enclaves/.
+in XEX-based encryption scheme on AMD SEV-SNP with the hy-                 [3] AMD. 2020. AMD SEV-SNP: Strengthening VM Isolation with Integrity protection
+                                                                               and more.
+pervisor’s ability to bring in new data into the CVM, move pages           [4] AMD. 2023. AMD-ASPFW.
+in DRAM, and read ciphertext.                                              [5] AMD. 2023. 58151: Tiered Memory Page Migration Operations Guide.
+                                                                           [6] AMD. 2023. Repeat String Operation Prefix.
+Other Attacks on AMD SEV. Buhren et al. [12] glitch the AMD                [7] AMD. 2025. SEV Secure Nested Paging Firmware ABI Specification.
+Platform Security Processor to leak confidential keys embedded             [8] AMD. accessed 2025-08-02. AMD SEV. https://www.amd.com/en/processors/
+into the processor. Hetzelt et al. [23] analyze Linux device drivers           amd-secure-encrypted-virtualization.
+                                                                           [9] ARM. accessed 2025-8-2. Arm Confidential Compute Architecture (ARM-CCA).
+for CVMs and reports multiple weaknesses. Cachewarp [61] uses             [10] Pietro Borrello, Andreas Kogler, Martin Schwarzl, Moritz Lipp, Daniel Gruss, and
+the INVD instruction to compromise SEV-SNP CVMs. Heckler [46]                  Michael Schwarz. 2022. ÆPIC Leak: Architecturally Leaking Uninitialized Data
+                                                                               from the Microarchitecture. In 31st USENIX Security Symposium (USENIX Security
+and WeSee [45] use the interrupt injection interface of a CVM to               22).
+compromise its execution integrity. SEVerity [39] injects arbitrary       [11] Erik Bosman, Kaveh Razavi, Herbert Bos, and Cristiano Giuffrida. 2016.
+code into SEV-ES CVMs. SEVurity [56] introduces new methods                    Dedup Est Machina: Memory Deduplication as an Advanced Exploita-
+                                                                               tion Vector. In S&P.            Paper=https://download.vusec.net/papers/dedup-
+to inject data into an SEV-ES CVM and reverse engineers the XEX                est-machina_sp16.pdfWeb=https://www.vusec.net/projects/dedup-est-
+value protection. Heracles also leverages the hypervisor’s ability             machinaPress=https://goo.gl/ogBXTm
+to inject new data into the CVM in SEV-SNP and benefits from              [12] Robert Buhren, Hans-Niklas Jacob, Thilo Krachenfels, and Jean-Pierre Seifert.
+                                                                               2021. One Glitch to Rule Them All: Fault Injection Attacks Against AMD’s Secure
+the XEX analysis. SEVered [38] extracts data from SEV CVMs by                  Encrypted Virtualization. In ACM CCS.
+manipulating second-level address translation tables. CounterSE-          [13] Li-Chung Chiang and Shih-Wei Li. 2025. Reload+Reload: Exploiting Cache and
+                                                                               Memory Contention Side Channel on AMD SEV. In Proceedings of the 30th ACM
+Veillance [17] exploits the availability of performance counters on            International Conference on Architectural Support for Programming Languages and
+SEV-SNP CVMs to leak branch information and division results.                  Operating Systems, Volume 2 (Rotterdam, Netherlands) (ASPLOS ’25). Association
+Chiang et al. [13] exploit cache and memory contention side chan-              for Computing Machinery, New York, NY, USA, 1014–1027. https://doi.org/
+                                                                               10.1145/3676641.3716017
+nels to infer confidential information from the guest. BadRam [15]        [14] Jinhua Cui, Jason Zhijingcheng Yu, Shweta Shinde, Prateek Saxena, and Zhiping
+uses unauthenticated DRAM memory module sizes to create mem-                   Cai. 2021. SmashEx: Smashing SGX Enclaves Using Exceptions. In ACM CCS.
+ory aliasing on AMD EPYC platforms, breaking SEV-SNP. Google              [15] Jesse De Meulemeester, Luca Wilke, David Oswald, Thomas Eisenbarth, Ingrid
+                                                                               Verbauwhede, and Jo Van Bulck. 2025. BadRAM: Practical Memory Aliasing
+found multiple vulnerabilities in SEV-SNP as part of a pre-release             Attacks on Trusted Execution Environments. In 46th IEEE Symposium on Security
+security analysis [19]. Some of these works, similar to Heracles,              and Privacy (S&P).
+                                                                          [16] Duong and Juliano Rizzo. 2011. Here Come The XOR Ninjas Thai. https:
+use the attacker’s ability to observe page faults and/or single-step           //api.semanticscholar.org/CorpusID:50845005
+the CVM to refine the attack window.                                      [17] Stefan Gast, Hannes Weissteiner, Robin Leander Schröder, and Daniel Gruss.
+                                                                               2025. CounterSEVeillance: Performance-Counter Attacks on AMD SEV-SNP. In
+Attacks on Intel-based TEEs. AEPICLeak [10] is a non-side chan-                Network and Distributed System Security Symposium 2025: NDSS 2025.
+nel architectural bug to compromise SGX. There are numerous               [18] Google. [n. d.].          Confidential Computing | Google Cloud.             https://
+side-channel [21, 22, 22, 40, 48, 50–52, 58] and interface [14, 30, 44,        cloud.google.com/confidential-computing.
+                                                                          [19] Google. 2022. AMD Secure Processor for Confidential Computing.
+47, 49, 53] attacks on SGX. Heckler [46] uses int0x80 interrupts to       [20] Google. 2023. Intel Trust Domain Extensions (TDX) Security Review.
+compromise a TDX CVMs. TDXDown [27] single steps TDX CVMs                 [21] Johannes Götzfried, Moritz Eckert, Sebastian Schinzel, and Tilo Müller. 2017.
+to amplify a cache side-channel. Google reported multiple weak-                Cache attacks on Intel SGX. In Proceedings of the 10th European Workshop on
+                                                                               Systems Security. 1–6.
+nesses in TDX during their pre-production analysis [20]. Neither          [22] Wenjian He, Wei Zhang, Sanjeev Das, and Yang Liu. 2018. Sgxlinger: A new
+SGX nor TDX allow the untrusted privileged software to observe                 side-channel attack vector based on interrupt latency against enclave execution.
+                                                                               In 2018 IEEE 36th International Conference on Computer Design (ICCD). IEEE,
+the victim enclave/CVM ciphertext, rendering Heracles or even                  108–114.
+prior ciphertext attacks impossible.                                      [23] Felicitas Hetzelt, Martin Radev, Robert Buhren, Mathias Morbitzer, and Jean-
+                                                                               Pierre Seifert. 2021. VIA: Analyzing Device Interfaces of Protected Virtual Ma-
+                                                                               chines. In ACSAC ’21: Annual Computer Security Applications Conference, Virtual
+10    Conclusion                                                               Event, USA, December 6 - 10, 2021. ACM, 273–284. https://doi.org/10.1145/
+We present Heracles, an attack on AMD SEV-SNP that exploits the                3485832.3488011
+                                                                          [24] Intel. [n. d.]. Intel Software Guard Extensions. https://software.intel.com/content/
+hypervisor’s ability to not only observe ciphertext but also move              www/us/en/develop/topics/software-guard-extensions.html.
+XEX-based encrypted pages in DRAM. Based on these capabilities,           [25] Intel. 2024. Intel Optimization Reference Manual Volume-1 v50.
+we show that the hypervisor can launch bruteforce-based attacks           [26] Intel. accessed 2025-8-2. Intel Trust Domain Extensions (Intel TDX).
+                                                                          [27] Intel. accessed 2025-8-2. Intel Trust Domain Extension Research and Assurance.
+to leak CVM data. Then we build novel leakage patterns to amplify         [28] Ke Jiang, Sen Deng, Yinshuai Li, Shuai Wang, Tianwei Zhang, and Yinqian Zhang.
+the leakage and demonstrate it on 5 case-studies. Heracles serves              2025. CipherGuard: Compiler-aided Mitigation against Ciphertext Side-channel
+                                                                               Attacks. arXiv:2502.13401 [cs.CR] https://arxiv.org/abs/2502.13401
+as a strong motivation to revoke the hypervisor’s ability to observe      [29] David Kaplan. 2017. SEV-ES.
+ciphertext on AMD SEV-SNP.                                                [30] Mustakimur Rahman Khandaker, Yueqiang Cheng, Zhi Wang, and Tao Wei. 2020.
+                                                                               COIN Attacks: On Insecurity of Enclave Untrusted Interfaces in SGX. In ASPLOS.
+11    Acknowledgment
+We thank Supraja Sridhara, Kenny Paterson, and the reviewers
+for their constructive comments and discussions, which helped
+CCS’25, October 2025, Taipei, Taiwan                                                                                  Benedict Schlüter, Christoph Wech, and Shweta Shinde
+
+
+[31] Mengyuan Li, Luca Wilke, Jan Wichelmann, Thomas Eisenbarth, Radu Teodor-                 Security 18). 991–1008.
+     escu, and Yinqian Zhang. 2022. A Systematic Look at Ciphertext Side Channels        [49] Jo Van Bulck, David Oswald, Eduard Marin, Abdulla Aldoseri, Flavio D. Garcia,
+     on AMD SEV-SNP. In IEEE S&P.                                                             and Frank Piessens. 2019. A Tale of Two Worlds: Assessing the Vulnerability of
+[32] Mengyuan Li, Yinqian Zhang, and Zhiqiang Lin. 2021. CrossLine: Breaking                  Enclave Shielding Runtimes. In ACM CCS.
+     "Security-by-Crash" Based Memory Isolation in AMD SEV. In ACM CCS.                  [50] Jo Van Bulck, Frank Piessens, and Raoul Strackx. 2017. SGX-Step: A Practical
+[33] Mengyuan Li, Yinqian Zhang, Zhiqiang Lin, and Yan Solihin. 2019. Exploiting Un-          Attack Framework for Precise Enclave Execution Control. In SysTEX.
+     protected I/O Operations in AMD’s Secure Encrypted Virtualization. In USENIX        [51] Jo Van Bulck, Frank Piessens, and Raoul Strackx. 2018. Nemesis: Studying
+     Security.                                                                                Microarchitectural Timing Leaks in Rudimentary CPU Interrupt Logic. In ACM
+[34] Mengyuan Li, Yinqian Zhang, Huibo Wang, Kang Li, and Yueqiang Cheng. 2021.               CCS.
+     CIPHERLEAKS: Breaking Constant-time Cryptography on AMD SEV via the                 [52] Jo Van Bulck, Nico Weichbrodt, Rüdiger Kapitza, Frank Piessens, and Raoul
+     Ciphertext Side Channel. In USENIX Security.                                             Strackx. 2017. Telling Your Secrets without Page Faults: Stealthy Page Table-
+[35] LLVM. 2025. LLVM MCA.                                                                    Based Attacks on Enclaved Execution. In USENIX Security.
+[36] Microsoft. [n. d.]. Azure confidential Cloud - Protect Data In Use | Microsoft      [53] Nico Weichbrodt, Anil Kurmus, Peter Pietzuch, and Rüdiger Kapitza. 2016. Async-
+     Azure. https://azure.microsoft.com/en-us/solutions/confidential-compute/.                Shock: Exploiting Synchronisation Bugs in Intel SGX Enclaves. In Computer Secu-
+[37] Mongoose. 2025. Mongoose.                                                                rity – ESORICS 2016, Ioannis Askoxylakis, Sotiris Ioannidis, Sokratis Katsikas, and
+[38] Mathias Morbitzer, Manuel Huber, Julian Horsch, and Sascha Wessel. 2018. SEV-            Catherine Meadows (Eds.). Springer International Publishing, Cham, 440–457.
+     ered: Subverting AMD’s Virtual Machine Encryption. In EuroSec.                      [54] Jan Wichelmann, Anna Pätschke, Luca Wilke, and Thomas Eisenbarth. 2023. Ci-
+[39] Mathias Morbitzer, Sergej Proskurin, Martin Radev, Marko Dorfhuber, and Er-              pherfix: Mitigating Ciphertext Side-Channel Attacks in Software. In 32nd USENIX
+     ick Quintanar Salas. 2021. SEVerity: Code Injection Attacks against Encrypted            Security Symposium (USENIX Security 23). USENIX Association, Anaheim, CA,
+     Virtual Machines. In IEEE S&PW.                                                          6789–6806. https://www.usenix.org/conference/usenixsecurity23/presentation/
+[40] Ivan Puddu, Moritz Schneider, Miro Haller, and Srdjan Capkun. 2021. Frontal              wichelmann
+     Attack: Leaking Control-Flow in SGX via the CPU Frontend. In 30th USENIX            [55] Jan Wichelmann, Anja Rabich, Anna Pätschke, and Thomas Eisenbarth. 2024.
+     Security Symposium (USENIX Security 21). USENIX Association, 663–680. https:             Obelix: Mitigating Side-Channels Through Dynamic Obfuscation. In 2024 IEEE
+     //www.usenix.org/conference/usenixsecurity21/presentation/puddu                          Symposium on Security and Privacy (SP). 4182–4199. https://doi.org/10.1109/
+[41] Anna Pätschke, Jan Wichelmann, and Thomas Eisenbarth. 2025.                   Ze-        SP54263.2024.00261
+     brafix: Mitigating Memory-Centric Side-Channel Leakage via Interleaving.            [56] Luca Wilke, Jan Wichelmann, Mathias Morbitzer, and Thomas Eisenbarth. 2020.
+     arXiv:2502.09139 [cs.CR] https://arxiv.org/abs/2502.09139                                SEVurity: No Security Without Integrity : Breaking Integrity-Free Memory En-
+[42] Martin Radev and Mathias Morbitzer. 2021. Exploiting Interfaces of Secure En-            cryption with Minimal Assumptions. In IEEE S&P.
+     crypted Virtual Machines. In Reversing and Offensive-Oriented Trends Symposium      [57] Luca Wilke, Jan Wichelmann, Anja Rabich, and Thomas Eisenbarth. 2023.
+     (Vienna, Austria) (ROOTS’20). Association for Computing Machinery, New York,             SEV-Step A Single-Stepping Framework for AMD-SEV. IACR Transactions on
+     NY, USA, 1–12. https://doi.org/10.1145/3433667.3433668                                   Cryptographic Hardware and Embedded Systems 2024, 1 (Dec. 2023), 180–206.
+[43] Phillip Rogaway. 2004. Efficient Instantiations of Tweakable Blockciphers and            https://doi.org/10.46586/tches.v2024.i1.180-206
+     Refinements to Modes OCB and PMAC. In Advances in Cryptology - ASIACRYPT            [58] Yuanzhong Xu, Weidong Cui, and Marcus Peinado. 2015. Controlled-Channel
+     2004, Pil Joong Lee (Ed.). Springer Berlin Heidelberg, Berlin, Heidelberg, 16–31.        Attacks: Deterministic Side Channels for Untrusted Operating Systems. In 2015
+[44] Jose Rodrigo Sanchez Vicarte, Benjamin Schreiber, Riccardo Paccagnella, and              IEEE Symposium on Security and Privacy. 640–656. https://doi.org/10.1109/
+     Christopher W. Fletcher. 2020. Game of Threads: Enabling Asynchronous Poi-               SP.2015.45
+     soning Attacks (ASPLOS ’20). Association for Computing Machinery, New York,         [59] Yuanyuan Yuan, Zhibo Liu, Sen Deng, Yanzuo Chen, Shuai Wang, Yinqian Zhang,
+     NY, USA. https://doi.org/10.1145/3373376.3378462                                         and Zhendong Su. 2024. HyperTheft: Thieving Model Weights from TEE-Shielded
+[45] Benedict Schlüter, Supraja Sridhara, Andrin Bertschi, and Shweta Shinde. 2024.           Neural Networks via Ciphertext Side Channels. In Proceedings of the 2024 on
+     WeSee: Using Malicious #VC Interrupts to Break AMD SEV-SNP. In IEEE S&P.                 ACM SIGSAC Conference on Computer and Communications Security (Salt Lake
+[46] Benedict Schlüter, Supraja Sridhara, Mark Kuhne, Andrin Bertschi, and Shweta             City, UT, USA) (CCS ’24). Association for Computing Machinery, New York, NY,
+     Shinde. 2024. Heckler: Breaking Confidential VMs with Malicious Interrupts. In           USA, 4346–4360. https://doi.org/10.1145/3658644.3690317
+     USENIX Security.                                                                    [60] Yuanyuan Yuan, Zhibo Liu, Sen Deng, Yanzuo Chen, Shuai Wang, Yinqian Zhang,
+[47] Supraja Sridhara, Andrin Bertschi, Benedict Schlüter, and Shweta Shinde. 2024.           and Zhendong Su. 2025. CipherSteal: Stealing Input Data from TEE-Shielded
+     Starmie: Exploiting Signal-handling in Intel SGX Enclaves. In ACM CCS.                   Neural Networks with Ciphertext Side Channels . In 2025 IEEE Symposium on
+[48] Jo Van Bulck, Marina Minkin, Ofir Weisse, Daniel Genkin, Baris Kasikci, Frank            Security and Privacy (SP). IEEE Computer Society, Los Alamitos, CA, USA, 79–79.
+     Piessens, Mark Silberstein, Thomas F Wenisch, Yuval Yarom, and Raoul Strackx.            https://doi.org/10.1109/SP61157.2025.00079
+     2018. Foreshadow: Extracting the keys to the intel { SGX } kingdom with tran-       [61] Ruiyi Zhang, Lukas Gerlach, Daniel Weber, Lorenz Hetterich, Youheng Lü, An-
+     sient out-of-order execution. In 27th { USENIX } Security Symposium ( { USENIX }         dreas Kogler, and Michael Schwarz. 2024. CacheWarp: Software-based Fault
+                                                                                              Injection using Selective State Reset. In USENIX Security.
+

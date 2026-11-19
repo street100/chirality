@@ -1,0 +1,1267 @@
+                         TEE.fail: Breaking Trusted Execution Environments
+                                via DDR5 Memory Bus Interposition
+
+           Jalen Chuang                    Alex Seto                 Nicolas Berrios            Stephan van Schaik
+          Georgia Tech                 Purdue University              Georgia Tech                 van Schaik, LLC
+       jchuang@gatech.edu              aseto@purdue.edu             berrios@gatech.edu        stephan@synkhronix.com
+
+                              Christina Garman                                    Daniel Genkin
+                              Purdue University                                    Georgia Tech
+                              clg@cs.purdue.edu                                 genkin@gatech.edu
+
+
+
+Abstract—Trusted execution environments (TEEs) aim to offer          TEEs are now even supported by GPUs, aiming to allow
+strong privacy and integrity guarantees even in the presence         confidential AI applications.
+of root level attackers capable of arbitrarily modifying the             However, the deployment of TEEs on server hardware
+system’s software. Recently however, there has been a pivotal        by vendors such as Intel, AMD and NVIDIA, coupled with
+shift in TEE deployment, moving TEEs from enclaves running           the sun-setting of SGX on client machines, has resulted
+on PC-oriented hardware to confidential virtual machines             in significant changes in the security guarantees offered by
+executing on server-grade CPUs. Under the hood, this change          server-based TEE implementations compared to Intel’s orig-
+has also resulted in significant modifications to the underlying     inal (now deprecated) client-oriented SGX implementation.
+memory encryption engine, removing integrity guarantees and          More specifically, unlike client-based SGX, server TEEs use
+protections against replay attacks. While Intel’s and AMD’s          deterministic AES-XTS for memory encryption, and do not
+change in TEE implementation is clearly significant and sub-         offer Merkle tree-based integrity or replay protections in
+stantial, most TEE deployments appear to fail to acknowledge         the case of hardware attacks on the machine’s memory bus.
+the difference in security guarantees, assuming a stronger           This degraded protection in turn comes with usability and
+security model than truly afforded by the implementation.            performance benefits, allowing server TEEs to support large
+    Thus, in this work we investigate the true protection offered    regions of protected memory (up to terabytes in some cases),
+by Intel’s and AMD’s newest TEE offerings against entry-             thus making VM support feasible while reducing latency and
+level physical side-channel attacks. We show that, contrary
+                                                                     bandwidth for memory accesses [1, 2].
+to popular belief, bus interposition attacks on DDR5 server              While prior work [3, 4, 5] had demonstrated the risk of
+memory can be constructed cheaply by hobbyists, using parts
+                                                                     deterministic encryption on server hardware via cheap home
+                                                                     made DDR4 bus interposition setups, the latest generation
+easily obtained on e-commerce websites. Next, combining our
+                                                                     of TEE hardware (e.g., Intel TDX, AMD SEV-SNP with
+ability to monitor DDR5 bus transactions with deterministic
+                                                                     ciphertext hiding, or NVIDIA’s Confidential Compute) run
+memory encryption used by Intel’s SGX and TDX as well as
+                                                                     exclusively on systems equipped with DDR5 memory and
+AMD’s SEV-SNP, we are able to extract secret key material
+                                                                     thus remain out of scope. Thus, in this paper we investigate
+(such as attestation keys in some cases) from machines in fully
+                                                                     the true feasibility of mounting memory bus attacks against
+trusted status. Finally, we demonstrate the implications of our
+                                                                     modern DDR5-based TEE deployments. More specifically,
+attacks on multiple real world TEE deployments.                      in this paper we ask the following questions:
+                                                                          How can adversaries mount memory interposition at-
+1. Introduction                                                      tacks on DDR5-based TEE implementations? What are
+                                                                     the security implications of these attacks and can they be
+    Starting from humble origins as secure enclaves running          mounted by hobbyist-level attackers with limited budgets?
+on Intel client machines, Trusted Execution Environments
+(TEEs) have undergone a revolution, and are now present              1.1. Our Contributions
+on nearly all server-grade hardware deployments. Offering
+strong confidentiality and integrity guarantees even against             In this paper we demonstrate for the first time a mem-
+root-level adversaries, users can now run enclaves or even           ory bus interposition attack on server grade DDR5 mem-
+entire virtual machines (VMs) on remote third party hard-            ory. Moreover, our attack can be done in under $1000
+ware, while being assured that their data and code is being          by computer hobbyists using equipment readily available
+offered strong hardware-backed security guarantees via a             on the secondhand market. Next, we use our interposition
+robust attestation process. Building on these foundations            setup to observe memory bus transactions on Intel Xeon
+Scalable 5th Generation and AMD Zen 5 systems, thereby                     tions to these addresses. Finally, we overcome the system’s
+(re-)enabling ciphertext-based attacks on these machines.                  caching and force DRAM traffic via flushing, while using a
+More specifically, we break SGX and TDX security guar-                     control channel attack to precisely control TEE execution,
+antees by extracting attestation keys from machines in a                   synchronizing it to our logic analyzer triggering logic.
+fully trusted UpToDate attestation status. With extracted                  Attacking TDX and SGX Attestation. With our ability
+attestation keys in hand we demonstrate the effectiveness                  to control TEE execution in hand, we notice that both TDX
+of our attacks by breaking the security guarantees of realis-              and SGX attestation rely on a single source of trust, namely
+tic deployments, including running GPU workloads outside                   an Intel-signed Provisioning Certification Enclave (PCE),
+TEE protections while passing attestation for NVIDIA Con-                  running under the machine’s SGX protections. Combining
+fidential Computing. Finally, we attack the newest version                 this observation with Intel’s use of deterministic AES-XTS
+of AMD SEV-SNP present in Zen 5 EPYC processors,                           encryption, we are able to use our memory interposition
+which includes ciphertext hiding features for preventing                   setup to break the confidentiality of the PCE enclave, ex-
+prior software-based ciphertext attacks [6]. To the best of our            tracting its Provisioning Certification Key (PCK). With a
+knowledge, these are the first ciphertext attacks on DDR5-                 PCK from a machine in a fully trusted UpToDate status in
+based systems, including SGX, TDX and SEV-SNP. Our                         hand, we are able to to sign our own attestation keys which
+results impact nearly all server-based TEE implementations                 do not originate from an Intel-signed QE. This in turn allows
+with commercially-available hardware at the time of writing.               us to sign arbitrary SGX or TDX reports without any TEE
+Interposing DDR5 Memory.              We begin our attack                  protections, thereby completely breaking SGX and TDX
+by extending prior bus interposition attacks [3] on DDR4                   security guarantees. To the best of our knowledge, this is
+memory running at 1333 MT/s to DDR5 memory. While                          the first end-to-end provisioning certification key extraction
+we empirically observe that server DDR5 RDIMMs cannot                      attack on a TDX system in a fully trusted UpToDate status.
+operate below 3200 MT/s, we do notice that unlike their                    Breaking TEE Confidentiality and Integrity.           Having
+DDR4 counterparts, DDR5 DIMMs contain two indepen-                         utilized our attack to subvert attestation, we now proceed to
+dent channels on a single memory module. Thus, while                       examine the confidentiality and integrity guarantees of real-
+DDR4 interposition requires about 136 logic analyzer inputs                world applications relying on SGX and TDX. We notice a
+per memory channel, DDR5 setups only require 68, allowing                  clear gap in threat model. More specifically, while server
+us to use the remaining hardware capacity for increasing                   TEEs are designed to run in data centers (and thus rely on
+acquisition speed. Overall, this allows us to design a logic               the operator for physical security) [1, 2], many applications
+analyzer probe that can be constructed by computer hobby-                  use TEEs with the explicit goal to avoid operator trust
+ists operating on a sub-$500 budget, with the entire DDR5                  shifting it instead to the underlying hardware.
+bus snooping setup costing under $1000. See Figure 1.                           We first investigate BUILDERNET, a part of the Ethereum
+                                                                           blockchain ecosystem that uses TDX to provide integrity,
+                                                                           confidentiality, and trustworthiness for block builders and
+                                                                           users, processing millions of dollars in value each month.
+                                                                           We break these guarantees, demonstrating how a malicious
+                                                                           operator could both extract configuration secrets and gain
+                                                                           the ability to frontrun (and profit) without being detected.
+                                                                           NVIDIA Confidential Computing. Using our subverted
+                                                                           TDX attestation process, we investigate Phala Network’s
+                                                                           D STACK, an SDK for deploying docker containers into
+                                                                           TDX. At a high level, D STACK aims to extend the pro-
+                                                                           tections of TDX to docker containers with minimal code
+                                                                           changes, easing deployment. We are able to break TDX’s
+                                                                           guarantees for all applications relying on D STACK. Notably,
+Figure 1: Our memory interposition setup, with target machine (left) and
+                                                                           we show that we are able to use an NVIDIA Confidential
+logic analyzer (right). Notice the gray wires from the DIMM interposer.    Computing attestation from a different computer as if it
+                                                                           were our own. We then break two applications relying on
+Controlling Enclave Execution. With our ability to ob-                     D STACK, a tool for hosting Jupyter notebooks and an LLM
+serve DDR5 memory transactions, our next step is to obtain                 frontend that attests to running in TDX, allowing us to pass
+a sufficient level of control over SGX and TDX execution.                  NVIDIA Confidential Computing attestation while running
+First, while Intel requires at least 8 DIMMs (e.g., 16 chan-               the workload without any TEE protections.
+nels for DDR5 memory) for TDX and SGX activation, our                      Targeted Data Extraction Beyond Attestation.             Hav-
+setup is only capable of observing a single channel. Thus, we              ing explored the implications of PCK extraction, we now
+first reverse engineer the mapping between physical address                proceed to demonstrate that even securing the system’s
+and DIMM locations on 5th generation Intel Scalable Xeon                   PCE and QE is insufficient for mitigating bus interposition
+systems. Next, we modify the OS kernel to place virtual                    attacks. To that aim, we examine SECRET, one of the first
+addresses of interest on the DIMM and channel connected to                 privacy-preserving smart contract systems and wide-spread
+our logic analyzer, allowing us to observe memory transac-                 production deployments of SGX, featuring a $57M USD
+market cap. To ensure the confidentiality of contract data         2. Background and Related Work
+and execution, SECRET relies on a single master key which
+is shared among all validator nodes and stored in an enclave.      2.1. Intel’s Trusted Execution Environments
+While it would be possible to utilize our already-extracted
+PCK to falsely attest an attacker, we instead elect to use
+                                                                       In this section we provide background regarding Intel’s
+our memory interposition setup to directly extract a node’s
+                                                                   TEE implementations, namely SGX and TDX.
+SECRET-specific ECDH private key from the SECRET en-
+clave. This allows us to obtain the network’s master key           Intel Software Guard eXtensions (SGX). Intel’s Software
+directly, thereby completely breaching SECRET’s confiden-          Guard eXtensions (SGX) introduces x86_64 instructions to
+tiality guarantees, without attacking the system’s quoting         create trusted execution environments, called enclaves, that
+enclave or needing the machine’s provisioning key.                 support secure code execution. Intel SGX aims to shield
+Attacking AMD SEV with Ciphertext Hiding. Going                    the code and data within enclaves from both inspection and
+beyond Intel’s SGX and TDX, we also investigate AMD’s              modification, even in the presence of root-level adversaries
+SEV-SNP implementation. Here, in an effort to mitigate             with full control over the system’s software stack. Further-
+prior software-based ciphertext attacks [7], SEV-SNP VMs           more, SGX employs an attestation process, allowing remote
+running on EPYC processors based on the Zen 5 microar-             parties to ensure that enclaves are running on genuine trust-
+chitecture support Ciphertext Hiding [6], which aims to            worthy Intel hardware. To identify enclaves, SGX maintains
+hide the VM’s encrypted state from malicious hypervisors.          a measurement of the enclave’s initial state (MRENCLAVE)
+However, as this does not protect against attackers with           and the enclave developer’s identity (MRSIGNER).
+physical bus access, we re-enable ciphertext attacks on these          At boot time, the CPU reserves a region of memory
+machines by demonstrating the extraction of signing keys           known as Processor Reserved Memory for exclusive use by
+from OpenSSL’s constant-time ECDSA implementation.                 Intel SGX, isolating it from all untrusted code. The reserved
+Summary of Contributions. We contribute the following:             pages are initially unallocated and stored in the Enclave Page
+                                                                   Cache (EPC), a list of free pages maintained by the untrusted
+• We build a low budget DDR5 interposition setup capable
+                                                                   kernel. When an enclave is loaded, the kernel allocates pages
+   of observing DRAM bus transactions (Section 4).
+                                                                   from the EPC, and initializes them with code and data.
+• We demonstrate how to achieve control over TEE execu-
+                                                                   Upon initialization, the kernel marks the pages as ready for
+   tion, allowing us to observe virtual addresses of interest
+                                                                   execution. Once initialized they cannot be read or written
+   using our memory interposer (Section 5).
+                                                                   by the kernel, even in the event of swapping, as the kernel
+• We breach TDX’s and SGX’s security guarantees by
+                                                                   can only read or write pages upon CPU encryption [8].
+   extracting a Provisioning Certification Key (PCK) from
+   a Xeon server in a fully trusted status (Section 6).            Intel Trusted Domain Extensions (TDX). To widen
+• Using our PCK we breach BUILDERNET ’s use of TDX,
+                                                                   adoption of confidential computing, Intel released Trusted
+   violating its confidentiality and integrity (Section 7).        Domain Extensions (TDX) in 2021, which extends confi-
+• We break TDX and GPU attestation, running CPU and
+                                                                   dentiality and authenticity guarantees to complete virtual
+   GPU workloads outside of TEE protections (Section 8).           machines (called trust domains, or TDs) [9]. Like SGX
+• We demonstrate that even protecting the system’s PCE
+                                                                   protects enclave memory, TDX protects the virtual machine
+   and QE is not sufficient by breaching the SECRET network        state from the hypervisor. However, TDs do not require the
+   through a targeted ECDH key extraction (Section 9).             engineering effort of SGX enclaves, as they behave like
+• We extract signing keys from OpenSSL’s ECDSA imple-
+                                                                   normal virtual machines with their own secure guest phys-
+   mentation running inside a VM protected by AMD SEV-             ical address space. To support loading confidential VMs,
+   SNP with ciphertext hiding enabled (Section 10).                Intel added Secure Arbitration Mode (SEAM) to the CPU
+                                                                   to load trusted Intel-signed virtual machine management
+1.2. Responsible Disclosure and Ethics                             software known as the TDX module [10]. Also similarly to
+                                                                   SGX, TDX provides measurements for identifying a running
+    Following the practice of coordinated vulnerability dis-       TD. The MRTD measures the TD’s initial state, and RTMR
+closure, we shared our findings with Intel in April 2025,          measurements measure runtime state of the TD.
+AMD in August 2025, NVIDIA in June 2025, as well as                Trusted Compute Base (TCB). For SGX to operate
+with the security teams of the affected deployments over the       securely, the SGX TCB consists of the trusted components
+May to July 2025 timeframe. Intel, AMD, NVIDIA, and all            that must operate correctly, and may not be compromised or
+affected deployments have acknowledged our findings, and           malicious. Among these are the CPU itself, its microcode,
+are considering releasing statements simultaneously with the       and the CPU’s root keys. In terms of software, SGX relies on
+public release of this paper. The affected deployments are         the correctness of Intel’s Provisioning and Quoting enclaves,
+currently working on mitigations as well as adapting their         which handle the machine’s Provisioning Certificate Key
+threat models in response to our attack.                           (PCK) and attestation keys. Other system components, such
+    All attacks discussed were performed on our own com-           as the BIOS, machine’s DRAM or even the DIMM modules
+puters either using local testnet setups or the official project   themselves, remain untrusted, thus they are not part of the
+testnets designated for such activities. Any data involved         TCB. The TDX TCB includes the SGX TCB in addition to
+was our own, created specifically for these purposes.              Intel’s SEAM loader and TDX Module software.
+Memory Encryption. To harden against physical memory              SEV-SNP. Next, rather than just the VMSA, [25] demon-
+attacks, such as cold boot attacks, Intel SGX on Xeon             strates that this applies to all memory pages. Finally, Ci-
+Scalable platforms employs a memory encryption engine             pherSteal [26] and HyperTheft [27] exploit ciphertext side
+called Intel Total Memory Encryption (TME) [11]. More             channels to recover input data and weights from TEE-
+specifically, the DRAM controllers implement TME, en-             shielded neural networks respectively.
+crypting the entire address space using AES-XTS with a key        Hardware Attacks. DRAMA shows that attackers can
+determined at boot time. Rather than writing plaintexts, Intel    infer whether the victim accessed the same row by ob-
+TME writes ciphertexts to memory at a 128-bit granularity.        serving DRAM access latency [28]. Targeting Intel DCAP’s
+In addition, TME’s AES-XTS implementation includes a              predecessor, Membuster [29] uses a professional $170,000
+tweak function to incorporate the physical address to ensure      memory interposition setup to extract fine-grained memory
+that data written to different physical addresses produces        access patterns of enclaves. However, the cryptographic
+different ciphertexts. TDX further extends the memory pro-        hardening prevents Membuster from fully breaching SGX
+tection model of SGX to multiple tenants by giving TDs            and recovering the attestation key. WireTap and Batter-
+separate unique ephemeral encryption keys for AES-XTS             ingRAM [3, 4] recently extended this result to DDR4-based
+encryption. Furthermore, integrity protection utilizing SHA-      servers running SGX and SEV, exploiting deterministic en-
+3 based MACs is optionally available for TD memory [12].          cryption in order to break TEE security guarantees. Next,
+Attestation. A key feature of both SGX and TDX is remote          Buhren et al. [30] glitch the voltage of the AMD-SP to
+attestation. This allows a TEE to prove to a remote verifying     execute custom SEV firmware, allowing the decryption of
+party that it is indeed running on trustworthy and genuine        VM memory as well as extraction of endorsement keys.
+Intel hardware, guaranteeing its confidentiality and integrity.   Finally, VoltPillager [31] breaches the confidentiality and
+Subsequently, this allows the remote party to provision the       integrity of SGX enclaves by controlling the CPU core
+TEE with secrets, with the assurance that these secrets can       voltage to inject faults.
+never leave. In this paper we focus in particular on Intel Data
+Center Attestation Primitives (DCAP), the remote attestation      2.3. The Memory System
+process used by Intel’s Xeon Scalable platforms, which is
+used by both SGX and TDX. See Section 6.2 for a more
+                                                                      Computer memory is organized in a hierarchy, with
+in-depth overview and Appendix Bfor extended details.
+                                                                  caches providing smaller low-latency storage, to dynamic
+                                                                  random access memory (DRAM) chips providing large
+2.2. Attacks on TEEs                                              amounts of high-latency storage. We now discuss the struc-
+                                                                  ture of caches, physical memory, and memory management.
+SGX. While micro-architectural data sampling attacks              Cache Organization. As most programs access the same
+(MDS) [13, 14, 15] exfiltrate data from enclaves, Fore-           memory locations repeatedly, CPUs cache memory data to
+shadow, CacheOut and AEPICLeak [16, 17, 18] extract               decrease latency. Memory is cached in units of cache lines.
+SGX attestation keys. Crosstalk [19] shows how to extract         These cache lines are stored in multiple buffers increasingly
+ECDSA nonces and recover ECDSA keys from an SGX                   further from the CPU in order of the per-core Level 1 (L1)
+enclave using IPP crypto’s ECDSA implementation. Fur-             and Level 2 (L2) cache, and system-wide Last Level Cache
+thermore, SGX.Fail [20] provides an overview of various           (LLC). Cache lines are stored until the cache fills and must
+SGX attackers and how these affect real-world applications.       evict a cache line. When a program tries to access memory
+TDX. While TDX hardens against single-stepping attacks,           for reading or writing, the processor first checks if the cache
+TDXdown [21] demonstrates that this prevention mode can           line is present in any cache and does not issue a command
+be sidestepped to re-enable single-stepping. Despite TD state     to the underlying DRAM unless needed. In modern Intel
+being isolated from the hypervisor, Heckler [22] leverages        desktop processors, cache lines are 64 bytes wide [10].
+the hypervisor’s control over interrupts to modify TD regis-      Memory Organization.          As of DDR5, a single DIMM
+ters and control flow, demonstrating authentication bypasses      contains separate two channels, each of which also contain
+in OpenSSL and sudo executing within a TD.                        multiple DRAM chips. DRAM chips are first identified by
+AMD SEV. Like with TDX, Heckler [22] demonstrates the             their rank. Ranks are further broken up into bank groups
+same malicious interrupts can achieve similar register modi-      and individual banks. Finally, the row and column address
+fication and control flow primitives against SEV. WeSee [23]      determine the placement of the memory within the bank.
+further shows how the AMD-specific #VC exception can              DDR5 Bus Overview. The DDR5 specification for DIMM
+be used to skip instructions and modify the rax register,         was released in 2020. All CPUs supporting Intel TDX utilize
+building an arbitrary VM memory read primitive.                   server-grade registered DDR5 memory (e.g., RDIMMs) as
+    AMD SEV uses a similar 128-bit AES-XEX memory                 of the time of writing. A registered DDR5 DIMM contains
+encryption, but unlike SGX does not prevent the hypervisor        288 pins, split into two independent channels, which operate
+from reading enclave ciphertexts through memory accesses.         separately and concurrently. Each channel has 40 pins for
+Cipherleaks [24] exploits this by observing ciphertexts to the    data, 8 of which are allocated to error correction code
+corresponding VM Save Area (VMSA) to break OpenSSL’s              (ECC) bits. 7 pins in each channel are also allocated for
+constant-time ECDSA and RSA implementations in AMD                command and address (CA) usages, but the interpretation
+of each pin depends on the command. DDR5 CA and data              4. Observing Memory Bus Traffic
+are furthermore encoded as a falling and rising edge pair,
+meaning each cycle transmits 80 data bits and 14 CA bits.         4.1. Interposer Construction
+     To read memory from a DIMM, the memory controller
+first determines which channel to read from, then issues              To observe the DDR5 memory bus, we first need to
+a two-cycle row activation command. The activation com-           construct a custom interposition probe. While prior work [3,
+mand encodes a 17-bit row address, 3-bit chip ID (rank),          4] demonstrates similar setups for DDR4 systems, in this
+and 5 bits for the bank group and address on the CA pins.         section we extend these to DDR5-based devices.
+After the activation delay, a two-cycle read command can be
+                                                                  Step 1: Slowing Down Bus Speeds. The cost of acquisition
+sent containing the same chip ID, bank group, and address,
+                                                                  equipment is highly dependent on the speeds of the signals
+plus a 9-bit column address all encoded in CA pins. After
+                                                                  being interposed. Thus, our first step is to slow down the
+the read latency, the DIMM returns the data as a 16-burst
+                                                                  speed of the system’s memory bus, allowing us to simplify
+of 32 data pins, totaling to 64 bytes per transaction.
+                                                                  our interposition setup. To that aim, while our DIMMs can
+Physical and Virtual Addressing. The physical address             support a speed of 4800 MT/s (i.e., 2.4 GHz clock), we
+is an integer that uniquely determines the rank, bank, row,       set the memory speed in our system BIOS to the lowest
+and column where memory is located. The CPU’s memory              supported level of 3200 MT/s (1.6 GHz clock). We were
+controller is responsible for decoding a physical address to      also able to lower the memory speed of a single DDR5
+its individual DRAM components.                                   RDIMM to 3200 MT/s via modifying its SPD data, which
+     To isolate multiple applications running on the same         automatically drops all other DIMMs to this lower speed
+physical memory, modern CPUs and operating systems sup-           upon its insertion. Finally, we notice that both SGX and
+port virtual addressing. When a program requests memory,          TDX consider the machine’s memory speed to be outside
+the requested virtual address is translated to a physical         the TCB, meaning this setting does not affect the machine’s
+address, which determines the actual location of the mem-         UpToDate attestation status.
+ory. Similarly, TDs support guest-physical addresses, which       Step 2: Obtaining Access to Memory Bus Traces. With
+appear like a physical address to the guest operating systems     the machine’s bus speed set to its lowest supported setting,
+and can be mapped to guest-virtual addresses, but go through      our next step is to obtain a convenient physical access
+a second translation to host-physical addresses [9].              to traces of the machine’s memory bus. To that aim, we
+                                                                  use a DDR5 RDIMM riser ($12), which is a simple PCB
+                                                                  containing a female and male DIMM connector, designed to
+3. Threat Model and Target Setup                                  act as a pass through between the DIMM and motherboard.
+                                                                  See Figure 2 (left). Most importantly, the riser board allows
+    We assume an attacker with physical and root-level            for easy access to the traces of the machine’s memory bus,
+access to the target machine. For physical access, we assume      avoiding the need for motherboard or DIMM modifications.
+adversarial capabilities of an electronics hobbyist, capable
+of simple electrical assembly operations (i.e., soldering)
+as well as installing components into the target machine.
+However, we note that our attacks do not require more
+advanced capabilities such as PCB circuit editing, or chip-
+level inspections using electron microscopes.
+    For software access, we assume a root-level adversary,        Figure 2: DDR5 RDIMM riser board and probe isolation network schematic
+capable of performing arbitrary configurations to the target.
+This includes modifying settings, installing a custom kernel      Step 3: A Probe Isolation Network. With the machine’s
+and drivers, as well as adversarially manipulating the target’s   memory bus traces accessible, it is tempting to connect these
+userspace setup and memory mappings.                              directly to the logic analyzer inputs via wires. However,
+Target Machine.         We targeted a server with an Intel        we empirically observed that this places significant electri-
+Xeon Silver 4509Y processor installed on a Supermicro             cal loads on the CPU’s memory circuitry, preventing the
+X13SEI-F motherboard, running BIOS version 2.5a with              machine from booting due to RAM recognition errors. To
+CPU microcode version 0x2b000639. The machine has eight           reduce the electrical load on the machine’s RAM circuitry
+16 GB registered DIMMs (RDIMMs) of DDR5 memory,                   we disassemble and reference a Keysight SoftTouch probe,
+capable of 4800 MT/s. For software, our target machine runs       intended for high frequency buses. We note that these probes
+a custom Linux kernel based on version 6.8.2 with Intel and       use a three component isolation network, consisting of a
+Canonical’s TDX patches for Ubuntu 24.04 [32], and uses           resistor, capacitor and inductor. See Figure 2 (right).
+Intel SGX and TDX libraries version 2.25 with a DCAP              Step 4: Locating Interposer Parts. While high frequency
+library version 1.22. Querying Intel’s PCS service resulted       components are typically expensive, a particularly useful
+in our machine obtaining an UpToDate status, meaning              source of parts is Keysight (formerly known as Agilent)
+Intel considers our machine to be in a fully trusted status,      N4252A Transition Probe Adapters, which are available
+not susceptible to any known TDX or SGX vulnerabilities.          on a second hand marketplace for around $40 at the time
+of purchase. Inspecting the N4252A’s PCB, it appears to                    address, bank address, and bank group. Some time later, a
+contain 102 channels, all outfitted with the probe isolation               read is issued with the same bank address and group, along
+network from Figure 2 (right). While we were unable to find                with the column address. Finally, after the read delay, the
+a datasheet for the N4252A, marking on our unit suggests                   read data of a full burst is observed in the data lines.
+it was used for the QuickPath Interconnect protocol, which
+was used by Intel between 2008 and 2017 [33, 34].
+Step 5: Interposer Construction.         Thus, to build our
+DDR5 RDIMM interposer, we heated up the N4252A’s PCB
+with an air gun, and manually collected the stacked pairs of
+capacitors and resistors using tweezers. Next, we used a
+soldering iron to manually place the capacitor and resistor
+pairs on traces corresponding to Channel A on the DDR5
+RDIMM slot protector. This resulted in us successfully iso-
+lating the logic analyzer from the target machine, allowing
+it to reliably boot without memory issues. See Figure 3.
+
+
+
+
+                                                                           Figure 4: (top) A read command on the logic analyzer in the Waveform
+                                                                           view. (bottom) A read command on the logic analyzer in the Listing view.
+
+Figure 3: (left) Zoomed-in view on the probe isolation networks. (right)
+DDR5 RDIMM interposer and logic analyzer connecting pods.
+                                                                           5. Controlling Enclave Memory and Execution
+    Next, to connect the other side of the probe isolation
+network to the logic analyzer, we used a Keysight N4834                        To enable SGX and TDX on scalable Xeon servers, Intel
+SoftTouch probe ($22, secondhand) cutting off its bottom                   requires the first slot of each memory controller channel
+SoftTouch connector. We then soldered the wires coming                     to be populated [35]. Overall, this results in our machine
+from the probe’s four 90-pin pods (which also contain the                  having eight 16GB DDR5 RDIMMs, each supporting two
+inductor) directly to the capacitor-resistor pairs placed on               independent channels (e.g., 16 channels total). With our
+the slot protector’s PCB. Overall, this resulted in a reliable             interposer only able to observe bus transactions on a single
+memory interposition setup requiring an amount of skill akin               channel of the machine’s memory, we now outline our
+to a computer technician, without adverse effects on the                   techniques for ensuring that encrypted data present in virtual
+target machine. Moreover, as we used standard Keysight 90-                 addresses of interest will be visible using our interposer.
+pin connectors, it is possible to use our probe with a large
+variety of Keysight equipment.                                             5.1. Obtaining Physical Address Mappings
+Step 6: Logic Analyzer Setup. Having constructed our
+DDR5 RDIMM interposition probe, we now describe our                            Before forcing the data present in the virtual addresses
+choice of Keysight logic analyzer. Recalling our ability to                of interest to be present on the single memory channel
+slow the system’s memory clock to 3200 MT/s (1.6 GHz                       observable using our interposer, we must first recover the
+clock), we used two Agilent 16962A acquisition cards ca-                   mappings between the system’s physical address space and
+pable of acquisition of 1.6 GHz signals and featuring 64MB                 the corresponding locations on the machine DIMMs. While
+of DDR2 RAM ($110 each, secondhand). We then placed                        prior work has relied on row buffer conflicts [28, 36] to re-
+the cards inside a Keysight 16902A logic analyzer chassis                  cover this information, we find that this side channel is much
+($550, secondhand), upgrading its internal computer from a                 noisier on DDR5 systems. Beyond noise, it is much harder
+Pentium III-based CPU to a Lenovo ThinkCentre M920Q                        to induce the row buffer conflicts on our target machine,
+MFF i5-8500T ($150, secondhand). Finally, we installed                     presumably due to the increasingly complex addressing
+Agilent’s Logic and Protocol Analyzer application version                  functions used for the case of a fully populated eight-DIMM
+5.9, the latest supporting this hardware. See Figure 1.                    system. Instead, we discover that Intel exposes an address
+                                                                           decoding interface, and utilize a simple algorithm to recover
+4.2. Observing Bus Transactions                                            the actual mapping functions from decoded components.
+                                                                               More specifically, we find that Intel exposes an inter-
+    Now that we have built an interposer and connected it to               face for physical address to component translation known
+a logic analyzer, we are able to observe bus transactions. See             as the Memory Address Translation (ADXL) [37] to the
+Figure 4. First, a row activation is sent containing the row               Linux kernel [38, 39]. We then further expose this decoding
+interface to userspace via sysfs, allowing us to obtain for      in turn correspond to DIMM locations observable via our
+each physical address its corresponding memory controller        interposer.
+ID, channel ID, bank group and address and row address,
+which determine the physical addresses’ DIMM location.           5.3. Controlling SGX Enclave Execution
+    Next, we recover the actual mapping functions from
+physical addresses to DIMM locations used by our target              Having obtained the ability to pin virtual addresses of
+machine. To that aim, we start with a known valid physical       interest to our desired DIMM locations, our next step is to
+address addr and trigger a decoding of this address using        control the enclave’s execution in a way which allows us to
+the above primitive, obtaining its location on the machine’s     synchronize data collection with our logic analyzer. To that
+DIMMs. Then, for each pair of address bits (i0 , i1 ) we flip    aim, we use two primitives, which we now describe.
+the i0 th and i1 th bits inside addr and decode the resulting    Enclave Control Channel.           To arm the trigger on our
+new addresses, recording the results. Once we obtain which       logic analyzer in preparation for acquisition, we first need
+address bits affect what part of the DRAM address, we use        the capability to suspend enclave execution at specific points
+Gaussian elimination to determine which bits form a linear       of interest. As SGX does not allow even root-level users
+function (in other words, whether the output bit is the result   to set breakpoints inside an enclave memory in production
+of XORing all input bits together).                              status, we instead resort to controlled-channel attacks [40]
+    If the resulting system of linear equations is found to be   to control the execution flow of production enclaves.
+inconsistent for an output bit, we directly construct a truth        More specifically, we start by ptrace-ing our target
+table for this output bit by decoding addresses corresponding    program and wait until the enclave pages are initialized. We
+to all possible combinations of input address bits. Then, we     then modify the permission of the code page where we wish
+minimize this truth table, obtaining logical functions for the   to interrupt execution, disallowing reads and writes. When
+remaining non-linear output bits.                                the target enclave attempts to execute this code page, our
+                                                                 tracer will be notified and can restore the page’s permissions.
+                                                                 Simultaneously, we program our logic analyzer to acquire
+                                                                 data for an address of interest as we know what code path
+                                                                 the enclave is currently executing. This allows us to trace
+                                                                 through the execution of an enclave, interrupting whenever
+                                                                 we wish to utilize our interposer. We note that this is par-
+                                                                 ticularly effective for interrupting function call boundaries,
+Row11 ← (A31 ∨¬A32 )∧(¬A31 ∨A32 )∧(A33 ∨A34 ∨A35 ∨               as the enclave often jumps to a separate code page.
+A36 ∨ A37 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A35 ∨ ¬A37 ) ∧ (¬A34 ∨          Cache Thrashing. Next, we note that the CPU caches
+¬A37 ) ∧ (¬A33 ∨ ¬A37 ) ∧ (A31 ∨ A33 ∨ A34 ∨ A35 ∨ A36 )         by their very nature are designed to mask memory access
+                                                                 latency by removing the need for repeated DIMM accesses
+          Figure 5: Example recovered mapping functions.
+                                                                 to the same address. Unfortunately, this has the effect of con-
+                                                                 taining data read and write operations within the CPU, thus
+5.2. Controlling SGX Page Allocation                             making them invisible to our memory interposition setup.
+                                                                 As SGX does not allow us to flush enclave memory nor
+    Having recovered the machine’s mapping from physical         individually mark pages uncachable1 , we overcome caching
+addresses to DIMM locations, our next step is to ensure that     with a cache thrashing technique which we now describe.
+virtual addresses of interest from SGX’s enclave page cache          First, we allocate a large region of memory (four times
+(EPC) are visible to our interposer. As SGX relies on the OS     the size of the LLC) and fill the contents with random data.
+kernel for physical memory allocation, we must modify the        Then, we move our program to a sibling core of the enclave,
+kernel to allocate pages to the specific DIMM channels we        ensuring that the program shares all caches with the victim
+can observe. To that aim, we modify the kernel’s SGX driver      enclave. Finally, we repeatedly access our large memory
+to accept a virtual and physical address pair as a parameter     space in sequential order. As more data is accessed than the
+to be stored in global kernel memory. Each pair is a desired     size of all caches, they are forced to constantly evict all of
+mapping: a virtual address to be pinned to the corresponding     their contents to cache new data. This allows us to trigger
+physical address. Next, when an enclave is to be initialized     the logic analyzer as soon as the enclave variable of interest
+and the kernel attempts to allocate memory, we check if the      is read from the machine’s memory by the target enclave.
+virtual address corresponds to a pinned virtual address. If
+the virtual address does not correspond to a pinned address,     6. Attacking Intel TEE Attestation
+the modified SGX driver returns the first page that is not a
+target physical address. However, in case the virtual address        As outlined in Section 2.1, TEE implementations present
+is a pinned address, we search through desired mappings          on Intel Xeon Scalable server platforms use TME for en-
+passed to the kernel earlier, and ensure that the virtual        crypting the machine’s memory, which in turn relies on
+address is allocated to the mapping’s corresponding physical     deterministic AES-XTS with boot-time generated keys [12].
+address. Overall, this allows us to precisely place virtual
+addresses of interest on desired physical addresses, which         1. Possibly to avoid TLB poisoning attacks as described by Li et al. [41]
+In this section we empirically verify the presence of this
+deterministic encryption, and utilize our memory interposer
+to recover a critical ECDSA signing key in the attestation
+chain. Finally, we show how this signing key can be used
+to forge arbitrary SGX and TDX quotes, resulting in a
+complete breach of the SGX and TDX ecosystems.
+
+6.1. Verifying Deterministic Encryption
+
+    We begin by verifying that the encrypted ciphertext we
+observe on our memory interposer is a deterministic function
+of the physical address of memory and its contents.
+Observing Determinism. We begin by creating an SGX
+enclave that writes and reads a specific virtual address
+repeatedly. To check that encryption is deterministic, we
+instruct our enclave to perform a series of write and read
+operations to a fixed virtual address in enclave memory,
+capturing the ciphertext read data after each step using
+our logic analyzer. Listing 1 is a simplified outline of our              Figure 6: Ciphertext from three reads of enclave data. The first and last
+enclave, where we first write and read a fixed value 0x00,                reads contain the same plaintext, while the second is different.
+then 0xFF, and finally the initial value 0x00 again.
+                                                                          the same plaintext to this physical address has an identical
+ 1     void ecall_experiment() {
+ 2         memset(global_memory, 0x00, burst_size);                       ciphertext to our original enclave. Thus, we confirm that
+ 3         uncached_read(global_memory);                                  all SGX enclaves running on our system share the same
+ 4         wait_for_logic_analyzer_collection();                          memory encryption key and individual TME-MK keys are
+ 5
+ 6          memset(global_memory, 0xFF, burst_size);
+                                                                          only applied to TDX TDs.
+ 7          uncached_read(global_memory);
+ 8          wait_for_logic_analyzer_collection();                         6.2. Secure Attestation Overview
+ 9
+10          memset(global_memory, 0x00, burst_size);                          We now give a high-level overview of the secure attesta-
+11          uncached_read(global_memory);
+12          wait_for_logic_analyzer_collection();                         tion process. For the interested reader, we provide extended
+13     }                                                                  details of the attestation process in Appendix B. The at-
+                                                                          testation mechanism is composed of two parts: (1) local
+ Listing 1: SGX Enclave function for writing then reading a cache line.   attestation, where an SGX enclave or TD proves its own
+                                                                          identity to the corresponding SGX/TDX Quoting Enclave
+    Finally, we observe that the ciphertexts corresponding                (QE) and (2) remote attestation, where the QE uses this data
+to the first and third read are identical, while the ciphertext           to produce and sign an SGX/TDX quote, which is used to
+corresponding to the second read is different. See Figure 6.              authenticate the proving enclave or TD to remote parties.
+Impact of Virtual and Physical Addresses. Next, we                        Local Attestation. Before an enclave or TD can prove (or
+check that the virtual address of memory does not affect                  attest) to a remote verifier, it must first prove its own identity
+the ciphertext. To that aim, we run our enclave at a different            to the Quoting Enclave (QE) through local attestation. First,
+virtual address, but pin the new virtual address to the same              the prover generates a report containing its measurements
+physical address as in the first test. We observe that writing            and optional provider-defined data. For an SGX enclave,
+a fixed value of 0xFF produces an identical ciphertext to                 the EREPORT instruction generates a report containing the
+that observed earlier. To check the impact of the physical ad-            enclave’s MRENCLAVE and MRSIGNER values. TDs use the
+dress, we execute the enclave at the original virtual address             SEAMREPORT instruction to generate a report containing
+but pin it to a different observable physical address. We find            the TD’s MRTD and RTMR, TDX module measurements, and
+the encrypted memory contents are different, confirming the               version plus security state of the SEAM code. This report
+physical address affects the ciphertext.                                  is verifiable with the EVERIFYREPORT instruction.
+Impact of SGX Enclave Measurements.                 Finally, as           Remote Attestation. To create a remotely verifiable quote,
+our platform supports multi-key TME, we verify that the                   the prover first passes its report to the corresponding QE.
+measurements of an SGX enclave do not affect its AES-                     The QE verifies the report and uses it to produce and sign
+XTS key. To that aim, we modify the code of our enclave                   a quote, which is used to authenticate the proving enclave
+without changing the functionality and resign it with a                   to remote parties. Intel’s QE derives the repeatable signing
+different developer identity. This ensures that the enclave’s             key (its attestation key) using EGETKEY on a sealing key.
+MRSIGNER and MRENCLAVE are changed. We pin the new                        Provisioning Certificates. To prevent arbitrary key pairs
+enclave to our chosen physical address, and observe writing               from being used to sign and verify quotes, the QE provides
+its attestation public key and measurements to Intel’s PCE.         Algorithm 1 Simplified pseudocode of scalar-point multi-
+The PCE derives a device-specific provisioning certification        plication algorithm in Intel’s IPPCrypto library.
+key (PCK) via EGETKEY on a root provisioning key and                Require: A scalar k with Booth encoded digits k0 · · · kn valued
+CPU version info. This PCK is a 256-bit ECDSA key and                   −16 ≤ si ≤ 16 and a elliptic curve point G
+is used to certify the QE’s identity and its attestation key.       Ensure: R = [k]G
+Unlike the memory encryption keys in Section 2.1, the                1: T [0] = 0
+PCK does not rotate on boot. In addition, Intel publishes            2: T [1] = G
+                                                                     3: for i = 2 to 16 do
+certificates and certificate revocation lists for the PCKs in
+                                                                     4:     T [i] = T [i − 1] + G
+all genuine Intel platforms, ensuring a complete signature
+                                                                     5: R = T [kn ]                          ▷ done in constant-time
+chain from DCAP quotes to Intel’s Certificate Authority.
+                                                                     6: for i = n − 1 to 0 do
+By following this certificate chain, the remote verifier can         7:     R = 25 R              ▷ using 5 point doubling operations
+ensures a quote originates from a genuine Intel platform.            8:     H = T [|ki |]                    ▷ done in constant-time
+                                                                     9:     if ki < 0 then H = −H            ▷ done in constant-time
+6.3. Attacking Secure Attestation                                   10:     R=R+H
+                                                                    11: return R
+      We focus on the provisioning certification key (PCK)
+described above and notice that it is used to produce ECDSA
+signatures on both the SGX and TDX QE’s attestation                 the algorithm to proceed with handling the next digit of k .
+keys. Thus, extracting the PCK from the machine’s PCE               Finally, once all the Booth encoded digits of k have been
+is sufficient to compromise SGX’s and TDX’s attestation             processed, Algorithm 1 returns R = [k]G (Line 11).
+process, allowing us to certify arbitrary attestation keys
+and subsequently forge remotely verifiable quotes, thereby          6.4. PCK Key Extraction
+compromising Intel’s TEE guarantees.
+Elliptic-Curve Digital Signature Algorithm (ECDSA).                     As the nonce k for an ECDSA signature can be used to
+To sign and verify digital signatures, Intel’s DCAP attes-          recover the private key d with straightforward algebra, we
+tation uses ECDSA over the curve p-256 [42]. Given a                now recover k from a PCE signing operation and thus the
+group generator G for an additive group of order n over             PCK itself. Observing Algorithm 1, we note the variable
+p-256, key generation is done by picking a random integer           H in Line 9 contains an elliptic curve point that is the
+d ≤ n for the private key, and computing the public key             result of a table lookup which directly depends on ki . As
+Q = [d]G using a scalar by point multiplication operation           the precomputation table T only contains 16 entries, there
+over p-256. Next, to sign a message m, the message is               are only 32 possible values of H . Finally, we note that the
+first hashed into log2 (n) bits, resulting in an integer z . The    set possible values of T , and therefore H , is public and does
+signer then picks a random nonce k < n and computes                 not depend on the value of the nonce k .
+(x, y) = [k]G, r = x mod n, and s = k −1 (z + r · d) mod n,         Creating a Ciphertext Mapping. To extract k , we con-
+outputting (r, s) as the signature for m. To verify a sig-          struct an SGX enclave that simply writes known plaintext to
+nature, the verifier first computes the hash z from m,              a target virtual address, which we pin to a physical address
+u = z · s−1 mod n and v = r · s−1 mod n. Next, the verifier         addr observable with our interposer. Next, having ascer-
+computes (x′ , y ′ ) = [u]G + [v]Q and finally checks r = x′ .      tained in Section 6.1 that all SGX enclaves in our system
+Scalar-Point Multiplication. To implement ECDSA, the                share the same TME key, we write and read back each
+PCE uses a custom cryptographic library called Intel In-            possible value of H one by one, collecting corresponding
+tegrated Performance Primitives Cryptography (IPPCrypto)            ciphertext samples. We then create a direct mapping from
+[43]. Algorithm 1 shows simplified pseudocode for the               each observed ciphertext to its corresponding plaintext value
+scalar-by-point multiplication function used for ECDSA              of H as well to its corresponding ki . This mapping is valid
+signing operations. The inputs are a windowed and Booth             until the encryption keys change after a reboot.
+encoded scalar value k and point P , and the output is              Recovering k . With our control over enclave execution
+another point R = [k]P . We emphasize that all table lookups        from Section 5.3, we execute the PCE and trigger a QE
+and point additions are performed in constant time and do           report certification which in turn triggers the PCE to perform
+not leak information via memory access patterns.                    an ECDSA signature on the QE’s attestation keys. During
+      To perform a scalar by point multiplication, Algorithm 1      the signing operation, we pin the physical address of H
+first initializes a precomputation table T , such that T [i] =      to a fixed addr, allowing us to observe the (encrypted)
+[i] · G for all i = 0, · · · , 16, whose contents does not depend   values of H using our interposer. Next, we use our enclave
+on the scalar k (Lines 1-5). The output point R is initialized      control channel from Section 5.3 to pause the execution at
+by looking up T [kn ], the most significant digit of k (Line 6).    each loop iteration at Line 6 of Algorithm 1, arm the logic
+For each remaining digit ki , Algorithm 1 multiplies R by 25        analyzer to trigger on memory accesses to addr, and record
+to account for moving to the next digit and then updates H          the data returned on the next read of H in Line 10. Once
+to be the output of looking up |ki | in the table T , negating H    we recover all ciphertexts of H , we use our mapping to
+if necessary based on the sign of ki (Line 9). Next, H (which       recover corresponding values of ki , allowing us to obtain
+is now equal to [ki ]G) is added to R (Line 10), allowing           the ECDSA nonce k used by the machine’s PCE. Finally,
+we also record the public signature (r, s), which is the result   are built and proposed by block builders, who run algorithms
+of the PCE signing the QE’s attestation key.                      to maximize MEV and have access to wide sources of
+Recovering the Machine’s PCK. Performing the above                transactions to build from [47]. BUILDERNET is one such
+steps on our target machine described in Section 3 in an          group of builders that contribute to the MEV-Boost market,
+UpToDate attestation status, our attack took about 2 min-         which end up building more than 90% of Ethereum blocks.
+utes to create the ciphertext mapping, and 13 minutes to               BUILDERNET ’s builders execute in TDX TEEs in order
+execute the PCE and trace the ECDSA signing. With the             to provide fairness, confidentiality, and provable redistribu-
+ECDSA signature (r, s) and the corresponding nonce k in           tion of MEV [48]. BUILDERNET has been operating since
+hand, we are able to recover the PCK from the machine’s           November 2024, and in May 2025, built at least 19,982
+PCE, matching its corresponding public key to the Intel-          blocks worth approximately $2 million in MEV. The Beaver-
+signed certificate for our target machine.                        build network, which built at least 68,499 blocks worth
+Forging SGX and TDX Quotes. With the machine’s PCK                approximately $7.5 million the same month, is in the process
+in hand, we recall from Section 6.2 that the PCK is used          of to transitioning its builders to BUILDERNET as well [49].
+by the Provisioning Certification Enclave (PCE) to sign the       BUILDERNET Security Guarantees. BUILDERNET relies
+quoting enclave (QE)’s attestation key. Thus, using the PCK       on TEEs to ensures that all operators are running the correct
+we are able to sign our own attestation keys which do not         builder software [50]. This aims to prove that blocks are
+originate from an Intel-signed QE. This in turn allows us to      built fairly with open, verifiable algorithms and software.
+sign arbitrary SGX or TDX reports, creating fully verifiable      Furthermore, attestation is used to construct confidential and
+attestation chains without actually running TDX virtual ma-       attested TLS channels within builder services operating in
+chines or SGX enclaves under any TEE protections, thereby         the TDX VM. These channels are used to share transac-
+completely breaking SGX and TDX security guarantees. We           tion data and configuration secrets. With these channels,
+confirmed that the reports signed with our extracted PCK are      BUILDERNET additionally provides confidentiality of trans-
+fully verifiable by Intel’s DCAP Quote Verification Library       actions, which is necessary to avoid frontrunning attacks
+[44]. To the best of our knowledge, this is the first end-to-     [51]. In frontrunning attacks, a malicious party gains knowl-
+end complete breach of TDX protections on a machine in a          edge of a pending transaction and then constructs a new
+fully trusted UpToDate status.                                    transaction with higher fees to ensure theirs is executed first.
+                                                                  Frontrunning has a significant impact on users, undermining
+                                                                  both fairness and integrity of the system, as well as driving
+7. Attacking BuilderNet                                           up fees. To avoid being frontrun, users can send their trans-
+                                                                  actions to private pools which are only shared with trusted
+    Using our ability to forge TDX and SGX attestations,          parties such as BUILDERNET. In 2023, a malicious MEV-
+we now look at real-world applications relying on SGX             boost validator used frontrunning to extract $25 million from
+and TDX. We first investigate BUILDERNET, a part of the           Ethereum [52], and 2021 work estimated that frontrunning
+Ethereum blockchain ecosystem utilizing TDX to provide            had already lead to $34 million USD in profit [53].
+guarantees of integrity, confidentiality, and trustworthiness.    BUILDERNET ’s Architecture.          BUILDERNET consists of
+We run BUILDERNET software outside of TDX while still             individual node operators, which communicate with a cen-
+providing valid attestation, breaking these security guaran-      tral BuilderHub service. The BuilderHub service is respon-
+tees, and demonstrate how a malicious operator could both         sible for maintaining the registry of nodes and provisioning
+extract configuration secrets and gain the ability to build       configuration and key information [54]. While BUILDERNET
+arbitrary blocks or frontrun without being detected.              currently requires manual approval from Flashbots to partic-
+                                                                  ipate as an operator, it aims to be permissionless, allowing
+7.1. BuilderNet Overview                                          any entity to be a node operator if proper attestation can
+                                                                  be provided [48]. As a TDX virtual machine, BUILDERNET
+    BUILDERNET is a network of block builder operators            nodes run many services that communicate internally within
+for Ethereum, a decentralized smart contract ecosystem. In        the virtual machine’s network. Internal services include a
+Ethereum, transactions are committed in blocks, i.e., batches     block builder, transaction pool, and Ethereum client. Exter-
+of transactions with a fixed maximum size. Every twelve           nal requests are protected through the use of TLS and remote
+seconds, a random Ethereum validator node is chosen to            attestation [55]. A custom proxy is used to provide attested
+construct the contents of the next block, which is then           TLS termination for externally exposed VM ports and allow
+validated by the other nodes [45]. The constructor decides        trusted services to make attested requests [56]. We note that
+not only the transactions to include but also their order-        the custom proxy is the only component of BUILDERNET
+ing, all of which affect the maximum extractable value            that directly utilizes features of TDX, and other components
+(MEV) claimable by the validator [46], that is, the most          do not distinguish whether they are run inside a TEE or not.
+value they can extract from a given block by including/ex-        BUILDERNET Attestation.              At the time of writing,
+cluding/reordering transactions. In order to maximize their       BUILDERNET only supports remote attestation for Mi-
+MEV reward, many validators run middleware known as               crosoft’s Azure cloud offering of TDX [57]. To provide
+MEV-Boost, which allows them to source blocks from a              a more unified attestation across OSes and TEEs, Azure
+decentralized block building market. Blocks from the market       utilizes a virtual trusted platform module (TPM) for per-
+forming measurements and producing quotes [58]. In TDX           Registering and Obtaining Confidential Data. We now
+attestation, Azure’s TDX quote is primarily used to au-          utilize our forged attestation flow to register a BUILDERNET
+thenticate the TPM, and the attestation process outputs two      node. We start the proxy as a client to access BuilderHub
+quotes, a TPM quote and a TDX quote. The TPM carries             endpoints protected by TEE attestation. First, we make
+its own attestation key and can produce its own quotes           requests to register our credentials and receive transactions
+following the TPM 2.0 specification. We now describe the         from other BUILDERNET nodes [59]. Next, we retrieve
+overarching TDX attestation flow in Azure. First, the TPM’s      secrets and configuration information from protected end-
+attestation key is combined with other information about         points, along with the list of active BUILDERNET operators.
+the VM instance to produce runtime data. This runtime                 After following these steps, a malicious node operator
+data is hashed and provided to the TDX quote generation          now has access to secrets including a Ethereum account key,
+service, which produces a TDX quote following the steps          a signing key for relay submissions, access to the block
+in Section 6.2. This TDX quote is used to authenticate the       bidding service, and information for accessing the private
+TPM’s public key. Next, the user’s requested report data is      transaction archive [54]. The Ethereum key is used to sign
+combined with the TPM’s measurements and signed by the           built blocks and pay the validator, and contains $200, 000
+TPM’s attestation key. In BUILDERNET, the requested report       at the time of writing [62]. The ability to see orderflow also
+data is a nonce provided by the remote party, to prevent         enables a malicious operator to frontrun private transactions,
+replaying of attestations. Finally, the original runtime data,   and their ability to claim integrity allows the attacker to
+signed measurements, and an event log used to reproduce          maintain trust and deny malicious activity while profiting.
+measurements are combined and form the final TPM quote.
+                                                                 8. Attacking Confidential TDX VMs and GPUs
+7.2. Attacking Private Transactions and Secrets
+                                                                      We now explore two attacks that target a software stack
+                                                                 reliant on TDX. More specifically, we focus on applica-
+    We now show how an attacker can utilize the ability to       tions that build on top of D STACK [63, 64], a software
+forge quotes detailed in Section 6.3 to break BUILDERNET’s       development kit (SDK) which allows for deployment of
+security guarantees, receiving confidential transactions, ob-    containerized applications to TEEs. D STACK has already
+taining configuration secrets, and bypassing integrity checks.   seen adoption as a confidential virtual machine (CVM)
+Setup. We first set up a BuilderHub instance v0.2.1 [59],        backend among multiple projects [65, 66, 67]. The D STACK
+which acts as an innocent host. We initialize the instance       SDK exposes APIs for users to deploy applications on
+to only allow officially published TEE measurements cor-         CVMs hosted on Intel TDX hardware. We note that in some
+responding to Azure TDX instances with the BUILDERNET            instances, CVM projects have hinted at being decentralized
+v1.4.0 image [60]. On a separate machine that does not           networks themselves [68] or directly claim that upcoming
+support TDX, we act as an attacker only running a modified       updates will allow third-parties to become external hardware
+reverse proxy to perform forged attestation, based on proxy      providers [69]. As such, we study a common threat model
+code with version 0.1.7 at [56]. We start a local transaction    in which a user’s application gets assigned to an attacker-
+proxy and builder instance to receive blocks. As mentioned       controlled D STACK node or deployed to a fully dishonest
+above, these components do not distinguish whether they          D STACK cloud. We construct an attack producing outputs
+are running outside of a TEE and can be deployed as-is.          equivalent to that of legitimate D STACK API calls, effec-
+Forging Azure Attestation Chains.          We first obtain a     tively mimicking the user’s requested (trusted) environment
+set of measurements and Azure TEE quotes (TPM quote              outside of TDX, bypassing TEE security guarantees.
+and TDX quote) from a public, trusted BUILDERNET node                 We portray this attack in two scenarios. First, we show
+provided at [50]. We modify the attested proxy code to           how modified D STACK Python SDK calls can deceive the
+produce forged attestation information with the following        user into believing their cloud provider’s Jupyter Notebook
+steps. First, we stub out code that attempts to talk to the      is running on a confidential environment, when in reality
+Azure vTPM and instead create our own RSA keypair to act         it is running outside of TDX. This allows us to view the
+as the TPM attestation key. We directly construct the TPM        notebook’s contents in plain text. Then, we demonstrate
+runtime data by starting with our reference data, overwriting    how we can use NVIDIA Confidential Computing (CC)
+the embedded attestation public key. We then hash the new        attestations from an independent device as if they were our
+runtime data, and create a forged TDX report attesting the       own, undermining many of the guarantees provided by CC.
+new runtime data. Finally, we construct a TPM quote by           Concretely, we break an LLM frontend which provides Intel
+re-signing the reference TPM measurements with our new           and NVIDIA attestations to prove it is running inside a trust
+TPM attestation key, and include the TPM event log verba-        domain, and spin up an instance outside of TDX and CC.
+tim from our reference. We verify the constructed attestation
+documents by starting a proxy server then utilizing the          8.1. D STACK Attack Methodology
+attested-get CLI tool from unmodified BUILDERNET
+code, which is recommended in BUILDERNET documenta-                  We use the ability to forge quotes detailed in Section 6.3
+tion [61]. We find that our documents validate and return        to build a malicious version of D STACK’s API in which
+identical measurements to the trusted public node.               attestation calls are intercepted and forged.
+Setup. First, we initialize an innocent D STACK instance         to encompass the GPU too. To accomplish this, it provides a
+in TDX as a ground truth. We use this instance to obtain         hardware attestation that proves the CPU interfaces directly
+baseline measurements and save them for the next steps in        with a genuine CC GPU. However, the attestation does not
+our attack. Separately, we instantiate the D STACK software      identify what the GPU is running. Ordinarily, this is not an
+outside TDX, modifying it to produce forged attestations.        issue as the trust domain is expected to perform that role.
+Forging TDX Attestations.        As D STACK starts, it logs      Attack Setup. We then install an NVIDIA 3060 GPU
+a series of events and related hashes. (e.g., a hash of the      in our local attack device, set up V LLM- PROXY outside of
+filesystem). We use these event hashes to calculate four         TDX, and override all functionality that interfaces with TDX
+RTMRs for the TDX report. Taking these RTMRs and the             or CC. We modify it to forward the GPU attestation call
+previously collected baseline measurements, we compile our       to an external H100-equipped server. When a user requests
+TDX report and create a quote. After signing it with our         attestations from our malicious V LLM- PROXY server, it
+attestation key, we have a forged quote that will verify,        generates a forged TDX quote and on-demand fetches a
+attesting our malicious API is an unmodified one. Since          GPU attestation from a rented server equipped with an H100
+D STACK is a CVM deployment platform, we continue by             running our TDX VM.2 As NVIDIA does not bind the
+breaking security guarantees of several products built on it.    H100 to identities of specific VMs, our malicious V LLM-
+                                                                 PROXY successfully passes both TDX and CC attestations.
+8.2. Constructing Un-Confidential VMs                            Consequences.          As part of our attack, we are able to
+                                                                 setup the V LLM- PROXY end-user software, and have it
+    We first look at providers that offer Jupyter notebooks      fetch an attestation from our server. The software success-
+running inside CVMs, such as P HALA N ETWORK [65]. A             fully verifies the attestation with NVIDIA, and recommends
+notebook hosted through D STACK allows users to run con-         using AUTOMATA’s on-chain DCAP verification service to
+fidential Python workflows within an attested environment.       verify the TDX quote. We additionally demonstrate how we
+When a user connects directly to the notebook, they can          subvert AUTOMATA’s offerings in Appendix D as this also
+further verify its TEE status within the notebook’s Python       relies on TDX. As such, a user is (incorrectly) cryptograph-
+runtime by utilizing the D STACK Python SDK [63] or              ically convinced that their GPU calls are executing inside a
+directly querying D STACK’s RPC API [70], obtaining TDX          TDX VM with an NVIDIA CC instance, while in reality
+quotes. Both methods also allow a custom data field to be        it is running outside of any TEE guarantees. Generative
+included in the report to prevent replay attacks. After ob-      AI is a rapidly growing field, estimated to grow to $4.8
+taining the quote, the user must then verify it independently.   trillion by 2033 [73]. With this attack, a provider could
+    Our attack creates a malicious API as described in           multiplex a single H100 to provide attestations for hundreds
+Section 8.1. To this end, quote requests to the modified         of instances. Similarly, a malicious LLM host could covertly
+API return valid TDX quotes irrespective of the underlying       log all LLM requests while claiming confidentiality. While
+hardware. We then expose our API to the user, posing as          an individual H100 still retails for over $20,000 as of the
+D STACK’s native RPC endpoint. Since D STACK’s Python            time of writing, a spot instance costs less than $2.50 per
+SDK also uses this endpoint for quotes, both direct RPC          hour [74]. With on-demand attestations, a provider could
+calls and Python function calls return valid forged attesta-     also reuse older hardware yet still attest a workload is
+tions. Lastly, we expose a regular Jupyter notebook through      running in an H100-equipped trust domain.
+the provider’s desired method, allowing users to connect to
+it. After these steps, we have successfully created an envi-     9. Directly Extracting Secrets from Enclaves
+ronment in which the D STACK tools accessible to the user
+return legitimate TDX quotes which pass remote attestation,          While our previous attacks focus on utilizing our ex-
+while in reality the underlying notebook runs outside of         tracted PCK and attestation keys to forge arbitrary DCAP
+TDX protections, with no security or privacy guarantees.         quotes, we now show that the use of deterministic memory
+                                                                 encryption allows us to break the security guarantees of an
+8.3. GPU Relay Attacks                                           SGX enclave without ever even looking at the attestation
+                                                                 process. We are able to directly reconstruct a cryptographic
+    Another product that builds on top of D STACK is             private key during the execution of an application enclave
+P HALA N ETWORK and NEAR AI’s private machine learn-             from the SECRET network. Then, we utilize our recovered
+ing SDK [66, 71]. In particular, we investigate their V LLM-     key to completely break the confidentiality requirements of
+PROXY, a privacy-preserving LLM frontend that attests to         SECRET without needing to forge attestation information.
+running inside TDX. The attestation and its measurements
+aim to ensure the frontend must be running with a specific       9.1. SECRET Network Overview
+backend and configuration that enforces desired security re-
+quirements, such as in-GPU confidentiality of user’s queries.        SECRET network was one of the first TEE-based
+Securing GPU Workloads. This SDK is intended to run in           blockchains to reach significant adoption, launching its
+a CVM equipped with an NVIDIA Confidential Computing               2. We note that this TDX VM honestly performs the CC attestation
+(CC) enabled GPU, such as the H100 [72]. An NVIDIA CC            process on the cloud server, returning the results to us. No attack-specific
+GPU encrypts PCIe traffic, which extends the trust domain        code is ever run on the rented server and no data is retained afterwards.
+privacy-preserving smart contracts feature in 2020. Most         private key from an unmodified enclave, highlighting that
+blockchains are completely transparent by design, allowing       these issues affect all enclave developers.
+users to review all contract state and transaction data. To          The ECDH algorithm performs a scalar multiplication
+preserve the privacy of this data, numerous projects have        on the consensus seed exchange public key and the node’s
+proposed an alternative TEE-based approach [75, 76, 77,          private key. SECRET’s enclave performs this multiplication
+78, 79, 80] by moving smart contracts into the enclave.          using the Montgomery Ladder algorithm, which slides over
+SECRET ’s Architecture.       SECRET consists of an SGX-         the private key bits using a 2-bit window (previous and cur-
+based smart contract execution layer adapted to run within       rent) with every iteration. See Listing 2. The code computes
+an enclave, with an independent consensus layer. To send         choice, an XOR of these two bits (Line 4), to determine if
+messages to smart contracts, users derive an encryption key      it should swap two bits (x0 and x1) or not (Line 5). Thus,
+from a master public key, and include the ciphertext in a        if we can observe whether x0 is the same or not before and
+transaction. The corresponding private key, derived from the     after executing this conditional swap, we can recover the
+consensus seed, is replicated throughout the network and         value of choice in each iteration, allowing us to recover
+sealed within SGX enclaves. To allow rolling the consensus       the private key. See Appendix Cfor a detailed explanation.
+seed in the event of compromise, the SECRET network
+maintains both the initial and current seeds.                    1      let mut bits = scalar.bits_le().rev();
+                                                                 2      let mut prev_bit = bits.next().unwrap();
+Registering Validator Nodes. Validators are operators on         3      for cur_bit in bits {
+the SECRET network which execute transactions and validate       4        let choice = prev_bit ˆ cur_bit;
+a new consensus state after each transaction. To execute a       5        conditional_swap(x0, x1, choice);
+transaction, validators must be able to decrypt transactions     6        differential_add_and_double(x0, x1, aff_u);
+                                                                 7        prev_bit = cur_bit;
+and thus receive the consensus seed. New validator nodes         8      }
+use remote attestation to register with SECRET network.
+First, the new node creates an ephemeral keypair for use             Listing 2: SECRET’s simplified Montgomery Ladder implementation.
+with the Curve25519 ECDH (Elliptic-Curve Diffie-Hellman)
+key agreement scheme. More specifically, Diffie-Hellman          Controlling the Code Execution. As we want to ob-
+lets the new node and any validator node already part of         serve the state of x0 before and after the conditional swap
+SECRET’s network derive the same shared secret from their        (Line 5), we have to be able to halt the enclave’s execution
+own private key and the other node’s public key. This shared     at the right locations. We perform a controlled-channel
+secret serves as the key to encrypt and decrypt the consensus    attack [40] by unmapping enclave pages before and after the
+seeds using 128-bit AES-SIV with the new node’s public key       conditional swap, executing the enclave until a page fault
+as additional data. Next, the node creates an attestation re-    occurs and then remapping the page to reach the correct
+port used to authenticate with the blockchain. The attestation   locations. Appendix C describes this in more detail.
+report combines the DCAP quote and collateral, where the         Locating x0. To obtain the exact address of x0 we sign
+first 32 bytes of the DCAP quote’s report data field contains    Secret’s enclave to run in debug mode and run it with sgx-
+the new node’s public key. To join the network, the new node     gdb attached. Additionally, to ensure that our virtual address
+broadcasts a transaction containing the sender address of its    space is consistent between runs, we disable ASLR.
+wallet and the attestation report to the blockchain.             Collecting Traces. Next, using our techniques from Sec-
+     Existing nodes in the network observe this transaction      tion 5, we observe the DRAM traffic to obtain the ciphertext
+and use their own enclave to verify the attestation report. If   before and after the conditional swap in each loop iteration.
+the checks pass, the node unseals the consensus seeds, and       For each loop iteration, we infer that choice is 0 if the
+encrypts them with the ECDH-derived shared secret key. Fi-       ciphertexts are the same, and 1 otherwise. We ultimately
+nally, the node updates the transaction with the concatenated    recover a stream of 252 bits, the state of choice.
+ciphertexts as the encrypted_seed. Next, the joining
+                                                                 Recovering the Private Key. We execute our attack and find
+node queries the blockchain for the encrypted_seed
+                                                                 it takes approximately 90 minutes to collect all necessary
+with its own public key to retrieve the ciphertexts, and
+                                                                 traces. Given a trace of choice’s state, we then proceed to
+decrypts each of them using the ECDH-derived shared secret
+                                                                 reconstruct the private key. Note that we need the previous
+key to retrieve the consensus seeds. Finally, it seals these
+                                                                 bit in each loop iteration to determine the value of the
+consensus seeds inside its enclave to ensure confidentiality.
+                                                                 current bit, but that we are missing the last three bits and
+Setup. We use the hardware setup from Section 3 to set up        the first bit. Thus, we simply try all possibilities 0 and 1,
+a SECRET validator joining their Pulsar-3 testnet, running an    yielding 24 = 16 possible candidate private keys.
+unmodified SECRET binary and enclave (version 1.17.1).           Verifying the Private Key. To identify the correct private
+                                                                 key, we use each candidate key to forge an encrypted
+9.2. Attacking ECDH Directly                                     consensus seed to pass to init_node, which only decrypts
+                                                                 our encrypted consensus seed if the candidate private key is
+    We observe that, rather than using an extracted ECDSA        correct, as AES-SIV is an authentication (AEAD) scheme.
+key to sign our own DCAP quotes, our memory interposition        Decrypting the Consensus Seed. We now broadcast a
+setup actually allows us to reconstruct the node’s ECDH          registration transaction onto SECRET’s blockchain with our
+node’s public key to obtain the encrypted consensus seed.        microcode 0xb002116. The machine has a single 16GB
+Finally, we decrypt it with the ECDH-derived shared secret.      RDIMM of DDR5 memory, capable of running at 4800
+Decrypting Transactions. One of the main applications            MT/s. For software, our target machine runs Ubuntu 24.04
+of the SECRET network is to preserve the privacy of trans-       with a custom Linux kernel based on version 6.14.6 contain-
+actions, allowing parties to privately transfer control over     ing patches based on SEV-Step [83] and to enable Ciphertext
+digital assets. As previously demonstrated by [20], access       Hiding [84]. The machine has SEV-SNP firmware version
+to the initial and current consensus seeds lets us directly      1.55.54. Furthermore, we ensured that the SEV firmware
+decrypt any transaction on SECRET’s network, thus allowing       reports that Ciphertext Hiding is fully enabled.
+us to completely breach SECRET’s confidentiality guarantees      Enclave Memory and Control Channel.              Unlike with
+without ever even seeing an attestation key.                     Intel SGX and TDX, AMD SEV-SNP does not require all
+                                                                 memory controller channels to be filled, and thus we do not
+10. Attacking Confidential SEV-SNP VMs                           need to control page allocation as done in Section 5.2. In
+                                                                 order to obtain an equivalent control channel to the SGX
+    Moving beyond Intel’s TEE implementation, in this sec-       one described in Section 5.3, we utilize the SEV-Step [83]
+tion we demonstrate how our attack affects AMD’s SEV-            framework, merged on top of a more recent Linux kernel.
+SNP (Secure Encrypted Virtualization-Secure Nested Pag-          This framework provides a page-granular control channel
+ing) [2] running on EPYC servers based on the Zen 5              primitive identical to the one on SGX. Finally, unlike SGX
+architecture. We note that these incorporate AMD’s cipher-       and TDX, AMD SEV-SNP allows caching for a specific
+text hiding features, aiming to mitigate prior software-based    memory page to be disabled via mTRRs [85], so cache
+ciphertext attacks.                                              thrashing is unnecessary.
+    More specifically, following [24] we attack a SEV-
+SNP protected confidential virtual machine (CVM) running
+                                                                 10.2. An OpenSSL ECDSA Key Recovery Attack
+OpenSSL’s ECDSA signature operations. However, as ci-
+phertext hiding is enabled, we are unable to recover the
+secret key using any software-based ciphertext attacks. After        To show the impact of interposition attacks on CVMs
+using our bus interposition setup to confirm that SEV-SNP’s      protected with SEV-SNP, we recover the ECDSA private
+memory encryption exhibits the same deterministic behavior       key from a single ECDSA signing operation in the OpenSSL
+found in Section 6.1, we proceed to key extraction using our     cryptographic library. As the cryptographic code is constant-
+logic analyzer setup.                                            time, we are only able to recover the private key due to
+                                                                 leaking information about the plaintext contents of memory
+10.1. AMD SEV-SNP Overview                                       via deterministic encryption.
+                                                                 Setup. As a target, we set up an SEV-SNP protected CVM
+AMD SEV-SNP.            In 2016, AMD introduced SEV as a         running Ubuntu 24.04 with OpenSSL version 3.0.13 as
+first-level offering for CVMs and memory encryption, with        packaged in Ubuntu. We created a simple test applica-
+additional features being added over time, culminating in        tion which creates a random ECDSA key for the curve
+the release of SEV-SNP in 2020 [2]. SEV-SNP provides             secp256k1, used in Bitcoin wallets, and signs a message
+memory confidentiality and integrity protection, encryption      with the OpenSSL EVP_DigestSign API.
+of VM state, and multi-level paging. Unlike TDX, SEV-SNP         OpenSSL Montgomery Ladder. As part of an ECDSA
+allows the hypervisor to observe the contents of encrypted       signature, OpenSSL performs a scalar-by-point multiplica-
+memory, allowing software exploitation of deterministic en-      tion with a Montgomery Ladder algorithm [86]. A simplified
+cryption [7]. To address various attacks resulting in part       version is shown in Listing 3. Similarly to the Montgomery
+from this ability to view ciphertexts from software, AMD         Ladder implementation in Section 9, OpenSSL slides over
+has introduced a feature known as Ciphertext Hiding [6]          windows of 2 bits, performing a conditional swap then an
+starting with 5th generation EPYC server processors, which       add-and-double. For each window, the code computes a bit
+prevents the hypervisor from observing encrypted memory          choice as the XOR of the previous choice and current
+contents. A VM can set a policy ensuring it was launched         scalar bit (Line 2). Then, a constant time conditional swap
+with Ciphertext Hiding enabled.                                  is performed on two points p0 and p1 based on choice
+AMD SME.           The memory encryption engine powering         (Line 3), and an add and double ladder step is performed on
+SEV-SNP is known as AMD Secure Memory Encryption                 both points (Line 4). If we can determine if p0 and p1 were
+(SME) [81]. Similarly to Intel’s use of AES-XTS, AMD             swapped, we can recover the sequence of choice bits and
+SME utilizes the XEX or XTS mode on a block size of 16           thus the complete scalar, which in the case of ECDSA, is
+or 32 bytes [82]. To verify SME results in deterministic en-     the secret nonce.
+cryption, we replicated the findings in Section 6.1, observing   Key Extraction. Unlike in Cipherleaks’ [24] attack on
+deterministic encryption based on the physical address and       the VM register state, we instead observe the contents of
+plaintext data.                                                  the point p0 in memory with our interposer setup. We
+Target Machine. We targeted a server with an AMD EPYC            note that if the contents of p0 change between before and
+9015 CPU installed on an ASRockRack BERGAMOD8-                   after executing Line 3, then the choice bit must have
+2L2T motherboard, running BIOS version 10.02 with CPU            been 1, and vice-versa. To obtain the contents of p0 at
+1       for (i = scalar_bits - 1; i >= 0; i--) {                        is that many TEE deployments are permissionless, i.e., a
+2           current_bit = bit(scalar, i) ˆ previous;                    node can simply present a trusted attestation status without
+3           conditional_swap(p0, p1, bit);
+4           differential_add_and_double(p0, p1);
+                                                                        further context to be entrusted with security-critical roles.
+5           previous ˆ= choice;                                         Unfortunately, this implies that secrets are often physically
+6       }                                                               provisioned to attackers, where they can be extracted. Thus,
+                                                                        TEE developers should either limit deployment to highly
+    Listing 3: OpenSSL’s simplified Montgomery Ladder implementation.   reputable cloud providers with strong physical security prac-
+                                                                        tices, or they must accept the possibility of a breach. To mit-
+                                                                        igate the latter scenario, MPC-based systems can distribute
+these times, we utilize the page-granular control channel               the trust among multiple parties, requiring a simultaneous
+to interrupt the CVM once when conditional_swap                         breach to extract secrets [87]. However, as MPC-based
+reads p0 in Line 3, and again during the execution of the               constructions result in significant overhead, we leave the
+add_and_double ladder step in Line 4. Each time, we                     task of efficiently implementing these to future work.
+arm our logic analyzer before resuming the CVM, recording               Location Verification and CPU Whitelisting.             A final
+the memory contents upon first read. We find our attack                 countermeasure is to augment the attestation mechanism
+takes 1 hour to record 514 memory reads and recovers all                present in many server-grade TEEs with location or cloud
+the choice bits with 100% accuracy. With the nonce in                   verification primitives. These in turn will allow users to
+hand, we recovered the ECDSA signing key via the same                   ascertain that TEE hardware is physically located in secure
+process as Section 6.3 within a few seconds.                            cloud environments as opposed to adversarial hands. An
+                                                                        even more restrictive approach would be to allow users to
+11. Mitigations and Conclusions                                         whitelist specific CPU instances which are known to be in
+                                                                        physically secure locations, preventing other CPUs from the
+Avoiding Deterministic Encryption. We note that one                     same architecture or model from obtaining secrets. However
+of the fundamental issues with server TEEs is the use of                we note that both approaches will require changes to the cur-
+deterministic memory encryption. This is a step back from               rent Intel-controlled attestation protocol, with cloud vendors
+the prior SGX implementation on CPUs meant for the PC                   being major stakeholders aimed at safeguarding against any
+market, where the hardware used on-die Merkle trees to pro-             potential of infrastructure fingerprinting via user APIs.
+vide confidentiality and integrity guarantees. Furthermore,             Conclusion. In this paper we explored the security implica-
+to prevent attackers from observing the same ciphertexts                tions of mounting memory interposition attacks on DDR5-
+when the same plaintext is stored at the same physical ad-              based TEE implementations, demonstrating how hobbyists
+dress, these implementations also provided freshness guar-              can construct a memory interposition setup for under $1,000.
+antees [8]. Unfortunately, the use of Merkle trees carries              Next, we used our setup to attack modern TEE hardware
+substantial overhead limiting the EPC size to 512 MB.                   across Intel, AMD and NVIDIA, demonstrating for the first
+Thus, reconciling these goals and obtaining scalable mem-               time significant TEE weakness in these machines. Finally,
+ory encryption without sacrificing these guarantees warrants            we use our ability to extract TDX and SGX attestation
+further research. Performance issues aside, for current CPUs            keys from machines in fully trusted status to breach the
+Intel has indicated that it is impossible to issue a microcode          confidentiality and integrity guarantees of various real-world
+to update the inner workings of the memory encryption                   deployments as presented in our case studies.
+engine. Thus, we expect bus interposition to remain a viable
+attack vector in the foreseeable future.                                Acknowledgments
+Bus Speeds. The ability to lower the memory frequency
+from 4800 MT/s to 3200 MT/s makes our attacks somewhat                      This research was supported by the Air Force Office of
+cheaper. However, we warn against using bus speeds as                   Scientific Research (AFOSR) under award number FA9550-
+attack mitigations as high speed interposition setups are               24-1-0079; the Alfred P. Sloan Research Fellowship; and
+likely to become readily-available in the near future.                  gifts from Qualcomm and Zama.
+Adding Entropy. One effective solution to solving issues
+resulting from deterministic encryption is to ensure that ev-           References
+ery 128-bit block has sufficient entropy to prevent ciphertext
+repetition. This can be done via a custom memory layout [7]             [1]   S. Johnson, R. Makaram, A. Santoni, and V. Scarlata,
+where each 64-bit data block is followed by a 64-bit counter                  “Supporting Intel SGX on multi-package platforms,”
+with a random initial value. While effective at mitigating                    2025. [Online]. Available: https://arxiv.org/abs/2507.
+our attack in principle, we note that this needs to be applied                08190
+consistently throughout the entire software stack including             [2]   AMD, “AMD SEV-SNP: Strengthening VM
+the CVM’s OS kernel and the Intel-controlled and signed                       isolation with integrity protection and more,” 2020.
+PCE enclave. Moreover, this solution does not mitigate other                  [Online]. Available: https://www.amd.com/conten
+issues such as memory integrity or relay attacks.                             t/dam/amd/en/documents/epyc-business-docs/white-
+Permissioning Systems and Secure Multiparty Com-                              papers/SEV-SNP-strengthening-vm-isolation-with-
+putations (MPC). We note that another common issue                            integrity-protection-and-more.pdf
+[3]  A. Seto, O. K. Duran, S. Amer, J. Chuang, S. van                 Y. Yarom, and R. Strackx, “Foreshadow: Extracting the
+     Schaik, D. Genkin, and C. Garman, “Wiretap:                      keys to the Intel SGX kingdom with transient out-of-
+     Breaking server sgx via dram bus interposition,”                 order execution,” in USENIX Security, 2018.
+     in 2025 SIGSAC Conference on Computer and                   [17] S. van Schaik, M. Minkin, A. Kwong, D. Genkin, and
+     Communications Security (CCS ’25). Association                   Y. Yarom, “CacheOut: Leaking data on Intel CPUs via
+     for Computing Machinery, 2025. [Online]. Available:              cache evictions,” in IEEE S&P, 2021.
+     https://wiretap.fail                                        [18] P. Borrello, A. Kogler, M. Schwarzl, M. Lipp,
+[4] J. De Meulemeester, D. Oswald, I. Verbauwhede, and                D. Gruss, and M. Schwarz, “ÆPIC leak: Architec-
+     J. Van Bulck, “Battering RAM: Low-cost interposer                turally leaking uninitialized data from the microarchi-
+     attacks on confidential computing via dynamic mem-               tecture,” in USENIX Security, 2022.
+     ory aliasing,” in 47th IEEE Symposium on Security and       [19] H. Ragab, A. Milburn, K. Razavi, H. Bos, and C. Giuf-
+     Privacy (S&P), May 2026.                                         frida, “CROSSTALK: Speculative data leaks across
+[5] J. De Meulemeester, L. Wilke, D. Oswald, T. Eisen-                cores are real,” in IEEE S&P, 2021.
+     barth, I. Verbauwhede, and J. Van Bulck, “BadRAM:           [20] S. van Schaik, A. Seto, T. Yurek, A. Batori, B. AlBas-
+     Practical memory aliasing attacks on Trusted Execu-              sam, D. Genkin, A. Miller, E. Roonen, Y. Yarom, and
+     tion Environments,” in IEEE S&P, 2024.                           C. Garman, “SoK: SGX.Fail: How stuff gets exposed,”
+[6] AMD, “SEV ciphertext side channel attacks,” 2025.                 in IEEE S&P, 2021.
+     [Online]. Available: https://www.amd.com/en/resourc         [21] L. Wilke, F. Sieck, and T. Eisenbarth, “TDX-
+     es/product-security/bulletin/amd-sb-3021.html                    down: Single-stepping and instruction counting attacks
+[7] ——,         “Technical     guidance     for     mitigating        against Intel TDX,” in ACM CCS, 2024.
+     effects       of     ciphertext     visibility     under    [22] B. Schlüter, S. Sridhara, M. Kuhne, A. Bertschi, and
+     AMD         SEV,”      2022.     [Online].     Available:        S. Shinde, “HECKLER: Breaking confidential VMs
+     https://www.amd.com/content/dam/amd/en/documents                 with malicious interrupts,” in USENIX Security, 2024.
+     /resources/bulletin/technical-guidance-for-mitigating-      [23] B. Schluter, S. Sridhara, A. Bertschi, and S. Shinde,
+     effects-of-ciphertext-visibility-under-amd-sev.pdf               “W E S EE: Using malicious #vc interrupts to break amd
+[8] V. Costan and S. Devadas, “Intel SGX explained,”                  sev-snp,” in IEEE S&P, 2024.
+     2016.                                                       [24] M. Li, Y. Zhang, H. Wang, K. Li, and Y. Cheng,
+[9] Intel, “Intel® Trust Domain Extensions,” 2022.                    “CIPHERLEAKS: Breaking constant-time cryptogra-
+     [Online]. Available: https://cdrdv2.intel.com/v1/dl/get          phy on AMD SEV via the ciphertext side channel,” in
+     Content/690419                                                   USENIX Security, 2021.
+[10] P.-C. Cheng, W. Ozga, E. Valdez, S. Ahmed, Z. Gu,           [25] M. Li, L. Wilke, J. Wichelmann, T. Eisenbarth,
+     H. Jamjoom, H. Franke, and J. Bottomley, “Intel TDX              R. Teodorescu, and Y. Zhang, “A systematic look at
+     demystified: A top-down approach,” ACM Computing                 ciphertext side channels on AMD SEV-SNP,” in IEEE
+     Surveys, 2024.                                                   S&P, 2022.
+[11] Intel, “Intel® Hardware Shield – Intel® Total               [26] Y. Yuan, Z. Liu, S. Deng, Y. Chen, S. Wang, Y. Zhang,
+     Memory Encryption,” 2022. [Online]. Avail-                       and Z. Su, “CipherSteal: Stealing input data from TEE-
+     able: https://www.intel.com/content/dam/www/central-             shielded neural networks via ciphertext side channels,”
+     libraries/us/en/documents/white-paper-intel-tme.pdf              in IEEE S&P, 2025.
+[12] I. C. Hormuzd Khosravi, “Runtime Encryption of              [27] ——, “HyperTheft: Thieving model weights from
+     Memory with Intel® Total Memory Encryption                       TEE-shielded neural networks via ciphertext side chan-
+     -     Multi-Key,”      2022.     [Online].     Available:        nels,” in ACM CCS, 2024.
+     https://www.intel.com/content/dam/www/central-              [28] P. Pessl, D. Gruss, C. Maurice, M. Schwarz, and
+     libraries/us/en/documents/2022-10/intel-total-                   S. Mangard, “DRAMA: exploiting DRAM addressing
+     memory-encryption-multi-key-whitepaper.pdf                       for cross-CPU attacks,” in USENIX Security, T. Holz
+[13] S. van Schaik, A. Milburn, S. Österlund, P. Frigo,              and S. Savage, Eds., 2016.
+     G. Maisuradze, K. Razavi, H. Bos, and C. Giuffrida,         [29] D. Lee, D. Jung, I. T. Fang, C.-C. Tsai, and R. A.
+     “Rogue in-flight data load,” in IEEE S&P, 2019.                  Popa, “An Off-Chip attack on hardware enclaves via
+[14] C. Canella, D. Genkin, L. Giner, D. Gruss, M. Lipp,              the memory bus,” in USENIX Security, 2020.
+     M. Minkin, D. Moghimi, F. Piessens, M. Schwarz,             [30] R. Buhren, H.-N. Jacob, T. Krachenfels, and J.-P.
+     B. Sunar, J. Van Bulck, and Y. Yarom, “Fallout: Leak-            Seifert, “One glitch to rule them all: Fault injection at-
+     ing data on Meltdown-resistant CPUs,” in ACM CCS,                tacks against AMD’s Secure Encrypted Virtualization,”
+     2019.                                                            in ACM SIGSAC, 2021.
+[15] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck,              [31] Z. Chen, G. Vasilakis, K. Murdock, E. Dean, D. Os-
+     J. Stecklina, T. Prescher, and D. Gruss, “ZombieLoad:            wald, and F. D. Garcia, “VoltPillager: Hardware-based
+     Cross-privilege-boundary data sampling,” in ACM                  fault injection attacks against Intel SGX enclaves us-
+     CCS, 2019.                                                       ing the SVID voltage scaling interface,” in USENIX
+[16] J. Van Bulck, M. Minkin, O. Weisse, D. Genkin,                   Security, 2021.
+     B. Kasikci, F. Piessens, M. Silberstein, T. F. Wenisch,     [32] Canonical, “index : ubuntu/+source/linux-intel,” 2025.
+     [Online]. Available: https://git.launchpad.net/ubuntu/+     [48] BuilderNet, “What is buildernet,” 2025. [Online].
+     source/linux-intel?h=ubuntu%2Fnoble-devel                        Available: https://github.com/BuilderNet/website/blob
+[33] Intel, “An introduction to the Intel® QuickPath                  /9f82a4/docs/what-is-buildernet.mdx
+     Interconnect,”       2009.      [Online].      Available:   [49] beaverbuild, “buildernet.txt,” 2025. [Online]. Avail-
+     https://www.intel.com/content/www/us/en/io/quick                 able: https://beaverbuild.org/buildernet.txt
+     path-technology/quick-path-interconnect-introduction-       [50] BuilderNet, “Verifiable system integrity,” 2025.
+     paper.html                                                       [Online]. Available: https://github.com/BuilderNet/we
+[34] ——, “Intel® xeon® processor scalable family                      bsite/blob/9f82a4/docs/verifiable-system-integrity.mdx
+     technical overview,” 2022. [Online]. Available:             [51] P. Daian, S. Goldfeder, T. Kell, Y. Li, X. Zhao,
+     https://www.intel.com/content/www/us/en/develope                 I. Bentov, L. Breidenbach, and A. Juels, “Flash boys
+     r/articles/technical/xeon-processor-scalable-family-             2.0: Frontrunning in decentralized exchanges, miner
+     technical-overview.html                                          extractable value, and consensus instability,” in IEEE
+[35] ——, “Hardware selection,” 2025. [Online].                        S&P, 2020.
+     Available: https://cc-enabling.trustedservices.intel.com    [52] B. Liu, “Ethereum validator goes rogue, frontruns
+     /intel-tdx-enabling-guide/03/hardware selection/                 MEV bots for $25m,” 2023. [Online]. Available: https:
+[36] P. Jattke, M. Wipfli, F. Solt, M. Marazzi, M. Bölcskei,         //blockworks.co/news/validator-frontruns-mev-bots
+     and K. Razavi, “ZenHammer: Rowhammer attacks                [53] K. Qin, L. Zhou, and A. Gervais, “Quantifying
+     on AMD Zen-based Platforms,” in USENIX Security,                 blockchain extractable value: How dark is the
+     2024.                                                            forest?” CoRR, 2021. [Online]. Available: https:
+[37] Intel, “Memory address translation DSM interface,”               //arxiv.org/abs/2101.05511
+     2018. [Online]. Available: https://cdrdv2.intel.com/v1/     [54] BuilderNet, “Architecture overview,” 2025. [Online].
+     dl/getContent/603354                                             Available: https://github.com/BuilderNet/website/blob
+[38] I. UEFI Forum, “Acpi-defined devices and                         /9f82a4/docs/architecture.mdx
+     device specific objects,” 2025. [Online]. Avail-            [55] E. Systems, “Attested TLS (aTLS),” 2023. [Online].
+     able: https://uefi.org/specs/ACPI/6.6/09 ACPI Defin              Available: https://github.com/edgelesssys/constellation
+     ed Devices and Device Specific Objects.html                      /blob/8f21972aecfd44b1efc8d8e917479feda58aed5c/i
+[39] Intel, “linux/drivers/acpi/acpi adxl.c,” 2023. [Online].         nternal/atls/README.md
+     Available: https://github.com/torvalds/linux/blob/v6.8/     [56] flashbots, “GitHub - flashbots/cvm-reverse-proxy at
+     drivers/acpi/acpi adxl.c                                         v0.1.7,” 2025. [Online]. Available: https://github.com
+[40] Y. Xu, W. Cui, and M. Peinado, “Controlled-channel               /flashbots/cvm-reverse-proxy/tree/v0.1.7
+     attacks: Deterministic side channels for untrusted op-      [57] BuilderNet, “Operating a node,” 2025. [Online].
+     erating systems,” in IEEE S&P, 2015.                             Available: https://github.com/BuilderNet/website/blob
+[41] M. Li, Y. Zhang, H. Wang, K. Li, and Y. Cheng,                   /9624d6/docs/operating-a-node.mdx
+     “TLB poisoning attacks on AMD secure encrypted              [58] Microsoft, “Confidential VM Guest Attestation
+     virtualization,” in ACSAC, 2021.                                 Design      Detail,”    2025.    [Online].    Available:
+[42] Intel, “Intel® Trust Domain Extensions Data                      https://learn.microsoft.com/en-us/azure/confidential-
+     Center      Attestation    Primitives    (Intel®    TDX          computing/guest-attestation-confidential-virtual-
+     DCAP): Quote generation Library and Quote                        machines-design
+     Verification Library,” 2023. [Online]. Available:           [59] flashbots, “GitHub - flashbots/builder-hub at v0.2.1,”
+     https://download.01.org/intel-sgx/latest/dcap-latest/lin         2025. [Online]. Available: https://github.com/flashbots
+     ux/docs/Intel TDX DCAP Quoting Library API.pdf                   /builder-hub/tree/v0.2.1
+[43] ——, “sources/ippcp/pcpgfpec mul.c,” 2024. [Online].         [60] BuilderNet, “Buildernet measurements,” 2025. [On-
+     Available: https://github.com/intel/cryptography-primit          line]. Available: https://measurements.builder.flashbo
+     ives/blob/7d6ac3/sources/ippcp/pcpgfpec mul.c#L35                ts.net/
+[44] ——,           “GitHub         -       intel/sgx-tdx-dcap-   [61] BuilderNet,        “Orderflow       encryption      and
+     quoteverificationlibrary,” 2025. [Online]. Avail-                Attestation,”        2025.        [Online].       Avail-
+     able: https://github.com/intel/SGX-TDX-DCAP-Quot                 able: https://github.com/BuilderNet/website/blob/e8c
+     eVerificationLibrary                                             66c/docs/encryption-attestations.mdx
+[45] E. D. Documentation, “Blocks,” 2024. [Online].              [62] BuilderNet, “Public identification,” 2025. [Online].
+     Available: https://github.com/ethereum/ethereum-org-             Available: https://github.com/BuilderNet/website/blob
+     website/blob/bd4e95/public/content/developers/docs/b             /9f82a4/docs/public-identity.mdx
+     locks/index.md                                              [63] F. Phala Network, “GitHub - dstack-TEE/dstack,”
+[46] ——, “Maximal extractable value (MEV),” 2025.                     2025. [Online]. Available: https://github.com/Dstack-
+     [Online]. Available: https://ethereum.org/en/develope            TEE/dstack
+     rs/docs/mev/                                                [64] P. Network, “Dstack — phala network docs,” 2025.
+[47] Flashbots, “Mev-boost overview,” 2025. [Online].                 [Online]. Available: https://docs.phala.network/overvie
+     Available: https://docs.flashbots.net/flashbots-mev-bo           w/phala-network/dstack
+     ost/introduction                                            [65] P. N. Docs, “Your first CVM deployment,” 2025.
+     [Online]. Available: https://docs.phala.network/phala-          able: https://www.amd.com/content/dam/amd/en/doc
+     cloud/getting-started/start-from-cloud-ui                       uments/epyc-technical-docs/specifications/56860.pdf
+[66] P. N. NEAR AI, “GitHub - nearai/private-ml-sdk,”           [83] L. Wilke, J. Wichelmann, A. Rabich, and T. Eisenbarth,
+     2025. [Online]. Available: https://github.com/nearai/pr         “SEV-step a single-stepping framework for AMD-
+     ivate-ml-sdk                                                    SEV,” in TCHES, 2023.
+[67] E. Plugins, “TEE core plugin for Eliza,” 2025.             [84] A. Kalra, “[patch v7 0/7] add SEV-SNP
+     [Online]. Available: http://github.com/elizaos-plugins/         CipherTextHiding feature support,” 2025. [Online].
+     plugin-tee                                                      Available:      https://lore.kernel.org/all/47061b1e0bf8c
+[68] N. AI, “Decentralization,” 2025. [Online]. Available:           a10aa6a7ca76ba60ceb913653bb.1752869333.git.ashi
+     https://docs.near.ai/decentralization/                          sh.kalra@amd.com/
+[69] S. Protocol, “Testnet limitations,” 2025. [Online].        [85] R. Zhang, L. Gerlach, D. Weber, L. Hetterich, Y. Lü,
+     Available: https://docs.superprotocol.com/marketplace           A. Kogler, and M. Schwarz, “CacheWarp: Software-
+     /limitations/                                                   based fault injection using selective state reset,” in
+[70] Dstack-TEE, “DStack guest agent RPC API docu-                   USENIX Security, 2024.
+     mentation,” 2025. [Online]. Available: https://github.c    [86] T. O. P. Authors, “openssl/crypto/ec/ec mult.c
+     om/Dstack-TEE/dstack/blob/master/sdk/curl/api.md                at      openssl-3.0.13,”     2024.     [Online].    Avail-
+[71] N. AI, “Building next-gen NEAR AI infras-                       able: https://github.com/openssl/openssl/blob/openssl-
+     tructure with TEEs,” 2025. [Online]. Avail-                     3.0.13/crypto/ec/ec mult.c#L116
+     able: https://near.ai/blog/building-next-gen-near-ai-in    [87] P. Wu, J. Ning, J. Shen, H. Wang, and E.-C. Chang,
+     frastructure-with-tees                                          “Hybrid trust multi-party computation with trusted ex-
+[72] NVIDIA, “Confidential Compute on NVIDIA                         ecution environment,” in NDSS, 2022.
+     Hopper        H100,”      2023.      [Online].    Avail-   [88] Intel, “Intel® SGX Data Center Attestation Primitives
+     able: https://images.nvidia.com/aem-dam/en-zz/Solut             (Intel® SGX DCAP),” 2019. [Online]. Available:
+     ions/data-center/HCC-Whitepaper-v1.0.pdf                        https://www.intel.com/content/dam/develop/public/us/
+[73] U. Nations, “Technology and innovation report 2025,”            en/documents/intel-sgx-dcap-ecdsa-orientation.pf
+     2025. [Online]. Available: https://unctad.org/system/fil   [89] ——, “Remote Attestation for Multi-Package
+     es/official-document/tir2025 en.pdf                             Platforms using Intel® SGX Datacenter Attestation
+[74] Google, “Pricing — Spot VMs — Google Cloud,”                    Primitives (DCAP),” 2024. [Online]. Available:
+     2025. [Online]. Available: https://cloud.google.com/s           https://download.01.org/intel-sgx/latest/dcap-latest/lin
+     pot-vms/pricing                                                 ux/docs/Intel SGX DCAP Multipackage SW.pdf
+[75] R. Cheng, F. Zhang, J. Kos, W. He, N. Hynes, N. John-      [90] Automata, “Automata - Verifiable attestations with
+     son, A. Juels, A. Miller, and D. Song, “Ekiden: A plat-         machines,” 2025. [Online]. Available: https://www.at
+     form for confidentiality-preserving, trustworthy, and           a.network/
+     performant smart contracts,” in EuroS&P, 2019.             [91] T. of Bits, “Automata DCAP attestation and onchain
+[76] P. Das, L. Eckey, T. Frassetto, D. Gens, K. Hostáková,        PCCS security assessment,” 2025. [Online]. Available:
+     P. Jauernig, S. Faust, and A.-R. Sadeghi, “FastKitten:          https://github.com/trailofbits/publications/blob/master/
+     Practical smart contracts on bitcoin,” in USENIX Se-            reviews/2025-02-automata-dcap-attestation-onchain-
+     curity, 2019.                                                   pccs-securityreview.pdf
+[77] R. Sinha, S. Gaddam, and R. Kumaresan, “LucidiTEE:         [92] A. Network, “GitHub - automata-network/automata-
+     A TEE-blockchain system for policy-compliant mul-               dcap-attestation,” 2025. [Online]. Available: https://gi
+     tiparty computation with fairness,” Cryptology ePrint           thub.com/automata-network/automata-dcap-attestation
+     Archive, 2019.                                             [93] R. Zero, “Risc zero,” 2025. [Online]. Available:
+[78] M. Bowman, A. Miele, M. Steiner, and B. Vavala,                 https://risczero.com/
+     “Private data objects: an overview,” arXiv preprint        [94] S. Labs, “GitHub - succinctlabs/sp1,” 2025. [Online].
+     arXiv:1807.05686, 2018.                                         Available: https://github.com/succinctlabs/sp1
+[79] G. Kaptchuk, I. Miers, and M. Green, “Giving state         [95] ElizaLabs, “GitHub - elizaos-plugins/plugin-dcap,”
+     to the stateless: Augmenting trustworthy computation            2025. [Online]. Available: https://github.com/elizaos-
+     with ledgers,” Cryptology ePrint Archive, 2017.                 plugins/plugin-dcap
+[80] M. Tran, L. Luu, M. S. Kang, I. Bentov, and P. Saxena,     [96] E. Systems, “Espresso SGX TEE verifier,” 2025.
+     “Obscuro: A bitcoin mixer using trusted execution               [Online]. Available: https://eng-wiki.espressosys.com
+     environments,” in ACSAC, 2018.                                  /mainch29.html
+[81] D. Kaplan, J. Powell, and T. Woller, “AMD                  [97] Puffer, “Introducing UniFi Rollup — Puffer UniFi
+     memory encryption,” 2021. [Online]. Available:                  Docs,” 2025. [Online]. Available: https://docs-unifi.pu
+     https://www.amd.com/content/dam/amd/en/docum                    ffer.fi/
+     ents/epyc-business-docs/white-papers/memory-
+     encryption-white-paper.pdf
+[82] AMD, “SEV Secure Nested Paging Firmware
+     ABI      Specification,”    2025.      [Online].  Avail-
+Appendix A.                                                        A37 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A35 ∨ ¬A37 ) ∧ (¬A34 ∨ ¬A37 ) ∧
+Reverse Engineered Physical Address Mapping                        (¬A33 ∨ ¬A37 )
+                                                                   (ChannelAddress29 , RankAddress28 , Row11 )             ←
+    We provide full details of reverse engineered physical         (A31 ∨ ¬A32 ) ∧ (¬A31 ∨ A32 ) ∧ (A33 ∨ A34 ∨ A35 ∨ A36 ∨
+address mapping functions from Section 5.1. We denote a            A37 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A35 ∨ ¬A37 ) ∧ (¬A34 ∨ ¬A37 ) ∧
+64-bit physical address as A, with A0 referring to the least       (¬A33 ∨ ¬A37 ) ∧ (A31 ∨ A33 ∨ A34 ∨ A35 ∨ A36 )
+significant bit of A and A63 the most significant bit of A.        (ChannelAddress30 , RankAddress29 , Row13 )             ←
+Similarly, we denote the the least significant bit of an n-        (A31 ∨ A33 ) ∧ (A32 ∨ A33 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A35 ∨
+bit location as Location0 , and Locationn−1 the most               ¬A37 ) ∧ (¬A34 ∨ ¬A37 ) ∧ (¬A31 ∨ ¬A32 ∨ ¬A33 ) ∧ (¬A33 ∨
+significant bit. X[a...b] refers to the set of bits from a to b    ¬A37 ) ∧ (¬A31 ∨ ¬A32 ∨ A34 ∨ A35 ∨ A36 ∨ A37 )
+inclusive. First, we list all bits with linear relationships and   (ChannelAddress31 , RankAddress30 , Row12 )             ←
+their formulas.                                                    (A31 ∨ A34 ) ∧ (A32 ∨ A34 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A35 ∨
+   Location                         Physical Address Bits          ¬A37 ) ∧ (¬A31 ∨ ¬A32 ∨ A33 ∨ ¬A34 ) ∧ (¬A33 ∨ A34 ) ∧
+   ChannelAddress[0...7]            A[0...7]                       (¬A34 ∨ ¬A37 ) ∧ (¬A31 ∨ ¬A32 ∨ A33 ∨ A35 ∨ A36 ∨ A37 )
+   ChannelAddress8                  A10                            (ChannelAddress32 , RankAddress31 , Row14 )             ←
+   ChannelAddress[9...27] A[12...30]                               (A31 ∨ A35 ) ∧ (A32 ∨ A35 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (¬A31 ∨
+   RankAddress[0...5]               A[0...5]                       ¬A32 ∨ A33 ∨ A34 ∨ ¬A35 ) ∧ (¬A34 ∨ A35 ) ∧ (¬A33 ∨ A35 ) ∧
+   RankAddress6                     A7                             (¬A35 ∨ ¬A37 ) ∧ (¬A31 ∨ ¬A32 ∨ A33 ∨ A34 ∨ A36 ∨ A37 )
+   RankAddress7                     A10                            (ChannelAddress33 , RankAddress32 , Row15 )             ←
+   RankAddress[8...26]              A[12...30]                     (A31 ∨ A36 ) ∧ (¬A36 ∨ ¬A37 ) ∧ (A32 ∨ A36 ) ∧ (¬A31 ∨
+   Location                         Physical Address Bits          ¬A32 ∨ A33 ∨ A34 ∨ A35 ∨ A37 ) ∧ (¬A35 ∨ A36 ) ∧ (¬A34 ∨
+   Column[0...3]                    A[2...5]                       A36 ) ∧ (¬A33 ∨ A36 )
+   Column4                          A18
+   Column5                          A23                            Appendix B.
+   Column6                          A28                            Secure Attestation Extended Details
+   Column7                          A29
+   Column8                          A30                                 We now describe Intel SGX and TDX attestation in
+   ChipSelect                       A6                             detail, which relies on the Intel Data Center Attestation
+   BankGroup0                       A7 ⊕ A30                       Primitives (DCAP) libraries. We first describe the entities
+   BankGroup1                       A10 ⊕ A32 ⊕ A33 ⊕ A34          involved in attestation, how local attestation is done, then
+                                    ⊕A35 ⊕ A36 ⊕ A37               how remote attestation quotes are generated and verified.
+   BankGroup2                       A12 ⊕ A35 ⊕ A36 ⊕ A37          Attestation Entities and Services. Before outlining the
+   MCID0                            A8 ⊕ A14 ⊕ A22                 flow of Intel’s attestation protocol, we first introduce the en-
+   MCID1                            A8 ⊕ A11 ⊕ A17 ⊕ A25           tities and services involved in performing attestation. More
+   ChannelId                        A9 ⊕ A15 ⊕ A23                 specifically, Intel provisions keys to CPUs and provides
+   Bank0                            A13 ⊕ A33 ⊕ A34                Intel-signed SGX enclaves for attestation. The Intel-signed
+                                    ⊕A35 ⊕ A36 ⊕ A37               Provisioning Certification Enclave (PCE) provisions other
+   Bank1                            A14 ⊕ A34 ⊕ A35                enclaves with attestation keys, while the Quoting Enclave
+                                    ⊕A36 ⊕ A37                     (QE) ingests local attestation reports to generate remotely
+   Row0                             A21                            attestable quotes. While both SGX and TDX use the same
+   Row1                             A19                            PCE, the QEs differ in that they attest SGX or TDX reports
+   Row2                             A20                            respectively using the corresponding attestation keys.
+   Row3                             A24                                 Next, Intel also runs two services supporting attesta-
+   Row4                             A25                            tion, the Registration Service (RS) for CPU registration
+   Row5                             A26                            and provisioning and the Provisioning Certification Ser-
+   Row6                             A27                            vice (PCS) to serve the current TCB information, signed
+   Row7                             A15                            Provisioning Certification Key (PCK) certificates, and the
+   Row8                             A16                            certificate chains to verify PCK certificates. The attesting
+   Row9                             A17                            user application, a SGX enclave or TDX VM, produces
+   Row10                            A22                            reports. The remote verifier uses the PCS to verify these
+    Next, we detail boolean formulas in conjunctive nor-           reports as quotes. See Figure 7 for a diagram showing the
+mal form for all non-linear bits. We note that the                 interaction between these parties, which we now describe.
+ChannelAddress, RankAddress, Column, and Row                       Key Generation. To generate remotely attestable quotes,
+bits all share functions, but the order of Row bits 12 and 13      the machine first goes through an initialization and registra-
+are different.                                                     tion process. During production, Intel fuses the Root Provi-
+(ChannelAddress28 , RankAddress27 , Column9 ) ←                    sioning Key (RPK) and Root Seal Key (RSK) into the CPU.
+A31 ∧ (A32 ∨ ¬A37 ) ∧ (¬A32 ∨ A33 ∨ A34 ∨ A35 ∨ A36 ∨              These keys are used to derive other keys using EGETKEY,
+                                                                           TD module’s TDG.MR.REPORT instruction, which calls
+                                                                           SEAMREPORT (TDX). Next, the CPU uses a report key
+                                                                           to compute a cryptographic Message Authentication Code
+                                                                           (MAC) over the report’s contents (⃝    9 in Figure 7). These
+                                                                           can then be verified using EVERIFYREPORT (SGX) or
+                                                                           EVERIFYREPORT2 (TDX) [8].
+                                                                           Remote Attestation. To create a remotely attestable quote,
+                                                                           the untrusted host passes this report from the enclave or
+                                                                           TD to the respective SGX or TDX quoting enclave (⃝           A
+                                                                           in Figure 7). The quote contains the QE’s public key, the
+                                                                           certification data from the PCE, and the CPU microcode’s
+                                                                           and QE’s SVNs. Next, the TEE code receives the quote and
+                                                                           sends it to the remote validator to verify the quote ⃝  8 . The
+                                                                           verifier first parses the fmspc value to identify the CPU
+                                                                           and retrieve the TCB info from the PCS, which includes a
+                                                                           set of SVNs, the corresponding mitigation status and Intel’s
+                                                                           certification chain ⃝C [88]. For TDX, the PCS also returns
+                                                                           information about the current TDX module. Finally, the
+                                                                           verifier validates the signature chain in the report, verifying
+                                                                           that the QE correctly signed the report, the PCE correctly
+                                                                           signed the QE’s report, all the way to the root of trust, as
+                                                                           well as that the quote’s measurements are as expected.
+
+                                                                           Appendix C.
+Figure 7: DCAP attestation flow in Intel SGX and TDX. Blue arrows          SECRET Network Extended Details
+represent the flow of raw data. Orange arrows represent key derivation
+or signing operations where the actual keys are never transferred. Green
+arrows represent data transfer over the internet.                              For completeness, we provide a more detailed overview
+                                                                           of our ECDH attack described in Section 9 here. More
+                                                                           specifically, we delve deeper into cryptographic details and
+and are inaccessible from software. To register the machine                describe how we obtain required information for the attack.
+with the RS [88], it first retrieves the Platform Manifest                 Extended Cryptographic Details. The ECDH algorithm
+from a UEFI variables (⃝     1 in Figure 7), which contains                performs a scalar multiplication on the consensus seed ex-
+root keys [89] and is encrypted by the microcode with the                  change public key as a Montgomery point with the node’s
+public key of Intel’s RS. Next, the PCE derives a Platform                 private key as the scalar. SECRET’s enclave performs this
+Provisioning ID (PPID) from the RPK and its MRSIGNER                       multiplication using the Montgomery Ladder algorithm from
+measurement ⃝    2 . The machine sends the Platform Manifest               curve25519-dalek 4.0.0-rc.3 as shown in List-
+and the PPID to the RS ⃝     3 [89], which then confirms the               ing 4. This implementation slides over the scalar bits in big
+PPID and derives and signs the Provisioning Certification                  endian using a 2-bit window with every iteration having ac-
+Key (PCK) certificates available through the PCS ⃝      4.                 cess to prev_bit and cur_bit. Furthermore, depending
+     The PCE and RS derive the PCK from the RPK, the                       on the value of choice = prev_bit ⊕ cur_bit (Line
+PCE’s MRSIGNER and the CPU microcode Software Ver-                         4), conditional_swap() (Line 5) swaps x0 and x1.
+sion Numbers (SVNs) ⃝     5 . Next, the QEs derive an attesta-             Thus, if we can observe whether the state of x0 is the same
+tion key from the RPK, its MRSIGNER and SVN ⃝            6 . The           or not before and after executing this conditional swap, we
+QE generates a report with the QE’s key in the report body,                can recover the value of choice in each iteration, allowing
+which is then verified by the PCE. Next, the PCE uses the                  us to recover the original scalar, and thus the private key.
+PCK to sign the QE’s key ⃝     7 . Finally, the QE retrieves the
+PCK certificate chain from the PCS using the PPID ⃝            8,          1      let mut bits = scalar.bits_le().rev();
+                                                                           2      let mut prev_bit = bits.next().unwrap();
+and uses the signature and this certificate chain to generate              3      for cur_bit in bits {
+certification data to be included in future quotes. Upon                   4        let choice = prev_bit ˆ cur_bit;
+initialization, the PCE has derived an Intel-signed PCK, and               5        conditional_swap(x0, x1, choice);
+the QE has derived PCE-signed attestation keys, creating a                 6        differential_add_and_double(x0, x1, aff_u);
+                                                                           7        prev_bit = cur_bit;
+signature chain tracing back to Intel’s Root of Trust [42].                8      }
+Local Attestation. Before TEE code can prove (or attest)
+to a remote verifier, it must first prove its own identity to the              Listing 4: SECRET’s simplified Montgomery Ladder implementation
+Quoting Enclave (QE) through local attestation. First, the
+CPU collects the environment’s measurements in a report                    Recovering the Private Key. With a trace of choice’s
+through the EREPORT instruction (SGX) and through the                      state, we proceed to reconstruct the scalar bits, as choice
+= prev_bit ⊕ cur_bit. However, note that we need the                      conditional swap. We find that x0 is located on the stack
+previous bit in each loop iteration to determine the value of             at 0xe0(%rsp) and has a size of 40 bytes. However,
+the current bit, but as the Montgomery multiplication skips               to perform our attack we need to know the exact stack
+the MSB, we cannot recover the the scalar’s initial bit. Thus,            address of 0xe0(%rsp). To achieve this, after launching
+we recover two candidates for the choice bits.                            the enclave, we read the enclave’s memory maps from
+    Furthermore, the MSB and the last 3 LSBs are discarded                /proc/PID/maps and parse the stack area.
+from the 256-bit scalar, allowing us to only recover 252 bits.
+We simply try all possibilities for the missing 4 bits, yielding          Appendix D.
+24 = 16 candidate private keys.
+    To identify the correct private key, we use each candidate            AUTOMATA
+key to forge an encrypted consensus seed to pass to init_n
+ode. init_node only successfully decrypts our encrypted                   Overview. AUTOMATA is an attestation layer that integrates
+consensus seed if the candidate private key is correct, as                TEEs like TDX into decentralized systems [90]. They offer
+AES-SIV is an authentication (AEAD) scheme.                               attestation SDKs and several fully-audited [91] means to
+                                                                          verify TDX quotes on-chain for popular ecosystems such as
+1        neg %eax                                                         Ethereum, Polygon, and Arbitrum [92]. AUTOMATA pro-
+2        vmovdqu 0xe0(%rsp),%ymm0                                         vides on-chain attestation, which performs the full veri-
+3        vmovdqu 0x60(%rsp),%ymm2                                         fication entirely on-chain via a smart contract and their
+4        vpxor %ymm0,%ymm2,%ymm3
+5        vmovd %eax,%xmm4
+                                                                          own Provisioning Certificate Caching Service (PCCS). Since
+6        vpbroadcastd %xmm4,%ymm4                                         smart contracts cannot interact with the internet, their PCCS
+7        vpand %ymm4,%ymm3,%ymm3                                          stores the collaterals required to verify attestations on-chain.
+8        vpxor %ymm0,%ymm3,%ymm0                                              Because of the compute-constrained nature of
+9        vmovdqu %ymm0,0xe0(%rsp)
+                                                                          blockchains, AUTOMATA also provides ZK proof attestation,
+                                                                          which verifies zero-knowledge proofs of successful
+Listing 5: Disassembly of the conditional swap in the Montgomery Ladder
+implementation at enclave addresses 0x29bff3 - 0x29c022.                  attestation. This offloads the attestation verification and
+                                                                          proof generation from the smart contracts, leaving a much
+Controlling the Code Execution. As we want to observe                     lighter proof verification instead. For proof generation, users
+the state of x0 before and after the conditional swap, we                 can choose between two zero-knowledge RISC-V VMs,
+need to halt the enclave’s execution at the right locations.              RISC Zero [93] and SP1 [94]. Both are zero-knowledge
+We use objdump to inspect the assembly code of the                        virtual machines (zkVM) that provide proof of correct
+conditional swap as shown in Listing 5. In particular, condi-             execution of an executed program.
+tionally swapping is implemented as ((x0 ⊕ x1) ∧ mask)                        Given that these two implementations are both just
+⊕ x0 where mask is expanded from choice to either                         different instances of the DCAP quote verification process,
+all zeros if choice is zero, or all ones otherwise. This                  they are susceptible to accepting our forged quotes (because
+expansion occurs through a combination of the neg (Line                   our created attestation keys are actually valid). As such,
+1) and vpbroadcastd (Line 6) instructions, whereas                        attacking AUTOMATA requires massaging the raw quote
+conditionally swapping is implemented through vpand and                   into a format that is accepted by the smart contract, and
+vpxor instructions (Lines 4, 7 and 8).                                    submitting it to the network. Since these quotes pass net-
+    We note that the Montgomery multiplication function                   work verification as valid, they are stored on-chain, thus
+itself is located at relative address 0x29b00, and that the               subverting any projects relying on AUTOMATA as well.
+loop spans from relative address 0x29bfb0 up to 0x29c                     On-Chain Attestation. First, using the techniques from
+91f, crossing a page boundary at 029xc000. Furthermore,                   Section 6.3, we forge a valid quote. With libraries provided
+0x29c13d calls another page at address 0x42ea10.                          by AUTOMATA, we then create a Rust program to take
+    Thus, we can perform a controlled-channel attack [40]                 our quote, encode it, and submit it to their test network.
+by unmapping 0x29b000, executing the enclave until a                      We initiate on-chain verification, wherein our forged quote
+page fault occurs and then remapping the page to reach                    successfully verifies.
+the Montgomery multiplication function itself. Then we                    ZK Proof Attestation. Next, we set up an aforementioned
+alternate between two steps until we reach the end of the                 zkVM, SP1, on a local machine. The proof generation pro-
+function. In the first step, we simply target page 0x29c000,              cess is very resource intensive, so AUTOMATA recommends
+which is the second page of the loop, but is conveniently                 using the SP1 decentralized proving network. Critically,
+located before the conditional swap to reach the state before             this means that quote construction is separate from proof
+the conditional swap. In the second step, we target page                  generation. We feed in a forged quote, and the SP1 VM
+0x42e000 (the target of a function call) to reach the state               verifies the quote, generating a corresponding proof. We use
+after the conditional swap. After these two steps we target               our program from earlier to submit this to the test network
+page 0x29c000 followed by page 0x29b000 to complete                       where it verifies the proof and accepts our quote.
+one iteration of the loop.                                                Consequences. Recall Section 8, wherein V LLM- PROXY
+Locating x0. Now that we can control the code execution,                  recommends the use of AUTOMATA for on-chain quote
+we want to infer the state of x0 before and after the                     verification. Our attack demonstrates how it, and other
+projects relying on AUTOMATA, lose the guarantees pro-
+vided by TDX. Other projects relying on AUTOMATA’s
+attestation layer are ElizaOS [95], an AI agent framework;
+Espresso [96], a cross-chain compatibility protocol; and
+Puffer’s UniFi [97], an Ethereum layer 2 rollup.
+

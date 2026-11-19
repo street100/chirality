@@ -1,0 +1,1126 @@
+         CacheWarp: Software-based Fault Injection using Selective State Reset
+
+                 Ruiyi Zhang                            Lukas Gerlach                         Daniel Weber
+           CISPA Helmholtz Center                  CISPA Helmholtz Center               CISPA Helmholtz Center
+           for Information Security                for Information Security             for Information Security
+                   Lorenz Hetterich                     Youheng Lü                 Andreas Kogler
+               CISPA Helmholtz Center                   Independent          Graz University of Technology
+               for Information Security
+                                                 Michael Schwarz
+                                   CISPA Helmholtz Center for Information Security
+                          Abstract                                  already support AMD SEV [4, 21, 40]. With AMD SEV-SNP,
+                                                                    AMD extended SEV to support full integrity protection [6],
+AMD SEV is a trusted-execution environment (TEE), provid-
+                                                                    mitigating previous attacks on the integrity of SEV and SEV-
+ing confidentiality and integrity for virtual machines (VMs).
+                                                                    ES VMs [15,35,42,47,57]. AMD also acknowledges that well-
+With AMD SEV, it is possible to securely run VMs on an
+                                                                    known software-based side-channel attacks, such as Prime+
+untrusted hypervisor. While previous attacks demonstrated
+                                                                    Probe are possible against all versions of AMD SEV [6].
+architectural shortcomings of earlier SEV versions, AMD
+claims that SEV-SNP prevents all attacks on the integrity.             In this paper, we present CacheWarp, a new software-based
+                                                                    microarchitectural fault attack on AMD SEV-ES and SEV-
+   In this paper, we introduce CacheWarp, a new software-
+                                                                    SNP, targeting memory writes. We show that creating an
+based fault attack on AMD SEV-ES and SEV-SNP, exploiting
+                                                                    incoherent view of the memory is possible, causing inconsis-
+the possibility to architecturally revert modified cache lines
+                                                                    tencies between the cache and the memory. Specifically, we
+of guest VMs to their previous (stale) state. Unlike previous
+                                                                    commit a subset of data writes to memory while dropping
+attacks on the integrity, CacheWarp is not mitigated on the
+                                                                    changes to other memory locations using the invd instruction.
+newest SEV-SNP implementation, and it does not rely on
+                                                                    Consequently, the VM memory state is only partially updated
+specifics of the guest VM. CacheWarp only has to interrupt
+                                                                    and the VM uses stale memory. CacheWarp is fully deter-
+the VM at an attacker-chosen point to invalidate modified
+                                                                    ministic and allows fine-grained dropping of memory writes
+cache lines without them being written back to memory. Con-
+                                                                    from the hypervisor. In contrast to previous attacks [34, 36],
+sequently, the VM continues with architecturally stale data.
+                                                                    CacheWarp is independent of the weaknesses of the AES-
+In 3 case studies, we demonstrate an attack on RSA in the
+                                                                    XEX encryption used in AMD SEV. Moreover, the hypervi-
+Intel IPP crypto library, recovering the entire private key, log-
+                                                                    sor does not need read or write access to any encrypted VM
+ging into an OpenSSH server without authentication, and
+                                                                    page. In addition to dropping arbitrary writes, we introduce 2
+escalating privileges to root via the sudo binary. While we
+                                                                    generic techniques to exploit such dropped writes in a generic
+implement a software-based mitigation proof-of-concept, we
+                                                                    fashion. With Dropforge, dropping implicit and explicit writes
+argue that mitigations are difficult, as the root cause is in the
+                                                                    of functions can change function parameters and behavior.
+hardware.
+                                                                    With Timewarp, the implicit push of the return address caused
+                                                                    by a function call can be dropped to divert the control flow to
+1   Introduction                                                    the call site of an earlier function call with the return value
+                                                                    of the current function.
+In recent years, trusted execution environments (TEEs) have            CacheWarp has several advantages over previous attacks
+become available on many x86 desktop and server CPUs.               that violated the integrity of the guest VM. Most importantly,
+While Intel SGX was the first widely-available TEE, it is           CacheWarp can be mounted against SEV-SNP. It is, therefore,
+limited to smaller microservice workloads and requires sig-         to the best of our knowledge, the only software-based attack
+nificant changes to the code running inside the TEE. The next       violating the integrity of SEV-SNP. Moreover, even for SEV-
+generation of TEEs, specifically AMD SEV and Intel TDX,             ES, CacheWarp has advantages over previous attacks. It does
+secure entire virtual machines (VMs). In this threat model,         not have to change any memory mappings [35, 42, 47] add
+trusted VMs can run on an untrusted hypervisor. The hyper-          malicious I/O devices [47], or build encryption oracles [57].
+visor can ideally neither read (confidentiality) nor modify         CacheWarp only needs to evict modified data from the cache
+(integrity) any content of the VM. Cloud providers, such as         that should not be dropped. This can either be done in parallel
+Microsoft Azure, Google Cloud, and Amazon Web Services              to the execution of the VM using targeted eviction sets, or
+by interrupting the VM at two attacker-chosen points. On the           can be mounted on SEV-SNP as well, as we demonstrate for
+first interrupt, the attacker commits all outstanding memory           the Bellcore attack.
+writes to memory, e.g., using the wbnoinvd instruction. On                Mitigating CacheWarp purely in software is difficult as it
+the second interrupt, the attacker reverts a subset of the out-        exploits a memory-coherence problem that a malicious hyper-
+standing memory writes to old, now stale, values using the             visor can create. AMD could update the microcode, disabling
+invd instruction.                                                      the invd instruction if AMD SEV is active, or change its
+                                                                       behavior to first write back any modified data to the memory,
+   While CacheWarp can be mounted “blindly”, precise con-              similar to the wbinvd instruction. Such behavior is in line
+trol over the time when it is mounted improves the reliabil-           with the behavior on Intel CPUs, which disable invd if SGX
+ity. In contrast to SGX [52] where single-stepping an SGX              is active. Additionally, we propose a software-only compiler-
+enclave has been well explored, AMD SEV runs an entire                 based mitigation that prevents exploiting CacheWarp. Pro-
+operating system beneath the victim code, making it diffi-             grams compiled with this mitigation ensure that every write
+cult to precisely target a specific instruction at which the VM        is committed to the memory, making it impossible for the
+should be interrupted. Interrupting an AMD SEV VM re-                  attacker to drop writes without being detected.
+quires storing and loading an entire VM state, resulting in               CacheWarp demonstrates an efficient software-based
+many unrelated instructions with unpredictable timings, mak-           method of violating the integrity and, consequently, the con-
+ing triggering interruptions after a specific instruction difficult.   fidentiality guarantees of AMD SEV. As the root cause is in
+Hence, we introduce a robust execution-control framework for           hardware, fixing CacheWarp requires firmware or hardware
+VMs running on AMD SEV that is based on page faults and                changes. Moreover, further research is required for effective
+timer interrupts. Conceptually, it is similar to SGX-Step [52]         and efficient software mitigations.
+and SEV-Step [56], i.e., using the APIC timer to generate
+interrupts constantly. However, we introduce additional tech-
+niques for reliable stepping to account for the unpredictable          Contributions. The main contributions of this paper are:
+runtimes of saving and restoring the VM state. We rely on              1. We present CacheWarp, a software-based fault attack on
+uncacheable memory for the VM save area and the wbinvd                    AMD SEV-ES and SEV-SNP that allows dropping arbi-
+instruction for bringing the cache into a known state, result-            trary writes, reverting selected cache lines to a previous
+ing in highly-predictable runtimes for stopping and resuming              (stale) value.
+VMs, significantly improving stepping. Additionally, for SEV-          2. We introduce two new attack techniques to change the
+ES, we introduce a new technique using register-state feature             behavior of function calls and to return to a previous call
+arrays to reliably detect progress in the VM despite the en-              site with a different return value.
+crypted register state and to synchronize our attack with the          3. We demonstrate CacheWarp in 3 case studies: Extract-
+victim. For SEV-SNP, we rely on the progress detection of                 ing the private key from the IPP RSA implementation,
+SEV-Step [56].                                                            logging into an OpenSSH server without credentials, and
+                                                                          escalating privileges to root using the sudo tool.
+   We demonstrate CacheWarp and our stepping framework                 4. We propose a compiler-based software-only mitigation
+in 3 case studies. In the first case study, we mount a Bell-              that reliably prevents exploitation of CacheWarp.
+core attack [10, 12] on the RSA-CRT implementation of the
+Intel IPP crypto library. Our attack recovers the full private
+                                                                       Outline The remainder of this paper is organized as fol-
+RSA key from an AMD SEV-protected VM within 6 s. Even
+                                                                       lows. We provide the required background information in
+without single stepping, we achieve a success rate of 90 %.
+                                                                       Section 2. Section 3 analyzes the behavior of cache invalida-
+In the second case study, we show that CacheWarp diverts
+                                                                       tion instructions on Intel and AMD. Section 4 introduces our
+the control flow to the call site of a previous function with
+                                                                       software-based fault injection attack and the techniques used.
+the return value of a previously called function. We use this
+                                                                       Section 5 presents the building blocks used in our case studies
+capability to break the authentication of an OpenSSH server
+                                                                       in Section 6. Section 7 discusses countermeasures. Section 8
+running inside a guest VM, allowing an attacker to log into the
+                                                                       discusses limitations and related work. Section 9 concludes.
+VM. In the final case study, we demonstrate that an attacker
+with unprivileged code execution in the VM, i.e., after exploit-
+ing the OpenSSH server, can perform privilege escalation               Responsible Disclosure We responsibly disclosed our find-
+by using CacheWarp on the sudo binary. Although SEV-ES                 ings to AMD on April 25th, 2023. AMD acknowledged
+is already known to provide incomplete protection, we rely             our findings on June 27th, 2023 and assigned CVE-2023-
+on SEV-ES as a “prototyping platform” for the attacks, as              20592. AMD confirmed that they will mitigate CacheWarp
+reliable stepping is simpler due to the visibility of the register     for SEV-SNP via a microcode patch and an SEV firmware
+state. Hence, the exploit-development time, including debug-           update for Zen 3 EPYC Milan CPUs. The source code of
+ging, is significantly reduced. However, as the underlying             the framework and the proof-of-concepts are open-sourced at
+vulnerability is the same for SEV-SNP, the resulting exploits          https://github.com/cispa/CacheWarp
+2     Background                                                   terface with a shared I/O die, responsible for handling DRAM
+                                                                   accesses, PCIe communication, and other I/O operations [3,5].
+This section provides the background information to comple-
+ment the rest of the paper.
+                                                                   2.3    Software-based Fault Attacks
+                                                                   A fault attack involves intentionally introducing errors or
+2.1    Virtual Memory                                              faults into a system to observe its behavior and extract sensi-
+                                                                   tive information. While fault attacks have been well studied in
+CPUs support virtual memory to isolate processes and trans-
+                                                                   the context of a physical attacker [11, 20], two prominent ex-
+late virtual addresses to physical addresses, i.e., locations in
+                                                                   amples of software-based fault attacks are Rowhammer [30]
+DRAM. The prevalent implementation of virtual memory
+                                                                   and software-based undervolting [29, 43, 46]. Both of these at-
+uses multi-level page tables. The translation unit of page ta-
+                                                                   tacks rely on the physical properties of the underlying system.
+bles is a page and is usually 4 kB in size. While the CPU
+                                                                   Rowhammer exploits disturbances in DRAM memory created
+handles address translation, the operating system configures
+                                                                   by specific access patterns to induce bit flips. Undervolting
+multi-level page tables to define each process’s virtual mem-
+                                                                   brings the CPU into an unstable state where specific compu-
+ory mapping. Alongside the mapping, the operating system
+                                                                   tations (most prominently multiplications) lead to incorrect
+stores access permissions and additional meta information for
+                                                                   results. These attack primitives lead to powerful attacks under-
+each page mapping in the page table. To extend virtual mem-
+                                                                   mining the security guarantees of the victim system. However,
+ory to VMs, AMD-V (AMD Virtualization) supports nested
+                                                                   as they both depend on the hardware and environmental prop-
+page tables [2]. With nested page tables, the guest VM con-
+                                                                   erties of the system under attack, the extent to which they
+figures a page table translating from Guest Virtual Address
+                                                                   can be exploited is highly dependent on the specific DRAM
+(gVA) to Guest Physical Address (gPA). Furthermore, the
+                                                                   module (Rowhammer) or CPU (undervolting) of the victim.
+hypervisor provides an additional page table mapping from
+gPA to Host Physical Address (hPA). On each memory access,
+the composition of those page tables is used to translate from     2.4    Secure Encrypted Virtualization
+gVA to hPA. Nested paging allows running multiple VMs and
+isolating their memory without requiring any modifications         AMD Secure Encrypted Virtualization (AMD SEV) protects
+to the operating systems used by the VMs.                          VMs running under an untrusted hypervisor [2]. All versions
+                                                                   of AMD SEV support encrypting guest memory using AES-
+                                                                   XEX [49], an AES mode of operation tailored towards full
+2.2    AMD Cache Hierarchy                                         disk encryption. The per-guest AES keys are generated and
+                                                                   stored on a secure co-processor and are not accessible. The
+Most modern CPUs use a cache hierarchy to reduce the la-           CPU handles encryption and decryption when a guest ac-
+tency of memory accesses. AMD and Intel CPUs have a                cesses encrypted memory. Building on AMD-V [2], SEV also
+per-core L1 and L2 cache and a shared last-level cache (LLC),      uses nested paging.
+partitioned into slices and Core Complexes on AMD. Usually,           With AMD SEV-ES (Encrypted State) [9], AMD intro-
+the L1 is split into data- and instruction-caches [2, 25]. If a    duced protection for the saved VM state on transitions to the
+data load can be served from any level of the cache, it has        hypervisor. The VM State Save Area (VMSA), which con-
+a lower latency. Otherwise, it is fetched from DRAM and            tains the guest’s state, is no longer part of the Virtual Machine
+usually stored in the cache hierarchy for subsequent accesses.     Control Block (VMCB) but rather stored in encrypted mem-
+Data may not be written to DRAM directly on write accesses,        ory, guaranteeing confidentiality. Additionally, a checksum
+but an existing cache line may be modified and marked as           over the VMSA is stored in a protected memory area, so mali-
+dirty in the metadata.                                             cious hypervisors cannot modify information such as register
+   Eviction. As caches are limited in size, loading a cache        contents. Whenever the CPU transitions from hypervisor to
+line may require evicting another line based on the eviction       guest, the checksum is verified, and if the checksum is invalid,
+strategy. Dirty cache lines must be written back to DRAM if        an exception is raised, ensuring the integrity of the VM state.
+evicted to keep a coherent memory view.                               Finally, AMD SEV-SNP (Secure Nested Paging) [6] adds
+   Core Complex (CCX). Starting with the Zen microar-              a Reverse Map Table (RMP) to track the ownership of each
+chitecture, AMD relies on a modular chiplet design for their       guest page. The RMP verifies the gPA to hPA mapping on
+multi-core CPUs [7] that are divided into one or more Core         each memory access, blocks hypervisor writes to guest pages
+Complexes (CCXs) [14]. A CCX consists of up to 8 CPU               and ensures that each page is mapped to only one gPA. Thus,
+cores alongside private caches and an LLC cache shared             AMD SEV-SNP mitigates memory-mapping attacks by a ma-
+amongst cores in the same CCX [3]. Additionally, AMD               licious hypervisor [57]. For instance, an attacker can no longer
+relies on non-inclusive cache hierarchies [28]. The CCXs are       revert a page to a previous version, as is possible with AMD
+interconnected with AMD’s proprietary infinity fabric and in-      SEV-ES, by reading the encrypted page content and writing
+it back later. Although AMD SEV-SNP protects integrity and                            10,000
+
+
+
+
+                                                                       Observations
+                                                                                                         WBINVD on another physical core
+confidentiality, a malicious hypervisor can still read the en-                                           WBINVD on the sibling logical core
+                                                                                       5,000
+crypted memory and distinguish unique ciphertexts, except for
+the VMSA, which is protected with freshness [34]. Therefore,                              0
+Wichelmann et al. [55] propose a software-based mitigation                                     0   100    200             300              400   500
+to include freshness in each memory encryption block.                                                     Time [cycles]
+
+                                                                     Figure 1: Access time for reloading data from different do-
+3     Cache Invalidation                                             mains after executing wbinvd/invd.
+
+In this section, we analyze the behavior of the root mech-
+anism in CacheWarp on Intel and AMD CPUs, the cache-                    Intel explicitly documents that the invd instruction is un-
+invalidation instructions invd and wbinvd. We show that              available if Intel SGX is enabled [27, §3.6.5]. More precisely,
+these privileged instructions have undesirable effects when          this instruction raises a general protection fault if processor-
+used by an attacker, which is possible in the threat model           reserved memory protection is activated. Consequently, this
+of TEEs (Section 3.1). We demonstrate previously undoc-              is also the case for Intel TDX, as TDX crucially relies on the
+umented behavior that allows violating the consistency of            Intel SGX-based quoting enclave as the root of trust [26]. We
+the memory view, leading to architectural data changes in-           experimentally verify that the behavior of the invd instruction
+side TEEs (Section 3.2). Finally, we show that non-coherent          matches the documentation. Thus, CacheWarp is not possible
+memory types are allowed on some AMD client CPUs (Sec-               on Intel CPUs.
+tion 3.3).
+   Setup. For our evaluation, we test on different mi-
+croarchitectures, namely AMD Rome (AMD EPYC 7252,
+microcode 0x8301055), Zen (AMD Ryzen 5 2500U, mi-                    3.2               Scope
+crocode 0x810100b), Zen+ (AMD Ryzen 5 3550H, mi-
+crocode 0x8108102), and Zen 3 (AMD Ryzen 9 5900HX,                   In addition to the availability of the instructions, we analyze
+microcode 0xa50000c). For the analysis of the instructions           their scope, i.e., which cache lines are affected, to understand
+independent of the TEE, we rely on Ubuntu 20.04 with kernel          the impact of these instructions on AMD. For the private
+5.15.0. For the experiments on AMD SEV, we use Ubuntu                caches, i.e., L1 and L2, the invd and wbinvd instructions are
+22.04 with kernel 6.1.0 on the hypervisor, and Ubuntu 20.04          limited to a physical core. Hence, they only invalidate data
+with kernel 5.15.0 inside the VM.                                    of the current logical and sibling logical core. Although not
+                                                                     documented, our experiments show that the LLC part within
+                                                                     a CCX is invalidated by the invd and wbinvd instructions.
+3.1    Availability
+Both Intel and AMD CPUs [2, 25] support the invd instruc-
+tion to invalidate all levels of the internal cache, including the   Private Caches To measure the effect of the invd instruc-
+data and instruction cache. Crucially, invalidating the cache        tion on different cache levels, we rely on eviction to control
+containing modified data irreversibly destroys these changes,        the cache state. We rely on eviction sets for the L1 cache to re-
+essentially reverting data modifications to the previous stale       liably bring data into a specific cache set of the L2. To ensure
+state. In contrast, the wbinvd instruction writes back any mod-      that data resides in the L2 but not in the L1, we rely on an L1
+ified cached content to memory before invalidating the cache.        eviction set that evicts the data from the L1 but not from the
+In addition, there is the wbnoinvd instruction that only writes      L2. Accessing the eviction set is fast as long as the eviction
+back modified cache contents to the main memory but does             set stays in the respective cache. Hence, if data is invalidated,
+not invalidate the cache. Unlike wbinvd and wbnoinvd, invd           we observe an increased eviction time. For each cache level,
+has a very limited use case and should only be used if memory        we measure the average access time while executing the invd
+consistency is not required and caches are not shared between        instruction versus executing no instruction on the sibling core.
+threads or cores [1]. However, in the threat model of TEEs,          As a second experiment, we measure the eviction timing after
+the invd instruction can be abused by a privileged attacker.         executing the invd instruction on a different physical core
+   On AMD, invd is, by default, converted to wbinvd.                 within the CCX. To get precise timing measurements, we rely
+This behavior can be changed by clearing bit 4 of                    on the rdpru instruction [37]. As shown in Figure 1, execut-
+MSR (0xc0010015) [1]. We additionally check the availabil-           ing wbinvd or invd on another physical core does not affect
+ity of invd instructions inside VMs with QEMU v7.2.0. KVM            data within the private caches. However, data in the shared
+intercepts all invalidation instructions. Hence, CacheWarp can       cache is invalidated to memory, exhibiting a red peak on the
+only be mounted via the hypervisor but not from within other         right side. To conclude the first analysis, invd invalidates the
+VMs.                                                                 private caches on the physical core.
+        Core 0
+        (Sibling of 8)
+                         L1                       L1   Core 1
+                                                       (Sibling of 9)   trigger cache updates or invalidations. If two cores write to
+                         L2                       L2
+                              Non-inclusive LLC
+                                                        invd / wbinvd
+                                                                        the same memory and both writes occur on the WB mem-
+        Core 8
+        (Sibling of 0)
+                         L2                       L2   Core 9
+                                                       (Sibling of 1)
+                                                                        ory type prior to writes on the UC memory type, the writes
+                         L1                       L1
+                                                                        stored in the cache may later overwrite the writes to the UC
+Figure 2: The scope of wbinvd and invd within a CCX that                memory if a write-back of the cache line is triggered. Our
+consists of 2 physical CPUs with 4 CPU cores. The boxes                 experiments show that this coherency violation also applies
+stand for different cache domains. The orange-shaded areas              to virtualization on AMD client CPUs, ranging from Zen to
+represent the scope of the invd instruction.                            Zen 3 microarchitectures. In this context, if the guest VM
+                                                                        writes to the memory, the hypervisor can discard or “drop”
+                                                                        those writes. However, when performing this experiment on
+Shared Cache To understand the scope of the invd instruc-               an AMD server CPU that supports AMD SEV, the hardware
+tion on the shared non-inclusive LLC, we rely on L2 eviction.           enforces the use of coherent memory types. As a result, the
+The LLC eviction is independent of the L2 eviction, as the              non-coherent memory type, i.e., UC, is converted to the forced
+LLC is non-inclusive. However, the addresses in the LLC                 coherent memory type, cache disable (CD). If the cache line
+eviction set share their cache set index with those in the L2           is in a modified state, writes on CD memory cause the cache
+eviction set. We can extend an eviction set only for the LLC            line to be written back before being invalidated. Moreover,
+into one that additionally works for the L2 by accessing 8              accesses to a dirty cache line are performed after the invalida-
+more addresses mapping to the same set, as an L2 cache set              tion is finished. Hence, a simple attack using a non-coherent
+has 8 ways. As bits 6-8 of the physical address determine               memory type for guest access is impossible for AMD SEV.
+the slice [18], a minimum of 28 physical addresses with the
+same bits 6 to 19 is required to achieve effective LLC evic-
+tion. Additionally, Figure 1 shows that the data in the LLC is          4     CacheWarp
+invalidated, independent of the core within the CCX where
+the invd instruction is executed. Hence, this shows that the            In this section, we introduce CacheWarp, a software-based
+invd instruction invalidates the entire LLC shared within a             fault-injection attack on AMD SEV-ES and SEV-SNP.
+CCX but does not affect other CCXs. Figure 2 summarizes                 CacheWarp is based on our analysis of the invd instruction,
+our results.                                                            which shows that invalidating dirty cache lines without trig-
+                                                                        gering a write-back is feasible on AMD CPUs, even if AMD
+                                                                        SEV is enabled. Specifically, a malicious hypervisor can se-
+Cache-line State The execution time of the invd and                     lectively drop any writes of an AMD SEV-ES and SEV-SNP
+wbinvd depends on the number of modified, i.e., dirty, cache            guest that occurred at an attacker-chosen point. The conse-
+lines of the affected cache. We experimentally evaluate that            quence of such a drop is that the VM architecturally uses stale
+by varying the number of dirty cache lines from 0 to 512 and            data.
+measuring the average execution time over 10 000 repetitions.
+We observe a clear linear relationship between the number of
+dirty cache lines and the timing of the instruction.                    4.1    Threat Model
+                                                                        In line with previous work [35,42,47,57] and AMD’s whitepa-
+3.3   Non-coherent Memory                                               per [6], we assume a privileged attacker, i.e., a malicious hy-
+                                                                        pervisor for AMD SEV. Such an attacker executes privileged
+In addition to manually triggering inconsistencies using the            code outside the VM. The attacker has full control of the
+invd instruction, memory type range registers (MTRRs) on                scheduling and can pin the virtual CPUs to a logical CPU
+AMD can also violate memory consistency. Both on Intel and              and offline other cores within the same CCX. Moreover, the
+AMD, each physical core has its own MTRRs to configure                  attacker can influence the allocation of memory. Lastly, as the
+the memory type of physical address ranges. The main idea               attacker can execute privileged code, the attacker can modify
+is to have different memory types on different CPU cores for            model-specific registers (MSRs) and write to APIC registers.
+the same physical address. While Intel does not have non-               However, the attacker has no control over the code or data
+coherent memory types due to the self-snoop feature, the                inside the VM. These capabilities are all in the threat model
+uncacheable (UC) and write-combining (WC) memory types                  of AMD SEV and we do not assume knowledge of the guest
+are documented as non-coherent on AMD [2].                              physical address (gPA) of the target function in the AMD
+                                                                        SEV VM [36].
+Experimental Setup We map two virtual addresses to the                     We evaluate the attack on an 8-core AMD EPYC 7252 CPU
+same physical address on two different cores. As the default            for SEV-ES and AMD EPYC 7313P and 7443 CPUs for SEV-
+memory type is write-back (WB), we mark the memory range                SNP. As suggested by AMD [8], on AMD EPYC 7252, the
+as UC on one of the cores by using MTRRs. We experimen-                 host OS, QEMU, and OVMF are built with the master branch
+tally confirm that writing to uncacheable memory does not               (Linux kernel 6.1.0, QEMU v7.2.0-2-g5204b499a6, OVMF
+                   SEV-ES/SNP Guest                              Hardware                                    Hypervisor
+                                                                                                  1
+                                                                                                           Clear present bit of
+                                                                                                           target page
+                             ...
+                                                              Context switch
+                                              2
+                           instr                                                                  3
+               INT         instr                               Checksum calc.
+                           instr                                                                             Set APIC timer
+                             ...                               Checksum check
+                     4                                                                                        NPF Handler
+
+                                                               Checksum calc.
+                                                                                              5
+                                                                                                       Selective drop:
+                                                               over guest state (VMSA)
+                                                                                                       · evict unrelated data
+                                              6
+                                                                                                       · invd
+                                                               Checksum check                          Physical INTR Handler
+
+Figure 3: Overview of CacheWarp. The attacker clears the present bit ( 1 ) of the page containing the targeted store that should
+be dropped. Thus, the CPU induces a fault ( 2 ) when the guest execution reaches this page. In the fault handler, the attacker sets
+the APIC timer ( 3 ) to let the guest continue execution until the target instruction. When the timeout is reached, the guest is
+interrupted ( 4 ) and the attacker can selectively drop writes of the guest ( 5 ). The attacker evicts unrelated data from the cache,
+and drops all other modified data using the invd instruction. The guest then continues ( 6 ) with the dropped stores.
+
+
+commit cda98df, firmware 0.24.15). For AMD SEV-SNP,                                                            1 victim:
+                                                                          int victim(int a, int b) {           2     push    %rbp
+we use the snp-latest branch (commit ad91624, firmware                        int ret = 0;                     3     mov     %rsp,%rbp
+1.54.01). The victim VMs are configured with a single virtual                 ret += a * 10 + b;               4     mov     %edi,-0x14(%rbp) ; param
+                                                                              return ret;                      5     mov     %esi,-0x18(%rbp) ; param
+CPU and 4 GB of main memory. The victim system is running                 }                                    6     movl   $0x0,-0x4(%rbp) ; var
+                                                                                                               7     mov     -0x14(%rbp),%edx
+Ubuntu 20.04 LTS (Linux kernel 5.15.0).                                   int main() {                         8     mov     %edx,%eax
+                                                                              ...                              9     shl     $0x2,%eax
+                                                                              do {                            10     add     %edx,%eax
+4.2    Attack Overview                                                             ret = victim(1, 1);
+                                                                                   reset = victim(2, 5);
+                                                                                                              11
+                                                                                                              12
+                                                                                                                     add
+                                                                                                                     mov
+                                                                                                                             %eax,%eax
+                                                                                                                             %eax,%edx
+                                                                              }                               13     mov     -0x18(%rbp),%eax
+In this section, we present a high-level overview of                          while(ret == 11);               14     add     %edx,%eax
+                                                                              ...                             15     add     %eax,-0x4(%rbp) ; var
+CacheWarp. The goal of an attacker is to drop a guest write at            }                                   16     mov     -0x4(%rbp),%eax ; ret
+a precise attacker-chosen point so that the guest architecturally                                             17     pop     %rbp
+                                                                                                              18     retq
+uses stale data in the subsequent execution. Such writes can
+be explicit, e.g., local variables on the stack, but also implicit,     Figure 4: The toy example for dropping implicit writes intro-
+e.g., return addresses of a call instruction. We show that both         duced by the compiler. Depending on which write we drop,
+cases lead to powerful attacks. With Dropforge (Section 4.3),           i.e., passed parameters, the initialization of local variables, or
+we change the behavior of functions. With Timewarp, (Sec-               the assignment of local variables, we observe different return
+tion 4.4) we redirect return values to an earlier point in the          values for the program.
+program’s control flow.
+   To locate a potential target, we introduce our framework
+for execution control. We rely on page faults and timer inter-          function. If an attacker drops a write from a function, the
+rupts to interrupt guests at a specific state, dropping all writes      value is effectively reverted to the previous state, and the func-
+not committed to the memory. Additionally, on AMD SEV-                  tion works with a stale value. Writes that can be dropped
+ES, we achieve reliable single-stepping using an uncacheable            are not only explicit writes but also writes introduced by the
+VMSA and register-state tracking (Section 5.1). To maintain             compiler. Compilers commonly introduce writes to the stack
+the memory consistency of unrelated dirty cache lines, the              for exchanging register contents, i.e., the register content is
+hypervisor can selectively evict them into the memory (Sec-             written to the stack and then read into another register.
+tion 5.2). This step guarantees that CacheWarp does not lead               To illustrate the power of this attack primitive, Figure 4
+to a failed integrity check for an SEV guest. Figure 3 outlines         shows a toy example containing both explicit and compiler-
+each step of CacheWarp.                                                 introduced writes. In this toy example, we show that passing
+                                                                        parameters, the initialization of local variables, and the as-
+                                                                        signment of local variables can all be dropped. The guest
+4.3    Dropforge
+                                                                        VM keeps calling the function victim in a loop as long as
+The main idea of Dropforge is to selectively drop writes dur-           the return value is correct. The second invocation of victim
+ing a function call to modify the behavior or result of a target        resets the stack frame with different values. Hence, once a
+ int ret1{
+                                 1 main:                                         the application and without requiring single stepping. For a
+     return 1;
+ }
+                                 2
+                                 3
+                                       push
+                                       mov
+                                               %rbp
+                                               %rsp,%rbp
+                                                                                 realistic attack (cf. Section 6.2), we do not rely on such a
+ int ret0{
+     return 0;
+                                 4     mov     $0x0,%eax                         loop. In Line 5, ret1 is called (call ret1), which pushes
+                                 5     call    1149 <ret1> ; <- push rip
+ }
+                                 6     test    %eax,%eax     ; <- old            the return address main:6, i.e., the address of the instruction
+ int main() {
+                                       retaddr
+     while(1){
+                                 7     jne     118c <main+0x25>
+                                                                                 following the call, onto the stack. When returning from ret1,
+         if (ret1() == 0){
+             puts("WIN");
+                                 8     lea     0xe80(%rip),%rax                  the ret instruction at the end of the function reads the saved
+                                 9     mov     %rax,%rdi
+         }
+         ret0(); // <- Victim
+                                10     call    1050 <puts@plt>                   return address from the stack. The CPU jumps to this location
+                                11     mov     $0x0,%eax
+     }
+                                12     call    1158 <ret0> ; <- victim
+                                                                                 by setting the instruction pointer to the address.
+ }
+                                13     jmp     116f <main+0x8>                      To modify the return value of ret1, we target the call to
+                                    ...                                          ret0 (call ret0 instruction) at Line 12. A call instruction
+             frame                  ...
+                                                                                 consists of an implicit push and a jmp instruction. The push
+         ret1/ret0                main:6               return address for ret1
+             frame                  ...                Stack pointer             instruction writes the return address, i.e., the address of the
+                                    ...
+              main
+                                    ...
+                                                                                 instruction following the call, onto the stack. In this exam-
+                                                                                 ple, the return address is main:13. After the call, and before
+Figure 5: A toy example illustrating the Timewarp primitive.                     the function returns, the attacker can invalidate the write of
+By dropping the implicit write of the call ret0 instruction,                     the return address. Thus, as the stack frame is reused from
+we jump back to the call site of ret1. This effectively looks                    the previous call to ret0, the old return address main:6 is
+like ret1 returned ‘0’ and the program outputs “WIN”.                            still on the stack. As a result, ret0 returns to main:6 instead
+                                                                                 of main:13, effectively resetting the instruction pointer to
+                                                                                 an earlier state. However, the return value stored in rax is
+drop occurs in the first invocation of victim, some different                    defined by the function ret1. Consequently, the call site of
+stale values are used. This reset also ensures that the observed                 the previously-invoked function ret1 is re-executed, but this
+return value is not a result of multiple dropped writes across                   time with the return value of ret0 instead of ret1. For the
+multiple function invocations. In this toy example, most writes                  program, it looks like ret1 returned the value ‘0’ and it con-
+fall into the same cache line. Hence, when “blindly” dropping                    tinues execution from there. As the stack-related registers rbp
+writes, it is highly likely that all writes are dropped. However,                and rsp are callee-saved [39], this re-use of the stale return
+an attacker can use single-stepping to target individual writes,                 address does not have any side effects on the stack layout.
+even if they fall into the same cache line.
+   In our example (compiled with GCC 9.4.0), an attacker
+can drop the writes from the compiler-generated prologue of                      5     CacheWarp Building Blocks
+the function, and the explicit write to the variable, which is
+used as the return value. We confirm that each instruction that                  In this section, we introduce two building blocks to provide
+performs a write operation (marked with a comment) can be                        precise control over which writes to drop (cf. Section 4.2).
+skipped. Depending on the exact write that is dropped, we                        First, we present our page-fault and interrupt-based frame-
+observe different return values in the calling function. While                   work for execution control. For AMD SEV-ES guest VMs,
+we can also drop the value that is pushed onto the stack by                      the framework additionally allows single-stepping the VM
+the push %rbp instruction, the next invocation of victim has                     reliably. Unlike prior work [36], we rely on MTRRs to as-
+the same stack frame. Hence, using the old value of rbp does                     sign uncacheable memory for VMSA and wbinvd to clean the
+not make a functional difference.                                                cache before interrupts, resulting in a stable cache state during
+                                                                                 a context switch. As a result, the runtime of resuming guest
+                                                                                 VM demonstrates negligible fluctuations, allowing reliable
+4.4    Timewarp                                                                  single stepping. Second, based on the result of constructing
+                                                                                 eviction sets (cf. Section 3.2), the irrelevant dirty data that
+The main idea of Timewarp is to reuse a stale return address                     resides in other cache sets can be evicted proactively. These
+of a previous function to redirect control flow. Timewarp es-                    two building blocks ensure the reliability of CacheWarp.
+sentially jumps back to the call site of this previous function
+with the return value of the current function. Timewarp ex-
+ploits that on x86, the return address is implicitly written to
+                                                                                 5.1    Stepping
+the stack on a function call and that stack frames are reused                    CacheWarp needs precise control over guest execution, as
+across function calls.                                                           dropping irrelevant data can have disastrous side effects for
+   To illustrate Timewarp, Figure 5 shows a toy example. The                     the attacker, such as freezing the entire system. Hence, the
+main function calls two functions, ret0 and ret1. Their ex-                      main challenge of our framework is to minimize the noise of
+pected return values are ‘0’ and ‘1’, respectively. Note that                    stepping, achieving reliable single-stepping. Previous work
+the loop is not strictly necessary. It only enables an attacker                  did not have to deal with this problem, as attacks were often
+to repeat the attack arbitrarily often without having to restart                 repeatable without the potential to crash the system. For Intel
+SGX, SGX-Step [52] configures the APIC timer such that a
+
+
+
+
+                                                                      Observations
+                                                                                                         UC / wbinvd        UC / wbnoinvd   UC / nop     UC / no VMSA
+malicious OS can single-step the execution of victim enclaves                                            WB / wbinvd        WB / wbnoinvd   WB / nop     WB / no VMSA
+
+to leak secret information [38, 41, 45, 48, 50, 53]. Compared                        500
+to SEV, the context switch to and from SGX is relatively
+                                                                                       0
+fast and nearly constant time, leading to reliable stepping.                               0.4              0.6           0.8        1                      1.2
+For AMD SEV, a malicious hypervisor can also hijack the
+                                                                                                                       Time [cycles]                       ·104
+APIC timer, forcing the guest VM to interrupt its execution.
+While Li et al. [36] show that they can achieve the execution        Figure 6: Timing of context switch (zero-step) with differ-
+control of AMD SEV-ES VM on a near instruction level, the            ent strategies. ‘UC’ means the hypervisor marks VMSA as
+internal call flow of each stepping is still unclear. Moreover,      uncacheable, and ‘WB’ marks VMSA as write-back. ‘no
+the malicious hypervisor needs to dynamically calibrate the          VMSA’ means the hypervisor does not observe the guest
+interval of APIC interrupts, as the context switch from guest        RIP in VMSA but only sets a tiny APIC interval to guarantee
+to host is not constant-time, resulting in imprecise control.        zero-step.
+As a result, multi-stepping may occur frequently instead of
+single-stepping. While a multi-step is endurable in ciphertext        Table 1: The threshold of APIC interval to get single-step.
+side-channel attacks by repeating measurement, this is not the
+case for CacheWarp.                                                                         Uncachable                                      Write Back
+                                                                                     nop     wbinvd wbnoinvd                          nop    wbinvd wbnoinvd
+                                                                      74 cycles             146 cycles          78 cycles      114 cycles   146 cycles    114 cycles
+Overview The framework is implemented as a modified
+hypervisor that is controlled by user-space controller in the
+host. The user-space controller communicates the fixed APIC          obfuscates the register ciphertexts preventing localization over
+interval, the number of steps to be performed, and a flag to         the VMSA.
+signal the initiation of stepping. After this flag is set, the hy-
+pervisor clears the present bit of all guest pages. As a result,
+any attempt to fetch code from the guest triggers a nested page      Reliability Improvements As shown by Li et al. [36],
+fault (NPF) due to the missing present bit of the code page.         single stepping is not reliable on AMD SEV-ES due to the
+By reading the exit_info in the unencrypted VMCB, the hy-            non-constant time context switch. The main reason for the
+pervisor gets the faulting gPA. The hypervisor’s NPF handler         observed timing variations are cache effects when loading
+then iterates over the nested page table and resets the present      and storing values to the VMSA memory. Hence, to eliminate
+bit in the page-table entry for this faulted page. Before resum-     the effect of the cache state, we mark the VMSA memory
+ing guest execution, the hypervisor sets an APIC interval to         as uncacheable using MTRRs. While we expect a longer
+determine how much progress the guest can make during this           time window for a context switch, the consistency check and
+stepping. Since the hardware disables interrupts during the          guest state loading are actually faster, around 900 cycles. Be-
+context switch [2], an interval lower than a threshold always        sides, the hypervisor always observes the same VMSA en-
+results in zero-steppings, i.e., the APIC timer interrupt arrives    crypted state even with a large APIC interval that is more
+before the guest commits the first instruction. Conversely,          than 100 000 cycles. This behavior strongly resembles the
+an interval exceeding the threshold ensures that the guest re-       observed memory inconsistencies on AMD client CPUs, as
+tires one or more instructions, known as single-stepping and         shown in Section 3.3.
+multi-stepping [52]. To ensure consistent conditions for every          According to the AMD manual [2], the hypervisor should
+stepping, the hypervisor always clears the present bit of the        flush the guest data from all CPU caches before it reads the ci-
+last fault page when handling the APIC timer interrupt, i.e.,        phertext. We hypothesize that when the VMSA page is write-
+an NPF is always triggered before the next APIC interrupt.           back, reads from the hypervisor force the cached guest data
+   Similar to the NPF handler, the hardware takes over the           to be encrypted and written back to the memory. However,
+context switch when the local APIC timer interrupt arrives.          when the VMSA page is uncacheable, memory coherency is
+Since AMD SEV-ES, the CPU encrypts the sensitive guest               not enforced between the hardware and the hypervisor for
+register values before storing them in the VMSA. In addition,        this page. The secure processor always saves the plaintext
+guest-state consistency checks are performed before resum-           of guest registers into the cache, while the hypervisor reads
+ing guest execution. While the guest registers are encrypted,        the stale encrypted VMSA value from memory and no longer
+the hypervisor can observe the ciphertext of the guest’s RIP         flushes the dirty cache lines. The hypervisor always observes
+register to differentiate between zero-step and non-zero-step,       the same VMSA value, which leads to a “zero-step”.
+i.e., the hypervisor can determine if the guest made progress.          To experimentally verify this, the hypervisor performs the
+Besides, observing the change of other registers helps to infer      wbnoinvd instruction before reading the encrypted guest-
+whether a non-zero-step is single-step or multi-step. Section 8      register state to obtain the latest view of the VMSA. We
+discusses alternatives to the RIP register as AMD SEV-SNP            successfully demonstrate the capability of the hypervisor to
+observe the variations in the ciphertext of the VMSA. To             5.2    Selective State Drop
+further investigate the effect of cache state on the stepping,
+we separately perform nop, wbinvd, and wbnoinvd before re-           As the second building block, we show how the hypervisor
+suming VMs while marking the VMSA page as uncacheable                can selectively drop dirty cache lines, i.e., partially writing
+or write-back. For each stepping, the hypervisor reads the           back the cache before its invalidation. This step is indispens-
+guest RIP in VMSA after timing the context switch (zero-             able, ensuring the passing of the integrity check of the VMSA.
+step). Figure 6 shows the timing of the context switch with          Our experiments show that the checksum calculation is al-
+different strategies. The threshold of APIC interval to get a        ways finished before the hypervisor takes over the execution.
+single-step is shown in Table 1. When the VMSA is write-             When the hypervisor executes the invd instruction after zero-
+back, the timing of the context switch is short only if there is     stepping, the AMD SEV VM can still resume its execution
+no access from the hypervisor. Moreover, if the hypervisor           afterward. However, if the chosen interval leads to a single-
+ensures a clean cache state by executing wbinvd before the           step or multi-step, the register state of the guest within the
+context switch, the stepping takes longer with an uncacheable        VMSA (at least the block containing the guest RIP) changes
+VMSA. Thus, by relying on uncacheable memory, we can                 and is in the modified cache state. Thus, the hypervisor cannot
+avoid additional flushes caused by reads from the hypervi-           simply execute the invd instruction after single/multi-steps,
+sor before the context switch. As a result, the runtimes of          as it immediately leads to a crash of the guest VM.
+VMRUN, i.e., loading guest state and checksum calculation, is           To achieve a selective state drop, the attacker must keep
+highly-predictable, resulting in a significant improvement in        the dirty cache lines that the attacker intends to discard in the
+stepping. Additionally, the window of APIC intervals that ex-        cache but evict all other cached data back to memory. Hence,
+clusively results in zero- and single-step is extended to dozens     the attacker first allocates the eviction buffer for all cache
+of cycles.                                                           sets. Note that this step only needs to be performed once, e.g.,
+                                                                     before the VM creation. If the write the attacker wants to drop
+   Note that before resuming the execution of the guest, a field     resides in the private cache, i.e., L1 or L2 cache, an eviction on
+in VMCB indicates whether the host has passed an interrupt           the L2 cache must first be performed due to the non-inclusive
+to the guest. Specifically, the guest OS can handle some spe-        shared LLC. To ensure all irrelevant dirty cached data within
+cific virtual interrupts, e.g., the APIC timer interrupt, before     the scope of invd is written back to memory in advance, the
+executing the first instruction. However, to ensure that the         attacker performs an L2 eviction for all L2 sets except for the
+attacker always zero/single-steps on the target instruction, the     target set. Next, as the unrelated data is now evicted into the
+malicious hypervisor can choose not to inject such events.           LLC cache, the attacker performs an LLC eviction to write
+   Evaluation. To evaluate the reliability of single-stepping,       back these modified values to the memory.
+Figure 8a in Appendix A shows a benchmark program that                  While the exact target address is unknown to the hypervisor,
+modifies a different register for each instruction. The nop          the hypervisor can track it on a page level. Similar to how the
+instruction is also used to demonstrate the performance of           page address for a code fetch is recorded, the hypervisor can
+the precise control of our framework, as it does not have any        retrieve the gPA of an NPF triggered by a write operation. By
+dependency. For each stepping, we use a bit vector of changes        iterating over the nested page table, the hPA for the fault page,
+to guest registers as a fingerprint of the current progress of the   which determines the cache index, can be read to refine the
+victim. According to the layout of VMSA, certain registers           potential cache indexes of the target address.
+are grouped in pairs and coexist within a single 16 byte block,         Finally, to avoid a race condition between writes from other
+which is the encryption unit. Figure 8b illustrates a subset of      physical cores and cache invalidation, the attacker can offline
+the registers we include. Each bit represents a modification         the other physical cores within the CCX. To ensure there is
+of this block in the current stepping. Depending on the value        no other dirty data in the internal cache of the logical sibling
+of the vector, we can confirm that a multi-step occurs when          core, the attacker can disable hyperthreading. Moreover, the
+the changing pattern does not match the expected sequence            attacker can also disable hardware prefetchers and interrupts
+and ideally recover how many instructions are executed in the        as well as fix the CPU frequency during eviction to obtain
+multi-step as well. Note that in realistic scenarios, we cannot      a denoised environment. After evicting all the dirty cached
+directly recognize a multi-step as the guest instruction se-         values the attacker wants to keep, the attacker executes the
+quence is unknown to the attacker. While fingerprinting could        invd instruction to drop the remaining writes.
+work, here we just use the benchmark program to evaluate                Evaluation. We evaluate the accuracy of selectively drop-
+the reliability of single-steps. We observe 10 000 single-steps      ping writes on a single L2 cache set both on AMD SEV-ES
+with 1951 zero-steps and 0 multi-steps, using a fixed interval       and SEV-SNP. The test program in the VM first allocates a
+of 220 cycles as the APIC interval. Concurrent work [58] uses        2MB huge page to ensure that it occupies memory belonging
+performance counters to distinguish zero-, single-, and multi-       to all L2 sets. We randomly choose an address within the
+steps on SEV-SNP, guaranteeing reliable single-stepping as           range and pass it to the for-loop code as listed in Figure 7.
+well. This technique could also be added to our framework.           The code executes a read-add-write pair for the given address
+    1    for (int i = 0; i < 10000000; i++) {                      OpenSSH server, resulting in full (unprivileged) access to
+    2        asm volatile (                                        the guest VM. In Section 6.3, we show that the sudo binary
+    3        ".rept 4000\n"                                        can further be exploited using CacheWarp to escalate the
+    4        "movq (%0), %%r11\n"                                  privileges of the attacker.
+    5        "addq $1, %%r11\n"
+    6        "movq %%r11, (%0)\n"
+    7        ".endr\n"                                             6.1    Breaking RSA-CRT via Bellcore Attack
+    8        :: "r"(addr) : "memory");
+    9    }                                                         In the first case study, we show that CacheWarp can perform
+                                                                   a Bellcore attack [10, 12] on RSA-CRT, fully recovering the
+              0
+                                                                   private key given a single faulty signature.
+Offset
+
+
+
+
+          −500
+Value
+
+
+
+
+         −1,000
+                  0     256        512         768
+                               L2 Set Index                        RSA and Bellcore Attack In an RSA signing scheme,
+                                                                   the signature S is computed via the modular exponentiation
+Figure 7: Evaluation for selectively dropping memory writes.       S = xd (mod N), with x the message, d the secret signing
+For each L2 set, 1000 steppings are repeated separately, fol-      exponent, and N the public modulus. As the involved num-
+lowed by invalidation on the entire L2 set per step. The L2        bers typically have multiple thousand bits, this exponentiation
+set index of the target address is 225. Only when the correct      is computationally expensive. To improve performance, the
+L2 set remains in the cache, the writes are dropped.               computation can be split into two parts S1 = xd (mod p) and
+                                                                   S2 = xd (mod q), with p and q the secret prime factors of
+                                                                   N = p × q. The final signature S can then be constructed from
+in each iteration, iterating a total of 4000 times. We use the
+                                                                   S1 and S2 via the Chinese Remainder Theorem (CRT) [44].
+O2 optimization flag, such that the loop counter resides in a
+                                                                      While more efficient than a standard RSA implementation,
+register instead of utilizing stack memory. Hence, the only
+                                                                   RSA-CRT is especially vulnerable to fault attacks [10, 12].
+point where we can drop the modified cache state is movq
+                                                                   A single fault that occurred during the computation of S1
+%%r11, (%0) (Line 6).
+                                                                   but not during the computation of S2 is sufficient to recover
+   We choose the APIC interval that leads to multi-stepping.
+                                                                   the private key (p, q). Given two signatures, one such faulty
+For each stepping, the guest can approximately complete one
+                                                                   signature Ŝ and one correctly-computed signature S over the
+iteration of memory read and write before the context switch
+                                                                   same message, an attacker can compute the private-key part q
+caused by the interrupt. For example, on AMD EPYC 7252,
+                                                                   as gcd(S − Ŝ, N) = q and subsequently p = Nq . This equation
+the L2 cache entry of the target can potentially be stored in
+one of the 16 LLC sets following L2-prime. Hence, to drop          holds as S = Ŝ (mod q) but S ̸= Ŝ (mod p). Hence, such
+the dirty cached data in a different L2 cache set each time, the   a fault allows an attacker to forge arbitrary signatures.
+hypervisor performs a complete LLC eviction for all LLC sets
+except for 16 specific LLC sets in each measurement. Note          Threat Model In line with the AMD SEV threat model,
+that the LLC eviction needs to contain the step of L2 eviction,    our victim is a VM guest protected by AMD SEV running
+due to the non-inclusive LLC cache. The hypervisor only            on an attacker-controlled hypervisor. The victim provides
+requires more LLC eviction addresses as they have the same         an interface to get the signature of data. We do not make
+bits with L2 eviction addresses for the L2 cache index. As         any assumptions on the signed data; we only require that
+there are 1024 L2 cache sets, we assume that the hypervisor        the same data can be signed twice. The attacker does not
+can observe the value offset only in one measurement when          have to choose the data or know the data that is signed. For
+the target data resides in that L2 cache set that is dropped.      our attack, the victim uses the RSA-CRT implementation of
+Figure 7 shows that only when the correct L2 set remains           the Intel IPP cryptography library, as also shown in previous
+in the cache, the writes are dropped. Otherwise, the data is       microarchitectural attacks [38,43,54]. The goal of the attacker
+written back and updated in the memory before the cache            is to extract the private signing key of the victim.
+invalidation.
+                                                                   Attack Flow The attacker queries a non-faulty signature S
+6       Case Studies                                               for an arbitrary message, which is used later to recover the
+                                                                   private key. For the attack, the attacker uses CacheWarp to
+In this section, we present 3 end-to-end attacks using             drop the write to a cache line containing the RSA private
+CacheWarp as our case studies. In Section 6.1, we demon-           key during the RSA-CRT computation. This dropped write
+strate an attack on the RSA-CRT implementation of the              has the effect that the computation uses stale data instead of
+Intel IPP cryptographic library, extracting the full private       the private key. Note that for the Bellcore attack, it does not
+key within 10 s on average. In Section 6.2, we show that           matter how the computation is faulted. Hence, any stale data
+CacheWarp can break the password authentication of the             is sufficient for getting a faulty signature. Still, the attacker
+has to ensure that only one of the partial signatures S1 and                   6.2    Bypassing OpenSSH Authentication
+S2 contains a fault. An attacker has 2 options to achieve that.
+                                                                               In this second case study, we use CacheWarp to log into a
+The clean way is to rely on our single-stepping framework
+                                                                               password-protected OpenSSH server in a VM guest protected
+(cf. Section 5.1). With single-stepping, the attacker has fine-
+                                                                               by AMD SEV without knowing the password.
+grained control over which write is dropped. As a result, an
+attacker can reliably induce the desired fault. However, in
+practice, it is sufficient to “blindly” drop (multiple) cache                  Threat Model In line with the AMD SEV threat model,
+lines. Due to the robustness of the Bellcore attack, such a                    our victim is a VM guest protected by AMD SEV running
+non-synchronized attack is possible. As the attacker only has                  on an attacker-controlled hypervisor. The attacker does not
+to induce a single fault and can retry the attack arbitrarily                  have code execution in the victim VM. We assume that an
+often, only limited precision is needed. Therefore, targeted                   OpenSSH server runs in the victim VM. We assume that the
+eviction strategies for unrelated data are unnecessary.                        SSH server allows authentication via a password, although we
+                                                                               strongly suspect public-key authentication to be vulnerable
+                                                                               as well. The attacker runs as the VM host with hypervisor
+                                                                               privileges and can request an SSH connection to the victim,
+Results and Implications We successfully mount the Bell-                       either directly from the hypervisor or from a different machine.
+core attack on an SEV-ES machine and an up-to-date SEV-                        The goal of the attacker is to connect to the VM without
+SNP machine (AMD EPYC 7313P), both running Ubuntu                              possessing valid SSH credentials.
+22.04 with Linux kernel 6.1.0. Note that no extra steps are
+needed to adapt the Bellcore attack to SEV-SNP, as it does                     Attack Flow To bypass the SSH authentication, the attacker
+not rely on single-stepping. The victim VM runs Ubuntu                         mounts CacheWarp on the sys_auth_passwd function in
+20.04 and the newest Intel IPP library 2021.8 from July 27,                    OpenSSH. If this function returns ‘1’, the user is authenti-
+2023 (commit 36e76e2). For SEV-ES, we mount the attack 10                      cated, and the SSH connection is established. More precisely,
+times and check whether the resulting signature has changed.1                  the attacker uses the Timewarp primitive from Section 4.4 to
+In 9 tries, we drop a write that leads to a faulty signature.                  force a password comparison to always succeed. Appendix D
+100 % of these faulty signatures allow us to correctly recover                 shows the relevant parts of the code. By invoking a Time-
+the private key using the Bellcore attack. Hence, the average                  warp at the xcrypt call (Line 9), the control flow is trans-
+overall success rate is 90 %. As one try takes on average 6 s,                 ferred to the return point of the last function call, which is the
+we get an expected success rate of 99 % after 12 s. The recov-                 shadow_pw call (Line 5). The xcrypt call returns a pointer to
+ery time using the Bellcore attack is negligible, with on aver-                the hashed user input on success, and the attacker can provide
+age below 0.1 s. For SEV-SNP, we perform 100 “blind” drops,                    an arbitrary nonempty input to xcrypt by using a password
+i.e., we do not use single-stepping but mount CacheWarp at                     of their choice. Using the Timewarp primitive, the attacker
+randomes times. Of these tries, 28 result in an exploitable                    jumps to the return of the shadow_pw call overwriting the
+faulty signature and only one causes a system crash. The re-                   pw_password variable with the return value from the previ-
+maining 71 tries have no effect. Given that each attempt takes                 ous xcrypt call. Therefore, from this point on, it holds that
+less than 2 s, an attacker can easily replicate this attack.                   pw_password = encrypted_password as only the first two
+                                                                               characters of the salt are relevant which are always the same.
+   In contrast to other software-based fault attacks, such as
+                                                                               At this point, an attacker is authenticated with a wrong pass-
+Rowhammer [30] and undervolting [29, 43, 46], CacheWarp
+                                                                               word and can execute arbitrary code in the VM.
+does not rely on manufacturing differences of hardware. More-
+over, CacheWarp can accurately choose the time of the fault
+as well as the location of the fault. Thus, CacheWarp deter-                   Challenges While the basic flow of the attack is simple to
+ministically works on all vulnerable host machines. Similarly                  understand, its execution remains challenging. Most impor-
+to this attack on RSA-CRT, all cryptographic schemes vulner-                   tantly, the Timewarp primitive must be invoked precisely at
+able to a fault injection during memory load can be attacked                   the call instruction responsible for calling the xcrypt func-
+using our primitive. As related work indicates, fault attacks                  tion. To single-step to this exact location, we utilize a combi-
+can be a powerful primitive against symmetric [20] and asym-                   nation of a page-fault attack and register-usage detection (cf.
+metric [11, 12] cryptographic implementations. Therefore, we                   Section 5.1) to find the correct trigger point. By performing
+highly encourage exploring the impact of our primitive in the                  a page-fault attack, we can identify when the control flow
+context of fault attacks, especially as faulting to stale data is              reaches the code page containing sys_auth_passwd. As this
+typically not a fault model that is considered [17, 23, 31].                   code page can also contain other code, we utilize register-
+                                                                               usage detection to identify a register usage pattern that only
+                                                                               occurs before the xcrypt call. This combination of page-
+   1 The attacker randomly chooses one or multiple cache lines to drop after   fault attack and register-usage detection allows us to precisely
+a 500 cycles multi-step.                                                       identify the point at which the xcrypt function is called.
+Results We perform the end-to-end attack on an AMD                   already running as the root user. Thus, sudo allows the user
+EPYC 7252, running Ubuntu 22.04. The victim VM runs                  to execute arbitrary commands with the highest privileges.
+Ubuntu 20.04 and the OpenSSH server version 8.2p1 which
+is currently the default version. Our attack succeeds in 10 of       Challenges Compared to the other case studies (cf. Sec-
+10 test runs. A theoretical failed attack means locating the         tion 6.1 and Section 6.2), the primitive required for this ex-
+target instruction fails due to potential multi-steps occurring      ploit, including the setup, is much simpler. The main chal-
+in the locating period. Thus, the cache is not invalidated, re-      lenge is finding the exact point in time to drop the write. For
+sulting in no crash and the possibility for the attacker to retry    this, we inspect the register usage of the glibc implementa-
+the attack. In addition, the entire attack takes less than 10 s,     tion of getuid and search for exactly this pattern using our
+making it highly practical. As VM guests typically expose an         single-stepping framework. Once we identify the pattern, we
+SSH connection to allow users to connect to them, this attack        can count the remaining few instructions before the desired
+presents a high-risk factor for AMD SEV-enabled VMs and              write instruction to drop it.
+completely breaks their security guarantees.
+                                                                     Results We evaluate our exploit on an AMD EPYC 7252
+6.3    Bypassing Sudo Authentication                                 with Ubuntu 20.04 running Linux kernel 5.15.0 in AMD SEV.
+                                                                     We observe a success rate of 99 % for 100 executions. If the
+In this third case study, we demonstrate how CacheWarp can           exploit fails, the attacker can just mount the exploit again
+be exploited to escalate unprivileged code execution in a guest      by restarting the sudo binary. We observe that our exploit
+VM to privileged code execution. Such a scenario is realistic        finishes within 20 seconds. Compared to the Rowhammer-
+after exploiting, e.g., an OpenSSH server using CacheWarp            based sudo exploit from Gruss et al. [22], which takes more
+(cf. Section 6.2) or any other attack. In this scenario, a typ-      than 44.4 h, our attack is practical and achieves a speedup of
+ical next step for an attacker is to escalate privileges on the      4 orders of magnitude.
+machine, thus gaining full control over the system. We demon-
+strate that an attacker can reliably exploit setuid binaries
+using CacheWarp, and, by that, elevate privileges to the supe-       7   Countermeasures
+ruser. We demonstrate such an exploit on sudo version 1.8.31
+                                                                     In this section, we discuss potential mitigations for
+as found on Ubuntu 20.04.
+                                                                     CacheWarp on the hardware, firmware, and software layer.
+
+Threat Model We assume that the attacker has unprivileged            Hardware Ultimately, CacheWarp has to be fixed on the
+native code execution in the AMD SEV VM. Additionally, in            hardware level. One solution is to prevent the invd instruction
+line with the AMD SEV threat model, the attacker controls the        from being used if AMD SEV is enabled. CacheWarp requires
+hypervisor. We assume that the sudo Linux utility is installed       this specific privileged instruction that is only necessary for
+in the VM, which is common for Linux distribution.                   a few very specific scenarios [25]. However, none of these
+                                                                     scenarios should occur under the regular use of AMD SEV,
+Attack Flow The general idea is to trick the user check in           and we did not find any use of this instruction in the Linux
+the sudo utility, such that the executing user seems to be the       kernel or Xen hypervisor. Hence, making the use of invd and
+root user, skipping any other checks. On a high level, the sudo      AMD SEV mutually exclusive would prevent CacheWarp.
+utility works as follows: The program first queries information      On Intel CPUs, the invd instruction is mutually exclusive
+about the currently executing user, e.g., their EUID, RUID,          with Intel SGX, i.e., if SGX is enabled, invd simply raises
+and GUID. The sudo program uses the stored information               an exception. Such a hardware change also ensures backward
+to look up the user’s permission in the sudoers file. If the         compatibility, as invd is still available to legacy systems that
+permission checks based on the retrieved information pass,           do not support SGX.
+sudo executes the command specified by the user as root.                Alternatively, if the invd instruction should still be avail-
+   For the exploit, we target the code that retrieves the infor-     able with AMD SEV, the CPU could automatically write back
+mation about the currently executing user. Listing 1 in Ap-          the cache state on VM interrupt. Similar to TLB flushes, the
+pendix B shows the assembly code responsible for retrieving          AMD SEV VM could set a bit in VMSA to indicate the hard-
+and storing this information. After each query of a user-related     ware needs to write all modified cache lines back to the main
+ID, the information is stored in a zero-initialized C struct. This   memory. While the writes to the VMSA could still be dropped,
+struct is accessed by a single write to the corresponding offset     there is an integrity check over the whole VMSA during the
+for each entry. In our exploit, we drop the write for the real       vmrun instruction, already preventing this case.
+user ID (RUID). As the memory is zero-initialized, this results
+in an RUID of zero, which reflects the RUID of the root user.        Firmware In contrast to hardware fixes, firmware
+The sudo program does not require additional checks if it is         workarounds can act as short-term mitigations against
+CacheWarp. Such firmware updates can be done using                   8   Discussion
+microcode updates via the BIOS or the operating system.
+Microcode updates can hook instructions to change their              Limitation AMD addressed the Cipherleaks side chan-
+behavior [13, 33]. Such a hook can be used to prevent the            nel [36] in AMD SEV-SNP by adding freshness to the VMSA
+invd function from invalidating the cache if AMD SEV                 when storing the register context in memory, obfuscating the
+is active. While such a hook leads to a slight performance           ciphertext. Thus, we can no longer rely on register changing
+penalty for the instruction, we expect this to not be a problem,     patterns (Section 5.1) to evaluate steppings and identify tar-
+as this instruction is nearly never used.                            get instructions as they are no longer constant based on the
+                                                                     registers. However, the performance counters are accessible
+   Alternatively, a microcode update could hook the access           to track the runtime information for each stepping [58]. Other
+to bit 4 of MSR (0xc0010015). This bit controls whether the          patterns with some chosen events can be used to identify tar-
+invd actually invalidates cache content or acts the same as          get instructions, which only requires engineering effort as
+the not-exploitable wbinvd instruction (cf. Section 3.1). As         reliable single-step was demonstrated on SEV-SNP [58].
+microcode can introduce new MSRs [32], we expect such
+a change to be possible. Hence, a microcode update could
+                                                                     Differences between SEV-ES and SEV-SNP for
+prevent changing the invd behavior if AMD SEV is used.
+                                                                     CacheWarp The underlying vulnerability of CacheWarp
+                                                                     is the same for SEV-ES and SEV-SNP. While SEV-SNP
+                                                                     introduces new hardware-based security features, most side
+                                                                     channels, including page faults and Prime+Probe [6], are
+                                                                     not mitigated. As a result, on SEV-SNP, an attacker can
+Software We implement a proof-of-concept software-only               still selectively drop dirty cache lines for each stepping
+mitigation for guest VMs in LLVM’s clang. Appendix C de-             (Section 5.2) using eviction. Similarly, since the wbinvd
+tails the compiler’s implementation and security analysis. The       instruction and MTRRs are available on SEV-SNP, an
+main idea is to ensure that writes end up in the main memory         attacker can adopt the same strategy as used on SEV-ES to
+before they are used again. This can be ensured by forcing           improve stepping. The only difference between CacheWarp
+a write-back of a modified value using the unprivileged and          on SEV-ES and SEV-SNP is the method for precisely locating
+untrapable clwb instruction. In contrast to clflush, this in-        the drop target, i.e., the technique for single-stepping.
+struction writes back the modified cache line without flushing
+it from the cache. However, there is still a race condition if the
+                                                                     Related Work Before the introduction of AMD SEV-SNP,
+hypervisor interrupts the guest VM between the write and the
+                                                                     several attacks have been proposed. Hetzelt and Buhren [24]
+clwb instruction. Hence, the compiler must add a read-back
+                                                                     showed the first flaws in the design of AMD SEV already
+of the value after the clwb to ensure that the write was not
+                                                                     before it was widely available in CPUs. They demonstrated
+dropped before the clwb instruction. If the read value is not
+                                                                     control-flow modifications via the back-then unencrypted VM
+the same as the written value, the VM can abort, as this is not
+                                                                     control block (VMCB). Morbitzer et al. [42] exploit the fact
+possible under normal bug-free execution.
+                                                                     that before the introduction of SEV-SNP, a malicious hyper-
+   Our mitigation is inspired by Intel’s compiler-based LVI          visor could control page mappings in the VM. They tricked
+mitigation for SGX [31, 51] that had to solve a similar prob-        the VM into decrypting sensitive memory and returning it
+lem. While the LVI mitigation has to prevent speculative             to the attacker as the content of a legitimate request posted
+execution after any load, our mitigation has to write back and       to a web or SSH server in the victim VM. As the under-
+verify every write. Still, with this strong attacker model of        lying victim operating system relies on the correctness of
+AMD SEV, we do not see any other software-only mitigation            the provided address mapping, the content of the sent mem-
+that is effective in the presence of a malicious hypervisor. We      ory pages is not further checked before transmitting them to
+evaluate the overhead of our proof-of-concept mitigation on          the attacker. Radev and Morbitzer [47] manipulate external
+nbench [16, 19, 31] compiled with the O0 optimization flag so        hypervisor-controlled interfaces to an AMD SEV VM degrad-
+that most writes are explicit. An average overhead of factor         ing hardware randomness in the victim machine, injecting and
+193.51 over the benchmarks is introduced by protecting ex-           exfiltrating data, and finally gaining code execution in the vic-
+plicit writes and push instructions in the prolog. We leave it       tim VM. Wilke et al. [57] show that using an encryption oracle
+to future work to implement a feature-complete version of the        attacker-controlled data can be injected into the victim VM,
+compiler (Appendix C), as this engineering effort is out of the      again leading to code execution for the attacker. Li et al. [35]
+scope of this paper. We experimentally verify our compiler           abuse the information leakage on address translation faults to
+mitigation against selective write dropping (Section 5.2) and        leak pages from inside of the AMD SEV-protected VM to an
+no longer observe write drops. Finally, the presence of the          attacker. In contrast to our work, these discussed attacks either
+clwb instruction is already drastically reducing the probability     break with the introduction of AMD SEV-SNP [24, 42, 57] or
+of injecting a fault.                                                only theoretically discuss applications on SEV-SNP [35, 47].
+   Li et al. [36] showed that even with confidentiality and          [3] Processor Programming Reference (PPR) for AMD
+integrity guarantees, the confidentiality of VMs can be vio-             Family 19h Model 11h, Revision B1 Processors, 0th ed.,
+lated using side-channel attacks on the ciphertext. While their          Advanced Micro Devices Inc., 5 2023.
+work violated the confidentiality of the AMD SEV-SNP VMs,
+our attack additionally breaks the integrity of the VMs as we        [4] “AMD SEV-SNP,” Amazon Web Services, 2023.
+achieve arbitrary code execution. With hardware access to the            [Online]. Available: https://docs.aws.amazon.com/AW
+hypervisor, Buhren et al. [15] showed that the endorsement               SEC2/latest/UserGuide/sev-snp.html
+keys can be extracted, allowing an attacker to fake remote
+                                                                     [5] “AMD Infinity Architecture Technology,” AMD, 2023.
+attestation reports. In contrast to them, we target the software
+                                                                         [Online]. Available: https://www.amd.com/en/technol
+in the VM directly and do not require hardware access.
+                                                                         ogies/infinity-architecture
+
+                                                                     [6] “AMD SEV-SNP: Strengthening VM Isolation with
+9   Conclusion
+                                                                         Integrity Protection and More,” AMD, 2023. [Online].
+                                                                         Available: https://www.amd.com/system/files/TechD
+In this paper, we presented CacheWarp, a new software-based
+                                                                         ocs/SEV-SNP-strengthening-vm-isolation-with-integ
+fault attack on AMD SEV-ES and SEV-SNP that enables ar-
+                                                                         rity-protection-and-more.pdf
+chitectural rollbacks to previous (stale) states. Unlike previous
+attacks, CacheWarp is not mitigated on the newest SEV-SNP            [7] “AMD "ZEN" Core Architecture,” AMD, 2023.
+implementation, and it does not rely on the specifics of the             [Online]. Available: https://www.amd.com/en/technol
+guest VM. We introduced a robust single- and zero-stepping               ogies/zen-core
+framework for synchronizing attacker and victim, which we
+use in 3 case studies. We demonstrated a full key recovery           [8] AMD, “AMDSEV - Software for SEV on GitHub,”
+of RSA-CRT in the Intel IPP crypto library, authentication-              2023. [Online]. Available: https://github.com/AMDES
+less login to an OpenSSH server, and privilege escalation                E/AMDSEV
+via the sudo binary. Although we devised a proof-of-concept
+compiler-based software mitigation, we argue that only hard-         [9] “Protecting VM Register State With SEV-
+ware, and possibly firmware, mitigation can efficiently miti-            ES,” AMD, 2023. [Online]. Available: https:
+gate CacheWarp.                                                          //www.amd.com/system/files/TechDocs/Protecting%2
+                                                                         0VM%20Register%20State%20with%20SEV-ES.pdf
+
+Acknowledgment                                                      [10] C. Aumüller, P. Bier, W. Fischer, P. Hofreiter, and J.-
+                                                                         P. Seifert, “Fault attacks on RSA with CRT: Concrete
+We want to thank our shepherd and the anonymous reviewers                results and practical countermeasures,” in CHES, 2002.
+for their guidance, comments and valuable suggestions, as
+well as Leon Trampert and Moritz Lipp for helpful feedback          [11] H. Bar-El, H. Choukri, D. Naccache, M. Tunstall, and
+on this work. Ruiyi Zhang thanks Xinyue Shen for fruitful                C. Whelan, “The sorcerer’s apprentice guide to fault
+discussions and suggestions that helped improving the paper.             attacks,” Proceedings of the IEEE, 2006.
+This work was supported in part by Semiconductor Research           [12] D. Boneh, R. A. DeMillo, and R. J. Lipton, “On the
+Corporation (SRC) Hardware Security Program (HWS). This                  importance of eliminating errors in cryptographic com-
+research is supported in part by the European Research Coun-             putations,” 2001.
+cil (ERC project FSSec 101076409). Additional funding was
+provided by a generous gift from AWS. Any opinions, find-           [13] P. Borrello, C. Easdon, M. Schwarzl, R. Czerny, and
+ings, and conclusions or recommendations expressed in this               M. Schwarz, “CustomProcessingUnit: Reverse Engi-
+paper are those of the authors and do not necessarily reflect            neering and Customization of Intel Microcode,” in
+the views of the funding parties.                                        WOOT, 2023.
+
+                                                                    [14] N. Brookwood, “EPYC: A Study in Energy Efficient
+References                                                               CPU Design,” Insight 64, 2018. [Online]. Avail-
+                                                                         able: https://www.amd.com/system/files/documents/T
+ [1] Open-Source Register Reference For AMD Family 17h                   he-Energy-Efficient-AMD-EPYC-Design.pdf
+     Processors Models 00h-2Fh, 3rd ed., Advanced Micro
+     Devices Inc., 7 2018.                                          [15] R. Buhren, H.-N. Jacob, T. Krachenfels, and J.-P. Seifert,
+                                                                         “One glitch to rule them all: Fault injection attacks
+ [2] “AMD64 Architecture Programmer’s Manual,” Ad-                       against amd’s secure encrypted virtualization,” in CCS,
+     vanced Micro Devices Inc., 2023.                                    2021.
+[16] Y. Fu, E. Bauman, R. Quinonez, and Z. Lin, “Sgx-lapd:       [31] A. Kogler, D. Gruss, and M. Schwarz, “Minefield: A
+     Thwarting controlled side channel attacks via enclave            Software-only Protection for SGX Enclaves against
+     verifiable page faults,” in International Symposium on           DVFS Attacks,” in USENIX Security, 2022.
+     Research in Attacks, Intrusions, and Defenses. Springer,
+     2017.                                                       [32] A. Kogler, D. Weber, M. Haubenwallner, M. Lipp,
+                                                                      D. Gruss, and M. Schwarz, “Finding and Exploiting
+[17] T. Fuhr, É. Jaulmes, V. Lomné, and A. Thillard, “Fault           CPU Features using MSR Templating,” in S&P, 2022.
+     attacks on aes with faulty ciphertexts only,” in FDTC.
+     IEEE, 2013.                                                 [33] P. Koppe, B. Kollenda, M. Fyrbiak, C. Kison, R. Gawlik,
+                                                                      C. Paar, and T. Holz, “Reverse engineering x86 proces-
+[18] L. Gerlach, S. Schwarz, N. Faroß, and M. Schwarz, “Ef-           sor microcode.” in USENIX Security Symposium, 2017.
+     ficient and Generic Microarchitectural Hash-Function
+     Recovery,” in S&P, 2024.                                    [34] M. Li, L. Wilke, J. Wichelmann, T. Eisenbarth,
+                                                                      R. Teodorescu, and Y. Zhang, “A systematic look at ci-
+[19] L. Giner, A. Kogler, C. A. Canella, M. Schwarz, and              phertext side channels on amd sev-snp,” in S&P, 2022.
+     D. Gruss, “Repurposing segmentation as a practical lvi-
+     null mitigation in sgx,” in USENIX Security Symposium,      [35] M. Li, Y. Zhang, and Z. Lin, “CrossLine: Breaking
+     2022.                                                            “Security-by-Crash” based Memory Isolation in AMD
+                                                                      SEV,” in SIGSAC, 2021.
+[20] C. Giraud and H. Thiebeauld, “A survey on fault attacks,”
+     in CARDIS, 2004.                                            [36] M. Li, Y. Zhang, H. Wang, K. Li, and Y. Cheng, “Ci-
+[21] “Confidential VM documentation,” Google Cloud, 2023.             pherleaks: Breaking constant-time cryptography on amd
+     [Online]. Available: https://cloud.google.com/compute            sev via the ciphertext side channel,” in USENIX Security
+     /confidential-vm/docs                                            Symposium, 2021.
+
+[22] D. Gruss, M. Lipp, M. Schwarz, D. Genkin, J. Juffinger,     [37] M. Lipp, V. Hadžić, M. Schwarz, A. Perais, C. Mau-
+     S. O’Connell, W. Schoechl, and Y. Yarom, “Another Flip           rice, and D. Gruss, “Take a Way: Exploring the Security
+     in the Wall of Rowhammer Defenses,” in S&P, 2018.                Implications of AMD’s Cache Way Predictors,” in Asi-
+                                                                      aCCS, 2020.
+[23] L. Hemme, “A differential fault attack against early
+     rounds of (triple-) des,” in CHES, 2004.                    [38] M. Lipp, A. Kogler, D. Oswald, M. Schwarz, C. Easdon,
+                                                                      C. Canella, and D. Gruss, “PLATYPUS: Software-based
+[24] F. Hetzelt and R. Buhren, “Security analysis of en-              Power Side-Channel Attacks on x86,” in S&P, 2020.
+     crypted virtual machines,” ACM SIGPLAN Notices,
+     2017.                                                       [39] M. Matz, J. Hubicka, A. Jaeger, and M. Mitchell, “Sys-
+                                                                      tem V Application Binary Interface,” 2013.
+[25] Intel, “Intel 64 and IA-32 Architectures Software De-
+     veloper’s Manual, Volume 3 (3A, 3B & 3C): System            [40] “Azure confidential computing,” Microsoft Azure, 2023.
+     Programming Guide,” 2023.                                        [Online]. Available: https://learn.microsoft.com/azure/
+                                                                      confidential-computing/
+[26] Intel, “Intel Trust Domain Extensions,” 2023. [Online].
+     Available: https://cdrdv2-public.intel.com/690419/TDX       [41] D. Moghimi, J. V. Bulck, N. Heninger, F. Piessens, and
+     -Whitepaper-February2022.pdf                                     B. Sunar, “CopyCat: Controlled Instruction-Level At-
+[27] Intel Corporation, “Software Guard Extensions Program-           tacks on Enclaves for Maximal Key Extraction,” in
+     ming Reference, Rev. 2.” 2014.                                   USENIX Security Symposium, 2020.
+
+[28] G. Irazoqui, T. Eisenbarth, and B. Sunar, “Cross proces-    [42] M. Morbitzer, M. Huber, J. Horsch, and S. Wessel, “Sev-
+     sor cache attacks,” in AsiaCCS, 2016.                            ered: Subverting amd’s virtual machine encryption,” in
+                                                                      EuroSec, 2018.
+[29] Z. Kenjar, T. Frassetto, D. Gens, M. Franz, and
+     A. Sadeghi, “V0LTpwn: Attacking x86 Processor In-           [43] K. Murdock, D. Oswald, F. D. Garcia, J. Van Bulck,
+     tegrity from Software,” in USENIX Security Symposium,            D. Gruss, and F. Piessens, “Plundervolt: Software-based
+     2020.                                                            Fault Injection Attacks against Intel SGX,” in S&P,
+                                                                      2020.
+[30] Y. Kim, R. Daly, J. Kim, C. Fallin, J. H. Lee, D. Lee,
+     C. Wilkerson, K. Lai, and O. Mutlu, “Flipping Bits in       [44] D. Pei, A. Salomaa, and C. Ding, “Chinese remainder
+     Memory Without Accessing Them: An Experimental                   theorem: applications in computing, coding, cryptogra-
+     Study of DRAM Disturbance Errors,” in ISCA, 2014.                phy,” in World Scientific, 1996.
+[45] I. Puddu, M. Schneider, M. Haller, and S. Čapkun,                         300f: nop                    ; 0x0
+     “Frontal Attack: Leaking Control-Flow in SGX via the                       3010: push         %r11       ; 0x1
+     CPU Frontend,” in USENIX Security Symposium, 2021.                         3012: add          $0x1,%r11 ; 0x80
+                                                                                3016: add          $0x1,%r9  ; 0x40
+[46] P. Qiu, D. Wang, Y. Lyu, and G. Qu, “VoltJockey: Break-                    301a: add          $0x1,%rdx ; 0x10
+                                                                                301e: add          $0x1,%rcx ; 0x8
+     ing SGX by Software-Controlled Voltage-Induced Hard-                       3022: add          $0x1,%rax ; 0x4
+     ware Faults,” in AsianHOST, 2019.                                          3026: sub          $0x1,%rax ; 0x4
+                                                                                302a: sub          $0x1,%rcx ; 0x8
+[47] M. Radev and M. Morbitzer, “Exploiting interfaces of                       302e: sub          $0x1,%rdx ; 0x10
+     secure encrypted virtual machines,” in Reversing and                       3032: sub          $0x1,%r9  ; 0x40
+                                                                                3036: sub          $0x1,%r11 ; 0x80
+     Offensive-oriented Trends Symposium, 2020.                                 303a: pop          %r11      ; 0x1
+                                                                                303c: jmp          300f      ; 0x0
+[48] H. Ragab, A. Milburn, K. Razavi, H. Bos, and C. Giuf-
+     frida, “CrossTalk: Speculative Data Leaks Across Cores              (a) Register-changing pattern used in the benchmark program
+     Are Real,” in S&P, 2021.
+                                                                                     12                       8                           4                   0
+[49] P. Rogaway, “Efficient Instantiations of Tweakable                     S    C        Y
+                                                                                          M
+                                                                                              X
+                                                                                              M   R R   R R       R R   R R   R R   R R       R   R   R   R
+                                                                  ...                                                         D S   B D       C   A   B   S
+     Blockciphers and Refinements to Modes OCB and                          S    S        M
+                                                                                          0
+                                                                                              M
+                                                                                              0
+                                                                                                  15 14 13 12 11 10     9 8   I I   X X       X   X   P   P
+
+     PMAC,” in ASIACRYPT, 2004.
+[50] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck,                                  (b) The vector to record register changes
+     J. Stecklina, T. Prescher, and D. Gruss, “ZombieLoad:                        Figure 8: Register-changing observation
+     Cross-Privilege-Boundary Data Sampling,” in CCS,
+     2019.
+                                                                 A         Register-changing Observation
+[51] J. Van Bulck, D. Moghimi, M. Schwarz, M. Lipp,
+     M. Minkin, D. Genkin, Y. Yuval, B. Sunar, D. Gruss,         Figure 8a shows a benchmark program that modifies a dif-
+     and F. Piessens, “LVI: Hijacking Transient Execution        ferent register for each instruction. Figure 8b illustrates a
+     through Microarchitectural Load Value Injection,” in        subset of the registers we included. We evaluate the reliabil-
+     S&P, 2020.                                                  ity of single-stepping on SEV-ES by observing the register-
+[52] J. Van Bulck, F. Piessens, and R. Strackx, “SGX-Step:       changing pattern of the benchmark program.
+     A Practical Attack Framework for Precise Enclave Ex-
+     ecution Control,” in Workshop on System Software for        B         Sudo Gadget
+     Trusted Execution, 2017.
+                                                                 Listing 1 shows the exploited assembly code in the sudo case
+[53] ——, “Nemesis: Studying Microarchitectural Timing
+                                                                 study Section 6.3.
+     Leaks in Rudimentary CPU Interrupt Logic,” in CCS,
+     2018.
+                                                                     1    [...]
+[54] J. Wichelmann, A. Moghimi, T. Eisenbarth, and                   2    xor %edi, %edi
+                                                                     3    call getsid
+     B. Sunar, “MicroWalk: A Framework for Finding Side              4    mov %eax, (user_details_struct.sid)
+     Channels in Binaries,” in ACSAC, 2018.                          5    call getuid
+                                                                     6    mov %eax, (user_details_struct.ruid) ; <-- drop
+                                                                     7    call geteuid
+[55] J. Wichelmann, A. Pätschke, L. Wilke, and T. Eisenbarth,        8    mov %eax, (user_details_struct.euid)
+     “Cipherfix: Mitigating ciphertext side-channel attacks in       9    call getgid
+                                                                  10      mov %eax, (user_details_struct.rgid)
+     software,” in USENIX Security, 2023.                         11      [...]
+
+[56] L. Wilke, “SEV Step,” 2023. [Online]. Available:
+     https://github.com/sev-step/sev-step                        Listing 1: Assembly code responsible for retrieving informa-
+                                                                 tion about the currently executing user in the sudo program.
+[57] L. Wilke, J. Wichelmann, M. Morbitzer, and T. Eisen-
+     barth, “Sevurity: No security without integrity–breaking
+     integrity-free memory encryption with minimal assump-
+     tions,” in S&P, 2020.                                       C         Compiler Mitigation
+[58] L. Wilke, J. Wichelmann, A. Rabich, and T. Eisenbarth,      In this section, we detail the proof-of-concept compiler to mit-
+     “Sev-step: A single-stepping framework for amd-sev,”        igate CacheWarp. We implement the compiler in the LLVM
+     2023.                                                       framework as a machine function pass and iterate over all
+    assembly instructions to check if the instruction is an explicit                D   OpenSSH Gadget
+    store or push. Figure 9a shows the emitted instructions to
+    protect a store instruction. First, the compiler inserts a clwb                 Listing 2 shows the exploited source code in the OpenSSH
+    instruction to write back the dirty cache line. Second, we emit                 case study Section 6.2.
+    a comparison instruction between the memory operand and
+    the original register. Finally, if the values are not equal, we             1   // Returns 1 if user authenticated 0 else
+                                                                                2   int sys_auth_passwd(struct ssh *ssh, const char *password) {
+    are under attack and abort further execution. We focus only                 3     [...]
+    on the store instructions in the proof-of-concept. However,                 4     char *encrypted_password, *salt = NULL;
+                                                                                5     char *pw_password = shadow_pw(pw);
+    the compiler can be extended to additional instructions like                6     [...]
+    call but this engineering effort is out-of-scope for this work.             7     if (authctxt->valid && pw_password[0] && pw_password[1])
+                                                                                8       salt = pw_password;
+                                                                                9     encrypted_password = xcrypt(password, salt);
+       We assume an attacker with single-stepping capabilities                 10     return encrypted_password != NULL &&
+                                                                               11         strcmp(encrypted_password, pw_password) == 0;
+    can inject the invd instruction after each instruction in the              12   }
+    victim. Figure 9b shows the first case when the invd arrives
+    after the store and drops the dirty cache line. However, the                    Listing 2: Simplified source code of the sys_auth_passwd
+    comparison detects this due to the mismatch of the memory                       function from OpenSSH.
+    and the desired register value and aborts further execution.
+    Figure 9c shows the second case when the invd arrives after
+    the clwb instruction. Here the invd has no effect as the cache
+    line’s content is already written back. In this case, the victim
+    cannot detect that the attacker tried to fault attack the program
+    since no fault was injected. We experimentally verify these
+    two cases and confirm that the first is detected by the compare
+    instruction and the second is ineffective.
+
+
+
+1       mov     %rcx,(%rdi)
+2       clwb    (%rdi)
+3       cmp     %rcx,(%rdi)
+4       jne     _abort
+5
+
+
+    (a) The compiler protects the store in Line 1 by inserting instruction
+    in Lines 2 to 4.
+
+1       mov     %rcx,(%rdi)
+2       invd    // HV injected
+3       clwb    (%rdi)
+4       cmp     %rcx,(%rdi)
+5       jne     _abort
+6
+
+
+    (b) The injected invd in Line 2 effectively drops the current dirty
+    cache line. However, the comparison with the original register value
+    detects the fault attack.
+
+1       mov     %rcx,(%rdi)
+2       clwb    (%rdi)
+3       invd    // HV injected
+4       cmp     %rcx,(%rdi)
+5       jne     _abort
+6
+
+
+    (c) The injected invd in Line 3 is ineffective as the content is already
+    written back to the main memory.
+
+    Figure 9: The compiler-generated code to protect a store
+    instruction and the possible attack scenarios a malicious hy-
+    pervisor could exploit in the AMD SEV threat model.
+

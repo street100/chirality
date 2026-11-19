@@ -1,0 +1,1833 @@
+The proceedings version of this paper appears in CRYPTO 2016. This is the full version.
+
+
+
+
+                        Big-Key Symmetric Encryption:
+                          Resisting Key Exfiltration
+
+
+                Mihir Bellare1               Daniel Kane2               Phillip Rogaway3
+
+
+                                                May 30, 2016
+
+
+
+                                                   Abstract
+          This paper aims to move research in the bounded retrieval model (BRM) from theory to
+      practice by considering symmetric (rather than public-key) encryption, giving efficient schemes,
+      and providing security analyses with sharp, concrete bounds. The threat addressed is malware
+      that aims to exfiltrate a user’s key. Our schemes aim to thwart this by using an enormously
+      long key, yet paying for this almost exclusively in storage cost, not speed. Our main result is
+      a general-purpose lemma, the subkey prediction lemma, that gives a very good bound on an
+      adversary’s ability to guess a (modest length) subkey of a big-key, the subkey consisting of the
+      bits of the big-key found at random, specified locations, after the adversary has exfiltrated partial
+      information about the big-key (e.g., half as many bits as the big-key is long). We then use this to
+      design a new kind of key encapsulation mechanism, and, finally, a symmetric encryption scheme.
+      Both are in the random-oracle model. We also give a less efficient standard-model scheme that
+      is based on universal computational extractors (UCE). Finally, we define and achieve hedged
+      BRM symmetric encryption, which provides authenticity in the absence of leakage.
+
+
+
+
+    1
+       Department of Computer Science & Engineering, University of California, San Diego, 9500 Gilman Drive, La
+Jolla, California 92093, USA. Email: mihir@eng.ucsd.edu. URL: http://cseweb.ucsd.edu/~mihir/. Supported
+in part by NSF grants CNS-1116800 and CNS-1228890, a gift from Microsoft corporation and ERC Project ERCC
+(FP7/615074).
+    2
+       Department of Computer Science & Engineering, University of California San Diego, 9500 Gilman Drive, La
+Jolla, California 92093, USA. Email: dakane@eng.ucsd.edu. URL: http://cseweb.ucsd.edu/~dakane/.
+    3
+       Department of Computer Science, University of California, Davis, One Shields Ave, Davis, California 95616
+USA. Email: rogaway@cs.ucdavis.edu. URL: http://web.cs.ucdavis.edu/ rogaway/. Supported in part by NSF
+grants CNS-1228828 and CNS-1314885.
+
+
+                                                       1
+Contents
+1 Introduction                                  3
+
+2 Notation                                      8
+
+3 The Subkey Prediction Lemma                   9
+
+4 Encapsulating a Key                          19
+
+5 Big-Key Symmetric Encryption                 24
+
+6 Standard-Model Big-Key Encryption            28
+
+7 Authenticity and Hedged Big-Key Encryption   30
+
+References                                     31
+
+A Many Queries to One                          33
+
+
+
+
+                                      2
+1    Introduction
+This paper is concerned with the possibility of mass surveillance by APTs. An APT (Advanced
+Persistent Threat) is malware that resides on your system and attempts to exfiltrate your key. (This
+means that it aims to communicate your key to its home base, probably using your system’s network
+connection.) How might one protect against this? One answer is: by strengthening system security
+to the point that we eliminate APTs. Unfortunately, this approach seems out of reach. Indeed, the
+Snowden revelations show that the NSA (through TAO, their Tailored Access Operations unit) and
+others have sophisticated system penetration capabilities that they use to plant APTs. Another
+answer is provided by the bounded retrieval model (BRM) [22, 19, 16, 3, 2], namely to make secret
+keys so big that their undetected exfiltration is difficult.
+    So far, BRM research has been largely theoretical and foundational. Our intent is to move it to-
+wards being a plausible countermeasure to mass surveillance. This involves the following. First, we
+treat symmetric rather than asymmetric encryption. Second, we focus on simple, efficient schemes.
+Third, we provide security analyses that are strong and fully concrete (no hidden constants), giving
+good numerical bounds on security.
+    Our main technical contribution is a very good upper bound on the probability of predicting
+a subset of random positions in a large key in the presence of leakage. We then give a big-key
+encapsulation mechanism, and thence a big-key symmetric encryption scheme, both efficient and
+in the random-oracle model (ROM) [11]. Let us now look at all this in more detail.
+The BRM. The BRM evolved through a series of works [22, 19, 16, 3, 2]. It is part of the broader
+area of Leakage-Resilient Cryptography [1, 24, 33] and is also related to the Bounded Storage
+Model [15, 28]. A survey by Alwen, Dodis and Wichs [4] explains that
+     If an attacker hacks into a remote system (or infects it with some malware) it may ... be
+     infeasible/impractical for the attacker to download “too much” data (say, more than 10 GBytes).
+In such a setting, making the key very big, say 1 TByte, ensures that the adversary obtains limited
+information about it. The idea was echoed by Adi Shamir at the RSA 2013 conference in a somewhat
+broader context of secrets that are not necessarily keys, and with specific reference to APTs. He
+said:
+     We have to think in a totally different way about how we are going to protect computer systems
+     assuming there are APTs inside already which cannot be detected. Is everything lost? I claim
+     that not: there are many things that you can do, because the APT is basically going to have a
+     very, very narrow pipeline to the outside world. . . . I would like, for example, all the small data
+     to become big data, just in terms of size. I want that the secret of the Coco-Cola company to
+     be kept not in a tiny file of one kilobyte, which can be exfiltrated easily by an APT · · · . I want
+     that file to be a terabyte, which cannot be [easily] exfiltrated.
+The problem we aim to solve is how to effectively utilize a key K whose length k is big in the
+presence of an adversary that has some information about K . In the BRM, the APT is modeled
+as a function that takes K as input and returns a string L of ` < k bits, the leakage, where `
+is some parameter; for example, ` = k/10 corresponding to the assumption that the adversary
+can’t exfiltrate more than 100 GBytes of information about a 1 TByte key. In the BRM, effective
+utilization imposes two requirements, one on security and the other on efficiency. The former is
+that security must be maintained in the presence of the leakage. The latter, called locality, is that
+the scheme’s algorithms may access only a very small part of the key. Without this, working with
+a big-key would be too inefficient.
+    ADW [3] give BRM schemes for authenticated key-exchange and public-key identification.
+ADNSWW [2] give BRM schemes for public-key encryption. (Here K is the secret decryption
+
+                                                      3
+                       0.548
+                               0.402
+                                       0.303
+                                               0.228
+                                                       0.168
+                                                               0.119
+                                                                       0.079   0.046   0.019
+
+
+
+
+Figure 1: Subkey predictability. The x-axis indicates the fraction λ = `/k of the bits adver-
+sarially exfiltrated from the big-key. The corresponding point w(λ) on the y-axis then indicates
+how many bits of unpredictability are achieved from each random probe (e.g., w(0.5) ≈ 0.168). In
+particular, the adversary’s ability to guess the contents of a p-bit probe are about 2−p·w(λ) . Results
+apply to large k and modest p.
+
+
+
+key.) The latter construction is based on identity-based hash proof systems, which are instantiated
+via bilinear maps, lattices and quadratic residuosity.
+
+Overview. We treat symmetric encryption in the BRM. We refer to it, synonymously, as big-key
+symmetric encryption, to emphasize the use of a large key. The k-bit key K of a big-key symmetric
+encryption scheme SE is shared between sender and receiver. Algorithm SE.Enc maps K and a
+plaintext to a ciphertext, while SE.Dec maps K and a ciphertext to a plaintext, both making few
+accesses to K .
+    Our scheme is simple, efficient, and easily described. It is parameterized by the number of
+probes p into the k-bit key K , for example, p = 500. To encrypt message M , pick a random R,
+apply the random oracle RO to it to get a sequence of probes p[1], . . . , p[p] ∈ [1..k] into K , and let
+J = K [p[1]] . . . K [p[p]] be the corresponding bits of K . Next, obtain a short, conventional key K
+by applying RO to J. Finally, encrypt M under K with a conventional symmetric encryption
+scheme to get a ciphertext C. Return (R, C) as the ciphertext of the big-key scheme.
+    This scheme is derived via a modular framework with three steps, each involving its own def-
+inition, problem and analysis, namely subkey prediction, encapsulation and encryption. We will
+discuss them in turn below. Then we describe two extensions of the basic scheme sketched above,
+namely, a standard-model variant based on UCE, and the idea of hedged big-key encryption.
+
+Subkey prediction. Our core technical contribution concerns the subkey-prediction problem. We
+consider a game parameterized by the length k of the big-key, a number p of random probes into
+it, and a bound ` on the leakage. The game selects a k-bit big-key K at random, and the adversary
+is given the result L ∈ {0, 1}` of applying an arbitrary leakage function to K . This L represents
+the exfiltrated information, and, as a special case, could consist of ` bits of K . Now the game picks
+random indices p[1], . . . , p[p] ∈ [1..k], called probes. These probes are also given to the adversary.
+We ask the adversary, given the leakage and probes, to predict, in its entirety, the induced p-bit
+subkey J = K [p[1]]K K [p[2]] · · · K [p[p]] found at those spots. We ask: how well can the adversary
+do at this? That is, we want to know the adversary’s maximum probability, denoted Advskp       k,p,1 (`) in
+our formalization of Section 3, of guessing J as a function of k, `, and p.
+
+                                                       4
+    The analysis turns out to be surprisingly technical. One might think that there is no better
+strategy than to leak some ` bits of K , for example the first `, and then predict J in the obvious way.
+(If p[i] ∈ [1..`] then K [p[i]] is known from the leakage, else guess it.) We give a counter-example
+showing that this is not the best strategy, and one can do better using an error-correcting code.
+We then show that, roughly, the best strategy for the adversary is to select the leakage function so
+that the pre-images of any point under this function are sandwiched between adjacent Hamming
+balls. In Section 3 we formalize and prove this and then use it to show that
+                     Advskp
+                        k,p,1 (`) ≈ 2
+                                      −p·w(`/k)
+                                                  for w(λ) = − lg(1 − H2−1 (1 − λ)) ,
+where H2 (x) = −x lg(x) − (1 − x) lg(1 − x) is the binary entropy function and H2−1 (1 − λ) is the
+smaller of the two possible inverses of 1 − λ under H2 . The salient point is that the probability
+decreases exponentially in the number of probes p, with the factor in the exponent depending on
+the fraction λ = `/k of the bits of the big-key that are leaked. See Fig. 1 for a plot of w(λ) as a
+function of λ.
+    Related settings are analyzed by several lemmas in the literature, notably NZ [29, Lemma 11],
+Vadhan [34, Lemma 9] and ADW [3, Lemma A.3]. We are not aware of any direct way of applying
+the first two to get bounds on subkey prediction probability. (They do give bounds on what in
+Section 3 we call the restricted subkey prediction probability.) They also involve hidden constants
+that make it hard to obtain the concrete bounds needed to estimate security in usage. In contrast,
+the elegant lemma of ADW [3, Lemma A.3] can be directly applied to bound Advskp                k,p,1 (`), and it
+gives a concrete bound with no hidden constants. However, the bound obtained in this way is much
+inferior to ours, as we now illustrate.
+    In Section 3 we show that [3, Lemma A.3] implies Advskp    k,p,1 (`) ≤ 2
+                                                                              −c for c given by Equation (8),
+
+namely c = p(k −`−5)/(2k lg(2k)+3p). Fig. 2 compares the bounds obtained by our result (column
+“New”) with the ones obtained via [3, Lemma A.3] (column “Old”). We see for example that for k
+being 1 TB and `/k = 0.1, for 500 probes, we show that Advskp       k,p,1 (`) ≈ 2
+                                                                                  −274 while the prior bound
+
+would be only 2−5.1 . Other entries show similarly large gaps for other parameter values. Another
+way to compare is, for a certain fixed k, `, to ask how many probes are needed to get 256 bits of
+security, meaning have Advskp k,p,1 (`) ≤ 2
+                                            −256 . According to Fig. 2, for k being 1 TB and `/k = 0.1,
+
+our result says that 468 probes suffice, while the prior result would require us to use 24954 probes.
+The difference in efficiency is dramatic, meaning that reliance on the prior bounds would translate
+to a significant loss of practical efficiency for big-key symmetric encryption.
+
+Encapsulation. Building on the above, we provide a general tool, XKEY, for using big-keys in
+symmetric settings. XKEY takes in a key K and a random selector R, which is a short string (like
+128–256 bits). It returns a derived key K = XKEY(K      K, R), which has conventional length (like 128
+bits) and can be used in a conventional scheme. We formalize the goal of XKEY, which we call
+big-key encapsulation. It asks that the derived key is indistinguishable from a random string of the
+same length, even given the selector and leakage on the big-key. This is reminiscent of a classical
+key-encapsulation mechanism (KEM) as defined by CS [17], yet it is also very different, since we are
+in the presence of leakage and in the symmetric (rather than asymmetric) setting. Additionally, in
+the ROM, not only does the adversary have access to the random oracle RO, but, also, the leakage
+function can also itself invoke the random oracle. This is crucial, as otherwise it is easy to give an
+example of a scheme that is secure in the ROM yet insecure when the random oracle is instantiated.
+This element increases the technical difficulty of our security proof.
+    Given K and R, our XKEY algorithm applies the random oracle RO to R to specify probes
+p[1], . . . , p[p] ∈ [1..k] into the big-key K . It lets J = K [p[1]]K
+                                                                     K [p[2]] · · · K [p[p]] be the corre-
+sponding subkey. By subkey unpredictability, J is unpredictable, but it is not guaranteed to be
+
+                                                       5
+     p  New           Old          p     New       Old              p  New           Old          p     New        Old
+   250   137           3.3       250       42       1.8           250   137           2.6       250       42        1.4
+   500   274           6.6       500       84       3.7           500   274           5.1       500       84        2.8
+ 1000    548            13     1000       168       7.4         1000    548            10     1000       168        5.7
+   234   128           3.1       762      128       5.6           234   128           2.4       762      128        4.3
+   468   256           6.2      1523      256        11           468   256           4.8      1523      256        8.7
+  9642 5284           128      17536     2919      128          12477 6837           128      22458     3777       128
+ 19284 10567          256      34711     5837      256          24954 13674          256      44916     7553       256
+   1 GB, 10% leak               1 GB, 50% leak                   1 TB, 10% leak                1 TB, 50% leak
+    (k = 8 · 109 , ` = 0.1k)     (k = 8 · 109 , ` = 0.5k)         (k = 8 · 1012 , ` = 0.5k)    (k = 8 · 1012 , ` = 0.5k)
+
+
+Figure 2: Numerical examples, comparisons with ADW [3, Lemma A.3]. The “New” and
+“Old” columns show approximate values of x for which Advskp    k,p,1 (`) ≤ 2
+                                                                            −x using our results and
+
+those of ADW [3, Lemma A.3], respectively. The first two tables use a key size k of 1 GB; the
+rest, 1 TB. In each case, we consider leakage restricted to 10% or 50% of the key length. The first
+column gives the number of probes p. In each table, the first three rows represent natural probe
+counts p ∈ {250, 500, 1000} while the remaining four rows are determined by asking how many
+probes would be needed to get either 128-bit or 256-bit security according to each of the bounds.
+
+
+
+indistinguishable from random. XKEY further applies RO to RkJ to obtain the derived key K.
+Theorem 12 says that this derived key is indistinguishable from random even to an adversary that
+sees multiple encapsulations and gets leakage about K . The theorem gives a concrete bound on the
+adversary advantage. The proof has two steps, first addressing the ability of the leakage function
+to use the random oracle by a coin-fixing argument, and then reducing to subkey prediction via a
+game sequence.
+
+Big-key encryption. In Section 5, we define and achieve big-key symmetric encryption. Our
+definition ensures indistinguishability in the presence of leakage on the big-key, the leakage again
+allowed to depend on the random oracle. To encrypt a message M under K , we pick R at random,
+obtain a session key K = XKEY(K     K, R), and output as ciphertext a pair (R, C) where C is an
+encryption of M under K with a base, conventional symmetric encryption scheme, for example an
+AES mode of operation. Theorem 13 shows that this achieves our definition of big-key encryption
+privacy assuming that XKEY achieves our definition of encapsulation security and the base scheme
+meets a standard privacy definition for symmetric encryption. The scheme is very efficient. Relative
+to the base scheme, the added communications cost is small (transmission of R) and the added
+computation cost is also small (one XKEY operation).
+
+Standard-model scheme. A variant of our scheme, still quite efficient, can be proven secure in
+the standard model. We can focus on encapsulation, since our reduction of encryption to the latter
+does not use a random oracle. We consider a variant XKEY2 of XKEY where the selector R = (I, p)
+is a key I for a UCE (Universal Computation Extractor) H [8] together with a sequence of probes
+p[1], . . . , p[p] ∈ [1..k] into K . Given K and this selector, XKEY2 lets J = K [p[1]] . . . K [p[p]] be the
+corresponding bits of K and obtains subkey K by applying H(I, ·) to J. Efficiency is the same as for
+our ROM scheme, but the ciphertext of the encryption scheme is longer because the selector, which
+is included in the ciphertext, is longer. Theorem 14 proves security assuming H is UCE[S sup ]-secure,
+namely UCE-secure for statistically unpredictable sources. This version of UCE, from [8, 14], has
+
+                                                            6
+been viable and has been used in many applications. We use our subkey unpredictability bound in
+a crucial way, to prove statistical unpredictability of the source constructed in the reduction.
+
+Authenticity and hedged big-key encryption. Our big-key encryption schemes provide
+privacy. What about authenticity—meaning big-key authenticated encryption (AE)? ADW [3]
+remark that secure signatures are not possible in the BRM. The same attack applies to rule out
+big-key AE. Namely, the leakage function can simply compute and leak a valid ciphertext. We
+take the view that authenticity is important in normal usage but the target of mass surveillance is
+violating privacy, not authenticity. Accordingly, we suggest hedged big-key encryption. Encryption
+would continue to provide, in the presence of leakage, the guarantees of our above-discussed schemes.
+Additionally, in the absence of leakage, the same scheme should provide AE, meeting a standard
+and strong formalizations of the latter [9]. Throughout all this, the scheme must remain true to the
+local efficiency requirement of the BRM. In Section 7 we give a simple way to turn a privacy-only
+big-key scheme into a hedged one while preserving locality.
+
+Discussion. We clarify some assumptions and limitations of the BRM and our work. In the
+BRM, leakage (exfiltration) on the big-key is assumed to occur once, at the beginning. The leakage
+function cannot depend on ciphertexts. This is true in most models of leakage-resilient cryptogra-
+phy, but leakage after encryption has been considered [25] and it would be interesting to extend
+this to big-key symmetric encryption. We assume encryption code is trusted. Algorithm substi-
+tution attacks [10] consider the case of untrusted encryption code. Whether any defense against
+ASAs is possible in the big-key setting remains open. Finally we assume the availability of trusted
+randomness in the encryption process.
+    Our schemes view the big-key as a string over {0, 1}, so each probe draws one bit of the big-key.
+More generally, we could view the big-key as a vector over {0, 1}b where b is some block or word
+length, for example b = 8 or b = 32. Each probe would then result in a b-bit string. This could
+increase efficiency and ease of implementation of the scheme. Our current subkey prediction lemma
+addresses only the b = 1 case. One can apply [3, Lemma A.3] to get a bound for larger b, but
+we would expect that an extension of our subkey prediction Lemma would yield better bounds.
+Obtaining such an extension is an interesting open question.
+
+Related work. In Maurer’s bounded storage model [28], parties have access to a public source of
+randomness that transmits a sequence X1 , X2 , . . . of high min-entropy strings. Parties are limited
+in storage and the goal is information theoretic security. Symmetric encryption in this setting is
+studied in [28, 6, 5, 27, 23, 34]. However, in this information-theoretic setting one can derive only
+one session key from each output of the source and the ability to encrypt multiple messages relies
+on the expectation of receiving a continuous stream of strings from the source. In contrast, in the
+BRM setting, the big-key is static, and, in the presence of leakage on it, we want to encrypt an
+arbitrary number of messages without changing the key.
+    Di Crescenzo, Lipton and Walfish (DLW) [19] and Dziembowski [22] independently introduced
+the bounded retrieval model (BRM), where the adversary has a bounded amount of information on
+the data stored by the users. See the excellent survey of Alwen, Dodis, and Wichs [4] for history
+and results in this setting. Here we touch on only a few examples. DLW [19] design password
+protocols for the setting where the “password file” stored by the server is huge but the amount
+of information the adversary can get about it is limited, yet the server is efficient. Dziembowski
+[22] considers malicious code that can exfiltrate only a limited portion of a long key before it
+is sanitized. Dziembowski’s aim is to achieve entity authentication and session-key distribution.
+Like us, the author works in the ROM. His symmetric key-derivation scheme, and its analysis, are
+similar to ours. Following up on this work, CDDLLW [16] provide a general paradigm for achieving
+
+                                                 7
+intrusion-resilient authenticated key exchange (AKE), as well as a solution in the standard (as
+opposed to RO) model. Alwen, Dodis and Wichs [3] design authenticated key agreement protocols
+in the public-key setting where the secret key is huge but the public key is small and security
+must be maintained in the presence of bounded leakage on the secret key. ADNSWW [2] construct
+public-key encryption schemes in this model.
+     Predating the BRM, Kelsey and Schneier consider an authentication scheme in which a user
+with a large-memory token authenticates itself by providing XORs of randomly specified subsets
+of its bits [26]. An adversary who manages to exfiltrate only some of the bits of the device will be
+unable to subsequently impersonate the token. Dagon, Lee, and Lipton consider the problem of
+securely storing a ciphertext encrypted in a weak password on a device that’s subject to adversarial
+attack [18]. They create a long ciphertext for a short plaintext where partial knowledge knowledge
+of the ciphertext will frustrate dictionary attacks.
+     Lu [27] and Vadhan [34] construct locally computable extractors. These yield big-key encap-
+sulation schemes, but with the limitation that one can only obtain a small, bounded number of
+encapsulated keys from one big-key. (Encapsulated keys are statistically close to random, so after a
+few derivations, the entropy of the big-key is exhausted.) This is not sufficient for big-key symmetric
+encryption, where, with the big-key in place, we want to encrypt an arbitrary number of messages.
+XKEY in this light yields a locally computable computational extractor in the ROM. (The compu-
+tational element is that the number of queries to the random oracle is limited. In asymptotic terms,
+it is a polynomial.) It uses the random oracle as a hardcore function following [11] to be able to
+encapsulate an unbounded number of keys under a single big-key. Our UCE-based encapsulation
+scheme XKEY2 similarly yields a standard-model locally-computable computational extractor. One
+might also view XKEY and XKEY2 as reusable locally-computable extractors following [22, 16, 2].
+Reusability of extractors also aims to address deriving multiple subkeys and arose in [13, 30, 20].
+     A condenser [31, 32, 21] is a min-entropy extractor. Our subkey prediction Lemma can be
+viewed as building a BRM (or locally computable) condenser for a random source. The algorithm
+is to simply return the subkey J given by random probes into the big-key.
+     One could obtain a big-key symmetric encryption scheme by adapting the asymmetric BRM
+scheme of ADNSWW [2]. Our schemes are much more efficient.
+
+
+2    Notation
+Notation. For integers a ≤ b we let [a..b] = {a, . . . , b}. If x is a vector then |x| denotes its length
+and x[i] denotes its i-th coordinate. (For example if x = (10, 00, 1) then |x| = 3 and x[2] = 00.) We
+let ε denote the empty vector, which has length 0. If 0 ≤ i ≤ |x| then we let x[1..i] = (x[1], . . . , x[i]),
+this being ε when i = 0. We let S n denote the set of all length n vectors over the set S and we let
+S ∗ denote the set of all finite-length vectors over the set S. Strings are treated as the special case of
+vectors over {0, 1}. Thus, if x is a string then |x| is its length, x[i] is its i-th bit, x[1..i] = x[1]...x[i],
+ε is the empty string, {0, 1}n is the set of n-bit strings and {0, 1}∗ the set of all strings. If K is
+a k-bit string and p is a p-vector over [1..k] then we let K [p] = K [p[1]]K       K [p[2]] · · · K [p[p]] denote
+the length-p string consisting of the bits of K in the positions indicated by p. For example, if
+K = 01010101 and p = (1, 8, 2, 2) then K [p] = 0111.
+    If X is a finite set, we let x ← ← X denote picking an element of X uniformly at random and
+assigning it to x. Algorithms may be randomized unless otherwise indicated. Running time is
+worst case. If A is an algorithm, we let y ← A(x1 , · · · ; r) denote running A with random coins r
+on inputs x1 , · · · and assigning the output to y. We let y ←   ← A(x1 , · · · ) be the result of picking r at
+random and letting y ← A(x1 , · · · ; r). We let [A(x1 , · · · )] denote the set of all possible outputs of
+
+                                                       8
+                Game Gskp
+                      k,p,q (A, Lk)                                            Game Gskp1
+                                                                                     k,p (A, K)
+
+                K←  ← {0, 1}k ; L ← Lk(K         K)                            K← ←K
+                for i ← 1, . . . , q do pi ←   ← [1..k]p                       p← ← [1..k]p
+                J ← A(L, p1 , . . . , pq )                                     J ← A(p)
+                                                            
+                return J ∈ {K     K [p1 ], . . . , K [pq ]}                    return (J = K [p])
+
+      Figure 3: Subkey-prediction game (left) and restricted subkey-prediction game (right).
+
+
+
+A when invoked with inputs x1 , · · · . We denote by Func[a, b] the set of all functions f from {0, 1}a
+to {0, 1}b .
+    We use the code-based game-playing framework [12] (see Fig. 3 for an example). By Pr[G] we
+denote the probability that game G returns true. Uninitialized boolean variables, sets and integers
+are assume initialized to false, the empty set and 0, respectively.
+
+
+3    The Subkey Prediction Lemma
+Suppose an adversary computes 1 TByte of information L about a random 2 TByte key K . After-
+ward, we challenge the adversary to identify the 128-bit substring K whose bits are those found at
+some 128 random locations of K . We tell the adversary those locations. How well can the adversary
+do at this game? This section introduces what we call the subkey prediction game to formalize this
+question and answer it.
+
+The subkey-prediction game. Let k, `, p, q ≥ 1 be integers with k ≥ `. We call these values the
+key length, the leakage length, the probe length, and the iteration count. Let Lk: {0, 1}k → {0, 1}`
+be a function, the leakage function. We associate to these values and an adversary A the subkey
+prediction game Gskp
+                   k,p,q (A, Lk) depicted in the left panel of Fig. 3. (Ignore the other game for now.)
+The game picks a random key K (the big-key) of length k and computes leakage L ← Lk(K            K ). It
+then picks q random probes p1 , . . . , pq , each consisting of p random indexes into the key K . The
+adversary A must guess one of the strings K [pi ] given leakage L and probe locations p1 , . . . , pq .
+Any one will do. It outputs a guess J and the game returns true if and only if J is one of the values
+K [pi ]. The adversary needn’t identify which subkey it has guessed. Now define
+                                   Advskp                 skp
+                                      k,p,q (A, Lk) = Pr[Gk,p,q (A, Lk)]
+
+                                       Advskp                 skp
+                                          k,p,q (Lk) = max Advk,p,q (A, Lk)
+                                                                 A
+
+                                          Advskp
+                                             k,p,q (`) =             max       Advskp
+                                                                                  k,p,q (Lk)
+                                                                Lk∈Func[k,`]
+
+The first is the probability that the game returns true, that is, the probability that A wins the
+game. For the second definition the maximum is over all adversaries A, regardless of running time.
+For the third definition the maximum is over all leakage functions Lk: {0, 1}k → {0, 1}` that return
+` bits. This last advantage function measures the best possible prediction probability when the
+leakage is restricted to ` bits and the adversary is arbitrary. We are interested in upper bounding
+this last advantage as a function of k, `, p, q.
+    The idea here is that an adversary has some information about K , but it is limited to Lk(K  K ),
+which is ` bits. This leaves k − ` bits of average min-entropy in K . We are trying to extract it in
+a particular and efficient way, by taking a random subset of positions of K . We are asking “only”
+
+                                                                  9
+for unpredictability, and will then apply a random oracle to get random-looking bits.
+From many queries to one. One simple observation is that we can reduce the case of q probes
+to the case of a single probe via the union bound:
+Lemma 1 Let k, `, p, q be integers with k ≥ `. Then
+                                     Advskp                skp
+                                        k,p,q (`) ≤ q · Advk,p,1 (`)
+
+Proof of Lemma 1: Given adversary A we let A1 be the adversary defined as follows. On input
+L, p it picks g ←                    ← [1..k]p for j ∈ [1..q] \ {g}. It lets pg ← p and returns J ←
+                     ← [1..q] and pj ←                                                              ←
+                                                     skp                    skp
+A(L, p1 , . . . pq ). By a union bound we have Advk,p,q (A, Lk) ≤ q · Advk,p,1 (A1 , Lk) and the lemma
+follows.
+We retain the q-probe definition because this is what we will use in applications, but Lemma 1
+allows us to focus on the q = 1 case for the remainder of this section.
+Connection to Hamming balls. Given k, `, let us ask which leakage function Lk: {0, 1}k →
+{0, 1}` maximizes the advantage. At first glance it’s hard to imagine there’s a strategy better than
+the greedy one of leaking the first ` bits of K . Specifically let Lk` : {0, 1}k → {0, 1}` be defined
+        K ) = K [1] · · · K [`], the function that returns the first ` bits of its input. Then a natural
+by Lk` (K
+conjecture is that Advskp                 skp
+                          k,p,1 (`) = Advk,p,1 (Lk` ), meaning that the subkey prediction advantage is
+maximized by Lk` . Indeed this was our first guess.
+    This conjecture, however, is false. We now give a counter-example that shows this. Besides
+indicating the subtleties in the problem, it makes a connection with error-correcting codes and
+Hamming balls that will underly our eventual results and bound. Here is the counter-example. Let
+k = 7 and ` = 4. Let p = 1. Then
+                           Advskp
+                              k,1,1 (Lk` ) = (4/7)(1) + (3/7)(1/2) = 11/14 .
+
+Now consider the following alternative Lk: {0, 1}7 → {0, 1}4 for which we will show that Advskp
+                                                                                             k,1,1 (Lk) =
+                                              7
+7/8 > 11/14. Let W1 , . . . , W16 ∈ {0, 1} be the codewords of the Hamming (7,4) code. (See
+Wikipedia article “Hamming(7,4)” for the definition.) This code has message length ` = 4
+and codeword length k = 7, so that it describes an (injective) encoding function E: {0, 1}4 →
+{W1 , . . . , W16 } ⊆ {0, 1}7 . It has minimum distance 3 and corrects one error. Let Bi be the set of
+all 7-bit strings whose Hamming distance from Wi is ≤ 1. Then |Bi | = 8 and the sets B1 , . . . , B16
+are a partition of {0, 1}7 . The decoding function D: {0, 1}7 → {0, 1}4 , given K , finds the unique
+i such that K ∈ Bi . It then returns message L = E −1 (Wi ). The leakage function Lk is simply D;
+namely, given the big-key K , it returns its decoding D(K   K ). Now the adversary A receives (L, p1 )
+where p1 ∈ [1..7] is the random probe into K chosen by the game and L = Lk(K        K ) = D(KK ), and
+it wants to predict K [p1 ]. Adversary A lets W = E(L) and returns W [p1 ] as its guess. Then
+Advskp
+     k,1,1 (A, Lk) = 7/8 because if W = Wi then 7 of the 8 strings in Bi have Wi [p1 ] as their p1 -th
+bit. So
+                            Advskp                           skp
+                               k,1,1 (Lk) ≥ 7/8 > 11/14 = Advk,1,1 (Lk` ) .
+
+
+Subkey-prediction bound. We now give our upper bound on Advskp        k,p,1 (`) as a function of k, `, p.
+Let wH (x) denote the Hamming weight of string x. Let Bk (r) = { x ∈ {0, 1}k : wH (x) ≤ r } be the
+Hamming ball of radius r with center 0k and let Bk (r) = |Bk (r)| be its size. Then
+                                                r  
+                                                X    k
+                                       Bk (r) =          .                                           (1)
+                                                     i
+                                                     i=0
+
+
+                                                    10
+Now define the radius rdk (N ) as the largest integer r such that Bk (r) ≤ N , and let
+              Gk,p (N )
+                      rdk (N )   
+                                       i p N − Bk (rdk (N ))     1 + rdk (N ) p
+                                                                           
+                    1 X k
+                =                   1−     +                  1−                                 (2)
+                    N           i      k         N                    k
+                           i=0
+                          min(1+rdk (N ),k) 
+                                                         i p
+                                                         
+                    1            X              k
+                ≤                                     1−     .                                   (3)
+                    N                           i        k
+                                 i=0
+
+The following says this function provides an upper bound on the subkey prediction probability:
+
+Theorem 2 (Subkey-prediction bound) Let k, `, p be integers, k ≥ `. Then
+                                          Advskp
+                                             k,p,1 (`) ≤ Gk,p (2
+                                                                k−`
+                                                                    )                            (4)
+
+Before we prove Theorem 2, let’s try to understand the growth rate of the bound for parameters
+of interest.
+
+Estimates. The Gk,p (N ) formula itself is somewhat intractable. To use Theorem 2 it is easier to
+work with the following approximation that we used in Section 1. The approximation is very good.
+For λ ∈ [0, 1] we let
+                                        w(λ) = − lg(1 − H2−1 (1 − λ))
+where lg is the logarithm to base two, H2 is the binary entropy function defined for x ∈ [0, 1]
+by H2 (x) = −x ln(x) − (1 − x) ln(1 − x) and H2−1 (1 − λ) returns the smaller of the two values x
+satisfying H2 (x) = 1 − λ. Then for ` ≤ k we have
+                                           Gk,p (2k−` ) ≈ 2−p·w(`/k) .                           (5)
+We now justify this. Let us define
+                                                        r  
+                                                                 i p
+                                                                   
+                                                      1 X k
+                                   G∗k,p,r (N ) =             1−     .                           (6)
+                                                      N    i     k
+                                                         i=0
+
+The following lemma gives both a lower bound and an upper bound on G∗k,p,r (N ) that are within a
+factor two of each other, showing that the estimate of the lemma is tight to within a small constant.
+
+Lemma 3 Let N, k, r, p ≥ 1 be integers with r ≤ k. Let θ = r/k and γ = 2 kr /N . Suppose: (1)
+                                                                           
+
+p ≤ 0.27 · k and (2) θ ≤ 0.22. Let α = − lg(1 − θ) > 0. Then
+                                 γ −α·p
+                                   ·2     ≤ G∗k,p,r (N ) ≤ γ · 2−α·p
+                                 2
+
+Letting r∗ = rdk (2k−` ), from Equation (3) we have Gk,p (2k−` ) ≈ G∗k,p,r∗ (2k−` ), which by Lemma 3
+is ≈ 2−α·p where α = − lg(1 − r∗ /k). So to justify Equation (5) we need to show that α ≈ w(`/k).
+                                                                   ∗
+For this we use the well-known estimate 2k−` ≈ Bk (r∗ ) ≈ 2k·H2 (r /k) to get 1 − `/k ≈ H2 (r∗ /k) or
+r∗ /k ≈ H2−1 (1 − `/k). Thus − lg(1 − r∗ /k) ≈ − lg(1 − H2−1 (1 − `/k)) = w(`/k) as desired.
+Proof of Lemma 3: The lower bound is trivially obtained by lower-bounding the sum of Equa-
+tion (6) by its last term:
+                                        
+                         ∗            1 k     r p γ          γ
+                        Gk,p,r (N ) ≥       1−     = (1 − θ)p = · 2−α·p .
+                                      N r      k    2          2
+
+                                                          11
+This gives some intuition about the upper bound, namely that we will show that the last term of
+the sum dominates, the sum of the rest being at most equal to the last. We now proceed to the
+proof of the upper bound. For 1 ≤ i ≤ r we have
+                             k
+                                
+                            i−1        i         r       θ
+                             k
+                                =           ≤       =       ≤ 0.29 .
+                             i
+                                   k − i + 1   k − r   1 − θ
+Also
+                                         p         p        p
+                                1 − i−1
+                                     k            1          1
+                                        p = 1 +       ≤ 1+
+                                 1 − ki          k−i        k−r
+
+                                          ≤ ep/(k−r) = ep/(k(1−θ)) ≤ e1/2 .
+For 0 ≤ i ≤ r let
+                                                   k
+                                                                  p
+                                                         1 − ki
+                                                    
+                                                   i
+                                           Ri =    k
+                                                                  p .
+                                                         1 − kr
+                                                     
+                                                   r
+Then
+                                     Ri ≤ (0.29 · e1/2 )r−i ≤ 2−(r−i) .
+So
+                                          r                      r
+                            1 k     r p X           1 k     r p X −(r−i)
+               G∗k,p,r (N ) =     1−           Ri ≤         1−          2
+                            N r      k               N r       k
+                                           i=0                      i=0
+                              
+                            2 k      r  p
+                          ≤       1−       = γ · (1 − θ)p
+                            N r      k
+as claimed.
+
+Restricted subkey-prediction. Our proof of Theorem 2 will rely on an analysis of the restricted
+subkey-prediction game Gskp1k,p (A, K) shown in the right panel of Fig. 3. The game is associated
+to integers k, p, adversary A and a set K ⊆ {0, 1}k . Our results concerning this game are also of
+independent interest because we obtain bounds that are tight. In this game, the big-key K is drawn
+from K rather than from {0, 1}k , and there is no leakage. Also, there is only one probe. The rest
+is the same as in the subkey prediction game. Intuitively, one can think of K as being Lk−1 (L) for
+some particular L received by A in game Gskp , so that the new game, Gskp1 , effectively represents
+the view of A in the prior game at the point it receives leakage L. Now define
+                                Advskp1             skp1
+                                   k,p (A, K) = Pr[Gk,p (A, K)]
+
+                                  Advskp1             skp1
+                                     k,p (K) = max Advk,p (A, K)
+                                                   A
+
+                                  Advskp1
+                                     k,p (N ) =          max             Advskp1
+                                                                            k,p (K)
+                                                  K⊆{0,1}k , |K|=N
+
+The first advantage is the probability that A wins the game. In the second, the maximum is over
+all adversaries A, regardless of running time. In the third, the maximum is over all sets K ⊆ {0, 1}k
+that have size |K| = N .
+
+Main lemmas and proof of theorem. Theorem 2 is obtained via two main lemmas. Here we
+state them and show how they yield the theorem. We will then prove the lemmas. The first main
+
+                                                       12
+lemma reduces the task of upper bounding the subkey prediction probability Advskp
+                                                                              k,p,1 (`) to the task
+of bounding the special subkey prediction probability Advskp1
+                                                         k,p (N ) for N = 2
+                                                                           k−` :
+
+
+Lemma 4 Let k, `, p ≥ 1 be integers with k ≥ `. Then
+                                      Advskp            skp1 k−`
+                                         k,p,1 (`) ≤ Advk,p (2   )                                         (7)
+
+The proof of this lemma, given below, involves a definition of concavity for discrete functions and
+a lemma saying where such functions attain their maximum. Then a particular function Fk,p we
+define is shown to meet this definition of concavity, and Lemma 4 results. The second main lemma
+characterizes the special subkey prediction probability:
+
+Lemma 5 Suppose 1 ≤ N ≤ 2k and p ≥ 1. Then
+                                         Advskp1
+                                            k,p (N ) = Gk,p (N )
+
+We note that Lemma 5 is an equality, not a bound. We are able to say exactly what is the special
+subkey prediction probability for a given value of N . Lemma 5 is obtained by showing that for a
+given N , the maximum of Advskp1k,p (K) over sets K of size N , occurs for a set that is monotone and
+sandwiched in between two adjacent Hamming balls. Monotone means that if a string is in the set,
+so is any string obtained by flipping one bits to zero bits on the original string. For monotone sets,
+it is quite easy to estimate the optimal advantage. All this put together will lead to Lemma 5.
+     The proof of Theorem 2 is immediate from these two lemmas, which we still need to prove. But
+first, with the above, we are in a position to compare with prior work.
+
+Comparison with prior work. Lemmas related to subkey and restricted subkey prediction
+have been given by NZ [29, Lemma 11], Vadhan [34, Lemma 9] and ADW [3, Lemma A.3]. Briefly,
+the first two don’t give bounds on subkey prediction. They do give bounds on restricted subkey
+prediction but they are hard to use due to hidden constants, and these bound are inferior to
+Lemma 4 since the latter is tight. The elegant lemma of ADW [3, Lemma A.3], however, not only
+applies directly to subkey prediction but also gives a concrete bound with no hidden constants. The
+difference here, as quantified in Section 1, is that the bound is much inferior to that of Theorem 2,
+translating to a significant loss of practical efficiency for big-key symmetric encryption.
+    NZ [29, Lemma 11] considers drawing a string K from {0, 1}k according to a distribution D
+with min-entropy δ. Like us, for a random probe p ∈ [1..k]p , they then consider K [p]. The lemma
+specifies , δ 0 such that for all but an  fraction of the p’s, the distribution K [p] is within statistical
+distance  of a δ 0 source. Unlike our work there is no leakage. Their setting does not capture
+subkey prediction but it does capture restricted subkey prediction game, which corresponds to
+the distribution D that puts a uniform probability on K and 0 probability on points outside it.
+However, the formulas in [29, Lemma 11] make  very large for the parameters of interest to us,
+and also have un-specified constants. In contrast Lemma 5 gives a tight bound with no unspecified
+constants. The same remains true with Vadhan [34, Lemma 9]. (Here the hidden constant is an
+exponent in the statistical distance.) The values of the constants can in principle, of course, be
+obtained from the proofs, but since our bound of Lemma 4 for restricted subkey prediction is tight,
+we would not see an improvement. (And the indication from what follows, where concrete bounds
+are given, is that the bounds would be substantially worse than ours anyway.)
+    ADW [3, Lemma A.3] can, however, be directly applied to get a bound on Advskp          k,p,1 (`). Referring
+to their lemma, let random variable X represent the big-key K , and let experiment E1 represent
+the leakage. Their t corresponds to our p. (We think the N in their lemma is a typo. It should
+be t.) Then H̃∞ (X) = k − `. The lemma then implies that Advskp          k,p,1 (`) ≤ 2
+                                                                                       −c as long as k − ` ≥
+
+
+
+                                                      13
+2ck lg(2k)/p + 3c + 5. This translates to
+                                               p(k − ` − 5)
+                                         c≤                  .                                       (8)
+                                              2k lg(2k) + 3p
+This is the formula used for Fig. 2.
+    We note that ADW [3, Lemma A.3] considers a more general setting than subkey prediction.
+We are saying that in this special setting, we can get much better bounds. In the big-key context,
+an important case where their bound applies but ours does not is when we work over blocks rather
+than bits. Here K is a k-vector over {0, 1}b for some block length parameter b, so that each probe
+draws a b-bit block. This setting is more convenient for implementations of big-key symmetric
+encryption. Giving better bounds for this setting is an interesting open question.
+Proof of Lemma 5. Recall that wH (x) denotes the Hamming weight of string x. For equal-
+length strings x, y ∈ {0, 1}∗ , write x  y if x[i] ≤ y[i] —that is, if x[i] = 1 then y[i] = 1— for every
+i ∈ [1..|x|]. Write x ≺ y if x  y and x 6= y. Then  is a partial order on {0, 1}k , satisfying the
+                                                                                              ∗
+required conditions, namely Pit is reflexive, anti-symmetric and transitive. If U ⊆ {0, 1} is a finitek
+set then we let wH (U ) = u∈U wH (u) be the Hamming weight of U . Call a subset K ⊆ {0, 1}
+monotone if for all x, y ∈ {0, 1}k we have that if x ≺ y and y ∈ K then x ∈ K. The following
+lemma says that the maximum restricted subkey prediction advantage occurs for a set K that is
+monotone. The proof is postponed.
+Lemma 6 Suppose 1 ≤ N ≤ 2k and p ≥ 1. Then there is a monotone K ⊆ {0, 1}k such that
+|K| = N and
+                                      Advskp1          skp1
+                                         k,p (N ) = Advk,p (K)
+
+Now define the function gk,p , taking input a set K ⊆ {0, 1}k , via
+                                                        wH (x) p
+                                                                
+                                             1 X
+                                 gk,p (K) =         1−              .                                (9)
+                                            |K|            k
+                                                 x∈K
+
+A nice property of monotone sets is that we can easily compute the maximal advantage on them,
+via the function just defined:
+Lemma 7 Suppose 1 ≤ N ≤ 2k and p ≥ 1. Suppose K ⊆ {0, 1}k is a monotone set of size N .
+Then
+                                        Advskp1
+                                           k,p (K) = gk,p (K)
+
+Proof of Lemma 7: Since K is monotone, the best strategy for the adversary given p is to
+simply return K = 0k as the guess. Letting A denote the adversary that does this, we now want
+to evaluate Advskp1  k,p (A, K). This is just the probability that if x is chosen at random from K and
+p[1], . . . , p[p] are chosen at random from [1..k] then x[p[j]] = 0 for all j ∈ [1..p]. This probability
+is gk,p (K).
+
+We will now further characterize the sets which attain the maximum. We say that K ⊆ {0, 1}k
+is sandwiched between Hamming balls if there is an r such that Bk (r) ⊆ K ⊂ Bk (r + 1). Note in
+this case it must be that r = rdk (N ) where N is the size of K. The proof of the following, which
+exploits Lemma 6, is postponed.
+Lemma 8 Suppose 1 ≤ N ≤ 2k and p ≥ 1. Let r = rdk (N ). Then there is a monotone, size N set
+K such that Bk (r) ⊆ K ⊂ Bk (r + 1) and
+                                      Advskp1          skp1
+                                         k,p (N ) = Advk,p (K)
+
+
+                                                   14
+We are now in a position to prove our second main lemma. Proof of Lemma 5: Let r = rdk (N ).
+By Lemma 8 there is a monotone, size N set K such that Bk (r) ⊆ K ⊂ Bk (r + 1) and Advskp1
+                                                                                      k,p (N ) =
+Advskp1
+   k,p (K). But
+
+                                      Advskp1
+                                         k,p (K) = gk,p (K) = Gk,p (N )
+where the first equality is by Lemma 7 and the second is because Bk (r) ⊆ K ⊂ Bk (r + 1).
+
+It remains to prove the two lemmas whose proofs were postponed above.
+
+Proof of Lemma 6: Let
+                  T = { K ⊆ {0, 1}k : |K| = N and Advskp1         skp1
+                                                     k,p (K) = Advk,p (N ) } .                       (10)
+Let K ∈ T be such that wH (K) = minK0 ∈T wH          (K0 ). We claim that K is monotone. Suppose towards
+a contradiction that it is not. Then there exist x, y ∈ K such that x ≺ y and y ∈ K but x 6∈ K.
+We can pick x1 , . . . , xm ∈ {0, 1}k such that x = x1 ≺ x2 ≺ · · · ≺ xm = y and xi , xi+1 differ in
+only a single coordinate for all 1 ≤ i ≤ m − 1, meaning wH (xi ⊕xi+1 ) = 1. There must be some
+1 ≤ i ≤ m − 1 such that xi+1 ∈ K but xi 6∈ K. Thus we may assume the original x, y differ in only
+a single coordinate. Without loss of generality they differ in the first coordinate. Since x ≺ y this
+means x = 0kw and y = 1kw for some w ∈ {0, 1}k−1 . Let
+               A0 = { z ∈ {0, 1}k−1 : 0kz ∈ T or 1kz ∈ K }
+               A1 = { z ∈ {0, 1}k−1 : 0kz ∈ T and 1kz ∈ K } ⊆ A0
+                B = A0 \ A1
+               K0 = { 0kz : z ∈ A1 } ∪ { 1kz : z ∈ A1 } ∪ { 0kz : z ∈ B } ⊆ {0, 1}k .                (11)
+For z ∈ B there is exactly one bit b ∈ {0, 1} such that bkz ∈ K. Denote this bit b by g(z). Now
+note that w ∈ B since x = 0kw 6∈ K but y = 1kw ∈ K, and hence 0kw ∈ K0 and g(w) = 1. Using
+this we have
+                                X
+                     wH (K0 ) =     wH (u)
+                                     u∈K0
+                                      X                   X                  X
+                                 =          wH (0kz) +          wH (1kz) +         wH (0kz) ,        (12)
+                                     z∈A1                z∈A1                z∈B
+
+where Equation (12) follows from Equation (11). Continuing, the above equals
+                               X             X                X
+                = wH (0kw) +      wH (0kz) +     wH (1kz) +         wH (0kz)                         (13)
+                                     z∈A1                z∈A1                z∈B\{w}
+                                     X                   X                    X
+                  < wH (1kw) +              wH (0kz) +          wH (1kz) +             wH (0kz)      (14)
+                                     z∈A1                z∈A1                z∈B\{w}
+                                     X                   X                    X
+                  ≤ wH (1kw) +              wH (0kz) +          wH (1kz) +             wH (g(z)kz)   (15)
+                                     z∈A1                z∈A1                z∈B\{w}
+                      X
+                  =         wH (u) = wH (K) .                                                        (16)
+                      u∈K
+
+Equation (13) follows because w ∈ B. Equation (14) follows because wH (1kw) > wH (0kw) and
+Equation (15) because wH (0kz) ≤ wH (g(z)kz). Equation (16) follows because K = { 0kz : z ∈ A1 }
+
+                                                          15
+∪ { 1kz : z ∈ A1 } ∪ { g(z)kz : z ∈ B } and w ∈ B.
+Our final claim is that K0 ∈ T , where T was defined in Equation (10). But we just showed that
+wH (K0 ) < wH (K), so we have contradicted our assumption that wH (K) = minK0 ∈T wH (K0 ), which
+proves the lemma. We now justify this final claim.
+The proof that K0 ∈ T has two parts. First, we claim that |K0 | = |K|, which means that |K0 | is
+also N . To prove this we give a bijection f : K0 → K. The map f is defined as follows. For z ∈ A1
+let f (0kz) = 0kz and f (1kz) = 1kz and for z ∈ B let f (0kz) = g(z)kz. The second claim is that
+Advskp1    0       skp1                                   skp1          skp1
+    k,p (K ) ≥ Advk,p (T ). Equation (10) implies that Advk,p (K) = Advk,p (N ) so it must be that
+Advskp1  0       skp1                                0
+   k,p (K ) = Advk,p (N ) as well so this will show K ∈ T .
+
+Now we show that Advskp1                skp1                                                    skp1
+                      k,p (K ) ≥ Advk,p (K). Let A be a predictor adversary such that Advk,p (A, K)
+                              0
+
+= Advskp1
+       k,p (K). Without loss of generality, adversary A is deterministic and also if J = A((s1 , . . . , sp ))
+then si = sj implies J[si ] = J[sj ] for all 1 ≤ i, j ≤ p. (Because if si = sj and J[si ] 6= J[sj ] then A
+loses the game.) We now define
+
+Adversary A0 ((s1 , . . . , sp ))
+J 0 ← A((s1 , . . . , sp ))
+for i ← 1, . . . , p do
+    if si = 1 then J 0 [i] ← 0
+return J 0
+
+We claim that Advskp1  0   0       skp1
+                 k,p (A , K ) ≥ Advk,p (A, K). Let P (·) denote the probability function in game
+Gskp1              0                                     skp1  0   0
+  k,p (A, K) and P (·) the probability function in game Gk,p (A , K ). The following events are
+defined in both games, where z ∈ {0, 1}k−1 :
+
+ win     :   The game returns true
+ one     :   1 ∈ {s1 , . . . , sp }
+  sz     :    K [2..k] = z) and one and (J 0 [i] = K [si ] for all i such that si 6= 1)
+             (K
+
+We claim that P (win | one) ≤ P 0 (win | one). If so we have
+                 Advskp1
+                    k,p (A, K) = P (win)
+
+                                    = P (win | one) · P (one) + P (win | ¬one) · P (¬one)
+                                    = P (win | one) · P 0 (one) + P 0 (win | ¬one) · P 0 (¬one)
+                                    ≤ P 0 (win | one) · P 0 (one) + P 0 (win | ¬one) · P 0 (¬one)
+
+                                    = P 0 (win) = Advskp1  0   0
+                                                     k,p (A , K ) .
+
+So now we need to show that P (win | one) ≤ P 0 (win | one). We have
+                                X
+              P (win | one) =          P (win | sz ) · P (sz )
+                                         z∈{0,1}k−1
+                                         X                                    X
+                                     =          P (win | sz ) · P (sz ) +         P (win | sz ) · P (sz )
+                                         z∈A1                               z∈B
+                                         X                                    X
+                                     =          P (win | sz ) · P 0 (sz ) +         P (win | sz ) · P 0 (sz )   (17)
+                                         z∈A1                                 z∈B
+
+
+                                                              16
+                                   X                                      X
+                               ≤          P 0 (win | sz ) · P 0 (sz ) +         P 0 (win | sz ) · P 0 (sz )   (18)
+                                   z∈A1                                   z∈B
+                                      X
+                               =                P 0 (win | sz ) · P 0 (sz )
+                                   z∈{0,1}k−1
+
+                               = P 0 (win | one) .
+Equation (17) is true because P (sz ) = P 0 (sz ) for all z ∈ {0, 1}k−1 . Equation (18) is true because if
+z ∈ A1 then P (win | sz ) = 1/2 and also P 0 (win | sz ) = 1/2 while if z ∈ B then P 0 (win | sz ) = 1.
+
+
+
+Proof of Lemma 8: By Lemma 6 we can find a monotone, size N set K ⊆ {0, 1}k such that
+Advskp1          skp1
+   k,p (N ) = Advk,p (K). Since r = rdk (N ) we have Bk (r) ≤ N < Bk (r + 1).
+We claim that Bk (r) ⊆ K. Suppose to the contrary that Bk (r) 6⊆ K. Let x0 be a point in Bk (r) \ K
+of minimal Hamming weight. (No point in Bk (r) \ K has Hamming weight strictly smaller than
+wH (x0 ).) Let x be a point in K \ Bk (r) of maximal Hamming weight. (No point in K \ Bk (r) has
+Hamming weight strictly more than wH (x).) Let K0 be obtained by removing x from K and then
+adding x0 , meaning K0 = (K \ {x}) ∪ {x0 }. Because x0 was minimal in Hamming weight and x
+was maximal in Hamming weight, the set K0 continues to be monotone, and it has size N . Also
+gk,p (K) < gk,p (K0 ) because wH (x) > wH (x0 ). Now using Lemma 7 we have
+
+                           Advskp1                        0       skp1  0
+                              k,p (K) = gk,s (K) < gk,p (K ) = Advk,p (K ) .
+
+This contradicts the assumption that Advskp1          skp1
+                                        k,p (N ) = Advk,p (K). This means it must be that
+Bk (r) ⊆ K.
+Now suppose K 6⊆ Bk (r + 1). Let x0 be a point in Bk (r + 1) \ K. (Such a point exists because
+we know that N < Bk (r + 1).) It must be that wH (x0 ) = r + 1 since Bk (r) ⊆ K. Let x be a
+point in K \ Bk (r + 1) of maximal Hamming weight. (No point in K \ Bk (r + 1) has Hamming
+weight strictly more than wH (x).) Let K0 be obtained by removing x from K and then adding x0 ,
+meaning K0 = (K \ {x}) ∪ {x0 }. The set K0 continues to be monotone, and it has size N . Also
+gk,p (K) ≤ gk,p (K0 ) because wH (x) ≥ wH (x0 ). Now using Lemma 7 we have Advskp1
+                                                                              k,p (K) = gk,s (K) ≤
+gk,p (K0 ) = Advskp1  0
+                k,p (K ). Continuing in this way, we can ensure that K ⊆ Bk (r + 1) and is still
+monotone. The strictness of the containment, namely that K ⊂ Bk (r + 1), is by definition of
+r = rdk (N ).
+
+Proof of Lemma 4. We now prove the first main lemma. We begin with a general result about
+the maximization of discrete concave functions.
+    The standard definition of concavity of functions applies to continuous functions. Here we
+provide a definition for functions defined on a discrete domain that allows us to prove a lemma we
+will use later. Proceeding, suppose F : ZM → R. We say that F is concave if F (a + 1) − F (a) ≤
+F (b + 1) − F (b) for all a, b ∈ ZM −1 satisfying a ≥ b. Now suppose t, m ≥ 1 are integers with
+1 ≤ m ≤ t. Then we let
+                      S(M, m, t) = { (x1 , . . . , xm ) ∈ Zm
+                                                           M : x1 + · · · + xm = t } .
+
+Define F m : Zm         m
+              M → R by F (x1 , . . . , xm ) = F (x1 ) + · · · + F (xm ). The proof of the following is
+postponed.
+
+
+                                                         17
+Lemma 9 Suppose F : ZM → R is concave. Suppose 1 ≤ m ≤ t are integers such that m divides t
+and t/m ∈ ZM . Then
+                                       max            F m (x1 , . . . , xm ) = m · F (t/m)
+                             (x1 ,...,xm )∈S(M,m,t)
+
+That is, the maximum of F m over S(M, m, t) is attained when all inputs have the same value
+t/m ∈ ZM , and is thus equal to m · F (t/m). To apply this in our setting, we introduce the function
+Fk,p : Z2k +1 → R defined by
+                                                            N
+                                           Fk,p (N ) =         · Advskp1
+                                                                    k,p (N ) .                              (19)
+                                                            2k
+Rewriting the claim of Lemma 4 in terms of the function Fk,p , our aim is to show that Advskp
+                                                                                          k,p,1 (`) ≤
+ `         k−`
+2 · Fk,p (2 ). The following says that the function Fk,p meets our definition of concavity. The
+proof is postponed.
+
+Lemma 10 Let k, p ≥ 1 be integers. Then the function Fk,p is concave.
+
+We now show how to obtain our first main lemma.
+
+Proof of Lemma 4: Let M = 2k + 1, m = 2` and t = 2k . Now we have
+                                                                                                        !
+                                         X |Lk−1 (L)|
+               Advskp
+                  k,p,1 (`) = max                             · max Pr[ Gskp
+                                                                         k,p,1 (A, Lk) | Lk(K
+                                                                                            K) = L ]
+                               Lk                    2k          A
+                                          L
+                                                                                       !
+                                         X |Lk−1 (L)|
+                             = max                            · Advskp1   −1
+                                                                   k,p (Lk (L))
+                                  Lk                 2k
+                                          L
+                                                           m
+                                                           X
+                             ≤           max                      Fk,p (Ni )
+                                 (N1 ,...,Nm )∈S(M,m,t)
+                                                            i=1
+                                                            m
+                             =           max               Fk,p (N1 , . . . , Nm )
+                                 (N1 ,...,Nm )∈S(M,m,t)
+
+                             = m · Fk,p (2k−` )                                                             (20)
+                                  2k−`
+                             =m·       · Advskp1
+                                            k,p (2
+                                                  k−`
+                                                      ) = Advskp1
+                                                             k,p (2
+                                                                   k−`
+                                                                       ).                      (21)
+                                   2k
+Equation (20) is justified as follows. Lemma 10 says that Fk,p is concave. So we can apply Lemma 9,
+and here t/m = 2k−` . Equation (21) is by Equation (19) and because m = 2` .
+
+We now give the proofs of the postponed lemmas.
+
+Proof of Lemma 9: Let (y1 , . . . , ym ) ∈ S(M, m, t) be such that
+                                   max              F m (x1 , . . . , xm ) = F m (y1 , . . . , ym ) .
+                           (x1 ,...,xm )∈S(M,m,t)
+
+Suppose there exist 1 ≤ i, j ≤ m such that yi ≥ yj + 2. Let yi0 = yi − 1 and yj0 = yj + 1. Also let
+yl0 = yl for l 6∈ {i, j}. Note that (y10 , . . . , ym
+                                                    0 ) ∈ S(M, m, t). Since y − 1 ≥ y we can apply concavity
+                                                                             i       j
+with a = yi − 1 and b = yj to get F (yi ) − F (yi − 1) ≤ F (yj + 1) − F (yj ). Using this we have
+         F m (y10 , . . . , ym
+                             0
+                               ) = F m (y1 , . . . , ym ) + F (yi0 ) − F (yi ) + F (yj0 ) − F (yj )
+                               = F m (y1 , . . . , ym ) + F (yi − 1) − F (yi ) + F (yj + 1) − F (yj )
+
+                                                              18
+                            = F m (y1 , . . . , ym ) + (F (yj + 1) − F (yj )) − (F (yi ) − F (yi − 1))
+                            ≥ F m (y1 , . . . , ym ) .
+By this process we know that a maximum (y1 , . . . , ym ) of F m over S(M, m, t) is achieved with
+y1 , . . . , ym satisfying |yi − yj | ≤ 1 for all 1 ≤ i, j ≤ m. Now we claim that in fact it is achieved with
+y1 = · · · = ym . Since y1 + · · · + ym = t, this means yi = t/m for all i ∈ [1..m], proving the lemma.
+We now justify the claim. Since |yi − yj | ≤ 1 for all i, j, there is an a such that yi ∈ {a, a + 1}
+for all i. Let n = |{ i : yi = a }| be the number of indexes i for which yi = a. We want to show
+that n ∈ {0, m}. Since y1 + · · · + ym = t we have na + (m − n)(a + 1) = t. We re-arrange to get
+n = m(a + 1) − t. By assumption 1 ≤ m ≤ t are integers such that m divides t, so t/m is an integer.
+Now we have n = m(a + 1) − t = m(a + 1) − m(t/m) = m(a + 1 − t/m). We know that 0 ≤ n ≤ m
+so the only possibilities are n = 0 or n = m.
+
+Proof of Lemma 10: The function Fk,p : Z2k +1 → R was defined in Equation (19) as Fk,p (N ) =
+N · 2−k · Advskp1
+               k,p (N ). Suppose N0 , N1 ∈ Z2k satisfy N0 ≥ N1 . We want to show that Fk,p (N0 +
+1) − Fk,p (N0 ) ≤ Fk,p (N1 + 1) − Fk,p (N1 ). For (i, j) ∈ {0, 1}2 , Lemma 8 says there is a monotone
+Ki,j ⊆ {0, 1}k such that Bk (ri,j ) ⊆ Ki,j ⊂ Bk (ri,j + 1) and Advskp1                 skp1
+                                                                     k,p (Ni + j) = Advk,p (Ki,j ), where
+ri,j = rdk (Ni + j). Then by Lemma 7
+                                                                 X         wH (x) p
+                                                                                   
+                      k
+                     2 Fk,p (Ni + j) = (Ni + j) · gk,p (Ki,j ) =         1−
+                                                                               k
+                                                                 x∈Ki,j
+
+For i ∈ {0, 1} let ∆i = 2k Fk,p (Ni + 1) − 2k Fk,p (Ni ) and ri = ri,0 . Then for i ∈ {0, 1}
+                                                      ri + 1 p
+                                                            
+                                         ∆i = 1 −                .                                       (22)
+                                                         k
+This is because Bk (ri,j ) ⊆ Ki,j ⊂ Bk (ri,j + 1) and Ki,1 has one more point than Ki,0 and this point
+has Hamming weight ri + 1. But we know that N0 ≥ N1 so r0 ≥ r1 . By Equation (22) we have
+∆0 ≤ ∆1 as desired.
+
+
+4    Encapsulating a Key
+In this section we introduce big-key encapsulation. A scheme for this aim lets a user encapsulate
+a random, conventional-length key K using a big-key K . We speak of “encapsulation” instead of
+“encryption” because the user never selects a value K to encrypt: rather, a random R is chosen
+and this value, together with the big-key K , determines a derived key K = KEY(K   K, R). A user
+can transmit R to a party that knows K and in this way name an induced key K. While the aim
+is similar to a KEM (key encapsulation mechanism) [17], there are also many differences, which we
+will later discuss.
+Definitions. A big-key encapsulation algorithm is a deterministic algorithm KEY that, given
+strings K ∈ {0, 1}k and R ∈ {0, 1}r , returns a string K = KEY(KK, R) ∈ {0, 1}κ . We call K , R, and
+K the big-key, selector, and derived key, respectively. Their lengths, being part of the signature
+of KEY, are numbers associated to it. Since we will be working in the RO model, we allow the
+encapsulation algorithm to depend on an oracle RO. We write such a function as a superscript,
+K = KEYRO (K K, R), if we want to emphasize its presence.
+    The security requirement for an encapsulation algorithm captures the idea that a derived key
+K should be indistinguishable from a uniform random string even when accompanied by R and
+
+                                                         19
+       Game Gkey
+             KEY (A)                Derive( )                         RO(x, l)
+                                                r
+       b← ← {0, 1}                  R←  ← {0, 1}                      if not T [x, l] then
+       K←  ← {0, 1}k                                  ← {0, 1}κ
+                                    if (b = 0) then K ←                            ← {0, 1}l
+                                                                          T [x, l] ←
+               ← ARO ( )
+       (LK, σ) ←                    else K ← KEYRO (K K, R)           return T [x, l]
+               RO
+       L ← LK (K   K)               return (R, K)
+          ← ADerive, RO (L, σ)
+       b0 ←
+       return (b0 = b)
+
+Figure 4: Game for defining the security of a big-key key encapsulation algorithm KEY: {0, 1}k ×
+{0, 1}r → {0, 1}κ
+.
+
+
+some bounded amount of leakage from the big-key K . This is formalized via the game Gkey         KEY (A)
+on the left of Fig. 4. The game is associated to encapsulation algorithm KEY and adversary A.
+The game is in the ROM, oracle RO taking (x, l) and returning a random l-bit string. Not only
+do algorithms and the adversary have access to RO, but, importantly, so does the leakage function
+LKRO : {0, 1}k → {0, 1}κ , now called an oracle leakage function to emphasize this.
+    In its first stage, the adversary specifies the leakage function it wants. It then makes a sequence
+of Derive calls, each providing an (R, K) pair that is either real —the derived key was determined
+by running KEY with a random selector—or random—the derived key is uniformly random. Which
+of these possibilities occurs depends on a bit b chosen at the beginning of the game. The adversary
+must guess that bit. We let Advkey                    key
+                                   KEY (A) = 2 Pr[GKEY (A)] − 1 be its advantage in doing so.
+
+Discussion. A big-key encapsulation algorithm is in some ways similar to a conventional key
+encapsulation mechanism [17]. But there are many differences. First, we are in the symmetric
+setting instead of the asymmetric setting. Second, we are considering security under leakage, so
+the leakage function, chosen by the adversary, comes into the picture. Finally, we have chosen a
+syntax under which we do not have a separate decapsulation algorithm, preferring to surface the
+coins R across the encapsulation algorithm’s interface.
+    One may ask why we let the adversary encapsulate an arbitrary number of conventional keys,
+using its Derive oracle q times; wouldn’t a hybrid argument show that providing a single derived
+key is equivalent, up to a factor of q? In fact, such a hybrid argument fails because the single-
+query adversary has no means to simulate the real derived keys. For this reason, it is important to
+consider multiple keys.
+    We explain the importance of giving the leakage function access to RO. Otherwise, the scheme
+KEYRO (K K, R) = RO(K  K, κ) is secure. Yet, in practice, when RO is instantiated with a concrete
+hash function H: {0, 1}∗ → {0, 1}κ , this scheme is certainly not secure because the leakage function
+can return H(K K ). (We note that in this example the scheme does not make efficient use of K as
+we want, but this is an orthogonal issue to security.) Once the leakage function has access to RO,
+it too can return RO(K K, κ), preventing this and other similar schemes from being deemed secure.
+
+Encapsulation scheme XKEY. Let k, κ, r ≥ 1 be integers, and, for convenience, assume k is
+a power of two. Given the results of Section 3, a natural big-key encapsulation algorithm is as
+follows. On input the big-key K ∈ {0, 1}k , algorithm KEY picks random probes p ∈ [1..k]p and
+computes the induced subkey J = K [p]. While this subkey is unpredictable, up to the bounds we
+have seen, it is not indistinguishable from random bits, so cannot, by itself, function as the derived
+key K. So, instead, the algorithm would let the derived key be K ← RO(J, κ) where κ is the
+desired length for the derived key.
+
+                                                    20
+                        Algorithm XKEYRO
+                                      k,κ,p,r (K
+                                               K, R)
+                        for i ← 1, . . . , p do p[i] ← RO(hR, i, 0i, lg(k))
+                        J ← K [p] ; K ← RO(hR, J, 1i, κ) ; Return K
+
+Figure 5: Encapsulation algorithm XKEY. Given a length-k big-key K and a length-r selector R,
+the algorithm returns a length-κ subkey K. The value p, a security parameter, specifies the number
+of probes into the big-key.
+
+
+
+    While the above might sound reasonable, there are two problems with the scheme—one with
+regard to security and the other with regard to efficiency. We explain these and then present a
+scheme that resolves them.
+    The security problem is that, we can only show security for the scheme just described if the
+leakage function does not have access to the oracle RO. But we have argued that it must have such
+access, and in that case the proof breaks down and it is not clear if the scheme is secure. A simple
+remedy is to have the scheme pick a random string and include it in the scope of the RO used to
+determine the subkey. The proof can then exploit the fact that leakage function can’t depend on
+this (not yet chosen) value.
+    This still leaves the efficiency issue, which is that the probe p is quite long, a total of p lg(k) bits.
+The number of components p of p is fairly large and grows with the fraction of bits potentially
+leaked; it will typically be 100–1000. If K is 1 TByte then k ≈ 243 and we’re using up a few
+kilobytes to communicate the selector p, which is unpleasant.
+    Since we’re working in the ROM, an easy solution is to obtain p by applying RO to a short
+seed. Conveniently, the same random choices needed for this remedy can be used for the security
+problem as well. The resulting encapsulation algorithm XKEYk,κ,p,r : {0, 1}k × {0, 1}r → {0, 1}κ is
+shown in Fig. 5 and described below.
+    The XKEY encapsulation algorithm picks or is provided a random selector R of length r. It
+picks the ith probe into K not directly at random, but by applying the random oracle RO to a
+string encoding R, i, and 0. In defining p[i] we interpret a lg(k)-bit string as an integer in [1..k]
+in the natural way. The encapsulation algorithm then lets the subkey J be the positions of K
+indicated by the probes. The derived key K is obtained by applying the RO to a string encoding
+J, R, and 0. The third component in each encoding h·, ·, ·i is for domain separation.
+    Theorem 12 will establish security of XKEY, providing concrete bounds. Those bounds indicate
+that r = |R| can be chosen to be quite small, like 128–256. Since only this value is transmitted
+when XKEY is used, bandwidth overhead in small and independent of p.
+
+Enhanced subkey-prediction game. Towards the proof of Theorem 12 it is convenient to
+consider an enhanced version of the subkey-prediction problem. The security goal reflects two
+changes over our earlier subkey-prediction game Gskp . First, the leakage function is not fixed
+but dynamically chosen by an adversary. Second, that choice may depend on the RO, which the
+leakage function itself may depend on. These issues, particularly the second, lead to design choices
+embedded in XKEY and make proofs more challenging. We must now revisit sample predictability,
+formulate it in the extended setting just discussed, and then show that security in this new setting
+is implied by security in the basic one. Afterwards, we will be in a position to prove security for
+XKEY.
+    As in the basic sample predictability problem, let k, `, p, q ≥ 1 be integers with ` ≤ k. Consider
+game Gskp2
+        k,p,q (B) defined in Fig. 6. In its first stage, the adversary returns an oracle leakage function
+
+
+                                                       21
+  Game Gskp2
+        k,p,q (B)                                                       RO(x, l)
+          ← BRO
+  (LK, σ) ←                                                                                           ← {0, 1}l
+                                                                        if not T [x, l] then T [x, l] ←
+  K←  ← {0, 1}k ; L ← LKRO (K          K)                               return T [x, l]
+  for i ← 1, . . . , q do pi ←   ← [1..k]p
+  K←  ← BRO (L, p1 , . . . , pq , σ)
+                                              
+  return K ∈ {K      K [p1 ], . . . , K [pp ]}
+
+Figure 6: Game defining the “enhanced” subkey-prediction game, Gskp2 . The game differs from
+Gskp by allowing the adversary to select LK, both the latter and the adversary having access to a
+random oracle.
+
+
+
+Lk. We say that B leaks (or exfiltrates) ` bits if LK: {0, 1}k → {0, 1}` . Adversary B also returns
+state σ representing information that could be known to LK and will be passed to the adversary’s
+second stage. The game picks the big-key K , computes the leakage as LKRO (K            K ) and picks probe
+vectors p1 , . . . , pq . These implicitly determine subkeys K1 , . . . , Kq where Ki = K [pi ]. In its second
+stage, the adversary B gets the leakage L and probe vectors as before, but now additionally gets
+σ. Its task is to guess one of the subkeys, and the game returns true if it does this correctly. We
+let Advskp2                   skp2
+        k,p,q (B) = Pr[Gk,p,q (B)] be its advantage.
+
+Lemma 11 Let `, k, p, q ≥ 1 be integers with ` ≤ k. Let B be an adversary leaking ` bits. Then
+                                                  Advskp2           skp
+                                                     k,p,q (B) ≤ Advk,p,q (`)                                     (23)
+
+The proof uses a fairly standard “coin-fixing” argument in which a predictor adversary uses the
+“best” choice of random oracle and coins for B. The details follow. Proof of Lemma 11: Let
+H denote the set of all functions H such that H(·, l): {0, 1}∗ → {0, 1}l for all l ∈ N. A random
+oracle is a function drawn at random from H. Regard B, `, k, p, q as fixed and define the function
+g: H × {0, 1}∗ → [0, 1] as g(H, ω) = Pr[G(H, ω)] where game G(H, ω) is on the left below:
+
+                      Game G(H, ω)                                   Adversary P(L, p1 , . . . , pq )
+                                                                                 ∗
+                      (LK, σ) ← BH (ω) ; K ←
+                                           ← {0, 1}k                 J 0 ← BH (L, p1 , . . . , pq , σ ∗ ; ω ∗ )
+                                 H
+                      L ← LK (K       K)                             return J 0
+                      for j ← 1, . . . , q do
+                         pj [1], . . . , pj [p] ←
+                                                ← [1..k]
+                         Jj ← K [pj ]
+                      J 0 ← BH (L, p1 , . . . , pq , σ; ω)
+                      return (J 0 ∈ {J1 , . . . , Jq })
+
+In this game, the coins of B are fixed to ω and its random oracle is fixed to H. The probability is
+only over the choices made in the game. Let (H ∗ , ω ∗ ) ∈ H×{0, 1}∗ be such that g(H ∗ , ω ∗ ) ≥ g(H, ω)
+                                                          ∗                    ∗
+for all (H, ω) ∈ H × {0, 1}∗ , and let (LK, σ ∗ ) ← BH (ω ∗ ). Let Lk = LKH . This is a basic (not
+oracle) leakage function, Lk: {0, 1}k → {0, 1}` . Define predictor adversary P as on the right above.
+Then
+                                       Advskp2
+                                          k,p,q (B) = E(H,ω)←
+                                                            ←H×{0,1}∗ [g(H, ω)]
+
+                                                      ≤ g(H ∗ , ω ∗ )
+
+                                                                22
+  Game G0 , G1
+  K←  ← {0, 1}k
+  for j ← 1, . . . , q do
+    R[j] ← ← {0, 1}r ; pj [1], . . . , pj [p] ←               ← {0, 1}κ ; Jj ← K [pj ]
+                                              ← [1..k]; KK[j] ←
+    For i = 1, . . . , j − 1 do
+       If (R[j] = R[i]) then (pj , Jj ) ← (pi , Ji ) ; bad ← true ; KK[j] ← KK[i]
+  (LK, σ) ←← ARO ; L ← LKRO (K                  ← ADerive,RO (L, σ) ; Return (c0 = 1)
+                                       K ) ; c0 ←
+  Game G2 , G3 , G4 , G5
+  K←  ← {0, 1}k
+  for j ← 1, . . . , q do
+    R[j] ← ← {0, 1}r ; pj [1], . . . , pj [p] ←               ← {0, 1}κ ; Jj ← K [pj ]
+                                              ← [1..k]; KK[j] ←
+    For i = 1, . . . , j − 1 do
+       If (R[j] = R[i]) then (pj , Jj ) ← (pi , Ji )
+  stage ← 1; (LK, σ) ←    ← ARO ; L ← LKRO (K      K)
+  stage ← 2 ; j ← 0; c0 ←   ← ADerive,RO (L, σ) ; Return (c0 = 1)
+  Derive()
+  j ← j + 1; return (R[j], KK[j])
+
+           Figure 7: Games for proof of Theorem 12. See Fig. 8 for the RO procedures.
+
+
+                                               = Advskp                skp
+                                                    k,p,q (P, Lk) ≤ Advk,p,q (`)
+
+which yields Equation (23).
+
+Theorem 12 Let k, κ, p, r ≥ 1 be integers with k a power of two. Let KEY = XKEYk,κ,p,r be the
+big-key encapsulation scheme associated to them as per Fig. 5. Let A be an adversary making at
+most q queries to its Derive oracle and leaking ` bits. Assume the number of RO queries made
+by A in its first stage, plus the number made by the oracle leakage function LK that it outputs in
+this stage, is at most q1 , and the number of RO queries made by A in its second stage is at most
+q2 . Then
+                                                            q · (2q1 + q − 1)
+                          Advkey                skp
+                              KEY (A) ≤ q2 · Advk,p,q (`) +                                   (24)
+                                                                   2r+1
+We note that the bound of Equation (24) does not depend on the length κ of the output keys.
+Proof of Theorem 12: Consider the games of Fig. 7. Their RO procedures are in Fig. 8. Game
+G0 includes the boxed code and is equivalent to case of game Gkey KEY (A) in which b = 1. Game G5
+excludes the boxed code and mimics the b = 0 case of game Gkey  KEY (A), except that the probability
+the former returns true is the probability the latter returns false. Let pi = Pr[Gi ] for 0 ≤ i ≤ 5.
+Then
+                     Advkey
+                        KEY (A)
+                                                                              
+                       = Pr[ Gkey
+                              KEY (A) | b = 1 ] −   1 − Pr[ Gkey
+                                                             KEY (A) | b = 0 ]
+
+                       = Pr[G0 ] − Pr[G5 ]
+                       = (p0 − p1 ) + (p1 − p2 ) + (p2 − p3 ) + (p3 − p4 ) + (p4 − p5 )
+
+                                                         23
+                     = (p0 − p1 ) + (p2 − p3 ) + (p4 − p5 )                                     (25)
+                     ≤ Pr[G1 sets bad] + Pr[G3 sets bad] + Pr[G5 sets bad] .                    (26)
+Equation (25) used the fact that p1 = p2 and p3 = p4 . Equation (26) used the Fundamental Lemma
+of Game Playing [12]. Now
+                                                        q(q − 1)
+                                    Pr[G1 sets bad] ≤            .                              (27)
+                                                          2r+1
+Also
+                                                       q · q1
+                                      Pr[G3 sets bad] ≤       .                               (28)
+                                                         2r
+The first estimate of the above bound may be that each RO query can set the first instance of
+bad with probability pq/2r and the second with probability q/2r for a bound of q1 (p + 1)q/2r .
+But these different events are mutually exclusive due to the queries including the index i and the
+domain separation bit, whence Equation (28). Now we will present an adversary A such that
+                                 Pr[G5 sets bad] ≤ q2 · Advskp2
+                                                           k,p,q (B) .                          (29)
+
+The theorem follows from Lemma 11. Adversary B is shown in Fig. 9. In the first stage, B simulates
+A’s RO directly via its own RO, keeping track of values in table T , which is passed to the next
+stage. In the second it does the same, makes sure to map selectors to probes as per game G5 , and
+also it saves subkey guesses in the set S. Equation (29) follows because |S| ≤ q2 .
+
+
+
+5      Big-Key Symmetric Encryption
+Here we define and achieve big-key symmetric encryption.
+
+Definitions. A symmetric encryption scheme SE specifies a key length SE.kl ∈ N, an encryption
+algorithm SE.Enc that given a key K and message M returns a ciphertext, and a deterministic
+decryption algorithm SE.Dec such that for all K, M we have SE.Dec(K, SE.Enc(K, M )) = M with
+probability one, where the probability is over the coins of SE.Enc. Privacy is formalized by left
+or right indistinguishability [7] via game INDSE (A) on the right of Fig. 10 associated to SE and
+adversary A. We let Advind  SE (A) = 2 Pr[INDSE (A)] − 1 be the advantage of A in violating privacy
+of SE.
+    Syntactically, a big-key symmetric encryption scheme SE continues to be a symmetric encryption
+scheme as above, specifying SE.kl, SE.Enc and SE.Dec. Two things make it special. First, privacy
+is measured under leakage on the key. Second, the encryption and decryption algorithms have the
+“locality” efficiency attribute, which means that in any one execution they access only a small part
+of the key. Privacy is formalized via game LINDSE (A) on the left of Fig. 10 associated to SE
+and adversary A. In its first stage, the adversary, given access to RO, specifies an oracle leakage
+function LK: {0, 1}SE.kl → {0, 1}` together with state information σ. We refer to ` as the number
+of bits leaked by A. In its second stage, A gets the leakage L ← LKRO (K K ), the state σ, and access
+to the challenge encryption oracle Enc, while continuing to have access to RO. To win it must
+guess the challenge bit b. We let Advlind SE (A) = 2 Pr[LINDSE (A)] − 1 be the advantage of A in
+violating privacy of SE under leakage. Locality will not be formalized but rather visible in specific
+constructs. Giving the leakage function access to RO is important for same reason as we discussed
+in Section 4 for key encapsulation, namely that, otherwise, there are trivial ROM schemes that are
+secure but when the RO is instantiated the resulting scheme is clearly not secure.
+
+                                                  24
+  RO(x, l) // Games G0 , G1
+  if not T [x, l] then
+     T [x, l] ←← {0, 1}l
+     for j ← 1, . . . , q do
+        for i ← 1, . . . , p do
+           if (x = (R[j], i, 0) and l = lg(k)) then T [x, l] ← pj [i]
+        if (x = (R[j], Jj , 1) and l = r) then T [x, l] ← KK[j]
+  return T [x, l]
+  RO(x, l) // Games G2 , G3
+  if not T [x, l] then
+     T [x, l] ←← {0, 1}l
+     if (stage = 1) then
+        for j ← 1, . . . , q do
+           for i ← 1, . . . , p do
+              if (x = (R[j], i, 0) and l = lg(k)) then bad ← true ; T [x, l] ← pj [i]
+           if (x = (R[j], Jj , 1) and l = r) then bad ← true ; T [x, l] ← KK[j]
+     if (stage = 2) then
+        for j ← 1, . . . , q do
+           for i ← 1, . . . , p do
+              if (x = (R[j], i, 0) and l = lg(k))) then T [x, l] ← pj [i]
+           if (x = (R[j], Jj , 1) and l = r) then T [x, l] ← KK[j]
+  return T [x, l]
+  RO(x, l) // Games G4 , G5
+  if not T [x, l] then
+     T [x, l] ←← {0, 1}l
+     if (stage = 2) then
+        for j ← 1, . . . , q do
+           for i ← 1, . . . , p do
+              if (x = (R[j], i, 0) and l = lg(k)) then T [x, l] ← pj [i]
+           if (x = (R[j], Jj , 1) and l = r) then bad ← true ; T [x, l] ← KK[j]
+  return T [x, l]
+
+                     Figure 8: RO procedures for games for proof of Theorem 12.
+
+
+
+
+Big-key encryption scheme. Let SE be a symmetric encryption scheme. Let KEY be a key-
+encapsulation algorithm with big-key length k, randomness length r and derived key length κ =
+SE.kl (keys output by KEY are suitable for use with SE). We associate to SE, KEY the big-key
+symmetric encryption scheme SE = BKSE[SE, KEY] defined as follows. The key length is SE.kl = k
+(the key for SE is the same as that for KEY) and the encryption and decryption algorithms are as
+follows:
+
+                                                          25
+                Adversary BRO            Adversary BRO (L, p1 , . . . , pq , (σ, T ))
+                        ← ARO
+                (LK, σ) ←                for j ← 1, . . . , q do
+                return (LK, (σ, T ))         R[j] ←← {0, 1}r ; KK[j] ←   ← {0, 1}κ
+                ROSIM(x, l)                  for i = 1, . . . , j − 1 do
+                                               If (R[j] = R[i]) then pj ← pi
+                If not T[x,l] then
+                                         S ← ∅ ; j ← 0 ; c0 ←      ← ADerive,ROSIM (L, σ)
+                   T [x, l] ← RO(x, l)     0                       0
+                                         J ←  ← S ; return J
+                Return T [x, l]
+                                         Derive()
+                                         j ← j + 1 ; return (R[j], KK[j])
+                                         ROSIM(x, l)
+                                         If not T [x, l] then
+                                            T [x, l] ← RO(x, l)
+                                            for j ← 1, . . . , q do
+                                               for i ← 1, . . . , p do
+                                                 if (x = (R[j], i, 0) and l = lg(k)) then
+                                                    T [x, l] ← pj [i]
+                                         (R, J, b) ← x
+                                         If b = 1 then S ← S ∪ {J}
+                                         return T [x, l]
+
+                         Figure 9: Adversary B for proof of Theorem 12.
+
+
+                 Algorithm SE.EncRO (K
+                                     K, M )               Algorithm SE.DecRO (K
+                                                                              K, C)
+                 R←← {0, 1}r ; K ←
+                                 ← KEYRO (K
+                                          K, R)           (R, C) ← C
+                 C←← SE.Enc(K, M ) ; C ← (R, C)           K ← KEYRO (K
+                                                                     K, R)
+                 Return C                                 M ← SE.Dec(K, C)
+                                                          Return M
+Encryption applies the key encapsulation algorithm to the big-key to get a derived key K. The
+message is encrypted under SE using key K. The locality of this scheme is exactly that of KEY
+since accesses to the key are done only by KEY. The big-key aspect is similarly inherited from KEY.
+The following says that our big-key scheme achieves privacy under leakage on the key assuming
+standard privacy of the base scheme SE and the lror-security of KEY.
+
+Theorem 13 Let SE be a symmetric encryption scheme. Let KEY be a key encapsulation algo-
+rithm with big-key length k, randomness length r and derived key length κ = SE.kl. Let SE =
+BKSE[SE, KEY] be the big-key symmetric encryption scheme associated to them as above. Let A be
+an adversary making at most q queries to its Enc oracle and leaking ` bits. Then the proof below
+specifies an adversary A1 and an adversary A2 such that
+                                          key
+                           Advlind                           ind
+                              SE (A) ≤ AdvKEY (A2 ) + q · AdvSE (A1 ) .                         (30)
+Adversary A1 makes only one query to its Enc oracle and its running time is about that of A.
+Adversary A2 makes q queries to its Derive oracle and has running time about that of A. Its first
+stage is the same as that of A, so it also leaks ` bits. In its second stage it makes the same number
+of RO queries as A does in its second stage.
+
+Since A1 makes only one query to its Enc oracle, a one-time encryption scheme suffices to instantiate
+
+                                                    26
+              Game LINDSE (A)                                    Game INDSE (A)
+              (LK, σ) ←←A ;K ←
+                            RO
+                                  ← {0, 1}    SE.kl
+                                                                 S← ← {0, 1}SE.kl
+                      RO
+              L ← Lk (K  K ); b ←
+                                ← {0, 1}                         b← ← {0, 1}
+              c0 ← AEnc,RO (L, σ)                                c0 ← AEnc
+              Return (c0 = b)                                    Return (c0 = b)
+              Enc(M0 , M1 )                                      Enc(M0 , M1 )
+                            RO
+              C←← SE.Enc         (K
+                                  K, Mb )                        C←← SE.Enc(S, Mb )
+              Return C                                           Return C
+              RO(x, l)
+                                            ← {0, 1}l
+              If not T [x, l] then T [x, l] ←
+              Return T [x, l]
+
+              Game MINDSE (A)                  Game G0 , G1
+              b← ← {0, 1}                              ← ARO
+                                               (LK, σ) ←
+              c0 ← AEnc                        K← ← {0, 1}SE.kl ; L ← LkRO (KK)
+              Return (c0 = b)                  b←← {0, 1} ; c ← A
+                                                             0     Enc,RO
+                                                                          (L, σ)
+              Enc(M0 , M1 )                    Return (c0 = b)
+
+              S←← {0, 1}SE.kl                  Enc(M0 , M1 )
+              C←← SE.Enc(S, Mb )               R←← {0, 1}r ; K ←
+                                                               ← KEYRO (K
+                                                                        K, R)
+              Return C 0                       K← ← {0, 1}κ
+
+                                               C←← SE.Enc(K, M ); C ← (R, C)
+                                               Return C
+                                               RO(x, l)
+                                                                             ← {0, 1}l
+                                               If not T [x, l] then T [x, l] ←
+                                               Return T [x, l]
+
+Figure 10: Game defining privacy of symmetric encryption scheme SE under leakage, game defining
+standard privacy of symmetric encryption scheme SE, game defining multi-key standard privacy of
+the latter, and games for proof of Theorem 13.
+
+
+
+
+SE. For the proof of Theorem 13 it is useful to first consider the security of encrypting q messages,
+each under a different key of this one time scheme. We capture this via game MINDSE (A) of
+Fig. 10 associated to adversary A and scheme SE, and we let Advmind SE (A) = 2 Pr[MINDSE (A)] − 1
+be A’s advantage in this game. As expected, a hybrid argument will show that security will degrade
+                                      SE (A) ≤ q · AdvSE (A1 ) for an adversary A1 of comparable
+by at most a factor of q, meaning Advmind                ind
+
+time making only one oracle query. The claim and proof are standard, but for completeness are
+detailed in Appendix A.
+
+Proof of Theorem 13: Consider games G1 , G0 of Fig. 10. Game G0 includes the boxed code
+and game G1 does not. Game G1 provides exactly the environment of game LINDSE (A) while
+game G0 picks the key S for the one-time scheme SE at random. We have
+                          Advlind
+                             SE (A) = 2 Pr[G1 ] − 1
+
+
+                                                        27
+            Adversary ARO
+                       2                               Adversary AEnc
+                                                                  3
+                    ← ARO
+            (LK, σ) ←                                          ← ARO
+                                                       (LK, σ) ←
+            Return (LK, σ)                             K← ← {0, 1}k ; L ← LkRO (K
+                                                                                K)
+            Adversary ADerive,RO (L, σ)                c ←A
+                                                        0     EncSim,RO (L, σ)
+                       2
+                                                       Return c0
+            b← ← {0, 1} ; c0 ← AEnc,RO (L, σ)
+            If (c0 = b) then return 1 else return 0    EncSim(M0 , M1 )
+            Enc(M0 , M1 )                              R←← {0, 1}r
+                                                       C←← Enc(M0 , M1 ) ; C ← (R, C)
+            (R, K) ←
+                   ← Derive()
+                                                       Return C
+            C←← SE.Enc(K, Mb ) ; C ← (R, C)
+            Return C                                   RO(x, l)
+                                                                                     ← {0, 1}l
+                                                       If not T [x, l] then T [x, l] ←
+                                                       Return T [x, l]
+
+                   Figure 11: Adversary constructions for proof of Theorem 13.
+
+
+
+                                    = 2 · (Pr[G1 ] − Pr[G0 ] + Pr[G0 ]) − 1
+                                    = 2 · (Pr[G1 ] − Pr[G0 ]) + 2 Pr[G0 ] − 1 .                  (31)
+We will design adversaries A2 and A3 such that
+                                 Pr[G1 ] − Pr[G0 ] = Advkey
+                                                        KEY (A2 )                                (32)
+                                      2 Pr[G0 ] − 1 = Advmind
+                                                         SE (A3 ) .                              (33)
+Apply Lemma 15 to A3 to get the adversary A1 specified there. Now Equations (33) and (36) imply
+                                   2 Pr[G0 ] − 1 ≤ q · Advind
+                                                          SE (A1 ) .                             (34)
+Combining Equations (31), (32) and (34) yields Equation (30). We provide the constructions of
+the adversaries in Fig. 11. Adversary A2 runs A. It simulates the RO of A with its own RO. The
+first stage of A2 is the same as that of A. In the second stage, it responds to Enc queries of A
+by calling its Derive oracle to get (R, K), using the latter to encrypt the message. Adversary A3
+also runs A. Answers to RO queries are provided by direct simulation via the shown subroutine.
+Adversary A3 picks the big-key K itself, so that it can compute the leakage. It responds to Enc
+queries of A via the shown EncSim subroutine which.
+
+
+
+6    Standard-Model Big-Key Encryption
+In this section we give a standard-model variant of our scheme whose security relies on UCE. The
+scheme is as efficient as our ROM one, but ciphertexts are longer.
+
+Definitions. We recall the UCE framework following [8]. Let H: {0, 1}H.kl × {0, 1}H.il → {0, 1}H.ol
+be a family of functions taking an H.kl-bit key I and H.il-bit input x to a H.ol-bit output H(I, x).
+Game Guce of Fig. 12 is associated to H, an adversary S called the source, an adversary D called
+the distinguisher, and a number q of keys. (We are using the multi-key version of UCE from [8].)
+Here S does not get the keys. It produces leakage M that is passed to D, who does get the keys. We
+let Advuce                uce
+       H,q (S, D) = 2 Pr[GH,q (S, D)] − 1. We can only expect this to be small for sources restricted
+
+
+                                                  28
+  Game Guce
+        H,q (S, D)                                             Game Gsp
+                                                                     S (P)
+  b←← {0, 1}                                                   Q←∅; M ←    ← S HASH ; x ←
+                                                                                        ← P(M )
+                             ← {0, 1}H.kl
+  For i = 1, . . . , q do Ii ←                                 Return (x ∈ Q)
+  M← ← S HASH ; b0 ←     ← D(I1 , . . . , Iq , M )             HASH(x, j)
+  Return (b0 = b)
+                                                                                             ← {0, 1}H.ol
+                                                               If not T [x, j] then T [x, j] ←
+  HASH(x, j)                                                   Q ← Q ∪ {x} ; Return T [x, j]
+  If not T [x, j] then
+                            ← {0, 1}H.ol
+     If b = 0 then T [x, j] ←
+     Else T [x, j] ← H(Ij , x)
+  Return T [x, j]
+
+                            Figure 12: Games Guce and Gsp to define UCE security.
+
+
+                          Algorithm XKEY2k,κ,p,r (K
+                                                  K, R)
+                          (I, p) ← R ; J ← K [p] ; K ← H(I, J) ; Return K
+
+Figure 13: Encapsulation algorithm XKEY2. Given a length-k big-key K and a length-r selec-
+tor R = (I, p), the algorithm returns a length-κ subkey K.
+
+
+
+in some way. We require statistical unpredictability [8, 14] of the source’s oracle queries. If P is
+an adversary called the predictor, let Advpred               sp
+                                           S (P) = Pr[GS (P)] where the game is again in Fig. 12,
+            pred            pred
+and let AdvS = maxP AdvS (P). The predictor here is unbounded (corresponding to statistical
+unpredictability) so the maximum is over all predictors. The assumption, informally, is that if
+Advpred
+    S   is small then so is Advuce
+                                H,q (S, D) for all efficient S, D. An important element of results is
+                              pred
+thus to be able to bound AdvS for the S constructed by the reduction.
+XKEY2. The encapsulation algorithm is specified in Fig. 13. If κ is the desired length of the
+derived key, k the length of the big-key K (assumed a power of two for simplicity) and p the
+number of probes then it uses a family of functions H with H.ol = κ and H.il = p. The selector
+is of length r = H.kl + p · lg(k) and specifies a key I for H as well as the probe sequence p. The
+derived key K is then computed as shown. The following theorem says that the scheme works,
+meaning achieves our notion of encapsulation security. This involves two claims. First is that
+the key encapsulation advantage can be bounded by the uce advantage of a source-distinguisher
+pair. But this by itself is not enough. To ensure this uce advantage is small, we also show that the
+predictability of the source can be bounded. Here we appeal to our bound on sub-key predictability,
+so that once again the latter emerges as crucial.
+
+Theorem 14 Let k, κ, p ≥ 1 be integers and H a family of functions with H.ol = κ and H.il = p.
+Let r = H.kl + p · lg(k). Let KEY = XKEY2k,κ,p,r be the big-key key-derivation scheme associated
+to them as per Fig. 13. Let A be an adversary making at most q queries to its Derive oracle and
+leaking ` bits. The proof specifies a source adversary S and a distinguisher adversary D such that
+                          Advkey          uce
+                             KEY (A) ≤ AdvH,q (S, D)           and    Advpred
+                                                                         S    ≤ Advskp
+                                                                                   k,p,q (`) .              (35)
+Adversary S makes q queries to its HASH oracle (one per key) and the running times of S and D
+add up to essentially that of A.
+
+                                                          29
+Proof of Theorem 14: Adversaries S, D are as follows:
+
+              Adversary S HASH                                      Adversary D(I1 , . . . , Iq , M )
+              K← ← {0, 1}k ; (LK, σ) ←     ← A( )                   (L, σ, p1 , . . . , pq , K1 , . . . , Kq ) ← M
+              L←← LK(K  K)                                          i ← 0 ; c0 ←  ← ADerive (L, σ)
+              For i = 1, . . . , q do                               Return c   0
+
+                 pi ←← [1..k]p ; Ji ← K [pi ]                       Derive()
+                 Ki ← HASH(Ji , i)
+                                                                    i ← i + 1 ; return ((Ii , pi ), Ki )
+              M ← (L, σ, p1 , . . . , pq , K1 , . . . , Kq )
+              Return M
+
+Adversary S itself picks the big-key K and runs A to get the leakage function, producing its own
+leakage M as shown. Adversary D continues the execution of A, being in a position to answer
+Derive queries because it has I1 , . . . , Iq . If P is any predictor adversary, the leakage M it gets in
+its game specifies the output L of the leakage function on the big-key, the probe sequences, and
+independent random strings K1 , . . . , Kq , and an oracle query of the source is a subkey, so guessing
+it is exactly guessing a subkey. It follows that Advpred               skp
+                                                         S (P) ≤ Advk,p,q (`). We omit the details.
+
+
+Big-key encryption. We can turn XKEY2 into a big-key encryption scheme via the general
+transform of Section 5. This transform does not introduce a random oracle. (If the big-key key
+encapsulation mechanism used one, it will inherit it, but will not introduce an additional use.) Thus
+the result of applying the transform to XKEY2 is a standard-model big-key encryption scheme. It
+satisfies locality because XKEY2 does. Theorem 13 reduces its security to that of XKEY2, and thus
+we can conclude by applying Theorem 14. We omit the details.
+
+
+7    Authenticity and Hedged Big-Key Encryption
+In real-world settings we are likely to want authenticated encryption (AE) rather than privacy-only
+encryption. We should thus ask whether, we can have big-key AE rather than the privacy-only
+formulation we have now. As discussed in Section 1, this is not possible due to the following attack:
+the adversary simply leaks a valid ciphertext. This is a small amount of leakage, yet violates
+authenticity.
+    To overcome this difficulty we suggest to use what we call hedged big-key encryption. This
+provides privacy in the big-key setting we have already defined and achieved; additionally, in the
+absence of leakage, it provides authenticity. We suggest that this is a good goal because, in the
+mass-surveillance / APT context, it is privacy that is the main concern, not authenticity; but in
+the absence of an APT, our concerns would be the usual ones, which include authenticity. Hedged
+big-key encryption provides both, so that security does not degrade by moving to big keys.
+    There is a simple and generic way to turn a privacy-only big-key encryption scheme into a
+hedged big-key encryption scheme. Reserve a small (128-bit, say) portion K of the big-key K as a
+key for a conventional PRF or MAC. Then use encrypt-then-mac [9]. Namely, big-key encrypt the
+message under the remaining (big) portion of K to get a ciphertext C, and return (C, T ) as the
+ciphertext for the hedged big-key scheme, where T is the result of applying a PRF, keyed by K,
+to C. In the absence of leakage, we have authenticated encryption by applying results of [9]. In
+the presence of leakage, we must assume the small key K is leaked in its entirety, but the big-key
+privacy-only component will still provide the same privacy as before. Here we use the fact that in
+the privacy proof of [9], the adversary can be given the PRF (MAC) key.
+
+                                                               30
+Acknowledgments
+We thank Joseph Jaeger for comments and corrections, Wei Dai for helpful discussions, and the
+CRYPTO 2016 reviewers for their knowledgeable reviews, corrections and pointers to the literature.
+
+
+References
+ [1] D. Agrawal, B. Archambeault, J. R. Rao, and P. Rohatgi. The EM side-channel(s). In B. S. Kaliski
+     Jr., Çetin Kaya. Koç, and C. Paar, editors, CHES 2002, volume 2523 of LNCS, pages 29–45. Springer,
+     Heidelberg, Aug. 2003. 3
+ [2] J. Alwen, Y. Dodis, M. Naor, G. Segev, S. Walfish, and D. Wichs. Public-key encryption in the
+     bounded-retrieval model. In H. Gilbert, editor, EUROCRYPT 2010, volume 6110 of LNCS, pages
+     113–134. Springer, Heidelberg, May 2010. 3, 8
+ [3] J. Alwen, Y. Dodis, and D. Wichs. Leakage-resilient public-key cryptography in the bounded-retrieval
+     model. In S. Halevi, editor, CRYPTO 2009, volume 5677 of LNCS, pages 36–54. Springer, Heidelberg,
+     Aug. 2009. 3, 5, 6, 7, 8, 13, 14
+ [4] J. Alwen, Y. Dodis, and D. Wichs. Survey: Leakage resilience and the bounded retrieval model. In
+     K. Kurosawa, editor, ICITS 09, volume 5973 of LNCS, pages 1–18. Springer, Heidelberg, Dec. 2010. 3,
+     7
+ [5] Y. Aumann, Y. Z. Ding, and M. O. Rabin. Everlasting security in the bounded storage model. Infor-
+     mation Theory, IEEE Transactions on, 48(6):1668–1680, 2002. 7
+ [6] Y. Aumann and M. O. Rabin. Information theoretically secure communication in the limited storage
+     space model. In M. J. Wiener, editor, CRYPTO’99, volume 1666 of LNCS, pages 65–79. Springer,
+     Heidelberg, Aug. 1999. 7
+ [7] M. Bellare, A. Desai, E. Jokipii, and P. Rogaway. A concrete security treatment of symmetric encryption.
+     In 38th FOCS, pages 394–403. IEEE Computer Society Press, Oct. 1997. 24
+ [8] M. Bellare, V. T. Hoang, and S. Keelveedhi. Instantiating random oracles via UCEs. Cryptology ePrint
+     Archive, Report 2013/424, 2013. Preliminary version in CRYPTO 2013. 6, 28, 29
+ [9] M. Bellare and C. Namprempre. Authenticated encryption: Relations among notions and analysis of
+     the generic composition paradigm. In T. Okamoto, editor, ASIACRYPT 2000, volume 1976 of LNCS,
+     pages 531–545. Springer, Heidelberg, Dec. 2000. 7, 30
+[10] M. Bellare, K. G. Paterson, and P. Rogaway. Security of symmetric encryption against mass surveillance.
+     In J. A. Garay and R. Gennaro, editors, CRYPTO 2014, Part I, volume 8616 of LNCS, pages 1–19.
+     Springer, Heidelberg, Aug. 2014. 7
+[11] M. Bellare and P. Rogaway. Random oracles are practical: A paradigm for designing efficient protocols.
+     In V. Ashby, editor, ACM CCS 93, pages 62–73. ACM Press, Nov. 1993. 3, 8
+[12] M. Bellare and P. Rogaway. The security of triple encryption and a framework for code-based game-
+     playing proofs. In S. Vaudenay, editor, EUROCRYPT 2006, volume 4004 of LNCS, pages 409–426.
+     Springer, Heidelberg, May / June 2006. 9, 24
+[13] X. Boyen. Reusable cryptographic fuzzy extractors. In V. Atluri, B. Pfitzmann, and P. McDaniel,
+     editors, ACM CCS 04, pages 82–91. ACM Press, Oct. 2004. 8
+[14] C. Brzuska, P. Farshim, and A. Mittelbach. Indistinguishability obfuscation and UCEs: The case of
+     computationally unpredictable sources. In J. A. Garay and R. Gennaro, editors, CRYPTO 2014, Part
+     I, volume 8616 of LNCS, pages 188–205. Springer, Heidelberg, Aug. 2014. 6, 29
+[15] C. Cachin and U. M. Maurer. Unconditional security against memory-bounded adversaries. In B. S.
+     Kaliski Jr., editor, CRYPTO’97, volume 1294 of LNCS, pages 292–306. Springer, Heidelberg, Aug. 1997.
+     3
+
+
+                                                     31
+[16] D. Cash, Y. Z. Ding, Y. Dodis, W. Lee, R. J. Lipton, and S. Walfish. Intrusion-resilient key exchange in
+     the bounded retrieval model. In S. P. Vadhan, editor, TCC 2007, volume 4392 of LNCS, pages 479–498.
+     Springer, Heidelberg, Feb. 2007. 3, 7, 8
+[17] R. Cramer and V. Shoup. Design and analysis of practical public-key encryption schemes secure against
+     adaptive chosen ciphertext attack. SIAM Journal on Computing, 33(1):167–226, 2003. 5, 19, 20
+[18] D. Dagon, W. Lee, and R. J. Lipton. Protecting secret data from insider attacks. In A. Patrick and
+     M. Yung, editors, FC 2005, volume 3570 of LNCS, pages 16–30. Springer, Heidelberg, Feb. / Mar. 2005.
+     8
+[19] G. Di Crescenzo, R. J. Lipton, and S. Walfish. Perfectly secure password protocols in the bounded
+     retrieval model. In S. Halevi and T. Rabin, editors, TCC 2006, volume 3876 of LNCS, pages 225–244.
+     Springer, Heidelberg, Mar. 2006. 3, 7
+[20] Y. Dodis, Y. T. Kalai, and S. Lovett. On cryptography with auxiliary input. In M. Mitzenmacher,
+     editor, 41st ACM STOC, pages 621–630. ACM Press, May / June 2009. 8
+[21] Y. Dodis, T. Ristenpart, and S. P. Vadhan. Randomness condensers for efficiently samplable, seed-
+     dependent sources. In R. Cramer, editor, TCC 2012, volume 7194 of LNCS, pages 618–635. Springer,
+     Heidelberg, Mar. 2012. 8
+[22] S. Dziembowski. Intrusion-resilience via the bounded-storage model. In S. Halevi and T. Rabin, editors,
+     TCC 2006, volume 3876 of LNCS, pages 207–224. Springer, Heidelberg, Mar. 2006. 3, 7, 8
+[23] S. Dziembowski and U. M. Maurer. Optimal randomizer efficiency in the bounded-storage model.
+     Journal of Cryptology, 17(1):5–26, Jan. 2004. 7
+[24] S. Dziembowski and K. Pietrzak. Leakage-resilient cryptography. In 49th FOCS, pages 293–302. IEEE
+     Computer Society Press, Oct. 2008. 3
+[25] S. Halevi and H. Lin. After-the-fact leakage in public-key encryption. In Y. Ishai, editor, TCC 2011,
+     volume 6597 of LNCS, pages 107–124. Springer, Heidelberg, Mar. 2011. 7
+[26] J. Kelsey and B. Schneier. Authenticating secure tokens using slow memory access. In Proceedings of
+     the USENIX Workshop on Smartcard Technology (Smartcard’99): May 10-11, 1999, Chicago, Illinois,
+     USA, page 101. USENIX Association, 1999. 8
+[27] C.-J. Lu. Hyper-encryption against space-bounded adversaries from on-line strong extractors. In
+     M. Yung, editor, CRYPTO 2002, volume 2442 of LNCS, pages 257–271. Springer, Heidelberg, Aug.
+     2002. 7, 8
+[28] U. M. Maurer. Conditionally-perfect secrecy and a provably-secure randomized cipher. Journal of
+     Cryptology, 5(1):53–66, 1992. 3, 7
+[29] N. Nisan and D. Zuckerman. Randomness is linear in space. Journal of Computer and System Sciences,
+     52(1):43–52, 1996. 5, 13
+[30] K. Pietrzak. A leakage-resilient mode of operation. In A. Joux, editor, EUROCRYPT 2009, volume
+     5479 of LNCS, pages 462–482. Springer, Heidelberg, Apr. 2009. 8
+[31] R. Raz and O. Reingold. On recycling the randomness of states in space bounded computation. In 31st
+     ACM STOC, pages 159–168. ACM Press, May 1999. 8
+[32] O. Reingold, R. Shaltiel, and A. Wigderson. Extracting randomness via repeated condensing. SIAM
+     Journal on Computing, 35(5):1185–1209, 2006. 8
+[33] S. Shin, K. Kobara, and H. Imai. Leakage-resilient authenticated key establishment protocols. In
+     C.-S. Laih, editor, ASIACRYPT 2003, volume 2894 of LNCS, pages 155–172. Springer, Heidelberg,
+     Nov. / Dec. 2003. 3
+[34] S. P. Vadhan. Constructing locally computable extractors and cryptosystems in the bounded-storage
+     model. Journal of Cryptology, 17(1):43–77, Jan. 2004. 5, 7, 8, 13
+
+
+                                                     32
+A     Many Queries to One
+We refer to game MINDSE (A) of Fig. 10 associated to adversary A and scheme SE. Recall that
+    SE (A) = 2 Pr[MINDSE (A)]−1 is A’s advantage in this game. As expected, a hybrid argument
+Advmind
+will show that security will degrade by at most a factor of q, meaning Advmind               ind
+                                                                            SE (A) ≤ q · AdvSE (A1 )
+for an adversary A1 of comparable time making only one oracle query. This is stated in the following
+lemma. The proof is standard, but in our concrete security setting it is important that adversary
+constructions are explicitly specified. Accordingly we want to specify A1 , and do so in the proof.
+
+Lemma 15 Let A an adversary making at most q queries to its Enc oracle. Then the proof below
+specifies an adversary A1 such that
+                                  Advmind            ind
+                                     SE (A) ≤ q · AdvSE (A1 ) .                                 (36)
+Adversary A1 makes only one query to its Enc oracle and its running time is about that of A.
+
+Proof of Lemma 15: This is a standard hybrid argument. For the sake of the concreteness of
+the reduction, we specify the adversary concretely below:
+
+                  Adversary AEnc
+                             1         EncSim(M0 , M1 )
+                  j ←0; g ← ← [1..q]   j ← j + 1 ; KK[j] ← ← {0, 1}SE.kl
+                     ← AEncSim
+                  c0 ←                                   0
+                                       If (j < g) then C ← ← SE.Enc(KK[j], M0 )
+                                                       0
+                  Return c0            If j = g then C ← ← Enc(M0 , M1 )
+                                       If (j > g) then C 0 ←
+                                                           ← SE.Enc(KK[j], M1 )
+                                       Return C 0
+
+This adversary simulates A’s oracle directly on queries i 6= g and calls its own Enc oracle to answer
+the g-th query, where g is a random guess. We omit the proof of Equation (36).
+
+
+
+
+                                                 33
+

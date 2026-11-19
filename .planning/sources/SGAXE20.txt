@@ -1,0 +1,895 @@
+                    SGAxe: How SGX Fails in Practice
+  Stephan van Schaik               Andrew Kwong            Daniel Genkin                              Yuval Yarom
+ University of Michigan         University of Michigan University of Michigan              University of Adelaide and Data61
+  stephvs@umich.edu             ankwong@umich.edu       genkin@umich.edu                       yval@cs.adelaide.edu.au
+
+
+   Abstract—Intel’s Software Guard Extensions (SGX) promises        the associated cryptographic keys inaccessible to software.
+an isolated execution environment, protected from all software      Finally, SGX provides a remote attestation mechanism, which
+running on the machine. A significant limitation of SGX is its      allows enclaves to prove to remote parties that they have been
+lack of protection against side-channel attacks. In particular,
+recent works have shown that transient-execution attacks can        correctly initialized on a genuine (hence, presumed secure)
+leak arbitrary data from SGX, breaching SGX’s confidentiality.      Intel processor.
+However, less work has been done on the implications of such           Notwithstanding its strong security guarantees, SGX does
+attacks on the SGX ecosystems.                                      not protect against microarchitectural side channel attacks.
+   In this work we start from CacheOut, a recent confidentiality    As acknowledged by Intel, “SGX does not defend against
+attack on SGX, which allows the retrieval of an enclave’s
+memory contents. We show how CacheOut can be leveraged              this adversary” [46, Page 115] arguing that “preventing side
+to compromise the confidentiality and the integrity of a victim     channel attacks is a matter for the enclave developer” [45].
+enclave’s long-term storage. By using the extended attack against   Starting with the controlled channel attack [94], numerous
+the Intel-provided and signed architectural SGX enclaves, we        works have demonstrated side channel attacks on or from
+retrieve the secret attestation key used for cryptographically      SGX enclaves [10, 21, 23, 32, 67, 91, 92]. Foreshadow [85]
+proving the genuinity of enclaves over the network, allowing us
+to pass fake enclaves as genuine. Finally, we analyze the impact    and following transient-execution attacks [17, 56, 79, 86, 87],
+of our attack on two proposed SGX applications, the Signal          demonstrated the capability of recovering contents from within
+communication app and Town Crier, an SGX-based blockchain           the enclave’s memory space.
+application.                                                           Recognizing the danger, Intel released several patches, CPU
+                                                                    microcode updates, and even new architectures designed to
+                      I. I NTRODUCTION
+                                                                    mitigate SGX side channel leakage via transient execution.
+                                                                    However, the fix for TSX Asynchronous Abort (TAA) [44, 88],
+   Trusted Execution Environments (TEEs) are architectural          released in November 2019, was shown to be insufficient [79,
+extensions, recently introduced in commodity processors,            89, 90]. In particular, the CacheOut attack demonstrated the
+which collectively provide strong security guarantees to soft-      capability to leak SGX data by first evicting the data from the
+ware running in the presence of powerful adversaries. TEEs’         cache and then using TAA to recover it.
+promise to allow secure execution on adversary-controlled              While CacheOut shows the ability to steal data from
+machines has spawned many new applications [57, 76, 84,             enclaves, it stops short of investigating the implications of
+98, 100], both in academia [7, 8, 11, 18, 24, 27, 38, 78, 98]       this leak on the security of the SGX ecosystem. Given the
+and industry [1, 2, 4, 22, 25, 39, 60, 63, 80]. Whereas several     increasing adoption of SGX as an alternative to heavyweight
+TEEs have been proposed (e.g., ARM’s TrustZone [6, 70, 75]          cryptographic protocols [2, 18, 31, 63, 98], there is clear
+or AMD’s Secure Encrypted Virtualization [53]), the currently       danger in deploying SGX-based protocols on current Intel
+prevailing x86 TEE implementation is Intel’s Software Guard         machines. With several SGX-based works aiming to offer
+eXtensions (SGX) [20].                                              some security guarantees even in the presence of information
+   To support private and secure code execution, SGX provides       leakage, in this paper we ask the following questions:
+isolated execution environments, called enclaves, which offer
+                                                                    What are the implications of information leakage from en-
+confidentiality and integrity guarantees to programs running
+                                                                    claves on the security of the SGX ecosystem? In particular, can
+inside them. While SGX’s security properties strongly rely
+                                                                    SGX-based protocols maintain their strong security guarantees
+on the processor’s hardware implementation, SGX removes
+                                                                    in the presence of side channel attacks?
+all other system components (such as the memory hardware,
+the firmware, and the operating system) from the Trusted
+Computing Base (TCB). In particular, SGX ensures that the           A. Our Contributions
+processor and memory states of an enclave are only accessible          In this work we show that the security of the SGX ecosys-
+to the code running inside it and that they remain out of reach     tem completely collapses, even in the presence of all currently-
+to all other enclaves and software, running at any privilege        published countermeasures. Specifically, we test CacheOut on
+level, including a potentially malicious operating system (OS),     a fully updated machine, including a dedicated GPU to avoid
+and/or the hypervisor. At a high level, SGX achieves these          Intel’s Security Advisory SA-00219 [47], the latest SGX SDK
+strong security guarantees by encrypting enclave memory             and Intel-signed enclaves for mitigating LVI [86], and all
+and protecting it with a secure authentication code, making         of the countermeasures and microcode updates required to
+mitigate TAA [44, 79, 88], PlunderVolt [69], Zombieload [79],            based secure remote computation protocols such as [1, 2, 7,
+RIDL [87] and Foreshadow [85]. We show that despite activat-             8, 11, 18, 22, 24, 27, 38, 39, 76, 78, 80, 98] as users cannot
+ing all countermeasures, CacheOut [90] can effectively dump              trust that their data will be properly protected by a genuine
+the contents of SGX enclaves.                                            SGX enclave.
+   Moreover, we show that CacheOut does not need to execute              Exploiting SGX’s Privacy Guarantees. Finally, we note
+code within the enclave to dump its contents. Instead, it                that Intel’s Extended Privacy ID (EPID) [52] severely com-
+works while the enclave is completely idle. Thus, the attack             pounds the consequences of compromised attestation keys.
+bypasses all software-based SGX side-channel defenses, such              More specifically, when running in anonymous mode, EPID
+as constant-time coding and countermeasures that rely on                 signatures are unlinkable, meaning that an attestation output
+enclave code for ensuring protection [16, 26, 71, 77, 81].               cannot be linked to identity of the machine producing it [52].
+Breaking the Integrity of Sealed Data. Next, going beyond                This means that obtaining even a single EPID private key
+attacks on SGX’s confidentiality properties, in this work we             allows us to forge signatures for the entire EPID group,
+extend CacheOut to also breach SGX enclaves’ integrity.                  which contains millions of SGX-capable Intel CPUs. Thus,
+Specifically, we target the SGX sealing mechanism [5], which             the leak of even a single key from a single compromised
+provides long-term storage of data, by securely generating               machine jeopardizes the trustworthiness of large parts of the
+an encryption key used to seal data by encrypting it before              SGX ecosystem. Luckily however, the unlinkable attestation
+forwarding it to the operating system for long-term storage.             mode is not recommended by default [52], allowing remote
+   We use CacheOut to extract the sealing key from a victim              stakeholders to recognize our attestation quotes as coming
+enclave. The main challenge is that the SGX SDK imple-                   from a different platform.
+mentation of the sealing API [40] wipes out the sealing key              Undermining SGX-Based Protocols. To demonstrate the
+immediately after using it, leaving a short window in which              concrete implications of our breach of SGX, we conduct case
+the key can be retrieved. After recovering the sealing key, we           studies examining how actual protocols, in both academic
+use it to unseal and read the sealed information, then modify            software and commercial products, may fail in practice when
+and reseal it. As SGX provides no integrity mechanism to                 they rely upon SGX. We explore the Signal App [3] and Town
+detect such a change, the victim enclave now operates on data            Crier [98], which was acquired by ChainLink, a cryptocur-
+corrupted by the attacker.                                               rency with a $1.5B market cap. We explore nuanced effects
+Breaking Remote Attestation Next, we turn our attention to               that breaching the integrity and confidentiality of SGX has
+SGX’s remote attestation protocol, which allows an enclave to            on reliant protocols. This discussion is vital for securing the
+prove to a remote party that it has been initialized correctly and       future of SGX-reliant protocols and designing such protocols
+is executing on a genuine (presumably secure) Intel processor.           to be resilient even when the underlying TEE is compromised.
+To attack attestation, we first use our attack on SGX’s sealing          Summary of Contributions.          In this paper we make the
+mechanism and retrieve the sealing key of the SGX Quoting                following contributions:
+Enclave. Notably, unlike previous works [79, 86, 90] which               • We use CacheOut to obtain the sealing key of enclaves,
+build and sign their own quoting enclave, we attack a genuine,              including architectural enclaves compiled and signed by
+Intel-signed, production enclave, which employs all of Intel’s              Intel (Section III).
+countermeasures for transient-execution attacks, including the           • We show how to use the sealing key of the Intel’s Quoting
+recent hardening for the LVI attack [86].                                   enclave in order to retrieve the machine’s attestation key
+   We then use the retrieved sealing key to unseal the persistent           (Section III-C).
+storage of the Quoting Enclave, which contains the private               • We show how to use the retrieved attestation key to forge
+attestation key. We note that this attestation key is the only              SGX attestation quotes (Section IV).
+differentiating factor between a fully secure SGX enclave                • Finally, we discuss the implications of a broken attestation
+running on genuine Intel hardware and a malicious SGX                       mechanism on Signal and on Town Crier (Section V).
+simulator offering no security guarantees. Thus, we can build
+a malicious SGX simulator that passes Intel’s entire remote              B. Current Status and Disclosure
+attestation process. Performing remote attestation with the                 As part of the disclosure of CacheOut [90], we notified
+provider’s server is usually the first task of any enclave               Intel of our findings in October 2019. While initial results
+running on the user’s machine, resulting in a secure connec-             about CacheOut’s application to SGX were made public on a
+tion between the user’s enclave and provider’s servers. With             mutually agreed upon date of January 27th, 2020, Intel did not
+the machine’s production attestation keys compromised, any               publish countermeasures mitigating CacheOut or the attacks
+secrets provided by server are immediately readable by the               described in this paper. Finally, Intel indicated that microcode
+client’s untrusted host application, while all outputs allegedly         updates mitigating the SGX leakage described in this paper
+produced by enclaves running on the client cannot be trusted             will be published on June 9th, 2020.
+for correctness. This effectively renders SGX-based DRM
+applications [35] useless, as any provisioned secret can be              C. Threat Model
+trivially recovered. Finally, our ability to read enclave contest          Following the SGX threat model, we assume a compromised
+and fully pass remote attestation also erodes trust in SGX-              operating system where the attacker can install kernel modules
+
+
+
+                                                                     2
+or otherwise execute code with supervisor (ring-0) privileges.           authenticated, can be safely passed to the operating system
+We assume that the hardware and software has been fully                  for long-term storage, for example, on the computer’s disk.
+updated with Intel’s latest microcode, and that the victim               SGX provides two types of sealing mechanisms, which we
+enclave contains no software bugs or vulnerabilities. Finally,           now describe (See [5, 49] for additional details).
+we assume that the hardware is capable of supporting transac-            Sealing Using the Enclave’s Identity.          As described in
+tion memory (TSX). While this feature has been disabled by               Section II-A, each enclave has a unique field, called MREN-
+operating systems on all Intel machines released after 2018-             CLAVE, which is a cryptographic hash of the contents used
+Q4, we used elevated privileges in order to re-enable TSX                to initialize the enclave code as well as some additional prop-
+RTM. We note that this does not violate the SGX threat model,            erties. Using the values of the Root Seal Key, MRENCLAVE,
+as the OS is untrusted, while Intel’s latest microcode update            and the CPU Security Version Number (SVN) an enclave can
+forcibly aborts TSX transactions during SGX operations [44].             use the EGETKEY instruction to derive a unique sealing key for
+                                                                         sealing data before passing it to the operating system for long
+                      II. BACKGROUND                                     term storage. Note that as a consequence of this approach, for
+  We now present background information on Intel’s Software              the same Root Sealing Key (i.e., on the same CPU), different
+Guard Extensions and on microarchitectural attacks.                      software versions of the same enclave have different sealing
+                                                                         keys. This prohibits both data migration between different
+A. Intel Software Guard Extensions                                       versions of enclaves as well as using these sealed keys for
+   Intel Software Guard Extensions (SGX) [5, 65] is an exten-            intra-enclave communication.
+sion of the x86 64 instruction set, supporting secure execution          Sealing Using the Developer’s Identity.          An alternative
+of code in untrusted environments. SGX creates secure execu-             option to the one discussed above is to generate the sealing
+tion environments, called enclaves, which protect the code and           key using the Root Seal Key, the SVN, and MRSIGNER
+data residing inside them from being maliciously inspected or            (instead of MRENCLAVE). As explained in Section II-A,
+modified. Additionally, SGX provides an ecosystem for remote             MRSIGNER is a cryptographic hash of the public RSA key
+attestation of enclaves’ software and the hardware on which              of the enclave developer and there remains the same for all
+they run.                                                                enclaves developed by the same vendor. Thus, data sealed
+   The SGX threat model assumes that the only trusted system             in this way is accessible by different versions of the same
+components are the processor and Intel-provided and Intel-               enclave, as well as by different enclaves belonging to the same
+signed architectural enclaves. After booting, only the pro-              vendor.
+cessor is trusted. The trust is extended to the architectural
+enclaves by hard-coding the public key used to sign them into            C. Caching Hierarchy in Modern Processors
+the processor. Other than the architectural enclaves, SGX does             Modern processors contain a series of caching components
+not trust any software executing on the processor, including             that all collaborate to bridge the speed gap between the fast
+the operating system, the hypervisor, and the firmware (BIOS).           processor core and the slower memory, see Figure 1.
+The processor’s microcode, however, is considered part of the
+processor and hence trusted.                                                Read Path                       Execution Unit
+   For each enclave, SGX keeps an enclave-identity comprised                Write Path
+of the enclave developer’s identifier and a measurement rep-
+                                                                            New Path     L1-D Cache  (32 (32
+                                                                                               L1-D Cache KiB)
+                                                                                                             KiB)     Fill Buﬀer (12 entries)
+resenting the enclave’s initial state. The developer’s identifier,
+referred as MRSIGNER in SGX literature, is a cryptographic
+hash of the public RSA key the enclave developer used to                                                 L2 Cache (256 KiB)
+sign the enclave’s measurement. The enclave measurement,
+representing the enclave’s initial state, is a cryptographic hash                                               Uncore
+of those parts of the enclave’s contents (code and data) that its
+developer chose to include in the measurement. The SDK im-                        Fig. 1: Caching hierarchy in Intel processors.
+plementation includes in the measurement all contents added
+to the enclave via EADD. Following the SGX nomenclature,                    When accessing memory, the processor first searches if the
+we refer to this measurement as MRENCLAVE.                               data exists in the L1-Data cache. In case of a cache hit,
+                                                                         when the data is found in the cache, the accessing instruction
+B. SGX’s Sealing Mechanism                                               receives the data from the cache and proceeds to process it.
+   SGX provides enclaves with a mechanism for an encrypted               Conversely, in case of a cache miss, when the data is not
+and authenticated persistent storage. During CPU production, a           found in the cache, the processor resumes its search further
+randomly generated Root Seal Key, which is not kept in Intel’s           down the memory hierarchy until the data is found. When
+records, is fused in every SGX-enabled CPU. Using this key,              data is retrieved from lower-level caches, it is often stored in
+the CPU can derive a sealing key, which can be used to encrypt           higher-level caches for possible future use.
+and authenticate information from within the enclave’s address           Out-of Order Execution and Line Fill Buffers.                To
+space. Data that is sealed with this key, i.e., encrypted and            exploit the inherent concurrency in software, the execution
+
+
+
+                                                                     3
+engine of modern processors is out-of-order. That is, rather             then uses a microarchitectural covert channel to exfiltrate the
+than executing instructions in the order that is stipulated by           data, thus bypassing the processor’s state reversion.
+the program, the processor executes instructions as soon as              Meltdown-Type Attacks. While other transient attacks do
+the data they process is available. Consequently, multiple               exist [9, 36, 51, 54, 55, 56, 61, 62], Meltdown-type attacks [15]
+instructions may be in various stages of execution at the                exploit delayed exception handling on Intel processors in order
+same time. The main use of the line fill buffers (LFBs) is               to bypass hardware-backed security boundaries. Following
+to avoid locking the cache during cache-miss handling, in                their original utilization in Meltdown [58] for reading kernel
+order to allow concurrently-executing instructions to access the         data, such attacks have been used to recover the content
+cache. Specifically, when a cache miss occurs, the processor             of floating-point registers [82, 89] as well as the L1-Data
+allocates an entry in the LFB, which processes cache misses              cache [85, 93]. More recently, a new type of transient execu-
+asynchronously. When the data arrives from the lower levels              tion attacks was discovered, where the attacker is able to leak
+of the hierarchy, the LFB transfers the retrieved data to the            information from internal microarchitectural buffers, including
+waiting instruction and copies it into the cache for potential           the line fill buffers [79, 87], write combining operations [68],
+future use.                                                              and store buffers [14]. Dubbed Microarchitectural Data Sam-
+Cache Evictions.       The capacity of the L1-Data cache is              pling (MDS) attacks by Intel, these attacks are likened to
+typically relatively small (32 KiB in Intel processors). Hence,          “drinking from the firehose”, as the attacker has little control
+when new data is being cached, old data has to be evicted                over what data is observed and from what origin.
+from the cache. In case the old data has not been modified,                 Recognizing the danger stemming from uncontrolled data
+it can just be discarded. However, if the data to be evicted             leaking from various internal microarchitectural data struc-
+has been previously modified, the processor needs to percolate           tures, two high level defense strategies have emerged. First,
+the modifications in lower levels of the cache hierarchy, and            for older processors, Intel have issues microcode updates that
+ultimately in the memory.                                                overwrites the contents of various microarchitectural elements
+                                                                         such as internal buffers or L1-D cache [41, 43]. These were
+D. Microarchitectural Attacks
+                                                                         then adopted by all major operating systems, flushing mi-
+Cache Attacks.         Because the behavior and the state of             croarchitectural data structures on security domain changes. In
+microarchitectural components affects the execution speed of             parallel, Intel has launched new processor architectures, which
+programs, programs sharing the use of components can detect              attempt to mitigate transient execution issues in hardware.
+contention and infer information on the execution of other
+programs [28]. A large body of work exploits contention on               E. CacheOut and LVI: Ineffective Flushing
+space in caches to recover cryptographic keys [13, 29, 30, 50,              While secure at first sight, recent works [86, 90] have
+59, 66, 73, 74, 96, 99] and other sensitive information [10,             shown that Intel’s contents overwriting strategy does not fully
+33, 37, 95]. Temporal contention, i.e., exploiting the limited           mitigate transient execution issues.
+capacity of the cache to handle concurrent accesses, can also            Load Value Injection (LVI). More specifically, LVI [86]
+leak information [97]. Finally, cache contention can be used             shows how an attacker can use the still leaky buffers in order
+to construct covert communication channels that bypass the               to inject values into the address space of a victim process or
+system’s protection guarantees [59, 64].                                 SGX enclave. As the victim now performs transient execution
+Transient Execution Attacks. Starting form Spectre and                   on incorrect data, it possible to temporary hijack the victim’s
+Meltdown [55, 58], there has been a large body of work                   control flow, or expose his secrets. Since LVI is particularly
+on exploiting speculative and out-of-order execution to leak             effective against SGX enclaves, Intel has issued a series of
+information (see [15] for a survey). Specifically, in out-of-            software mitigations [42], hardening enclave code and data
+order execution, the processor aims to predict the future                against injection attacks by restricting speculation.
+instruction stream in order to optimize the execution of future          CacheOut: Leaking Data via Cache Evictions. Next, buffer
+instructions. However, when the processor mispredicts the                overwriting does offer any protection in case the attacker
+instruction stream it may execute instructions that deviate from         can somehow move data back after the buffer’s contents
+the program’s nominal behavior, bypassing the program’s con-             was overwritten. Indeed, utilizing the observation that when
+trol flow, or permission checks. When the processor discovers            modified data is evicted from the L1-Data cache it can
+the misprediction, it attempts to revert the incorrect execu-            sometimes end up in the LFB, the CacheOut [90] attack
+tion by discarding the outcome of misspredicted instructions,            was able to successfully bypass Intel’s buffer overwriting
+never committing them to the processor’s architectural state.            countermeasures, again breaching the confidentiality of nearly
+However, as discovered by Spectre and Meltdown [55, 58],                 all secuirty domains.
+changes performed by incorrect transient execution do affect                Figure 2 is a schematic overview of the two scenarios
+the processor’s microarchitectural state, allowing attackers             considered in CacheOut [90], where an attacker can observe
+to use the CPU’s microarchitecture as a means of storing                 the victim’s data through the fill buffer (despite Intel’s buffer
+information. More specifically, in transient-execution attacks,          overwriting countermeasures). The left shows how an attacker
+the attacker first causes transient execution of instructions that       can sample data that the victim is reading. Here, the the
+access data not normally used by the program. The attacker               attacker first ensures that the data the victim is about to read is
+
+
+
+                                                                     4
+        Sampling Reads                       Sampling Writes               sample it immediately without the intervention of a context
+                                                                           switch. This renders mitigations that rely on flushing these
+          Evict                                                            leaky buffers during context switches ineffective.
+   1
+       L1-D Cache                        1 Write Secret
+                                                                           Leaking SGX Enclaves via CacheOut. CacheOut further
+                                         Context                           demonstrates the use of the attack to build a read primitive that
+                  L2 Cache               Switch      L1-D Cache
+                                                                           leaks information from SGX enclaves. The read primitive uses
+
+
+
+
+                                                           Writeback
+                                                 Evict
+                                                                           a modified SGX driver that exercises the control the operating
+                                         2                                 system has on the enclave to provide an interface that swaps
+   Context                                    L1-D Cache
+   Switch         Fill Buﬀer                                               enclave pages out and in. In a nutshell, SGX includes two
+                                                      Fill Buﬀer           instructions, ewb and eldu, which are used to export memory
+   2   Read Secret                                                         pages from an enclave, while encrypting their contents, and to
+   Context                                      Sample                     import such encrypted pages back. Swapping a page out and
+                                         3
+   Switch      L1d Cache                      using TAA                    in leaves the contents of the page in the L1-Data cache, and
+                                                                           because the processor writes the contents into the enclave,
+         Sample                                FLUSH                       these contents are marked as ‘modified’. Concurrently with
+   3                                     4
+       using TAA                              RELOAD                       swapping the pages, CacheOut evicts data from the L1-Data
+                                         Context                           cache, and uses the TSX Asynchronous Abort technique [44]
+        FLUSH                            Switch                            to leak the evicted data from the LFB. Using this technique,
+   4   RELOAD
+                                                                           an attacker can target specific bytes in the page that is being
+                                                                           swapped out and in, and retrieve them.
+Fig. 2: Overview of how the victim’s data can end up in the
+LFB allowing an attacker to sample the data from the Fill                        III. ATTACKING SGX’ S S EALING M ECHANISM
+Buffers using an attack like TAA. Victim activity, attacker                   The CacheOut attack described in Section II-E is capa-
+activity, and microarchitectural effects are shown in green, red,          ble of breaching SGX’s confidentiality guarantees, effectively
+and yellow respectively. The context switches both illustrate              dumping the contents of any SGX enclave available on the
+the OS flushing the MDS buffers before switching to the other              target machine. It cannot, however, breach SGX’s integrity
+process as well as switching between actual Hyper Threads.                 guarantees as it is unable to modify the contents of the
+(from CacheOut [90])                                                       enclave’s code or data.
+                                                                              In this section, we show an attack against SGX’s sealing
+                                                                           mechanism, which is a mechanism designed to provide en-
+no longer in the L1-D cache. The attacker does this by filling             claves with encrypted and authenticated persistent storage. In
+up the L1-D cache with its own data to evict the victim’s data.            a nutshell, we use CacheOut to recover the sealing keys from
+Now when the victim executes, the victim tries to read some                within the address space of Intel’s production quoting enclave.
+data again. However, since the data that the victim wishes to              Finally, we use the recovered sealing keys in order to decrypt
+read is no longer present in the L1-D cache, the CPU now has               the long term storage of the quoting enclave, obtaining the
+to fetch the data from the higher-level caches or the physical             machines EPID attestation keys.
+memory. Since cache misses have to be served through the
+LFB, the attacker now has an opportunity to sample the data                A. Extracting SGX Sealing Keys
+from the LFB using an attack like TAA [44].                                    Key derivation using EGETKEY leaves the sealing key in
+    On the right we see how an attacker can sample data from               the memory of the victim enclave. Thus, in principle, it is
+the victim when writing data. In this case, the victim will                possible to read this key using CacheOut [90]. However,
+write the data to the L1-D cache, as the CPU will handle                   immediately after using it to encrypt or decrypt the sealed data,
+updating the higher-level caches and the physical memory in                the implementation of SGX’s sealing API erases the sealing
+the background. This presents an opportunity to the attacker               key from memory. Hence, to extract the key we need a method
+to leak the data. Similar to the case on the left, the attacker            for launching CacheOut during the data sealing or unsealing
+fills up the L1-D cache to evict the victim’s modified cache               process, before these keys are erased from the memory.
+line. This forces the CPU to update the higher-level caches                Tracing Quote Enclave Execution.            We use a variant of
+immediately, as there is no longer space available in the L1-D             the controlled-channel attack [94] to induce an Asynchronous
+cache to host the victim’s data. In order to perform this update,          Enclave Exit (AEX) when the enclave calls our functions of
+the data has to pass through the LFB. Now that the attacker                interest. More specifically, we use mprotect() using the
+forcefully pushed the victim’s data into the LFB, it can again             PROT_NONE flag to unmap the page that contains our function
+use an attack like TAA to sample the data from the LFB.                    of interest. When the enclave then tries to execute the function,
+    In both cases the attacker can fully manipulate the micro-             it instead results in an AEX and a page fault, returning control
+architectural state to ensure that reads or writes originates from         back to the operating system (or, more specifically, to the
+the victim will have to pass through the LFB. Moreover, in the             attacker-controlled signal handler). However, since pages are
+case of writes, an attacker can force the data into the LFB and            4 KiB in size, they may host multiple functions, meaning that
+
+
+
+                                                                       5
+we have to carefully select the order of pages to unmap to             Attacking Intel’s Production Quoting Enclave. After our
+properly stop the quoting enclave at the point while the sealing       practice run with our self-compiled quoting, we proceeded to
+keys are still in memory. To achieve that, when control returns        attack SGX’s official quoting enclave, as compiled and signed
+back to our malicious signal handler, we mark the current              by Intel Unfortunately, the binary supplied by Intel lacks the
+page as executable and proceed to unmap the page of the                debugging symbols from before, and the debugger was not
+next function of interest. Finally, we return control flow back        able to insert breakpoints or dump memory. Therefore, we
+to SGX, in order to resume enclave execution until the next            first stripped Intel’s quoting enclave from its signature, and
+function of interest.                                                  ran it in debugging mode using our own key and dummy
+   Using the above describe method, we can trace the execution         inputs. We then located the functions of interest required to
+of the quoting enclave until a point after the sealing keys have       implement the above unmap-execute-remap strategy, by using
+been stored in memory but before they have been zeroed out.            a debugger and comparing the assembly of Intel’s quoting
+Once the quoting enclave execution has reached this point, we          enclave with our self-compiled version. After determining the
+never resume its execution, proceeding to the next phase of            memory address of the required function, we implemented the
+our attack.                                                            above strategy blindly (i.e., without the aid of the debugger)
+Leaking Enclave Contents.            Following the method of           against the production quoting enclave.
+Cachout [90], we use a modified SGX Linux driver that
+                                                                       B. Empirical Evaluation
+repeatedly swaps the page holding the sealing keys in and
+out of the physical memory, using SGX’s ewb and eldu                   Experimental Setup.        The experiments performed in this
+instructions with a short delay in between. As observed by             section were conducted using an Intel Core i9-9900K (Coffee
+[90], this physical memory activity requires SGX pages to be           Lake Refresh) CPU, running Linux Ubuntu 18.04.4 LTS with
+repeatedly encrypted and decrypted. Therefore, the CPU’s L1-           a 5.3.0-53 generic kernel and microcode update 0xcc (the
+D cache will contain a decrypted copy of the page’s contents.          latest one released by Intel at the time of writing). We have
+Next, using another Hyper-Thread on the same physical core,            used Intel’s SGX SDK version 2.9.100.2 and version 2.9.100.1
+the attacker uses CacheOut’s methodology, and evicts the               of the Intel Quoting Enclave, which is the latest at the time
+cache set whose values he would like to leak from the L1-              or writing and includes software hardening against the recent
+D cache to the CPU’s LFB. Finally, the attacker uses TAA               LVI transient execution attack [86].
+to recover the values from the CPU’s LFB. Finally, note that              As the Coffee Lake Refresh architecture has hardware
+since the victim enclave never resumes execution, no software          mitigations against Meltdown, Foreshadow/L1TF, and MDS,
+mitigation can be used to prevent the information from leaking.        Hyper-Threading is considered safe and is therefore left en-
+Pinpointing Functions of Interest.          The above descrip-         abled. We have also re-enabled TSX support (which is off by
+tion assumes that the attacker knows the precise execution             default on these machines). However, since SGX operations
+sequence of functions inside the quoting enclave from the              force TSX aborts [44], this configuration is also considered
+get_quote() function to the AES decryption operation                   safe by Intel for running SGX enclaves. Since the integrated
+used to unseal the EPID keys. To recover this calling sequence,        Intel GPU is considered to be insecure [47], we installed
+we first compiled our own version of the quoting enclave               a dedicated GPU, disabled the integrated GPU and enabled
+using Intel’s SDK and PSW. We then executed the quoting                PlunderVolt mitigations [69]. Finally, we have verified that the
+enclave in debug mode with dummy inputs, tracking execution            system was indeed in a safe configuration using Intel’s remote
+up to the sgx_rijndael128GCM_decrypt() function,                       attestation example* , which outputted Enclave TRUSTED
+which is used to decrypt the (dummy) EPID blob. The sgx_-              from Intel’s Attestation Server (IAS). This implies that Intel
+rijndael128GCM_decrypt() function proceeds by call-                    considers our configuration as trustworthy and secure for SGX
+ing l9_aes128_KeyExpansion_NI() to perform AES                         operations.
+key scheduling, expanding the AES sealing key into individual          Key Extraction. We ran the production quoting enclave five
+AES round keys. Next, in order to stop enclave execution               times, each time using the above-described strategy to stop
+immediately after the key scheduling, we leverage the fact that        its execution precisely after the generation of the AES round
+the recently-introduced LVI countermeasures [42] mean that             keys corresponding to the EPID sealing key. Next, using our
+enclaved functions no longer return using the ret instruction          technique to leak enclave contents, we have attempted to read
+directly, but instead call __x86_return_thunk() to re-                 the memory locations corresponding to the AES round keys.
+turn from a function. Thus, by unmapping the page containing           Out of the 176 bytes corresponding to round keys, we found
+__x86_return_thunk() just after the execution of of                    that on average 148.6 bytes (or about 84%) were correctly
+l9_aes128_KeyExpansion_NI(), we can run the quot-                      recovered across our five attempts.† However, as we do not
+ing enclave until the end of the AES key expansion process,            know which key bytes are wrong, we resort to algorithmic
+and stop its execution immediately after it, while the round           methods for recovering AES keys from noisy information
+keys are still present in the enclave’s memory. Experimentally         which we now describe.
+verifying this, we were able to recover some round keys from               * https://github.com/intel/sgx-ra-sample
+this self-compiled and signed quoting enclave, verifying the               † These statistics were later computed once the corresponding sealing key
+ground truth using a debugger.                                         was successfully recovered.
+
+
+
+
+                                                                   6
+                              Round Key N                               from our traces and are able to observe multiple complete AES
+                                                                        round keys.
+                                                                           Finally, we note that it is possible to compute all of the
+  Core                                                                  AES round keys, and the original encryption key, any given
+                                                                        AES round key. Thus, using the above-described technique, we
+                                                                        were able to recover the sealing key for Intel’s quoting enclave
+                             Round Key N+1
+                                                                        from the data obtained in Section III-B within seconds using
+Fig. 3: In the 128-bit AES key schedule, four bytes from a              a regular laptop computer.
+round key are determined by five bytes of the previous round            Unsealing the Machine’s EPID Attestation Key. Having
+key.                                                                    successfully recovered the AES sealing key of the machine’s
+                                                                        quoting enclave, we proceeded to unseal the EPID key blob.
+                                                                        Upon decrypting the blob and verifying the corresponding
+C. EPID Key Recovery                                                    authentication tag, we were able to obtain the machine’s
+    Before describing our method for recovering the AES                 private EPID keys used for SGX attestation in both linkable
+sealing key from the noisy AES round keys we extracted in               and unlinkable modes.
+Section III-A, we present an overview of AES’s key scheduling
+algorithms.                                                                          IV. ATTACKING SGX ATTESTATION
+AES Key Scheduling. As 128-bit AES uses 10 encryption                      One of most compelling integrity properties that SGX pro-
+rounds, the key scheduling algorithm generates 10 round keys            vides is the ability of an enclave to attest to a remote verifying
+where each round key is four 32-bit words. Each round key               party that it is running on genuine Intel hardware and not on an
+is computed either by XOR’ing a word from the previous                  SGX simulator. This attestation process proves to the remote
+round key (or the initial key) with the previous word in the            party that the enclave leverages the data confidentiality and
+current round key; or by performing the key schedule core               execution integrity properties provided by SGX and, therefore,
+which rotates the bytes in a word and then maps each byte               the remote party can transfer secret data to the enclave while
+to a new valuea and XOR’ing the result together with another            being assured that the enclave will not intentionally leak the
+word from the previous round key. See Figure 3 for an outline           secret data. Finally, attestation also allows the remote party to
+of how to generate round key n + 1 from round key n.                    trust that the enclave’s outputs are the result of a trustworthy
+    Next, consider the derivation of round key n+1 from round           correct execution, as opposed to being crafted via a malicious
+key n. To compute each byte in round key n + 1, we only                 simulator.
+need two bytes, one from the previous 32-bit word and one                  Having recovered the machine’s EPID attestation keys in
+from round key n (Figure 3). Thus, as initially observed by             Section III, in this section we show how to construct a
+Halderman et al. [34], it is possible to detect an correct errors       malicious simulator which passes attestation as if it was an
+in the AES round keys, by ensuring that each byte is consistent         SGX enclave running on a genuine Intel processor, while
+with the values of the two bytes used to compute it.                    executing the enclave code outside of an actual enclave, in
+Recovering the Sealing Key. To recover the AES sealing of               an arbitrary (and possibly incorrect or leaky) ways. Finally, as
+SGX’s quoting enclave from the data obtained in Section III-A,          the private attestation keys are all that distinguish genuine Intel
+we used a technique similar to [34]. More specifically, the             hardware from potentially malicious simulators, the remote
+information we collected using our attack contains multiple             verifying party has no way of distinguishing between the two
+candidates for each byte offset. Next, inspecting the layout of         and thus cannot trust the computation’s output to be correct.
+the binary of the SGX quoting enclave compiled and signed                  Before describing our attack, we now provide some back-
+by Intel, we are able to deduce the exact mapping between               ground about SGX’s provisioning, quoting, and attestation
+addresses and round keys.                                               processes.
+    Observing the data collected across the five attestation runs
+                                                                        A. SGX Remote Attestation
+performed in Section III-B, for each round key 1 ≤ n ≤
+10 and for each byte, we assume that the top-1 candidate is               The remote attestation process allows a remote verifying
+indeed the correct value for the byte, and proceed to compute           party to verify that a specific software is correctly initialized
+a candidate for the next round key (n + 1) as illustrated in            and executes within an enclave, on a genuine Intel CPU. At
+Figure 3. Once we have computed the candidate round key n+              a high level, this is performed as follows (see [52] for an
+1, we can check every byte of the candidate for the n+1 round           extended discussion).
+against the observed leakage data. Furthermore, since the AES             In addition to the Root Sealing Key (Section II-B), every
+key schedule is a reversible operation, given any two out of            SGX-enabled CPU is also shipped with a randomly-generated
+three bytes, that is two for the input and one for the output,          Root Provisioning Key (Step 1, Figure 4). However, unlike
+we can compute what the third byte should be and check if               the Root Sealing key, Intel does retain a copy of the Root
+the result is among the candidates. We use this technique to            Provisioning Key, as it acts as a shared secret between Intel
+filter out the candidates that are part of an AES key schedule          and every individual CPU. Next, Intel provides two special
+
+
+
+                                                                    7
+                     1                                                   Consequently, any Intel-signed enclave can unseal the CPU’s
+                                                   Key                   private EPID key by regenerating the sealing key used to seal
+                    Root                                                 it. While this design feature is indeed useful, as it allows the
+  Root Seal                                     Generation
+                  Provision                                              Quoting Enclave (also signed by Intel) to unseal the private
+    Key                                          Facility
+                    Key                                                  EPID key, it is also dangerous as the OS actually has an
+                                 Attestation
+                                     Key                                 encrypted copy of the CPU’s private EPID keys.
+              Provision          Provisioning         Intel              Local Attestation. When an enclave wants to prove to a
+              Enclave                              Provisioning          remote verifier that it is running on genuine Intel hardware
+                                    2                Service
+                       Sealed                                            with a specific security version, it first needs to prove its
+                    3 EPID key                                           identity to the Quoting Enclave, which is another special
+                                                      Intel              enclave provided and signed by Intel, via a process referred to
+               Quoting                             Attestation           by Intel as local attestation [5, 49]. At a high level, this is done
+               Enclave                               Service             by having the proving enclave use the ereport instruction,
+                         5                                               which prepares a report containing the MRENCLAVE and
+           report        quote                   verification 6
+                                                                         MRSIGNER values of the proving enclave. The report is also
+              4
+                                        quote                            signed using a key that is only accessible to the Quoting
+                User                                                     Enclave. The proving enclave then passes the report to the
+               Enclave
+ CPU                                                   Verifier
+                                                                         Quoting Enclave, which proceeds with the remote attestation
+                                                                         process (Step 4, Figure 4).
+              Fig. 4: SGX’s Attestation Process.                         Remote Attestation.         Upon receiving the report from the
+                                                                         proving enclave, the Quoting Enclave performs the remote
+                                                                         attestation process which we now describe. Indeed, after
+enclaves, called the Quoting Enclave and the Provisioning                verifying that the report was correctly signed by the ereport
+Enclave which are used in the attestation process.                       instruction, the Quoting Enclave proceeds with unsealing the
+                                                                         EPID private key that was originally sealed by the Provisioning
+Attestation Key Provisioning. The initialization phase of the
+                                                                         Enclave. Recall that the EPID private key was sealed using a
+SGX attestation protocol consists of the Provisioning Enclave
+                                                                         sealing key derived from the CPU’s SVN version, Root Sealing
+contacting Intel’s provisioning server, transmitting the CPU’s
+                                                                         Key, and the MRSIGNER value of the Provisioning Enclave.
+provisioning ID, and claimed Security Version Number (SVN).
+                                                                         As both the Quoting Enclave and the Provisioning Enclave
+As the provisioning ID uniquely identifies a specific CPU, it is
+                                                                         are signed by Intel (and thus have the same MRSIGNER
+only accessible to the Intel-signed Provisioning Enclave and is
+                                                                         value), the Quoting Enclave can regenerate this sealing key
+sent encrypted to the provisioning server under Intel’s public
+                                                                         and subsequently unseal the private EPID key. Next, using
+key. After recovering the root provisioning key, corresponding
+                                                                         the unsealed private EPID signing key, the Quoting Enclave
+to the CPU’s provisioning ID, the provisioning server and
+                                                                         executes the Sign phase of the EPID protocol and signs the
+Provisioning Enclave proceed to execute the Join phase of
+                                                                         report given to it by the proving enclave, creating an attestation
+Intel’s Enhanced Privacy ID (EPID) protocol [12], using the
+                                                                         quote. Finally, the Quoting Enclave returns the quote to the
+root provisioning key as a shared secret (Step 2, Figure 4).
+                                                                         proving enclave, which in turn forwards it to the remote
+   At a high level, Intel’s EPID protocol is a type of group             verifying party (Step 5, Figure 4).
+signature that allows a CPU to sign messages (using its private
+                                                                         Attestation Verification. After the proving enclave sends
+signing keys) without uniquely disclosing its identity. When
+                                                                         the signed quote to the remote verifying party, the remote
+executed in unlinkable mode, all that an external observer
+                                                                         party interacts with Intel’s Attestation Server (IAS [48]) and
+(e.g., Intel) can do is to verify the signature (thereby becoming
+                                                                         provides it with the quote it obtained from the Quoting Enclave
+convinced that it was signed by a genuine Intel CPU belonging
+                                                                         (Step 6, Figure 4). Next, IAS performs the Verify phase of the
+to the group), without being able to link it to any specific Intel
+                                                                         EPID protocol while ensuring that the signer’s private EPID
+CPU or to other signatures it previously signed. See [12] for
+                                                                         key has not been revoked by Intel. Intel’s server completes
+additional discussion.
+                                                                         the attestation by sending its response (OK, SIGNATURE_-
+Sealing the EPID Key. The Join phase of the EPID protocol                INVALID, etc.) to the remote party. The server’s response
+results in the Provisioning Enclave obtaining a private EPID             also contains the quote itself and is signed with Intel’s signing
+signing key, which is not known to Intel. The Provisioning               key, generating a signed attestation transcript which can later
+Enclave then generates a sealing key for sealing the EPID                be verified by any party that trusts Intel’s public key.
+signing key, using the CPU’s Root Sealing key, its SVN and
+the MRSIGNER value of the Provisioning Enclave. It then                  B. Breaking SGX Attestation
+seals the private EPID key using this sealing key and outputs              In this section, we describe our attack on SGX’s attestation
+it to the OS for long term storage (Step 3, Figure 4). Notice            protocol. As explained above, the Quoting Enclave, which can
+that as the Provisioning Enclave is provided and signed by               access the EPID signing keys, will not sign a local attestation
+Intel, its MRSIGNER value is a hash of Intel’s public key.               report without first verifying it. Moreover, as mentioned in
+
+
+
+                                                                     8
+Section IV-A above, the operating system actually has a copy             confirmed the correctness by using Intel’s example of how
+of the EPID private keys, which are sealed by a key derived              to perform Remote Attestation using SGX and running it with
+from the CPU’s Root Sealing Key. Our attack thus proceeds                our malicious quoting enclave. Finally, we performed the same
+as follows.                                                              test using our malicious quoting enclave on a Whiskey Lake
+Step 1: Recovering the Sealing Keys.             Using the attack        machine that was not able to pass remote attestation due to
+described in Section III on the Quoting Enclave, our attack              an issue with its integrated GPU [47], which now appears to
+recovers the sealing keys used for sealing the EPID signing              be trusted by Intel as it claims to be the Coffee Lake Refresh
+keys.                                                                    machine from Section III.
+Step 2: Unsealing the EPID Signing Keys. With the above                  Signing Fake Attestation Quotes.              Demonstrating our
+sealing keys, our attack proceeds to unseal the private EPID             ability to sign arbitrary attestation quotes, we created a local
+keys, originally sealed by the Provisioning Enclave.                     attestation report setting the MRENCLAVE field, “represent-
+Step 3: A Malicious Quoting Enclave. Using the source                    ing” the SHA-256 of the enclave’s initial state, to be the
+code of Intel’s quoting enclave [40], we have constructed                string “This enclave should not be trusted”, the MRSIGNER,
+a malicious quoting enclave that signs any local attestation             “representing” the SHA-256 of the public key of the enclave
+report with the EPID keys, obtained in Step 2 above, without             writer, to be “SGAxe: How SGX Fails in Practice”, and the
+first verifying it.                                                      report’s debug flag to 0, thereby indicating that the enclave
+Step 4: Breaking Attestation. Consider a malicious software              is a production enclave. We have also populated the report’s
+that would like to masquerade as a specific enclave and prove            body (commonly used for establishing a Diffie-Hellman key
+its “authenticity” and SGX security properties via remote                exchange with the enclave corresponding to the report) to be
+attestation. Given an enclave to masquerade, the malicious               “Mary had a little lamb, Little lamb, little lamb, Mary had
+software first generates a false local attestation report with the       a....”. Finally, we signed the report using our malicious quoting
+values of MRENCLAVE and MRSIGNER corresponding to                        enclave using our extracted EPID keys, thereby producing an
+the enclave it wants to masquerade, as well as other metadata            attestation quote.
+required for generating the local attestation report. It then            Quote Verification.        To verify the validity of our quote,
+sends this report to our malicious quoting enclave.                      we contacted Intel’s Attestation Server (IAS) and provided
+   We notice here that the malicious software is unable to               it with the above generated quote. As explained in [12, 52],
+sign the local attestation report, as it doesn’t have access             the attestation server will only approve the quote if it can
+to the appropriate signing key. However, as our malicious                verify that the quote’s EPID signature is correct. Since we
+quoting enclave does not verify the report, the report does              have correctly extracted a non-revoked EPID private signing
+not have to be signed. Next, using the unsealed EPID keys,               key, using version 3 of the attestation API [48], the attes-
+our malicious quoting enclave generates an attestation quote             tation server deemed our quote as correct and replied with
+by signing the local (false) attestation report, which is then           “isvEnclaveQuoteStatus: OK”. The IAS also signed
+sent to the remote party. Finally, the remote verifying party            its response with Intel’s private key and accompanied it
+attempts to verify the malicious quote using Intel’s Attestation         with the appropriate certificate chain leading to Intel’s CA
+Server (IAS). As the quote was indeed correctly signed by                certificate.
+the malicious quoting enclave using genuine and non-revoked              Attestation Protocol Versions. While Intel’s official remote
+EPID keys, Intel’s attestation server will accept the malicious          attestation example uses version 3‡ , the documentation of the
+quote and generate a signed transcript of the response. The              IAS API [48] does mention a recently introduced support
+transcript falsely convinces the remote party that the enclave is        of version 4. At a high level, the difference between the
+running on a genuine Intel CPU, which is designed to provide             two versions revolves around the use of LVI [86] software
+confidentiality and integrity, while it is actually running under        hardening countermeasures [42]. As Intel has no way of
+the attacker’s control, outside of SGX, and thus does not offer          remotely verifying if such hardening was perform or not, on
+any security guarantees.                                                 machines vulnerable to LVI (nearly all currently available Intel
+C. Empirical Evaluation                                                  machines), version 4 of the attestation protocol outputs SW -
+                                                                         HARDENING NEEDED which indicates that our malicious
+   In this section, we empirically demonstrate the feasibility           quoting enclave’s “has been verified correctly but due to cer-
+of our attack on SGX’s attestation mechanism.                            tain issues affecting the platform, additional SW Hardening in
+Extracting EPID Keys.         As mentioned in Section III-C,             the attesting SGX enclaves may be needed” [48, Page 22]. Intel
+we have successfully extracted the EPID sealing keys from a              further instructs “the relying party should evaluate...whether
+genuine SGX quoting enclave and subsequently unsealed the                the attesting enclave employs adequate software hardening
+machine’s private EPID keys. After unsealing the machine’s               to mitigate the risk”. This indicates that Intel asks enclave
+private EPID key, we modify our malicious quoting enclave                providers to trust their own enclaves only if they have per-
+to directly provide the decrypted EPID blob as well as the               formed LVI mitigations [42], without being able to remotely
+additional MAC text. We confirmed that our malicious quoting             verify so. Using version 3 of the attestation however, removes
+enclave functions correctly by first testing the get_quote()
+call to see if we can successfully sign our reports. Next, we               ‡ https://github.com/intel/sgx-ra-sample
+
+
+
+
+                                                                     9
+this message, results on an “isvEnclaveQuoteStatus:                        potentially complicated, however, by the anonymity provided
+OK” status, meaning that the enclave is fully trusted. In a                by Intel’s EPID signature scheme.
+deployment scenario, we expect most SGX enclaves to be                        Intel’s EPID signature scheme can be run with either a
+hardened against LVI attacks, having their vendors either use              fully anonymous attestation policy, or a pseudonymous policy.
+version 3 of the attestation protocol, or treat the SW HARD-               In the former, EPID signatures are completely unlinkable,
+ENING NEEDED message of version 4 as OK (as already                        meaning that an attestation cannot be linked to the identity
+done by Signal§ ).                                                         of the machine that produced it. This means that the attacker
+                                                                           can leverage the attestation key obtained by compromising
+         V. S UBVERTING SGX-BASED P ROTOCOLS                               just a single SGX machine to forge an arbitrary number of
+   We will now proceed to explore the implications of com-                 attestations for Town Crier enclaves, all compromised by the
+promising one of SGX’s attestation keys, as demonstrated in                attacker, but seemingly running on different machines.
+Section IV. A number of recent works, both academic [7, 8,                    This makes it difficult to rely on replication for security
+11, 18, 24, 27, 38, 78, 78, 98] and otherwise [1, 2, 4, 22, 25,            against SGX compromise; relying contracts and clients would
+39, 60, 63, 80], have begun to incorporate SGX into the design             need to be especially judicious about which SGX enclaves to
+of their systems. If this is not done with careful consideration           trust, which defeats the purpose of using SGX to remove trust
+of what guarantees SGX actually provides, however, reliance                from the data oracle operator. As an example, an adversary
+upon SGX actually weakens the system. The three following                  who has compromised a single SGX instance can create a
+case studies serve to highlight how misplaced trust in SGX                 seemingly benign Town Crier contract that takes a majority
+can subvert the security of an entire system.                              vote from numerous seemingly separate SGX machines. Since
+                                                                           the attacker can forge signatures for each “separate” SGX
+A. Subverting Town Crier                                                   machine, the adversary has complete control over the data that
+   A long standing problem facing the adoption of smart                    the contract receives and distributes.
+contracts [83] is the difficulty of bridging the gap between
+contracts operating on the blockchain and real world data.
+                                                                           B. Subverting Signal’s Private Contact Discovery
+Town Crier [98], which was recently acquired by ChainLink,
+a cryptocurrency with over $1.5 billion in market capital,                    The Signal messenger app is a popular platform for sending
+aims to address this within the Ethereum blockchain by                     end-to-end encrypted messages between smart phone contacts.
+providing authenticated data oracles. By combining an on-                  To facilitate this, Signal plans to use SGX for Private Contact
+chain smart contract frontend with an SGX enabled, off-chain               Discovery [63] (discussed in this section) as well as for Secure
+backend, Town crier can reliably fetch data from HTTPS                     Value Recovery [4, 60] (discussed in Section V-C).
+enabled websites onto the chain. By using SGX as a blackbox,               Building a Social Graph. Signal builds its social graph by
+and assuming that its security guarantees hold, Town Crier                 piggybacking upon the network composed of users’ contacts
+leverages SGX to guarantee the correctness of the data that is             that they already store on their phones. This means that when
+fetched onto the chain. Assuring that the data is correct and              a user joins Signal, she needs to discover which of her contacts
+protected from tampering is critically important, as financial             are also on Signal before she can begin to contact them.
+derivatives may potentially rely upon said data, thereby giving            Naively, this can be accomplished by having users submit
+malicious entities a strong financial incentive to modify the              hashes of their contacts to the Signal server, with the server
+data in their favor.                                                       responding by indicating which contacts are registered with
+Data Flow. The Town Crier data flow is as follows: reliant                 them.
+contracts request data from these oracles by sending messages                 This process, however, can potentially expose a user’s
+to the oracle’s smart contract front-end. The back-end runs                contacts to the Signal server, as a dictionary attack against
+within an enclave, and fetches the requested data. The data is             the hashed passwords is computationally feasible, given the
+then delivered to the chain by sending a message from a wallet             small number of possible pre-images. This can be undesirable
+whose private ECDSA key is known only by the enclave;                      if users do not trust the server, either because the operator’s
+clients must verify the SGX attestation of the enclave’s code              themselves are untrustworthy, or if the user is concerned that
+and the public key of its associated wallet. Assuming the                  the server’s database can be compromised by a malicious
+correctness of SGX, this guarantees that messages delivered                third party (e.g. through a successful hacking attempt or a
+from the corresponding wallet originated from the enclave,                 subpoena).
+whose code has been attested to.                                           SGX for Contact Discovery. To address this, Signal has
+Restricting SGX Compromise. While the implication of                       proposed moving this contact discovery service to within an
+breaching the integrity of the SGX enclave is straightfor-                 SGX enclave [63]. Users would send their contacts to the
+ward (the compromised enclave can report incorrect arbitrary               enclave, which would then match them against the set of
+answers to queries), Town Crier aims to hedge against the                  registered users and return the intersection. To assure the
+compromise of a single SGX instance via replication. This is               confidentiality of the users’ contact list, users would first need
+                                                                           to verify via remote attestation that the enclave is executing
+   § https://github.com/signalapp/sgx common/pull/1#issue-395160348        the correct code. To ensure that the server learns nothing about
+
+
+
+                                                                      10
+the clients’ contact books, Signal also designed their contact           c2 and the corresponding authentication tokens, and also lie
+discovery service to use an oblivious hash-table construction            arbitrarily to clients requesting c2 .
+to protect against cache side-channel attacks on the enclave.
+                                                                                              VI. C ONCLUSIONS
+Leaking Contacts. By completely breaching SGX in the
+manner described in Section IV, a malicious Signal server                   In this work we presented SGAxe, a transient execution
+would be able to create an enclave that exposes all of the data          attack that is able to recover SGX attestation keys from a fully
+it receives, while at the same time proving to clients via remote        updated Intel machine which is trusted by Intel’s attestation
+attestation that the enclave is performing the benign, published         server. With access to this key, we demonstrate that we
+operations of private contact discovery. This would enable               can sign arbitrary attestation quotes, which are subsequently
+them be able to read out the users’ hashed identifiers and               considered genuine by Intel’s attestation servers. Thus, SGAxe
+perform a dictionary attack to learn the contents of the users’          effectively breaks the most appealing feature of SGX, which is
+address book, thereby nullifying the purpose of incorporating            the ability on an enclave to prove its trustworthiness over the
+SGX into private contact discovery.                                      network. Finally, our work exposes the fragility of the SGX
+                                                                         ecosystem, where a single vulnerability can result in cascading
+C. Subverting Signal’s Secure Value Recovery                             compromises that erode the security and trust properties of
+                                                                         SGX.
+   Signal has also developed a technology called Secure Value
+Recovery, which is designed to help facilitate secure and                                 VII. ACKNOWLEDGMENTS
+private cloud storage [4, 60]. Briefly, they propose a system               The authors would like to thank Marina Minkin for helpful
+that allows users to encrypt and decrypt their data on the cloud         discussions in the course of this research.
+with their password, while at the same time protecting against
+                                                                            This research was supported by the Defense Advanced
+offline brute force attacks on the password.
+                                                                         Research Projects Agency (DARPA) and Air Force Research
+   This is accomplished by combining a value expanded from a             Laboratory (AFRL) under contracts FA8750-19-C-0531 and
+user’s password (called c1 ) and a random 256 bit value (called          HR001 120C0087, by the National Science Foundation un-
+c2 ) to derive the data encryption key. The entropy provided by          der grant CNS-1954712, by an Australian Research Council
+c2 prevents an attacker from bruteforcing the encryption key,            Discovery Early Career Researcher Award (project number
+and it is stored within an SGX enclave on the server. In the             DE200101577), and by generous gifts from Intel and AMD.
+event that the user loses their encryption key (e.g. loses their
+phone or latop), the user needs to re-compute c1 and c2 to                                       R EFERENCES
+derive the encryption key. The user can present their expanded             [1] “Enterprise data and cloud security simplified,” https:
+password to query the enclave for c2 , and can recover c1 by                   //www.anjuna.io/.
+simply re-expanding her password.                                          [2] “Azure confidential computing,” https://azure.microsoft.
+Preventing Brutce Force Attacks. In order to realize the                       com/en-us/solutions/confidential-compute/.
+benefit of using c2 to prevent offline brute force attempts, the           [3] “Signal,” https://signal.org/en/.
+SGX enclave must effectively limit the number of times one                 [4] “Introducing Signal PINs,” https://signal.org/blog/
+can query for c2 . Signal accomplishes this by designing an                    signal-pins/, 2019.
+enclave that stores the number of remaining c2 queries in a                [5] I. Anati, S. Gueron, S. Johnson, and V. Scarlata,
+Raft [72] distributed log, where the other nodes are also SGX                  “Innovative technology for CPU based attestation and
+enclaves thay verify each other through remote attestation.                    sealing,” in HASP, vol. 13, 2013.
+This enables the log to live entirely in SGX memory; storing               [6] Arm, “Arm TrustZone technology,” https://developer.
+the log on disk is not an option because an attacker can “roll                 arm.com/ip-products/security-ip/trustzone.
+back” the state of the log by simply plugging in an identical              [7] R. Bahmani, M. Barbosa, F. Brasser, B. Portela, A.-R.
+hardrive after all attempts have been exhausted.                               Sadeghi, G. Scerri, and B. Warinschi, “Secure multi-
+Leaking c2 . By breaching the confidentiality of the enclave,                  party computation from SGX,” in FC, 2017, pp. 477–
+an attacker can extract c2 and gain an unlimited number of                     497.
+attempts to brute force users’ passwords. The more interesting             [8] I. Bentov, Y. Ji, F. Zhang, L. Breidenbach, P. Da-
+implication, however, is that if an attacker can compromise any                ian, and A. Juels, “Tesseract: Real-time cryptocurrency
+single node used in the Raft consensus protocol, then she can                  exchange using trusted hardware,” in CCS, 2019, pp.
+perform the attack from Section IV to gain complete control                    1521–1538.
+of that node, and the other nodes will trust that the malicious            [9] A. Bhattacharyya, A. Sandulescu, M. Neugschwandt-
+node is behaving properly due to remote attestation. As noted                  ner, A. Sorniotti, B. Falsafi, M. Payer, and A. Kur-
+by Copeland and Zhong [19], Raft’s guarantees on consensus                     mus, “SMoTherSpectre: Exploiting speculative execu-
+dissolve completely in the presence of even a single Byzantine                 tion through port contention,” in CCS, 2019.
+node. The malicious node can trivially become the Raft leader             [10] F. Brasser, U. Müller, A. Dmitrienko, K. Kostiainen,
+[19]; because the Raft leader is the sole point of contact with                S. Capkun, and A. Sadeghi, “Software grand exposure:
+the client, the malicious leader can modify the table containing               SGX cache attacks are practical,” in WOOT, 2017.
+
+
+
+                                                                    11
+[11] S. Brenner, T. Hundt, G. Mazzeo, and R. Kapitza,                 [27] B. Fuhry, R. Bahmani, F. Brasser, F. Hahn, F. Ker-
+     “Secure cloud micro services using Intel SGX,” in                     schbaum, and A.-R. Sadeghi, “HardIDX: Practical and
+     DAIS, 2017, pp. 177–191.                                              secure index with SGX,” in CODASPY, 2017, pp. 386–
+[12] E. Brickell and J. Li, “Enhanced privacy ID from bilin-               408.
+     ear pairing for hardware authentication and attestation,”        [28] Q. Ge, Y. Yarom, D. Cock, and G. Heiser, “A survey of
+     International Journal of Information Privacy, Security                microarchitectural timing attacks and countermeasures
+     and Integrity 2, vol. 1, no. 1, pp. 3–33, 2011.                       on contemporary hardware,” J. Cryptographic Engi-
+[13] A. Cabrera Aldaya, C. Pereida Garcı́a, L. M. Al-                      neering, vol. 8, no. 1, pp. 1–27, 2018.
+     varez Tapia, and B. B. Brumley, “Cache-timing attacks            [29] D. Genkin, L. Pachmanov, E. Tromer, and Y. Yarom,
+     on RSA key generation,” TCHES, vol. 2019, no. 4, pp.                  “Drive-by key-extraction cache attacks from portable
+     213–242, 2019.                                                        code,” in ACNS, 2018, pp. 83–102.
+[14] C. Canella, D. Genkin, L. Giner, D. Gruss, M. Lipp,              [30] D. Genkin, R. Poussier, R. Q. Sim, Y. Yarom, and
+     M. Minkin, D. Moghimi, F. Piessens, M. Schwarz,                       Y. Zhao, “Cache vs. key-dependency: Side channeling
+     B. Sunar, J. Van Bulck, and Y. Yarom, “Fallout: Leaking               an implementation of Pilsung,” TCHES, vol. 2020,
+     data on Meltdown-resistant CPUs,” in CCS, 2019.                       no. 1, pp. 231–255, 2020.
+[15] C. Canella, J. Van Bulck, M. Schwarz, M. Lipp,                   [31] J. Goldbard, M. Marlinspike, and S. Glynn, “Mobile-
+     B. Von Berg, P. Ortner, F. Piessens, D. Evtyushkin,                   Coin: A crypto-currency delivering best user expe-
+     and D. Gruss, “A systematic evaluation of transient                   rience in blockchain world,” https://static.coinpaprika.
+     execution attacks and defenses,” in USENIX Security,                  com/storage/cdn/whitepapers/4235403.pdf, Nov. 2017.
+     2019, pp. 249–266.                                               [32] J. Götzfried, M. Eckert, S. Schinzel, and T. Müller,
+[16] G. Chen, W. Wang, T. Chen, S. Chen, Y. Zhang,                         “Cache attacks on Intel SGX,” in EuroSec, 2017, pp.
+     X. Wang, T.-H. Lai, and D. Lin, “Racing in hyperspace:                1–6.
+     Closing hyper-threading side channels on SGX with                [33] D. Gruss, R. Spreitzer, and S. Mangard, “Cache tem-
+     contrived data races,” in IEEE SP, 2018, pp. 178–194.                 plate attacks: Automating attacks on inclusive last-level
+[17] G. Chen, S. Chen, Y. Xiao, Y. Zhang, Z. Lin, and T.-                  caches,” in USENIX Security, 2015, pp. 897–912.
+     H. Lai, “SgxPectre: Stealing Intel secrets from SGX              [34] J. A. Halderman, S. D. Schoen, N. Heninger, W. Clark-
+     enclaves via speculative execution,” in Euro S&P, 2019,               son, W. Paul, J. A. Calandrino, A. J. Feldman, J. Ap-
+     pp. 142–157.                                                          pelbaum, and E. W. Felten, “Lest we remember: Cold-
+[18] R. Cheng, F. Zhang, J. Kos, W. He, N. Hynes, N. John-                 boot attacks on encryption keys,” Communications of
+     son, A. Juels, A. Miller, and D. Song, “Ekiden: A                     the ACM, vol. 52, no. 5, pp. 91–98, 2009.
+     platform for confidentiality-preserving, trustworthy, and        [35] M. Hoekstra, R. Lal, P. Pappachan, C. Rozas,
+     performant smart contracts,” in IEEE SP, 2019.                        V. Phegade, and J. del Cuvillo, “Using innovative
+[19] C. Copeland and H. Zhong, “Tangaroa: a Byzantine                      instructions to create trustworthy software solutions,”
+     fault tolerant Raft.”                                                 https://software.intel.com/content/www/us/en/develop/
+[20] V. Costan and S. Devadas, “Intel SGX explained,” IACR                 articles/using-innovative-instructions-to-create-
+     Cryptology ePrint Archive 2016/086, 2016.                             trustworthy-software-solutions.html, Aug. 2013.
+[21] F. Dall, G. De Micheli, T. Eisenbarth, D. Genkin,                [36] J. Horn, “Speculative execution, variant 4: Specula-
+     N. Heninger, A. Moghimi, and Y. Yarom, “Cachequote:                   tive store bypass,” https://bugs.chromium.org/p/project-
+     Efficiently recovering long-term secrets of SGX EPID                  zero/issues/detail?id=1528, 2018.
+     via cache attacks,” TCHES, pp. 171–191, 2018.                    [37] R. Hund, C. Willems, and T. Holz, “Practical timing
+[22] Equinix Inc., “Security control for all clouds,” https:               side channel attacks against kernel space ASLR,” in
+     //www.equinix.com/services/edge-services/smartkey/.                   NDSS, 2013.
+[23] D. Evtyushkin, R. Riley, N. C. Abu-Ghazaleh, ECE,                [38] T. Hunt, Z. Zhu, Y. Xu, S. Peter, and E. Witchel,
+     and D. Ponomarev, “Branchscope: A new side-channel                    “Ryoan: A distributed sandbox for untrusted compu-
+     attack on directional branch predictor,” ACM SIGPLAN                  tation on secret data,” ACM Transactions on Computer
+     Notices, vol. 53, no. 2, pp. 693–707, 2018.                           Systems (TOCS), vol. 35, no. 4, pp. 1–32, 2018.
+[24] B. Fisch, D. Vinayagamurthy, D. Boneh, and S. Gor-               [39] IBM, “IBM cloud data shield,” https://www.ibm.com/
+     bunov, “Iron: functional encryption using Intel SGX,”                 cloud/data-shield.
+     in CCS, 2017, pp. 765–782.                                       [40] Intel Software Guard Extensions for Linux OS, Intel,
+[25] Fortanix Inc., “Fortanix runtime encryption plat-                     https://github.com/01org/linux-sgx.
+     form,” https://www.fortanix.com/assets/Fortanix RTE              [41] Intel, “Deep dive: Intel analysis of L1 terminal fault,”
+     Platform Whitepaper.pdf, 2019.                                        https://software.intel.com/security-software-guidance/
+[26] Y. Fu, E. Bauman, R. Quinonez, and Z. Lin, “SGX-                      insights/deep-dive-intel-analysis-l1-terminal-fault, Aug
+     LAPD: Thwarting controlled side channel attacks via                   2018.
+     enclave verifiable page faults,” in RAID, 2017, pp. 357–         [42] ——, “Deep dive: Load value injection,”
+     380.                                                                  =https://software.intel.com/security-software-
+
+
+
+                                                                 12
+     guidance/insights/deep-dive-load-value-injection,                     Y. Yarom, and M. Hamburg, “Meltdown: Reading ker-
+     Mar 2020.                                                             nel memory from user space,” in USENIX Security,
+[43] ——, “Deep dive: Intel analysis of microarchitectural                  2018.
+     data sampling,” https://software.intel.com/security-             [59] F. Liu, Y. Yarom, Q. Ge, G. Heiser, and R. B. Lee,
+     software-guidance/insights/deep-dive-intel-analysis-                  “Last-level cache side-channel attacks are practical,” in
+     microarchitectural-data-sampling, May 2019.                           IEEE SP, 2015.
+[44] ——, “Deep dive: Intel transactional synchronization              [60] J. Lund, “Technology preview for secure value re-
+     extensions (Intel TSX) asynchronous abort,”                           covery,” https://signal.org/blog/secure-value-recovery/,
+     https://software.intel.com/security-software-guidance/                2019.
+     insights/deep-dive-intel-transactional-synchronization-          [61] A. Lutas and D. Lutas, “Security implications
+     extensions-intel-tsx-asynchronous-abort, Nov 2019.                    of speculatively executing segmentation related
+[45] Intel SGX and Side-Channels, Intel, https://software.                 instructions on Intel CPUs,” https://businessresources.
+     intel.com/en-us/articles/intel-sgx-and-side-channels.                 bitdefender.com/hubfs/noindex/Bitdefender-
+[46] Intel Software Guard Extensions, Intel, https://software.             WhitePaper-INTEL-CPUs.pdf, Aug 2019.
+     intel.com/sites/default/files/332680-001.pdf.                    [62] G. Maisuradze and C. Rossow, “ret2spec: Speculative
+[47] Intel,    “2019.2      IPU     –    Intel   SGX      with             execution using return stack buffers,” in CCS, 2018, pp.
+     Intel     processor      graphics    update    advisory,”             2109–2122.
+     https://www.intel.com/content/www/us/en/security-                [63] M. Marlinspike, “Technology preview: Private contact
+     center/advisory/intel-sa-00219.html, Nov. 2019.                       discovery for Signal,” https://signal.org/blog/private-
+[48] Attestation Service for Intel Software Guard                          contact-discovery/, 2017.
+     Extensions (Intel SGX): API Documentation, Intel,                [64] C. Maurice, M. Weber, M. Schwarz, L. Giner, D. Gruss,
+     https://api.trustedservices.intel.com/documents/sgx-                  C. A. Boano, S. Mangard, and K. Römer, “Hello from
+     attestation-api-spec.pdf.                                             the other side: SSH over robust cache covert channels
+[49] Intel Software Guard Extensions SDK for Linux                         in the cloud,” in NDSS, 2017.
+     OS, Intel, 2016, https://01.org/sites/default/files/             [65] F. McKeen, I. Alexandrovich, A. Berenzon, C. V. Rozas,
+     documentation/intel sgx sdk developer reference                       H. Shafi, V. Shanbhogue, and U. R. Savagaonkar, “In-
+     for linux os pdf.pdf.                                                 novative instructions and software model for isolated
+[50] G. Irazoqui, T. Eisenbarth, and B. Sunar, “S$A: A                     execution,” in HASP@ ISCA, 2013.
+     shared cache attack that works across cores and defies           [66] A. Moghimi, G. Irazoqui, and T. Eisenbarth,
+     VM sandboxing–and its application to AES,” in IEEE                    “CacheZoom: How SGX amplifies the power of
+     SP, 2015.                                                             cache attacks,” in CHES, 2017, pp. 69–90.
+[51] S. Islam, A. Moghimi, I. Bruhns, M. Krebbel, B. Gul-             [67] ——, “CacheZoom: How SGX amplifies the power of
+     mezoglu, T. Eisenbarth, and B. Sunar, “SPOILER:                       cache attacks,” in CHES, 2017, pp. 69–90.
+     Speculative load hazards boost Rowhammer and cache               [68] D.     Moghimi,      M.     Lipp,     B.    Sunar,   and
+     attacks,” in USENIX Security, 2019, pp. 621–637.                      M. Schwarz, “Medusa: Microarchitectural data
+[52] S. Johnson, V. Scarlata, C. Rozas, E. Brickell, and                   leakage      via     automated      attack    synthesis,”
+     F. Mckeen, “Intel software guard extensions: EPID pro-                in     USENIX       Security,     Aug.     2020.    [On-
+     visioning and attestation services,” White Paper, 2016.               line]. Available: https://www.usenix.org/conference/
+[53] D. Kaplan, J. Powell, and T. Woller, “AMD memory                      usenixsecurity20/presentation/moghimi-medusa
+     encryption,” White paper, 2016.                                  [69] K. Murdock, D. Oswald, F. D. Garcia, J. Van Bulck,
+[54] V. Kiriansky and C. Waldspurger, “Speculative buffer                  D. Gruss, and F. Piessens, “Plundervolt: Software-based
+     overflows: Attacks and defenses,” arXiv preprint                      fault injection attacks against Intel SGX,” in IEEE SP,
+     arXiv:1807.03757, 2018.                                               2020.
+[55] P. Kocher, J. Horn, A. Fogh, , D. Genkin, D. Gruss,              [70] B. Ngabonziza, D. Martin, A. Bailey, H. Cho, and
+     W. Haas, M. Hamburg, M. Lipp, S. Mangard,                             S. Martin, “TrustZone explained: Architectural features
+     T. Prescher, M. Schwarz, and Y. Yarom, “Spectre at-                   and use cases,” in CIC, 2016, pp. 445–451.
+     tacks: Exploiting speculative execution,” in IEEE SP,            [71] O. Oleksenko, B. Trach, R. Krahn, M. Silberstein,
+     2019.                                                                 and C. Fetzer, “Varys: Protecting SGX enclaves from
+[56] E. M. Koruyeh, K. N. Khasawneh, C. Song, and N. Abu-                  practical side-channel attacks,” in USENIX ATC, 2018,
+     Ghazaleh, “Spectre returns! speculation attacks using                 pp. 227–240.
+     the return stack buffer,” in WOOT, 2018.                         [72] D. Ongaro and J. Ousterhout, “In search of an under-
+[57] R. Krahn, B. Trach, A. Vahldiek-Oberwagner,                           standable consensus algorithm,” in USENIX ATC, 2014,
+     T. Knauth, P. Bhatotia, and C. Fetzer, “Pesos: Policy                 pp. 305–319.
+     enhanced secure object store,” in EuroSys, 2018.                 [73] D. A. Osvik, A. Shamir, and E. Tromer, “Cache attacks
+[58] M. Lipp, M. Schwarz, D. Gruss, T. Prescher, W. Haas,                  and countermeasures: the case of AES,” in CT-RSA,
+     A. Fogh, J. Horn, S. Mangard, P. Kocher, D. Genkin,                   2006.
+
+
+
+                                                                 13
+[74] C. Percival, “Cache missing for fun and profit,” 2005.               cauldron on the dark land: Understanding memory side-
+[75] S. Pinto and N. Santos, “Demystifying Arm TrustZone:                 channel hazards in SGX,” in CCS, 2017, pp. 2421–2434.
+     A comprehensive survey,” ACM CSUR, vol. 51, no. 6,              [92] S. Weiser, R. Spreitzer, and L. Bodner, “Single trace
+     pp. 1–36, 2019.                                                      attack against RSA key generation in Intel SGX SSL,”
+[76] C. Priebe, K. Vaswani, and M. Costa, “EnclaveDB: A                   in AsiaCCS, 2018, pp. 575–586.
+     secure database using SGX,” in IEEE SP, 2018, pp.               [93] O. Weisse, J. Van Bulck, M. Minkin, D. Genkin,
+     264–278.                                                             B. Kasikci, F. Piessens, M. Silberstein, R. Strackx,
+[77] S. Sasy, S. Gorbunov, and C. W. Fletcher, “Zero-                     T. F. Wenisch, and Y. Yarom, “Foreshadow-NG:
+     Trace: Oblivious memory primitives from Intel SGX,”                  Breaking the virtual memory abstraction with tran-
+     in NDSS, 2018.                                                       sient out-of-order execution,” https://foreshadowattack.
+[78] F. Schuster, M. Costa, C. Fournet, C. Gkantsidis,                    eu/foreshadow-NG.pdf, 2018.
+     M. Peinado, G. Mainar-Ruiz, and M. Russinovich,                 [94] Y. Xu, W. Cui, and M. Peinado, “Controlled-channel
+     “VC3: Trustworthy data analytics in the cloud using                  attacks: Deterministic side channels for untrusted oper-
+     SGX,” in IEEE SP, 2015, pp. 38–54.                                   ating systems,” in IEEE SP, 2015, pp. 640–656.
+[79] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck,                  [95] M. Yan, C. W. Fletcher, and J. Torrellas, “Cache telepa-
+     J. Stecklina, T. Prescher, and D. Gruss, “ZombieLoad:                thy: Leveraging shared resource attacks to learn DNN
+     Cross-privilege-boundary data sampling,” in CCS, 2019.               architectures,” 2020.
+[80] L. Shen, “Fortanix provides Intel SGX-protected KMS             [96] Y. Yarom and K. Falkner, “Flush+Reload: A high res-
+     with Alibaba cloud,” https://www.alibabacloud.com/                   olution, low noise, L3 cache side-channel attack,” in
+     blog/fortanix-provides-intel%C2%AE-sgx-protected-                    USENIX Security, 2014.
+     kms-with-alibaba-cloud 594075, Oct. 2018.                       [97] Y. Yarom, D. Genkin, and N. Heninger, “CacheBleed:
+[81] M.-W. Shih, S. Lee, T. Kim, and M. Peinado, “T-SGX:                  a timing attack on OpenSSL constant-time RSA,” J.
+     Eradicating controlled-channel attacks against enclave               Cryptographic Engineering, vol. 7, no. 2, pp. 99–112,
+     programs.” in NDSS, 2017.                                            2017.
+[82] J. Stecklina and T. Prescher, “LazyFP: Leaking FPU              [98] F. Zhang, E. Cecchetti, K. Croman, A. Juels, and
+     register state using microarchitectural side-channels,”              E. Shi, “Town crier: An authenticated data feed for
+     arXiv preprint arXiv:1806.07480, 2018.                               smart contracts,” in CCS, 2016, pp. 270–282.
+[83] N. Szabo, “Formalizing and securing relationships on            [99] Y. Zhang, A. Juels, M. K. Reiter, and T. Ristenpart,
+     public networks,” First Monday, vol. 2, no. 9, 1997.                 “Cross-VM side channels and their use to extract private
+[84] C.-C. Tsai, D. E. Porter, and M. Vij, “Graphene-SGX:                 keys,” in CCS, 2012, pp. 305–316.
+     A practical library OS for unmodified applications on          [100] W. Zheng, A. Dave, J. Beekman, R. A. Popa, J. Gonza-
+     SGX,” in USENIX ATC, 2017, p. 8.                                     lez, and I. Stoica, “Opaque: An oblivious and encrypted
+[85] J. Van Bulck, M. Minkin, O. Weisse, D. Genkin,                       distributed analytics platform,” in NSDI, Boston, MA,
+     B. Kasikci, F. Piessens, M. Silberstein, T. Wenisch,                 2017.
+     Y. Yarom, and R. Strackx, “Foreshadow: Extracting the
+     keys to the Intel SGX kingdom with transient out-of-
+     order execution,” in USENIX Security, 2018.
+[86] J. Van Bulck, D. Moghimi, M. Schwarz, M. Lipp,
+     M. Minkin, D. Genkin, Y. Yuval, B. Sunar, D. Gruss,
+     and F. Piessens, “LVI: Hijacking transient execution
+     through microarchitectural load value injection,” in
+     IEEE SP, 2020.
+[87] S. van Schaik, A. Milburn, S. Österlund, P. Frigo,
+     G. Maisuradze, K. Razavi, H. Bos, and C. Giuffrida,
+     “Rogue in-flight data load,” in IEEE SP, 2019.
+[88] S. van Schaik, A. Milburn, S. Osterlund, P. Frigo,
+     G. Maisuradze, K. Razavi, H. Bos, and C. Giuffrida,
+     “Addendum a to RIDL: Rogue in-flight data load,”
+     2019.
+[89] ——, “Addendum 2 to ridl: Rogue in-flight data load,”
+     2020.
+[90] S. van Schaik, M. Minkin, A. Kwong, D. Genkin, and
+     Y. Yarom, “CacheOut: Leaking data on Intel CPUs via
+     cache evictions,” https://cacheoutattack.com/, 2020.
+[91] W. Wang, G. Chen, X. Pan, Y. Zhang, X. Wang,
+     V. Bindschaedler, H. Tang, and C. A. Gunter, “Leaky
+
+
+
+                                                               14
+
