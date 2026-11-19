@@ -1,4 +1,4 @@
-; e256_stored_fields.prog -- E256 Phase 57, row R20: add2 reaches $applyn1 once,
+; e256_stored_fields.prog -- E256 Phase 57, row R20: add2 reaches #(applyn:1) once,
 ; so its partial application holding one stored argument exists in the sum, and
 ; prog/e256-closure-dispatch.prog reads that constructor's one field. Exit 60.
 (import "prelude/prelude")

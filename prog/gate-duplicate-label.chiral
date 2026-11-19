@@ -31,9 +31,9 @@
 ;   R2-R6  e272/r2..r6: a def heapbase, heapend, heapreserve, arena-grow,
 ;       nb-heap-allocated, the other five labels x-fin defines
 ;                                                    refused, exit 1, D <label>
-;   R7  e272/r7_lit0.prog, a def $lit0 (a literal cell's label)
-;                                                    refused, exit 1, D $lit0
-;   R8  e272/r8_b0.prog, a def $b0 (a branch label)  refused, exit 1, D $b0
+;   R7  e272/r7_lit0.prog, a def $lit0, a literal cell's label before E310
+;                                     compiles; the ELF prints `alloc 42`, exits 20
+;   R8  e272/r8_b0.prog, a def $b0, a branch label before E310        the same
 ;   C1  e272/c1_hp_ctl.prog, PRB-131's control       compiles; the ELF prints
 ;                                                    `alloc 42` and exits 20
 ;   C2  e272/c2_nb_bcat.prog, a def nb-bcat          refused, exit 1, with
@@ -41,14 +41,14 @@
 ;
 ; The mutants, each a compiler over a scratch lib/ run over every row, its
 ; source asserted to differ from the base (M0 excepted) and its whole red set
-; pinned (SPEC §4):
+; pinned (E272's SPEC §4; M4 and M5 by E310's SPEC §3 step 1):
 ;   M0  no edit: the mutants' path itself      red set empty
-;   M1  asm-reloc: m-insert-new back to m-insert, today's replacing insert
-;                                              R1-R8 compile
-;   M2  compile-emit: first-dup-go reads an empty image
-;                                              C2 answers D nb-bcat
+;   M1  asm-reloc: m-insert-new back to m-insert, today's replacing insert  R1-R6
+;   M2  compile-emit: first-dup-go reads an empty image   C2 answers D nb-bcat
 ;   M3  asm-reloc: the table refuses on its first insert, naming e272-m3
 ;                                              R1-R8 and C1
+;   M4  lowering/label: lbl-lit back to $lit<n>   R7
+;   M5  lowering/label: lbl-b back to $b<n>       R8
 ;
 ; The judge declares no extern and no porttype.
 
@@ -173,8 +173,8 @@
     (cons (gdl-refuse cc ls tmp tag "R4" "a def named heapreserve is refused" (str-cat gdl-d "heapreserve") "")
     (cons (gdl-refuse cc ls tmp tag "R5" "a def named arena-grow is refused" (str-cat gdl-d "arena-grow") "")
     (cons (gdl-refuse cc ls tmp tag "R6" "a def named nb-heap-allocated is refused" (str-cat gdl-d "nb-heap-allocated") "")
-    (cons (gdl-refuse cc ls tmp tag "R7" "a def named $lit0, a literal cell's label, is refused" (str-cat gdl-d "$lit0") "")
-    (cons (gdl-refuse cc ls tmp tag "R8" "a def named $b0, a branch label, is refused" (str-cat gdl-d "$b0") "")
+    (cons (gdl-runs cc ls tmp tag "R7" "a def named $lit0, a literal cell's label, compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
+    (cons (gdl-runs cc ls tmp tag "R8" "a def named $b0, a branch label, compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
     (cons (gdl-runs cc ls tmp tag "C1" "PRB-131's control compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
     (cons (gdl-refuse cc ls tmp tag "C2" "a def named nb-bcat keeps first-dup-go's message" (str-cat gdl-fdg "nb-bcat") gdl-d)
           (the (List GdlRow) nil)))))))))))))
@@ -208,9 +208,11 @@
 (def gdl-pinned (-> Str Str)
   (lam (label)
     (cond ((str-eq label "M0") "")
-          ((str-eq label "M1") "R1 R2 R3 R4 R5 R6 R7 R8 ")
+          ((str-eq label "M1") "R1 R2 R3 R4 R5 R6 ")
           ((str-eq label "M2") "C2 ")
           ((str-eq label "M3") "R1 R2 R3 R4 R5 R6 R7 R8 C1 ")
+          ((str-eq label "M4") "R7 ")
+          ((str-eq label "M5") "R8 ")
           (else "?"))))
 
 (def gdl-what (-> Str Str)
@@ -219,6 +221,8 @@
           ((str-eq label "M1") "offs->tree inserts with m-insert again, today's replacing insert")
           ((str-eq label "M2") "first-dup-go reads an empty image: (first-dup-go nil nil)")
           ((str-eq label "M3") "the table refuses on its first insert, naming e272-m3")
+          ((str-eq label "M4") "lbl-lit back to $lit<n>: a def named $lit0 takes the literal cell's label again")
+          ((str-eq label "M5") "lbl-b back to $b<n>: a def named $b0 takes the branch label again")
           (else "an unknown mutant"))))
 
 (def gdl-mut-row (=> GjCount (List Str) Str Str GjCount)
@@ -250,7 +254,7 @@
       (nil c)
       ((cons m r) (gdl-muts (gdl-mut-row c ls tmp m) ls tmp r)))))
 
-(def gdl-mut-names Str "M0 M1 M2 M3 ")
+(def gdl-mut-names Str "M0 M1 M2 M3 M4 M5 ")
 
 (declare gdl-labels (-> (List Str) Str))
 (def gdl-labels
@@ -266,8 +270,8 @@
                        (true
                          (let (ms (gdl-all "mut" ls))
                            (gdl-muts
-                             (gj-row c1 "M the four mutants SPEC §4 names are each handed in once"
-                               (ex (obk-given "M") (ob-bytes (str->bytes gdl-mut-names)) (pv-meaning "docs/elements/specs/E272-duplicate-label-SPEC.md §4 The mutants"))
+                             (gj-row c1 "M the six mutants, E272 SPEC §4's four and E310 SPEC §3's M4 and M5, are each handed in once"
+                               (ex (obk-given "M") (ob-bytes (str->bytes gdl-mut-names)) (pv-meaning "docs/elements/specs/E272-duplicate-label-SPEC.md §4 The mutants; docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md §3 step 1"))
                                (ob-bytes (str->bytes (gdl-labels ms))))
                              ls tmp ms)))
                        (false c1)))

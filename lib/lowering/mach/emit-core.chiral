@@ -10,7 +10,7 @@
 (import "lowering/mach/asm-reloc")
 (import "lowering/mach/mach")
 (import "memory/alloc")
-(import "lowering/tal/ir")
+(import "lowering/tal/ir") (import "lowering/label")
 (import "lowering/mach/tail-area")   ; E266: tail-pair, the area map
 
 (def cat2 (-> (List Asm) (List Asm) (List Asm))
@@ -162,7 +162,7 @@
 
 ; literal cells live in a data section after the code, one label per entry
 (def lit-label (-> I64 Str)
-  (lam (i) (str-cat "$lit" (i64->str i))))
+  (lam (i) (lbl-lit i)))
 
 (def emit-instr (=> Mach Alloc (Map Str I64) TInstr (List (Pair I64 I64)) (List (Pair I64 I64)) EmitI)
   (lam (m disc ar i c res)
@@ -237,7 +237,7 @@
           ((pair hdr code)
             (case hdr
               ((pair tag binds)
-                (let (skip (str-cat "$b" (i64->str lbl)))
+                (let (skip (lbl-b lbl))
                   (case (emit-code m disc ar code (+ lbl 1) (cenv-del-all ce binds) res)
                     ((emit-r body lbl2)
                       (case (emit-branches m disc ar src rest lbl2 ce res)
@@ -375,7 +375,7 @@
   (lam (k s)
     (case (=i k 0)
       (true (the (List Str) nil))
-      (false (cons (str-cat "$b" (i64->str s)) (mk-labels (- k 1) (+ s 1)))))))
+      (false (cons (lbl-b s) (mk-labels (- k 1) (+ s 1)))))))
 
 (declare emit-jtb-bodies (=> Mach Alloc (Map Str I64) (List TCode) (List Str) I64 (List (Pair I64 I64)) (List (Pair I64 I64)) EmitR))
 
@@ -430,7 +430,7 @@
           ((pair hdr code)
             (case hdr
               ((pair tag binds)
-                (let (skip (str-cat "$b" (i64->str lbl)))
+                (let (skip (lbl-b lbl))
                   (case (emit-code m disc ar code (+ lbl 1) ce res)
                     ((emit-r body lbl2)
                       (case (emit-fused-branches m disc ar op rest lbl2 ce res)

@@ -17,7 +17,7 @@
 (import "lowering/tal/erase")           ; erase-fn : (List DData) TFn -> XF ; NFn
 (import "lowering/lowspec")             ; NTalTy / NCore / NArm / NDef
 (import "prelude/map")
-(import "prelude/string")
+(import "prelude/string") (import "lowering/label")
 (import "lowering/skip-diag")           ; E97: SkReason/SkRec + format-blame (single decl home)
 
 ; ---- neutral -> lower.chiral's tal type ----------------------------------------
@@ -243,7 +243,7 @@
 ; `tools/test/tal-check.sh` G18.  Measured for the ruling: forcing that guard to
 ; answer `chk-ok`, which is what this loop now does, emits a byte-identical blob
 ; at 1,241,464 bytes.  The 32 refusals it fell back on were all one shape, a TFn
-; calling its own outlined `<name>$0` block whose signature `lower-pool` never
+; calling its own outlined `(lbl-case 0 name)` block whose signature `lower-pool` never
 ; puts in the `CEnv`, so the guard bought no shipped byte.  The census over the
 ; emitted TFns still runs, from outside the closure:
 ; `prog/optimizer-census.prog` under `tools/test/opt-census.sh`.
@@ -356,7 +356,7 @@
 ; arity, why).  Each arm of such a dispatcher is lowered alone, as a one-arm
 ; case under the dispatcher's own parameters, through `compile-fn`, `fold` and
 ; `filter-erasable` as any def is, and then pruned against `lower-pool`'s pool
-; less the dispatchers' own functions, with every `$applyn<n>` name taken as
+; less the dispatchers' own functions, with every `(lbl-applyn n)` name taken as
 ; present.  That last step is what makes the reading exact: an arm is blamed
 ; for what it does itself, or for a callee that fails with every dispatcher
 ; present, never for a dispatcher another arm broke.  The answer is nil when
@@ -364,7 +364,7 @@
 ; pays one scan of its skip list.  The probe defs never reach emission.
 (declare fp-app (-> (List (Pair TFn NFn)) (List (Pair TFn NFn)) (List (Pair TFn NFn))))
 (def fp-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (fp-app t ys))))))
-(def disp? (-> Str Bool) (lam (nm) (str-starts-with "$applyn" nm)))
+(def disp? (-> Str Bool) (lam (nm) (lbl-kind? "applyn" nm)))
 (declare disp-names (-> (List NDef) (List Str)))
 (def disp-names (lam (ds) (case ds (nil nil) ((cons d r) (case d ((ndef nm p ret er b)
   (case (disp? nm) (true (cons nm (disp-names r))) (false (disp-names r)))))))))
@@ -384,8 +384,8 @@
   (_ (none)))))
 (declare rewrap-lams (-> I64 NCore NCore))
 (def rewrap-lams (lam (k b) (case (<=i k 0) (true b) (false (nc-lam (rewrap-lams (- k 1) b))))))
-; one arm's probe def; its name cannot start with "$applyn"
-(def probe-name (-> I64 Str Str) (lam (n cn) (str-cat "$armprobe" (str-cat (i64->str n) (str-cat "_" cn)))))
+; one arm's probe def; its name never has the head `lbl-kind? "applyn"` tests
+(def probe-name (-> I64 Str Str) (lam (n cn) (lbl-probe n cn)))
 (data Probe () (probe (cn Str) (n I64) (pname Str)))
 ; lower each probe: the failures now, and the pool and probes that lowered
 (data PrR () (prr (fails (List (Pair Str (Pair I64 Str)))) (pool (List (Pair TFn NFn))) (live (List Probe))))

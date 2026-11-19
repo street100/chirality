@@ -14,7 +14,7 @@
 ;
 ; Runs in compile-front's `front-load` on specialize-singletons' result, after
 ; tot-gate read the loader's bodies and before closure conversion, so the block
-; never becomes a member of the `$clo` sum. A block held in a variable, under
+; never becomes a member of the `lbl-clo` sum. A block held in a variable, under
 ; `the`, or a `seal` applied to fewer than three arguments is no redex: it stays
 ; a `t-prim "seal"` and the existing skip chain refuses it at lowering.
 ;

@@ -26,7 +26,7 @@
 ; closure, over the TFns this pipeline emits: prog/optimizer-census.prog under
 ; tools/test/opt-census.sh is where that census is taken.
 (import "prelude/prelude")
-(import "lowering/tal/ssa")
+(import "lowering/tal/ssa") (import "lowering/label")
 
 ; constant facts for folding; static-arg bindings for specialize.
 (data CVal () (cv-i (n I64)) (cv-c (cn Str)))
@@ -263,7 +263,7 @@
     (let ((bound (filt-bound bindings all)))
     (let ((remap (oapp (Pair I64 I64) (mk-remap unbound 0) (mk-remap bound (olen I64 unbound)))))
       (case (rmap-block remap body) ((block rins rterm)
-        (dead (fold (tfn (str-cat name "#spec") (sel-params params unbound) ret
+        (dead (fold (tfn (lbl-spec name) (sel-params params unbound) ret
                          (block (oapp Instr (mk-entry bound bindings remap) rins) rterm) nregs)))))))))))))
 
 ; ---- the optimize pipeline ---------------------------------------------------

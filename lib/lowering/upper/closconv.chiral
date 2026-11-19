@@ -22,7 +22,7 @@
 ; way E16 shipped its partition slice before the SSA-emission driver.
 ;
 ; closconv.py stays the golden oracle until the chirality kernel drives conversion.
-(import "surface/surface") (import "prelude/map") (import "prelude/string")
+(import "surface/surface") (import "prelude/map") (import "prelude/string") (import "lowering/label")
 (import "lowering/skip-diag")   ; E187: SkRec / sk-defunc -- the cause the guard states
 
 ; ---------------------------------------------------------------- small helpers
@@ -679,7 +679,7 @@
 ; ---- erased-capture detection (E100) ----------------------------------------
 ; A closure capture with NO runtime witness: an erased (q=0) capture, OR a
 ; type-kinded (Type-valued) one. Such a capture MUST be dropped from the closure
-; -- both its $clo field and its construction arg -- because word-ifying it would
+; -- both its lbl-clo field and its construction arg -- because word-ifying it would
 ; leave a dangling de Bruijn reference (a captured TYPE has no runtime value).
 ; The full field list is kept in each Csite (for de Bruijn re-addressing); the
 ; drop happens where fields/args are MATERIALIZED (site-fields->term, arm-body,
@@ -905,7 +905,7 @@
     (case sig ((sigv tys defs ctors) (collect-defs sig (cstate nil nil nil nil) defs)))))
 
 ; ================================================================ synth
-; Term-building for one defunctionalization family: the $clo `data` sum (one ctor
+; Term-building for one defunctionalization family: the lbl-clo `data` sum (one ctor
 ; per site) and the $apply dispatcher (a case over the closure cell). Ports the
 ; pure construction of closconv.py `_synth` -- the arm bodies (_arm_body), the
 ; apply type (_mk_pi), and the apply body (_mk_lams over a Case). The INSTALL
@@ -1079,7 +1079,7 @@
       ((cs-lam inner dd doms captys fields)
         (rw sig ka (arm-ctx-tl fields tl) none (remap (lam-subst inner dd fields d m) inner))))))
 
-; ---- the $clo type / $apply term assembly -----------------------------------
+; ---- the lbl-clo type / $apply term assembly --------------------------------
 
 ; n nested lams over body (closconv.py _mk_lams).
 (declare mk-lams (-> I64 Core Core))
@@ -1109,7 +1109,7 @@
 (def cap-names-go
   (lam (i m) (case (<i i m) (false nil) (true (cons (str-cat "cap" (i64->str i)) (cap-names-go (+ i 1) m))))))
 (def cap-names (-> I64 (List Str)) (lam (m) (cap-names-go 0 m)))
-(def ctor-name   (-> I64 I64 Str) (lam (i j) (str-cat "$k" (str-cat (i64->str i) (str-cat "_" (i64->str j))))))
+(def ctor-name   (-> I64 I64 Str) (lam (i j) (lbl-k i j)))
 
 ; ================================================================ rewrite
 ; The term->term pass (closconv.py `_rewrite`'s inner `rw`): a capture-bearing
@@ -1335,25 +1335,25 @@
                           (rw-arms sig ka ctx rdn r))))))))
 
 ; ================================================================ E256: closure dispatch
-; One `$clo` sum for the program and a dispatcher `$applyn<n>` per application
+; One `lbl-clo` sum for the program and a dispatcher `(lbl-applyn n)` per application
 ; arity n, 1 to M, M the largest kept family arity.  A site of arity m owns
-; its constructor `$k<i>_<j>` and one partial application `$p<i>_<j>_<t>` for
+; its constructor `(lbl-k i j)` and one partial application `(lbl-p i j t)` for
 ; each t in 1..m-1, holding t stored arguments after its kept captures.
-; `$applyn1` holds every constructor; `$applyn<n>`, n > 1, holds the exact arms
+; `(lbl-applyn 1)` holds every constructor; `(lbl-applyn n)`, n > 1, holds the exact arms
 ; of the sites of arity n with nothing stored, and a default that applies its
-; arguments one at a time through `$applyn1`.  OCaml's caml_applyN is the
+; arguments one at a time through `(lbl-applyn 1)`.  OCaml's caml_applyN is the
 ; same form.
 (data GCtor () (gctor (s Csite) (m I64) (i I64) (j I64) (t I64)))
 
 (def gctor-name (-> I64 I64 I64 Str)
   (lam (i j t) (case (=i t 0) (true (ctor-name i j))
-    (false (str-cat "$p" (str-cat (i64->str i) (str-cat "_" (str-cat (i64->str j) (str-cat "_" (i64->str t))))))))))
-(def u-apply-name (-> I64 Str) (lam (n) (str-cat "$applyn" (i64->str n))))
+    (false (lbl-p i j t)))))
+(def u-apply-name (-> I64 Str) (lam (n) (lbl-applyn n)))
 
 ; the m domains a site is applied to, each with its quantity: g's telescope
 ; from position k for a cs-g site, the literal's arrow for a cs-lam site, whose
 ; binders are q2 as its captures are (`mk-fields`).  A stored argument is typed
-; here, in the `$clo` field and in the arm's rewrite context alike.
+; here, in the `lbl-clo` field and in the arm's rewrite context alike.
 (declare gps-drop (-> I64 (List (Pair I64 Core)) (List (Pair I64 Core))))
 (def gps-drop (lam (k ps) (case (<=i k 0) (true ps) (false (case ps ((nil) nil) ((cons p r) (gps-drop (- k 1) r)))))))
 (def site-dspecs (-> SigV Csite I64 (List (Pair I64 Core)))
@@ -1424,8 +1424,8 @@
 
 ; step 3(g): the arm of constructor (s, t) at dispatcher n, r = m - t remaining.
 ; r = n runs the body with stored and supplied arguments substituted; r > n
-; builds (s, t + n).  r < n does not arise: `$applyn1` has n = 1 <= r and
-; `$applyn<n>`, n > 1, holds only r = n (`u-in?`), so an over-application
+; builds (s, t + n).  r < n does not arise: `(lbl-applyn 1)` has n = 1 <= r and
+; `(lbl-applyn n)`, n > 1, holds only r = n (`u-in?`), so an over-application
 ; reaches the default.
 (def u-arm (-> SigV GCtor I64 (List ApplyEnt) CArm)
   (lam (sig gc n ka)
@@ -1437,13 +1437,13 @@
         (carm (gctor-name i j t) (cap-names (+ c tk))
           (case (=i r n)
             (true (remap (u-subst ds c t m n) (arm-body sig s m c ka (u-tl 0 m t (dspec-doms ds)))))
-            (false (c-con "$clo" (gctor-name i j (+ t n))
+            (false (c-con lbl-clo (gctor-name i j (+ t n))
                           (capp (u-capvars 0 c tk) (capp (u-stvars 0 tk) (u-avars ds 0 t n (+ c (+ tk n)))))))))))))))))
 
 ; step 3(f): the arms the lowering measured as not lowering, (ctor, dispatcher
 ; arity, why).  An entry at n = 1 takes its site out of the sum; at n > 1 it
-; takes the site's exact arm out of `$applyn<n>`, and the default carries that
-; constructor through `$applyn1` to the same value.
+; takes the site's exact arm out of `(lbl-applyn n)`, and the default carries that
+; constructor through `(lbl-applyn 1)` to the same value.
 (declare ex-find (-> (List (Pair Str (Pair I64 Str))) Str I64 (Maybe Str)))
 (def ex-find (lam (ex cn n) (case ex ((nil) none) ((cons e r) (case e ((pair c kw) (case kw ((pair k w)
   (case (and (str-eq c cn) (=i k n)) (true (some w)) (false (ex-find r cn n)))))))))))
@@ -1462,7 +1462,7 @@
   (lam (sig ex gs n ka) (mk-lams (+ 1 n) (c-case (c-var n) (u-arms sig ex gs n ka)
     (case (=i n 1) (true none) (false (some (u-onebyone 0 n (c-var n)))))))))
 
-; step 3(i): the dispatcher's Core type is `$clo` then n positions and the
+; step 3(i): the dispatcher's Core type is `lbl-clo` then n positions and the
 ; return, each word position spelled `(c-type 0)`, which lowers to nothing
 ; (compile-front's term->ntalty), so closconv-driver's statement is the only
 ; source of its lowering types.  The leading arrow is pure and the n after it
@@ -1472,7 +1472,7 @@
 (declare u-ones (-> I64 (List I64)))
 (def u-ones (lam (n) (case (<=i n 0) (true nil) (false (cons 1 (u-ones (- n 1)))))))
 (def u-akey (lam (n) (mk-pi (u-words n) nil (c-type 0))))
-(def u-apply-ty (-> I64 Core) (lam (n) (mk-pi (cons (c-tcon "$clo" nil) (u-words n)) (cons 0 (u-ones n)) (c-type 0))))
+(def u-apply-ty (-> I64 Core) (lam (n) (mk-pi (cons (c-tcon lbl-clo nil) (u-words n)) (cons 0 (u-ones n)) (c-type 0))))
 
 ; ================================================================ E322: the arm's own type
 ; A constructor name may be declared by more than one loaded type. The arms of a

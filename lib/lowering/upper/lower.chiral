@@ -18,7 +18,7 @@
 ; the shared typed SSA tal IR (TalTy / Instr / Block / TalTerm / Branch / TFn /
 ; TalSig + the DCtor/DData/CEnv env) lowering EMITS -- one definition, so an
 ; emitted TFn feeds tal-check's ck-prog and tal-eval directly, no conversion.
-(import "lowering/tal/ssa")
+(import "lowering/tal/ssa") (import "lowering/label")
 
 ; the upper-type slice ttype reads: a ground prim, a data tcon, an erased type
 ; variable (a neutral, from a dropped q=0 binder -> a uniform word, B1), else
@@ -108,7 +108,7 @@
 ; E16 emission: compile-fn -- SSA body emission + non-tail-case outlining.
 ; Ported from lower.py Low.fn (:221) / tail (:234) / expr (:268). A monotonic
 ; fresh-register counter threaded through a state St gives single-assignment tal;
-; a non-tail `case` is OUTLINED into a synthesized fn `name$k` whose params are
+; a non-tail `case` is OUTLINED into a synthesized fn `(lbl-case k name)` whose params are
 ; the enclosing live registers plus the scrutinee (decision #2). Ineligibility is
 ; a low-skip VALUE, not a raise. The tal IR (Instr / Block / TalTerm / Branch /
 ; TFn / TalSig + the DCtor/DData/CEnv env) is the shared lib/tal-ssa.chiral
@@ -366,13 +366,13 @@
 
 (def outline (lam (ce env src sty arms dflt instrs exty s0)
   (case s0 ((st nreg extra fns ncase name)
-    (case (build-outline ce (str-cat (str-cat name "$") (i64->str ncase))
+    (case (build-outline ce (lbl-case ncase name)
                          (l-snoc TalTy (map-snd env) sty) exty sty arms dflt
-                         (cons (pair (str-cat (str-cat name "$") (i64->str ncase)) (talsig (l-snoc TalTy (map-snd env) sty) (cons exty nil))) fns))
+                         (cons (pair (lbl-case ncase name) (talsig (l-snoc TalTy (map-snd env) sty) (cons exty nil))) fns))
       ((bo-skip r) (er-skip r))
       ((bo-ok ofn oextra ofns)
         (er-ok nreg exty
-               (l-snoc Instr instrs (i-call (cons nreg nil) (str-cat (str-cat name "$") (i64->str ncase)) (l-snoc I64 (map-fst env) src) (cons exty nil)))
+               (l-snoc Instr instrs (i-call (cons nreg nil) (lbl-case ncase name) (l-snoc I64 (map-fst env) src) (cons exty nil)))
                (st (+ nreg 1) (lapp2 TFn (l-snoc TFn extra ofn) oextra) ofns (+ ncase 1) name))))))))
 
 (def build-outline (lam (ce nm params exty sty arms dflt fns0)

@@ -26,7 +26,7 @@
 #   R1  `direct` prints 30 -- the same global called directly
 #   R2  `apply` AGREES WITH `direct`                            <- the deliverable
 #   R3  the honestly-shaped sibling still prints -10 -- the `some` path unchanged
-#   R4  the dispatcher is BUILT and CALLED: $applyn3, which e188-use calls, is
+#   R4  the dispatcher is BUILT and CALLED: #(applyn:3), which e188-use calls, is
 #       in compile-front's NDef list and e188-use is too
 #   R5  the slot-break fixture COMPILES and prints `v: 105` (E256): its global
 #       keys by its own arity, so the curried route computes the value E188's
@@ -208,7 +208,7 @@ measure() {
   # R5 (E256): the slot-break fixture compiles and prints `v: 105`.  Under
   # E188 its global keyed by a slot that peels one domain and the guard
   # refused it; under closure dispatch the global keys by its own arity, the
-  # partial application stores 100, and `$applyn1` applies it to 5.
+  # partial application stores 100, and `#(applyn:1)` applies it to 5.
   if fixture_out "$cc" "$bb" "$b"; then
     [ "$(field v "$b")" = "105" ] && r5=ok || r5=bad
   else r5=bad   # refused, or no `v:` line printed
@@ -248,7 +248,7 @@ row() { local got; got="$(r "$1")"
 row 1 "direct prints 30"                                        ok
 row 2 "apply AGREES with direct"                                ok
 row 3 "the sibling still prints -10"                            ok
-row 4 "\$applyn3 is built and e188-use calls it"                ok
+row 4 "#(applyn:3) is built and e188-use calls it"                ok
 row 5 "the slot break prints v: 105"                            ok
 row 6 "the pre-change binary prints 0 and this one prints 30"   ok
 

@@ -59,7 +59,7 @@
 #   R2  the census is tfns=1549 ok=1518 err=31
 #   R3  ONE error class, `call: unknown tal function`, n=31, first bput-u8, and
 #       every one of the 31 unknown callees is the refused TFn's OWN outlined
-#       block `<name>$0`
+#       block `#(case:0:<name>)`
 #   R4  unfolded-ok equals ok -- the fold costs zero acceptances
 #
 # ⚑ THE PINS MOVED ON 2026-09-08 AND THE SHAPE DID NOT. Under the old wiring
@@ -67,7 +67,7 @@
 # that carried `lib/lowering/tal/check.chiral`. The ruling took that module out
 # of the compiler closure, so the subject blob is 840,440 bytes against 855,545
 # and carries 33 fewer defs. Every proportion held: one class, the same message,
-# the same first instance, and every refused callee still the TFn's own `$0`
+# the same first instance, and every refused callee still the TFn's own `#(case:0:`
 # block.
 #
 # ⚑ R3 CORRECTS EN-24. That row reads "the 32 are `call: unknown tal function`
@@ -77,7 +77,7 @@
 # of the REFUSED TFn and not of the missing callee; `bput-u8` is an ordinary def
 # at `lib/lowering/tal/bytes.chiral:610` and no port extern is involved. The
 # missing callee is `bput-u8$0`. `outline` (lower.chiral:311-319) names a
-# non-tail-case block `<name>$<n>`, adds its signature to `St`'s fn list, and
+# non-tail-case block `(lbl-case n name)`, adds its signature to `St`'s fn list, and
 # `compile-fn` (lower.chiral:420) returns `le-ok main extra` while DISCARDING
 # `st-fns`. So the program-wide `CEnv` `lower-defs` builds from `def-sigs` never
 # carries the outlined signature, and every TFn that calls its own outlined
@@ -107,7 +107,7 @@
 #
 # ⚑ M5 MOVES R3 AND NOTHING ELSE. Every count holds, the message holds, the
 # first instance holds, and the callee behind each of the 31 stops being the
-# refused TFn's own `$0` block. A row pinning the three numbers alone passes it
+# refused TFn's own `#(case:0:` block. A row pinning the three numbers alone passes it
 # whole.
 #
 # Wall clock is printed and sets no bar (the 2026-09-01 ruling,
@@ -213,8 +213,8 @@ measure() {
     r3=ok
     [ "$ncls" -eq 1 ] || r3=bad
     grep -q "^class n=$WANT_ERR first=$WANT_FIRST msg=$WANT_MSG\$" "$o" || r3=bad
-    # every `err <tfn> | <callee> | <msg>` line must carry callee == <tfn>$0
-    awk -F' \\| ' '/^err /{ n=substr($1,5); if ($2 != n "$0") b++ } END { exit (b>0) }' "$o" || r3=bad
+    # every `err <tfn> | <callee> | <msg>` line must carry callee == #(case:0:<tfn>)
+    awk -F' \\| ' '/^err /{ n=substr($1,5); if ($2 != "#(case:0:" n ")") b++ } END { exit (b>0) }' "$o" || r3=bad
     [ "$(grep -c '^err ' "$o")" = "$WANT_ERR" ] || r3=bad
   else
     r1=absent; r2=absent; r3=absent; r4=absent
@@ -242,7 +242,7 @@ row() { local got; got="$(r "$1")"
 }
 row 1 "the census root runs and reports defs=$WANT_DEFS skipped=$WANT_SKIP"
 row 2 "the census is tfns=$WANT_TFNS ok=$WANT_OK err=$WANT_ERR"
-row 3 "one class, n=$WANT_ERR first=$WANT_FIRST, every callee the TFn's own \$0 block"
+row 3 "one class, n=$WANT_ERR first=$WANT_FIRST, every callee the TFn's own #(case:0:<tfn>) block"
 row 4 "unfolded-ok equals ok -- the fold costs zero acceptances"
 
 ALLOK="ok ok ok ok census=$WANT_TFNS/$WANT_OK/$WANT_ERR cls=1"
@@ -291,10 +291,10 @@ run_mutant "M4 fold-const-mistyped" \
 
 # M5 moves R3 and NOTHING ELSE. Every count holds, the message holds, the first
 # instance holds, and the callee behind each of the 31 stops being the refused
-# TFn's own `$0` block. A row pinning the three numbers alone passes it whole.
+# TFn's own `#(case:0:` block. A row pinning the three numbers alone passes it whole.
 run_mutant "M5 outline-suffix" \
-  "ok ok bad ok census=1549/1518/31 cls=1" "lowering/upper/lower.chiral" \
-  's|(str-cat (str-cat name "\$") (i64->str ncase))|(str-cat (str-cat name "@") (i64->str ncase))|g'
+  "ok ok bad ok census=1549/1518/31 cls=1" "lowering/label.chiral" \
+  's|(lbl-shut "case" |(lbl-shut "kase" |'
 
 # M6 is R1's falsifier: every def now skips, `defs=1518 skipped=1518`, and the
 # census is empty rather than wrong.

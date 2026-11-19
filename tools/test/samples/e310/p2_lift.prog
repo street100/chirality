@@ -1,0 +1,10 @@
+; E310 Phase 112 P2: a source g$0 beside a singleton g, whose lifted field the
+; lowering once named g$0 too. Prints v 2 101, exits 20.
+(import "prelude/prelude")
+(import "ports/stdio")
+(data Box () (mk (op (-> I64 I64))))
+(def box-op (-> Box (-> I64 I64)) (lam (b) (case b ((mk o) o))))
+(def g Box (mk (lam (x) (+ x 1))))
+(def run (-> Box I64 I64) (lam (b x) ((box-op b) x)))
+(def g$0 (-> I64 I64) (lam (n) (+ n 100)))
+(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "v " (str-cat (i64->str (run g 1)) (str-cat " " (str-cat (i64->str (g$0 1)) "\n"))))) 20)))

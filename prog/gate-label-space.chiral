@@ -1,0 +1,235 @@
+; gate-label-space.chiral -- E310's native judge, suite phase 112
+; (docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md §3 step 2,
+; §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-label-space-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/label-space.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF is written
+;   fx <row> <blob>       a row's source resolved under lib:prog with nothing
+;                         appended (each defines its own compile-main). The
+;                         rows import prelude/prelude and ports/stdio, which no
+;                         mutant edits, so one blob serves every compiler
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         (none for M0), the file it edited, and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>` (prog/gate-duplicate-label.chiral's form), and each ELF
+; runs through gj-run; its exit and stdout are the observation. Every deadline
+; is here.
+;
+; Each row names a source def or data type in a spelling the lowering invented
+; for itself before E310, beside the program that makes the lowering invent it
+; (PRB-196). Each is a run row: the compile exits 0, and the ELF exits 20
+; printing what the same program prints with the source name renamed.
+;   P1  e310/p1_outline.prog, a source f$0 beside f's non-tail case  v 6 101
+;   P2  e310/p2_lift.prog, a source g$0 beside the singleton g      v 2 101
+;   P4  e310/p4_applyn.prog, a source $applyn1 beside (use1 inc)    v 42 101
+;   P5  e310/p5_clo.prog, a source (data $clo () (zz)) beside it    v 42 7
+;
+; The mutants, each a compiler over a scratch lib/ run over every row, its
+; source asserted to differ from the base (M0 excepted) and its whole red set
+; pinned. Each restores one family's old spelling in lowering/label:
+;   M0  no edit: the mutants' path itself      red set empty
+;   M1  lbl-applyn back to $applyn<n>          P4
+;   M2  lbl-clo back to $clo                   P5
+;   M3  lbl-case back to <name>$<n>            P1
+;   M4  lbl-lift back to <g>$<i>               P2
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gls-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gls-get key r)))))))
+
+(def gls-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gls-all key r)))
+          (false (gls-all key r)))))))
+
+(def gls-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gls-nth (-> I64 (List Str) Str))
+(def gls-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gls-nth (- i 1) r)))))))
+
+(def gls-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gls-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gls-deadline Deadline (dl-ms 120000))
+
+(def gls-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gls-deadline gr-none)))
+
+(def gls-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; the first line of a child's stderr, for a failing row's reason
+(def gls-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GlsRow () (gls-row (label Str) (ok Bool) (why Str)))
+
+; where row `id`'s ELF goes when compiler `tag` builds it
+(def gls-out (-> Str Str Str Str) (lam (tmp tag id) (gls-c3 tmp "/" (gls-c3 tag "." id))))
+
+; a run row: the compile exits 0, and the ELF exits `code` printing `out`
+(def gls-runs (=> Str (List Str) Str Str Str Str I64 Str GlsRow)
+  (lam (cc ls tmp tag id title code want)
+    (let (lab (gls-c3 id " " title))
+      (let (elf (gls-out tmp tag id))
+        (let (r (gls-compile cc (gls-get (str-cat "fx " id) ls) elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gls-exit x) 0)
+                (false (gls-row lab false (gls-c3 "compile exit " (i64->str (gls-exit x)) (str-cat ": " (gls-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (gj-run elf gls-deadline gr-none))
+                    (case r2
+                      ((gj-ran x2 o2 e2)
+                        (let (got (gls-c3 "exit " (i64->str (gls-exit x2)) (str-cat ", stdout " (gj-obs-text o2))))
+                          (let (wnt (gls-c3 "exit " (i64->str code) (str-cat ", stdout " want)))
+                            (case (str-eq got wnt)
+                              (true (gls-row lab true ""))
+                              (false (gls-row lab false (gls-c3 "got " got (str-cat ", want " wnt))))))))
+                      (_ (gls-row lab false (str-cat "the ELF " (gj-run-show r2)))))))))
+            (_ (gls-row lab false (gj-run-show r)))))))))
+
+; every row, in E310 SPEC §3 step 2's order, compiled by `cc`, ELFs under tmp/<tag>.<row>
+(def gls-rows (=> Str (List Str) Str Str (List GlsRow))
+  (lam (cc ls tmp tag)
+    (cons (gls-runs cc ls tmp tag "P1" "a source f$0 beside f's outlined case compiles, prints v 6 101 and exits 20" 20 "v 6 101\n")
+    (cons (gls-runs cc ls tmp tag "P2" "a source g$0 beside g's lifted field compiles, prints v 2 101 and exits 20" 20 "v 2 101\n")
+    (cons (gls-runs cc ls tmp tag "P4" "a source $applyn1 beside a closure use compiles, prints v 42 101 and exits 20" 20 "v 42 101\n")
+    (cons (gls-runs cc ls tmp tag "P5" "a source data $clo beside a closure use compiles, prints v 42 7 and exits 20" 20 "v 42 7\n")
+          (the (List GlsRow) nil)))))))
+
+(declare gls-reds (-> (List GlsRow) Str))
+(def gls-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gls-row l ok w)
+            (case ok
+              (true (gls-reds q))
+              (false (gls-c3 (gls-nth 0 (gls-words l)) " " (gls-reds q))))))))))
+
+(declare gls-print (=> GjCount (List GlsRow) GjCount))
+(def gls-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gls-row l ok w)
+            (case ok
+              (true (gls-print (gj-ok c l) q))
+              (false (gls-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, E310 SPEC §3 step 2's column.
+(def gls-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "")
+          ((str-eq label "M1") "P4 ")
+          ((str-eq label "M2") "P5 ")
+          ((str-eq label "M3") "P1 ")
+          ((str-eq label "M4") "P2 ")
+          (else "?"))))
+
+(def gls-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "the mutants' path over an unedited scratch lib/")
+          ((str-eq label "M1") "lbl-applyn back to $applyn<n>: the dispatcher takes a source name again")
+          ((str-eq label "M2") "lbl-clo back to $clo: the closure sum takes a source name again")
+          ((str-eq label "M3") "lbl-case back to <name>$<n>: an outlined case takes a source name again")
+          ((str-eq label "M4") "lbl-lift back to <g>$<i>: a lifted field takes a source name again")
+          (else "an unknown mutant"))))
+
+(def gls-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls tmp line)
+    (let (w (gls-words line))
+      (let (label (gls-nth 0 w))
+        (let (lab (gls-c3 label " " (gls-what label)))
+          (let (base (gls-read (gls-nth 2 w)))
+            (let (mut (gls-read (gls-nth 3 w)))
+              (let (m0 (str-eq label "M0"))
+                (case (or (=i (blen base) 0) (and (not m0) (str-eq (bytes->str base) (bytes->str mut))))
+                  (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                  (false
+                    (case (=i (blen (gls-read (gls-nth 1 w))) 0)
+                      (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                      (false
+                        (let (reds (gls-reds (gls-rows (gls-nth 1 w) ls tmp label)))
+                          (case (and (not m0) (=i (str-len reds) 0))
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gls-pinned label))
+                                (true (gj-ok c (gls-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                                (false (gj-fail c lab (gls-c3 "red set [" reds (gls-c3 "], pinned [" (gls-pinned label) "]"))))))))))))))))))))
+
+(declare gls-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gls-muts
+  (lam (c ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gls-muts (gls-mut-row c ls tmp m) ls tmp r)))))
+
+(def gls-mut-names Str "M0 M1 M2 M3 M4 ")
+
+(declare gls-labels (-> (List Str) Str))
+(def gls-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gls-c3 (gls-nth 0 (gls-words m)) " " (gls-labels r))))))
+
+(def gate-label-space-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gls-get "cc" ls))
+        (let (tmp (gls-get "tmp" ls))
+          (let (c1 (gls-print gj-zero (gls-rows cc ls tmp "base")))
+            (let (c2 (case (str-eq (gls-get "mode" ls) "full")
+                       (true
+                         (let (ms (gls-all "mut" ls))
+                           (gls-muts
+                             (gj-row c1 "M the five mutants E310 SPEC §3 step 2 names are each handed in once"
+                               (ex (obk-given "M") (ob-bytes (str->bytes gls-mut-names)) (pv-meaning "docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md §3 step 2 Mutants"))
+                               (ob-bytes (str->bytes (gls-labels ms))))
+                             ls tmp ms)))
+                       (false c1)))
+              (gj-tally "label-space" c2))))))))

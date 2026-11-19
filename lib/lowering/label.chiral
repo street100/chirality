@@ -1,0 +1,23 @@
+; lowering/label: every label the lowering invents (E310, lowering-and-emit/LE44).
+; A label is #(<kind>:<fields>): numeric fields first, fixed in count per kind,
+; the one source name last. A source atom never holds "(" (lib/surface/sexp.chiral:72-78),
+; so no source name equals a label, and the kind keeps two inventions apart.
+(import "prelude/prelude")
+(import "prelude/string")
+(def lbl-open (-> Str Str) (lam (k) (str-cat "#(" (str-cat k ":"))))
+(def lbl-kind? (-> Str Str Bool)
+  (lam (k nm) (let (h (lbl-open k)) (case (<=i (str-len h) (str-len nm)) (false false) (true (str-starts-with h nm))))))
+(def lbl-i (-> I64 Str) (lam (i) (str-cat (i64->str i) ":")))
+(def lbl-shut (-> Str Str Str) (lam (k body) (str-cat (lbl-open k) (str-cat body ")"))))
+(def lbl-clo Str "#(clo)")
+(def lbl-k (-> I64 I64 Str) (lam (i j) (lbl-shut "k" (str-cat (lbl-i i) (i64->str j)))))
+(def lbl-p (-> I64 I64 I64 Str) (lam (i j t) (lbl-shut "p" (str-cat (lbl-i i) (str-cat (lbl-i j) (i64->str t))))))
+(def lbl-applyn (-> I64 Str) (lam (n) (lbl-shut "applyn" (i64->str n))))
+(def lbl-probe (-> I64 Str Str) (lam (n cn) (lbl-shut "probe" (str-cat (lbl-i n) cn))))
+(def lbl-lift (-> I64 Str Str) (lam (i g) (lbl-shut "lift" (str-cat (lbl-i i) g))))
+(def lbl-case (-> I64 Str Str) (lam (n name) (lbl-shut "case" (str-cat (lbl-i n) name))))
+(def lbl-spec (-> Str Str) (lam (name) (lbl-shut "spec" name)))
+(def lbl-entry-open Str "#(entry:")
+(def lbl-entry (-> Str Str) (lam (c) (str-cat lbl-entry-open (str-cat c ")"))))
+(def lbl-lit (-> I64 Str) (lam (n) (lbl-shut "lit" (i64->str n))))
+(def lbl-b (-> I64 Str) (lam (n) (lbl-shut "b" (i64->str n))))

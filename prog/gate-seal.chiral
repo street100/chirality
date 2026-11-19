@@ -33,7 +33,7 @@
 ;          lowering by the existing skip chain
 ;   K1-K7  the controls compile and run to their values; K5b and K6b are the
 ;          kernel's refusals beside K5a and K6a
-;   P      the probe: front-load's signature holds one `$clo` lambda site, the
+;   P      the probe: front-load's signature holds one `#(clo)` lambda site, the
 ;          ordinary closure, and none for the literal block
 ;   M0     the five mutant labels are each handed in once, in order
 ;   MS1-MS5 each mutant compiler differs from `cc`, runs every row, the probe
@@ -181,7 +181,7 @@
   (cons (gsl-chk "K6a" "k6_nested" 0 "exit 6" "an inner seal at (row (st s1)) reading the outer block's handle runs to 6")
   (cons (gsl-chk "K6b" "k6_nested_top_refused" 1 gsl-exceeds "the same inner seal at (row top) is refused, jg-row-exceeds")
   (cons (gsl-chk "K7" "k7_unit" 0 "exit 9" "the block's u is placed as (unit): a case on it runs to 9")
-  (cons (gsl-chk "P" "p_probe" 2 "==E258== $k 1\n" "the probe: one $clo lambda site, the ordinary closure; the literal block is no member")
+  (cons (gsl-chk "P" "p_probe" 2 "==E258== $k 1\n" "the probe: one #(clo) lambda site, the ordinary closure; the literal block is no member")
         (the (List GslChk) nil))))))))))))))))))))))))))
 
 ; one row's observation under `cc` and `label`
@@ -253,7 +253,7 @@
 ; each pinned on its whole red set, measured 2026-11-06 on the candidate of
 ; E258 step 1. SPEC §4's "predicted red set" column is the prediction. MS3 and
 ; MS5 equal it; each difference has its cause beside it:
-;   MS1  drops P. Without the pass the block is no `$clo` site either: a
+;   MS1  drops P. Without the pass the block is no `#(clo)` site either: a
 ;        lambda over a Region binder stays upper and closconv makes no site of
 ;        it, so the probe reads `$k 1` with the pass and without it. The block
 ;        fails at lowering instead, which K1 to K7 read.

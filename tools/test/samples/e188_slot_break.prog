@@ -17,8 +17,8 @@
 ;               e188-plus
 ;
 ; E256 (closure dispatch) keys a function-value global by its OWN type, so
-; `e188-plus` is a site of arity 2: `$applyn1` builds the partial application
-; holding 100, and `e188-drive`'s `(g y)` applies it to 5 through `$applyn1`.
+; `e188-plus` is a site of arity 2: `#(applyn:1)` builds the partial application
+; holding 100, and `e188-drive`'s `(g y)` applies it to 5 through `#(applyn:1)`.
 ; It compiles and prints `v: 105`, which `tools/test/apply-spine.sh` R5 reads.
 ;
 ; HOME: tools/test/samples/, for the same reason the value fixture gives.

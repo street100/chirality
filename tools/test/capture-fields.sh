@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# capture-fields.sh -- the E186 gate: the `$k<i>_<j>` capture constructor's
+# capture-fields.sh -- the E186 gate: the `#(k:i:j)` capture constructor's
 # field types stay at the capture's OWN source type, and the erased word is
 # reached ONLY where that source type has no ground spelling.
 #
@@ -30,12 +30,12 @@
 # is then invisible.  M1 is exactly that case here -- it is pinned at R2 and it
 # reddens R3 as well.
 #
-#   R1  $clo reaches datas->n's output with four ctors, arities 0/1/2/3
+#   R1  #(clo) reaches datas->n's output with four ctors, arities 0/1/2/3
 #   R2  the two-field ctor's fields are nt-i64 then (nt-data "List" ((nt-str))),
 #       and neither is nt-word                                   <- THE RULING
 #   R3  the one-field ctor's field is nt-word and its source Term is t-pi --
 #       the word is still reached where the source has no ground spelling
-#   R4  ctor-honest? holds over EVERY $clo ctor: no field lowered to the word
+#   R4  ctor-honest? holds over EVERY #(clo) ctor: no field lowered to the word
 #       whose source Term has a ground spelling
 #
 # ⚑ R2 AND R3 ARE THE TWO DIRECTIONS OF ONE PARTITION and both are needed.  R2
@@ -131,7 +131,7 @@ probe_run() {
 four_tokens() { sed -n 's/^==E186== //p' "$1" | head -1; }
 
 # ─── the base run ───────────────────────────────────────────────────────────
-echo "=== E186 (UNREGISTERED): the \$k<i>_<j> capture ctor's field types are concrete ==="
+echo "=== E186 (UNREGISTERED): the #(k:i:j) capture ctor's field types are concrete ==="
 BASEBLOB="$TMP/fix.blob"
 if ! fixture_blob "$REPO/lib" "$BASEBLOB"; then
   echo "  FAIL  the fixture blob did not assemble"; exit 1
@@ -149,10 +149,10 @@ row() { # row N NAME WANT
   local got; got="$(r "$1")"
   if [ "$got" = "$3" ]; then ok "R$1 $2"; else bad "R$1 $2 -- got '$got', want '$3'"; fi
 }
-row 1 "\$clo has four ctors, arities 0/1/2/3"                    ok
+row 1 "#(clo) has four ctors, arities 0/1/2/3"                    ok
 row 2 "the two-field ctor is nt-i64 then (nt-data List (nt-str))" ok
 row 3 "the one-field ctor is nt-word and its source is t-pi"      ok
-row 4 "ctor-honest? holds over every \$clo ctor"                 ok
+row 4 "ctor-honest? holds over every #(clo) ctor"                 ok
 
 ALLOK="ok ok ok ok"
 if [ "$VERDICT" != "$ALLOK" ]; then
@@ -236,11 +236,11 @@ if mutate M3 "lowering/compile-front.chiral" \
 fi
 
 # M4: `field-tys->n` fails on the (List Str) field, `ctors->n` returns none for
-# the whole DataDecl, `datas->n` drops $clo, and the subject never arrives.
+# the whole DataDecl, `datas->n` drops #(clo), and the subject never arrives.
 if mutate M4 "lowering/compile-front.chiral" \
     '((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))' \
     '((t-tcon dn args) (none))'; then
-  run_mutant M4 "bad absent absent absent" "the applied-data arm stops lowering, \$clo is dropped"
+  run_mutant M4 "bad absent absent absent" "the applied-data arm stops lowering, #(clo) is dropped"
 fi
 
 # M5: R4's own falsifier.  The three-field site's `Bytes` capture lowers to the
@@ -258,7 +258,7 @@ echo "  capture-fields.sh: $pass ok, $fail FAIL, $((SECONDS - T0))s wall (record
 [ "$fail" -eq 0 ] || exit 1
 exit 0
 
-# ⚑ E256: the sum is one `$clo` for the program, no longer `$clo0` per family,
+# ⚑ E256: the sum is one `#(clo)` for the program, no longer `$clo0` per family,
 # and R1, R4, M4 and the probe read it by that name.  The fixture's four sites
 # are all of arity 1, so no partial application joins the sum and R1's four
 # constructors stand.  This note sits below the last command because the lines

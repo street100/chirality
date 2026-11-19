@@ -1,0 +1,7 @@
+; E310 Phase 112 P1: a source f$0 beside an f holding a non-tail case, whose
+; outlined block the lowering once named f$0 too. Prints v 6 101, exits 20.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def f (-> I64 I64) (lam (n) (+ 1 (case (=i n 0) (true 5) (false 7)))))
+(def f$0 (-> I64 I64) (lam (n) (+ n 100)))
+(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "v " (str-cat (i64->str (f 0)) (str-cat " " (str-cat (i64->str (f$0 1)) "\n"))))) 20)))

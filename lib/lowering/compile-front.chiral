@@ -256,7 +256,7 @@
 
 ; ---- peel ONE def (type+body) into a Maybe NDef (none = stays upper) ----------
 ; The STATED branch replaces the domains, and the return when the statement
-; carries one (`peel-ret`).  E256: every `$applyn<n>` states `(some (nt-word))`,
+; carries one (`peel-ret`).  E256: every `(lbl-applyn n)` states `(some (nt-word))`,
 ; and its `Core` type spells each word position `(t-type 0)`, which lowers to
 ; nothing, so the statement is the only source of its lowering types.  `erased`
 ; still comes from `ty-erased`, which returns nil for a dispatcher because

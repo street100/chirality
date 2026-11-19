@@ -3,9 +3,9 @@
 ;
 ; It reads a fixture's blob on stdin, runs `front-load`, the compiler's own
 ; load, tot-gate, specialize-singletons and seal-erase, then `closconv-sig` on
-; its signature, and prints how many lambda sites the one `$clo` sum holds:
-; one line, `==E258== $k <n>`, n the number of constructors whose name starts
-; `$k` (closconv's `ctor-name`, one per site, lib/lowering/upper/closconv.chiral
+; its signature, and prints how many lambda sites the one `#(clo)` sum holds:
+; one line, `==E258== $k <n>`, n the number of constructors whose name has the head
+; `#(k:` (closconv's `ctor-name`, `lbl-k`, one per site, lib/lowering/upper/closconv.chiral
 ; E256's header).
 ;
 ; The fixture `tools/test/samples/e258/p_probe.prog` holds K1's literal block
@@ -22,6 +22,7 @@
 (import "lowering/compile-front")
 (import "ports/stdio")
 (import "ports/fd")
+(import "lowering/label")
 
 (def e258-read-go (=> I64 Bytes Bytes)
   (lam (fd acc)
@@ -37,13 +38,13 @@
     ((cons d r) (case d ((ndata dn cs)
       (case (str-eq dn n) (true (some d)) (false (e258-find-nd r n)))))))))
 
-; the number of constructors whose name starts `$k`
+; the number of constructors whose name has the head `#(k:`
 (declare e258-sites (-> (List NDCtor) I64))
 (def e258-sites (lam (cs)
   (case cs
     (nil 0)
     ((cons c r) (case c ((ndctor cn ftys)
-      (case (str-starts-with "$k" cn)
+      (case (lbl-kind? "k" cn)
         (true (+ 1 (e258-sites r)))
         (false (e258-sites r)))))))))
 
@@ -57,6 +58,6 @@
         ((fl-ok sig)
           (case (closconv-sig sig)
             ((ccout sig2 stated dsk2)
-              (case (e258-find-nd (datas->n (sig-datas sig2)) "$clo")
+              (case (e258-find-nd (datas->n (sig-datas sig2)) lbl-clo)
                 ((none) (e258-say "$k 0"))
                 ((some nd) (case nd ((ndata dn cs) (e258-say (str-cat "$k " (i64->str (e258-sites cs)))))))))))))))

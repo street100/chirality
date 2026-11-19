@@ -1,0 +1,9 @@
+; E310 Phase 112 P5: a source data $clo beside a closure use, whose sum the
+; lowering once named $clo too. Prints v 42 7, exits 20.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def use1 (-> (-> I64 I64) I64) (lam (f) (f 41)))
+(data $clo () (zz))
+(def zv (-> $clo I64) (lam (c) (case c (zz 7))))
+(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "v " (str-cat (i64->str (use1 inc)) (str-cat " " (str-cat (i64->str (zv zz)) "\n"))))) 20)))

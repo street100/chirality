@@ -23,11 +23,11 @@
 # WHOLE line: GA-21 and GA-22 both convict a gate that names one row per mutant,
 # because a mutant reddening a row outside its own pin is then invisible.
 #
-#   R1  $applyn1 is present in compile-front's NDef list
-#   R2  every domain parameter of $applyn1 is nt-word           <- the deliverable
-#   R3  the leading parameter is (nt-data "$clo" nil)
-#   R4  $applyn1's ret is the stated nt-word
-#   R5  $applyn1's erased vector is empty
+#   R1  #(applyn:1) is present in compile-front's NDef list
+#   R2  every domain parameter of #(applyn:1) is nt-word           <- the deliverable
+#   R3  the leading parameter is (nt-data lbl-clo nil)
+#   R4  #(applyn:1)'s ret is the stated nt-word
+#   R5  #(applyn:1)'s erased vector is empty
 #   R6  the fixture's emitted ELF is byte-identical under the pre-change binary
 #       and the promoted one
 #
@@ -224,11 +224,11 @@ row() { # row N NAME WANT
   local got; got="$(r "$1")"
   if [ "$got" = "$3" ]; then ok "R$1 $2"; else bad "R$1 $2 -- got '$got', want '$3'"; fi
 }
-row 1 "\$applyn1 is present in compile-front's NDef list"       ok
-row 2 "every domain param of \$applyn1 is nt-word"              ok
-row 3 "the leading param is (nt-data \"\$clo\" nil)"            ok
-row 4 "\$applyn1's ret is the stated nt-word"                   ok
-row 5 "\$applyn1's erased vector is empty"                      ok
+row 1 "#(applyn:1) is present in compile-front's NDef list"       ok
+row 2 "every domain param of #(applyn:1) is nt-word"              ok
+row 3 "the leading param is (nt-data lbl-clo nil)"            ok
+row 4 "#(applyn:1)'s ret is the stated nt-word"                   ok
+row 5 "#(applyn:1)'s erased vector is empty"                      ok
 row 6 "the fixture's ELF is byte-identical under both binaries" ok
 
 ALLOK="ok ok ok ok ok ok"
@@ -306,9 +306,9 @@ if mutate M2 "lowering/upper/closconv-driver.chiral" '(word-ptys n)' '(word-ptys
   run_mutant M2 "ok bad ok ok ok bad" "the stated list is one short"
 fi
 
-# M3: the driver's statement erases the leading $clo argument too.
-if mutate M3 "lowering/upper/closconv-driver.chiral" '(cons (nt-data "$clo" nil) (word-ptys' '(cons (nt-word) (word-ptys'; then
-  run_mutant M3 "ok ok bad ok ok ok" "the leading \$clo argument erased as well"
+# M3: the driver's statement erases the leading #(clo) argument too.
+if mutate M3 "lowering/upper/closconv-driver.chiral" '(cons (nt-data lbl-clo nil) (word-ptys' '(cons (nt-word) (word-ptys'; then
+  run_mutant M3 "ok ok bad ok ok ok" "the leading #(clo) argument erased as well"
 fi
 
 # M4: the driver's statement returns nt-i64 instead of the word.
@@ -343,13 +343,13 @@ exit 0
 # holding the promoted binary.  This note sits below the last command because
 # the lines above it are cited by number.
 #
-# ⚑ E256 MOVED THE SUBJECT.  Closure dispatch is one sum `$clo` for the program
-# and a dispatcher `$applyn<n>` per application arity, so the fixture's two
-# members are arms of `$applyn1`.  The pass STATES the dispatcher's return
+# ⚑ E256 MOVED THE SUBJECT.  Closure dispatch is one sum `#(clo)` for the program
+# and a dispatcher `#(applyn:n)` per application arity, so the fixture's two
+# members are arms of `#(applyn:1)`.  The pass STATES the dispatcher's return
 # beside its domains, the word, and spells every word position of its `Core`
 # type `(t-type 0)`, which lowers to nothing, so the statement is the only
-# source of its lowering types.  R1 to R5 read `$applyn1`, R3 the one sum
-# `(nt-data "$clo" nil)`, and R4, which read "the ground codomain, not the
+# source of its lowering types.  R1 to R5 read `#(applyn:1)`, R3 the one sum
+# `(nt-data lbl-clo nil)`, and R4, which read "the ground codomain, not the
 # word" off the type, reads "the stated word".  M1 to M5 were re-needled onto
 # the driver's statement and `peel-def`'s stated branch, M4 is "the statement
 # returns nt-i64", and M6, the statement carrying no return, joined them.  M1

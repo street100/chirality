@@ -1,8 +1,8 @@
 ; e186-capture-fields.prog -- the E186 probe: judge R1 to R4 of the SPEC's gate
-; over the `$clo` constructor field types that `datas->n` produces for the
+; over the `#(clo)` constructor field types that `datas->n` produces for the
 ; fixture, read against the source `Term`s `site-fields->term` wrote.
 ;
-; E186's ruling is `concrete`: the `$k<i>_<j>` capture constructor's field types
+; E186's ruling is `concrete`: the `#(k:i:j)` capture constructor's field types
 ; stay at the capture's OWN source type, and the erased word is reached only
 ; where that source type has no ground spelling.  Both halves of the partition
 ; are asserted here, from both sides at once.
@@ -12,7 +12,7 @@
 ; `load-source-batched -> specialize-singletons -> closconv-sig`, and takes BOTH
 ; arguments off the SAME `CCOut`:
 ;
-;   srcs : (List Term)    `(sig-datas sig)`, the `$clo` DataDecl, each
+;   srcs : (List Term)    `(sig-datas sig)`, the `#(clo)` DataDecl, each
 ;                         `(field q fn fty)`'s `fty`
 ;   ftys : (List NTalTy)  `(datas->n (sig-datas sig))`, the matching
 ;                         `(ndctor cn ftys)`
@@ -30,7 +30,7 @@
 ; is also why no row here reads `ck-prog` -- and EN-20 measured a live miscompile
 ; `ck-prog` accepts in silence, so nothing here would lean on it anyway.
 ;
-; ⚑ THE CTORS ARE NAMED BY FIELD ARITY, NOT BY INDEX.  `$k0_<j>` numbering
+; ⚑ THE CTORS ARE NAMED BY FIELD ARITY, NOT BY INDEX.  `#(k:0:<j>)` numbering
 ; follows `build-sites`' site order (closconv-driver.chiral:166-174), which is
 ; unstable under any fixture edit.  The fixture keeps the four arities distinct
 ; at 0, 1, 2 and 3 so the arity IS the identifier.
@@ -50,6 +50,7 @@
 (import "lowering/compile-front")
 (import "ports/stdio")
 (import "ports/fd")
+(import "lowering/label")
 
 ; ---- read the fixture source off fd 0 ---------------------------------------
 (def e186-read-go (=> I64 Bytes Bytes)
@@ -182,7 +183,7 @@
         (true  (some c))
         (false (e186-by-arity r k)))))))))
 
-; ---- R1: $clo reaches datas->n's output with four ctors, arities 0/1/2/3 -----
+; ---- R1: #(clo) reaches datas->n's output with four ctors, arities 0/1/2/3 -----
 (declare e186-r1 (-> (List NDCtor) Bool))
 (def e186-r1 (lam (cs)
   (and (=i (e186-clen cs) 4)
@@ -235,7 +236,7 @@
           (nil false)
           ((cons s r) (case r (nil (e186-is-pi s)) (_ false)))))))))))
 
-; ---- R4: ctor-honest? holds over EVERY $clo ctor -----------------------------
+; ---- R4: ctor-honest? holds over EVERY #(clo) ctor ---------------------------
 ; The only row quantified rather than pinned to a named ctor, and the only row
 ; that reaches the three-field site -- whose fields no golden holds as a
 ; constant, which is what gives R4 a falsifier of its own (M5).
@@ -285,14 +286,14 @@
         ((ld-ok sig)
           (case (closconv-sig (specialize-singletons sig))
             ((ccout sig2 stated dsk2)
-              (case (e186-find-nd (datas->n (sig-datas sig2)) "$clo")
-                ((none) (do (put (e186-absent "no $clo in datas->n's output")) 0))
+              (case (e186-find-nd (datas->n (sig-datas sig2)) lbl-clo)
+                ((none) (do (put (e186-absent "no #(clo) in datas->n's output")) 0))
                 ((some nd)
-                  (case (e186-find-dd (sig-datas sig2) "$clo")
-                    ((none) (do (put (e186-absent "no $clo DataDecl in the CCOut sig")) 0))
+                  (case (e186-find-dd (sig-datas sig2) lbl-clo)
+                    ((none) (do (put (e186-absent "no #(clo) DataDecl in the CCOut sig")) 0))
                     ((some dd) (do (put (e186-report dd nd)) 0))))))))))))
 
-; E256: the sum is one `$clo` for the program, no longer `$clo0` per family;
+; E256: the sum is one `#(clo)` for the program, no longer `$clo0` per family;
 ; this fixture's four sites are all of arity 1, so it holds their four
 ; constructors and nothing else.  This note sits below the last def because the
 ; lines above it are cited by number.

@@ -34,7 +34,7 @@
 ;   R18 R19  refused, the skip chain naming the site
 ;   R20  the probe: the stored field of add2's partial application is nt-i64
 ;   R21  the pre-change binary reaches each defect (base only)
-;   R27  an exact arm out of $applyn3 leaves its site in the sum
+;   R27  an exact arm out of #(applyn:3) leaves its site in the sum
 ;   R29  a closure with an erased stored domain, held unused, runs (step 3's
 ;        build note, x1)
 ; The cause segment is the text after the first `defunctionalization refused: `
@@ -195,7 +195,7 @@
           "a closure applied to an erased argument is refused before the closure pass (SPEC §3 step 3(e))")
   (cons (gcd-row "R22" "e256_lam_names_refused" 0 "exit 3" "h3c: a lambda literal whose arm names a refused global stays upper, 3"
           "compile-main is other 1; the literal's owner is never reached")
-  (cons (gcd-row "R23" "e256_triple" 0 "exit 46" "g12: add3 one argument at a time and short through $applyn2's default, 46"
+  (cons (gcd-row "R23" "e256_triple" 0 "exit 46" "g12: add3 one argument at a time and short through #(applyn:2)'s default, 46"
           "add3 1 2 3 + add3 1 2 3 - 200 = 123 + 123 - 200")
   (cons (gcd-row "R24" "e256_callee_fails" 0 "exit 3" "h3b: an arm calling a def that does not lower stays out, 3"
           "compile-main is other 1; hh calls sh, whose body is not a lambda chain")
@@ -203,8 +203,8 @@
           "hk 1 = 1 + other 1")
   (cons (gcd-row "R26" "e256_shared" 0 "exit 45" "h7: a closure dispatched beside an arm that does not lower keeps its arm, 45"
           "f1's sum beside h3's unreached arm")
-  (cons (gcd-row "R27" "e256_exact_out" 0 "exit 25" "an exact arm out of $applyn3 leaves its site in the sum, 25"
-          "g9's 13 plus compose inc dbl 5 = 12, through the default to $applyn1")
+  (cons (gcd-row "R27" "e256_exact_out" 0 "exit 25" "an exact arm out of #(applyn:3) leaves its site in the sum, 25"
+          "g9's 13 plus compose inc dbl 5 = 12, through the default to #(applyn:1)")
   (cons (gcd-row "R28" "e256_chain_blame" 1 "hh: its arm calls mid <- sh: extern does not lower: body is not a lambda chain"
           "h3b's route two calls down, used: refused with the whole chain below the arm"
           "a pruned probe is blamed on blame-chain from its first missing callee (SPEC §3 step 3(f))")
@@ -349,13 +349,13 @@
 ; each pinned on its whole red set, measured 2026-11-06 on the promoted binary
 ; at 3a2d7a16. SPEC §4's "breaks" column is the prediction. Ten pins equal it;
 ; R29 and M15 are new since the SPEC (step 3's build note, x1). Four differ:
-;   M4  adds R14: g9's foldl applies a variable at two, through `$applyn2`'s
+;   M4  adds R14: g9's foldl applies a variable at two, through `#(applyn:2)`'s
 ;       default, which now applies one argument and returns: 168, not 13.
 ;   M9  adds R18 and R29. h1 refuses at `reference stays upper: inc` before
 ;       the chain reaches `ground`; x1 makes a closure of inc and refuses.
 ;       R16, R17 and R28 hold: their fixtures refuse with the same cause.
 ;   M10 adds R8 R9 R12 R13 R23 R28: each applies a partial application through
-;       `$applyn1`, and none refuses; each computes another value (16 -> 43,
+;       `#(applyn:1)`, and none refuses; each computes another value (16 -> 43,
 ;       33 -> 14, 29 -> 150, 60 -> 8, 46 -> 96), and R28's fixture, refused
 ;       on the base, runs to 11.
 ;   M12 adds R28: `hh`'s probe lowers and is blamed, so the cause segment reads
@@ -390,8 +390,8 @@
           ((str-eq label "M7") "the per-site record is built (sk-defunc why why)")
           ((str-eq label "M8") "a stored field spelled (t-var 0)")
           ((str-eq label "M9") "arrow-key-eq compares the codomains with core-eq beside the counts")
-          ((str-eq label "M10") "$applyn1 holds only the constructors with t = 0")
-          ((str-eq label "M11") "the probe's prune takes no $applyn<n> name as present")
+          ((str-eq label "M10") "#(applyn:1) holds only the constructors with t = 0")
+          ((str-eq label "M11") "the probe's prune takes no #(applyn:n) name as present")
           ((str-eq label "M12") "a probe that lowers is blamed as well")
           ((str-eq label "M13") "an entry at n > 1 takes its whole site out")
           ((str-eq label "M14") "a pruned probe's cause names its first missing callee alone")

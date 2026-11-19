@@ -142,7 +142,7 @@
     (cons (aot-runs cc scratch tag "s6" (aot-fx "s6" ls) "Sh's one-field sp-ok under the nested scrutinee (case unit (unit s)), exits 7" 7
             "no tiebreak types a nested case; the binder count leaves Sh alone (SPEC §4 s6, design s6n)")
     (cons (aot-runs cc scratch tag "s7" (aot-fx "s7" ls) "B then A both declare mk at one field, use cases a B, exits 3 (refused before E322)" 3
-            "both survive the count; the parameter's (c-tcon B) picks B, so f takes B's arrow and routes through the $applyn2 ap k1 brings (SPEC §4 s7)")
+            "both survive the count; the parameter's (c-tcon B) picks B, so f takes B's arrow and routes through the #(applyn:2) ap k1 brings (SPEC §4 s7)")
           (the (List AotRow) nil)))))))))))
 
 (def aot-pass? (-> AotRow Bool)

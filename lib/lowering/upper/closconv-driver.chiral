@@ -5,7 +5,7 @@
 ; building/rewrite) over the elaborator's `Core` IR and an immutable `SigV` view.
 ; What was DEFERRED there is the driver that (a) builds the SigV from a real
 ; checked `Sig` (Term-based, from load-source), (b) runs collect -> synth ->
-; rewrite, and (c) INSTALLS the results back into the Sig: new `$clo` DataDecls +
+; rewrite, and (c) INSTALLS the results back into the Sig: new `lbl-clo` DataDecls +
 ; `$apply` defs + the rewritten def bodies, yielding a first-order Sig the whole-
 ; program native path (compile-front/back/emit) already handles.
 ;
@@ -13,7 +13,7 @@
 ; installed STRUCTURALLY (rebuild the Sig's global/data tables) rather than
 ; through a kernel re-check: the ported kernel judgments accepted the identical
 ; construction in the oracle, and the native RUN is the order-independent
-; end-to-end check. Re-checking each installed `$apply`/`$clo` through the loader
+; end-to-end check. Re-checking each installed `$apply`/`lbl-clo` through the loader
 ; (load-data/load-def) is the safety hardening residue (see report).
 ;
 ; It lives in the KERNEL image (loader -> kernel + surface), co-imported with
@@ -22,7 +22,7 @@
 
 (import "module/loader")     ; Sig / Term / DataDecl / Field / Ctor / core->term / mk-sig
 (import "lowering/upper/closconv")   ; Core / SigV / collect / synth term-builders / rw / ...
-(import "lowering/lowspec")           ; NTalTy / nt-word / nt-data: the stated-type transport
+(import "lowering/lowspec") (import "lowering/label") ; NTalTy / nt-word / nt-data: the stated-type transport
 
 ; ---------------------------------------------------------------- term -> core
 ; The inverse of loader's core->term (near-identity; Term is de-Bruijn so binder
@@ -113,7 +113,7 @@
 ; it did before the return could be stated; `(some r)` is the return itself.
 (data StatedSig () (stated-sig (name Str) (params (List NTalTy)) (ret (Maybe NTalTy))))
 
-; Per family i: mint the $clo DataDecl (one ctor per site) + the $apply def, and
+; Per family i: mint the lbl-clo DataDecl (one ctor per site) + the $apply def, and
 ; an ApplyEnt for the rewrite map. Accumulated in a SynR triple.
 (data SynR ()
   (synr (clos (List DataDecl))
@@ -125,7 +125,7 @@
 ; types, COMPUTED from the family and never copied off a member.  `shape-eq`
 ; (closconv.chiral:340-356) makes every non-arrow domain one word, and a
 ; nested-arrow domain is pointer-sized (compile-front.chiral:71), so every domain
-; is `nt-word`.  The leading $clo argument keeps its data name, because the arm
+; is `nt-word`.  The leading lbl-clo argument keeps its data name, because the arm
 ; case is a case ON it (`case-sty` / `ck-scrut-dn` both recover that name).
 ;
 ; This is the level `decisions/decision-erased-word-level.md` names: `Core` gains
@@ -152,7 +152,7 @@
 (def site-ckey (-> Csite Ckey)
   (lam (s) (case s ((cs-g g k f) (ckey-g g k)) ((cs-lam inr d ds cap f) (ckey-lam inr cap)))))
 
-; the $clo ctor field list for one site: (field q "capN" (core->term fty)).
+; the lbl-clo ctor field list for one site: (field q "capN" (core->term fty)).
 ; E100: type-kinded / q0 captures carry no runtime witness and are DROPPED here
 ; (kept cap# numbering advances only over kept fields, matching cap-names, the
 ; arm binder count, and the construction-side arg drop).
@@ -168,7 +168,7 @@
             (cons (field q (str-cat "cap" (i64->str n)) (core->term fty))
                   (site-fields->term (+ n 1) r))))))))))
 
-; ---- E256: one $clo, a dispatcher per application arity 1..M ---------------
+; ---- E256: one lbl-clo, a dispatcher per application arity 1..M ------------
 ; `ex` is what the previous round's lowering measured, (ctor, dispatcher arity,
 ; why), nil in round one (closconv-sig-x).  Constructor names (i, j, t) are
 ; stable across rounds, because collect does not read `ex`.
@@ -182,7 +182,7 @@
   ((cs-g g k f) (case (sv-def sv g) (none false) ((some body) (case (arity sv g) (none false)
     ((some ar) (case (peel-lams ar body) ((some b) true) (none false)))))))
   (_ true))))
-; every other cause is the lowering's: a site with one of its `$applyn1`
+; every other cause is the lowering's: a site with one of its `(lbl-applyn 1)`
 ; constructors in `ex` is out of the sum
 (declare ex-site (-> (List (Pair Str (Pair I64 Str))) I64 I64 I64 I64 (Maybe Str)))
 (def ex-site (lam (ex i j t m) (case (<i t m) (false none)
@@ -222,7 +222,7 @@
 ; step 3(e): a partial application's stored fields, after the kept captures,
 ; typed at the site's domains 0..t-1.  A domain `field-erased?` reads as erased
 ; -- q0, or type-kinded -- is stored nowhere, by the rule a capture follows; a
-; field lowered from `(t-type 0)` would drop the whole `$clo` (datas->n-k).
+; field lowered from `(t-type 0)` would drop the whole `lbl-clo` (datas->n-k).
 (declare u-stfields (-> I64 (List (Pair I64 Core)) I64 (List Field)))
 (def u-stfields (lam (n ds t) (case (<=i t 0) (true nil) (false (case ds
   (nil nil)
@@ -237,16 +237,16 @@
 (declare u-maxar (-> (List Family) I64 I64))
 (def u-maxar (lam (fs acc) (case fs (nil acc) ((cons f r) (case f ((family key ss)
   (u-maxar r (case (<i acc (cc-llen (peel-pi-doms key))) (true (cc-llen (peel-pi-doms key))) (false acc)))))))))
-; every entry carries `$clo` and the whole constructor map, so `gcon-try` and
+; every entry carries `lbl-clo` and the whole constructor map, so `gcon-try` and
 ; `lam-con` find a constructor whatever arity the slot names
 (declare u-ents (-> I64 I64 (List (Pair Ckey Str)) (List ApplyEnt)))
-(def u-ents (lam (n mx cof) (case (<i mx n) (true nil) (false (cons (apply-ent (u-akey n) "$clo" (u-apply-name n) cof) (u-ents (+ n 1) mx cof))))))
-; step 3(i): the statement is `$clo`, n words and the word returned
+(def u-ents (lam (n mx cof) (case (<i mx n) (true nil) (false (cons (apply-ent (u-akey n) lbl-clo (u-apply-name n) cof) (u-ents (+ n 1) mx cof))))))
+; step 3(i): the statement is `lbl-clo`, n words and the word returned
 (declare u-globs (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) (List ApplyEnt) I64 I64 SynA SynA))
 (def u-globs (lam (sv ex gs ka n mx acc) (case (<i mx n) (true acc) (false (case acc ((syna globs stated)
   (u-globs sv ex gs ka (+ n 1) mx
     (syna (cons (pair (u-apply-name n) (pair (core->term (u-apply-ty n)) (core->term (u-apply-body sv ex gs n ka)))) globs)
-          (cons (stated-sig (u-apply-name n) (cons (nt-data "$clo" nil) (word-ptys n)) (some (nt-word))) stated)))))))))
+          (cons (stated-sig (u-apply-name n) (cons (nt-data lbl-clo nil) (word-ptys n)) (some (nt-word))) stated)))))))))
 
 (declare synth-fams (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 SynR SynR))
 (def synth-fams
@@ -255,10 +255,10 @@
     (let (mx (u-maxar fams 0))
     (let (ka (u-ents 1 mx (u-cof sv ex fams 0)))
       (case (u-globs sv ex gs ka 1 mx (syna nil nil)) ((syna globs stated)
-        (synr (cons (data-decl "$clo" nil (u-ctors sv gs)) nil) globs ka stated))))))))
+        (synr (cons (data-decl lbl-clo nil (u-ctors sv gs)) nil) globs ka stated))))))))
 
 ; ---------------------------------------------------------------- rewrite install
-; Rewrite each original def's body (rw) and its arrow-typed params/return to $clo.
+; Rewrite each original def's body (rw) and its arrow-typed params/return to lbl-clo.
 (declare dom->clo (-> (List ApplyEnt) Core Core))
 (def dom->clo
   (lam (ka d)
@@ -271,7 +271,7 @@
 (def map-dom
   (lam (ka ds) (case ds (nil nil) ((cons d r) (cons (dom->clo ka d) (map-dom ka r))))))
 
-; B1/B2: rewrite a def's TYPE, rewriting arrow doms/cod to their $clo TCon while
+; B1/B2: rewrite a def's TYPE, rewriting arrow doms/cod to their lbl-clo TCon while
 ; PRESERVING each binder's quantity + seat (a q=0 type param must stay q=0, else
 ; B1 cannot erase it and its `Type` domain fails to lower). Mirrors the
 ; quantity-preserving new_ty in closconv.py _rewrite (vs the w-forcing mk-pi).

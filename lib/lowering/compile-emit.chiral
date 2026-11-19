@@ -218,7 +218,7 @@
 ;   the defs NAME; a program ships only when both admit.
 ;
 ; E261: a crossing is visible here as a `ti-call` into the crossing's ENTRY,
-; `<crossing> entry` (crossing-wraps.chiral `cw-entry`). Erase rewrites
+; `lbl-entry <crossing>` (crossing-wraps.chiral `cw-entry`). Erase rewrites
 ; `i-prim <extern>` to exactly that call, and emit appends one entry `TIFn` per
 ; distinct entry the object calls (`cross-entries`, below), each tail-jumping to
 ; the shared E51 wrapper. The entry labels are the vocabulary of "this code
@@ -349,8 +349,8 @@
 ;
 ; H8's own bound, stated because it is a real one and the retired gate is no
 ; longer here to state its neighbour. The scan is over the object program's
-; REIFIED fns (`obj`) -- closure conversion's lifted globals (`$clo` /
-; `$applyn<n>` / `$k<i>_<j>` / `$p<i>_<j>_<t>`, closconv.chiral) included, since by this point they
+; REIFIED fns (`obj`) -- closure conversion's lifted globals (`lbl-clo` /
+; `(lbl-applyn n)` / `(lbl-k i j)` / `(lbl-p i j t)`, closconv.chiral) included, since by this point they
 ; are ordinary object fns -- but NOT the byte runtime, NOT the linked wrapper
 ; bodies and NOT the E261 entries. A crossing the substrate itself reaches (nb-arena-grow ->
 ; nb-sys-mprotect) is not charged to the composition, because it is not a port

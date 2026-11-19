@@ -12,12 +12,12 @@
 #     and R2-R8, C1, C2 under tools/test/samples/e272/, each resolved under
 #     lib:prog with nothing appended: each defines its own compile-main, and a
 #     second one fails `duplicate label` (tools/test/linear-record.sh:14-16);
-#   - the four compilers M0-M3 of docs/elements/specs/E272-duplicate-label-SPEC.md
-#     §4, each built from prog/compiler.prog over a scratch lib/: M0 unedited,
-#     M1 and M3 one edit to lowering/mach/asm-reloc, M2 one edit to
-#     lowering/compile-emit. The rows import prelude/prelude and ports/stdio
-#     and the mutants edit only the compiler, so one set of blobs serves the
-#     base and every mutant.
+#   - the six compilers M0-M5, M0-M3 of docs/elements/specs/E272-duplicate-label-SPEC.md
+#     §4 and M4, M5 of E310's SPEC §3 step 1, each built from prog/compiler.prog
+#     over a scratch lib/: M0 unedited, M1 and M3 one edit to lowering/mach/asm-reloc,
+#     M2 one edit to lowering/compile-emit, M4 and M5 one edit to lowering/label.
+#     The rows import prelude/prelude and ports/stdio and the mutants edit only
+#     the compiler, so one set of blobs serves the base and every mutant.
 #
 # Each edit is refused unless its needle occurs exactly once and the file
 # changed (tools/test/linear-record.sh's `edit`). No `timeout` and no stderr
@@ -102,6 +102,8 @@ mutant M0 "$ASM" '' ''
 mutant M1 "$ASM" '(case (m-insert-new Str I64 str-cmp l o acc)' '(case (some (m-insert Str I64 str-cmp l o acc))'
 mutant M2 "$CEM" '(first-dup-go image nil)' '(first-dup-go nil nil)'
 mutant M3 "$ASM" '((some t) (offs->tree rest t))' '((some t) (tbl-dup "e272-m3"))'
+mutant M4 "lowering/label.chiral" '(lbl-shut "lit" (i64->str n))' '(str-cat "$lit" (i64->str n))'
+mutant M5 "lowering/label.chiral" '(lbl-shut "b" (i64->str n))' '(str-cat "$b" (i64->str n))'
 
 # the judge, last
 judge_build "$REPO/prog/gate-duplicate-label.chiral" gate-duplicate-label-main "$S/judge" \
