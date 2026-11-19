@@ -1,0 +1,810 @@
+                                                                        Liquid Types ∗
+                                               Patrick M. Rondon                     Ming Kawaguchi          Ranjit Jhala
+                                                                   University of California, San Diego
+                                                                {prondon,mwookawa,jhala}@cs.ucsd.edu
+
+
+
+
+Abstract                                                                                         The utility of these type systems stems from their ability to pre-
+We present Logically Qualified Data Types, abbreviated to Liquid                            dict, at compile-time, invariants about the run-time values com-
+Types, a system that combines Hindley-Milner type inference with                            puted by the program. Unfortunately, classical type systems only
+Predicate Abstraction to automatically infer dependent types pre-                           capture relatively coarse invariants. For example, the system can
+cise enough to prove a variety of safety properties. Liquid types                           express the fact that a variable i is of the type int, meaning that
+allow programmers to reap many of the benefits of dependent                                 it is always an integer, but not that it is always an integer within a
+types, namely static verification of critical properties and the elim-                      certain range, say between 1 and 99. Thus, the type system is un-
+ination of expensive run-time checks, without the heavy price of                            able to statically ensure the safety of critical operations, such as a
+manual annotation. We have implemented liquid type inference in                             division by i, or the accessing of an array a of size 100 at an index
+D SOLVE, which takes as input an O CAML program and a set of log-                           i. Instead, the language can only provide a weaker dynamic safety
+ical qualifiers and infers dependent types for the expressions in the                       guarantee at the additional cost of high performance overhead.
+O CAML program. To demonstrate the utility of our approach, we                                   In an exciting development, several authors have proposed the
+describe experiments using D SOLVE to statically verify the safety                          use of dependent types [20] as a mechanism for enhancing the
+of array accesses on a set of O CAML benchmarks that were previ-                            expressivity of type systems [14, 27, 2, 22, 10]. Such a system can
+ously annotated with dependent types as part of the DML project.                            express the fact
+We show that when used in conjunction with a fixed set of array                                               i :: {ν : int | 1 ≤ ν ∧ ν ≤ 99}
+bounds checking qualifiers, D SOLVE reduces the amount of man-
+ual annotation required for proving safety from 31% of program                              which is the usual type int together with a refinement stating that
+text to under 1%.                                                                           the run-time value of i is an always an integer between 1 and 99.
+                                                                                            Pfenning and Xi devised DML, a practical way to integrate such
+Categories and Subject Descriptors D.2.4 [Software Engineer-                                types into ML, and demonstrated that they could be used to recover
+ing]: Software/Program Verification; F.3.1 [Logics and Meanings                             static guarantees about the safety of array accesses, while simul-
+of Programs]: Specifying and Verifying and Reasoning about Pro-                             taneously making the program significantly faster by eliminating
+grams                                                                                       run-time checking overhead [27]. However, these benefits came at
+General Terms Languages, Reliability, Verification                                          the price of automatic inference. In the DML benchmarks, about
+                                                                                            31% of the code (or 17% by number of lines) is manual annotations
+Keywords Dependent Types, Hindley-Milner, Predicate Abstrac-                                that the typechecker needs to prove safety. We believe that this non-
+tion, Type Inference                                                                        trivial annotation burden has hampered the adoption of dependent
+                                                                                            types despite their safety and performance benefits.
+1.     Introduction                                                                             We present Logically Qualified Data Types, abbreviated to Liq-
+Modern functional programming languages, like ML and Haskell,                               uid Types, a system for automatically inferring dependent types pre-
+have many features that dramatically improve programmer produc-                             cise enough to prove a variety of safety properties, thereby allow-
+tivity and software reliability. Two of the most significant are strong                     ing programmers to reap many of the benefits of dependent types
+static typing, which detects a host of errors at compile-time, and                          without paying the heavy price of manual annotation. The heart of
+type inference, which (almost) eliminates the burden of annotating                          our inference algorithm is a technique for blending Hindley-Milner
+the program with type information, thus delivering the benefits of                          type inference with predicate abstraction, a technique for synthe-
+strong static typing for free.                                                              sizing loop invariants for imperative programs that forms the algo-
+                                                                                            rithmic core of several software model checkers [3, 16, 4, 29, 17].
+∗ This work was supported by NSF CAREER grant CCF-0644361, NSF                              Our system takes as input a program and a set of logical qualifiers
+PDOS grant CNS-0720802, NSF Collaborative grant CCF-0702603, and a                          which are simple boolean predicates over the program variables, a
+gift from Microsoft Research.                                                               special value variable ν, and a special placeholder variable ? that
+                                                                                            can be instantiated with program variables. The system then infers
+                                                                                            liquid types, which are dependent types where the refinement pred-
+                                                                                            icates are conjunctions of the logical qualifiers.
+                                                                                                In our system, type checking and inference are decidable for
+Permission to make digital or hard copies of all or part of this work for personal or       three reasons (Section 3). First, we use a conservative but decidable
+classroom use is granted without fee provided that copies are not made or distributed       notion of subtyping, where we reduce the subtyping of arbitrary
+for profit or commercial advantage and that copies bear this notice and the full citation   dependent types to a set of implication checks over base types,
+on the first page. To copy otherwise, to republish, to post on servers or to redistribute
+to lists, requires prior specific permission and/or a fee.                                  each of which is deemed to hold if and only if an embedding of
+PLDI’08, June 7–13, 2008, Tucson, Arizona, USA.                                             the implication into a decidable logic yields a valid formula in
+Copyright c 2008 ACM 978-1-59593-860-2/08/06. . . $5.00.                                    the logic. Second, an expression has a valid liquid type derivation
+                                                                                            only if it has a valid ML type derivation, and the dependent type
+of every subexpression is a refinement of its ML type. Third, in          the base refinements to build up dependent function types, written
+any valid type derivation, the types of certain expressions, such         x : T1 →T2 (following [2, 10]). Here, T1 is the domain type of the
+as λ-abstractions, if-then-else expressions, and recursive functions      function, and the formal parameter x may appear in the base refine-
+must be liquid. Thus, inference becomes decidable, as the space of        ments of the range type T2 .
+possible types is bounded. We use these features to design a three-       Logical Qualifiers and Liquid Types. A logical qualifier is a
+step algorithm for dependent type inference (Section 4).                  boolean-valued expression (i.e., predicate) over the program vari-
+Step 1: Hindley-Milner Type Inference: First, our algorithm in-           ables, the special value variable ν which is distinct from the
+vokes Hindley-Milner [7] to infer types for each subexpression            program variables, and the special placeholder variable ? that
+and the necessary type generalization and instantiation annotations.      can be instantiated with program variables. For the rest of this
+Next, our algorithm uses the computed ML types to assign to each          section, let us assume that Q is the set of logical qualifiers
+subexpression a template, a dependent type with the same struc-           {0 ≤ ν, ? ≤ ν, ν < ?, ν < len ?}. In Section 5 we describe a
+ture as the inferred ML type, but which has liquid type variables         simple set of qualifiers for array bounds checking. We say that
+representing the unknown type refinements.                                a qualifier q matches the qualifier q 0 if replacing some subset of
+Step 2: Liquid Constraint Generation: Second, we use the syntax-          the free variables in q with ? yields q 0 . For example, the qualifier
+directed liquid typing rules to generate a system of constraints that     x ≤ ν matches the qualifier ? ≤ ν. We write Q? for the set of all
+capture the subtyping relationships between the templates that must       qualifiers not containing ? that match some qualifier in Q. For ex-
+be met for a liquid type derivation to exist.                             ample, when Q is as defined as above, Q? includes the qualifiers
+                                                                          {0 ≤ ν, x ≤ ν, y ≤ ν, k ≤ ν, ν < n, ν < len a}. A liquid type
+Step 3: Liquid Constraint Solving: Third, our algorithm uses the
+                                                                          over Q is a dependent type where the refinement predicates are
+subtyping rules to split the complex template constraints into sim-
+                                                                          conjunctions of qualifiers from Q? . We write liquid type when Q
+ple constraints over the liquid type variables, and then solves these     is clear from the context. When checking or inferring dependent
+simple constraints using a fixpoint computation inspired by predi-
+                                                                          types over the logical qualifiers, our system ensures that the types
+cate abstraction [1, 15].                                                 are well-formed, i.e., for each subexpression, the free variables ap-
+    Of course, there may be safe programs which cannot be well-
+                                                                          pearing in the inferred type are bound in the environment for that
+typed in our system due either to an inappropriate choice of quali-
+                                                                          subexpression.
+fiers or the conservativeness of our notion of subtyping. In the for-
+mer case, we can use the readable results of the inference to manu-       Liquid Type Inference. Our liquid type inference algorithm pro-
+ally add more qualifiers, and in the latter case we can use the results   ceeds in three steps. First, we perform Hindley-Milner (HM) type
+of the inference to insert a minimal set of run-time checks [22, 10].     inference and use the results to generate templates, which are de-
+    To validate the utility of our technique, we have built D SOLVE,      pendent types with unknown base refinements represented by liquid
+which infers liquid types for O CAML programs. While liquid types         type variables κ. Second, we generate constraints on the templates
+can be used to statically prove a variety of properties [24], in this     that capture the subtyping relationships between the refinements.
+paper we focus on the canonical problem of proving the safety of          Third, we solve the constraints by using predicate abstraction to
+array accesses. We use a diverse set of challenging benchmarks            find, for each κ, the strongest conjunction of qualifiers from Q?
+taken from the DML project to demonstrate that D SOLVE, together          that satisfies all the constraints. Note that for the third step, we need
+with a simple set of array bounds checking qualifiers, can prove          only consider the finite subset of Q? whose free variables belong to
+safety completely automatically for many programs (Section 5).            the program. Next, through a series of examples, we show how our
+For the few programs where these bounds checking qualifiers are           type inference algorithm incorporates features essential for infer-
+insufficient, the programmer typically only needs to specify one or       ring precise dependent types — namely path-sensitivity, recursion,
+two extra qualifiers. Even in these rare cases, the dependent types       higher-order functions, and polymorphism — and thus can stati-
+inferred by D SOLVE using only the bounds checking qualifiers help        cally prove the safety of array accesses.
+the programmer to rapidly identify the relevant extra qualifiers. We      Notation: We write B as an abbreviation for {ν : B | true}. Ad-
+show that, over all the benchmarks, D SOLVE reduces the manual            ditionally, when the base type B is clear from the context, we
+annotation required to prove safety from 31% of program text (or          abbreviate {ν : B | κ} as κ when κ is a liquid type variable, and
+17% by number of lines) to under 1%. Finally, we describe a case          {ν : B | e} as {e} when e is a refinement predicate. For example,
+study where D SOLVE was able to pinpoint an error in an open-             x : int→y : int→{x ≤ ν ∧ y ≤ ν} denotes the type of a function
+source O CAML bit vector library implementation, in a function that       that takes two (curried) integer arguments x, y and returns an inte-
+contained an explicit (but insufficient) safety check.                    ger no less than x and y.
+                                                                          Example 1: Path Sensitivity. Consider the max function shown in
+2.   Overview                                                             Figure 1 as an O CAML program. We will show how we infer that
+We begin with an overview of our algorithm for inferring dependent        max returns a value no less than both arguments.
+types using a set of logical qualifiers Q. First, we describe depen-      (Step 1) HM infers that max has the type x : int→y : int→int.
+dent types, logical qualifiers, and liquid types, and then, through       Using this type, we create a template for the liquid type of max,
+a series of examples, we show how our system infers dependent             x : κx →y : κy →κ1 , where κx , κy , κ1 are liquid type variables repre-
+types.                                                                    senting the unknown refinements for the formals x, y and the body
+Dependent Types. Following [2, 10], our system allows base re-            of max, respectively.
+finements of the form {ν : B | e}, where ν is a special value vari-       (Step 2) As the body is an if expression, our algorithm generates
+able not appearing in the program, B is a base type and e is a            the following two constraints that stipulate that, under the appropri-
+boolean-valued expression constraining the value variable called          ate branch condition, the then and else expressions, respectively
+the refinement predicate. Intuitively, the base refinement predicate      x, y, have types that are subtypes of the entire body’s type:
+specifies the set of values c of the base type B such that the predi-                     x : κx ; y : κy ; (x > y) `{ν = x} <: κ1           (1.1)
+cate [c/ν]e evaluates to true. For example, {ν : int | 0 < ν} spec-
+ifies the set of positive integers, and {ν : int | ν ≤ n} specifies the                 x : κx ; y : κy ; ¬(x > y) `{ν = y} <: κ1            (1.2)
+set of integers whose value is less than or equal to the value of the     Constraint (1.1) (resp. (1.2)) stipulates that when x and y have the
+variable n. Thus, B is an abbreviation for {ν : B | true}. We use         types κx and κy respectively and x > y (resp. ¬(x > y)), the type
+of the expression x (resp. y), namely the set of all values equal to x         let max x y =
+(resp. y), must be a subtype of the body κ1 .                                    if x > y then x else y
+(Step 3) Since the program is “open”, i.e., there are no calls to max,
+                                                                               let rec sum k =
+we assign κx , κy true, meaning that any integer arguments can be
+                                                                                 if k < 0 then 0 else
+passed, and use a theorem prover to find the strongest conjunction
+                                                                                   let s = sum (k-1) in
+of qualifiers in Q? that satisfies the subtyping constraints. The
+                                                                                   s + k
+theorem prover deduces that when x > y (resp. ¬(x > y)) if
+ν = x (resp. ν = y) then x ≤ ν and y ≤ ν. Hence, our algorithm
+                                                                               let foldn n b f =
+infers that x ≤ ν ∧ y ≤ ν is the strongest solution for κ1 that
+                                                                                 let rec loop i c =
+satisfies the two constraints. By substituting the solution for κ1 into
+                                                                                   if i < n then loop (i+1) (f i c) else c in
+the template for max, our algorithm infers
+                                                                                 loop 0 b
+      max :: x : int→y : int→{ν : int | (x ≤ ν) ∧ (y ≤ ν)}
+Example 2: Recursion. Next, we show how our algorithm infers                   let arraymax a =
+that the recursive function sum from Figure 1 always returns a non-              let am l m = max (sub a l) m in
+negative value greater than or equal to its argument k.                          foldn (len a) 0 am
+(Step 1) HM infers that sum has the type k : int→int. Using this
+type, we create a template for the liquid type of sum, k : κk →κ2 ,                       Figure 1. Example O CAML Program
+where κk and κ2 represent the unknown refinements for the formal
+k and body, respectively. Due to the let rec, we use the created           Example 3: Higher-Order Functions. Next, consider a program
+template as the type of sum when generating constraints for the            comprising only the higher-order accumulator foldn shown in
+body of sum.                                                               Figure 1. We show how our algorithm infers that f is only called
+(Step 2) Again, as the body is an if expression, we generate con-          with arguments between 0 and n.
+straints that stipulate that under the appropriate branch conditions,      (Step 1) HM infers that foldn has the polymorphic type
+the “then” and “else” expressions have subtypes of the body κ2 .           ∀α.n : int→b : α→f : (int→α→α)→α. From this ML type, we
+For the “then” branch, we get a constraint:                                create the new template ∀α.n : κn →b : α→f : (κ3 →α→α)→α for
+            sum : . . .; k : κk ; k < 0 `{ν = 0} <: κ2            (2.1)    foldn, where κn and κ3 represent the unknown refinements for
+                                                                           the formal n and the first parameter for the accumulation function
+The else branch is a let expression. First, considering the expres-        f passed into foldn. This is a polymorphic template, as the occur-
+sion that is locally bound, we generate a constraint                       rences of α are preserved. This will allow us to instantiate α with
+        sum : . . .; k : κk ; ¬(k < 0) `{ν = k − 1} <: κk         (2.2)    an appropriate dependent type at places where foldn is called. HM
+                                                                           infers that the type of loop is i : int→c : α→α, from which we
+from the call to sum that forces the actual passed in at the callsite      generate a template i : κi →c : α→α for loop, which we will use
+to be a subtype of the formal of sum. The locally bound variable           when analyzing the body of loop.
+s gets assigned the template corresponding to the output of the            (Step 2) First, we generate constraints inside the body of loop.
+application, [k − 1/k]κ2 , i.e., the output template of sum with the       As HM infers that the type of the body is α, we omit the trivial
+formal replaced with the actual argument, and we get the next              subtyping constraints on the “then” and “else” expressions. Instead,
+constraint that ensures the “else” expression is a subtype of the          the two interesting constraints are:
+body κ2 .
+                                                                                         . . . ; i : κi ; i < n `{ν = i + 1} <: κi          (3.1)
+       ¬(k < 0); s : [k − 1/k]κ2 `{ν = s + k} <: κ2               (2.3)
+                                                                           which stipulates that the actual passed into the recursive call to
+(Step 3) Here, as sum is called, we try to find the strongest con-         loop is a subtype of the expected formal, and
+junction of qualifiers for κk and κ2 that satisfies the constraints.
+To satisfy (2.2), κk can only be assigned true (the empty conjunc-                       . . . ; i : κi ; i < n `{ν = i} <: κ3              (3.2)
+tion), as when ¬(k < 0), the value of k − 1 can be either negative,
+                                                                           which forces the actual i to be a subtype of the first parameter of the
+zero or positive. On the other hand, κ2 is assigned 0 ≤ ν ∧ k ≤ ν,
+                                                                           higher-order function f, in the environment containing the critical
+the strongest conjunction of qualifiers in Q? that satisfies (2.1) and
+                                                                           branch condition. Finally, the application loop 0 yields
+(2.3). Constraint (2.1) is trivially satisfied as the theorem prover de-
+duces that when k < 0, if ν = 0 then 0 ≤ ν and k ≤ ν. When κ2                                           . . . `{ν = 0} <: κi                (3.3)
+is assigned the above conjunction, the binding for s in the environ-
+ment for constraint (2.3) becomes s : {0 ≤ ν ∧ k − 1 ≤ ν}. Thus,           forcing the actual 0 to be a subtype of the formal i.
+constraint (2.3) is satisfied as the theorem prover deduces that when      (Step 3) Here, as foldn is not called, we assign κn true and try
+¬(k < 0) and [s/ν](0 ≤ ν ∧ k − 1 ≤ ν), if ν = s + k then 0 ≤ ν             to find the strongest conjunction of qualifiers in Q? for κi and κ3 .
+and k ≤ ν. The substitution simplifies to 0 ≤ s ∧ k − 1 ≤ s,               We can assign to κi the predicate 0 ≤ ν, which trivially satisfies
+which effectively asserts to the solver the knowledge about the type       (3.3), and also satisfies (3.1) as when [i/ν](0 ≤ ν), if ν = i + 1
+of s, and crucially allows the solver to use the fact that s is non-       then 0 ≤ ν. That is, the theorem prover can deduce that if i is
+negative when determining the type of s + k, and hence, the output         non-negative, then so is i + 1. To κ3 we can assign the conjunction
+of sum. Thus, recursion enters the picture, as the solution for the        0 ≤ ν ∧ ν < n which satisfies (3.2) as when [i/ν](0 ≤ ν) and
+output of the recursive call, which is bound to the type of s, is used     i < n, if ν = i then 0 ≤ ν and ν < n. By plugging the solutions
+in conjunction with the branch information to prove that the output        for κ3 , κn into the template our algorithm infers
+expression is non-negative. Plugging the solutions for κk and κ2
+into the template, our system infers                                        foldn :: ∀α.n : int→b : α→f : ({0 ≤ ν ∧ ν < n}→α→α)→α
+
+             sum :: k : int→{ν : int | 0 ≤ ν ∧ k ≤ ν}                      Example 4: Polymorphism and Array Bounds Checking. Con-
+                                                                           sider the function arraymax that calls foldn with a helper that
+calls max to compute the max of the elements of an array and 0.                e         ::=                            Expressions:
+Suppose there is a base type intarray representing arrays of inte-                          |   x                       variable
+gers. Arrays are accessed via a primitive function                                          |   c                       constant
+                                                                                            |   λx.e                    abstraction
+  sub :: a : intarray→j : {ν : int | 0 ≤ ν ∧ ν < len a}→int                                 |   ee                      application
+where the primitive function len returns the number of elements                             |   if e then e else e      if-then-else
+in the array. The sub function takes an array and an index that                             |   let x = e in e          let-binding
+                                                                                            |   let rec f = λx.e in e   letrec-binding
+is between 0 and the number of elements, and returns the integer
+                                                                                            |   [Λα]e                   type-abstraction
+at that index in the array. We show how our algorithm combines                              |   [τ ]e                   type-instantiation
+predicate abstraction, function subtyping, and polymorphism to
+                                                                               Q         ::=                            Liquid Refinements
+prove that (a) the array a is safely accessed at indices between 0                          |   true                    true
+and len a, and (b) arraymax returns a non-negative integer.                                 |   q                       logical qualifier in Q?
+(Step 1) HM infers that (1) arraymax has the type                                           |   Q∧Q                     conjunction of qualifiers
+a : intarray→int, (2) am has the type l : int→m : int→int, and                 B         ::=                            Base Types:
+(3) foldn called in the body is a polymorphic instance where the                            |   int                     base type of integers
+type variable α has been instantiated with int. Consequently, our                           |   bool                    base type of booleans
+algorithm creates the following templates: (1) a : intarray→κ4                 T(B)      ::=                            Type Skeletons:
+for arraymax, where κ4 represents the unknown refinement                                    |   {ν : B | B}             base
+for the output of arraymax, (2) l : κl →m : κm →κ5 for am,                                  |   x : T(B)→T(B)           function
+                                                                                            |   α                       type variable
+where κl , κm and κ5 represent the unknown refinements for
+the parameters and output type of am respectively, and (3) κ6                  S(B)      ::=                            Type Schema Skeletons:
+                                                                                            |   T(B)                    monotype
+for the type that α is instantiated with, and so the template for
+                                                                                            |   ∀α.S(B)                 polytype
+the instance of foldn inside arraymax is the type computed
+                                                                               τ, σ      ::=    T(true), S(true)        Types, Schemas
+in the previous example with κ6 substituted for α, namely,
+n : int→b : κ6 →f : ({0 ≤ ν ∧ ν < n}→κ6 →κ6 )→κ6                               T, S      ::=    T(E), S(E)              Dep. Types, Schemas
+                                                                               T̂ , Ŝ   ::=    T(Q), S(Q)              Liquid Types, Schemas
+(Step 2) First, for the application sub a l, our algorithm generates
+      l : κl ; m : κm `{ν = l} <: {0 ≤ ν ∧ ν < len a}            (4.1)                                 Figure 2. Syntax
+which states that the argument passed into sub must be within the
+array bounds. For the application max (sub a l) m, using the type         type κ5 ) is non-negative (constraint (4.2) is satisfied). Plugging the
+inferred for max in Example 1, we get                                     solution into the template, our algorithm infers
+      l : κl ; m : κm `{sub a l ≤ ν ∧ m ≤ ν} <: κ5               (4.2)                    arraymax :: intarray→{ν : int | 0 ≤ ν}
+
+which constrains the output of max (with the actuals (sub a l) and m      The strongest conjunction over Q? we can assign to κl is
+substituted for the parameters x and y respectively), to be a subtype     0 ≤ ν ∧ ν < len a, which trivially satisfies constraint (4.6). More-
+of the output type κ5 of am. The call foldn (len a) 0 generates           over, with this assignment, we have satisfied the “bounds check”
+                                                                          constraint (4.1), i.e., we have inferred an assignment of dependent
+               . . . `{ν = 0} <: κ6                              (4.3)    types to all the program expressions that proves that all array ac-
+                                                                          cesses occur within bounds.
+which forces the actual passed in for b to be a subtype of κ6 the
+type of the formal b in this polymorphic instance. Similarly, the
+call foldn (len a) 0 am generates a constraint              (4.4)         3.       Liquid Type Checking
+   . . . ` l : κl →m : κm →κ5 <: {0 ≤ ν ∧ ν < len a}→κ6 →κ6               We first present the syntax and static semantics of our core lan-
+                                                                          guage λL , a variant of the λ-calculus with ML-style polymorphism
+forcing the type of the actual am to be a subtype of the formal f         extended with liquid types. We begin by describing the elements of
+inferred in Example 1, with the curried argument len a substituted        λL , including expressions, types, and environments (Section 3.1).
+for the formal n of foldn, and                                            Next, we present the type judgments and derivation rules and state
+                 . . . `κ6 <: κ4                                 (4.5)    a soundness theorem which relates the static type system with the
+                                                                          operational semantics (Section 3.2). We conclude this section by
+forcing the output of the foldn application to be a subtype of the        describing how the design of our type system enables automatic
+body of arraymax. Upon simplification using the standard rule for         dependent type inference (Section 3.3).
+subtyping function types, constraint (4.4) reduces to
+                                                                          3.1      Elements of λL
+                 . . . `{0 ≤ ν ∧ ν < len a} <: κl                (4.6)    The syntax of expressions and types for λL is summarized in Fig-
+                 . . . `κ6 <: κm                                 (4.7)    ure 2. λL expressions include variables, special constants which
+                                                                          include integers, arithmetic operators and other primitive opera-
+                 . . . `κ5 <: κ6                                 (4.8)
+                                                                          tions described below, λ-abstractions, and function applications.
+(Step 3) The strongest conjunction of qualifiers from Q? that we          In addition, λL includes as expressions the common constructs
+can assign to: κm , κ4 , κ5 and κ6 is the predicate 0 ≤ ν. In essence     if-then-else and let, which the liquid type inference algorithm
+the solution infers that we can “instantiate” the type variable α with    exploits to generate precise types, as well as let rec which is syn-
+the dependent type {ν : int | 0 ≤ ν}. This is sound because the           tactic sugar for the standard fix operator.
+base value 0 passed in is non-negative (constraint (4.3) is satisfied),   Types and Schemas. We use B to denote base types such as bool
+and the accumulation function passed in (am), is such that if its         or int. λL has a system of refined base types, dependent function
+second argument (m of type κm ) is non-negative then the output (of       types, and ML-style polymorphism via type variables that are uni-
+versally quantified at the outermost level to yield polymorphic type     assume that variables are α-renamed to ensure that substitutions
+schemas. We write τ and σ for ML types and schemas, T and S              (such as in [LT-A PP ]) avoid capture. Let ,→ describe
+                                                                                                                              ∗
+                                                                                                                                      the single
+for dependent types and schemas, and T̂ and Ŝ for liquid types and      evaluation step relation for λL expressions and ,→ describe the
+schemas.                                                                 reflexive, transitive closure of ,→.
+Environments and Well-formedness. A type environment Γ is                    As the conservative subtyping rule makes it hard to prove a sub-
+a sequence of type bindings x : S and guard predicates e. The            stitution lemma, we prove soundness via two steps. First, we define
+former are standard; the latter capture constraints about the if-then-   an “exact” version of the type system, with a judgment Γ ` e : S,
+else branches under which an expression is evaluated, which is           whose rules use an undecidable subtyping relation. We show the
+required to make the system “path-sensitive” (Section 3.3). A type       standard weakening, narrowing, and substitution lemmas for this
+is considered well-formed with respect to an environment if all the      system, and thereby obtain preservation and progress theorems.
+free variables appearing in the refinement predicates of the type        Second, we show that our decidable system is conservative: i.e.,
+are bound in the environment. An environment is considered well-         if Γ `Q e : S then Γ ` e : S. Combining the results, we conclude
+formed if, in each type binding, the dependent type is well-formed       that if an expression is well-typed in our decidable system then we
+with respect to the preceding (prefix) environment.                      are guaranteed that evaluation does not get “stuck”, i.e., at run-time,
+                                                                         every primitive operation receives valid inputs.
+Shapes. The shape of the dependent type (schema) S, denoted
+by Shape(S), is the ML type (schema) obtained by replacing all           T HEOREM 1. [Liquid Type Safety]
+refinement predicates with true. We lift the function Shape to type
+environments by applying it to each type binding and eliminating         1. (Overapproximation) If Γ `Q e : S then Γ ` e : S.
+the guard predicates.                                                    2. (Preservation) If Γ ` e : S and e ,→ e0 then Γ ` e0 : S.
+Constants. As in [22, 10], the basic units of computation are the        3. (Progress) If ∅ ` e : S and e is not a value then there exists an
+constants c built into λL , each of which has a dependent type              e0 , e ,→ e0 .
+ty(c) that precisely captures the semantics of the constants. These
+include basic constants, corresponding to integers and boolean              We omit the details due to lack of space — the formalization
+values, and primitive functions, which encode various operations.        and proofs can be found in [24]. Thus, if a program typechecks we
+The set of constants of λL includes:                                     are guaranteed that every call to sub gets an index that is within
+                                                                         the array’s bounds. Arbitrary safety properties (e.g., divide-by-zero
+  true    ::   {ν : bool | ν}
+ false    ::   {ν : bool | not ν}                                        errors) can be expressed by using suitable types for the appropriate
+    ⇔     ::   x : bool→y : bool→{ν : bool | ν ⇔ (x ⇔ y)}                primitive constant (e.g., requiring the second argument of (/) to be
+     3    ::   {ν : int | ν = 3}                                         non-zero).
+    =     ::   x : int→y : int→{ν : bool | ν ⇔ (x = y)}
+    +     ::   x : int→y : int→{ν : int | ν = x + y}                     3.3   Features of the Liquid Type System
+   fix    ::   ∀α.(α→α)→α
+   len    ::   intarray→{ν : int | 0 ≤ ν}                                Next, we describe some of the features unique to the design of
+   sub    ::   a : intarray→i : {ν : int | 0 ≤ ν ∧ ν < len a}→int        the Liquid type system and how they contribute to automatic type
+    The types of some constants are defined in terms of themselves       inference and verification.
+(e.g., +). This does not cause problems, as the dynamic semantics        1. Path Sensitivity. Any analysis that aims to prove properties
+of refinement predicates is defined in terms of the operational se-      like the safety of array accesses needs to be sensitive to branch
+mantics (as in [10]), and the static semantics is defined via a sound    information; it must infer properties which hold for the entire if
+overapproximation of the dynamic semantics [24]. For clarity, we         expression as well as for the individual then and else expressions.
+will use infix notation for constants like +. To simplify the expo-      For example, without the branch information in the sum example
+sition, we assume there is a special base type that encodes integer      from Section 2, the system would not be able to infer that the
+arrays in λL . The length of an array value is obtained using len. To    occurrence of k inside the else expression is non-negative, and
+access the elements of the array, we use sub, which takes as input       hence that sum returned a non-negative value. For array bounds
+an array a and an index i that must be within the bounds of a, i.e.,     checking, programmers often compare the index to some other
+non-negative, and less than the length of the array.                     expression — either the array length, or some other variable that is
+                                                                         known to be smaller than the array length (e.g., in arraymax from
+3.2   Liquid Type Checking Rules
+                                                                         Section 2), and only perform the array access under the appropriate
+We now describe the key ingredients of the type system: the typing       guard. To capture this kind of information, the environment Γ also
+judgments and derivation rules summarized in Figure 3. Our system        includes branch information, shown in rule [LT-I F ] in Figure 3.
+has three kinds of judgments relating environments, expressions,
+and types.                                                               2. Decidable, Conservative Subtyping. As shown in Figure 3,
+                                                                         checking that one type is a subtype of another reduces to a set
+Well-formedness Judgment Γ ` S: states that the dependent                of subtype checks on base refinement predicates, which further re-
+   type schema S is well-formed under the type environment Γ.            duces to checking if the refinement predicate for the subtype im-
+   Intuitively, a type is well-formed if its base refinements are        plies the predicate for the supertype. As the refinement predicates
+   boolean expressions which refer only to variables in the scope        contain arbitrary terms, exact implication checking is undecidable.
+   of the corresponding expression.                                      To get around this problem, our system uses a conservative but de-
+Subtype Judgment Γ ` S1 <: S2 : states that dependent type               cidable implication check, shown in rule [D EC -<:-BASE ] of Fig-
+   schema S1 is a subtype of schema S2 in environment Γ.                 ure 3. Let EUFA be the decidable logic of equality, uninterpreted
+Liquid Type Judgment Γ `Q e : S: states that, using the logical          functions and linear arithmetic [21]. We write [[e]] for the embed-
+   qualifiers Q, the expression e has the type schema S under the        ding of the expression e into terms of the logic EUFA by encoding
+   type environment Γ.                                                   expressions corresponding to integers, addition, multiplication and
+                                                                         division by constant integers, equality, inequality, and disequality
+Soundness of Liquid Type Checking. Assume that variables are             with corresponding terms in the EUFA logic, and encoding all other
+bound at most once in any type environment; in other words,              constructs, including λ-abstractions and applications, with uninter-
+preted function terms. We write:                                          Liquid Type Checking                                          Γ `Q e : S
+           ^                ^
+   [[Γ]] ≡    {e | e ∈ Γ} ∧    {[[[x/ν]e]] | x : {ν : B | e} ∈ Γ}                Γ `Q e : S1       Γ ` S1 <: S2           Γ ` S2
+                                                                                                                                   [LT-S UB ]
+as the embedding for the environment. Notice that we use the                                      Γ `Q e : S2
+guard predicates and base type bindings in the environment
+                                                                              Γ(x) = {ν : B | e}                       Γ(x) not a base type
+to strengthen the antecedent of the implication. However, we                                        [LT-VAR ]                               [LT-VAR ]
+substitute all occurrences of the value variable ν in the refine-          Γ `Q x : {ν : B | ν = x}                      Γ `Q x : Γ(x)
+ments from Γ with the actual variable being refined, thereby                                                     [LT-C ONST ]
+asserting in the antecedent that the program variable satisfies the                            Γ `Q c : ty(c)
+base refinement predicate. Thus, in the embedded formula, all
+occurrences of ν refer to the two types that are being checked                      Γ; x : T̂x `Q e : T̂      Γ ` x : T̂x →T̂
+                                                                                                                                [LT-F UN ]
+for subtyping. The embedding is conservative, i.e., the validity of                        Γ `Q λx.e : (x : T̂x →T̂ )
+the embedded implication implies the the standard, weaker, exact
+requirement for subtyping of refined types [10, 22]. For example,                  Γ `Q e1 : (x : Tx →T )     Γ `Q e2 : Tx
+for the then expression in max from Section 2, the subtyping re-                                                           [LT-A PP ]
+                                                                                            Γ `Q e1 e2 : [e2 /x]T
+lation:     x : int; y : int; x > y ` {ν = x} <: {x ≤ ν ∧ y ≤ ν}
+holds as the following implication is valid in EUFA:                      Γ `Q e1 : bool Γ; e1 `Q e2 : T̂          Γ; ¬e1 `Q e3 : T̂       Γ ` T̂
+((true ∧ true ∧ x > y) ∧ (ν = x)) ⇒ (x ≤ ν ∧ y ≤ ν)                                                                                                 [LT-I F ]
+                                                                                           Γ `Q if e1 then e2 else e3 : T̂
+3. Recursion via Polymorphism. To handle polymorphism, our
+type system incorporates type generalization and instantiation an-            Γ `Q e1 : S1         Γ; x : S1 `Q e2 : T̂      Γ ` T̂
+                                                                                                                                       [LT-L ET ]
+notations, which are over ML type variables α and monomor-                               Γ `Q let x = e1 in e2 : T̂
+phic ML types τ , respectively, and thus can be reconstructed via
+a standard type inference algorithm. The rule [LT-I NST ] allows                        Γ `Q e : S  α not free in Γ
+a type schema to be instantiated with an arbitrary liquid type                                                      [LT-G EN ]
+                                                                                            Γ `Q [Λα]e : ∀α.S
+T̂ of the same shape as τ , the monomorphic ML type used for
+instantiation. We use polymorphism to encode recursion via the                 Γ `Q e : ∀α.S         Γ ` T̂       Shape(T̂ ) = τ
+polymorphic type given to fix. That is, let rec bindings are                                                                          [LT-I NST ]
+                                                                                              Γ `Q [τ ]e : [T̂ /α]S
+syntactic sugar: let rec f = e in e’ is internally converted
+to let f = fix (fun f -> e) in e’. The expression type-
+checks if there is an appropriate liquid type that can be instantiated    Decidable Subtyping                                      Γ ` S1 <: S2
+for the α in the polymorphic type of fix; this liquid type corre-
+sponds to the type of the recursive function f.                                       Valid([[Γ]] ∧ [[e1 ]] ⇒ [[e2 ]])
+                                                                                                                       [D EC -<:-BASE ]
+4. The Liquid Type Restriction. The most critical difference be-                    Γ ` {ν : B | e1 } <: {ν : B | e2 }
+tween the rules for liquid type checking and other dependent sys-
+                                                                                Γ ` Tx0 <: Tx    Γ; x : Tx0 ` T <: T 0
+tems is that our rules stipulate that certain kinds of expressions have                                                [D EC -<:-F UN ]
+liquid types. In essence, these expressions are the key points where                Γ ` x : Tx →T <: x : Tx0 →T 0
+appropriate dependent types must be inferred. By forcing the types
+to be liquid, we bound the space of possible solutions, thus making                                           Γ ` S1 <: S2
+                                                                                             [<:-VAR ]                        [<:-P OLY ]
+inference efficiently decidable.                                              Γ ` α <: α                   Γ ` ∀α.S1 <: ∀α.S2
+[LT-I NST ] For polymorphic instantiation, also the mechanism for         Well-Formed Types                                                   Γ`S
+handling recursion, the liquid type restriction enables efficient in-
+ference by making the set of candidate dependent types finite.                 Γ; ν : B ` e : bool
+                                                                                                   [WT-BASE ]                    [WT-VAR ]
+[LT-F UN ] For λ-abstractions, we impose the restriction that the               Γ ` {ν : B | e}                         Γ`α
+input and output be liquid to ensure the types remain small, thereby               Γ; x : Tx ` T                       Γ`S
+making algorithmic checking and inference efficient. This is anal-                                [WT-F UN ]                   [WT-P OLY ]
+                                                                                  Γ ` x : Tx →T                       Γ ` ∀α.S
+ogous to procedure “summarization” for first-order programs.
+[LT-I F ] For conditional expressions we impose the liquid restric-                   Figure 3. Rules for Liquid Type Checking
+tion and implicitly force the then and else expressions to be sub-
+types of a fresh liquid type, instead of an explicit “join” operator as
+in dataflow analysis. We do so as the expression may have a func-
+tion type and with a join operator, input type contravariance would       5. Placeholder Variables and α-Renaming. We use the place-
+introduce disjunctions into the dependent type which would have           holder variables ? instead of “hard-coded” program variables to
+unpleasant algorithmic consequences.                                      make our type system robust to α-renaming. If Q is {x < ν},
+                                                                          then ∅ `Q (λx.x + 1) : x : int→{x < ν} is a valid judgment, but
+[LT-L ET ] For let-in expressions we impose the liquid restriction        ∅ `Q (λy.y + 1) : y : int→{y < ν} is not, as y < ν is not in Q? .
+as a means of eliminating the locally bound variable from the de-         If instead Q is {? < ν}, then Q? includes {x < ν, y < ν} and so
+pendent type of the whole expression (as the local variable goes          both of the above are valid judgments. In general, our type system
+out of scope). The antecedent Γ ` T̂ requires that the liquid type        is robust to renaming in the following sense: if Γ `Q e1 : S1 and e1
+be well-formed in the outer environment, which, together with the         is α-equivalent to e2 and the free variables of Q are bound1 in Γ,
+condition, enforced via alpha renaming, that each variable is bound       then for some S2 that is α-equivalent to S1 , we have Γ `Q e2 : S2 .
+only once in the environment, is essential for ensuring the sound-
+ness of our system [24]. The alternative of existentially quantifying
+the local variable [18] makes algorithmic checking hard.                  1 Recall that variables are bound at most once in any environment
+4.    Liquid Type Inference                                              constraints are such that they have a solution if and only if the ex-
+We now turn to the heart of our system: the algorithm Infer (shown       pression has a valid liquid type derivation. Our inference algorithm
+in Figure 4) that takes as input a type environment Γ, an expression     uses two kinds of constraints over templates. Well-formedness
+e, and a finite set of logical qualifiers Q and determines whether       constraints of the form Γ ` F , where Γ is template environment,
+e is well-typed over Q, i.e., whether there exists some S such that      and F is a template, ensure that the types inferred for each subex-
+Γ `Q e : S. Our algorithm proceeds in three steps. First, we ob-         pression are over program variables that are in scope at that subex-
+serve that the dependent type for any expression must be a refine-       pression. Subtyping constraints of the form Γ ` F1 <: F2 where
+ment of its ML type, and so we invoke Hindley-Milner (HM) to             Γ is a template environment and F1 and F2 are two templates of
+infer the types of subexpressions, and use the ML types to gen-          the same shape, ensure that the types inferred for each subexpres-
+erate templates representing the unknown dependent types for the         sion can be combined using appropriate subsumption relationships
+subexpressions (Section 4.1). Second, we use the syntax-directed         to yield a valid type derivation.
+liquid typing rules from Figure 3 to build a system of constraints            Our constraint generation algorithm, Cons, shown in Figure 4,
+that capture the subtyping relationships between the templates that      takes as input a template environment Γ and an expression e that
+must hold for a liquid type derivation to exist (Section 4.2). Third,    we wish to infer the type of and returns as output a pair of a type
+we use Q to solve the constraints using a technique inspired by          template F , which corresponds to the unknown type of e, and a set
+predicate abstraction (Section 4.3).                                     of constraints C. Intuitively, Cons mirrors the type derivation rules
+                                                                         and generates constraints C which capture exactly the relationships
+4.1   ML Types and Templates                                             that must hold between the templates of the subexpressions in order
+                                                                         for e to have a valid type derivation over Q. To understand how
+Our type inference algorithm is based on the observation that the
+                                                                         Cons works, notice that the expressions of λL can be split into two
+liquid type derivations are refinements of the ML type derivations,
+                                                                         classes: those whose types are constructable from the environment
+and hence the dependent types for all subexpressions are refine-
+                                                                         and the types of subexpressions, and those whose types are not.
+ments of their ML types.
+                                                                         1. Expressions with Constructable Types. The first class of ex-
+ML Type Inference Oracle. Let HM be an ML type inference
+oracle, which takes an ML type environment Γ and an expres-              pressions are variables, constants, function applications and poly-
+                                                                         morphic generalizations, whose types can be immediately con-
+sion e and returns the ML type (schema) σ if and only if, us-
+                                                                         structed from the types of subexpressions or the environment. For
+ing the classical ML type derivation rules [7], there exists a
+                                                                         such expressions, Cons recursively computes templates and con-
+derivation Γ ` e : σ. The liquid type derivation rules are refine-
+                                                                         straints for the subexpressions and appropriately combines them to
+ments of the ML type derivation rules. That is, if Γ `Q e : S
+then HM(Shape(Γ), e) = Shape(S). Moreover, we assume that                form the template and constraints for the expression.
+                                                                              As an example, consider Cons(Γ, e1 e2 ). First, Cons is called to
+the ML type derivation oracle has “inserted” suitable type gen-
+                                                                         obtain the templates and constraints for the subexpressions e1 and
+eralization ([Λα]e) and instantiation ([τ ]e) annotations. Thus, the
+                                                                         e2 . If a valid ML type derivation exists, then e1 must be a function
+problem of dependent type inference reduces to inferring appropri-
+                                                                         type with some formal x. The returned template is the result of
+ate refinements of the ML types.
+                                                                         pushing the pending substitution of x with the actual argument e2
+Templates. Let K be a set of liquid type variables used to represent     into the “leaves” of the template corresponding to the return type of
+unknown type refinement predicates. A template F is a dependent          e1 . The returned constraints are the union of the constraints for the
+type schema described via the grammar shown below, where some            subexpressions and a subtyping constraint ensuring that the type of
+of the refinement predicates are replaced with liquid type variables     the argument e2 is a subtype of the input type of e1 .
+with pending substitutions. A template environment is a map Γ
+from variables to templates.                                             2. Expressions with Liquid Types. The second class are expres-
+                                                                         sions whose types cannot be derived as above, as the subsumption
+           θ    ::=    | [e/x]; θ           (Pending Substitutions)     rule is required to perform some kind of “over-approximation” of
+           F    ::=   S(E ∪ θ · K)                     (Templates)       their concrete semantics. These include λ-abstractions, if-then-else
+                                                                         expressions, let-bindings, and polymorphic instantiations (which
+Variables with Pending Substitutions. A sequence of pending              includes recursive functions). We use two observations to infer the
+substitutions θ is defined using the grammar above. To understand        types of these expressions. First, the shape of the dependent type
+the need for θ, consider rule [LT-A PP ] from Figure 3 which speci-      is the same as the ML type of the expression. Second, from the
+fies that the dependent type of a function application is obtained by    liquid type restriction, we know that the refinement predicates for
+substituting all occurrences of the formal argument x in the output      these expressions are conjunctions of logical qualifiers from Q? (cf.
+type of e1 with the actual expression e2 passed in at the application.   rules [LT-L ET ], [LT-F UN ], [LT-I F ], [LT-I NST ] of Figure 3). Thus,
+When generating the constraints, the output type of e1 is unknown        to infer the types of these expressions, we invoke HM to determine
+and is represented by a template containing liquid type variables.       the ML type of the expression and then use Fresh to generate a
+Suppose that the type of e1 is x : B→{ν : B | κ}, where κ is a liq-      template with the same shape as the ML type but with fresh liquid
+uid type variable. In this case, we will assign the application e1 e2    type variables representing the unknown refinements.
+the type {ν : B | [e2 /x] · κ}, where [e2 /x] · κ is a variable with a        As an example, consider Cons(Γ, if e1 then e2 else e3 ).
+pending substitution [18]. Note that substitution can be “pushed in-     First, a fresh template is generated using the ML type of the expres-
+side” type constructors, e.g., θ · ({κ1 } → {κ2 }) is the same as        sion. Next, Cons recursively generates templates and constraints for
+{θ · κ1 } → {θ · κ2 } and so it suffices to apply the pending substi-    the then and else subexpressions. Note that for the then (resp.
+tutions only to the root of the template.                                else) subexpression, the environment is extended with e1 (resp.
+                                                                         ¬e1 ) as in the type derivation rule ([LT-I F ] from Figure 3). The
+4.2   Constraint Generation                                              fresh template is returned as the template for the whole expression.
+We now describe how our algorithm generates constraints over tem-        The constraints returned are the union of those for the subexpres-
+plates by traversing the expression in the syntax-directed manner of     sions, a well-formedness constraint for the whole expression’s tem-
+a type checker, generating fresh templates for unknown types, con-       plate, and subtyping constraints forcing the templates for the then
+straints that capture the relationships between the types of various     and else subexpressions to be subtypes of the whole expression’s
+subexpressions, and well-formedness requirements. The generated          template
+Example: Constraints. The well-formedness constraint                     Step 2: Iterative Weakening. Due to the well-formedness con-
+∅ ` x : κx →y : κy →κ1 is generated for the fresh template for max       straints, any solution over Q must map the liquid type variables to
+(from Figure 1). The constraint ensures that the inferred type           sets of qualifiers whose free variables are either the value variable
+for max only contains program variables that are in scope at the         ν or the variables in the input environment Γ (written Var(Γ)), or
+point where max is bound. The if expression that is the body of          the variables in the input expression e (written Var(e)). That is, any
+max is an expression with liquid type. For this expression, a fresh      solution maps the liquid variables to a set of qualifiers contained in
+template κ10 is generated, and the subtyping constraints:                Inst(Γ, e, Q) which is defined as
+               x : κx ; y : κy ; (x > y) ` {ν = x} <: κ10                     {q | q ∈ Q? and FreeVar(q) ⊆ {ν} ∪ Var(Γ) ∪ Var(e)}
+             x : κx ; y : κy ; ¬(x > y) ` {ν = y} <: κ10                 where Var(Γ) and Var(e) are the set of variables in Γ and e
+                            x : κx ; y : κy ` κ10 <: κ1                  respectively. Notice that if Q is finite, then Inst(Γ, e, Q) is also
+                                                                         finite as the placeholder variables can only be instantiated with
+are generated, capturing the relationships between the then and          finitely many variables from Γ and e. Thus, to solve the constraints,
+the if expression, the else and the if expression, and the if and        we call the procedure Solve, shown in Figure 4, with the split
+the output expression, respectively. The constraints (1.1) and (1.2)     constraints and a trivial initial assignment that maps each liquid
+are the above constraints simplified for exposition. The recursive       type variable to Inst(Γ, e, Q).
+application sum (k-1) from Figure 1 is an expression with a                  Solve repeatedly picks a constraint that is not satisfied by the
+constructable type. For this expression the subtyping constraint         current assignment and calls Weaken to remove the qualifiers that
+(2.2) is generated, forcing the actual to be a subtype of the formal.    prevent the constraint from being satisfied. For unsatisfied con-
+The output of the application, i.e., the output type κ2 of sum, with     straints of the form: (1) Γ ` {ν : B | θ · κ}, Weaken removes from
+the pending substitution of the formal k with the actual (k − 1) is      the assignment for κ all the qualifiers q such that the ML type
+shown bound to s in (2.3).                                               of θ · q (the result of applying the pending substitutions θ to q)
+                                                                         cannot be derived to be bool in the environment Shape(Γ); ν : B,
+4.3   Constraint Solving                                                 (2) Γ ` {ν : B | ρ} <: {ν : B | θ · κ}, where ρ is either a refine-
+Next, we describe our two-step algorithm for solving the con-            ment predicate or a liquid variable with pending substitutions,
+straints, i.e., assigning liquid types to all variables κ such that      Weaken removes from the assignment for κ all the logical qual-
+all constraints are satisfied. In the first step, we use the well-       ifiers q such that the implication ([[A(Γ)]] ∧ [[A(ρ)]]) ⇒ θ · q is not
+formedness and subtyping rules to split the complex constraints,         valid in EUFA, (3) Γ ` {ν : B | ρ} <: {ν : B | e}, Weaken, and
+which may contain function types, into simple constraints over           therefore Solve, returns Failure.
+variables with pending substitutions. In the second step, we iter-       Correctness of Solve. For two assignments A and A0 , we say that
+atively weaken a trivial assignment, in which each liquid type vari-     A ≤ A0 if for all κ, the set of logical qualifiers A(κ) contains the
+able is assigned the conjunction of all logical qualifiers, until we     set of logical qualifiers A0 (κ). We can prove that if a set of con-
+find the least fixpoint solution for all the simplified constraints or   straints has a solution over Q then it has a unique minimum solution
+determine that the constraints have no solution. We first formalize      w.r.t. ≤. Intuitively, we invoke Solve with the least possible assign-
+the notion of a solution and then describe the two-step algorithm        ment that maps each liquid variable to all the possible qualifiers.
+that computes solutions.                                                 Solve then uses Weaken to iteratively weaken the assignment until
+Satisfying Liquid Assignments. A Liquid Assignment over Q is             the unique minimum solution is found. The correctness of Solve
+a map A from liquid type variables to sets of qualifiers from Q? .       follows from the following invariant about the iterative weakening:
+Assignments can be lifted to maps from templates F to dependent          if A∗ is the minimum solution for the constraints, then in each itera-
+types A(F ) and template environments Γ to environments      A(Γ),       tion, the assignment A ≤ A∗ . Thus, if Solve returns a solution then
+                                                 V
+by substituting each liquid type variable κ with A(κ) and then           it must be the minimum solution for C over Q. If at some point a
+applying the pending substitutions. A satisfies a constraint c if        constraint Γ ` {ν : B | ρ} <: {ν : B | e} is unsatisfied, subsequent
+A(c) is valid. That is, A satisfies a well-formedness constraint         weakening cannot make it satisfied. Thus, if Solve returns Failure
+Γ ` F if A(Γ) ` A(F ), and a subtyping constraint Γ ` F1 <: F2           then C has no solution over Q.
+if A(Γ) ` A(F1 ) <: A(F2 ). A is a solution for a set of constraints         By combining the steps of constraint generation, splitting and
+C if it satisfies each constraint in C.                                  solving, we obtain our dependent type inference algorithm Infer
+                                                                         shown in Figure 4. The algorithm takes as input an environment
+Step 1: Splitting into Simple Constraints. First, we call Split,         Γ, an expression e and a finite set of logical qualifiers Q, and
+which uses the rules for well-formedness and subtyping (Figure 3)        determines whether there exists a valid liquid type derivation over
+to convert all the constraints over complex types (i.e., function        Q for e in the environment Γ. The correctness properties of Infer
+types) into simple constraints over base types. An assignment is         are stated in the theorem below, whose proof is in [24]. From
+a solution for C if and only if it is a solution for Split(C).           Theorems 1, 2, we conclude that if Infer(∅, e, Q) = S then every
+Example:        Splitting. The         well-formedness      constraint   primitive operation invoked during the evaluation of e succeeds.
+∅ ` x : κx →y : κy →κ1 splits into the three simple constraints:         T HEOREM 2. [Liquid Type Inference]
+∅ ` κx , x : κx ` κy and x : κx ; y : κy ` κ1 , which ensure that: the
+parameter x must have a refinement over only constants and               1. Infer(Γ, e, Q) terminates,
+the value variable ν as the environment is empty; the parameter          2. If Infer(Γ, e, Q) = S then Γ `Q e : S, and,
+y must have a refinement over only x and ν; and the output               3. If Infer(Γ, e, Q) = Failure then there is no S s.t. Γ `Q e : S.
+type’s refinement can refer to both parameters x, y and the value
+variable. The function subtyping constraint generated by the             Running Time. Most of the time taken by Infer goes inside proce-
+call foldn (len a) 0 am shown in (4.4) splits into the simple            dure Solve which asymptotically dominates the time taken to gen-
+subtyping constraints (4.6),(4.7),(4.8). Notice how substitution         erate constraints. Solve returns the same output regardless of the
+and contravariance combine to cause the flow of the bounds               order in which the constraints are processed. For efficiency, we im-
+information into input parameter κl (4.6) thus allowing the system       plement Solve in two phases. First, Solve makes a (linear) pass that
+to statically check the array access.                                    solves the well-formedness constraints, thus rapidly pruning away
+irrelevant qualifiers. Second, Solve uses a standard worklist-based      Cons(Γ, e) =
+algorithm that solves the subtyping constraints. The time taken in         match e with
+the first phase is asymptotically dominated by the time taken in the       | x −→
+second. Let Q be the maximum number of qualifiers that any liq-                if HM(Shape(Γ), e) = B
+uid variable is mapped to after the first well-formedness pass, V be           then ({ν : B | ν = x}, ∅)
+the number of variables in the program e that have a base type, and            else (Γ(x), ∅)
+D be the size of the ML type derivation for e in the environment           | c −→
+Γ. A constraint is sent to Weaken only when the antecedent of its              (ty(c), ∅)
+implication changes, i.e., at most V × Q times. There are at most          | e1 e2 −→
+O(D) constraints and so Weaken is called at most O(D × V × Q)                  let (x : Fx → F, C1 ) = Cons(Γ, e1 ) in
+                                                                               let (Fx0 , C2 ) = Cons(Γ, e2 ) in
+times. Each call to Weaken makes at most Q calls to the theorem                ([e2 /x]F, C1 ∪ C2 ∪ {Γ ` Fx0 <: Fx })
+prover. Thus, in all the running time of Infer is O(D × V × Q2 )
+                                                                           | λx.e −→
+assuming each theorem prover call takes unit time. Of course, D                let (x : Fx → F ) = Fresh(HM(Shape(Γ), λx.e)) in
+can be exponential in the program size (but tends to be linear in              let (F 0 , C) = Cons(Γ; x : Fx , e) in
+practice), and the size of each (embedded) theorem prover query is             (x : Fx → F, C ∪ {Γ ` x : Fx → F } ∪ {Γ; x : Fx ` F 0 <: F })
+O(V × Q). Though validity checking in EUFA is NP-Hard, several             | if e1 then e2 else e3 −→
+solvers for this theory exist which are very efficient for the simple          let F = Fresh(HM(Shape(Γ), e)) in
+queries that arise in our context [9].                                         let ( , C1 ) = Cons(Γ, e1 ) in
+                                                                               let (F2 , C2 ) = Cons(Γ; e1 , e2 ) in
+4.4   Features of Liquid Type Inference                                        let (F3 , C3 ) = Cons(Γ; ¬e1 , e3 ) in
+We now discuss some features of the inference algorithm.                       (F, C1 ∪ C2 ∪ C3 ∪ {Γ ` F }∪
+                                                                                   {Γ; e1 ` F2 <: F } ∪ {Γ; ¬e1 ` F3 <: F })
+1. Type Variables and Polymorphism. There are two kinds of                 | let x = e1 in e2 −→
+type variables used during inference: ML type variables α obtained             let F = Fresh(HM(Shape(Γ), e)) in
+from the ML types returned by HM, and liquid type variables κ in-              let (F1 , C1 ) = Cons(Γ, e1 ) in
+troduced during liquid constraint generation to stand for unknown              let (F2 , C2 ) = Cons(Γ; x : F1 , e2 ) in
+liquid types. Our system is monomorphic in the liquid type vari-               (F, C1 ∪ C2 ∪ {Γ ` F } ∪ {Γ; x : F1 ` F2 <: F })
+ables. Polymorphism only enters via the ML type variables as fresh         | [Λα]e −→
+liquid type variables are created at each point where an ML type               let (F, C) = Cons(Γ, e) in
+variable α is instantiated with a monomorphic ML type.                         (∀α.F, C)
+2. Whole Program Analysis and Non-General Types. Due                       | [τ ]e −→
+to the above, the types we obtain for function inputs are the                  let F = Fresh(τ ) in
+                                                                               let (∀α.F 0 , C) = Cons(Γ, e) in
+strongest liquid supertype of all the arguments passed into the
+                                                                               ([F/α]F 0 , C ∪ {Γ ` F })
+function. This is in contrast with ML type inference which
+infers the most general type of the function independent of              Weaken(c, A) =
+how the function is used. For example, consider the func-                  match c with
+tion neg defined as fun x -> (-x), and suppose that Q =                    | Γ ` {ν : B | θ · κ} −→
+{0 ≤ ν, 0 ≥ ν}. In a program comprising only the above func-                   A[κ 7→ {q | q ∈ A(κ) and Shape(Γ); ν : B ` θ · q : bool}]
+tion i.e., where the function is never passed arguments, our al-           | Γ ` {ν : B | ρ} <: {ν : B | θ · κ} −→
+gorithm infers neg :: {0 ≤ ν ∧ 0 ≥ ν}→{0 ≤ ν ∧ 0 ≥ ν} which                    A[κ 7→ {q | q ∈ A(κ) and [[A(Γ)]] ∧ [[A(ρ)]] ⇒ [[θ · q]]}]
+is useless but sound. If neg is only called with (provably)                | −→ Failure
+non-negative (resp. non-positive) arguments, the algorithm in-
+                                                                         Solve(C, A) =
+fers neg :: {0 ≤ ν}→{0 ≥ ν} (resp. neg :: {0 ≥ ν}→{0 ≤ ν})
+                                                                            if exists c ∈ C such that A(c) is not valid
+If neg is called with arbitrary arguments, the algorithm infers             then Solve(C, Weaken(c, A)) else A
+neg :: int→int and not a more general intersection of function
+types. We found this design choice greatly simplified the inference      Infer(Γ, e, Q) =
+procedure by avoiding the expensive “case splits” on all possible in-        let (F, C) = Cons(Γ, e) in
+puts [14] while still allowing us to prove the safety of challenging         let A = Solve(Split(C), λκ.Inst(Γ, e, Q)) in
+benchmarks. Moreover, we can represent the intersection type in              A(F )
+our system as: x : int→{(0 ≤ x ⇒ 0 ≥ ν) ∧ (0 ≥ x ⇒ 0 ≤ ν)},                       Figure 4. Liquid Type Inference Algorithm
+and so, if needed, we can recover the precision of intersection types
+by using qualifiers containing implications.
+3. A-Normalization. Recall the sum example from Section 2. Our          describe experiments which demonstrate, over a set of benchmarks
+system as described would fail to infer that the output type of:        that were previously annotated in the DML project [27], that liquid
+let rec sum k = if k < 0 then 0 else (s + sum (k-1))                    types greatly reduce the burden of manual dependent type annota-
+was non-negative, as it cannot use the fact that sum (k-1) is           tion required to prove the safety of array accesses.
+non-negative when inferring the type of the else expression. This           D SOLVE takes as input a closed O CAML program and a set of
+is solved by A-Normalizing[12] the program so that intermediate         qualifiers Q, and outputs the dependent types inferred for the pro-
+subexpressions are bound to temporary variables, thus allowing us       gram expressions and the set of applications of primitive operations
+to use information about types of intermediate expressions, as in       that could not statically be proven safe (ideally empty). D SOLVE is
+the original sum implementation.                                        built on top of O CAML: D SOLVE uses the O CAML parser and type
+                                                                        inference engine (to implement the oracle HM), and outputs the
+5.    Experimental Results                                              inferred dependent types in .annot files as documentation.
+We now describe our implementation of liquid type inference in          Array Bounds Checking Qualifiers. To automate array bounds
+the tool D SOLVE which does liquid type inference for O CAML. We        checking, we observe that the safety of array accesses typically de-
+pends on the relative ordering of integer expressions. Thus, to stat-                  Size            DML               D SOLVE
+ically prove the safety of array accesses, we use the mechanically-        Program Line Char        Line      Char     Line       Char Time (s)
+                                                                           dotprod    7     158  3 (30%) 110 (41%)   0 (0%)      0 (0%)   0.31
+generated set of array bounds checking qualifiers QBC defined as           bcopy      8     199  3 (27%) 172 (46%)   0 (0%)      0 (0%)   0.15
+   {ν ./ X | ./∈ {<, ≤, =, 6=, >, ≥} and X ∈ {0, ?, len ?}}                bsearch   24     486  3 (11%) 157 (24%)   0 (0%)      0 (0%)   0.46
+                                                                           queen     30     886  7 (19%) 309 (26%)   0 (0%)      0 (0%)   0.70
+Next, we show experimental results demonstrating that liquid type          isort     33     899 12 (27%) 702 (44%)   0 (0%)      0 (0%)   0.88
+                                                                           tower     36     927  8 (18%) 348 (27%)   1 (2%)    26 (2%)    3.33
+inference over QBC suffices to prove the safety of most array ac-          matmult   43     797 10 (19%) 454 (36%)   0 (0%)      0 (0%)   1.79
+cesses. Even when D SOLVE needs extra qualifiers, the types in-            heapsort  84 1414 11 (12%) 433 (23%)      0 (0%)      0 (0%)   0.53
+ferred using QBC help the programmer quickly identify the rele-            fft      107 3279 13 (11%) 790 (19%)      1 (1%)    25 (1%)    9.13
+vant extra qualifiers.                                                     simplex  118 2712 33 (22%) 1913 (41%)     0 (0%)      0 (0%)   7.73
+                                                                           gauss    142 2431 22 (13%) 999 (29%)      1 (1%)    67 (2%)    3.17
+Benchmarks. We use benchmarks from the DML project [26]                    TOTAL    633 14188 125 (17%) 6387 (31%)    3(1%)     93(1%)
+(ported to O CAML) that were previously annotated with dependent           qsort-o   62 1585                         0 (0%)      0 (0%)   1.89
+types with the goal of statically proving the safety of array accesses     qsort-d  112 2735                         5 (5%)    63 (2%)   18.28
+[27]. The benchmarks are listed in the first column of Table 1.            bitv     426 10757                      65 (15%) 3138 (29%)   63.11
+The second column indicates the size of the benchmark (ignoring
+comments and whitespace). The benchmarks include O CAML im-                Table 1. Experimental Results: Size is the amount of program
+plementations of: the Simplex algorithm for Linear Programming             text (without annotation) after removing whitespace and comments
+(simplex), the Fast Fourier Transform (fft), Gaussian Elimina-             from the code. DML is the amount of manual annotation required
+tion (gauss), Matrix Multiplication (matmult), Binary Search in a          in the DML versions of the benchmarks. D SOLVE is the amount
+sorted array (bsearch), computing the Dot Product of two vectors           of manual annotation required by D SOLVE, i.e., qualifiers not in
+(dotprod), Insertion sort (isort), the n-Queens problem (queen),           QBC . Time is the time taken by D SOLVE to infer dependent types.
+the Towers of Hanoi problem (tower), a fast byte copy routine
+(bcopy), and Heap sort (heapsort). The above include all DML
+array benchmarks except quicksort, whose invariants remain un-             the API functions are called with valid input vectors that satisfy in-
+clear to us. In addition, we ran D SOLVE on a simplified Quicksort         variants like the one described above. The interface specifications,
+routine from O CAML’s Sort module (qsort-o), a version ported              by far the largest category of annotations, are unavoidable. The ex-
+from the DML benchmark (qsort-d) where one optimization is                 tra qualifiers and expressiveness limitations are directions for future
+removed, and B ITV, an open source bit vector library (bitv).              work.
+                                                                               D SOLVE was able to locate a serious bounds checking error in
+Array Bounds Checking Results. As shown in column D SOLVE                  B ITV. The error occurs in B ITV’s blit function, which copies c
+of Table 1, D SOLVE needs no manual annotations for most pro-              bits from v1, starting at bit offset1, to v2, starting at bit offset2.
+grams: that is, the qualifiers QBC suffice to automatically prove          This function first checks that the arguments passed are safe, and
+the safety of all array accesses. For some of the examples, e.g.,          then calls a fast but unsafe internal function unsafe blit.
+tower, we do need to provide extra qualifiers. However, even in
+this case, the annotation burden is typically just a few qualifiers.       let blit v1 offset1 v2 offset2 c =
+For example, in tower, we require a qualifier which is analogous             if c < 0 || offset1 < 0 || offset1 + c > v1.length
+to ν = n−h1−h2, which describes the height of the “third” tower,                         offset2 < 0 || offset2 + c > v2.length
+capturing the invariant that the height is the total number of rings         then invalid_arg "Bitv.blit";
+n minus the rings in the first two towers. Similarly, in bitv, one           unsafe_blit v1.bits offset1 v2.bits offset2 c
+qualifier states the key invariant relating a bit vector’s length to the
+                                                                           unsafe blit immediately accesses the bit at offset1 in v1, re-
+length of its underlying data structure. The time for inference is ro-
+                                                                           gardless of the value of c. When the parameters are such that:
+bust to the number of qualifiers as most qualifiers are pruned away
+                                                                           offset1 = v1.length and v1.length mod b = 0 and c = 0,
+by the well-formedness constraints. In our prototype implementa-
+                                                                           the unsafe blit attempts to access the bit at index v1.length,
+tion, the time taken for inference is reasonable even for non-trivial
+                                                                           which must be located in v1.bits[v1.length / b]; but this is
+benchmarks like simplex, fft and gauss.
+                                                                           v1.bits[len v1.bits], which is out of bounds and can cause a
+Case Study: Bit Vectors. We applied D SOLVE to verify the open             crash, as we verified with a simple input. The problem is that blit
+source B ITV bit vector library (version 0.6). A bit vector in             does not verify that the starting offset is within the bounds of the bit
+B ITV consists of a record with two fields: length, the num-               vectors. This is fixed by adding the test offset1 >= v1.length
+ber of bits stored, and bits, the actual data. If b is the number          (and offset2 >= v2.length for similar reasons). D SOLVE suc-
+of bits stored per array element, length and bits are related              cessfully typechecks the fixed version.
+by (len bits − 1) · b < length ≤ (len bits) · b. The executed
+code, and hence, dependent types are different for 32- and 64-bit
+machines. Thus, to verify the code using our conjunctive types, we         6.   Related Work
+fixed the word size to 32. We were able to verify the array safety         The first component of our approach is predicate abstraction,
+of 58 of B ITV’s 65 bit vector creation, manipulation, and iteration       [1, 15] which has its roots in early work on axiomatic semantics
+functions, which contain a total of 30 array access operations.            [8]. Predicate abstraction has proven effective for path-sensitive
+     There are three kinds of manual annotation needed for verifica-       verification of control-dominated properties of first-order impera-
+tion: extra qualifiers (14 lines, 605 characters), trusted assumptions     tive programs [3, 16, 11, 4, 29, 17].
+(8 lines, 143 characters), and interface specifications (43 lines,             The second component of our approach is constraint-based pro-
+2390 characters). The trusted assumptions (which are akin to dy-           gram analysis, an example of which is the ML type inference
+namic checks) are needed due to current limitations of our system.         algorithm. Unlike other investigations of type inference for HM
+These include the conservative way in which modular arithmetic is          with subtyping, e.g., [19, 23, 25], our goal is algorithmic depen-
+embedded into EUFA, the lack of refinements for type variables and         dent type inference, which requires incorporating path-sensitivity
+recursive datatypes, and the conservative handling of control-flow.        and decision procedures for EUFA. We also draw inspiration from
+The interface specifications are needed because B ITV is a library,        type qualifiers [13] that refine types with a lattice of built-in and
+i.e., an open program. Thus, for verification, we need to specify that     programmer-specified annotations. Our Shape and Fresh functions
+are similar to strip and embed from [13]. Liquid types extend qual-         Lerner, Bill McLoskey, Todd Millstein, Corneliu Popea, Philip
+ifiers by assigning them semantics via logical predicates, and our          Wadler, Westley Weimer, and the anonymous referees for their
+inference algorithm combines value flow (via the subtyping con-             helpful comments and suggestions for improving this paper.
+straints) with information drawn from guards and assignments. The
+idea of assigning semantics to qualifiers has been proposed recently
+[5], but with the intention of checking and inferring rules for qual-       References
+ifier derivations. Our approach is complementary in that the rules           [1] Tilak Agerwala and Jayadev Misra. Assertion graphs for verifying
+themselves are fixed, but allow for the use of guard and value bind-             and synthesizing programs. Technical Report 83, University of Texas,
+ing information in type derivations, thereby yielding a more pow-                Austin, 1978.
+erful analysis. For example, it is unclear whether the approach of           [2] L. Augustsson. Cayenne - a language with dependent types. In ICFP,
+[5] would be able to prove the safety of any of our benchmark                    1998.
+programs, due to the inexpressivity of the qualifiers and inference          [3] T. Ball and S.K. Rajamani. The SLAM project: debugging system
+rules. On the other hand, our technique is more computationally ex-              software via static analysis. In POPL, pages 1–3. ACM, 2002.
+pensive as the decision procedure is integrated with type inference.         [4] S. Chaki, E. M. Clarke, A. Groce, J. Ouaknine, O. Strichman,
+    The notion of type refinements was introduced in [14] with                   and K. Yorav. Efficient verification of sequential and concurrent
+refinements limited to restrictions on the structure of algebraic                c programs. FMSD, 25(2-3):129–166, 2004.
+datatypes, for which inference is decidable. DML(C) [28] extends             [5] B. Chin, S. Markstrum, T. D. Millstein, and J. Palsberg. Inference
+ML with dependent types over a constraint domain C; type check-                  of user-defined type qualifiers and qualifier rules. In ESOP, pages
+                                                                                 264–278, 2006.
+ing is shown to be decidable modulo the decidability of the domain,
+but inference is still undecidable. Liquid types can be viewed as a          [6] E. M. Clarke, O. Grumberg, S. Jha, Y. Lu, and H. Veith.
+                                                                                 Counterexample-guided abstraction refinement. In CAV, LNCS 1855,
+controlled way to extend the language of types using simple pred-                pages 154–169. Springer, 2000.
+icates over a decidable logic, such that both checking and infer-
+                                                                             [7] L. Damas and R. Milner. Principal type-schemes for functional
+ence remain decidable. Our notion of variables with pending sub-                 programs. In POPL, 1982.
+stitutions is inspired by a construct from [18], which presents a
+                                                                             [8] E.W. Dijkstra. A Discipline of Programming. Prentice-Hall, 1976.
+technique to reconstruct the dependent type of an expression that
+captures its exact semantics (analogous to strongest postconditions          [9] B. Dutertre and L. De Moura.             Yices SMT solver.
+                                                                                 http://yices.csl.sri.com/.
+for imperative languages). The technique works in a restricted set-
+ting without polymorphism and the reconstructed types are terms             [10] C. Flanagan. Hybrid type checking. In POPL. ACM, 2006.
+containing existentially quantified variables (due to variables that        [11] C. Flanagan and S. Qadeer. Predicate abstraction for software
+are not in scope), and the fix operator (used to handle recursion),              verification. In POPL. ACM, 2002.
+which make static reasoning impossible.                                     [12] C. Flanagan, A. Sabry, B. F. Duba, and M. Felleisen. The essence of
+                                                                                 compiling with continuations. In PLDI, 1993.
+                                                                            [13] J.S. Foster. Type Qualifiers: Lightweight Specifications to Improve
+7.   Conclusions and Future Work                                                 Software Quality. PhD thesis, U.C. Berkeley, 2002.
+                                                                            [14] T. Freeman and F. Pfenning. Refinement types for ML. In PLDI,
+In this paper, we have presented a dependent type system called liq-
+                                                                                 1991.
+uid types, a tool D SOLVE that infers liquid types, and experiments
+                                                                            [15] S. Graf and H. Saı̈di. Construction of abstract state graphs with PVS.
+showing that D SOLVE can significantly reduce the amount manual
+                                                                                 In CAV, LNCS 1254, pages 72–83. Springer, 1997.
+annotation required to statically prove the safety of array accesses.
+                                                                            [16] T.A. Henzinger, R. Jhala, R. Majumdar, and K.L. McMillan.
+Even in very complex benchmarks like B ITV, D SOLVE needs 22
+                                                                                 Abstractions from proofs. In POPL 04. ACM, 2004.
+lines of manual hints, which is only 5% of the entire code size. The
+                                                                            [17] F. Ivancic, I. Shlyakhter, A. Gupta, and M. K. Ganai. Model checking
+other annotations, namely, types specifying correct usage of inter-
+                                                                                 c programs using f-soft. In ICCD, pages 297–308, 2005.
+face functions, are unavoidable. Thus, we believe that liquid types
+                                                                            [18] K. Knowles and C. Flanagan. Type reconstruction for general
+will prove useful even for modular verification. If the modules are
+                                                                                 refinement types. In ESOP, 2007.
+designed well, their interfaces should have far fewer functions than
+                                                                            [19] P. Lincoln and J. C. Mitchell. Algorithmic aspects of type inference
+their implementations and so the gains from not having to manually
+                                                                                 with subtypes. In POPL, Albequerque, New Mexico, 1992.
+specify the types of all top-level bindings will be significant.
+                                                                            [20] P. Martin-Lof. Constructive mathematics and computer programming.
+    Several challenges need to be addressed in order to realize the
+                                                                                 Royal Society of London Philosophical Transactions Series A,
+full potential of liquid types. First, we would like to make the                 312:501–518, October 1984.
+system more expressive, for example, by extending the system to
+                                                                            [21] G. Nelson. Techniques for program verification. Technical Report
+allow refinements for type variables and recursive datatypes. This               CSL81-10, Xerox Palo Alto Research Center, 1981.
+will allow us to apply liquid types to a larger class of programs
+                                                                            [22] X. Ou, G. Tan, Y. Mandelbaum, and D. Walker. Dynamic typing with
+and properties. Second, for the cases when typechecking fails,                   dependent types. In IFIP TCS, pages 437–450, 2004.
+we require error reporting techniques that help the programmer
+                                                                            [23] F. Pottier. Simplifying subtyping constraints. In ICFP, New York,
+determine whether there is either an error in her program, the set               NY, USA, 1996. ACM Press.
+of qualifiers is insufficient, or, the conservativeness of the system
+                                                                            [24] P. Rondon, M. Kawaguchi, and R. Jhala. Liquid types. Technical
+is to blame. One approach would be to devise a notion of type                    Report CSE Tech Report, UCSD, 2008.
+counterexample and adapt proof-based methods to check if the
+                                                                            [25] M. Sulzmann, M. Odersky, and M. Wehr. Type inference with
+counterexample is feasible (i.e., there is an error) or if not, to lazily        constrained types. In FOOL, 1997.
+extract new qualifiers from the counterexample [6, 3, 16]. Third,
+                                                                            [26] H. Xi. DML code examples. http://www.cs.bu.edu/fac/hwxi/DML/.
+we would like to extend the system to include reasoning about
+                                                                            [27] H. Xi and F. Pfenning. Eliminating array bound checking through
+imperative features. With such an extension, liquid types could be
+                                                                                 dependent types. In PLDI, 1998.
+profitably applied to verify C++, Java and C# programs which use
+                                                                            [28] H. Xi and F. Pfenning. Dependent types in practical programming. In
+generic datatypes.
+                                                                                 POPL, pages 214–227, 1999.
+Acknowledgments. We thank Adam Chlipala, Cormac Flana-                      [29] Y. Xie and A. Aiken. Scalable error detection using boolean
+gan, Radha Jagadeesan, Suresh Jagannathan, Kenn Knowles, Sorin                   satisfiability. In POPL, pages 351–363, 2005.
+

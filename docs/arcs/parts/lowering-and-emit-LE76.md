@@ -391,6 +391,6 @@ transfer.
   step 5's weakening there.
 - **R6.** Research: DML's typing of a comparison into an indexed Boolean (`bool(m < n)`),
   and any typed assembly with a Boolean register tied to its comparison, pinned with an `FD`
-  row; the precedent for Q1.
+  row; the precedent for Q1. ⚑ *2026-11-19: done, [[records/findings]] FD-235: DML types `<` as `bool(m<n)` and Liquid Types refines a comparison's Boolean, each adding the fact to the branch; no typed assembly has the Boolean, and DTAL carries a fact across a jump only through the target's declared state.*
 - **R7.** No bank names the state at an invented boundary; [[banks/erasure]] Shard C
   could carry a line pointing at this row and FD-19.
