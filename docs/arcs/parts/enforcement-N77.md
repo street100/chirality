@@ -5,7 +5,7 @@ title: every run-time safety check goes through N76, a census of the checks writ
 kind: law
 origin: new
 req: 6, 1
-status: blocked
+status: audited
 updated: 2026-11-19
 ---
 
@@ -21,14 +21,14 @@ updated: 2026-11-19
 ## 1. The obligation
 
 - **The row:** every check the tree decides at run time and ends on is written
-  through `N76`'s guard, `(guard class P BODY [else V])`, or stands in a
+  through `N76`'s guard, `(guard class T BODY [else V])`, or stands in a
   residue entry naming its `file:line`, its reason and the row that moves it;
   a gate finds each such check mechanically, blocks on one nobody listed, and
   reddens when a guard's check is deleted.
 - **Serves:** requirement 6 of [[arcs/enforcement-arc]] (the row's `req`
   cell), "Every gate row names a mutant that is actually run", in its
-  2026-10-01 widening that a class with no row is invisible to it
-  (`docs/arcs/enforcement-arc.md`, requirement 6, last block): the census is
+  2026-09-10 note that a class with no row is invisible to it
+  (`docs/arcs/enforcement-arc.md:467-486`, requirement 6): the census is
   the row that makes "every check" countable. It also carries requirement 1
   for the bounds and capacity classes: `N76` §1 names this row as "the census
   that makes 'every' checkable" (`docs/arcs/parts/enforcement-N76.md:44-48`).
@@ -55,11 +55,11 @@ a census over `N76`'s form, and its rule is
 
 ### What `N76` hands this row
 
-`N76` (designed, audited PASS at `4663d769`, blocked on
+`N76` (designed, re-audited PASS at `f1da8d75`, blocked on
 `records/author-calls.md:809` and `:810`) gives the form, a per-site verdict
 (`kept`, `discharged`, `handled`) the check returns beside its result
 (`docs/arcs/parts/enforcement-N76.md:319-324`), and `tg-guard`, the one TAL
-spelling for hand-written `TIFn`s (`:442`). It names this row as the reader
+spelling for hand-written `TIFn`s (`:290-293`). It names this row as the reader
 of the verdict list and the mover of the sites (`:211-212`, `:322-324`), and
 leaves "the file format and the reader" to its SPEC and this row (`:424`).
 
@@ -151,7 +151,7 @@ the operations they precede carry their own checks.
 
 | census | population | state | residue form |
 |---|---|---|---|
-| `E314`, `tools/bounds-census/census.py`, Phase 116 | every `str-sub` and `bslice` call, three bounds each: 433 sites, C1 80, C2 327, C3 26 (`records/bounds-census.md:18-27`) | built (`docs/elements/ledger.md:567`) | `verdicts.tsv`, hand verdicts; C3 rows owned by `E176` step 3 and three `scriba` rows (`records/bounds-census.md:58-63`) |
+| `E314`, `tools/bounds-census/census.py`, Phase 116 | every `str-sub` and `bslice` call, three bounds each: 433 sites, C1 80, C2 327, C3 26 (`records/bounds-census.md:18-27`) | built (`docs/elements/ledger.md:567`) | `verdicts.tsv`, hand verdicts; C3 rows owned by `E176` step 3 and three `scriba` rows (`records/bounds-census.md:51-55`) |
 | `E198`, Phase 157 | the prelude externs whose lowering carries a caller value into a byte seat: 8 members of 35, 21 out-of-range cases, every outcome the trap or a residue entry (`docs/elements/specs/E198-bounds-census-SPEC.md:29-53`) | SPEC audited | `tools/test/census/byte-seat.chiral`, one entry per case, owners `E176`, `diagnostics/L7`, `E302`, `diagnostics/L8` (`:232-259`) |
 | `E210`, Phase 161 | the refusal sites per profile, each a required negative fixture | SPEC audited (`docs/elements/ledger.md:481`) | `tools/test/census/refusal-*.chiral`; the walk is `lib/evidence/gate-census.chiral`, prefix `gc-`, which `E211`, `E209`, `E213` import |
 | `E361`, Phase 161 | refusal sums found by three rules to a fixpoint | SPEC audited (`docs/elements/ledger.md:614`) | `tools/test/census/refusal-sums.chiral`, each sum profiled, declared or excluded with reason and owner by module prefix; shares `E210`'s walk, front end and phase (`docs/elements/specs/E361-refusal-sums-SPEC.md:41-56`, `:85`) |
@@ -221,10 +221,10 @@ written. Subtracting §2, five things are missing.
    owner, and `N76` writes the verdicts and leaves their reader here
    (`docs/arcs/parts/enforcement-N76.md:424`). No reader exists, and no file
    format.
-4. **The moves.** 23 TAL sites and 2 source sites fit the guard today, once
+4. **The moves.** 23 TAL sites and 6 source sites fit the guard, once
    `N76` and `diagnostics/L9`'s classes exist. The 3 x64 sites move when
    `lowering-and-emit/LE49` lowers a kept guard out of line. The 4
-   constructor-match halts fit no form (question 1).
+   constructor-match halts are 4 of the 6, as pattern guards (question 1).
 5. **The gate.** Nothing reddens on a new hand check or a deleted guard.
 
 **Verdict:** a real delta, narrowed by `E314` and `E198` to the definition
@@ -238,7 +238,7 @@ site.
   sources `E210`'s front end already hands (`dsrc` per tracked source) and
   applies rules E, T and S, the ending closure and the trap-constant set each
   derived to a fixpoint as `E361`'s discovery is. The same walk finds every
-  syntactic guard site (`(guard ` forms, `tg-guard` calls). A second input is
+  syntactic guard site (`(guard `, `alarm`, `recover`, `tg-guard`). A second input is
   `N76`'s verdict file, one per root whose closure holds a guard. Each site is
   accounted in `tools/test/census/hand-checks.chiral` as `moved` (gone,
   entry stale), `residue` (reason, owner) or `excluded` (reason, owner by
@@ -247,9 +247,9 @@ site.
   by class in the view with no entry. `E210`'s judge does the accounting
   through `gj-residue`.
 - **Costs.** Waits on `E210`'s step that creates Phase 161 and the walk,
-  besides `N76`. Phase 161 already runs eleven discoveries in one process
+  `E361`'s `dsrc` lines, and `N76`. Phase 161 already runs eleven discoveries in one process
   under an arena that never frees (`docs/elements/specs/E361-refusal-sums-SPEC.md:84`),
-  so this adds one more and its peak is a SPEC measurement.
+  so this adds a base walk and its mutants' walks; the peak is a SPEC measurement.
 - **Forbids.** A second source walk and a second front end. A check found by
   grep: string literals and constructor fields are not calls.
 
@@ -295,17 +295,17 @@ site.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | The 4 constructor-match halts (`asm-reloc.chiral:88`, `emit-core.chiral:388`, `:497`, `:498`): how do they go through the guard? | **NEEDS-AUTHOR** | below |
+| 1 | The 4 constructor-match halts (`asm-reloc.chiral:88`, `emit-core.chiral:388`, `:497`, `:498`): how do they go through the guard? | **RESOLVED** 2026-11-19 by `N76` decision 10 (EN-101) | each is `(guard invariant (is e PAT) …)`, kept; the note below |
 | 2 | What is a check, for the census | RESOLVED | an ending reached from code that is not an ending (rules E, T, S). A refusal returned as a value is the caller's to handle and its type shows it (`nb-sys-send-fd`'s `-22`, `sys.chiral:413-416`, which `N76` counts as "a value, no trap", `docs/arcs/parts/enforcement-N76.md:133`). A clamp hides its failure and is `E198`'s by behaviour; `:96` rules it out at `nb-bslice` |
 | 3 | `prog/` in the population | RESOLVED, out | the row bounds the census to emitted code and the prelude, and `N76` §2 counts `lib/`. The 43 demo endings end on refusals the program received, and every primitive they precede guards itself, so no safety property rests on them. The view prints the `prog/` count as a measured line; a widening is a revisit of this row |
 | 4 | The 701 call sites | DEFERRED to `E314` (built), `diagnostics/L7`, `enforcement/N18` | §3. This row never recounts a call site |
 | 5 | The clamp at `bytes.chiral:147-151` | DEFERRED to `E198`'s cases `t`, `u`, owner `E176` | one entry per finding across censuses. When `E176` builds the trap through `tg-guard`, its commit deletes `E198`'s two entries and adds the kept guard's entry here |
 | 6 | Kept guards need entries | RESOLVED | `:762`: the unprovable site "sits in a census residue with its reason and owning row" |
-| 7 | Who moves what | RESOLVED | this row moves the 23 TAL and 2 source sites onto `tg-guard` and `(guard ...)`, each under a class `diagnostics/L9` has declared at build time; a site whose class is undeclared stays residue owned by `diagnostics/L9`. The 3 x64 sites are residue owned by `lowering-and-emit/LE49`, whose row lowers a kept guard to a compare and an out-of-line jump (`:741`). `host-stop.chiral:86` is excluded, owner `E257` |
+| 7 | Who moves what | RESOLVED | this row moves the 23 TAL and 6 source sites onto `tg-guard` and `(guard ...)`, each under a class `diagnostics/L9` has declared at build time; a site whose class is undeclared stays residue owned by `diagnostics/L9`. The 3 x64 sites are residue owned by `lowering-and-emit/LE49`, whose row lowers a kept guard to a compare and an out-of-line jump (`:741`). `host-stop.chiral:86` is excluded, owner `E257` |
 | 8 | Exit statuses through a move | RESOLVED, a SPEC obligation | a child-setup exit reads 127 to its parent and a crossing exit its own code; each move keeps the status through `L9`'s status per class (`docs/arcs/parts/enforcement-N76.md:117`, `:313-314`) and the SPEC lists each site's status before and after |
 | 9 | Build order | DEFERRED to `N76`, `E210`, `E176`, `diagnostics/L9` | census and gate land first and touch no compiler source; the moves are a second, lib-touching step serialized as promotions are |
 
-**Question 1, NEEDS-AUTHOR.** Four `halt`s in `lib/` end the compiler on an
+**Question 1, NEEDS-AUTHOR until 2026-11-19, RESOLVED (the note below).** Four `halt`s in `lib/` end the compiler on an
 invariant decided by a constructor match: an unknown label
 (`asm-reloc.chiral:88`, Maybe's `none`), a jump-table mismatch
 (`emit-core.chiral:388`, a list's `nil`), and two shape mismatches
@@ -320,8 +320,18 @@ orchestrator opens that row. (c) Exclude them: they assert the compiler's own
 invariants and guard no operation's precondition.
 **Recommended (a).** `N76`'s row says *every* run-time safety check, `:762`
 asks for one place, and `N76` is unminted and already blocked, so the
-widening costs one revisit and no rework. Until it lands, the 4 are residue
-owned by `enforcement/N76`.
+widening costs one revisit and no rework. It landed (EN-101); the 4 are residue
+owned by `diagnostics/L9` until it declares `invariant`.
+
+⚑ 2026-11-19, design audit at `caee98a6` (`lib/` unchanged since `4663d769`, `git diff --stat` empty). Edits above this line keep their line count, since `docs/arcs/parts/enforcement-N76.md:428`, `:536` and `records/enforcement-arc.md:1003-1004` (EN-101) cite `:97-104`, `:113-138`, `:298` and `:308-324`; each is recorded here.
+
+⚑ 2026-11-19, design audit, the recount: rules E, T and S re-run by the design's own greps reproduce 3, 23 (24 occurrences less `sys-linkage.chiral:77`) and 7, so 33; `prog/` reproduces 34 `halt` and 9 `exit` in `prog/demo/`, one more `(exit ` in a string at `prog/gate-test-floor.chiral:530`. No other `ud2` constant and no other exit syscall (`ti-sys _ 60`) exists under `lib/`. Rule E's `mach.chiral:294` is one reference in `x-guarded`, reached through `x-div-guarded` and `x-mod-guarded` (`:306`, `:312`) from `:374`, `:376` and also from the constant-divisor path at `:959`, `:985` (divisor 0): still one site.
+
+⚑ 2026-11-19, design audit, citations fixed above: §1 read "in its 2026-10-01 widening that a class with no row is invisible to it (requirement 6, last block)"; the 2026-10-01 widening gates the gates, and the invisible-class note is the 2026-09-10 block at `docs/arcs/enforcement-arc.md:467-486`, which leaves the widening to class coverage an author call. §2 read `N76` "audited PASS at `4663d769`" and `tg-guard` at `:442`; `N76` was revisited at `aae5ed6f` and re-audited at `f1da8d75`, and `tg-guard` is decided at `enforcement-N76.md:290-293` (`:442` is a probe note). `E314`'s C3 owners cited `records/bounds-census.md:58-63`, which holds the tree ids; the owners are at `:51-55`.
+
+⚑ 2026-11-19, design audit, question 1 settled. `N76`'s decision 10 (`docs/arcs/parts/enforcement-N76.md:426-553`, EN-101, re-audited `f1da8d75`) widened the test to `P` or `(is e PAT)`, recommended (a) above taken by revisit, so §1's form reads `(guard class T BODY [else V])` and the 4 constructor-match halts go through the one form: each is a pattern guard under `invariant`, kept on today's kernel, residue owned by `diagnostics/L9` until `L9` declares the class (`enforcement-N76.md:501-511`), where this design read `enforcement/N76`. The §2 sentence "the guard's `P` cannot carry them" (`:137`) is history. Moves are 29: 23 TAL onto `tg-guard`, 6 `lib/` onto `(guard ...)` (2 comparisons, 4 patterns); 3 x64 stay residue owned by `LE49`; `host-stop.chiral:86` excluded, owner `E257`. Question 7 gains `N76`'s option (`enforcement-N76.md:513-516`): the SPEC may have `fused-of` return its matched fields, deleting `emit-core.chiral:497`, `:498` by construction, which the census counts as moves. Question 8 gains `asm-reloc.chiral:88`'s message, which names the label `l`, an operand value decision 1 drops; whether an `invariant` line carries it is `L9`'s per-class line content (`enforcement-N76.md:516-519`).
+
+⚑ 2026-11-19, design audit, Shape A: the walk's syntactic guard sites read `(guard ` forms only; `N76` makes a hand-written `case` with an `alarm` arm a guard (`enforcement-N76.md:228-229`, `:476`), so the walk also finds `alarm` and `recover` applications, else such a guard has a verdict row and no site and reddens as stale. Costs: `dsrc` lines arrive with `E361`'s landing (`docs/elements/specs/E210-gate-census-SPEC.md:325-327`), so the shape waits on `E361` as well as `E210`'s step. "Adds one more" discovery understated it: `E361` measured 123 MB per discovery and 11 in one process (`E361-refusal-sums-SPEC.md:84`, about 1.35 GB); this row adds a base walk and M1 to M9, about 10 more if each re-walks, past `E361`'s 2048 MB line, so the SPEC plans its mutants on `E210`'s `mjudge` child route (`E210-gate-census-SPEC.md:324`) and measures the contained peak. The fold still holds: the sources, the judge and `gj-residue` are shared, and Shape B's second walk costs the same memory in another process.
 
 ### What `:809`, `:810` and `:796` change
 
@@ -342,6 +352,8 @@ owned by `enforcement/N76`.
   with one entry here owned by `enforcement/N18`, and `E314`'s table plus
   `L7`'s owed table are the call-site residue.
 
+⚑ 2026-11-19, design audit, what `:809` and `:810` change, with question 1 settled. Neither turns on the test kind (`docs/arcs/parts/enforcement-N76.md:520-534`). `:809` (b): the defs holding the 4 pattern guards are `=>` already (`resolve-label`, `emit-code`, `emit-jtb-bodies`), so (b) retypes none of the 6 moved source sites today; "may add a row" now reads M10 below, owed under (b) only. `:810` (b): the reader's refusal of a handled verdict on a fatal class reads `L9`'s recoverable flag, so the reader gains that input and R6 below, under (b) only; the 4 carry no `else`. Under (a) of each, nothing here changes. The shape, the rules, the residue and the moves are the same under every answer, so this design waits on neither; its build waits on `N76` built, and `N76`'s mint waits on `:809` (`enforcement-N76.md:564-565`), which is the only route either call reaches this row.
+
 ### Attack classes at the gate's position
 
 The gate reads `N76`'s verdict file and the residue module. The residue is a
@@ -360,6 +372,9 @@ it at this reader:
 | a row naming a site that no longer exists, or a guard with no row | 20 | the walk's syntactic guard sites against the rows: a row with no site reddens, a site with no row reads `kept` and needs an entry (fail closed) |
 | no file read as no kept guard | 20 | a root whose closure holds a syntactic guard and has no file reddens; an empty file for it reddens |
 | a file too large to read | 400 | the file is apart from program output; the reader bounds a row's length |
+| a forged host stop: a subject prints `E257`'s sentinel as its last line | 117 | not at this reader: the verdict file carries no host stop, and the phase's own runs are judged by `E210`'s judge, whose witness reads a host stop only from exit 99 with the line (the shard's row) |
+
+⚑ 2026-11-19, design audit: the table omitted the shard's forged-host-stop class (`docs/banks/attack-position.md`, Shard 3, second row); its row is added above, held outside this reader.
 
 ## 6. The mint packet
 
@@ -372,7 +387,7 @@ it at this reader:
   **UNASSIGNED**: the next free number tree-wide
   (`docs/decisions/decision-lane-split.md:43-48`).
 - **Blocking condition:** `N76` built (the row), `E210`'s Phase 161 step, and
-  question 1 ruled. The moves wait on `E176`'s routine and `diagnostics/L9`'s
+  `E361`'s landing (the `dsrc` lines). The moves wait on `E176`'s routine and `diagnostics/L9`'s
   classes; a site without its class stays residue.
 - **Gate (Phase 161, sketch for the SPEC):** R1 every site from rules E, T
   and S accounted, through `gj-residue`; R2 every kept guard has one entry
@@ -386,10 +401,11 @@ it at this reader:
   M6 a new def holding `(b1 15) (b1 11)` and referenced; M7 an entry with no
   owner; M8 a deleted verdict file for a root holding a guard; M9 a program
   printing a verdict-shaped line, which must move nothing.
+  ⚑ 2026-11-19, design audit: the blocking condition read "question 1 ruled", settled by `N76` decision 10, and lacked `E361`'s `dsrc` lines, which Shape A reads. M1 targets a predicate guard: a pattern guard's `BODY` needs `PAT`'s binders, and its deletion leaves a one-arm case the loader refuses unless the type has one constructor (`enforcement-N76.md:437`, a2), which `N76`'s own phase gates. Conditional rows: R6, under `:810` (b) only, a handled verdict on a class `L9` declares fatal refused by the reader; M10, under `:809` (b) only, a kept guard's reaching def with its alarm entry dropped, refused. The mutants run on `E210`'s `mjudge` child route where the peak needs it (Shape A's note).
 - **Catalog row:**
-  `| E<NN> | **Every run-time safety check through the guard**: gc-checks in E210's walk finds every check written by hand, an ending reached from code that is not one, at three levels (x64 references to a ud2 constant, TAL calls into the exit closure, lib/ halt and exit), and reads N76's verdict file; each site moved onto the guard, or listed in tools/test/census/hand-checks.chiral with reason and owner, every kept guard with an entry per :762; Phase 161 blocks on an unlisted site, a stale or unowned entry and a deleted guard. The 23 TAL and 2 lib/ sites move under L9's classes | law | Go's and Rust's one out-of-line check routine (FD-137); a halting check counted as enforcement (FD-63) | PAPER | records/author-calls.md:762's direction, traps proved in one place, and its residue; docs/decisions/decision-census-gates.md; E314 holds the call sites, E198 the clamps | SH |`
+  `| E<NN> | **Every run-time safety check through the guard**: gc-checks in E210's walk finds every check written by hand, an ending reached from code that is not one, at three levels (x64 references to a ud2 constant, TAL calls into the exit closure, lib/ halt and exit), and reads N76's verdict file; each site moved onto the guard, or listed in tools/test/census/hand-checks.chiral with reason and owner, every kept guard with an entry per :762; Phase 161 blocks on an unlisted site, a stale or unowned entry and a deleted guard. The 23 TAL and 6 lib/ sites (4 as pattern guards) move under L9's classes | law | Go's and Rust's one out-of-line check routine (FD-137); a halting check counted as enforcement (FD-63) | PAPER | records/author-calls.md:762's direction, traps proved in one place, and its residue; docs/decisions/decision-census-gates.md; E314 holds the call sites, E198 the clamps | SH |`
 - **Ledger row** (`docs/elements/ledger.md`, the section with a Cites column):
-  `| E<NN> | check-census | design | every run-time safety check through N76's guard: rules E, T, S over E210's walk, N76's verdict file read under Shard 3's gate-log rows, hand-checks.chiral residue with moved, residue and excluded accounts, kept guards entered per :762, Phase 161 rows and mutants M1 to M9, then 25 sites moved onto tg-guard and guard | enforcement/N77, records/author-calls.md:762, docs/decisions/decision-census-gates.md, E210, E314, E198 | SH |`
+  `| E<NN> | check-census | design | every run-time safety check through N76's guard: rules E, T, S over E210's walk, N76's verdict file read under Shard 3's gate-log rows, hand-checks.chiral residue with moved, residue and excluded accounts, kept guards entered per :762, Phase 161 rows and mutants M1 to M9, then 29 sites moved onto tg-guard and guard | enforcement/N77, records/author-calls.md:762, docs/decisions/decision-census-gates.md, E210, E314, E198 | SH |`
 - **Size:** about 9 files and 650 lines. Step 1: `gc-checks` with the two
   fixpoints and three rules (~150 L, against `E361`'s `gc-discover`); the
   verdict reader (~60 L, eight grammar rows); the judge's third input and
@@ -400,6 +416,7 @@ it at this reader:
   sites (~10 L), with their entries deleted. The basis: `E198`'s judge and
   residue estimate (`docs/elements/specs/E198-bounds-census-SPEC.md:210-211`)
   less the front end Phase 161 already has.
+  ⚑ 2026-11-19, design audit: step 2 read 2 source sites; with the 4 pattern guards it is 6 (~30 L, the 4 each a `case` rewritten as `(guard invariant (is e PAT) …)`), the walk's marker sites and R6, M10 add ~20 L, so about 9 files and 690 lines. The catalog row read "23 TAL and 2 lib/ sites", the ledger row "25 sites"; both now read 29.
 - **Related:** [[arcs/parts/enforcement-N76]], [[arcs/enforcement-arc]],
   [[decisions/decision-census-gates]], [[banks/attack-position]],
   `E314`, `E198`, `E210`, `E361`, `E176`, `E257`, `diagnostics/L7`,
@@ -407,10 +424,8 @@ it at this reader:
 
 ### NEEDS-AUTHOR, carried out of the run
 
-- **Q1.** Four compiler `halt`s decide a constructor match, which `N76`'s
-  guard cannot carry. (a) widen `N76` to a pattern guard before it mints,
-  (b) residue under an invariant class with its own row, (c) exclude them as
-  compiler invariants. Recommended (a); until then they are residue owned by
-  `enforcement/N76`.
+- **Q1.** Settled 2026-11-19 by `N76`'s revisit (EN-101, decision 10, re-audited `f1da8d75`): (a), the pattern guard `(guard class (is e PAT) BODY [else V])`; the 4 are kept pattern guards under `invariant`, residue owned by `diagnostics/L9` until it declares the class. Nothing is carried.
 - `:809`, `:810`, `:796` are `N76`'s and `N18`'s; this design works under
-  every answer, as stated in §5.
+  every answer, as stated in §5, and reaches them only through `N76` built.
+
+⚑ 2026-11-19, design audit: Q1 read NEEDS-AUTHOR, recommended (a), until 2026-11-19; it is now settled by the revisit above and this section carries no open question.
