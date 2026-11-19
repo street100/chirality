@@ -11,8 +11,10 @@ updated: 2026-11-18
 Derived 2026-11-18 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`,
 for `records/author-calls.md:794`, opened from `shrednet/SN4` §5 question 19
 (`docs/arcs/parts/shrednet-SN4.md`), which the DESIGN audit of 2026-11-19
-raised and blocked on. The adversarial check the protocol requires has not run;
-it is the next serial dispatch on this note. The author keeps a veto. Outside
+raised and blocked on. The adversarial check the protocol requires ran
+2026-11-18 and holds (§7): no eliminated option revives, the reason given for
+(a) is corrected, since no window path runs today, and the cost leg against
+(b′) is weakened by `concurrency/CC4`. §7 stands over §0 to §6. The author keeps a veto. Outside
 sources are pinned in `records/findings.md` FD-209 (`WLSHMC`, `SDMEMFDUTIL`,
 `LXMEMFDC`, `LXFGETSEALS`).
 
@@ -217,3 +219,46 @@ The re-design of `SN4` takes these, under its own shape test:
   `SN5`'s and `native-window`'s hand-off rows read the answer.
 - `SN4` §4's creator, Shape D's rejection, §6's mint packet and the gate's rows
   for the window kind, rewritten by the re-run.
+
+## 7. The adversarial check, 2026-11-18: holds
+
+Run under `.planning/protocol/reconcile.md` §What keeps a dissolution honest,
+at `bf784061`, on this note and `records/author-calls.md:794`. Verdict:
+**holds**. No eliminated option revives and no unlisted option beats (c). Two
+lines of the derivation were stronger than the tree: (a)'s reason and (b′)'s
+cost, corrected below; neither elimination moves. Probes ran 2026-11-18 on
+kernel 6.12.109, `vm.memfd_noexec` 0, under `tools/contain/contain.sh -m 256
+-t 30`: §1's script re-run unchanged, and a second script,
+`/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/q19-check.py`,
+outside the repo.
+
+| probe | what ran | result |
+|---|---|---|
+| Q1 to Q4 | §1's script, read and re-run | as §1: seals 55, the compositor's map and the grow `EPERM`; seals 35, map and grow succeed, a later `FUTURE_WRITE` `EPERM`; the peer writes `PEER` after the seal and the creator reads it; the peer's `SEAL` first makes the add of 23 `EPERM` |
+| C1 | Q3 across a process boundary: the `Fd` crosses by `SCM_RIGHTS` to a forked receiver, which maps the received descriptor read-write itself; then the creator adds 23 | seals 55; the receiver writes `PEER` through its earlier map and the creator reads it; the receiver's new read-write map `EPERM`; its `MADV_REMOVE` through the earlier map `EPERM` |
+| C2 | (c)'s sealed kind: 23 added after the creator's map, then a holder reopens the file read-write and maps it | the new map `EPERM`; the creator writes `MINE` through its map; its `MADV_REMOVE` `EPERM` |
+
+C1 measures §1's claim from a real second process, where Q3 reopened the file
+in one. It also bounds what (b) loses: the earlier writer keeps writing and
+cannot punch, since the punch path tests the inode's seals (`LXSHMEMC:3485`).
+So (b) breaks one writer per pool (`SN4` §1) and leaves SN-02's memory safety
+standing, which is what §2 P1 claims.
+
+| attempt | result |
+|---|---|
+| (a) against its stated reason | §0, §5 and the row say (a) regresses every built window caller. No window path runs today: `sock-send-fd` has no lowering (`lib/lowering/tal/crossing-wraps.chiral`, zero hits), so `prog/demo/wl-client.chiral:201` does not lower and no pool reaches a compositor (`docs/arcs/native-window-arc.md:57`, `:108-113`; `docs/arcs/concurrency-arc.md:58`), and the built `pool-create` makes its memfd with flags 0 and no seal (`lib/lowering/tal/sys.chiral:1183`). The reason is corrected: (a) breaks no running path. It stays out on §Proper or not at all as written. Its creator would be wrong by construction for every window caller the tree holds (`wl-client.chiral:200-203`, `tomodachi.chiral:19`, `node-render.chiral:13`, `sprites.chiral:66`), each of whose pools a later row must replace, which is the interim the rule names. A proper and smaller piece needs nothing replaced later and a reason the full scope cannot be taken now; Q2 shows the window kind's seal set works today, so there is none |
+| (a) by a compositor that maps read-only | The window kind is forced if any stock compositor maps a client pool read-write. libwayland's `wl_shm` does, with no fallback (`WLSHMC:398-404`), and native-window requirement 1 is a stock compositor (`docs/arcs/native-window-arc.md:41-42`). A compositor that maps read-only, if one exists, revives nothing; none was surveyed |
+| (b′) on a use creation cannot serve | Three candidates. A size fixed after creation: every shrednet pool size is a per-medium constant (`docs/arcs/shrednet-arc.md:176`), and no row grows a receiver-mapped pool. A window pool later sent to a receiver: the compositor's map predates the seal and keeps writing (C1), so that conversion is unsafe and no typestate should admit it. A writer that cannot create its own pool and is handed one, a broker's case: no row or profile denies `memfd_create` to a writer, and if one did, its pool is a third kind chosen at creation by the broker, which is (c)'s rule, and leaves the two kinds alone. P6 still removes (b′) |
+| (b′) on its cost | §2 calls the typestate over `E122` the cost SN-02 refused. `concurrency/CC4` already rosters a typestate on `Pool` once its `Fd` moves, lent at commit and writable after release (`docs/arcs/concurrency-arc.md:151`), so that cost is coming for the window path anyway. The cost leg is weakened. The elimination rests on the use leg, which holds |
+| (b) and (e) by linearity | Linear `Fd` and pool make the creator's process the only holder until the first send, so a peer's earlier map needs a send before the seal. Nothing orders the seal before every send: `sock-send-fd` takes any `Fd` (`lib/ports/sock.port:68`), and the raw `mmap` takes any descriptor (`lib/ports/process.port:16`, closed only by the unbuilt `concurrency/CC5`). Ordering them is (b′). A send crossing that seals only the `Fd`s a shrednet hand-off sends needs the kind in the type to tell them apart, which is (c) with the seal moved later, also (b′) |
+| (d) and P5 read too strongly | P5 keeps one source of truth where the thing is provable and the type is the proof (`PRINCIPLES.md:156-157`). The seal set is provable inside the creating body, so P5 puts it in the type, which is P2's ground; across the process the receiver's kernel read is the second witness under every option. (d) falls on P5's provable clause and on P2; "one witness" in §2 says it loosely |
+| an option nobody listed: a private pool | `grid-new` (`lib/protocol/grid.chiral:155-160`) makes a pool and closes its `Fd` at once, so it reaches no peer. Either kind serves it, since `FUTURE_WRITE` spares the creator's map and `pool-write` copies into that map (`lib/lowering/tal/sys.chiral:1383`). It adds no seal set and moves no option. ⚑ It is a built caller §6's "which kind is unmarked" did not count |
+| an option nobody listed: a seal set without a write bit, the receiver trusting the creator | SN-02 rules that only a write seal stops a punch (`records/shrednet.md:26-33`), a standing constraint; it is closed upstream of this fork |
+| the citations | `LXFGETSEALS:45`, `:48`, `:165-166`; `LXMEMFDC:375-376`; `WLSHMC:326-347`, `:382-387`, `:398-404`, `:665`, `:736-737`; `SDMEMFDUTIL:37`, `:91-93`, `:104`, `:126-147`; `PRINCIPLES.md:24-29`, `:52-57`, `:85`, `:124-128`, `:140`, `:153-158`, `:223`, `:236`; `records/author-calls.md:605`, `:612`; `SN4`'s Shape D line (`docs/arcs/parts/shrednet-SN4.md:318`): each says what the note quotes it for |
+
+Left open by the check, for §6's re-design: ⚑ `grid-new`'s pool is a built caller of
+`pool-create` that the re-design's "which kind is unmarked" places; ⚑
+`concurrency/CC4`'s typestate on `Pool` lands on a tree with two kinds and
+names which it covers; the date of `SN4`'s
+audit, 2026-11-19 in `SN4` and §0, falls after this derivation and is
+`SN4`'s to correct.
