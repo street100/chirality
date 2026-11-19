@@ -1,0 +1,7 @@
+id: GOTEST2JSON
+url: https://go.googlesource.com/go/+/13a70de13145e90efba8cfd6403d220c9061cd1c/src/cmd/internal/test2json/test2json.go
+origin: raw
+pinned: 2026-11-19
+sha256: 81b811cc3af1cc49da5faec1a93aabf12b769a69a5dbc60505c125edb19d288b
+lines: 688
+bytes: 19217

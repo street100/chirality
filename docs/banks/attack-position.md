@@ -94,7 +94,7 @@ Held by construction: rendering is the pure `Doc` algebra and no routine reads a
 run-time string as directives (`docs/definitions/bug-classes.md`, the format-string
 row). The classes a formatter's *output* draws are the next shard's.
 
-### Shard 3: output read by an interpreter downstream · **swept for the terminal (2026-11-08), table at "Shard 3, the terminal" after Shard 8**
+### Shard 3: output read by an interpreter downstream · **swept for the terminal (2026-11-08), table at "Shard 3, the terminal" after Shard 8; swept for the gate log (2026-11-19), table at "Shard 3, the gate log" at the end**
 
 JSON, HTTP headers, shell arguments, logs, paths. CWE 74 (`CVCWECSV:60`),
 116 (`:99`), 838 (`:674`), 93 (`:78`), 113 (`:96`), 117 (`:100`), 88 (`:74`),
@@ -347,3 +347,19 @@ The position `shrednet/SN10` (`E354`) designs: `dec-parcel` reading an untrusted
 | an idle, pad or delivery slot read as a link | 843 (`:678`) | type: `SlotId`'s three arms; a parcel at one pair cannot sit at another's seat (L1, R2) |
 | a decode branch timed to reveal content | 208 (`:182`) | limit: the insecure decode exits at the first nonzero byte, and the insecure form holds no secret; the secure tag comparison in constant time is `SN30`'s, inside `K58`'s `aead-open` |
 | a malformed frame crashing the reader | 617 (`:529`), 248 (`:216`) | construction: `dec-parcel` is total, an arm per refusal; the totality row of the gate feeds every length from 0 to `L + 1` |
+
+### Shard 3, the gate log: a result line the harness writes into a log its subjects also print to, which a judge parses · **swept (2026-11-19)**
+
+The first design to write and read such a line is `enforcement/N11` (`E213`), whose trace function prints a line per mutant run and whose parser, with `E209`'s, reads those lines out of each phase's log; the log is one stream for the harness and every program the phase runs (`tools/test/run-tests.sh:138`). Researched inline, `records/findings.md` FD-220.
+
+| class | CWE | precedent (FD-220) | held by |
+|---|---|---|---|
+| a forged result line: a subject or fixture prints text that spells a trace line, so a mutant reads killed or a row reddened that no run showed | 117 | Go's test2json: a test printing the framing marker corrupted the enclosing parse until its output was escaped (GOTEST2JSON:104-108) | construction: the trace goes to a channel no subject can write (a file the runner holds, named by the runner, never the subject's stdout); failing that, a marker byte the harness escapes in every relayed subject line |
+| a forged host stop: a subject prints `E257`'s sentinel as its last line | 117 | | the witness reads a host stop only from exit 99 together with the line, never the line alone |
+| one line read as two: a newline or carriage return inside a field (a row label, a mutant name) | 117, 93 | CWE-117's forged entries | the formatter takes fields from a closed alphabet (identifiers) and refuses a separator byte; the parser refuses a line with a stray control byte |
+| a field separator inside a field, or a field missing or extra | 1286 | | fixed field count; the parser refuses any other count |
+| two lines for one (gate, mutant), or lines that disagree | 1288 | | the parser refuses a second line per key |
+| a truncated or interleaved line from two writers or a partial write | 1286 | | one writer per trace file; a line without its terminator is refused, never read as a short line |
+| a line naming a row or mutant that does not exist, or a mutant that no longer exists still listed | 20 | KTAP: a line outside the grammar carries no status (KTAPSPEC:174-175) | the residue's stale and unlisted checks (`docs/decisions/decision-census-gates.md`) |
+| no trace read as no failure | 20 | | fail closed: a phase log with no trace and no declaration reddens, an empty log set reddens (`E213`'s W4, W5) |
+| a subject flooding the log so the trace is lost or the reader runs out | 400 | Shard 8's output bomb | the trace file is apart from subject output, so its size is the harness's; the reader bounds a line's length |
