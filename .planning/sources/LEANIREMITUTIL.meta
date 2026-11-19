@@ -1,0 +1,7 @@
+id: LEANIREMITUTIL
+url: https://raw.githubusercontent.com/leanprover/lean4/98dc76e3c0a9b856c9b98726b713fb04fab16740/src/Lean/Compiler/IR/EmitUtil.lean
+origin: raw
+pinned: 2026-11-19
+sha256: e1c9b43cb83d40a30a85ebc74886a2b54c3910b34b0019c8b983a9155b0650a5
+lines: 104
+bytes: 3555

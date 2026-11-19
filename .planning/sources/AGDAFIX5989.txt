@@ -1,0 +1,112 @@
+From 03b5ab6f16b6e9795fbdfa11ab39fce93b8adb97 Mon Sep 17 00:00:00 2001
+From: Andreas Abel <andreas.abel@ifi.lmu.de>
+Date: Tue, 12 Jul 2022 11:23:23 +0200
+Subject: [PATCH] Fix #5989: also track names (and metas) in tactic arguments
+
+---
+ src/full/Agda/Syntax/Internal/MetaVars.hs |  7 ++++++-
+ src/full/Agda/Syntax/Internal/Names.hs    |  6 +++++-
+ test/Succeed/Issue5989.agda               | 19 +++++++++++++++++++
+ test/Succeed/Issue5989/Import.agda        | 20 ++++++++++++++++++++
+ 4 files changed, 50 insertions(+), 2 deletions(-)
+ create mode 100644 test/Succeed/Issue5989.agda
+ create mode 100644 test/Succeed/Issue5989/Import.agda
+
+diff --git a/src/full/Agda/Syntax/Internal/MetaVars.hs b/src/full/Agda/Syntax/Internal/MetaVars.hs
+index 13e3c439aab..84a59c4cb2e 100644
+--- a/src/full/Agda/Syntax/Internal/MetaVars.hs
++++ b/src/full/Agda/Syntax/Internal/MetaVars.hs
+@@ -23,13 +23,18 @@ instance AllMetas Term
+ instance AllMetas Type
+ instance TermLike a => AllMetas (Elim' a)
+ instance TermLike a => AllMetas (Tele a)
+-instance TermLike a => AllMetas (Dom a)
++
++instance (AllMetas a, AllMetas b) => AllMetas (Dom' a b) where
++  allMetas f (Dom _ _ _ t e) = allMetas f t <> allMetas f e
+ 
+ -- These types need to be packed up as a Term to get the metas.
+ instance AllMetas Sort      where allMetas f   = allMetas f . Sort
+ instance AllMetas Level     where allMetas f   = allMetas f . Level
+ instance AllMetas PlusLevel where allMetas f l = allMetas f (Max 0 [l])
+ 
++instance {-# OVERLAPPING #-} AllMetas String where
++  allMetas f _ = mempty
++
+ -- Generic instances
+ instance (AllMetas a, AllMetas b) => AllMetas (a, b) where
+   allMetas f (x, y) = allMetas f x <> allMetas f y
+diff --git a/src/full/Agda/Syntax/Internal/Names.hs b/src/full/Agda/Syntax/Internal/Names.hs
+index d3667c47800..e3fe23ebe40 100644
+--- a/src/full/Agda/Syntax/Internal/Names.hs
++++ b/src/full/Agda/Syntax/Internal/Names.hs
+@@ -79,13 +79,17 @@ instance NamesIn a => NamesIn (Map k a)
+ 
+ -- Decorations
+ instance NamesIn a => NamesIn (Arg a)
+-instance NamesIn a => NamesIn (Dom a)
+ instance NamesIn a => NamesIn (Named n a)
+ instance NamesIn a => NamesIn (Abs a)
+ instance NamesIn a => NamesIn (WithArity a)
+ instance NamesIn a => NamesIn (Open a)
+ instance NamesIn a => NamesIn (C.FieldAssignment' a)
+ 
++instance (NamesIn a, NamesIn b) => NamesIn (Dom' a b) where
++  namesAndMetasIn' sg (Dom _ _ _ t e) =
++    mappend (namesAndMetasIn' sg t) (namesAndMetasIn' sg e)
++
++
+ -- Specific collections
+ instance NamesIn a => NamesIn (Tele a)
+ 
+diff --git a/test/Succeed/Issue5989.agda b/test/Succeed/Issue5989.agda
+new file mode 100644
+index 00000000000..355a499b20e
+--- /dev/null
++++ b/test/Succeed/Issue5989.agda
+@@ -0,0 +1,19 @@
++-- Andreas, 2022-07-12, issue #5989 reported by j-towns
++--
++-- The use of a private macro in a tactic annotation
++-- produced an internal error when the private macro
++-- was removed by dead code elimination.
++--
++-- Reason: names in tactic arguments were not tracked.
++
++{-# OPTIONS -v impossible:10 #-}
++
++module Issue5989 where
++
++open import Agda.Builtin.Nat
++open import Issue5989.Import
++
++two : Nat
++two = use-tactic 2
++
++-- Should succeed without error.
+diff --git a/test/Succeed/Issue5989/Import.agda b/test/Succeed/Issue5989/Import.agda
+new file mode 100644
+index 00000000000..5e59ab3609c
+--- /dev/null
++++ b/test/Succeed/Issue5989/Import.agda
+@@ -0,0 +1,20 @@
++-- Auxiliary module for issue #5989
++
++-- {-# OPTIONS -v tc.dead:100 #-}
++
++module Issue5989.Import where
++
++open import Agda.Builtin.Reflection
++open import Agda.Builtin.Unit
++open import Agda.Builtin.Nat
++open import Agda.Builtin.List
++
++private
++  trivial-tactic : Term -> TC ⊤
++  trivial-tactic hole = unify hole (con (quote zero) [])
++
++use-tactic : (a : Nat) -> {@(tactic trivial-tactic) x : Nat} -> Nat
++use-tactic a = a
++
++three : Nat
++three = use-tactic 3

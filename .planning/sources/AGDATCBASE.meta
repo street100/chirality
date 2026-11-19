@@ -1,0 +1,7 @@
+id: AGDATCBASE
+url: https://raw.githubusercontent.com/agda/agda/cccf42fa88eae25ccbe2623f489021d2075f6f73/src/full/Agda/TypeChecking/Monad/Base.hs
+origin: raw
+pinned: 2026-11-19
+sha256: f3af08c0935a98a2f799703948a18dd3fafb987d510f21bac18d7cc63193af56
+lines: 6700
+bytes: 264230

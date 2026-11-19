@@ -1,0 +1,7 @@
+id: LEANIRCOMPM
+url: https://raw.githubusercontent.com/leanprover/lean4/98dc76e3c0a9b856c9b98726b713fb04fab16740/src/Lean/Compiler/IR/CompilerM.lean
+origin: raw
+pinned: 2026-11-19
+sha256: 649c79cb7076069f311b1a2fb9df66d21cc61159343feca9524bd471f375dd12
+lines: 223
+bytes: 9403

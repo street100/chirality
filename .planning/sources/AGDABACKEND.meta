@@ -1,0 +1,7 @@
+id: AGDABACKEND
+url: https://raw.githubusercontent.com/agda/agda/cccf42fa88eae25ccbe2623f489021d2075f6f73/src/full/Agda/Compiler/Backend.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 950fe3487fb2e423db7830395460c689ae2469a5a7065225ad172d39219f7bb4
+lines: 208
+bytes: 8280

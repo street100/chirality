@@ -183,7 +183,7 @@ types only `reflect-floor.chiral`'s opaque types, in a file nothing imports.
 - Searched `records/findings.md` for `dead code`, `tree shak`, `namesIn`,
   `eliminateDeadCode`: nothing on a dependently typed compiler's dead-definition
   pass. How Agda's dead-code elimination or Lean's compiler count an occurrence
-  in a type is unpinned, **owed research**; no shape below rests on it.
+  in a type is unpinned, **owed research**; no shape below rests on it. ⚑ *2026-11-19: pinned by [[records/findings]] FD-231. Agda prunes the checked signature and walks declared types, so a type occurrence keeps a definition (issue 5989 widened the walk to a tactic seat, Shape K); Lean 4 has no dead-definition pass and walks only code after types are erased, Shape P's premise, which fails where `E364` runs.*
 
 ## 3. The delta
 
@@ -329,4 +329,4 @@ The class is the register's "scope and binding" row (`r-unbound`,
   [[banks/erasure]].
 - **Owed, not minted here:** the research on Agda's and Lean's treatment of a
   type occurrence in dead-definition elimination (§2, prior art), a `research`
-  run, no row blocks on it.
+  run, no row blocks on it. ⚑ *2026-11-19: done, FD-231.*

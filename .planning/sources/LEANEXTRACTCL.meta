@@ -1,0 +1,7 @@
+id: LEANEXTRACTCL
+url: https://raw.githubusercontent.com/leanprover/lean4/98dc76e3c0a9b856c9b98726b713fb04fab16740/src/Lean/Compiler/LCNF/ExtractClosed.lean
+origin: raw
+pinned: 2026-11-19
+sha256: 00c2af55c1ba93e3d001be89419be8a1f7ce54ab61b5a6fc3dc49f5245b1f763
+lines: 177
+bytes: 5922

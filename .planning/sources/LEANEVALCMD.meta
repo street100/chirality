@@ -1,0 +1,7 @@
+id: LEANEVALCMD
+url: https://raw.githubusercontent.com/leanprover/lean4/98dc76e3c0a9b856c9b98726b713fb04fab16740/src/Lean/Elab/BuiltinEvalCommand.lean
+origin: raw
+pinned: 2026-11-19
+sha256: 36199519f79a4dd3d3d8af70524f262f9d821a600db014c484904b244c0421b9
+lines: 288
+bytes: 14051
