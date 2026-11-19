@@ -3,7 +3,7 @@ element: E362
 slug: lowerings-constant-envs-copy-only
 title: **The lowering's constant envs copy only on a hit, and the singleton prune walks once**
 design: arcs/parts/lowering-and-emit-LE67.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -50,12 +50,12 @@ over them is empty), and `bin/chirality-bin` is sha256 `68a8914b…`, `E199`'s.
 | `optimize.chiral:50-51`, `cenv-pop` | membership first through `opt-cenv-get`, today's filter on a hit | `opt-cenv-get` is at `:48-49`, above `cenv-pop`, so it is in scope. The filter needs a name of its own; `cenv-pop-go` is free in `lib/`, `prog/`, `tools/` and every SPEC and design (grep) | constrains: a helper, and the layout below |
 | `emit-core.chiral:25-43`, `cenv-del` | the same through `cenv-get` | `cenv-get` is defined at `:37-43`, after `cenv-del` (`:25-32`) and `cenv-put` (`:34-35`); the file declares nothing and defines in order, so `cenv-del` cannot read `cenv-get` where it stands. The audit's scratch edit (`hA.diff` in the probe archive) moved `cenv-get` up. `cenv-del-go` is free (grep) | constrains: `cenv-get` moves above the new `cenv-del` |
 | `emit-core.chiral:22-24`, the non-SSA contract | unchanged | still true under R1: every defining instruction still removes its dst's fact; a miss has none to remove | agrees |
-| callers of the four env functions | none outside the two files | a grep of `lib/`, `prog/`, `tools/` for `cenv-del`, `cenv-get`, `cenv-put`, `cenv-pop`, `cenv-set` finds no other file | agrees |
+| callers of the four env functions | none outside the two files | a grep of `lib/`, `prog/`, `tools/` for `cenv-del`, `cenv-get`, `cenv-put`, `cenv-pop`, `cenv-set` finds no other caller; its one other hit is `tools/test/n-ary-return.sh:131`, MN10's needle on `cenv-del-all` (`emit-core.chiral`, after `:44`), which the layout leaves as it is | agrees |
 | a miss "allocates nothing" (design §5a, third row) | no allocation on a miss | the lookup answers `none`, and `Maybe` is a two-constructor type with a field (`lib/prelude/prelude.chiral:23`), which erase classes as a boxed cell, not an enum (`lib/lowering/tal/erase.chiral:7`, `:93-98`). A miss allocates that one `none` cell and no list cell, until `E297` makes a nullary cell constructor one image cell | constrains: K4's bound is one eighth of a copy per deletion, not zero (§4) |
 | `specialize-singleton.chiral:211-228`, T1 | one walk inserts each `t-global` the prune set holds into a found set; `prune-live` filters the prune list by it in order; `drop-pruned` reads a set; the walk keeps `term-refs`'s arms (`:213-222`) and `gs-refs`'s domain, the body of every entry in `all` and never its type (`:226`) | exactly that. `B`'s scratch edit (`hB.diff`) is the walk and compiled byte-identical. `prelude/map` gives `m-empty`, `m-lookup`, `m-insert` (`lib/prelude/map.chiral:23`, `:86`, `:99`); `str-cmp` is `lib/prelude/string.chiral:91`; `Unit` and `unit` are `prelude.chiral:17`. The file imports only `module/loader` (`:16`). `sp-refd`, `sp-refd-l`, `sp-refd-a`, `sp-refd-gs`, `sp-want`, `prune-keep`, `drop-keep` are free (grep) | constrains: two imports, the layout below |
 | `mem-str` (`specialize-singleton.chiral:146-147`) | `drop-pruned`'s scan goes | `dom-q0` (`:151-152`) still calls it, and `E316`'s appendix calls it again (`dict-dom`, `ww-map`, E316 SPEC `:448`, `:510`) | constrains: `mem-str` stays |
-| T1's types against `E328` | whichever lands second re-aims (design §5) | `E328`'s audited SPEC lists `gs-refs` (`:226`) among the readers that collect bodies, arm `false` for a `gb-declared` entry (E328 SPEC `:83`), and counts 12 entry-type lines in this file (`:63`, `:196`). Under the layout below `sp-refd-gs` spells the entry type on the same two lines `gs-refs` did (`:184`, and its def), so the count stays 12 | constrains: the ordering in §3 |
-| line citations into the three files | not addressed | about 60 citations in 28 files point into `specialize-singleton.chiral:185-232` (grep), among them `prune-live` at `:227` in all six prose sites the design names, `E316`'s `:187-188` and `:229-232`, `E184`'s `:227-228`; `optimize.chiral:51` and `:57-59` are cited 3, 3, 6 and 3 times; `emit-core.chiral:46-62` and later lines are cited by `E250`, `E252`, `E297`, `E300`, `E310`, `E346`, `E356`, `E83`. `E310` adds its imports by joining existing lines so that "no line of a lib file moves" (E310 SPEC `:160-163`) | constrains: each edit fits the lines it replaces, below |
+| T1's types against `E328` | whichever lands second re-aims (design §5) | `E328`'s audited SPEC lists `gs-refs` (`:226`) among the readers that collect bodies, arm `false` for a `gb-declared` entry (E328 SPEC `:83`), and counts 12 entry-type lines and 6 body sites in this file (`:63`, `:196`). Under the layout below `sp-refd-gs` spells the entry type on `:184` alone, as `gs-refs` did (its def at `:226` spells no type), and stays the one body site of the six that the prune reads; `drop-keep`, inline-typed at `:226` because `:181-184` hold four declares and no fifth, spells it twice on one line, so the count becomes 13 lines and the body sites stay 6 | constrains: the ordering in §3 |
+| line citations into the three files | not addressed | about 60 citations in 28 files point into `specialize-singleton.chiral:185-232` (grep), among them `prune-live` at `:227` in five of the six prose sites the design names (`enforcement-arc.md:1274` names it without a line), `E316`'s `:187-188` and `:229-232`, `E184`'s `:227-228`; `optimize.chiral:51`, `:57`, `:58` and `:59` are cited 4, 3, 6 and 3 times; `emit-core.chiral:46-62` and later lines are cited by `E250`, `E252`, `E297`, `E300`, `E310`, `E346`, `E356`, `E83`. `E310` adds its imports by joining existing lines so that "no line of a lib file moves" (E310 SPEC `:160-163`) | constrains: each edit fits the lines it replaces, below |
 | the build lock | the build waits on nothing (design §5) | `E310` is building now under the lock and touches all three files: an import joined onto `optimize.chiral:29`, `emit-core.chiral:13`, `specialize-singleton.chiral:16`, and `lift-lifted`'s `let` at `specialize-singleton.chiral:195` (E310 SPEC `:160-170`), moving no line | constrains: E362 builds on the HEAD that carries `E310`'s promotion, one lib-touching build at a time |
 
 **The line-preserving layout.** Each edit replaces exactly the lines it names,
@@ -84,7 +84,8 @@ so no line outside them moves and every citation above holds:
   `sp-refd-gs` (each entry's body, never its type), and, inline-typed,
   `sp-want` (a list into a set), `prune-keep` (the prune list filtered by the
   found set, in order, duplicates kept as `prune-live` keeps them) and
-  `drop-keep` (the entries whose name the kept set lacks, in order). `:227`
+  `drop-keep` (the entries whose name the kept set lacks, in order; its type
+  spells the entry, §2's `E328` row). `:227`
   stays `prune-live`, one line: `(prune-keep (sp-refd-gs (sp-want pr
   (m-empty Str Unit)) all (m-empty Str Unit)) pr)`. `:228` stays `drop-pruned`,
   one line: `(drop-keep (sp-want prune (m-empty Str Unit)) gs)`. `:229-232`
@@ -111,7 +112,9 @@ from the design; no step here relies on it, since the call rests on the design's
   promotion and any lib-touching build landed after it (one in flight at a
   time); another lane's uncommitted hunks never enter the blob.
 - **Change:** confirm the three files still match §2 by symbol (line numbers
-  hold when `E310` landed as its SPEC states). Write the gate's generator and
+  hold when `E310` landed as its SPEC states). Where `E328` or `E316` landed
+  first and moved a line, the layout re-aims to the same symbols on that base
+  and keeps its rule: each edit fits the lines it replaces. Write the gate's generator and
   judge (step 1's files) and run rows K4a and K4b over the base `lib/`: both
   read red, since today every absent-key deletion copies the env. Record that
   reading beside the step 1 result; it is the gate seeing the defect.
@@ -137,7 +140,8 @@ from the design; no step here relies on it, since the call rests on the design's
   `tools/contain/contain.sh -m 3072` with `ulimit -s unlimited`, one heavy job
   at a time; the generators are new programs, so the first run of each is
   slice-measured on the base before the mutant loop.
-- **Size:** S in `lib/` (about 6 lines over two files, net 0 lines); about 150
+- **Size:** S in `lib/` (2 lines in `optimize`, 19 in `emit-core` of which 7
+  move verbatim and 2 are new, net 0 lines); about 150
   lines of generator and judge, about 80 of front end.
 
 ### Step 2: T1 at the singleton prune, with gate rows K3a, K3b
@@ -148,14 +152,17 @@ from the design; no step here relies on it, since the call rests on the design's
   retire with their declares. The gate gains K3a, K3b and mutants M3, M5.
 - **Ordering against `E328`.** Whichever lands second re-aims; neither moves
   the prune's answer (design §5).
-  - `E328` built first: `sp-refd-gs` and the two declares take
-    `(Pair Str (Pair Term GBody))`; its arm on `(gb-declared)` answers `acc`
-    unchanged, which is `gs-refs`'s `false` for that entry; `(gb-defined body)`
-    walks `body`. `prune-live` and `drop-pruned` carry `E328`'s re-typed entry,
+  - `E328` built first: `sp-refd-gs`'s declare (`:184`) and `drop-keep`'s inline
+    type (`:226`) take `(Pair Str (Pair Term GBody))`, beside `prune-live`'s and
+    `drop-pruned`'s declares, which `E328` already retyped; `sp-refd-gs`'s arm
+    on `(gb-declared)` answers `acc` unchanged, which is `gs-refs`'s `false` for
+    that entry; `(gb-defined body)` walks `body`. `prune-live` and `drop-pruned` carry `E328`'s re-typed entry,
     and K3a's fixture builds `GBody` entries, one of them `gb-declared`.
   - E362 step 2 built first: `E328`'s build re-points its SPEC row `:83` from
-    `gs-refs` (`:226`) to `sp-refd-gs` (`:224`) with the same arm, and its
-    count of 12 entry-type lines in this file holds (§2).
+    `gs-refs` (`:226`) to `sp-refd-gs` (`:223`) with the same arm, retypes
+    `drop-keep` (`:226`) with the rest, and moves its count for this file from
+    12 entry-type lines to 13 (`:63`'s total 29 to 30, `:196`'s `(12, 6)` to
+    `(13, 6)`), body sites unchanged (§2).
 - **Ordering against `E316` and `E184`.** `E316` (audited, after `E310` and
   `E328`) keeps `(drop-pruned (prune-live all prune) all)` (E316 SPEC `:568`)
   and edits `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`, none of them
@@ -169,18 +176,24 @@ from the design; no step here relies on it, since the call rests on the design's
 
 - **Target:** `records/` (the before and after reading),
   `docs/elements/catalog.md:793`, `docs/elements/ledger.md:615`,
-  `docs/arcs/lowering-and-emit-arc.md:708`, `docs/banks/map-and-hash.md:79-80`,
+  `docs/arcs/lowering-and-emit-arc.md:708`, `:714`,
+  `docs/arcs/parts/lowering-and-emit-LE53.md:103`,
+  `docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:419`, `docs/banks/map-and-hash.md:79-80`,
   `:249`; the six prose sites.
 - **Change:** the peak and wall of the promoted compiler on its own blob beside
   the pre-change binary, recorded beside LE67 §2's table, no bar. The six
   sites that name `gs-refs` as the prune's test re-point to T1's walk
   (`sp-refd-gs`); each cites `prune-live` at `:227`, which the layout keeps, so
-  only the name moves and the rule each states holds: `docs/arcs/enforcement-arc.md:1238`,
+  only the name moves and the rule each states holds (`:1274` names
+  `prune-live` without a line): `docs/arcs/enforcement-arc.md:1238`,
   `:1274`, `:1316`, `docs/decisions/decision-created-def-origin.md:181`,
   `docs/decisions/decision-def-partition.md:96`,
   `docs/examples/E184-def-fate-sum.md:710`. Shard 1's `term-refs` cell
-  (`map-and-hash.md:80`, still "open") and its `:211-224` cite move to
-  `sp-refd` at `:211-226`, built.
+  (`map-and-hash.md:80`, now "minted") and its `:211-224` cite move to
+  `sp-refd` at `:211-226`, built; the other cites that name `term-refs` at
+  `:211-224` re-point the same way: `docs/arcs/lowering-and-emit-arc.md:714`
+  (the `LE73` row), `docs/arcs/parts/lowering-and-emit-LE53.md:103` and
+  `docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:419`.
 - **Size:** S, docs only.
 
 ### Decisions
@@ -198,8 +211,9 @@ from the design; no step here relies on it, since the call rests on the design's
 **Phase 163**, `tools/test/env-prune.sh`, the native-gate pattern of
 `tools/test/n-ary-return.sh` (Phase 65): generators that assert nothing, built
 through `tools/test/judge.sh`'s `judge_blob` over `lib/` and over a scratch
-`lib/` per mutant (its `edit` refuses a needle matching other than once, and a
-refused edit hands in the base source, which the judge reads red); one judge,
+`lib/` per mutant (`n-ary-return.sh`'s `edit`, `:49-58`, refuses a needle on
+other than one line or an edit that changes nothing, and `m` hands a refused
+mutant in as the base source, `:104-116`, which the judge reads red); one judge,
 `prog/gate-env-prune.chiral`, entry `gate-env-prune-main`, holding every
 verdict.
 
@@ -212,8 +226,8 @@ verdict.
 
 | row | what it reads | correct | the mutant that reds it |
 |---|---|---|---|
-| K1 | `fold` on a hand-built `TFn`: `r0 := const 5`, `r0 := prim add r1 r2` over two parameters, `r3 := prim add r0 r0`, `ret r3`; the generator prints each instruction of the result | `r3`'s instruction is still `i-prim`; no `i-const` defines `r3` | M1: `cenv-pop`'s hit arm answers `cenv` (`((some v0) (cenv-pop-go cenv r))` to `((some v0) cenv)`); the stale 5 survives, `r3` folds to `i-const 10` |
-| K2 | the listing of a hand-built function: `ti-const r0 5`, `ti-prim r0 add r1 r2`, `ti-prim r3 add r4 r0`; the line defining `r3` | `r3 = r4 add r0`, the slot form, no `#5` | M2: `cenv-del`'s hit arm answers `c`; the line reads `r3 = r4 add #5` (the `bini` form, `lib/lowering/listing/mach.chiral:113-116`). The same edit moved 2,043,886 bytes of the self-compile at `eb9e2ab1` (design §2, the audit's reading; not re-run by the gate) |
+| K1 | `fold` on a hand-built `TFn`: `r0 := const 5`, `r0 := prim "+" r1 r2` over two parameters, `r3 := prim "+" r0 r0`, `ret r3` (`i-prim`'s op is a `Str` and `fold-prim` folds `"+"`, `optimize.chiral:60-62`); the generator prints each instruction of the result | `r3`'s instruction is still `i-prim`; no `i-const` defines `r3` | M1: `cenv-pop`'s hit arm answers `cenv` (`((some v0) (cenv-pop-go cenv r))` to `((some v0) cenv)`); the stale 5 survives, `r3` folds to `i-const 10` |
+| K2 | the listing of a hand-built function: `ti-const r0 5`, `ti-prim r0 (op-add) r1 r2`, `ti-prim r3 (op-add) r4 r0`; the line defining `r3` | `r3 = r4 + r0`, the `bin` form (`lib/lowering/listing/mach.chiral:76-78`, `op-name` printing `+`, `lib/prelude/prelude.chiral:43-46`), no `#5` | M2: `cenv-del`'s hit arm answers `c`; the line reads `r3 = r4 + #5` (the `bini` form, `mach.chiral:113-116`). The same edit moved 2,043,886 bytes of the self-compile at `eb9e2ab1` (design §2, the audit's reading; not re-run by the gate) |
 | K3a | `prune-live` and `drop-pruned` on a hand-built entry list with the prune list `[pa pb pc pd pe pf]`: `pa` named only inside a case arm's body, `pb` only in a case default, `pc` only in a `t-pi` domain inside a `t-ann`, `pd` only under `t-con` arguments, `pe` nowhere, `pf` only as a `t-refine` base | kept (pruned) `[pe pf]` in that order; `drop-pruned` leaves every entry but `pe` and `pf`, in order. `pf` pins today's `LE73` behaviour | M3: `sp-refd`'s `t-case` arm walks only the scrutinee; `pa` and `pb` are pruned. M5: `drop-keep`'s membership answers `none` for every name; `pe` and `pf` survive the drop |
 | K3b | the compiler's own `Sig`: `load-source-batched` on the blob of `prog/compiler.prog` resolved over `lib/` (the same input for every run), then `collect-singles`, `accumulate`, the `all` list `sp-finish` builds; `prune-live`'s answer and `drop-pruned`'s surviving names, beside the generator's own per-name reference scan over the same arms and domain | equal, element for element; the prune list non-empty and at least one name live and one pruned (46, 4 and 42 at `73c9c600`, design §2; not pinned) | M3 and M5 where the compiler's references reach them; K3a carries both deterministically |
 | K4a | `heap-allocated` deltas around `cenv-pop` on a 64-entry env built by distinct `cenv-set`s: `Dh`, one deletion of a present key; `Dm`, 100,000 deletions of an absent key threaded through a tail-recursive loop | `Dh > 0`, and `Dm < 100000 * Dh / 8`: below one eighth of a copy per deletion (a miss allocates the lookup's `none`, §2) | M4a: `cenv-pop`'s miss arm runs the filter (`(none cenv)` to `(none (cenv-pop-go cenv r))`); `Dm` is about 100,000 copies |
@@ -253,8 +267,7 @@ implementation run and recorded, not by Phase 163:
     pruned today and T1 keeps that byte for byte: `lowering-and-emit/LE73`;
   - `cat2`'s per-level copy of each arm's body, the other half of
     `memory-discipline/M4`'s row 6 (`docs/arcs/parts/memory-discipline-M4.md:269`):
-    no row yet, owed in the memory-discipline arc (queue, the `LE67` audit
-    block);
+    no row yet, owed in the memory-discipline arc (design §6);
   - pinning OCaml's `Map.remove` and LLVM's `ScopedHashTable`: owed `research`
     run (design §6);
   - the probe archive holds the probe and the `A`, `B` and hit-skip diffs but
