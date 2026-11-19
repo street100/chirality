@@ -145,7 +145,7 @@ being amended to Shape D, `records/native-window.md` NW-01) and `shrednet/SN3`
 
 | file | E338 | E199 (Shape D) | SN3 |
 |---|---|---|---|
-| `lib/lowering/tal/sys.chiral` | six defs after `nb-sock-connect-in-t`; `nb-sock-connect-t`'s body wrapped by the guard; the comment above `nb-sa-un-pack-t`; six `sys-lib` entries after `(cons nb-sa-un-len-t` | `nb-sys-send-fd-t`'s flag word and empty-payload refusal; `nb-sock-send-fd-t` after `nb-sock-recv-t`; a `sendto` floor helper and `nb-sock-send-rest`; their `sys-lib` entries after `(cons nb-sock-recv-t` | `nb-sys-recvmsg-t`, `nb-sock-recv-fd-t`, two `sys-lib` entries |
+| `lib/lowering/tal/sys.chiral` | six defs after `nb-sock-connect-in-t`; `nb-sock-connect-t`'s body wrapped by the guard; the comment above `nb-sa-un-pack-t`; six `sys-lib` entries after `(cons nb-sa-un-len-t` | `nb-sys-send-fd-t`'s flag word and empty-payload refusal; `nb-sock-send-fd-t` after `nb-sock-recv-t`; `nb-sock-send-rest`, which issues `ti-sys 44` itself with no floor helper; its `sys-lib` entry after `(cons nb-sock-recv-t` | `nb-sys-recvmsg-t`, `nb-sock-recv-fd-t`, two `sys-lib` entries |
 | `lib/lowering/tal/target-linux.manifest` | rows 49, 50, 288 after the `nb-sys-connect` row | one row, `sendto` 44 | one row, `recvmsg` 47 |
 | `lib/lowering/tal/crossing-wraps.chiral` | two rows after `"sock-connect"` | one row after `"sock-recv"`; the header, `:1-10` (PRB-87) | one row |
 | `lib/ports/sock.port` | the header, `:3-8`; `AccR`'s `acc-err` line | `SendFdR`'s comment (`:47-49`) and its `sfd-cut` constructor | `RecvFdR`, its comment and the extern |
