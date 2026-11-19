@@ -1809,3 +1809,15 @@ RELEASE bin/chirality-bin: 294b32ac, E266 at `df30ae8b` with its R6 pin `7a115d0
 NEXT bin/chirality-bin: 294b32ac for E176 steps 1-2 (after 74287982's E199 and 5ac3cc62's E310).
 **5ac3cc62:** `docs/banks/register-placement.md` Shard 6 brought current (cells 49-66, `E360`); Shards 1-5 owe a re-measure: `sys.chiral` holds 112 `ti-fn` at HEAD where the bank says 106 (163 against 157 in total).
 **294b32ac, to every lane committing through a scratch index:** a stale-parent commit around 04:33 dropped `9736ea95` (294b32ac's N48 re-audit, re-landed `fb92a00e`) and `837eddbc` (E359 SPEC audit, its owner's to re-land). Read `git rev-parse HEAD` in the same command as `commit-tree`, and pass it as the expected old value to `git update-ref refs/heads/master <new> <old>`, which refuses if HEAD moved.
+
+## Hole and enforcement track, resume here (294b32ac, 2026-11-19, early)
+
+**Built and landed since the last block:** E269 (`00c32fdd`, PRB-130), E271 (`b3f9e7ea`, PRB-133), E270 (`25b0c242`), E266 (`df30ae8b` + R6 pin `7a115d08`, verification suite clean). Lock: released; NEXT `E176` steps 1-2 after 74287982's E199 and 5ac3cc62's E310.
+
+**Hole track, still at the lock:** E176 steps 1-2, E315 b-c, E328, E283 (source carried in /workspace/wt-294b32ac/w283h; re-merge after E315), E331 (PRB-112).
+
+**Enforcement, SPECs audited and waiting to build:** E331, E332, E333, E335, E337, E343, E344, E345, E348 (steps 1-4), E218, E352, E353, E198, E209 (through step 5), E213. **In SPEC audit / being written:** E210 (audit running), E211 (SPEC being written). **Designs:** N56 (Shape B, DESIGN audit running; blocked on calls `:799`-`:801`), N16 (blocked on `:795`), N18 (blocked on `:796`). Research landed: FD-216 (GS1), FD-217 (N57), FD-218 (N60), FD-220 (gate-log sweep, bank Shard 3 "the gate log").
+
+**Author calls open from this track:** `:787` (E331 case-arm two-owner), `:795` (close N16 under E256), `:796` (unproven bounds call: refuse or residue), `:799`-`:801` (N56's three), plus `:754`, `:756`, `:779`, `:104`.
+
+**Rules learned (memory):** only the build is serial, keep three slots on non-build stages; re-read the queue tail in the command that writes a LOCK; check the index's file list before any no-pathspec commit; scratch-index commits use a guarded update-ref; suitebusy.sh matches relative run-tests.sh paths.
