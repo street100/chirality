@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 1
 status: draft
-updated: 2026-09-18
+updated: 2026-11-19
 ---
 
 # enforcement/N20: the census of caller-indexed byte access across the prelude's externs
@@ -387,3 +387,148 @@ added to it. This design opens no new author call.
 Every `E#` named here is already minted. The follow-on rows are
 `enforcement/N18`, `enforcement/N19` and `enforcement/N21`, all of which exist
 in the arc's roster.
+
+## 7. Revisit 2026-11-19, against `E314` built
+
+**Trigger.** `E314` built 2026-11-18 (`7ca76a97`, `8052b39f`, `diagnostics/L6`):
+`tools/bounds-census/census.py`, `verdicts.tsv`, `census.tsv`,
+`records/bounds-census.md`, Phase 116 (`tools/test/guard-audit.sh`,
+`prog/gate-guard-audit.chiral`). Read beside it: `E176`'s SPEC, audited and
+unbuilt (`docs/elements/specs/E176-str-sub-bounds-SPEC.md`), and
+`enforcement/N18`, blocked on `records/author-calls.md:796`. Citations re-taken
+at `HEAD` `0263142a`.
+
+**Verdict: AMEND.** Shape E holds and `E198` stays whole. `E314` counts a
+different unit, and nothing `E198` claimed leaves it.
+
+### What `E314` does, beside what this design owns
+
+| | `E198` (this design) | `E314` |
+|---|---|---|
+| unit | a prelude extern and the routine it lowers to | one `str-sub` or `bslice` call in `lib/` or `prog/` |
+| question | does a caller-supplied value reach a byte-cell seat, and what does the routine do out of range | is each call's start, order and end shown in range, or owned by a named row |
+| members | every prelude extern, 35 at `HEAD` | two surface names, one routine: `SITE_HEADS = ('str-sub', 'bslice')` (`tools/bounds-census/census.py:35`) |
+| count | 7 members of 34 at 2026-09-10 | 433 sites, C1 80, C2 327, C3 26, over `lib` `09ec89e4`, `prog` `ccdd4152` (`records/bounds-census.md`) |
+| behaviour | the outcome per member at an out-of-range value, pinned | R0, one case, `(str-sub "abc" 2 1)`, read as the binary's mode, silent or trapping (`tools/test/samples/e314/e314_r0.prog`) |
+| reddens on | a new extern, a new route, a routine body that changes | a call site with no verdict, a verdict no site uses |
+| form | two native roots and a bash gate | Python, with its own s-expression reader (`tools/bounds-census/sexp.py`) |
+
+`E314` is the call-site audit `records/author-calls.md:97` said the trap pulls
+in. It replaces one row of §2's rung table, the call-site count for the
+`nb-bslice` pair, which read 242 by a hand tokeniser (`BR-06`) and is now a
+committed instrument at 433. That row was a measurement of the tree around this
+row; §1 and question 5 never gave call sites to `E198`.
+
+**What `E198` still owns, unchanged by the trigger:**
+
+1. the extern enumeration and the route read by calling `erase-prim`;
+2. the register-taint fold over `native-lib`;
+3. the out-of-range outcome per member, pinned by a gate;
+4. the membership list. `diagnostics/L7` (`docs/arcs/diagnostics-arc.md:281`)
+   and `diagnostics/L8` (`:282`, citing this file at `:317`) take their
+   population from it, and `records/author-calls.md:96` names the role in its
+   own words: *"`enforcement/N20`'s census sizes the rest"*.
+
+No committed instrument counts `bget`, `str-find-from`, `unpack-u32`,
+`unpack-u16`, `brepeat` or `bover`. `E314`'s SPEC leaves `bget` sites to
+`diagnostics/L7` (`docs/elements/specs/E314-guard-audit-SPEC.md:33`, `:377`).
+
+### The population moved
+
+⚑ §2 `:50`, `:54-60`, §6's catalog row and §6's ledger row read **34** externs and a 16/3/15 split until 2026-11-19. At `HEAD` `grep -c '^(extern ' lib/prelude/prelude.chiral` is **35**: `bover` at `:130`, `(-> Bytes Cover Pix Bytes)`, from `E200` (`30b288b`). It routes through `prim2lib-table` (`lib/lowering/tal/erase.chiral:189`), so the split is 16/3/16.
+
+⚑ §2 `:82-96` read **7 of 34** until 2026-11-19. `diagnostics/L8` names an eighth by hand: `nb-bover` (`lib/lowering/tal/bytes.chiral:776`) takes `blen` of its destination and its mask and none of its `Pix`, so a `Pix` under four bytes is read past (`L8` cites `:777-787`). Read off the routine body; this run measured no outcome for it. §3's third delta predicted exactly this: a 35th extern and a new member landed, and nothing reddened.
+
+### The author calls are ruled
+
+⚑ §5 `:288-305` and `:322-328` carried clamp-against-trap as `unreviewed` at `records/author-calls.md:364` until 2026-11-19. It is ruled: `:96` (2026-10-01), *"(c) Two properties"*; `:97` (2026-10-01), *"E: trap"* at `nb-bslice`; `:98` (2026-10-03), *"D"*, the byte instructions `i-bget` and `i-bput` trap, homed at `enforcement/N19`. The arc-owner call cited at `:85` reads at `:95`. §5's invariance argument has its answer: every member's target reading is process death.
+
+⚑ §5 `:298-299` named `nb-arena-fail` (`lib/lowering/tal/sys.chiral:120-122`) as the shape a trap ruling targets until 2026-11-19. `E176`'s SPEC takes a routine of the class's own, `nb-bounds-fail`, which exits 70 after a `bounds:` line (SPEC `:27`, `:82`, `:117`; `docs/decisions/decision-bounds-trap-form.md`), unbuilt. The death value therefore splits in two, exit 70 through `nb-bounds-fail`, the ruled trap, and SIGSEGV 139, the fault today. The gate pins the first as the target and reads the second as a member that has not moved.
+
+⚑ `:98`'s D reaches the `ti-bget` and `ti-bput` index seats. `brepeat`'s extent goes to `ti-bnew`'s length seat (`lib/lowering/tal/ir.chiral:29`), which D does not reach; `diagnostics/L8` holds its trap. Question 2's separate column keeps that difference visible.
+
+### What `E176` and `records/author-calls.md:796` change here
+
+- `E176` step 3 moves `str-sub` and `bslice` from a silent answer to exit 70 at all three range cases (SPEC `:33`). Phase 116's R0 sees that through one case of one name; this census sees it per member. When `E176` lands, the two members' expected column reads exit 70.
+- `:796`, `unreviewed`, asks whether a `str-sub`, `bslice` or `bget` call the checker cannot prove is refused or kept with its trap as census residue. Its unit is the call site, `E314`'s and `L7`'s. Under (b) or (c) a residue census is owed for every member, and this census's membership list is its denominator. No answer changes Shape E. `N18` stays blocked; `E198` does not wait on it.
+
+### Question 3 against `E314`'s Python
+
+`E314` built its census in Python, 786 lines plus a 49-line reader, and the
+tree took it. Question 3 holds for this element on §4 Shape C's own ground:
+the structural half reads each route by calling `erase-prim`
+(`lib/lowering/tal/erase.chiral:266-282`), which a Python reader can only
+re-implement, and the re-implementation's error is still live at `HEAD`:
+`prim2lib-table` carries `(pair "bget" "nb-bget")` at `:181` and the dispatcher
+inlines `bget` first at `:272-275`. A call-site census reads surface forms and
+meets no dispatcher, so `E314`'s choice does not reach this one.
+
+### Prior art
+
+[[records/findings]] FD-63: every surveyed source counts a halting bounds check
+as enforcing, which is why `:96`'s ENFORCED needs every access path enumerated,
+and the enumeration is this census's structural half. FD-137: Go and Rust send
+each bounds failure to an out-of-line routine the compiler targets, one per
+access form, so their access primitives are a closed, known set; this census is
+that set's enumeration over the prelude. Query run:
+`grep -i -c geiger records/findings.md`, 0. **Owed research, unpinned:**
+cargo-geiger's per-crate count of `unsafe` uses, the nearest published census
+by primitive rather than by call site.
+
+### Citations re-taken at `HEAD` `0263142a`
+
+| cited | at `HEAD` |
+|---|---|
+| `lib/prelude/prelude.chiral:59-104` | `:59-104` and `:130`, 35 externs |
+| `prelude.chiral:83`, `:85`, `:97`, `:98`, `:100`, `:102`, `:104` | hold |
+| `lib/lowering/tal/erase.chiral:26`, `XI` | `:30` |
+| `erase.chiral:90-107`, `op-parse` | `:136-154` |
+| `erase.chiral:111-139`, `prim2lib-table` | `:157-202` |
+| `erase.chiral:113`, the `str-len` and `blen` rows | `:159` |
+| `erase.chiral:135`, the `bget` row | `:181` |
+| `erase.chiral:153-170`, `erase-prim` | `:266-282`. The catalog row's `:158` is `prim2lib-table`'s `def` at `HEAD` |
+| `erase.chiral:160-166`, the three inlined names | `:272-279` |
+| `erase.chiral:161`, the inline read | `:274`, `n-bget` |
+| `erase.chiral:181`, `erase-instr` | `:294`; it reaches `erase-prim` at `:304` |
+| `lib/lowering/tal/bytes.chiral:54`, `:57` | hold, the `ti-fn` lines; the `def`s are `:53`, `:56` |
+| `bytes.chiral:130-132`, `:147`, `:150`, `:179`, `:225`, `:246`, `:355` | hold |
+| `bytes.chiral:339-340`, `nb-match`'s reads | `:338-339` |
+| `bytes.chiral:360`, `nb-bfind-from`'s guard | `:359` |
+| `bytes.chiral:636`, the dead entries emitted | `:806` |
+| `bytes.chiral:813`, `native-lib`, 28 `TIFn`s | `:804`, 30 (`nb-bover-go-t`, `nb-bover-t`) |
+| `lib/lowering/tal/sys.chiral:1006-1010`, the corpse doctrine | `:1321-1324` |
+| `sys.chiral:120-122`, `:133` | hold |
+| `sys.chiral:1014`, `:1070`, `:1104`, the pool routines | `:1329`, `:1385`, `:1419` |
+| `lib/lowering/tal/ir.chiral:19-49`, `:26` | `TInstr` `:21`, `TCode` `:46`, `TIFn` `:54`; `ti-bnew` `:29` |
+| `lib/surface/sexp.chiral:261`, `lib/memory/mem-linear.chiral:26-28` | hold |
+| `docs/banks/verification.md:75-78`, `:95-97`, `:592-593` | hold |
+| `docs/arcs/enforcement-arc.md:42`, `:44-48` | `:43`, `:47-52` |
+| `tools/test/run-tests.sh:175-176` | `:184` at `HEAD`. Phase 7's 94 → 96 is not re-derived; the SPEC stage owes it |
+| `docs/elements/ledger.md:63`, `:312` | MEM legend `:65`, `E176` `:318` |
+| `docs/elements/catalog.md:490`, `E176` | `:495` |
+| `docs/decisions/decision-lane-split.md:327` | holds |
+| `prog/prose-lint.prog:42` | the import of `read-fd-all`; the stdin read is `:251`, and it reads a path list |
+| `docs/definitions/bug-classes.md:46` | two rows, `:54` and `:55` (`docs/arcs/parts/enforcement-N18.md`, EN-91) |
+| `docs/arcs/parts/diagnostics-L5.md:520`, question 9 | `:718`, ruled E |
+| `records/author-calls.md:85`, `:364` | `:95`; `:96` and `:97` |
+
+### How `E198`'s rows read after this revisit
+
+Not edited by this run.
+
+- **Catalog** (`docs/elements/catalog.md:650`): "34 externs" reads 35;
+  `erase-prim` (`erase.chiral:158`) reads `:267`; `native-lib`
+  (`bytes.chiral:813`) reads `:804`; `nb-bfind-from`'s `:360` reads `:359`;
+  "7 of 34" stays as the 2026-09-10 measurement with an eighth candidate,
+  `nb-bover` on a short `Pix`, named by `diagnostics/L8` after `E200`; "survives
+  both answers to the clamp-against-trap author call" reads: the call is ruled
+  trap (`records/author-calls.md:96-98`), so every member's target is exit 70
+  through `E176`'s `nb-bounds-fail`. Add: the `nb-bslice` pair's call sites are
+  `E314`'s (`records/bounds-census.md`).
+- **Ledger** (`docs/elements/ledger.md:474`): "34 externs" reads 35; add
+  "`E314` holds the `nb-bslice` pair's call sites; `diagnostics/L7` and `L8`
+  take this census's members as their population".
+- **Roster** (`docs/arcs/enforcement-arc.md:574`): stays `minted`, `E198`. "E176
+  owns `nb-bslice` and no element owns the rest" reads: `E176` owns
+  `nb-bslice`'s trap, `diagnostics/L7` `bget`'s, `diagnostics/L8` the rest,
+  and `E314` the `nb-bslice` pair's call sites.
