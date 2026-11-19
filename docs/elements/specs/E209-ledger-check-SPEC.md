@@ -15,10 +15,10 @@ updated: 2026-11-19
 
 ## 1. Deliverable
 
-- **After this runs:** each rung row under a `## Built` heading of
-  `docs/definitions/status-ledger.md` carries a `Gate` cell. A native judge,
+- **After this runs:** each rung row under a `## Built` heading of `docs/definitions/status-ledger.md` carries a `Gate` cell. A native judge,
   `prog/gate-ledger-check.chiral`, runs after the registration witness on every
-  suite run. It reads the ledger, the dispatch table and this run's phase logs.
+  suite run. It reads the ledger, the dispatch table, this run's trace files and the runner's `$T/phases` (§3 step 5, §6).
+  ⚑ This read "the ledger, the dispatch table and this run's phase logs" until 2026-11-19: `E213`'s position sweep moved every trace out of the phase log, which each subject also prints to (`docs/arcs/parts/enforcement-N11.md:377-407`).
   It blocks on four things:
   - an ENFORCED row whose key is missing, names an undispatched phase, or names
     a mutant that did not run, build, differ and redden its phase in this run;
@@ -65,13 +65,13 @@ updated: 2026-11-19
     - `<elements>` is `E<n>` separated by `, `, or `—` when there are none.
     - A clause has one of three forms:
       - `P<n>` followed by zero or more mutant labels;
-      - `Preg` followed by zero or more labels. This is the unnumbered
-        registration witness, whose log is `$T/registration.log`
-        (`tools/test/run-tests.sh:460` at HEAD). §2 F8.
+      - `Preg` followed by zero or more labels. This is the unnumbered registration witness, whose trace is `$T/registration.trace` (`enforcement-N11.md:381`). §2 F8.
+        ⚑ This read "whose log is `$T/registration.log` (`tools/test/run-tests.sh:460` at HEAD)" until 2026-11-19: the log stays the person's view, and step 5 reads the labels from the trace file.
       - `derived <profile>: <def> <def>…`.
     - A cell of `—` alone is an empty key.
-    - Labels are matched exactly, and each must be unique within its phase
-      (`docs/arcs/parts/enforcement-N11.md:201`).
+    - Labels are matched exactly, each unique within its phase (`docs/arcs/parts/enforcement-N11.md:201`), and drawn from `E213`'s closed alphabet: letters, digits, `.`, `_` and `-` (`enforcement-N11.md:383`).
+      Any other token in a clause is `K:bad`, so no label carries the key's own separators (`·`, `;`, `,`, a space).
+      ⚑ The grammar fixed no alphabet for a label until 2026-11-19; `E213`'s trace now takes its names from this one, and a label outside it could never match a trace.
     - The live ledger judge has no token and cannot appear in a key, because it
       would judge its own row.
   - **A row** is a line opening `| ` under a heading opening `## Built`, up to
@@ -84,8 +84,8 @@ updated: 2026-11-19
     **The Gate cell** is a row's last cell, so SEEDED's three columns and the
     others' two read alike.
 - **Non-goals.**
-  - The trace grammar and its parser. They are `E213`'s (`enforcement/N11`),
-    and step 5 imports them.
+  - The trace grammar, its parser and the `$T/phases` reader. They are `E213`'s (`enforcement/N11`, §8), and step 5 imports them.
+    ⚑ This named the trace grammar and its parser alone until 2026-11-19; `$T/phases` is the runner's file `E213`'s position sweep added (`enforcement-N11.md:381`).
   - The kill matrix a derived clause reads. It is `E211`'s
     (`enforcement/N49`), and step 6 reads it.
   - A tier other than every run. That is `enforcement/N44` (Q6).
@@ -143,14 +143,14 @@ and F12 is a case the design did not meet. Each is carried into §3:
 - **F5. The design's three file kinds.** `.prog`, `.manifest` and the
   `records/enforcement-arc.md` reading are refused by `:698` and E208's §1.
   The renames are in §1.
-- **F6. Phases 1 and 7 write no log.** A named-mutant clause on P1 or P7 has
-  nothing to read, so L2 blocks on it with the reason *"phase writes no log"*.
-  A bare `P1` or `P7` in a key is fine for L1, L3 and L4.
-- **F7. HOST.** E257 landed after the design. A named-mutant clause whose
-  phase log ends in the HOST line prints `HOST` for that row. It is neither
-  ok nor bad, and the judge exits 99 when HOST is its only non-ok outcome. The
+- **F6. A phase with no trace file.** A named-mutant clause on a phase that wrote no `$T/p<n>.trace`, or one `E213`'s parser refuses, has nothing to read, so L2 blocks on it with the reason *"phase writes no trace"*.
+  Phases 1 and 7 write none today; Phase 1 gains one or a phase-level residue entry by `E213`'s SPEC (`enforcement-N11.md:349`, `:406`). A bare `P1` or `P7` in a key is fine for L1, L3 and L4.
+  ⚑ This read "Phases 1 and 7 write no log", with the reason *"phase writes no log"*, until 2026-11-19: L2 reads trace files and never a log (`enforcement-N11.md:381`).
+- **F7. HOST.** E257 landed after the design. A named-mutant clause whose phase's `$T/phases` line reads `host=yes` prints `HOST` for that row. The runner writes that line only after `host_stopped` answers, from exit 99 and the sentinel last line together (`judge.sh:27-30`, `run-tests.sh:139`), and the judge reads no phase log, so a subject printing the sentinel cannot reach it.
+  HOST is neither ok nor bad, and the judge exits 99 when HOST is its only non-ok outcome. The
   live block then counts it through `host_stopped`, which is
   `suite_verdict`'s three-valued rule (`judge.sh:31-34`).
+  ⚑ This read "whose phase log ends in the HOST line" until 2026-11-19: read from the log alone, a subject that prints `E257`'s sentinel last forged a host stop (`records/findings.md` FD-220; `enforcement-N11.md:388`).
 - **F8. Registration's mutants.** Registration's in-memory and closure
   mutants (`M1` to `M16`, `MC1` and `MC2`) run in an unnumbered witness, so
   under the design's phase-only grammar the registration half of E208's row
@@ -301,8 +301,8 @@ this element's input.
     `ledger-residue` and the preludes. Its stdin keys are:
     - `ledger <path>`
     - `table <path>`
-    - `log <num> <path>`, one for each log the live block finds
-    - `reglog <path>`
+    - `trace <num> <path>`, one for each `$T/p<num>.trace` the live block finds; `regtrace <path>`, `$T/registration.trace`; `phases <path>`, `$T/phases`. Step 5 reads all three, and no key carries a log
+    ⚑ These read `log <num> <path>` and `reglog <path>`, the phase logs, until 2026-11-19 (`enforcement-N11.md:381`).
     - `readings <path>`, `records/census-readings.md`, read on every run so
       the pass view prints each node's change since the last `CR-ledger`
       row (`decision-census-gates.md:51`)
@@ -429,9 +429,9 @@ this element's input.
     and tees `$T/ledger.log`. It counts a host stop through `host_stopped`
     and any other non-zero exit as `fail+1`, and adds the tally as
     registration's block does.
-  - **`--live`.** The front end lists `$T/p*.log` and `$T/registration.log`
-    as `log` and `reglog` lines, builds `gate-ledger-check-main` with
-    `judge_build`, and runs it in `mode live`.
+  - **`--live`.** The front end lists `$T/p*.trace`, `$T/registration.trace` and `$T/phases` as `trace`, `regtrace` and `phases` lines, never a `.log`,
+    builds `gate-ledger-check-main` with `judge_build`, and runs it in `mode live`.
+    ⚑ This listed `$T/p*.log` and `$T/registration.log` as `log` and `reglog` lines until 2026-11-19 (`enforcement-N11.md:381`).
   - **`--record`.** This mode reads no logs and skips L2 by name. It appends
     `CR-ledger-1` with `state: OPEN` while the residue is non-empty, under
     E208's field rules. Write the dated reading **before** any residue entry
@@ -453,42 +453,42 @@ this element's input.
 - **Target:** `prog/gate-ledger-check.chiral`; the fixture set; and
   E209's own row in `docs/definitions/status-ledger.md`, edited in place.
 - **Change:**
-  - **The import.** The judge imports E213's trace parser from the
+  - **The import.** The judge imports E213's trace parser and its `$T/phases` reader from the
     `lib/evidence/` module E213's SPEC names. It needs from each trace: the
     label, `built`, `matched`, whether the vector differs from base, and each
     row's ok or bad (`enforcement-N38.md:248-254`). If E213's revisit changes
     the line, this step reads whatever record its parser returns, which
     carries those five facts or E213's SPEC owes them.
-  - **L2.** For each named clause of an ENFORCED key, each label's trace in
-    `P<n>`'s log (or registration's for `Preg`) must show:
+  - **L2.** For each named clause of an ENFORCED key, each label's line in `P<n>`'s trace file,
+    `$T/p<n>.trace` (`$T/registration.trace` for `Preg`), as E213's parser returns it, must show:
     - `built=yes`;
     - `matched>0`;
     - a vector that differs from base;
     - at least one row bad.
 
-    Exceptions: no log is a block (F6), and a HOST-stopped log prints HOST
-    (F7). A miss prints `computed: GATED, UNPROVEN` and the two fix lines
-    (`:252-254`).
+    Exceptions: a keyed phase with no trace file, or one E213's parser refuses (a control byte, a wrong row count, a duplicate key, a missing or wrong `trace end` line), blocks (F6). A phase whose `$T/phases` line reads `host=yes` prints HOST (F7), and a keyed phase with no `$T/phases` line, or a `$T/phases` the reader refuses, blocks.
+    ⚑ This read "each label's trace in `P<n>`'s log (or registration's for `Preg`)", with "no log is a block" and "a HOST-stopped log prints HOST", until 2026-11-19 (`enforcement-N11.md:377-407`, FD-220).
+    A miss prints `computed: GATED, UNPROVEN` and the two fix lines (`:252-254`).
   - **Falsifiers.** X1, X2, X3, X5 and X7 join X4 and X6 in memory.
   - **Phase 150's new rows:**
-    - F12, a passing trace;
-    - F13 to F16, X1 to X3 and no row bad;
-    - F17, HOST;
-    - F18, an empty log set;
-    - F19, a named mutant on P1.
+    - F12, a passing trace; F13 to F16, X1 to X3 and no row bad;
+    - F17, HOST: a `host=yes` line prints HOST; an `exit=0 host=no` line and an `exit=99 host=no` line, each for a phase with no trace file, block, whatever the phase's log ends in;
+    - F18, an empty trace set; F19, a named mutant on P1;
+    - F20, a trace file without its `trace end` line, and a keyed phase with no `$T/phases` line: each blocks.
+    ⚑ F17 read "HOST" and F18 "an empty log set", and F20 did not exist, until 2026-11-19 (`enforcement-N11.md:388`, `:392`).
   - **Phase 150's new mutants:**
-    - ML2R, the red test dropped;
-    - ML2B, `built` unread;
-    - ML2D, `differs` unread;
+    - ML2R, the red test dropped; ML2B, `built` unread; ML2D, `differs` unread;
     - ML2H, HOST read as a pass;
-    - ML2E, an empty log set accepted.
+    - ML2C, HOST read from `exit=99` in place of `host=`, the code alone (red set {F17});
+    - ML2E, an empty trace set accepted.
+    ⚑ ML2C did not exist, so step 5 had five mutants, and ML2E read "an empty log set", until 2026-11-19.
   - **The view.** `L2: unread` goes.
   - **E209's own row.** Phase 150's own mutant results print in E213's
     grammar, and step 4's row is edited in place: its key becomes
-    `E209 · P150 ML1 ML1E ML3 ML4P ML4E MR MK MD ML2R ML2B ML2D ML2H ML2E`,
+    `E209 · P150 ML1 ML1E ML3 ML4P ML4E MR MK MD ML2R ML2B ML2D ML2H ML2C ML2E`,
     and its claim gains L2 named. No line moves.
     The roster row and `docs/elements/ledger.md` move to `built`.
-- **Size:** M, about 120 native lines, 8 fixture logs and 5 mutants.
+- **Size:** M, about 120 native lines, 9 fixture trace sets with their `$T/phases` files, and 6 mutants.
 
 ### Step 6: L2, the derived reading. Waits on `E211` built ⚑ *2026-11-19, the SPEC audit: this step leaves the build; it is owed to a `revisit` of E209 that runs when `E211` is built, and E209 reaches `built` at step 5.*
 
@@ -514,7 +514,8 @@ this element's input.
 - **Expected:**
   - **Phase 150** reads `ledger-check: N passed, 0 failed`. At step 3 these
     are the live judge's build, F1 to F11 and the 8 mutants, each
-    `RUN, killed` on its pinned red set, plus M0. Step 5 adds F12 to F19 and 5 mutants.
+    `RUN, killed` on its pinned red set, plus M0. Step 5 adds F12 to F20 and 6 mutants.
+    ⚑ This read "F12 to F19 and 5 mutants" until 2026-11-19: F20 and ML2C came with `E213`'s position sweep (§6).
   - **The live block.**
     - Ledger rows: every row is keyed.
     - L1 and L3: no `bad`.
@@ -577,8 +578,9 @@ this element's input.
     path for the way out until 2026-11-19 (SPEC audit).*
   - **Prior art:** the OpenFastTrace pin, as owed research (§2).
 - **Follow-on:**
-  - `E213`, minted, which owes its part's revisit, its SPEC and its build.
-    Step 5 waits on all three.
+  - `E213`, minted, its design re-audited `status: audited` at `43d3c574`, which owes its SPEC and its build.
+    Step 5 waits on both, and on the seams §6 names.
+    ⚑ This read "which owes its part's revisit, its SPEC and its build" until 2026-11-19.
   - `E211`, minted, which step 6 waits on.
   - `E210`, minted, which names the profile `def`s a derived clause cites
     (design seams, `enforcement-N38.md:331`).
@@ -589,3 +591,29 @@ this element's input.
   `records/author-calls.md:545-549`, `:698`; `records/findings.md` FD-73.
 - **NEEDS-AUTHOR:** none. Every fork above follows from the design's Q1 to Q9,
   E208's settled homes, or a ruling cited at its line.
+
+## 6. The position sweep: [[banks/attack-position]] shard 3, the gate log
+
+Added 2026-11-19 by a `revisit` against `E213`'s design re-audit (`docs/arcs/parts/enforcement-N11.md:377-407`, `43d3c574`), from the table at `docs/banks/attack-position.md:351-365`, researched in `records/findings.md` FD-220. The position: this judge parses four inputs, and from step 5 a fifth and sixth. The status ledger, `run-tests.sh` and `records/census-readings.md` are tracked files, written by builds and read whole through `gj-read-path`; no subject prints into them. The trace files `$T/p<n>.trace` and `$T/registration.trace`, and the runner's `$T/phases` line per phase (`phase <num> exit=<rc> host=<yes|no>`, `enforcement-N11.md:381`), are the run's evidence. The judge reads no phase log: no stdin key carries one (step 2), and `--live` lists none (step 4). Its own log `$T/ledger.log` carries ledger text, labels from the closed alphabet and paths, so the live block's `host_stopped` on it reads this judge's own exit and last line.
+
+| class | CWE | where it reaches this judge | how `E209` holds it |
+|---|---|---|---|
+| a forged result line: a subject prints text spelling a trace line | 117 | only through a phase log, which this judge does not read | construction: labels are read from the trace files the runner names, which no subject is handed (`E213`'s W12 witnesses the shared side) |
+| a forged host stop: a subject prints `E257`'s sentinel last | 117 | F7, which read HOST from the log until 2026-11-19 | HOST only from a `host=yes` line in `$T/phases`, which the runner writes after `host_stopped` needs exit 99 and the line together (`judge.sh:27-30`). Phase 150's F17; mutants ML2H, ML2C |
+| one line read as two: a newline or carriage return inside a field | 117, 93 | a trace or `$T/phases` field; a ledger row is one line of a tracked file | `E213`'s parser refuses a control byte (its W14(a)), and a refused file is F6's block (F20). A key label outside the alphabet is `K:bad` (§1) |
+| a separator inside a field, or a field missing or extra | 1286 | the Gate cell's own separators; trace rows; the `$T/phases` fields | key labels from the closed alphabet, so `·`, `;`, `,` and a space never sit inside one, and a malformed cell is `K:bad` (Phase 150's F7). Trace and `$T/phases` field counts are `E213`'s parser's (W7, W14(b)); a refused line blocks the phase |
+| two lines for one key, or lines that disagree | 1288 | a second trace line per (phase, mutant); a second `$T/phases` line per phase | `E213`'s parser refuses both (W14(c)), and a refused file blocks every named clause it would have read. Two ledger rows keying one phase is the meant case: L4 counts either, X6 reads the phase with one row |
+| a truncated or interleaved line | 1286 | a trace file cut short; a `$T/phases` cut short | one writer per file. A trace without its `trace end <n>`, or with a wrong count, reads as no trace and blocks (F6, F20); a keyed phase with no `$T/phases` line blocks (F20) |
+| a line naming a row or mutant that does not exist, or a stale listed name | 20 | a key label no trace carries; a key phase not dispatched; a stale residue site | a label no trace carries is a miss, `computed: GATED, UNPROVEN` (step 5); an undispatched phase is `L1:bad` (Phase 150's F2); a stale residue entry is `gj-residue`'s finding (Phase 150's F6) |
+| no trace read as no failure | 20 | every named clause | fail closed: no trace file, a refused trace, no `$T/phases` line or an empty trace set blocks (F6, F18, F20, ML2E); HOST is never ok and exits 99 (F7) |
+| a flood until the trace is lost or the reader runs out | 400 | the trace files and `$T/phases` | apart from subject output, so their size is the harness's; `E213`'s parser bounds a line's length and a file's line count. The tracked inputs are the tree's own size |
+
+The shard 4 classes outside this table reach nothing here: the key grammar is flat (674, 776, 409), builds no object from the text (502), and its fields are ASCII ids with no canonical form (180).
+
+**Seams owed to `E213`'s SPEC**, which step 5 waits on with its build:
+- the `$T/phases` reader in the same `lib/evidence/` module as the trace parser, refusing a malformed, duplicate or unterminated line, so this judge parses no runner line of its own;
+- one `$T/phases` line for every phase a key can name with labels, inline phases included: Phase 2 stops for a host reason at `run-tests.sh:115`, outside `run_phase`'s `:139`, and Phase 1's trace choice (`enforcement-N11.md:406`) needs its line beside it.
+
+**Named limit,** `E213`'s (`enforcement-N11.md` §8): a subject with ambient write authority under the suite's uid could find `$T` and write a well-formed trace file or `$T/phases` line. The parser rules catch a malformed one only. The hold for a program nobody trusted is shard 8's, fuel and an effect row with no file authority (`docs/banks/attack-position.md:142`).
+
+**Prior art.** FD-220: Go's test2json recognises a harness line behind a marker byte that every relayed test line must escape (GOTEST2JSON:104-108), the in-band fallback `E213` refuses; KTAP lets no line outside its grammar carry a status (KTAPSPEC:174-175), which this judge's miss rule matches; the out-of-band file is construction. No further query run: the sweep's sources answer this judge's side.
