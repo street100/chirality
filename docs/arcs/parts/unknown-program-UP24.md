@@ -513,3 +513,5 @@ Eleven items, none written by this run.
     refuses the seal's rows for the rest of the process, which would shrink the
     limit of §5d without waiting for `E20`. It needs `prctl` and `seccomp`
     once, which §5b refuses today, so it is a design question for `E360`.
+
+⚑ *2026-11-19, from `E359`'s revisit (UP-04), for this design's audit: §5b's `mmap` row would refuse the entry stub's MAP_PRIVATE|ANON arena, and its `execveat` row reads no path; an absolute path makes `execveat` ignore the descriptor, so the row reads the empty path, fixed argv and empty envp from `/proc/<pid>/mem` as `E359` step 5 now does.*

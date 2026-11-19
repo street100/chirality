@@ -171,6 +171,27 @@ rows land, and the table names which.
   best-effort compatibility is the same precedent, unpinned, owed to the
   design's `research` run beside the Landlock userspace API the design read
   live.
+- **Admitting a call by its arguments** (step 5's sealed variant). FD-226
+  (`records/findings.md:6532`): a filter reads the number, the arch word, the
+  instruction pointer and six 64-bit argument registers and follows no
+  pointer (LXSECCOMPH:59-60, LXSECCOMPRST:26-27), so every published policy
+  tests an argument as two 32-bit halves against a constant or a mask
+  (OSSHSBSECCOMP:105-112, LSECRULEADD3:289-290), and refuses a call whose
+  argument is a pointer outright (`clone3`, CRSBBASE:180-181). Chromium and
+  Firefox admit `PR_SET_DUMPABLE` with any second argument
+  (CRSBPARAMS:180, FFSBFILTER:804-806); step 5 admits it at 0 alone. An
+  exact allow-list match on both halves fails closed under the width bypass
+  that reached deny-lists (OSSSECCOMP:137, `:166`). What the filter cannot see
+  of `execveat`, its path, argv and envp, the supervisor reads, against
+  seccomp_unotify(2)'s warning that a notifier "must not be used to make
+  security policy decisions" (SECUNOT2MP69:947) because a continued call
+  races on rewritten arguments (`:955-958`); step 5 continues one call, in a
+  process with no party that can write its memory. `execveat` ignores the
+  descriptor for an absolute path and refuses a relative one on a
+  non-directory descriptor (EXECVEAT2:58-62, `:144-148`), so the empty path
+  is read and not assumed. No pinned source continues an `execve` from a
+  notifier; FD-215 item 5 (`records/findings.md:6303`) pins `execveat` on
+  `O_PATH` entering the inode it checked.
 - **Constructors kept by their module.** `N54`'s row names Haskell 2010's
   export list, a type named without its constructors, unpinned and owed to
   `N54`'s own research.
@@ -462,10 +483,59 @@ commit message. A row still open stops the step there, with nothing written.
     or `SECCOMP_RET_ERRNO`, so no refusal goes unrecorded.
   - The supervisor reads each notification, appends the attempt, answers an
     errno, and never sets `SECCOMP_USER_NOTIF_FLAG_CONTINUE` on a call the
-    program made. The cell's own entry of the image is `UP2`'s design: an
-    image loaded without `execve`, or the one call answered before any
-    program code exists, while the target is the cell's single thread
-    (`SECUNOT2MP69:955-958` needs a second thread to race).
+    program made, save `exit_group` on a sealed build below. The cell's own
+    entry of the image is `UP2`'s design: an image loaded without `execve`,
+    or the one call answered before any program code exists, while the
+    target is the cell's single thread (`SECUNOT2MP69:955-958` needs a
+    second thread to race). A sealed build enters by two execs, both before
+    program code, below.
+  - **A sealed build** (`E360`'s `seal-entry` in the image; stops on `E360`
+    steps 1 and 2 as well). `E360`'s seal calls `prctl` at steps 0 and 1 and
+    `setresgid` at 0c, and its launcher enters the image by `execveat`
+    (`E360 SPEC:218-247`, `:269-276`); refused as above, every sealed build
+    exits `seal-window` or `launch-exec` in the cell. The variant admits
+    exactly the seal's and launcher's calls at the shapes their crossings
+    fix, taken from the constants `E360`'s crossings hold (`E360
+    SPEC:218-234`) for the rows its lists name (`:235-239`), and changes
+    nothing for a build that does not seal. Every argument test compares both
+    32-bit halves of the register against the crossing's constant, an exact
+    allow-list match (FD-226 item 6).
+
+    | call | the filter admits | the supervisor |
+    |---|---|---|
+    | `prctl` | `args[0] == PR_GET_DUMPABLE`; `args[0] == PR_SET_DUMPABLE` with `args[1] == 0`; every other option, `PR_SET_SECCOMP` and `PR_SET_NO_NEW_PRIVS` among them, notified | refuses each notified `prctl` and records it |
+    | `setresgid` | all three arguments equal to the run's gid | refuses every other credential call, notified |
+    | `mmap` | `args[0] == 0`, and `args[3]` holding neither `MAP_FIXED` nor `MAP_FIXED_NOREPLACE` with its high half zero: the stub's `MAP_PRIVATE\|MAP_ANONYMOUS` reservation (`compile-emit.chiral:74-85`), the pools' and step 4's `MAP_SHARED` page | refuses the rest; `mremap`, `remap_file_pages`, `shmat` notified |
+    | `memfd_secret`, `pidfd_open`, `ioctl` | flags 0; pid equal to the run's pid with flags 0; `args[1] == PIDFD_GET_USER_NAMESPACE`; each added beside the program's own rows for that number | |
+    | `getpid`, `getresgid`, `fstat`, `ftruncate`, `openat`, `openat2`, `read`, `write`, `close` | by number; the paths are pointers and `SC9`'s rules hold them | |
+    | `execve` | notified, always | continues one: the cell's own entry of the installed launcher, from the cell's child before any program code |
+    | `execveat` | notified, always | continues one, the launcher's, after reading at that notification and before `SECCOMP_IOCTL_NOTIF_ID_VALID`: `/proc/<pid>/exe` is the installed launcher's inode; `Gid:` reads the run's group effective; the `/proc/<pid>` owner reads 0; `args[4] == AT_EMPTY_PATH`; `/proc/<pid>/fd/<args[0]>` is the installed image's inode; and through `/proc/<pid>/mem`, `args[1]` an empty string, `args[2]` `[the installed path, NULL]`, `args[3]` `[NULL]`. A failed read refuses. After it, every `execve` and `execveat` of the run is refused |
+    | `exit_group` | notified | reads what its consumer registers, then continues; its one argument is a value and the call widens nothing |
+
+    The two `prctl` shapes are monotone: one reads, one lowers dumpable, and
+    neither installs a filter or sets `no_new_privs`, so the bypass at
+    `SECUNOT2MP69:960-967` stays closed and the program may make either at any
+    point with no sequence key. The exec is where order matters, and a filter
+    keeps no state between calls, so the supervisor holds it. The path is read
+    because `execveat` ignores the descriptor for an absolute one
+    (EXECVEAT2:58-62); a relative one on the image's descriptor fails
+    `ENOTDIR` (`:144-148`). The reads race only against a party that can write
+    the launcher's memory or descriptor table (`SECUNOT2MP69:955-958`): its
+    rows (`launch-rows`) hold no `clone` and no `mmap`, and a same-uid
+    `ptrace`, `process_vm_writev` or `mem` write is refused by the gid
+    comparison while it holds the group (LXPTRACEC:317-322, H1 and H2 at
+    `decision-seal-pid-namespace.md:223`). The `/proc/<pid>/exe` read tells
+    the launcher from the image, which keeps its pid. On the canonical cell,
+    which sets no `no_new_privs`, the entry's set-group-id transition is the
+    one privilege admitted: to the group the cell made for the run, read
+    absent from `/etc/group` and every `/etc/subgid` range, given up at seal
+    step 0c before program code. `SC9`'s rules for a sealed build grant
+    execute on the launcher's and the image's installed paths and read on
+    `/proc/self/status` and `/proc/sys/kernel/perf_event_paranoid` (seal
+    steps 2 and 3); whether a root-applied domain keeps the transition is
+    unmeasured on this rung (`unknown-program-UP24.md` §7 item 8). The
+    install, the group and the observations at each notification are
+    `unknown-program/UP24`'s (`unknown-program-UP24.md` §5a to §5c).
   - Derive `SC9`'s rules: the declared inputs read-only, the scratch
     directory read-write, the named TCP ports, abstract unix sockets and
     signals scoped at ABI 6. On an unprivileged cell, `no_new_privs`; on the
@@ -490,7 +560,45 @@ commit message. A row still open stops the step there, with nothing written.
   `SECCOMP_RET_ERRNO`, refused and never recorded: F1), M-X32 (the x32 check
   dropped: F1), M-EXEC (`execve` allowed: F6), M-BESTEFFORT (the start goes
   on without Landlock: F2).
-- **Size:** M, 100 to 150 lines (design §6).
+- **Phase 156 rows, the sealed variant:** F1b the derived filter for a
+  sealed fixture floor, read back: `prctl` allowed at the two shapes alone,
+  each half tested; `setresgid` at the run's gid three times alone; `mmap`
+  allowed only at address 0 without `MAP_FIXED` or `MAP_FIXED_NOREPLACE`;
+  `execve` and `execveat` notified; no `RET_LOG` or `RET_ERRNO`; a fixture
+  floor that does not seal derives F1's filter byte for byte. F7 to F11 run a
+  sealed fixture in a stage 2 cell as root, so they print only on a Landlock
+  host and are named unrun beside F3 to F6 otherwise. F7 a sealed fixture
+  entered through the launcher reaches its entry with no exit from 80 to 92,
+  the supervisor having continued two execs and refused nothing. F8 its
+  program code calls `prctl(PR_SET_DUMPABLE, 1)`,
+  `prctl(PR_SET_NO_NEW_PRIVS, 1)`, `prctl` with option word `0x100000004`
+  and argument 0, and `setresgid` to another gid: each notified, refused and
+  recorded, the `/proc/<pid>` owner still 0. F9 its program code replays
+  the launcher's call exactly (an `O_PATH` descriptor on the installed
+  image, the empty path, the fixed argv and envp, `AT_EMPTY_PATH`), then
+  `execve`s `/bin/true`: both refused by the supervisor and recorded, no
+  continue in the record after the launcher's. F10 a launcher copy installed in the launcher's
+  place (a) `execveat`s a descriptor on a decoy `root:G` 0710 image, (b)
+  passes the decoy's absolute path with the image's descriptor, (c) passes
+  its caller's argv and envp: each refused at the notification and recorded,
+  the decoy never entered, the launcher exiting `launch-exec` 92. F11 its
+  program code maps `MAP_FIXED` at the secret page's address: refused and
+  recorded, one `secretmem` line still in `/proc/<pid>/maps`. Mutants:
+  M-PRCTLWIDE (`prctl` admitted by number on a sealed build, Chromium's
+  shape: F1b, F8), M-SETGID (`setresgid` admitted by number: F1b),
+  M-EXECPID (the continue keyed on the pid and the argument reads, the
+  once-count, the `exe` read and the `Gid:` read dropped: F9 records a
+  continue), M-EXECFD (the descriptor's inode unread: F10a),
+  M-EXECPATH (the empty path unread: F10b), M-EXECARGV (argv and envp
+  unread: F10c), M-MAPFIXED (the `MAP_FIXED` exclusion dropped: F1b, F11).
+- **Size:** M, 100 to 150 lines (design §6), and the sealed variant 90 to
+  130 more: the derivation's rows 30, the supervisor's exec checks 40, the
+  fixtures and launcher copies 50.
+  ⚑ *2026-11-19: this step refused every `prctl` and every exec after the
+  cell's entry, which `E360`'s seal and launcher need, so a sealed build
+  exited `seal-window` or `launch-exec` in the cell
+  (`unknown-program-UP24.md` §3 item 1, §5b). The sealed variant, F1b, F7 to
+  F11 and seven mutants are added (`records/unknown-program.md` UP-04).*
 - **Build rule:** applies.
 
 ### Step 6: stage 1 (stops on `UP2`, `UP3`, `UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18`, step 4)
@@ -613,9 +721,10 @@ commit message. A row still open stops the step there, with nothing written.
 - **Expected:** after step 2, Phase 156 prints L1 to L7 green with each of
   M-SKIP, M-UNBAR, M-EDGE, M-CLOCK, M-SPAWN and M-RELEASE turning its rows
   red. Each
-  later step adds its rows and mutants under the same phase. F3 to F6 run
-  a program in a stage 2 cell, so they print as rows only on a Landlock
-  host; on a host without it the phase prints F2 and names F3 to F6 unrun
+  later step adds its rows and mutants under the same phase. F3 to F11
+  run a program in a stage 2 cell, so they print as rows only on a
+  Landlock host; on a host without it the phase prints F2 and F1b and names
+  F3 to F11 unrun
   with the measured ABI, which counts as neither green nor a pass of the
   floor.
 - **Named phase:** Phase 156, `admission.sh`.
@@ -627,7 +736,9 @@ commit message. A row still open stops the step there, with nothing written.
   that reads the record alone, and F1 and F3 catch it. M-MINTBAR is the
   bar's: a barred digest admitted before the bar keeps running, and V7 and
   V8 catch it. M-MEMBRANE is the port's: a capability handed out outlives
-  the cut, and A3 catches it. M-KEEP is the
+  the cut, and A3 catches it. M-EXECPID is the sealed entry's: a continue
+  keyed on the pid admits a second exec from the image, which keeps the
+  launcher's pid, and F9 catches it. M-KEEP is the
   value's: with the constructor exported, every stage guard is optional,
   and V6 catches it.
 - **Done when:** Phase 156 runs every row of steps 1 to 11 green on HEAD
@@ -656,6 +767,12 @@ commit message. A row still open stops the step there, with nothing written.
     Its design owes how the cell enters the image with `execve` refused
     after it. Its row's "log mode" flag has pinned grounds,
     `SECCOMP2MP69:672-675` and `:606-617`.
+    For a sealed build its design owes step 5's sealed variant: the entry
+    by two execs (the cell's `execve` of the installed launcher, the
+    launcher's `execveat` of the image), the supervisor's one continue of
+    each with the reads step 5 names, `prctl` at two shapes where its row's
+    flag reads it refused, and the cell-private install of
+    `unknown-program-UP24.md` §5c (`records/unknown-program.md` UP-04).
   - `enforcement/N54`: `E359` is a consumer, four stage types whose
     constructors `runtime/admission` keeps and no other extent cases open.
   - `unknown-program/UP3`: the verdict record's constructor kept to its
