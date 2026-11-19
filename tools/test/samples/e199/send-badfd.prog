@@ -1,0 +1,29 @@
+; send-badfd.prog -- E199 row 3 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; The descriptor is (adopt-fd -1), which no process holds. The SCM_RIGHTS
+; sendmsg returns -EBADF and queues nothing, so the wrapper builds sfd-err with
+; the positive errno 9 and hands back both the Sock and the Fd. Red under M3
+; (the errno read -9) and M2 (a refusal read as a queued descriptor).
+;
+; Exit 42 = sfd-err with errno 9. 2 sfd-err with another errno, 1 sfd-ok,
+; 3 sfd-cut, 4 sp-err. The returned Fd goes to fd-close, a close(-1) that
+; changes nothing.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 4)
+      ((sp-ok a b)
+        (case (sock-send-fd a (str->bytes "fd-pass e199 ok!") (adopt-fd (- 0 1)))
+          ((sfd-err e a2 f2)
+            (do (fd-close f2)
+              (do (sock-close a2)
+                (do (sock-close b)
+                  (case (=i e 9) (true 42) (false 2))))))
+          ((sfd-ok a2)
+            (do (sock-close a2) (do (sock-close b) 1)))
+          ((sfd-cut e a2)
+            (do (sock-close a2) (do (sock-close b) 3))))))))

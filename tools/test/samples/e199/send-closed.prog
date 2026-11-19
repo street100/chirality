@@ -1,0 +1,32 @@
+; send-closed.prog -- E199 row 4 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; The far half is closed before the send and no signal call is made, so
+; SIGPIPE keeps its default disposition. The descriptor's sendmsg runs under
+; MSG_NOSIGNAL and returns -EPIPE; the process lives and reads sfd-err 32.
+; With flags 0 (M4) the kernel raises SIGPIPE and the run dies by signal 13
+; before any arm, which the judge reads red.
+;
+; Exit 42 = sfd-err with errno 32. 2 sfd-err with another errno, 1 sfd-ok,
+; 3 sfd-cut, 4 sp-err.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 4)
+      ((sp-ok a b)
+        (do (sock-close b)
+          (case (pool-create 4096)
+            ((pool-r pl fd)
+              (case (sock-send-fd a (str->bytes "fd-pass e199 ok!") fd)
+                ((sfd-err e a2 f2)
+                  (do (fd-close f2)
+                    (do (pool-close 4096 pl)
+                      (do (sock-close a2)
+                        (case (=i e 32) (true 42) (false 2))))))
+                ((sfd-ok a2)
+                  (do (pool-close 4096 pl) (do (sock-close a2) 1)))
+                ((sfd-cut e a2)
+                  (do (pool-close 4096 pl) (do (sock-close a2) 3)))))))))))

@@ -15,10 +15,11 @@
 
 (porttype Fd)
 
-; release the memfd behind a pool. The tomodachi discharges its fd by sending
-; it to the compositor (sock-send-fd); a pool kept local -- a scratch region
-; that is never shared -- discharges it here. Either way the linear Fd is
-; consumed exactly once.
+; release the memfd behind a pool. A pool kept local -- a scratch region that
+; is never shared -- discharges its fd here. Sending it with sock-send-fd
+; discharges it too: on sfd-ok and sfd-cut the peer holds a copy and the
+; crossing closes the sender's, and on sfd-err the Fd comes back and is still
+; the caller's to close. Either way the linear Fd is consumed exactly once.
 (extern fd-close (=> (1 f Fd) Unit))
 ; E124: re-type of an already-open raw fd into the linear Fd cap; trusted
 ; (caller vouches the fd is open and theirs, category-C).

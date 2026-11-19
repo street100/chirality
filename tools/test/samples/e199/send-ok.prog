@@ -1,0 +1,54 @@
+; send-ok.prog -- E199's success fixture, row 1 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; A live memfd (pool-create's Fd) rides sock-send-fd over a socketpair with the
+; 16-byte payload "fd-pass e199 ok!", then two sock-recv calls of 16 each read
+; the far half. Shape D sends the descriptor on the payload's first byte and
+; the 15 that follow bare, and the byte carrying a descriptor is a read
+; barrier, so the first read is "f" and the second "d-pass e199 ok!". A payload
+; sent whole with the descriptor reads back 16 bytes first (M6); a tail resent
+; from byte 0 reads back 16 bytes second (M9).
+;
+; Exit 42 = sfd-ok, then 1 byte, then the 15. 1 sp-err, 2 sfd-err, 3 sfd-cut,
+; 4 the first read errs or closes, 5 the first read is not "f", 6 the second
+; read errs or closes, 7 the second read is not the 15 bytes.
+;
+; Built by tools/test/send-fd.sh and run by prog/gate-send-fd.chiral. Every arm
+; discharges every live cap; the sent Fd is consumed by the crossing.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (case (pool-create 4096)
+          ((pool-r pl fd)
+            (case (sock-send-fd a (str->bytes "fd-pass e199 ok!") fd)
+              ((sfd-err e a2 f2)
+                (do (fd-close f2) (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b) 2)))))
+              ((sfd-cut e a2)
+                (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b) 3))))
+              ((sfd-ok a2)
+                (case (sock-recv b 16)
+                  ((recv-err m)
+                    (do (pool-close 4096 pl) (do (sock-close a2) 4)))
+                  ((recv-closed b2)
+                    (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b2) 4))))
+                  ((recv-r bs1 b3)
+                    (case (str-eq (bytes->str bs1) "f")
+                      (false
+                        (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b3) 5))))
+                      (true
+                        (case (sock-recv b3 16)
+                          ((recv-err m)
+                            (do (pool-close 4096 pl) (do (sock-close a2) 6)))
+                          ((recv-closed b4)
+                            (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b4) 6))))
+                          ((recv-r bs2 b4)
+                            (case (str-eq (bytes->str bs2) "d-pass e199 ok!")
+                              (true
+                                (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b4) 42))))
+                              (false
+                                (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b4) 7)))))))))))))))))))

@@ -49,12 +49,16 @@
 (data SendR ()
   (send-r (1 s Sock))
   (send-err (msg Str)))
-; fd-passing (E30): the Fd is consumed on success (the kernel moved it to the
-; peer); on error the Sock AND the Fd come back, so the caller can retry or
-; discharge them -- an errored fd was NOT sent, it is still yours to close.
+; fd-passing (E30, E199): the descriptor rides the payload's first byte. On
+; sfd-ok and sfd-cut the peer holds a copy and the crossing has closed the
+; sender's, so the Fd is consumed. sfd-cut is a tail that failed after the
+; descriptor moved: the stream's framing is lost, so close the Sock. On
+; sfd-err nothing was queued: the Sock AND the Fd come back, and a retry
+; sends the descriptor once. An empty payload is sfd-err 22 (EINVAL).
 (data SendFdR ()
   (sfd-ok  (1 s Sock))
-  (sfd-err (errno I64) (1 s Sock) (1 f Fd)))
+  (sfd-err (errno I64) (1 s Sock) (1 f Fd))
+  (sfd-cut (errno I64) (1 s Sock)))
 
 (extern sock-connect (=> Str ConnR))
 ; E129: raw AF_INET client connect crossing. Takes the packed 16-byte

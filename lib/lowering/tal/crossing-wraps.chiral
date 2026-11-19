@@ -1,13 +1,13 @@
-; E70 -- the bound-crossing -> E51-wrapper routing table, as prelude-only data.
-; A lowered effectful def emits each bound crossing as an `i-prim <crossing>`
-; (compile-fn); ERASE rewrites that to a call into the crossing's wrapper
-; (native.py:294, _conv_code's sys_bindings branch). The erase image imports
-; tal-ssa and so CANNOT import sys-linkage (tal-ir collision) -- hence this leaf,
-; the one representation of the map the erase image can see.
+; E70 -- the bound-crossing -> wrapper routing table, as prelude-only data. A
+; lowered effectful def emits each bound crossing as an `i-prim <crossing>`;
+; erase routes that call to the crossing's entry (the E261 paragraph below),
+; which tail-jumps to the wrapper this table names.
 ;
-; INVARIANT: this must agree with lib/sys-linkage.chiral `sys-bindings` (the
-; linkage-side authority, consulted by native.py). tests/test_effectful_lowering
-; and test_e76 both load sys-linkage, which rebuilds sys-bindings from THIS table.
+; The single authority: `sys-bindings` is derived from this table
+; (lib/lowering/tal/sys-linkage.chiral:87-93), so a row added here owes no
+; second edit. The erase image imports tal-ssa and so cannot import
+; sys-linkage (the tal-ir collision), which is why the table is a
+; prelude-only leaf, the one representation of the map erase can see.
 ;
 ; E261: erase routes a crossing's call to the crossing's ENTRY, `cw-entry c`,
 ; and emit appends one entry per distinct entry the object program calls, each
@@ -45,6 +45,7 @@
   (cons (pair "write-fd"      "nb-sys-write")
   (cons (pair "sock-send"     "nb-sock-send")     ; E125  socket use: sendall
   (cons (pair "sock-recv"     "nb-sock-recv")     ; E125  socket use: one read, 3-way
+  (cons (pair "sock-send-fd"  "nb-sock-send-fd")  ; E199  fd on one byte, tail bare, 3-way
   (cons (pair "socketpair"    "nb-sys-socketpair") ; E126  hermetic connected pair
   (cons (pair "sock-connect"  "nb-sock-connect")   ; E127  client acquisition: socket+connect
   (cons (pair "sock-listen"   "nb-sock-listen")    ; E338  server acquisition: guard+socket+bind+listen
@@ -66,7 +67,7 @@
   (cons (pair "wait"           "nb-wait")        ; E33-A2: native reap decode
   (cons (pair "signal"         "nb-signal")      ; signal(2): set signal disposition
   (cons (pair "heap-allocated" "nb-heap-allocated") ; the arena cursor, read out (x64 x-fin)
-    nil)))))))))))))))))))))))))))))))))))))))))))))))
+    nil))))))))))))))))))))))))))))))))))))))))))))))))
 
 (declare cw-lookup (-> (List (Pair Str Str)) Str (Maybe Str)))
 (def cw-lookup (lam (t op)

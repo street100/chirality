@@ -204,6 +204,9 @@
                                           ((sfd-err errno wl6 fd2)
                                             (do (sock-close wl6) (fd-close fd2) (pool-close 16384 pl)
                                                 (halt WlUp "wayland: pool fd-passing failed")))
+                                          ((sfd-cut errno wl6)
+                                            (do (sock-close wl6) (pool-close 16384 pl)
+                                                (halt WlUp "wayland: pool fd-passing cut")))
                                           ((sfd-ok wl6)
                                             (case (sock-send wl6
                                                    (wenc 9 0 (bcat (pack-u32 10) (bcat (pack-u32 0)

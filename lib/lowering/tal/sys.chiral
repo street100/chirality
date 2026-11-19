@@ -398,10 +398,24 @@
 ; byte cells at the ABI's exact offsets (nb-put-* store-at-offset over ti-bput,
 ; "structs at the floor"), takes the payload's ti-bptr for iov_base, and issues
 ; syscall 46. All four cells are ti-bptr'd before the one ti-sys, so the
-; machine's pins hold every cross-cell pointer through the crossing. Returns
-; bytes sent (or -errno). r0=sockfd, r1=payload cell, r2=fd int.
+; machine's pins hold every cross-cell pointer through the crossing.
+; E199: the descriptor rides the payload's first byte alone, iov_len 1, so the
+; sendmsg has no short count; the rest goes bare through nb-sock-send-rest.
+; Flags MSG_NOSIGNAL (0x4000): a vanished peer returns -EPIPE and raises no
+; SIGPIPE. An empty payload returns -EINVAL (22) with no syscall, since a
+; zero-byte stream send carries no ancillary data (FD-206,
+; records/findings.md:6053). Returns 1 or -errno. r0=sockfd, r1=payload cell,
+; r2=fd int.
 (def nb-sys-send-fd-t TIFn
-  (ti-fn "nb-sys-send-fd" 3 50
+  (ti-fn "nb-sys-send-fd" 3 54
+    (t-seq (ti-blen 50 1)
+    (t-seq (ti-const 51 0)
+    (t-seq (ti-prim 52 (op-lei) 50 51)          ; len <= 0 ?  (true=tag0=EMPTY)
+      (ti-tcase 52 false
+        (cons (pair (pair 0 nil)                 ; tag0: refuse, no syscall
+          (t-seq (ti-const 53 -22)               ; -EINVAL
+            (ti-ret 53)))
+        (cons (pair (pair 1 nil)                 ; tag1: one byte and the fd
     (t-seq (ti-const 3 24)
     (t-seq (ti-bnew 4 3)
     (t-seq (ti-const 5 0)
@@ -421,7 +435,7 @@
     (t-seq (ti-bptr 19 1)
     (t-seq (ti-call 20 "nb-put-ptr" (cons 17 (cons 18 (cons 19 nil))))
     (t-seq (ti-const 21 8)
-    (t-seq (ti-blen 22 1)
+    (t-seq (ti-const 22 1)
     (t-seq (ti-call 23 "nb-put-u64" (cons 20 (cons 21 (cons 22 nil))))
     (t-seq (ti-const 24 56)
     (t-seq (ti-bnew 25 24)
@@ -447,9 +461,11 @@
     (t-seq (ti-const 45 0)
     (t-seq (ti-call 46 "nb-put-u32" (cons 43 (cons 44 (cons 45 nil))))
     (t-seq (ti-bptr 47 46)
-    (t-seq (ti-const 48 0)
+    (t-seq (ti-const 48 16384)
     (t-seq (ti-sys 49 46 (cons 0 (cons 47 (cons 48 nil))))
-    (ti-ret 49))))))))))))))))))))))))))))))))))))))))))))))))))
+    (ti-ret 49)))))))))))))))))))))))))))))))))))))))))))))))))
+        nil))
+        none))))))
 
 ; fork() -> pid: 0 in the child, the child's pid in the parent, -errno on
 ; failure. nr 57. No args, no buffer -- the simplest crossing. The forked child
@@ -1018,6 +1034,83 @@
               none)))
         nil))
         none))))))))
+
+; E199 -- nb-sock-send-rest(fd, ptr, len, off): the fd-pass tail. Sends the
+; slice [ptr+off, len-off) bare with sendto(fd, cur, rem, MSG_NOSIGNAL, NULL, 0),
+; advances off by the count and recurses until nothing remains. r0 fd, r1
+; payload address, r2 length, r3 offset. Returns 0, or the raw -errno, an
+; integer and no sum, so sock-send's own fix can re-point onto it (W5 design
+; Q9). Issues ti-sys 44 -> its own E76 row (nb-sock-send-rest->44) in
+; target-linux.manifest. TERMINATION (hand-authored sys-face, not
+; totality-checked): the measure (len - off) strictly decreases whenever sendto
+; returns >0; a stream socket returns >0 or <0 for len>0, never 0, and a
+; non-blocking one returns -EAGAIN when its buffer is full. Assumption
+; documented, not machine-proved, as nb-sock-send-go's.
+(def nb-sock-send-rest-t TIFn
+  (ti-fn "nb-sock-send-rest" 4 13
+    (t-seq (ti-const 4 0)
+    (t-seq (ti-prim 5 (op-sub) 2 3)                  ; rem = len - off
+    (t-seq (ti-prim 6 (op-lei) 5 4)                  ; rem <= 0 ?  (true=tag0=done)
+      (ti-tcase 6 false
+        (cons (pair (pair 0 nil)                      ; tag0: nothing remains
+          (ti-ret 4))                                 ; 0
+        (cons (pair (pair 1 nil)                      ; tag1: more to send
+          (t-seq (ti-prim 7 (op-add) 1 3)             ; cur = ptr + off
+          (t-seq (ti-const 8 16384)                   ; MSG_NOSIGNAL
+          (t-seq (ti-sys 9 44 (cons 0 (cons 7 (cons 5 (cons 8 (cons 4 (cons 4 nil)))))))  ; sendto(fd, cur, rem, flags, NULL, 0)
+          (t-seq (ti-prim 10 (op-lti) 9 4)            ; t < 0 ?  (true=tag0=ERROR)
+            (ti-tcase 10 false
+              (cons (pair (pair 0 nil)                ; tag0: -errno, raw
+                (ti-ret 9))
+              (cons (pair (pair 1 nil)                ; tag1: advance and recurse
+                (t-seq (ti-prim 11 (op-add) 3 9)      ; off' = off + t
+                (t-seq (ti-call 12 "nb-sock-send-rest" (cons 0 (cons 1 (cons 2 (cons 11 nil)))))
+                  (ti-ret 12))))
+              nil))
+              none))))))
+        nil))
+        none))))))
+
+; E199 -- nb-sock-send-fd(sock, bytes, fd): the sock-send-fd wrapper, Shape D
+; (docs/arcs/parts/native-window-W5.md §4). r0 sock, r1 payload cell, r2 fd.
+; Issues no ti-sys, so no E76 row (the nb-sock-send-t reason). The floor
+; crossing sends the descriptor on the payload's first byte. r < 0 means
+; nothing was queued: (sfd-err errno sock fd), the Fd handed back. On r >= 0
+; the kernel holds a reference for the peer and the wrapper closes the
+; sender's, which is what consuming the linear Fd means (the nb-sock-connect-t
+; close precedent), then sends the tail from off = r. A failed tail is
+; (sfd-cut errno sock), no Fd; a whole one is (sfd-ok sock). Both errno fields
+; are positive. The payload address is taken after both calls, so nothing
+; allocates between it and the tail's sendto. SendFdR tags: sfd-ok=0,
+; sfd-err=1, sfd-cut=2.
+(def nb-sock-send-fd-t TIFn
+  (ti-fn "nb-sock-send-fd" 3 14
+    (t-seq (ti-call 3 "nb-sys-send-fd" (cons 0 (cons 1 (cons 2 nil))))   ; r = 1 | -errno
+    (t-seq (ti-const 4 0)
+    (t-seq (ti-prim 5 (op-lti) 3 4)                  ; r < 0 ?  (true=tag0=ERROR)
+      (ti-tcase 5 false
+        (cons (pair (pair 0 nil)                      ; tag0: nothing queued
+          (t-seq (ti-prim 6 (op-sub) 4 3)             ; errno = 0 - r
+          (t-seq (ti-cona 7 1 (cons 6 (cons 0 (cons 2 nil))))   ; (sfd-err errno sock fd)  tag1
+            (ti-ret 7))))
+        (cons (pair (pair 1 nil)                      ; tag1: the fd and byte 0 are queued
+          (t-seq (ti-call 6 "nb-sys-close" (cons 2 nil))        ; close the sender's copy
+          (t-seq (ti-bptr 7 1)                        ; ptr, after both calls
+          (t-seq (ti-blen 8 1)                        ; len
+          (t-seq (ti-call 9 "nb-sock-send-rest" (cons 0 (cons 7 (cons 8 (cons 3 nil)))))  ; t, from off = r
+          (t-seq (ti-prim 10 (op-lti) 9 4)            ; t < 0 ?  (true=tag0=CUT)
+            (ti-tcase 10 false
+              (cons (pair (pair 0 nil)                ; tag0: the tail failed
+                (t-seq (ti-prim 11 (op-sub) 4 9)      ; errno = 0 - t
+                (t-seq (ti-cona 12 2 (cons 11 (cons 0 nil)))   ; (sfd-cut errno sock)  tag2
+                  (ti-ret 12))))
+              (cons (pair (pair 1 nil)                ; tag1: the whole payload went
+                (t-seq (ti-cona 13 0 (cons 0 nil))    ; (sfd-ok sock)  tag0
+                  (ti-ret 13)))
+              nil))
+              none)))))))
+        nil))
+        none))))))
 
 ; E127 -- client socket ACQUISITION. sock-connect runs TWO syscalls (socket then
 ; connect) and hands back a ConnR boxed sum. The fused nb-sock-connect-t issues
@@ -3090,6 +3183,8 @@
   (cons nb-sock-send-go-t
   (cons nb-sock-send-t
   (cons nb-sock-recv-t
+  (cons nb-sock-send-rest-t
+  (cons nb-sock-send-fd-t
   (cons nb-sys-socketpair-t
   (cons nb-run-elf-t
   (cons nb-sys-fork-t
@@ -3101,4 +3196,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

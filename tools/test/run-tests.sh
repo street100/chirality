@@ -430,6 +430,7 @@ run_phase 77 "a refined seat's fact is never dropped (E279)" refine-seat.sh
 run_phase 116 "every str-sub and bslice call shown in range before the trap (E314)" guard-audit.sh
 run_phase 64 "a closure over a linear value is linear (E260)" closure-linear.sh
 run_phase 122 "a case arm resolved inside its scrutinee's own data type (E322)"   arm-own-type.sh
+run_phase 132 "sock-send-fd lowers and runs (E199)"   send-fd.sh
 run_phase 135 "the socket server half lowers and runs (E338)"   sock-listen.sh
 run_phase 67 "a default arm judged as the named arms it stands for (E269)" default-arm.sh
 run_phase 69 "an uninhabitable refinement refused where it is written (E271)" refine-empty.sh

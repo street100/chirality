@@ -1,0 +1,35 @@
+; send-empty.prog -- E199 row 5 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; An empty payload: a zero-byte stream send carries no ancillary data, so the
+; floor crossing refuses it with -EINVAL and issues no syscall. The wrapper
+; reads sfd-err 22 and hands the Fd back still open: (fcntl n 1 0), F_GETFD,
+; answers >= 0. Red under M7, which lets the empty send go out.
+;
+; Exit 42 = sfd-err 22 with n still open. 2 sfd-err with another errno, 6 n
+; was closed, 1 sfd-ok, 3 n < 0, 4 sfd-cut, 5 sp-err.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (let (n (fcntl 1 0 0))
+      (case (<i n 0)
+        (true 3)
+        (false
+          (case (socketpair unit)
+            ((sp-err m) (do (fd-close (adopt-fd n)) 5))
+            ((sp-ok a b)
+              (case (sock-send-fd a (str->bytes "") (adopt-fd n))
+                ((sfd-err e a2 f2)
+                  (let (g (fcntl n 1 0))
+                    (do (fd-close f2)
+                      (do (sock-close a2)
+                        (do (sock-close b)
+                          (case (=i e 22)
+                            (false 2)
+                            (true (case (<i g 0) (true 6) (false 42)))))))))
+                ((sfd-ok a2)
+                  (do (sock-close a2) (do (sock-close b) 1)))
+                ((sfd-cut e a2)
+                  (do (sock-close a2) (do (sock-close b) 4)))))))))))

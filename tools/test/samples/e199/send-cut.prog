@@ -1,0 +1,65 @@
+; send-cut.prog -- E199 row 6 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; Two F_DUPFD probes of stdout, m1 and m2, closed again, name the two numbers
+; socketpair takes next. Both halves are made O_NONBLOCK with F_SETFL 2048, so
+; this root need not know which is a. n is a third probe, sent as the Fd. A
+; 1 MiB payload from pool-read over a fresh pool goes through sock-send-fd and
+; nobody reads b: the descriptor and byte 0 queue, the crossing closes n, and
+; the bare tail fills the send buffer and returns -EAGAIN, so the wrapper reads
+; sfd-cut 11 with no Fd. A wrong prediction leaves a blocking send, which the
+; judge reads as timed out: red, never a false green.
+;
+; Exit 42 = sfd-cut 11 and F_GETFD on n reads -9. 2 sfd-cut with another
+; errno, 6 n is still open, 8 F_GETFD gave another error, 1 sfd-ok, 5 sfd-err,
+; 7 a failed F_SETFL, 4 sp-err, 3 a probe failed.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (let (m1 (fcntl 1 0 0))
+      (let (m2 (fcntl 1 0 0))
+        (case (or (<i m1 0) (<i m2 0))
+          (true 3)
+          (false
+            (do (fd-close (adopt-fd m1))
+              (do (fd-close (adopt-fd m2))
+                (case (socketpair unit)
+                  ((sp-err m) 4)
+                  ((sp-ok a b)
+                    (let (s1 (fcntl m1 4 2048))
+                      (let (s2 (fcntl m2 4 2048))
+                        (case (or (<i s1 0) (<i s2 0))
+                          (true (do (sock-close a) (do (sock-close b) 7)))
+                          (false
+                            (let (n (fcntl 1 0 0))
+                              (case (<i n 0)
+                                (true (do (sock-close a) (do (sock-close b) 3)))
+                                (false
+                                  (case (pool-create 1048576)
+                                    ((pool-r pl pfd)
+                                      (case (pool-read 1048576 pl 0 1048576)
+                                        ((pr-r bs pl2)
+                                          (case (sock-send-fd a bs (adopt-fd n))
+                                            ((sfd-cut e a2)
+                                              (let (g (fcntl n 1 0))
+                                                (do (fd-close pfd)
+                                                  (do (pool-close 1048576 pl2)
+                                                    (do (sock-close a2)
+                                                      (do (sock-close b)
+                                                        (case (=i e 11)
+                                                          (false 2)
+                                                          (true
+                                                            (case (=i g (- 0 9))
+                                                              (true 42)
+                                                              (false (case (<i g 0) (true 8) (false 6))))))))))))
+                                            ((sfd-ok a2)
+                                              (do (fd-close pfd)
+                                                (do (pool-close 1048576 pl2)
+                                                  (do (sock-close a2) (do (sock-close b) 1)))))
+                                            ((sfd-err e a2 f2)
+                                              (do (fd-close f2)
+                                                (do (fd-close pfd)
+                                                  (do (pool-close 1048576 pl2)
+                                                    (do (sock-close a2) (do (sock-close b) 5))))))))))))))))))))))))))))

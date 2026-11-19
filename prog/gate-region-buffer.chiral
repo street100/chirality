@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "5e26e21aa60279b749f8083710b2ea3d3b9d68d88277e833b483e8f6bdd4ced3")
+    (cond ((str-eq w "@Q@") "12d7ad15a1f4703ac124937828fbfce04cb99f995e5e4eb5fea870d650c5a07e")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
@@ -554,6 +554,12 @@
                                  (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
                       (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))
 
+; ⚑ Q RE-PINNED BY E199 (2026-11-19). The fd send's wrapper, its one-byte
+; sendmsg under MSG_NOSIGNAL and the sendto worker nb-sock-send-rest joined
+; sys-lib, which every image carries, so q_no_buffer's ELF keeps 74,111 bytes
+; and moves from 5e26e21a under E266's binary (8f612321) to 12d7ad15 under
+; E199's (68a8914b). The pin moved in place at :331.
+;
 ; ⚑ Q RE-PINNED BY E266 STEP 2 (2026-11-19). The entry stub's first
 ; instruction now reserves the entry's tail area, sub rsp, imm32, 7 B in every
 ; stub, so every ELF's bytes move from the stub on: 74,104 bytes and 71208900

@@ -1,0 +1,304 @@
+; gate-send-fd.chiral -- E199's native judge
+; (docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-send-fd-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/send-fd.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>              the compiler under test ($CC)
+;   blob <fixture> <path>  each fixture of tools/test/samples/e199/ resolved
+;                          under lib:prog, compiled here only when no ELF was
+;                          handed in, to read why
+;   base <elf> x6          send-ok, send-closes, send-badfd, send-closed,
+;                          send-empty and send-cut built by $CC; an ELF that
+;                          did not build is named and absent
+;   mode full              run the mutant rows
+;   mut <label> <cc> <base-src> <mut-src> <elf> x6
+;                          one mutant: the compiler built over a scratch lib/
+;                          holding its edit, the file it edited and a copy of
+;                          the edited file, and the six fixtures rebuilt by
+;                          that compiler
+;
+; Each fixture ELF runs through gj-run under its deadline, and a row holds
+; when the run is gj-ran with (ob-exit 42). A gj-signaled run is red and names
+; its signal; a gj-timed-out run is red and says the send blocked; a fixture
+; with no ELF is compiled once with its `cc` to show why.
+;
+;   1  send-ok      sfd-ok; the first sock-recv reads the 1 byte the
+;                   descriptor rode, the second the 15 the tail sent
+;   2  send-closes  F_GETFD on the sent descriptor after sfd-ok is -9: the
+;                   crossing closed the sender's copy
+;   3  send-badfd   (adopt-fd -1) is sfd-err 9 (EBADF), both caps returned
+;   4  send-closed  peer closed, default SIGPIPE disposition: sfd-err 32
+;                   (EPIPE) and the process lives
+;   5  send-empty   an empty payload is sfd-err 22 (EINVAL), the Fd still open
+;   6  send-cut     1 MiB from a non-blocking half, nobody reading: sfd-cut 11
+;                   (EAGAIN), the sender's descriptor closed
+;   M0 the ten mutants SPEC §4 names are each handed in once
+;
+; The mutants, each a compiler built over a scratch lib/ and each pinned on its
+; whole red set (SPEC §4):
+;   M1  the "sock-send-fd" row taken out of crossing-wraps.chiral, its key
+;       renamed "sock-send-fd-M1" (SPEC §4 reads a deleted line, which leaves
+;       the table's closing run one `)` long, E338's measurement): every row,
+;       no fixture builds, `no emitted label for entry compile-main`
+;   M2  nb-sock-send-fd-t's error test (op-lti) 3 4 made 4 3: [1 2 3 4 5 6]
+;   M3  nb-sock-send-fd-t's errno 0 - r made r - 0: [3 4 5]
+;   M4  nb-sys-send-fd-t's flags 16384 made 0: [4], killed by signal 13
+;   M5  nb-sock-send-fd-t's close of the sender's copy made (ti-const 6 0): [2 6]
+;   M6  nb-sys-send-fd-t's iov_len (ti-const 22 1) made (ti-blen 22 1): [1]
+;   M7  nb-sys-send-fd-t's empty test (op-lei) made (op-lti): [5]
+;   M8  nb-sock-send-fd-t's cut errno 0 - t made t - 0: [6]
+;   M9  nb-sock-send-fd-t's tail offset r made 0: [1]
+;   M10 nb-sock-send-rest-t's advance off + t made off + 0: [1 2], timed out
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsf-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsf-get key r)))))))
+
+(def gsf-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsf-all key r)))
+          (false (gsf-all key r)))))))
+
+(def gsf-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gsf-nth (-> I64 (List Str) Str))
+(def gsf-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsf-nth (- i 1) r)))))))
+
+(declare gsf-drop (-> I64 (List Str) (List Str)))
+(def gsf-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil ls) ((cons l r) (gsf-drop (- i 1) r)))))))
+
+(def gsf-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one fixture run ------------------------------------------
+(def gsf-compile-dl Deadline (dl-ms 120000))
+(def gsf-run-dl Deadline (dl-ms 10000))
+
+(def gsf-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gsf-compile-dl gr-none)))
+
+(def gsf-exit0? (-> GjRunR Bool)
+  (lam (r) (str-eq (gj-run-show r) "ran, exit 0")))
+
+; a fixture's exit code, or why there is none
+(data GsfFx () (gsf-ran (code I64)) (gsf-none (why Str)))
+
+(def gsf-run (=> Str Str Str GsfFx)
+  (lam (cc elf blob)
+    (case (=i (blen (gsf-read elf)) 0)
+      (true
+        (let (c (gsf-compile cc blob))
+          (case (gsf-exit0? c)
+            (true (gsf-none "no ELF was handed in, and its blob compiles"))
+            (false
+              (case c
+                ((gj-ran x out err) (gsf-none (str-cat "the fixture did not build: " (gj-obs-text err))))
+                (_ (gsf-none (str-cat "the fixture did not build: " (gj-run-show c)))))))))
+      (false
+        (let (r (gj-run elf gsf-run-dl gr-none))
+          (case r
+            ((gj-ran x out err)
+              (case x
+                ((ob-exit code) (gsf-ran code))
+                (_ (gsf-none (str-cat "the fixture " (gj-run-show r))))))
+            ((gj-signaled s o e) (gsf-none (str-cat "the fixture was killed by signal " (i64->str s))))
+            ((gj-timed-out o e) (gsf-none "the fixture timed out: the send blocked"))
+            (_ (gsf-none (str-cat "the fixture " (gj-run-show r))))))))))
+
+(def gsf-obs (-> GsfFx Obs)
+  (lam (f)
+    (case f
+      ((gsf-ran code) (ob-exit code))
+      ((gsf-none why) (ob-stderr (str->bytes why))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GsfRow () (gsf-row (label Str) (e Expect) (got Obs)))
+
+(def gsf-mk (-> Str Str Str GsfFx GsfRow)
+  (lam (key what why f)
+    (gsf-row (str-cat key (str-cat " " what))
+      (ex (obk-given key) (ob-exit 42) (pv-meaning why))
+      (gsf-obs f))))
+
+; cc, the six ELF words, and the six blobs in fixture order
+(def gsf-rows (=> Str (List Str) (List Str) (List GsfRow))
+  (lam (cc w bl)
+    (let (f1 (gsf-run cc (gsf-nth 0 w) (gsf-nth 0 bl)))
+      (let (f2 (gsf-run cc (gsf-nth 1 w) (gsf-nth 1 bl)))
+        (let (f3 (gsf-run cc (gsf-nth 2 w) (gsf-nth 2 bl)))
+          (let (f4 (gsf-run cc (gsf-nth 3 w) (gsf-nth 3 bl)))
+            (let (f5 (gsf-run cc (gsf-nth 4 w) (gsf-nth 4 bl)))
+              (let (f6 (gsf-run cc (gsf-nth 5 w) (gsf-nth 5 bl)))
+                (cons (gsf-mk "1" "send-ok: sfd-ok, then the 1 byte the descriptor rode, then the 15 the tail sent" "Shape D sends the descriptor on the payload's first byte and the rest bare; the descriptor's byte is a read barrier (SPEC §2, measured)" f1)
+                (cons (gsf-mk "2" "send-closes: F_GETFD on the sent descriptor after sfd-ok is -9" "the crossing closes the sender's copy once the descriptor is queued (FD-206, records/findings.md:6053)" f2)
+                (cons (gsf-mk "3" "send-badfd: (adopt-fd -1) is sfd-err 9, both caps returned" "an unopened descriptor's sendmsg is EBADF and queues nothing (SPEC §2, measured)" f3)
+                (cons (gsf-mk "4" "send-closed: a closed peer under the default SIGPIPE disposition is sfd-err 32 and the process lives" "MSG_NOSIGNAL turns the signal into EPIPE (FD-206, records/findings.md:6055)" f4)
+                (cons (gsf-mk "5" "send-empty: an empty payload is sfd-err 22 and the Fd is still open" "a zero-byte stream send carries no ancillary data, so the floor crossing refuses it with no syscall (SPEC §1)" f5)
+                (cons (gsf-mk "6" "send-cut: 1 MiB from a non-blocking half, nobody reading, is sfd-cut 11 with the descriptor closed" "the tail fills the send buffer and returns EAGAIN after the descriptor moved (SPEC §2, measured)" f6)
+                  (the (List GsfRow) nil)))))))))))))))
+
+(def gsf-pass? (-> GsfRow Bool)
+  (lam (r) (case r ((gsf-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gsf-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gsf-reds (-> (List GsfRow) Str))
+(def gsf-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gsf-pass? r)
+          (true (gsf-reds q))
+          (false (case r ((gsf-row l e g) (str-cat (gsf-first-word l) (str-cat " " (gsf-reds q)))))))))))
+
+(declare gsf-print (=> GjCount (List GsfRow) GjCount))
+(def gsf-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gsf-row l e g) (gsf-print (gj-row c l e g) q)))))))
+
+; row 1's observed text, where a mutant's refusal shows
+(def gsf-first-got (-> (List GsfRow) Str)
+  (lam (rs) (case rs (nil "") ((cons r q) (case r ((gsf-row l e g) (gj-obs-text g)))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gsf-all-rows Str "1 2 3 4 5 6 ")
+
+(def gsf-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") gsf-all-rows)
+          ((str-eq label "M2") gsf-all-rows)
+          ((str-eq label "M3") "3 4 5 ")
+          ((str-eq label "M4") "4 ")
+          ((str-eq label "M5") "2 6 ")
+          ((str-eq label "M6") "1 ")
+          ((str-eq label "M7") "5 ")
+          ((str-eq label "M8") "6 ")
+          ((str-eq label "M9") "1 ")
+          ((str-eq label "M10") "1 2 ")
+          (else "?"))))
+
+(def gsf-needle (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "no emitted label for entry compile-main")
+          (else ""))))
+
+(def gsf-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the sock-send-fd row taken out of crossing-wraps.chiral, its key renamed")
+          ((str-eq label "M2") "nb-sock-send-fd-t's error test (op-lti) 3 4 made 4 3")
+          ((str-eq label "M3") "nb-sock-send-fd-t's errno 0 - r made r - 0")
+          ((str-eq label "M4") "nb-sys-send-fd-t's flags MSG_NOSIGNAL made 0")
+          ((str-eq label "M5") "nb-sock-send-fd-t's close of the sender's copy made (ti-const 6 0)")
+          ((str-eq label "M6") "nb-sys-send-fd-t's iov_len 1 made the payload length")
+          ((str-eq label "M7") "nb-sys-send-fd-t's empty test (op-lei) made (op-lti)")
+          ((str-eq label "M8") "nb-sock-send-fd-t's cut errno 0 - t made t - 0")
+          ((str-eq label "M9") "nb-sock-send-fd-t's tail offset r made 0")
+          ((str-eq label "M10") "nb-sock-send-rest-t's advance off + t made off + 0")
+          (else "an unknown mutant"))))
+
+(def gsf-has (-> Str Str Bool)
+  (lam (hay n) (ex-bytes-has-from (str->bytes hay) (str->bytes n) 0)))
+
+(def gsf-mut-row (=> GjCount Str (List Str) GjCount)
+  (lam (c line bl)
+    (let (w (gsf-words line))
+      (let (label (gsf-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsf-what label))))
+          (let (base (gsf-read (gsf-nth 2 w)))
+            (let (mut (gsf-read (gsf-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gsf-read (gsf-nth 1 w))) 0)
+                    (true (gj-fail c lab "no compiler was handed in; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (rs (gsf-rows (gsf-nth 1 w) (gsf-drop 4 w) bl))
+                        (let (reds (gsf-reds rs))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gsf-pinned label))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gsf-pinned label) "]"))))))
+                                (true
+                                  (let (got1 (gsf-first-got rs))
+                                    (case (gsf-has got1 (gsf-needle label))
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                      (false (gj-fail c lab (str-cat "red set as pinned, but row 1 read \"" (str-cat got1 (str-cat "\", not \"" (str-cat (gsf-needle label) "\"")))))))))))))))))))))))))
+
+(declare gsf-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gsf-muts
+  (lam (c ms bl)
+    (case ms
+      (nil c)
+      ((cons m r) (gsf-muts (gsf-mut-row c m bl) r bl)))))
+
+(def gsf-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 ")
+
+(declare gsf-labels (-> (List Str) Str))
+(def gsf-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gsf-nth 0 (gsf-words m)) (str-cat " " (gsf-labels r)))))))
+
+(def gsf-blobs (-> (List Str) (List Str))
+  (lam (ls)
+    (cons (gsf-get "blob send-ok" ls)
+    (cons (gsf-get "blob send-closes" ls)
+    (cons (gsf-get "blob send-badfd" ls)
+    (cons (gsf-get "blob send-closed" ls)
+    (cons (gsf-get "blob send-empty" ls)
+    (cons (gsf-get "blob send-cut" ls)
+      (the (List Str) nil)))))))))
+
+(def gate-send-fd-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bl (gsf-blobs ls))
+        (let (c1 (gsf-print gj-zero (gsf-rows (gsf-get "cc" ls) (gsf-words (gsf-get "base" ls)) bl)))
+          (let (c2 (case (str-eq (gsf-get "mode" ls) "full")
+                     (true
+                       (let (ms (gsf-all "mut" ls))
+                         (gsf-muts
+                           (gj-row c1 "M0 the ten mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes gsf-mut-names)) (pv-meaning "docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4 Mutants"))
+                             (ob-bytes (str->bytes (gsf-labels ms))))
+                           ms bl)))
+                     (false c1)))
+            (gj-tally "send-fd" c2)))))))

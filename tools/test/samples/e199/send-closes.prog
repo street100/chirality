@@ -1,0 +1,36 @@
+; send-closes.prog -- E199 row 2 of
+; docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md §4.
+;
+; n = (fcntl 1 0 0), F_DUPFD of stdout, a descriptor this process owns, sent
+; as (adopt-fd n). On sfd-ok the kernel has queued a reference for the peer and
+; the crossing closes the sender's copy, so (fcntl n 1 0), F_GETFD, is -9
+; (EBADF). Nothing opens a descriptor between the send and the check, so n
+; cannot be reused. Red under M5, the close made a constant, and under M2 and
+; M10.
+;
+; Exit 42 = F_GETFD read -9. 6 n is still open (leaked), 7 any other answer,
+; 1 sp-err, 2 sfd-err, 3 n < 0, 4 sfd-cut.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (let (n (fcntl 1 0 0))
+      (case (<i n 0)
+        (true 3)
+        (false
+          (case (socketpair unit)
+            ((sp-err m) (do (fd-close (adopt-fd n)) 1))
+            ((sp-ok a b)
+              (case (sock-send-fd a (str->bytes "fd-pass e199 ok!") (adopt-fd n))
+                ((sfd-err e a2 f2)
+                  (do (fd-close f2) (do (sock-close a2) (do (sock-close b) 2))))
+                ((sfd-cut e a2)
+                  (do (sock-close a2) (do (sock-close b) 4)))
+                ((sfd-ok a2)
+                  (let (g (fcntl n 1 0))
+                    (do (sock-close a2)
+                      (do (sock-close b)
+                        (case (=i g (- 0 9))
+                          (true 42)
+                          (false (case (<i g 0) (true 7) (false 6))))))))))))))))
