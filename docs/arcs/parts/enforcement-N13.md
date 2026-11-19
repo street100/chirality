@@ -5,8 +5,8 @@ title: the preserve-check's T1 rung: `lib/evidence/interp.chiral` (109 L) and `l
 kind: tool
 origin: connect
 req: 2, 3
-status: draft
-updated: 2026-11-18
+status: audited
+updated: 2026-11-19
 ---
 
 # enforcement/N13: the preserve-check's T1 rung
@@ -105,8 +105,8 @@ What is missing once §2 is subtracted.
    stuck made observable as a closed result, and fuel so it terminates. None
    of it is this row's: E15's SPEC deferred the extern face and no roster row
    holds it (residue table).
-2. **A target evaluator that can run the target program.** Already on the queue
-   from N23 (`.planning/DISPATCH-QUEUE.md` E4): `eval-prim` coverage, `r-err`
+2. **A target evaluator that can run the target program.** Owned by
+   `enforcement/N35` (`E218`; ⚑ audit 2026-11-19, this cited the agent tier's queue until then): `eval-prim` coverage, `r-err`
    on an unknown op, a literal table. This row restates the dependency and
    claims none of it.
 3. **The bridge from the source program to the source evaluator.** A total
@@ -229,24 +229,24 @@ miscompile ships in any build that skips the gate.
 **What N23 and N13 share, and what each keeps.** One corpus format and one
 fixture directory, `tools/test/samples/`. One verdict sum, `agree`,
 `disagree`, `vacuous`, which N23 §3 item 2 defines first. One target-side
-precondition, the evaluator repair on the queue. One target-side value read
+precondition, the evaluator repair, `E218`. One target-side value read
 through a `Store`, N23's. N23 keeps the target-against-target comparison per
 rewrite and `M-dead`. N13 keeps the source evaluator's reach, the translator,
 the cross-language value relation, and the E188 mutant as its falsifier. Two
 gates, because the falsifiers differ and a gate that reddens for either reason
 cannot say which. T1 compares against the folded `TFn`, which is what ships
 (`compile-back.chiral:272`), so a `fold` defect reddens T1 as well; the
-attribution is N23's and N24's. ⚑ 2026-11-18: the folded TFn is the TFn half of `prune-fix`'s kept pairs (`lib/lowering/compile-back.chiral:277-280`), and the attribution is `E343`'s and `E333`'s.
+attribution is N23's and N24's. ⚑ 2026-11-18: the folded TFn is the TFn half of `prune-fix`'s kept pairs (`lib/lowering/compile-back.chiral:277-281`), and the attribution is `E343`'s and `E333`'s.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Where the T1 verdict is consumed: every compile, or a gate outside the closure | **RESOLVED → Arm B** | The same fork as `records/author-calls.md:116`, whose words name "a rewrite's value check". PRB-70 (`records/lenses/problems.md:986`) points out; `docs/decisions/decision-self-verification.md:175` and `docs/goals/enforcement.md:34` point in. Arm A costs more here than for N23: the source `Sig` and a now-total `interp` both enter the closure. This run leaves row 116 as written ⚑ This read NEEDS-AUTHOR until 2026-11-18. Ruled 2026-09-29 at `records/author-calls.md:117` (`:116` here, one row off since an insertion above it): the gate now, as this row, and the check inside every compile, as `enforcement/N43`, whose process `:558` places in the type checker's |
 | 2 | Whether `decision-preserve-check`'s tier line moves off `ttype` | **RESOLVED → dissolved** | `records/author-calls.md:83`, `unreviewed`. The decision's text was amended 2026-09-09 (`docs/decisions/decision-preserve-check.md:31-56`) and row 83 still quotes the pre-amendment wording. This design builds against the amended text: two rungs over one program, population the lowered definitions ⚑ This read NEEDS-AUTHOR until 2026-11-18. The row stands at `records/author-calls.md:84` (`:83` now holds an unrelated row), dissolved 2026-10-03 into [[decisions/decision-preserve-check-line]]: both rungs range over the definitions that lower, the text this design builds against |
 | 3 | Does T1 claim agreement over every definition that lowers, or over the definitions a named corpus reaches, with the reach counted | **RESOLVED → P, every first-order definition** | `docs/decisions/decision-preserve-check.md:21-22` reads "value agreement, over the same definitions". An evaluator needs arguments; Shape W reaches a counted subset and Shape P reaches every first-order definition at the price of inputs no program produces. A session may not narrow a settled decision's words ⚑ This read NEEDS-AUTHOR until 2026-11-18. Ruled 2026-10-03 at `records/author-calls.md:552`, verbatim *"1-5 are good"*: every first-order definition that lowers, with inputs drawn from the types where no program produces them (§7.1) |
-| 4 | Adopt `E169` or mint | **RESOLVED → mint one element, which carries `E169` half (a)** | `docs/goals/README.md:32` sits an element in every arc that claims it; `docs/arcs/lowering-and-emit-arc.md:220` states that `N13` adopting it "is no competition". Half (b), the Rocq ladder, stays `LE20`'s ⚑ This read adopt `E169` until 2026-11-18. `pack.py --mint` reads two E<NN> rows from §6 and allocates a number (`tools/pack/pack.py:1386-1392`), so an adoption has no route; and the element now holds the input generator and the cast-site read, which `E169`'s text does not. §6 carries the line the mint appends to `E169`'s row |
+| 4 | Adopt `E169` or mint | **RESOLVED → mint one element, which carries `E169` half (a)** | `docs/goals/README.md:32` sits an element in every arc that claims it; `docs/arcs/lowering-and-emit-arc.md:220` states that `N13` adopting it "is no competition". Half (b), the Rocq ladder, stays `LE20`'s ⚑ This read adopt `E169` until 2026-11-18. `pack.py --mint` reads two E<NN> rows from §6 and allocates a number (`tools/pack/pack.py:1386-1392`), so `--mint` has no adoption route; and the element now holds the input generator and the cast-site read, which `E169`'s text does not. §6 carries the line the minting session appends to `E169`'s rows by hand, since `--mint` appends only the two new rows (`tools/pack/pack.py:1395-1398`) ⚑ audit 2026-11-19: read "the line the mint appends" until then |
 | 5 | Who extends `interp.chiral` with the extern face, observable stuck and fuel | **RESOLVED → homed** | E15's SPEC deferred it (`docs/elements/specs/E15-reference-interpreter-SPEC.md:83`); `LE19`'s "Wanted" names the header and a reach only (`docs/arcs/lowering-and-emit-arc.md:219`). Residue table ⚑ This read NEEDS A ROW until 2026-11-18: the extern face is `lowering-and-emit/LE32`, open, and fuel with a closed result is `LE19`'s widening (`docs/arcs/lowering-and-emit-arc.md:296`, `:309`); `interp.chiral` is unchanged at HEAD |
 | 6 | Who repairs `eval-prim` and adds the literal table | **DEFERRED → `enforcement/N35` (`E218`)** | Minted, design audited, SPEC in progress: a halt beside `r-err`, a `v-bytes` value, the literal table as a `tal-eval` parameter (`docs/arcs/parts/enforcement-N35.md` §5, Axes 1 to 3). Not re-claimed here. ⚑ This read "the queue's E4 fold-in", citing the agent tier, until 2026-11-18 |
-| 7 | Whether the name collisions block a driver | **DEFERRED → `lowering-and-emit/LE18`** | Label mangling is `E154`'s. Until it lands, a prefix rename in `interp.chiral` is the cost every root importing both pays, the `tck-` precedent at `5b4fb71` ⚑ 2026-11-18: `E343` step 1 renames `eval.chiral`'s colliding four, `r-ok`, `r-err`, `r-oot` and `v-con` (`docs/elements/specs/E343-rewrite-check-SPEC.md:139-148`); `interp.chiral`'s collisions stand (§7.3) |
+| 7 | Whether the name collisions block a driver | **DEFERRED → `lowering-and-emit/LE18`** | Label mangling is `E154`'s. Until it lands, a prefix rename in `interp.chiral` is the cost every root importing both pays, the `tck-` precedent at `5b4fb71` ⚑ 2026-11-18: `E343` step 1 renames `eval.chiral`'s colliding four, `r-ok`, `r-err`, `r-oot` and `v-con` (`docs/elements/specs/E343-rewrite-check-SPEC.md:139-148`); `interp.chiral`'s collisions stand (§7.3) ⚑ audit 2026-11-19, measured: a root importing `evidence/interp` beside `typing/kernel` refuses at load, `data redeclared: Value`, and beside `surface/syntax`, `data redeclared: Term`. The bridge imports both by Shape T, so this element prefixes `interp.chiral`'s five colliding names first, `E343` step 1's precedent, unless `E154`, `LE19` or `LE32` has done it (§8) |
 | 8 | Whether the gate takes a suite phase number | **RESOLVED → a phase number, a native judge** | A green gate takes the first free phase number (`records/author-calls.md:73`; `:117`'s derivation, option 5); every gate is chirality (`:546`), a judge `.chiral` with `.port` crossings (`:698`); `opt-census.sh` retires under `E344`. ⚑ This read `not-a-phase:` on `opt-census.sh`'s route until 2026-11-18 |
 | 9 | Whether T1 reaches below tal | **RESOLVED → no** | `tal-eval` runs the pre-erase `TFn`; erase and emit are outside this rung, which `docs/decisions/decision-self-verification.md:172-173` calls the single trusted drop |
 
@@ -260,28 +260,28 @@ consumer on decision 1. ⚑ Both ruled; since 2026-11-18 nothing blocks and the 
   read, the verdict and the gate constrain each other: the generator draws what the
   relation can transport, the relation decides which runs are `vacuous`, the cast arm
   blames a site the verdict reads as `disagree`, and the E188 mutant and the cast
-  mutants decide whether any of it convicts. It carries `E169` half (a); the mint step
-  appends to `E169`'s rationale cell at `docs/elements/catalog.md:489`: "Half (a) is
+  mutants decide whether any of it convicts. It carries `E169` half (a); the minting session appends by hand, `--mint` writing only the two rows below,
+  to `E169`'s rationale cell at `docs/elements/catalog.md:489` and its ledger row at `docs/elements/ledger.md:156`: "Half (a) is
   carried by the T1 rung's element (enforcement/N13). Half (b) stays LE20's." The
   evaluator repairs stay separate rows, each with other consumers: `N35` (`E218`) on
   the target side, `LE19` and `LE32` on the source side.
 - **Band:** none; bands are advisory (`docs/decisions/decision-lane-split.md:40-49`),
   so `--mint` takes the next number free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The preserve-check's T1 rung: the source program and the program the compiler ships agree in value over every first-order definition that lowers, and every written cast is read at its site.** The source is read at the checked Sig and translated into interp's own Term; the target is the TFn half of prune-fix's kept pairs, run by tal-eval; arguments are drawn from each parameter's type where no program produces them and taken from a named corpus where one does; a value relation across the two value languages answers agree, disagree with the first differing input, or vacuous by named class and owner; tal-eval's i-cast arm tests each cast's value against its target and blames the site. A native judge on E208's floor, with a phase number and a residue file, reddens on a disagreement, a cast blame or an unlisted vacuous run; E188's M1 and two cast mutants must redden it. Carries E169 half (a). Rests on E218, E345, LE19, LE32 and the Sig accessor | Not built. No lib/ file inside the compiler closure changes | OURS (lib/evidence/interp.chiral E15, lib/lowering/tal/eval.chiral E18, prog/optimizer-census.prog); the preservation routes and translation validation (FD-20, FD-55); blame at a cast (FD-17) | SH |`
+  `| E<NN> | **The preserve-check's T1 rung: the source program and the program the compiler ships agree in value over every first-order definition that lowers, and every written cast is read at its site.** The source is read at the checked Sig and translated into interp's own Term; the target is the TFn half of prune-fix's kept pairs, run by tal-eval (lower-eval once E330 lands); arguments are drawn from each parameter's type where no program produces them and taken from a named corpus where one does; a value relation across the two value languages answers agree, disagree with the first differing input, or vacuous by named class and owner; tal-eval's i-cast arm tests each cast's value against its target and blames the site. A native judge on E208's floor, with a phase number and a residue file, reddens on a disagreement, a cast blame or an unlisted vacuous run; E188's M1 and two cast mutants must redden it. Carries E169 half (a). Rests on E218, E345, E343 step 1, LE19, LE32 and LE33, the Sig accessor | Not built. No lib/ file inside the compiler closure changes | OURS (lib/evidence/interp.chiral E15, lib/lowering/tal/eval.chiral E18, prog/optimizer-census.prog and the round root E344's prog/tfn-census.prog replaces it with); the preservation routes and translation validation (FD-20, FD-55); blame at a cast (FD-17) | SH |`
 - **Ledger row:**
-  `| E<NN> | t1-agree | design | Preserve-check T1 rung: translator from the checked Sig into interp, value relation, generator over first-order types beside a named corpus, i-cast site read in tal-eval, native judge with phase and residue; carries E169 half (a); in-compile half is enforcement/N43 | enforcement/N13 | SH |`
+  `| E<NN> | t1-agree | design | Preserve-check T1 rung: translator from the checked Sig into interp, value relation, generator over first-order types beside a named corpus, i-cast site read in tal-eval, interp's five load-colliding names prefixed, native judge with phase and residue; carries E169 half (a); in-compile half is enforcement/N43 | enforcement/N13 | SH |`
 - **Size and closure.** Basis: `prog/optimizer-census.prog`, 225 lines for a root of this
-  shape; `interp.chiral`, 109 lines for seven term forms; `E343`'s SPEC for the gate's form.
+  shape, and `E344`'s round root, 107 lines (`docs/elements/specs/E343-rewrite-check-SPEC.md:233`); `interp.chiral`, 109 lines for seven term forms; `E343`'s SPEC for the gate's form.
 
   | file | change | lines | inside `prog/compiler.prog`'s closure |
   |---|---|---|---|
   | `lib/evidence/t1-bridge.chiral` (new) | kernel `Term` to `interp`'s `Term`; the value relation, both directions; the generator over first-order kernel types | 250 to 350 | no |
-  | `lib/lowering/tal/eval.chiral` | the `i-cast` arm's test and the data table beside `E218`'s literal table, after `E345`, `E218` and `E343` step 1 | 40 to 70 | no; two importers, both outside |
+  | `lib/lowering/tal/eval.chiral` and its consumers | the `i-cast` arm's test, the blame result in `RunR` and `ER`, and the data table beside `E218`'s literal table, after `E345`, `E218` and `E343` step 1; a blame arm and the table argument in each consumer, `prog/e263-n-ary-return.prog`, `tools/test/samples/e314/e314_eval.prog`, the `M23.old` and `M23.new` needle, `E218`'s probe and `E343`'s run module, the form `E218`'s SPEC Step 2 gives `ev-halt` | 50 to 90 | no; two importers, both outside |
   | `prog/t1-agree.prog` (new) | the subject: follows `ca-round`'s rounds, runs both sides per definition and per corpus entry, prints each run | 200 to 280 | no |
-  | `prog/gate-t1-agree.chiral` (new) | the native judge on `E208`'s floor, a phase number, a residue file in `E332`'s form, its build front end in `E343`'s form | 150 to 250 | no |
+  | `prog/gate-t1-agree.chiral` and its front end `tools/test/t1-agree.sh` (new) | the native judge on `E208`'s floor, a phase number, a residue file in `E332`'s form, its build front end in `E343`'s form | 150 to 250 | no |
   | `tools/test/samples/t1/` (new) | the corpus beside `e188_apply_spine.prog`, and the cast mutants' fixtures | 2 to 5 files | no |
-  | `lib/evidence/interp.chiral` | none from this element; `LE19` and `LE32` edit it | 0 | no |
+  | `lib/evidence/interp.chiral` | its five names that collide at load prefixed (§5 question 7), unless `E154`, `LE19` or `LE32` has done it first; `LE19` and `LE32` make every other edit | 10 to 20 | no; zero importers |
   | `lib/lowering/compile-front.chiral` | none from this element; the residue row at `:311` exposes the Sig before `specialize-singletons` | 0 | **yes**, that row owes the BUILD RULE |
   | `lib/lowering/compile-back.chiral` | none; Arm A is `enforcement/N43`'s | 0 | yes, untouched |
 
@@ -289,8 +289,8 @@ consumer on decision 1. ⚑ Both ruled; since 2026-11-18 nothing blocks and the 
 - **Related:** [[banks/verification]] shards 2 and 9 · [[decisions/decision-preserve-check]] ·
   [[decisions/decision-preserve-check-line]] · [[records/findings]] FD-17, FD-20, FD-55, FD-186 ·
   [[records/enforcement-arc]] EN-20, EN-27, EN-89 · GAP-22 · UNS-45 · PRB-70 · `enforcement/N8`,
-  `N14`, `N23`, `N24`, `N35`, `N43`, `N86` · `lowering-and-emit/LE18`, `LE19`, `LE20`, `LE32` ·
-  E15, E18, E169, E188, E208, E218, E256, E263, E332, E333, E343, E344, E345
+  `N14`, `N15`, `N23`, `N24`, `N35`, `N43`, `N86` · `lowering-and-emit/LE18`, `LE19`, `LE20`, `LE32`, `LE33` · [[decisions/decision-census-gates]] ·
+  E15, E18, E154, E169, E188, E208, E218, E256, E263, E264, E330, E332, E333, E343, E344, E345
 
 Every `E#` named here is minted; `E<NN>` is the number `pack.py --mint` allocates.
 
@@ -301,14 +301,14 @@ Every `E#` named here is minted; `E<NN>` is the number `pack.py --mint` allocate
 Grepped 2026-09-29 over `docs/arcs/*-arc.md` for `interp`, `interp.chiral`,
 `reference interpreter`, `bridge connector` and `Sig`. The rows naming the
 source evaluator are `lowering-and-emit/LE19`, `LE20` and `enforcement/N8`,
-`N13`; none holds its extension. The queue's E4 row already lists the target
-evaluator repair and N12's pre-erase program function; neither is repeated.
+`N13`; none holds its extension. `E218` holds the target
+evaluator repair and `lowering-and-emit/LE33` N12's pre-erase program function; neither is repeated.
 
 | needed | evidence | arc it belongs to |
 |---|---|---|
 | `interp.chiral` gains the extern face: globals by lookup, prims by a pure dispatch, string literals, constructors by name, a case default | `lib/evidence/interp.chiral:17-20`, `:31-38`; `docs/elements/specs/E15-reference-interpreter-SPEC.md:83` defers it to "the bridge module + E51", and E51 is the sys path | lowering-and-emit, beside `LE19` (E15's row) ⚑ 2026-11-18: rostered as `lowering-and-emit/LE32`, open (`docs/arcs/lowering-and-emit-arc.md:309`) |
 | `interp.chiral` answers a closed result where it answers `(v-lit -1)` today, and carries fuel so it is `->` and total | `interp.chiral:52`, `:58`, `:105`; `=>` at `:68-71`; the target side's fuel shape at `lib/lowering/tal/eval.chiral:6-8` | lowering-and-emit, the same row ⚑ 2026-11-18: rostered as `LE19`'s widening (`docs/arcs/lowering-and-emit-arc.md:296`), unbuilt; `interp.chiral` is unchanged since `c6e2c5da` |
-| one compiler function returning the checked `Sig` beside the program it lowers to, so a T1 driver reads both from one run | `lib/lowering/compile-front.chiral:369-373` returns only the bridged `FR`; extends N12's pre-erase item on the queue's E4 row | lowering-and-emit, inside the closure ⚑ 2026-11-18, narrowed: `E256`'s split gives `front-load` (`lib/lowering/compile-front.chiral:519-529`), answering the Sig after `specialize-singletons` and `seal-erase`, and `front-round` (`:557-558`) the program from it, so one load yields both; the Sig `port-gate` accepted, before `specialize-singletons`, stays local to `front-load` and is what this row still owes |
+| one compiler function returning the checked `Sig` beside the program it lowers to, so a T1 driver reads both from one run | `lib/lowering/compile-front.chiral:369-373` returns only the bridged `FR`; extends N12's pre-erase item, rostered with it as `lowering-and-emit/LE33`, open (`docs/arcs/lowering-and-emit-arc.md:310`) | lowering-and-emit, inside the closure ⚑ 2026-11-18, narrowed: `E256`'s split gives `front-load` (`lib/lowering/compile-front.chiral:519-529`), answering the Sig after `specialize-singletons` and `seal-erase`, and `front-round` (`:557-558`) the program from it, so one load yields both; the Sig `port-gate` accepted, before `specialize-singletons`, stays local to `front-load` and is what this row still owes |
 
 ### Drift against the brief and the row
 
@@ -339,7 +339,7 @@ evaluator repair and N12's pre-erase program function; neither is repeated.
 
 - How many of the 22,395 lowered bodies call a prim, a global or a string, so
   how much of the lowered set the source evaluator reaches before its repair.
-- Whether the four name collisions refuse at load or at emit.
+- Whether the four name collisions refuse at load or at emit. ⚑ Measured 2026-11-19: at load (§5 question 7, §8).
 - E188's M1 run under a T1 driver: §2 reading 1 is read from source.
 - The wall and memory cost of either placement.
 
@@ -349,7 +349,7 @@ The rulings, each read for its own subject. `records/author-calls.md:117`, ruled
 2026-09-29, verbatim *"Gate now plus a check inside every compile *on the map
 queued* obviously."* Its subject is where a value-agreement check runs: the gate
 is this row's, and the check inside every compile is `enforcement/N43`'s
-(`docs/arcs/enforcement-arc.md:597`), whose process `:558` places in the type
+(`docs/arcs/enforcement-arc.md:597`), whose process `records/author-calls.md:558` places in the type
 checker's and whose T1 half it leaves unplaced. `:552`, ruled 2026-10-03,
 verbatim *"1-5 are good"*, is T1's population: every first-order definition that
 lowers, inputs drawn from the types where no program produces them. `:84`,
@@ -427,6 +427,7 @@ read at each cast site (`docs/arcs/parts/enforcement-N15.md:259`, `:267`, `:314`
      `tal-eval` beside `E218`'s literal table, `N35`'s Shape L1 precedent, with no
      closure edit. Every caller passes it; `E343`'s subject holds the same Sig
      through `front-round`, and its SPEC owes the argument and an arm for the blame.
+     ⚑ Audit 2026-11-19: the table comes from the data declarations of the Sig each round lowers, the `ccout` Sig `bridge-sig` peels (`lib/lowering/compile-front.chiral:482-487`), and not from the checked Sig. `closconv` adds the closure sum `$clo` (`lib/lowering/upper/closconv-driver.chiral:258`); a dispatcher takes its closure as a word, so the cast before its case names `$clo`, which the checked Sig lacks. The `ccout` Sig keeps each user type's parameters and field types. `front-round` builds it inside one call (`compile-front.chiral:557-558`), so the driver and `E343`'s subject read it from `LE33`'s entry, which owes it beside the checked Sig (§8).
    - **Order.** After `E345` (the constructor and its identity arm), `E218`
      (`v-str` literals, `v-bytes`, the halt) and `E343` step 1 (the renames).
      `eval.chiral` has two importers, `prog/e263-n-ary-return.prog` and
@@ -434,6 +435,7 @@ read at each cast site (`docs/arcs/parts/enforcement-N15.md:259`, `:267`, `:314`
    - **Falsifiers**, each pinned to the cast row alone. `M-cast-target`: `E345`'s
      lowering writes one word-to-data cast to another data type's name.
      `M-cast-id`: the arm reverted to the identity.
+     ⚑ Audit 2026-11-19: `M-cast-id` reddens only a run whose cast fails, and the unmutated lowering writes no failing cast, so the cast row carries a negative fixture: TFns built in the fixture whose `i-cast` names a data type the value's constructor is not in, and a scalar target the value misses, each run under `tal-eval` and required to answer the blame. `M-cast-id` turns both into values and the row reddens; `M-cast-target` reddens it through the corpus.
    - **`fold`** copies the source's constant through a cast
      (`docs/arcs/parts/enforcement-N15.md:314`), and T1 runs the folded TFn, so a
      `fold` that drops or retargets a cast meets this arm.
@@ -449,12 +451,15 @@ read at each cast site (`docs/arcs/parts/enforcement-N15.md:259`, `:267`, `:314`
    produces lists of one (`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:253`);
    when `E264` builds, the arm relating n words to the source product it unboxes
    is owed here.
+   ⚑ Audit 2026-11-19, names: `E218`'s SPEC draft names the target halt `ev-halt` beside `v-bytes`, after `E343`'s renames (its Step 2); the relation reads the names `E218` lands with. Owners: the form is `E343`'s, the owner per class is each gate's own; here `exhausted` and `unreached` (a function-typed parameter no corpus entry reaches, a refinement the source evaluator cannot decide) are this row's.
+   ⚑ Audit 2026-11-19, two holes on the source side. The source's halt has no owner yet: `LE19`'s closed result names out-of-fuel and stuck and no halt, and `LE32`'s pure dispatch names none (`docs/arcs/lowering-and-emit-arc.md:296`, `:309`). The source evaluator's crossing model has no row: `LE32` is pure by its own words and `N86` models `tal-eval` alone (`docs/arcs/enforcement-arc.md:1693`), so an effectful definition stays `vacuous-crossing` after `N86` lands. Both are needed and unrostered (§8).
 7. **The gate.** A native judge on `E208`'s floor, a phase number, a residue file
    in `E332`'s form. Rows: the control, the unmutated tree agreeing; the reach,
    first-order definitions run against lowered definitions in all, both printed
    and the unreached named; E188's M1 (`tools/test/apply-spine.sh:306-311`)
    re-applied under this driver, which must redden; the cast row, with
    `M-cast-target` and `M-cast-id`.
+   ⚑ Audit 2026-11-19: the residue follows [[decisions/decision-census-gates]], so a stale or unowned entry blocks as an unlisted vacuous run does. The front end is shell in `E343`'s form (`tools/test/rewrite-check.sh`), building only; the judgment is the native judge's (`records/author-calls.md:545-547`).
 
 ### 7.2 What settled or was built since 2026-09-29
 
@@ -474,6 +479,7 @@ read at each cast site (`docs/arcs/parts/enforcement-N15.md:259`, `:267`, `:314`
 - `E330` renames `lib/lowering/tal/` to `lib/lowering/lower/` and `tal-eval` to
   `lower-eval` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:418-421`);
   whichever lands first, the other follows its names.
+  ⚑ Audit 2026-11-19: the move is Step 3 (`E330-chirality-lower-defined-built-SPEC.md:376-378`), `tal-eval` to `lower-eval` sits in Step 5 at `:418-422`, and Step 4 (`:403-411`) turns `lower-pool` and `lower-defs`, which this design names, into `lowering-pool` and `lowering-defs`.
 - `enforcement/N86` holds the evaluator's crossing model, `N43` the in-compile half.
 - `LE19` widened to fuel and a closed result and `LE32` opened for the extern
   face; `interp.chiral` is unchanged since `c6e2c5da`.
@@ -491,8 +497,8 @@ read at each cast site (`docs/arcs/parts/enforcement-N15.md:259`, `:267`, `:314`
 | `eval.chiral:132-134` (`i-prim`), `:131` (`i-const`), `:180` (scrutinee) | `:168-170`, `:167`, `:240` |
 | `eval.chiral:28` (`v-con`) | `:32`; `:6-8` and `:11` hold |
 | `lib/lowering/tal/erase.chiral:91-108`, `:112-142`; 40 op names, 35 to the fallback | `op-parse` `:136-156`, `prim2lib-table` `:157-202`; 54 names, 46 to the fallback |
-| `lib/lowering/compile-back.chiral:246-250`, `:253-272` | `opt-tfns` `:250-254`; `lower-pool` `:259-275`, `compile-fn` at `:268`; `lower-defs` `:277-280` |
-| `compile-back.chiral:270-271`, `:272`, `:280-290`, `:246` | `:272-273`, `:275`, `:289-298`, `:250-251` |
+| `lib/lowering/compile-back.chiral:246-250`, `:253-272` | `opt-tfns` `:250-254`; `lower-pool` `:259-275`, `compile-fn` at `:267`; `lower-defs` `:277-281` (⚑ audit 2026-11-19: read `:268` and `:277-280`) |
+| `compile-back.chiral:270-271`, `:272`, `:280-290`, `:246` | `:273-274` (the `le-skip` arm; ⚑ audit 2026-11-19: read `:272-273`), `:275`, `:289-298`, `:250-251` |
 | `lib/lowering/compile-front.chiral:369-373` | `front-load` `:519-529`, `front-round` `:557-558`, `compile-front` `:559-563`; `:21` holds |
 | `lib/lowering/upper/closconv.chiral:1129` (`arm-body`) | `:1063` |
 | `lib/typing/kernel.chiral:24`, `:30`, `:654` | `Value` `:25`, `v-con` `:32`, `eval-args` `:753-754` |
@@ -532,3 +538,17 @@ The name collisions of §2 reading 4 at HEAD: `v-con` at `interp.chiral:28`,
 - **Unmeasured.** The first-order share of the lowered definitions; the cost of a
   full P run over every compile root, which is slice-measured before the gate
   runs whole; the refinements the source evaluator can decide.
+
+## 8. DESIGN audit, 2026-11-19
+
+Verdict **PASS**, at the tree of `c519768c` with the working tree as other sessions leave it. Every fix is in place, on the line it corrects or on a ⚑ line of its own below line 311, so no cited line moved (`enforcement-N13.md:8-9`, `:245`, `:309-311` are the ones the tree cites).
+
+- **Citation truth.** The §7.3 re-take holds at HEAD except three `compile-back.chiral` lines, fixed in its table. Fixed elsewhere: §7's `:558` resolved into `enforcement-arc.md`, where it is `N4`; it is `records/author-calls.md:558`. §5 question 4 and §6 said the mint appends to `E169`'s row, and `--mint` appends only the two new rows (`tools/pack/pack.py:1395-1398`). The `E330` citation named Step 5 alone (§7.2 note).
+- **Tier.** §3 item 2, §5's shared paragraph and the residue rows `:304-305` and `:311` pointed at the agent tier's queue. They now name `E218` and `lowering-and-emit/LE33`, which already held those items.
+- **Measured.** A root importing `evidence/interp` beside `typing/kernel` refuses at load with `data redeclared: Value`, and beside `surface/syntax` with `data redeclared: Term` (`bin/chirality check` through `tools/contain/contain.sh`, peak 14 MB). Shape T's bridge imports both, so the prefix rename of `interp.chiral`'s five colliding names is this element's first edit, `E343` step 1's precedent. §6's size table read zero lines for `interp.chiral`.
+- **The cast arm.** The data table comes from the Sig each round lowers, since `$clo` exists only there (§7.1 item 5 note). The cast row gains a negative fixture, without which `M-cast-id` could not redden.
+- **Packet.** One section; both rows on their own lines, in backticks, each starting `| E<NN> |`. The size table now lists the consumers the blame arm touches, the gate's front end and the rename. The catalog row names `LE33` and `E343` step 1 among what it rests on.
+- **Position sweep.** It does not apply. The element is a gate outside the closure, run on values the compiler built; it parses no outside input, and nothing it builds reaches an artifact.
+- **Prior art.** FD-17 item 6, FD-20, FD-55 §1 and §4, FD-175 §4, FD-186. Research still owed: type-directed input generation (QuickCheck's per-type generators and conditional properties, SmallCheck's exhaustive small values). Grepped `records/findings.md` for QuickCheck, SmallCheck, LeanCheck, Hypothesis and property-based: nothing pins a generator's design. A `revisit` follows if that research moves §7.1 item 3's draw.
+- **Needed and unrostered.** A source-side halt in `LE19`'s closed result or `LE32`'s dispatch. A source-side crossing model, which neither `LE32` (pure) nor `N86` (`tal-eval` only) holds. `LE33` returning the round's `ccout` Sig beside the checked Sig.
+- **Owed after the mint, by hand.** The `E169` line of §6 goes to `docs/elements/catalog.md:489` and `docs/elements/ledger.md:156`. `LE20`'s "Wanted: half (a)" (`docs/arcs/lowering-and-emit-arc.md:297`) is then carried by this element, and [[banks/verification]] shard 9 (`:468`) names it.
