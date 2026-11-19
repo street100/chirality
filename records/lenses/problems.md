@@ -1820,14 +1820,14 @@
 
 ### PRB-130 a wildcard arm over a linear sum drops the fields of the constructors it covers, and it checks
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    element
 - about:    `case-with-default`, `lib/typing/kernel.chiral:1527-1535` at `3c373a40` (`:1476` at `b2386127`), called from `:1521`
 - claim:    A value of a linear type is consumed exactly once, and a case discharges a linear scrutinee only by binding every linear field of the constructor that matched.
 - measured: **2026-11-06**, found by the rule probes at `b2386127` as C-F1 and re-run at `3c373a40` under the compiler promoted at `5fb30345` (`bin/chirality-bin`, sha256 `ee5f9269…`). `reject_wildcard_arm_drops_linear.prog` binds `(1 r (socketpair unit))` and cases it as `((sp-err m) 1) (_ 0)`. `bin/chirality check` prints OK at exit 0, and the two `Sock`s that `sp-ok` carries are dropped unclosed. `reject_wildcard_arm_drops_pool.prog`, `(case (pool-create 4096) (_ 0))`, prints OK at exit 0. `case-with-default` infers or checks the default body and joins its usage (`kernel.chiral:1527-1535`). The fields of the constructors the default covers are never bound, so nothing counts them. A named pattern that leaves a field unused is refused with `field binder usage mismatch`, so the hole is the default arm alone.
-- evidence: `tools/test/samples/punch/reject_wildcard_arm_drops_linear.prog`, `tools/test/samples/punch/reject_wildcard_arm_drops_pool.prog`; `lib/typing/kernel.chiral:1521`, `:1527-1535`
+- evidence: `E269` (2026-11-18): `tools/test/samples/e269_reject_wildcard_arm_drops_linear.prog`, `tools/test/samples/e269_reject_wildcard_arm_drops_pool.prog`, both refused by Phase 12 and by Phase 67 rows R1, R2; `dflt-walk` and `dflt-audit` after `check-binders` in `lib/typing/kernel.chiral`, called from `finish-case`'s default arm ⚑ *was the two `punch/` paths and `kernel.chiral:1521`, `:1527-1535`*
 - checked:  2026-11-06
 - owner:    `checker-core/CK32`
 - from:     none

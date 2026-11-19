@@ -1,0 +1,7 @@
+; E269 Phase 67 row A1 (probe P7): sp-ok named and both Socks closed; the default
+; stands for sp-err alone, whose field is (msg Str) at omega.
+(import "prelude/prelude")
+(import "ports/ports")
+(def a1 (=> Unit I64)
+  (lam (u) (let ((1 r (socketpair unit)))
+    (case r ((sp-ok a b) (case (sock-close a) (unit (case (sock-close b) (unit 0))))) (_ 1)))))

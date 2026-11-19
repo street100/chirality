@@ -1,3 +1,4 @@
+; want: exit 1, `load: default arm leaves a field of sp-ok unused`
 (import "prelude/prelude")
 (import "ports/ports")
 (def compile-main (=> Unit I64)

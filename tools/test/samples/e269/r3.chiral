@@ -1,0 +1,6 @@
+; E269 Phase 67 row R3 (design checker-core-CK32 §2 probe P5): a default-only case over a
+; bound socketpair result. The default stands for sp-ok, whose two Sock fields are at 1.
+(import "prelude/prelude")
+(import "ports/ports")
+(def r3 (=> Unit I64)
+  (lam (u) (let ((1 r (socketpair unit))) (case r (_ 0)))))

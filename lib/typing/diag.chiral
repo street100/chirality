@@ -90,7 +90,8 @@
   (subj-lam-capture)             ; E260: a lambda's captured usage, against its arrow's mark
   (subj-let-binder)              ; a let binder (close-binder / the E159 let rule)
   (subj-pi-binder)               ; a Pi domain binder (the E159 formation rule)
-  (subj-field-binder))           ; a case branch's field binder (check-binders)
+  (subj-field-binder)            ; a case branch's field binder (check-binders)
+  (subj-default-arm (n Str)))    ; E269: a default arm, named by a constructor it covers
 
 ; ---- WHICH judgment refused, where the subject IS the whole evidence --------
 ; These are the checks whose only evidence is the form they refused. That is a
@@ -186,7 +187,8 @@
       ((subj-lam-capture)  "")
       ((subj-let-binder)   "")
       ((subj-pi-binder)    "")
-      ((subj-field-binder) ""))))
+      ((subj-field-binder) "")
+      ((subj-default-arm n) n))))
 
 (declare dg-subject-tag (-> Subject Str))
 (def dg-subject-tag
@@ -204,7 +206,8 @@
       ((subj-lam-capture)  "lam-capture")
       ((subj-let-binder)   "let-binder")
       ((subj-pi-binder)    "pi-binder")
-      ((subj-field-binder) "field-binder"))))
+      ((subj-field-binder) "field-binder")
+      ((subj-default-arm n) "default-arm"))))
 
 (declare dg-subject (-> Reason Subject))
 (def dg-subject
@@ -374,7 +377,8 @@
       ((subj-lam-capture)  "redeclared")
       ((subj-let-binder)   "redeclared")
       ((subj-pi-binder)    "redeclared")
-      ((subj-field-binder) "redeclared"))))
+      ((subj-field-binder) "redeclared")
+      ((subj-default-arm n) "redeclared"))))
 
 ; the checker's one subtyping refusal. `subsume` had `got` and `want` in hand and
 ; said only "type mismatch"; the terms now ride along even though this exit does
@@ -396,7 +400,8 @@
       ((subj-def    n)     "binder usage mismatch")
       ((subj-atom   n)     "binder usage mismatch")
       ((subj-field  n)     "binder usage mismatch")
-      ((subj-pi-binder)    "binder usage mismatch"))))
+      ((subj-pi-binder)    "binder usage mismatch")
+      ((subj-default-arm n) (str-cat "default arm leaves a field of " (str-cat n " unused"))))))
 
 ; E159's LinErr, retired into the taxonomy it was always trying to be. lin-let
 ; and lin-pi are now two SUBJECTS of one evidence shape (a quantity), not a
@@ -426,7 +431,8 @@
       ((subj-prim   n) (str-cat "linear value bound at quantity " (dg-qty-name q)))
       ((subj-def    n) (str-cat "linear value bound at quantity " (dg-qty-name q)))
       ((subj-atom   n) (str-cat "linear value bound at quantity " (dg-qty-name q)))
-      ((subj-field  n) (str-cat "linear value bound at quantity " (dg-qty-name q))))))
+      ((subj-field  n) (str-cat "linear value bound at quantity " (dg-qty-name q)))
+      ((subj-default-arm n) (str-cat "linear value bound at quantity " (dg-qty-name q))))))
 
 (def dg-arrow-msg
   (lam (w x)
@@ -448,7 +454,8 @@
       ((subj-lam-capture)  "unknown name")
       ((subj-let-binder)   "unknown name")
       ((subj-pi-binder)    "unknown name")
-      ((subj-field-binder) "unknown name"))))
+      ((subj-field-binder) "unknown name")
+      ((subj-default-arm n) "unknown name"))))
 
 (def dg-chain-msg (lam (c) (format-blame "" c)))
 
@@ -528,7 +535,8 @@
       ((subj-lam-capture)  "arguments")
       ((subj-let-binder)   "arguments")
       ((subj-pi-binder)    "arguments")
-      ((subj-field-binder) "arguments"))))
+      ((subj-field-binder) "arguments")
+      ((subj-default-arm n) "arguments"))))
 
 ; the sentence the two detection sites used to build, with the evidence they
 ; already held appended. The prefix is byte-for-byte what the two retired `Judg`
@@ -575,8 +583,8 @@
 ;
 ; WHAT IS ABSENT IS THE ELEMENT: not one `str-cat` below. `dg-msg` had to choose
 ; ONE sentence and throw the rest of the evidence away -- `dg-usage-msg` answers
-; nine of its twelve subjects with the same three words and drops BOTH
-; quantities in all twelve, though `Qty` is (q0)/(q1)/(qw) and they would have
+; nine of its fourteen subjects with the same three words and drops BOTH
+; quantities in all fourteen, though `Qty` is (q0)/(q1)/(qw) and they would have
 ; fit. A `Doc` does not have to choose: it records the structure and lets
 ; whoever knows the medium and the width flatten it.
 ;
@@ -656,7 +664,7 @@
                 (cons (pp-of pfx a) nil))))))))))))
 
       ; ---- the arm that MEASURES the win. dg-usage-msg collapses nine of its
-      ; twelve subjects into one sentence and drops both quantities; the subject
+      ; fourteen subjects into one sentence and drops both quantities; the subject
       ; tag and both quantities survive here.
       ((r-usage w dq oq)
         (d-group

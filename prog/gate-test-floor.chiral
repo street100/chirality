@@ -95,7 +95,7 @@
 ;       e170_port_twin.prog): an accepted twin reddens the reject group
 ;   MN  e168_reject_nocap's want needle changed to another diagnostic: the
 ;       reject group asserts WHY, not only THAT
-;   MK  punch/reject_wildcard_arm_drops_linear made ill-typed: a refused
+;   MK  punch/reject_unbound_linear_used_twice made ill-typed: a refused
 ;       known-accept row goes red
 ;
 ; and three of the judge's own, each made by the front end. Two are copies of
@@ -301,9 +301,7 @@
   (cons (gtf-ka "reject_unbound_linear_drop_at_omega.prog" "PRB-101")
   (cons (gtf-ka "reject_unbound_linear_used_twice.prog" "PRB-101")
   (cons (gtf-ka "reject_uninhabitable_refinement.prog" "PRB-133")
-  (cons (gtf-ka "reject_wildcard_arm_drops_linear.prog" "PRB-130")
-  (cons (gtf-ka "reject_wildcard_arm_drops_pool.prog" "PRB-130")
-        (the (List GtfKnown) nil))))))))
+        (the (List GtfKnown) nil))))))
 
 (data GtfFind () (gtf-found (k GtfKnown)) (gtf-absent))
 
@@ -528,9 +526,9 @@
           "the header's diagnostic changed, `load: type mismatch` to `load: linear binder usage mismatch`"
           "; want: exit 1, `load: type mismatch`" "; want: exit 1, `load: linear binder usage mismatch`"
           "no \"load: linear binder usage mismatch\" on stderr")
-  (cons (gtf-mut "MK" "punch" (str-cat gtf-pd "reject_wildcard_arm_drops_linear.prog")
-          "the known-accept made ill-typed, its wildcard arm returning a Str"
-          "(_ 0)" "(_ \"x\")" "refused now (exit 1: load:")
+  (cons (gtf-mut "MK" "punch" (str-cat gtf-pd "reject_unbound_linear_used_twice.prog")
+          "the known-accept made ill-typed, its compile-main returning a Str"
+          "(adopt-fd 5)) 0)" "(adopt-fd 5)) \"x\")" "refused now (exit 1: load:")
         (the (List GtfMut) nil))))))
 
 (declare gtf-res-of (-> Str (List GtfRes) GtfRow))

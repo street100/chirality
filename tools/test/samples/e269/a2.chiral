@@ -1,0 +1,6 @@
+; E269 Phase 67 row A2 (probe P8): both arms named, then a default that covers nothing.
+(import "prelude/prelude")
+(import "ports/ports")
+(def a2 (=> Unit I64)
+  (lam (u) (let ((1 r (socketpair unit)))
+    (case r ((sp-err m) 1) ((sp-ok a b) (case (sock-close a) (unit (case (sock-close b) (unit 0))))) (_ 7)))))

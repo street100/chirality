@@ -1,0 +1,5 @@
+; E269 Phase 67 row R4 (probe P10): a default standing for `some`, whose omega field
+; holds an Fd under (Maybe Fd).
+(import "prelude/prelude")
+(import "ports/ports")
+(def f (-> (1 m (Maybe Fd)) I64) (lam (m) (case m ((none) 0) (_ 1))))

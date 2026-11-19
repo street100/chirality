@@ -1,0 +1,250 @@
+; gate-default-arm.chiral -- E269's native judge
+; (docs/elements/specs/E269-default-arm-SPEC.md §3 step 2, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-default-arm-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/default-arm.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written
+;   fx <row> <blob>       R3 R4 C1 A1 A2 A3: a sample of tools/test/samples/e269/,
+;                         resolved under lib:prog with a compile-main appended,
+;                         its judged def off that compile-main's reach; R1 R2:
+;                         the moved Phase 12 fixtures
+;                         tools/test/samples/e269_reject_wildcard_arm_drops_*.prog,
+;                         resolved and not appended (each defines its own)
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   M0 to M3: a compiler built
+;                         from prog/compiler.prog over a scratch lib/, M0's
+;                         unedited, M1-M3's with one edit to typing/kernel
+;
+; Each row compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob and the exit code and stderr are the compiler's.
+;
+;   R1 R2 R3   refused, `load: default arm leaves a field of <cn> unused`
+;   R4         refused, `load: linear field val`
+;   C1         refused, `load: field binder usage mismatch` (the named-arm path)
+;   A1 A2 A3   compile, exit 0, a non-empty ELF
+;   M0-M3      each run over every row, its source asserted to differ from the
+;              base (M0's to equal it), its whole red set pinned (SPEC §4).
+;
+; Each row's probe is docs/arcs/parts/checker-core-CK32.md §2's. The judge
+; declares no extern and no porttype, and imports neither typing/kernel nor
+; typing/diag (records/author-calls.md:545).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gda-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gda-get key r)))))))
+
+(def gda-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gda-all key r)))
+          (false (gda-all key r)))))))
+
+(def gda-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gda-nth (-> I64 (List Str) Str))
+(def gda-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gda-nth (- i 1) r)))))))
+
+(def gda-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile -----------------------------------------------------------
+(def gda-deadline Deadline (dl-ms 120000))
+
+(def gda-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) gda-deadline gr-none)))
+
+(def gda-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def gda-err-text (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ "")))
+      (_ (gj-run-show r)))))
+
+; what a refused row observes: the compiler's stderr, or `compiled` when it
+; built the sample
+(def gda-refused-obs (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (gda-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; what an admitted row observes: exit 0 with a non-empty ELF, or why not
+(def gda-admit-text (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (c (gda-compile cc blob elf))
+      (case (str-eq (gda-show c) "ran exit 0")
+        (false (str-cat "did not compile: " (str-cat (gda-show c) (str-cat ", " (gda-err-text c)))))
+        (true (case (<i 0 (blen (gda-read elf)))
+                (true "compiled, ELF non-empty")
+                (false "compiled, ELF empty")))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GdaRow () (gda-row (label Str) (e Expect) (got Obs)))
+
+(def gda-elf (-> Str Str Str Str) (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; a refused row: the sample's compile fails with `needle` on stderr
+(def gda-refuse (=> Str Str Str (List Str) Str Str Str Str GdaRow)
+  (lam (cc scratch tag ls id title needle law)
+    (gda-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes needle) (pv-meaning law))
+      (gda-refused-obs (gda-compile cc (gda-get (str-cat "fx " id) ls) (gda-elf scratch tag id))))))
+
+; an admitted row: the sample compiles at exit 0 to a non-empty ELF
+(def gda-admit (=> Str Str Str (List Str) Str Str Str GdaRow)
+  (lam (cc scratch tag ls id title law)
+    (gda-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "compiled, ELF non-empty")) (pv-meaning law))
+      (ob-bytes (str->bytes (gda-admit-text cc (gda-get (str-cat "fx " id) ls) (gda-elf scratch tag id)))))))
+
+(def gda-spok Str "load: default arm leaves a field of sp-ok unused")
+(def gda-pool Str "load: default arm leaves a field of pool-r unused")
+
+; every row, in SPEC §4's order, compiled by `cc`
+(def gda-rows (=> Str Str Str (List Str) (List GdaRow))
+  (lam (cc scratch tag ls)
+    (cons (gda-refuse cc scratch tag ls "R1" "e269_reject_wildcard_arm_drops_linear: ((sp-err m) 1) (_ 0) over a bound socketpair result is refused" gda-spok
+            "the default stands for sp-ok, whose two Sock fields are at 1 and unused (CK32 §2 probe P1; PRB-130)")
+    (cons (gda-refuse cc scratch tag ls "R2" "e269_reject_wildcard_arm_drops_pool: (case (pool-create 4096) (_ 0)) is refused" gda-pool
+            "the default stands for pool-r, whose field is at 1 and unused (CK32 §2 probe P2; PRB-130)")
+    (cons (gda-refuse cc scratch tag ls "R3" "a default-only case over a bound socketpair result is refused at sp-ok" gda-spok
+            "the walk meets sp-ok first, in declaration order (CK32 §2 probe P5; lib/ports/sock.port)")
+    (cons (gda-refuse cc scratch tag ls "R4" "(case m ((none) 0) (_ 1)) over (1 m (Maybe Fd)) is refused" "load: linear field val"
+            "the walk runs ctor-field-types on some, whose omega field holds an Fd (CK32 §2 probe P10, P9's twin)")
+    (cons (gda-refuse cc scratch tag ls "C1" "the named arm ((sp-ok a b) 0) is refused (the control)" "load: field binder usage mismatch"
+            "the named-arm path, check-binders, which no mutant here reaches (CK32 §2 probe P3)")
+    (cons (gda-admit cc scratch tag ls "A1" "sp-ok named and closed, then (_ 1) standing for sp-err alone, compiles"
+            "sp-err's field is (msg Str) at omega (CK32 §2 probe P7)")
+    (cons (gda-admit cc scratch tag ls "A2" "both arms named, then (_ 7), a default that covers nothing, compiles"
+            "an empty uncovered set judges nothing (CK32 §2 probe P8, design question 5)")
+    (cons (gda-admit cc scratch tag ls "A3" "(case (the (Maybe I64) (some 5)) ((none) 0) (_ 1)) compiles"
+            "some's omega field at I64 holds no linear value (CK32 §2 probe P11)")
+          (the (List GdaRow) nil)))))))))))
+
+(def gda-pass? (-> GdaRow Bool)
+  (lam (r) (case r ((gda-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gda-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gda-reds (-> (List GdaRow) Str))
+(def gda-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gda-pass? r)
+          (true (gda-reds q))
+          (false (case r ((gda-row l e g) (str-cat (gda-first-word l) (str-cat " " (gda-reds q)))))))))))
+
+(declare gda-print (=> GjCount (List GdaRow) GjCount))
+(def gda-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gda-row l e g) (gda-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-11-18.
+(def gda-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "")
+          ((str-eq label "M1") "R1 R2 R3 R4 ")
+          ((str-eq label "M2") "R4 ")
+          ((str-eq label "M3") "A1 A2 ")
+          (else "?"))))
+
+(def gda-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "the base, built by the mutants' own path over an unedited scratch lib/")
+          ((str-eq label "M1") "the walk: finish-case's dflt-walk call answers (u-ok nil)")
+          ((str-eq label "M2") "the field rule in the walk: a ctor-field-types refusal skips the constructor")
+          ((str-eq label "M3") "the covered set: (name-in kn cov) answers false, so the walk judges every constructor")
+          (else "an unknown mutant"))))
+
+(def gda-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls scratch line)
+    (let (w (gda-words line))
+      (let (label (gda-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gda-what label))))
+          (let (base (gda-read (gda-nth 2 w)))
+            (let (mut (gda-read (gda-nth 3 w)))
+              (let (same (str-eq (bytes->str base) (bytes->str mut)))
+                (case (or (=i (blen base) 0) (not (str-eq (i64->str (case same (true 1) (false 0))) (case (str-eq label "M0") (true "1") (false "0")))))
+                  (true (gj-fail c lab "the mutant source is empty, or equal to the base where an edit was owed, or edited where M0 owes none"))
+                  (false
+                    (case (=i (blen (gda-read (gda-nth 1 w))) 0)
+                      (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                      (false
+                        (let (reds (gda-reds (gda-rows (gda-nth 1 w) scratch label ls)))
+                          (case (and (=i (str-len reds) 0) (not (str-eq label "M0")))
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gda-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gda-pinned label) "]"))))))))))))))))))))))
+
+(declare gda-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gda-muts
+  (lam (c ls scratch ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gda-muts (gda-mut-row c ls scratch m) ls scratch r)))))
+
+(def gda-mut-names Str "M0 M1 M2 M3 ")
+
+(declare gda-labels (-> (List Str) Str))
+(def gda-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gda-nth 0 (gda-words m)) (str-cat " " (gda-labels r)))))))
+
+(def gate-default-arm-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gda-get "cc" ls))
+        (let (scratch (gda-get "scratch" ls))
+          (let (c1 (gda-print gj-zero (gda-rows cc scratch "base" ls)))
+            (let (c2 (case (str-eq (gda-get "mode" ls) "full")
+                       (true
+                         (let (ms (gda-all "mut" ls))
+                           (gda-muts
+                             (gj-row c1 "MX the four mutant lines SPEC §4 names, M0 to M3, are each handed in once"
+                               (ex (obk-given "MX") (ob-bytes (str->bytes gda-mut-names)) (pv-meaning "docs/elements/specs/E269-default-arm-SPEC.md §4 The mutants"))
+                               (ob-bytes (str->bytes (gda-labels ms))))
+                             ls scratch ms)))
+                       (false c1)))
+              (gj-tally "default-arm" c2))))))))

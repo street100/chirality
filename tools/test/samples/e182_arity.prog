@@ -25,7 +25,7 @@
 ;   1  G2a  dg-msg over the constructor site's Reason
 ;   2  G2b  dg-msg over the type-parameter site's Reason
 ;   3  G4   doc->str 24 over dg-doc's arity arm, both counts laid out
-;   4  G3   the noun census: one sentence per Subject arm, thirteen lines
+;   4  G3   the noun census: one sentence per Subject arm, fourteen lines
 ;   5  the sentinel: reaching it says the stream completed
 
 (import "prelude/prelude")
@@ -44,11 +44,11 @@
 
 (def ar-emit (=> Str Unit) (lam (s) (let ((_ (put s))) (put ar-mark))))
 
-; ── field 4: the noun census, over ALL THIRTEEN Subject arms ───────────────────
-; dg-arity-noun (diag.chiral:474-488) is a thirteen-arm dispatch with no `_`, and
+; ── field 4: the noun census, over ALL FOURTEEN Subject arms ───────────────────
+; dg-arity-noun (diag.chiral:523-539) is a fourteen-arm dispatch with no `_`, and
 ; exactly one arm answers "type parameters" because exactly one subject has type
-; parameters. Fields 1 and 2 read two of those arms; the other eleven are read by
-; nothing else in the tree. Every named subject is called "X" so the thirteen
+; parameters. Fields 1 and 2 read two of those arms; the other twelve are read by
+; nothing else in the tree. Every named subject is called "X" so the fourteen
 ; sentences differ in their NOUN alone, and the counts are 1 and 2 so the
 ; gate's extraction anchors on a shape neither field 1 nor field 2 carries.
 (def ar-join (-> (List Str) Str) (lam (xs) (case xs (nil "") ((cons x r) (str-cat x (str-cat "\n" (ar-join r)))))))
@@ -69,7 +69,8 @@
   (cons (ar-say (subj-let-binder))
   (cons (ar-say (subj-pi-binder))
   (cons (ar-say (subj-field-binder))
-    nil))))))))))))))
+  (cons (ar-say (subj-default-arm "X"))
+    nil)))))))))))))))
 
 (def compile-main (=> I64 I64)
   (lam (n)

@@ -528,7 +528,9 @@
 (declare is-cmp-op       (-> Str Bool))
 (declare unann-term      (-> Term Term))
 (declare both-oper?      (-> OperR OperR Bool))
-(declare finish-case     (-> Sig Ctx Value DataDecl (Maybe Term) (List Qty) CaseSt TcR))
+(declare finish-case     (-> Sig Ctx Value DataDecl (List Value) (Maybe Term) (List Qty) CaseSt TcR))
+(declare dflt-walk       (-> Sig (List Value) (List Ctor) (List Str) UR))
+(declare dflt-audit      (-> Str (List (Pair Qty Value)) UR))
 (declare case-with-default (-> Sig Ctx Value (Maybe Value) (Maybe (List Qty)) (List Qty) Term TcR))
 (declare finish-join     (-> Value (Maybe (List Qty)) (List Qty) TcR))
 (declare bind-fields     (-> Ctx (List (Pair Qty Value)) Ctx))
@@ -1548,6 +1550,31 @@
             (false (u-err (r-usage (subj-field-binder) q (nth-qty ub (+ n i)))))
             (true  (check-binders ub n (+ i 1) rest)))))))))
 
+; E269: a default arm stands for every constructor the named arms leave
+; uncovered, each judged as a named arm binding every field and using none.
+(def dflt-walk
+  (lam (sig env ks cov)
+    (case ks
+      (nil (u-ok nil))
+      ((cons k rest)
+        (case k ((ctor kn fs)
+          (case (name-in kn cov)
+            (true (dflt-walk sig env rest cov))
+            (false (case (ctor-field-types sig env fs)
+                     ((ft-err m) (u-err m))
+                     ((ft-ok fts) (case (dflt-audit kn fts)
+                                    ((u-err m) (u-err m))
+                                    ((u-ok x) (dflt-walk sig env rest cov)))))))))))))
+(def dflt-audit
+  (lam (kn fts)
+    (case fts
+      (nil (u-ok nil))
+      ((cons ft rest)
+        (case ft ((pair q ty)
+          (case (qfits (q0) q)
+            (false (u-err (r-usage (subj-default-arm kn) q (q0))))
+            (true  (dflt-audit kn rest)))))))))
+
 ; uses-below / shift-close over the kernel Term (data.py uses_below / shift_close),
 ; for _ensure_escapes. Binders raise depth; the non-type leaves are inert.
 (def ub-at
@@ -1716,13 +1743,15 @@
               ((some decl)
                 (case (case-branches sig c amb decl targs scrut arms (cst expected none nil))
                   ((cr-err m) (tc-err m))
-                  ((cr-ok st) (finish-case sig c amb decl dflt us st))))))
+                  ((cr-ok st) (finish-case sig c amb decl targs dflt us st))))))
           (_ (tc-err (r-judged (subj-none) (jg-scrut-nondata)))))))))
 (def finish-case
-  (lam (sig c amb decl dflt us st)
+  (lam (sig c amb decl targs dflt us st)
     (case st ((cst rty joined covered)
       (case dflt
-        ((some d) (case-with-default sig c amb rty joined us d))
+        ((some d) (case (case decl ((data-decl dn ps cs) (dflt-walk sig (rev-vals targs) cs covered)))
+                    ((u-err m) (tc-err m))
+                    ((u-ok x) (case-with-default sig c amb rty joined us d))))
         (none (case (all-covered? decl covered)
                 (false (tc-err (r-judged (subj-none) (jg-nonexhaustive))))
                 (true  (case rty
