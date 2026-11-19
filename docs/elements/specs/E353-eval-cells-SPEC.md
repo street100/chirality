@@ -3,7 +3,7 @@ element: E353
 slug: eval-cells
 title: "**The region-buffer allocators in the reference evaluator: tal-eval answers buf-, hbuf- and bbuf- new, grow and snapshot and buf- and …"
 design: arcs/parts/enforcement-N86.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -21,10 +21,12 @@ no file it cites for this element moved since. Every measurement below is one
 the tree. No generation was built, the suite was not run, and nothing in the
 tree was written but this file.
 
-`E218`, `E343`, `E348` and `E352` are audited and unbuilt, and each builds
-ahead of this element (design Q16; the builds-ahead list). So §2 reads the live
-file for what it holds today and each of those SPECs for what its build adds,
-and step 0 re-reads every name from the landed tree.
+`E218`, `E343`, `E348` and `E352` are audited and unbuilt. `E218` builds
+ahead of this element (design Q16); the design orders none of the other three
+against it, and `E352` lands in either order, never in flight beside it
+(`E352-eval-crossing-SPEC.md:445-447`). So §2 reads the live file for what it
+holds today and each of those SPECs for what its build adds, and step 0
+re-reads every name from the landed tree, each of the three on its own branch.
 
 Probes: `e353p1` runs today's `tal-eval` on an allocator; `e353p2` lowers every
 definition of a program through `compile-fn`, as `prog/optimizer-census.prog:153-163`
@@ -49,10 +51,10 @@ natively.
   with op vectors, sequence vectors and nine run mutants, and Phase 140 checks a
   rewrite of a TFn that allocates a buffer.
 - **Chosen shape:** the design's Axis 3 call, A-K, own arms over typed cells
-  (`enforcement-N86.md:247-255`), with questions 10 to 13 (`:268-271`) and the
+  (`enforcement-N86.md:235-245`), with questions 10 to 13 (`:256-259`) and the
   audit's amendment: `bbuf-snapshot` answers `Bytes`, and a `Bbuf` grows and
   snapshots by its length word while `i-bget` and `i-bput` test the capacity
-  (`:278`).
+  (`:266`).
 - **Non-goals:** the crossing trace (`E352`, the same design's first element);
   a crossing that receives a cell (`E352` answers it `ev-err`, design Q2); the
   routines run as the definition (Shape A-L, refused: a second IR in the oracle,
@@ -68,18 +70,18 @@ natively.
 |---|---|---|---|
 | 1. the eleven names and their operands, `lib/lowering/tal/erase.chiral:194-199`; the routines `lib/lowering/tal/bytes.chiral:899-997`; the declarations `lib/memory/buf.chiral:41-63` | each arm follows its routine: `new (n, fill)`, `grow (m, b, fill)`, `snapshot (b)`, `from-arr (n, a)` (Q10) | `prim2lib-table` routes each name to its routine at `:194-199`. Probe `e353p2` over `tools/test/samples/e259/g_grow.prog` and `e353p3`: every allocator lowers to one `i-prim`, `buf-new`, `hbuf-new`, `bbuf-new`, `buf-from-arr` and `hbuf-from-arr` with 2 sources, the three grows with 3, the three snapshots with 1; typed `data:Buf`, `data:Hbuf`, `data:Bbuf`, `data:Arr`, `data:Harr`, and `bbuf-snapshot` `bytes`. The routines' arities agree (`ti-fn "nb-buf-new" 2`, `"nb-buf-grow" 3`, `"nb-buf-snap" 1`, `"nb-buf-from" 2`) and their register 0 is the first source | agrees |
 | 2. what a cell holds at the floor, `bytes.chiral:899-997` | word slots as values, byte slots with a length word (Q10, `buf.chiral:4-8`) | every cell is `[len][payload]` and `len` counts bytes: `nb-buf-new` allocates `n << 3` (`:902-904`), `nb-hbuf-new` `n << 1` (`:910-912`), `nb-bbuf-new` `n` (`:918`). Grow and snapshot read the length word with `ti-blen` and shift it back to slots (`:929-930`, `:940-941`, `:959-962`, `:968-971`); `nb-bbuf-grow` and `nb-bbuf-snap` copy `ti-blen` bytes (`:949-951`, `:977-980`). Probe `e353p3` natively: `bbuf-new 4 65`, `bbuf-put 1 66`, `bbuf-used 3`, `bbuf-snapshot`, `bbuf-grow 8 0`, `bbuf-put 7 (blen snap)`, `seal-bytes` prints `41 42 41 00 00 00 00 03`, so the grow copied 3 bytes and lost the fourth; `hbuf-new 3 70000` then `hbuf-grow 6 1` reads slot 1 as 4464 (exit status 112, 4464 mod 256) | **constrains**: a byte cell carries its capacity bytes and its length word apart, the length word starting at the cell's byte count; `i-blen` on a word cell answers eight times its slot count, the floor's length word, since `buf-lib` reads it so. Lowered code writes no `i-blen` (`grep i-blen lib/lowering/upper/lower.chiral` finds none) |
-| 3. the evaluator's store, `lib/lowering/tal/eval.chiral:33`, `:59-64`, `:186-231` | the cell becomes a sum and every store reader cases on it (A-K costs) | `Store` is `(st-cons (id I64) (b Bytes) (rest Store))` (`:33`); `store-get`, `store-set` and `store-count` (`:59-64`) are read by `i-bnew` (`:186-188`), `i-bget` (`:189-195`), `i-bput` (`:196-206`), `i-blen` (`:207-211`), `i-sget` (`:212-220`) and `i-sput` (`:221-231`). `i-bget` tests no bound and calls the host `bget` at any index (`:195`); `i-bput` tests the cell's length (`:202`); `i-sput` refuses a non-`v-i64` (`:229-230`); `slot-off` refuses index -1 (`:123-124`). Probe `e353p2`: `bbuf-used` lowers to `(i-const t (tt-i64) -1)` then `(i-sput (sw64) p t u)` (`lib/lowering/upper/lower.chiral:240`) | **constrains**: `i-bget` gains the capacity test `i-bput` already has, so no host read leaves a cell and the audit's "`i-bget` and `i-bput` keep testing the capacity" holds (`enforcement-N86.md:278`). `i-sput` at `sw64` and index -1 on a byte cell is the length word and nothing else is |
-| 4. where an allocator's arm sits, `E218`'s `eval-prim` (`E218-eval-ops-SPEC.md:205-208`) | "each allocator answered by its own arm in `eval-prim`" (A-K form, `enforcement-N86.md:206-209`) | `E218` makes `eval-prim` `(-> Str (List Val) EvP)`, pure over values, with no `Store` in or out; an allocator makes a cell and grow, snapshot and from-arr read one | **constrains** the placement and leaves the shape: the eleven arms and `seal-bytes exit` sit in `ev-alloc : Str (List Val) Store -> EvA`, a dispatch beside `eval-prim` that the `i-prim` arm reaches before it, as `E352`'s crossing test is reached (`E352-eval-crossing-SPEC.md` §2 row 3). Each arm is still the routine's own definition, the A-K call |
+| 3. the evaluator's store, `lib/lowering/tal/eval.chiral:33`, `:59-64`, `:186-231` | the cell becomes a sum and every store reader cases on it (A-K costs) | `Store` is `(st-cons (id I64) (b Bytes) (rest Store))` (`:33`); `store-get`, `store-set` and `store-count` (`:59-64`) are read by `i-bnew` (`:186-188`), `i-bget` (`:189-195`), `i-bput` (`:196-206`), `i-blen` (`:207-211`), `i-sget` (`:212-220`) and `i-sput` (`:221-231`). `i-bget` tests no bound and calls the host `bget` at any index (`:195`); `i-bput` tests the cell's length (`:202`); `i-sput` refuses a non-`v-i64` (`:229-230`); `slot-off` refuses index -1 (`:123-124`). Probe `e353p2`: `bbuf-used` lowers to `(i-const t (tt-i64) -1)` then `(i-sput (sw64) p t u)` (`lib/lowering/upper/lower.chiral:240`) | **constrains**: `i-bget` gains the capacity test `i-bput` already has, so no host read leaves a cell and the audit's "`i-bget` and `i-bput` keep testing the capacity" holds (`enforcement-N86.md:266`). `i-sput` at `sw64` and index -1 on a byte cell is the length word and nothing else is |
+| 4. where an allocator's arm sits, `E218`'s `eval-prim` (`E218-eval-ops-SPEC.md:205-208`) | "each allocator answered by its own arm in `eval-prim`" (A-K form, `enforcement-N86.md:194-197`) | `E218` makes `eval-prim` `(-> Str (List Val) EvP)`, pure over values, with no `Store` in or out; an allocator makes a cell and grow, snapshot and from-arr read one | **constrains** the placement and leaves the shape: the eleven arms and `seal-bytes exit` sit in `ev-alloc : Str (List Val) Store -> EvA`, a dispatch beside `eval-prim` that the `i-prim` arm reaches before it, as `E352`'s crossing test is reached (`E352-eval-crossing-SPEC.md` §2 row 3). Each arm is still the routine's own definition, the A-K call |
 | 5. `seal-bytes exit`, `erase.chiral:200`; `E218`'s C12 (`E218-eval-ops-SPEC.md:261`) | dereferences a byte cell to the `v-bytes` of its used bytes (Q10, A-K form) | erase writes `nb-id`, a retype of the `Bbuf`'s `[len][payload]` as `Bytes`, so the floor's `Bytes` is the length-word prefix. `E218` puts the three exits in C12 as identity on one operand. Probe `e353p1`: today `"seal-bytes exit"` over a cell answers the cell (`ok cell0`); `buf-new` over `4, 7` and `bbuf-snapshot` over a cell answer `ok i0` | **constrains**: `seal-bytes exit` leaves C12 for `ev-alloc`; `E218`'s C12 table row for it is re-expected (step 2). `seal-arr exit` and `seal-harr exit` stay C12 identity: an `Arr` or `Harr` is the cell itself |
-| 6. a cell at a cast, `E348`'s `ev-cast-ok` (`E348-preserve-t1-SPEC.md:182-191`) | the cell passes to `tt-word` or the carrier its kind names and is blamed elsewhere; the arm goes in `E348`'s deep test (Q13) | `ev-cast-ok : (List EvData) TalTy Val -> EvC` holds no `Store`; it recurses into an `ev-con`'s fields, and a `v-cell` answers `evc-err "cast: a cell value"` (`:189`). A carrier lowers to `tt-data` of its name: `term->ntalty` maps `t-tcon dn` to `nt-data dn` (`lib/lowering/compile-front.chiral:96`), and probe `e353p2` prints `data:Buf`, `data:Arr`, `data:Hbuf`, `data:Harr`, `data:Bbuf`. No carrier has a constructor (`buf.chiral:34-38`), so none is in `datas` | **constrains**: `ev-cast-ok` takes the `Store` after `datas`, so a cell nested in a constructor's field is tested too; the carrier test reads the target's name before `datas` is consulted |
+| 6. a cell at a cast, `E348`'s `ev-cast-ok` (`E348-preserve-t1-SPEC.md:182-191`) | the cell passes to `tt-word` or the carrier its kind names and is blamed elsewhere; the arm goes in `E348`'s deep test (Q13) | `ev-cast-ok : (List EvData) TalTy Val -> EvC` holds no `Store`; it recurses into an `ev-con`'s fields, and a `v-cell` answers `evc-err "cast: a cell value"` (`:189`). A carrier lowers to `tt-data` of its name: `term->ntalty` maps `t-tcon dn` to `nt-data dn` (`lib/lowering/compile-front.chiral:98`), and probe `e353p2` prints `data:Buf`, `data:Arr`, `data:Hbuf`, `data:Harr`, `data:Bbuf`. No carrier has a constructor (`buf.chiral:34-38`), so none is in `datas` | **constrains**: `ev-cast-ok` takes the `Store` after `datas`, so a cell nested in a constructor's field is tested too; the carrier test reads the target's name before `datas` is consulted |
 | 7. the slot widths lowered code reaches, `lower.chiral:237-240`, `:251-253` | `sw64` on word cells, bytes otherwise (catalog row) | `buf-get`/`arr-get` and `buf-put` lower to `sw64`; `hbuf-get`/`harr-get` and `hbuf-put` to `sw16`; `bbuf-get`/`bbuf-put` to `i-bget`/`i-bput`; `bbuf-used` to `sw64` at -1. Probe `e353p3` prints each form | **constrains**: a word cell answers `sw64` alone, and `sw16`, `i-bget` or `i-bput` on it is an `e-err` no typed program reaches. A byte cell keeps today's face at both widths (`i-bnew` cells and `e314_eval.prog` use it) |
-| 8. the consumers of `eval.chiral`'s store | `E218`'s table, generator and judge; `E343`'s renderer; `E348`'s cast arm and class table (size table, `enforcement-N86.md:343-348`) | `tools/test/samples/e314/e314_eval.prog:16` builds `(st-cons 1 (str->bytes "abcde") (st-nil))`; `M23.old` and `M23.new` are `eval-instr` whole, differing in `i-bput`'s capacity test (`tools/test/samples/e314/mut/M23.new:38-42`, applied by `tools/test/guard-audit.sh:144`); `prog/e263-n-ary-return.prog:97` passes `(st-nil)` only. `E343` renders a cell as `c<hex>` "dereferenced through its own side's store" (`E343-rewrite-check-SPEC.md:168-171`) | **constrains**: `e314_eval.prog`, both `M23` texts and `E343`'s renderer move in step 1; `e263` does not. Step 0 greps every landed consumer for `st-cons`, `store-get` and `v-cell` |
-| 9. `E218`'s gate, `E218-eval-ops-SPEC.md:281-290`, `:300-320`, `:398-399` | its eleven `n86` rows become a modelled class with vectors (Q11); the audit: the generator is one instruction per row with no cell operand or print form, so this SPEC adds a multi-instruction row form or a cell operand and print form (`enforcement-N86.md:284`) | operands `i:`, `s:`, `b:`, `cover:`, `pix:`; print forms `i`, `s`, `b`, `c <cn>`, `halt`, `err`; the generator runs `tal-eval` over `(st-nil)` at fuel 10; G2 equates the table's op set with `prim2lib-table`'s keys, `op-parse` and `lowerable-prim?` (`:399`) | **constrains**: both forms land. Cell operands `cw:` and `cb:` build an initial `Store` the generator hands `tal-eval`, so each op row stays one instruction; a cell result prints dereferenced through the returned store. Sequence rows, op field `seq:<name>`, name a TFn the generator holds, for the slot face and the length word, which are instructions and no op. G2 skips `seq:` rows |
-| 10. `E343`'s classes and residue, `E343-rewrite-check-SPEC.md:172-177`, `:263-268`, `:454-458` | `E353`'s landing empties the `vacuous-alloc` entries (the seam named in the dispatch) | `rc-err-class` reads `not modelled: <op>` as `alloc <op>`; `vacuous-alloc` is a residue class owned by `N86`; "No corpus member reaches one today ... so no entry is owed now" (`:457-458`). The corpus holds no buffer program | **constrains**: the `alloc` answer and the class leave with the `not modelled` line; the census gate refuses any stale entry (`docs/decisions/decision-census-gates.md:32-51`). With no corpus member allocating, Phase 140 would check no buffer rewrite, so a fixture is owed for the design's obligation, "a rewrite of a TFn that allocates a buffer is judged too" (`enforcement-N86.md:39-40`) |
-| 11. `E348`'s class table, `E348-preserve-t1-SPEC.md:84`, `:329` | `vacuous-other`'s length word and `v-cell` lines move with this element (Q12, Q13) | `vacuous-other`: "a target error `E218` lists as a model gap (the slot face's length word, a `v-cell` at a cast)", owners `N35` and `N86` for the cell. Population: the compiler blob holds no allocator (design §2, `with-alloc=0`) | **constrains**: both parenthesised gaps retire; the class keeps any other trigger the landed judge lists and leaves the list if none. No `E348` pin moves, since no target run of its population reaches a cell |
+| 8. the consumers of `eval.chiral`'s store | `E218`'s table, generator and judge; `E343`'s renderer; `E348`'s cast arm and class table (size table, `enforcement-N86.md:333-338`) | `tools/test/samples/e314/e314_eval.prog:16` builds `(st-cons 1 (str->bytes "abcde") (st-nil))`; `M23.old` and `M23.new` are `eval-instr` whole, differing in `i-bput`'s capacity test (`tools/test/samples/e314/mut/M23.new:38-42`, applied by `tools/test/guard-audit.sh:144`); `prog/e263-n-ary-return.prog:97` passes `(st-nil)` only. `E343` renders a cell as `c<hex>` "dereferenced through its own side's store" (`E343-rewrite-check-SPEC.md:168-171`) | **constrains**: `e314_eval.prog`, both `M23` texts and `E343`'s renderer move in step 1; `e263` does not. Step 0 greps every landed consumer for `st-cons`, `store-get` and `v-cell` |
+| 9. `E218`'s gate, `E218-eval-ops-SPEC.md:281-290`, `:300-320`, `:398-399` | its eleven `n86` rows become a modelled class with vectors (Q11); the audit: the generator is one instruction per row with no cell operand or print form, so this SPEC adds a multi-instruction row form or a cell operand and print form (`enforcement-N86.md:272`) | operands `i:`, `s:`, `b:`, `cover:`, `pix:`; print forms `i`, `s`, `b`, `c <cn>`, `halt`, `err`; the generator runs `tal-eval` over `(st-nil)` at fuel 10; G2 equates the table's op set with `prim2lib-table`'s keys, `op-parse` and `lowerable-prim?` (`:399`) | **constrains**: both forms land. Cell operands `cw:` and `cb:` build an initial `Store` the generator hands `tal-eval`, so each op row stays one instruction; a cell result prints dereferenced through the returned store. Sequence rows, op field `seq:<name>`, name a TFn the generator holds, for the slot face and the length word, which are instructions and no op. G2 skips `seq:` rows |
+| 10. `E343`'s classes and residue, `E343-rewrite-check-SPEC.md:172-177`, `:263-268`, `:454-458` | `E353`'s landing empties the `vacuous-alloc` entries (the seam named in the dispatch) | `rc-err-class` reads `not modelled: <op>` as `alloc <op>`; `vacuous-alloc` is a residue class owned by `N86`; "No corpus member reaches one today ... so no entry is owed now" (`:457-458`). The corpus holds no buffer program | **constrains**: the `alloc` answer and the class leave with the `not modelled` line; the census gate refuses any stale entry (`docs/decisions/decision-census-gates.md:32-51`). With no corpus member allocating, Phase 140 would check no buffer rewrite, so a fixture is owed for the design's obligation, "a rewrite of a TFn that allocates a buffer is judged too" (`enforcement-N86.md:27-29`) |
+| 11. `E348`'s class table, `E348-preserve-t1-SPEC.md:84`, `:328-329` | `vacuous-other`'s length word and `v-cell` lines move with this element (Q12, Q13) | `vacuous-other`: "a target error `E218` lists as a model gap (the slot face's length word, a `v-cell` at a cast)", owners `N35` and `N86` for the cell. `vacuous-alloc` (`:328`): "one of the eleven region-buffer allocators", owner `N86`, keyed on `E343`'s class. Population: the compiler blob holds no allocator (design §2, `with-alloc=0`) | **constrains**: both parenthesised gaps retire; `vacuous-other` keeps any other trigger the landed judge lists and leaves the list if none. `vacuous-alloc` can no longer arise once `rc-err-class` loses its `alloc` answer, so it leaves `E348`'s judge and `t1-residue.chiral`'s header where they list it, as `E352` retires `vacuous-crossing` (`E352-eval-crossing-SPEC.md` §2 row 12). No `E348` pin moves, since no target run of its population reaches a cell |
 | 12. `E352`'s seams, `E352-eval-crossing-SPEC.md` §2 rows 3, 4, 10 | the two never in flight together, one writer of `eval.chiral` (Q16) | `E352` threads a `Tape` after `store` in every inner function and on `e-ok`/`e-halt`, tests a crossing in the `i-prim` arm before `eval-prim`, adds `rc-val-of` refusing `c` (a world never answers a cell), and reads "`E353` landed first" as a branch of its step 0 | **constrains**: where `E352` landed, every arm here takes and returns the tape it receives and `rc-val-of` refuses `w` too; the `i-prim` arm tests the crossing, then `ev-alloc`'s names, then `eval-prim`. The crossing names and the allocators are disjoint (`E352` row 1) |
 | 13. a used-length bound, `buf.chiral:64` | a `bbuf-used` beyond the capacity answers `ev-err` (Q10) | `bbuf-used`'s length is `(refine I64 (>= 0) (<= n))` | agrees |
-| 14. the compiler closure | `eval.chiral` outside it (`enforcement-N86.md:60-64`) | `E218` measured 0 occurrences of `(def tal-eval` and `(def eval-prim2` in the compiler blob (`E218-eval-ops-SPEC.md:73`) | agrees: no generation is owed; the blob hash, non-empty-checked, is each step's evidence |
+| 14. the compiler closure | `eval.chiral` outside it (`enforcement-N86.md:48-52`) | `E218` measured 0 occurrences of `(def tal-eval` and `(def eval-prim2` in the compiler blob (`E218-eval-ops-SPEC.md:73`) | agrees: no generation is owed; the blob hash, non-empty-checked, is each step's evidence |
 | 15. the bounds census, `E218-eval-ops-SPEC.md:266-270` | (not in the design) | `E218` step 3 runs `tools/bounds-census/census.py` read-only and requires each new `str-sub` and `bslice` site in `eval.chiral` classed C2 | **constrains**: the used-prefix slice `seal-bytes exit` and `bbuf-snapshot` take is guarded by `0 <= used <= blen b`, an invariant every writer of the length word keeps, and tested at the slice again; step 2 runs the same census check |
 | 16. the phase | `E218`'s Phase 142 (Q11) | `run_phase 142` is `E218`'s (`E218-eval-ops-SPEC.md:358-359`); `E343` 140, `E348` 146, `E352` 149 | agrees: no new phase |
 | 17. `E330`'s rename (`records/author-calls.md:782`) | either order (Q16) | `lib/lowering/tal/` to `lib/lowering/lower/`, `tal-eval` to `lower-eval` (`E343-rewrite-check-SPEC.md:75-79`) | **constrains**: whichever lands second takes the other's names; no name or message added here carries `tal` |
@@ -106,8 +108,21 @@ the count over the resolved closure of `E343`'s subject, the scan `E218` and
 - **`E218`'s SPEC needs no revisit.** Its residue hands the eleven rows to
   `N86` (`E218-eval-ops-SPEC.md:439-441`) and this element builds after `E218`,
   so step 2 re-expects the built table, generator, judge and front end in place,
-  as the audit found (`enforcement-N86.md:284`). The C12 row for `seal-bytes
-  exit` and G2's `seq:` skip are two further edits to built files, owned here.
+  as the audit found (`enforcement-N86.md:272`). The C12 row for `seal-bytes
+  exit`, G2's `seq:` skip and `MU7`'s re-pin are further edits to built files,
+  owned here: `E218`'s `MC7` (`blen` answers one more, `E218-eval-ops-SPEC.md:417`)
+  also reddens `S-CELLS`, since `used-seal` writes `(blen snap)`, so its pin
+  moves in step 2. A built element's pins are taken at its own step 5 and
+  re-taken by the element that adds rows, as `E352` re-pins `E343`'s `M-dead`
+  (design, size-table correction (3), `enforcement-N86.md:315`); `E218`'s SPEC
+  stays the record of its own build.
+- **`E343`'s and `E348`'s SPECs, if this element lands first.** Neither step 0
+  reads an `N86` landing (`E343-rewrite-check-SPEC.md:106-137`,
+  `E348-preserve-t1-SPEC.md:124-142`): built as written over this element,
+  `E343` would render a cell as bytes and add the `alloc` class, and `E348`
+  would answer a cell `cast: a cell value`. So where either has not landed,
+  step 3's part for it is carried by a `revisit` of that SPEC against this
+  element built, owed before it builds (step 4).
 
 ### Prior art
 
@@ -120,7 +135,7 @@ the count over the resolved closure of `E343`'s subject, the scan `E218` and
   CompCert's byte-level `memval` keeps a pointer's fragments is in
   `common/Memdata.v`, unpinned (`records/findings.md` grepped for `memval` and
   `Fragment`: no row). **Owed research, not blocking**: it joins the design's
-  owed run (`enforcement-N86.md:107-112`, residue `:358-359`). Nothing here
+  owed run (`enforcement-N86.md:95-101`, residue `:346-347`). Nothing here
   quotes it.
 - **An evaluator per pass's language as the rewrite check:** FD-55 §1 and §4
   (`records/findings.md:1475`), the ground `E218` and `E343` stand on.
@@ -154,12 +169,14 @@ grown, and [[working-discipline]]'s generations come first.
   - `E343` landed: `rewrite-check.chiral`'s `rc-run-text`, `rc-err-class`,
     cell rendering; `tools/test/samples/e343/trap.prog` and `corpus.txt`;
     `tools/test/census/rewrite-residue.chiral`'s `vacuous-alloc` entries (none
-    expected, `E343-rewrite-check-SPEC.md:457-458`); the judge's row list. Not
-    landed: step 3's `E343` part is carried into `E343`'s build, which reads
-    this SPEC at its step 0.
+    expected, `E343-rewrite-check-SPEC.md:457-458`); the judge's row list and
+    each mutant's pin. Not landed: step 1's renderer move and step 3's `E343`
+    part are carried by a `revisit` of `E343`'s SPEC (§2, the note after the
+    refusals), owed at step 4.
   - `E348` and `E345` landed: `ev-cast-ok`, its `v-cell` arm, the `i-cast` arm,
-    `t1-bridge.chiral`, `gate-t1-agree.chiral`'s class list. Not landed: step
-    3's cast part is carried into `E348`'s build (design Q13), and the two cast
+    `t1-bridge.chiral`, `gate-t1-agree.chiral`'s class list, `t1-residue.chiral`'s
+    header. Not landed: step 3's cast part is carried into `E348`'s build (design
+    Q13) by a `revisit` of `E348`'s SPEC, owed at step 4, and the two cast
     sequence rows and `MA9` wait with it.
   - `E330` landed: every path and name takes its new spelling.
   - `E264`, `E334`, `E294` landed: their consumer file and `ssa.chiral` forms are
@@ -314,6 +331,11 @@ grown, and [[working-discipline]]'s generations come first.
     | `bget-outside` | `bbuf-new 4 65`, `bget 4` | `err bget: index outside the cell` | none |
     | `word-sw16` | `buf-new 2 0`, `sget sw16 0` | `err sget: a 16-bit slot of a word cell` | none |
 
+    A sequence TFn's integers are `tt-i64` `i-const`s and every other value
+    (`s:6869`) is an operand, since the generator passes `lits` nil
+    (`E218-eval-ops-SPEC.md:307-308`), so `E218`'s `M-lit` reaches no
+    sequence row.
+
   - `e218-eval-ops.prog`: the operand reader decodes `cw:` and `cb:` into cells
     of an initial `Store`, ids from 0 in operand order, and hands that store to
     `tal-eval`; the print function dereferences a `v-cell` result through the
@@ -325,7 +347,9 @@ grown, and [[working-discipline]]'s generations come first.
   - `eval-ops.sh`: the eight edits, each needle matching once in the scratch
     copy's `eval.chiral`.
 - **Check:** blob hash unchanged; Phase 142 green with `V-CELLS`, `S-CELLS` and
-  `MU18` to `MU25` on their pins (step 4); `E218`'s seventeen pins unmoved;
+  `MU18` to `MU25` on their pins (step 4); `E218`'s seventeen pins unmoved
+  but `MU7`'s, which gains `S-CELLS` (`MC7`'s `blen` reaches `used-seal`'s
+  `(blen snap)`) and is re-pinned at step 4;
   Phases 65, 116, 140, 146 and 149 as before; a read-only run of
   `tools/bounds-census/census.py` over the worktree in scratch classes each new
   `bslice` site in `eval.chiral` C2 and none C3, the result in the commit
@@ -336,7 +360,8 @@ grown, and [[working-discipline]]'s generations come first.
 ### Step 3: the cell at a cast, and `E343`'s buffer rewrite (one commit)
 
 - **Target:** `E348`'s `ev-cast-ok` and `i-cast` arm, `gate-t1-agree.chiral`'s
-  class list; `rewrite-check.chiral`, `tools/test/samples/e343/trap.prog`,
+  class list, `tools/test/census/t1-residue.chiral`'s header;
+  `rewrite-check.chiral`, `tools/test/samples/e343/trap.prog`,
   `corpus.txt`, `tools/test/census/rewrite-residue.chiral`,
   `prog/gate-rewrite-check.chiral`; `E218`'s table, judge and front end for two
   rows and one mutant.
@@ -347,7 +372,8 @@ grown, and [[working-discipline]]'s generations come first.
     `"Bbuf"` or `"Harr"` for an `ec-bytes` (`ev-carrier-ok`), and is
     `evc-blame` otherwise; every other target is `evc-blame`; a dangling id is
     `evc-err "cast: dangling cell"`. The `"cast: a cell value"` line goes.
-  - `gate-t1-agree.chiral`'s `vacuous-other` loses the length word and the cell
+  - `gate-t1-agree.chiral`'s `vacuous-other` loses the length word and the cell,
+    and `vacuous-alloc` leaves its class list and `t1-residue.chiral`'s header
     (§2 row 11).
 - **Change, in `E343`'s files:**
   - `rc-err-class` loses the `not modelled: <op>` key and its `alloc` answer;
@@ -355,8 +381,9 @@ grown, and [[working-discipline]]'s generations come first.
     census names stale is deleted. Where `E352` landed, `rc-val-of` refuses
     `w` as it refuses `c`.
   - `trap.prog` gains `e343-buf (=> I64 I64)` =
-    `(arr-get I64 2 (seal-arr I64 2 (row) (lam (s u) (let (b (buf-new s I64 2 a)) (case (<i 3 4) (true (case (buf-put s I64 2 b 1 (+ a 1)) ((unit) b))) (false b)))))) 1)`,
-    a `fold` rewrite of a TFn that allocates. `corpus.txt` gives it entries `5`
+    `(arr-get I64 2 (seal-arr I64 2 (row) (lam (s u) (let (b (buf-new s I64 2 a)) (case (<i 3 4) (true (case (buf-put s I64 2 b 1 (+ a 1)) ((unit) b))) (false b))))) 1)`,
+    a `fold` rewrite of a TFn that allocates; measured natively (one contained
+    `bin/chirality run`, 16 MB peak, 2026-11-19) it answers 6 at `5` and 0 at `-1`. `corpus.txt` gives it entries `5`
     and `-1`. The step's first run reads which lowered TFn `fold` changes (the
     seal block lifts to `<name>$0`, probe `e353p2`); if none, the `(<i 3 4)`
     case moves into the lambda's first `let` and the run is repeated.
@@ -365,9 +392,18 @@ grown, and [[working-discipline]]'s generations come first.
 - **Change, in `E218`'s gate:** two `cells-seq` rows, `cast-carrier`
   (`buf-new 2 0` cast to `(tt-data "Buf" nil)`, then to `(tt-word)`, returning
   the cell: `cw (i 0 i 0)`) and `cast-wrong` (`buf-new 2 0` cast to
-  `(tt-data "Bbuf" nil)`: `blame`), and mutant `MA9` (§4).
-- **Check:** blob hash unchanged; Phase 140 green with `XB`, every other pin as
-  before; Phase 146 as before; Phase 142 green with the two rows and `MU26` on
+  `(tt-data "Bbuf" nil)`: `blame`), and mutant `MA9` (§4). The generator
+  prints an `ev-blame` result as `blame`, a new print form compared whole, its
+  payload dropped as a halt's is (`E218-eval-ops-SPEC.md:199-202`); where
+  `E348`'s consumer move gave the generator another `ev-blame` arm, that arm is
+  rewritten to this form.
+- **Check:** blob hash unchanged; Phase 140 green with `XB`; `MF`'s pin gains
+  `XB` (`MF` flips `fold`'s `<i`, so the fixture's `(<i 3 4)` folds to `false`
+  and the output side answers `i5` and `i-1`), and every other pin is as
+  before: `MD`'s `dead` keeps a slot write and a used allocation
+  (`droppable?`, `lib/lowering/upper/optimize.chiral:174-182`), so a further
+  change to a red set is a defect in the fixture; Phase 146 as before; Phase
+  142 green with the two rows and `MU26` on
   its pin.
 - **Size:** M. `E348` about +15; `E343` about +10 module, fixture and corpus
   about 8, judge about +10; `E218` about +10.
@@ -387,7 +423,9 @@ grown, and [[working-discipline]]'s generations come first.
   rung; the roster row `enforcement/N86` to `built` when `E352` is built too,
   else a note that `E353` is; `E218`'s catalog row, where its "11 `N86`'s" now
   read modelled; a `records/enforcement-arc.md` row, six fields, for §2 rows 3,
-  4, 5, 9 and 10 against the design's text.
+  4, 5, 9 and 10 against the design's text, naming the `revisit` of `E343`'s or
+  `E348`'s SPEC owed where either had not landed (§2, the note after the
+  refusals).
 - **Size:** S.
 
 ## 4. Conformance gate
@@ -406,7 +444,7 @@ grown, and [[working-discipline]]'s generations come first.
   | V-CELLS | every `cells` op row agrees, the eleven and `seal-bytes exit` |
   | S-CELLS | every `cells-seq` row agrees: the boxed slot, isolation, grow, the length word, the capacity bound, the native `used-seal` and `hbuf-mask` bytes, the casts |
   | G2 | the table's op set, `seq:` rows skipped, equals `prim2lib-table`'s keys with `op-parse` and `lowerable-prim?` (`E218`'s row, unchanged in kind) |
-  | MU18 to MU26 | each mutant's red set equals its pin |
+  | MU18 to MU26 | each mutant's red set equals its pin; `MU7`, `E218`'s, re-pinned with `S-CELLS` |
   | XB (Phase 140) | a `fold` rewrite of a TFn that allocates agrees at both entries |
 
 - **Mutants**, one edit each in a scratch copy of `eval.chiral` (`MA9` in
@@ -424,8 +462,8 @@ grown, and [[working-discipline]]'s generations come first.
   | MA8 | `bbuf-grow` copies every capacity byte | V-CELLS (`bbuf-grow`), S-CELLS (`used-seal`) |
   | MA9 | `ev-carrier-ok` passes every target | S-CELLS (`cast-wrong`) |
 
-  The design's six (`enforcement-N86.md:269`) are `MA1` to `MA6`; `MA7` and
-  `MA8` hold the audit's two length-word rules (`:278`); `MA9` holds Q13.
+  The design's six (`enforcement-N86.md:257`) are `MA1` to `MA6`; `MA7` and
+  `MA8` hold the audit's two length-word rules (`:266`); `MA9` holds Q13.
 - **Expected:** `eval-ops: N passed, 0 failed`, N pinned at step 4; Phase 140
   `0 failed` with `XB`.
 - **Done when:** `bash tools/test/eval-ops.sh` and `bash tools/test/rewrite-check.sh`,
@@ -442,7 +480,7 @@ grown, and [[working-discipline]]'s generations come first.
     evaluator's memory; vectors stay small, and drawn sizes are
     `enforcement/N43`'s when `tal-eval` enters every compile
     (`records/author-calls.md:117`), when the position sweep is owed too
-    (`enforcement-N86.md:371`);
+    (`enforcement-N86.md:359`);
   - `common/Memdata.v`'s byte-level pointer fragments pinned: the design's owed
     `research` run (§2 prior art);
   - `buf.chiral`'s externs in a `.port`: `memory-discipline/M18` (PRB-227);
@@ -454,7 +492,7 @@ grown, and [[working-discipline]]'s generations come first.
   "`E353` landed first"); `E343` loses `vacuous-alloc`; `E348` passes a cell at a
   cast; `enforcement/N43` draws worlds and sizes in each compile; a `doc-audit`
   of [[banks/verification]] adds the evaluator's cells beside the crossing shard
-  the design owes (`enforcement-N86.md:360-361`).
+  the design owes (`enforcement-N86.md:348-349`).
 - **NEEDS-AUTHOR:** none. Every disposition rests on the design's audited call,
   the routines' own definitions, or a SPEC already audited.
 - **Related:** [[arcs/parts/enforcement-N86]] · [[arcs/enforcement-arc]] rows
