@@ -430,3 +430,22 @@ Every `E#` named here is minted. `LE58`, `KC75`, `KC95` are roster rows.
   entered through the set-group-id transition before condition (ii) drops the
   group; §5a's step 0b under (g) does, by comparing the effective gid with
   the real one.
+
+⚑ *2026-11-18, from FD-215 (`records/findings.md`):*
+- *§5f row 8 and Shape B rest on "FUSE and every unprivileged mount are
+  nosuid (LXFUSERST:233-235)". Only `fusermount` adds nosuid. FUSE mounts inside
+  a user namespace (LXFUSEINODEC:1994), and the kernel withholds set-id
+  through `mnt_may_suid`'s three tests: the flag, the caller's own mount
+  namespace, and a superblock whose user namespace contains the caller
+  (LXNAMESPACEC:5722-5723). Both ids must also map (LXEXECC:1648).
+  `ST_NOSUID` reports only the first test.*
+- *Under (g) the kernel's own test governs, so (g) holds, and the citation
+  becomes LXNAMESPACEC.*
+- *Under (f) alone, step 0b's `ST_NOSUID` reading may come back clear on a
+  mount made inside a user namespace. That case is unmeasured.*
+- *Gaps this design does not name: an overlay's lower layer can change under
+  a running image with no ETXTBSY (LXOVLRST:570-571, :616-618), and `O15`'s
+  install step must stage the file and rename it into place, since changing a
+  live path's mode is the LXEXECTOCTOU race.*
+- *R1's ETXTBSY is from a stable revert present in 6.12.109
+  (LXEXEC612109:915) and absent at the v6.12 tag.*

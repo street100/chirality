@@ -1,0 +1,7 @@
+id: LXFUSEINODEC
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/fs/fuse/inode.c
+origin: raw
+pinned: 2026-11-19
+sha256: 1d1789f5ec9bb517a658a23bc764ec4425b2e8a3bb4f640e6d69235462357bad
+lines: 2169
+bytes: 52931
