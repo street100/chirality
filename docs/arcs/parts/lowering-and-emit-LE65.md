@@ -73,8 +73,14 @@ holds a primitive to its consumer.
 | the allocator's file excludes the frame's pointers: "every `(l-reg r)` names a register of the widened clobber table's universe, which holds neither `rsp` nor `rbp`, so no certificate parks a value in the frame's own pointers" | O7, `docs/arcs/parts/emitted-speed-X19.md:425-435`; O9 at `:439-442` | specced (`E301`) | K15 refuses a value in either (`docs/elements/specs/E301-rd-packed-SPEC.md:545`) |
 | the frame: `push rbp; mov rbp, rsp; sub rsp, frame`, every slot at `[rbp - 8(r+1)]`, `frame` rounded to 16 | `lib/lowering/x64/mach.chiral:52-56`, `:65-71` | built | every function |
 | every call at stack residue 0: the kernel hands a 16-aligned `rsp` and the entry stub moves none before its `call`; `arena-grow` alone calls at residue 8 | `docs/arcs/parts/lowering-and-emit-LE54.md:136-145` | built | every call |
-| the largest frame the compiler allocates in one `sub rsp`: over the 2,227 prologues of `bin/chirality-bin` at HEAD (sha256 `8f612321`), 9,584 B, and seven frames exceed 4,096 B | measured here by scanning for `55 48 89 e5 48 81 ec imm32` | measured | the guard size of §5a |
+| every form that writes `rsp` in `bin/chirality-bin` at `54c9fb01` (sha256 `68a8914b`, landed `bc5a1a94`): `sub rsp, imm32` 2,430 times (2,230 prologue frames, largest 9,584 B, seven over 4,096 B; 199 call zones, largest 144 B; the entry stub's `sub rsp, 0`), `add rsp, imm32` 198, `mov rsp, rbp` 9,679, `push`, `pop`, `call`, `ret`. No `sub rsp, reg`, `lea`, `and`, `xchg`, `enter`, `leave` or other `mov` into `rsp`, so every step down is a constant. No access below `rsp`: no negative `rsp` displacement. The largest span from a frame's base to the first write the frame permits below it, frame plus the function's largest call zone plus a call's 8 B, is 9,592 B | `objdump -D -b binary` linear sweep under `tools/contain/contain.sh -m 512 -t 120` (peak 29 MB), every instruction whose destination is `rsp`, `esp` or `sp`; the 32-bit decodes (about 100) all fall in strings or a jump table at `0x115d4a` | measured | the guard size of §5a, S8 |
 | no MXCSR, x87 control word or direction-flag write in the encoder: `grep 'mxcsr\|fldcw\|ldmxcsr\|cld\|std'` over `lib/lowering/x64/mach.chiral` returns nothing | measured here | built | what a switch must save (§5 question 3) |
+
+⚑ *2026-11-19, from FD-227 (`records/findings.md:6555`): the frame row read
+only `55 48 89 e5 48 81 ec imm32` prologues (2,227 at `9995d6ef`), which a
+subtraction by a register or a call zone escapes. Re-measured over every
+`rsp`-writing form at `54c9fb01`: no register-sized step exists, and the
+largest frame is unchanged.*
 
 ### The forms
 
@@ -134,8 +140,8 @@ holds a primitive to its consumer.
 
 ### Prior art
 
-Pinned for this design, 2026-11-19; the `FD` row that carries them is owed
-(§6).
+Pinned for this design, 2026-11-19; `records/findings.md` FD-227 carries
+them.
 
 - **The switch as a fixed routine whose context is the stack pointer.**
   Boost.Context's `jump_fcontext` saves the callee-saved registers on the
@@ -149,10 +155,13 @@ Pinned for this design, 2026-11-19; the `FD` row that carries them is owed
   aligns its stack, BCTXMAKE:61 `andq  $-16, %rax`, and a context function
   that returns ends the process, BCTXMAKE:184 `call  _exit@PLT`. Stacks carry a
   guard, BCTXSTK:55 "It appends a guard page at the end of each stack".
-- **The switch through a context cell.** libco writes every register,
-  `rsp` among them, into a context record and loads the other's,
-  LIBCOSWAP:49 `movq %rax, 104(%rdi)` and LIBCOSWAP:67 `movq 104(%rsi), %rsp`
-  (pinned from `master`, a moving ref).
+- **The switch through a context cell.** libco writes thirteen general
+  registers and the return address, `rsp` among them, into a context record
+  and loads the other's, LIBCOSWAP:49 `movq %rax, 104(%rdi)` and
+  LIBCOSWAP:67 `movq 104(%rsi), %rsp`; it never writes `r10`, `r11`, MXCSR or
+  the x87 control word, and zeroes `rax` (LIBCOSWAP:49-64; pinned at commit
+  `dc6aafcc`, FD-227).
+  ⚑ *2026-11-19, FD-227: this line read "libco writes every register".*
 - **The switch only the runtime writes.** Go's `gogo` loads a saved stack
   pointer, GOASMAMD:414 "restore SP", and clears the buffer it read,
   GOASMAMD:418 "clear to help garbage collector"; `mcall` switches to the
@@ -286,10 +295,10 @@ see the wider universe.
 |---|----------|-------------|-------------------|
 | 1 | Where the `rsp` move lives | RESOLVED: Shape A | above |
 | 2 | Where the saved registers live | RESOLVED: A1, the suspended stack | above; Boost.Context's layout, BCTXJUMP:63-68 |
-| 3 | What the switch saves | RESOLVED: `rbx`, `rbp`, `r12` to `r15` and `rsp`; no control word | the encoder writes no MXCSR, x87 control word or direction flag (§2, grep), and no value lives in a vector register (`docs/arcs/parts/emitted-speed-X19.md:384-393`), so Boost's control-word saves (BCTXJUMP:54-55) guard state chirality never changes. `emitted-speed/X24`, vector registers as homes (`docs/banks/register-placement.md`, cell 31), re-reads the record when it lands |
+| 3 | What the switch saves | RESOLVED: `rbx`, `rbp`, `r12` to `r15` and `rsp`; no control word | the encoder writes no MXCSR, x87 control word or direction flag (§2, grep), and no value lives in a vector register (`docs/arcs/parts/emitted-speed-X19.md:384-393`), so Boost's control-word saves (BCTXJUMP:54-55) guard state chirality never changes. The control words are psABI callee-saved (PSABILEVELS:477, :480, FD-227), so the omission holds only while no code on any stack writes them: a foreign callee could, and one is refused at emit (J4, `docs/banks/register-placement.md:154`, cell 28); admitting one adds MXCSR and the x87 control word to the switch, as Boost saves them. libco saves neither (FD-227). `emitted-speed/X24`, vector registers as homes (`docs/banks/register-placement.md`, cell 31), re-reads the record when it lands |
 | 4 | Linearity of a context below the upper level | RESOLVED: a `ck-fn` rule now, ahead of `CM10` | a context resumed twice runs two computations on one stack (BCTXCC:68, XCAPMCTX:375), so the rule is load-bearing and cannot rest on review the way `LE56` lets a handle rest until `CM10` (`LE56.md:373`). S3 below states it over two types; `CM10`'s general discipline subsumes it when it lands |
 | 5 | A fiber's end | RESOLVED: a conformer trampoline at the bottom of every fresh stack switches to the context the entry block returns, marked done, handing over the stack region | Boost ends the process (BCTXMAKE:184); here the region goes back to a live owner, which frees it, the case XCAPMCTX:419 names. The resumed side's `t-swap` takes its done arm |
-| 6 | The guard's size | RESOLVED: at least the image's largest one-step `rsp` subtraction, prologue frame or outgoing area, rounded up to pages, written by the conformer as a constant | a one-page guard (BCTXSTK:55) is jumped by seven of the compiler's frames, the largest 9,584 B (§2): the stack-clash class. The stack's size is a parameter of `nb-stack-new` |
+| 6 | The guard's size | RESOLVED: at least the image's largest untouched span, over every function its frame plus its largest call zone plus 8 B, rounded up to pages, written by the conformer as a constant; every `rsp` step a constant, S8 | a one-page guard (BCTXSTK:55) is jumped by seven of the compiler's frames, the largest 9,584 B (§2): the stack-clash class. The guard holds only while no step is sized at run time and nothing is touched below `rsp` (FD-227 §5; QUALYSSC:504). A step's own size understates the reach: after `push rbp` the next write can be a call's return address below the frame and the zone, 9,592 B at `54c9fb01`, three pages either way. A run-time step would owe GCC's probe, one page at a time (ENTGCCINV:18139), and no form has one (S8). The red zone owes nothing: nothing is touched below `rsp` (§2), no spill word lies there (`docs/arcs/parts/emitted-speed-X19.md:974`), and the switch's pushes land where a call's return address would; using it would add 128 B (PSABILEVELS:541). A signal handler would write its frame below a fiber's `rsp`; `signal` passes only SIG_IGN today and `concurrency/CC3` closes the handler. The stack's size is a parameter of `nb-stack-new` |
 | 7 | Secrets at a switch | RESOLVED: `E336` unchanged but one key: `swp` joins `leak-key?` | V3 admits a secret across a call only in the callee's `kept`, and `conv-swap.kept` is empty, so no secret of either rung survives a switch in a register, and by V3's induction none sits in a callee-saved register the switch pushes. V5 at `swp` zeroes every dirty register before the other side reads the file (`E336 SPEC:241-242`, `:324-331`, `:339-341`) |
 | 8 | `E301`'s reading of a switch | RESOLVED: the `t-swap` step's clobber set is `conv-swap`'s clobbers read under `x64-univ`, the set a `cv-own` call has | above; O7 and K15 stand, since no certificate names `rsp` or `rbp` |
 | 9 | Whether chirality gets stackful contexts at all, and their first consumer | **NEEDS-AUTHOR** | below |
@@ -371,8 +380,8 @@ and (b); under (c) the row closes.
   a conformer label written beside `x-fin`'s and read off `mach-fin` as `E334`
   reads conformer rows (`E334 SPEC:57`).
 
-**Rules**, checked by `ck-fn` (S1 to S4) and at admission (S5, S6), each
-refusal naming the block and the rule:
+**Rules**, checked by `ck-fn` (S1 to S4), at admission (S5 to S7) and at
+emit (S8), each refusal naming the block and the rule:
 
 | rule | checks | holds |
 |---|---|---|
@@ -383,6 +392,11 @@ refusal naming the block and the rule:
 | S5 | `i-stkmint` appears only in `nb-stack-new`, a label B6 reserves; that block maps the region and guards its low end by the image's guard size (question 6) | the only region a context runs on is guarded |
 | S6 | B7 widened: no block reachable by calls from `nb-arena-grow` holds `t-swap` or `i-ctxnew` | the allocator is never suspended halfway (Shard 5's class 1265) |
 | S7 | B3 widened: a block holding `t-swap`, `i-ctxnew` or `i-stkmint` sits in a `(cat B)` or `(cat C)` module | the switch is a named hole until its bytes are proved, as every raw form is (`docs/definitions/axis-typeability.md:21-24`) |
+| S8 | the encoder writes `rsp` only through a closed set, each step a constant fixed at emit: `push`, `call`, the prologue's `sub rsp, frame`, `x-sub-rsp`'s call zone (`lib/lowering/x64/mach.chiral:73`, `:1632-1634`), and the raises `pop`, `ret`, `add rsp`, `mov rsp, rbp`, with `ti-swap`'s load from a context; the guard is computed from the same frame and zone values the encoder writes, as question 6 states; a gate row scans the emitted image for every `rsp`-writing encoding and finds only the set | every step is static, so a guard sized to the largest span cannot be jumped (FD-227 §5); no block names `rsp` (`x64-univ`, K15), so no program reaches a run-time step |
+
+⚑ *2026-11-19, from FD-227 §5: question 6 sized the guard by the largest
+one-step subtraction, and no rule held every step static. The measure is now
+the untouched span and S8 holds the steps.*
 
 **The encodings**, trusted, each read by a gate row against `conv-swap`:
 `ti-swap` pushes `rbx`, `rbp`, `r12` to `r15`, moves `rsp` to the result
@@ -414,7 +428,7 @@ is owed (§6). Shard 9's rows are cited where they already hold a class.
 | a context resumed twice, two computations on one stack | 416 (`:360`), 825 (`:661`), 1341 (`:921`) | no context exists | type: S3 below, the kernel's quantity on `Ctx` above (BCTXCC:68) |
 | a context into a stack already freed, or a region freed while a context runs on it | 672 (`:573`), 825 (`:661`) | none | type: `i-ctxnew` consumes the region (S3); it comes back only through the done arm once the fiber has left it, and `nb-stack-free` takes a `tt-stk` alone |
 | a fiber returning off the bottom of its stack | 825 (`:661`) | none | construction: the trampoline is the return address of every entry (question 5) |
-| a fiber's recursion running past its region into adjacent memory | 121 (`:104`), 787 (`:639`), 674 (`:575`) | the main stack has no stated guard (`substrate-floor-arc.md:201`) | construction: S5's guard; question 6 sizes it past the largest frame, the stack-clash case; the stated stop is `SU17`'s |
+| a fiber's recursion running past its region into adjacent memory | 121 (`:104`), 787 (`:639`), 674 (`:575`) | the main stack has no stated guard (`substrate-floor-arc.md:201`) | construction: S5's guard; question 6 sizes it past the largest untouched span and S8 holds every step static, the stack-clash case; the stated stop is `SU17`'s |
 | a suspended frame written by another context | 787 (`:639`) | no slot address escapes: `tt-addr` comes only from `i-bptr` of a cell (`LE56.md:382-397`) | construction: no form takes a stack address, and the context is the stack pointer itself, held linearly (A1) |
 | the allocator or another non-reentrant routine suspended halfway and re-entered by the next context | 1265 (`:853`), 663 (`:564`) | `arena-grow` runs inside `alo` and `bnw` (`x64/mach.chiral:550-570`) | gate: S6 with a mutant; the encoder's own sequences hold no switch |
 | shared state changed between suspension and resumption | 366 (`:321`) | single thread; interleaving only at a `t-swap` | limit: cooperative switches interleave only where a program writes one; shared heap state across them is the upper language's linearity, [[arcs/concurrency-arc]]'s territory |
@@ -440,9 +454,9 @@ Held by question 9, and by the row's blocking condition, `LE56` minted.
   by question 9 is a separate row in its own arc, minting together.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **A checked user-level context switch**: t-swap and i-ctxnew at the lower level over tt-ctx and tt-stk, each outside tt-word; conv-swap judged under a universe holding rsp and rbp, whose clobbers equal conv-own's, so every call-boundary check reads a switch as a cv-own call; ck-fn rules S1 to S4 (a context or region from a switch alone, each used exactly once, fibers entered at a fixed signature) and admission S5 to S7 (one guarded region mint, no switch beneath the arena, category B); a trampoline at every fresh stack's bottom handing the region back; the guard at least the image's largest frame | primitive | Boost.Context jump_fcontext and make_fcontext (BCTXJUMP, BCTXMAKE, BCTXCC, BCTXSTK); libco coctx_swap (LIBCOSWAP); Go's gogo and mcall (GOASMAMD); STAL; XCAP's certified swapcontext (XCAPMCTX) | PAPER | lowering-and-emit/LE56's surface claimed a context switch expressible and checked while no form could move rsp and every record's universe excluded it. One trusted switch encoding, read by its record, with the stack pointer typed so it is never forged and a context resumed once. Designed by lowering-and-emit/LE65 | SH |`
+  `| E<NN> | **A checked user-level context switch**: t-swap and i-ctxnew at the lower level over tt-ctx and tt-stk, each outside tt-word; conv-swap judged under a universe holding rsp and rbp, whose clobbers equal conv-own's, so every call-boundary check reads a switch as a cv-own call; ck-fn rules S1 to S4 (a context or region from a switch alone, each used exactly once, fibers entered at a fixed signature) and admission S5 to S7 (one guarded region mint, no switch beneath the arena, category B); a trampoline at every fresh stack's bottom handing the region back; the guard at least the image's largest untouched span, every rsp step a constant (S8) | primitive | Boost.Context jump_fcontext and make_fcontext (BCTXJUMP, BCTXMAKE, BCTXCC, BCTXSTK); libco coctx_swap (LIBCOSWAP); Go's gogo and mcall (GOASMAMD); STAL; XCAP's certified swapcontext (XCAPMCTX) | PAPER | lowering-and-emit/LE56's surface claimed a context switch expressible and checked while no form could move rsp and every record's universe excluded it. One trusted switch encoding, read by its record, with the stack pointer typed so it is never forged and a context resumed once. Designed by lowering-and-emit/LE65 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Context switch: tt-ctx, tt-stk; t-swap (TalTerm, ti-swap) and i-ctxnew, i-stkmint through ssa, erased-nf, reify, ir, emit-core and the x64 encoder; x64-univ-sw and conv-swap in the target; the trampoline beside x-fin; ck-fn S1 to S4; admission S5 to S7 widening LE56's B3, B6, B7; swp in E336's leak keys; library blocks nb-stack-new, nb-stack-free, nb-ctx-new, nb-ctx-swap, nb-fiber-entry; the ctx port and its E262 pins | lowering-and-emit/LE65, LE56 | SH |`
+  `| E<NN> | lower-level | design | Context switch: tt-ctx, tt-stk; t-swap (TalTerm, ti-swap) and i-ctxnew, i-stkmint through ssa, erased-nf, reify, ir, emit-core and the x64 encoder; x64-univ-sw and conv-swap in the target; the trampoline beside x-fin; ck-fn S1 to S4; admission S5 to S7 widening LE56's B3, B6, B7; S8 at emit, the closed set of rsp writes and the guard's span; swp in E336's leak keys; library blocks nb-stack-new, nb-stack-free, nb-ctx-new, nb-ctx-swap, nb-fiber-entry; the ctx port and its E262 pins | lowering-and-emit/LE65, LE56 | SH |`
 - **The gate**, a new phase numbered at SPEC:
   - **Accept rows:** two contexts ping-pong a counter to 42 and exit 42; a
     fiber walks a recursive tree and yields each leaf from inside the
@@ -456,32 +470,35 @@ Held by question 9, and by the row's blocking condition, `LE56` minted.
     under `x64-univ` refused by `conv-wf`, under `x64-univ-sw` accepted.
   - **Byte rows:** the switch, the fresh layout and the trampoline read
     against `conv-swap` as `E334`'s A0 reads `arena-grow`; the fresh entry at
-    residue 8.
+    residue 8; the emitted image scanned for every `rsp`-writing encoding,
+    only S8's set found, §2's measurement the baseline.
   - **Secret rows**, after `E336`: a secret live across a switch refused; a
     dirty register at `swp` zeroed in the certificate.
   - **Fault row:** a fiber recursing past its region stops on the guard, with
     a frame larger than one page among the probes.
   - **Mutants**, each `cmp -s`'d against its base: S2 dropped (the cast
     compiles); S3 dropped (the double swap compiles); S6 dropped; the guard
-    sized one page; `rbx` left out of the switch's pushes (the ping-pong
+    sized one page; the guard sized by the largest frame alone, with a probe
+    whose frame plus zone crosses a page the frame alone does not; an encoder
+    that emits `sub rsp, rax` (the S8 scan reddens); `rbx` left out of the switch's pushes (the ping-pong
     fixture reddens under a certified caller); `swp` dropped from
     `leak-key?`.
-- **Size:** about 650 lines of compiler code (forms and carriers 110, the
+- **Size:** about 660 lines of compiler code (forms and carriers 110, the
   encoder and trampoline 140, the record and universe 25, `ck-fn` S1 to S4
   120, admission S5 to S7 50, `E301` and `E336` seats 30, the guard constant
-  and its computation 40, the port and pins 60, the reader for the new forms
-  75), library blocks about 150, the gate about 600 (fixtures 300, script
-  200, byte rows and mutants 100). Basis: `LE56`'s per-part sizes for
+  and its span computation 50, the port and pins 60, the reader for the new
+  forms 75), library blocks about 150, the gate about 640 (fixtures 300,
+  script 200, byte rows, the S8 scan and mutants 140). Basis: `LE56`'s per-part sizes for
   comparable forms and rules (`LE56.md:546-559`), scaled by form count.
 - **Owed**, for the session to open, since this run writes one file:
   **(1)** under question 9 (a), a pair row in [[arcs/concurrency-arc]]: a
   stackful task in the cooperative scheduler, consuming this element;
   under (b), `substrate-floor/SU17` names the switch as its mechanism.
   **(2)** a shard of [[banks/attack-position]] for the stack switch, from §5b.
-  **(3)** an `FD` row in `records/findings.md` carrying the seven pins of §2
-  (BCTXJUMP, BCTXMAKE, BCTXCC, BCTXSTK, LIBCOSWAP, GOASMAMD, XCAPMCTX, pinned
-  2026-11-19). **(4)** two classes in [[bug-classes]] (§5b). **(5)** a revisit
-  of `E82` against a suspended region scope, when its SPEC is written.
+  **(3)** closed by FD-227 (`records/findings.md:6555`), which carries the
+  seven pins of §2 and six more. **(4)** two classes in [[bug-classes]]
+  (§5b). **(5)** a revisit of `E82` against a suspended region scope, when
+  its SPEC is written.
   **(6)** [[banks/register-placement]] cell 34 repointed to this design.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE54` (`E334`), `LE55`
   (`E336`), `LE56`, `LE52` (`E319`); [[arcs/emitted-speed-arc]] `X19`
