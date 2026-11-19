@@ -182,7 +182,7 @@ Each item names the row that settles it. This note fixes none of them.
   the handling's second step needs it.
 - **Conformance is half built.** The profile's port set is checked at emit, and
   the requirement-against-provided subtyping half is unbuilt
-  (`docs/definitions/status-ledger.md:177`). Until it lands, the check that
+  (`docs/definitions/status-ledger.md:223`). Until it lands, the check that
   holds a profile's ceremony configuration is stated and unrun.
 - **Nothing of the ceremony is built.** `KC82`, `KC83` and `KC84` are open and
   unminted (`docs/arcs/key-custody-arc.md:551-553`), as are the parts they

@@ -48,7 +48,7 @@ Measured 2026-11-19.
     gates" (`docs/banks/attack-position.md:142-173`), is the position. It lists
     26 rows with a holder each, and none of them is the act of admitting.
   - [[banks/ceremony]] holds the one handling and its closed set of uses
-    (`docs/banks/ceremony.md:158-190`). Admitting a program is absent from that
+    (`docs/banks/ceremony.md:158-228`). Admitting a program is absent from that
     set. The pieces and what a captured one yields are Shard 6 (`:271-296`), and
     the record is Shard 7 (`:297-318`).
   - [[banks/capability]] holds the type as the authority, which the capability

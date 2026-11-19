@@ -3,9 +3,9 @@ node: banks/ceremony
 layer: bank
 tier: depth
 indexes: [decision-ceremony, key-custody-KC82, key-custody-arc, split-role, decision-reflective-floor, permission-model]
-related: [decision-ceremony, key-custody-KC82, key-custody-arc, decision-profiles, decision-reflective-floor, split-role, permission-model, banks/capability, banks/custody, banks/evidence-and-split, banks/profile, banks/effect-and-alarm, banks/wire, status-ledger, open-edges, glossary]
+related: [decision-ceremony, key-custody-KC82, unknown-program-UP25, key-custody-arc, decision-profiles, decision-reflective-floor, split-role, permission-model, banks/capability, banks/custody, banks/evidence-and-split, banks/profile, banks/effect-and-alarm, banks/wire, status-ledger, open-edges, glossary]
 status: draft
-updated: 2026-10-30
+updated: 2026-11-19
 ---
 
 # Bank: ceremony
@@ -28,7 +28,7 @@ updated: 2026-10-30
 > a root key or a login session. **Nothing of the ceremony is built.**
 > `docs/decisions/decision-ceremony.md:187-189` says so, and
 > `records/conformance-map.md` holds no row naming a ceremony (grep,
-> 2026-10-30). Build-state below is from that map, [[definitions/status-ledger]]
+> 2026-11-19). Build-state below is from that map, [[definitions/status-ledger]]
 > and a grep of `lib/`.
 >
 > **Marks.** A ruling is cited to its row in `records/author-calls.md`, and a
@@ -101,7 +101,7 @@ canonical form asks the most (`records/author-calls.md:605`).
 In this bank *factor* means a ceremony factor.
 
 **How it is realized in code.** It has no realization. `grep -i ceremon` over
-`lib/` and `prog/` on 2026-10-30 finds three comment lines in
+`lib/` and `prog/` on 2026-11-19 finds three comment lines in
 `lib/crypto/shamir-refresh.chiral` (`:5`, `:10`, `:16`) and plain English in
 `prog/prapanca/pipeline/log.chiral:13`. The nearest built code is primitives a
 ceremony would call. E220's split and join are ENFORCED
@@ -109,7 +109,7 @@ ceremony would call. E220's split and join are ENFORCED
 ceremony's current index"*, which arrives as an argument `cur`
 (`lib/crypto/shamir-refresh.chiral:16`; `docs/definitions/status-ledger.md:207`).
 The linear `Secret` porttype at `lib/capability/secret.chiral:21` is SEEDED,
-type-level, and does not lower (`docs/definitions/status-ledger.md:245`).
+type-level, and does not lower (`docs/definitions/status-ledger.md:253`).
 
 ---
 
@@ -181,12 +181,50 @@ unminted unless the line says otherwise.
   | the key for a change to a test requirement | `records/author-calls.md:625` | `enforcement/N49` Q10 |
   | enrollment | `.planning/ROOT-AUDIT.md:129`, `:231` (R39) | `KC19` |
   | recovery by re-sharing | `.planning/ROOT-AUDIT.md:133`, `:232` (R40) | `KC55`, `KC9` |
+  | `admit`: unchecked code entering the run cell, and each renewal | designed at `docs/arcs/parts/unknown-program-UP25.md:313-316`, under `records/author-calls.md:758` | `KC82`; `E359` |
+  | `early-use`: use runs in stage 2, on a profile that admits them | `records/author-calls.md:797` | `KC82`, its ask order `KC98`; `E359` |
+  | `release`: the move to checked grants | designed at `docs/arcs/parts/unknown-program-UP25.md:313-316`, `:501` | `KC82` with `KC84`; `E359` |
 
   The decision's two uses tables (`docs/decisions/decision-ceremony.md:90-97`,
-  `:275-281`) hold the first eleven rows. The last four are named in other
-  files, so no single list encloses the set (§5).
-- **Home.** `docs/decisions/decision-ceremony.md:88-97`, `:273-281`; `KC82`.
-- **Build-state.** No `Use` type exists in `lib/`.
+  `:275-281`) hold the first eleven rows. The next four are named in other
+  files, and the last three are `E359`'s, minted from the design
+  `unknown-program/UP25` with its SPEC, both audited, so no single list
+  encloses the set (§5).
+
+  **The three uses `E359` adds.** Each runs the one handling. They differ in
+  what they guard, their ask and factors, and what `KC74` records
+  (`docs/arcs/parts/unknown-program-UP25.md:302-322`, `:405-421`; step 3 of
+  `docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md:296-339`).
+
+  | use | guards | ask and factors | `KC74` records |
+  |---|---|---|---|
+  | `admit` | unchecked code entering the run cell, at entry and at each renewal. Its close mints the one linear admission value the cell runs those bytes under (`UP25.md:134-141`) | the canonical ask is the top of the order and requires a person present: the person's factors plus the capabilities the profile names, among them the invoke capability and the witness of a `KC92` allowance that covers admitting unchecked code and every grant named (`records/author-calls.md:735`). The canonical profile gives the invoke capability to the run cell's front end alone. A factor set of capabilities alone, the autorun form of `records/author-calls.md:634`, is a lighter profile's option and no default (`UP25.md:306-308`, `:315-319`) | the run id, digest, admitting user, invoking work, the kinds of the factors and never their values, floor and target grants, term and profile; and the digest of what the prompt showed: the digest, the declared needs, the grants, the term and any prior record for those bytes (`UP25.md:309`, `:408-420`) |
+  | `early-use` | use runs on inputs the user hands in during stage 2, before the battery has finished. Its close mints an early-use grant bound to the admission's run id and digest, holding a use-run count and a deadline inside the admission's term (`UP25.md:207`, `:242-248`) | `ask(early-use)` at or above `ask(admit)` on every profile, since early use widens what an admission does. `KC82`'s conformance states each use's ask alone and has no form for an order between two, which `key-custody/KC98` holds (`docs/arcs/key-custody-arc.md:696`; `UP25.md:508`). The canonical profile names no holder of the invoke capability, so a call does not typecheck there. Candidate factors from FD-224 (`records/findings.md:6490`), now notes on `KC83` (`docs/arcs/key-custody-arc.md:552`): a fresh factor taken after every remote session to the trusted device is cut, and a cooling wait between the ask and the close, read from the instance clock with its trust state, failing closed. The note on `KC75` (`:499`): the prompt asks whether anyone is directing the person, and the seam's type excludes a remote-control session on the trusted device. Whether the wait holds one run open or splits a request from a later confirming run is `KC82`'s (`:551`) | the run, and the digest of what its prompt showed: the stage 1 verdicts, the classes passed and pending, the inputs the use will read, the grant's bound (`UP25.md:247`, `:416-420`) |
+  | `release` | the end of unchecked time: the target grants named at admission are dedicated as types through `KC84`, and a target grant no type requires and no witness exercised is dropped unless the person names it again in the prompt (`UP25.md:209`, `:449`) | the canonical profile requires a person present, by the most-hardened rule (`UP25.md:315-316`, `:501`). A lighter profile may pre-dedicate the target at admission, released when the guard holds, a conditional dedication deferred to `KC84` (`:509`) | the release entry, a grant `enforcement/N88` reads beside `admit`'s (`UP25.md:440`) |
+
+  **Early use, by ruling.** The author at `records/author-calls.md:797`,
+  verbatim: *"not on canonical but like language should be able to be
+  configured to allow through ceremony or other situation relevant means"*.
+  The canonical stage 2 runs the battery alone. Another profile admits early
+  use only through the `early-use` ceremony or a guard the profile names, a
+  predicate over the battery record checked by conformance at load, each of
+  whose evaluations is a `KC74` entry written before the run starts. Neither
+  constructor of the early-use grant takes a setting, so a bare setting admits
+  nothing (`UP25.md:230-248`). The guard runs no ceremony.
+
+  **Bar entries.** A refusal bars the digest, and the cell reads the bar at
+  every start of every admission (`UP25.md:361-372`). Each bar entry is a
+  `KC74` entry carrying its writer and the digest it bars (`:421`). Who may
+  write one is `records/author-calls.md:802`, unreviewed. The design and SPEC
+  carry option (a): the cell alone writes a bar, on its own refusal, and the
+  revisit that overturns the refusing verdict alone writes a lift
+  (`E359-unchecked-code-runs-only-under-SPEC.md:318-326`). Option (b), a
+  position the user model names writing bars as well, is open. A bar and a revoke of an admission run no ceremony, since
+  each lowers authority (`UP25.md:320-322`).
+- **Home.** `docs/decisions/decision-ceremony.md:88-97`, `:273-281`; `KC82`;
+  for the last three, `docs/arcs/parts/unknown-program-UP25.md` §5a, §5b, §5e.
+- **Build-state.** No `Use` type exists in `lib/`. `E359` reads `design`
+  (`docs/elements/ledger.md:612`), and its step 3 stops on `KC82`.
 
 ### Shard 3: the factor set and the ask order · **DECISION (KC83, KC32)**
 
@@ -202,7 +240,10 @@ unminted unless the line says otherwise.
   - `a ≤ b` when, for every use, `b`'s factor set contains `a`'s and `b`'s custody
     floor is at or above `a`'s, and the canonical ask is the top over what the
     instance enrolled (`docs/arcs/parts/key-custody-KC82.md:251`);
-  - the ask type has no empty inhabitant (`:195-196`).
+  - the ask type has no empty inhabitant (`:195-196`);
+  - the shape states each use's ask alone, with no form for an order between
+    two uses, which `E359`'s `ask(early-use)` at or above `ask(admit)` needs
+    (`key-custody/KC98`, `docs/arcs/key-custody-arc.md:696`).
 
   What the top holds is deferred to `KC83`, its threshold to `KC33` and `KC39`
   (`docs/arcs/parts/key-custody-KC82.md:251`). The person's half is `KC32` (`docs/arcs/key-custody-arc.md:313`), at
@@ -213,8 +254,8 @@ unminted unless the line says otherwise.
 - **Home.** `KC83` (`docs/arcs/key-custody-arc.md:552`), `KC32` (`:313`), `KC31`
   challenge and mask (`:312`), `KC42` the factor pipeline (`:323`).
 - **Build-state.** No code. The profile parser accepts four clause heads,
-  `ports`, `target`, `memory`, `total` (`lib/surface/parse.chiral:856-857`), and
-  names any other an `unknown profile clause` (`:765`), so the guarantees clause
+  `ports`, `target`, `memory`, `total` (`lib/surface/parse.chiral:961-962`), and
+  names any other an `unknown profile clause` (`:870`), so the guarantees clause
   is absent (`docs/arcs/parts/key-custody-KC82.md:310`, U1). No file names a
   canonical profile (`:311`, U2).
 
@@ -347,7 +388,7 @@ unminted unless the line says otherwise.
   of the builder (`lib/typing/reflect-floor.chiral:1-15`;
   `docs/elements/ledger.md:239`). The profile's port set is checked at emit and
   reads GATED, UNPROVEN, and the requirement-against-provided subtyping half is
-  unbuilt (`docs/definitions/status-ledger.md:215`). The instance ceremony has no
+  unbuilt (`docs/definitions/status-ledger.md:223`). The instance ceremony has no
   code.
 
 ### Shard 9: what runs no ceremony · **CONFORMS for possession (E40), BUILD for the allowance (KC92)**
@@ -386,7 +427,7 @@ bank, refracted:
 | Runtime supervisor, `records/conformance-map.md:136`, `:170` | E42, BUILD | step 5's atomic section (Shard 1); the register-root half deferred |
 | Capability and permission model, `records/conformance-map.md:168` | E40 | Shards 4 and 9 |
 | Adhikara over the wire, `records/conformance-map.md:186` | E61, DECISION | a grant whose reach crosses runtimes revokes only by local expiry (R5); [[banks/wire]] |
-| Inbound bridge verification, `records/conformance-map.md:124` | none | outside this bank; the row has no live referent (`docs/definitions/status-ledger.md:228`) |
+| Inbound bridge verification, `records/conformance-map.md:124` | none | outside this bank; the row has no live referent (`docs/definitions/status-ledger.md:236`) |
 | Reference interpreter, `records/conformance-map.md:135` | E15 | outside this bank |
 
 ---
@@ -414,7 +455,7 @@ The split-role's provider holds share, guarded combine, agree, alarm and
 provenance check in one place (`docs/definitions/split-role.md:21-28`), and the
 ceremony is its guarded-combine leg specialised to key custody
 (`docs/arcs/parts/key-custody-KC82.md:110-116`). The record is a split truth at T1
-(`PRINCIPLES.md:172`), honest only while its writers are independent. That bank's
+(`PRINCIPLES.md:173`), honest only while its writers are independent. That bank's
 Shard 7 still names a master secret in registers
 (`docs/banks/evidence-and-split.md:216-218`), an amendment R21 owes
 (`.planning/ROOT-AUDIT.md:213`, `:260`).
@@ -669,14 +710,15 @@ Every item is open. None is resolved here.
    `records/author-calls.md:640` (`KC85`, `KC87`).
 6. **The `Use` type's enumeration.** No list encloses it. The decision's tables
    omit enrollment, recovery, the capability install of `records/author-calls.md:623` and the
-   test-requirement key of `records/author-calls.md:625`; successor admission and re-genesis are
+   test-requirement key of `records/author-calls.md:625`, and `E359`'s `admit`, `early-use` and
+   `release` (Shard 2); successor admission and re-genesis are
    unrostered (`docs/arcs/parts/key-custody-KC82.md:313-314`, U4, U5).
 7. **The profile's guarantees clause.** Unrostered
    (`docs/arcs/key-custody-arc.md:575-577`; U1), and it now also carries the
    broken-record response, a user's capabilities, a share's key and lazy
    re-sealing (`docs/decisions/decision-ceremony.md:324-327`).
 8. **Conformance's unbuilt half.** Requirement-against-provided subtyping is
-   unbuilt (`docs/definitions/status-ledger.md:215`; U3), so every ask a profile
+   unbuilt (`docs/definitions/status-ledger.md:223`; U3), so every ask a profile
    states is unchecked. No canonical profile exists (U2).
 9. **Register custody at rung 1.** `KC61`, unreviewed at `records/author-calls.md:600`. At rung 1 ring 0
    reads the ceremony's window, the outer key and the navigation key
@@ -708,6 +750,13 @@ Every item is open. None is resolved here.
 18. **The section's capture yields the whole.** Irreducible under Q1 (b); Shape C
     confines it to the smallest piece
     (`docs/arcs/parts/key-custody-KC82.md:329-331`).
+19. **The admission uses' open seams.** `ask(early-use)` at or above
+    `ask(admit)` has no form in `KC82`'s conformance (`key-custody/KC98`,
+    `docs/arcs/key-custody-arc.md:696`). Whether `early-use`'s cooling wait
+    holds one run open or splits a request from a later confirming run is
+    `KC82`'s (`:551`). Who besides the cell writes a bar entry is
+    `records/author-calls.md:802`, unreviewed, with (a) the cell alone carried
+    by the design and SPEC and (b) a named position open.
 
 ---
 
@@ -717,8 +766,8 @@ Every item is open. None is resolved here.
   the 2026-10-03 amendment (Shards 1 to 7).
 - [[arcs/parts/key-custody-KC82]]: the design, Shape C, the run, the captured-piece
   yields (Shards 1, 2, 3, 6).
-- [[arcs/key-custody-arc]] and [[goals/key-custody]]: the rows `KC73` to `KC94`
-  (every shard).
+- [[arcs/key-custody-arc]] and [[goals/key-custody]]: the rows `KC73` to `KC94`,
+  and `KC98` (every shard).
 - [[definitions/split-role]]: the seam the ceremony's pieces sit in (Shard 1, C3).
 - [[decisions/decision-profiles]]: conformance, the only configuration (Shards 3, 8).
 - [[decisions/decision-reflective-floor]]: the succession wall (Shard 8, Case 10).
@@ -727,8 +776,10 @@ Every item is open. None is resolved here.
 - [[definitions/permission-model]]: grants and revocation as ceremony uses
   (Shard 2).
 - [[definitions/glossary]] and [[definitions/vocabulary]]: neither holds a
-  *ceremony* entry (grep, 2026-10-30); both owe one pointing here.
+  *ceremony* entry (grep, 2026-11-19); both owe one pointing here.
 - [[banks/capability]], [[banks/custody]], [[banks/evidence-and-split]],
   [[banks/profile]], [[banks/effect-and-alarm]], [[banks/wire]]: §3.
 - [[definitions/status-ledger]] and `records/conformance-map.md`: the authority
   for every build-state above.
+- [[arcs/parts/unknown-program-UP25]]: the `admit`, `early-use` and `release`
+  uses, their asks and their `KC74` entries (Shard 2).
