@@ -1,0 +1,1207 @@
+Logical Methods in Computer Science
+Vol. 10(4:9)2014, pp. 1–29
+www.lmcs-online.org
+Submitted Feb. 18, 2014
+Published Dec. 10, 2014
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS ∗
+ANDREJ BAUER AND MATIJA PRETNAR
+Faculty of Mathematics and Physics, University of Ljubljana, Slovenia
+e-mail address: Andrej.Bauer@andrej.com, matija.pretnar@fmf.uni-lj.si
+Abstract. We present an eﬀect system for core Eﬀ, a simpliﬁed variant of Eﬀ , which is
+an ML-style programming language with ﬁrst-class algebraic eﬀects and handlers. We de-
+ﬁne an expressive eﬀect system and prove safety of operational semantics with respect to it.
+Then we give a domain-theoretic denotational semantics of core Eﬀ , using Pitts’s theory
+of minimal invariant relations, and prove it adequate. We use this fact to develop tools for
+ﬁnding useful contextual equivalences, including an induction principle. To demonstrate
+their usefulness, we use these tools to derive the usual equations for mutable state, includ-
+ing a general commutativity law for computations using non-interfering references. We
+have formalized the eﬀect system, the operational semantics, and the safety theorem in
+Twelf.
+1. Introduction
+An eﬀect system supplements a traditional type system for a programming language with
+information about which computational eﬀects may, will, or will not happen when a piece of
+code is executed. A well designed and solidly implemented eﬀect system helps programmers
+understand source code, ﬁnd mistakes, as well as safely rearrange, optimize, and parallelize
+code [11, 8]. As many before us [11, 24, 25, 7] we take on the task of striking just the right
+balance between simplicity and expressiveness by devising an eﬀect system for Eﬀ [2], an
+ML-style programming language with ﬁrst-class algebraic eﬀects [17, 15] and handlers [19].
+Our eﬀect system is descriptive in the sense that it provides information about possible
+computational eﬀects but it does not prescribe them. In contrast, Haskell’s monads prescribe
+the possible eﬀects by wrapping types into computational monads. In the implementation
+we envision eﬀect inference which never fails, although in some cases it may be uninformative.
+Of course, typing errors are still errors.
+An important feature of our eﬀect system is non-monotonicity: it detects the fact that
+a handler removes some eﬀects. For instance, a piece of code which uses mutable state is
+determined to actually be pure when wrapped by a handler that handles away lookups and
+updates.
+2012 ACM CCS: [Software and its engineering]: Software notations and tools—General programming
+languages—Language features; [Theory of computation]: Semantics and reasoning.
+Key words and phrases: algebraic eﬀects, eﬀect handlers, eﬀect system.
+∗ A preliminary version of this work was presented at CALCO 2013, see [3].
+LOGICAL METHODS
+/D0 IN COMPUTER SCIENCE DOI:10.2168/LMCS-10(4:9)2014
+c© A. Bauer and M. Pretnar
+CC© Creative Commons
+2 A. BAUER AND M. PRETNAR
+Our contributions are as follows:
+(1) We deﬁne core Eﬀ, a fragment of the language which retains the essential features of Eﬀ ,
+including ﬁrst-class handlers and instances (Section 2), although we leave out dynamic
+creation of new instances.
+(2) We give small-step and big-step operational semantics for core Eﬀ and show them to
+be equivalent (Section 3).
+(3) We devise an expressive eﬀect system for core Eﬀ and prove safety of the operational
+semantics with respect to it (Section 4).
+(4) Using the standard domain-theoretic apparatus and Pitts’s theory of minimal invariant
+relations [14], we provide denotational semantics for core Eﬀ and prove an adequacy
+theorem (Section 5).
+(5) We identify a set of observational equivalences and an induction principle that allow us
+to reason about eﬀectful computations (Section 6).
+(6) We demonstrate how the equivalences are used by deriving the standard equations for
+state from general principles. The induction principle is used in a proof of a general com-
+mutativity law which allows us to interchange two computations that use non-interfering
+references (Section 7).
+(7) We formalized core Eﬀ , the operational semantics, the eﬀect system, and the safety
+theorem in Twelf [13] (Section 8).
+2. Core Eff
+The current implementation of Eﬀ includes a number of features, such as syntactic sugar,
+products, records, inductive types, type deﬁnitions, eﬀect deﬁnitions, etc., which are inessen-
+tial for a conceptual analysis. We therefore restrict attention to core Eﬀ, a fragment of the
+language described here. We refer the readers to [2] for a more thorough introduction of
+how one actually programs in Eﬀ .
+In Eﬀ all computational eﬀects are accessed uniformly and exclusively through opera-
+tions. These are a primitive concept, of which typical examples are reading and writing on
+a communication channel, updating and looking up the contents of a reference, and raising
+an exception. Thus, in Eﬀ each terminating computation results either in an eﬀect-free
+value, or it calls an operation. Each operation has an associated delimited continuation,
+which is a suspended computation awaiting the result of the operation.
+Operations do not actually perform eﬀects, but are just suspended computations whose
+behavior is controlled by a second primitive notion, the eﬀect handlers. These are like
+exception handlers, except that an eﬀect handler has access to the continuation of the
+handled operation, and so may restart the computation after the operation is handled. With
+handlers we may implement all the usual computational eﬀects, as well as great variety
+of others, such as transactional memory, non-deterministic execution strategies, stream
+redirection, cooperative multi-threading, and delimited continuations. At the top level there
+may be built-in handlers that provide interaction with the external environment, although
+we do not consider these in core Eﬀ .
+Since Eﬀ is geared towards practical programming, it and core Eﬀ depart in several
+respects from previous work on handlers and algebraic eﬀects [19, 7]. First, rather than
+imposing equations on handlers by a typing discipline, the programmer may write arbitrary
+handlers, and then prove that a particular handler satisﬁes the desired equations. We
+demonstrate the technique in Section 7.1, where we implement a state handler and show that
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 3
+it satisﬁes the standard equations. Second, Eﬀ uses ﬁne-grained call-by-value evaluation
+strategy [10] rather than the theoretically more desirable call-by-push-value [9] because
+we found the former to be closer to programming practice as well as easier to implement.
+Third, every eﬀect has multiple instances. For example, a program may write and read
+from multiple communication channels, raise diﬀerent kinds of exceptions, and manipulate
+multipartite state. Thus in core Eﬀ an operation symbol op is always paired with an instance
+ι to give an operation ι#op. From a theoretical point of view instances are straightforward (as
+long as we do not generate them dynamically) and inessential, but are absolutely necessary
+for practical programming.
+2.1. Eﬀects and types. To get things going we presume given a collection of eﬀects
+Eﬀect E :: = exception
+⏐⏐ ref ⏐⏐ · · ·
+which in full Eﬀ are declared by the programmer. For each E there is a given set IE of
+instances ι1, ι2, ι3, . . . of E. The instances may be thought of as atomic names. In full
+Eﬀ they may be dynamically created, but to keep the semantics reasonably simple we
+assume a ﬁxed set. Additionally, with each E we associate a set of OE of operation symbols
+op1, op2, . . . An operation symbol is associated with at most one eﬀect.
+The terms of core Eﬀ are split into eﬀect-free expressions and possibly eﬀectful com-
+putations, as described in the next subsection. Consequently, the type system of core Eﬀ
+consists of pure types for expressions and dirty types for computations:
+Pure type A, B :: = bool
+⏐⏐ nat ⏐⏐ unit ⏐⏐ empty ⏐⏐ A −→ C ⏐⏐ ER ⏐⏐ C =⇒ D
+Dirty type C, D :: = A ! ∆
+Region R :: = {ι1, . . . , ιn}
+Dirt ∆ :: = {ι1#op1, . . . , ιn#opn}
+A dirty type A ! ∆ is just a pure type A tagged with a ﬁnite set ∆ of operations that might be
+called during evaluation. We require that any operation ι#op appearing in ∆ is well-formed
+in the sense that ι ∈ IE and op ∈ OE for some eﬀect E.
+The pure types comprise the usual ground types, the function types A −→ C, the eﬀect
+types ER, and the handler types C =⇒ D. Note that the function type takes pure types
+to dirty ones because a function accepts a pure expression as an argument and may call
+operations when evaluated. We let ! bind more strongly than −→, so that A −→ B ! ∆ means
+A −→ (B ! ∆). Each eﬀect type ER is tagged with a ﬁnite set of instances R = {ι1, . . . , ιn} ⊆
+IE which tells us that the expression equals one of the instances in R. Finally, C =⇒ D is the
+type of handlers which take computations of ingoing type C to computations of outgoing
+type D.
+We assume that each eﬀect E has an associated eﬀect signature
+ΣE = {op1 : Aop1 −→ Bop1 , . . . , opn : Aopn −→ Bopn }
+which assigns to each operation opi ∈ OE its parameter type Aopi and result type Bopi . In
+full Eﬀ the signature is part of the deﬁnition of an eﬀect, so for instance we might have
+Σref = {lookup : unit −→ nat, update : nat −→ unit},
+Σexception = {raise : unit −→ empty}.
+4 A. BAUER AND M. PRETNAR
+Note that the signature may create circularities such as
+ΣE = {op : unit −→ (unit −→ unit ! {ι#op})}.
+Consequently, the denotational semantics of types in Section 5 will involve recursive domain
+equations.
+2.2. Terms. The abstract syntax of terms of core Eﬀ is as follows:
+Expression e :: = x
+⏐⏐ true ⏐⏐ false ⏐⏐ 0 ⏐⏐ succ e ⏐⏐ () ⏐⏐ fun x : A ↦→ c ⏐⏐ ι ⏐⏐ h
+Handler h :: = (handler val x : A ↦→ cv | ocs)
+Operation cases ocs :: = nilC
+⏐⏐ (e#op x k ↦→ c | ocs)
+Computation c :: = val e
+⏐⏐ e1#op e2 (y. c) ⏐⏐ with e handle c ⏐⏐
+if e then c1 else c2
+⏐⏐ absurdC e ⏐⏐ e1 e2 ⏐⏐
+(match e with 0 ↦→ c1 | succ x ↦→ c2)
+⏐⏐
+let x = c1 in c2
+⏐⏐ let rec f x : A −→ C = c1 in c2
+In order to ensure that each term has at most one skeletal typing derivation, cf. Subsec-
+tion 4.3, certain terms include typing annotations. We shall omit these when they do not
+play a role. The Eﬀ implementation does not have typing annotations because its eﬀect
+system automatically infers types and eﬀects [22].
+An expression is either a variable, a constant of ground type, a function abstraction
+(note that we abstract over computations), an eﬀect instance, or a handler. It is worth
+noting that both instances and handlers are ﬁrst-class values. We sometimes abbreviate
+succn 0 as n. A handler consists of a single value case and multiple operation cases, which
+describe how values and operations are handled, respectively. We deﬁned operation cases
+inductively as lists, which is how they are formalized in Twelf, but we also write them as
+(ei#opi xi ki ↦→ ci)i.
+A computation is either a pure expression, an operation call, a handle construct, an
+eliminator for a ground type, an application, a let binding, or a recursive function deﬁnition.
+3. Operational semantics
+We ﬁrst describe the operational semantics informally. A computation val e is pure and
+indicates a “ﬁnal” result e, while an operation call e1#op e2 (y. c) is the principal way of
+triggering an eﬀect. The instance e1 and the operation symbol op together form an oper-
+ation e1#op, its parameter is e2, and (y. c) the delimited continuation. We do not expect
+programmers to write explicit continuations, so the concrete syntax of Eﬀ only gives access
+to calls through functions of the form fun x ↦→ e#op x (y. val y), known also as generic
+eﬀects [17]. In examples we shall use generic eﬀects rather than explicit continuations, and
+there we write them as e#op. A general operation call e1#op e2 (y. c) may then be expressed
+in terms of a generic eﬀect and a let binding as let y = e1#op e2 in c.
+A binding let x = c1 in c2 is evaluated as follows:
+(1) If c1 evaluates to val e then the binding evaluates as c2 with x bound to e.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 5
+(2) If c1 evaluates to an operation call ι#op e (y. c′ 1), then the binding evaluates to
+ι#op e (y. let x = c′ 1 in c2),
+where we assume that y does not occur free in c2.
+It may be helpful to think of val and let as being similar to Haskell return and do,
+respectively. In ML val is invisible, while let is essentially the same as ours.
+The handle construct applies a handler to a computation. If h is the handler
+handler val x ↦→ cv |(ιi#opi xi ki ↦→ ci)i
+and c is a computation, then with h handle c ﬁrst evaluates c which is then handled
+according to h:
+(1) If c evaluates to val e, then the handle construct evaluates as cv with x bound to e.
+(2) If c evaluates to ι#op e′ (y. c′), and ιi#opi xi ki ↦→ ci is the ﬁrst operation case in h for
+which ι#op = ιi#opi then the handle construct evaluates to ci with xi and ki bound to
+e′ and fun y ↦→ with h handle c′, respectively. We assume that y does not occur free
+in h.
+(3) If c evaluates to an operation call ι#op e′ (y. c′) which is not listed by h, then the handle
+construct propagates the call and acts as if h contained the clause
+ι#op x k ↦→ ι#op x (y. k y).
+Thus it evaluates to ι#op e′ (y. with h handle c′), where again we assume that y does
+not occur free in h.
+Note that the handler always wraps itself around the continuation so that subsequent oper-
+ations are handled as well. A binding let x = c1 in c2 is equivalent to
+with (handler val x ↦→ c2) handle c1
+so we could theoretically omit let.
+3.1. Small-step semantics. The small-step operational semantics of core Eﬀ is deﬁned
+in terms of a relation c ↝ c′, which intuitively means that the computation c takes a single
+step to c′. There is no operational semantics for expressions, which are just inert pieces of
+6 A. BAUER AND M. PRETNAR
+data. The relation ↝ is deﬁned inductively by the following rules:
+if true then c1 else c2 ↝ c1 if false then c1 else c2 ↝ c2
+(match 0 with 0 ↦→ c1 | succ x ↦→ c2) ↝ c1 (match (succ e) with 0 ↦→ c1 | succ x ↦→ c2) ↝ c2[e/x]
+(fun x ↦→ c) e ↝ c[e/x]
+c1 ↝ c′ 1
+let x = c1 in c2 ↝ let x = c′ 1 in c2
+let x = (val e) in c ↝ c[e/x] let x = (ι#op e (y. c1)) in c2 ↝ ι#op e (y. let x = c1 in c2)
+let rec f x = c1 in c2 ↝ c2[(fun x ↦→ let rec f x = c1 in c1)/f ]
+c ↝ c′
+with e handle c ↝ with e handle c′ with (handler val x ↦→ cv | ocs) handle (val e) ↝ cv [e/x]
+h
+def
+= (handler val x ↦→ cv | ocs) (op : Aop −→ Bop) ∈ ΣE
+with h handle (ι#op e (y. c)) ↝ ocsι#op(e, (fun y : Bop ↦→ with h handle c))
+In the last rule for let binding and the last rule for the handle construct variable y must
+not occur free in c2 and h respectively, and it goes without saying that the substitutions
+are capture avoiding. In the last rule we have an auxiliary deﬁnition of ocsι#op:
+(nil)ι#op(e, κ) = ι#op e (y. κ y)
+(ι′#op′ x k ↦→ c | ocs)ι#op(e, κ) =
+{
+c[e/x, κ/k] if ι#op = ι′#op′
+ocsι#op(e, κ) otherwise
+In words, ocsι#op(e, κ) ﬁnds the ﬁrst handler case in ocs that matches the operation ι#op
+and executes it, or calls the operation again if no match is found.
+Example 3.1. The non-standard state handler (recall that in examples we use generic
+eﬀects)
+h def= handler
+| val x ↦→ ι#update x
+| ι#lookup x k ↦→ k 1
+| ι#update x k ↦→ k ()
+treats the reference ι as if its content were always 1, and updates ι with the ﬁnal result of
+the handled computation. This update is not handled by h because it escapes its scope. If
+we use h to handle the computation
+c def= let x1 = ι#lookup () in
+let x2 = ι#update x1 in
+val (succ x1)
+the outcome of the ﬁrst lookup is 1, which is bound to x1, the update is ignored and ﬁnally
+ι#update 2 is called. The exact reduction sequence is as follows, where we underline the
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 7
+active parts at each step and indicate desugaring of generic eﬀects with ≡:
+with h handle
+let x1 = ι#lookup () in let x2 = ι#update x1 in val (succ x1) ≡
+with h handle
+let x1 = ι#lookup()(y1. val y1) in let x2 = ι#update x1 in val (succ x1) ↝
+with h handle
+ι#lookup()(y1. let x1 = val y1 in let x2 = ι#update x1 in val (succ x1))↝
+(fun y1 ↦→ with h handle (let x1 = val y1 in let x2 = ι#update x1 in val (succ x1))) 1↝
+with h handle (let x1 = val 1 in let x2 = ι#update x1 in val (succ x1)) ↝
+with h handle (let x2 = ι#update 1 in val 2) ≡
+with h handle (let x2 = ι#update 1 (y2. val y2) in val 2) ↝
+with h handle (ι#update 1 (y2. let x2 = val y2 in val 2)) ↝
+(fun y2 ↦→ with h handle (let x2 = val y2 in val 2)) ()↝
+with h handle (let x2 = val () in val 2) ↝
+with h handle (val 2)↝ ι#update 2 ≡ ι#update 2 (y3. val y3)
+3.2. Big-step semantics. In addition to small-step operational semantics, we also provide
+a big-step variant, which is closer to the actual implementation of Eﬀ . Deﬁne a result to
+be a pure expression or an operation call:
+Result r :: = val e
+⏐⏐ ι#op e (x. c)
+Big-step semantics c ⇓ r evaluates a computation c to a result r, according to the following
+inductive rules:
+c1 ⇓ r
+if true then c1 else c2 ⇓ r
+c2 ⇓ r
+if false then c1 else c2 ⇓ r
+c1 ⇓ r
+(match 0 with 0 ↦→ c1 | succ x ↦→ c2) ⇓ r
+c2[e/x] ⇓ r
+(match succ e with 0 ↦→ c1 | succ x ↦→ c2) ⇓ r
+c[e/x] ⇓ r
+(fun x ↦→ c) e ⇓ r val e ⇓ val e ι#op e (x. c) ⇓ ι#op e (x. c)
+c1 ⇓ val e c2[e/x] ⇓ r
+let x = c1 in c2 ⇓ r
+c1 ⇓ ι#op e (y. c)
+let x = c1 in c2 ⇓ ι#op e (y. let x = c in c2)
+c2[(fun x ↦→ let rec f x = c1 in c1)/f ] ⇓ r
+let rec f x = c1 in c2 ⇓ r
+c ⇓ val e cv [e/x] ⇓ r
+with (handler val x ↦→ cv | ocs) handle c ⇓ r
+h
+def
+= (handler val x ↦→ cv | ocs) c ⇓ ι#op e (y. c) (op : Aop −→ Bop) ∈ ΣE
+ocsι#op(e, (fun y : Bop ↦→ with h handle c)) ⇓ r
+with h handle c ⇓ r
+8 A. BAUER AND M. PRETNAR
+To relate the two semantics we deﬁne an auxiliary relation ↝∗ by the rules
+val e ↝∗ val e ι#op e (x. c) ↝∗ ι#op e (x. c)
+c ↝ c′ c′ ↝∗ r
+c ↝∗ r
+This is roughly the reﬂexive transitive closure of ↝, except that it relates computations to
+results rather than to computations. The small-step and big-step semantics agree in the
+following sense.
+Proposition 3.2. For all computations c and results r, c ⇓ r if and only if c ↝∗ r.
+Proof. Both directions of the equivalence proceed by a routine induction. The formalized
+proofs of the two implications can be found in the ﬁle small-big.elf.
+4. An effect system
+4.1. Subtyping. As in most eﬀect systems, we need to take care of the poisoning prob-
+lem [26]. For example, what should be the type of ignore in
+let ignore = val (fun msg ↦→ val ()) in
+let f = if b then (val ignore) else (val std#write) in
+val ignore
+assuming we have the ground type string and a boolean expression b? If we give it the
+desired type string −→ unit ! ∅ then there is a type mismatch between the branches in
+the conditional statement, whereas the dirty type string −→ unit ! {std#write} loses the
+valuable knowledge that ignore is a pure function. The simplest antidote to the poisoning
+problem is subtyping so that ignore may be given the function type with empty dirt which
+is coerced in the conditional statement to a supertype that matches the other branch.
+For our purposes, a straightforward variant of structural subtyping [6] suﬃces. We have
+subtyping of pure types A ⩽ A′ and of dirty types C⩽ C, given by the rules
+bool ⩽ bool nat ⩽ nat unit ⩽ unit empty ⩽ empty
+A′ ⩽ A C⩽ C ′
+A −→ C⩽ A′ −→ C ′
+R ⊆ R′
+ER ⩽ ER′
+C ′ ⩽ C D⩽ D′
+C =⇒ D⩽ C ′ =⇒ D′
+A ⩽ A′ ∆ ⊆ ∆′
+A ! ∆ ⩽ A′ ! ∆′
+It is easily checked that reﬂexivity and transitivity of subtyping are admissible. Apart
+from resolving the poisoning problem, subtyping allows us to better deduce the behavior of
+handlers. Consider the computation
+let u = val ι in
+let v = (if b then val u else val ι′) in
+let h = val (handler val x ↦→ · · · | u#op x k ↦→ c) in
+· · ·
+Without subtyping we are forced to give both u and v the type E{ι,ι′ }. Therefore, by looking
+at the type of u we cannot tell whether h handles ι#op or ι′#op, and so we must assume
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 9
+that both may be unhandled by h. With subtyping we may give u the type E{ι} which
+makes it clear that h handles ι#op.
+4.2. Typing rules. There are two typing judgments,
+Γ ⊢ e : A and Γ ⊢ c : C
+stating that an expression e has a pure type A and a computation c has a dirty type C,
+respectively. Here Γ is a typing context of the form x1 : A1, . . . , xn : An. There is also a
+third, auxiliary typing judgment
+Γ ⊢ ocs : C/∆
+which states that operation cases ocs all have the same outgoing type C and are guaranteed
+to handle operations in ∆. Most of the typing rules in Figure 1 are standard, except for:
+Inst: we check that ι is one of instances in R, which in turn must be contained in IE .
+Hand: to check that a handler has type A ! ∆ =⇒ B ! ∆′, we verify that it converts a compu-
+tation of type A ! ∆ to one of type B ! ∆′, which involves checking three premises. First,
+the value case must take a value of type A to a computation of type B ! ∆′. Second, all
+operation cases must have outgoing type B ! ∆′. Third, every operation in ∆ is either
+guaranteed to be handled by ocs, or is contained in ∆′.
+OpCases-Nil, OpCases-Cons: the auxiliary typing judgment veriﬁes that the operation
+cases have the given outgoing type, and that they cover the given dirt. The empty list
+nil does not cover anything and has any outgoing type. The rule OpCases-Cons checks
+the ﬁrst operation case, checks the others inductively, and veriﬁes that ∆ ⊆ ∆′ ∪· R#op,
+where
+∆′ ∪· R#op def=
+{
+∆′ ∪ {ι#op} if R = {ι},
+∆′ otherwise.
+The idea is that we can be sure that an operation case handles ι#op only when the type
+of its instance is of the form E{ι#op}.
+Op: we ﬁrst check that e and op belong to the same eﬀect. Then we check that ∆ covers
+not just all possible operations that the operation call may cause (recall that R may
+contain more than one instance), but also any operations in the continuation c. We may
+assume that c has the same dirt, as we can use SubComp otherwise. We use the same
+reasoning in rules IfThenElse, Match and Let.
+With: handlers behave like functions from computations to computations.
+SubExpr, SubComp: these subsumption rules allow us to always assign a bigger type.
+The eﬀect system is safe with respect to the operational semantics:
+Theorem 4.1 (Progress & Preservation).
+Progress: If ⊢ c : A ! ∆ then either
+• there exists a computation c′ such that c ↝ c′, or
+• c is of the form val e for some expression e, or
+• c is of the form ι#op e (x. c′) for some ι#op ∈ ∆.
+Preservation: If ⊢ c : C and c ↝ c′ then ⊢ c′ : C.
+Proof. Both statements are proved by induction. The formalized proofs can be found in the
+ﬁles progress.elf and preservation.elf.
+10 A. BAUER AND M. PRETNAR
+Var
+(x : A) ∈ Γ
+Γ ⊢ x : A
+True
+Γ ⊢ true : bool
+False
+Γ ⊢ false : bool
+Zero
+Γ ⊢ 0 : nat
+Succ
+Γ ⊢ e : nat
+Γ ⊢ succ e : nat
+Unit
+Γ ⊢ () : unit
+Fun
+Γ, x : A ⊢ c : C
+Γ ⊢ fun x : A ↦→ c : A −→ C
+Inst
+ι ∈ R ⊆ IE
+Γ ⊢ ι : ER
+Hand
+Γ, x : A ⊢ cv : B ! ∆′ Γ ⊢ ocs : B ! ∆′/∆′′ ∆ ⊆ ∆′′ ∪ ∆′
+Γ ⊢ (handler val x : A ↦→ cv | ocs) : A ! ∆ =⇒ B ! ∆′
+SubExpr
+Γ ⊢ e : A A ⩽ A′
+Γ ⊢ e : A′
+OpCases-Nil
+Γ ⊢ nilC : C/∅
+OpCases-Cons
+Γ ⊢ e : ER (op : Aop −→ Bop) ∈ ΣE
+Γ, x : Aop, k : Bop −→ C ⊢ c : C Γ ⊢ ocs : C/∆′ ∆ ⊆ ∆′ ∪· R#op
+Γ ⊢ (e#op x k ↦→ c | ocs) : C/∆
+IfThenElse
+Γ ⊢ e : bool Γ ⊢ c1 : C Γ ⊢ c2 : C
+Γ ⊢ if e then c1 else c2 : C
+Match
+Γ ⊢ e : nat Γ ⊢ c1 : C Γ, x : nat ⊢ c2 : C
+Γ ⊢ match e with 0 ↦→ c1 | succ x ↦→ c2 : C
+Absurd
+Γ ⊢ e : empty
+Γ ⊢ absurdC e : C
+App
+Γ ⊢ e1 : A −→ C Γ ⊢ e2 : A
+Γ ⊢ e1 e2 : C
+Val
+Γ ⊢ e : A
+Γ ⊢ val e : A ! ∆
+Op
+Γ ⊢ e1 : ER (op : Aop −→ Bop) ∈ ΣE
+Γ ⊢ e2 : Aop Γ, y : Bop ⊢ c : A ! ∆ ∀ι ∈ R. ι#op ∈ ∆
+Γ ⊢ e1#op e2 (y. c) : A ! ∆
+Let
+Γ ⊢ c1 : A ! ∆ Γ, x : A ⊢ c2 : B ! ∆
+Γ ⊢ let x = c1 in c2 : B ! ∆
+LetRec
+Γ, f : A −→ C, x : A ⊢ c1 : C Γ, f : A −→ C ⊢ c2 : D
+Γ ⊢ let rec f x : A −→ C = c1 in c2 : D
+With
+Γ ⊢ e : C =⇒ D Γ ⊢ c : C
+Γ ⊢ with e handle c : D
+SubComp
+Γ ⊢ c : C C⩽ C ′
+Γ ⊢ c : C ′
+Figure 1: The typing rules of core Eﬀ .
+Corollary 4.2 (Safety). A terminating computation of type A ! ∆ returns a value of type A,
+or calls an operation in ∆.
+In particular, a terminating computation of type A ! ∅ does not call any operations and
+returns a pure value of type A.
+Example 4.3. Let us see what the eﬀect system tells us about Example 3.1. We may
+give the reference ι ∈ Iref type ref{ι}. Then the computation c has the dirty type
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 11
+nat ! {ι#lookup, ι#update}, and the handler h the type
+(nat ! {ι#lookup, ι#update}) =⇒ (unit ! {ι#update})
+because it handles both lookup and update, but then calls update in the value case. This
+update also changes the type of computation from nat to unit.
+If we give ι the less precise type ref{ι,ι′}, the dirt of c is
+∆ def= {ι#lookup, ι′#lookup, ι#update, ι′#update}
+while the best type we can give to h is (nat ! ∆) =⇒ (unit ! ∆). Since {ι, ι′} is not a singleton,
+we cannot give any guarantees on what operations are handled.
+4.3. Skeletal types. We relate the pure and dirty types to ML-style types by an operation
+which erases all eﬀect information to produce a skeletal type. We will use these later to
+obtain a coherent semantics of types. The skeletal types are deﬁned as follows:
+Skeletal type S, T :: = bool
+⏐⏐ nat ⏐⏐ unit ⏐⏐ empty ⏐⏐ S −→ T ⏐⏐ E ⏐⏐ S =⇒ T
+There is no distinction between pure and dirty types anymore. The typing rules for skeletal
+types are like those for pure and dirty types with the eﬀect information omitted, for instance
+Inst’
+ι ∈ IE
+Γ ⊢ ι : E
+Hand’
+Γ, x : As ⊢ cv : S Γ ⊢ ocs : S
+Γ ⊢ (handler val x : A ↦→ cv | ocs) : As =⇒ S
+OpCases-Nil’
+Γ ⊢ nilC : C s
+OpCases-Cons’
+Γ ⊢ e : E (op : Aop −→ Bop) ∈ ΣE Γ, x : (Aop)s, k : (Bop)s −→ S ⊢ c : S Γ ⊢ ocs : S
+Γ ⊢ (e#op x k ↦→ c | ocs) : S
+Op’
+Γ ⊢ e1 : E (op : Aop −→ Bop) ∈ ΣE Γ ⊢ e2 : (Aop)s Γ, y : (Bop)s ⊢ c : S
+Γ ⊢ e1#op e2 (y. c) : S
+The remaining rules remain unchanged as they do not mention eﬀects, while subsumption
+rules are removed. To every pure type A and a dirty type C we assign their skeletal versions
+As and Cs, which are like A and C with region and dirt removed. The skeletal version Γs
+of a typing context Γ is obtained by taking the skeletons of the types in Γ. We summarize
+the properties of skeletal types:
+Theorem 4.4.
+(1) If A ⩽ B and C⩽ D then As = Bs and C s = Ds.
+(2) If
+Γ ⊢ e : A and Γ ⊢ c : C
+then
+Γs ⊢ e : As and Γs ⊢ c : Cs.
+(3) In a given context, an expression and a computation has at most one skeletal type, with
+a unique typing derivation.
+12 A. BAUER AND M. PRETNAR
+Proof. The ﬁrst statement holds by an induction on the derivation of A ⩽ B and C⩽ D.
+To prove the second statement, observe that a typing derivation may be mapped to the
+corresponding skeletal version rule by rule, except for subsumption rules. But these can be
+simply omitted from the typing derivations because A ⩽ B and C⩽ D imply As = Bs and
+Cs = Ds by the ﬁrst statement.
+The last statement holds by inversion: in any situation at most one skeletal typing rule
+applies in at most one way.
+A consequence of the theorem is that if a computation c has dirty types C and D then
+Cs = Ds, hence C and D diﬀer only in the eﬀect information. An analogous property holds
+for expressions and pure types.
+5. Denotational semantics
+We use standard domain theory to provide an adequate denotational semantics of core
+Eﬀ . We shall use ω-cpos as domains, but presumably a diﬀerent kind of domains could be
+used, as long as they support the standard constructions, in particular solutions of domain
+equations, and are amenable to Pitts’s theory of minimal invariant properties [14]. We refer
+to [1] for background on domain theory and denotational semantics.
+We deﬁne a predomain to be a poset in which chains (ascending sequences) have
+suprema, while a domain is a predomain with a least element ⊥. A continuous map is
+a monotone map which commutes with suprema of chains. If D is a predomain and E is a
+domain the set D −→ E of all continuous maps forms a domain. The ordering on continuous
+maps is pointwise. A continuous map is strict if it maps ⊥ to ⊥. The set D ⊸ E of strict
+maps between domains D and E forms a subdomain of D −→ E.
+5.1. Computation domains. We ﬁrst build domains that will serve as the meanings of
+computation types. Let A be a predomain, I an index set, and for each i ∈ I let Ai and Bi
+be predomains. We seek a domain T satisfying the domain equation T ∼= F (T ) where F is
+the functor
+F (D) =
+(
+A + ∐ i∈I Ai × (Bi −→ D) ) ⊥.
+Following [14] we work in the category of domains and strict maps, and take T to be a
+minimal solution in the sense that it possesses the minimal invariant property. The usual
+limit-colimit construction [1, Chapter 7] yields such a domain. As domain equations go, this
+one is quite simple because T occurs only covariantly. The elements of T can be thought of
+as trees whose leaves are tagged with elements of A or ⊥, and whose nodes have branching
+types Bi and are tagged with elements of Ai. The trees need not be well founded.
+The minimality of T yields a recursion and an induction principle. The recursion
+principle says that for any domain D, a continuous map fval : A −→ D, and continuous
+maps fi : Ai × (Bi −→ D) −→ D for i ∈ I, there is a unique strict continuous map f : T ⊸ D
+such that
+f (inval(x)) = fval(x) for x ∈ A,
+f (ini(y, κ)) = fi(y, f ◦ κ) for y ∈ Ai and κ : Bi −→ T .
+The induction principle for T applies to admissible predicates on T , i.e., those that hold for
+⊥ and are closed under suprema of chains. Precisely, if φ is an admissible predicate on T
+such that
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 13
+(1) φ(inval(x)) for all x ∈ A, and
+(2) for all i ∈ I, x ∈ Ai, and κ : Bi −→ T , if ∀y ∈ Bi. φ(κ(y)) then φ(ini(x, κ)),
+then φ(t) holds for all t ∈ T .
+For any I, the construction of a minimal solution TI (A, (Ai)i, (Bi)i) from the input data
+A, (Ai)i∈I , (Bi)i∈I forms a locally continuous functor
+TI : pCpo × pCpoI × (pCpoop)I −→ Cppo.
+Here Cppo is the category of domains and strict continuous maps, while pCpo is the
+category of predomains and partial continuous maps which are deﬁned on open subsets (an
+upper set which is inaccessible by suprema of chains). The functor will appear later on in
+a larger system of recursive domain equations.
+5.2. Semantics of skeletal types. We interpret pure and dirty types as predomains and
+domains, respectively. A typing context is interpreted as a cartesian product of predomains,
+and a typing judgment as a continuous map. However, typing judgments do not have unique
+derivations because of the subsumption rules, and so we have to worry about coherence.
+That is, when we deﬁne the meaning of a typing judgment by induction on its derivation,
+we need to make sure that the result does not depend on the choice of derivation. We
+accomplish this by providing a semantics which factors through the skeletal types from
+Section 4.3.
+Let
+Ω = {ι#op | ∃E. ι ∈ IE ∧ op ∈ ΣE }
+be the set of all operations. If dirts could be inﬁnite, A ! Ω would be a dirty type expressing
+the fact that any eﬀect could happen.
+To each skeletal type S we assign a predomain /llbracketS/rrbrackete and a domain /llbracketS/rrbracketc as follows:
+/llbracketbool/rrbrackete = {ﬀ, tt}, /llbracketnat/rrbrackete = N,
+/llbracketunit/rrbrackete = {⋆}, /llbracketempty/rrbrackete = ∅,
+/llbracketS −→ T /rrbrackete = /llbracketS/rrbrackete −→ /llbracketT /rrbracketc, /llbracketE/rrbrackete = IE ,
+/llbracketS =⇒ T /rrbrackete = /llbracketS/rrbracketc ⊸ /llbracketT /rrbracketc,
+and
+/llbracketS/rrbracketc = TΩ(/llbracketS/rrbrackete, (/llbracket(Aop)s/rrbrackete)ι#op, (/llbracket(Bop)s/rrbrackete)ι#op).
+These should be read as a system of domain and predomain equations indexed by the
+skeletal types. There are possible circularities in the system because the equation for /llbracketS/rrbracketc
+refers to possibly larger skeletal types (Aop)s and (Bop)s. As in the case of computation
+domains, we take the minimal solutions which enjoy the minimal invariant property.
+To each pure type A and dirty type C we assign a skeletal predomain /llbracketA/rrbracket and skeletal
+domain /llbracketC/rrbracket by setting
+/llbracketA/rrbracket = /llbracketAs/rrbrackete and /llbracketC/rrbracket = /llbracketCs/rrbracketc.
+The ﬁrst part of Theorem 4.4 guarantees that A ⩽ B and C⩽ D imply /llbracketA/rrbracket = /llbracketB/rrbracket and
+/llbracketC/rrbracket = /llbracketD/rrbracket.
+14 A. BAUER AND M. PRETNAR
+5.3. Semantics of expressions and computations. The meaning of a typing context Γ
+x1 : A1, . . . , xn : An
+is
+/llbracketΓ/rrbracket = /llbracketA1/rrbracket × · · · × /llbracketAn/rrbracket.
+We interpret typing judgments
+Γ ⊢ e : A and Γ ⊢ c : C
+as continuous maps
+/llbracketΓ ⊢ e : A/rrbracket : /llbracketΓ/rrbracket −→ /llbracketA/rrbracket and /llbracketΓ ⊢ c : C/rrbracket : /llbracketΓ/rrbracket −→ /llbracketC/rrbracket.
+When no confusion can arise we abbreviate these as /llbrackete/rrbracket and /llbracketc/rrbracket. The deﬁnition proceeds
+by induction on the derivation of the typing judgment. Given an environment η ∈ /llbracketΓ/rrbracket, the
+base rules for expressions and the successor rule are taken care of by
+/llbracketΓ ⊢ xi : Ai/rrbracketη = ηi /llbracketΓ ⊢ false : bool/rrbracketη = ﬀ
+/llbracketΓ ⊢ () : unit/rrbracketη = ⋆ /llbracketΓ ⊢ true : bool/rrbracketη = tt
+/llbracketΓ ⊢ 0 : nat/rrbracketη = 0 /llbracketΓ ⊢ succ e : nat/rrbracketη = (/llbracketΓ ⊢ e : nat/rrbracketη) + 1
+/llbracketΓ ⊢ ι : ER/rrbracketη = ι,
+and the abstraction rule by
+/llbracketΓ ⊢ (fun x : A ↦→ c) : A −→ C/rrbracketη = λa ∈ /llbracketA/rrbracket . /llbracketΓ, x : A ⊢ c : C/rrbracket(η, a)
+For the handler rule we set
+/llbracketΓ ⊢ (handler val x : A ↦→ cv | ocs) : A ! ∆ =⇒ B ! ∆′/rrbracket = h
+where h : /llbracketΓ/rrbracket −→ /llbracketA ! ∆/rrbracket ⊸ /llbracketB ! ∆′/rrbracket is deﬁned by recursion on /llbracketA ! ∆/rrbracket:
+h(η)(⊥) = ⊥
+h(η)(inval(a)) = /llbracketΓ, x : A ⊢ cv : B ! ∆′/rrbracket(η, a)
+h(η)(inι#op(a, κ)) = /llbracketocs/rrbracketι#op(η, a, h(η) ◦ κ)
+The auxiliary map
+/llbracketocs/rrbracketι#op : /llbracketΓ/rrbracket × /llbracketAop/rrbracket × /llbracketBop −→ B ! ∆′/rrbracket −→ /llbracketB ! ∆′/rrbracket
+is deﬁned by
+/llbracketnilC/rrbracketι#op(η, a, κ) = inι#op(a, κ)
+/llbrackete′#op′ x k ↦→ c | ocs/rrbracketι#op(η, a, κ) = {
+/llbracketΓ, x : Aop, k : Bop −→ B ! ∆′ ⊢ c : B ! ∆′/rrbracket(η, a, κ) if (/llbrackete′/rrbracketη)#op′ = ι#op,
+/llbracketocs/rrbracketι#op(η, a, κ) otherwise.
+Finally, if Γ ⊢ e : A′ is derived from the premises Γ ⊢ e : A and A ⩽ A′ by the subsumption
+rule, we set
+/llbracketΓ ⊢ e : A′/rrbracketη = /llbracketΓ ⊢ e : A/rrbracketη.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 15
+The deﬁnition is meaningful because A ⩽ A′ implies /llbracketA/rrbracket = /llbracketA′/rrbracket. The meaning of pure
+computations and operations is
+/llbracketΓ ⊢ val e : A ! ∆/rrbracketη = inval(/llbracketΓ ⊢ e : A/rrbracket)
+/llbracketΓ ⊢ e1#op e2 (y. c) : A ! ∆/rrbracketη = in/llbrackete1 /rrbracketη#op(/llbrackete2/rrbracketη, λb ∈ /llbracketBop/rrbracket . /llbracketΓ, y : Bop ⊢ c : A ! ∆/rrbracket(η, b)).
+The meaning of elimination forms is
+/llbracketΓ ⊢ with e handle c : D/rrbracketη = (/llbracketΓ ⊢ e : C =⇒ D/rrbracketη)(/llbracketΓ ⊢ c : C/rrbracketη)
+/llbracketΓ ⊢ if e then c1 else c2 : C/rrbracketη =
+{
+/llbracketΓ ⊢ c1 : C/rrbracketη if /llbracketΓ ⊢ e : bool/rrbracketη = tt,
+/llbracketΓ ⊢ c2 : C/rrbracketη if /llbracketΓ ⊢ e : bool/rrbracketη = ﬀ
+/llbracketΓ ⊢ absurd e : C/rrbracketη = ⊥
+/llbracketΓ ⊢ e1 e2 : C/rrbracketη = (/llbracketΓ ⊢ e1 : A −→ C/rrbracketη)(/llbracketΓ ⊢ e2 : A/rrbracket)
+and
+/llbracketΓ ⊢ (match e with 0 ↦→ c1 | succ x ↦→ c2) : C/rrbracketη = {
+/llbracketΓ ⊢ c1 : C/rrbracketη if /llbracketΓ ⊢ e : nat/rrbracketη = 0,
+/llbracketΓ, x : nat ⊢ c2 : C/rrbracket(η, n) if /llbracketΓ ⊢ e : nat/rrbracketη = n + 1.
+To give semantics of let binding, we ﬁrst deﬁne the lifting of a map f : /llbracketA/rrbracket −→ /llbracketB ! ∆/rrbracket to
+be the map f † : /llbracketA ! ∆/rrbracket −→ /llbracketB ! ∆/rrbracket deﬁned recursively by
+f †(⊥) = ⊥,
+f †(inval(x)) = f (x),
+f †(inι#op(x, κ)) = inι#op(x, f † ◦ κ).
+Then we set
+/llbracketΓ ⊢ let x = c1 in c2 : B ! ∆/rrbracketη =
+(λa ∈ /llbracketA/rrbracket . /llbracketΓ, x : A ⊢ c2 : B ! ∆/rrbracket(η, a))†(/llbracketΓ ⊢ c1 : A ! ∆/rrbracketη).
+The meaning of a recursive function deﬁnition is
+/llbracketΓ ⊢ (let rec f x : A −→ C = c1 in c2) : C/rrbracketη = /llbracketΓ, f : A −→ C ⊢ c2 : C/rrbracket(η, g)
+where g : /llbracketA/rrbracket −→ /llbracketC/rrbracket is the least ﬁxed-point of the map
+g ↦→ (λa ∈ /llbracketA/rrbracket . /llbracketc1/rrbracket(η, g, a)).
+Finally, just like for expressions, if Γ ⊢ c : C ′ is derived from the premises Γ ⊢ c : C and
+C⩽ C′ by the subsumption rule, we set
+/llbracketΓ ⊢ c : C′/rrbracketη = /llbracketΓ ⊢ c : C/rrbracketη.
+This concludes the deﬁnition of denotational semantics of expressions and computations.
+Theorem 5.1 (Coherence). All derivations of a typing judgment give it the same meaning.
+Proof. The semantics of Γ ⊢ e : A and Γ ⊢ c : C factor through the associated skeletal
+derivations Γs ⊢ e : As and Γs ⊢ c : C s, respectively. This is so because the semantic
+rules given above clearly factor through the associated skeletal rules. In other words, they
+ignore the eﬀect information and the subsumption rules. Uniqueness of meaning is thus a
+consequence of the uniqueness of skeletal derivations, cf. Theorem 4.4.
+16 A. BAUER AND M. PRETNAR
+5.4. Semantics of eﬀects. In the terminology of John Reynolds [23] the semantics given so
+far is intrinsic, while the semantics of eﬀects given below is extrinsic. This is in accordance
+with our understanding that eﬀect information is descriptive rather than prescriptive: a
+function f of type (A −→ B ! ∆) −→ B′ ! ∆′ should accept any function g of type A −→ B ! ∆′′,
+even if ∆′′ ⁄⊆ ∆, although it has the property that if ∆′′ ⊆ ∆ then f (g) calls only operations
+in ∆′.
+For each pure type A and dirty type C we deﬁne subpredomains /llbracket[A/rrbracket] ⊆ /llbracketA/rrbracket and
+subdomains /llbracket[C/rrbracket] ⊆ /llbracketC/rrbracket of those elements that behave according to the eﬀect information.
+The ground types are easy:
+/llbracket[bool/rrbracket] = /llbracketbool/rrbracket, /llbracket[nat/rrbracket] = /llbracketnat/rrbracket, /llbracket[unit/rrbracket] = /llbracketunit/rrbracket,
+/llbracket[empty/rrbracket] = /llbracketempty/rrbracket, /llbracket[ER/rrbracket] = R.
+For function types, handler types, and dirty types we would like to solve the following
+system of equations with unknowns /llbracket[A/rrbracket] and /llbracket[C/rrbracket] where A and C range over pure and dirty
+types, respectively:
+/llbracket[A −→ C/rrbracket] = {f ∈ /llbracketA/rrbracket −→ /llbracketC/rrbracket | ∀x ∈ /llbracket[A/rrbracket]. f (x) ∈ /llbracket[C/rrbracket]},
+/llbracket[C =⇒ D/rrbracket] = {h ∈ /llbracketC/rrbracket ⊸ /llbracketD/rrbracket | ∀t ∈ /llbracket[C/rrbracket]. h(t) ∈ /llbracket[D/rrbracket]},
+/llbracket[A ! ∆/rrbracket] = {t ∈ /llbracketA ! ∆/rrbracket | t = ⊥ ∨ (∃x ∈ /llbracket[A/rrbracket]. t = inval(x)) ∨
+∃ι#op ∈ ∆, y ∈ /llbracket[Aop/rrbracket], κ ∈ /llbracketBop −→ A ! ∆/rrbracket.
+(∀z ∈ /llbracket[Bop/rrbracket]. κ(b) ∈ /llbracket[A ! ∆/rrbracket]) ∧ t = inι#op(y, κ)}.
+(5.1)
+The last rule says that t ∈ /llbracket[A ! ∆/rrbracket] when it is ⊥, or of the form inval(x) for some x ∈ /llbracket[A/rrbracket],
+or of the form inι#op(y, κ) for some y ∈ /llbracket[Aop/rrbracket] and κ ∈ /llbracket[Bop −→ A ! ∆/rrbracket].
+The system is potentially problematic because the types Aop and Bop introduce circu-
+larities in the last equation. We apply Pitts’s theorem [14, Theorem 4.16] about existence
+of invariant relations to obtain a solution that satisﬁes an induction principle, see Theo-
+rem 5.2 below. For Pitts’s theorem to apply we must verify that our conditions form an
+admissible action on admissible relations, as deﬁned in [14, Deﬁnition 4.6]. The relational
+structure in question is that of [14, Example 4.2(ii)] for which the accompanying notion
+of admissibility is the one we are using, cf. [14, Example 4.5(ii)]. The locally continuous
+functor is the evident one, while its admissible action on relations is read oﬀ (5.1). The
+admissibility of the action follows from [14, Lemma 6.6]: the ﬁrst two actions in (5.1) are
+considered explicitly, while the third one is a composition of actions from the cited lemma.
+The solution so obtained possesses the following induction principle.
+Theorem 5.2. Suppose φ is an admissible predicate on /llbracketA ! ∆/rrbracket such that
+(1) φ(inval(a)) for every a ∈ /llbracket[A/rrbracket], and
+(2) for all ι#op ∈ ∆, a ∈ /llbracket[Aop/rrbracket], κ ∈ /llbracket[Bop −→ A ! ∆/rrbracket], if ∀b ∈ /llbracket[Bop/rrbracket]. φ(κ(b)) then
+φ(inι#op(a, κ)).
+Then φ(t) for all t ∈ /llbracket[A ! ∆/rrbracket].
+Proof. Because we deﬁned /llbracket[−/rrbracket] mutually for all types, we ﬁrst extend φ to be constantly
+true on types other than A ! ∆. Then our theorem becomes an instance of the induction
+property [14, Theorem 6.5]. The admissible action required for the application of the
+theorem is obtained using [14, Lemma 6.6].
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 17
+The semantics of eﬀects and the semantics of expressions and computations ﬁt together:
+Theorem 5.3. If Γ ⊢ e : A and Γ ⊢ c : C then for all η ∈ /llbracket[Γ/rrbracket] = /llbracket[A1/rrbracket] × · · · × /llbracket[An/rrbracket], we
+have
+/llbracketΓ ⊢ e : A/rrbracketη ∈ /llbracket[A/rrbracket] and /llbracketΓ ⊢ c : C/rrbracketη ∈ /llbracket[C/rrbracket].
+Proof. The proof proceeds by induction on the derivation of the typing judgment. All cases
+are easy, except for the typing rule for a handler
+Γ ⊢ (handler val x ↦→ cv | ocs) : A ! ∆ =⇒ B ! ∆′
+First, we claim that if the auxiliary judgment
+Γ ⊢ ocs : B ! ∆′/∆c
+is derivable then /llbracketocs/rrbracketι#op(η, a, κ) ∈ /llbracket[B ! ∆′/rrbracket] for all ι#op ∈ ∆′ ∪ ∆c, η ∈ /llbracket[Γ/rrbracket], a ∈ /llbracket[Aop/rrbracket],
+and κ : /llbracket[Bop −→ B ! ∆′/rrbracket]. Assuming the claim has been established, the above handler rule
+follows immediately.
+The proof of the claim proceeds by induction on the derivation of the auxiliary judgment.
+For nil, we have ∆c = ∅ and the claim obviously holds. The other possibility is
+Γ ⊢ (e#op′ x k ↦→ c | ocs) : B ! ∆′/∆′ c
+for some Γ ⊢ ocs : B ! ∆′/∆c and ∆′ c ⊆ (∆c ∪· R#op). Deﬁne ι′ = /llbracketΓ ⊢ e : ER/rrbracketη and consider
+two cases. First, if ι′#op′ = ι#op then
+/llbrackete#op′ x k ↦→ c | ocs/rrbracketι#op(η, a, κ) = /llbracketΓ, x : Aop, k : Bop −→ B ! ∆′ ⊢ c : B ! ∆′/rrbracket(η, a, κ),
+and we may apply the induction hypothesis (for the whole theorem) to c. Second, suppose
+ι′#op′ ⁄= ι#op. Then the assumption ι#op ∈ ∆′ ∪ ∆′ c implies ι#op ∈ ∆′ ∪ ∆c. Indeed, if
+ι#op ∈ ∆′ there is nothing to prove, and if ι#op ∈ ∆′ c ⊆ (∆c ∪· R#op), then either R is not a
+singleton and ∆c ∪· R#op = ∆c, or R = {ι′#op′} and ι#op ⁄∈ R. In any case, it follows that
+/llbrackete#op′ x k ↦→ c | ocs/rrbracketι#op(η, a, κ) = /llbracketocs/rrbracketι#op(η, a, κ)
+and Γ ⊢ ocs : B ! ∆′/∆c. Thus we may apply the induction hypothesis.
+5.5. Soundness and adequacy. The soundness and adequacy theorems state that oper-
+ational semantics and denotational semantics ﬁt together. One is an easy induction, while
+the other is proved using standard technique of formal approximation relations, e.g., see [1,
+Theorem 6.3.6].
+Theorem 5.4 (Soundness). If ⊢ c : C and c ↝ c′ then /llbracket⊢ c : C/rrbracket = /llbracket⊢ c′ : C/rrbracket.
+Proof. We just have to walk through all the deﬁning rules for ↝ and verify that they do
+indeed preserve the meaning of c.
+18 A. BAUER AND M. PRETNAR
+To tackle adequacy, see Corollary 5.8 below, we deﬁne formal approximation relations
+⊳A and ⊳C whose intuitive meaning is that an element of /llbracketA/rrbracket or /llbracketC/rrbracket approximates a closed
+term of type A or C. Given d ∈ /llbracketA/rrbracket and a closed expression e : A, we deﬁne d ⊳A e by:
+d ⊳bool e ⇐⇒ (d = tt ∧ e = true) ∨ (d = ﬀ ∧ e = false)
+d ⊳nat e ⇐⇒ d = n ∧ e = succn 0
+d ⊳unit e ⇐⇒ d = ⋆ ∧ e = ()
+d ⊳A−→C e ⇐⇒ ∀d′, e′. (d′ ⊳A e′ ⇒ d(d′) ⊳C e e′)
+d ⊳ER e ⇐⇒ d = e
+d ⊳C=⇒D e ⇐⇒ ∀d′, c. (d′ ⊳C c ⇒ d(d′) ⊳D (with e handle c))
+Simultaneously we deﬁne when d ∈ /llbracketA ! ∆/rrbracket approximates a closed computation c : A ! ∆,
+where d ⊳A ! ∆ c holds when
+• d = ⊥, or
+• d = inval(d′), c ⇓ val e and d′ ⊳A e, or
+• d = inι#op(d′, κ), c ⇓ ι#op e (y. c′), d′ ⊳Aop e, and if d′′ ⊳Bop e′ then κ(d′′) ⊳A ! ∆ c′[e′′/y].
+The deﬁnition of ⊳A ! ∆ refers to types Aop and Bop which are possibly larger than A, thus
+we again use [14, Theorem 4.16] to establish existence of minimal such ⊳A and ⊳C , much
+like for the recursive types considered in [14, Section 5].
+Lemma 5.5. If d ⊳A ! ∆ c′ and c ↝ c′ then d ⊳A ! ∆ c.
+Proof. There is nothing to prove if d = ⊥. The other two cases follow because c ↝ c′ and
+c′ ⇓ r imply c ⇓ r. For instance, if d ⊳A ! ∆ c′ holds because d = inval(d′), c ⇓ val e and
+d′ ⊳A e for some d′ and e, then d ⊳A ! ∆ c holds because c ↝ c′ implies c ⇓ val e and so we
+may reuse d′ and e.
+Lemma 5.6. The relations ⊳A and ⊳C are closed under suprema of chains in the ﬁrst
+argument. The relations ⊳C relate ⊥ to every computation.
+Proof. The second statement holds by the deﬁnition of ⊳C . For the ﬁrst statement we
+proceed by induction on the type. The base cases hold because the predomains for ground
+types are ﬂat. For A −→ C, suppose (dn)n is a chain in /llbracketA −→ C/rrbracket and dn ⊳A−→C e for all n.
+Consider any d′, e′ such that d′ ⊳A e′. Then dn(d′) ⊳C e e′ for all n. Suprema in /llbracketA −→ C/rrbracket are
+deﬁned pointwise, so we can use the induction hypothesis for C and get
+(⋁ n dn)(d′) = ⋁ n dn(d′) ⊳C e e′,
+hence ⋁ n dn ⊳C e as desired. Handler types are treated similarly. Consider a computation
+type A ! ∆, a closed computation c : A ! ∆ and a chain (dn)n in /llbracketA ! ∆/rrbracket such that dn ⊳C c for
+all n. There are three kinds of chains in /llbracketA ! ∆/rrbracket:
+• (dn)n is constantly ⊥: then ⋁ n dn = ⊥ ⊳C c.
+• for large enough n there are d′ n such that dn = inval(d′ n): then (d′ n)n form a chain in /llbracketA/rrbracket.
+Because operational semantics is deterministic, there exists a single e such that c ⇓ val e,
+and d′ n ⊳A e. By induction hypothesis for A we have ⋁ n d′ n ⊳A e, from which ⋁ n dn ⊳A ! ∆ c
+follows because ⋁ n dn = inval(⋁ n d′ n).
+• there are ι and op such that for large enough n there are d′ n and κ′ n such that dn =
+inι#op(d′ n, κn): this case is treated analogously to the previous one.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 19
+Lemma 5.7. Let Γ be the context x1 : A1, . . . , xn : An. Suppose that for each 1 ⩽ i ⩽ n we
+have di ∈ /llbracketAi/rrbracket and a closed expression ⊢ ei : Ai such that di ⊳Ai ei.
+(1) If Γ ⊢ e : A then /llbracketΓ ⊢ e : A/rrbracket(d1, . . . , dn) ⊳A e[e1/x1, . . . , en/xn].
+(2) If Γ ⊢ c : C then /llbracketΓ ⊢ c : C/rrbracket(d1, . . . , dn) ⊳C c[e1/x1, . . . , en/xn].
+Proof. We prove the statements by induction on the derivation of the typing judgments.
+Let η = (d1, . . . , dn) and σ = [e1/x1, . . . , en/xn]. We write [σ, e/x] for the substitution
+[e1/x1, . . . , en/xn, e/x]. Throughout we assume that bound variables occurring in various
+terms do not appear in σ:
+Cases Var, True, False, Unit, Zero, Inst: these are all trivial.
+Case Succ: Γ ⊢ (succ e) : nat. By the induction hypothesis, we have /llbrackete/rrbracketη ⊳nat eσ. Next,
+notice that the closed expression eσ : nat must be succk 0 for some k, hence /llbrackete/rrbracketη = k,
+and so
+/llbracketsucc e/rrbracketη = (k + 1) ⊳nat succ (eσ) = (succ e)σ.
+Case Fun: Γ ⊢ (fun x ↦→ c) : A −→ C. If d′ ⊳A e′ then by the induction hypothesis for c
+/llbracketΓ, x : A ⊢ c/rrbracket(η, d′) ⊳C c[σ, e′/x].
+Because /llbracketΓ, x : A ⊢ c/rrbracket(η, d′) = (/llbracketΓ ⊢ fun x ↦→ c/rrbracketη) d′ and
+((fun x ↦→ c)σ) e′ = (fun x ↦→ cσ) e′ ↝ c[σ, e′/x],
+we may use Lemma 5.5 to get the desired conclusion
+(/llbracketΓ ⊢ fun x ↦→ c/rrbracketη) d′ ⊳C ((fun x ↦→ c)σ) e′.
+Most other cases in the proof follow the same pattern, so we shall not explicitly mention
+uses of Lemma 5.5 anymore.
+Case Hand: Γ ⊢ (handler val x ↦→ cv | ocs) : A ! ∆ =⇒ B ! ∆′. We abbreviate the handler
+as h. Assuming d ⊳A ! ∆ c we need to show that
+(/llbracketh/rrbracketη)(d) ⊳B ! ∆′ (with hσ handle c).
+We proceed by an induction on d:
+• If d = ⊥ then the conclusion follows because /llbracketh/rrbracketη is strict.
+• If d = inval(d′) then d ⊳A ! ∆ c implies c ⇓ val e′ and d′ ⊳A e′ for some e′ and d′. In this
+case, by induction hypothesis for cv ,
+(/llbracketh/rrbracketη)(d) = /llbracketΓ, x : A ⊢ cv /rrbracket(η, d′) ⊳b ! ∆ cv [σ, e′/x],
+and
+(with hσ handle c) ↝ · · · ↝ (cv σ)[e′/x] = cv [σ, e′/x].
+• If d = inι#op(d′, κ) then d ⊳A ! ∆ c implies c ⇓ ι#op e′ (y. c′), d′ ⊳Aop e′ and κ ⊳Bop −→A ! ∆
+(fun y ↦→ c′). Now
+(/llbracketh/rrbracketη)(inι#op(d′, κ)) = /llbracketocs/rrbracketι#op(η, d′, /llbracketh/rrbracketη ◦ κ)
+and
+(with hσ handle c) ↝ · · · ↝ (ocs σ)ι#op(e′, (fun y ↦→ with hσ handle c′)),
+therefore it suﬃces to prove
+/llbracketocs/rrbracketι#op(η, d′, /llbracketh/rrbracketη ◦ κ) ⊳B ! ∆′ (ocs σ)ι#op(e′, (fun y ↦→ with hσ handle c′)),
+which we do by induction on the length of ocs. When ocs is nil the statement becomes
+inι#op(d′, /llbracketh/rrbracketη ◦ κ) ⊳B ! ∆′ ι#op e′ (y. with hσ handle c′).
+20 A. BAUER AND M. PRETNAR
+We already know d′ ⊳Aop e′, and still need
+/llbracketh/rrbracketη(κ(d′′)) ⊳B ! ∆′ (with hσ handle c′[e′′//y])
+assuming d′′ ⊳Bop e′′. This follows from the available induction hypotheses.
+When ocs is (ι′#op′ x k ↦→ c′′ | ocs′) there are two further subcases:
+– if ι#op = ι′#op′ then we get
+/llbracketΓ, x, k ⊢ c′′/rrbracket(η, d, /llbracketh/rrbracketη ◦ κ) ⊳B ! ∆′
+c′′[σ, e′/x, (fun y ↦→ with hσ handle c′)/k]
+which holds by induction on c′′,
+– if ι#op ⁄= ι′#op′ then we are left with
+/llbracketocs′/rrbracketι#op(η, d′, /llbracketh/rrbracketη ◦ κ)⊳B ! ∆′
+(ocs′ σ)ι#op(e, (fun y ↦→ with hσ handle c′)),
+which is just the induction hypothesis for ocs′.
+Cases IfThenElse, Match, Absurd: We consider only
+Γ ⊢ (if e then c1 else c2) : C,
+as Match is similar and Absurd is vacuous. Because eσ is a closed expression of type
+bool it is either true or false. Let us take a look at the ﬁrst possibility. By induction
+hypothesis for c1 we have /llbracketc1/rrbracketη ⊳C c1σ. Again, because /llbracketif true then c1 else c2/rrbracketη =
+/llbracketc1/rrbracketη and
+(if true then c1 else c2)σ ↝ c1σ
+it follows that
+/llbracketif true then c1 else c2/rrbracketη ⊳C (if true then c1 else c2)σ,
+as required.
+Case App: Γ ⊢ e′ 1 e′ 2 : C where Γ ⊢ e′ 1 : A −→ C and Γ ⊢ e′ 2 : A. By induction hypotheses
+for e′ 1 and e′ 2 we have /llbrackete′ 1/rrbracketη ⊳A−→C e′ 1σ and /llbrackete′ 2/rrbracketη ⊳A e2σ, therefore by the deﬁnition of
+⊳A−→C,
+/llbrackete′ 1 e′ 2/rrbracketη = (/llbrackete′ 1/rrbracketη)(/llbrackete′ 2/rrbracketη) ⊳C (e′ 1σ)(e′ 2σ) = (e′ 1 e′ 2)σ.
+Case Val: Γ ⊢ val e : A ! ∆. By induction on e we have /llbrackete/rrbracketη ⊳A eσ, therefore by the second
+clause in the deﬁnition of ⊳A ! ∆
+/llbracketval e/rrbracketη = inval(/llbrackete/rrbracketη) ⊳A ! ∆ val (eσ) = (val e)σ.
+Case Op: Γ ⊢ ι#op e (y. c) : A ! ∆. This case works much like a combination of Val and
+App, so we omit the details.
+Case Let: Γ ⊢ (let x = c1 in c2) : B ! ∆. This case is treated like a handler which only
+has a val case.
+Case With: Γ ⊢ with e handle c : D where Γ ⊢ e : C =⇒ D and Γ ⊢ c : C. By induction
+hypotheses we have /llbrackete/rrbracketη ⊳C=⇒D eσ and /llbracketc/rrbracketη ⊳C cσ, therefore by the deﬁnition of ⊳C=⇒D
+(/llbrackete/rrbracketη)(/llbracketc/rrbracketη) ⊳D (with eσ handle cσ).
+The left-hand side equals /llbracketwith e handle c : D/rrbracketη and the right (with e handle c)σ, so
+we are done.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 21
+Case LetRec: Γ ⊢ let rec f x = c1 in c2 : D. After a short calculation the problem
+reduces to showing that
+g ⊳A−→C (fun x ↦→ let rec f x = c1σ in c1σ)
+where g is the least ﬁxed-point of the operator Φ : /llbracketA −→ C/rrbracket −→ /llbracketA −→ C/rrbracket, deﬁned by
+Φ(h) = λa ∈ /llbracketA/rrbracket . /llbracketΓ, f, x ⊢ c1/rrbracket(η, h, a).
+By Lemma 5.6 it suﬃces to show that
+h ⊳A−→C (fun x ↦→ let rec f x = c1σ in c1σ)
+implies
+Φ(h) ⊳A−→C (fun x ↦→ let rec f x = c1σ in c1σ).
+This amounts to proving that if d ⊳A e then
+Φ(h)(d) = /llbracketΓ, f, x ⊢ c1/rrbracket(η, h, d)
+⊳C c1[σ, (fun x ↦→ let rec f x = c1σ in c1σ)/f, e/x],
+which holds by the induction hypothesis for c1.
+Case SubExpr, SubComp: For SubExpr, take Γ ⊢ e : A′ where Γ ⊢ e : A and A ⩽ A′.
+From induction hypothesis, we get /llbracketΓ ⊢ e : A/rrbracketη ⊳A eσ. Since /llbracketA/rrbracket = /llbracketA′/rrbracket, we have
+⊳A = ⊳A′ . Additionally, /llbracketΓ ⊢ e : A′/rrbracket = /llbracketΓ ⊢ e : A/rrbracket, hence /llbrackete/rrbracketη ⊳A′ eσ. For SubComp, the
+proof is similar.
+Corollary 5.8 (Adequacy). If ⊢ c : unit ! ∆ and /llbracketc/rrbracket = inval(⋆) then c ⇓ val ().
+Proof. By the previous lemma /llbracketc/rrbracket ⊳unit ! ∆ c. Therefore, if /llbracketc/rrbracket = inval(⋆) then c ⇓ val () by
+the deﬁnition of ⊳unit ! ∆.
+The stated adequacy suﬃces for our purposes, but of course similar statements holds
+for other ground types. Regarding operations, if /llbracketc/rrbracket = inι#op(d, κ), then ι#op ∈ ∆ and so
+c ⇓ ι#op e k for some e and k such that /llbrackete/rrbracket = d and /llbracketk/rrbracket = κ. Therefore, if /llbracketc/rrbracket ⁄= ⊥ then
+c ⇓ r for some result r.
+6. Equational reasoning
+6.1. Contextual and denotational equivalence. In this section we provide principles
+that allow us to reason about programs. Let us ﬁrst recall how contextual equivalence is
+deﬁned. An expression context E is a computation with several occurrences of a hole [ ] in
+positions where an expression is expected. When the hole is plugged with an expression e
+we get a computation E[e]. A computation context E is deﬁned analogously, except that the
+holes appear where computations are expected.
+We say that expressions e and e′ are contextually equivalent, written e ≈ e′, when
+for all expression contexts E such that E[e] and E[e′] are both of type unit ! ∆, we have
+E[e] ⇓ val () if and only if E[e′] ⇓ val (). Contextual equivalence of computations is
+deﬁned analogously.
+Contextually equivalent expressions or computations may be interchanged anywhere
+in the code. Therefore, it is quite useful to know that a certain contextual equivalence
+holds, but unfortunately it is diﬃcult to work directly with contextual equivalence. Luckily,
+denotational equivalence is more easily handled and is related to contextual equivalence by
+the adequacy theorem.
+22 A. BAUER AND M. PRETNAR
+We write e ≡ e′ and c ≡ c′ when the denotations of two expressions or computations
+are the same. More precisely, if Γ ⊢ e : A and Γ ⊢ e′ : A then Γ ⊢ e ≡ e′ : A, or just e ≡ e′,
+means /llbracketΓ ⊢ e : A/rrbracket = /llbracketΓ ⊢ e′ : A/rrbracket, and similarly for computations.
+Proposition 6.1. Denotationally equal expressions are contextually equivalent, and likewise
+for computations.
+Proof. Suppose e ≡ e′ and consider an expression context E such that E[e] and E[e′] both
+have type unit ! ∆. Assume E[e] ⇓ val (). By soundness of denotational semantics /llbracketE[e]/rrbracket =
+inval(⋆). By assumption /llbrackete/rrbracket = /llbrackete′/rrbracket and because denotational semantics is compositional it
+follows that /llbracketE[e]/rrbracket = /llbracketE[e′]/rrbracket. Now by adequacy E[e′] ⇓ val (). The proof for computations
+is the same.
+Denotational equivalence is a congruence and is preserved by well-typed substitutions.
+It validates the following β-rules, where the various expressions and computations have
+suitable types, and h stands for handler val x ↦→ cv | ocs:
+if true then c1 else c2 ≡ c1
+if false then c1 else c2 ≡ c2
+match 0 with 0 ↦→ c1 | succ x ↦→ c2 ≡ c1
+match (succ e) with 0 ↦→ c1 | succ x ↦→ c2 ≡ c2[e/x]
+(fun x ↦→ c) e ≡ c[e/x]
+let x = val e in c ≡ c[e/x]
+let x = e1#op e2 (y. c1) in c2 ≡ e1#op e2 (y. let x = c1 in c2)
+let rec f x = c1 in c2 ≡ c2[(fun x ↦→ let rec f x = c1 in c1)/f ]
+with h handle (val e) ≡ cv [e/x]
+with h handle (ι#op e (y. c)) ≡ ocsι#op(e, (fun y ↦→ with h handle c))
+We also have the following η-rules, provided the expressions and computations have easily
+guessed types:
+e ≡ ()
+fun x ↦→ e x ≡ e
+let x = c in val x ≡ c
+if e then c[true/x] else c[false/x] ≡ c[e/x]
+match e with 0 ↦→ c[0/x] | succ y ↦→ c[succ y/x] ≡ c[e/x]
+absurd e ≡ c[e/x]
+We omit the proofs because they just involve unfolding of semantic deﬁnitions. An exception
+is the η-rule for let binding, which is proved by induction in the next section.
+A variety of other equivalences is readily validated, for example
+let x = c1 in c2 ≡ with (handler val x ↦→ c2 | nil) handle c1
+and the “associativity” of let binding [12]
+let x = (let y = c1 in c2) in c3 ≡ let y = c1 in (let x = c2 in c3),
+where y must not occur freely in c3, see [20, 21] for other examples.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 23
+6.2. An induction principle for eﬀects. The induction principle for the computation
+domains from Section 5.1 is useful for deriving general laws that do not depend on a partic-
+ular choice of eﬀects. It is less useful for speciﬁc examples which involve a carefully chosen
+set of eﬀects and handlers, because it forces us to consider operations that have nothing to
+do with the situation at hand. The induction principle Theorem 5.2 remedies the drawback.
+A typical application arises when we prove an equivalence of the form E[c] ≡ E ′[c] : C
+for all computations c of a suitable type A ! ∆. The computation contexts E and E ′ are
+interpreted as continuous maps /llbracketE/rrbracket, /llbracketE ′/rrbracket : /llbracketA ! ∆/rrbracket −→ /llbracketC/rrbracket, and the equivalence may be
+phrased as
+∀t ∈ /llbracket[A ! ∆/rrbracket]. /llbracketE/rrbracket(t) = /llbracketE ′/rrbracket(t).
+The equality inside the quantiﬁer is an admissible predicate on /llbracket[A ! ∆/rrbracket], so the induction
+principle applies. It is a bit cumbersome to perform the proof using the semantic brackets
+/llbracket−/rrbracket all over the place. Instead, with a bit of ﬂexibility in notation, we can write the proof
+in a syntactic manner as follows:
+(1) We write ⊥ for a non-terminating computation, e.g., let rec f x = f x in f (), and
+check that E[⊥] ≡ E ′[⊥].
+(2) We verify that E[val e] ≡ E ′[val e] where e is a meta-variable of type A.
+(3) We verify, for each ι#op ∈ ∆,
+E[ι#op e (y. κ y)] ≡ E ′[ι#op e (y. κ y)],
+where e is a meta-variable of type Aop and κ is a meta-variable of type Bop −→ A ! ∆.
+The induction hypothesis is that E[κ e′] ≡ E ′[κ e′] for all expressions e′ of type Bop.
+We apply the method to prove the η-rule
+let x = c in val x ≡ c
+by induction:
+(1) (let x = ⊥ in val x) ≡ ⊥ because let is strict in both arguments,
+(2) (let x = (val a) in val x) ≡ (val x)[a/x] ≡ val a by a β-rule for let,
+(3) The induction step is proved by
+let x = (ι#op e (y. κ y)) in val x
+≡ ι#op e (y. let x = κ y in val x)
+≡ ι#op e (y. κ y)
+where we used a β-rule in the ﬁrst step and the induction hypothesis for κ y in the
+second.
+A non-trivial application of the induction principle is presented in Section 7.2.
+7. Example: mutable references
+As a more elaborate example we consider mutable references. In core Eﬀ they are imple-
+mented by the eﬀect ref with operations
+lookup : unit −→ A and update : A −→ unit,
+24 A. BAUER AND M. PRETNAR
+where A is a ﬁxed pure type (in full Eﬀ we could use a parameter). The handler which
+handles the reference given by an expression r : refR is deﬁned by (the underscore _
+indicates an ignored parameter):
+stater def= handler val x ↦→ val (fun s ↦→ val x)
+| r#lookup _ k ↦→ val (fun s ↦→ let f = k s in f s)
+| r#update s′ k ↦→ val (fun s ↦→ let f = k () in f s′)
+This is just the usual monadic-style treatment of state which wraps a computation into a
+state-carrying function. For any instance ι ∈ Iref, pure type B, and dirt ∆, the computation
+stateι has the type
+B ! ({ι#lookup, ι#update} ∪ ∆) =⇒ (A −→ B ! ∆) ! ∆.
+The type says that the handler erases lookups and updates of ι from a computation. The
+return type (A −→ B ! ∆) ! ∆ has an outer dirt ∆ because eﬀects could happen before the
+ﬁrst lookup or update. Note that the double dirt would not arise if we took the call-by-
+push-value approach to handlers [19].
+The handler wraps a handled computation c of type B ! ∆ into a function expecting the
+current state, which explains the type A −→ B ! ∆. In practice such a function is immediately
+applied to an initial state e of type A (such a ﬁnal transformation of handled computations
+is so common that in full Eﬀ handlers have a special finally case just for this purpose):
+let f = (with h handle c) in f e
+The type of this computation is simply B ! ∆. In particular, if the only eﬀects in c are
+lookups and updates of ι, we get a pure computation.
+If the type of r is weaker, for example ref{ι1 ,ι2}, we are not able to deduce anything
+useful. The best we can do is
+stater : B ! ∆ =⇒ (A −→ B ! ∆) ! ∆
+for any dirt ∆.
+We may handle several references at once by wrapping a computation into several
+handlers. For example, let c be the computation which swaps the contents of two references:
+let y1 = ι1#lookup () in
+let y2 = ι2#lookup () in
+let _ = ι1#update y2 in
+let _ = ι2#update y1 in (val ())
+By itself, c has the type
+unit ! {ι1#lookup, ι1#update, ι2#lookup, ι2#update},
+When c is wrapped by the handler h2 = stateι2 ,
+let f2 = (with h2 handle c) in f2 e2,
+the type becomes unit ! {ι1#lookup, ι1#update}. When the handler h1 = stateι1 is used
+on top of that,
+let f1 =
+(
+with h1 handle
+(
+let f2 = (with h2 handle c) in f2 e2
+))
+in f1 e1
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 25
+we get the pure type unit ! ∅. Beware, it is important that the state is initialized at the
+correct point in the computation. For instance,
+let f1 =
+(
+with h1 handle (with h2 handle c)
+)
+in (let f2 = f1 e1 in f2 e2)
+does not do the right thing. We are warned about possible trouble by the eﬀect system
+which gives the computation the type unit ! {ι1#lookup, ι1#update} — the operations for
+ι1 are escaping the handlers! A less modular way of handling two instances is to create a
+new handler with four operation cases, two for each of the instances.
+7.1. Reasoning about references. With handlers the workings of a computation may be
+inspected in a highly intensional way. Consequently, there are few generally valid observa-
+tional equivalences. However, when known handlers are used to handle operations, we may
+derive equivalences that describe the behavior of operations. The situation is opposite to
+that of [19], where we start with an equational theory for operations and require that the
+handlers respect it.
+We demonstrate the technique for mutable state. Let h = stateι and abbreviate
+let f = (with h handle c) in f e
+as H[c, e]. Straightforward calculations give us the equivalences
+H[(ι#lookup () (y. c)), e] ≡ H[c[e/y], e]
+H[(ι#update e′ (_ . c)), e] ≡ H[c, e′]
+H[val e′, e] ≡ val e′,
+for instance,
+H[(ι#update e′ (_ . c)), e]
+≡ let f = val (fun s ↦→ let f ′ = (fun _ ↦→ with h handle c) () in f ′ e′) in f e
+≡ let f = val (fun s ↦→ H[c, e′]) in f e
+≡ (fun s ↦→ H[c, e′]) e
+≡ H[c, e′].
+These suﬃce for simple equational reasoning about state. If we read them as rewrite rules
+they allow us to progressively transform a computation to a simpler form. In fact, the
+transformations mimic the usual coalgebraic operational semantics for state [18].
+Of course, a realistic computation will contain several handlers. As long as they do not
+interfere with each other, we can still use equivalences to usefully manipulate them. For
+example, if h′ is a handler with no operation case for ι#lookup then
+H[(with h′ handle ι#lookup () (y. c)), e]
+≡ H[(ι#lookup () (y. with h′ handle c)), e]
+≡ H[(with h′ handle c[e/y]), e].
+It may happen that a lookup or an update is nested deeply inside several handlers. The
+above transformation allows us to hoist the operation out of the inner handlers so that it
+is handled by the outer handler, as long as the inner handlers do not attempt to handle ι.
+The transformation applies to let bindings too, as they are like handlers without operation
+cases.
+26 A. BAUER AND M. PRETNAR
+We may validate the seven standard equations governing state [16]. There are four
+combinations of lookup and update (in the ﬁrst equation y does not occur free in c):
+H[ι#lookup () (y. ι#update y (_ . c)), e] ≡ H[c, e]
+H[ι#lookup () (y. ι#lookup () (z. c)), e] ≡ H[ι#lookup () (y. c[y/z]), e]
+H[ι#update e (_ . ι#update e′ (_ . c)), e] ≡ H[ι#update e′ (_ . c), e]
+H[ι#update e (_ . ι#lookup () (y. c)), e] ≡ H[ι#update e (_ . c[e/y]), e]
+For instance, the ﬁrst equation is validated as follows:
+H[ι#lookup () (y. ι#update y (_ . c)), e]
+≡ H[ι#update e (_ . c), e]
+≡ H[c, e]
+Three more equations describe commutativity of lookups and updates at diﬀerent distances.
+Let ι1 ⁄= ι2, and write H1 and H2 for the the abbreviation H with respect to ι1 and ι2,
+respectively:
+H1[H2[ι1#lookup () (y1. ι2#lookup () (y2. c)), e2], e1]
+≡ H1[H2[ι2#lookup () (y2. ι1#lookup () (y1. c)), e2], e1]
+H1[H2[ι1#update e1 (_ . ι2#update e2 (_ . c)), e2], e1]
+≡ H1[H2[ι2#update e2 (_ . ι1#update e1 (_ . c)), e2], e1]
+H1[H2[ι1#update e (_ . ι2#lookup () (y2. c)), e2], e1]
+≡ H1[H2[ι2#lookup () (y2. ι1#update e (_ . c)), e2], e1]
+Let us check the last equation. The left-hand side transforms as
+H1[H2[ι1#update e (_ . ι2#lookup () (y2. c)), e2], e1]
+≡ H1[ι1#update e (_ . H2[ι2#lookup () (y2. c), e2]), e1]
+≡ H1[H2[ι2#lookup () (y2. c), e2], e]
+≡ H1[H2[c[e2/y2], e2], e]
+and the right-hand side as
+H1[H2[ι2#lookup () (y2. ι1#update e (_ . c)), e2], e1]
+≡ H1[H2[ι1#update e (_ . c[e2/y2]), e2], e1]
+≡ H1[ι1#update e (_ . H2[c[e2/y2], e2]), e1]
+≡ H1[H2[c[e2/y2], e2], e].
+The remaining two equations are proved much the same way. The symmetry in the equations
+also shows that it does not matter in which order we nest the handlers for ι1 and ι2.
+7.2. Commutativity of non-interfering computations. Swapping lookups and up-
+dates that act on diﬀerent instances is only a basic reasoning step. In practice we want
+to swap whole computations, as long as they do not interfere. To make the idea precise, let
+∆1 = {ι1#lookup, ι1#update}, ∆2 = {ι2#lookup, ι2#update}, let c1 and c2 be computations
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 27
+of types A1 ! ∆1 and A2 ! ∆2, respectively, and c a computation of type C in the context
+x1 : A1, x2 : A2. We would like to show the equivalence
+H1[H2[let x1 = c1 in (let x2 = c2 in c), e2], e1]
+≡ H1[H2[let x2 = c2 in (let x1 = c1 in c), e2], e1].
+This is a commutativity law which allows us to transpose, or run in parallel, any computa-
+tions that use only non-interfering references.
+First, let us establish a simpler equivalence, which we are going to use in the proof:
+H1[H2[ι1#lookup () (y1. let x2 = c2 in (let x1 = c′ 1 in c)), e2], e1]
+≡ H1[H2[let x2 = c2 in (let x1 = ι1#lookup () (y1. c′ 1) in c), e2], e1]
+We proceed by induction on c2. Since handlers and let are strict, both sides are ⊥ when
+we set c2 to ⊥. Next, if c2 is val e2, the two sides are equal already without handlers:
+ι1#lookup () (y1. let x2 = val e2 in (let x1 = c′ 1 in c))
+≡ ι1#lookup () (y1. let x1 = c′ 1 in c[e2/x2])
+≡ ι1#lookup () (y1. let x1 = c′ 1 in (let x2 = val e2 in c))
+≡ let x1 = ι1#lookup () (y1. c′ 1) in (let x2 = val e2 in c)
+For the induction step, suppose c2 is a call of ι2#update (the case lookup is similar):
+H1[H2[ι1#lookup () (y1. let x2 = ι2#update e′ 2 (z. κ z) in (let x1 = c′ 1 in c)), e2], e1]
+≡ H1[ι1#lookup () (y1. H2[let x2 = κ() in (let x1 = c′ 1 in c), e′ 2]), e1]
+≡ H1[H2[ι1#lookup () (y1. let x2 = κ() in (let x1 = c′ 1 in c)), e′ 2], e1]
+≡ H1[H2[let x2 = κ() in (let x1 = ι1#lookup () (y1. c′ 1) in c), e′ 2], e1]
+≡ H1[H2[let x2 = ι2#update e′ 2 (z. κ z) in (let x1 = ι1#lookup () (y1. c′ 1) in c), e2], e1].
+In the third step we used the induction hypothesis for κ().
+We now prove the main statement by induction on c1. When c1 is ⊥ or a value, the
+statement is easy. If c1 is a call of ι1#lookup, we have:
+H1[H2[let x1 = ι1#lookup () (y1. κ y1) in (let x2 = c2 in c), e2], e1]
+≡ H1[ι1#lookup () (y1. H2[let x1 = κ y1 in (let x2 = c2 in c), e2)], e1]
+≡ H1[H2[let x1 = κ e1 in (let x2 = c2 in c), e2], e1]
+≡ H1[H2[let x2 = c2 in (let x1 = κ e1 in c), e2], e1]
+where in the last step, we used the induction hypothesis for κ e1. The last line is equivalent
+to the other side of the desired equivalence:
+H1[H2[let x2 = c2 in (let x1 = κ e1 in c), e2], e1]
+≡ H1[ι1#lookup () (y1. H2[let x2 = c2 in (let x1 = κ y1 in c), e2]), e1]
+≡ H1[H2[let x2 = c2 in (let x1 = ι1#lookup () (y1. κ y1) in c), e2], e1].
+The proof for update is similar.
+28 A. BAUER AND M. PRETNAR
+8. Formalization in Twelf
+We formalized core Eﬀ , the eﬀect system and the safety theorems in Twelf. The ﬁles
+are enclosed with this paper, or can be found at the GitHub repository [4]. The code is
+compatible with Twelf version 1.7.1. Further instructions and description of the code can
+be found in the ﬁle README.md.
+9. Discussion
+The only essential feature of Eﬀ that is missing from core Eﬀ is dynamic creation of
+instances with the new E construct. We omitted it because it leads to signiﬁcant complica-
+tions, both in the eﬀect system and in semantics. One possible treatment of new would be
+to upgrade the current setup with nominal logic and nominal domain theory.
+Non-termination is a computational eﬀect which is not reﬂected in our eﬀect system.
+It would be interesting to add a “divergence” eﬀect. Such an eﬀect would originate from
+applications of recursive functions. However, since divergence cannot be handled it would
+never disappear from eﬀect information, and would likely become an uninformative nuisance.
+A potential remedy would be to separate general recursive deﬁnitions, which may diverge,
+from structural recursive deﬁnitions, which always terminate.
+A realistic implementation of our eﬀect system would only be useful if it actually inferred
+computational eﬀects. Such a possibility was explored by the second author [22], and an
+early prototype is available in the latest implementation of Eﬀ [5].
+Acknowledgment. We thank the anonymous referees for useful suggestions and a lesson
+in domain theory.
+References
+[1] Roberto M. Amadio and Pierre-Louis Curien. Domains and Lambda-calculi. Cambridge University Press,
+New York, NY, USA, 1998.
+[2] Andrej Bauer and Matija Pretnar. Programming with algebraic eﬀects and handlers. arXiv:1203.1539,
+2012.
+[3] Andrej Bauer and Matija Pretnar. An eﬀect system for algebraic eﬀects and handlers. In Reiko Heckel
+and Stefan Milius, editors, Algebra and Coalgebra in Computer Science, volume 8089 of Lecture Notes
+in Computer Science, pages 1–16. Springer Berlin Heidelberg, 2013.
+[4] Andrej Bauer and Matija Pretnar. Formalization of Eﬀ in Twelf, 2013.
+https://github.com/matijapretnar/twelf-eff .
+[5] Andrej Bauer and Matija Pretnar. Eﬀ, 2014. https://github.com/matijapretnar/twelf-eff .
+[6] You-Chin Fuh and Prateek Mishra. Type inference with subtypes. Theoretical computer science,
+73(2):155–175, 1990.
+[7] Ohad Kammar, Sam Lindley, and Nicolas Oury. Handlers in action. In Proceedings of the 18th ACM
+SIGPLAN International Conference on Functional Programming, ICFP ’13, pages 145–158, New York,
+NY, USA, 2013. ACM.
+[8] Ohad Kammar and Gordon D. Plotkin. Algebraic foundations for eﬀect-dependent optimisations. In
+John Field and Michael Hicks, editors, POPL, pages 349–360. ACM, 2012.
+[9] Paul Blain Levy. Call-by-push-value: Decomposing call-by-value and call-by-name. Higher-Order and
+Symbolic Computation, 19(4):377–414, 2006.
+[10] Paul Blain Levy, John Power, and Hayo Thielecke. Modelling environments in call-by-value program-
+ming languages. Information and Computation, 185:182–210, September 2003.
+AN EFFECT SYSTEM FOR ALGEBRAIC EFFECTS AND HANDLERS 29
+[11] J. M. Lucassen and D. K. Giﬀord. Polymorphic eﬀect systems. In Proceedings of the 15th ACM
+SIGPLAN-SIGACT symposium on Principles of programming languages, POPL’88, pages 47–57, New
+York, NY, USA, 1988. ACM.
+[12] Eugenio Moggi. Notions of computation and monads. Information and Computation, 93(1):55–92, 1991.
+[13] Frank Pfenning and Carsten Sch¨urmann. System description: Twelf – a meta-logical framework for
+deductive systems. In Harald Ganzinger, editor, CADE-16, 16th International Conference on Automated
+Deduction, Trento, Italy, July 7–10, 1999, Proceedings, volume 1632 of Lecture Notes in Computer
+Science, pages 202–206. Springer, 1999.
+[14] Andrew M. Pitts. Relational properties of domains. Information and Computation, 127(2):66–90, 1996.
+[15] Gordon Plotkin and John Power. Adequacy for algebraic eﬀects. In Furio Honsell and Marino Miculan,
+editors, Foundations of Software Science and Computation Structures, volume 2030 of Lecture Notes in
+Computer Science, pages 1–24. Springer Berlin Heidelberg, 2001.
+[16] Gordon Plotkin and John Power. Notions of computation determine monads. In 5th International Con-
+ference on Foundations of Software Science and Computation Structures, volume 2303 of Lecture Notes
+in Computer Science, pages 342–356, 2002.
+[17] Gordon Plotkin and John Power. Algebraic operations and generic eﬀects. Applied Categorical Struc-
+tures, 11(1):69–94, 2003.
+[18] Gordon Plotkin and John Power. Tensors of comodels and models for operational semantics. In Andrej
+Bauer and Michael Mislove, editors, Proceedings of the 24th Conference on the Mathematical Founda-
+tions of Programming Semantics (MFPS XXIV), volume 218 of Electronic Notes in Theoretical Com-
+puter Science, pages 295–311, 2008.
+[19] Gordon D. Plotkin and Matija Pretnar. Handling algebraic eﬀects. Logical Methods in Computer Science,
+9(4), 2013.
+[20] Gordon David Plotkin and Matija Pretnar. A logic for algebraic eﬀects. In Proceedings of the Twenty-
+Third Annual IEEE Symposium on Logic in Computer Science, LICS 2008, 24-27 June 2008, Pittsburgh,
+PA, USA, pages 118–129. IEEE Computer Society, 2008.
+[21] Matija Pretnar. The Logic and Handling of Algebraic Eﬀects. PhD thesis, School of Informatics, Uni-
+versity of Edinburgh, 2010.
+[22] Matija Pretnar. Inferring algebraic eﬀects. Logical Methods in Computer Science, 10(3), 2014.
+[23] John Reynolds. The meaning of types—from intrinsic to extrinsic semantics. Technical report, Depart-
+ment of Computer Science, University of Aarhus, 2000.
+[24] Jean-Pierre Talpin and Pierre Jouvelot. Polymorphic type, region and eﬀect inference. Journal of func-
+tional programming, 2(3):245–271, 1992.
+[25] Philip Wadler. The marriage of eﬀects and monads. ACM SIGPLAN Notices, 34(1):63–74, 1999.
+[26] Keith Wansbrough and Simon Peyton Jones. Once upon a polymorphic type. In Proceedings of the
+26th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages, POPL ’99, pages
+15–28, New York, NY, USA, 1999. ACM.
+This work is licensed under the Creative Commons Attribution-NoDerivs License. To view
+a copy of this license, visit http://creativecommons.org/licenses/by-nd/2.0/ or send a
+letter to Creative Commons, 171 Second St, Suite 300, San Francisco, CA 94105, USA, or
+Eisenacher Strasse 2, 10777 Berlin, Germany
