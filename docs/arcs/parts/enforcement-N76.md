@@ -297,9 +297,9 @@ source form.
 1. **The source form.** `(guard class P BODY)`, `(guard class P BODY (else V))`. `P` is a
    comparison or (with `E312`) a conjunction of comparisons over `I64`
    operands the kernel admits. The site is written by the elaborator from the
-   enclosing def, the operation the guard precedes and the bound that failed;
-   the programmer names the class: `(guard bounds P BODY)`. **RESOLVED** by
-   `:741`'s line content (operation and bound, no operand value, FD-130).
+   enclosing def, the operation the guard precedes and the bound that failed; the programmer names the class: `(guard bounds P BODY)`.
+   **RESOLVED** by `:741`'s line content (operation and bound, no operand value, FD-130).
+   ⚑ 2026-11-19, revisit against `enforcement/N77`'s census (EN-101): the test read `P`, a boolean predicate, alone until 2026-11-19; it is now `P` or a pattern test `(is e PAT)`, decision 10 below.
 
 2. **Static discharge.** Two routes, both in the kernel's verdict:
    (i) refinement: the false arm's narrowed constraint `is-empty`
@@ -423,6 +423,130 @@ allocator, swept). Three classes reach the guard itself:
 
 The file format and the reader are the SPEC's and `N77`'s to build; each row above is a gate row that SPEC owes.
 
+### Decision 10: the pattern guard
+
+⚑ 2026-11-19, revisit against `enforcement/N77`'s census (EN-101): the form carried one test, a boolean `P`, until 2026-11-19. `N77` found 33 hand-written checks, four of them `lib/` `halt`s that decide a constructor match (`docs/arcs/parts/enforcement-N77.md:119-121`), which `P` cannot carry because it binds nothing. `:762` asks that traps be "proved in one place", so the test widens before the mint and the four go through the one form.
+
+Measured at `5bc06306`; `lib/` is unchanged since `bc5a1a94`. Five probes, each one
+`bin/chirality check` under `tools/contain/contain.sh -m 1024 -t 300`, each
+importing `prelude/prelude`:
+
+| probe | body | result |
+|---|---|---|
+| p1 | `(case m ((some o) o) (none 0) (_ 7))`, `m : (Maybe I64)` | `OK`: a default arm after every constructor is covered is accepted, and nothing records that it is dead |
+| p2 | `(case m ((some o) o))` | `load: non-exhaustive case` |
+| p3 | `(case m ((some o) o) (_ (halt I64 "invariant: none")))`, `f` typed `=>` | `OK`: today's spelling of a pattern guard |
+| p4 | `(case m ((some o) (case (<i o 10) (true (case (<=i 0 o) (true (need o)) (false 0))) (false 0))) (_ 0))`, `need` as g1's | `OK`: a bound field narrows under a nested comparison |
+| p5 | `(case m ((some o) (case m ((some p) p))) (none 0))` | `load: non-exhaustive case`: the arm binds the fields and learns nothing about `m` |
+
+1. **Syntax.** `(guard class (is e PAT) BODY)` and
+   `(guard class (is e PAT) BODY (else V))`. `PAT` is `(C x1 … xn)` or a
+   nullary `C`, flat as the kernel's arm is (`karm cn nvars body`,
+   `lib/typing/kernel.chiral:1694`); a nested test is nested guards, each its
+   own site. `is` is read in the guard's test seat with no binding consulted,
+   as `row` is (`lib/surface/parse.chiral:194`), so it takes no name from
+   programs: six `lib/` binders spell a local `is`
+   (`lib/lowering/compile-back.chiral:158`, `lib/evidence/blob-owner.chiral:76`
+   and kin) and none is affected, and a test seat headed `is` is always a
+   pattern test. Any other test is `P`, as decision 1 reads.
+2. **Elaboration.** `(case e (PAT BODY) (_ H))`, `H` being `(alarm S)` or
+   `(recover S V)` as for `P` (Shape A). The kernel's case does the typing:
+   `PAT`'s constructor must be one of `e`'s data type's (`case-branches`,
+   `:1689`), its fields are bound at their declared types instantiated at the
+   scrutinee's arguments and at their quantities (`bind-fields`, `:1533`;
+   `:1519-1523`), and `BODY` is checked there (p3, p4). `H` and the guard's
+   type are checked without `PAT`'s binders.
+3. **Static discharge.** Two routes, one built as data.
+   (i) *The default covers no constructor*: the scrutinee type's constructors
+   less `PAT`'s is empty, which holds for a single-constructor type (`Pair`,
+   `EmitR`). `finish-case` holds both sets (`:1748-1759`, `covered` and the
+   declaration's constructors) and `dflt-walk` walks the uncovered set
+   (`:1555-1567`), but nothing decides on it (p1). The per-arm test is this
+   delta, the constructor twin of §3 item 3's `is-empty` test.
+   (ii) *The scrutinee already decided*: unbuilt. The kernel narrows the
+   fields, not the scrutinee (p5), so a re-test of a variable an enclosing
+   match decided is kept. Carrying a constructor fact about a variable is
+   dependent pattern matching; no row holds it, and one is owed in
+   `checker-core` (the orchestrator to open). Refinement (`is-empty`) does not
+   reach a data value. A discharged pattern guard elaborates to `BODY` under a
+   case with the one arm, which `finish-case` accepts.
+   **Exhaustiveness.** The elaborated case is exhaustive by its default, so
+   the refusal of p2 never fires on a guard. It still fires on every other
+   case, so a partial match has exactly one spelling, a pattern guard, and a
+   `halt` on a missing constructor is either a guard or `N77`'s residue.
+4. **Linear fields.** The uncovered constructors pass `dflt-audit`
+   (`:1568-1576`): one carrying a linear field cannot fall into `H`, and the
+   guard is refused at load. `alarm` gets no exemption: `recover` resumes, and
+   one rule over both markers is the narrower statement.
+5. **Site, else, fail routine.** `S` names the def, the ordinal and the class,
+   and, in place of the failed bound, the expected constructor and the
+   scrutinee type's name, with no field value (decision 1's line content).
+   `(else V)` and the one fail routine apply unchanged (decisions 3, 7). The
+   verdict row keeps its four fields, the test kind not among them, so the
+   Shard 3 table's fixed field count holds.
+6. **Soundness.** Two cases join S1 and S4; S2 and S3 stand.
+   - S1p: `BODY` is evaluated only where `e` evaluated to a `C` value, each
+     `xi` bound to its field at the instantiated type, by case semantics
+     (`eval-case`, `:792`) and `bind-fields`.
+   - S4p: removing a discharged pattern guard preserves meaning, since an
+     empty uncovered set leaves no value of a closed sum reaching the default.
+   - S3 for a pattern: no binder of `PAT` is in `V`'s context.
+   Falsifiers, two mutants: the discharge test discharging a guard whose
+   uncovered set is not empty (`Maybe`), and the elaborator binding `PAT`'s
+   fields in the default, so a `V` naming one is accepted. Each is red.
+7. **The four halts.** Each moves under the `invariant` class once
+   `diagnostics/L9` declares it, under `N77`'s rule (its question 7); until
+   then each is residue owned by `diagnostics/L9`. All four are kept on
+   today's kernel.
+
+   | site | as a guard | verdict | why kept |
+   |---|---|---|---|
+   | `lib/lowering/mach/asm-reloc.chiral:88` | `(guard invariant (is (m-lookup Str I64 str-cmp l offs) (some o)) o)` | kept | a label's membership in `offs` is no type |
+   | `lib/lowering/mach/emit-core.chiral:388` | `(guard invariant (is labels (cons l lrest)) …)` | kept | `labels` is `mk-labels` over the codes' count (`:374-377`); two lists of equal length is no type |
+   | `emit-core.chiral:497` | `(guard invariant (is rest (ti-tcase src boxed branches dflt)) …)` | kept | implied by `fused-of` answering `true` (`:406-418`), a `Bool`; route (ii) would not reach it, since the fact crosses a call |
+   | `emit-core.chiral:498` | `(guard invariant (is i (ti-prim d op a b)) …)` | kept | the same |
+
+   For the last two `N77`'s SPEC may instead have `fused-of` return the
+   matched fields, which deletes both checks by construction; the census
+   counts that a move. That is a choice about the code, and the form is the
+   same either way. `:88`'s message names the label `l`, an operand value,
+   which decision 1 drops; whether an `invariant` line may carry one is
+   `L9`'s per-class line content, carried to `N77`'s SPEC beside its
+   question 8.
+8. **What `:809` and `:810` change.** Neither turns on the test kind, and
+   both stay as registered.
+   - `:809` (a), out of the type: no def's type changes. (b), in the type:
+     every def reaching a kept pattern guard carries the entry, and a
+     discharged one drops it, as for `P`. The defs holding the four sites
+     are `=>` already (`resolve-label`, `asm-reloc.chiral:84`; `emit-code`,
+     `emit-core.chiral:227`, holding `:497`, `:498`; `emit-jtb-bodies`, `:380`),
+     so (b) retypes none of them today.
+   - `:810` (a), every class: `(else V)` on either test. (b), recoverable
+     classes only: the refusal reads the class and never the test kind; an
+     `invariant` class declared fatal refuses `else` on the four, which
+     carry none. Under either, a pattern guard with `(else V)` is a match
+     with a default, counted `handled` because it is written as a guard; an
+     ordinary case with a `_` arm stays code (Shape A's forbids), so the
+     census counts what is written as a check.
+9. **Lowering.** The 23 hand-written `TIFn` sites are predicate tests
+   (`N77`'s rule T table, `enforcement-N77.md:97-104`), so `tg-guard` keeps
+   its predicate register and gains no tag variant. A kept pattern guard
+   erases to the case it elaborates to, and its `alarm` arm is the tag
+   dispatch's default, which `LE49` lowers to the out-of-line call; `LE49`'s
+   row reads "a compare and an out-of-line jump", and a tag dispatch's
+   default is that jump. A line in `LE49`'s design naming it is owed (the
+   orchestrator to register).
+10. **Prior art.** Queries over `records/findings.md` for
+    `let-else|let else|irrefutable|Match_failure|MatchError|pattern guard|incomplete-patterns`
+    match nothing that pins a refutable binding whose failure is a check;
+    FD-63 and FD-137 (§2) carry over to the pattern case unchanged, since a
+    tag test is a comparison of the tag word. Owed as one `research`
+    question, nothing resting on it: how published languages type a
+    refutable binding that must not fall through (Rust's `let … else`,
+    Swift's `guard case`), what a non-exhaustive match raises at run time
+    (OCaml's `Match_failure`, GHC's pattern-match failure), and whether any
+    counts those sites as checks a proof discharges.
+
 ## 6. The mint packet
 
 One element. The form, the verdict, the soundness statement and the TAL
@@ -437,12 +561,13 @@ lowering's target, S1 to S4 are stated over the form), so they mint together.
 - **Not in scope.** `L9` (the sum), `LE49` (the kept guard's x64 lowering and
   read-back), `EV20` and `EV21` (handlers in callers), `E312`, `N22`, `N77`
   (moving the 32 sites), `M13` (first consumer).
+- ⚑ 2026-11-19, revisit against `N77` (EN-101): the packet minted a predicate-only guard until 2026-11-19; both rows below now carry the pattern test (decision 10), `N77` counts 33 sites, not 32, and the dependent-match route of decision 10 item 3 (ii) is out of scope, owed a `checker-core` row.
 
 - **Catalog row** (`docs/elements/catalog.md`):
-  `| E<NN> | **The guard: one form every run-time safety check is written in.** (guard class P BODY) and (guard class P BODY (else V)) elaborate to a case on P whose false arm is (alarm S) or (recover S V), S the class's L9 site. The kernel types BODY under P by its existing narrowing, records one verdict per site (kept, discharged when the false arm's narrowed constraint is empty, handled), returns the verdicts beside its result, and a discharged guard elaborates to BODY. alarm ends through the class's one fail routine (E176 for bounds); tg-guard is the one TAL spelling for hand-written TIFns. Soundness S1 to S4 stated once, each with a mutant | law | SPARK's run-time checks discharged by proof (SPARKUSAGE:344-348, FD-63); Go's and Rust's out-of-line bounds routine (FD-137) | PAPER | records/author-calls.md:762's direction: traps easy to produce, proved in one place, with safe handling; :96's two properties, :741's one routine, :762's discharge-or-residue | SH |`
+  `| E<NN> | **The guard: one form every run-time safety check is written in.** (guard class T BODY) and (guard class T BODY (else V)), T a boolean predicate P or a pattern test (is e (C x1 .. xn)), elaborate to a case on P whose false arm, or a case on e whose default arm, is (alarm S) or (recover S V), S the class's L9 site. The kernel types BODY under P by its existing narrowing, or with C's fields bound at their instantiated types, records one verdict per site (kept; discharged when the false arm's narrowed constraint is empty or the default covers no constructor; handled), returns the verdicts beside its result, and a discharged guard elaborates to BODY. A partial match has this one spelling. alarm ends through the class's one fail routine (E176 for bounds); tg-guard is the one TAL spelling for hand-written TIFns. Soundness S1 to S4, with S1p and S4p for the pattern test, stated once, each with a mutant | law | SPARK's run-time checks discharged by proof (SPARKUSAGE:344-348, FD-63); Go's and Rust's out-of-line bounds routine (FD-137) | PAPER | records/author-calls.md:762's direction: traps easy to produce, proved in one place, with safe handling; :96's two properties, :741's one routine, :762's discharge-or-residue | SH |`
 
 - **Ledger row** (`docs/elements/ledger.md`, category CK, the section with a Cites column):
-  `| E<NN> | guard | design | the guard: (guard class P BODY [else V]) over case with alarm and recover markers, per-site verdicts kept/discharged/handled returned by the check, tg-guard for hand-written TIFns, S1 to S4 with mutants | enforcement/N76, records/author-calls.md:762, :96, :741 | SH |`
+  `| E<NN> | guard | design | the guard: (guard class T BODY [else V]), T a predicate or a pattern test (is e PAT), over case with alarm and recover markers, per-site verdicts kept/discharged/handled returned by the check (a pattern discharged when its default covers no constructor), tg-guard for hand-written TIFns, S1 to S4, S1p, S4p with mutants | enforcement/N76, records/author-calls.md:762, :96, :741 | SH |`
 
 **Size.** About 7 files and 350 lines: the surface sugar and site
 elaboration (`lib/surface/`, ~40 L); two extern rows in the prelude and
@@ -454,6 +579,8 @@ discharged guards dropped and `recover` erased to its value
 ~25 L); one gate phase with its judge and the S1 to S4 mutants (~150 L). The
 basis: `t-row`'s 15 arms over 6 files as the upper bound Shape B would pay,
 and `E252`'s specced chain for one class as what A avoids.
+
+⚑ 2026-11-19, revisit against `N77` (EN-101): the size read about 7 files and 350 lines until 2026-11-19. The pattern test adds about 85 lines in the same files: the `is` test seat and its elaboration (`lib/surface/`, ~20 L), the default-covers-nothing test at `finish-case` (`kernel.chiral`, ~15 L), the site's constructor and type name (~5 L), and in the gate phase three rows (a single-constructor guard discharged, a `Maybe` guard kept, a nested pattern refused) with the two decision 10 mutants (~45 L). About 7 files and 435 lines.
 
 ### NEEDS-AUTHOR, carried out of the run
 
