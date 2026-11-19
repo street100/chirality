@@ -3,7 +3,7 @@ element: E341
 slug: security-index-every-shrednet-values
 title: "**The security index: every shrednet value's type says whether its reserved crypto is applied**"
 design: arcs/parts/shrednet-SN1.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -48,7 +48,10 @@ still apply.
 ## 2. What the code forces
 
 Read at `e744b7af`. Probes ran on `bin/chirality-bin` `e6a7a6cb`
-(2,118,008 B) through `bin/chirality run`, which runs contained.
+(2,118,008 B) through `bin/chirality run`, which runs contained. The SPEC
+audit re-read every citation at `a1cc5c80` and re-ran every probe below, with
+S2 and S3 under both kinds and A1 and A2 under K1's kind, on the promoted
+`6b355a06` (2,122,104 B): each reading the same.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -56,16 +59,16 @@ Read at `e744b7af`. Probes ran on `bin/chirality-bin` `e6a7a6cb`
 | the kind module, `lib/protocol/shrednet/crypto-form.chiral` (new) | about 15 lines: `(data CryptoForm () (insecure))` | `lib/protocol/` holds no `shrednet/` directory, and no `.chiral`, `.prog` or `.port` form under `lib/` or `prog/` holds the atom `insecure` or `secure`, re-grepped at `e744b7af`. A module with no import loads (`lib/lowering/mach/slot-width.chiral`) | agrees: the module holds its header and the one form, no import |
 | `MAP.md:127`, the `lib/` tree block | one line for the directory (Q10, `:262`) | a subdirectory line is indented under its parent, as `lowering/`'s `upper/` (`MAP.md:118`) | agrees |
 | `CryptoForm`'s own declaration, under the census | every data under the shrednet directory carries a `CryptoForm` parameter, and every `insecure` outside a constant's body is counted | the kind is itself a data in that directory with no parameter, and its constructor list spells `insecure` | **constrains:** the census exempts exactly one form, `(data CryptoForm …)` at `<root>crypto-form.chiral`, matched by path and name together, from the parameter count and the `insecure` count. A fixture moves the declaration to another path and must read red, and a judge mutant matching by name alone turns that fixture red |
-| the parameter rule: design Q8 (`:260`), the catalog row (`docs/elements/catalog.md:772`), Shape A's form (`:172`) | Q8 reads "at least one `CryptoForm` parameter"; the catalog row and Shape A put it first, a composite taking one per part | the two readings differ only for a data whose `CryptoForm` parameter is not its first | **constrains:** the rule is the catalog row's, first parameter `CryptoForm`, which satisfies Q8. A fixture with `CryptoForm` second must read red |
-| the gate's form: design §6, *"leaves verdicts to bash"*; `prog/shape-census.prog:11-14` | a walker that asserts nothing, plus a shell gate on `tools/test/closure-linear.sh`'s pattern | every gate is chirality and every gate row owes a run mutant (`records/author-calls.md:545`, `:546`, `:549`). A judge is a raw `.chiral` entry module holding no `extern` (`:698`), built with the promoted binary by `tools/test/judge.sh:44-56`'s `judge_build` on `E208`'s floor (`lib/evidence/gate-judge.chiral`) | **constrains:** the walker stays in `prog/shape-census.prog` and prints facts. The verdict is `prog/gate-crypto-form.chiral`, entry `gate-crypto-form-main`, run last by the front end `tools/test/crypto-form.sh`, which builds and judges nothing itself. Deadlines are the judge's, through `gj-run` and `gj-run-argv` (`lib/evidence/gate-judge.chiral:163-168`) |
-| the residue: [[decisions/decision-census-gates]] `:32-46`; `lib/evidence/gate-judge.chiral:296-349` | an empty residue file (design §6) | the floor holds `GjEntry` (`site`, `why`, `owner`) and `gj-residue`, which returns unlisted, stale and no-reason or no-owner findings. A native judge's declared data is a `.chiral` module under `tools/test/census/`, the root `judge_blob` adds (`tools/test/judge.sh:44-47`; precedent `tools/test/census/gate-reach.chiral:1-30`). `read-all-forms` returns each form with a byte offset (`FormPos`, `prog/shape-census.prog:431-435`), and no line number | **constrains:** the residue is `tools/test/census/crypto-form.chiral`, list `crypto-form-entries`, empty. A site's key is `<path>:<top-level form name>`, which survives an unrelated edit above it; `gate-reach.chiral` keys by path alone, the same departure from the ruling's `file:line` |
+| the parameter rule: design Q8 (`:260`), the catalog row (`docs/elements/catalog.md:772`), Shape A's form (`:172`) | Q8 reads "at least one `CryptoForm` parameter"; the catalog row and Shape A put it first, a composite taking one per part | the two readings differ only for a data whose `CryptoForm` parameter is not its first | **constrains:** the rule is the catalog row's, first parameter `CryptoForm`, which satisfies Q8. A fixture with `CryptoForm` second must read red. The walker prints every parameter's kind in order and the judge applies the first-position rule, so the rule sits in the judge, where a mutant can widen it; a walker printing the first kind alone would leave no judge rule to mutate (`build-params` takes each parameter as `(P kind)`, `lib/surface/parse.chiral:579-593`) |
+| the gate's form: design §6, *"leaves verdicts to bash"*; `prog/shape-census.prog:11-14` | a walker that asserts nothing, plus a shell gate on `tools/test/closure-linear.sh`'s pattern | every gate is chirality and every gate row owes a run mutant (`records/author-calls.md:545`, `:546`, `:549`). A judge is a raw `.chiral` entry module holding no `extern` (`:698`), built with the promoted binary by `tools/test/judge.sh:51-58`'s `judge_build` on `E208`'s floor (`lib/evidence/gate-judge.chiral`) | **constrains:** the walker stays in `prog/shape-census.prog` and prints facts. The verdict is `prog/gate-crypto-form.chiral`, entry `gate-crypto-form-main`, run last by the front end `tools/test/crypto-form.sh`, which builds and judges nothing itself. Deadlines are the judge's, through `gj-run` and `gj-run-argv` (`lib/evidence/gate-judge.chiral:163-168`) |
+| the residue: [[decisions/decision-census-gates]] `:32-46`; `lib/evidence/gate-judge.chiral:296-349` | an empty residue file (design §6) | the floor holds `GjEntry` (`site`, `why`, `owner`) and `gj-residue`, which returns unlisted, stale and no-reason or no-owner findings. A native judge's declared data is a `.chiral` module under `tools/test/census/`, the root `judge_blob` adds (`tools/test/judge.sh:45-47`; precedent `tools/test/census/gate-reach.chiral:1-30`, whose sites are files). `read-all-forms` returns each top-level form with the byte offset where the reader began it, before trivia (`FormPos`, `lib/surface/sexp.chiral:34-35`, `:276-284`); an atom inside a form carries no position. `gj-residue` matches sites to entries as sets (`gj-listed`, `gj-found`, `lib/evidence/gate-judge.chiral:304-318`), so one entry absorbs every site sharing its key. A form's name alone is shared by a `declare` and its `def`, and by every `insecure` inside one form | **constrains:** the residue is `tools/test/census/crypto-form.chiral`, list `crypto-form-entries`, empty. A site's key is `<path>:<head>:<name>:<i>`: the top-level form's head and name, and `<i>` the site's 1-based ordinal among the `insecure` atoms of that file's forms with that head and name, in walk order. Each site has its own key, so a second literal in a listed form is an unlisted site, and the key survives an unrelated edit above it. The ruling's `file:line` names a site's line, which the reader cannot give an atom; the walker prints the line of the site's form, and every site finding and the view carry `<path>:<line>` beside the key |
 | the view and the reading: [[decisions/decision-census-gates]] `:47-50`; `records/census-readings.md:9-21` | none named | the ruling prints a tree of blocking items on failure and the full tree with each node's change since the last dated reading on a pass. Only a witness writes the readings file, under `--record`; the precedent is `prog/gate-registration.chiral:1047`, `:1191`, `:1234-1252` for `CR-reach` | **constrains:** the judge prints that view and reads the last `CR-crypto-form-<n>` row. `crypto-form.sh --record` appends `CR-crypto-form-1` on the first green run. A plain run writes nothing |
 | the walk's file set | Q5 and Q12 count the whole tree | crossings live in `.port` files, nine under `lib/` and `prog/`; `tools/test/shape-census.sh:194` hands the walker `.chiral`, `.port` and `.prog` | **constrains:** the walk takes all three kinds, from `git ls-files lib prog` |
-| `prog/shape-census.prog`, shared with `E342` | the census adds the kind's constructor list and one name, and no arrow polarity (design §6) | `E342` adds one register row, `SC-name-site`, its collector `name-site-hits` in `form-hits` (`:419-429`) and its id in `register-ids` (`:467-472`); `shape-census.sh`'s R1 compares register ids as a set, and R5 requires every `SC-` id cited under `docs/` or `records/` to be a register row (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md` §2). `shape-census.sh:161` reads only `pred SC-` lines | **constrains:** E341 touches neither `form-hits` nor `register-ids`. Its section is called once from `parsed` (`:571-577`) and prints lines prefixed `cf`, which no reading parses and which carry no `SC-` id, so R1, R5 and `docs/definitions/shape-census.md` are left alone. **Build order:** `E342` first; E341 rebuilds on the HEAD that holds `SC-name-site`. The walker is a leaf outside the compiler closure (`:16-18`), so neither build owes a compiler generation |
-| `shape-census.sh:362`, mutant M6 | none | M6's needle is the text `((af-err m p) (note-skip path m a))`, inside `parsed`, and its edit is refused unless the needle occurs once | **constrains:** the hook goes into `parsed`'s `af-ok` arm alone, and the `af-err` line stays byte-identical |
+| `prog/shape-census.prog`, shared with `E342` | the census adds the kind's constructor list and one name, and no arrow polarity (design §6) | `E342` adds one register row, `SC-name-site`, its collector `name-site-hits` in `form-hits` (`:419-429`) and its id in `register-ids` (`:467-472`); `shape-census.sh`'s R1 compares register ids as a set, and R5 requires every `SC-` id cited under `docs/` or `records/` to be a register row (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md` §2). `shape-census.sh:161` reads only `pred SC-` lines | **constrains:** E341 touches neither `form-hits` nor `register-ids`. Its section is called once from `parsed` (`:571-577`) and prints lines prefixed `cf`, which no reading parses and which carry no `SC-` id, so R1, R5 and `docs/definitions/shape-census.md` are left alone. The one region both elements edit is the header's output block (`:31-37`), and E341's lines go in after whatever `E342` landed there. **Build order:** `E342` first; E341 rebuilds on the HEAD that holds `SC-name-site`. The walker is a leaf outside the compiler closure (`:16-18`), so neither build owes a compiler generation |
+| `shape-census.sh:360-362`, mutant M6 | none | M6's needle is the text `((af-err m p) (note-skip path m a))`, on `parsed`'s line `:574`. Its `sed` edit is refused only when it leaves the file unchanged (`sub`, `:136-141`), so a moved or reworded needle reads as a stale pattern, and a second copy on another line would be mutated with it | **constrains:** the hook goes into `parsed`'s `af-ok` arm alone, the `af-err` line stays byte-identical, and no second copy of the needle enters the file |
 | the bounds census, `records/bounds-census.md:3-8` | none | every `str-sub` and `bslice` call in `lib/` and `prog/` carries a committed verdict | **constrains:** no new `str-sub` or `bslice` call. A path prefix is `str-starts-with` (`lib/prelude/string.chiral:15`) |
 | `E342`'s name check over the new module | `SN41` ruled the names (Q9) | `E342`'s phase judges every name defined under `lib/protocol/shrednet/` against every other top-level site and the reserved words. `CryptoForm`, `insecure` and `crypto-form` have no second site, and no component is reserved (`docs/arcs/parts/shrednet-SN41.md` §5 Q7). E341's fixtures sit under `tools/test/samples/`, which that walk does not read | agrees |
-| `tools/test/run-tests.sh`, the phase | none named | `run_phase` lines reach 122 in HEAD and in the working copy. SPECs claim 135 (`E338`), 136 (`E339`), 137 (`E340`) and 139 (`E342`). Nothing else names 138, re-grepped over `docs/elements/specs/` at `e744b7af`. The working copy carries another lane's uncommitted hunks in this file | **constrains:** Phase 138, re-grepped before the line lands, committed as its one hunk by `git apply --cached` and a commit with no pathspec |
+| `tools/test/run-tests.sh`, the phase | none named | `run_phase` lines reach 122 in HEAD and in the working copy. SPECs claim 135 (`E338`), 136 (`E339`), 137 (`E340`) and 139 (`E342`). Nothing else names 138, re-grepped over `docs/elements/specs/` at `e744b7af` and over `docs/`, `records/` and `tools/` at `a1cc5c80`, where `E343` and `E344`, scaffolded since, claim no phase. The working copy carries another lane's uncommitted hunks in this file | **constrains:** Phase 138, re-grepped before the line lands, committed as its one hunk by `git apply --cached` and a commit with no pathspec |
 | the load rows' compiler | none named | `tools/test/dep-seat.sh:29-30` hands its judge `cc`, `$CHIRALITY_COMPILE` or else `bin/chirality-bin`, and the judge runs each compile as a child under a deadline (`prog/gate-dep-seat.chiral:20-24`) | **constrains:** the same `cc` line and the same child form |
 | `lib/lowering/compile-front.chiral:71-79`, `E243`'s kind map | a one-constructor kind and a constant at an index lower | unchanged. Re-probed: A2, V1's whole pattern over the one-constructor kind, runs, exit 5 (H1a) | agrees |
 | `lib/memory/buf.chiral:87`, explicit erased arguments | holders name the constant | unchanged. A1, a generic consumer handed the constant, runs, exit 6 | agrees |
@@ -86,11 +89,15 @@ Read at `e744b7af`. Probes ran on `bin/chirality-bin` `e6a7a6cb`
 
 S2 and S3 under the two-constructor kind ran exit 4 and exit 5 in the first
 run, and fail `load: unknown name secure` under the one-constructor kind
-(design §2 H1b). K1's red set below rests on these readings.
+(design §2 H1b); the audit re-ran both under each kind with the same
+readings. A1 and A2 under the two-constructor kind still run, exit 6 and 5.
+K1's red set below rests on these readings.
 
 - **Constraints carried into §3:** the one exemption by path and name, with
-  its fixture and mutant. The first-parameter rule. The native judge, its front
-  end and its `.chiral` residue file, keyed `<path>:<form>`. The view and the
+  its fixture and mutant. The first-parameter rule, in the judge. The native
+  judge, its front end and its `.chiral` residue file, keyed
+  `<path>:<head>:<name>:<i>`, with each site's form line in its finding and
+  the view. The view and the
   `CR-crypto-form` reading under `--record`. The walk over `.chiral`, `.port`
   and `.prog`. The hook in `parsed`'s `af-ok` arm with the `cf` prefix and M6's
   needle untouched; the build after `E342`. No new `str-sub` or `bslice`. The
@@ -138,7 +145,9 @@ for where it closes introduction of a high value, as the design owes.
   data under this directory takes it as its first parameter; `secure` joins in
   `shrednet/SN44` after `enforcement/N54`, and until then a type naming
   `secure` fails to load; a holder names its producer's `<part>-crypto-form`
-  constant, never the literal. `MAP.md` gains
+  constant, never the literal; a constant is the four-item
+  `(def <part>-crypto-form CryptoForm insecure)` in this directory, and any
+  other spelling of it counts as a site of Phase 138's census. `MAP.md` gains
   `    shrednet/  the shrednet types, each indexed by CryptoForm (E341)` under
   `protocol/`. A leaf: nothing in the compiler closure imports it.
 - **Size:** S, about 15 lines plus one.
@@ -147,27 +156,33 @@ for where it closes introduction of a high value, as the design owes.
 
 - **Target:** `prog/shape-census.prog`: a new section before `parsed`
   (`:571`), `parsed`'s `af-ok` arm, and the header's output block (`:31-37`).
-- **Change:** `cf-file (=> Str (List FormPos) Unit)` prints, for each form of a
-  file, in order:
-  - `cf data <path> <dname> <k>` for every `data` form, `<k>` the kind symbol
-    of the first parameter (`(sx-nth 2 …)`'s first item, its second element),
-    `-` when there is no parameter or the kind is not a symbol;
+- **Change:** `cf-file (=> Str Str (List FormPos) Unit)`, over a file's path,
+  body and forms, prints for each form, in order:
+  - `cf data <path> <dname> <kinds>` for every `data` form, `<kinds>` the kind
+    of every parameter in order, comma-joined, each the parameter's second
+    element when it is a symbol and `?` otherwise, and `-` when the form has no
+    parameter (the parameter list is `(sx-nth 2 …)`);
   - `cf kind <path> <arms>` for every `(data CryptoForm …)`, `<arms>` each arm
     as `<head>/<field count>`, comma-joined, from `arm-heads (data-arms form)`
     (`:145-150`) and each arm's item count less one;
-  - `cf insecure <path> <head> <name> <shape>` for every symbol atom
-    `insecure` anywhere inside the form, descending every list, `<head>` and
-    `<name>` the top-level form's (`sx-head`, `form-name`, `:100-101`), and
+  - `cf insecure <path> <line> <head> <name> <shape>` for every symbol atom
+    `insecure` anywhere inside the form, descending every list, in reading
+    order. `<line>` is the 1-based line of the form's first byte: the
+    `FormPos` offset is where the reader began, before trivia, so the walker
+    applies the reader's own `skip-trivia` (`lib/surface/sexp.chiral:89`) to it
+    and counts the newline bytes before that point with `bget`, carried from
+    one form to the next over the file's ascending offsets. `<head>` and
+    `<name>` are the top-level form's (`sx-head`, `form-name`, `:100-101`), and
     `<shape>` `const` when the form is exactly `(def <name> CryptoForm insecure)`
     (four items, the third the symbol `CryptoForm`, the fourth the symbol
     `insecure`), else `body`.
   Each line is `put` as it is found; nothing is accumulated. `parsed`'s
-  `af-ok` arm becomes `(do (cf-file path fs) (take-hits …))`, its body
+  `af-ok` arm becomes `(do (cf-file path body fs) (take-hits …))`, its body
   otherwise unchanged; the `af-err` line is not touched (M6). The header's
   output block gains the three `cf` lines and one sentence: they are E341's
   facts, judged by `prog/gate-crypto-form.chiral`, and no reading. No
   `str-sub` or `bslice`.
-- **Size:** M, about 50 lines. A leaf: built and run, no generation.
+- **Size:** M, about 70 lines. A leaf: built and run, no generation.
   `shape-census.sh` run by hand after it shows R1 to R6 as before.
 
 ### Step 4: the residue module
@@ -175,7 +190,8 @@ for where it closes introduction of a high value, as the design owes.
 - **Target:** `tools/test/census/crypto-form.chiral`, new.
 - **Change:** on `tools/test/census/gate-reach.chiral`'s pattern: a header
   naming its importer (`prog/gate-crypto-form.chiral`), the three counts, the
-  site key `<path>:<form name>`, what blocks (an unlisted site, a stale entry,
+  site key `<path>:<head>:<name>:<i>` and why it is not `file:line` (§2),
+  what blocks (an unlisted site, a stale entry,
   an entry with no reason or no owner) and the owners a future entry may name
   (`checker-core/CK64` for a holder that names the literal, `shrednet/SN44`
   for the kind); `(import "prelude/prelude")`, `(import "evidence/gate-judge")`,
@@ -197,10 +213,14 @@ for where it closes introduction of a high value, as the design owes.
     `subj/p2.chiral` a composite `(data Link ((lp CryptoForm) (lr CryptoForm)) (link (n I64)))`.
     `other/c3.chiral` `(def hold (=> (Parcel insecure) I64) (lam (p) 0))`;
     `other/c9.chiral` `(def x-crypto-form CryptoForm insecure)`;
+    `other/c10.chiral` a comment on line 1, a blank line 2, and on line 3
+    `(def hold2 (=> (Parcel insecure) (Parcel insecure)) (lam (p) p))`;
     `other/dup.chiral` a second `(data CryptoForm () (insecure))`.
     `kind2/crypto-form.chiral` `(data CryptoForm () (insecure) (secure))`.
     `move/other.chiral` `(data CryptoForm () (insecure))`, with no
-    `move/crypto-form.chiral`.
+    `move/crypto-form.chiral`. Every census fixture other than `c10.chiral`
+    holds its forms from line 1 with no header comment, so each site's form
+    line is pinned, and `c10.chiral` alone moves it.
   - Load fixtures under `load/`, each importing `prelude/prelude` and
     `protocol/shrednet/crypto-form`, declaring `Parcel` as §2's prelude does,
     and holding its own `compile-main`: R1a S1, R1b S2, R1c S3, R1d H1c'
@@ -218,42 +238,61 @@ for where it closes introduction of a high value, as the design owes.
   `porttype`, no `str-sub`, no `bslice`. Names prefixed `gcf-`. Its header
   lists its input lines, rows and mutants as `prog/gate-dep-seat.chiral:1-60`
   does. Inputs on stdin: `walker <elf>`, `cc <path>`, `scratch <dir>`,
+  `samples <dir>` (the census fixture tree, `tools/test/samples/e341`),
   `live <list>`, `walk <row> <root> <list>` per census fixture,
-  `rx <row> <site> <why> <owner>` per fixture residue entry, `fx <row> <blob>`
-  per load fixture, `repo <path>`, `readings <path>`, `mode full`,
-  `mut <M> <kind> <args…>` per mutant, and `record yes`, `date <d>`,
-  `commit <c>` under `--record`.
+  `rx<TAB><row><TAB><site><TAB><why><TAB><owner>` per fixture residue entry,
+  tab-separated so an empty field and a `why` with spaces survive,
+  `fx <row> <blob>` per load fixture, `repo <path>`, `readings <path>`,
+  `mode full`, `mut <M> <kind> <args…>` per mutant, and `record yes`,
+  `date <d>`, `commit <c>` under `--record`.
   - **One walk** runs the walker as a child through `gj-run-argv`, with
-    `/bin/sh -c 'cd "$0" && "$1" <"$2" >"$3"'` so the child reads its own list
-    from the tree it is handed (`prog/gate-closure-linear.chiral:23-27`), and
-    reads its output with `gj-read-path`. It requires exit 0 and a `census`
-    line with `skipped=0`.
+    `/bin/sh -c 'cd "$0" && ulimit -s unlimited && "$1" <"$2" >"$3"' <tree>
+    <walker> <list> <out>`: `<tree>` is `repo` for a live walk and `samples`
+    for a fixture walk, so each list's relative paths resolve; the shell opens
+    the list, since a `gj-run` child inherits the judge's stdin already read to
+    EOF (`prog/gate-closure-linear.chiral:23-27`); and the stack is unlimited
+    as `shape-census.sh`'s own run gives it (`tools/test/shape-census.sh:155-158`).
+    The judge reads the output with `gj-read-path`. A walk requires exit 0 and
+    a `census` line with `skipped=0`.
   - **The verdict over one walk, at root `R`**, the kind path `K` being
-    `R` followed by `crypto-form.chiral`. Findings, each printed: `param <path>
-    <dname>` for every `cf data` whose path starts with `R` and whose `<k>` is
-    not `CryptoForm`, except `CryptoForm` at `K`; `kind` when the walk holds
-    other than one `cf kind` line, or that line's path is not `K`, or its arms
-    are not exactly `insecure/0`; and the residue findings of `gj-residue`
-    over the sites, a site being `<path>:<name>` for every `cf insecure` line
-    except `data CryptoForm` at `K` and except shape `const` under `R`, against
-    the module's entries (live) or the row's `rx` entries (fixtures).
+    `R` followed by `crypto-form.chiral`. Findings, each printed as one line:
+    `param <path> <dname>` for every `cf data` whose path starts with `R` and
+    whose `<kinds>` does not begin with `CryptoForm` (its first comma-separated
+    item), except `CryptoForm` at `K`; `kind` when the walk holds other than
+    one `cf kind` line, or that line's path is not `K`, or its arms are not
+    exactly `insecure/0`; and the residue findings of `gj-residue` over the
+    sites against the module's entries (live) or the row's `rx` entries
+    (fixtures). The sites are every `cf insecure` line except `data CryptoForm`
+    at `K` and except shape `const` under `R`, each keyed
+    `<path>:<head>:<name>:<i>`, `<i>` counted by the judge over the walk's
+    lines in order per path, head and name. An unlisted finding reads
+    `unlisted <key> <path>:<line>`; the stale, no-reason and no-owner
+    findings read `stale <key>`, `unreasoned <key>`, `unowned <key>`.
   - **Rows.** **L1** the live walk at root `lib/protocol/shrednet/` exits 0,
-    reads `skipped=0`, and holds `cf kind lib/protocol/shrednet/crypto-form.chiral insecure/0`.
+    reads `skipped=0`, and holds `cf data lib/protocol/shrednet/crypto-form.chiral CryptoForm -`,
+    which shows the walk read the kind module whatever its arms.
     **L2** the live walk has no finding; it prints the view, the tree of
     blocking items on failure, and on a pass the full tree of counted files
     with each node's change since the last `CR-crypto-form-<n>` row (first
-    reading: none). **C1** `param subj/c1.chiral Frame`. **C2** `param
-    subj/c2.chiral Frame`. **C3** an unlisted site `other/c3.chiral:hold`.
-    **C3b** C3's walk with that site listed, no finding. **C4** P1's walk with
-    an `rx` entry `other/gone.chiral:hold`, a stale entry. **C5** C3's walk
-    with the site listed and an empty owner, a no-owner finding. **C6** root
-    `kind2/`, `kind`. **C7** root `subj/` with `other/dup.chiral`, `kind` and an
-    unlisted site `other/dup.chiral:CryptoForm`. **C8** root `move/`, `kind`,
-    `param move/other.chiral CryptoForm` and an unlisted site
-    `move/other.chiral:CryptoForm`. **C9** an unlisted site
-    `other/c9.chiral:x-crypto-form`. **P1**, **P2** no finding. Every census
-    fixture walk lists `subj/crypto-form.chiral` first unless its root is
-    `kind2/` or `move/`, and each row's finding set is pinned whole.
+    reading: none), a site's leaf reading `<path>:<line>` and its key.
+    **C1** `param subj/c1.chiral Frame`. **C2** `param subj/c2.chiral Frame`.
+    **C3** `unlisted other/c3.chiral:def:hold:1 other/c3.chiral:1`. **C3b**
+    C3's walk with that key listed, no finding. **C4** P1's walk with an `rx`
+    entry `other/gone.chiral:def:hold:1`, `stale other/gone.chiral:def:hold:1`.
+    **C5** C3's walk with the key listed and an empty owner,
+    `unowned other/c3.chiral:def:hold:1`. **C6** root `kind2/`, `kind`.
+    **C7** root `subj/` with `other/dup.chiral`, `kind` and
+    `unlisted other/dup.chiral:data:CryptoForm:1 other/dup.chiral:1`. **C8**
+    root `move/`, `kind`, `param move/other.chiral CryptoForm` and
+    `unlisted move/other.chiral:data:CryptoForm:1 move/other.chiral:1`.
+    **C9** `unlisted other/c9.chiral:def:x-crypto-form:1 other/c9.chiral:1`.
+    **C10** `other/c10.chiral` with an `rx` entry
+    `other/c10.chiral:def:hold2:1`, `unlisted other/c10.chiral:def:hold2:2 other/c10.chiral:3`:
+    the second literal in a listed form is its own site, at its form's line.
+    **P1**, **P2** no finding. Every census fixture walk is rooted at `subj/`
+    and lists `subj/crypto-form.chiral` first, then its row's files, unless
+    its root is `kind2/` or `move/`, which list that directory's one file; each
+    row's finding set is pinned whole.
     **R1a to R1d** refused, first `load:` line `load: unknown name secure`.
     **R2** refused, `load: secure checked against a different data type`.
     **R3** refused, `load: type mismatch`. **A1**, **A2** compile, the ELF run
@@ -282,9 +321,9 @@ for where it closes introduction of a high value, as the design owes.
   fixture's blob under `lib:prog`, and builds the mutants: K1 over a scratch
   tree holding copies of `lib/` and `prog/` with the kind edited, its load
   blobs resolved there and its live walk run with that tree as working
-  directory so every path reads as in the live walk; J1 to J5 from scratch
-  copies of the judge through `judge_build`; W1 from a scratch copy of the
-  walker. Each edit is refused unless its needle occurs once and the file
+  directory so every path reads as in the live walk; J1 to J6 from scratch
+  copies of the judge through `judge_build`; W1 and W2 from scratch copies of
+  the walker. Each edit is refused unless its needle occurs once and the file
   changed. It builds the base judge and runs it last with the lines of step 6;
   `--record` adds the three record lines. `run-tests.sh` gains
   `run_phase 138 "the security index (E341)" crypto-form.sh`, committed as
@@ -309,8 +348,8 @@ for where it closes introduction of a high value, as the design owes.
 - **Baseline:** no `CryptoForm` and no shrednet directory exist; Phase 138,
   `tools/test/crypto-form.sh` and `prog/gate-crypto-form.chiral` do not exist.
   `shape-census.sh` is held out of the suite (`:3`).
-- **Expected:** Phase 138 reads L1, L2, C1 to C9, C3b, P1, P2, R1a to R1d, R2,
-  R3, A1, A2 and the seven mutants ok. On the live tree the subject set is the
+- **Expected:** Phase 138 reads L1, L2, C1 to C10, C3b, P1, P2, R1a to R1d,
+  R2, R3, A1, A2 and the nine mutants ok. On the live tree the subject set is the
   kind alone: zero shrednet data besides it, zero constants, zero sites, zero
   entries. `shape-census.sh` run by hand prints its readings unchanged.
 - **Named phase:** Phase 138, `tools/test/crypto-form.sh`.
@@ -324,12 +363,16 @@ for where it closes introduction of a high value, as the design owes.
   | J3 | the kind rule accepts any arm list holding `insecure/0` | a second constructor passes | C6 |
   | J4 | the kind's exemption matches the name alone | a `CryptoForm` declared elsewhere escapes the parameter and `insecure` counts | C7, C8 |
   | J5 | stale findings are dropped before the verdict | a fixed site's entry rots in the residue | C4 |
-  | W1 | the walker's atom walk stops at a form's top-level items | a literal inside a signature or an arm is never seen | C3, C3b, C7, C8 |
+  | J6 | the site ordinal reads 1 for every site | a second literal in a listed form shares the listed key and passes | C10 |
+  | W1 | the walker's atom walk stops at a form's top-level items | a literal inside a signature or an arm is never seen | C3, C3b, C5, C7, C8, C10 |
+  | W2 | the walker's form line reads 1 for every form | a finding and the view point at the wrong line | C10 |
 
-  R2 and R3 hold under K1 (§2 K1-R2, K1-R3); a red outside a pin is a finding
+  R2, R3, A1 and A2 hold under K1 (§2 K1-R2, K1-R3, and A1 and A2 re-run
+  under the two-constructor kind), and L1 reads the kind's `cf data` line,
+  which K1 leaves alone; a red outside a pin is a finding
   to report, never a re-pin without a reason written beside it.
 - **Done when:** `tools/test/run-tests.sh` prints Phase 138 green with all
-  seven mutants at their pinned red sets, and `records/census-readings.md`
+  nine mutants at their pinned red sets, and `records/census-readings.md`
   holds `CR-crypto-form-1` written by `crypto-form.sh --record`.
 
 ## 5. Residue and links
