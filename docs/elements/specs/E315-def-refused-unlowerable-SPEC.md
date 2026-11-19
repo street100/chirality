@@ -459,3 +459,5 @@ Phases 12 and 71, each green alone). Two departures, both to keep a phase green:
   E274 (disjoint, Q14); [[working-discipline]].
 
 ⚑ *2026-11-19, from `lowering-and-emit/LE70`'s design: once `LE70` lands, `SkReason`'s arms and sites carry a refusal profile (`tools/test/census/refusal-skip.chiral`); a build here that adds, removes or moves a `SkReason` arm or site moves the profile in its own commit.*
+
+⚑ *2026-11-19, from `lowering-and-emit/LE74`'s design: `LE74` deletes `st-pois-defunc` and `CState`'s `dsk` field, so this SPEC's count of nine `cstate` sites (`:256-257`) changes; whichever of this element and `LE74` lands second re-counts.*
