@@ -71,7 +71,7 @@ them (`Q`).
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `canvas/G1` | a canvas is a pure view function, `(-> Env State Node)`. `pretty.chiral` is the working instance over a different value. ⚑ **2026-11-18: `Node` retires here.** `node` is the author's word for a running shrednet instance that carries transit (`docs/arcs/shrednet-arc.md` `SN41`), and a program-level type takes a specific name. The tree type a canvas returns takes one that says what it is, `CanvasTree`, ruled by the author 2026-11-18 | canvas | primitive | new | 1 | open | `unminted` |
+| `canvas/G1` | a canvas is a pure view function, `(-> Env State Node)`. `pretty.chiral` is the working instance over a different value. ⚑ **2026-11-18: `Node` retires here.** `node` is the author's word for a member of a shrednet route: the client end, the destination end, or a hop (`docs/arcs/shrednet-arc.md` `SN41`), and a program-level type takes a specific name. The tree type a canvas returns takes one that says what it is, `CanvasTree`, ruled by the author 2026-11-18 | canvas | primitive | new | 1 | open | `unminted` |
 | `canvas/G2` | a canvas does not own its surface; a host places the display list | canvas | primitive | new | 2 | open | `unminted` |
 | `canvas/G3` | the port set is the border, and nesting reduces it. **The first `.profile` instance** | canvas | port | new | 1 | open | `unminted` |
 | `canvas/G4` | a document carries no computation: a closed `State` sum with a total transition table, and a closed `Request` sum. **The highest-value invariant in this arc** | canvas | primitive | new | 4 | open | `unminted` |
