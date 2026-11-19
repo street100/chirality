@@ -6,7 +6,7 @@ kind: port
 origin: connect
 req: 1
 status: draft
-updated: 2026-09-15
+updated: 2026-11-18
 ---
 
 # native-window/W5: `sock-send-fd` lowers
@@ -228,6 +228,11 @@ two built precedents in `sys.chiral` disagree with each other.
   (`lib/protocol/wire.chiral:13-17`) prepends an 8-byte object-id and
   opcode-plus-size header to the two `pack-u32`s at
   `prog/demo/wl-client.chiral:202`. Far under any pipe buffer.
+  ⚑ *2026-11-18: read that reporting what the kernel reported is enough.* The
+  extern takes any `Bytes`, so the sum owes an arm for every count the kernel
+  can return, and a short count has none (Shape D). A sent descriptor also
+  stays open in the sender (Shape D), so *"the linear `Fd` was already
+  consumed"* holds only once the crossing closes the sender's copy.
 
 ### Shape B: map the extern straight at the raw crossing
 
@@ -265,9 +270,100 @@ two built precedents in `sys.chiral` disagree with each other.
   ⚑ The custody half stands on the tree: `lib/ports/sock.port:47-49` states that
   the linear `Fd` is consumed on success. The duplication half is an unpinned
   reading of the ABI (§4). So cost does enter here, and it still picks A.
+  ⚑ *2026-11-18.* The duplication half is read off the kernel source: Linux
+  v6.12 `net/unix/af_unix.c:2307` attaches the descriptors to the first buffer
+  of every `sendmsg` call, so a re-sent `msghdr` attaches them again. The
+  custody half was wrong about the kernel: the sender's copy stays open after
+  a send (measured, E199 SPEC §2), and only a close in the crossing consumes it.
+  The loop with `msg_control` cleared after the first send is Shape D's tail,
+  over `sendto`, once the sum can report a cut.
 
-**The tree does not fully settle it, and A is what the measurement leaves
-standing.** Shape B is closed inside the tree by
+### Shape D: the descriptor with one byte, the tail bare
+
+⚑ *2026-11-18, added by the revisit on the E199 SPEC audit's short-`sendmsg`
+finding (`docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md` §2, the
+refusal row).* Shapes A to C assumed a `sendmsg` sends the whole payload or
+fails. An `AF_UNIX` stream `sendmsg` can queue its first buffer, descriptor
+attached, and return a short count. Linux v6.12 `net/unix/af_unix.c:2282`
+loops `while (sent < len)`, `:2307` attaches the fds to the first buffer only,
+`:2366` raises `SIGPIPE` only when `sent == 0`, and `:2371` returns
+`sent ? : err`. Measured on this sandbox's kernel (6.12.109, CPython
+`socket.sendmsg` over a `socketpair`, 2026-11-18):
+
+| case | result |
+|---|---|
+| 4 MiB payload and one fd, the peer reads one byte and closes | `sendmsg` returns 219264; the peer's first `recvmsg` carried the fd; a bare `send` of the rest returns `EPIPE` |
+| the same, sender `O_NONBLOCK`, nobody reading | `sendmsg` returns 219264; the bare `send` of the rest returns `EAGAIN` |
+| empty payload and one fd | `sendmsg` returns 0; the peer's queue is empty and no fd arrives |
+| one byte and the fd, then 15 bytes bare | 1, then 15; the peer's `read(2)` of 16 returns 1, then 15: the fd's byte is a read barrier |
+
+`SendFdR`'s two arms state neither the cut nor the empty send truthfully: the
+cut moved the descriptor and part of the payload, and the empty send reads as
+`sfd-ok` with nothing sent.
+
+- **Form.** Three parts.
+  1. The floor crossing `nb-sys-send-fd` sends the cmsg with the payload's
+     first byte only, `iov_len` 1 in place of the payload length, under
+     `MSG_NOSIGNAL`. It returns 1 or `-errno`, since a one-byte send has no
+     short count. An empty payload returns `-EINVAL` (22) with no syscall:
+     Linux sends no ancillary data on a zero-byte stream send (the table, and
+     `unix(7)`: *"On Linux, this is required to successfully send ancillary
+     data over a UNIX domain stream socket"*). The check sits beside the
+     `iov_len` it guards, so no caller reaches a one-byte read of an empty
+     cell.
+  2. A new worker `nb-sock-send-rest(fd, ptr, len, off)` on
+     `nb-sock-send-go-t`'s spine (`lib/lowering/tal/sys.chiral:949-974`):
+     `sendto(fd, ptr+off, len-off, MSG_NOSIGNAL, 0, 0)`, syscall 44, six
+     arguments as `nb-sys-mmap` passes them (`sys.chiral:101`), advancing
+     `off` until nothing remains. It returns 0 or `-errno`, a raw integer, so
+     `sock-send`'s own fix can re-point onto it (§5 Q9). It issues `ti-sys`
+     and owes its own E76 row, `nb-sock-send-rest -> 44`.
+  3. The wrapper `nb-sock-send-fd(sock, payload, fd)`. `r < 0` is
+     `sfd-err (0 - r) sock fd`: nothing was queued and the descriptor is
+     still the caller's. Otherwise the descriptor has moved. The wrapper
+     closes the sender's copy and calls the worker from `off = r`; 0 is
+     `sfd-ok sock`, and `t < 0` is `sfd-cut (0 - t) sock`.
+- **The sum gains an arm.** `(sfd-cut (errno I64) (1 s Sock))`, appended so
+  `sfd-ok` stays tag 0 and `sfd-err` tag 1. The cut returns no `Fd`: the peer
+  holds a copy and the crossing closed the sender's. It returns the `Sock`
+  because the socket is still open and only the caller can close it. A stream
+  cut mid-message has lost its framing, so the caller's move is to close it.
+- **Custody, restated.** The kernel queues a new reference for the peer and
+  leaves the sender's descriptor open (E199 SPEC §2, measured). The comment at
+  `lib/ports/sock.port:47-49` reads *"the kernel moved it to the peer"*, and
+  the one at `lib/ports/fd.port:18-21` reads sending as the `Fd`'s discharge.
+  Both become: on `sfd-ok` and `sfd-cut` the peer holds a copy and the crossing
+  closes the sender's, which consumes the `Fd`; on `sfd-err` nothing was
+  queued, the `Sock` and the `Fd` come back, and a retry sends the descriptor
+  once. The SPEC's plan carries both edits.
+- **Costs.** Against Shape A: one worker of ~30 lines, a second split in the
+  wrapper, one E76 row, one constructor in `lib/ports/sock.port`, an
+  `sfd-cut` arm at `prog/demo/wl-client.chiral:202-207` discharging the
+  returned `Sock`, and a second syscall on every fd-pass. The floor crossing
+  gains the empty check and loses its length read.
+- **Forbids.** A retry that sends the descriptor twice: `sfd-err` is reached
+  only when nothing was queued, and `sfd-cut` carries no `Fd`. A cmsg on any
+  buffer but the first. A tail that raises `SIGPIPE`. A descriptor left open in
+  the sender after it moved. An empty send reported as sent.
+- **Prior art**, read 2026-11-18 and unpinned:
+  - libwayland `src/connection.c` (`main`), `wl_connection_flush`: one
+    `sendmsg` under `MSG_NOSIGNAL | MSG_DONTWAIT`, retried on `EINTR` (`:496`),
+    the queued fds closed after any send that queued bytes (`:501`), and the
+    rest resent with no control message. When the control buffer is full
+    (`clen >= CLEN`, 28 fds, `:463`) it sends a single byte with the fds,
+    citing `unix(7)`, so every fd goes before the bytes that follow. Shape D
+    takes the single byte for its one fd, the bare tail, the close and
+    `MSG_NOSIGNAL`. It leaves `MSG_DONTWAIT` (E199 SPEC §2) and the `EINTR`
+    retry: `signal` takes only a disposition (`lib/ports/process.port:18`),
+    no handler can run, and a blocking socket with no send timeout returns no
+    `EINTR`.
+  - Go `syscall.SendmsgN` (`src/syscall/syscall_linux.go:815-829`, `master`)
+    sends a dummy byte when the payload is empty on a non-datagram socket.
+    Shape D refuses the empty send instead: a byte the caller did not write
+    would reach the peer's protocol.
+
+**The tree does not fully settle it.** ⚑ *2026-11-18: read that A is what the
+measurement leaves standing; it leaves D.* Shape B is closed inside the tree by
 `lib/lowering/tal/erase.chiral:217-221`.
 
 **Shape C's correctness case is not closed inside the tree.**
@@ -288,14 +384,24 @@ the three built siblings.
 
 ## 5. The call
 
-- **Chosen:** **Shape A**, one `sendmsg` per call with a two-arm `ti-cona` sum,
-  because it is the E125 / E126 / E127 wrapper family unchanged
-  (`lib/lowering/tal/sys.chiral:820`, `:834`, `:919`), because E125's own design
-  named this crossing as its follow-on at `docs/examples/E125-sock-use.md:4`, and
-  because Shape C costs two `TIFn`s and a per-iteration `iovec` rebuild to move
-  a 16-byte message. The stronger claim, that `SCM_RIGHTS` makes the `sendall`
-  discipline outright incorrect, is this design's reading of the ABI and carries
-  no in-tree pin (§4). The choice stands without it.
+- **Chosen:** **Shape D**, the descriptor on a one-byte `sendmsg`, the tail
+  through `nb-sock-send-rest`, and a three-arm `SendFdR`. ⚑ *2026-11-18: this
+  read Shape A, one `sendmsg` per call with a two-arm `ti-cona` sum.* The E199
+  SPEC audit found the short count Shape A has no arm for (§4, Shape D). The
+  wrapper family is still E125 / E126 / E127's
+  (`lib/lowering/tal/sys.chiral:908-933`, `:993-1020`, `:1078-1110`), and E125
+  named this crossing as its follow-on at `docs/examples/E125-sock-use.md:4`.
+  Three other ways to state a cut, each closed:
+  - *a count on `sfd-ok`* hands the tail to the caller, whose one bare send is
+    `sock-send` over `write(2)` (`lib/lowering/tal/sys.chiral:960`), which
+    raises `SIGPIPE`, and makes every caller owe the loop;
+  - *the cut folded into `sfd-err`* returns an `Fd` that has moved, and the
+    retry promise at `lib/ports/sock.port:47-49` then sends it twice;
+  - *Shape A with the tail run only on a short count* is correct and costs one
+    syscall less per send. Its tail runs only when a send is cut, which a
+    one-process fixture can stage only as an immediate `EAGAIN`, so the tail's
+    advance and done arms would run in no gate row. Under D every send runs
+    the tail, and the 16-byte success row exercises it.
 
 - **Scope:** **the client fd-passing path only.** This element lowers
   `sock-send-fd` and nothing else. The server half leaves the row.
@@ -329,6 +435,19 @@ the three built siblings.
     `lib/lowering/tal/crossing-wraps.chiral:56`, number at
     `lib/lowering/tal/target-linux.manifest:61`), or a flags argument on the
     wrapper. The third widens the element and the first two do not.
+    ⚑ *2026-11-18:* the E199 SPEC measured it and fixed the flag word at
+    `MSG_NOSIGNAL` (its §2).
+  - **the cut arm and the empty send.** ⚑ *2026-11-18, added by the revisit.*
+    The sender set non-blocking with `fcntl` `F_SETFL` `O_NONBLOCK` (4, 2048),
+    its number found by `F_DUPFD` probing (two `F_DUPFD`s then two closes
+    predict the pair's numbers, measured), a payload over `SO_SNDBUF` (212992
+    measured), and nobody reading: the byte and the descriptor go, the tail
+    queues and returns `EAGAIN`, so `sfd-cut 11` with the sender's copy closed.
+    An empty payload is `sfd-err 22` with the `Fd` still open. Two limits the
+    SPEC states: the success row's peer reads until 16 bytes arrive, since the
+    descriptor's byte is a read barrier (§4, Shape D's table); and a peer that
+    vanishes between the byte and the tail, the case the tail's `MSG_NOSIGNAL`
+    serves, takes a second process, which no one-process fixture has.
 
   **Stated bound.** The gate verifies that the crossing lowers, runs, reports
   correctly, and moves its payload. It does **not** verify that the descriptor
@@ -346,7 +465,7 @@ the three built siblings.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | One `sendmsg` or a `sendall` loop | RESOLVED | Shape A, on the tree's side of the argument alone: Shape C costs two `TIFn`s and an `iovec` rebuild per iteration against Shape A's one, and the payload is one 16-byte Wayland message (`prog/demo/wl-client.chiral:201-202`, `lib/protocol/wire.chiral:13-17`). `docs/examples/E30-fd-passing.md:52-53` carries the one-fd arithmetic, `cmsg_len = CMSG_LEN(4) = 20` in a `CMSG_SPACE(4) = 24` buffer. ⚑ That a retry duplicates the descriptor is an unpinned reading of `SCM_RIGHTS` (§4) and the ruling does not rest on it |
+| 1 | One `sendmsg` or a `sendall` loop | RESOLVED | Shape D: the descriptor on a one-byte `sendmsg`, the tail bare through `nb-sock-send-rest` (`sendto`, `MSG_NOSIGNAL`), and `sfd-cut` at tag 2 for a tail that fails after the descriptor moved. `docs/examples/E30-fd-passing.md:52-53` carries the one-fd arithmetic, `cmsg_len = CMSG_LEN(4) = 20` in a `CMSG_SPACE(4) = 24` buffer. ⚑ *2026-11-18: read Shape A, on cost against Shape C and a 16-byte payload.* A stream `sendmsg` can return a short count with the descriptor gone (§4, Shape D), and the extern takes any payload; the duplication reading is now read off `net/unix/af_unix.c:2307`, unpinned |
 | 2 | Wrapper, or a straight row onto `nb-sys-send-fd` | RESOLVED | `lib/lowering/tal/erase.chiral:217-221`: the Unit arm is what makes the `sock-close` family's straight rows legal, and `SendFdR` is not `Unit` |
 | 3 | Does a second authority owe an edit beside `crossing-wraps` | RESOLVED | No. `lib/lowering/tal/sys-linkage.chiral:87-93` derives `sys-bindings` from `crossing-wraps`. The header's claim of a second authority at `crossing-wraps.chiral:8-11` cites two absent files and is itself a `PRB-` row |
 | 4 | Does this element carry `sock-listen`, `sock-accept` and `bind` | RESOLVED | No. Requirement 1 at `docs/arcs/native-window-arc.md:41-42` is a window on a compositor, and `prog/demo/wl-client.chiral` is a client whose acquisition path is `sock-connect` (built, E127). The server residue is recorded separately at `docs/elements/ledger.md:447` |
@@ -354,6 +473,7 @@ the three built siblings.
 | 6 | Does the element need its own E76 name row | RESOLVED | No. Shape A issues no `ti-sys`, and `nb-sys-send-fd -> 46` already sits at `lib/lowering/tal/target-linux.manifest:40`. The reason a fused body carries no `ti-sys` is stated at `lib/lowering/tal/sys.chiral:864-868` |
 | 7 | Who fixes the skip-chain misattribution | DEFERRED | Out of scope and stated as residue in §3. It needs a `PRB-` row before it can be deferred to anything that exists; the orchestrator owes that row |
 | 8 | Does the roster row's `origin: new` change to `connect` | DEFERRED | The arc file, orchestrator-owed. §2 measures `connect` as the honest value and this run does not edit the arc |
+| 9 | Does `sock-send`'s `SIGPIPE` fix ride this element | RESOLVED | No. ⚑ *2026-11-18, added by the revisit.* `nb-sock-send-go-t` writes with `write(2)` (`lib/lowering/tal/sys.chiral:960`), and its arms and gate are E125's crossing; the short-`sendmsg` trigger reaches the fd crossing alone. `nb-sock-send-rest` returns a raw integer so that fix re-points `nb-sock-send` onto it and retires `nb-sock-send-go`'s E76 row (`lib/lowering/tal/target-linux.manifest:47`) with no new floor crossing. Owed a `PRB-` row, as the E199 SPEC §5 records |
 
 No NEEDS-AUTHOR. Every question above resolves against a settled doc or live
 code, or names the existing row that owns it. The suite phase number §6 assigns
@@ -366,6 +486,11 @@ was an open author call until 2026-09-06 and is now settled:
 `SCM_RIGHTS` retry reading owes a `research` run's `FD` row before a gate may
 rest on it (§4), and the error arm's trigger owes a measurement in the SPEC
 (§5). Both were added at the design audit, 2026-09-15.
+⚑ *2026-11-18.* The SPEC measured the second. The first now rests on the
+kernel source and the revisit's measurement, and the `FD` row the E199 SPEC owes
+(its §2, Prior art) gains three pins: Go's `syscall_linux.go:815-829`, the
+`unix(7)` sentence on one byte of real data, and `signal(7)` on when a blocking
+call returns `EINTR` with no handler installed.
 
 ## 6. The mint packet
 
@@ -405,6 +530,14 @@ rest on it (§4), and the error arm's trigger owes a measurement in the SPEC
   | `tools/test/run-tests.sh` (or a new `tools/test/send-fd.sh`) | one `run_phase` block. **Phase 33**, under the rule at `tools/test/run-tests.sh:348-354`: *"a gate takes the first number that collides with nothing"*, with 8-12 owed to unported old-tree phases and 21-23 Lane B's. `run_phase 32` is the highest present, so 33 is the first that collides with nothing. Not an author call: `records/author-calls.md:63` carries the question as `ruled` 2026-09-06 | ~20 | `transport.sh`'s compile-run-judge loop |
 
   **Total: roughly 120 lines across four files.**
+
+  ⚑ *2026-11-18: read four files and ~120 lines.* Shape D adds
+  `nb-sock-send-rest` and the floor crossing's empty check (~40 more lines of
+  `lib/lowering/tal/sys.chiral`), one row in
+  `lib/lowering/tal/target-linux.manifest`, the `sfd-cut` constructor and the
+  custody comments in `lib/ports/sock.port` and `lib/ports/fd.port`, the
+  `sfd-cut` arm in `prog/demo/wl-client.chiral`, and two fixtures, the cut and
+  the empty send.
 
   ⚑ **The BUILD RULE fixpoint is owed, and it is most of the cost.** Both edited
   `lib/` files sit inside `prog/compiler.prog`'s closure, measured 2026-09-14:
