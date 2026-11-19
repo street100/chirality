@@ -59,7 +59,7 @@ design disposes (design §5.2) has a step below and a gate row in §4.
 | C6's lowered half, under `rd-packed` | "a judge checks C4 to C7 on every def" before emission (design §5.1) | acceptance of a certificate is decided per def inside `E301`'s `emit-packed`, during emission (`E301 SPEC:429-450`) | constrains: the judge holds C6 for hand, link and conformer labels always and for lowered defs under a discipline other than `rd-packed`; under `rd-packed`, `emit-packed`'s fallback arm holds it for each def whose certificate is refused or declined |
 | C6's soundness argument (design `:363-369`) | a slot-emitted caller of a `cv-known` callee is sound because the encoder places at the callee's record and the caller keeps nothing in a register across the call | a def without a certificate is `cv-own` and so owes its caller `rbx`, `r12` to `r15` unchanged (`conv-own.saved`); slot code never saves them, and a `cv-known` record that saves fewer lets the callee overwrite one. C1 and C2 catch this for a certified caller; nothing does for a slot caller | constrains: the judge gains J10, the saved half of C4 applied to every call from a def without a certificate. A revisit owed on the design, §5; the design's shape stands and no author call is open |
 | `place.chiral` (`E301`, absent at HEAD) | its convention data replaced by reads of `conv-own` (design §5.0) | `E301` step 1 writes it, with the argument, result and callee-saved lists and the universe `0` to `15` less `4` and `5` (`E301 SPEC:281-285`) | constrains: the replacement waits for `E301` step 1; the universe moves with the records, since `conv-wf` reads it and a second copy would be the defect this element closes |
-| `E319`'s slot-path jump (absent; `docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:181-191`) | it reads `conv-own.args`; whichever builds second carries it (design §5.3 row 10) | `ti-jump` is `emit-args-res` over its sources, `stp k p_k` per parameter and `jmp`, halting past six parameters (`:186-191`) | agrees: step 6, conditional on order |
+| `E319`'s slot-path jump (absent; `docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:200-210`) | it reads `conv-own.args`; whichever builds second carries it (design §5.3 row 10) | `ti-jump` is `emit-args-res` over its sources, `stp k p_k` per parameter and `jmp`, halting past six parameters (`:205-210`) | agrees: step 6, conditional on order |
 | `x64/mach.chiral:550-570` (`arena-grow`), `:572-588` (`nb-heap-allocated`) | fixed bytes at `conv-own`'s positions; a leaf clobbering `rax` and `rsi` | `push rcx rsi rdi rdx r8 r9 r10 r11`, `rdi` heapbase, `rsi` heapreserve, `rdx` used, `rcx` the heapend address, `call nb-arena-grow`; `nb-heap-allocated` loads `rsi` and `rax` and subtracts | agrees: row A0 reads both against the record |
 | `lib/lowering/tal/sys.chiral:723-737` (`nb-signal`), `target-linux.manifest` | no handler entered: `sa_flags` stays zero (design §5.2) | one `nb-cell-put-i64` at offset 0 of a zeroed 152-byte cell, then `ti-sys 8 13`; the registry holds no `clone` (56), `clone3` (435) or `rt_sigreturn` (15) row | agrees: row K1 makes it checked |
 
@@ -163,9 +163,9 @@ re-taken needles, row P8, A1p's continuation leg), each forced in §2.
   Step 6 runs here only if `E319`'s steps 4 and 6 have landed when this element reaches
   it; otherwise `E319`'s run carries step 6's content and step 6 is void here. Step 3's
   judge walks `TCode` with no `_` arm, and `E319` step 1 adds `TCode` forms
-  (`E319 SPEC:144-158`): if `E319` step 1 lands first, step 3's walk recurses into each
+  (`E319 SPEC:163-177`): if `E319` step 1 lands first, step 3's walk recurses into each
   continuation's scope and body for calls and tail calls and reads `ti-jump` as naming no
-  callee; otherwise `E319` step 1's census (`((ti-tcase`, `E319 SPEC:134-138`) finds the
+  callee; otherwise `E319` step 1's census (`((ti-tcase`, `E319 SPEC:151-156`) finds the
   judge's walk and adds that arm.
 - **Order against `E266`.** `E301` needs `E266` built, so steps 4 to 6 inherit it.
   Step 3 may land before `E266`: J6's area clause then reads an area of zero, which
@@ -582,7 +582,7 @@ as found. **Verdict: PASS**, with twenty FIXes and no FLAG.
 **What holds.**
 
 - *Order.* Read against `E301`'s audited plan (`E301 SPEC:192-505`), `E330`'s
-  (`E330 SPEC:334-487`), `E319`'s (`E319 SPEC:120-211`) and `E266`'s
+  (`E330 SPEC:334-487`), `E319`'s (`E319 SPEC:122-250`) and `E266`'s
   (`E266 SPEC:118-215`). Steps 1 to 3 touch no Mach field and no encoder, which is what
   `E301` step 3 retypes; their overlap with `E301` step 4 is four lines on `NFn` and
   adjacent hunks, now named in step 0. Step 4 needs `E301` step 3's `Loc` fields and
@@ -649,7 +649,7 @@ as found. **Verdict: PASS**, with twenty FIXes and no FLAG.
 20. §4 and steps 5 and 6: P8 added for `pw-kept-cover`, a named arm no row reached;
     A1p's continuation leg added for step 6's jump encoder.
 
-**Residue for the session.** `E266`'s SPEC (`:197-202`) and `E319`'s (`:134-138`) find
+**Residue for the session.** `E266`'s SPEC (`:197-202`) and `E319`'s (`:151-156`) find
 this element's sites by their own census; neither names `conv-judge.chiral`, which does
 not exist yet. The design's revisit (§5) stands.
 

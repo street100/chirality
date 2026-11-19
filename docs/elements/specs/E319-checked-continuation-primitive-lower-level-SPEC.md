@@ -13,7 +13,9 @@ updated: 2026-11-18
 > `docs/arcs/parts/lowering-and-emit-LE52.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
 
-Read at HEAD `3760be8b`. Line numbers into the design are the file's own.
+Read at HEAD `3760be8b`. Line numbers into the design are the file's own. §2's `lib/` lines
+re-taken at `b10a2ac7`, 2026-11-18, after `E261`, `E314`, `E260`, `E269` and `E271` moved four
+files; each moved line carries its `⚑`.
 
 ## 1. Deliverable
 
@@ -64,18 +66,18 @@ Read at HEAD `3760be8b`. Line numbers into the design are the file's own.
 |---|---|---|---|
 | `lib/lowering/tal/ssa.chiral:22-23`, `:40-42` | `TalTy` gains `tt-lin`; `Cont` joins the mutual `Block`/`TalTerm`/`Branch` group; `TalTerm` gains `t-cont`, `t-jump` | the three are separate `data` forms referring forward (`:40-42`), so a fourth fits; no `t-cont`, `t-jump`, `n-cont`, `n-jump`, `ti-cont`, `ti-jump`, `tt-lin` or `Cont` exists under `lib/` or `prog/`, and the kernel's `Term` constructors (`t-ann` to `t-var`) take none of them | agrees |
 | `lib/lowering/tal/ir.chiral:46-52`; `lib/typing/erased-nf.chiral:45-51` | the erased forms nest pairs, "no mutual data" | `ir.chiral` states it (`:40-44`) and both carry a branch as `((tag, binds), code)`, `erased-nf.chiral:43-44` "exactly as tal-ir carries it" | agrees |
-| every exhaustive walker over the three terminator sums | the `X18` walker census (`docs/arcs/parts/emitted-speed-X18.md:91`) and the ledger row's list | the kernel refuses a non-exhaustive case (`lib/typing/kernel.chiral:1692`), so each site below fails to compile until it gains its arms. Over `TalTerm`: `compile-back.chiral:163` `bterm-calls`, `:311` `first-nonlowering-term`; `upper/eff-lower.chiral:83` `rc-term`; `upper/optimize.chiral:125` `fold-block`, `:167` `uses-block`, `:192` `dead-block`, `:227` `rmap-block`; `tal/check.chiral:308` `ck-term`; `tal/erase.chiral:368` `erase-term`, `:472` `tp-collect`; `tal/eval.chiral:231` `eval-term`; `prog/optimizer-census.prog:106` `oc-unk-term`. Over `NCode`: `tal/reify.chiral:40`; `prog/e265-transparent.prog:58`. Over `TCode`: `compile-emit.chiral:242` `xw-code`, `:320` `plib-code`, `:357` `blib-code`; `tal/sys-check.chiral:51`; `tal/ret-arity.chiral:27`, `:87`; `mach/emit-core.chiral:477` `emit-code`; `prog/e259-region-buffer.prog:76` | constrains: `tp-collect` and the two gate programs are outside the ledger row's list; each gains its arms in the step that adds the forms |
-| the call, syscall and arity walkers (`bterm-calls`, `xw-code`, `plib-code`, `blib-code`, `ck-ti-code`, `ra-code`) | two arms each | each judges what a program calls or returns: `prune-fix` keeps a callee only if a block names it (`compile-back.chiral:208-218`), `ck-ti-code` is the syscall chokepoint (Phase 5), `ra-code` the return count | constrains: each recurses into the scope and into every body; a jump is a leaf with no call. A walker that skipped bodies would prune a callee only a body calls, or pass a syscall only a body makes. Gate rows W1 and W2 and their mutants |
+| every exhaustive walker over the three terminator sums | the `X18` walker census (`docs/arcs/parts/emitted-speed-X18.md:91`) and the ledger row's list | the kernel refuses a non-exhaustive case (`lib/typing/kernel.chiral:1756`, ⚑ `:1692` before `E261`, `E260`, `E269`, `E271`), so each site below fails to compile until it gains its arms. Over `TalTerm`: `compile-back.chiral:163` `bterm-calls`, `:311` `first-nonlowering-term`; `upper/eff-lower.chiral:83` `rc-term`; `upper/optimize.chiral:125` `fold-block`, `:167` `uses-block`, `:192` `dead-block`, `:227` `rmap-block`; `tal/check.chiral:308` `ck-term`; `tal/erase.chiral:371` `erase-term`, `:475` `tp-collect` (⚑ `:368`, `:472` before `E261`); `tal/eval.chiral:233` `eval-term` (⚑ `:231` before `E314`); `prog/optimizer-census.prog:106` `oc-unk-term`. Over `NCode`: `tal/reify.chiral:40`; `prog/e265-transparent.prog:58`. Over `TCode`: `compile-emit.chiral:245` `xe-code`, `:298` `xw-code`, `:377` `plib-code`, `:414` `blib-code` (⚑ `:242`, `:320`, `:357`, and no `xe-code`, before `E261` built `cross-entries` at `ac52688e`); `tal/sys-check.chiral:51`; `tal/ret-arity.chiral:27`, `:87`; `mach/emit-core.chiral:477` `emit-code`; `prog/e259-region-buffer.prog:76` | constrains: `tp-collect`, `xe-code` and the two gate programs are outside the ledger row's list; each gains its arms in the step that adds the forms |
+| the call, syscall and arity walkers (`bterm-calls`, `xe-code`, `xw-code`, `plib-code`, `blib-code`, `ck-ti-code`, `ra-code`) | two arms each | each judges what a program calls or returns: `prune-fix` keeps a callee only if a block names it (`compile-back.chiral:208-218`), `xe-code` emits an entry for each crossing a program calls (`cross-entries`, `compile-emit.chiral:258-260`), `ck-ti-code` is the syscall chokepoint (Phase 5), `ra-code` the return count. `E334` step 3's judge walks `TCode` with no `_` arm (`docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md:165-168`) and joins this class if it lands before step 1 | constrains: each recurses into the scope and into every body; a jump is a leaf with no call. A walker that skipped bodies would prune a callee only a body calls, leave a crossing only a body calls without its entry, or pass a syscall only a body makes. Gate rows W1, W2 and W6 and their mutants |
 | `upper/optimize.chiral:125-146` `fold-block` | two arms | `fold` ships (`compile-back.chiral:251-254`) and carries a constant environment down the tree | constrains: the scope folds under the current environment and each body under an empty one, the emitter's rule for constants (design `:341`); a body is reached from every jump and no constant fact is proved at all of them. Gate row W3 |
 | `upper/optimize.chiral:150-200` `uses-block`, `dead-block` | two arms | `uses` collects per block, with no label environment | constrains: `uses` threads Δ so that a jump counts its target's reads as uses, and `t-cont` adds each body's reads; a definition read only through an entry is otherwise dead. `dead` is reached only from `optimize` and `specialize` (`optimize.chiral:266`, `:273`), neither of which has a caller, so its row runs it from the gate program |
-| `tal/erase.chiral:506-520` `erase-fn` | `erase` two arms | the E265 transparent renaming collects pairs by `tp-collect` and renames the whole function by `rmap-block` (`:519`); `tp-twice` refuses a renamed register defined twice | constrains: `rmap-block` renames parameters, reads and sources and leaves labels alone; `tp-collect` counts each continuation parameter as a definition, so a rename that would merge one with another definition refuses. Gate row W4 |
-| `tal/erase.chiral:218-228` `nt-walk`, `:299-303` `erase-instr` | `erase` arms over `TalTy` (`E301-rd-packed-SPEC.md:69`) | `nt-walk` decides whether the function holds a transparent type; `erase-instr`'s const case is exhaustive over `TalTy` | constrains: `nt-walk` looks under `tt-lin`, else a marked transparent value erases at the wrong representation; `erase-instr` refuses a marked constant, as `const-fits?` does (`check.chiral:191`) |
+| `tal/erase.chiral:509-523` `erase-fn` (⚑ `:506-520` before `E261`) | `erase` two arms | the E265 transparent renaming collects pairs by `tp-collect` and renames the whole function by `rmap-block` (`:522`); `tp-twice` refuses a renamed register defined twice | constrains: `rmap-block` renames parameters, reads and sources and leaves labels alone; `tp-collect` counts each continuation parameter as a definition, so a rename that would merge one with another definition refuses. Gate row W4 |
+| `tal/erase.chiral:220-231` `nt-walk` (⚑ `:218-228` as drafted; the def stood at `:221` at `3760be8b` too), `:299-303` `erase-instr` | `erase` arms over `TalTy` (`E301-rd-packed-SPEC.md:69`) | `nt-walk` decides whether the function holds a transparent type; `erase-instr`'s const case is exhaustive over `TalTy` | constrains: `nt-walk` looks under `tt-lin`, else a marked transparent value erases at the wrong representation; `erase-instr` refuses a marked constant, as `const-fits?` does (`check.chiral:191`) |
 | the other `TalTy` cases: `check.chiral:197` `ck-con`'s annotation; `lower.chiral:219` `data-dn`; `erase.chiral:336` `is-unit-ty`; `upper/optimize.chiral:58` `tt-i64?` | not listed | each carries a `_` arm, so each compiles with `tt-lin` added and reads a marked type as its default | constrains: no arm owed, each default sound. `ck-con` refuses a marked constructor result, and no row needs one; question 9's producer row reopens it if it constructs a linear value. `data-dn` never meets a mark (question 9). `is-unit-ty` answers false on a crossing result no producer marks. `tt-i64?` leaves a marked value unfolded |
 | `tal/check.chiral:47`, `:277-292` | `ck-block`, `ck-term`, `ck-branches` thread Δ and `L` | `ck-instrs` answers `TckR`, a register file alone; `ck-fn` answers `TckR` to the census (`prog/optimizer-census.prog:78`, `(tck-ok env)`) | constrains: the walk answers a new internal result carrying the file and `L`; `ck-fn` and `ck-prog` keep `TckR`, so the census does not move |
 | `tal/check.chiral` names | new helpers | `check.chiral` is co-blobbed with `lower.chiral` in the census and its colliding names carry `tck-` until `E154` lands (PRB-44, `records/lenses/problems.md:614`, `:616`, `:620`) | constrains: every new def and data in `check.chiral` is `tck-` prefixed |
 | `tal/check.chiral:68-77` `tal-ty=?`; `:139-146` `ck-scrut-dn`; `:225-243` the handles | `tt-lin` related only to itself; a marked scrutinee is used | `tal-ty=?`'s `tt-word` arm answers true for any right side; `ck-scrut-dn` reads `tt-data` and `tt-word` only; the handle checks call `tal-ty=?` against unmarked carriers | constrains: `tal-ty=?` cases on its left side over all five constructors with no `_` arm (`:69-77`), so adding `tt-lin` refuses the module until it gains the arm, which therefore lands with the form in step 1; the `tt-word` arm answers false on `tt-lin`; `ck-scrut-dn` reads the data name under `tt-lin`; the handles refuse a marked register through `tal-ty=?` with no edit, which the design's handle rule needs (`:281-288`) |
 | `tal/check.chiral:57-60` `renv-get`; `:248-251` | a read redefined at its declared type before a jump is legal (design question 5) | `renv-get` answers the newest binding, `ck-instr` conses with no lookup, and `LE59`, which would have added a lookup, closed on its audit with PRB-221 retired (`docs/arcs/lowering-and-emit-arc.md:700`, `docs/arcs/parts/lowering-and-emit-LE59.md:273`) | agrees: the jump's read check by `renv-get` and `tal-ty=?` is the whole rule, and question 5 stands on the checker as built |
-| `tal/eval.chiral:130-245` | `eval-term` threads label to parameters and body | a body runs under the labels in scope at its binding; an entry holding its own environment would be recursive data | constrains: the label environment is a chain of groups, `(List (List Cont))`; a lookup answers the continuation and the chain from its group outward, and the body runs under that chain. Fuel falls at a jump by the `i-call` rule (`:171-177`) |
+| `tal/eval.chiral:130-247` (⚑ `:130-245` before `E314`) | `eval-term` threads label to parameters and body | a body runs under the labels in scope at its binding; an entry holding its own environment would be recursive data | constrains: the label environment is a chain of groups, `(List (List Cont))`; a lookup answers the continuation and the chain from its group outward, and the body runs under that chain. Fuel falls at a jump by the `i-call` rule (`:171-177`) |
 | `mach/emit-core.chiral:194-205` `emit-args-res` | loads every source before any store | it writes only argument registers, reads slots or the register already at its position, and with `stp k p_k` after it the move has no cycle (FD-188) | agrees |
 | `mach/emit-core.chiral:146-150` `res-init`; `:477`, `:560-571` | a body's parameters resident with `rd-param` on | `res-init` maps slot k to register k at a function entry; `emit-code` carries no `rp` flag, only `emit-fn` sees it | constrains: a body's residency is `(p_k, k)` from a new helper, and `rp` reaches `emit-code` with the label map, so `rd-truthful` keeps every form on the slot path |
 | `mach/emit-core.chiral:216-245`, `:369-447`, `:477-552` | the label map threads `emit-code`, `emit-branches`, `emit-fused-branches`, `emit-jtb-bodies`, `emit-fn` | all five recurse through `emit-code` and share the `lbl` counter returned in `EmitR` | agrees; the map holds label to asm label and parameter slots, innermost first |
@@ -84,9 +86,9 @@ Read at HEAD `3760be8b`. Line numbers into the design are the file's own.
 | the emitter at a jump | | no rule checks a jump's label or arity on the shipping path before `N8` | constrains: `emit-code` halts naming the label when it is absent from the map and when the source count differs from the parameter count, the only answers a lookup and a zip have other than a silent wrong move; with the six-parameter halt at `ti-cont`, every jump the emitter accepts places at most six values |
 | `mach/asm-reloc.chiral:167-175`; `E310`'s label module | `$k<n>` from the shared counter, its spelling from `E310` | `E310` spells the closure family `#(k:i:j)` (`docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md:20-23`) | constrains: the kind `k` is taken; the continuation's label is `#(cont:n)` through a `lbl-cont` def in `lib/lowering/label.chiral`, from the same counter as `lbl-b` |
 | `tal/erase.chiral` refusals | the seventh parameter refused by name at erasure, on `E303`'s carrier | `E303` puts `XR` on every erase result, `(xr-internal (why Str))` at the internal sites (`docs/elements/ledger.md:556`), and deletes `first-nonlowering-term` | constrains: the refusal is an `xr-internal` naming the function, the label and the count; with `E303` landed `first-nonlowering-term` is gone and owes no arm |
-| `tools/test/samples/e39/corpus.tsv` (Phase 58) | "no emitted byte of an existing program moves" (design `:479-481`) | a root whose blob holds a moved module changes its blob hash, and its ELF where the module is linked; `E310` found `prog/prose-lint.prog:42` the one root importing `lowering/` (`E310-every-label-lowering-invents-one-SPEC.md:330-331`, re-recorded at `:199-200`), and it imports `lowering/compile-all` | constrains: re-measure at step 0 which rows' blobs hold a file this element touches; each of steps 1 to 4 re-pins exactly the rows its own files move, in its own commit, so Phase 58 stays green at every commit |
+| `tools/test/samples/e39/corpus.tsv` (Phase 58) | "no emitted byte of an existing program moves" (design `:479-481`) | a root whose blob holds a moved module changes its blob hash, and its ELF where the module is linked; `E310` found `prog/prose-lint.prog:42` the one root importing `lowering/` (`E310-every-label-lowering-invents-one-SPEC.md:330-331`, re-recorded at `:213-214`, ⚑ `:199-200` before that SPEC's re-audit at `0572b1e8`), and it imports `lowering/compile-all` | constrains: re-measure at step 0 which rows' blobs hold a file this element touches; each of steps 1 to 4 re-pins exactly the rows its own files move, in its own commit, so Phase 58 stays green at every commit |
 
-- **Constraints carried into §3:** `tp-collect` and the two gate programs gain arms; the
+- **Constraints carried into §3:** `tp-collect`, `xe-code` and the two gate programs gain arms; the
   call, syscall and arity walkers recurse into every body; `fold` hands a body an empty
   environment; `uses` threads Δ; `rmap-block` renames entries; `nt-walk` sees under
   `tt-lin`; the checker's walk result is new and `tck-` prefixed; the evaluator's group
@@ -125,20 +127,37 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   `E303`, whose carrier the seventh-parameter refusal rides; `E294`, whose `tt-case` field
   every new `tt-case` arm matches; `E309`, `E316`, `E318`, `E264`, `E266`, `E267`, `E280`
   and `E83`, which share these files. Each arm this file adds to a walker one of them
-  introduces is this element's (`docs/arcs/parts/emitted-speed-X22.md:412` for `E264`).
+  introduces is this element's (`docs/arcs/parts/emitted-speed-X22.md:625` for `E264`, ⚑ `:412` at this SPEC's audit).
   The whole element follows `E301`, steps 1 to 5 included, by question 11; step 6 is the
   one that reads `E301`'s files. `E320` and `emitted-speed/X22` follow this element
-  (`X22` question 11, `docs/arcs/parts/emitted-speed-X22.md:409`).
+  (`X22` question 11, `docs/arcs/parts/emitted-speed-X22.md:622`, ⚑ `:409` at this SPEC's audit).
   `LE59` is closed and gates nothing; were a single-assignment rule ever reopened, it
   keeps a redefinition at the register's own type legal or reopens design question 5.
+- **Order against `E334`** (`lowering-and-emit/LE54`, SPEC `audited`, unbuilt). Either
+  order (`docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md:162-168`).
+  If `E334` steps 4 and 5 have landed when this element reaches step 4 or step 6, those
+  steps carry `E334` step 6's content (`E334 SPEC:474-489`) as they state, and `E334`
+  step 6 is void; otherwise `E334` step 6 carries it after this element. If `E334` step 3
+  has landed before step 1, its judge's `TCode` walk is one of step 1's walkers (§2).
+- **Order against `E336`** (`lowering-and-emit/LE55`, SPEC `audited`, unbuilt). Its step 8
+  follows step 6 here. If step 6 lands after `E336` step 5 and before `E336` step 8, step 6
+  carries `E336` step 8's entry clause, unless a commit of `E336` ahead of it does
+  (`docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:172-177`).
+  ⚑ The order named neither, and steps 4 and 6 carried neither's content; both SPECs,
+  audited 2026-11-18, give this element a seat by order (§7), 2026-11-18.
+- **Every cited line re-taken** at each step's base, by name: `E301`, `E266`, `E334` and
+  other lanes' landings move `emit-core.chiral`, both Machs, `erase.chiral` and
+  `compile-emit.chiral`.
 - **Census.** Re-run the walker census of §2 at HEAD
   (`grep -rn '((tt-case\|((n-case\|((ti-tcase' lib prog`, 24 lines at `3760be8b`: the 22
-  sites of §2 plus `emit-code`'s two inner matches at `emit-core.chiral:495`, `:523`;
+  sites of §2 plus `emit-code`'s two inner matches at `emit-core.chiral:495`, `:523`; 25 at
+  `b10a2ac7`, `E261`'s `xe-code` the new site;
   `fused-of :403` and the shape matchers with a `_` arm owe nothing) and the `TalTy` cases
   (`grep -rn '((tt-i64)\|((tt-data\|((tt-word)\|((tt-str)\|((tt-bytes)' lib prog`, 24
   lines in four files), and add every new site to the step that owns its sum.
 - **Baseline.** The suite's totals line; Phases 5, 56, 58, 61, 70 green on their pins, and
-  Phases 98 (`E301`) and 112 (`E310`), which step 0's order lands first; `tools/test/transparent.sh` and `tools/test/opt-census.sh` run directly, their
+  Phases 98 (`E301`) and 112 (`E310`), which step 0's order lands first, and 129 (`E334`)
+  and 131 (`E336`) where they have landed; `tools/test/transparent.sh` and `tools/test/opt-census.sh` run directly, their
   outputs saved; the Phase 58 rows whose blobs hold a file of steps 1 to 6.
 
 ### Step 1: the forms, the walkers' arms, the label
@@ -151,11 +170,11 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   `:364`, `:407` reading `tt-lin` (they never meet it, question 9); `erase-term` to
   `n-cont`/`n-jump` with the seventh-parameter `xr-internal`; `tp-collect` counting
   parameters as definitions; `reify-code`; `lbl-cont` in `lib/lowering/label.chiral`; the
-  two gate programs' arms.
+  two gate programs' arms; `xe-code`; `E334`'s judge walk, if `E334` step 3 has landed.
 - **Change:** the design's form (`:255-275`) with every walker total over it. The checker,
   evaluator and emitter arms answer a named refusal in this step and gain their rules in
   steps 2 to 4, so the tree compiles at every commit.
-- **Size:** M, about 130 lines over 18 files.
+- **Size:** M, about 135 lines over 18 files.
 
 ### Step 2: the checker
 - **Target:** `tal/check.chiral`: `targs=?` (`tal-ty=?` landed in step 1), a `tck-` walk result with the file
@@ -189,7 +208,15 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   sources, `stp k p_k` per parameter, `jmp`; an absent label or a count mismatch halts by
   name, and `ti-cont` halts on a continuation of more than six parameters, naming the label
   and the count, before it draws a label (§2, the `stp` and `lda` row).
-- **Size:** L, about 120 lines.
+- **With `E334` steps 4 and 5 landed** (step 0), this step carries `E334` step 6's encoder
+  half: `ti-jump` places its sources by `emit-args-res` against `(conv-at conv-own n 0)`,
+  `n` the continuation's parameter count, and stores each by `stp` at that record's
+  location; `ti-cont`'s halt past six reads the register count of `conv-own.args`. A1p's
+  continuation leg joins `E334`'s Phase 129 (`E334 SPEC:518`): a probe def jumping to a
+  six-parameter continuation. No jump exists at this step's base, so its sha256 is
+  recorded from this step's emission and written into the commit with its origin; A1p's
+  swap mutant (`conv-own` with `rdi` and `rsi` swapped) convicts it.
+- **Size:** L, about 120 lines; with `E334` step 6's half, about 15 more and 10 of gate.
 
 ### Step 5: the gate, Phase 119
 - **Target:** `tools/test/continuation.sh`, `prog/gate-continuation.chiral` (judge built by
@@ -208,7 +235,18 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   alone; `O10` holds a secret entry in a register; `cert-id` gives each entry its slots;
   the allocator reads a body's live-in off the entry. The packed walker lowers `ti-jump`
   by the step's moves and `jmp`. Phase 119 gains the certificate rows.
-- **Size:** M, about 85 lines and 60 of gate.
+- **With `E334` step 5 landed** (step 0), `place-check` takes its table
+  (`E334 SPEC:443`) and C3 walks each continuation body from its entry, so a kept
+  register holds inside it; row P7 joins Phase 129 (`E334 SPEC:530`).
+- **With `E336` step 5 landed** and no commit of `E336` ahead of this one carrying it
+  (step 0), this step carries the entry
+  clause: at each entry `Cert` names, in a def with L non-empty, each register the entry
+  does not name enters `cs-dirty` and the flags dirty, and in a def with L empty every
+  register enters clean (`E336 SPEC:385-387`). Row ZR15 joins Phase 131 with it
+  (`E336 SPEC:487`), so the clause lands gated; `E336` step 8 then adds the jump clause
+  and the allocator half alone.
+- **Size:** M, about 85 lines and 60 of gate; with `E334` step 6's content about 10 more
+  and 25 of gate; with `E336`'s entry clause about 8 more and 15 of gate.
 
 ## 4. Conformance gate
 
@@ -216,7 +254,8 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   their pins.
 - **Expected:** Phase 119, "a continuation is checked once and jumped to as a tail
   (E319)", green with every row below and every mutant convicted on its named row; Phases
-  5, 56, 61, 70, 98, 112 unchanged; Phase 58 moved only on the re-pinned rows;
+  5, 56, 61, 70, 98, 112 unchanged, and 129 and 131 where landed, green with the rows
+  steps 4 and 6 add to them; Phase 58 moved only on the re-pinned rows;
   `transparent.sh` and `opt-census.sh` outputs identical to step 0's.
 - **Named phase:** Phase 119, `tools/test/continuation.sh` behind
   `prog/gate-continuation.chiral`, every judgment native (`records/author-calls.md:545-546`),
@@ -294,10 +333,15 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
     register refuses through `tp-twice`.
   - W5: `dead` keeps a definition read only through a jump's target entry, run from the
     gate program (mutant: `uses` ignoring the target's reads).
+  - W6: a crossing called only from a continuation body gets its entry from
+    `cross-entries` and the program runs.
 - **Certificate rows, at step 6:** `cert-id` on each emitter fixture passes `place-check`;
   a parameter entry differing from the jump's source location refuses `pw-entry`; a body
   walked from the scope's map admits a refusal fixture and is convicted; a secret
-  parameter's entry in a slot refuses under `O10`.
+  parameter's entry in a slot refuses under `O10`. Where steps 4 and 6 carry `E334`
+  step 6's content, A1p's continuation leg and P7 in Phase 129 (`E334 SPEC:518`, `:530`);
+  where step 6 carries `E336`'s entry clause, ZR15 in Phase 131 (`E336 SPEC:487`), each
+  with the mutant its row names.
 - **Done when:** Phase 119 prints every row ok and every mutant convicted on its named row,
   the step 0 phases read as §4 expects, and the build converged at `C1 == C2` with the
   promoted compiler compiling the gate.
@@ -309,7 +353,7 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   - the producer marking the lowering's linear binders and porttype values `tt-lin`: a
     roster row owed for `lowering-and-emit` (design question 9).
   - a two-phase move for parameters past six: `emitted-speed/X20`, measured need 12 on the
-    compiler (`docs/arcs/parts/emitted-speed-X22.md:404`).
+    compiler (`docs/arcs/parts/emitted-speed-X22.md:444`, ⚑ `:404` at this SPEC's audit).
   - the parameter and read checks inherit `tal-ty=?`'s two-way `tt-word` wildcard
     (PRB-74): `enforcement/N15` (`records/author-calls.md:541`).
   - owed research, for `research` runs: how GHC's `-dlinear-core-lint` types a join
@@ -321,7 +365,7 @@ at a time; a step built on an older base is re-run on HEAD before it lands.
   groups; `emitted-speed/X20`, open, loops; `enforcement/N76` and
   `errors-as-values/EV21`, the guard's failure path and cancel.
 - **Related:** [[arcs/parts/lowering-and-emit-LE52]], [[arcs/lowering-and-emit-arc]]
-  `LE51`, `LE56`, `LE59`; [[arcs/emitted-speed-arc]] `X18`, `X19` (`E301`), `X20`,
+  `LE51`, `LE54` (`E334`), `LE55` (`E336`), `LE56`, `LE59`; [[arcs/emitted-speed-arc]] `X18`, `X19` (`E301`), `X20`,
   `X22`; [[arcs/enforcement-arc]] `N8`, `N15`, `N76`; [[arcs/errors-as-values-arc]]
   `EV21`; `records/findings.md` FD-183, FD-188, FD-200, FD-201, FD-202;
   `records/author-calls.md:769`, `:775`, `:782`.
@@ -397,3 +441,47 @@ Nothing is built: `lib/lowering/label.chiral`, `tools/test/continuation.sh` and
 
 **Next step:** implement step 0, once `E301`, `E310`, `E303` and the rest of step 0's order
 have landed.
+
+## 7. Revisit against `E334`'s and `E336`'s SPECs and the landings, 2026-11-18
+
+Triggers: `docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md`, audited,
+whose step 6 makes this element's slot-path jump read `conv-own` and whose row P7 covers a
+continuation (`:474-489`, `:530`), carried by whichever element builds second (`:162-168`);
+`docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md`, audited, whose step 0
+names the interval in which this element's step 6 must carry an entry clause and says this
+SPEC does not yet (`:172-177`, `:538-540`); and the landings since the audit, `E261`
+(`ac52688e`), `E314` (`7ca76a97`), `E260` (`2409f649`), `E322` (`6fd43edc`), `E269`
+(`00c32fdd`) and `E271` (`b3f9e7ea`), every cited line re-taken at `b10a2ac7`. Records rows
+LE-17 (`E334` and the landings) and LE-18 (`E336`).
+
+**Verdict: AMEND.** Shapes B, R2 and L1 stand and Phase 119 is free. Details moved, each
+marked ⚑ above.
+
+- **`E334`.** Step 0 gains the order; step 4 carries the encoder half when `E334` steps 4
+  and 5 are in, step 6 the C3 walk over bodies and P7. One detail is forced here: A1p's
+  continuation leg records its bytes at the step's base, before the edit, which holds when
+  `E334` builds second; built here, no jump exists at that base, so the sha256 comes from
+  this step's emission with its origin in the commit, and the swap mutant convicts it. If
+  `E334` step 3 lands first, its judge's walk is a call walker of §2.
+- **`E336`.** Step 6 carries the entry clause in the interval, with ZR15, which convicts
+  the defect the clause closes. `E336`'s step 0 says ZR15 does not run until its step 8;
+  carried here, it runs from step 6, a sentence for `E336`'s next touch.
+- **Lines.** `E261` moved `compile-emit.chiral` (`xw-code`, `plib-code`, `blib-code`) and
+  `erase.chiral` (`erase-term`, `tp-collect`, `erase-fn`, `rmap-block`'s call); `E314` moved
+  `eval.chiral`; `E260`, `E261`, `E269` and `E271` moved the kernel's exhaustiveness refusal
+  to `kernel.chiral:1756`. `nt-walk` was cited two lines early from the draft. `E310`'s
+  re-audit moved its corpus paragraph to `:213-214`, and `X22`'s revisions moved `:404`,
+  `:409`, `:412` to `:444`, `:622`, `:625`. `E322`'s landing touches no cited file. Every
+  other cited line holds: `compile-back`, `optimize`, `eff-lower`, `check`, `ssa`, `ir`,
+  `erased-nf`, `reify`, `sys-check`, `ret-arity`, `lower`, `emit-core`, the three Machs,
+  `asm-reloc`, the three census programs, `judge.sh`, `tal-check.sh`, `E266 SPEC:77`,
+  `:182`, `X18:91`, `:440`, the arc's `:700`, `author-calls.md` and `problems.md:614-620`.
+- **The census.** 25 lines where the audit found 24: `E261`'s `xe-code`, the walker
+  `cross-entries` folds over `TCode`, a call walker. It gains its arms in step 1 and row
+  W6; skipping a body would leave a crossing only a body calls without its entry. The
+  `TalTy` census holds at 24 lines in four files.
+- **Outside this revisit.** `E330` moves `lib/lowering/tal/` to `lower/` and renames
+  `TalTy` to `LowerTy` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:376-432`);
+  `E334` and `E336` both read their paths through it and this SPEC names it nowhere.
+
+**Next step:** unchanged, implement step 0 once its order has landed.
