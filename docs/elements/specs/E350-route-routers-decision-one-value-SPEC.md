@@ -3,7 +3,7 @@ element: E350
 slug: route-routers-decision-one-value
 title: "**The route: a router's decision as one value, at least one step, refusal no route, and one eliminator a follower walks**"
 design: arcs/parts/shrednet-SN42.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -21,11 +21,14 @@ updated: 2026-11-19
   `RouteNext` (arms `rn-last (step S)` and `rn-step (step S) (onward (Route S))`)
   and `route-next`, its only eliminator. Phase 147 (`tools/test/route.sh`, a
   native judge `prog/gate-route.chiral`) is green on rows R1 to R7, and each of
-  the six mutants M1 to M6 reads its pinned red set.
+  the seven mutants M1 to M7 reads its pinned red set. The six names are
+  entries of `E342`'s outside file (Step 5, ordered against `E342` there).
 - **Chosen shape:** Shape B, a served route of at least one step with refusal
   `none` of `(Maybe (Route S))` (design §5, `docs/arcs/parts/shrednet-SN42.md:272-278`;
   decisions 1 to 5 and 14 at `:282-297`).
-- **Non-goals:** no compiler change and no promotion. The module enters no
+- **Non-goals:** no compiler change and no promotion, so no generation, no
+  promotion lock on `bin/chirality-bin` and no place in the order of compiler
+  builds (§3, the build-rule note). The module enters no
   compiler closure until `lowering-and-emit/LE69` re-points E70. No combinator,
   length, table, index or router type (decision 5, decision 6). No re-point of
   E70 (`LE69`), of prapanca's chatter (`orchestration-engine/OE19`), or of
@@ -37,6 +40,8 @@ updated: 2026-11-19
 Read 2026-11-19 at `3ace269a` and re-checked at `1a819f87`. Every module text
 below was compiled by the promoted `bin/chirality-bin` in a scratch overlay and
 its outputs measured (the probe sits in this run's scratchpad, not the tree).
+The SPEC audit re-took R4, R5, R6, M5, M6 and M7 and the closure check the same
+way at `622b3c4e` (§6).
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -46,22 +51,22 @@ its outputs measured (the probe sits in this run's scratchpad, not the tree).
 | R4, design `:343-344` | `(route-of nil)` at `(Route I64)` refused at check | refused, stderr's last line `load: route-of wrong number of arguments (expected 2, actual 1)` (the arity sentence of `lib/typing/diag.chiral:553`, rendered by `lib/lowering/compile-front.chiral:522`) | agrees; the row pins that line whole |
 | R5, design `:344-346`; `jg-nonexhaustive`, `lib/typing/kernel.chiral:1756`, `lib/typing/diag.chiral:487` | a follower omitting `none` refused at check | refused, `load: non-exhaustive case`; the same follower with a `none` arm compiles | **constrains:** R5 carries that twin, so a refusal for any other reason reads red. The refusal is the kernel's; its own witness is Phase 13 (`tools/test/diag.sh:175`) |
 | R6, design `:346`; `tot-gate`, `lib/typing/totality-check.chiral:152-153`, called at `lib/lowering/compile-front.chiral:524` | the module compiles under a `(total)` profile | a `(total)` profile demands every def in the blob, not only the module's: `prelude/prelude` passes, and importing `prelude/list` beside it fails on `ms-sort-n` (measured, M6) | **constrains:** R6's fixture imports `prelude/prelude` and `prelude/route` alone, and R6 then also reads decision 4's one import from the totality side |
-| R7, design `:346-347`; Phase 8, `tools/test/run-tests.sh:18`, `:478` (HEAD) | the module's datasheet crossing set read empty | no datasheet reader runs: Phase 8 is unported. The `(cat A)` fence `cat-fenced` (`lib/module/loader.chiral:298-303`) refuses a cat-A module reaching a crossing when its coordinate closes (`:324-331`), so every fixture compile passes through it | **constrains:** R7 reads the module's source (one `import`, the coordinate, no `extern` or `porttype` head); the empty crossing set is the fence's verdict on every compile R1 to R6 make |
+| R7, design `:346-347`; Phase 8, `tools/test/run-tests.sh:18`, `:478` (HEAD) | the module's datasheet crossing set read empty | no datasheet reader runs: Phase 8 is unported. The `(cat A)` fence `cat-fenced` (`lib/module/loader.chiral:298-303`) refuses a cat-A module reaching a crossing when its coordinate closes (`:324-331`), so every fixture compile passes through it. The crossing set is the module's own effectful externs (`crossings-of`, `:217-232`); an `extern` at `=>` added under the coordinate stops every fixture compile on the fence's sentence `module prelude/route declared (cat A) -- correctness by proof -- but reaches the crossing <x> …` (`sh-msg`, `:286-291`), measured on R4's, R5's two and R6's fixtures | **constrains:** R7 reads the module's source (one `import`, the coordinate, no `extern` or `porttype` head); the empty crossing set is the fence's verdict on every compile R1 to R6 make, and M7 adds the crossing so the fence's half is red under a run mutant |
 | R2, design `:340-341` | `route-next (route-of a (cons b nil))` is `rn-step a (route-of b nil)` | a fixture can case `route-of` open today (`lib/module/loader.chiral:198-206`, GAP-28), and loses that at `enforcement/N54` | **constrains:** every fixture builds with `route-of` and reads with `route-next` only; R2 reads the onward route by a second `route-next`, `rn-last b`, which is `route-of b nil` by R1's arm |
 | M3, design `:350` | `route-next` reversing the rest | the module imports no `reverse` (decision 4 keeps `prelude/list` out) | **constrains:** M3 swaps the onward route's first two steps, which on R3's three-step route is the reversal |
 | M4, design `:350-351` | the constructor taking the step list alone, B0's shape | a one-needle edit leaves `route-next`'s branch binding two names, so the module itself fails to load | **constrains:** M4 is five single-line edits that together make the module B0's (`rn-end` added, `route-next` over the list); each needle is indented, so no line-anchored census under `tools/` sees a second `(data Route` |
-| `E342`'s name check, `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-24`, Step 5 subjects `:207-210`; `docs/arcs/parts/shrednet-SN41.md:268` (Q5) | the six names listed in `E342`'s outside file by this SPEC (decision 14) | `E342`'s subject root is `lib/protocol/shrednet/` alone, so it does **not** cover `lib/prelude/`; the module's names are subjects only through `tools/test/census/name-outside.chiral`. `E342` is unbuilt (ledger `design`, `docs/elements/ledger.md:595`; neither the outside module nor `tools/test/name-check.sh` exists) | **constrains:** Step 5 lists the six there when `E342` has landed; the order below |
+| `E342`'s name check, `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-24`, Step 5 subjects `:207-210`; `docs/arcs/parts/shrednet-SN41.md:268` (Q5) | the six names listed in `E342`'s outside file by this SPEC (decision 14) | `E342`'s subject root is `lib/protocol/shrednet/` alone, so it does **not** cover `lib/prelude/`; the module's names are subjects only through `tools/test/census/name-outside.chiral`. `E342` is unbuilt (ledger `design`, `docs/elements/ledger.md:595`; neither the outside module nor `tools/test/name-check.sh` exists) | **constrains:** Step 5 lists the six there, as this element's own step and commit, once `E342` has landed. `E342`'s own SPEC hands every outside name to the SPEC of the row defining it (Follow-on, `:309-312`) and seeds its file with `E339`'s twelve alone, refusing names not yet defined (`:55`), so `E342`'s build carries none of these six whichever lands first. Phase 139's L2 prints its subject and site counts and pins neither (`:222-223`), so six more subjects move no pinned line |
 | the six names against `E342`'s three rules (`:18-24`; reserved lists at `:149-162`; split rule `:216-219`) | exact-free, no reserved component, no reserved bare word (design `:297`) | re-grepped at `1a819f87` over tracked and untracked `lib/`, `prog/` and `tools/test/`: no definition site of `Route`, `route-of`, `RouteNext`, `rn-last`, `rn-step` or `route-next`; three comment hits only (`prog/prapanca/core/match.chiral:2`, `prog/scriba/chat.chiral:57`, `prog/scriba/command-loop.chiral:1906`). Components `route`, `of`, `next`, `rn`, `last`, `step`: none is a component word (`seal*`, `port*`, `host*`, `pointer*`, `ceremon*`, `emit*`); no whole name is a bare word. Fields are no subject (`:126-127`) | agrees: the names pass |
 | fixture and judge names; `tools/test/arity.sh:39-44` | none named | three censuses grep `lib prog tools` for `^\((def\|data\|declare) <name>` | **constrains:** fixture names take `rtf-`, judge names `grt-`; both prefixes have no definition site today |
 | the bounds census, `records/bounds-census.md:3-6` (Phase 116) | none | every `str-sub` and `bslice` call in `lib/` and `prog/` carries a verdict | **constrains:** the module and the judge add no `str-sub` or `bslice`; the judge reads through `prelude/string`'s `str-split`, `str-trim`, `str-starts-with`, `str-contains` |
 | the registration witness, `prog/gate-registration.chiral:31-38` (G7, G8) | none | every judge named by a `judge_build` call on a run-set line, each line naming its basename that call or the assignment it reads | **constrains:** `route.sh` names the judge on one `JUDGE=` assignment its `judge_build` reads (precedent `tools/test/user-refusal.sh:40`) |
 | `tools/test/run-tests.sh` | one phase line | the working copy carries another lane's uncommitted hunks (2 insertions, 3 deletions at `1a819f87`); the last dispatch line at HEAD is `run_phase 68` (`entry-type.sh`, HEAD `:436`) | **constrains:** the patch is cut against the index's copy, as `E342`'s SPEC places its line (`:59`) |
-| the phase number | none | `run_phase` lines and SPEC claims run to 146 (`E345` 144 and 145, `E348` 146). `Phase 147` and `run_phase 147` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/`, tracked or untracked, at `3ace269a` and at `1a819f87` | **constrains:** Phase 147, re-grepped before the line lands |
+| the phase number | none | `run_phase` lines and SPEC claims run to 146 (`E345` 144 and 145, `E348` 146). `Phase 147` and `run_phase 147` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/`, tracked or untracked, at `3ace269a`, at `1a819f87` and by the SPEC audit at `622b3c4e`, where `run_phase 147` stands only in this SPEC | **constrains:** Phase 147, re-grepped before the line lands |
 
 - **Constraints carried into §3:** the module text of Step 1, with no
   `declare`; R2 read through `route-next`; R5's twin; R6's fixture over two
   imports; R7 over the source with the fence carrying the crossing set; M3 as a
-  swap; M4 as five edits; `rtf-` and `grt-`; no `str-sub` or `bslice`; the
+  swap; M4 as five edits; M7 for the fence; `rtf-` and `grt-`; no `str-sub` or `bslice`; the
   `JUDGE=` line; the index-cut phase commit; Phase 147.
 - **Refusals:** none. Every target admits Shape B.
 
@@ -87,7 +92,8 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   of the six names in `lib/`, `prog/`, `tools/test/`), confirm
   `lib/prelude/route.chiral` and `tools/test/samples/e350/` are absent, and
   re-grep `Phase 147` / `run_phase 147`. Any hit stops the run and returns to
-  the session.
+  the session. Record whether `tools/test/census/name-outside.chiral` is
+  tracked at HEAD (`git ls-files`), which picks Step 5's order.
 - **Size:** none.
 
 ### Step 1: the module
@@ -127,8 +133,12 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
 ### Step 2: the fixtures
 
 - **Target:** `tools/test/samples/e350/`, new, five modules. Under a
-  subdirectory on `E240`'s and `E199`'s precedent, so Phase 7 does not sweep
-  them; the phase builds them itself.
+  subdirectory on `E240`'s and `E271`'s precedent (`tools/test/samples/e240/`,
+  `e271/`), so Phase 44's live run set, which reads
+  `tools/test/samples/*.chiral` at the top level alone
+  (`tools/test/user-refusal.sh:62`), does not take them as roots; Phase 7 reads
+  only `lib` and `prog` (`tools/test/run-tests.sh:184`, HEAD). The phase builds
+  them itself.
 - **Change:**
   - `walk.chiral` imports `prelude/prelude`, `ports/ports`, `prelude/route`;
     asserts nothing and exits 0. Its `compile-main` prints six lines through
@@ -209,7 +219,7 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   `lib/` to a scratch directory (refusing a symlink), applies each pair to
   `prelude/route.chiral` with `shamir.sh`'s `edit` (refused unless the needle
   matches once and the file changed; a refused edit hands in the base source
-  so the judge reads that mutant red), and resolves its set. §4's six mutants
+  so the judge reads that mutant red), and resolves its set. §4's seven mutants
   are its calls. The judge is built with `judge_build "$JUDGE" gate-route-main`
   and run last, its lines on stdin under `ulimit -s unlimited`. No `timeout`
   and no stderr file: every deadline is the judge's (`records/author-calls.md:546`,
@@ -222,12 +232,22 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   (`E342`'s Step 3, `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:162-166`).
 - **Change:** append six entries, each row `shrednet/SN42`, mark `""`:
   `Route`, `route-of`, `RouteNext`, `rn-last`, `rn-step`, `route-next`
-  (decision 14, design `:297`). Phase 139 then reads its live row with these
-  as subjects and no finding (§2 measured them free).
+  (decision 14, design `:297`), appended at the end of the list so no other
+  row's entry moves. Phase 139 then reads its live row with these as subjects
+  and no finding (§2 measured them free); L3 reads each entry's name, row and
+  mark non-empty or `""`, and no name twice.
 - **Order:** this element owes no build order against `E342` (design §6,
-  `:330-333`). If `E342` has landed, this step lands here and Phase 139 is run
-  once beside Phase 147. If it has not, Steps 0 to 4 and 6 land, this step
-  stays open, and the session hands the six entries to `E342`'s build (§5).
+  `:330-333`), and the step is this element's own commit in either order; it
+  needs Step 1's sites to exist and `E342`'s file to be tracked at HEAD.
+  - `E342` landed first: this step lands after Step 1, and Phase 139 is run
+    once beside Phase 147.
+  - `E350` landed first: Steps 0 to 4 and 6 land, and this step stays open in
+    this SPEC. It lands as its own commit after `E342` is committed, with
+    Phase 139 run once. `E342`'s build follows its own SPEC, seeding `E339`'s
+    twelve and none of these (§2), so neither SPEC is edited for the order.
+  - The step never runs while `E342`'s build is live, since both write
+    `tools/test/census/name-outside.chiral`
+    (`docs/decisions/decision-dispatch-cadence.md:50`, one writer per file).
 - **Size:** S, six lines.
 
 ### Step 6: the phase line
@@ -247,7 +267,15 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
 > blob until two consecutive agree, a non-empty check before every `cmp`, a stop
 > at `C4`. A comment-only edit counts. Steps 1 and 3 add leaves outside the
 > compiler closure, which Step 1's closure check confirms: the promoted binary
-> compiles them, and nothing is promoted.
+> compiles them, and nothing is promoted. Generations are owed when the
+> compiler's own sources change (`docs/definitions/working-discipline.md:23`)
+> and everything else has no ceremony (`:72`). With no promotion, the build
+> takes no promotion lock on `bin/chirality-bin`, holds no place in the order of
+> compiler builds, and owes no rebuild when another lane promotes while it
+> runs; Phase 147 is then run on the binary HEAD carries before the commit.
+> The stage still changes `lib/`, `prog/` and `tools/` and runs the suite, so it
+> runs as the one gate stage live
+> (`docs/decisions/decision-dispatch-cadence.md:55-59`).
 
 ## 4. Conformance gate
 
@@ -255,7 +283,8 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   absent.
 - **Expected:** Phase 147 prints R1 to R7 ok on the base set and each mutant's
   red set as pinned. The red sets below were measured by this run's probe over
-  the Step 1 text and Step 2 fixtures at `1a819f87`:
+  the Step 1 text and Step 2 fixtures at `1a819f87`; M7's by the SPEC audit at
+  `622b3c4e`:
 
   | mutant | edit to `lib/prelude/route.chiral` (needle, then replacement) | breaks | red set |
   |---|---|---|---|
@@ -265,23 +294,36 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   | M4 | five edits: `  (route-of (first S) (rest (List S))))` → `  (route-of (rest (List S))))`; `  (rn-last (step S))` → `  (rn-end) (rn-last (step S))`; `((route-of a rs)` → `((route-of rs)`; `(nil (rn-last a))` → `(nil (rn-end))`; `((cons b more) (rn-step a (route-of b more)))` → `((cons a more) (case more (nil (rn-last a)) ((cons b tail) (rn-step a (route-of more)))))` | B0's shape: an empty route constructs | R1, R2, R3, R4, R5 |
   | M5 | `(rn-step a (route-of b more))` → `(route-next S (route-of b more))` | `route-next` recurses, and is no longer total | R2, R3, R6 |
   | M6 | `(import "prelude/prelude")` → that line, a newline, `(import "prelude/list")` | a second import | R6, R7 |
+  | M7 | `(module prelude/route (cat A) (alt upper))` → that line, a newline, `(extern rtf-cross (=> I64 I64))` | the module binds a crossing | R1, R2, R3, R4, R5, R6, R7 |
 
   Measured outputs: M1 prints `r2 step 7 then last 7` and walks 1, 1, 1; M2
   prints `r2 last 7` and `r3 last 1`; M3 walks 1, 3, 2; M5 prints `r2 last 8`
   and `r3 last 3`, and R6's compile stops on `def route-next not proven total`;
   M4's walk fails `non-exhaustive case`, its R4 fixture compiles, its R5 pair
-  fails on arity (`expected 1, actual 2`); M6's R6 stops on `ms-sort-n`.
+  fails on arity (`expected 1, actual 2`); M6's R6 stops on `ms-sort-n`; M7
+  stops every fixture compile on the fence's sentence (`module prelude/route
+  declared (cat A) … reaches the crossing rtf-cross …`), so the walk builds
+  nothing, R4's and R5's refusals end on a line other than theirs, `r5w` and
+  `r6` build nothing, and R7 reads the `(extern ` head.
 - **Named phase:** Phase 147, `tools/test/route.sh`, judge
   `prog/gate-route.chiral`.
-- **Mutant:** M1 to M6 above, each run by the phase on every run. Every row is
-  red under at least one: R1 under M4 only, where the walk fixture no longer
-  builds; R4 and R5 under M4, whose refusals are the kernel's, each also
+- **Mutant:** M1 to M7 above, each run by the phase on every run. Every row is
+  red under at least one: R1 under M4 and M7, where the walk fixture no longer
+  builds; R7's import half under M6 and its crossing half under M7, the fence
+  the one carrier of the crossing set; R4 and R5 under M4, whose refusals are the kernel's, each also
   witnessed with its own mutants by the kernel's phases (Phase 24 for arity,
   `tools/test/arity.sh:263-271`; Phase 13 for coverage,
   `tools/test/diag.sh:175`).
+- **Build state:** no generation and no promotion. `chirality_blob_file
+  lib:prog prog/compiler.prog` carries no `end-module "prelude/route"` before
+  and after Step 1 (zero at `622b3c4e`, measured), and the build leaves
+  `bin/chirality-bin` unchanged (`git status --short bin/` empty at the
+  commit), so it took no promotion lock (§3, the build-rule note).
 - **Done when:** `tools/test/run-tests.sh` prints Phase 147 green with R1 to
-  R7 ok and M1 to M6 each at its pinned red set, and, if `E342` has landed,
-  Phase 139 green with the six names among its subjects.
+  R7 ok and M1 to M7 each at its pinned red set, the build state above holds,
+  and Step 5 has landed with Phase 139 green and the six names among its
+  subjects. Until `E342` lands, Step 5 is the one open step and the ledger row
+  says so.
 
 ## 5. Residue and links
 
@@ -293,11 +335,11 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   router's own totality, `checker-core/CK22`; a datasheet reader for R7's
   crossing set, Phase 8's port (`tools/test/run-tests.sh:478`, HEAD).
 - **For the session, from this run:**
-  1. If `E350` lands before `E342`, Step 5's six entries go to `E342`'s build,
-     whose SPEC seeds twelve (`E342` SPEC `:162-166`); one queue line carries
-     them.
+  1. If `E350` lands before `E342`, Step 5 stays open in this SPEC and lands
+     as its own commit once `E342` is committed (Step 5, order). `E342`'s
+     build carries none of the six.
   2. The ledger row (`docs/elements/ledger.md:603`) reads "four run mutants"
-     and "its import and crossing census"; this SPEC runs six mutants, and the
+     and "its import and crossing census"; this SPEC runs seven mutants, and the
      crossing half is the cat-A fence (§2). The row is restated at implement.
   3. `docs/banks/render.md:37` counts `9 of 9` modules under `lib/prelude/`
      carrying a coordinate; this element makes it ten. A `doc-audit` of that
@@ -314,5 +356,47 @@ precedents: `E220`'s fixture and module mutants (`prog/gate-shamir.chiral:1-48`,
   `orchestration-engine/OE19` and `shrednet/SN18`, each through its own design.
 - **Related:** [[arcs/parts/shrednet-SN42]], [[arcs/shrednet-arc]],
   [[arcs/errors-as-values-arc]], [[banks/wire]], [[banks/render]], `E11`,
-  `E70`, `E161`, `E199`, `E208`, `E220`, `E271`, `E342`, `shrednet/SN41`,
+  `E70`, `E161`, `E208`, `E240`, `E220`, `E271`, `E342`, `shrednet/SN41`,
   `enforcement/N54`, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-19
+
+**PASS** at `622b3c4e`. No author-tier FLAG.
+
+- **Citation truth.** Every `file:line` in §2 to §5 was read in place and
+  holds. FIX: the fixture subdirectory's reason. Phase 7 reads only `lib` and
+  `prog` (`tools/test/run-tests.sh:184`, HEAD), so it never sweeps
+  `tools/test/samples/`; the directory read the subdirectory avoids is Phase
+  44's (`tools/test/user-refusal.sh:62`). `E199` has no fixture subdirectory;
+  the precedent is `E271`'s `tools/test/samples/e271/`.
+- **Code-forces honesty.** R1 to R7 and M1 to M4 agree with the design's gate
+  rows (`docs/arcs/parts/shrednet-SN42.md:339-351`); each departure is a
+  constraint the file forced and §2 reports it (no `declare`, R2 read by a
+  second `route-next`, R7's crossing half carried by the cat-A fence, M3 as a
+  swap, M4 as five edits). The surface is decision 5's and no more: `Route`
+  with `route-of (first S) (rest (List S))`, routers at `(Maybe (Route S))`
+  with `none` the refusal, `route-next` answering `rn-last` or `rn-step`, no
+  combinator. R4, R5, R6, M5, M6 and the closure check were re-measured on the
+  promoted binary in a scratch overlay and match.
+- **Plan sizing.** Each step is one commit. FIX: the build-rule note and §1
+  now say what no promotion means for the build: no generation (the compiler's
+  blob gains no key, re-measured), no promotion lock and no rebuild on another
+  lane's promotion, while the stage stays the one gate stage live under
+  `docs/decisions/decision-dispatch-cadence.md:55-59`. §4 states it as a
+  checkable build state.
+- **Gate soundness.** FIX: R7's crossing half had no run mutant, so the claim
+  that the fence carries the crossing set was never red. M7 adds an effectful
+  `extern` under the coordinate; every fixture compile stops on the fence's
+  sentence (measured on R4's, R5's two and R6's fixtures) and R7 reads the
+  head, red set R1 to R7. FIX: Step 5's order. The SPEC handed the six names to
+  `E342`'s build when `E350` lands first; `E342`'s own SPEC gives every outside
+  name to the defining row's SPEC (`:309-312`) and seeds twelve alone (`:55`),
+  so Step 5 is this element's own commit in either order, waits on `E342`'s
+  file at HEAD, and never runs beside `E342`'s build. Phase 147 re-grepped at
+  `622b3c4e`: it stands only in this SPEC; `run_phase` lines at HEAD end at 135
+  and SPEC claims at 146.
+- **Residue.** Every `E#` named is minted; every roster row named exists.
+- **Prior art.** No published system bears on gating a pure module by a
+  printing fixture, refusal fixtures and source mutants; the tree's own
+  precedents are `E220` and `E271`. RFC 791 §3.1, RFC 8402, RFC 5095 and Elm's
+  URL parser stay owed as one `research` row (§5).
