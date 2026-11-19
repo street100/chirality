@@ -22,7 +22,7 @@
 ; way E16 shipped its partition slice before the SSA-emission driver.
 ;
 ; closconv.py stays the golden oracle until the chirality kernel drives conversion.
-(import "surface/surface")
+(import "surface/surface") (import "prelude/map") (import "prelude/string")
 (import "lowering/skip-diag")   ; E187: SkRec / sk-defunc -- the cause the guard states
 
 ; ---------------------------------------------------------------- small helpers
@@ -415,7 +415,7 @@
 ; K.quote(sig,0,tyv) is a plain lookup here). The stateful transform that mutates
 ; the sig + re-enters the kernel is the deferred driver (E2-loader residue).
 
-(data SigV () (sigv (tys (List (Pair Str Core))) (defs (List (Pair Str Core))) (ctors (List (Pair Str (List Core))))))
+(data SigV () (sigv (tys (List (Pair Str Core))) (defs (List (Pair Str Core))) (ctors (Map Str (List (Pair Str (List Core)))))))
 
 ; _def_ctx's result: the param type-ctx (reversed doms, innermost = Var 0), the
 ; codomain, the body after peeling the param-lam chain, and the param count.
@@ -434,7 +434,7 @@
   (lam (s n) (case s ((sigv tys defs ctors) (assoc-core tys n)))))
 (def sv-def (-> SigV Str (Maybe Core))
   (lam (s n) (case s ((sigv tys defs ctors) (assoc-core defs n)))))
-(def sv-ctors (-> SigV (List (Pair Str (List Core))))
+(def sv-ctors (-> SigV (Map Str (List (Pair Str (List Core)))))
   (lam (s) (case s ((sigv tys defs ctors) ctors))))
 
 (declare cc-llen (-> (List Core) I64))
@@ -731,16 +731,16 @@
 (declare cwalk            (-> SigV CState (List (Maybe Core)) (Maybe Core) Core CState))
 (declare cwalk-descend    (-> SigV CState (List (Maybe Core)) Core Core CState))
 (declare cwalk-struct     (-> SigV CState (List (Maybe Core)) Core CState))
-(declare cwalk-struct-case (-> SigV CState (List (Maybe Core)) (List CArm) (Maybe Core) CState))
+(declare cwalk-struct-case (-> SigV CState (List (Maybe Core)) (Maybe Str) (List CArm) (Maybe Core) CState))
 (declare cwalk-app        (-> SigV CState (List (Maybe Core)) Core CState))
 (declare cwalk-app-head   (-> SigV CState (List (Maybe Core)) Core CState))
 (declare cwalk-args    (-> SigV CState (List (Maybe Core)) (Maybe (List (Maybe Core))) (List Core) CState))
 (declare cwalk-list    (-> SigV CState (List (Maybe Core)) (List Core) CState))
-(declare cwalk-arms    (-> SigV CState (List (Maybe Core)) (List CArm) CState))
+(declare cwalk-arms    (-> SigV CState (List (Maybe Core)) (Maybe Str) (List CArm) CState))
 (declare scan-fvargs   (-> SigV CState (List (Maybe Core)) (Maybe (List (Maybe Core))) (List Core) CState))
 (declare push-nones    (-> I64 (List (Maybe Core)) (List (Maybe Core))))
-(declare sv-ctor-fields (-> (List (Pair Str (List Core))) Str (Maybe (List Core))))
-(declare arm-ctx       (-> (List (Pair Str (List Core))) Str I64 (List (Maybe Core)) (List (Maybe Core))))
+(declare sv-ctor-fields (-> (List (Pair Str (List Core))) Str (Maybe (List Core)))) (declare sv-arm-fields (-> (Map Str (List (Pair Str (List Core)))) Str Str (Maybe (List Core)))) (declare arm-dn (-> SigV (List (Maybe Core)) Core (List CArm) (Maybe Str)))
+(declare arm-ctx       (-> (Map Str (List (Pair Str (List Core)))) (Maybe Str) Str I64 (List (Maybe Core)) (List (Maybe Core))))
 
 (def cwalk
   (lam (sig st ctx expected t)
@@ -764,16 +764,16 @@
       ((c-lam n b)         (cwalk sig st (cons none ctx) none b))
       ((c-let q n v b)     (cwalk sig (cwalk sig st ctx none v) (cons (ty-of sig ctx v) ctx) none b))
       ((c-con h nm as)     (cwalk-list sig (scan-fvargs sig st ctx none as) ctx as))
-      ((c-case sc arms df) (cwalk-struct-case sig (cwalk sig st ctx none sc) ctx arms df))
+      ((c-case sc arms df) (cwalk-struct-case sig (cwalk sig st ctx none sc) ctx (arm-dn sig ctx sc arms) arms df))
       ((c-ann e ty)        (cwalk sig st ctx none e))
       (_ st))))                                       ; Var/Global/Prim/TCon/Refine/Pi/lit/type: nothing
 
-; Case: walk scrut (done by caller), then arms (ctx += one none per arm var), then default.
+; Case: walk scrut (done by caller), then arms (each under arm-dn's type rdn, E322), then default.
 (def cwalk-struct-case
-  (lam (sig st ctx arms df)
+  (lam (sig st ctx rdn arms df)
     (case df
-      ((none)   (cwalk-arms sig st ctx arms))
-      ((some g) (cwalk sig (cwalk-arms sig st ctx arms) ctx none g)))))
+      ((none)   (cwalk-arms sig st ctx rdn arms))
+      ((some g) (cwalk sig (cwalk-arms sig st ctx rdn arms) ctx none g)))))
 
 ; an application: head-based ho/partial handling, function-value args, then walk
 ; the args (with their callee-domain expected types) and the head.
@@ -859,17 +859,17 @@
     (case xs ((nil) st) ((cons x r) (cwalk-list sig (cwalk sig st ctx none x) ctx r)))))
 
 (def cwalk-arms
-  (lam (sig st ctx arms)
+  (lam (sig st ctx rdn arms)
     (case arms
       ((nil) st)
       ((cons a r) (case a ((carm c vs b)
-                    (cwalk-arms sig (cwalk sig st (arm-ctx (sv-ctors sig) c (slen vs) ctx) none b) ctx r)))))))
+                    (cwalk-arms sig (cwalk sig st (arm-ctx (sv-ctors sig) rdn c (slen vs) ctx) none b) ctx rdn r)))))))
 
 (def push-nones
   (lam (n ctx) (case (<=i n 0) (true ctx) (false (push-nones (- n 1) (cons none ctx))))))
 
-; resolve a case-arm ctor's field types from the SigV ctor map (ctor name ->
-; field types, as Core). `none` when the ctor is unknown.
+; the field types under one declaring type, from a constructor's (type name,
+; field types) list in the SigV ctor map. `none` when that type is not listed.
 (def sv-ctor-fields
   (lam (cm c)
     (case cm
@@ -877,15 +877,15 @@
       ((cons p r) (case p ((pair nm fs)
         (case (str-eq nm c) (true (some fs)) (false (sv-ctor-fields r c)))))))))
 
-; the arm-var type context for a case arm: (some fty) per known ctor field
-; (reversed, so the last field is Var 0), else `none` padding -- so an
-; application of an extracted fn-typed field resolves its arrow type and rw
-; routes it through $apply (mirrors def-ctx's rev-onto-some convention).
+; the arm-var type context for a case arm (E322): under the arm's resolved type
+; rdn (arm-dn), (some fty) per field (reversed, so the last field is Var 0); else
+; exactly n `none` entries -- so an application of an extracted fn-typed field
+; resolves its arrow type and rw routes it through $apply (def-ctx's convention).
 (def arm-ctx
-  (lam (cm c n ctx)
-    (case (sv-ctor-fields cm c)
+  (lam (cm rdn c n ctx)
+    (case rdn
       ((none) (push-nones n ctx))
-      ((some fs) (rev-onto-some fs ctx)))))
+      ((some d) (case (sv-arm-fields cm d c) ((none) (push-nones n ctx)) ((some fs) (rev-onto-some fs ctx)))))))
 
 ; ---- entry: scan every def under its param ctx ------------------------------
 
@@ -1221,7 +1221,7 @@
 (declare rw-global   (-> SigV (List ApplyEnt) (List (Maybe Core)) (Maybe Core) Core Core))
 (declare rw-args     (-> SigV (List ApplyEnt) (List (Maybe Core)) (Maybe (List (Maybe Core))) (List Core) (List Core)))
 (declare rw-list     (-> SigV (List ApplyEnt) (List (Maybe Core)) (List Core) (List Core)))
-(declare rw-arms     (-> SigV (List ApplyEnt) (List (Maybe Core)) (List CArm) (List CArm)))
+(declare rw-arms     (-> SigV (List ApplyEnt) (List (Maybe Core)) (Maybe Str) (List CArm) (List CArm)))
 
 (def rw
   (lam (sig ka ctx expected t)
@@ -1235,7 +1235,7 @@
           ((c-let q n v b)     (c-let q n (rw sig ka ctx none v)
                                  (rw sig ka (cons (ty-of sig ctx v) ctx) none b)))
           ((c-con h nm as)     (c-con h nm (rw-list sig ka ctx as)))
-          ((c-case sc arms df) (c-case (rw sig ka ctx none sc) (rw-arms sig ka ctx arms)
+          ((c-case sc arms df) (c-case (rw sig ka ctx none sc) (rw-arms sig ka ctx (arm-dn sig ctx sc arms) arms)
                                  (case df ((none) none) ((some g) (some (rw sig ka ctx none g))))))
           ((c-ann e ty)        (c-ann (rw sig ka ctx none e) ty))
           (_ t))))))                            ; Var/Prim/TCon/Refine/Pi/lit/type: unchanged
@@ -1327,12 +1327,12 @@
     (case xs ((nil) nil) ((cons x r) (cons (rw sig ka ctx none x) (rw-list sig ka ctx r))))))
 
 (def rw-arms
-  (lam (sig ka ctx arms)
+  (lam (sig ka ctx rdn arms)
     (case arms
       ((nil) nil)
       ((cons a r) (case a ((carm c vs b)
-                    (cons (carm c vs (rw sig ka (arm-ctx (sv-ctors sig) c (slen vs) ctx) none b))
-                          (rw-arms sig ka ctx r))))))))
+                    (cons (carm c vs (rw sig ka (arm-ctx (sv-ctors sig) rdn c (slen vs) ctx) none b))
+                          (rw-arms sig ka ctx rdn r))))))))
 
 ; ================================================================ E256: closure dispatch
 ; One `$clo` sum for the program and a dispatcher `$applyn<n>` per application
@@ -1473,3 +1473,74 @@
 (def u-ones (lam (n) (case (<=i n 0) (true nil) (false (cons 1 (u-ones (- n 1)))))))
 (def u-akey (lam (n) (mk-pi (u-words n) nil (c-type 0))))
 (def u-apply-ty (-> I64 Core) (lam (n) (mk-pi (cons (c-tcon "$clo" nil) (u-words n)) (cons 0 (u-ones n)) (c-type 0))))
+
+; ================================================================ E322: the arm's own type
+; A constructor name may be declared by more than one loaded type. The arms of a
+; case are typed inside one of them: the types declaring every arm's name at the
+; arm's binder count survive (E294's rule), the scrutinee's head data name picks
+; among them, and a single survivor stands alone; otherwise the arms are untyped.
+(def sv-arm-fields
+  (lam (cm dn c)
+    (case (m-lookup Str (List (Pair Str (List Core))) str-cmp c cm)
+      ((none) none)
+      ((some ts) (sv-ctor-fields ts dn)))))
+
+(declare arm-tnames (-> (List (Pair Str (List Core))) (List Str)))
+(def arm-tnames
+  (lam (ps) (case ps ((nil) nil) ((cons p r) (case p ((pair dn fs) (cons dn (arm-tnames r))))))))
+
+; the names in ts whose entry for the arm's constructor has exactly its binder count
+(declare arm-keep (-> (Map Str (List (Pair Str (List Core)))) (List Str) CArm (List Str)))
+(def arm-keep
+  (lam (cm ts arm)
+    (case ts
+      ((nil) nil)
+      ((cons t r) (case arm ((carm c vs b)
+        (case (sv-arm-fields cm t c)
+          ((none) (arm-keep cm r arm))
+          ((some fs) (case (=i (cc-llen fs) (slen vs))
+                       (true  (cons t (arm-keep cm r arm)))
+                       (false (arm-keep cm r arm)))))))))))
+
+(declare arm-keep-all (-> (Map Str (List (Pair Str (List Core)))) (List Str) (List CArm) (List Str)))
+(def arm-keep-all
+  (lam (cm ts arms) (case arms ((nil) ts) ((cons a r) (arm-keep-all cm (arm-keep cm ts a) r)))))
+
+; the survivors: the first arm's declaring types at its count, then every other arm's
+(declare arm-survivors (-> (Map Str (List (Pair Str (List Core)))) (List CArm) (List Str)))
+(def arm-survivors
+  (lam (cm arms)
+    (case arms
+      ((nil) nil)
+      ((cons a r) (case a ((carm c vs b)
+        (arm-keep-all cm
+          (arm-keep cm (case (m-lookup Str (List (Pair Str (List Core))) str-cmp c cm) ((none) nil) ((some ps) (arm-tnames ps))) a)
+          r)))))))
+
+; the scrutinee's head data name: a constructor's home, a let's body under the
+; context the walk pushes for it, else the c-tcon ty-of gives
+(declare arm-head-dn (-> SigV (List (Maybe Core)) Core (Maybe Str)))
+(def arm-head-dn
+  (lam (sig ctx sc)
+    (case sc
+      ((c-con h nm as)  (some h))
+      ((c-let q n v b)  (arm-head-dn sig (cons (ty-of sig ctx v) ctx) b))
+      (_ (case (ty-of sig ctx sc)
+           ((some ty) (case ty ((c-tcon nm as) (some nm)) (_ none)))
+           ((none) none))))))
+
+(declare arm-mem (-> Str (List Str) Bool))
+(def arm-mem
+  (lam (x xs) (case xs ((nil) false) ((cons y r) (case (str-eq x y) (true true) (false (arm-mem x r)))))))
+
+(declare arm-one (-> (List Str) (Maybe Str)))
+(def arm-one
+  (lam (xs) (case xs ((nil) none) ((cons x r) (case r ((nil) (some x)) (_ none))))))
+
+; the arms' type: the head name when it survives, else the single survivor, else none
+(def arm-dn
+  (lam (sig ctx sc arms)
+    (let (sv (arm-survivors (sv-ctors sig) arms))
+      (case (arm-head-dn sig ctx sc)
+        ((none)   (arm-one sv))
+        ((some h) (case (arm-mem h sv) (true (some h)) (false (arm-one sv))))))))

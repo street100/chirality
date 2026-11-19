@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(data Sh () (sp-ok (f (-> I64 I64 I64))) (sh0))
+(def k1 (-> I64 I64 I64) (lam (y n) y))
+(def use (-> Sh I64) (lam (s) (case (case unit (unit s)) ((sp-ok f) (f 7 2)) (_ 0))))
+(def compile-main (=> I64 I64) (lam (n) (use (sp-ok k1))))

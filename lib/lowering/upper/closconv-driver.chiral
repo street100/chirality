@@ -73,25 +73,25 @@
 (def glist->tys  (lam (gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body) (cons (pair nm (term->core ty)) (glist->tys r))))))))))
 (def glist->defs (lam (gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body) (cons (pair nm (term->core body)) (glist->defs r))))))))))
 
-; ctor name -> field types (as Core), folded over the Sig's data decls, so the
-; case-arm walk (cwalk-arms/rw-arms) can type an extracted field and route a
-; fn-typed field APPLICATION through $apply.
+; ctor name -> its declaring types, each with its field types (as Core), folded
+; over the Sig's data decls in sig-datas order, so the case-arm walk
+; (cwalk-arms/rw-arms) types an arm inside its scrutinee's own data type (E322).
 (declare d-field->core (-> Field Core))
 (def d-field->core (lam (f) (case f ((field q fn fty) (term->core fty)))))
 (declare d-fields->core (-> (List Field) (List Core)))
 (def d-fields->core (lam (fs) (case fs (nil nil) ((cons f r) (cons (d-field->core f) (d-fields->core r))))))
-(declare d-ctors->cmap (-> (List Ctor) (List (Pair Str (List Core)))))
-(def d-ctors->cmap (lam (cs) (case cs (nil nil) ((cons c r) (case c ((ctor cn fields) (cons (pair cn (d-fields->core fields)) (d-ctors->cmap r))))))))
-(declare d-cmap-append (-> (List (Pair Str (List Core))) (List (Pair Str (List Core))) (List (Pair Str (List Core)))))
-(def d-cmap-append (lam (xs ys) (case xs (nil ys) ((cons x r) (cons x (d-cmap-append r ys))))))
-(declare d-datas->ctors (-> (List DataDecl) (List (Pair Str (List Core)))))
-(def d-datas->ctors
-  (lam (ds)
-    (case ds
-      (nil nil)
-      ((cons d r) (case d ((data-decl dn ps cs) (d-cmap-append (d-ctors->cmap cs) (d-datas->ctors r))))))))
+(declare d-cmap-add (-> Str (List Ctor) (Map Str (List (Pair Str (List Core)))) (Map Str (List (Pair Str (List Core))))))
+(def d-cmap-add
+  (lam (dn cs m)
+    (case cs
+      (nil m)
+      ((cons c r) (case c ((ctor cn fields) (d-cmap-add dn r (m-insert Str (List (Pair Str (List Core))) str-cmp cn (cons (pair dn (d-fields->core fields))
+        (case (m-lookup Str (List (Pair Str (List Core))) str-cmp cn m) ((some ts) ts) ((none) nil))) m))))))))
+(declare d-datas->cmap (-> (List DataDecl) (Map Str (List (Pair Str (List Core))))))
+(def d-datas->cmap
+  (lam (ds) (case ds (nil (m-empty Str (List (Pair Str (List Core))))) ((cons d r) (case d ((data-decl dn ps cs) (d-cmap-add dn cs (d-datas->cmap r))))))))
 
-(def build-sigv (-> Sig SigV) (lam (s) (sigv (glist->tys (sig-globals s)) (glist->defs (sig-globals s)) (d-datas->ctors (sig-datas s)))))
+(def build-sigv (-> Sig SigV) (lam (s) (sigv (glist->tys (sig-globals s)) (glist->defs (sig-globals s)) (d-datas->cmap (sig-datas s)))))
 
 ; ---------------------------------------------------------------- family filter
 ; keys = families with >=1 site, minus poisoned (closconv.py's `keys` set).

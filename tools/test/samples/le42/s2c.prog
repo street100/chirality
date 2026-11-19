@@ -1,0 +1,10 @@
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def k1 (-> I64 I64 I64) (lam (y n) y))
+(def go (=> I64 (-> I64 I64 I64) I64 I64)
+  (lam (z kw n)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b) (case (sock-close a) (unit (case (sock-close b) (unit (kw 7 2)))))))))
+(def compile-main (=> I64 I64) (lam (n) (go 5 k1 n)))

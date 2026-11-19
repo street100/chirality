@@ -1,0 +1,7 @@
+(import "prelude/prelude")
+(data B () (mk (f (-> I64 I64 I64))) (bb))
+(data A () (mk (x I64)) (aa))
+(def k1 (-> I64 I64 I64) (lam (y n) y))
+(def ap (-> (-> I64 I64 I64) I64) (lam (g) (g 7 2)))
+(def use (-> B I64) (lam (b) (case b ((mk f) (f 7 2)) (_ 3))))
+(def compile-main (=> I64 I64) (lam (n) (- (+ (use bb) (ap k1)) 7)))

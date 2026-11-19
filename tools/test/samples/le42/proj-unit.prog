@@ -1,0 +1,39 @@
+; proj-unit.prog -- E322 Phase 122, row PU: specialize-singleton's find-projs
+; admits a projector only when its declared first domain is the singleton's
+; own type (docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md
+; §3 step 4). Three globals share one projector-shaped body over `mk`: pd at
+; (-> D (-> I64 I64)), pe at (-> E (-> I64 I64)), pv at (-> I64 (-> I64 I64)).
+; find-projs for `mk` under D must name pd alone. Exit 0 when it does, 1 when it
+; names pe, 2 when it names pv, 3 when pd is missing. Mutant MS builds this over
+; a scratch lib/ whose find-projs-add drops the domain test.
+(import "prelude/prelude")
+(import "lowering/upper/specialize-singleton")
+
+(def pu-arr (-> Term Term Term)
+  (lam (d c) (t-pi (qw) (seat (t-row false nil nil)) d c (qw))))
+
+(def pu-fn Term (pu-arr (t-primty "I64") (t-primty "I64")))
+
+(def pu-body Term (t-lam (t-case (t-var 0) (cons (karm "mk" 1 (t-var 0)) nil) none)))
+
+(def pu-gs (List (Pair Str (Pair Term Term)))
+  (cons (pair "pd" (pair (pu-arr (t-tcon "D" nil) pu-fn) pu-body))
+    (cons (pair "pe" (pair (pu-arr (t-tcon "E" nil) pu-fn) pu-body))
+      (cons (pair "pv" (pair (pu-arr (t-primty "I64") pu-fn) pu-body))
+        nil))))
+
+(declare pu-has (-> Str (List (Pair Str I64)) Bool))
+(def pu-has
+  (lam (nm ps)
+    (case ps
+      (nil false)
+      ((cons p r) (case p ((pair pn idx) (case (str-eq pn nm) (true true) (false (pu-has nm r)))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (ps (find-projs pu-gs "mk" "D"))
+      (case (pu-has "pe" ps)
+        (true 1)
+        (false (case (pu-has "pv" ps)
+                 (true 2)
+                 (false (case (pu-has "pd" ps) (true 0) (false 3)))))))))

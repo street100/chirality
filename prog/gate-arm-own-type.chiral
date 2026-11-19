@@ -1,0 +1,267 @@
+; gate-arm-own-type.chiral -- E322's native judge
+; (docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md §4),
+; Phase 122. A raw entry module (records/author-calls.md:698), its entry
+; `gate-arm-own-type-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/arm-own-type.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written before it is run
+;   fx <row> <blob>       s1 s2 s2c s4 s4l s5 s6 s7: tools/test/samples/le42/,
+;                         resolved under lib:prog; PU: proj-unit.prog resolved
+;                         over lib/
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src> <pu-blob>   MN, MC, MT: a
+;                         compiler built from prog/compiler.prog over a scratch
+;                         lib/ with one edit, run over every row; MS: the
+;                         promoted compiler with proj-unit.prog resolved over a
+;                         scratch lib/ with one edit, run over PU alone.
+;                         <base-src> and <mut-src> are the edited file before
+;                         and after.
+;
+; Each blob compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob, and the exit code and stderr are the
+; compiler's.
+;
+;   s1 s2 s2c s4 s4l s5 s6   compile, run, exit 7
+;   s7                       compiles, runs, exits 3
+;   PU                       compiles, runs, exits 0 (find-projs names pd alone)
+;   MN MC MT MS              each red on at least the cells SPEC §4 names
+;                            (MN s2 s5 s7; MC s6; MT s4 s7; MS PU); a red set
+;                            beyond those is reported against the table's
+;                            prediction and the row stays green.
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def aot-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (aot-get key r)))))))
+
+(def aot-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (aot-all key r)))
+          (false (aot-all key r)))))))
+
+(def aot-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare aot-nth (-> I64 (List Str) Str))
+(def aot-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (aot-nth (- i 1) r)))))))
+
+(def aot-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def aot-deadline Deadline (dl-ms 120000))
+
+(def aot-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) aot-deadline gr-none)))
+
+(def aot-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def aot-err-text (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ "")))
+      (_ (gj-run-show r)))))
+
+; what a row observes: `ran exit N` of the ELF, or why it did not build
+(def aot-run-text (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (c (aot-compile cc blob elf))
+      (case (str-eq (aot-show c) "ran exit 0")
+        (false (str-cat "did not compile: " (str-cat (aot-show c) (str-cat ", " (aot-err-text c)))))
+        (true (aot-show (gj-run elf aot-deadline gr-none)))))))
+
+; ---- rows ------------------------------------------------------------------
+(data AotRow () (aot-row (label Str) (e Expect) (got Obs)))
+
+(def aot-elf (-> Str Str Str Str) (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; a row: the blob compiles and its ELF exits `want`
+(def aot-runs (=> Str Str Str Str Str Str I64 Str AotRow)
+  (lam (cc scratch tag id blob title want law)
+    (aot-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes (str-cat "ran exit " (i64->str want)))) (pv-meaning law))
+      (ob-bytes (str->bytes (aot-run-text cc blob (aot-elf scratch tag id)))))))
+
+(def aot-fx (-> Str (List Str) Str) (lam (id ls) (aot-get (str-cat "fx " id) ls)))
+
+; the PU row, compiled by `cc` from `pu`
+(def aot-pu (=> Str Str Str Str AotRow)
+  (lam (cc scratch tag pu)
+    (aot-runs cc scratch tag "PU" pu "find-projs for mk under D names pd alone, never pe (domain E) or pv (domain I64)" 0
+      "find-projs-add conses a projector only when its declared first domain is (t-tcon dname ...) (SPEC §3 step 3, row PU)")))
+
+; the fixture rows, in SPEC §4's order, compiled by `cc`
+(def aot-fx-rows (=> Str Str Str (List Str) (List AotRow))
+  (lam (cc scratch tag ls)
+    (cons (aot-runs cc scratch tag "s1" (aot-fx "s1" ls) "ports/ports then runtime/proc, sp-ok's arm over kw beside kz, exits 7" 7
+            "both sp-ok arms survive only as SockPairR's at two binders; kw keeps its own type (SPEC §4 s1)")
+    (cons (aot-runs cc scratch tag "s2" (aot-fx "s2" ls) "s1 with z : I64 beside kw, exits 7 (refused before E322)" 7
+            "the arm set (sp-err/1, sp-ok/2) survives only as SockPairR, so the arm binds two typed entries and kw is not shifted (SPEC §4 s2)")
+    (cons (aot-runs cc scratch tag "s2c" (aot-fx "s2c" ls) "s2 without runtime/proc, one sp-ok loaded, exits 7" 7
+            "one declaring type per name (SPEC §4 s2c)")
+    (cons (aot-runs cc scratch tag "s4" (aot-fx "s4" ls) "Sh's sp-err (an arrow) beside SockPairR's (a Str), scrutinee the parameter s : Sh, exits 7" 7
+            "two survivors at one binder; ty-of gives (c-tcon Sh), the tiebreak picks Sh (SPEC §4 s4)")
+    (cons (aot-runs cc scratch tag "s4l" (aot-fx "s4l" ls) "s4 with the scrutinee (let (t s) t), exits 7" 7
+            "arm-head-dn's let step types the let body under the let's binder (SPEC §4 s4l)")
+    (cons (aot-runs cc scratch tag "s5" (aot-fx "s5" ls) "s2 with one sp-ok arm and a default, exits 7 (refused before E322)" 7
+            "sp-ok at two binders survives only as SockPairR's (SPEC §4 s5)")
+    (cons (aot-runs cc scratch tag "s6" (aot-fx "s6" ls) "Sh's one-field sp-ok under the nested scrutinee (case unit (unit s)), exits 7" 7
+            "no tiebreak types a nested case; the binder count leaves Sh alone (SPEC §4 s6, design s6n)")
+    (cons (aot-runs cc scratch tag "s7" (aot-fx "s7" ls) "B then A both declare mk at one field, use cases a B, exits 3 (refused before E322)" 3
+            "both survive the count; the parameter's (c-tcon B) picks B, so f takes B's arrow and routes through the $applyn2 ap k1 brings (SPEC §4 s7)")
+          (the (List AotRow) nil)))))))))))
+
+(def aot-pass? (-> AotRow Bool)
+  (lam (r) (case r ((aot-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def aot-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare aot-reds (-> (List AotRow) Str))
+(def aot-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (aot-pass? r)
+          (true (aot-reds q))
+          (false (case r ((aot-row l e g) (str-cat (aot-first-word l) (str-cat " " (aot-reds q)))))))))))
+
+(declare aot-print (=> GjCount (List AotRow) GjCount))
+(def aot-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((aot-row l e g) (aot-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; the cells SPEC §4 names for each mutant, which it must turn red
+(def aot-named (-> Str (List Str))
+  (lam (label)
+    (cond ((str-eq label "MN") (cons "s2" (cons "s5" (cons "s7" nil))))
+          ((str-eq label "MC") (cons "s6" nil))
+          ((str-eq label "MT") (cons "s4" (cons "s7" nil)))
+          ((str-eq label "MS") (cons "PU" nil))
+          (else (cons "?" nil)))))
+
+; the whole red set the table predicts
+(def aot-predicted (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN") "s2 s5 s7 ")
+          ((str-eq label "MC") "s6 ")
+          ((str-eq label "MT") "s4 s4l s7 ")
+          ((str-eq label "MS") "PU ")
+          (else "?"))))
+
+(def aot-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN") "arm-ctx takes the first type declaring the constructor and pushes its fields whatever the arm binds")
+          ((str-eq label "MC") "arm-keep drops the binder-count test")
+          ((str-eq label "MT") "arm-dn drops the scrutinee's head name, the tiebreak")
+          ((str-eq label "MS") "find-projs-add drops the domain test, proj-unit.prog's own blob")
+          (else "an unknown mutant"))))
+
+(declare aot-has-word (-> Str (List Str) Bool))
+(def aot-has-word
+  (lam (w ws) (case ws (nil false) ((cons x r) (case (str-eq x w) (true true) (false (aot-has-word w r)))))))
+
+(declare aot-covers (-> (List Str) (List Str) Bool))
+(def aot-covers
+  (lam (named reds) (case named (nil true) ((cons x r) (and (aot-has-word x reds) (aot-covers r reds))))))
+
+(declare aot-join (-> (List Str) Str))
+(def aot-join (lam (xs) (case xs (nil "") ((cons x r) (str-cat x (str-cat " " (aot-join r)))))))
+
+; the rows a mutant runs: MS the PU row alone, the others every row
+(def aot-mut-rows (=> Str Str Str Str (List Str) Str (List AotRow))
+  (lam (label cc scratch tag ls pu)
+    (case (str-eq label "MS")
+      (true (cons (aot-pu cc scratch tag pu) (the (List AotRow) nil)))
+      (false (append AotRow (aot-fx-rows cc scratch tag ls) (cons (aot-pu cc scratch tag pu) (the (List AotRow) nil)))))))
+
+(def aot-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls scratch line)
+    (let (w (aot-words line))
+      (let (label (aot-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (aot-what label))))
+          (let (base (aot-read (aot-nth 2 w)))
+            (let (mut (aot-read (aot-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty, or equal to the base where an edit was owed"))
+                (false
+                  (case (=i (blen (aot-read (aot-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (reds (aot-reds (aot-mut-rows label (aot-nth 1 w) scratch label ls (aot-nth 4 w))))
+                        (case (=i (str-len reds) 0)
+                          (true (gj-fail c lab "survived: every row green"))
+                          (false
+                            (case (aot-covers (aot-named label) (aot-words reds))
+                              (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "] misses a named cell [" (str-cat (aot-join (aot-named label)) "]"))))))
+                              (true (case (str-eq reds (aot-predicted label))
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                                      (false (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds (str-cat "], named cells held; the table predicts [" (str-cat (aot-predicted label) "]"))))))))))))))))))))))))
+
+(declare aot-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def aot-muts
+  (lam (c ls scratch ms)
+    (case ms
+      (nil c)
+      ((cons m r) (aot-muts (aot-mut-row c ls scratch m) ls scratch r)))))
+
+(def aot-mut-names Str "MN MC MT MS ")
+
+(declare aot-labels (-> (List Str) Str))
+(def aot-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (aot-nth 0 (aot-words m)) (str-cat " " (aot-labels r)))))))
+
+(def gate-arm-own-type-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (aot-get "cc" ls))
+        (let (scratch (aot-get "scratch" ls))
+          (let (c1 (aot-print gj-zero (append AotRow (aot-fx-rows cc scratch "base" ls) (cons (aot-pu cc scratch "base" (aot-fx "PU" ls)) (the (List AotRow) nil)))))
+            (let (c2 (case (str-eq (aot-get "mode" ls) "full")
+                       (true
+                         (let (ms (aot-all "mut" ls))
+                           (aot-muts
+                             (gj-row c1 "MX the four mutant lines SPEC §4 names, MN, MC, MT and MS, are each handed in once"
+                               (ex (obk-given "MX") (ob-bytes (str->bytes aot-mut-names)) (pv-meaning "docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md §4 Mutant"))
+                               (ob-bytes (str->bytes (aot-labels ms))))
+                             ls scratch ms)))
+                       (false c1)))
+              (gj-tally "arm-own-type" c2))))))))
