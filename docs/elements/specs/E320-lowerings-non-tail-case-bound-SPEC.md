@@ -4,7 +4,7 @@ slug: lowerings-non-tail-case-bound
 title: **The lowering's non-tail case bound as a checked continuation, the outline removed**
 design: arcs/parts/emitted-speed-X18.md
 status: audited
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # E320 SPEC: **The lowering's non-tail case bound as a checked continuation, the outline removed**
@@ -26,7 +26,7 @@ the design are the file's own.
   function is produced, and the compiler's image carries none of its 69. Without
   `p-cont` the lowering outlines exactly as today. `p-cont` joins `shipping-passes` in
   step 3, after requirement 2's grade, so the shipping compiler builds itself with no
-  outline.
+  outline. Step 4 carries `E372`'s K to every continuation entry (`lowering-and-emit/LE76` K7): each read's seat written from the walk's facts at the binding, the parameter's from every `t-jump` to it, each met by `ck-fn` at every jump and weakened by S where one fails; wherever `E372` step 2 has landed, step 4 lands before step 3, so no fact K writes at an outlined block falls to base when the outline stops shipping.
 - **Chosen shape:** Shape A′ (design `:273-289`, called at `:392-424`): the lowering binds
   the continuation where the case is translated, Kennedy's join point for case
   (KENNCPS07:481); Shape E's contification of the outline stays `emitted-speed/X22`'s, for
@@ -70,13 +70,20 @@ the design are the file's own.
 | `lib/lowering/compile-back.chiral:367-377` `disp?`, `drop-disp-fns` | | eight of the 69 outlines are named `$applyn<n>$<k>` and so answer `disp?` | agrees: with the switch on no such function exists, and the drop sees only dispatchers |
 | `tools/test/opt-census.sh:292-298` M5 | | its needle is `outline`'s name, `(str-cat (str-cat name "\$") (i64->str ncase))`, run under the census at the shipping set | constrains: step 1 leaves `outline`'s text whole; after step 3 the census at the shipping set never reaches `outline`, so M5 moves R3 no longer and step 3 retires it with R3's outline class and adds a mutant on the new path |
 | `lib/lowering/compile-back.chiral:239-249` (PRB-70) | `ck-fn` off the shipping path | the census runs `ck-fn` from outside the closure, its refusals on the compiler all one class, a `TFn` calling its own outline (`tools/test/opt-census.sh:73-87`) | agrees; §4 states what the gate proves before `N8` |
+| `E319`'s entry rule (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:31-34`); `E346` step 4's F9 (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:276-283`); the reads' types row above | K7 (`docs/arcs/parts/lowering-and-emit-LE76.md:270`): the reads take the projection at the binding, the parameter the intersection over every `t-jump` | the body is checked under the declared entry alone and starts from its facts alone; the fill pass types a read from its definition and the parameter at the case's type, so a fact the walk derived in the prefix (a guard's interval, a capacity, element or length tie, a comparison record) and every fact of an arm's result reach the body at base: `LE76`'s X1 at the reads, X3 at the parameter (`LE76.md:164-167`); X2 does not arise, the arms being checked in the parent's walk | constrains: step 4 writes the entry from the walk (K7), after `E372` step 2 builds K (`docs/elements/specs/E372-walks-facts-carried-across-outlined-SPEC.md:61-62` leaves it here) |
+| keys at an entry: F9 substitutes a parameter register a fact names by its source and meets a read unsubstituted (`E346 SPEC:278-281`); a `TFn`'s position `k` is its register `k` (`lower.chiral:211-212`) | K2's re-key (`LE76.md:265`) | an entry names the parent's own registers, so nothing is renamed; `tt-ix`'s `ix-pos k` and `tt-cmp`'s `cr-pos k` name a position of a `TFn`'s parameter list | constrains: at an entry, a key names a register, `ix-pos k` and `cr-pos k` reading register `k`, which must be the entry's parameter or one of its reads; an atom keyed to any other register is dropped and counted `unprojectable`, K2's drop rule. Rows CK1, DC1 |
+| the jump's meets and the entry's seed per seat kind: F9 meets `tt-rng` and symbolic facts by `tal-sub?`; `E363` step 5 weakens each `Cont` parameter a jump failed (`docs/elements/specs/E363-upper-refinements-carried-into-lowered-SPEC.md:284-288`); `E372`'s F7q, Q2 and Q3 sit at `i-call` and a `TFn`'s entry (`E372 SPEC:78-80`) | K7 states the writer and leaves the checker's side unnamed | no SPEC names, at a `t-jump`, F7c for a capacity, F7el for an element, the `tt-len` tie or F7q, nor their seeds at a `t-cont` body's start, nor S weakening a read seat | constrains: step 4 carries each of these that its base lacks, `tck-`-prefixed in `check.chiral`: at the jump, each written seat met as the call meets it, the parameter's keys substituted by sources and the reads' not; at the body's start, each read's tie, element and record installed as F6 and Q3 install a `TFn`'s; Q2 admitting `tt-cmp` at a read seat, never at the parameter (K3 writes none there); S's continuation arm weakening a failed read seat as `E363` step 5 weakens a failed parameter. Whichever of step 4 and the owning element's step lands second reuses what the first built |
+| K's walk-order loop (`E372 SPEC:77`); `E319`'s lexical scope (`E319 SPEC:43-44`); step 1's group shape (§3) | K3's "its own blocks first" (`LE76.md:266`) | every jump to a label lies in that label's scope arms or in a body nested inside them, and a body is reached only after its scope | constrains: the loop writes an entry once the walk has passed its whole scope, the entries of groups nested in that scope first, then walks the body under it; each walk writes one block or one entry, so K ends after `B + J + F` walks, `J` the entries written. Mutant MC6 |
+| step 3's grade (§3, step 3); `E372 SPEC:90` | outlining is the shipping path until step 3 | step 3 proceeds when every failure is a byte or census pin it re-pins; where `E372` step 2 has landed, shipping `p-cont` without K7 drops what K proves in a block to the fill pass's types, and the moved proof counts are census pins step 3 would re-pin; Phase 170 then runs off the path and reddens nothing | constrains the order: where `E372` step 2 is at step 3's base, step 3 stops until step 4 lands; where it is not, step 3 may ship and step 4 follows `E372` step 2 |
 
 - **Constraints carried into §3:** `St`'s two fields; the open drawing label and parameter
   before the arms; the mode on four functions; the close in `tail` by stack length; the
   fill pass in `compile-fn` under the switch only, with types from definitions and the
   prefix ahead of the binding; `compile-fn`'s `Bool` and its four callers; `p-cont`'s
   tag; the `optimize` import; the `tt-case` fields of the landing tree; M5's retirement
-  at step 3.
+  at step 3; K7 at the entry in step 4, keyed by register, its checker side carried where
+  the base lacks it, its entries in K's walk-order loop, and step 3 behind it wherever
+  `E372` step 2 has landed.
 - **Refusals:** one, of timing, the value kept. Question 13 computes the reads "when
   `tail` closes the continuation"; at a nested close the outer label's body is unlowered,
   so the reads come from the fill pass after the last close (the reads row above). Every
@@ -90,7 +97,13 @@ the design are the file's own.
   the last block is made, has no pin: queries run this stage over `records/findings.md`
   for `stackmap`, `stack map`, `COMPUTE_FRAMES`, `live-in`, `lambda lifting` and free
   variables of a join found FD-183 §5 and FD-19, neither of which says when a producer
-  computes the frame. Owed research is §5's.
+  computes the frame. Owed research is §5's. Step 4's fork, *an entry's facts written
+  from the walk at its binding and at every jump*, is `LE76`'s Shape S at a join: the
+  whole state at the boundary in the declaration (FD-19's route one), checked at each
+  jump as TAL checks a label's precondition (FD-183 §5), the candidates refuted by S's
+  rounds as Houdini's are (FD-228). The meet over every predecessor, as an inferring
+  verifier merges the states reaching a join, has no pin: a query for `merg` over
+  `records/findings.md` found no frame merge. Owed to §5.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -118,6 +131,11 @@ stopped and reported with the sizes and the first differing byte.
   orders itself behind (its step 0, `:121-131`). `emitted-speed/X20` and
   `emitted-speed/X22` (`E321`) follow this element, serial wherever they share `lower.chiral` or
   `optimize.chiral` (design question 14, `:441`).
+- **Order against `E372`.** Steps 1 and 2 either order. Step 4 stops until `E372` step 2
+  (K, its call and return records, its census section, S's `tt-len` and `tt-cmp`
+  weakening arms), `E363` step 5 (S.3's continuation arm) and `E346` step 4 (F9) land.
+  Step 3 stops until step 4 lands wherever `E372` step 2 is at its base (§2, the step 3
+  row); where it is not, step 3 may ship and step 4 waits on `E372` step 2.
 - **Re-read on the landing tree:** `St`'s constructions and matches, `compile-fn`'s
   callers, `tt-case`'s fields, `Pass`'s constructors and tags, the `run_phase` lines
   (120 free at this HEAD: the lines end at 100 and no doc claims a number past 119).
@@ -200,6 +218,55 @@ stopped and reported with the sizes and the first differing byte.
 - **Size:** S in `lib/`, about 5 lines with the comments; M in pins.
 - **Build:** the BUILD RULE, first agreement at `C2 == C3`. Phases 2, 58, 61, 76, 119 and
   120 run on the promoted binary.
+- **Order:** where `E372` step 2 has landed, step 4 has landed first (step 0); the grade
+  never re-pins a proof count K7 would have kept.
+
+### Step 4: K7, the walk's facts at the continuation entry (after `E372` step 2)
+- **Target:** `lib/lowering/settle.chiral` (K, as `E372` step 2 left it);
+  `lib/lowering/tal/check.chiral` (`tck-fn-acc`'s records; the jump's meets and the
+  entry's seeds where the base lacks them, §2); `prog/settle-census.chiral`;
+  `prog/e372-outline-facts-subject.chiral` (pools holding a group); Phase 120's script,
+  judge and fixtures.
+- **Change:**
+  - `tck-fn-acc` gains two records beside `E372`'s call and return records, untrusted and
+    reporting only: per `t-cont` binding, for each declared read the facts the walk holds
+    there (interval and symbolic facts, capacity, element and length ties, F5's record,
+    an aliased ghost); per `t-jump`, the same for each source.
+  - K, after T8 and before `E368`'s read-only inference, as `E372` step 2 places it,
+    takes each group step 1 binds as a site: the reads' seats from the binding record,
+    projected by `LE76`'s §2 table (`tt-rng`, `tt-ix`, element, `tt-len`, `tt-cmp`) and
+    keyed by register (§2); the parameter's seat from every jump record to the label,
+    by K3's rule over returns (an interval's hull, an atom only where every jump holds
+    it, a `tt-ix` only where every jump names the same reference, never `tt-cmp` or
+    `tt-len`); the body walked under the written entry; the walk-order loop extended to
+    entries (§2). The fill pass's types stay each seat's lowered type, kept for the
+    weakening.
+  - `check.chiral`, every name `tck-`-prefixed, each item only where the base lacks it:
+    at `t-jump`, F7c, F7el, the `tt-len` tie and F7q at each written seat, parameters
+    substituted by their sources and reads unsubstituted, F9's reading; at the `t-cont`
+    body's start, each read's tie, element and comparison record installed from its
+    seat; Q2 holding `tt-cmp` at a read seat, refused at the parameter.
+  - `settle.chiral`'s S: the continuation arm weakening a failed read seat as a failed
+    parameter seat, the `tt-len` and `tt-cmp` arms `E372` added reused.
+  - `prog/settle-census.chiral`: K's section gains a line per entry: function, label,
+    read seats and the parameter's written by kind, weakened by round, keys
+    `unprojectable`; pinned at `tools/test/samples/e320/census.tsv`.
+- **Gate:** §4's step-4 rows in Phase 120. `settle` and `check` rows run on `E372`'s
+  subject over a scratch `lib/`, built with `$CC` as Phase 170 builds it, its pools
+  gaining a group in the shape step 1 writes; `fix` rows compile through `compile-all-p`
+  at `(cons (p-cont) shipping-passes)`, or at `shipping-passes` once step 3 has landed.
+- **Size:** about 140 lines of compiler code: the two records 20 (trusted file, reporting
+  only), the entry writer and its place in the loop 50, the jump's meets and the seeds
+  where the base lacks them up to 55 (trusted), S's read arm 10, the census lines 15 outside
+  the compiler; the subject's pools and the rows about 300. `LE76` sized K7 at about 40
+  (`LE76.md:356`), the writer alone.
+- **Build:** the BUILD RULE. Before step 3, no shipping function holds a group, so it
+  converges at `C1 == C2` and no image moves. After step 3, K7's seats erase and it
+  converges at `C1 == C2`, except where `E369` step 2 has landed, when S.6 rewrites the
+  slice calls the entries now prove: then `C2 == C3`, Phase 58's moved rows, Phase 61's
+  `Q` and Phase 25's base revision re-pinned in this commit, each listed, as `E372`
+  step 2 does (`E372 SPEC:87`). Report the self-compile's entry census beside `E372`'s
+  block census.
 
 ## 4. Conformance gate
 
@@ -277,11 +344,81 @@ stopped and reported with the sizes and the first differing byte.
   - C6, the off path: with `p-cont` off, C1's pool holds `g$0` and the census at the
     off set shows the outline class as step 0 counted it. Mutant M6: `expr-case` reads
     the switch as always on; the off control finds no `g$0`.
+- **Step 4 rows** (K7). `fix` rows compile the fixture with `p-cont` on, read the census
+  and the settled marks, run it off and on with the exits equal, and carry their
+  `settle` twin's mutant through row TWc; `settle` and `check` rows run on `E372`'s
+  subject over a scratch `lib/` (step 4, Gate). Every access named sits in a
+  continuation body or reads through its parameter, outside every arm, where only the
+  entry carries a fact.
+  - CK1, reads (X1): a prefix that makes a cell `b` of capacity 8 in a `let` and guards
+    `i` to `[0, 8)`, a non-tail case on an unrelated scrutinee, then the body reading `b`
+    at `i`: proved through `b`'s and `i`'s read seats. Mutant MC1: K7 writes no read seat,
+    so the reads keep the fill pass's types: demoted.
+  - CK2, the parameter (X3): every arm returning an index in `[0, 4)`, the body reading a
+    cell of capacity 4 at the result: proved. Mutant MC2: the parameter written from no
+    jump: demoted.
+  - DC2, the intersection: arms returning cells of capacities 4 and 8, the body reading
+    the result at 5: `bx-open`, the census naming the parameter's `tt-ix` not written.
+    Mutant MC4: the parameter taken from the first jump alone: the `tt-ix` written,
+    weakened in round 1, and the census moves.
+  - CK3, a jump from a nested body: C3(b)'s shape, one outer arm returning an index in
+    `[0, 4)` and the other holding an inner case whose body jumps to the outer label
+    with an index in `[0, 8)`, the outer body reading a cell of capacity 8 at the result:
+    proved at the hull `[0, 8)`. Mutant MC5: the parameter taken from the scope arms'
+    jumps alone: `[0, 4)` written, the inner body's jump fails it, S weakens it, and the
+    census moves.
+  - CK4, walk order: C3(a)'s shape, the second group inside the first's body, the second
+    body indexing a cell by the first continuation's parameter, a read there: proved, the
+    read's seat written from the first entry's parameter. Mutant MC6: every entry read
+    from one walk: the second entry written before the first's parameter, demoted.
+  - CK5, a comparison at a read: `c` let-bound to `(<i i n)` with `n` let-bound to
+    `(blen b)` and `i` floored by an earlier guard, a non-tail case, then the body's
+    `case c` reading `b` at `i` in its `true` arm: proved through `c`'s `tt-cmp` read
+    seat and `n`'s `tt-len`. Mutant MC7: K7 writes no `tt-cmp` at a read: demoted.
+    Mutant MC7s, on the subject: the body's seed drops a read's record: the twin
+    demotes.
+  - CK6, a length at a read: `n` let-bound to `(blen b)` crossing as `tt-len`, the body
+    reading `b` under a guard on `n`: proved. Mutant MC8: K7 writes no `tt-len`: demoted.
+  - CK7, an element at a read: a producer's cell bound in the prefix, the body using an
+    element read from it as an index, as `E368`'s rows do: proved. Mutant MC9: K7 writes
+    no element seat: demoted.
+  - CK8, a ghost read: an erased capacity in the prefix, `t2-get`'s pattern in the body:
+    proved through the ghost's read seat. Mutant MC10: K7 drops an atom keyed to a ghost:
+    demoted.
+  - DC1, a key outside the entry: a cell whose capacity tie names a register the body
+    never reads: the atom dropped, the census `unprojectable`, the access `bx-open`.
+    `no-mutant:` it pins K2's drop rule at an entry.
+  - RC1 to RC4, the jump's meets, on the subject's `check`: a jump at whose target a read's
+    `tt-ix` names another capacity than the register's tie; a read's `tt-cmp` met by a
+    record with its operands swapped; a `tt-len` read seat whose register is untied; an
+    element seat the register's element tie contradicts: each refused at the jump (F7c,
+    F7q, the tie, F7el). Mutants MRC1 to MRC4: each meet skipped at the jump: accepted.
+    Each has an accept twin, the same jump with the seat met.
+  - RC5: `tt-cmp` at a continuation's parameter: refused, Q2. Mutant MRC5: Q2 admits it:
+    accepted.
+  - PC1, the seed: a hand-built group whose entry declares `c` at `tt-cmp "<i" (cr-pos i)
+    (cr-pos n)` with `i` and `n` among its reads, its body's `case c` reading `b` at `i`:
+    accepted. Mutant MPC1: the seed dropped: refused at the access.
+  - WC1, a read seat weakened: `settle` a hand-built pool in which `f`'s parameter holds
+    an interval one caller fails, and `f`'s body binds a group whose entry reads that
+    parameter: round 1 weakens `f`'s seat, the read seat K7 wrote from it then fails at
+    the group's jumps, and round 2 weakens it; `ck-fn` admits. Mutant MWC1: S weakens
+    parameter seats alone: `ck-fn` refuses, and the compile fails closed.
+  - CKp, the two paths agree: every Phase 170 `fix` row compiled with `p-cont` on: every
+    access Phase 170 reads proved off the path is proved on it, the census listing an
+    entry where Phase 170 lists a block. `no-mutant:` it ties the paths; MC1 to MC10 move
+    the rows above.
+  - TWc: each `fix` row's settled entries in its census beside its `settle` twin's:
+    equal. `no-mutant:` each `settle` mutant moves its twin alone, which reddens this row.
+  - I1c: every Phase 120 fixture's ELF byte-identical between the compiler before step 4
+    and step 4's, except where `E369` step 2 has landed, each row holding a newly
+    rewritten slice call listed with its count. `no-mutant:` the rows above move it.
 - **Done when:** Phase 120 prints every row ok and every mutant convicted on its named
   row; step 1 converged at `C1 == C2` with shipping emission shown unchanged and step 3
   at `C2 == C3`; the grade's readings and the image figures stand in
   `records/emitted-speed-arc.md` under `E320`; `opt-census.sh` and Phase 58 green on
-  step 3's pins.
+  step 3's pins; step 4 at the agreement its Build states, its entry census pinned, and
+  step 3 landed after it wherever `E372` step 2 was at step 3's base.
 
 ## 5. Residue and links
 
@@ -299,13 +436,21 @@ stopped and reported with the sizes and the first differing byte.
     (design `:36-40`), and C1 rebuilds Probe 1 from the design.
   - owed research, for `research` runs: how `javac` or ASM's `COMPUTE_FRAMES` derives a
     method's stack map frames from the finished body; how GHC's occurrence analyser
-    settles a join point's free variables (FD-201 pins `GHCOCCANAL`, unread for this).
+    settles a join point's free variables (FD-201 pins `GHCOCCANAL`, unread for this);
+    how the JVM's inferring verifier merges the states reaching a join from each
+    predecessor (JVMS4 §4.10.2.2, pinned under FD-19, its merge unquoted), the precedent
+    for step 4's parameter taken over every jump.
+  - K7 at a recursive group's entry: step 4 writes the entries of the groups step 1
+    binds, none recursive, so K's one pass ends (`LE76.md:268`, K5). A loop on `E319`'s
+    recursive groups (`emitted-speed/X20`) holds a jump from its own body, whose entry
+    needs a fixed point K does not run; that row states its own rule.
 - **Follow-on:** `E321` (`emitted-speed/X22`), contification on the off path and of called-once
   functions; `emitted-speed/X20`, loops on `E319`'s recursive groups; both serial with
   this element on `lower.chiral` and `optimize.chiral`.
 - **Related:** [[arcs/parts/emitted-speed-X18]], [[arcs/emitted-speed-arc]] requirements
   2 and 7; [[arcs/parts/lowering-and-emit-LE52]] (`E319`); `E280`, `E294`, `E83`, `E301`;
-  [[arcs/enforcement-arc]] `N8`, `N15`; `records/findings.md` FD-19, FD-183, FD-201;
+  [[arcs/parts/lowering-and-emit-LE76]] (`E372`, K7), `E363`, `E346`, `E368`, `E369`;
+  [[arcs/enforcement-arc]] `N8`, `N15`; `records/findings.md` FD-19, FD-183, FD-201, FD-228;
   `records/author-calls.md:545-546`, `:549`, `:551`, `:775`, `:776`, `:781`.
 
 ## 6. SPEC audit, 2026-11-18
@@ -371,4 +516,4 @@ stand. Nothing is built: `lib/lowering/passes.chiral`, `tools/test/cont-case.sh`
 - **Prior art.** §2 names FD-183 and FD-19 and the queries run for when a producer
   computes a frame; the owed research stays §5's.
 
-⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design (R5): the writer `LE76` adds to `E363`'s settle step (parameters from the walk at the single call, the result from every return) applies at this element's continuation entry too.*
+⚑ *2026-11-19, revisit against `E372` (`records/emitted-speed-arc.md` ES-23, AMEND): this SPEC carried `LE76`'s K7 as a note with no step, rows or order; §2 now states what K7 meets at an entry, step 4 builds it after `E372` step 2, §4 holds its rows, and step 3 lands after step 4 wherever `E372` step 2 is at its base.*
