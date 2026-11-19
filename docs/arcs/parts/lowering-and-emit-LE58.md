@@ -1042,9 +1042,10 @@ Every `E#` named here is minted. `LE56`, `LE66`, `K68`, `KC62`, `KC75`,
 - **Owed research.** FD-207 and FD-210 pinned what this design first read
   unpinned, FD-215 pins `LE66`'s sources, and FD-223
   (`records/findings.md:6473`) pins the hibernation image and the blocked
-  mask surviving `execve` (§5f's second table). Still unpinned: OpenSSH's
-  seccomp argument masks on `mmap` and `mprotect`, the published form of
-  judging a call by its arguments (E360 SPEC §5); for question 25, the
+  mask surviving `execve` (§5f's second table). OpenSSH's seccomp argument
+  masks, pinned 2026-11-19 in FD-226: published masks admit `MAP_FIXED`, none
+  filters `munmap`, so the eleventh sibling stays the carrier and a filter is
+  only a second check; for question 25, the
   default policy under which a session manager lets a user start a
   hibernation, lockdown's rule that its level only rises, and how published
   secret-holding systems meet a host that hibernates.

@@ -175,8 +175,9 @@ subjects at uid 65534. Sources archived at `records/probes/session-5ac3cc62-e360
   'exec TARGET'` (`records/findings.md:6201`); m1 and m2 reproduce both here.
 - **A syscall allowed only under fixed arguments.** OpenSSH's seccomp sandbox admits
   `mmap` and `mprotect` only under argument masks (`sandbox-seccomp-filter.c`), the
-  published form of judging `mmap` by its arguments and of the fixed-argument sibling.
-  Unpinned; owed research (§5).
+  published form of judging `mmap` by its arguments. ⚑ Pinned 2026-11-19, FD-226: it
+  is no precedent for the sibling's content, since it admits `MAP_FIXED` and refuses
+  `MAP_SHARED` (OSSHSBSECCOMP:195), so its mask would refuse step 4 and admit m4.
 - **Linking on use** is the tree's own: `with-buf-lib` (`compile-emit.chiral:443-446`).
 - **Queries that matched nothing.** `records/findings.md` grepped 2026-11-19 for
   `MAP_FIXED`, `SC_ALLOW`, `sandbox-seccomp`, `argument mask`: none.
