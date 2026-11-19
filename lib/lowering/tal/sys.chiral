@@ -1056,7 +1056,7 @@
 ; at offset 0, the path bytes at offset 2, trailing NUL from the zero-filled
 ; ti-bnew (bput-u16-le of value 1 = low byte 1 @0, high byte 0 already zeroed).
 ; nb-copy(dst, src, dst-off, src-off, count) lays the path at offset 2. Pure byte
-; op -- no ti-sys, no E76 row. Reusable by the future sock-listen bind.
+; op -- no ti-sys, no E76 row. Shared with nb-sock-listen (E338).
 (def nb-sa-un-pack-t TIFn
   (ti-fn "nb-sa-un-pack" 1 9
     (t-seq (ti-blen 1 0)                  ; strlen(path)
@@ -1075,8 +1075,20 @@
 ; the two-level ti-tcase/ti-cona sum assembly copies nb-sys-socketpair-t and the
 ; fused/ti-call + close-on-error shape copies nb-spawn-in-pty-t.
 ;   reg0 = NUL-terminated path bytes cell
+; It refuses an empty path, 108 bytes or more, or any NUL (nb-sa-un-ok) before
+; it opens a socket (E338): conn-err, nothing opened. The guard sits in
+; registers 17 to 21, so the body below it is E127's, unchanged, as arm 1.
 (def nb-sock-connect-t TIFn
-  (ti-fn "nb-sock-connect" 1 17
+  (ti-fn "nb-sock-connect" 1 22
+    (t-seq (ti-call 17 "nb-sa-un-ok" (cons 0 nil))   ; path guard
+    (t-seq (ti-const 18 0)
+    (t-seq (ti-prim 19 (op-eqi) 17 18)               ; refused ?  (true=tag0)
+      (ti-tcase 19 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-bnew 20 18)
+          (t-seq (ti-cona 21 1 (cons 20 nil))        ; (conn-err msg)
+            (ti-ret 21))))
+        (cons (pair (pair 1 nil)
     (t-seq (ti-const 1 1)                 ; AF_UNIX
     (t-seq (ti-const 2 1)                 ; SOCK_STREAM
     (t-seq (ti-const 3 0)                 ; protocol
@@ -1109,7 +1121,9 @@
               nil))
               none))))))))
         nil))
-        none)))))))))
+        none))))))))
+        nil))
+        none))))))
 ; E129 -- AF_INET client connect. sock-connect-in runs TWO syscalls (socket
 ; then connect) and hands back a ConnR boxed sum. reg0 is the ALREADY-PACKED
 ; 16-byte sockaddr_in (built by the pure surface pack-sa-in), so there is no
@@ -1151,6 +1165,148 @@
               none)))))))
         nil))
         none)))))))))
+
+; E338 -- the socket SERVER half. sock-listen runs socket, bind and listen;
+; sock-accept runs accept4. Each syscall is a single-syscall helper with its own
+; E76 name-row (nb-sys-bind->49, nb-sys-listen->50, nb-sys-accept4->288), called
+; via ti-call; the guard nb-sa-un-ok and the two fused wrappers issue NO ti-sys,
+; the reason E127's comment above gives (one name, one syscall number). The
+; custody law of the two arms: no error arm returns a handle the crossing never
+; minted, and the wrapper closes what it opened (a failed bind or listen closes
+; the socket before lis-err); acc-err returns the listener, which the kernel
+; leaves valid after every error accept4 returns. Both descriptors are opened
+; close-on-exec (SOCK_CLOEXEC, 02000000). LisR tags: lis-r=0, lis-err=1. AccR
+; tags: acc-r=0, acc-err=1.
+
+; bind(fd, sockaddr-ptr, addrlen) -> 0 (or -errno). Value-in / rax-out, 3 args,
+; the nb-sys-connect-t shape. nr 49. Its own E76 row (nb-sys-bind->49).
+(def nb-sys-bind-t TIFn
+  (ti-fn "nb-sys-bind" 3 4
+    (t-seq (ti-sys 3 49 (cons 0 (cons 1 (cons 2 nil))))
+      (ti-ret 3))))
+
+; listen(fd, backlog) -> 0 (or -errno). nr 50. Its own E76 row (nb-sys-listen->50).
+(def nb-sys-listen-t TIFn
+  (ti-fn "nb-sys-listen" 2 3
+    (t-seq (ti-sys 2 50 (cons 0 (cons 1 nil)))
+      (ti-ret 2))))
+
+; accept4(fd, addr, addrlen, flags) -> new fd (or -errno). 4 args, the
+; nb-sys-socketpair-t arity. nr 288. Its own E76 row (nb-sys-accept4->288).
+(def nb-sys-accept4-t TIFn
+  (ti-fn "nb-sys-accept4" 4 5
+    (t-seq (ti-sys 4 288 (cons 0 (cons 1 (cons 2 (cons 3 nil)))))
+      (ti-ret 4))))
+
+; nb-sa-un-ok(path) -> 1 when 1 <= len <= 107 and no byte is 0, else 0.
+; nb-bfind takes a needle CELL, so the NUL is a one-byte zero-filled ti-bnew.
+; Pure byte op -- no ti-sys, no E76 row. Shared by sock-listen and sock-connect.
+(def nb-sa-un-ok-t TIFn
+  (ti-fn "nb-sa-un-ok" 1 11
+    (t-seq (ti-blen 1 0)
+    (t-seq (ti-const 2 1)
+    (t-seq (ti-prim 3 (op-lti) 1 2)               ; len < 1 ?  (true=tag0=refuse)
+      (ti-tcase 3 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-const 4 0) (ti-ret 4)))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 4 108)
+          (t-seq (ti-prim 5 (op-lti) 1 4)         ; len < 108 ?  (true=tag0=fits)
+            (ti-tcase 5 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-const 6 1)
+                (t-seq (ti-bnew 7 6)              ; one zero byte, the needle
+                (t-seq (ti-call 8 "nb-bfind" (cons 0 (cons 7 nil)))
+                (t-seq (ti-const 9 0)
+                (t-seq (ti-prim 10 (op-lti) 8 9)  ; no NUL ?  (true=tag0=ok)
+                  (ti-tcase 10 false
+                    (cons (pair (pair 0 nil) (ti-ret 6))
+                    (cons (pair (pair 1 nil) (ti-ret 9))
+                    nil))
+                    none)))))))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-const 6 0) (ti-ret 6)))
+              nil))
+              none))))
+        nil))
+        none))))))
+
+; nb-sock-listen(path) -> LisR. lis-r=0 (1 l LSock), lis-err=1 (msg Str).
+;   reg0 = the path bytes cell; guard, then socket, bind, listen(128).
+(def nb-sock-listen-t TIFn
+  (ti-fn "nb-sock-listen" 1 20
+    (t-seq (ti-call 1 "nb-sa-un-ok" (cons 0 nil))    ; path guard
+    (t-seq (ti-const 2 0)
+    (t-seq (ti-prim 3 (op-eqi) 1 2)                  ; refused ?  (true=tag0)
+      (ti-tcase 3 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-bnew 4 2)
+          (t-seq (ti-cona 5 1 (cons 4 nil))          ; (lis-err msg)
+            (ti-ret 5))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 4 1)                      ; AF_UNIX
+          (t-seq (ti-const 5 524289)                 ; SOCK_STREAM | SOCK_CLOEXEC
+          (t-seq (ti-const 6 0)
+          (t-seq (ti-call 7 "nb-sys-socket" (cons 4 (cons 5 (cons 6 nil))))
+          (t-seq (ti-prim 8 (op-lti) 7 6)            ; fd < 0 ?
+            (ti-tcase 8 false
+              (cons (pair (pair 0 nil)               ; nothing opened
+                (t-seq (ti-bnew 9 6)
+                (t-seq (ti-cona 10 1 (cons 9 nil))
+                  (ti-ret 10))))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-call 9 "nb-sa-un-pack" (cons 0 nil))
+                (t-seq (ti-bptr 10 9)
+                (t-seq (ti-call 11 "nb-sa-un-len" (cons 0 nil))
+                (t-seq (ti-call 12 "nb-sys-bind" (cons 7 (cons 10 (cons 11 nil))))
+                (t-seq (ti-prim 13 (op-lti) 12 6)    ; bind < 0 ?
+                  (ti-tcase 13 false
+                    (cons (pair (pair 0 nil)         ; close, then lis-err
+                      (t-seq (ti-call 14 "nb-sys-close" (cons 7 nil))
+                      (t-seq (ti-bnew 15 6)
+                      (t-seq (ti-cona 16 1 (cons 15 nil))
+                        (ti-ret 16)))))
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-const 14 128)       ; backlog
+                      (t-seq (ti-call 15 "nb-sys-listen" (cons 7 (cons 14 nil)))
+                      (t-seq (ti-prim 16 (op-lti) 15 6)   ; listen < 0 ?
+                        (ti-tcase 16 false
+                          (cons (pair (pair 0 nil)   ; close, then lis-err
+                            (t-seq (ti-call 17 "nb-sys-close" (cons 7 nil))
+                            (t-seq (ti-bnew 18 6)
+                            (t-seq (ti-cona 19 1 (cons 18 nil))
+                              (ti-ret 19)))))
+                          (cons (pair (pair 1 nil)   ; the fd word IS an LSock
+                            (t-seq (ti-cona 17 0 (cons 7 nil))   ; (lis-r fd)
+                              (ti-ret 17)))
+                          nil))
+                          none)))))
+                    nil))
+                    none)))))))
+              nil))
+              none)))))))
+        nil))
+        none))))))
+
+; nb-sock-accept(l) -> AccR. acc-r=0 (l, s), acc-err=1 (msg, l): the
+; listener survives a failed accept (design Q4).
+(def nb-sock-accept-t TIFn
+  (ti-fn "nb-sock-accept" 1 8
+    (t-seq (ti-const 1 0)
+    (t-seq (ti-const 2 524288)                       ; SOCK_CLOEXEC
+    (t-seq (ti-call 3 "nb-sys-accept4" (cons 0 (cons 1 (cons 1 (cons 2 nil)))))
+    (t-seq (ti-prim 4 (op-lti) 3 1)                  ; r < 0 ?  (true=tag0=ERROR)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-const 5 0)
+          (t-seq (ti-bnew 6 5)
+          (t-seq (ti-cona 7 1 (cons 6 (cons 0 nil)))   ; (acc-err msg l)
+            (ti-ret 7)))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-cona 5 0 (cons 0 (cons 3 nil)))   ; (acc-r l s)
+            (ti-ret 5)))
+        nil))
+        none)))))))
 
 
 ; ── E122 / E120: native Pool round-trip (create / write / read / close) ──
@@ -2925,6 +3081,12 @@
   (cons nb-sys-connect-t
   (cons nb-sa-un-pack-t
   (cons nb-sa-un-len-t
+  (cons nb-sock-listen-t
+  (cons nb-sock-accept-t
+  (cons nb-sa-un-ok-t
+  (cons nb-sys-bind-t
+  (cons nb-sys-listen-t
+  (cons nb-sys-accept4-t
   (cons nb-sock-send-go-t
   (cons nb-sock-send-t
   (cons nb-sock-recv-t
@@ -2939,4 +3101,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

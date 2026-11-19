@@ -1,11 +1,14 @@
 ; ports/sock — the socket registry: stream caps and their result sums.
 ;
 ; Sock and LSock are the same wire in two different protocol states, so they
-; share a home. Every fallible socket op carries its error IN the result type
-; (E29): a real error is a corpse -- the *-err arm drops the operand handle
-; (nothing to thread back, the bridge/kernel is done with the fd) and carries
-; only a message. Only success and the half-close (recv-closed) thread a live
-; socket onward.
+; share a home. Every fallible socket op carries its error IN its result sum
+; (E29). The native custody law: an error arm returns no handle the crossing
+; never minted, and the crossing closes what it opened (sock-connect and
+; sock-listen close their own socket before the error arm). An operand the
+; kernel leaves valid comes back on the error arm: acc-err's LSock is the
+; instance E338 adds, since the listener is open after every error accept4
+; returns. Each sum's own comment states which of its arms return what.
+; send-err and recv-err still drop the Sock with its descriptor open, PRB-228.
 ;
 ; Depends on ports/fd for the Fd cap: sock-send-fd moves a descriptor across
 ; the wire, so the fd-passing shapes cannot be stated without it.
@@ -25,9 +28,11 @@
   (recv-err (msg Str)))
 
 (data Poll2R () (poll2-r (idx I64) (1 a Sock) (1 b Sock)))
+; accept (E338): acc-r threads the listener and the new connection; acc-err
+; hands the listener back with the message, still listening.
 (data AccR ()
   (acc-r (1 l LSock) (1 s Sock))
-  (acc-err (msg Str)))
+  (acc-err (msg Str) (1 l LSock)))
 (data ConnR ()
   (conn-r (1 s Sock))
   (conn-err (msg Str)))

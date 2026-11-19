@@ -1,26 +1,26 @@
 root	path	verdict	blob-sha256	elf-sha256	observation
-c01_effect	tools/test/samples/e39/c01_effect.prog	compiles	78a20e76baded61e2f0755c81be8bcadf343869664f610b40e83156b034068aa	1d94fb445b21d64e800bc076ee6f2f0e8e463e97024327ea2d99cd04b33e24a8	exit 9
+c01_effect	tools/test/samples/e39/c01_effect.prog	compiles	78a20e76baded61e2f0755c81be8bcadf343869664f610b40e83156b034068aa	7afad9087e3a33691dc1bcd307f75b142392c470b50cd0eb07cdd14ef25ff648	exit 9
 c01_pure_refused	tools/test/samples/e39/c01_pure_refused.prog	refused	2adbafb3409da7662dede20884ea312e4d2914928e2e33324489b68eea739188	-	refused: load: effectful application at a pure seat (use => not ->)\n
 c02_empty_refused	tools/test/samples/e39/c02_empty_refused.prog	refused	a3fae8854e07ebdee8b043b32180e9b9a6412cd1c4cb01cf4857f35359ca617d	-	refused: load: effectful application at a pure seat (use => not ->)\n
-c02_top	tools/test/samples/e39/c02_top.prog	compiles	62e6ef81444615e7619e1bd11f985a21feba8dc8d8260cd28ab06c0b88cddb3e	b17eee6f726a060750e0e548bbe0967232af1ad45e1106f4c684a18653104896	exit 5
-c03_rd	tools/test/samples/e39/c03_rd.prog	compiles	50e0341d562ecd542e7be055c9a175eedd95a08c6ec370e9269e95658a8c46b1	841a735497dd9eae85d93b35362260491f9e4aec943351a600fb9e2fe0d4e677	exit 0
+c02_top	tools/test/samples/e39/c02_top.prog	compiles	62e6ef81444615e7619e1bd11f985a21feba8dc8d8260cd28ab06c0b88cddb3e	a7f635cc995ace0eba21da4b3544aa7842a0a7958199a803bc8b0a6a6f03a9d0	exit 5
+c03_rd	tools/test/samples/e39/c03_rd.prog	compiles	50e0341d562ecd542e7be055c9a175eedd95a08c6ec370e9269e95658a8c46b1	2ec95e6f284035b38109aa09cf59792b4364b7b9d5bf55370b94da50c89903a9	exit 0
 c03_get_refused	tools/test/samples/e39/c03_get_refused.prog	refused	5740f39f32892eac7cfba1553bd0549e98d5bac09f24ca8bc16b05a6b942a36c	-	refused: load: effectful application outside the ambient row\n
 c03_extern_refused	tools/test/samples/e39/c03_extern_refused.prog	refused	17fdf52b3632024ebafa0f24e903af39ef8e7f84c6bf1ea58736d8405a69675c	-	refused: load: effectful application outside the ambient row\n
-c04_app	tools/test/samples/e39/c04_app.prog	compiles	54326d82867a42af8ed981920eef676ba762364abb6ec2e9d9068f00dc3ae639	e84dea2957f12d8908d0f88294cf793e90a255d715321edfabe0a4d6e5849ff3	exit 124
+c04_app	tools/test/samples/e39/c04_app.prog	compiles	54326d82867a42af8ed981920eef676ba762364abb6ec2e9d9068f00dc3ae639	74121023f17f839a39e814599b07e08f9e14f511352aa3c5fc083a98532a4294	exit 124
 c05_unbound	tools/test/samples/e39/c05_unbound.prog	refused	190dda7576656e47c673a30eeece1fc6248549bf426c8d1af2bd6c5920af999c	-	refused: load: unknown name s\n
-c06_mk	tools/test/samples/e39/c06_mk.prog	compiles	a8d5bab9af8fa1828196a6303e4835a2d45289292b1609cf61ffdc820af57aba	175858032725a3414f5465510bb2e94472aa165fd62517488705d852f2759adb	exit 0
+c06_mk	tools/test/samples/e39/c06_mk.prog	compiles	a8d5bab9af8fa1828196a6303e4835a2d45289292b1609cf61ffdc820af57aba	bad8245363dd85e283ae2e4bf53da18b4296ebb9598ab11bb481eceb3162a484	exit 0
 holds	tools/test/samples/e39/holds.prog	compiles	-	-	exit 0 stdout C6 (-> (0 x0 Region) (-> (w x1 (Buf x0)) (=> (row top (st x0)) (w x2 I64) I64)))\nC7 (lam (x0) (lam (x1) (the (=> (row top (st x0)) (w x2 I64) I64) (lam (x2) (+ x2 (buf-get x0 x1))))))\nC11 (lam (x0) (seal Unit (row top) (lam (x1) (lam (x2) (ticks x1 (row top (st x1)) (buf 1) x0)))))\nC12 (=> (row top (st s)) (w x1 I64) I64)\nC21 (-> (0 x0 Region) (-> (0 x1 Region) (=> (row top (st x0) (st x1)) (w x2 I64) I64)))\nC23 (-> (0 x0 Region) (-> (0 x1 Row) (-> (w x2 (Buf x0)) (=> (row (st x0) x1) (w x3 I64) Unit))))\n
-c07_mk_the	tools/test/samples/e39/c07_mk_the.prog	compiles	c625ea9200a89b194ef93339cb79327285dd4199e824c8ecae27cb690afcb821	175858032725a3414f5465510bb2e94472aa165fd62517488705d852f2759adb	exit 0
+c07_mk_the	tools/test/samples/e39/c07_mk_the.prog	compiles	c625ea9200a89b194ef93339cb79327285dd4199e824c8ecae27cb690afcb821	bad8245363dd85e283ae2e4bf53da18b4296ebb9598ab11bb481eceb3162a484	exit 0
 c08_seal_escape	tools/test/samples/e39/c08_seal_escape.prog	refused	3ab8d4c30dfcb0e49c90b41cd846cd718a604b5ffd906007a72d468608df7c5b	-	refused: load: type mismatch\n
-c09_seal_pure	tools/test/samples/e39/c09_seal_pure.prog	compiles	4608fe74a3eff37c576f5245cb7d97b8ee8ce5a0d40e6081f099b5307133190b	d9518d4d7ffcc2337c75d41148ffe12f10fc2ba40281f72bf32a856c8e490ecf	exit 0
+c09_seal_pure	tools/test/samples/e39/c09_seal_pure.prog	compiles	4608fe74a3eff37c576f5245cb7d97b8ee8ce5a0d40e6081f099b5307133190b	aecaea6889752e3ef601163317c0183c9ef70dea0f7e2b76d0e48c84b82430c8	exit 0
 c10_seal_annotated	tools/test/samples/e39/c10_seal_annotated.prog	refused	2cab41950eb437cf3482a74cb14f14e80300ca5b2889c3188a701786691dd07c	-	refused: load: type mismatch\n
-c12_field	tools/test/samples/e39/c12_field.prog	compiles	0915fef1906dad18b6637df8861bcc4a3f27c316c6f90e766a0c28265555449a	d9518d4d7ffcc2337c75d41148ffe12f10fc2ba40281f72bf32a856c8e490ecf	exit 0
+c12_field	tools/test/samples/e39/c12_field.prog	compiles	0915fef1906dad18b6637df8861bcc4a3f27c316c6f90e766a0c28265555449a	aecaea6889752e3ef601163317c0183c9ef70dea0f7e2b76d0e48c84b82430c8	exit 0
 c13_entry	tools/test/samples/e39/c13_entry.prog	refused	cd6a46780c3bee3fd48cd01a475c78d125a21ddcaa452e533a8e56161a2213ce	-	refused: load: type mismatch\n
 c14_region_1	tools/test/samples/e39/c14_region_1.prog	refused	7132acbfa198273448d76cd72ec41964b67b97c8a8a22d3b15962a7eea989ae7	-	refused: load: Region binder must be erased (quantity 0)\n
 c14_region_w	tools/test/samples/e39/c14_region_w.prog	refused	3b9cbfd121536008bad6ad88c927df2fe172057125bdfbbf48c7053b2b76c4be	-	refused: load: Region binder must be erased (quantity 0)\n
 c14_row_w	tools/test/samples/e39/c14_row_w.prog	refused	63cfd30573bb17de4c24dcc83365cf4b04a570804d9ace00335026772fc6d9f1	-	refused: load: Row binder must be erased (quantity 0)\n
 c15_bare_refused	tools/test/samples/e39/c15_bare_refused.prog	refused	6a322ef51d39871845b6612e1a6a2d9ed9b9b2a3b76c8dd9e06d8a5bbabf6eec	-	refused: load: a top row here must hold every region in scope; write it out, (row top (st s))\n
-c15_written	tools/test/samples/e39/c15_written.prog	compiles	8a33bf88ddcc0b8acc0c93f8f7c821ee538c2e49b624eb90530f8e28808f0ad0	83da9ee8aa6a56ebcc755f36c8ebba5ba3c3cddf0fb913399f24c234e7128a1a	exit 0
+c15_written	tools/test/samples/e39/c15_written.prog	compiles	8a33bf88ddcc0b8acc0c93f8f7c821ee538c2e49b624eb90530f8e28808f0ad0	e8f47eac3faba63fb57770aef3ed3ac5813939262117bacbac328fcc94e36175	exit 0
 c16_sym	tools/test/samples/e39/c16_sym.prog	refused	f2a123cbb446d230964fe00a4abf414d33b57f864eb7a3bf3e29d4bb7fa528e9	-	refused: load: unknown row item prnt\n
 c16_label	tools/test/samples/e39/c16_label.prog	refused	8f8dd606df71d75e1f53207942dbc6ab0fbaea87151da59eb0c89c2beed2c887	-	refused: load: unknown effect label prnt\n
 c16_arity	tools/test/samples/e39/c16_arity.prog	refused	ecd06bf63ffc71dcb1696b0db6f8a95687f37a853d6d13bf49ff3cda25cd5df5	-	refused: load: effect label st takes 1 argument(s)\n
@@ -28,12 +28,12 @@ c17_item	tools/test/samples/e39/c17_item.prog	refused	e48c9b20decefe1bdd078a0323
 c17_lam	tools/test/samples/e39/c17_lam.prog	refused	3e24390331dba9dd45c95e9e687b1c5967d1efb4cd04cae454b1ce8f687c39ad	-	refused: load: row item: 1\n
 c18_arrow_row	tools/test/samples/e39/c18_arrow_row.prog	refused	ac29f5baac3718ca63fd52a5dc0c51e332d90123d1b196d14708a032ba46d57a	-	refused: load: -> takes no row item\n
 c18_no_domain	tools/test/samples/e39/c18_no_domain.prog	refused	993231bdabcf4335500e868de7f9d5db281df9520652f1d04fa17bfaecbb15fe	-	refused: load: arrow needs at least a domain and codomain\n
-c19_mem_region	tools/test/samples/e39/c19_mem_region.prog	compiles	716542b5ead39198c03ac8e0916e9e424cffcfda650a4b45c011b16393691127	5063d400477a23dc1edc1e64b4d96a2187c525b68cfe350c412e8bb67d871cd8	exit 3
+c19_mem_region	tools/test/samples/e39/c19_mem_region.prog	compiles	628207b0b992ce0fe485b5d3f9bda83f17aa86ac187d1e6d310a33469c5cb4a9	ee850cda71e41944a68fcfb45dd9adddfd7ad2eb59ab195b0abb5c547b143ae7	exit 3
 c20_alias	tools/test/samples/e39/c20_alias.prog	refused	17c2bbe2cead4db6bd497048b45c30eaac2022c0d459b92357ede0fee01ebb72	-	refused: load: lambda checked against a non-function type\n
-c21_two	tools/test/samples/e39/c21_two.prog	compiles	3fd4dad403b9e8d89209f66b68ac879e64b2cb695c85010109846613f0db34b9	4b0472efb5df49a63dff2345bbfac0757cf9008f413e7c68e8f7d169b4bf6e73	exit 0
+c21_two	tools/test/samples/e39/c21_two.prog	compiles	3fd4dad403b9e8d89209f66b68ac879e64b2cb695c85010109846613f0db34b9	97180ca5f6e41161085aa41466c84d36e0214f150b58823b001df17634692a71	exit 0
 c22_bare_refused	tools/test/samples/e39/c22_bare_refused.prog	refused	a68f1685fd3e6d6cdfccc483e60bd7c2a2f872bf7292a141ed5c84b855622768	-	refused: load: a top row here must hold every region in scope; write it out, (row top (st s))\n
-c22_written	tools/test/samples/e39/c22_written.prog	compiles	7b9fdd2e5bca9c4248807cedc4222d4d1b744799ff23051c51bcf644b1384ae1	a534b1aeea2195a3b8b2527c42e42e649c1d0c13a898460317e0cbe98f86374c	exit 0
-c23_ticks	tools/test/samples/e39/c23_ticks.prog	compiles	8648efeee7f4f445192b82af11ed501551a5077f35f491fd3d19fcf7af843f8c	589ed55a5e24dbd932629a667c96450cc246bb568c38da69843165cb54b0a54f	exit 0
-prose-lint	prog/prose-lint.prog	compiles	8bf245d610e84fb11f37c7e56d1a206dbaeac0b5fed7ad3ebe41e1f416a3e45a	9907680ac5e8b7e92e55c4568c162ae8205899a520c9d26d1283c91c471e29ff	exit 0 stdout TOTAL\thits\t0\nNOT-CHECKED\tself-reference\tE173 residue; 7 hits at baseline\nNOT-CHECKED\tfirst-person\tE173 residue; 6 hits at baseline\n
-c25_neutral	tools/test/samples/e39/c25_neutral.prog	compiles	095b0cc7b9b1c0127621deaab39a21a1ed3209c493f7a54e8cf025405bafa42f	3a54e53fb479068605bd41615b5a42f3bfd83680bbf0bd04acc418154c48bc63	exit 0
+c22_written	tools/test/samples/e39/c22_written.prog	compiles	7b9fdd2e5bca9c4248807cedc4222d4d1b744799ff23051c51bcf644b1384ae1	2663347c841899bbe5f05e564d94bea468e4e236dc4bf158f09413e320a1423a	exit 0
+c23_ticks	tools/test/samples/e39/c23_ticks.prog	compiles	8648efeee7f4f445192b82af11ed501551a5077f35f491fd3d19fcf7af843f8c	7b4f89aaee03e9f7464d84fa5c3e63433d628d3fa7a32e4a98f149d08f4fcf6a	exit 0
+prose-lint	prog/prose-lint.prog	compiles	e8721155df094694205ffe12f50db65d78c0fd0945fa0069c811ab882a81eed2	c6150d936081d29d1b4d2651566ec687ad1c59ab9a9c3e79cb05f6fb855e39a2	exit 0 stdout TOTAL\thits\t0\nNOT-CHECKED\tself-reference\tE173 residue; 7 hits at baseline\nNOT-CHECKED\tfirst-person\tE173 residue; 6 hits at baseline\n
+c25_neutral	tools/test/samples/e39/c25_neutral.prog	compiles	095b0cc7b9b1c0127621deaab39a21a1ed3209c493f7a54e8cf025405bafa42f	924a9d98e78e7bbaf112382e555cb44d4e155731ea87dac025fce1f62fd1e263	exit 0
 c26_escape	tools/test/samples/e39/c26_escape.prog	refused	7e273be47c40f1c7de8083c9416a9916212cdda06f9ce0fca22c4a8a513c6df9	-	refused: load: case branch type mentions branch binders\n

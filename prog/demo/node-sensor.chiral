@@ -23,7 +23,7 @@
             ((lis-err em) (halt Unit (str-cat "sensor: listen failed: " em)))
             ((lis-r l)
               (case (sock-accept l)
-                ((acc-err em) (halt Unit (str-cat "sensor: accept failed: " em)))
+                ((acc-err em l2) (do (lsock-close l2) (halt Unit (str-cat "sensor: accept failed: " em))))
                 ((acc-r l2 peer)
                   (do (lsock-close l2)   ; one peer; the door closes behind it
                       (case (sock-connect np)

@@ -1,0 +1,80 @@
+; listen-ok.prog -- E338's success fixture, rows X1, S1, X2 of
+; docs/elements/specs/E338-socket-server-half-lowers-SPEC.md §4.
+;
+; Built by tools/test/sock-listen.sh with the compiler under test ($CC, or a
+; mutant compiler) and run by the judge prog/gate-sock-listen.chiral in a fresh
+; directory, so the relative path s1.skt is new. It prints one line per row,
+; `<row> ok` or `<row> red <n>`, n naming the arm reached, and exits 0 whatever
+; it saw; every verdict is the judge's.
+;
+; Three F_DUPFD probes of stdout, (fcntl 1 0 0), give the three lowest free
+; descriptor numbers a < b < c, each closed again. The kernel hands out the
+; lowest free number, so the listener takes a, the client b and the accepted
+; connection c.
+;
+;   X1  (fcntl a 1 0), F_GETFD on the listener, is 1: sock-listen opened it
+;       SOCK_CLOEXEC. Red under M7, the type constant without the flag.
+;       Codes: 1 listen refused, 2 the flag read was not 1.
+;   S1  listen, connect, accept, then 16 bytes sent on the client and read on
+;       the accepted end are identical: both crossings run against a live
+;       peer, and E127's conn-r arm with them. Codes: 1 listen refused,
+;       3 connect refused, 4 accept refused, 6 send refused, 7 bytes differ,
+;       8 the stream closed, 9 recv refused.
+;   X2  (fcntl c 1 0), F_GETFD on the accepted descriptor, is 1: accept4 ran
+;       with SOCK_CLOEXEC. Red under M8. Codes: 1, 3, 4 as S1, 5 the flag read
+;       was not 1.
+;
+; Every arm discharges every live handle. One process holds both ends.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; each row helper returns Unit, so `do` sequences them
+(def lo-ok (=> Str Unit)
+  (lam (r) (print (str-cat r " ok"))))
+
+(def lo-red (=> Str I64 Unit)
+  (lam (r n) (print (str-cat r (str-cat " red " (i64->str n))))))
+
+(def lo-check (=> Str Bool I64 Unit)
+  (lam (r b n) (case b (true (lo-ok r)) (false (lo-red r n)))))
+
+(def lo-payload Str "0123456789abcdef")
+
+(def lo-run (=> I64 I64 Unit)
+  (lam (a c)
+    (case (sock-listen "s1.skt")
+      ((lis-err m) (do (lo-red "X1" 1) (do (lo-red "S1" 1) (lo-red "X2" 1))))
+      ((lis-r l)
+        (do (lo-check "X1" (=i (fcntl a 1 0) 1) 2)
+          (case (sock-connect "s1.skt")
+            ((conn-err m)
+              (do (lo-red "S1" 3) (do (lo-red "X2" 3) (lsock-close l))))
+            ((conn-r cs)
+              (case (sock-accept l)
+                ((acc-err m l2)
+                  (do (lo-red "S1" 4) (do (lo-red "X2" 4) (do (lsock-close l2) (sock-close cs)))))
+                ((acc-r l2 s)
+                  (do (lo-check "X2" (=i (fcntl c 1 0) 1) 5)
+                    (case (sock-send cs (str->bytes lo-payload))
+                      ((send-err m)
+                        (do (lo-red "S1" 6) (do (sock-close s) (lsock-close l2))))
+                      ((send-r cs2)
+                        (case (sock-recv s 16)
+                          ((recv-r bs s2)
+                            (do (lo-check "S1" (str-eq (bytes->str bs) lo-payload) 7)
+                              (do (sock-close s2) (do (sock-close cs2) (lsock-close l2)))))
+                          ((recv-closed s2)
+                            (do (lo-red "S1" 8)
+                              (do (sock-close s2) (do (sock-close cs2) (lsock-close l2)))))
+                          ((recv-err m)
+                            (do (lo-red "S1" 9) (do (sock-close cs2) (lsock-close l2)))))))))))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (a (fcntl 1 0 0))
+      (let (b (fcntl 1 0 0))
+        (let (c (fcntl 1 0 0))
+          (do (fd-close (adopt-fd a))
+            (do (fd-close (adopt-fd b))
+              (do (fd-close (adopt-fd c))
+                (do (lo-run a c) 0)))))))))

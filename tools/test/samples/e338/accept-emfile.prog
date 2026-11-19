@@ -1,0 +1,90 @@
+; accept-emfile.prog -- E338's descriptor-limit fixture, rows P0, S3, S2 of
+; docs/elements/specs/E338-socket-server-half-lowers-SPEC.md §4.
+;
+; Run by the judge prog/gate-sock-listen.chiral in a fresh directory under
+; `ulimit -n 5`, so descriptors 0 to 4 are the whole table. One line per row,
+; `<row> ok` or `<row> red <n>`; exit 0 whatever it saw.
+;
+;   P0  two F_DUPFD probes return 3 and 4 and a third returns -24 (EMFILE):
+;       exactly two descriptors are free and the limit holds. The judge
+;       counts S2 and S3 only when P0 holds. Code: 1.
+;   S3  with the listener on 3 and the client on 4, no descriptor is free:
+;       sock-listen on s3.skt is lis-err from socket's EMFILE, the wrapper's
+;       nothing-opened arm. Red under M9, that arm built at tag 0, which reads
+;       as lis-r over the empty-message cell; the fixture discharges that bogus
+;       LSock with lsock-close, a close on a heap address, EBADF (code 1).
+;   S2  the first sock-accept at the limit is acc-err and hands the listener
+;       back; sock-close on the client frees 4; a second sock-accept on the
+;       returned listener is acc-r and reads the 16 bytes the client sent.
+;       Red under M6, the listener closed on the error arm, where the second
+;       accept is EBADF. Codes: 1 the first accept succeeded (the limit did not
+;       bite), 2 the second accept refused, 3 bytes differ, 4 the stream
+;       closed, 5 recv refused, 6 listen refused, 7 connect refused, 8 send
+;       refused.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; each row helper returns Unit, so `do` sequences them
+(def ae-ok (=> Str Unit)
+  (lam (r) (print (str-cat r " ok"))))
+
+(def ae-red (=> Str I64 Unit)
+  (lam (r n) (print (str-cat r (str-cat " red " (i64->str n))))))
+
+(def ae-payload Str "fedcba9876543210")
+
+; close a probe's descriptor when it took one
+(def ae-drop (=> I64 Unit)
+  (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
+
+(def ae-s3 (=> I64 Unit)
+  (lam (n)
+    (case (sock-listen "s3.skt")
+      ((lis-err m) (ae-ok "S3"))
+      ((lis-r l3) (do (lsock-close l3) (ae-red "S3" 1))))))
+
+(def ae-second (=> (1 l2 LSock) Unit)
+  (lam (l2)
+    (case (sock-accept l2)
+      ((acc-err m l3) (do (ae-red "S2" 2) (lsock-close l3)))
+      ((acc-r l3 s)
+        (case (sock-recv s 16)
+          ((recv-r bs s2)
+            (do (case (str-eq (bytes->str bs) ae-payload)
+                  (true (ae-ok "S2"))
+                  (false (ae-red "S2" 3)))
+              (do (sock-close s2) (lsock-close l3))))
+          ((recv-closed s2) (do (ae-red "S2" 4) (do (sock-close s2) (lsock-close l3))))
+          ((recv-err m) (do (ae-red "S2" 5) (lsock-close l3))))))))
+
+(def ae-run (=> I64 Unit)
+  (lam (n)
+    (case (sock-listen "s2.skt")
+      ((lis-err m) (do (ae-red "S3" 6) (ae-red "S2" 6)))
+      ((lis-r l)
+        (case (sock-connect "s2.skt")
+          ((conn-err m) (do (ae-red "S3" 7) (do (ae-red "S2" 7) (lsock-close l))))
+          ((conn-r cs)
+            (case (sock-send cs (str->bytes ae-payload))
+              ((send-err m) (do (ae-red "S3" 8) (do (ae-red "S2" 8) (lsock-close l))))
+              ((send-r cs2)
+                (do (ae-s3 0)
+                  (case (sock-accept l)
+                    ((acc-err m l2)
+                      (do (sock-close cs2) (ae-second l2)))
+                    ((acc-r l2 s)
+                      (do (ae-red "S2" 1)
+                        (do (sock-close s) (do (sock-close cs2) (lsock-close l2)))))))))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (a (fcntl 1 0 0))
+      (let (b (fcntl 1 0 0))
+        (let (c (fcntl 1 0 0))
+          (do (case (and (=i a 3) (and (=i b 4) (=i c (- 0 24))))
+                (true (ae-ok "P0"))
+                (false (ae-red "P0" 1)))
+            (do (ae-drop a)
+              (do (ae-drop b)
+                (do (ae-drop c)
+                  (do (ae-run 0) 0))))))))))

@@ -1,0 +1,333 @@
+; gate-sock-listen.chiral -- E338's native judge
+; (docs/elements/specs/E338-socket-server-half-lowers-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-sock-listen-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/sock-listen.sh, which hands it
+; its inputs on stdin as lines:
+;
+;   cc <path>              the compiler under test ($CC)
+;   blob <fixture> <path>  each fixture of tools/test/samples/e338/ resolved
+;                          under lib:prog, compiled here only when no ELF was
+;                          handed in, to read why
+;   base <elf> <dir> <elf> <dir> <elf> <dir>
+;                          listen-ok, refuse and accept-emfile built by $CC,
+;                          each with a fresh directory to run in; an ELF that
+;                          did not build is named and absent
+;   mode full              run the mutant rows
+;   mut <label> <cc> <base-src> <mut-src> <elf> <dir> <elf> <dir> <elf> <dir>
+;                          one mutant: the compiler built over a scratch lib/
+;                          holding its edit, the file it edited and a copy of
+;                          the edited file, and the three fixtures rebuilt by
+;                          that compiler, each with a fresh directory
+;
+; Each fixture runs through gj-run-argv as
+; `/bin/sh -c 'cd "$1" && exec "$0"' <elf> <dir>`, accept-emfile as
+; `/bin/sh -c 'cd "$1" && ulimit -n 5 && exec "$0"' <elf> <dir>`, and prints one
+; line per row; a row holds when its fixture's stdout has `<row> ok`
+; (ex-has over ob-stdout). A fixture killed by a signal is red on every row it
+; owns and names the signal; one with no ELF is compiled once with its `cc` to
+; show why.
+;
+;   X1  listen-ok      F_GETFD on the listener's descriptor is 1
+;   S1  listen-ok      listen, connect, accept, 16 bytes client to accepted
+;                      end, identical; three closes
+;   X2  listen-ok      F_GETFD on the accepted descriptor is 1
+;   R1  refuse         a leading NUL is lis-err
+;   R2  refuse         an interior NUL is lis-err
+;   R3  refuse         a 108-byte path is lis-err
+;   R4  refuse         the empty path is lis-err
+;   R5  refuse         a second listen on a live path is lis-err
+;   X3  refuse         F_GETFD on the number R5's socket took is -9, closed
+;   R6  refuse         a listen on the path a closed listener left is lis-err
+;   A1  refuse         a 107-byte path is lis-r
+;   C1  refuse         connect to a live listener's path with NUL "x"
+;                      appended is conn-err
+;   P0  accept-emfile  under ulimit -n 5, two probes 3 and 4, a third -24
+;   S3  accept-emfile  sock-listen with no descriptor free is lis-err
+;   S2  accept-emfile  accept at the limit is acc-err with the listener;
+;                      client closed, accept again is acc-r; bytes identical
+;   M0  the nine mutants SPEC §4 names are each handed in once
+;
+; P0 is a named precondition: when it is red, S3 and S2 are red with it, for
+; the limit they read did not hold.
+;
+; The mutants, each a compiler built over a scratch lib/ and each pinned on its
+; whole red set (SPEC §4):
+;   M1  the "sock-listen" row taken out of crossing-wraps.chiral, its key
+;       renamed "sock-listen-M1" (SPEC §4 reads a deleted line, which leaves
+;       the table's closing run unbalanced): every row, no fixture builds,
+;       `extern does not lower: sock-listen`
+;   M2  nb-sock-listen-t's guard call made (ti-const 1 1): [R1 R2 R4]
+;   M3  nb-sock-connect-t's guard call made (ti-const 17 1): [C1]
+;   M4  nb-sa-un-ok-t's bound (ti-const 4 108) made 107: [A1]
+;   M5  nb-sock-listen-t's close after a failed bind made (ti-const 14 0): [X3]
+;   M6  nb-sock-accept-t's (ti-const 5 0) made a close of the listener: [S2]
+;   M7  nb-sock-listen-t's type 524289 made 1, no SOCK_CLOEXEC: [X1]
+;   M8  nb-sock-accept-t's flags 524288 made 0: [X2]
+;   M9  nb-sock-listen-t's nothing-opened arm built at tag 0: [S3]
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsl-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsl-get key r)))))))
+
+(def gsl-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsl-all key r)))
+          (false (gsl-all key r)))))))
+
+(def gsl-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gsl-nth (-> I64 (List Str) Str))
+(def gsl-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsl-nth (- i 1) r)))))))
+
+(declare gsl-drop (-> I64 (List Str) (List Str)))
+(def gsl-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil ls) ((cons l r) (gsl-drop (- i 1) r)))))))
+
+(def gsl-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one fixture run ------------------------------------------
+(def gsl-compile-dl Deadline (dl-ms 120000))
+(def gsl-run-dl Deadline (dl-ms 20000))
+
+(def gsl-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gsl-compile-dl gr-none)))
+
+(def gsl-exit0? (-> GjRunR Bool)
+  (lam (r) (str-eq (gj-run-show r) "ran, exit 0")))
+
+; a fixture's stdout, or why there is none
+(data GslFx () (gsl-out (b Bytes)) (gsl-none (why Str)))
+
+(def gsl-script (-> Bool Str)
+  (lam (limited)
+    (case limited
+      (true "cd \"$1\" && ulimit -n 5 && exec \"$0\"")
+      (false "cd \"$1\" && exec \"$0\""))))
+
+(def gsl-run (=> Str Str Str Str Bool GslFx)
+  (lam (cc elf dir blob limited)
+    (case (=i (blen (gsl-read elf)) 0)
+      (true
+        (let (c (gsl-compile cc blob))
+          (case (gsl-exit0? c)
+            (true (gsl-none "no ELF was handed in, and its blob compiles"))
+            (false
+              (case c
+                ((gj-ran x out err) (gsl-none (str-cat "the fixture did not build: " (gj-obs-text err))))
+                (_ (gsl-none (str-cat "the fixture did not build: " (gj-run-show c)))))))))
+      (false
+        (let (r (gj-run-argv (cons "/bin/sh" (cons "-c" (cons (gsl-script limited) (cons elf (cons dir nil))))) gsl-run-dl gr-none))
+          (case r
+            ((gj-ran x out err)
+              (case (gsl-exit0? r)
+                (true (case out ((ob-stdout b) (gsl-out b)) (_ (gsl-none "no stdout"))))
+                (false (gsl-none (str-cat "the fixture " (str-cat (gj-run-show r) (str-cat ": " (gj-obs-text out))))))))
+            ((gj-signaled s o e) (gsl-none (str-cat "the fixture was killed by signal " (i64->str s))))
+            (_ (gsl-none (str-cat "the fixture " (gj-run-show r))))))))))
+
+(def gsl-obs (-> GslFx Obs)
+  (lam (f)
+    (case f
+      ((gsl-out b) (ob-stdout b))
+      ((gsl-none why) (ob-stderr (str->bytes why))))))
+
+(def gsl-has? (-> GslFx Str Bool)
+  (lam (f needle)
+    (case f
+      ((gsl-out b) (ex-bytes-has-from b (str->bytes needle) 0))
+      ((gsl-none why) false))))
+
+; ---- rows ------------------------------------------------------------------
+(data GslRow () (gsl-row (label Str) (e Expect) (got Obs)))
+
+(def gsl-mk (-> Str Str Str GslFx GslRow)
+  (lam (key what why f)
+    (gsl-row (str-cat key (str-cat " " what))
+      (ex-has (obk-given key) (str->bytes (str-cat key " ok")) (pv-meaning why))
+      (gsl-obs f))))
+
+; S3 and S2 under P0: red with it when the limit did not hold
+(def gsl-gated (-> Bool GslFx GslFx)
+  (lam (p0 f)
+    (case p0
+      (true f)
+      (false (gsl-none "not counted: P0 did not hold, so the descriptor limit this row reads is not the one it assumes")))))
+
+; cc, the six `<elf> <dir>` words, and the three blobs
+(def gsl-rows (=> Str (List Str) Str Str Str (List GslRow))
+  (lam (cc w b1 b2 b3)
+    (let (lo (gsl-run cc (gsl-nth 0 w) (gsl-nth 1 w) b1 false))
+      (let (rf (gsl-run cc (gsl-nth 2 w) (gsl-nth 3 w) b2 false))
+        (let (ae (gsl-run cc (gsl-nth 4 w) (gsl-nth 5 w) b3 true))
+          (let (p0 (gsl-has? ae "P0 ok"))
+            (cons (gsl-mk "X1" "F_GETFD on the listener's descriptor is 1, close-on-exec" "sock-listen opens SOCK_STREAM | SOCK_CLOEXEC (SPEC §1)" lo)
+            (cons (gsl-mk "S1" "listen, connect, accept, then 16 bytes client to accepted end arrive identical" "both crossings run against a live peer, one process holding both ends (SPEC §4)" lo)
+            (cons (gsl-mk "X2" "F_GETFD on the accepted descriptor is 1" "accept4 runs with SOCK_CLOEXEC (LXACCEPT2:134)" lo)
+            (cons (gsl-mk "R1" "a leading NUL is lis-err" "the guard refuses any NUL before a socket opens; unguarded it binds an abstract name (SPEC §2, measured)" rf)
+            (cons (gsl-mk "R2" "an interior NUL is lis-err" "unguarded, the kernel binds the prefix (SPEC §2, measured)" rf)
+            (cons (gsl-mk "R3" "a 108-byte path is lis-err" "the guard keeps 1 to 107 bytes (LXUNIX7:65, :162)" rf)
+            (cons (gsl-mk "R4" "the empty path is lis-err" "the guard refuses length 0; unguarded it binds (SPEC §2, measured)" rf)
+            (cons (gsl-mk "R5" "a second listen on a live path is lis-err" "a bind over an existing socket file is EADDRINUSE (LXAFUNIXC:1331)" rf)
+            (cons (gsl-mk "X3" "F_GETFD on the number R5's failed socket took is -9: the wrapper closed it" "the crossing closes what it opened before lis-err (lib/ports/sock.port header)" rf)
+            (cons (gsl-mk "R6" "a listen on the path a closed listener left is lis-err" "nothing removes the socket file on close (LXUNIX7:766); removal is sys-face/SF19" rf)
+            (cons (gsl-mk "A1" "a 107-byte path is lis-r" "107 bytes is the longest portable sun_path the guard keeps (LXUNIX7:65)" rf)
+            (cons (gsl-mk "C1" "connect to a live listener's path with NUL \"x\" appended is conn-err" "sock-connect shares the guard and refuses before it opens a socket (SPEC §1)" rf)
+            (cons (gsl-mk "P0" "under ulimit -n 5, two probes take 3 and 4 and a third is -24" "the precondition S3 and S2 read: exactly two descriptors free" ae)
+            (cons (gsl-mk "S3" "sock-listen with no descriptor free is lis-err, nothing opened" "socket's EMFILE takes the nothing-opened arm (SPEC §4)" (gsl-gated p0 ae))
+            (cons (gsl-mk "S2" "accept at the limit is acc-err with the listener; after the client closes, accept again is acc-r and reads the bytes" "the listener is open after every error accept4 returns, so acc-err hands it back (design Q4, SPEC §2 measured)" (gsl-gated p0 ae))
+              (the (List GslRow) nil))))))))))))))))))))))
+
+(def gsl-pass? (-> GslRow Bool)
+  (lam (r) (case r ((gsl-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gsl-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gsl-reds (-> (List GslRow) Str))
+(def gsl-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gsl-pass? r)
+          (true (gsl-reds q))
+          (false (case r ((gsl-row l e g) (str-cat (gsl-first-word l) (str-cat " " (gsl-reds q)))))))))))
+
+(declare gsl-print (=> GjCount (List GslRow) GjCount))
+(def gsl-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gsl-row l e g) (gsl-print (gj-row c l e g) q)))))))
+
+; row X1's observed text, where a mutant's refusal shows
+(def gsl-first-got (-> (List GslRow) Str)
+  (lam (rs) (case rs (nil "") ((cons r q) (case r ((gsl-row l e g) (gj-obs-text g)))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gsl-all-rows Str "X1 S1 X2 R1 R2 R3 R4 R5 X3 R6 A1 C1 P0 S3 S2 ")
+
+(def gsl-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") gsl-all-rows)
+          ((str-eq label "M2") "R1 R2 R4 ")
+          ((str-eq label "M3") "C1 ")
+          ((str-eq label "M4") "A1 ")
+          ((str-eq label "M5") "X3 ")
+          ((str-eq label "M6") "S2 ")
+          ((str-eq label "M7") "X1 ")
+          ((str-eq label "M8") "X2 ")
+          ((str-eq label "M9") "S3 ")
+          (else "?"))))
+
+(def gsl-needle (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "extern does not lower: sock-listen")
+          (else ""))))
+
+(def gsl-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the sock-listen row taken out of crossing-wraps.chiral, its key renamed")
+          ((str-eq label "M2") "nb-sock-listen-t's guard call made (ti-const 1 1)")
+          ((str-eq label "M3") "nb-sock-connect-t's guard call made (ti-const 17 1)")
+          ((str-eq label "M4") "nb-sa-un-ok-t's bound (ti-const 4 108) made (ti-const 4 107)")
+          ((str-eq label "M5") "nb-sock-listen-t's close after a failed bind made (ti-const 14 0)")
+          ((str-eq label "M6") "nb-sock-accept-t's (ti-const 5 0) made a close of the listener, Shape D")
+          ((str-eq label "M7") "nb-sock-listen-t's socket type made 1, no SOCK_CLOEXEC")
+          ((str-eq label "M8") "nb-sock-accept-t's accept4 flags made 0")
+          ((str-eq label "M9") "nb-sock-listen-t's nothing-opened arm built at tag 0")
+          (else "an unknown mutant"))))
+
+(def gsl-has (-> Str Str Bool)
+  (lam (hay n) (ex-bytes-has-from (str->bytes hay) (str->bytes n) 0)))
+
+(def gsl-mut-row (=> GjCount Str Str Str Str GjCount)
+  (lam (c line b1 b2 b3)
+    (let (w (gsl-words line))
+      (let (label (gsl-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsl-what label))))
+          (let (base (gsl-read (gsl-nth 2 w)))
+            (let (mut (gsl-read (gsl-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gsl-read (gsl-nth 1 w))) 0)
+                    (true (gj-fail c lab "no compiler was handed in; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (rs (gsl-rows (gsl-nth 1 w) (gsl-drop 4 w) b1 b2 b3))
+                        (let (reds (gsl-reds rs))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gsl-pinned label))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gsl-pinned label) "]"))))))
+                                (true
+                                  (let (got1 (gsl-first-got rs))
+                                    (case (gsl-has got1 (gsl-needle label))
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                      (false (gj-fail c lab (str-cat "red set as pinned, but X1 read \"" (str-cat got1 (str-cat "\", not \"" (str-cat (gsl-needle label) "\"")))))))))))))))))))))))))
+
+(declare gsl-muts (=> GjCount (List Str) Str Str Str GjCount))
+(def gsl-muts
+  (lam (c ms b1 b2 b3)
+    (case ms
+      (nil c)
+      ((cons m r) (gsl-muts (gsl-mut-row c m b1 b2 b3) r b1 b2 b3)))))
+
+(def gsl-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 ")
+
+(declare gsl-labels (-> (List Str) Str))
+(def gsl-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gsl-nth 0 (gsl-words m)) (str-cat " " (gsl-labels r)))))))
+
+(def gate-sock-listen-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (b1 (gsl-get "blob listen-ok" ls))
+        (let (b2 (gsl-get "blob refuse" ls))
+          (let (b3 (gsl-get "blob accept-emfile" ls))
+            (let (c1 (gsl-print gj-zero (gsl-rows (gsl-get "cc" ls) (gsl-words (gsl-get "base" ls)) b1 b2 b3)))
+              (let (c2 (case (str-eq (gsl-get "mode" ls) "full")
+                         (true
+                           (let (ms (gsl-all "mut" ls))
+                             (gsl-muts
+                               (gj-row c1 "M0 the nine mutants SPEC §4 names are each handed in once"
+                                 (ex (obk-given "M0") (ob-bytes (str->bytes gsl-mut-names)) (pv-meaning "docs/elements/specs/E338-socket-server-half-lowers-SPEC.md §4 Mutants"))
+                                 (ob-bytes (str->bytes (gsl-labels ms))))
+                               ms b1 b2 b3)))
+                         (false c1)))
+                (gj-tally "sock-listen" c2)))))))))

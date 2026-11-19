@@ -1,0 +1,108 @@
+; refuse.prog -- E338's refusal fixture, rows R1 to R6, X3, A1, C1 of
+; docs/elements/specs/E338-socket-server-half-lowers-SPEC.md §4.
+;
+; Built by tools/test/sock-listen.sh with the compiler under test and run by
+; the judge prog/gate-sock-listen.chiral in a fresh directory, so every
+; relative path here is new. One line per row, `<row> ok` or `<row> red <n>`,
+; n naming the arm reached; exit 0 whatever it saw.
+;
+; NUL is (bytes->str (bslice (pack-u16 0) 0 1)): the reader has no \0 escape.
+;
+;   R1  a leading NUL, NUL "e338-r1"                  lis-err  (code 1: lis-r)
+;   R2  an interior NUL, "r2.skt" NUL "x"             lis-err  (1)
+;   R3  108 bytes, 104 "a" then ".skt"                lis-err  (1)
+;   R4  the empty path                                lis-err  (1)
+;       R1, R2 and R4 discriminate under M2, the guard dropped from
+;       nb-sock-listen: each binds (measured, SPEC §2). R3 stays green there,
+;       the kernel's EINVAL on an addrlen of 111.
+;   R5  a second sock-listen on r5.skt while the first listener lives is
+;       lis-err (code 1: lis-r; 2: the first listen refused).
+;   X3  F_GETFD on b, the number R5's second socket took, is -9 (EBADF): the
+;       wrapper closed the socket whose bind failed. Two F_DUPFD probes give
+;       a < b; the first listener takes a. Red under M5 (code 3: the read was
+;       not -9; 2: the first listen refused).
+;   R6  sock-listen on r6.skt, lsock-close, sock-listen on r6.skt again is
+;       lis-err: nothing removes the file a closed listener left (code 1:
+;       lis-r; 2: the first listen refused).
+;   A1  a 107-byte path, 103 "a" then ".skt", is lis-r: the longest the guard
+;       keeps. Red under M4, the bound made 107 (code 1: lis-err).
+;   C1  sock-connect to c1.skt NUL "x" while a listener lives on c1.skt is
+;       conn-err: connect's guard refuses before a socket opens. Red under M3,
+;       which connects at the prefix (code 1: conn-r; 2: the listen refused).
+(import "prelude/prelude")
+(import "ports/ports")
+
+; each row helper returns Unit, so `do` sequences them
+(def rf-ok (=> Str Unit)
+  (lam (r) (print (str-cat r " ok"))))
+
+(def rf-red (=> Str I64 Unit)
+  (lam (r n) (print (str-cat r (str-cat " red " (i64->str n))))))
+
+(def rf-nul Str (bytes->str (bslice (pack-u16 0) 0 1)))
+
+; a path of `k` "a" bytes then ".skt"
+(def rf-long (-> I64 Str)
+  (lam (k) (bytes->str (bcat (brepeat (str->bytes "a") k) (str->bytes ".skt")))))
+
+; R1 to R4: the path is refused
+(def rf-refused (=> Str Str Unit)
+  (lam (r p)
+    (case (sock-listen p)
+      ((lis-err m) (rf-ok r))
+      ((lis-r l) (do (lsock-close l) (rf-red r 1))))))
+
+; R5 and X3
+(def rf-r5 (=> I64 I64 Unit)
+  (lam (a b)
+    (case (sock-listen "r5.skt")
+      ((lis-err m) (do (rf-red "R5" 2) (rf-red "X3" 2)))
+      ((lis-r l)
+        (do (case (sock-listen "r5.skt")
+              ((lis-err m2) (rf-ok "R5"))
+              ((lis-r l2) (do (lsock-close l2) (rf-red "R5" 1))))
+          (do (case (=i (fcntl b 1 0) (- 0 9))
+                (true (rf-ok "X3"))
+                (false (rf-red "X3" 3)))
+            (lsock-close l)))))))
+
+(def rf-r6 (=> I64 Unit)
+  (lam (n)
+    (case (sock-listen "r6.skt")
+      ((lis-err m) (rf-red "R6" 2))
+      ((lis-r l)
+        (do (lsock-close l)
+          (case (sock-listen "r6.skt")
+            ((lis-err m2) (rf-ok "R6"))
+            ((lis-r l2) (do (lsock-close l2) (rf-red "R6" 1)))))))))
+
+(def rf-a1 (=> I64 Unit)
+  (lam (n)
+    (case (sock-listen (rf-long 103))
+      ((lis-err m) (rf-red "A1" 1))
+      ((lis-r l) (do (lsock-close l) (rf-ok "A1"))))))
+
+(def rf-c1 (=> I64 Unit)
+  (lam (n)
+    (case (sock-listen "c1.skt")
+      ((lis-err m) (rf-red "C1" 2))
+      ((lis-r l)
+        (do (case (sock-connect (str-cat "c1.skt" (str-cat rf-nul "x")))
+              ((conn-err m2) (rf-ok "C1"))
+              ((conn-r s) (do (sock-close s) (rf-red "C1" 1))))
+          (lsock-close l))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (rf-refused "R1" (str-cat rf-nul "e338-r1"))
+      (do (rf-refused "R2" (str-cat "r2.skt" (str-cat rf-nul "x")))
+        (do (rf-refused "R3" (rf-long 104))
+          (do (rf-refused "R4" "")
+            (let (a (fcntl 1 0 0))
+              (let (b (fcntl 1 0 0))
+                (do (fd-close (adopt-fd a))
+                  (do (fd-close (adopt-fd b))
+                    (do (rf-r5 a b)
+                      (do (rf-r6 0)
+                        (do (rf-a1 0)
+                          (do (rf-c1 0) 0))))))))))))))

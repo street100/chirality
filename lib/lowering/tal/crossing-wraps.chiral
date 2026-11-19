@@ -47,6 +47,8 @@
   (cons (pair "sock-recv"     "nb-sock-recv")     ; E125  socket use: one read, 3-way
   (cons (pair "socketpair"    "nb-sys-socketpair") ; E126  hermetic connected pair
   (cons (pair "sock-connect"  "nb-sock-connect")   ; E127  client acquisition: socket+connect
+  (cons (pair "sock-listen"   "nb-sock-listen")    ; E338  server acquisition: guard+socket+bind+listen
+  (cons (pair "sock-accept"   "nb-sock-accept")    ; E338  accept4, the listener returned on error
   (cons (pair "nb-sock-connect-in" "nb-sock-connect-in") ; E129  AF_INET client connect: socket+connect
   (cons (pair "sock-close"    "nb-sys-close")    ; E107  ─┐
   (cons (pair "lsock-close"   "nb-sys-close")    ; E107   │ fd-backed cap release = close(fd)
@@ -64,7 +66,7 @@
   (cons (pair "wait"           "nb-wait")        ; E33-A2: native reap decode
   (cons (pair "signal"         "nb-signal")      ; signal(2): set signal disposition
   (cons (pair "heap-allocated" "nb-heap-allocated") ; the arena cursor, read out (x64 x-fin)
-    nil)))))))))))))))))))))))))))))))))))))))))))))
+    nil)))))))))))))))))))))))))))))))))))))))))))))))
 
 (declare cw-lookup (-> (List (Pair Str Str)) Str (Maybe Str)))
 (def cw-lookup (lam (t op)
