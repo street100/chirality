@@ -708,6 +708,7 @@
 - evidence: re-runnable: `grep -c '^## [1-5]\. ' PRINCIPLES.md` returns 5. `git show --stat 32823ee -- PRINCIPLES.md` reads 2 insertions, 31 deletions. `grep -c 'constrain' CLAUDE.md` returns 0 and `grep -n 'does not constrain is overhead' docs/definitions/altitude-errors.md` returns 197. `grep -n 'holds declarations, not code about ports' MAP.md` returns 58. `PRINCIPLES.md:23`, `:51`, `:76`, `:123`, `:149`; `MAP.md:58-84`; `.planning/FINDING-ports-role-2026-08-31.md:54-92`; `.planning/DOC-AUDIT-QUEUE.md:72`; `docs/arcs/presentability-arc.md:60`, `:87`; commits `32823ee`, `e1d0c91`, `0aefbc1`
 - checked:  2026-09-07
 - owner:    the register row at `records/author-calls.md:779`, opened 2026-11-18 by the minor-hole triage; was none
+- ruled:    2026-11-18 at `records/author-calls.md:779`: `PRINCIPLES.md` becomes every rule that makes "everything is a port boundary" implementable as fully checkable, secure and legible; the slogan alone is refused
 - from:     FD-06
 
 ### PRB-51 the secure-datum model's threat split is drawn in the wrong place
