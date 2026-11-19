@@ -356,3 +356,5 @@ No class lacks an answer, and none is new to [[bug-classes]].
   beside this one.
 - **R6.** A note for `E372`'s SPEC and `E363`'s revisit in flight: F7q, K's projection and
   S's census read through `tck-rep` once this element builds (§5).
+
+⚑ *2026-11-19, from `E369`'s revisit (LE-29): `E369`'s D9 is now two rows. D9a is the old shape (kept on `order`), and this design's §2d table and change list mean D9a where they say D9; D9b passes `m` unmutated and `n` under MS4. `E377`'s SPEC reads D9a and D9b separately.*
