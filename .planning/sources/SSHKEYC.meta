@@ -1,0 +1,7 @@
+id: SSHKEYC
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/sshkey.c
+origin: raw
+pinned: 2026-11-19
+sha256: 6b314fada01380e66b5f51ab3918f06adb207733fe3cc4c5b0829452a360c065
+lines: 3732
+bytes: 93387

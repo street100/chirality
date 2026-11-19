@@ -1,0 +1,7 @@
+id: SSHAGENTC
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/ssh-agent.c
+origin: raw
+pinned: 2026-11-19
+sha256: 389c112b5419dae6cb7f0100a9a95a82f0978d4e463431bd0879e2d869c4b970
+lines: 2669
+bytes: 72327

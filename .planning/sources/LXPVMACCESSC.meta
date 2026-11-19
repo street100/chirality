@@ -1,0 +1,7 @@
+id: LXPVMACCESSC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/process_vm_access.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 798c471bbe0d422b0b5ae3d33f011ed384ff4b2a6c73c9397ab66a09dbcb17a8
+lines: 305
+bytes: 8487

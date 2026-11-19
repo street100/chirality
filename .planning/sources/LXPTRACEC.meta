@@ -1,0 +1,7 @@
+id: LXPTRACEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/ptrace.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: ddb8bf50294bac786b3f0ed62f94e0753ec6bd3add6800f65f82e4bd31e730bd
+lines: 1432
+bytes: 37691

@@ -1,0 +1,7 @@
+id: LXSYSCTLKERN
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/Documentation/admin-guide/sysctl/kernel.rst?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 8733456c53fef4d62489e6464b7e893282d67bd791fa89b33caeb630738dff38
+lines: 1675
+bytes: 56103

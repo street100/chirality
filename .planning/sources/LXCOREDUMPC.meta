@@ -1,0 +1,7 @@
+id: LXCOREDUMPC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/coredump.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: e78fffb3a771fa74fe2036130fab030352da7a30ffb16b0479f87c1db8d2546b
+lines: 1262
+bytes: 31939

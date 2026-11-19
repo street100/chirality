@@ -1,0 +1,7 @@
+id: GPGSYSUTILS
+url: https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/common/sysutils.c
+origin: raw
+pinned: 2026-11-19
+sha256: 997e8a13bdfc68a8e14d63bcd7711987252309a714d54e1e9bbf2443089df4a0
+lines: 2085
+bytes: 51971

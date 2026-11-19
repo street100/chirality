@@ -1,0 +1,7 @@
+id: GCRYSECMEM
+url: https://raw.githubusercontent.com/gpg/libgcrypt/libgcrypt-1.12.4/src/secmem.c
+origin: raw
+pinned: 2026-11-19
+sha256: a9ed7140d3144335b8b30c2dc9de5f5d4692e24b581297fc1b3ca5feffe966c9
+lines: 919
+bytes: 22849

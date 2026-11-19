@@ -1,0 +1,7 @@
+id: LXPROCNSH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/linux/proc_ns.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: b27a47ca4350373b24987a660eb4e59d63527936815a59a24fac060fae4cdc51
+lines: 88
+bytes: 2582

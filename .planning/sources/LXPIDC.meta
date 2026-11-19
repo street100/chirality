@@ -1,0 +1,7 @@
+id: LXPIDC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/pid.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 3a9065c03bf74805a58ce3a372a69f911b3382db769237414aa2034fe218e60c
+lines: 769
+bytes: 19199

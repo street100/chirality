@@ -1,0 +1,7 @@
+id: LXCREDC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/cred.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: db468c351a69d5250f7d66a71439eefac376fef619d8c9bc06af79fc65306500
+lines: 734
+bytes: 19151

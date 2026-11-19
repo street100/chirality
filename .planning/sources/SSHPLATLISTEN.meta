@@ -1,0 +1,7 @@
+id: SSHPLATLISTEN
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/platform-listen.c
+origin: raw
+pinned: 2026-11-19
+sha256: ebbf0e2e867d3076f5724e19c0a28ba2a53f913ecd0c8154858d6315ac322e89
+lines: 101
+bytes: 2278

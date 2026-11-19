@@ -1,0 +1,7 @@
+id: LXYAMALSMC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/security/yama/yama_lsm.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 5ac101279574bf5b1fd7a238eb448bf8c2e22783a104ecfa79bf66c53b7120ea
+lines: 488
+bytes: 12324

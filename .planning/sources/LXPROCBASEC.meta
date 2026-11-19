@@ -1,0 +1,7 @@
+id: LXPROCBASEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/proc/base.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 3cd005fa6ce3bd17f10acf67d6e4344013da11b4814a269d239d9c1182ad0c68
+lines: 4011
+bytes: 98525

@@ -1,0 +1,7 @@
+id: LXFORKC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/fork.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 90342b5b1d7708052564b95a8855a19b3925fe0d1c3f018b472dc66045328433
+lines: 3432
+bytes: 85947

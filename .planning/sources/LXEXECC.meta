@@ -1,0 +1,7 @@
+id: LXEXECC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/exec.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 98f1bd0885d273637457bd6709d393b8deefd2b009ac273f9fc3d26d8509ccb5
+lines: 2171
+bytes: 52667

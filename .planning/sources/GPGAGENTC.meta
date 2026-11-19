@@ -1,0 +1,7 @@
+id: GPGAGENTC
+url: https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/agent/gpg-agent.c
+origin: raw
+pinned: 2026-11-19
+sha256: 6235af42552b8d626a7cc2c6034191ab5d20071fec6b9cfbf708ffca6246443a
+lines: 3540
+bytes: 109279

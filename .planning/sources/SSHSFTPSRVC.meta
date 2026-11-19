@@ -1,0 +1,7 @@
+id: SSHSFTPSRVC
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/sftp-server.c
+origin: raw
+pinned: 2026-11-19
+sha256: 9d3f7562c6efbdad45f6e2e5767e62547d6e2663f8d4f2ce99a40f1c957f118a
+lines: 2127
+bytes: 53791
