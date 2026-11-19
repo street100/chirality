@@ -19,6 +19,8 @@ updated: 2026-11-19
 > run was barred from touching any file but this one, so `pack.py --start` was
 > not run and the flip to `designed` is the orchestrator's.
 
+⚑ 2026-11-19, design audit: the roster row now reads `designed`, the flip made after this run. Its two questions are registered as `records/author-calls.md:809` (Q1) and `:810` (Q2), both `unreviewed`; the design stays blocked on them.
+
 ## 1. The obligation
 
 What must become true: a run-time safety check is written in one form. The
@@ -63,6 +65,8 @@ the census that makes "every" checkable.
   concept. This design reads the guard as a sum of shards already in the
   tree, listed below, and builds no bank.
 
+⚑ 2026-11-19, design audit: Shard 3's gate is the bank's statement (`effect-and-alarm.md:167`, "Hard-gated on E39"). The ledger now reads `E39` `built` (first build, `docs/elements/ledger.md:116`) and `E26` `built`, qualified partial (`:114`), so the bank's gate is stale; the alarm as a row entry is still unbuilt, which is what Q1 turns on.
+
 ### The typing rule exists for comparisons (measured)
 
 The kernel narrows a context under a case on a comparison:
@@ -74,6 +78,8 @@ constraint language has `entails` and `is-empty` (`lib/typing/refine.chiral:93`,
 `:1830-1834`. ⚑ The roster row cites `operand-ok?` at `:1390-1394`; the live
 line is `:1830`, owed to a doc audit of the arc row.
 
+⚑ 2026-11-19, design audit: the same roster row cites the arena alarm at `mach.chiral:464`, `:488-498`; the live sites are `x-trap` at `:468` and its use at `:500`. Owed to the same doc audit.
+
 Probes, 2026-11-19, with `need` typed `(-> (refine I64 (>= 0) (< 10)) I64)`:
 
 | probe | body | result |
@@ -83,6 +89,8 @@ Probes, 2026-11-19, with `need` typed `(-> (refine I64 (>= 0) (< 10)) I64)`:
 | g3 | g1 with both `false` arms `(halt I64 "...")`, `g` typed `->` | `load: effectful application at a pure seat (use => not ->)` |
 | g4 | g3 with `g` typed `=>`, `compile-main` left `->` | the same refusal, one def up |
 | g5 | g4 with `compile-main` typed `=>` | `OK` |
+
+⚑ 2026-11-19, design audit: g1, g2 and g3 re-run on the same binary, one contained `bin/chirality check` each, with the results above (g3 needs `(import "ports/process")` for `halt`). A control g0, `(need x)` with no case, is refused `cannot prove refinement`, so g1's `OK` is the narrowing and not a lax check.
 
 So a guard's typing judgment, body checked under the predicate, is built
 today for single comparisons over in-scope `I64` variables. A conjunction
@@ -126,11 +134,13 @@ returns a refusal, on its failure.
 | source, `lib/` `halt` | 6 | capacity `lib/memory/mem-region.chiral:44`; compiler invariants `lib/lowering/mach/asm-reloc.chiral:88`, `:96`, `lib/lowering/mach/emit-core.chiral:388`, `:497`, `:498` | capacity, invariant |
 | source, `prog/demo` `halt` | 34 | six demo files (wl-client 19, node-sensor 6, duo 3, tomodachi 3, node-render 2, sensor-core 1) | program error exits |
 | primitive call sites, `str-sub`, `bslice` | 433 | `E314`'s census, `records/bounds-census.md:18-27`: C1 80 (structure), C2 327 (path guards, invariants), C3 26 (hand verdicts) | bounds |
-| primitive call sites, `bget` | 230 | grep `(bget ` over `lib/` and `prog/`; unclassified, `diagnostics/L7` | bounds |
+| primitive call sites, `bget` | 268 | `(bget ` occurrences outside comments over the tracked `lib/` and `prog/` (225 in `.chiral`, 43 in `.prog`); unclassified, `diagnostics/L7` | bounds |
 
 So 32 hand-written checks sit in emitted code and `lib/` (3 + 6 + 4 + 12 + 1
-+ 6), plus one value refusal, 34 demo exits and 663 primitive call sites
-whose check lives, or will live, inside three primitives. Two consumers are
++ 6), plus one value refusal, 34 demo exits and 701 primitive call sites
+whose check lives, or will live, inside three primitives.
+
+⚑ 2026-11-19, design audit: recounted. The 32 reproduce site by site (10 `nb-arena-fail` calls in `sys.chiral`, two of them on `:1512`; 12 child exits; 6 `lib/` `halt`; 3 x64 traps), and the 34 demo exits reproduce. The `bget` figure was 230, the count of lines matching `(bget ` in tracked `lib/` and `prog/`, four of them comments; call sites are occurrences, 268, so the primitive total is 433 + 268 = 701, not 663. The 433 is `E314`'s tool over its own tree (`cff2cee5`), not re-derived here. Two consumers are
 specced as their own externs with their own lowering chains: `E252`'s
 `range-guard` (`docs/elements/ledger.md:505`: an `n-rguard` NInstr,
 `ti-rguard`, a Mach field and an x64 four-compare chain) and `E250`'s load
@@ -190,6 +200,8 @@ Subtracting §2, five things are missing.
    arm is unreachable (`is-empty` on the false-narrowed constraint), and
    nothing records that it did, so the lowering cannot drop the check and
    nothing can count kept against discharged.
+
+⚑ 2026-11-19, design audit: narrower than item 3 reads. The kernel applies `is-empty` at one site, `kernel.chiral:1852`, the empty refinement type `E271` refuses; no case arm's narrowed constraint is tested. The decision procedure is built and the per-arm decision is not, so the discharge test itself is part of this delta, as §6's size already counts (the discharge test in the case rule).
 4. **The safe handling.** Only `halt` exists. A program cannot say "on this
    check's failure, this value", counted as a handled check.
 5. **One statement of soundness**, and the gate rows that falsify it.
@@ -203,7 +215,7 @@ forms that let a bound name `str-len s` (`N22`), and moving the 32 sites
 
 ### Shape A: a surface form over `case`, with two class-indexed markers
 
-`(guard P BODY)` and `(guard P BODY (else V))` elaborate to
+`(guard class P BODY)` and `(guard class P BODY (else V))` elaborate to
 `(case P (true BODY) (false (alarm S)))` and
 `(case P (true BODY) (false (recover S V)))`. `alarm` and `recover` are two
 compiler-known externs: `alarm : (-> (0 A (type 0)) Site A)` diverges through
@@ -282,7 +294,7 @@ source form.
 
 ### The decisions
 
-1. **The source form.** `(guard P BODY)`, `(guard P BODY (else V))`. `P` is a
+1. **The source form.** `(guard class P BODY)`, `(guard class P BODY (else V))`. `P` is a
    comparison or (with `E312`) a conjunction of comparisons over `I64`
    operands the kernel admits. The site is written by the elaborator from the
    enclosing def, the operation the guard precedes and the bound that failed;
@@ -333,13 +345,13 @@ source form.
 6. **NEEDS-AUTHOR, Q1: how an unhandled guard's alarm is typed.** Today the
    only alarm, `halt`, makes every def on the path to `main` effectful (g3 to
    g5). `EV20`'s row reads "a failed guard is a typed alarm on the effect
-   row". (a) Every guard's alarm is a row entry, so every def that can reach
-   an unhandled guard names it, and before E39's rows that is the coarse
-   `=>` on most of the tree. (b) An unhandled alarm is a fatal divergence
+   row". (a) An unhandled alarm is a fatal divergence
    carried by the totality modality, as the primitives' own traps already
    are under `->`; a pure def stays pure, the census lists every kept guard,
    and the row entry appears only where a caller handles the alarm
-   (`EV20`). **Recommended: (b).** It matches how the 663 primitive sites
+   (`EV20`). (b) Every guard's alarm is a row entry, so every def that can reach
+   an unhandled guard names it, and before E39's rows that is the coarse
+   `=>` on most of the tree. **Recommended: (a).** It matches how the 701 primitive sites
    already diverge, keeps "easy to produce" true, and leaves the typed
    handler to `EV20`.
 
@@ -361,7 +373,7 @@ source form.
    `kept` verdict does per class. Measured against (a): the kernel today can
    discharge no end bound over a `Str` or `Bytes` length, since no
    refinement can name `str-len s` (`N22`), so (a) would refuse all 433
-   `str-sub` and `bslice` sites and all 230 `bget` sites, the compiler's
+   `str-sub` and `bslice` sites and all 268 `bget` sites, the compiler's
    closure among them. The `:796` row stays the author's; this design
    follows its recommendation (b) and is consistent with `:762`. **Carried,
    not re-asked.**
@@ -373,6 +385,15 @@ source form.
    beside the panicking index, Swift's optional-returning lookups, Koka's
    `exn` effect, WebAssembly's uncatchable trap). It informs Q1 and Q2 and
    blocks neither recommendation.
+
+⚑ 2026-11-19, design audit: Q1's options were lettered the other way round from the registered call; they now read as `records/author-calls.md:809` does, (a) out of the type, (b) in it, recommended (a). Q2's letters already match `:810`.
+
+⚑ 2026-11-19, design audit, what each answer changes. The form `(guard class P BODY [else V])`, its elaboration, the verdict and the census are the same under every answer below.
+- Q1 (a), out of the type: as written. `alarm` keeps the pure type Shape A gives it, `(-> (0 A (type 0)) Site A)`; no def's type changes; the census is the only record of a kept guard.
+- Q1 (b), in the type: `alarm` takes an effect-row type, an `=>` type until `EV20`'s alarm entry exists; every def that can reach a kept, unhandled guard changes type, the 6 `lib/` and 34 demo sites included, and a discharged guard drops its entry. The build then waits on `EV20` as well as `E176`, the gate phase gains a mutant that drops the entry and must be refused, and §6's size grows by the retyping of every reaching def.
+- Q2 (a), every class: as written. The elaborator admits `(else V)` for any class and counts it `handled`.
+- Q2 (b), recoverable classes only: the elaborator refuses `(else V)` on a class `L9` declares fatal, so the build reads a recoverable flag from `L9`'s sum and waits on it; the gate phase gains a row refusing `else` on a fatal class. `recover` and S3 are unchanged.
+- `:796` (a), (b) or (c): sets what a `kept` verdict does per class on the canonical profile (decision 8); the form, the verdict list and S1 to S4 do not move.
 
 ### Attack classes at the guard's position
 
@@ -387,6 +408,21 @@ allocator, swept). Three classes reach the guard itself:
 | division by zero (`bug-classes.md:86`) | `ud2`, exit 132, `mach.chiral:294` | a `division` class guard; `N77` moves the site, `LE49` lowers it |
 | a reachable check that ends the process, a denial of service (`:96` cell J) | every trap | the census lists every kept guard; refusal is `:796`'s knob; not in [[bug-classes]] under its own name, named for the register |
 
+⚑ 2026-11-19, design audit: decision 4 makes the verdict list the source half of a census a gate reads (`N77`, `LE49`'s read-back, `docs/decisions/decision-census-gates.md`), so where the list leaves the compiler as text it takes [[banks/attack-position]] "Shard 3, the gate log" (`docs/banks/attack-position.md:351-365`, FD-220). Each class, and what holds it here:
+
+| class (Shard 3, the gate log) | held by |
+|---|---|
+| a forged verdict row: a program under check prints text that spells one | construction: the compiler writes the list as data to a file the runner names, never to the checked program's output; `LE49`'s read-back counts emitted guards from the binary, not from printed text |
+| one row read as two: a newline or return inside a field | construction: every field is from a closed alphabet (a def name, an ordinal, a class from `L9`'s closed sum, one of three verdicts); the writer refuses a separator or control byte in a def name, the reader a line holding one |
+| a separator inside a field, a field missing or extra | a fixed field count of four, the reader refusing any other |
+| two rows for one (def, ordinal), or rows that disagree | the reader refuses a second row per key |
+| a truncated or interleaved row | one writer per file, the compiler; a row without its terminator is refused |
+| a row naming a site that no longer exists, or a site with no row | the census's stale and unlisted checks (`decision-census-gates.md:32-46`), `N77`'s gate |
+| no list read as no kept guard | fail closed: a check that emits no list, or an empty list for a module holding a guard, reddens the gate phase |
+| a list too large to read | the list is apart from program output, its size the compiler's; the reader bounds a row's length |
+
+The file format and the reader are the SPEC's and `N77`'s to build; each row above is a gate row that SPEC owes.
+
 ## 6. The mint packet
 
 One element. The form, the verdict, the soundness statement and the TAL
@@ -395,7 +431,7 @@ lowering's target, S1 to S4 are stated over the form), so they mint together.
 
 - **Band.** `E184-E189` is the arc's block and all six are minted
   (`docs/elements/catalog.md`). **UNASSIGNED**: the mint takes the next free
-  number.
+  number tree-wide (`docs/decisions/decision-lane-split.md:43-48`).
 - **Blocking condition.** `E176`'s fail-routine commit
   (`docs/decisions/decision-bounds-trap-form.md:141-149`), and Q1 ruled.
 - **Not in scope.** `L9` (the sum), `LE49` (the kept guard's x64 lowering and
@@ -421,12 +457,12 @@ and `E252`'s specced chain for one class as what A avoids.
 
 ### NEEDS-AUTHOR, carried out of the run
 
-- **Q1.** When a guard's check fails and nothing handles it, is the failure
-  (a) named in the type of every def that can reach it, as an effect-row
-  entry, or (b) a fatal divergence the type does not carry, as the
+- **Q1** (`records/author-calls.md:809`). When a guard's check fails and nothing handles it, is the failure
+  (a) a fatal divergence the type does not carry, as the
   primitives' own traps already are, with a row entry only where a caller
-  handles it? Recommended (b).
-- **Q2.** May every class of guard take a written fallback value at the
+  handles it, or (b) named in the type of every def that can reach it, as an effect-row
+  entry? Recommended (a).
+- **Q2** (`:810`). May every class of guard take a written fallback value at the
   guard, counted as handled in the census, with no fallback ever inside a
   primitive, or only the classes declared recoverable? Recommended: every
   class, at the guard.
