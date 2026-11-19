@@ -5,7 +5,7 @@ title: the census: which of the prelude's externs lower to a routine that reads 
 kind: tool
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -281,9 +281,9 @@ one half and covers neither the extern enumeration nor the behavioural half.
   [[banks/verification]] `:75-78` is the citation: verification here is a
   layered set of independent instruments each seeing only what is below its
   branch point, and the two halves branch at different stages. A reads the
-  lowering; B reads the running ELF. The gate's expected values live in bash
-  over both, which is the rank the same bank's `:95-97` requires of a gate row
-  that must be able to fail.
+  lowering; B reads the running ELF. The gate's expected values live in its
+  native judge over both (⚑ in bash until the 2026-11-19 design audit; `records/author-calls.md:546`),
+  which is the rank the same bank's `:95-97` requires of a gate row that must be able to fail.
 
 ### ⚑ How the instrument survives both answers to the clamp-against-trap call
 
@@ -342,42 +342,42 @@ added to it. This design opens no new author call.
   band concurrently. Per [[decisions/decision-work-ids]] and the 2026-09-06
   ruling that a band is advisory, the mint step assigns the number.
 - **Catalog row:**
-  `| E<NN> | **The caller-indexed byte-access census: which of the prelude's 34 externs carry a caller-supplied value into a byte-cell seat, and what each does out of range** | Not built. Two committed roots and one gate. The structural root derives the extern list from `lib/prelude/prelude.chiral` through `lib/surface/sexp.chiral`, calls `erase-prim` (`lib/lowering/tal/erase.chiral:153`) per name to read the route off the `XI` arm rather than off `prim2lib-table`, and folds `native-lib` (`lib/lowering/tal/bytes.chiral:813`) with a register-taint fixpoint. The behavioural root is EN-31's probe method committed: one case per member, one process per case, exit code and stdout recorded. Measured 2026-09-10 and re-derived by neither: **7 of 34** externs carry a caller-supplied value to a byte-cell seat, six an index and `brepeat` an extent, over six routines, and **zero of the seven clamps**. Two carry a partial guard: `nb-bslice` on the inverted range alone (`bytes.chiral:150`), `nb-bfind-from` on the forward direction alone, to a `-1` sentinel (`:360`). `str-find-from`, `unpack-u32`, `unpack-u16` and `brepeat` are four members no lens row, catalog row or ledger row names. The outcome column is the observed behaviour over four values, so the instrument survives both answers to the clamp-against-trap author call. | `OURS`; the census `records/enforcement-arc.md` EN-31 could not size | SH |`
+  `| E198 | **The caller-indexed byte-access census: which of the prelude's 35 externs carry a caller-supplied value into a byte-cell seat, and what each does out of range** | Not built. Two committed producer roots, a shell front end and a native judge on `E208`'s floor (`records/author-calls.md:545-547`), registered at the first free suite phase. The structural root derives the extern list from `lib/prelude/prelude.chiral` through `lib/surface/sexp.chiral`, calls `erase-prim` (`lib/lowering/tal/erase.chiral:267`) per name to read the route off the `XI` arm rather than off `prim2lib-table`, and folds `native-lib` (`lib/lowering/tal/bytes.chiral:804`) with a register-taint fixpoint whose hit is a caller-supplied value in the index seat of `ti-bget` or `ti-bput` or the length seat of `ti-bnew`, or a caller-supplied buffer read on a call chain that takes no `ti-blen` of it. The behavioural root is EN-31's probe method committed: one case per member and range side, one process per case, the outcome read from the exit status and the `bounds:` line, never from a value the probe read. The judge holds each member's outcome in a residue per `docs/decisions/decision-census-gates.md`: a member whose outcome is not the ruled trap (`records/author-calls.md:96-98`, exit 70 through `E176`'s `nb-bounds-fail`) is an entry with its routine's `file:line`, its outcome and its owning row, and the gate blocks on an unlisted member, a stale entry and an entry with no owner. Measured 2026-09-10: **7 of 34** externs carry a caller-supplied value to a byte-cell seat, six an index and `brepeat` an extent, over six routines, and **zero of the seven clamps**. Measured 2026-11-19 at `e14e8287`: 35 externs and an eighth member, `bover`, whose `nb-bover-go` reads the `Pix` at constant offsets 0 to 3 (`bytes.chiral:676-739`) with no `blen` of it, and a 1-byte `Pix` returns a silent value. Two carry a partial guard: `nb-bslice` on the inverted range alone (`bytes.chiral:150`), `nb-bfind-from` on the forward direction alone, to a `-1` sentinel (`:359`). The traps are owned by `E176` (`str-sub`, `bslice`), `diagnostics/L7` (`bget`), `E302` (`str-find-from`'s negative start, refused by type) and `diagnostics/L8` (`unpack-u32`, `unpack-u16`, `brepeat`, `bover`); `E314` holds the `nb-bslice` pair's call sites (`records/bounds-census.md`). | `OURS`; the census `records/enforcement-arc.md` EN-31 could not size | SH |`
 - **Ledger row:**
-  `| E<NN> | bounds-census | design | **The caller-indexed byte-access census over the prelude's 34 externs.** Requirement 1 of [[arcs/enforcement-arc]] cannot say why the capability is not at ENFORCED while its extent is uncounted. Two roots plus one gate; measures and asserts, repairs nothing. `E176` keeps `nb-bslice`'s repair. | `enforcement/N20`, EN-31, BR-06 | SH |`
+  `| E198 | bounds-census | design | **The caller-indexed byte-access census over the prelude's 35 externs.** Requirement 1 of [[arcs/enforcement-arc]] cannot say why the capability is not at ENFORCED while its extent is uncounted. Two producer roots, a shell front end and a native judge on `E208`'s floor, with a residue per `docs/decisions/decision-census-gates.md`; measures and asserts, repairs nothing. `E176` owns `nb-bslice`'s trap, `diagnostics/L7` `bget`'s, `E302` `str-find-from`'s negative start and `diagnostics/L8` the rest; `E314` holds the `nb-bslice` pair's call sites, and `L7` and `L8` take this census's members as their population. | `enforcement/N20`, EN-31, EN-93, BR-06 | SH |`
   Category **MEM**, which owns byte cells per the legend at
   `docs/elements/ledger.md:63`. `E176` sits in **VAL** under module `string`
   (`:312`), and a census over the lowering rather than over one surface function
   is MEM's.
-- **Size:** 3 new files, 2 edited.
-  - `prog/<census>.prog`, 260-320 L. Basis: `prog/optimizer-census.prog` is
-    225 L for a fold of comparable shape over the compiler's own output, and
-    this adds the sexp filter and the taint fixpoint.
-  - `prog/<probe>.prog`, 60-90 L. Basis: a `case` over one call per member,
-    twelve arms at §2's case count.
-  - `tools/test/<census>.sh`, 260-340 L. Basis: `tools/test/opt-census.sh` is
-    306 L for four rows and four mutants.
+- **Size:** 4 new files and one residue file, 2 rows edited. ⚑ This bullet read 3 new files with a bash gate until the 2026-11-19 design audit;
+  `records/author-calls.md:546` ruled that no new gate is written in shell, so the judgment moves to a native judge on `E208`'s floor.
+  - `prog/<census>.prog`, 300-380 L, the structural producer. Basis:
+    `prog/optimizer-census.prog` is 225 L for a fold of comparable shape over
+    the compiler's own output; this adds the sexp filter, the taint fixpoint and its base-seat clause.
+  - `prog/<probe>.prog`, 70-100 L. Basis: a `case` over one call per member and
+    range side, §2's twelve arms plus `bover`'s.
+    It returns a constant and prints nothing it read (the position table at the end).
+  - `tools/test/<census>.sh`, about 160 L, the shell front end: builds both producers and the
+    judge with the promoted binary, runs one process per case, records each case's status in a
+    file it names. Basis: `tools/test/guard-audit.sh`, 163 L, Phase 116's front end.
+  - `prog/gate-<census>.chiral`, about 330 L, the native judge, with the residue
+    `tools/test/census/<census>.chiral` compiled into it as `gate-reach.chiral` is into the
+    registration judge (`tools/test/registration.sh:29-30`). Basis: `prog/gate-guard-audit.chiral`, 331 L.
   - `docs/elements/catalog.md` and `docs/elements/ledger.md`, one row each.
   - **Build cost:** no `lib/` change, so the first agreement is `C1 == C2`.
-    Two new roots enter Phase 7's automatic sweep
-    (`tools/test/run-tests.sh:175-176`, `grep -rl '^(def compile-main' lib prog`),
-    taking it 94 → 96 compile-only roots. ⚑ The 93 this packet carried until
-    the design audit is `38ecdba`'s reading and was already behind when this
-    design was written: `c86b007` added `prog/e189-widening-multiply.prog` on
-    2026-09-08. Re-derived at this design's own commit and at HEAD, both 94:
-    103 files carry `^(def compile-main` under `lib/` and `prog/`, six are
-    `*_reject_*` skips and three are `KNOWN_FAIL` entries. The gate carries a
-    `not-a-phase:` declaration on the route **five** sibling gates take,
-    `map-integrity.sh`, `mutant.sh`, `opt-census.sh`, `registration.sh` and
-    `tal-check.sh`, beside `run-tests.sh` itself, which is the table. ⚑ The
-    eight this packet carried until the design audit never held at any commit in
-    range: `b2837f2` registered seven gates under the native-tests ruling before
-    `38ecdba`, and `registration.sh` reads `6 of 27 scripts are outside the
-    dispatch table by their own declaration` at HEAD. The route is forced rather
-    than chosen, because registering instead would take the suite-phase-number
-    author call a session is barred from making, and `registration.sh` G6
-    refuses the reserved 21-23 band. So the suite's assertion count does not
-    move. No build was run by this design.
+    Three new roots enter Phase 7's automatic sweep
+    (`tools/test/run-tests.sh:184`, `grep -rl '^(def compile-main' lib prog`),
+    taking it 104 → 107 compile-only roots at `e14e8287`: 115 tracked files carry
+    `^(def compile-main` under `lib/` and `prog/`, eight are `*_reject_*` skips and
+    three are `KNOWN_FAIL` entries. ⚑ This bullet read 94 → 96 over two roots until the
+    2026-11-19 design audit, the reading at this design's own commit. The gate registers as
+    a suite phase at the first number colliding with nothing, which `tools/test/run-tests.sh`
+    alone assigns (`records/author-calls.md:73`, ruled 2026-09-06); Phase 116 (`E314`) and
+    Phase 122 (`E322`) were taken that way. ⚑ Until the design audit this bullet routed the
+    gate through a `not-a-phase:` declaration, on the ground that registering would take a
+    suite-phase-number call a session is barred from making. `:73` had ruled that call on
+    2026-09-06, before this design was measured, and it bars nothing. The suite's assertion
+    count moves by the judge's rows. No build was run by this design or its audit.
 - **Related:** [[arcs/enforcement-arc]] requirement 1, [[banks/verification]],
   [[banks/text]], [[banks/memory]], [[records/enforcement-arc]] EN-31,
   `records/bounds-residue.md` BR-06, `docs/arcs/parts/diagnostics-L5.md`,
@@ -435,13 +435,13 @@ No committed instrument counts `bget`, `str-find-from`, `unpack-u32`,
 
 ### The population moved
 
-⚑ §2 `:50`, `:54-60`, §6's catalog row and §6's ledger row read **34** externs and a 16/3/15 split until 2026-11-19. At `HEAD` `grep -c '^(extern ' lib/prelude/prelude.chiral` is **35**: `bover` at `:130`, `(-> Bytes Cover Pix Bytes)`, from `E200` (`30b288b`). It routes through `prim2lib-table` (`lib/lowering/tal/erase.chiral:189`), so the split is 16/3/16.
+⚑ §2 `:50` and `:54-60` read **34** externs and a 16/3/15 split, the 2026-09-10 measurement, which those lines keep; §6's catalog and ledger rows read 34 until the 2026-11-19 design audit restated them. At `HEAD` `grep -c '^(extern ' lib/prelude/prelude.chiral` is **35**: `bover` at `:130`, `(-> Bytes Cover Pix Bytes)`, from `E200` (`30b288b`). It routes through `prim2lib-table` (`lib/lowering/tal/erase.chiral:188`; ⚑ `:189` until the design audit), so the split is 16/3/16.
 
-⚑ §2 `:82-96` read **7 of 34** until 2026-11-19. `diagnostics/L8` names an eighth by hand: `nb-bover` (`lib/lowering/tal/bytes.chiral:776`) takes `blen` of its destination and its mask and none of its `Pix`, so a `Pix` under four bytes is read past (`L8` cites `:777-787`). Read off the routine body; this run measured no outcome for it. §3's third delta predicted exactly this: a 35th extern and a new member landed, and nothing reddened.
+⚑ §2 `:82-96` read **7 of 34**, the 2026-09-10 measurement, which those lines keep. `diagnostics/L8` names an eighth by hand: `nb-bover` (`lib/lowering/tal/bytes.chiral:776`) takes `blen` of its destination and its mask and none of its `Pix`, so a `Pix` under four bytes is read past (`L8` cites `:777-787`; the reads are `nb-bover-go`'s at `:676`, `:689`, `:706`, `:723` and `:739`, each at a constant offset 0 to 3). ⚑ Measured by the 2026-11-19 design audit against the committed binary: a 1-byte `Pix` over an 8-byte destination and a 2-byte mask returns byte 0 as 143, exit 143, where a 4-byte `Pix` returns 125; returning the byte less 140 exits 3, so 143 is a silent value read past the buffer and not a signal. §3's third delta predicted the extern half of this: a 35th extern landed and nothing reddened. ⚑ §4 Shape A's fold as written does not find the member half: every index into the `Pix` is a constant, so no tainted register reaches an index seat. The design audit's block at the end adds the clause that does.
 
 ### The author calls are ruled
 
-⚑ §5 `:288-305` and `:322-328` carried clamp-against-trap as `unreviewed` at `records/author-calls.md:364` until 2026-11-19. It is ruled: `:96` (2026-10-01), *"(c) Two properties"*; `:97` (2026-10-01), *"E: trap"* at `nb-bslice`; `:98` (2026-10-03), *"D"*, the byte instructions `i-bget` and `i-bput` trap, homed at `enforcement/N19`. The arc-owner call cited at `:85` reads at `:95`. §5's invariance argument has its answer: every member's target reading is process death.
+⚑ §5 `:288-305` and `:322-328` carry clamp-against-trap as `unreviewed` at `records/author-calls.md:364`, their 2026-09-18 reading, which those lines keep. It is ruled: `:96` (2026-10-01), *"(c) Two properties"*; `:97` (2026-10-01), *"E: trap"* at `nb-bslice`; `:98` (2026-10-03), *"D"*, the byte instructions `i-bget` and `i-bput` trap, homed at `enforcement/N19`. The arc-owner call cited at `:85` reads at `:95`. §5's invariance argument has its answer: every member's target reading is process death.
 
 ⚑ §5 `:298-299` named `nb-arena-fail` (`lib/lowering/tal/sys.chiral:120-122`) as the shape a trap ruling targets until 2026-11-19. `E176`'s SPEC takes a routine of the class's own, `nb-bounds-fail`, which exits 70 after a `bounds:` line (SPEC `:27`, `:82`, `:117`; `docs/decisions/decision-bounds-trap-form.md`), unbuilt. The death value therefore splits in two, exit 70 through `nb-bounds-fail`, the ruled trap, and SIGSEGV 139, the fault today. The gate pins the first as the target and reads the second as a member that has not moved.
 
@@ -468,9 +468,9 @@ meets no dispatcher, so `E314`'s choice does not reach this one.
 [[records/findings]] FD-63: every surveyed source counts a halting bounds check
 as enforcing, which is why `:96`'s ENFORCED needs every access path enumerated,
 and the enumeration is this census's structural half. FD-137: Go and Rust send
-each bounds failure to an out-of-line routine the compiler targets, one per
-access form, so their access primitives are a closed, known set; this census is
-that set's enumeration over the prelude. Query run:
+an index failure to an out-of-line routine the compiler targets (`goPanicIndex`,
+`panic_bounds_check`); the closed set of access forms this census enumerates is
+the session's reading; FD-137 §6 leaves their code generation unpinned. Query run:
 `grep -i -c geiger records/findings.md`, 0. **Owed research, unpinned:**
 cargo-geiger's per-crate count of `unsafe` uses, the nearest published census
 by primitive rather than by call site.
@@ -529,6 +529,65 @@ Not edited by this run.
   "`E314` holds the `nb-bslice` pair's call sites; `diagnostics/L7` and `L8`
   take this census's members as their population".
 - **Roster** (`docs/arcs/enforcement-arc.md:574`): stays `minted`, `E198`. "E176
-  owns `nb-bslice` and no element owns the rest" reads: `E176` owns
-  `nb-bslice`'s trap, `diagnostics/L7` `bget`'s, `diagnostics/L8` the rest,
-  and `E314` the `nb-bslice` pair's call sites.
+  owns `nb-bslice` and no element owns the rest" reads: `E176` owns `nb-bslice`'s
+  trap, `diagnostics/L7` `bget`'s, `E302` `str-find-from`'s negative start, `diagnostics/L8`
+  the rest, and `E314` the pair's call sites (⚑ `E302` added by the 2026-11-19 audit).
+
+## 8. Design audit 2026-11-19, at `HEAD` `e14e8287`
+
+**Verdict: PASS.** `status: audited`. `E198` is minted, so the flip is the
+status line alone: `pack.py --mint` refuses a row that is not `designed`, and
+the roster row stays `minted`. Each fix sits on the line it corrects or in this
+block, and no cited line moved (`:4`, `:9`, `:48-130`, `:57`, `:62-75`, `:91`,
+`:93`, `:115`, `:166-170`, `:210-220`, `:317`, `:390-534` hold).
+
+### Citation truth
+
+⚑ 2026-11-19. Re-taken at `e14e8287`. Since §7's `0263142a` nothing this file cites under `lib/prelude/` or `lib/lowering/tal/` changed (`git diff 0263142a e14e8287` touches `sys-linkage.chiral` alone there), and every row of §7's table holds. Two corrections: `bover`'s `prim2lib-table` row is `erase.chiral:188`, not `:189` (fixed at `:438`); FD-137 pins one out-of-line routine per language for an index failure (`goPanicIndex`, `panic_bounds_check`) and leaves code generation unpinned (its §6), so "one per access form, a closed, known set" was the session's reading (fixed at `:470-473`). `:438`, `:440` and `:444` said "until 2026-11-19" of §2 and §5 lines that still carry their old text; they now say those lines keep their dated reading.
+
+⚑ 2026-11-19. `diagnostics/L8` (`docs/arcs/diagnostics-arc.md:282`) no longer holds `str-find-from`: its ⚑ moves the negative start to `E302`, which refines the start `(>= 0)` and pins the declaration at load. `E302` is at `design`, unbuilt (`docs/elements/ledger.md:555`), so `lib/prelude/prelude.chiral:85` still reads `(-> Str Str I64 I64)` and §2's backward `-5` cell stands at `HEAD`. The roster text at `:531-534` and §6's rows name `E302`.
+
+### Shape honesty against `E314`
+
+`E314` builds the call-site census for `str-sub` and `bslice` (`tools/bounds-census/census.py:35`), in Python with its own reader, and Phase 116's one binary case R0 (`tools/test/samples/e314/e314_r0.prog`). `E198` builds none of that: it reads source through `lib/surface/sexp.chiral` and calls `erase-prim`, counts externs and routines rather than calls, and pins one outcome per member and range side. The overlap is `str-sub` and `bslice`'s out-of-range cases, which `E176`'s Phase 115 rows will also pin when it lands (`docs/elements/specs/E176-str-sub-bounds-SPEC.md:324`, step 3); the census reads them as two of its members and builds no second trap test.
+
+⚑ 2026-11-19. **The fold's hit rule gains a base-seat clause.** §4 Shape A (`:210-219`, cited by `docs/arcs/parts/enforcement-N27.md:145`, so left as written) hits a tainted register in an index seat or in `ti-bnew`'s length seat. `nb-bover` is a member with neither: its `Pix` is a caller-supplied buffer read at constant offsets, and no routine on the chain takes its `blen` (`:440`). The clause: a `ti-bget` or `ti-bput` whose base register is tainted is a hit when no `ti-blen` of that buffer occurs on the extern's call chain. It is §5 question 2's ground, a caller-supplied value reaching a memory seat, applied to the base seat, and `records/author-calls.md:96`'s first property holds only when every access path traps, so a member the fold cannot see leaves ENFORCED unclaimable. It is structural like the rest of the fold (§2 `:171-173`): a `ti-blen` anywhere on the chain passes, dominated or not. The SPEC measures it against §2's five negative controls (`:104-105`); `nb-bcat` and `nb-beq` take `blen` of both operands (`lib/lowering/tal/bytes.chiral:102`, `:117`), so neither should hit.
+
+### Decision discipline
+
+⚑ 2026-11-19. **The census-gate residue form.** `docs/decisions/decision-census-gates.md`, settled 2026-10-03 after the mint, reaches *"every counting gate after them"*. §5 pinned the outcome per member whole; the gate now holds the residue that note fixes. Each member whose outcome is not the target is an entry naming its routine's `file:line`, the observed outcome, why it stands and its owning row: `nb-bslice` `E176`; the inline `n-bget` `diagnostics/L7`; `nb-bfind-from`'s negative start `E302`; `nb-unpack32`, `nb-unpack16`, `nb-brepeat` and `nb-bover` `diagnostics/L8`. The judge blocks on a member the structural half finds with no entry and no trapping outcome, on an entry whose member now traps or is gone, and on an entry with no reason or owner, and prints the decision's view. At `HEAD` all eight members are entries, since `nb-bounds-fail` is unbuilt.
+
+⚑ 2026-11-19. **A native judge.** `records/author-calls.md:546`, ruled 2026-10-03: no new gate is written in shell, and a gate's judgment half is native on `E208`'s floor, which is built. §5 (`:284-286`) and §6 put the expected values in bash; both now read a native judge. `:545`'s two conditions bind it: the judge is built by the promoted binary, and its import closure holds no module that defines what it judges, so it reads the structural producer's output and imports neither `lowering/tal/erase` nor `lowering/tal/bytes`. Under `:547` the targets are constants in the judge labelled with their origin (the ruled trap, status 70 and the `bounds:` line, from `E176`'s SPEC), and the producers are data tools, not the gate. Phase 116's `tools/test/guard-audit.sh` and `prog/gate-guard-audit.chiral` are the precedent.
+
+⚑ 2026-11-19. **Phase registration.** §6 routed the gate through `not-a-phase:` on a call it said a session may not make. `records/author-calls.md:73` ruled that call 2026-09-06: a gate takes the first number colliding with nothing. Fixed in §6.
+
+**`:796` does not block.** Its question is cell J, the second of `:96`'s two properties: whether an unproven `str-sub`, `bslice` or `bget` call is refused at compile time or keeps its trap in a census residue. The outcome gate pins the first property, what a routine does when reached out of range, and `:96` to `:98` fix that target as the trap under every answer to `:796`. One consequence lands on the behavioural root and not on the shape: its probes are out-of-range calls no checker can prove, so under (a), or under (c) once the residue reaches zero, the checker `enforcement/N18` to `N22` build would refuse them and Phase 7 would redden on the root. That arrives with `N18`'s checker, which `:796` itself holds, and is that build's to carry: the probe then reaches each routine below the checker, as `tools/test/tal-check.sh` reaches hand-built TFns. Under (b) the probes keep their trap and sit in the call-site residue with this element as owner. No answer changes Shape E, the membership list or the target.
+
+### Mint packet
+
+§6 stays the one packet. Its catalog row (`:345`), ledger row (`:347`) and size bullets (`:352-380`) are restated in place. `docs/elements/catalog.md:650` and `docs/elements/ledger.md:474` lag it; the replacement for each is §6's row with `E<NN>` read as `E198`, verbatim, and it supersedes §7's "How `E198`'s rows read" (`:515-530`). The roster cell at `docs/arcs/enforcement-arc.md:574` takes `:531-534`'s text. The band, the one-element reason and every `E#` named hold: `E176`, `E200`, `E208`, `E257`, `E302`, `E314` and `E322` are minted.
+
+### The position: the gate log and its parser
+
+The element writes lines a gate reads, the structural producer's member list and each case's status, and parses them in a native judge, with out-of-range probes as subjects whose reads return bytes from past a buffer. [[banks/attack-position]] Shard 3, the gate log (FD-220), and Shard 4 apply.
+
+| class | shard, CWE | held by, in `E198` |
+|---|---|---|
+| a forged result line: a probe prints bytes read past its buffer that spell a member or an outcome | 3, 117 | construction: a probe prints nothing it read and returns a constant; the front end writes each case's status to a file it names, which no subject writes |
+| a forged trap: a silent value equal to the trap's status (70) or a signal's (139, 143) | 3, 117 | construction: a probe's exit status is never a value it read (measured at `:440`: `bover`'s silent value came back as status 143, SIGTERM's); a trap reads only from status 70 together with the `bounds:` line, as `E257`'s host stop reads from exit 99 and its line |
+| one line read as two: a newline or separator inside a field | 3, 117, 93 | construction: every field is a reader atom (an extern or routine name), which holds no space or newline, or an integer; the judge refuses a stray control byte |
+| a field missing or extra | 3 and 4, 1286 | the judge refuses a line whose field count is not the fixed one |
+| two lines for one extern or case, or lines that disagree | 3 and 4, 1288 | the judge refuses a second line per extern and per case |
+| a truncated line, or a producer that died partway | 3, 1286 | one writer per file; the producer ends with a count equal to its lines and exits 0, and the judge refuses a line without its terminator |
+| a member or entry that does not exist, or one gone and still listed | 3, 20 | the residue's unlisted and stale checks (`docs/decisions/decision-census-gates.md`) |
+| no output read as no members | 3, 20 | fail closed: an extern count of zero, or one other than the reader's own count of `(extern` heads, reddens |
+| a subject flooding the log | 3, 400 | probes print nothing; the judge bounds a line's length |
+| input not validated before use | 4, 20 | the judge reads only files the front end names, line by line, under the fixed grammar above |
+| validated before canonicalized | 4, 180 | construction: names compare byte for byte, with no canonicalization step |
+| untrusted data deserialized into objects | 4, 502 | construction: a line carries names and integers and selects no type |
+| uncontrolled recursion | 4, 674 | the prelude is read by `read-all-go`, the compiler's own reader, over a tracked file; the judge's line reader does not nest |
+| amplification or entity expansion | 4, 409, 776 | construction: no compression, references or entities |
+
+### Prior art
+
+FD-63 and FD-137 as §7 states them, FD-137 narrowed above; FD-220 for the gate log. `grep -i -c geiger records/findings.md` is still 0. **Owed research, unpinned:** cargo-geiger's per-crate count of `unsafe` uses, the nearest published census by primitive rather than by call site. It bears on the census's form and not on this verdict.
