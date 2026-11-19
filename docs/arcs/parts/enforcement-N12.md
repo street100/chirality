@@ -5,7 +5,7 @@ title: the TFn census as a gate: fold `ck-prog` over every emitted TFn and repor
 kind: tool
 origin: connect
 req: 3
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -111,13 +111,13 @@ row for its evidence census too.
 
 **Siblings.** `enforcement/N8` owes `ck-prog` on every shipping compile in a checker process
 of its own (`docs/decisions/decision-floor-check-per-compile.md:33-37`), and §6(a) of that
-note leaves open what that checker reads (`:153-162`); this row checks a corpus and settles
+note leaves open what that checker reads (`:159-168`); this row checks a corpus and settles
 neither. `enforcement/N7` keeps the per-rewrite re-check (`:184-189`). `enforcement/N10` is
 built as `E208`, the judge floor every new gate stands on
 (`records/author-calls.md:545-546`). `enforcement/N14` is `E332`, the peel census before
 lowering; `enforcement/N24` is `E333`, fold's arms checked by value against the emitted
 instruction. `N23` and `N24` judge values; this row judges target types under `ck-prog`, and
-no sibling covers that. `enforcement/N41` compares each TFn's own signature against its source signature, which `prog-fns` trusts.
+no sibling covers that. `enforcement/N41` compares each TFn's own signature against its source signature, which `prog-fns` trusts. `enforcement/N86` gives `N23`'s evaluator a crossing model; `ck-instr` types a crossing as an `i-prim` against its prim signature (`lib/lowering/tal/check.chiral:252-255`), so an effectful TFn is judged here and is not read vacuous.
 
 **Reading 6. The committed census at HEAD.** `lib/` is unchanged since `cec62520`, so the revisit's reading holds
 (`:299-303` below): `census tfns=2045 ok=1984 err=61 defs=1975 skipped=4 unfolded-ok=1984`, one class,
@@ -135,7 +135,7 @@ accepted, `ck-prog ok` on all 344**; 37 roots' pools exceed their shipped sets. 
 `e256_lam_names_refused`, `e256_shared`, `e256_through_disp` and `e256_unreached_arm`, whose round one does not emit.
 
 **Reading 8. The rounds followed.** `ca-round` re-enters when the program does not emit and `back-program-x` names a
-dispatcher arm not yet excluded (`lib/lowering/compile-all.chiral:33-64`). The same root with that loop (111 lines:
+dispatcher arm not yet excluded (`lib/lowering/compile-all.chiral:33-64`). The same root with that loop (107 lines:
 `front-round`, `back-program-x` for the arms, `exn-new`, `exn-count`) reads the six at rounds 2, 2, 3, 2, 2, 2, every
 witness `same`, every TFn accepted. Over all 473, 327 s wall at 1,324 MB peak: 129 stop at the front, 344 lower, 335 at round one, 8 at round two, 1 at round three; **91,882 TFns, every one accepted, `ck-prog ok` on all 344**; the witness `same` on 308 and `both-refuse` on 36, none differing. Twenty roots that embed the compiler take 158 s of the 247 s spent inside census runs.
 
@@ -144,12 +144,12 @@ witness `same`, every TFn accepted. Over all 473, 327 s wall at 1,324 MB peak: 1
 **Neighbours.** `E332` (`docs/elements/specs/E332-peel-census-SPEC.md:23-47`, `:283-377`) is the form: two roots, a census built by `$CC` as a program under test and a judge that imports no `lowering/` module and runs
 it as a child per root (`:52-54`), sites keyed by owner module and name through `evidence/blob-owner` (`:62`), the population above (`:63`), witness-written `CR-<n>` readings (`:64`), a front end that judges nothing.
 Its §5 leaves `opt-census` to the re-pin in that form (`:439-446`). `E333` (`docs/elements/specs/E333-fold-rules-SPEC.md:24-36`) checks fold's arms by value; a mistyped constant with the right value is a type-grade
-defect only this census reads (Reading 3). PRB-226 (`records/lenses/problems.md:2963-2970`) names `N7` owner of the `opt-census` re-pin; the arc's residue items 34 and 47 name this row
+defect, and this census names its refused TFns and class before the emit (Reading 3); CM1's constant also aborts the emit (Reading 9), so a gate that compiles a folded constant reddens on that one too. PRB-226 (`records/lenses/problems.md:2963-2970`) names this row owner of the `opt-census` re-pin, `N7` until `d0288533`; the arc's residue items 34 and 47 name this row
 (`docs/arcs/enforcement-arc.md:923`, `:936`). `tools/test/census/gate-reach.chiral:56` lists the script for `N39`'s port; under `records/author-calls.md:546` a gate this row ships is native from its first commit.
 `E280` threads a pass set through `ca-round`, `back-program-x` and `lower-pool`, and `E264`, `E296`, `E318` and `E321` run on the typed pool after `prune-fix` (`docs/elements/ledger.md:517`, `:533`, `:549`, `:571`, `:574`), and `lowering-and-emit/LE30` prunes by reach before lowering: each moves the shipped program.
 
 **Prior art.** FD-20: a target checker runs apart from its producer (TALTR:54, NECTHESIS:2159). FD-55 §4: Alive2 runs over LLVM's unit tests, a corpus gate outside the shipping compile. FD-200: Core Lint, FLINT and
-MLton re-type each pass behind a flag; translation validation re-checks each run at two to four times the cost. Suppression baselines, the residue file's precedent, stay owed to a `research` run, as `E332` records.
+MLton re-type each pass behind a flag; translation validation re-checks each run at two to four times the cost. FD-32: strict expected failure (LLVM lit's XPASS, pytest's strict xfail) fails a run whose listed failure is gone, the residue file's stale-entry rule. Suppression baselines in static analysers stay owed to a `research` run, as `E332` records.
 
 ## 3. The delta
 
@@ -188,24 +188,24 @@ a residue file under [[decisions/decision-census-gates]], `E332`'s layout. The f
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which `CEnv` the census uses | **RESOLVED → `ck-prog`'s own, `prog-fns` over the shipped program** | `lib/lowering/tal/check.chiral:364-370` defines it that way. Readings 2 and 7 |
-| 2 | Which TFns are the subject | **RESOLVED → the TFns of the pairs `prune-fix` leaves in the round that emits, witnessed per root by bytes** | §4 Shape B, Reading 8 |
+| 2 | Which TFns are the subject | **RESOLVED → the TFns of the pairs `prune-fix` leaves in the round that emits, witnessed per root by bytes** | §4 Shape B, Reading 8. The witness binds the checked TFns to the bytes they erase to, against the `compile-all` built into the census from the `lib/` under test: equal to `$CC`'s output where `$CC` is built from that `lib/`, and blind to a TFn difference erasure drops |
 | 3 | The four reject classes | **RESOLVED → a class histogram by message, whatever classes appear** | PRB-38 measured the four gone; PRB-73 corrected the claim |
 | 4 | Fail-fast inside a TFn (PRB-73) | **DEFERRED → PRB-73** | at zero refusals there is no first refusal to hide behind (Reading 8); the fork returns when one does |
 | 5 | Where the check runs | **RESOLVED → a gate outside the closure** | PRB-70 (`records/lenses/problems.md:987`) |
-| 6 | Phase number | **RESOLVED → the first free at build time** | `tools/test/run-tests.sh:357-359` at HEAD, ruled 2026-09-06; SPECs claim 130 to 136 today |
+| 6 | Phase number | **RESOLVED → the first free at build time** | `tools/test/run-tests.sh:357-360` at HEAD, ruled 2026-09-06; SPECs claim 130 to 138 today |
 | 7 | The judge | **RESOLVED → a native judge on `E208`'s floor, the census a second root it runs per root** | `records/author-calls.md:545`, `:546`, `:547`; `E332`'s two-root form (`docs/elements/specs/E332-peel-census-SPEC.md:52-53`) |
 | 8 | Pins: the invariant or the counts whole | **RESOLVED → neither: every refused TFn and every `subject` site fixed or listed with reason and owner; the gate blocks on unlisted, stale and unowned** | ruled 2026-10-03, `records/author-calls.md:551`; [[decisions/decision-census-gates]]. Counts are printed and dated in `records/census-readings.md` |
-| 9 | Does this gate discharge `N8`'s *"call site `ck-prog` has never had"* | **RESOLVED → no; dissolved 2026-09-29. `req: 3` alone** | `records/author-calls.md:120`; `docs/decisions/decision-floor-check-per-compile.md:33-37`, §6(f). The roster `req` cell reads `2` and owes the same move |
+| 9 | Does this gate discharge `N8`'s *"call site `ck-prog` has never had"* | **RESOLVED → no; dissolved 2026-09-29. `req: 3` alone** | `records/author-calls.md:120`; `docs/decisions/decision-floor-check-per-compile.md:33-37`, §6(f). The roster `req` cell reads `3` since `d0288533` |
 | 10 | The un-folded comparison (`unfolded-ok`) | **RESOLVED → out of this census; `N7`'s** | whether the fold costs acceptances is the per-rewrite re-check, `docs/decisions/decision-floor-check-per-compile.md:184-189`; taking it needs a replica of `lower-pool` without `opt-tfns` |
 | 11 | A site's key | **RESOLVED → `tfn <owner> <name> <message>` and `subject <root>`, owner by `evidence/blob-owner`; `<name>$<k>` takes `<name>`'s owner, a generated name the root's path; the line printed in the view** | [[decisions/decision-census-gates]] wants a site re-findable; a line moves on every edit, so `E332` keys on owner and name (`docs/elements/specs/E332-peel-census-SPEC.md:62`) |
 | 12 | The old pair | **RESOLVED → `prog/optimizer-census.prog` and `tools/test/opt-census.sh` deleted in the build; `Checked` and `re-check` move whole into the new census as its per-TFn verdict, so `tools/test/diag.sh:250`'s row repoints its path; the `gate-reach` entry deleted as stale** | `records/author-calls.md:546`: no gate in shell, and the port of a declared-out script is the row that owns it (items 34 and 47). The diag row's invariant, a sum outside E157's widening keeps its `Str` payload, moves with the sum |
-| 13 | A root whose compile refuses (`both-refuse`) | **RESOLVED → the TFns of its last round are still checked and their sites count; it ships nothing, so `subject` is not a site** | requirement 3 reads the checker against what the compiler builds; Reading 8 counts these roots |
+| 13 | A root whose compile refuses (`both-refuse`) | **RESOLVED → the TFns of its last round are still checked and their sites count; it ships nothing, so `subject` is not a site** | requirement 3 reads the checker against what the compiler builds; Reading 8 counts these roots. No witness binds such a root's last round to `compile-all`'s: three of the 36 refuse at round two (`e256_chain_blame`, `e256_dispatch_args`, `e258/v_variable_block`), and the census reaches that round by its own copy of `ca-round`'s control |
 | 14 | Order of the census's output | **RESOLVED → each round's verdict and sites printed before that round emits; the judge reads the last round** | `emit-elf-m` aborts the process on an unknown label (Reading 9), so a verdict printed after it would be lost on exactly the defects the census exists for |
 
 ## 6. The mint packet
 
-- **Elements:** one. The census prints what the judge accounts, the residue names what the census finds, and the mutants grade all three. **Band:** `E184-E189` is spent and bands are advisory since 2026-09-06 (`docs/decisions/decision-lane-split.md:31-35`, `:40`); the next free number tree-wide, which `pack.py --mint` computes. **Related:** `N7`, `N8`, `N14` (`E332`), `N24` (`E333`), `N39`, `N41`, `lowering-and-emit/LE33`; PRB-38, PRB-43, PRB-69, PRB-70, PRB-73, PRB-226; FD-14, FD-20, FD-55, FD-200; EN-24, EN-25, EN-86.
-- **Catalog row:** `| E<NN> | **The TFn census as a gate: `ck-prog` over the program the compiler ships, every compile root, each refused TFn accounted.** `prog/tfn-census.prog` follows ca-round's rounds through front-round, lower-pool, prune-fix and back-program-x, runs ck-fn per shipped TFn under ck-prog's own CEnv and ck-prog itself, and proves its subject by emitting it and comparing the bytes with compile-all's output for the same source; a native judge on E208's floor runs it over every compile-main root and blocks on any refused TFn or differing subject the residue file does not list with reason and owner, on a stale entry and on an unowned one, with readings written by a witness. Retires opt-census. Measured 2026-11-18: 473 roots, 344 lowered, 91,882 TFns all accepted and ck-prog ok on all 344, the witness agreeing on every root, nine roots shipped from round two or three; the 61 refusals opt-census pins are its own def-sigs CEnv | Not built. No lib/ file changes | OURS (prog/optimizer-census.prog, tools/test/opt-census.sh, E332's form); TAL program typing (PAPER, FD-14); a target checker apart from its producer (PAPER, FD-20) | SH |`
+- **Elements:** one. The census prints what the judge accounts, the residue names what the census finds, and the mutants grade all three. **Band:** `E184-E189` is spent and bands are advisory since 2026-09-06 (`docs/decisions/decision-lane-split.md:31-35`, `:40`); the next free number tree-wide, which `pack.py --mint` computes. **Related:** `N7`, `N8`, `N14` (`E332`), `N23`, `N24` (`E333`), `N39`, `N41`, `N86`, `lowering-and-emit/LE33`; PRB-38, PRB-43, PRB-69, PRB-70, PRB-73, PRB-226; FD-14, FD-20, FD-32, FD-55, FD-200; EN-24, EN-25, EN-86.
+- **Catalog row:** `| E<NN> | **The TFn census as a gate: `ck-prog` over the program the compiler ships, every compile root, each refused TFn accounted.** `prog/tfn-census.prog` follows ca-round's rounds through front-round, lower-pool, prune-fix and back-program-x, runs ck-fn per shipped TFn under ck-prog's own CEnv and ck-prog itself, and proves its subject by emitting it and comparing the bytes with compile-all's output for the same source; a native judge on E208's floor runs it over every compile-main root and blocks on any refused TFn or differing subject the residue file does not list with reason and owner, on a stale entry and on an unowned one, with readings written by a witness. Retires opt-census. Measured 2026-11-18: 473 roots, 344 lowered, 91,882 TFns all accepted and ck-prog ok on all 344, the witness agreeing on every root, six roots shipped from round two or three and three more refused at round two; the 61 refusals opt-census pins are its own def-sigs CEnv | Not built. No lib/ file changes | OURS (prog/optimizer-census.prog, tools/test/opt-census.sh, E332's form); TAL program typing (PAPER, FD-14); a target checker apart from its producer (PAPER, FD-20) | SH |`
 - **Ledger row:** `| E<NN> | tfn-census | design | **ck-prog's first committed call site: the census gate over every shipped program.** Census root following ca-round's rounds, native judge, residue file, phase; subject witnessed by bytes against compile-all; opt-census and its gate-reach entry retired. Answers PRB-38, PRB-43, PRB-73 and PRB-226 | enforcement/N12 | SH |`
 - **The gate's rows**, pinned on what each must change, every other figure printed:
 
@@ -214,7 +214,7 @@ a residue file under [[decisions/decision-census-gates]], `E332`'s layout. The f
   | F1 | every root resolved, every census run exited 0 and ended with its `subject` line | a root did not resolve, a run timed out, aborted or was signalled before `subject` |
   | A1 | per root, `ck-prog`'s verdict agrees with the per-TFn tally: `ok` iff zero refusals | a verdict the tally contradicts |
   | G1 | `gj-residue` over every `tfn` and `subject` site | an unlisted site, a stale entry, an entry with no reason or no owner |
-  | M0 | a census over an unedited scratch `lib/`, over the subset | its sites or summary differ from the base run's |
+  | M0 | a census over an unedited scratch `lib/`, over the mutant subset (`prog/compiler.prog`, `prog/resolve.prog`, `e256_exact_out`, Reading 9's three) | its sites or summary differ from the base run's |
   | CM1 | `fold` annotates its constant `(tt-str)` (`lib/lowering/upper/optimize.chiral:90`), Reading 3's mutant | no `tfn` site added on `prog/compiler.prog`, or `ck-prog=ok` there. Trial: 14 in two classes |
   | CM2 | `back-program-x`'s `br-ok` alone reverses the shipped list (`lib/lowering/compile-back.chiral:445`), so `compile-all` ships what the census does not read | a subset root without a `subject` site, or a `tfn` site moved. Trial: three of three |
   | CM3 | the census source checks and emits the pool before `prune-fix`, Reading 2's defect | no `tfn` site added on `prog/resolve.prog`. Trial: two |
@@ -228,7 +228,7 @@ a residue file under [[decisions/decision-census-gates]], `E332`'s layout. The f
   | `prog/tfn-census.prog`; `tools/test/census/tfn-residue.chiral` | new: the census, site keys through `evidence/blob-owner`, class lines; the residue, empty at the base (Reading 8), with its header | 200 to 260; 30 to 50 | no, roots nothing in the closure imports |
   | `prog/gate-tfn-census.chiral`, `tools/test/tfn-census.sh` | new: the judge (no `lowering/` import) and the front end | 450 to 550, 120 to 150 | no |
   | `prog/optimizer-census.prog`, `tools/test/opt-census.sh`, `gate-reach.chiral:56` | deleted | -225, -307, -1 | no |
-  | `tools/test/run-tests.sh`; `tools/test/diag.sh:250`, `:268-279`; `prog/shape-census.prog:8`, `:14`, `tools/test/shape-census.sh:11`, `prog/e259-region-buffer.prog:29` | one `run_phase` line and its comment; the `Checked` row's path and its comment; comments citing the old root, repointed | +2; about 7; about 4 | no |
+  | `tools/test/run-tests.sh`; `tools/test/diag.sh:250`, `:268-279`; `prog/shape-census.prog:8`, `:14`, `tools/test/shape-census.sh:11`, `prog/e259-region-buffer.prog:29` | one `run_phase` line and its comment; the `Checked` row's path and its comment; comments citing the old root, repointed, `tools/test/samples/e284/op-probe.prog:20` among them; the sha256 pins over `diag.sh` and the cascade behind it (`diag.sh -> doc.sh -> row.sh -> face.sh -> render-doc.sh -> pretty.sh`, `tools/test/pretty.sh:462-474`) at `doc.sh:593`, `row.sh:661-664`, `face.sh:542-546`, `render-doc.sh:504-507` and `pretty.sh:478-482`, re-taken in the commit that edits `diag.sh` | +2; about 7; about 5; about 15 | no |
 
 ## Residue
 
@@ -246,7 +246,7 @@ the script for `N39`.
 |---|---|---|
 | one compiler function returning the shipped pre-erase program, called by `back-program` and by every census root, so a census cannot measure a stale copy of the loop | `prog/optimizer-census.prog:153-163` copies `lower-defs`; Reading 2's two TFns that never ship. Rostered: `lowering-and-emit/LE33`. Shape B's witness turns a divergence into a site and keeps this row wanted | lowering-and-emit; inside the closure, BUILD RULE |
 | each TFn's own signature, which `prog-fns` trusts, checked equal to the source-declared signature `def-sigs` holds for the same name. Unmeasured | `lib/lowering/tal/check.chiral:351-356`; `def-sigs` at `lib/lowering/compile-back.chiral:84-87`. Rostered: `enforcement/N41` | enforcement, requirement 2 |
-| PRB-226's owner moved from `N7` to this row, and the roster `req` cell from `2, 3` to `3` | `records/lenses/problems.md:2970`; `docs/arcs/enforcement-arc.md:566` | clerical, the orchestrating session |
+| PRB-226's owner moved from `N7` to this row, and the roster `req` cell from `2, 3` to `3` | `records/lenses/problems.md:2970`; `docs/arcs/enforcement-arc.md:566` | clerical, the orchestrating session; both done at `d0288533` |
 | `E332` and this census each lower every root once per suite run, this one in 327 s (Reading 8), most of it on twenty roots that embed the compiler | Reading 8; `docs/elements/specs/E332-peel-census-SPEC.md:283-301` | enforcement, a budget row if the suite's time is ever gated |
 
 ### Drift against the brief, the row and the tree
@@ -409,3 +409,17 @@ none; `prog/optimizer-census.prog` and `tools/test/opt-census.sh` all
    basis.
 6. The homes above: PRB-226's owner, `N39`'s port of this script, and the
    gate-reach entry.
+
+## ⚑ DESIGN audit 2026-11-18: PASS, fixes in place
+
+⚑ 2026-11-18, re-taken at `41d8c95d` (`lib/` unchanged since `d103262b`), committed `bin/chirality-bin` `e6a7a6cb…`, under `tools/contain/contain.sh -m 1536` and `-m 2048`, unlimited stack: Reading 8's root built in 6.7 s at 673 MB and run over 25 roots (`prog/compiler.prog`, `prog/resolve.prog`, every root past round one, twelve drawn at random) reproduced each figure: `prog/compiler.prog` `tfns=2045 ok=2045 err=0 ck-prog=ok subject=same bytes=2118008`, 1,244 MB peak; CM2 rebuilt and run gave `subject=differs` at equal length on `prog/compiler.prog`, `e256_exact_out` and `prog/e259-region-buffer.prog`.
+⚑ 2026-11-18: nine roots go past round one, eight to round two and one to round three; six ship (the six of Reading 7, `e256_lam_names_refused` at round three) and three refuse at round two (`e256_chain_blame`, `e256_dispatch_args`, `e258/v_variable_block`). The catalog row read "nine roots shipped from round two or three" and is corrected in place; Q13 names the three.
+⚑ 2026-11-18: Reading 8's 473-root run is the 107-line root, which prints the last round; Reading 9's 111-line form prints each round. Reading 8 read "111 lines" and is corrected in place.
+⚑ 2026-11-18: Readings 1 to 5 keep their 2026-09-29 citations as dated facts; the revisit's table (`:364-392`) maps each to HEAD.
+⚑ 2026-11-18: the Siblings paragraph cited §6(a) of `docs/decisions/decision-floor-check-per-compile.md` at `:153-162`; it is `:159-168`. Q6 cited the phase ruling at `:357-359` and SPECs to 136; it is `:357-360`, and E340 and E341 claim 137 and 138.
+⚑ 2026-11-18: three clerical items `d0288533` closed read open: Neighbours said PRB-226 names `N7`, Q9 said the roster `req` cell reads `2`, and the Residue row on both said owed. Each is corrected in place.
+⚑ 2026-11-18: the Neighbours paragraph read a mistyped constant as a defect only this census reads. Reading 9's CM1 also aborts the emit, so any gate compiling a folded constant reddens on it; corrected in place to what the census adds, the refused TFns and class before the emit.
+⚑ 2026-11-18: the size table missed the pin cascade behind `tools/test/diag.sh:250`: `diag.sh` is sha256-pinned by `doc.sh`, `row.sh`, `face.sh`, `render-doc.sh` and `pretty.sh`, each pinning the ones before it (`tools/test/pretty.sh:462-474` records the 2026-09-08 run of it), and `tools/test/samples/e284/op-probe.prog:20` cites the old root. Both are added to the last row in place.
+⚑ 2026-11-18: Q2 and Q13 now state what the witness does not bind: the census's `compile-all` is built from the `lib/` under test, so the witness equals `$CC`'s output where `$CC` is built from that `lib/`; it is blind to a TFn difference erasure drops; and a refusing root's last round has no witness.
+⚑ 2026-11-18: seams. `N86` and `N23` judge values and this row types, and `ck-instr` types a crossing as an `i-prim`, so an effectful TFn is not vacuous here (added to Siblings). `N23`, `N86` and FD-32 are added to Related; FD-32 is the pinned precedent for blocking on a stale entry (added to Prior art). `E332` takes round one only by its own SPEC (`docs/elements/specs/E332-peel-census-SPEC.md:44-45`), a different subject from this row's and no conflict.
+⚑ 2026-11-18: the position sweep does not apply. The row builds a gate over the tree's own sources and offers no primitive that builds, formats, parses, frees, indexes or crosses for a program to use.
