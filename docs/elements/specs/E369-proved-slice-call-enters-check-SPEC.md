@@ -3,7 +3,7 @@ element: E369
 slug: proved-slice-call-enters-check
 title: **A proved slice call enters a check-free entry**
 design: arcs/parts/lowering-and-emit-LE72.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -42,7 +42,7 @@ re-takes every one by name at its base.
 | `prog/gate-region-buffer.chiral:331` (Phase 61's `Q`), `tools/test/apply-word.sh:147` (Phase 25's `E185_BASE_REV`), `tools/test/samples/e39/corpus.tsv` (Phase 58) | every image-moving step before this one | re-pinned in place by each; re-read at the base |
 | `lib/lowering/settle.chiral`, `prog/settle-census.chiral`, `tck-fn-acc`, `lib/lowering/tal/bx-judge.chiral`, `ghost-judge.chiral`; `LE56`'s block reader, admission module and library signature list | `E363` steps 2 to 4, `E346` step 3, `LE56` create them | cited by SPEC section and name; none exists at HEAD |
 
-Unmoved by every prerequisite: `lib/typing/refine.chiral` (`E346 SPEC:110` keeps it), `lib/memory/buf.chiral`,
+Unmoved by every prerequisite: `lib/typing/refine.chiral` (`E346 SPEC:87` keeps it), `lib/memory/buf.chiral`,
 `tools/bounds-census/census.tsv`.
 
 ## 1. Deliverable
@@ -87,16 +87,16 @@ Unmoved by every prerequisite: `lib/typing/refine.chiral` (`E346 SPEC:110` keeps
 | `E363`'s `tck-fn-acc` (`E363 SPEC:218-219`) | S.6 reads "the last walk's state at the call" (`:379`) | `tck-fn-acc` reports per access and per seat; an `i-prim` of `str-sub` is neither | constrains: `tck-fn-acc` gains a record per `i-prim` of `str-sub` or `bslice`: the registers tied to `len(s)` and, for each, the first of `nb-bslice-in`'s seats that fails under F7, M1 and J1, or none. The record is untrusted: `ck-fn` re-checks what S.6 writes |
 | S.6's choice of `r` | "some register `r` holds `r ~ len(s)`" (`:380`); the demoted row with two `str-len` applications is "kept on `order`" (`:458-460`) | that row holds two tied registers; with `r` the end register the order seat fails, with `r` the guard's register the end seat fails | constrains: S.6 tries `j` first where `j` is itself tied to `len(s)`, then the other tied registers in ascending number, takes the first under which every seat meets, and otherwise records the first candidate's failing bound; only registers at or above 0, since `erase` drops every `i-call` source below 0 (`E363 SPEC:72`). Mutant MS4 orders ascending |
 | `check.chiral:68-77`; `E346 SPEC:76` (`ck-args`, `tal-sub?`) | J1: at a call of `nb-bslice-in`, a `tt-str` argument at position 0 meets `tt-bytes` and the destination may be `tt-str` (`:363`) | `tal-ty=?` meets `tt-str` with `tt-str` and `tt-word` alone; `E346` routes every seat and every result-to-annotation meet through `tal-sub?` | constrains: J1 sits in `ck-app` ahead of `tal-sub?`, keyed on the callee label, at argument 0 and result 0 only |
-| `E346 SPEC:73` (the `erase.chiral:272-279` row) | F2s: a typed `i-prim d "str-len"` over `tt-str` ties `d ~ len(p)` (`:361`) | `E346` reads `"str-len"` as a length read that "ties nothing"; A1 refuses a `tt-str` handle at every access | agrees: the tie reaches only a `tt-len` seat, and `nb-bslice-in`'s is the one that takes a `tt-str` subject (J1) |
+| `E346 SPEC:72` (the `erase.chiral:272-279` row) | F2s: a typed `i-prim d "str-len"` over `tt-str` ties `d ~ len(p)` (`:361`) | `E346` reads `"str-len"` as a length read that "ties nothing"; A1 refuses a `tt-str` handle at every access | agrees: the tie reaches only a `tt-len` seat, and `nb-bslice-in`'s is the one that takes a `tt-str` subject (J1) |
 | `refine.chiral:85-103` `sym-subset`, `entails` | M1 at a seat atom `(s-le, k)`: "an argument register that is itself the substituted `k`" (`:362`); `entails` unchanged | `entails` meets symbolic facts by tag and key; F7 substitutes the callee's positions by the caller's registers before it | constrains: M1 runs in F7 after substitution and before `entails`, dropping from the seat each `(s-le, r)` whose `r` is the argument's own register number; register identity is structural, so `E363`'s monotonicity statement (`E363 SPEC:80`) still holds |
 | `E346`'s `tck-sig-wf` (`E346 SPEC:210-214`) and Q15 (`:298`) | `nb-bslice-in`'s seats are well formed; neither label is J-bound (`:346-347`) | `tt-len k` only at a parameter whose position `k` holds `tt-bytes`; Q15 refuses a refined seat on a J-bound block alone | agrees: `nb-bslice-in` is unbound, and `nb-bslice`, which J binds to both names, keeps unrefined seats |
-| `ir.chiral:60-77` `ti-callee`; `compile-emit.chiral:297-330` the H8 walk | U1: every reference to the label is a `ti-call` from an admitted function or block; a `ti-calln` refused (`:389-394`) | `ti-callee` answers `some` for both call forms and is exhaustive with no `_`, so any later call form is met there; H8's `xw-` walk is the idiom over instructions, branches and functions | constrains: U1 walks every `TCode` through `ti-callee` and cases the instruction for `ti-calln` before it; any `TCode` form `E319` adds that names an image label is read at the base |
+| `ir.chiral:60-77` `ti-callee`; `compile-emit.chiral:297-330` the H8 walk | U1: every reference to the label is a `ti-call` from an admitted function or block; a `ti-calln` refused (`:389-394`) | `ti-callee` answers `some` for both call forms and is exhaustive with no `_`, so any later call form is met there; H8's `xw-` walk is the idiom over instructions, branches and functions | constrains: U1 walks every `TCode` through `ti-callee` and cases the instruction for `ti-calln` before it; any `TCode` form `E319` adds that names an image label is read at the base. `E263`'s `arity-offender` runs before U1 (`compile-emit.chiral:467`; `bx-offender`, `ghost-offender` and U1 follow it) and already refuses every `ti-calln` naming `nb-bslice-in`: its rule 2 wants two or more destinations and its rule 4 a callee whose count equals them, and `nb-bslice-in` returns one (`ret-arity.chiral`, header rules 2 and 4). U1's `ti-calln` arm is reached only past that judge, so its row U3u runs over a scratch `lib/` with the `arity-offender` call removed, and U3 pins the live order |
 | `compile-emit.chiral:450-480`; `bx-offender (List TIFn) (List Str) (Maybe Str)` (`E346 SPEC:267`) | U1 "beside `E1` and the G-judge" over the whole image (`:389`) | `emit-elf-m` builds `image` from `native-lib`, `link-lib`, `buf-lib` and the object (`:453`), and `bx-offender`'s admitted list is `N8`'s labels then B5's (`E363` step 4, `E346` step 5) | constrains: U1 is `entry-offender` in a new module `lib/lowering/tal/entry-judge.chiral`, same type as `bx-offender`, called after `ghost-offender` on `image` with the list `bx-offender` takes; its label list is one constant, `nb-bslice-in` alone |
-| `compile-emit.chiral:463-465` `first-dup-go`; `LE56` question 2 (`LE56.md:359`) | a program def of that name collides (`:349-351`) | under D2 an appended library label is skipped where a closure's own block took it; a program def is no block | agrees: image row X2 |
+| `compile-emit.chiral:463-465` `first-dup-go`; `LE56` question 2 (`LE56.md:360`) | a program def of that name collides (`:349-351`) | under D2 an appended library label is skipped where a closure's own block took it; a program def is no block | agrees: image row X2 |
 | `upper/lower.chiral:357-366`, `:390-403` | proved rows guard by `(<=i ...)` (`:445-451`) | `expr-case` outlines every case outside tail position: the scrutinee is computed in the parent and passed to the outlined block, whose `tt-case` reads a parameter, so F5 records nothing there; `tail-case` keeps the case in the same `TFn` | constrains the gate: every proved row nests its guards as cases in tail position, a `let` binding the length; the same guard in a non-tail case is a demoted row naming its bound. Carrying a guard's facts into an outlined block is owed note (2) |
 | `tools/bounds-census/census.tsv` (def and ordinal in source order) | the census joins "by def and ordinal as `census.tsv` keys its rows" (`:384`) | the pool numbers calls in evaluation order, inner arguments first, and an outlined block is a function of its own (`lbl-case`) | constrains: the census folds an outlined block into its def and joins per def, rewritten and kept counts beside `census.tsv`'s sites; a def whose counts differ is listed unjoined |
 | `prog/settle-census.chiral` (`E363` step 4), Phase 164's self-compile lines (C1c, C2c) | a per-function census of rewritten and kept calls (`:477-479`) | `E363`'s census reads the self-compile, whose pool grows with this element's code | constrains: S.6's census is a section of its own, pinned at `tools/test/samples/e369/census.tsv`; Phase 164's self-compile lines are re-pinned in the step that moves them, each listed; its corpus lines do not move, since S.6 runs after S's census |
-| `tools/test/mutant.sh`; `check.chiral` in the closure once `N8` lands | every mutant run (`:482-494`) | a compiler rebuild per mutant is one heavy job under `contain.sh`'s fixed cap | constrains: walk, S and U1 mutants run on a subject over a scratch `lib/` (`E176`'s instrument, `E176 SPEC:403-418`); the end-to-end fixtures run under the promoted compiler and carry no mutant of their own |
+| `tools/test/mutant.sh`; `check.chiral` in the closure once `N8` lands | every mutant run (`:482-494`) | a compiler rebuild per mutant is one heavy job under `contain.sh`'s fixed cap | constrains: walk, S and U1 mutants run on a subject over a scratch `lib/` (`E176`'s instrument, `E176 SPEC:397-417`); the end-to-end fixtures run under the promoted compiler and carry no mutant of their own |
 | `sys.chiral:1979`, `:1987`, `:2374` | the hand callers stay on `nb-bslice` (`:412`) | three `ti-call ... "nb-bslice"` | agrees: no edit |
 | Phases 25, 58, 61 | the corpus moves only at rewritten calls (`:474-476`) | step 1 changes `native-lib`, so every image moves, as `E176`'s steps do (`E176 SPEC:306-312`) | constrains: step 1 re-records Phase 58 and re-pins Phase 61's `Q`, and step 1b moves `E185_BASE_REV`; step 2 moves the images holding a rewritten call, and the compiler's own, so it does the same with step 2b |
 
@@ -128,7 +128,7 @@ Unmoved by every prerequisite: `lib/typing/refine.chiral` (`E346 SPEC:110` keeps
   `GOPOSETFIX:81 "+	return i1 == i2 || po.reaches(i1, i2, false)"`, and it shipped because
   `GOI34802C:317 "Those tests just don't cover this case (induction variable which starts at a negative value)."`
   M1 is that fix's shape: register identity, nothing inferred. Rows D11 and D12 and their
-  mutants MM3 and MF5r are the two FD-234 asks for.
+  mutants MM3, MM3k and MF5r are the two FD-234 asks for.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -163,7 +163,7 @@ under `tools/contain/contain.sh`. Steps 1b and 2b touch `tools/test/` alone.
 - **`nb-bslice`'s trap arms** admitted by B5 at the base (§2).
 - **The phase.** Phase 168, re-grepped as `Phase 168`, `phase 168` and `run_phase 168`
   across `tools/test/run-tests.sh`, `docs/elements/specs/`, `docs/arcs/parts/` and
-  `.planning/`. At HEAD 161 to 167 are claimed (`E367` and `E210` share 161, `E211` 162,
+  `.planning/`. At HEAD 161 to 167 are claimed (`E210`, `E361`, `E365` and `E367` share 161, `E211` 162,
   `E362` 163, `E363` 164, `E364` 165, `E366` 166, `E368` 167); if 168 is taken, the next free,
   stated in step 1's commit.
 - **The names** `nb-bslice-in`, `entry-judge`, `entry-offender`, `slice-entry` and the
@@ -179,11 +179,14 @@ under `tools/contain/contain.sh`. Steps 1b and 2b touch `tools/test/` alone.
 
 - **Target:**
   - `bytes.chiral`, in `LE56`'s block form: a block `nb-bslice-in` at the seats of §1, its
-    body `zero := 0`, `len := j - i`, `c := i-bnew len`, `r := nb-copy (c, b, zero, i, len)`,
+    body `zero := 0`, `m := j - i`, `c := i-bnew m`, `r := nb-copy (c, b, zero, i, m)`,
     return `r`; `nb-bslice`'s copy arm replaced by `d := nb-bslice-in (s, i, j, len)` and
     `t-ret d`, `len` the register `E176`'s end test read; `nb-bslice-in` added to
     `native-lib` beside `nb-bslice`; one comment line naming the split beside `:134-146`'s
-    warning. Register numbers and `nregs` are the implementer's.
+    warning. Register numbers and `nregs` are the implementer's. The arm head of the call
+    arm keeps `E176`'s trailing comment `; in range: the copy`, and every compare line its
+    own, as `E176` and `LE56` leave them, so each Phase 115 needle still matches once in
+    its file (`E176 SPEC:343-347`).
   - The gate: `tools/test/slice-entry.sh` behind `prog/gate-slice-entry.chiral`, the subject
     `prog/e369-slice-entry-subject.chiral`, fixtures under `tools/test/samples/e369/`, and
     `run_phase 168 "a proved slice call enters a check-free entry (E369)" slice-entry.sh`
@@ -197,13 +200,20 @@ under `tools/contain/contain.sh`. Steps 1b and 2b touch `tools/test/` alone.
   its verdict. Each ELF links the `lib/` it was built over, so a mutant of `bytes.chiral`,
   `check.chiral`, `settle.chiral` or `entry-judge.chiral` runs without a compiler build. Step 1
   registers `admit` and `check`; step 2 the other two.
-- **Gate rows:** A1, K1, R1 to R4. **Mutants:** MB1 to MB4 (§4).
+- **Gate rows:** A1, K1, R1 to R4. **Mutants:** MB1 to MB4, MK1 to MK3 (§4).
 - **Build:** the cycle; `C1` lacks the split in its own image, so `C1 != C2`, and `C2 == C3`
   is the fixpoint, the first compile whose own `nb-bslice` calls `nb-bslice-in`. Report the
   three sizes.
 - **Re-pins in this commit:** Phase 58's corpus re-recorded; Phase 61's `Q` re-pinned in
-  place with a dated note; Phase 115 green unchanged (every in-range slice returns today's
-  bytes and every out-of-range one exits 70 with `E176`'s line).
+  place with a dated note; Phase 115's rows green unchanged (every in-range slice returns
+  today's bytes and every out-of-range one exits 70 with `E176`'s line). Phase 115's
+  mutant red sets are re-read: its MI (the start test `0 < 0`), MJ (the end test `0 < 0`)
+  and MT (the end test's arm tags exchanged) each leave `nb-bslice`'s call into
+  `nb-bslice-in` without a fact a seat needs, so B5 now refuses the routine (MB3's, MB1's
+  and an inverted end fact); where B5 runs on the build of `E176`'s subject over the
+  mutant `lib/`, each set grows past its prediction (`E176 SPEC:475-480`). Each moved set
+  is re-pinned in Phase 115's table in this commit and listed; MB, MOB and MO keep their
+  sets, since each leaves every seat met.
 - **Size:** about 20 lines in `bytes.chiral`; the subject's `admit` and `check` and the
   first rows about 150.
 
@@ -228,7 +238,9 @@ with no F2s, M1 and J1 proves almost nothing (design `:506-509`).
     rewritten to `nb-bslice` with its fourth argument dropped, and recorded; S.6 after step
     5 over each function `N8` checks, by the slice record, with §2's candidate order and
     spelling; the census record: per function the calls rewritten and each call kept with
-    its first failing bound (`start`, `order`, `end`, `no tie`) or `unchecked` for a T9
+    its first failing bound (`start`, `order`, `end`, `no tie`), `subject` where seat 0
+    fails first (reached only with J1 absent, the MJ mutant, since every live subject is
+    `tt-bytes`, a J1 `tt-str` or a `tt-word` that F2 never ties), or `unchecked` for a T9
     function.
   - `N8`'s call site: the library list in the `CEnv` its `ck-fn` reads.
   - `lib/lowering/tal/entry-judge.chiral`: `entry-offender (List TIFn) (List Str) (Maybe Str)`
@@ -239,13 +251,17 @@ with no F2s, M1 and J1 proves almost nothing (design `:506-509`).
   - `prog/settle-census.chiral`: S.6's section, printed for the corpus and the self-compile,
     joined per def to `census.tsv` (§2).
   - The subject's `settle` and `image` commands and step 2's rows.
-- **Gate rows:** P1 to P6, D1 to D12, R5, PN1, U1 to U3, X1, X2, I2, C1, T1. **Mutants:** MF,
-  MM1 to MM3, MF5r, MJ, MJ2, MS1 to MS5, MU1, MU2 (§4).
+- **Gate rows:** P1 to P6, D1 to D12, R5, PN1, U1 to U3, U3u, X1, X2, I2, C1, T1.
+  **Mutants:** MF, MIN, MM1 to MM3, MM3k, MF5r, MJ, MJ2, MS1, MS1c, MS2 to MS7, MU1, MU2
+  (§4).
 - **Build:** the cycle; S.6 rewrites the compiler's own proved calls, so `C1 != C2` and
   `C2 == C3`. Report the three sizes and the self-compile's rewritten and kept counts.
 - **Re-pins in this commit:** Phase 58's rows whose ELF holds a rewritten call, and every
   row whose blob holds a touched file, each listed; Phase 61's `Q` where it moves; Phase
-  164's self-compile lines, each listed.
+  164's self-compile lines, each listed. Phase 115 under S.6: its S and C fixtures are
+  built by the compiler under test, and a slice there that S.6 rewrites no longer reaches
+  `nb-bslice`, so `MBC`'s red set (`E176 SPEC:484`) would shrink; step 2 reads S.6's
+  census over those fixtures and re-pins any moved set in this commit, listed.
 - **Size:** about 185 lines of compiler code: S.6 with its candidate order 70, S.3p's split
   and demotion 20, F2s, M1 and J1 30, the library list in the two environments 10, the slice
   record 25, U1 30; the census section about 50 outside the compiler; fixtures and rows
@@ -274,53 +290,65 @@ with no F2s, M1 and J1 proves almost nothing (design `:506-509`).
 
 | row | input | expected | mutant |
 |---|---|---|---|
-| A1 | `admit` | B5 admits `nb-bslice-in` and `nb-bslice` | MB1 `nb-bslice`'s end compare removed: refused at seat `j`; MB2 its order compare removed: refused at seat `i`'s `(s-le, 2)`; MB3 its start compare removed: refused at seat `i`'s floor; MB4 `nb-bslice` passing `j` as `n`: refused at `tt-len 0` |
-| K1 | `E176`'s Phase 115 rows N, T, S and C, unchanged | green: in range, today's bytes; out of range, exit 70 and `E176`'s line | (Phase 115's own) |
-| R1 | `check`: a call to `nb-bslice-in` with `i` holding no floor | refused, F7 at `i` | (A1's mutants run the same seat meet) |
-| R2 | `check`: `j` holding `(s-le, m)` with `m` unrelated to `n` | refused, F7 at `j` | |
-| R3 | `check`: `n` tied to another cell's length | refused, `tt-len 0` | |
-| R4 | `check`: a `tt-word` subject with `n` from `i-blen` of it | refused, `tt-len 0` (F2 makes no tie from `tt-word`) | |
+| A1 | `admit` | B5 admits `nb-bslice-in` and `nb-bslice` | MB1 `nb-bslice`'s end compare removed: refused at seat `j`; MB2 its order compare removed: refused at seat `i`'s `(s-le, 2)`; MB3 its start compare removed: refused at seat `i`'s floor; MB4 `nb-bslice` passing `j` as `n`: substituting `n` makes `j`'s own seat `(s-le, j)`, so at step 1 refused at seat `j`, and from step 2, where M1 meets that atom by identity, refused at `tt-len 0` |
+| K1 | `E176`'s Phase 115 rows N, T, S and C, unchanged | green: in range, today's bytes; out of range, exit 70 and `E176`'s line | (Phase 115's own, their red sets re-read at step 1, §3) |
+| R1 | `check`: a call to `nb-bslice-in` with `i` holding no floor, every other seat met | refused, F7 at `i` | MK1 `nb-bslice-in`'s `i` seat without its floor `[0, +inf)`: accepted |
+| R2 | `check`: `j` holding `(s-le, m)` with `m` unrelated to `n`, every other seat met | refused, F7 at `j` | MK2 `j`'s seat without `(s-le, 3)`: accepted |
+| R3 | `check`: `n` tied to another cell's length, `j` holding `(s-le, n)` | refused, `tt-len 0` | MK3 `n`'s seat `tt-i64` in place of `tt-len 0`: accepted |
+| R4 | `check`: a `tt-word` subject with `n` from `i-blen` of it, `j` holding `(s-le, n)` | refused, `tt-len 0` (F2 makes no tie from `tt-word`) | MK3: accepted |
+
+Each MK mutant weakens a seat of `nb-bslice-in` alone: the body never reads its seats and
+`nb-bslice`'s call meets a weaker seat, so A1 still admits both blocks and the R row is the
+one that moves. Each R row's other seats are met, so its refusal names the one seat the
+row is about.
 
 **Step 2 rows.** The subject's `settle` rows are hand-built typed pools in the shape the
 lowering writes (an `i-prim` of `str-sub` or `bslice` under `tt-case` guards in tail position)
-and carry the mutants; P1f to P6f and D1f to D10f are the same patterns as source fixtures
-compiled by the promoted compiler, end to end, carrying none.
+and carry the mutants; P1f to P6f and D1f to D12f are the same patterns as source fixtures
+compiled by the promoted compiler, end to end, carrying none. Every row but D7 sits in a
+function `N8` checks, so a kept call names its bound and never `unchecked`; every tied
+register a row names is used by a guard or the call, so no fold before S drops it. A
+demoted row with a run exits 70 only if the slice runs at the stated values, so D2 to D4
+and D11 are P1 with one guard removed or replaced, and the run's values pass every guard
+the row keeps: each guard of P1 is shown load-bearing by the row that drops it.
 
 | row | input | expected | mutant |
 |---|---|---|---|
 | P1 | `bslice b i j` under `(<=i 0 i)`, `(<=i i j)`, `(<=i j n)`, `n` let-bound to `(blen b)` | rewritten; `ck-fn` admits; the run prints today's slice | MS3 S.6 skipped: kept, the census reads `rewritten 0` |
-| P2 | P1 with `str-sub` and `(str-len s)` | rewritten (F2s, J1) | MF F2s dropped: kept, `no tie`; MJ J1 dropped: kept, `start` |
-| P3 | `(str-sub l k n)`, `n` let-bound to `(str-len l)`, under `(<=i 0 k)` and `(<i k n)` | rewritten (`E346`'s install, M1 at `j = n`) | MM1 M1 dropped: kept, `end` |
-| P4 | P1 with the strict end guard `(<i j n)` | rewritten (`E346`'s install) | (P3's) |
+| P2 | P1 with `str-sub` and `(str-len s)` | rewritten (F2s, J1) | MF F2s dropped: kept, `no tie`; MJ J1 dropped: kept, `subject` (seat 0 fails before the others) |
+| P3 | `(str-sub l k n)`, `n` let-bound to `(str-len l)`, under `(<=i 0 k)` and `(<i k n)` | rewritten (`E346`'s install, M1 at `j = n`) | MM1 M1 dropped: kept, `end`; MIN: kept, `order` |
+| P4 | P1 with the strict end guard `(<i j n)` | rewritten (`E346`'s install) | MIN `E346`'s install of `(s-le, r)` beside `(s-lt, r)` at F5 dropped, in the scratch `check.chiral`: kept, `end` (M1 does not reach P4, so MM1 leaves it rewritten) |
 | P5 | `bslice b i n` under `(<=i 0 i)`, `(<=i i n)`, `n` tied: `j = len`, `j` the tied register | rewritten (M1) | MM1: kept, `end` |
 | P6 | `bslice b k k` under `(<=i 0 k)`, `(<=i k n)`: `i = j`, one register | rewritten (M1) | MM1: kept, `order` |
-| D1 | an unguarded call | kept, `start` | |
-| D2 | `i = -1` constant | kept, `start`; the run exits 70, `bounds: nb-bslice start` | MS2 S.6 rewriting a call whose record names a failing bound: `ck-fn` refuses, the compile fails closed |
-| D3 | `i = j + 1` constants | kept, `order`; exits 70 on `order` | |
-| D4 | `j = len + 1` | kept, `end`; exits 70 on `end` | MM2 M1 meeting any argument at an `(s-le, k)` atom: rewritten, `ck-fn` sharing the mutant admits, the run no longer exits 70 |
-| D5 | guarded against another cell's length | kept, `no tie` | |
-| D6 | a slice of a `pack-u32` result | kept, `no tie` (`LE77`) | |
+| D1 | `bslice b i n`, `n` let-bound to `(blen b)`, no guard | kept, `start` (the candidate `j = n` is tied; `i` holds no floor) | MS2: rewritten, `ck-fn` refuses at `i`, the compile fails closed |
+| D2 | P1 without `(<=i 0 i)`; `i = -1` at run time | kept, `start`; the run exits 70, `bounds: nb-bslice start` | MS2 S.6 rewriting a call whose record names a failing bound: `ck-fn` refuses, the compile fails closed; MK1: rewritten, the run exits 0 past the start |
+| D3 | P1 without `(<=i i j)`; `i = j + 1` at run time | kept, `order`; exits 70 on `order` | MS2: as D2 |
+| D4 | P1 without `(<=i j n)`; `j = n + 1` at run time | kept, `end`; exits 70 on `end` | MM2 M1 meeting any argument at an `(s-le, k)` atom: rewritten, `ck-fn` sharing the mutant admits, the run no longer exits 70 |
+| D5 | P1 with `n` let-bound to `(blen c)` of another cell `c`, no register tied to `len(b)` | kept, `no tie` | MS7 S.6 taking a register tied to any cell's length as `r`: rewritten with `n`, `ck-fn` refuses at `tt-len 0`, the compile fails closed |
+| D6 | a slice of a `pack-u32` result | kept, `no tie` (`LE77`) | (none: it pins the limit `LE77` lifts) |
 | D7 | P1's pattern in a function `N8` leaves unchecked | kept, `unchecked` | MS5 S.6 over T9 functions: rewritten, U1 refuses the image |
-| D8 | a callee slicing at its carried seats, one caller unproven beside a proven one | S weakens the callee's seat; the slice kept, its bound named | |
-| D9 | `(str-sub l k (str-len l))` under `(<=i 0 k)`, `(<i k n)`, `n` a second `(str-len l)` | kept, `order` (two ties, no rule equates them) | MS4 candidates in ascending order: kept, `end` |
-| D10 | P1's guards in a non-tail `case` (outlined) | kept, the bound named (§2) | (none: it pins §2's limit) |
-| D11 | a reverse fact at the end seat (FD-234, `records/findings.md:6704`): `bslice b i j` under `(<=i 0 i)`, `(<=i i j)` and `(<=i n j)`, so `j` holds `(s-ge, n)` and no fact `j <= n`; `j = n + 2` at run time | kept, `end`; the run exits 70, `bounds: nb-bslice end` | MM3 M1 meeting `(s-le, k)` from a fact on the argument that is not register identity (a reverse `(s-ge, k)`, or `(s-le, r)` held by `k` rather than by the argument): rewritten, `ck-fn` sharing the mutant admits, the run no longer exits 70 |
+| D8 | a callee slicing at its carried seats, one caller unproven beside a proven one | S weakens the callee's seat; the slice kept, its bound named | MS6 S.3p pinning every declared seat, carried ones included: the callee's seat stays, the unproven caller's call fails it at `ck-fn`, the compile fails closed |
+| D9 | `(str-sub l k (str-len l))` under `(<=i 0 k)`, `(<i k n)`, `n` a second `(str-len l)` let-bound before the guards, so its register is below the inner application's | kept, `order` (two ties, no rule equates them) | MS4 candidates in ascending order: kept, `end` |
+| D10 | P1's guards in a non-tail `case` (outlined) | kept, the bound named (§2) | (none: it pins §2's limit, which `LE76` lifts once built; the ⚑ at the foot of this file) |
+| D11 | a reverse fact at the end seat (FD-234, `records/findings.md:6704`): `bslice b i j` under `(<=i 0 i)`, `(<=i i j)` and `(<=i n j)`, so `j` holds `(s-ge, n)` and no fact `j <= n`; `j = n + 2` at run time | kept, `end`; the run exits 70, `bounds: nb-bslice end` | F5 puts the true branch's facts on both operands (`LE64.md:427`), so `j` holds `(s-ge, n)` and `n` holds `(s-le, j)`, and each half of the confusion is its own mutant. MM3 M1 meeting `(s-le, k)` where the argument holds the reverse `(s-ge, k)`; MM3k M1 meeting it where `k` holds `(s-le, r)` of the argument `r`. Under each: rewritten, `ck-fn` sharing the mutant admits, the run no longer exits 70. MM2 also moves this row; MM3 and MM3k leave D4, whose `j` holds no fact naming `n` |
 | D12 | Go issue #34802's shape (FD-234, `:6702`; `GOPOSETFIX:32`, `GOI34802C:317`): a one-byte subject `b`, `n` let-bound to `(blen b)`, a self-recursive index `i` starting at `-1` and stepping to `0`, each step `bslice b i n` under `(<=i i 0)` and `(<=i i n)`, so `i` holds a non-strict ceiling at 0 and no floor | kept, `start`, never rewritten to `nb-bslice-in`; the first step's run exits 70, `bounds: nb-bslice start` | MF5r F5 giving the `true` branch of `(<=i i 0)` the reverse fact `0 <= i`, #34802's clause (`GOPOSETFIX:48-49`): rewritten, `ck-fn` sharing the mutant admits, the run returns two bytes read from offset `-1` and exits 0 |
-| R5 | `check`: a `tt-str` subject at `nb-bslice-in` from a call to `nb-bslice` (any label but `nb-bslice-in`) | refused, `tal-sub?` at `tt-bytes` | MJ2 J1 keyed on every label: accepted |
-| PN1 | `settle` over a hand-built pool holding `i-call` of `nb-bslice-in` with `i` unproved, `-1` at run time | S keeps the seat, rewrites the call to `nb-bslice`; `ck-fn` admits; the run exits 70 on `start` | MS1 the library entry in S's written list: S weakens the seat, `ck-fn` reading the admitted block refuses, the compile fails closed; MS1c the same with `ck-fn` reading S's list: the pool compiles and the run exits 0 past the start |
+| R5 | `check`: a direct `i-call` of `nb-bslice` (any label but `nb-bslice-in`) passing a `tt-str` subject at its `tt-bytes` seat | refused, `tal-sub?` at `tt-bytes` (J's one-cell reading is the connector's join, `LE56.md:427-429`, never `ck-fn`'s meet) | MJ2 J1 keyed on every label: accepted |
+| PN1 | `settle` over a hand-built pool holding `i-call` of `nb-bslice-in` on a `tt-bytes` subject with `i` unproved, `-1` at run time (a `tt-str` subject would demote to a call R5 refuses, failing closed, reachable only from a hand-built pool) | S keeps the seat, rewrites the call to `nb-bslice`; `ck-fn` admits; the run exits 70 on `start` | MS1 the library entry in S's written list: S weakens the seat, `ck-fn` reading the admitted block refuses, the compile fails closed; MS1c the same with `ck-fn` reading S's list: the pool compiles and the run exits 0 past the start |
 | U1 | `image`: a hand-built `NFn` outside the admitted list calling `nb-bslice-in` | refused, U1, naming it | MU1 U1 admitting every function: emitted |
 | U2 | `image`: the same function inside the admitted list | emitted | (U1's) |
-| U3 | `image`: a `ti-calln` naming `nb-bslice-in` from an admitted function | refused, U1 | MU2 U1 skipping `ti-calln`: emitted |
+| U3 | `image`: a `ti-calln` with two destinations naming `nb-bslice-in` from an admitted function, over the live `lib/` | refused, `E263 result arity REFUSED emit`, before U1 (§2) | (none: construction, `E263`'s rules 2 and 4) |
+| U3u | U3's image over a scratch `lib/` whose `emit-elf-m` omits the `arity-offender` call | refused, U1, naming the function | MU2 U1 skipping `ti-calln`, over the same scratch `lib/`: emitted |
 | X1 | a program declaring `(extern nb-bslice-in (-> Bytes I64 I64 I64 Bytes))` and calling it | refused before emit, "prim not in native subset" | (none: construction, `erase.chiral:280-282`) |
 | X2 | a program defining a def named `nb-bslice-in` | refused, duplicate label | (none: construction, `compile-emit.chiral:463-465`) |
 | I2 | every corpus ELF | byte-identical to step 1's except the rows holding a rewritten call, each listed with its count | (the rows above move it) |
 | C1 | S.6's census for the corpus and the self-compile, joined per def to `census.tsv` | pinned in `tools/test/samples/e369/census.tsv`; unjoined defs listed | (the rows above move it) |
 | T1 | the self-compile and a slice loop of P1's pattern, timed against step 0 | printed, no bar (unrun here) | (none) |
 
-- **Mutant:** every row names one except K1 (Phase 115's own), R2 to R4 (A1's mutants run
-  the same meet), U2, X1, X2, D10, I2, C1 and T1, which pin a construction, a limit or a
-  measure; each named mutant runs on the subject over a scratch `lib/`. A row whose mutant
-  does not move it fails the phase.
+- **Mutant:** every row names one except K1 (Phase 115's own), U2, U3, X1, X2, D6, D10,
+  I2, C1 and T1, which pin a construction, a limit or a measure; each named mutant runs on
+  the subject over a scratch `lib/` (MK1 to MK3 edit `bytes.chiral`'s seats, MIN, MF5r and
+  the M and J mutants `check.chiral`, the MS mutants `settle.chiral`, MU1 and MU2
+  `entry-judge.chiral`). A row whose mutant does not move it fails the phase.
 - **Done when:** Phase 168 reads green with every row of the landed steps and every mutant
   killed, Phases 115, 143 and 164 stay green, Phases 25, 58 and 61 green on exactly the
   re-pins each step lists, and the compiler converges at `C2 == C3` at each step.
@@ -337,13 +365,17 @@ compiled by the promoted compiler, end to end, carrying none.
   - (1) A note for `LE56`'s SPEC, or a `revisit` on its design with this file as trigger:
     B1's literal set reads `refine.chiral`'s `constraint` and `SymOp` constructors and
     `index-mark.chiral`'s `Bx`, since `E346`'s seats and marks and this element's block are
-    literals of them (§2).
-  - (2) A roster row, or a widening of `lowering-and-emit/LE76`: a guard's comparison facts
-    carried into the block `outline` makes of a non-tail `case`; today every guard outside
-    tail position loses its facts, so its slice demotes (D10) and its access stays open.
+    literals of them (§2). Recorded on that design as its ⚑ of 2026-11-19
+    (`docs/arcs/parts/lowering-and-emit-LE56.md:777`), with the library signature home and
+    B5 on the trap arms; `LE56`'s SPEC answers them.
+  - (2) Homed: a guard's comparison facts carried into the block `outline` makes of a
+    non-tail `case` is `lowering-and-emit/LE76`'s `tt-cmp` seat (designed, unbuilt; the ⚑
+    at the foot of this file). Until it builds every guard outside tail position loses its
+    facts, so its slice demotes (D10) and its access stays open; once it builds, D10 is
+    re-read as a proved row.
   - (3) The design's R2 stands: no bank refracts the bounds class.
   - (4) Closed: the design's R9 is FD-234 (`records/findings.md:6692`, `e7640772`), cited at
-    §2's prior art; its two asks are rows D11 and D12 with mutants MM3 and MF5r.
+    §2's prior art; its two asks are rows D11 and D12 with mutants MM3, MM3k and MF5r.
 - **Follow-on:** `enforcement/N18` and `N22` widen what reaches S.6; `enforcement/N19` sheds
   the trap in `nb-copy` once `E41`'s sum reaches the walk; `LE77` lets the 70 constant-length
   slices prove.
