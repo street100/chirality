@@ -438,7 +438,7 @@ byte-identical to step 0's after steps 1 and 2, and an empty `git diff lib/`.
 - **Deliberately unbuilt:**
   - **PRB-226, `tools/test/opt-census.sh`: left.** It counts post-emission
     acceptances of `ck-fn` over emitted TFns, a different event (design §5 Q7,
-    `enforcement/N12`'s subject), and PRB-226's owner is `enforcement/N7`. E332
+    `enforcement/N12`'s subject), and PRB-226's owner is `enforcement/N12` (`E344`; `N7` until 2026-11-18). E332
     neither dispatches nor re-pins it, and `tools/test/census/gate-reach.chiral`'s
     entry for it stands. This element ships the form its re-pin should follow:
     a native judge, a residue file and witness-written readings. The census's

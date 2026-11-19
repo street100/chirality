@@ -500,7 +500,7 @@ standing for the gate.
 |---|---|---|
 | the roster row's text matches the ruling: "a disagreement refuses the rewrite and keeps the input" names neither the gate's verdict (the promote waits) nor `:558`'s (the compile is refused, naming the rewrite) | `docs/arcs/enforcement-arc.md:577` | enforcement, a roster edit |
 | `tal-eval` models a crossing, so an effectful TFn's rewrite is checked instead of read `vacuous` | §7.2; `eval.chiral:11`; `chirality-machine/CM8` gives the step model in `spec.chiral` a crossing observable and leaves `tal-eval` out (`docs/arcs/chirality-machine-arc.md:230`) | enforcement, `enforcement/N86` (`docs/arcs/enforcement-arc.md:1693`; PRB-231, `records/lenses/problems.md:3026`) (⚑ read "unrostered" until 2026-11-18, §7.6) |
-| `opt-census.sh` re-pinned and dispatched | PRB-226, owner `enforcement/N7`; the arc's residue items name `N12` | enforcement, already owned |
+| `opt-census.sh` re-pinned and dispatched | PRB-226, owner `enforcement/N12` (`E344`; `N7` until 2026-11-18) | enforcement, already owned |
 
 Unmeasured, added to §Residue's list: the share of shipped TFns that reach a
 crossing; how many TFns each pool pass changes per self-compile.
