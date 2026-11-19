@@ -35,7 +35,10 @@ words that produced it, verbatim:
 3. **The user model grants them** (`records/author-calls.md:735`, `:614`), and
    the grade semiring carries the grant (`enforcement/N56`, `records/author-calls.md:603`).
 4. **The capability and user model is a second, independent judgment**, under
-   `PRINCIPLES.md` §5. It reads the grants, the mints, and run-time witnesses
+   `PRINCIPLES.md` §5. These are the model's own engines (the user model, the
+   mint registry, the witness recorder), cross-checked against the core. They
+   are not the independent-judgment quorum, a second proof core in a different
+   formulation (`independent-judgment/J2` to `J4`), which the author postponed. It reads the grants, the mints, and run-time witnesses
    of what was exercised. It never reads the types, so it cannot agree with
    the judgment core for the core's reasons. The two are required to agree.
    Each class of disagreement is named and gated: a reach the user never
