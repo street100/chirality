@@ -49,7 +49,7 @@ updated: 2026-11-18
 | outlined cases, `lib/lowering/upper/lower.chiral:369`, `:371`, `:375` (⚑ `:363`, `:365`, `:369` before `E263` at `4b05b72b`, re-taken 2026-11-18) | one scheme | the same expression written three times | agrees; each becomes one call |
 | specialized copies, `lib/lowering/upper/optimize.chiral:266` (⚑ `:262` before `E263`) | one site | one site inside `specialize-raw`, no caller | agrees |
 | literals and joins, `lib/lowering/mach/emit-core.chiral:156-157` (`lit-label`), `:229` (`emit-branches`), `:367` (`mk-labels`), `:422` (`emit-fused-branches`) (⚑ `:147-148`, `:219`, `:357`, `:412` before `E263`) | four sites | four sites; `lit-label` keeps its name and callers (`:175`, `:587`, ⚑ `:166`, `:557` before `E263`), which `E297`'s cells also call (`docs/elements/specs/E297-constant-cells-constructor-value-built-SPEC.md:148-149`) | agrees |
-| the module's place | x64-free, one module | callers sit in `upper/`, `mach/`, `tal/` (`crossing-wraps.chiral`, a leaf importing `prelude/prelude` alone, imported by `erase`, `sys-linkage` and `module/loader`) and the root; `lib/lowering/skip-diag.chiral` is a root module `compile-back` imports, and `emit-core` already imports outside `mach/` (`lowering/tal/ir`, `emit-core.chiral:13`). The module imports only `prelude/`, so no edge it adds closes a cycle. `prelude/string` enters `erase`'s closure through it; the one def elsewhere sharing a `prelude/string` name is `str-join` in `prog/scriba/render-str.chiral`, which no importer of `erase`, `sys-linkage`, `crossing-wraps` or `module/loader` reaches (grep, 2026-11-18). No def in `lib` or `prog` is named `lbl-` plus any of the module's suffixes; `lbl-list` (`lib/lowering/listing/mach.chiral:39`, ⚑ `:32` before `E263`) is the one `lbl-` def | constrains: the key is `lowering/label`, every def prefixed `lbl-` |
+| the module's place | x64-free, one module | callers sit in `upper/`, `mach/`, `tal/` (`crossing-wraps.chiral`, a leaf importing `prelude/prelude` alone, imported by `erase`, `sys-linkage` and `module/loader`) and the root; `lib/lowering/skip-diag.chiral` is a root module `compile-back` imports, and `emit-core` already imports outside `mach/` (`lowering/tal/ir`, `emit-core.chiral:13`). The module imports only `prelude/`, so no edge it adds closes a cycle. `prelude/string` enters `erase`'s closure through it; the one def elsewhere sharing a `prelude/string` name is `str-join` in `prog/scriba/render-str.chiral`, which no importer of `erase`, `sys-linkage`, `crossing-wraps` or `module/loader` reaches (grep, 2026-11-18). `prelude/string` imports `prelude/ord`, which enters with it. Of the 41 roots under `prog/` and `tools/test/samples/` whose blob holds `crossing-wraps`, `prog/e265-transparent.prog` alone held neither, and none of its 229 top-level names is one of theirs (each root resolved under `lib:prog:tools/test/census`, SPEC audit 2026-11-18). Three readers call the leaf prelude-only (`docs/arcs/parts/enforcement-N27.md:212`, `E262` SPEC `:59`, `E267` SPEC `:142`): after the join it imports `lowering/label`, which imports `prelude/` alone, so the erase image still sees it with no `tal-ir` edge, and `E267`'s reason, that the leaf names no `TalTy`, holds. No def in `lib` or `prog` is named `lbl-` plus any of the module's suffixes; `lbl-list` (`lib/lowering/listing/mach.chiral:39`, ⚑ `:32` before `E263`) is the one `lbl-` def | constrains: the key is `lowering/label`, every def prefixed `lbl-` |
 | the image | "the ELF carries none" (design `:143`, `:112-113`) | measured: a probe with a closure use, an outlined case and two string literals, compiled by `bin/chirality-bin` under `tools/contain/contain.sh -m 1024 -t 60` on 2026-11-09, holds none of `$applyn`, `$clo`, `$k`, `$p`, `f$0`, `$lit`, `$b`, `use1`, `compile-main` in its 70,008 bytes. Re-measured 2026-11-18 at `6229a31f` by binary `9a34400c` under `contain.sh -m 1024 -t 900`: the six controls of the probe table each 70,008 bytes, no section headers, and none of those spellings, `#spec`, `$armprobe`, `heapptr`, `nb-sys` or ` entry` (the crossing entries' suffix) in any of them. Order is name-free by reading: the label table is a `Map Str I64` read by lookup alone (`lib/lowering/mach/asm-reloc.chiral:79`, `:86`); `dedup-str` keys literal text (`compile-back.chiral:124-129`); `Sig` is lists (`lib/typing/kernel.chiral:241-251`, ⚑ `:233-240` before `E260` and `E261`); `cross-entries` orders the entries by first call (`lib/lowering/compile-emit.chiral:258-260`); the one in-order map walk, `m-fold` (`lib/prelude/map.chiral:163`), is reached only through `prelude/alist`, which no module under `lowering`, `typing`, `module` or `surface` imports; the constructors' order is built before their names (`closconv-driver.chiral:236`) | constrains: the bytes of an image move only where its blob holds a moved file. Phase 61's `Q` (`prog/gate-region-buffer.chiral:309`, want at `:331`) compiles `tools/test/samples/e259/q_no_buffer.prog` and Phase 25's R6 compiles `tools/test/samples/e185_apply_word.prog` (`tools/test/apply-word.sh:131`, base `:147`); neither blob holds a moved site (each resolved under `lib:prog` and grepped, 2026-11-09), so neither moves and `E185_BASE_REV` stays. Of `tools/test/samples/e39/corpus.tsv`'s 38 roots one blob holds the moved sites: `prose-lint` (`prog/prose-lint.prog`, through `lowering/compile-all`), so its `blob-sha256` and `elf-sha256` move and no other row does. Re-taken 2026-11-18 under `effect-row.sh`'s roots `tools/test/samples/e39/mods:lib` (`effect-row.sh:94`, `E315`), with `crossing-wraps.chiral` among the moved files: `prose-lint` holds every moved file, `holds` holds `crossing-wraps` through `module/loader` and records `-` in both hash cells, and neither `q_no_buffer` nor `e185_apply_word` holds one. The compiler's own build reaches its first agreement at `C1 == C2` |
 | the build rule's agreement | not stated | the compiler's source changes and its emission does not, so `C0` and `C1` emit the same bytes for any blob and `C2 = C1(blob) = C0(blob) = C1` | constrains: step 1 expects `C1 == C2`; `C1 != C2` falsifies the image row and stops the step |
 | Phase 70's mutants, `prog/gate-duplicate-label.chiral:211`, `:213` | M1 and M3 drop R7 and R8 (design `:177`) | M1 (`tools/test/duplicate-label.sh:102`) makes the table replace on a second insert, so R1 to R8 compile today; after the flip R7 and R8 compile and print as they should, so M1's set loses them. M3 (`:104`) refuses every program on its second insert, so C1, a run row, is red under it today (`:213`), and R7 and R8 as run rows are red with it | constrains: M1's pin becomes `R1 R2 R3 R4 R5 R6 `; M3's pin stays `R1 R2 R3 R4 R5 R6 R7 R8 C1 `. This corrects design row 2 in its M3 half; the shape is untouched |
@@ -93,7 +93,7 @@ match). The owed `FD` row stands as the design states it (`:198-202`): Lean 4's 
 names, GHC's `$w` and `$s`, Scheme's `gensym`, the assembler's `.L` prefix. The build does not
 wait on it; the form is the tree's own ruling. One precedent now stands pinned: GHC's worker is a fresh identifier made from a fresh unique, `mkWorkerId work_uniq` (`FD-203`, `records/findings.md:5986`, `GHCWORKWRAP:838`), so an invented name there is told apart by a unique the source never writes. This element tells its labels apart by a delimiter the source never writes (grep of `records/findings.md` for `worker`, `unique`, `gensym`, 2026-11-18). Lean 4, `gensym` and `.L` stay owed.
 
-**Serial edits with siblings.** No build order with `E294`, `E295`, `E297` or `E300`. Each
+**Serial edits with siblings.** No build order with `E294`, `E295`, `E297` or `E300`, nor with `E262` and `E298` (both audited), which edit `crossing-wraps.chiral`: `E262` its import line and the table literal (`:22-67` at HEAD, its SPEC `:163-165`), which it folds to one line, and `E298` the `poll`, `mmap` and `mprotect` rows (`:32`, `:35-36`, its SPEC `:207`, `:210`), so `cw-entry` and `cw-entry-of` (`:83-95`) move up by what either cuts. Each
 shares files with this one, and whichever lands second re-reads the lines it edits at its own
 step 0 and re-records `corpus.tsv` from its own candidate:
 
@@ -115,7 +115,7 @@ naming an invented label prints it as built whichever lands first.
 - **Target:** none in the tree.
 - **Change:** a worktree of `HEAD` (the shared tree holds other lanes' edits; no stash). Read
   which of `E294`, `E295`, `E297`, `E300` have landed and re-read every line §2 cites that
-  one of them edits. Save the gate-check baseline for Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 70 and 122 (⚑ without 5, 65 and 122 before `E261`, `E263` and `E322` built, 2026-11-18).
+  one of them edits. Save the gate-check baseline for the suite, Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 70, 90, 116 and 122 named (⚑ without 5, 65 and 122 before `E261`, `E263` and `E322` built, 2026-11-18; 90 and 116, whose subjects `prog/e265-transparent.prog` and `prog/shape-census.prog` reach `crossing-wraps`, added by the SPEC audit of 2026-11-18).
   Re-run the six probes of §2 and their controls under `contain.sh -m 1024 -t 60` and confirm
   each still reads as tabled.
 - **Size:** S.
@@ -177,7 +177,7 @@ naming an invented label prints it as built whichever lands first.
 - **Comments:** a comment in a moved file or in `compile-emit.chiral:340-341`, `:209`,
   `compile-front.chiral:259` or `seal-erase.chiral:17` that spells a label as the lowering
   spells it today takes the module's function name. A dated note describing a state before
-  `E256` (`$clo0`, `$apply<i>`) is history and stays. `prelude.chiral` stays (§2).
+  `E256` (`$clo0`, `$apply<i>`) is history and stays. `prelude.chiral` stays (§2). `crossing-wraps.chiral`'s header is restated in place at its line count where the join falsifies it: `:1` ("as prelude-only data") says the table is prelude-only data and the module imports the label module for its entry, and `:17-19` (the space rule) say the entry label is `lbl-entry`'s.
 - **The probes**, each gaining `(import "lowering/label")` on a line of its own after its last import (§2):
   `prog/e256-closure-dispatch.prog:64` `(lbl-kind? "p" cn)`, `:78` `lbl-clo`;
   `prog/e258-seal-probe.prog:46` `(lbl-kind? "k" cn)`, `:60` `lbl-clo`;
@@ -218,12 +218,12 @@ naming an invented label prints it as built whichever lands first.
   reaches the bytes, and the step then takes `E265`'s route for every image (`corpus.tsv`
   whole, `Q` re-pinned at `prog/gate-region-buffer.chiral:331`, `E185_BASE_REV` moved in the
   next commit) after the stop is reported. With the candidate as `CHIRALITY_COMPILE`:
-  Phases 5, 25, 26, 28, 57, 60, 65, 122 green at their baseline counts; Phase 58 green against the
+  Phases 5, 25, 26, 28, 57, 60, 65, 90, 116, 122 green at their baseline counts, and every other phase of the suite at its saved baseline, since 41 roots reach `crossing-wraps` (§2); Phase 58 green against the
   re-recorded `corpus.tsv`; Phase 61 green with `Q` unchanged; Phase 25's R6 green at its
   current default; Phase 70 green with R7 and R8 accepted and M0 to M5 at their pins. The six
   probes of §2 re-run: P1, P2, P4, P5, R7, R8 each print their control's output, and the
   `nb-blen` program still refuses with `E272`'s message.
-- **Size:** module 24 lines; sites 19 lines in 8 files plus 8 joined import lines; probes about 15 lines in
+- **Size:** module 23 lines; sites 24 lines in 8 files (19 in seven, 5 in `crossing-wraps`) plus 8 joined import lines; probes about 15 lines in
   5 files; gate scripts 4 lines; Phase 70 about 15 lines; comments about 50 lines; one
   re-recorded row. M.
 
@@ -263,7 +263,7 @@ naming an invented label prints it as built whichever lands first.
 
 - **Target:** `docs/elements/ledger.md:563` (`E310` to `built`, its check naming Phase 112's
   rows and red sets and Phase 70's M4 and M5); the roster row
-  `docs/arcs/lowering-and-emit-arc.md:679` to `built`; `docs/definitions/status-ledger.md`;
+  `docs/arcs/lowering-and-emit-arc.md:679` to `built`; `docs/definitions/status-ledger.md`; the catalog row (`docs/elements/catalog.md:741`), whose family list gains the crossing entries, in place;
   PRB-196 in `records/lenses/problems.md` to `FIXED` with `E310` and Phase 112 as owner, in
   place with no line added, by the session.
 - **Size:** S.
@@ -275,7 +275,7 @@ naming an invented label prints it as built whichever lands first.
   refusals; no Phase 112.
 - **Expected:** Phase 112 green, four rows and five mutants at their pins; Phase 70 green with
   R7 and R8 accepted, M1 at `R1 R2 R3 R4 R5 R6 `, M3 unchanged, M4 at `R7 `, M5 at `R8 `;
-  Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 122 green at the saved baseline; the build's first agreement
+  Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 90, 116, 122 and the rest of the suite green at the saved baseline; the build's first agreement
   at `C1 == C2`.
 - **Named phase:** Phase 112, "a label the lowering invents is one no source name spells
   (E310)", and Phase 70.
@@ -396,3 +396,90 @@ and `E269` edits no lowering file. Records row LE-16.
   `crossing-wraps`.
 - **Phase 112** is free at `f076c9e4`; the block now ends at `run_phase 67` (`:433`). Phases 5,
   65 and 122 join the baseline.
+
+## 8. SPEC audit after the revisit, 2026-11-18
+
+`pipeline-audit` at SPEC level, the tree at `95f761b6` with binary `fcaa7e2e` (`E269` built at
+`00c32fdd`), gating §7's amendment. **Verdict: PASS.** No blocking FLAG. Every fix edits a
+line in place, so no line this SPEC holds moves and the citations into it (`E316`, `E318`,
+`E319`, `E322`, `records/lowering-and-emit.md` LE-16) still land where they did.
+
+**The twelfth family belongs here.** The design's call forbids a collision "for every family
+present and future that calls the module" and names the defect a new invention site outside
+it opens, "a new invention site reopens the hole silently" (design §4 Shape A, §3). `E261`'s
+`<c> entry` is that site: a name the lowering builds per crossing and the label table holds
+(`compile-emit.chiral:208-213`), outside the fixed runtime labels and hand routine names the
+design leaves out (§1 non-goals). A row of its own would leave one family on a second
+convention beside `checker-core-CK53.md:232`'s. The seal exits (`"seal-arr exit"` and its two
+kin, `lib/lowering/tal/erase.chiral:200-201`, `seal-erase.chiral:116`) also hold a space but
+are prim names erase routes to `nb-id`, never a label, so neither this element nor its census
+covers them.
+
+**The first test allocates nothing.** `str-find` is `nb-bfind` over `nb-bfind-from` and
+`nb-match` (`lib/lowering/tal/bytes.chiral:330-385`), with no `ti-bnew` on its path, and
+`lbl-entry-open` is a literal, a `ti-lit` the emitter writes as one `lea` to a data cell
+(`emit-core.chiral:175`). Measured on `fcaa7e2e`, a program holding §3's module text and
+`cw-entry-of` as rewritten: 100,000 calls on a non-entry label grow the heap by 800,000 B,
+the same as `E261`'s reader and as a reader that returns `(none)` without testing, so the 8 B
+per call is the result's constructor and the test adds none. The rewrite inverts
+`#(entry:put)` and `#(entry:close)` to their wrappers and answers none for `#(entry:)`,
+`#(entry:`, `#(entry:put`, `a#(entry:put)`, an unknown crossing and `#(applyn:1)`;
+`lbl-kind?` reads `#(applyn:3)` as `applyn`, a four-byte `#(ap` as nothing without reading
+past it, and `#(probe:1:c)` as no `p`. `str-sub l 8 (- (str-len l) 1)` takes start and end
+(`lib/prelude/string.chiral:23`), and the guard at 9 keeps both inside the string.
+
+**`module/loader` moves no emitted byte or corpus row beyond `holds`.** `lib/surface/parse.chiral:44`
+imports the loader, so 41 roots under `prog/` and `tools/test/samples/` reach `crossing-wraps`
+(each resolved, 2026-11-18). Of Phase 58's roots, `prose-lint` and `holds` alone hold it.
+`holds` runs `load-source` in process, reads the leaf only through `cw-lookup`
+(`loader.chiral:472`), and records `-` in both hash cells, so its row stays. The tree pins
+two other image hashes: Phase 61's `Q` (`prog/gate-region-buffer.chiral:331`), whose root
+resolves to `prelude/prelude` and `ports/stdio`, and the `E185_BASE_REV` comparison, which
+compares two compilers on one blob. No `tools/test/samples/` file pins another. The loader's
+closure already holds `prelude/string` and `prelude/ord`; `erase` and `sys-linkage` gain both
+through the join, and `prog/e265-transparent.prog`, Phase 90's generator, is the one root
+that newly holds them, with no name in common. `E314`'s census row for the cut
+(`tools/bounds-census/census.tsv:43`) is pinned to its tree, and Phase 116 reads the table and
+never re-derives it, so the edit there reddens nothing.
+
+**Phase 112** is free: no `run_phase 112` at `95f761b6`, and no SPEC, design or record outside
+this element's lane claims it (`E316` and `E319` name it this element's). The block ends at
+`run_phase 67` (`tools/test/run-tests.sh:433`); §3 step 2 appends after it. The registration
+witness (`prog/gate-registration.chiral`, G1, G2, G5) asks only that the new script be
+dispatched once.
+
+**The joins.** Each of the eight lines §3 names is an import line at HEAD
+(`closconv.chiral:25` already carries three, `E322`'s form). `chirality_imports` reads every
+`(import …)` on a line (`bin/chirality-resolve.sh:115-117`). No line moves, so every external
+`file:line` into the eight files resolves where it did; the citations of the import lines
+themselves (`compile-back.chiral:20`, `specialize-singleton.chiral:16`, `lower.chiral:21`,
+`crossing-wraps.chiral:20`) claim what the line held and keep it, and those already stale
+(`crossing-wraps.chiral:20` cited for the `openat` row, `compile-back.chiral:20` for
+`skip-diag`) were stale before. Two claims are content and change with the join: the leaf as
+prelude-only, answered in §2's place row, and the leaf's own header, which step 1 now restates.
+`ledger.md:514` and `problems.md:1902` cite `crossing-wraps.chiral:83` as the entry label,
+which the line stays.
+
+**Probes**, re-run on `fcaa7e2e` under `contain.sh -m 1024 -t 900`, one at a time, from
+§7's sources: P1, P2, P4, P5, R7 and R8 each exit 1 with §2's message (P4 now opens
+`no emitted label for entry compile-main |`; R7 and R8 read `duplicate label (the emitter
+defines this label for itself)`); each control exits 20 printing its line in 70,008 B; the
+`$k0_0` constructor probe and its control print `v 42 7`. No ELF holds `$applyn`, `$clo`,
+`$k0`, `$p`, `f$0`, `$lit`, `$b0`, `#spec`, `$armprobe`, `use1`, `compile-main`, `heapptr`,
+`nb-sys`, ` entry` or `wrap-put`, and none has section headers. §3's module text is 23 lines,
+balanced, each mutant needle of Phases 112, 70 and `opt-census.sh` matching it once.
+
+**Fixes.**
+
+| # | where | defect | fix |
+|---|---|---|---|
+| F1 | §3 step 1, comments | the join makes `crossing-wraps.chiral:1` ("as prelude-only data") false, and `:17-19` states the space rule; the comment rule named only spellings | the header restated in place at its line count, both places named |
+| F2 | §2, the module's place | `prelude/ord` enters beside `prelude/string`, and three readers call the leaf prelude-only (N27 design `:212`, `E262` SPEC `:59`, `E267` SPEC `:142`) | the row names `prelude/ord`, the 41 roots and the one that gains both, and answers the three readers |
+| F3 | §2, serial edits | `E262` and `E298`, both audited, edit `crossing-wraps.chiral` above `cw-entry` and were absent | named in the paragraph, with their lines |
+| F4 | §3 steps 0 and 1, §4 | 41 roots reach the leaf, Phase 90's and 116's subjects among them, and the baseline named neither nor the rest of the suite | Phases 90 and 116 named, the suite at its saved baseline |
+| F5 | §3 step 1, size | the module is 23 lines and the sites 24 lines in 8 files; the step said 24 and 19 | the counts corrected |
+| F6 | §3 step 3 | the catalog row (`docs/elements/catalog.md:741`) lists the families and omits the twelfth | the row gains the crossing entries in place |
+
+**Prior art.** As §2 states: `FD-203` pins GHC's worker named by a fresh unique
+(`records/findings.md:5986`); Lean 4's inaccessible names, `gensym` and the `.L` prefix stay
+owed to a `research` run (§5). The build does not wait on them.
