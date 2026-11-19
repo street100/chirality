@@ -18,7 +18,7 @@ updated: 2026-11-08
   controls the source out of that goal's reach, and no goal file states that a
   program runs only when it shows itself legitimate. That half reads
   `UNWRITTEN`, and an amendment to [[goals/enforcement]] or a new goal is an
-  author call. ⚑ **Ruled 2026-11-18, `records/author-calls.md:772`: an amendment to [[goals/enforcement]], queue MO192.** [[goals/independent-judgment]] condition 5
+  author call. ⚑ **Ruled 2026-11-18, `records/author-calls.md:772`: an amendment to [[goals/enforcement]], queue MO192.** ⚑ **Written 2026-11-19: [[goals/enforcement]] condition 6.** [[goals/independent-judgment]] condition 5
   (`docs/goals/independent-judgment.md:44-47`) and its row
   `independent-judgment/J8` draw the same line, error against adversary, on the
   ledger.
@@ -227,7 +227,7 @@ row MO113 (`.planning/DISPATCH-QUEUE.md:1193`). No row designed, none minted.
 - FD-175's sources are unpinned; MO112 pins them, and every precedent cited in
   the roster leans on that pin before a design quotes it.
 - The goal half is `UNWRITTEN`: the adversarial aim needs an author call to
-  amend [[goals/enforcement]] or open a goal.
+  amend [[goals/enforcement]] or open a goal. ⚑ Written 2026-11-19 as [[goals/enforcement]] condition 6 (`:772`, MO192).
 - [[bug-classes]] holds rows that touch several of the 25 classes: the five in
   the header, and `:67` ambient authority, `:73` non-termination, `:74`
   unbounded allocation, `:75` handle and fd leaks, `:449` the checker accepting

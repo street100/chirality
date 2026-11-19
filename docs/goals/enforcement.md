@@ -1,9 +1,9 @@
 ---
 node: goal-enforcement
 layer: navigation
-related: [goals/README, decisions/decision-full-enforcement, bug-classes, arcs/enforcement-arc, arcs/syscall-custody-arc, status-ledger, testing-floors, index]
+related: [goals/README, decisions/decision-full-enforcement, bug-classes, arcs/enforcement-arc, arcs/syscall-custody-arc, arcs/unknown-program-arc, status-ledger, testing-floors, index]
 status: current
-updated: 2026-10-08
+updated: 2026-11-19
 ---
 
 # Goal: every obligation the principles imply is enforced, or says why not
@@ -69,8 +69,8 @@ updated: 2026-10-08
 
 [[decisions/decision-full-enforcement]] leaves the mediator's obligations with
 [[goals/independent-judgment]], the ownership-and-trust track's with
-[[goals/ownership-and-trust]], and the doc tier's with [[goals/presentability]].
-[[bug-classes]] lists their classes with the owning goal named in the row.
+[[goals/ownership-and-trust]], the doc tier's with [[goals/presentability]], and
+[[bug-classes]] names each class's owner. Condition 6 follows the honest limits.
 
 ### The measurement behind condition 5
 
@@ -179,7 +179,7 @@ From [[records/enforcement-arc]] and [[bug-classes]]:
 
 ## Arcs
 
-[[arcs/enforcement-arc]].
+[[arcs/enforcement-arc]]. [[arcs/unknown-program-arc]] holds condition 6.
 
 [[arcs/syscall-custody-arc]], opened 2026-09-14 on condition 1, over the
 syscall surface: the permitted set, who may widen it, and who declares the
@@ -196,8 +196,8 @@ lines name other goals today, and adding this one is a `revisit` per arc.
 ## Honest limits
 
 Every rung in the ledger is enforcement against error. An adversary who controls
-the source is out of its reach, because [[goals/independent-judgment]] is
-unbuilt.
+the source is condition 6's, by fuel, the battery and admission; a checker that
+holds against that adversary waits on [[goals/independent-judgment]], unbuilt.
 
 **On the obligations.** They were derived on 2026-10-01 from the five principles,
 fourteen decisions that settled a principle's edge, and the reader's-side rules:
@@ -233,3 +233,51 @@ those numbers cannot be re-measured in this tree and stand as a dated record.
 reason in the checkout, and its headline reports zero failures beside three. Both
 are condition 4's, and until they are repaired a green line from this tree is
 weaker evidence than the rungs read.
+
+## What done means, condition 6
+
+⚑ *Appended 2026-11-19 under `records/author-calls.md:772`, ruled (a), queue
+MO192. It belongs with conditions 1 to 5 and sits here so every line other
+files cite into this goal keeps its number.*
+
+6. **A program whose source nobody trusted runs only when it shows itself
+   legitimate.** On the canonical profile such a program does its own work only
+   when the checker accepts it with one of the four bound forms (constant, over
+   sizes, per step, over fuel), or when its battery record covers every class of
+   [[banks/attack-position]] Shard 8 with no failing verdict and no evidence
+   verdict standing alone. A program that passes leaves the battery for its
+   proven bound, and no unbounded mark exists (`records/author-calls.md:758`).
+   Before either holds, an admitted program runs under fuel, inside the run
+   cell's envelope, and on the canonical profile for the battery alone
+   (`records/author-calls.md:797`). Another profile admits earlier use only
+   while the run cell holds an early-use grant, minted by the `early-use`
+   ceremony or by a guard the profile names over the battery record; a bare
+   setting admits nothing. Observed: [[arcs/unknown-program-arc]] requirement
+   5's fixtures fail in a dispatched phase when a program with neither an
+   accepted bound nor a covering record takes any step outside a gate, or a
+   use run proceeds with no early-use grant, and each refusal has a run mutant
+   (Phase 156, `E359`); the battery phase (`UP23`) prints a count per class and
+   fails a class with no fixture pair. [[arcs/unknown-program-arc]] rows `UP1`
+   to `UP25`, `UP22` folded into `E359` (`UP25`).
+
+Condition 1 holds the Shard 8 classes [[bug-classes]] registers, for checked
+code. Condition 6 is the rule that lets an unchecked program run at all.
+
+**State, 2026-11-19.** The arc holds 25 rows. `UP25` is `E359`, admission of
+unchecked code, its SPEC audited twice on 2026-11-19
+(`docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md` §Audit) and
+unbuilt: `tools/test/run-tests.sh` dispatches no Phase 156. `UP22` is folded into
+it. The other 23 rows are `open` and unminted. No gate in the tree runs a
+program it did not check (measured 2026-11-08, [[arcs/unknown-program-arc]]
+§What the tree already holds).
+
+**Limits of condition 6.** It holds only as far as the checker's acceptance
+holds: an open soundness hole makes acceptance false, which is why `UP11` and
+`UP12` gate admission while a PRB is open. A checker that holds against an
+adversary is [[goals/independent-judgment]]'s, unbuilt. The residue, a
+well-typed lie about the outside world, no gate decides (`UP21`). Who besides
+the run cell may bar a program's digest is open at
+`records/author-calls.md:802`, `unreviewed`.
+
+⚑ *The limit at `:198-200` read "An adversary who controls the source is out of
+its reach, because [[goals/independent-judgment]] is unbuilt" until 2026-11-19.*
