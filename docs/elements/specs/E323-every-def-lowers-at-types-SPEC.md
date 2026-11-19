@@ -47,14 +47,28 @@ hunk applied (the tracked file is clean against `HEAD`), C1 built by `bin/chiral
 `tools/contain/contain.sh -m 1024 -t 900`: rc 0, 2,113,912 B, peak 657 MB, the size the audit
 measured on `libPW/`.
 
+⚑ Re-taken at `HEAD` `a760dd07`, 2026-11-18, after `E261` (`ac52688e`), `E260` (`2409f649`) and
+`E322` (`6fd43edc`) landed, against `E328`'s audited SPEC. Three rows moved: the seat (`E261`), the
+globals entry (`E328`) and the Pi's fifth slot (`E260`), each corrected below. Every other line
+this SPEC cites holds at `HEAD`: `compile-front.chiral:11-12`, `:20-22`, `:199-210`;
+`closconv.chiral:360-364`, `:445`; `lower.chiral:217-218`, `:420`, `:473`;
+`closconv-driver.chiral:181-192`; `loader.chiral:402`; `defunc-blame.sh` (unchanged since
+`3a2d7a16`); `gate-closure-dispatch.chiral:190`, `:200`, `:208`, `:370-378`;
+`closure-dispatch.sh:97-102`; `ledger.md:569`, `:576`; E315 SPEC `:200-245`, `:235-236`,
+`:330-348`; E316 SPEC `:132-135`; the design, unchanged since this SPEC's audit. On `HEAD`'s binary
+(`9a34400c`, `E322`'s), under `tools/contain/contain.sh -m 1024 -t 900`, `L7` and `L8` still
+check `load: linear binder usage mismatch` and `fx7` still refuses `body is not a lambda chain`.
+
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the seat, `lib/lowering/compile-front.chiral:518` | the pass runs on `seal-erase`'s result in `front-load` | `((tot-proven) (fl-ok (seal-erase (specialize-singletons sig))))`; `FL` already has `fl-err` (`:510`). `E316` step 1 rewrites this same arm to case on `sp-run`'s result, `spr-ok s2` becoming `(fl-ok (seal-erase s2))` (E316 SPEC `:132-135`) | constrains: E323 edits `E316`'s `spr-ok` arm, so the build starts from `E316`'s promoted tree, and never from `HEAD`'s line |
+| the seat, `lib/lowering/compile-front.chiral:527` | the pass runs on `seal-erase`'s result in `front-load` | `((port-ok) (fl-ok (seal-erase (specialize-singletons sig))))`, inside `E261`'s `port-gate` case under the `tot-proven` arm (`:524-527`); `FL` already has `fl-err` (`:516`). `E316` step 1 rewrites this same call to case on `sp-run`'s result, `spr-ok s2` becoming `(fl-ok (seal-erase s2))` (E316 SPEC `:132-135`, which still names `:518`) | constrains: E323 edits `E316`'s `spr-ok` arm, inside `port-ok`, so the build starts from `E316`'s promoted tree, and never from `HEAD`'s line |
+| the globals entry, `lib/typing/kernel.chiral:243`, `:252` | the prototype's `(Pair Str (Pair Term Term))` | `E328` lands before `E316` and this element (`.planning/DISPATCH-QUEUE.md:1729`) and makes the entry `(Pair Str (Pair Term GBody))`, `(data GBody () (gb-declared) (gb-defined (body Term)))`, one entry per name, with a `gb-declared` arm in every body reader by its kind (E328 SPEC `:30-33`, `:81-89`, `:103`). The prototype spells the old entry on 3 lines that ship (`etd-globals` `:153`, `etd-changed` `:184`, `etd-lookup` `:190`) and reads a body at 3 shipped sites (`:155-159`, `:186-188`, `:196-201`); its fourth site, `etd-ok?` (`:204-206`), is not carried. On `HEAD`'s loader a restatement leaves the declare's `(t-type 0)` entry behind the def's (`loader.chiral:427`), which `etd-def` expands and `etd-changed` lists a second time; under `E328` that entry does not exist | constrains: the 3 lines spell `GBody`, each body site takes `E328`'s arm (step 1); step 0 measures on `E328`'s tree, which `E316`'s promoted tree already is |
+| the Pi, `lib/surface/syntax.chiral:25` | four fields | `E260` added the mark, `(t-pi q s dom cod m)`; the prototype matches four fields at `:27`, `:64`, `:76`, `:107`, `:127` and builds a Pi at `:27`, so it does not load on `HEAD`. A lam checked against a Pi whose mark is not 1 refuses a captured linear binder (`lam-capture`, `kernel.chiral:721-728`) | constrains: each pattern takes the fifth slot; `etd-sh` carries the mark into the Pi it rebuilds and no rule reads it. R1 removes the lambda the mark governed, and the re-check judges every expanded def under `lam-capture` |
 | the import, `compile-front.chiral:20-22` | a new module beside `seal-erase` | `seal-erase` is imported at `:22`; `compile-front` cannot import `lower` (`:11-12`), and the prototype imports only `module/loader` | agrees: one import after `:22` |
 | the arity, `compile-front.chiral:199-210`, `closconv.chiral:445` | the pass counts Pi binders the way the lowering and the closure pass do | `ty-kept-doms`, `ty-erased` and `arity` (`peel-pi-doms`) each walk the syntactic `t-pi` spine, kept and erased binders together; the prototype's `etd-pis` (`eta-def.chiral:127`) walks the same constructor | agrees |
 | the lambda count, `closconv.chiral:360-364`, `lower.chiral:217-218` | through annotations | `peel-lams` skips annotations (`skip-ann`), as does `strip-lams`; `etd-peel` counts through `t-ann` | agrees |
 | the short-chain cause, `closconv-driver.chiral:181-192` | `u-site-ok` stops refusing the five defs | after eta every body meets `peel-lams` at `arity`, so `u-site-why` never answers `lambda chain shorter than its type`; the line stays reachable by Phase 123's M1 alone | constrains: no gate row may assert that cause after this build (`working-discipline.md:98`), so Phase 27 R4 and Phase 57 R17 lose it (§3 step 3) |
-| the loader's check, `lib/module/loader.chiral:402` | one call over a global, by its type | `(check s2 (ctx-nil) seat-none bodyt (eval-term nil tyt))`; the prototype's `etd-recheck` makes the same call over the rewritten `Sig` (`eta-def.chiral:195-201`) | agrees |
+| the loader's check, `lib/module/loader.chiral:402` | one call over a global, by its type | `(check s2 (ctx-nil) seat-none bodyt (eval-term nil tyt))`; the prototype's `etd-recheck` makes the same call over the rewritten `Sig` (`eta-def.chiral:195-201`). `E328` rewrites `load-def` around it, and its completion branch makes the same call over `s` against the declared type (E328 SPEC `:58`) | agrees |
 | names | `etd-*`, `eta-defs`, `EtdArg` free | no match in `lib/` or `prog/` | agrees |
 | the refusal string | "naming the def" | the prototype prints `LE57 eta-defs broke a checked def: <def>: <msg>`; `E316` sets the house form `specialize-singletons broke a checked def:\n<msg>` | constrains: the message is `eta-expansion broke a checked def: <def>: <msg>` |
 | Phase 27, `tools/test/defunc-blame.sh` | R1 to R5 need a new breaker; R6 does not move (design `:112-119`) | one breaker, `BREAKER` at `:132`, judged once in `measure` (`:199-238`); R6 runs `BASE_CC` (pinned `1a1734eb`, `:152`) over the same blob and expects `D_BASE`, `add2: family arity disagrees with the global's` (`:148`), which only `e256_short_chain` produces on that binary. M2 and M5 (`:330-360`) edit the short-chain path, which the new breaker never reaches | constrains: R1 to R5 read the new breaker; R6 keeps `e256_short_chain` as its own blob, judged as today; M2 and M5 are re-aimed at the arm cause; R5's `SYMPTOM` (`:146`) and R4's discriminant (`:147`) move with the breaker |
@@ -76,8 +90,8 @@ non-variable argument at the bottom of the shape a moved row read, compiled unde
 The symptom clause of `g2` reads `skip chain for compile-main: compile-main: extern does not
 lower: reference stays upper: sh` under both.
 
-- **Constraints carried into §3:** the build starts on `E316`'s promoted tree and edits its
-  `spr-ok` arm; the refusal string above; the two measurement devices dropped; R6 split from
+- **Constraints carried into §3:** the build starts on `E316`'s promoted tree, after `E328`, and
+  edits its `spr-ok` arm; `E328`'s entry and reader arms; `E260`'s fifth Pi slot; the refusal string above; the two measurement devices dropped; R6 split from
   the breaker; the re-pointed R24 def in a module; six Phase 57 red sets re-pinned; `E316`'s R14
   flipped; Phase 123.
 - **Refusals:** none. The code admits Shape A as designed.
@@ -85,8 +99,10 @@ lower: reference stays upper: sh` under both.
 ## 3. Change plan (ordered, commit-sized)
 
 ### Step 0: preconditions and the build condition, no commit
-- `E316` is built and promoted: `docs/elements/ledger.md:569` reads `built` and Phase 117 is in
-  `tools/test/run-tests.sh`. Otherwise stop; the row waits (design §6, blocking condition).
+- `E328` and `E316` are built and promoted, in that order: `docs/elements/ledger.md:581` and `:569`
+  read `built`, and Phases 127 and 117 are in `tools/test/run-tests.sh`. Otherwise stop; the row
+  waits (design §6, blocking condition; the order E315 b to d, `E328`, `E316`, this element,
+  `.planning/DISPATCH-QUEUE.md:1729`).
 - **Question 6, the build condition.** On `E316`'s promoted tree, copy `lib/` to scratch, add
   `libPW/`'s `eta-def.chiral` **without** the hold-out (`etd-def ty b1` at `:157`, as `libPNt/`
   has it) and the `front-load` call in `E316`'s `spr-ok` arm as step 1 writes it, with no
@@ -107,9 +123,9 @@ lower: reference stays upper: sh` under both.
     builder (`closconv.chiral`) or the lowering's `tail-branches` (`lower.chiral:420`). Nothing
     is built.
 - `run-tests.sh` holds no `run_phase 123`, and no SPEC or part names Phase 123 besides this one.
-  117 to 121 are claimed by `E316` to `E321`, and 122 by `E322` (E322 SPEC `:67`, `bf673427`).
-  `E325`'s SPEC was a scaffold while this one was written; if it or any later SPEC lands
-  first holding 123, this element takes the next free number.
+  117 to 121 are claimed by `E316` to `E321`; 122 is `E322`'s, dispatched at `HEAD`
+  (`run-tests.sh:431`); `E325` takes 124 (E325 SPEC `:73`), `E326` 125, `E327` 126, `E328` 127.
+  If any SPEC lands first holding 123, this element takes the next free number.
 - The suite's baseline saved on the promoted binary, by the one agent holding the gate.
 
 ### Step 1: the pass, the re-check, `front-load`
@@ -125,16 +141,26 @@ lower: reference stays upper: sh` under both.
     or holding a lambda-headed application); `etd-recheck` over that set against the rewritten
     `Sig`. `etd-ok?` and `etd-keep` are not carried. A header in `seal-erase`'s form states the
     four rules, the seat, the cutoffs and the change set, citing the design.
+  - **The entry, as `E328` spells it.** `etd-globals`, `etd-changed` and `etd-lookup` take
+    `(Pair Str (Pair Term GBody))`, `etd-lookup` answering `(Maybe (Pair Term GBody))`. Each body
+    site takes `E328`'s arm by its kind (E328 SPEC `:84-89`): `etd-globals` rewrites entries, so
+    `gb-defined b` becomes `gb-defined` of the rewritten body and `gb-declared` is carried
+    unchanged; `etd-changed` collects names and omits a `gb-declared` entry; `etd-recheck` judges a
+    body and fails closed on `gb-declared`, `(some (str-cat nm ": declared and never defined"))`.
+    No loaded unit holds a pending entry, since `load-close-unit` refuses it at load (E328 SPEC
+    `:81-82`).
+  - **The Pi's mark.** Each `t-pi` pattern takes `E260`'s fifth slot, and `etd-sh` rebuilds the Pi
+    with the mark it read.
   - `front-load`: `spr-ok s2` becomes `(let (s3 (seal-erase s2)) (let (s4 (eta-defs s3)) (case
     (etd-recheck s4 (etd-changed (sig-globals s3))) ((some w) (fl-err (str-cat "eta-expansion
-    broke a checked def: " w))) ((none) (fl-ok s4)))))`. The E256 comment above `FL` (`:504-509`)
-    gains one line naming the pass.
+    broke a checked def: " w))) ((none) (fl-ok s4)))))`, inside `E261`'s `port-ok` arm. The E256
+    comment above `FL` (`:510-515`) gains one line naming the pass.
 - **Build rule:** build-new from the promoted binary, test, promote. Generations from the same
   blob until two consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. The
   two Mach projectors now expand, so the compiler's own emission moves (design `:250-260`,
   4,096 B on today's singleton pass) and the first agreement is expected at `C2 == C3`, or at
   `C1 == C2` where step 0's `cmp` found the trace's ELF equal to C1.
-- **Size:** M, about 175 lines new, about 8 in `compile-front`.
+- **Size:** M, about 180 lines new, about 8 in `compile-front`.
 
 ### Step 2: Phase 123 and its fixtures
 - **Target:** `tools/test/samples/e323/` (new); `tools/test/eta-def.sh` (new);
@@ -239,10 +265,11 @@ lower: reference stays upper: sh` under both.
   - A let- or case-headed application over a non-variable argument: today's refusal, the
     subject of the re-pointed rows.
   - The `[[banks/erasure]]` shard on the lowering's arity reader: a `doc-audit`.
-- **Follow-on:** `E316` (blocks this build); `E315`; `E310` (labels in step 0's arm names);
-  `E322` (Phase 122).
+- **Follow-on:** `E328` and `E316` (block this build, in that order); `E315`; `E310` (labels in
+  step 0's arm names); `E322` (Phase 122, built `6fd43edc`).
 - **Related:** [[arcs/parts/lowering-and-emit-LE57]], [[arcs/lowering-and-emit-arc]],
-  [[goals/enforcement]], [[banks/erasure]], `E256`, `E187`, `E188`, `LE61`, `LE60`.
+  [[goals/enforcement]], [[banks/erasure]], `E256`, `E187`, `E188`, `E260`, `E261`, `E328`,
+  `LE61`, `LE60`.
 
 ## 6. SPEC audit, 2026-11-18
 
