@@ -178,6 +178,7 @@ pipeline owed.
 | `orchestration-engine/OE16` | a golden object inside this repository, and the three roots repointed onto a repository-relative path. The absolute path at `tools/test/samples/e141_conformance.prog:119` resolves on this host today and the one at `prog/samples/prapanca-run-conform.prog:66` resolves nowhere, so the two are different failures with one repair | G5 | tool | connect | 3 | open | `unminted` |
 | `orchestration-engine/OE17` | a producer for `PreflightResult` and a caller that cases it, so the trust boundary the engine declares is checked somewhere. `compose-preflight` is the named candidate and returns `BindResult` today | G1 | law | connect | 4 | open | `unminted` |
 | `orchestration-engine/OE18` | `prog/prapanca/coordinator.chiral` reached by a shipping path, or moved to SEEDED in `records/` with the reason it stays unreached. `guarded.chiral` composes `manas.chiral`'s `cycle-step` and reaches the coordinator for nothing | G3 | tool | connect | 5 | open | `unminted` |
+| `orchestration-engine/OE19` | prapanca's chatter router (`prog/prapanca/chatter/router.chiral:1-12`) re-points onto the route primitive `shrednet/SN42` (`docs/arcs/parts/shrednet-SN42.md`, `lib/prelude/route.chiral`): its decision becomes a `Route` of at most one step, refusal the empty route, read through `route-next`. Opened 2026-11-19 from SN42's design | G3 | tool | connect | 5 | open | `unminted` |
 
 ### Coverage
 

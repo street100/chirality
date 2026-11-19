@@ -736,7 +736,7 @@
 - level:    element
 - about:    E52
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E52 is minted, carries ledger state `design`, and was sorted `OT` by the author on 2026-09-15.
-- measured: 2026-10-01. `checker-core-arc.md:354`, `:353`, `:394`, `orchestration-engine-arc.md:270` and `ownership-and-trust-arc.md` name E52 in prose; no roster table carries it. Queue FE8 owes the row in [[arcs/ownership-and-trust-arc]], planning only under [[decisions/decision-scope]]. Title: Kernel-core certificate split.
+- measured: 2026-10-01. `checker-core-arc.md:354`, `:353`, `:394`, `orchestration-engine-arc.md:271` and `ownership-and-trust-arc.md` name E52 in prose; no roster table carries it. Queue FE8 owes the row in [[arcs/ownership-and-trust-arc]], planning only under [[decisions/decision-scope]]. Title: Kernel-core certificate split.
 - evidence: docs/elements/catalog.md:194, docs/elements/ledger.md:241, :589
 - checked:  2026-10-01
 - owner:    none. ⚑ 2026-10-01: the ownership-and-trust revisit `e728d62` homed eight `OT` elements and left `E52` on [[records/homing-triage]] question G, now a register row in [[records/author-calls]].

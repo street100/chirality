@@ -416,7 +416,7 @@ sit inside `enforcement/N22`'s `what` cell and in a resume state. The element is
 |---|---|---|
 | `:16-20` | check AE matches `\bE(\d+)\b` over a whole arc file | AE was rewritten at `8a7b644`, 2026-09-13. `tools/ledger-lint/ledger-lint.py:1882-1903` builds its homed set from each roster row's element cell through `pack.row_elements`, so prose homes nothing. The paragraph is marked in place as historical |
 | `:62` | class `Q1` cites `docs/goals/self-hosting.md:70` for that goal carrying no arc and owing none | the goal was amended at `2d8dbac` and again at `749ce10`. `:70` now sits inside condition 4, and `:86-101` says conditions 1 to 3 carry no arc while conditions 4 and 5 are open and name four arcs. `docs/goals/self-hosting.md:97` cites `:62` back and `:176` already records the count as pre-arc, so the pair is mutually stale |
-| `:77` | `orchestration-engine` (13) | 14, corrected in place 2026-09-18. The proposal row at `:234` lists fourteen elements and the arithmetic at `:239` reads 14. `docs/arcs/orchestration-engine-arc.md:284` found the contradiction on 2026-09-14 |
+| `:77` | `orchestration-engine` (13) | 14, corrected in place 2026-09-18. The proposal row at `:234` lists fourteen elements and the arithmetic at `:239` reads 14. `docs/arcs/orchestration-engine-arc.md:285` found the contradiction on 2026-09-14 |
 | `:58-65` | the four classes with their counts | a 2026-09-10 population. All 55 `Q1` rows are homed and the one `Q3` row is ruled exempt |
 | `:55` | 18 of the 28 arcs roster no minted element | 16 of 37 today, from `python3 tools/lens/lens.py chain`, rung `arc -> minted id`, which reports 21 of 37 |
 

@@ -56,7 +56,7 @@ placement check. None reaches a syscall number, a permitted set, a seccomp
 filter or a profile declaration. Its own boundary section at
 `docs/arcs/tool-authority-arc.md:242-292` refuses E43, E148, E149 and contests
 E30, and it names none of these five. No other arc names E76, E162 or E164 at
-all; `docs/arcs/orchestration-engine-arc.md:270` names E77 and E78 only as two
+all; `docs/arcs/orchestration-engine-arc.md:271` names E77 and E78 only as two
 of the six elements the `?` track call covers, which is a citation of the call
 rather than a claim on the work.
 
