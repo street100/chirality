@@ -3,7 +3,7 @@ element: E218
 slug: eval-ops
 title: **The reference tal interpreter computes every op the lowering emits, from its definition**
 design: arcs/parts/enforcement-N35.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -48,13 +48,17 @@ under the tree was written but this file.
 ## 2. What the code forces
 
 The design stands. No target refuses its shape. Seven of its claims no longer
-hold at HEAD; each is rows 1 to 7 below, and none changes an axis.
+hold at HEAD; each is rows 1 to 7 below, and none changes an axis: each is a
+line that moved, an owner a settled document names (rows 1, 7), or the
+design's own conditional rule meeting a changed floor (row 5 by Axis 4 W3, row
+6 by decision 4). Row 4 falsifies a sentence of V3's case and leaves V2's reason,
+the typed IR keeping `tt-str` and `tt-bytes` apart, standing.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | 1. the lowerable op set, `lib/lowering/tal/erase.chiral:136-155` (`op-parse`), `:157-202` (`prim2lib-table`), `lib/lowering/compile-back.chiral:289-299` (`lowerable-prim?`) | 40 names: 16 parsed, 24 table rows, three admitted again by name (design §2, `erase.chiral:91-143`) | **54**. `op-parse` holds the same 16; the table holds the 24 plus E259's eleven allocators (`buf-`, `hbuf-`, `bbuf-` `new`, `grow`, `snapshot`, `buf-from-arr`, `hbuf-from-arr`, `:194-199`) and the seal's three exits (`"seal-arr exit"`, `"seal-bytes exit"`, `"seal-harr exit"`, `:200-201`). `lowerable-prim?`'s three names are table rows already | **constrains**. The eleven allocators are `enforcement/N86`'s by the arc (`enforcement-arc.md:1693`: "the eleven region-buffer allocators ... which sit outside `E218`'s census"); they keep a row each that expects `ev-err` "not modelled", so G2's set equality still covers all 54. The three exits are identity on one operand (`nb-id`, `erase.chiral:200-201`) and join C12. Modelled: 43 names in 13 classes |
 | 2. `eval-prim`, `lib/lowering/tal/eval.chiral:89-106` | `(-> Str (List Val) Val)`, five arms in `:85-95` | the same type, split: `eval-exit?` (`:91-92`) answers each exit's first operand, `(v-i64 0)` on none (`:95`); `eval-prim2` (`:97-106`) computes `+ - * / %` and answers `(v-i64 0)` for every other name (`:99`, `:106`). Measured: `=i`, `band` and `nosuchop` over `3, 3` answer `v-i64 0`; `"seal-arr exit"` answers 3 | agrees. 46 of 54 answer 0 at HEAD (E343 §2 measured the same) |
-| 3. the spine, `eval.chiral:130-247` | `tal-eval` at `:98`/`:111-112`; `RunR` and `ER` of three constructors; `i-const` at `:131` | `tal-eval` declared `:130`, defined `:147-148`; `RunR` `:34` is `(r-ok (vs (List Val)) (st Store))`, n results since E263; `ER` `:35`; `i-const` `:167`; `i-prim` `:168-170`; `i-call` `:171-182` binds a list of destinations; E259 added `i-sget` and `i-sput` (`:212-231`) over `v-cell`. Measured: `(i-const 0 (tt-str) 7)` answers `v-i64 7`; `(i-prim 2 "/" (0 1))` over `3, 0` kills the probe, SIGILL, exit 132 | agrees; the halt threads through five arms (`:150-155`, `:157-163`, `:177-182`, `:233-240`, `:241-247`) |
+| 3. the spine, `eval.chiral:130-247` | `tal-eval` at `:98`/`:111-112`; `RunR` and `ER` of three constructors; `i-const` at `:131` | `tal-eval` declared `:130`, defined `:147-148`; `RunR` `:34` is `(r-ok (vs (List Val)) (st Store))`, n results since E263; `ER` `:35`; `i-const` `:167`; `i-prim` `:168-170`; `i-call` `:171-182` binds a list of destinations; E259 added `i-sget` and `i-sput` (`:212-231`) over `v-cell`. Measured: `(i-const 0 (tt-str) 7)` answers `v-i64 7`; `(i-prim 2 "/" (0 1))` over `3, 0` kills the probe, SIGILL, exit 132 | agrees; the halt threads through the three sites that case on a result (`:150-155`, `:157-163`, `:177-182`) and the `i-prim` arm; `eval-term` and `eval-branches` (`:233-247`) return `eval-block`'s result and case on none |
 | 4. "the cell machinery is reached by no lowered code" (design §2 table, Axis 2 V3) | `i-bnew`, `i-bget`, `i-bput`, `i-blen` unreached | `lib/lowering/upper/lower.chiral:220-276` lowers `bbuf-get` to `i-bget`, `bbuf-put` to `i-bput`, and the `buf`/`hbuf` reads and writes to `i-sget`/`i-sput`, so lowered code reaches the cells. Every cell an op allocates comes from an `N86` allocator | **constrains** without moving Axis 2: V2 is chosen for `Bytes` and `Str` values, which are no cell, and V3's cost stands. The cells stay `Store` cells; no arm of this element allocates one |
 | 5. `i64->str`, Axis 4 W3 and design decision 5 | an own arm over the unsigned magnitude, since the host routine dies on `INT_MIN` (PRB-78) | PRB-78 reads `state: FIXED` (`records/lenses/problems.md:1095-1097`); E273 built `nb-i64s` over the unsigned magnitude (`docs/elements/ledger.md:526`, `lib/lowering/tal/bytes.chiral:263-327`). Measured with the operand opaque, `(bor (band n 0) x)`: `INT_MIN` prints `-9223372036854775808`, `INT_MAX`, `-42` and `0` print themselves | **constrains** by W3's own rule, "an own arm where the host is measured wrong": the host is no longer measured wrong there, so the C10 arm calls the host and the 25-line own arm is not written. The `INT_MIN` vector stays and convicts a regression. Zero divisor is the one place left where the host is unusable |
 | 6. C8 and design decision 4, `nb-bslice` (`bytes.chiral:147-162`) | an inverted slice is empty; `i < 0` or `j > len` has no meaning, so `r-err` until `E176` defines one | E176 (SPEC `audited`, ahead of this element in the landing order) makes `i < 0`, `j < i` and `j > len` end the process, status 70, the line `bounds: nb-bslice start`, `order` or `end` (`docs/elements/specs/E176-str-sub-bounds-SPEC.md:18-29`), for `str-sub` and `bslice` alike | **constrains**, as decision 4 provides ("when `E176` gives the floor a defined answer ... the evaluator's arm and its vectors follow it"): the three cases are halts, `j < i` included. `bget`, `nb-unpack32`, `nb-unpack16` and `nb-brepeat` stay outside E176 (`:42-43`, `:510-511`), so their out-of-range rows stay `ev-err` |
@@ -63,14 +67,15 @@ hold at HEAD; each is rows 1 to 7 below, and none changes an axis.
 | 9. the other constants, `lower.chiral:240`, `:291`, `:310`, `:395`, `:461` | `tt-i64` and the `tt-word` placeholder `0`, none `tt-bytes` or `tt-data` | as assumed, at the new lines; `:240` is E259's `bbuf-used` slot index `-1` | agrees |
 | 10. fold, `lib/lowering/upper/optimize.chiral:59`, `:61-67`, `:69-73`, `:92`, `:146` | `bool->cn`, `fold-prim`, `fold-cmp`, the folded `Bool` constructor, eight ops | as assumed, one line down: `fold-cmp` answers `"true"` or `"false"` through `bool->cn`, and `fold-prim-instr` writes `(i-con dst "Bool" cn nil ty)` (`:92`). `fold` is `:146` | agrees: C3 answers `(ev-con "true" nil)` or `(ev-con "false" nil)`, the value fold writes, and a `tt-case` on it takes the arm |
 | 11. the comparison and arithmetic definitions, E333 (`docs/elements/specs/E333-fold-rules-SPEC.md`, `audited`) | the RC table writes C1 to C3 itself | E333's step 1 commits `tools/test/samples/e333/fold-table.tsv`: 512 rows over eight boundary operands and `+ - * / % =i <i <=i`, each labelled with its law, comparisons printed 1 or 0, the 16 zero-divisor rows `trap` (`:218-245`). Its residue reads "`E218`'s SPEC, written second, reads this table or checks the shared pairs agree" (`:424-425`) | **constrains**: E218 reads E333's table for C1 to C3, so the definition of the eight ops is written once. E333 builds ahead of this element; step 0 stops if its table has not landed |
-| 12. the consumers of `eval.chiral` | zero importers (design §2 table) | two: `prog/e263-n-ary-return.prog:97-100` cases `RunR` with three arms; `tools/test/samples/e314/e314_eval.prog:10-15` cases `ER` and calls `eval-instr` with five arguments. Phase 116's mutant `M23` replaces the whole `eval-instr` def (`tools/test/samples/e314/mut/M23.old`, `.new`, applied by `tools/test/guard-audit.sh:144`). A `case` missing a constructor is refused at load: measured, `load: non-exhaustive case` | **constrains**: each new constructor of `RunR` and `ER` and the literal parameter move the three files in the same commit, and `M23`'s two texts move together so the needle matches once and the mutant still differs |
+| 12. the consumers of `eval.chiral` | zero importers (design §2 table) | two: `prog/e263-n-ary-return.prog:97-100` cases `RunR` with three arms; `tools/test/samples/e314/e314_eval.prog:10-11` cases `ER` and `:16` calls `eval-instr` with five arguments. Phase 116's mutant `M23` replaces the whole `eval-instr` def (`tools/test/samples/e314/mut/M23.old`, `.new`, applied by `tools/test/guard-audit.sh:144`). A `case` missing a constructor is refused at load: measured, `load: non-exhaustive case` | **constrains**: each new constructor of `RunR` and `ER` and the literal parameter move the three files in the same commit, and `M23`'s two texts move together so the needle matches once and the mutant still differs |
 | 13. the names E343 renames, `eval.chiral:32`, `:34`, `:134` | (not in the design) | E343 step 1 renames `r-ok`, `r-err`, `r-oot`, `v-con` and `eval-term` to `ev-ok`, `ev-err`, `ev-oot`, `ev-con`, `ev-term`, because they collide with `sexp` and `kernel` beside `compile-front`, and skips "a name `E218` or `E330` already renamed" (`docs/elements/specs/E343-rewrite-check-SPEC.md:62`, `:139-147`). E343 waits on this element (its step 0) | **constrains** the names and the order. This element's closure has no collision: measured, a root importing `lowering/tal/eval`, `lowering/upper/optimize`, `lowering/tal/erase` and `lowering/compile-back` loads and runs. But this element rewrites every `RunR` arm and all three consumer files anyway, so step 1 takes E343's five renames verbatim and E343's step 1 finds them done. Every name this element adds is in that family and absent from E343's subject closure (below) |
 | 14. E330's level rename (`records/author-calls.md:782`, ruled) | (not in the design) | E330 moves `lib/lowering/tal/` to `lib/lowering/lower/`, renames `tal-eval` to `lower-eval` and `TalTerm` to `LowerTerm`, and rewrites the message `"call: unknown tal function"` at `eval.chiral:174` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:417-422`) | **constrains**: whichever lands second takes the other's names at its HEAD. No identifier or message this element adds carries `tal`, so E330's sweep finds nothing new from it |
 | 15. the compiler closure, design §2 reading 4 | `eval.chiral` outside it | measured: `chirality_blob_file "lib:prog" prog/compiler.prog` is 1,119,243 B, sha256 `79e40b64…`, with 0 occurrences of `(def tal-eval` or `(def eval-prim2` and 1 of `(def fold-cmp` | agrees. No generation is owed; the blob hash is each step's check |
 | 16. the judge's file kind (pack's target `prog/gate-eval-ops.prog`) | a `.prog` judge (design §6, before `:698`) | `records/author-calls.md:698` ruled a judge `.chiral` with its crossings imported from a `.port`, entry a def; the tree's judges are `prog/gate-<name>.chiral` (`prog/gate-n-ary-return.chiral`, E333's `prog/gate-fold-rules.chiral`) | **constrains**: `prog/gate-eval-ops.chiral`, entry `gate-eval-ops-main` |
-| 17. how G1's probe gets its vectors (design §5 G1, "generated ... on `N24`'s Axis 2 choice") | a probe generated from the fixture, so no pass folds an operand | in `tal-eval` an operand is a `Val` handed at run time, which no pass sees. The tree's precedent for a generator importing what it measures and a judge judging its lines is E263's (`prog/e263-n-ary-return.prog:1-20`, resolved through `tools/test/judge.sh` `judge_blob` over each mutant's scratch `lib/`) | **constrains** the mechanism: one tracked generator reads the vectors on stdin and builds a TFn per vector. N24's reason for generating source does not arise. The judge still holds every constant |
+| 17. how G1's probe gets its vectors (design §5 G1, "generated ... on `N24`'s Axis 2 choice") | a probe generated from the fixture, so no pass folds an operand | in `tal-eval` an operand is a `Val` handed at run time, which no pass sees. The tree's precedent for a generator importing what it measures and a judge judging its lines is E263's (`prog/e263-n-ary-return.prog:1-20`, resolved through `tools/test/judge.sh` `judge_blob` over each mutant's scratch `lib/`) | **constrains** the mechanism: one tracked generator reads the vectors on stdin and builds a TFn per vector. N24's reason for generating source does not arise. The judge still holds every constant. The design's "halt rows run in the same process" moves too: the C2 and C8 halt rows run in a process each (step 4), so `M-halt`'s death leaves the value rows read |
 | 18. the phase number, `tools/test/run-tests.sh` and every SPEC, design, `records/` and `.planning/` file | (by `records/author-calls.md:73`) | claimed through 141: 128 to 135, 136 E339, 137 E340, 138 E341, 139 E342, 140 E343, 141 E344. `Phase 142` and `run_phase 142` occur nowhere (re-grepped at `c70595ae`, untracked files included) | **constrains**: Phase 142; step 0 re-greps |
 | 19. the gate's populations | (not in the design) | `E208`'s reach census reddens on a `prog/*.prog` no run-set script names (`tools/test/census/gate-reach.chiral:14-17`); a judge no `judge_build` reaches reddens the registration witness (`prog/gate-registration.chiral:31-38`); `E332` and `E344` count every `compile-main` root under `prog/` and `tools/test/samples/` (E343 §2) | **constrains**: generator, judge, table, front end and phase line land in one commit, and the generator must peel and check clean in whichever of those censuses has landed |
+| 20. the written cast, `lib/lowering/tal/ssa.chiral:27-37` | (not in the design) | `Instr` holds no `i-cast` at HEAD. `E345` (SPEC unfilled; its ledger row names `lowering/tal/eval` among its modules, `docs/elements/ledger.md:598`) adds `i-cast` with an identity arm in `eval-instr`, one of `Instr`'s four exhaustive matchers (`docs/arcs/parts/enforcement-N15.md:312`, `:314`). The test of the value against the target, the blame result and a data-table argument beside this element's literal table are `enforcement/N13`'s element, after `E345`, `E218` and `E343` step 1 (`docs/arcs/parts/enforcement-N13.md` §7.1 item 5, size table); passing that argument and answering the blame at `E343`'s call site is owed by `E343`'s SPEC (the same item, `records/enforcement-arc.md` EN-89) | **constrains**: no `i-cast` arm is this element's. Where `E345` landed first, its arm takes `lits` and the halt as every arm does (step 2) and stays the identity; where it lands after, it is written over this element's signature |
 
 **Names this element adds**, each counted in the resolved blob of a root
 importing `lowering/compile-all`, `lowering/compile-front`, `lowering/upper/optimize`,
@@ -85,26 +90,30 @@ else in it (`Value` is `kernel`'s).
   landed; step 1 is E343's rename, before any behaviour moves; the three
   consumer files move with every change to `RunR`, `ER` or `eval-instr`'s
   parameters; the eleven allocators keep rows expecting "not modelled"; the
-  three exits join C12; `i64->str` calls the host; the C8 slices halt on E176's
+  three exits join C12; no `i-cast` arm is written here (row 20); `i64->str`
+  calls the host; the C8 slices halt on E176's
   three cases; the header's `tal.py` lines stay E330's; no new name or message
   carries `tal`; judge `.chiral`, generator tracked, Phase 142, one commit for
   the gate.
 - **Refusals:** none. The design needs no revisit before this builds. Rows 1, 4,
-  5, 6, 7 and 16 are drift a `records/enforcement-arc.md` row records on the way
-  out (§3 step 5), so the design's text and this SPEC are reconciled in the
+  5, 6, 7, 16 and 17 are drift a `records/enforcement-arc.md` row records on the
+  way out (§3 step 5), so the design's text and this SPEC are reconciled in the
   tree.
 
 ### Prior art
 
 - **Trap, error and exhaustion as three outcomes** (Axis 1 H2): the tree's own
-  `docs/definitions/tal-spec.md:43-47` keeps `obs-halt` apart from a value. The
-  published precedent sought is the WebAssembly reference interpreter, which by
-  report distinguishes a trap, a crash on ill-typed code and resource exhaustion.
+  `docs/definitions/tal-spec.md:43-47` keeps `obs-halt` apart from a value.
+  FD-63 pins WebAssembly's execution specification reducing an out-of-bounds
+  load to `TRAP`, a configuration apart from a value, and a trap aborting
+  execution where the program cannot handle it (`records/findings.md:1995`,
+  `:2009`): the halt as its own outcome, and a bounds failure as a halt, C8's
+  shape. The further split sought, the reference interpreter's trap, crash on
+  ill-typed code and resource exhaustion as three outcomes, is unpinned.
   **Owed research, not blocking**: `records/findings.md` was grepped for
-  `Exhaustion`, `Crash`, `spec interpreter` and `reference interpreter`, and
-  `.planning/sources/` holds no WebAssembly interpreter source (`CTWASM`,
-  `FPWASM*`, `GSWASMMETER`, `HXWASMTEXT` only). Nothing here quotes it; one
-  `research` run pins it.
+  `Exhaustion`, `Crash`, `spec interpreter` and `reference interpreter`, and no
+  pinned source holds the WebAssembly reference interpreter. Nothing here quotes
+  it; one `research` run pins it.
 - **An evaluator per pass's language as the check on rewrites**: FD-55 §1,
   nanopass, and §4, Alive2 (`records/findings.md:1475`, cited by E343 at
   `:1479-1486`).
@@ -143,6 +152,14 @@ the evidence. A hash that moves stops the step: the closure has grown, and
     message at its new text), and the `tal.py` lines are gone.
   - E343 landed first (out of order): its step 1 names are in place; step 1
     below is skipped and its check run.
+  - E345 landed: `eval-instr` holds an `i-cast` identity arm; step 2 threads
+    `lits` and the halt through it and changes nothing else in it (row 20).
+  - E334 landed: its `tfn` matches at `eval.chiral:77`, `:148` and in
+    `prog/e263-n-ary-return.prog` (E334 SPEC, its `tfn`-match step) are taken
+    as landed. E294 landed: the field it carries through `eval-branches`'
+    name match is taken as landed. E264 landed: `prog/e264-unbox.prog`
+    imports `lowering/tal/eval` and joins row 12's consumers, moving with each
+    rename and each constructor it cases on.
   - E338, E310, E266, E315 b to d, E328, E283, E331, E332, E335, E337: re-read
     every `file:line` in §2. A change to `eval.chiral`, `erase.chiral`'s two
     tables, `lowerable-prim?`, `lower.chiral`'s constants or `optimize.chiral`'s
@@ -181,8 +198,10 @@ the evidence. A hash that moves stops the step: the closure has grown, and
 - **Change:**
   - `Val` gains `(v-bytes (b Bytes))` (V2). `RunR` gains `(ev-halt (why Str))`,
     `ER` gains `(e-halt (why Str))` (H2). `why` is diagnostic and no part of the
-    observable: two halts agree whatever their reasons, which is how E343 reads
-    them.
+    observable, since `obs-halt` carries none (`docs/definitions/tal-spec.md:44`),
+    so this element's judge compares `halt` alone. E343 reads the payload from
+    the landed file at its step 0 and renders it (`E343-rewrite-check-SPEC.md:111-115`,
+    `:171`).
   - A new sum `(data EvP () (evp-val (v Val)) (evp-halt (why Str)) (evp-err (msg Str)))`.
     `eval-prim` becomes `(-> Str (List Val) EvP)`, one dispatch on the name;
     `eval-exit?` and `eval-prim2` fold into it, and `two-i64` stays its operand
@@ -196,8 +215,8 @@ the evidence. A hash that moves stops the step: the closure has grown, and
     neither, row 9).
   - The `i-prim` arm maps `evp-val` to the register, `evp-halt` to `e-halt`,
     `evp-err` to `e-err`. `e-halt` and `ev-halt` propagate through
-    `eval-block`, `eval-instrs`, the `i-call` arm and `eval-branches` as `e-oot`
-    does.
+    `eval-block`, `eval-instrs` and the `i-call` arm as `e-oot` does (row 3);
+    `ev-term` and `eval-branches` pass `eval-block`'s result through.
   - The eight built names move onto `EvP`: `+ - *` unchanged; `/` and `%` guard
     `b = 0` to `evp-halt "div: zero divisor"` and `"mod: zero divisor"` before
     the host op; the three exits answer their one operand and `evp-err` on any
@@ -210,7 +229,7 @@ the evidence. A hash that moves stops the step: the closure has grown, and
     `ev-unmodelled`. An operand list of the wrong length or kind answers
     `(evp-err (str-cat "eval-prim: operands do not fit " op))`.
   - Consumers: `prog/e263-n-ary-return.prog:97-100` passes `nil` for `lits` and
-    gains an `ev-halt` arm answering `nil`; `e314_eval.prog:15` passes `nil` and
+    gains an `ev-halt` arm answering `nil`; `e314_eval.prog:16` passes `nil` and
     `:11` gains an `e-halt` arm printing `e-halt <why>`; `M23.old` and `M23.new`
     carry the new `eval-instr` text, differing exactly as before.
   - A header paragraph after `:22`: the op table, the halt, `v-bytes`, the
@@ -355,8 +374,10 @@ hunk alone (`git apply --cached`, commit without a pathspec).
   before the pin.
 - On the way out: the roster row `enforcement/N35` to `built` with the date and
   what was measured; `docs/elements/ledger.md` E218 to `built` naming Phase 142;
-  `docs/definitions/status-ledger.md` at its rung; a `records/enforcement-arc.md`
-  row, six fields, for §2 rows 1, 4, 5, 6, 7 and 16 against the design's text.
+  the catalog row's state column, where its "40" and `r-err` read 54 (43
+  modelled, 11 `N86`'s) and `ev-err`; `docs/definitions/status-ledger.md` at its
+  rung; a `records/enforcement-arc.md` row, six fields, for §2 rows 1, 4, 5, 6,
+  7, 16 and 17 against the design's text.
 - **Size:** S.
 
 ## 4. Conformance gate
@@ -388,7 +409,7 @@ hunk alone (`git apply --cached`, commit without a pathspec).
   | mutant | edit | must redden |
   |---|---|---|
   | MC1 | `*` computes `(+ a b)` | V-C1, G5 |
-  | MC2 | `/` swaps its operands | V-C2, G5 |
+  | MC2 | `/` swaps its operands ahead of its guard, so a zero first operand halts and the value run lives | V-C2, G5 |
   | MC3 | `<i` computes `(<=i a b)` | V-C3, G5 |
   | MC4 | `mulhu` calls `mulhi` | V-C4 |
   | MC5 | `shr` calls `sar` | V-C5 |
@@ -432,11 +453,13 @@ hunk alone (`git apply --cached`, commit without a pathspec).
 - **Follow-on:** E343 builds on this (its step 0 reads the names above; its step
   1 finds its renames done); E333's table is shared, so a change to a C1 to C3
   definition changes one file; `enforcement/N23`'s verdict and `enforcement/N13`'s
-  relation each read `ev-halt` and `v-bytes`; `independent-judgment/J9`'s check
+  relation each read `ev-halt` and `v-bytes`; `E345` owns the `i-cast` identity
+  arm and `N13`'s element its test, blame and data table, beside `lits` (§2 row
+  20); `independent-judgment/J9`'s check
   reads `ev-err` alone as a failure.
 - **NEEDS-AUTHOR:** none. Every disposition above rests on a settled document or
   the design's own rule.
 - **Related:** [[arcs/parts/enforcement-N35]] · [[arcs/enforcement-arc]] ·
   [[banks/verification]] shards 7 and 9 · [[records/findings]] FD-55, FD-57,
-  FD-137 · [[tal-spec]] · E18, E71, E176, E208, E259, E263, E273, E314, E330,
-  E333, E343.
+  FD-63, FD-137 · [[tal-spec]] · E18, E71, E176, E208, E259, E263, E264, E273,
+  E294, E314, E330, E333, E334, E343, E345.
