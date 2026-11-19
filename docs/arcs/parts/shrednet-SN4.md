@@ -5,8 +5,8 @@ title: "`pool-map`, one writer per pool: a received descriptor mapped `PROT_READ
 kind: port
 origin: new
 req: 1
-status: draft
-updated: 2026-11-18
+status: blocked
+updated: 2026-11-19
 ---
 
 # shrednet/SN4: `pool-map`
@@ -71,7 +71,7 @@ and the region bank holds the region, so no new bank is owed.
 | close-on-exec at memfd: `sys-face/SF5`'s §2 records both memfd callers passing flags 0, PRB-230 | `docs/arcs/parts/sys-face-SF5.md:67`; `sys.chiral:279`, `:1183`; `records/lenses/problems.md:3011-3023` | open, `pool-create`'s half owned here |
 | a map of a received descriptor, a seal read or add, an `fallocate` | `grep -rn 'pool-map\|F_GET_SEALS\|F_SEAL\|MFD_ALLOW_SEALING\|fallocate\|PoolView\|pool-view' lib/ prog/ tools/` returns nothing | none |
 | the pool's kind, settled: each pool's seal set chosen at creation and carried in its type; the kind a shrednet receiver maps sealed 23 after the creator's map, SN-02's order; the kind a compositor maps neither write bit nor `GROW`. Probes Q1 to Q4, C1, C2: a writable map made before a later seal keeps writing; `SHRINK\|SEAL` reads 35, takes a read-write shared map and a grow, and refuses a later `FUTURE_WRITE` | `docs/decisions/decision-pool-seal-kind.md` §1, §5, §7; `records/author-calls.md:794` | settled 2026-11-18, adversarial check holds; the form, the window kind's word, the `Fd` and the callers left here (its §6) |
-| an indexed porttype: an empty `data` of its parameters, marked linear, a parameter of any declared kind; a data index of a declared kind; a constructor of a kind at a `data` index lowering and running in a signature and as an erased argument | `lib/surface/parse.chiral:801-810`; `lib/memory/buf.chiral:34`; `docs/arcs/parts/shrednet-SN1.md` §2 V1, V4 | BUILT for `data`; unprobed at a porttype |
+| an indexed porttype: an empty `data` of its parameters, marked linear (`lib/surface/parse.chiral:801-810`), installed in phase 1 before the data group (`:1496`, `:1551-1555`; `lib/module/load-batch.chiral:103`), so a parameter's kind can name no `data`; a constructor of a kind at a `data` index lowering and running in a signature and as an erased argument (`docs/arcs/parts/shrednet-SN1.md` §2 V1, V4) | as cited; the audit's probes A1 to A6 (end of file) | BUILT for `data`; at a porttype a data kind is refused, `load: unknown name PoolShare` (A1) |
 | a typestate on `Pool` rostered: lent at commit, writable after release; its design question "a typestate index on `Pool` or a separate lent porttype" | `docs/arcs/concurrency-arc.md:151` (`concurrency/CC4`) | open |
 | the pool's callers, at HEAD `8e06ce12`: `pool-create` at `prog/demo/wl-client.chiral:200`, its `Fd` sent to a compositor (`:201-202`) and its pool held by `tomodachi.chiral:19`, `node-render.chiral:13`, `sprites.chiral:66`; at `grid-new` (`lib/protocol/grid.chiral:157`), the `Fd` closed at once (`:159`), so its pool reaches no peer; at `tools/bench/neuron-loop.sh:43`, `tools/test/samples/e120_pool_roundtrip.prog:23`, `prog/gate-default-arm.chiral:143`; unbuilt, `E199`'s fixtures (SPEC `:227`, `:247`, `:260`) and `E339`'s (SPEC `:194`, `:227`, `:238`). 38 sites name `(Pool`, `(PoolR` or `(PoolReadR` and 45 calls pass the bound to `pool-write`, `pool-read`, `pool-close`, `mem-put`, `mem-put-checked`, `mem-drop` or `region-open`, over 18 files: `pool.port`, `lib/memory/mem-linear.chiral`, `mem-region.chiral`, `lib/protocol/grid.chiral`, six under `prog/demo/`, two under `prog/scriba/samples/`, `tools/bench/neuron-loop.sh`, three `e170_` samples, `e120_pool_roundtrip.prog`, `e277/r06_c4.chiral`. `E277`'s census counts twelve dependent `w` seats, `pool-create`'s `n` its C11 | `git grep` at `8e06ce12`, comments and `_wip/` excluded; `prog/gate-dep-seat.chiral:41-43`, `:452`, `:471`; `tools/test/dep-seat.sh:62` | BUILT callers; the SPEC fixtures unbuilt |
 
@@ -557,7 +557,7 @@ leaves the kind's form open (its §6). This row takes a SPEC.
 | 17 | A kernel before 6.3 refuses flags 11 | RESOLVED: no fallback; `pool-create` fails through `nb-arena-fail` | systemd falls back without the exec flags (`SDMEMFDUTIL:22-34`); a fallback word re-admits the `memfd_noexec` variance FD-209 measured (T9). The target kernel is FD-206's `v6.12.109` |
 | 18 | Pins | owed research, below | S1 to S18 and the shape's source pinned by FD-209 and SN-02; `vfs_fallocate` pinned as `LXFSOPENC` by the audit; T1 to T9 and `inode_newsize_ok` unpinned |
 | 19 | Every tree pool write-sealed, against the compositors the tree's Wayland path hands pools to | DISSOLVED: (c), the seal set chosen at creation and carried in the pool's type; only the receiver-mapped kind carries the write seal, the window kind neither write bit nor `GROW`. `records/author-calls.md:794`, `docs/decisions/decision-pool-seal-kind.md`; the author keeps a veto; the adversarial check holds (the note's §7) | reconcile 2026-11-18: (a) refused as an improper split, (b) and the send-time seal fall to P1 (a writable map made before a later seal survives it, measured Q3), the run-time argument to P2. What the note leaves open (its §6) is questions 20 to 27. History: found by the audit, 2026-11-18. The creator change then sealed every pool `FUTURE_WRITE`, and a write seal refuses every new writable shared map (`LXMEMFDC:375-376`). libwayland's server maps a client's `wl_shm` pool `PROT_READ\|PROT_WRITE` `MAP_SHARED` with no fallback and posts `WL_SHM_ERROR_INVALID_FD` when the map fails (`WLSHMC:398-404`); Smithay, under niri, maps the same way (`src/wayland/shm/pool.rs:262-268` at `7ff0ede4`, fetched by the audit, unpinned). So no compositor of either kind could map a pool `prog/demo/wl-client.chiral:200-203` sends, and the `native-window` arc's pool path (`docs/arcs/native-window-arc.md:30-31`) would end at the compositor. The sealed `GROW` also refuses the client-side `ftruncate` that `wl_shm_pool.resize` needs, which `native-window/W3` (`:55`) may want. Shape D was rejected without weighing this; it is weighed again in §4 |
-| 20 | How the pool's type carries its kind | RESOLVED: K1, `(porttype Pool (n I64) (k PoolShare))` over `(data PoolShare () (share-ro) (share-rw))` | §4 and the call; the decision §6's first item. The in-tree precedent for a guarantee fixed at creation is an index (`SN1`'s `CryptoForm`, `docs/arcs/shrednet-arc.md:169`; `E212`'s `TagLen`, `docs/elements/ledger.md:483`). `n` then `k`, so every `(Pool n …)` reads as it does. Named under `SN41`'s rulings: compound program-level names, and `share`, `ro`, `rw` sit on neither reserved list (`docs/arcs/parts/shrednet-SN41.md:270`); `PoolShare`, `share-ro`, `share-rw`, `pool-create-rw`, `nb-pool-make`, `nb-pool-create-rw` are exact-free at `8e06ce12` by `git grep -w`. The SPEC lists them in the name gate's outside file beside question 14's (`SN41` question 5). A constructor index at a porttype is read from source and measured only at a `data` (§2): the SPEC's first probe loads and lowers `(Pool 4096 share-ro)` in a signature and as an erased argument, and a refusal returns this row to design |
+| 20 | How the pool's type carries its kind | **BLOCKED, back to design** (the audit, 2026-11-19): K1 does not load. `(porttype Pool (n I64) (k PoolShare))` answers `load: unknown name PoolShare`, and a prelude kind `(k Bool)` answers `unknown name Bool`: porttypes install before any `data` (§2; probes A1, A2, end of file). The kernel admits K2 (A3) and an `I64` code at the index (A4), which is no closed kind; K1 and K3 need a loader element first. Was: RESOLVED: K1, `(porttype Pool (n I64) (k PoolShare))` over `(data PoolShare () (share-ro) (share-rw))` | §4 and the call; the decision §6's first item. The in-tree precedent for a guarantee fixed at creation is an index (`SN1`'s `CryptoForm`, `docs/arcs/shrednet-arc.md:169`; `E212`'s `TagLen`, `docs/elements/ledger.md:483`). `n` then `k`, so every `(Pool n …)` reads as it does. Named under `SN41`'s rulings: compound program-level names, and `share`, `ro`, `rw` sit on neither reserved list (`docs/arcs/parts/shrednet-SN41.md:270`); `PoolShare`, `share-ro`, `share-rw`, `pool-create-rw`, `nb-pool-make`, `nb-pool-create-rw` are exact-free at `8e06ce12` by `git grep -w`. The SPEC lists them in the name gate's outside file beside question 14's (`SN41` question 5). A constructor index at a porttype is read from source and measured only at a `data` (§2): the SPEC's first probe loads and lowers `(Pool 4096 share-ro)` in a signature and as an erased argument, and a refusal returns this row to design |
 | 21 | Which creator keeps the name | RESOLVED: `pool-create` makes `share-ro`; `pool-create-rw` makes `share-rw` | canonical carries the most hardened handling (`records/author-calls.md:605`, `:612`), the decision §3's per-kind reading; `-rw` after `open-rw` beside `open-ro` (`lib/ports/file.port:14`, `:16`). So the only caller whose crossing name changes is the window path's (question 24) |
 | 22 | `share-rw`'s seal set and allocation | RESOLVED: word 3, `SHRINK \| SEAL`, after the creator's map, by the one body; `fallocate(fd, 0, 0, n)` kept; read 35 at every `memfd_noexec` level the creator admits | the write bits forced clear (`WLSHMC:398-404`) and `GROW` clear for `W3`'s resize (`WLSHMC:326-347`); `SHRINK` and `SEAL` admitted (Q2) and the most hardened, `SEAL` keeping any holder from sealing the compositor out later, the `:317` class restated for this kind; the allocation because libwayland trusts a `SHRINK`-sealed pool past its `SIGBUS` trap (`WLSHMC:386-387`, `:736-737`; `LXSHMEMC:198-199`). With no write bit the order is free, and one body keeps it uniform |
 | 23 | Does the `Fd` carry the kind | RESOLVED: no; `PoolR`'s `fd` stays `Fd` | P3 types the crossings whose kernel act depends on the kind (the decision §2), and the `Fd`'s do not: `sendmsg`, `close` and `read` act alike on either file, and no holder of the `Fd` changes the kind, both words carrying `SEAL` (Q2) and `E298` closing the program's `fcntl` to two commands. A typed hand-off would need the send to know the message it rides, and `wl_shm`'s `create_pool` is the program's own bytes (`prog/demo/wl-client.chiral:201-202`); a kinded `Fd` converted back to `Fd` for `sock-send-fd` re-admits the misroute. The misroute fails closed at the peer: `pool-map` answers `pm-unsealed 35` (gate, the `share-rw` row), and a compositor posts `WL_SHM_ERROR_INVALID_FD` on a sealed pool (`WLSHMC:400-404`) |
@@ -571,11 +571,11 @@ leaves the kind's form open (its §6). This row takes a SPEC.
 | caller | its pool's peer | kind | change |
 |---|---|---|---|
 | `prog/demo/wl-client.chiral:200` | a compositor, by `sock-send-fd` (`:201-202`) | `share-rw` | `pool-create-rw 16384`; each `(Pool 16384)` and each erased bound gains `share-rw` |
-| `prog/demo/tomodachi.chiral`, `node-render.chiral`, `sprites.chiral`, `profile-tomodachi.chiral`, `profile-node-render.chiral` | hold wl-client's pool | `share-rw` | types and calls gain `share-rw`; `sprites`' `draw` and the profiles' `require draw` at `share-rw` |
+| `prog/demo/tomodachi.chiral`, `node-render.chiral`, `sprites.chiral`, `profile-tomodachi.chiral`, `profile-node-render.chiral` | hold wl-client's pool | `share-rw` | types and calls gain `share-rw`; `sprites`' `draw` and the profiles' `require draw` at `share-rw`; each profile's frozen `(ports …)` names `pool-create-rw` in place of `pool-create` (`profile-tomodachi.chiral:32`, `profile-node-render.chiral:15`), since the composite no longer calls `pool-create` |
 | `grid-new`, `lib/protocol/grid.chiral:157` | none: the `Fd` closed at once (`:159`) | `share-ro` | the name kept; `Grid`'s field (`:30`) and `fill-blank` (`:130`) at `share-ro`, and its five pool calls pass it. Either kind serves (the decision §7). `share-ro` is the hardened one and costs it nothing: `FUTURE_WRITE` spares the creator's map that `pool-write` copies into, and `fill-blank` writes all `n` bytes at once (`:148`, `:160`), so the creator's allocation takes no page `fill-blank` would not |
 | `lib/memory/mem-linear.chiral`, `mem-region.chiral` | none | generic | `(0 k PoolShare)` beside `(0 n I64)` |
 | `tools/bench/neuron-loop.sh:43`, `tools/test/samples/e120_pool_roundtrip.prog:23`, `prog/scriba/samples/t4_grid.prog`, `t4_minimal.prog` | none | `share-ro` | the name kept; types and calls gain `share-ro` |
-| `prog/gate-default-arm.chiral:143` | none | `share-ro` | none: `(case (pool-create 4096) (_ 0))` names no type |
+| `tools/test/samples/e269_reject_wildcard_arm_drops_pool.prog:5` (the label at `prog/gate-default-arm.chiral:143` names it), `tools/test/samples/e277/c11.chiral:11` | none | `share-ro` | none: `(case (pool-create …) (_ 0))` names no type |
 | `tools/test/samples/e170_port_twin.prog`, `e170_port_zeros.prog`, `e170_reject_pool_size.prog`, `e277/r06_c4.chiral` | none, type fixtures | `share-ro` | each `(Pool …)` and `(PoolR …)` gains `share-ro`; the size refusal stays a size refusal |
 | `E199`'s fixtures (SPEC `:227`, `:247`, `:260`), `E339`'s (SPEC `:194`, `:227`, `:238`) | a socket peer that holds or reads the `Fd` | `share-ro` | the name kept; their pool calls gain `share-ro`, rebased by whichever lands second (§6) |
 
@@ -660,7 +660,7 @@ killer, which chooses its victim by size, not by who mapped what; a kernel befor
 - **Band:** `UNASSIGNED`. [[arcs/shrednet-arc]] reserves none
   (`docs/arcs/shrednet-arc.md:16-19`); `docs/decisions/decision-lane-split.md:60-61`
   takes the next free number. Measured 2026-11-18 in the working tree, the
-  highest in the catalog and ledger is **E346**.
+  highest in the catalog and ledger is **E347** (`8f7b86f2`, the audit 2026-11-19).
 - **Mechanics.** The row reads `designed` (`docs/arcs/shrednet-arc.md:172`);
   once the audit passes, `pack.py shrednet/SN4 --mint` writes the two rows
   below.
@@ -764,3 +764,70 @@ of `f9d03cf0`.*
 to 320 keep their count, so the decision's `:318` still names Shape D's line;
 the lines after it moved. The audit's date, written 2026-11-19 here, is
 corrected to 2026-11-18, its commit's date (`954c2f44`).*
+
+## The audit, 2026-11-19: BLOCKED, the pool's kind does not load
+
+DESIGN level, re-run on the re-drawn §4 to §6. The named risk (question 20) was
+settled first, by probe on the promoted binary: `bin/chirality-bin` at HEAD
+`4ee08fba`, `6b355a06`, 2,122,104 B (`25b0c242`), over `lib/` and `prog/`
+extracted from that commit with only `lib/ports/pool.port` edited, each run
+through `bin/chirality` under `tools/contain/contain.sh`. **Measured, unpinned.**
+
+| # | `pool.port` carries | the program | result |
+|---|---|---|---|
+| A0 | HEAD's text | `pool-create 4096`, write, read, close, `fd-close` | exit 42 |
+| A1 | §4 K1's face verbatim | A0 at `share-ro`; a def generic in `(0 k PoolShare)`; a holder at `(Pool 4096 share-ro)`; each kind at the other's seat; the pool dropped | every one `load: unknown name PoolShare` |
+| A2 | HEAD's, the porttype `(Pool (n I64) (k Bool))` | A0 | `load: unknown name Bool` |
+| A3 | HEAD's plus K2's `(porttype PoolRw (n I64))` | A0; a def at `(PoolRw 4096)`; a `(Pool 4096)` handed to it; a `PoolRw` dropped | exit 42; loads; `load: type mismatch`; `load: linear binder usage mismatch`. The `pool-rw-*` crossings have no row in this binary, so their lowering is unprobed |
+| A4 | the kind as an `I64` code, `(k I64)`, `pool-create` at 0 | A1's programs with `0` and `1` | exit 42; a code-1 seat handed a code-0 pool `load: type mismatch` |
+| A5 | `(porttype ShareRo)`, then `(porttype Pool (n I64) (k Type))` | A0 | `load: unknown name Type` |
+
+The cause is the loader's order, not the module: `load-source` installs every
+porttype in the blob first and the data group after (`lib/surface/parse.chiral:1551-1555`,
+whose reason is `:1496`, data may name a porttype), and `load-source-batched` does the
+same (`lib/module/load-batch.chiral:103`). An indexed porttype's parameters are
+elaborated in that first phase (`parse.chiral:801-810`), where no `data` name
+resolves, so A2's prelude kind fails as A1's own kind does.
+
+**What the kernel admits.** K2, a second `I64`-indexed porttype: it loads, stays
+linear, and refuses the other porttype at its seat (A3). An `I64` code at a
+second index loads, lowers and refuses a mismatched code (A4), but any integer
+names a kind no creator makes, so it is no closed kind and not a proper carrier.
+A `Type`-kinded phantom index is refused (A5). K1 and K3 need a loader element
+first: a porttype whose parameter kinds name a `data` installed after that
+`data`, porttype names registered ahead of the group so `PoolR`'s field still
+resolves. That is a surface change with its own gate, outside this row.
+
+**Back to design.** The re-run chooses between K2 now and K1 behind that loader
+element, which the session homes. The decision left the form open (its §6), so
+this is a design call, not an author call. Question 25 (`CC4` on one porttype)
+and the "K1 over K2" reasons in §5 hold only on the second branch.
+
+**What holds, whichever form is chosen:**
+
+- **The receiver half**, unchanged from the previous audit.
+- **`share-rw`'s word 3, `SHRINK | SEAL`.** libwayland maps `PROT_READ|PROT_WRITE`
+  `MAP_SHARED` (`WLSHMC:398-400`) and refuses a shrinking resize itself
+  (`WLSHMC:331-335`), so `SHRINK` costs it nothing and `GROW` clear serves its
+  resize (`:326-347`). Smithay at `7ff0ede4`, fetched again by this audit
+  (`src/wayland/shm/pool.rs`, 368 lines, sha256
+  `b66f4cff73ce3520bb338fc5194f025263c38b454078df377a4f905410d54153`, still
+  unpinned), maps `READ | WRITE` `SHARED` (`:259-271`) and keeps a `SIGBUS` guard
+  (`:295-331`). So no write bit is right for both. For the creator, `SEAL` fixes
+  the kind (Q2), and a peer's punch under strict overcommit is the named limit
+  the position table already carries.
+- **`E298`.** The four new keys, `pool-view-close`'s `munmap` admission and
+  `fallocate` 285 in the position table are complete for K1. The seal word is a
+  `ti-const` in each wrapper, so no creator key needs admitting. K2's extra keys
+  are the ones §4 K2 already lists.
+- **`E277`.** Complete: C13, its seat-map line, the census string, the header and
+  the row list. The census def is named `gds-twelve` (`prog/gate-dep-seat.chiral:471`),
+  so the SPEC renames it once it holds thirteen.
+- **The callers.** All of them are placed once these fixes are in.
+
+**Fixes made in place, no line moved:** status `blocked`; §2's indexed-porttype
+row now reports the measurement; question 20 is blocked; question 24's
+`gate-default-arm` row named a judge's label, and now names the caller it
+labels, `e269_reject_wildcard_arm_drops_pool.prog:5`, beside `e277/c11.chiral:11`;
+question 24's window row adds the two profiles' frozen port lists, which have to
+name `pool-create-rw`; §6's highest element is E347.
