@@ -202,7 +202,7 @@ files it cites is unverified.
 - checked:  2026-11-19
 - element:  `lowering-and-emit/LE56`, unminted, so no SPEC owes a change; `docs/arcs/lowering-and-emit-arc.md:697` still reads "152 hand-written functions" (158 at `c33b7022`), and `records/author-calls.md:788` reads "156 hand functions" twice (162). Its twelve functions and 164 sites stand. The row is unreviewed and was left untouched. Next: the author answers `:788`, then the re-audit and the mint.
 
-### LE-21 `lowering-and-emit/LE58`'s design revisited AMEND against probe m4 and FD-223: PG5 (c) as two lists judged by a walk, the general `mmap` and `munmap` kept out, step 4 through a fixed sibling; the hibernation window a named limit and question 25 the author's
+### LE-22 `lowering-and-emit/LE58`'s design revisited AMEND against probe m4 and FD-223: PG5 (c) as two lists judged by a walk, the general `mmap` and `munmap` kept out, step 4 through a fixed sibling; the hibernation window a named limit and question 25 the author's
 
 - state:    FIXED
 - claim:    `docs/arcs/parts/lowering-and-emit-LE58.md`, minted `E360`, its SPEC `blocked` (`docs/elements/specs/E360-program-states-where-secrets-may-SPEC.md` §2, §6): PG5 (c) holds the seal-preserving set as one list of registry rows, a row in once judged unable to undo the seal, and keeps out `ptrace`, a general `prctl` and the general set-id calls, "None is registered today"; PG6 step 4 maps the secretmem page through the general `nb-sys-mmap`; §5c's self-undo row and §5f's self-undo class name no `mmap`; §5c, PG6 step 4, question 9 and the catalog row hold that the inhibit keeps the host from hibernating a sealed process while it lives; §2 cites `sys.chiral:697`, `:711` and PG5 (c) `sys.chiral:790`.

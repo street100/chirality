@@ -135,8 +135,19 @@ checked program or the compiler's own output.
 5. **Only a program that shows itself legitimate runs.** On the canonical
    profile a program runs when the checker accepts it with one of the four bound
    forms, or when its battery record covers every class with no failing verdict;
-   a program that passes leaves the battery for its proven bound. Observed: a
-   fixture with neither is refused before its first step.
+   a program that passes leaves the battery for its proven bound
+   (`records/author-calls.md:758`). Before either holds, an admitted program
+   runs only for the battery, inside the envelope, and on the canonical profile
+   for nothing else (`records/author-calls.md:797`). Another profile may admit
+   use runs earlier only while the run cell holds an early-use grant, minted by
+   the `early-use` ceremony or by a guard the profile names over the battery
+   record, never by a bare setting (`E359`,
+   `docs/arcs/parts/unknown-program-UP25.md:230-300`). Observed: a fixture with
+   neither is refused before any step that is not a gate, and a use run with no
+   early-use grant is refused. ⚑ **2026-11-19, from `E359`:** the requirement
+   read "refused before its first step", which the battery's own runs of the
+   program contradict under `E359`'s four stages (`:758`, *"just do gates until
+   it isn't arbitrary anymonre"*).
 6. **The residue is named and claimed by no gate.** Observed: a decision states
    which outputs are claims about the outside world, held by agreement across
    independent sources, and the battery's report lists them apart from its
@@ -150,8 +161,8 @@ and its dependency.
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `unknown-program/UP1` | the metered evaluator: fuel threaded through every step, the callee's spend returned to the caller, each step priced in `N30`'s counted units, fuel-out answered as a value, and each crossing a call through a named effect row that logs it allowed or denied. Starts from `lib/lowering/tal/eval.chiral`, whose fuel bounds depth only (`:143-175`). Precedent: Wasmtime fuel, the same program and fuel stopped at the same point; Broken Metre, gas priced apart from real cost diverging up to 50x, answered by pricing from the grade (FD-175 §2). Depends on `N30` (`E38`) and `enforcement/N8` (`E18`), whose interpreter answers 0 for comparisons (`:97-106`) | G0 | primitive | bind | 1 | open | `unminted` |
-| `unknown-program/UP2` | the native run cell: an emitted image run under a memory cap, a step and time cap, its own pid namespace, an empty environment with no inherited descriptor past the declared ones and a fixed clock, and a default-deny syscall filter in log mode, every attempt recorded. Precedent: Wasm modules declare their imports at load (FD-175 §1). Depends on `tools/contain/contain.sh`, `syscall-custody/SC1` (`E76`) and `SC3` (`E77`) ⚑ **2026-11-19, from `UP25`'s design:** a "log mode" filter built on `SECCOMP_RET_LOG` lets the call through, so it records an attempt without refusing it; the run cell's refusal must use a refusing action, with logging beside it | G0 | tool | connect | 1, 2 | open | `unminted` |
-| `unknown-program/UP3` | the verdict record: every battery gate answers a `Judg`/`Reason` value carrying inputs, fuel, trace digest and a kind, proof, gate or evidence. Precedent: dudect, where a pass does not prove constant time, which is the evidence kind (FD-175 §4). Depends on [[goals/enforcement]] condition 2's cell J and on `E359` (which folded `UP22`) for what each kind admits | G0 | law | bind | 4 | open | `unminted` |
+| `unknown-program/UP2` | the native run cell: an emitted image run under a memory cap, a step and time cap, its own pid namespace, an empty environment with no inherited descriptor past the declared ones and a fixed clock, and a default-deny syscall filter in log mode, every attempt recorded. Precedent: Wasm modules declare their imports at load (FD-175 §1). Depends on `tools/contain/contain.sh`, `syscall-custody/SC1` (`E76`) and `SC3` (`E77`) ⚑ **2026-11-19, from `UP25`'s design:** a "log mode" filter built on `SECCOMP_RET_LOG` lets the call through, so it records an attempt without refusing it; the run cell's refusal must use a refusing action, with logging beside it ⚑ **2026-11-19, from `E359`'s SPEC audit:** the cell's filter refuses through `SECCOMP_RET_USER_NOTIF` (an errno refusal is never recorded), checks the architecture and x32, and refuses `seccomp` and `prctl`; this row owes how the cell enters the image with `execve` refused after entry | G0 | tool | connect | 1, 2 | open | `unminted` |
+| `unknown-program/UP3` | the verdict record: every battery gate answers a `Judg`/`Reason` value carrying inputs, fuel, trace digest and a kind, proof, gate or evidence. Precedent: dudect, where a pass does not prove constant time, which is the evidence kind (FD-175 §4). Depends on [[goals/enforcement]] condition 2's cell J and on `E359` (which folded `UP22`) for what each kind admits ⚑ **2026-11-19, from `E359`'s SPEC audit:** this row keeps the verdict record's constructor, which `E359`'s stage transitions take as evidence | G0 | law | bind | 4 | open | `unminted` |
 | `unknown-program/UP4` | cost growth: inputs searched with steps and peak memory as the fitness, and the program run at several input sizes with its growth fitted against a declared or proven bound. Precedent: SlowFuzz, 41x on insertion sort and about 300x on bzip2; growth fitting found no source (FD-175 §3). Depends on `UP1`'s step count, `N30` (`E38`) for the bound, `checker-core/CK29` (`E47`) for sizes | GA | tool | new | 2 | open | `unminted` |
 | `unknown-program/UP5` | the attempt log: every effect or system call outside the declared row, and every read of an absent source (environment, file, network, clock), a verdict, with attempted reach read against the datasheet's declared reach. Precedent: Wasm declared imports (FD-175 §1); FD-175 has none for the ambient probe. Depends on `UP1`, `UP2`, `E161`, `syscall-custody/SC6` (`E261`) for the static refusal | GB | tool | connect | 2 | open | `unminted` |
 | `unknown-program/UP6` | handles at exit: handles still open at exit and a second close each a verdict, for every handle kind the type system does not yet hold linear; a kind's check retires when its type holds it. FD-175 has none. Depends on `checker-core/CK31` (`E242`) and `E260` | GB | tool | new | 2 | open | `unminted` |
@@ -181,7 +192,7 @@ Run 2026-11-08.
 
 - **Every requirement is served.** 1 by `UP1`, `UP2`, `UP13`; 2 by `UP2`,
   `UP4` to `UP10`, `UP13` to `UP20`, `UP23`; 3 by `UP11`, `UP12`; 4 by `UP3`,
-  `UP8`, `UP17`; 5 by `UP22`; 6 by `UP21`.
+  `UP8`, `UP17`; 5 by `UP22` (folded) and `UP25` (`E359`); 6 by `UP21`.
 - **Every row serves a requirement.** All 23 carry a `req`.
 - **Every origin holds against the section above.** `bind` rows start from a
   shard listed there: `UP1` the tal evaluator, `UP3` the `Judg` vocabulary,

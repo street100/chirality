@@ -125,8 +125,8 @@ No clause names placement: `placement` is refused today by the whitelist at
 | the Linux registry: one number per registered function, Linux numbers in this file alone so a rung-2 backend replaces it | `lib/lowering/tal/target-linux.manifest:1-8` | ENFORCED (H7) |
 | registered and relevant: `nb-sys-send-fd` 46 (`:40`), `nb-sys-execveat` 322 (`:45`), `nb-sys-fork` 57 (`:55`), `nb-sys-execve` 59 (`:58`), `nb-signal` 13 (`:64`), `nb-sys-kill` 62 (`:65`), `nb-sys-openat2` 437 fixed to `RESOLVE_NO_XDEV` (`:70`), `nb-sys-pidfd-open` 434 (`:72`), `nb-sys-fstat-ino` 5 (`:73`); absent: `prctl` 157, `ptrace` 101, every `set*id` and `get*id` call, `getpid` 39, `chmod` and `fchmod`, `mlock` and `mlockall`, `memfd_secret` 447 | `target-linux.manifest` | measured by reading every `sys-row` |
 | a program reads no argument and no environment variable: the stub passes neither to the entry, and the one in-tree exec writes a fixed `[path, NULL]` argv and a `[NULL]` envp | `compile-emit.chiral:23-137`; `lib/lowering/tal/sys.chiral:287-299` | IMPLEMENTED |
-| `execveat` on a descriptor with `AT_EMPTY_PATH`, and `openat2` and `fstat` crossings that hold a check on the descriptor they return | `sys.chiral:259-262`, `:277-301`; `:655`, `:697`, `:711` (`E257`) | IMPLEMENTED |
-| the one signal crossing writes `sa_flags` zero, so no handler frame is ever written | `lib/lowering/tal/sys.chiral:724-728`; `LE55.md` §2 | IMPLEMENTED |
+| `execveat` on a descriptor with `AT_EMPTY_PATH`, and `openat2` and `fstat` crossings that hold a check on the descriptor they return | `sys.chiral:259-262`, `:277-301`; `:655`, `:687`, `:697` (`E257`) | IMPLEMENTED |
+| the one signal crossing writes `sa_flags` zero, so no handler frame is ever written | `lib/lowering/tal/sys.chiral:728-743`; `LE55.md` §2 | IMPLEMENTED |
 | an instrument that traces chirality binaries: `step-count.py` single-steps an emitted ELF under ptrace, the child calling `PTRACE_TRACEME` and the parent reading registers with `PTRACE_GETREGS` | `tools/bench/step-count.py:7`, `:62`, `:141` | a live tool |
 
 ### The paths, measured on this kernel
@@ -511,25 +511,51 @@ and J.
     label is not `seal-entry`, or whose `seal-entry` code is other than those
     constants, that call and that tail call (`pg-unsealed`), so an admission
     the meet did not produce cannot reach the seal;
-  - (c) the judge refuses an image under a sealed requirement that calls a
-    crossing outside the seal-preserving set (`pg-relax`, naming the crossing
-    and its number). The set is a list of registry names in
-    `target-linux.manifest` beside the rows, so the trusted mechanism stays
-    number-free (`:1-8`); a row enters it once it is judged unable to undo
-    the seal, and a row added without that judgment is refused under
-    `sealed` by its absence. That is the registry's own default deny (H7,
+  - (c) the judge refuses an image under a sealed requirement that can reach
+    a crossing or a registry row outside the seal-preserving set (`pg-relax`,
+    naming the crossing, or the row and its number, and the function that
+    reaches it). The set is two lists of names in `target-linux.manifest`
+    beside the rows, so the trusted mechanism stays number-free (`:1-8`):
+    `seal-safe-crossings`, the crossings a sealed object may call, keyed by
+    the entry label H8 compares (`compile-emit.chiral:276`), and
+    `seal-safe-rows`, the rows that hand code reached outside a crossing may
+    hold: the seal, the substrate and the runtime helpers. The judge walks
+    `ti-callee` edges from the image's entry, seeded with `x64-self-calls`
+    (`lib/lowering/x64/mach.chiral:618`); at a crossing's entry it checks the
+    crossing against the first list and stops, the crossing's own routine
+    judged with the crossing; an object call straight to a crossing's
+    wrapper is refused, H8's `h8-around` (`compile-emit.chiral:300-307`)
+    made independent of the profile under `sealed`; every other function the
+    walk reaches that holds a `ti-sys` has its row checked against the second
+    list. A crossing enters the first list once it is judged unable to undo
+    the seal under every argument the program can pass it, and a row enters
+    the second once it is judged unable to undo it under every argument at
+    all. Either added without that judgment is refused under `sealed` by its
+    absence. That is the registry's own default deny (H7,
     `compile-emit.chiral:206-213`), and `PRINCIPLES.md:126-127` refuses the
     alternative, a list of the bad rows, as "fragile and never complete".
     Kept out on the kernel's own rules: `ptrace` 101, since `PTRACE_TRACEME`
     hands the parent an attachment; a general `prctl` 157, which could set
-    dumpable back to 1; and `setuid` 105, `setgid` 106, `setreuid` 113,
+    dumpable back to 1; `setuid` 105, `setgid` 106, `setreuid` 113,
     `setregid` 114, `setresuid` 117, `setresgid` 119 in any general form,
     `setfsuid` 122, `setfsgid` 123, each of which resets dumpable to
-    `suid_dumpable` (LXDUMPABLE2C:42-58; LXCREDC:406-412). None is registered
-    today, nor is `chmod` or `fchmod`. The seal's own crossings are
-    fixed-argument siblings on the pattern of `nb-sys-open-ro`'s hardcoded
-    `O_RDONLY` (`sys.chiral:790`) and the `ioctl` siblings
-    (`target-linux.manifest:30-35`), each in the set by construction:
+    `suid_dumpable` (LXDUMPABLE2C:42-58; LXCREDC:406-412); and a general
+    `mmap` 9 and `munmap` 11, since `MAP_FIXED` over the seal's secretmem
+    page replaces it (E360 SPEC probe m4) and `munmap` removes it (m4b),
+    either releasing the file and the hibernation inhibit with it
+    (LXSECRETMEMC:117-119, `:261`). None of the first ten is registered,
+    nor is `chmod` or `fchmod`. `mmap` and `munmap` are (rows 9 and 11,
+    `target-linux.manifest:27`, `:29`): the `mmap` crossing stays out of
+    `seal-safe-crossings`, so a sealed program does not have it, and both
+    rows stay out of `seal-safe-rows`. The pools keep them through
+    `pool-create` and `pool-close`, classified in at SPEC: the first fixes
+    the address at 0, the protection and `MAP_SHARED` (`sys.chiral:1354-1358`),
+    so the kernel places the pool where no mapping is, and the second unmaps
+    only the range its linear `Pool` cell holds (`:1444-1455`). `mprotect`
+    unmaps nothing (m4b) and stays in both lists. The seal's own crossings
+    are fixed-argument siblings on the pattern of `nb-sys-open-ro`'s hardcoded
+    `O_RDONLY` (`sys.chiral:30-37`) and the `ioctl` siblings
+    (`target-linux.manifest:30-35`), each in `seal-safe-rows` by construction:
     `nb-sys-get-dumpable` and `nb-sys-set-undumpable` (157, writing
     `PR_GET_DUMPABLE`, or `PR_SET_DUMPABLE` and 0, themselves, so no row can
     hand the kernel a 1); `nb-sys-open-self-exe` (257: `AT_FDCWD`,
@@ -540,9 +566,13 @@ and J.
     can only lower the group to the real one, resets dumpable only on the call
     that changes an id, which step 0c makes before step 1, and is a no-op
     after); `nb-sys-getpid` (39); `nb-sys-pidfd-userns` (16,
-    `PIDFD_GET_USER_NAMESPACE`, LXPIDFDH:29); `nb-sys-memfd-secret` (447).
-    Each of today's rows is classified at SPEC, `execve` and `execveat`
-    against PG7.
+    `PIDFD_GET_USER_NAMESPACE`, LXPIDFDH:29); `nb-sys-memfd-secret` (447);
+    `nb-sys-mmap-shared-page` (9: address 0, one page, `PROT_READ|PROT_WRITE`,
+    `MAP_SHARED`, offset 0, the descriptor its one argument, so no caller can
+    hand the kernel `MAP_FIXED` or an address). Each of today's crossings is
+    classified at SPEC into or out of `seal-safe-crossings`, `execve` and
+    `execveat` against PG7, and a crossing added later is out until a commit
+    classifies it.
 - **PG6, the seal routine.** `nb-seal`, a hand function in `sys.chiral` until
   `LE56`'s blocks type it, then a block at `(cat B) (alt lower)`. It takes the
   two admission flags, runs on the arena the stub initialized, calls only
@@ -610,13 +640,21 @@ and J.
      perf support (LXPERFOPEN2:3629-3631) and passes; a value below 1 exits
      `seal-perf`.
   4. `memfd_secret(0)` through `nb-sys-memfd-secret`, then
-     `nb-sys-ftruncate` to one page, `nb-sys-mmap` it shared, and
-     `nb-sys-close` the descriptor. The mapping keeps the description alive
-     for the life of the process and of every forked child, which inhibits
-     hibernation (LXMEMFDSEC2:90-91; LXSECRETMEMC:119, `:261`;
-     LXHIBERNATEC:96), and no descriptor number exists for the program to
-     close. Failure exits `seal-hibernate`, a `RLIMIT_MEMLOCK` below one page
-     included (LXSECRETMEMC:130-131).
+     `nb-sys-ftruncate` to one page, map it through
+     `nb-sys-mmap-shared-page`, and `nb-sys-close` the descriptor. The mapping
+     keeps the description alive for the life of the process and of every
+     forked child, which inhibits hibernation (LXMEMFDSEC2:90-91;
+     LXSECRETMEMC:119, `:261`; LXHIBERNATEC:96), no descriptor number exists
+     for the program to close, and PG5 (c) leaves the program no crossing that
+     unmaps or replaces the page. Failure exits `seal-hibernate`, a
+     `RLIMIT_MEMLOCK` below one page included (LXSECRETMEMC:130-131). The
+     inhibit reaches a hibernation whose check runs after the `memfd_secret`
+     call. The kernel checks once, at `hibernate()` entry and at
+     `/dev/snapshot` open, before it syncs and freezes, and `memfd_secret`
+     does not test for a hibernation in progress, so one already past its
+     check when this step runs freezes the process and writes it; no step can
+     see that (FD-223 §3, `records/findings.md:6473`). §5c's hibernation row
+     names the window and question 25 holds its handling.
   Each exit writes one line to fd 2 naming the step and calls
   `nb-sys-exit-group` with a code distinct from every code the stub, the
   runtime, the arena and the launcher already use, each meaning one cause,
@@ -688,6 +726,18 @@ and J.
     and renames them into place, since changing a live path's mode is a race
     (FD-215), `O15`'s as well.
 
+⚑ *2026-11-19, from E360's SPEC audit, probes m4 and m4b
+(`records/probes/session-5ac3cc62-e360-sgid.tar.xz`,
+`session-5ac3cc62-e360-audit-m4b.tar.xz`): PG5 (c) read the set as one list
+of registry rows, a row in once it cannot undo the seal, with step 4 calling
+the general `nb-sys-mmap`. m4 measured `mmap` with `MAP_FIXED` replacing a
+secretmem mapping and m4b `munmap` removing one, so that rule kept row 9 out
+and refused step 4 and every pool, and neither the kept-out list nor the
+self-undo row named `mmap`. The set is now two lists judged by a walk from the
+entry, rows 9 and 11 are kept out, step 4 maps through a fixed sibling, and
+row C8 gates it. `sys.chiral` cites at §2's descriptor row and PG5 (c)
+re-taken at `HEAD`.*
+
 ### 5c. Every path, disposed
 
 At trust rung 1 the kernel and root are trusted with the secret root
@@ -709,16 +759,26 @@ column names what a profile's declaration changes.
 | a caller who controls the launcher's process state: environment, arguments, descriptors, limits, signals, timers, namespaces | §5f's second table, class by class | | |
 | an observer holding `CAP_SYS_PTRACE`, `CAP_PERFMON` or root; a crash dump; `/proc/kcore` | limit: OS-trusted at rung 1 | ring 0 is chirality's; firmware and the die remain `KC95`'s | |
 | swap: pages written to disk, a cgroup's memory pressure included | `reg` words: none in any page (`E336` V2, `E301` O10). `mem` content: refused by PG4. The secretmem page is locked (LXSECRETMEMC:133) | the same | `memory`: admitted; that content's custody is `key-custody/KC89`'s masked window (`key-custody-arc.md:615`); a locked arena is infeasible as the stub lays it out (p6) |
-| a hibernation image: all RAM, each frozen task's kernel stack included, where that task's user registers sit by FD-190 (an inference across FD-190 and LXMLOCK2:370) | refused while the process lives: PG6 step 4 inhibits hibernation, and a kernel that refuses `memfd_secret` exits `seal-hibernate` | the same | `open`: a limit |
+| a hibernation image: every saveable page of RAM, each frozen task's kernel stack and the secretmem pages included, where that task's user registers sit by FD-190, written in plaintext with an unkeyed CRC32 at most (FD-223 §1, §2; the registers an inference across FD-190 and the selector) | refused for every hibernation whose check runs after PG6 step 4: the inhibit holds while the process lives, and a kernel that refuses `memfd_secret` exits `seal-hibernate`. A hibernation already past its check when step 4 runs is not refused: in `hibernate()`'s notifier or sync phase, or through a `/dev/snapshot` a root tool holds open, whose ioctls need `CAP_SYS_ADMIN` (LXPWRUSERC:266), it freezes the process and writes its registers, memory and secretmem page, and the seal cannot see it (FD-223 §3). Only root, or a root daemon acting on a request the host's policy admits, starts a hibernation. A named limit at rung 1 beside H5's race, its handling question 25 | the same | `open`: a limit |
 | the kernel's register save area at a syscall, an interrupt, an NMI or an SMI | limit: `E336` V5 zeroes the dead secrets before each syscall; an interrupt is unpredictable (FD-190, FD-131, FD-210) | `ownership-and-trust/O14`'s critical sections, the NMI and SMI excepted (FD-131 (a)) | |
-| a signal handler frame written to the user stack | holds: no handler is ever entered (`sys.chiral:723-728`, `LE55.md` §2) | | |
-| a program that undoes its own seal: dumpable set back, credentials changed, `PTRACE_TRACEME` | refused at compile: PG5 (c) | | |
+| a signal handler frame written to the user stack | holds: no handler is ever entered (`sys.chiral:728-743`, `LE55.md` §2) | | |
+| a program that undoes its own seal: dumpable set back, credentials changed, `PTRACE_TRACEME`, the secretmem page replaced by `mmap` with `MAP_FIXED` (m4) or unmapped (m4b), either of which releases the file and the hibernation inhibit (LXSECRETMEMC:117-119) | refused at compile: PG5 (c). The `mmap` crossing is outside `seal-safe-crossings` and rows 9 and 11 outside `seal-safe-rows`; the pools' crossings place a pool by the kernel and unmap only its own range | | |
 | a program that hands out its own memory: it opens `/proc/self/mem`, which its own thread group may (`TRCPTRACE:2649-2650`), and sends the descriptor (`nb-sys-send-fd`, `target-linux.manifest:40`) | `reg` words are in no page; `mem` content is refused by PG4. Limit: the descriptor is the program's own effect, inside its port set | | `memory`: the program's acknowledged disclosure |
 | a host with no `/proc` | refused: PG6 step 0b or step 2 exits, failing closed | | `open`: runs |
 | an observer of every CPU happening, registers included | limit, `key-custody/KC95` (`key-custody-arc.md:692`) | limit, `KC95` | |
 
 Nothing reaches an observer silently: each row is a refusal, a stated
 declaration or a named limit.
+
+⚑ *2026-11-19, from FD-223 (`records/findings.md:6473`): the hibernation row,
+PG6 step 4, question 9 and the catalog row said the inhibit keeps the host
+from hibernating a sealed process while it lives. FD-223 read `hibernate()`
+and `/dev/snapshot` at v6.12 testing `hibernation_available()` once, before
+the sync and the freeze, and `memfd_secret` with no test for a hibernation
+in progress, so a hibernation already past its check writes the process's
+registers, memory and secretmem page in plaintext. That window is now a named
+limit at rung 1, and question 25 asks the author whether the canonical
+refuses a host that can hibernate.*
 
 ### 5d. The refusals
 
@@ -727,7 +787,7 @@ declaration or a named limit.
 | `mf-placement-shape`, `-axis`, `-value`, `-repeat` | PG1, at load | the profile and the clause |
 | `pg-mem` | PG4, at emit | the def the census flags |
 | `pg-unsealed` | PG5 (b), at emit | the entry label found |
-| `pg-relax` | PG5 (c), at emit | the crossing outside the seal-preserving set, and its number |
+| `pg-relax` | PG5 (c), at emit | the crossing outside `seal-safe-crossings`, or the row outside `seal-safe-rows` and its number, and the function that reaches it |
 | `pg-launch-path`, `pg-launch` | PG8 (a) and (d), at the launcher's emit | the path; the entry label or the crossing outside the launcher set |
 | `seal-window`, `seal-provenance`, `seal-group`, `seal-dumpable`, `seal-userns`, `seal-userns-unread`, `seal-proc`, `seal-traced`, `seal-perf`, `seal-hibernate` | PG6, at run, before the program's first instruction | the step, on fd 2, and an exit code per cause |
 | `launch-open`, `launch-provenance`, `launch-exec` | PG8 (b), at run, before the image's `execve` | the cause, on fd 2, and an exit code per cause |
@@ -744,7 +804,7 @@ declaration or a named limit.
 | 6 | `open`, `memory` or an admission beside a secret | RESOLVED: admitted as declarations | `decision-profiles.md:42-45`; the stance measurement and debugging need (`step-count.py:62`); the two admissions by the decisions of question 3 |
 | 7 | A host with no `/proc` | RESOLVED: the seal fails closed | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`; the tracer check has no other source; `open` is the declaration that runs there |
 | 8 | A host whose `perf_event_paranoid` admits unprivileged CPU-wide sampling | RESOLVED: the seal refuses to run | such a sampler is an unprivileged observer of the registers, inside the rung-1 claim |
-| 9 | Hibernation | RESOLVED: inhibited for the life of a sealed process through `memfd_secret`, failing closed on a kernel that refuses it | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`. The cost lands on the host: it cannot hibernate while a sealed program runs, and a kernel before 6.5 without `secretmem.enable` cannot run one (LXMEMFDSEC2:138-143) |
+| 9 | Hibernation | RESOLVED for every hibernation whose check runs after PG6 step 4: inhibited for the life of a sealed process through `memfd_secret`, failing closed on a kernel that refuses it. One already past its check is question 25 | `PRINCIPLES.md:126-129`, `decision-ceremony.md:64-66`. The cost lands on the host: it cannot hibernate while a sealed program runs, and a kernel before 6.5 without `secretmem.enable` cannot run one (LXMEMFDSEC2:138-143) |
 | 10 | `mem` content in swap and hibernation under `memory` | DEFERRED(`key-custody/KC89`) | its masked window keeps memory content under a register-held keystream (`key-custody-arc.md:615`); p6 measures the lock infeasible as the arena stands |
 | 11 | The kernel's register copy, the privileged observer, the full observer | DEFERRED(`ownership-and-trust/O14`, `key-custody/KC62`, `key-custody/KC95`) | rung 2 and the hardware observer are theirs (§5c) |
 | 12 | What the entry's record and the composed `kept` sets give a requirement (`LE54.md:411`) | RESOLVED: nothing beyond C5 | C5 fixes the entry at `cv-own` (`LE54.md:358-362`); `kept` is internal to C3's composition, and no observer path of §5c reads it |
@@ -760,8 +820,9 @@ declaration or a named limit.
 | 22 | The sealed image's provenance (`LE66`) | RESOLVED: root's install in a root-only chain, checked by the launcher on the descriptor it executes, witnessed by step 0b under (g)'s predicate | `lowering-and-emit-LE66.md` §5, question 9 selecting §5a's left column; Shapes A, D and E stay as `LE66` disposed them (its questions 3 to 5) |
 | 23 | The group database and subordinate ranges the install must keep the launcher's group out of | DEFERRED(`ownership-and-trust/O15`) | `:790`'s condition (iii), extended to the group database (PG8 (e)); the seal cannot read either honestly, and the install step is the one party that writes them |
 | 24 | The launcher's `nosuid` mount test (`LE66` Shape C) | RESOLVED: dropped | the kernel's own three-part test governs under (g) (LXNAMESPACEC:5722-5723, FD-215), and `ST_NOSUID` reports one part; P6 |
+| 25 | A hibernation already past the kernel's check when PG6 step 4 runs (FD-223 §3) | NEEDS-AUTHOR. Until ruled, a named limit at rung 1 (§5c) | No step closes the window: FD-223 found no recheck after the freeze and no in-progress state a process reads; the exclusive gate a hibernation holds (LXHIBERNATEC:80-84, `:760`) is reached from user space only by opening `/dev/snapshot` (LXPWRUSERC:58), a root tool's device whose ioctls need `CAP_SYS_ADMIN` (`:266`). (a) The limit stands: the canonical promises no hibernation whose check runs after step 4, and the window is root's or the host policy's. (b) The canonical refuses a host that can hibernate, and a third admission, `(admit hibernation)`, runs there with every other step, step 4 included, naming the window as the one exposure it admits: before step 4 the seal reads only host state that cannot lapse while it runs, and runs when `/sys/power/disk` is absent (no hibernation built in, LXHIBERNATEC:1355-1360), `nohibernate` or `hibernate=no` is on `/proc/cmdline` (`:1391-1393`, `:1422-1425`), or lockdown is at integrity or above (`:95`); else a cause of its own. `/sys/power/disk`'s `[disabled]` (`:1129-1130`) cannot serve, since another process's secretmem file also writes it (`:96`). (c) As (b) with no admission, so such a host runs only `open`. **Recommended (b):** the shape of `:790`'s (f) and question 8's host refusal, `records/author-calls.md:612`'s most hardened handling with the rest kept under the admission; (c) loses steps 0 to 4 on a host that hibernates, which `decision-seal-entry-window.md` §5 refused for (a) with `open`. Its cost lands on hosts: every one that can hibernate and runs no lockdown refuses a sealed program until its boot or its profile says otherwise. A third atom changes question 3's vocabulary and what the canonical requires of a host, which no ruling covers |
 
-No question here is the author's: 16 and 17 are settled, and 18 to 24 follow
+Question 25 is the author's. 16 and 17 are settled, and 18 to 24 follow
 from settled documents and the principles cited.
 
 ### 5f. Position sweep: the process image read from outside
@@ -786,9 +847,9 @@ moved since Shard 10 was written is owed to it (§7).
 | a proc file or `process_vm_readv` reads another process's memory or registers | 200 (`:174`), 497 (`:427`) | open (p1) | gate: the gid comparison and PG6 step 1, row X2 |
 | a performance sampler reads user registers | 200 (`:174`) | per-pid by the access check; CPU-wide, cgroup-scoped included, by `perf_event_paranoid`; an event opened before the seal keeps sampling (p9) | gate: PG6 steps 1 and 3, row X6; the earlier event by construction, as above |
 | a secret stored in memory that is not locked, paged to swap | 591 (`:506`) | every vreg has a slot today (`lib/lowering/x64/mach.chiral:7-9`) | type: `E336` keeps `reg` words out of pages; gate: PG4 refuses `mem`; `KC89` under `memory` |
-| a power-state transition writes RAM and registers to disk | 1272 (`:860`) | no inhibition | gate: PG6 step 4, row X5; a limit where the declaration is `open` |
+| a power-state transition writes RAM and registers to disk | 1272 (`:860`) | no inhibition; the image plaintext, an unkeyed CRC32 at most (FD-223 §2) | gate: PG6 step 4, row X5, for a hibernation whose check runs after it; one past its check before it, a named limit, question 25 (FD-223 §3); a limit where the declaration is `open` |
 | the kernel's register copy at an entry | 316 (`:275`) | FD-190, FD-210 | limit at rung 1; `O14` at rung 2 |
-| a process undoes its own protection by a credential or `prctl` call | 270 (`:232`) | no such crossing registered | gate: PG5 (c), refused by absence from the seal-preserving set, row C3 |
+| a process undoes its own protection by a credential or `prctl` call, or by replacing or unmapping the mapping that holds its hibernation inhibit | 270 (`:232`) | no credential or `prctl` crossing registered; the `mmap` crossing and rows 9 and 11 are (`target-linux.manifest:27`, `:29`), and `MAP_FIXED` over a secretmem page removes it (m4) | gate: PG5 (c), refused by absence from the two seal-preserving lists, rows C3 and C8 |
 | a process hands its own memory out by a descriptor | 669 (`:570`) | `nb-sys-send-fd` registered (`target-linux.manifest:40`) | type for `reg` words; PG4 for `mem`; limit for the program's own effect |
 | one exit code carrying two causes | 393 (`:340`), 252 (`:218`) | the stub exits 1 on arena failure (`compile-emit.chiral:23`) | gate: one code per seal and launcher cause, chosen at SPEC against the census Shard 7 asks for |
 | a privileged observer, firmware, a probe on the die | 1300 (`:888`), 1191 (`:809`) | below the language | limit, `KC95` |
@@ -819,7 +880,7 @@ exclude (PG8 (e)).
 | arguments steer a privileged program, an empty argv shifting `argv[1]` onto the environment included | 20 (`:12`) | argv, argc 0 included | construction: neither image reads an argument, and the launcher passes `[path, NULL]` (PG8 (b)); the kernel turns argc 0 into one empty string (LXEXECC:545-548, `:1910-1912`) |
 | a descriptor the caller left open or closed: a standard descriptor closed so a privileged open lands on it, or one inherited into the privileged program | 403 (`:348`) | every descriptor, 0 to 2 closed included | construction: the launcher's descriptors are `O_PATH` and close-on-exec and it writes nothing but its exit line, so no privileged file exists to land on a standard number; the image gives the group up at step 0c, before its first `open`, so a descriptor that lands on 0 to 2 names only what its user could open; an inherited perf event is removed and an inherited `mem` descriptor names the old address space (H3). The seal's error line on a closed fd 2 is lost and its exit code stands |
 | a resource limit set to make a privileged step fail: `RLIMIT_NOFILE`, `RLIMIT_MEMLOCK`, `RLIMIT_AS`, `RLIMIT_STACK`, `RLIMIT_FSIZE`, `RLIMIT_CPU`, `RLIMIT_CORE` | 636 (`:541`), 400 (`:345`) | every limit, preserved across `execve` (LXRLIMIT:404) | construction: a failed crossing in PG6 or PG8 exits with its cause and never falls through, so a limit refuses the run (step 4 under `RLIMIT_MEMLOCK`, LXSECRETMEMC:130-131); the kernel clamps `RLIMIT_STACK` at a set-id `execve` (LXEXECC:1320-1333); `RLIMIT_CORE` reaches no core at dumpable 0 (H4). What remains is a denial, which the same uid holds anyway: a limit at rung 1 |
-| signals sent to the privileged program: stop it between a check and a use, kill it mid-step, raise a core | 364 (`:320`), 367 (`:322`) | any signal, since the kill check reads uids alone and the group changes none (LXKSIGNALC:814-824) | construction: PG8 executes the descriptor it checked in a root-only chain, so a stop between check and `execve` changes nothing; no handler is ever entered (`sys.chiral:723-728`); no core at dumpable 0 (H4), H5's race a limit above. Stop and kill are a denial, a limit at rung 1 (H1 ran with the launcher asleep) |
+| signals sent to the privileged program: stop it between a check and a use, kill it mid-step, raise a core | 364 (`:320`), 367 (`:322`) | any signal, since the kill check reads uids alone and the group changes none (LXKSIGNALC:814-824) | construction: PG8 executes the descriptor it checked in a root-only chain, so a stop between check and `execve` changes nothing; no handler is ever entered (`sys.chiral:728-743`); no core at dumpable 0 (H4), H5's race a limit above. Stop and kill are a denial, a limit at rung 1 (H1 ran with the launcher asleep) |
 | signal dispositions, the blocked mask and interval timers set before `execve` | 705 (`:599`) | `SIG_IGN` dispositions survive (LXKSIGNALC:533-547, LXEXECC:1355), so do interval timers (LXSETITIMER:202) and the blocked mask | construction: the image installs no handler and takes every crossing's error as a value, so an ignored or blocked asynchronous signal changes only which signals end it, and a timer's signal ends it, a denial; a synchronous fault takes its default action whatever the caller set. A limit at rung 1 for the denial |
 | process personality and the parent-death signal | 15 (`:11`) | `personality` flags and `PR_SET_PDEATHSIG` | construction: the kernel clears the flags `PER_CLEAR_ON_SETID` names at the launcher's set-group-id `execve` (LXEXECC:1308, `:1657-1659`), neither image registers a personality crossing, and a set-id `execve` resets the parent-death signal (LXEXECC:1321-1322) |
 | a tracer, `no_new_privs` or a seccomp filter around the launcher | 269 (`:231`) | any of the three, unprivileged | construction: the kernel withholds the group and the image's `execve` fails (C2 to C4, G2), `launch-exec`, rows X10 and X15; a filter installed with privilege is root's (F1) |
@@ -854,9 +915,9 @@ privileged group.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md` frontmatter).
 - **Catalog row:**
-  `| E<NN> | **A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its install**: the program grain of placement. A profile clause (placement (secrets registers or memory) (observer sealed or open)) states the requirement, sealed taking an admission list of two positions, namespace-owner and starting-party; several profiles meet at the strongest, keeping the admissions all of them state; an axis no profile states takes the strongest value when the image holds a secret and none otherwise. At emit E336's sec-census is joined over the image: under registers a mem label anywhere is refused (pg-mem); under sealed the image's entry is a generated seal-entry calling nb-seal with the meet's admissions before the program's first instruction (pg-unsealed), and a sealed image calls no crossing outside the seal-preserving set, a list in the target registry that ptrace, a general prctl and the general set*id calls stay out of (pg-relax). nb-seal refuses an image the kernel entered dumpable, refuses an image not entered through a set-group-id transition from a root install, gives the launcher's group up, makes the process undumpable, refuses a non-initial user namespace, a tracer already attached, a host whose perf_event_paranoid admits unprivileged CPU-wide sampling or with /proc unreadable, and holds a memfd_secret page for its lifetime so the host cannot hibernate it; the admissions skip the namespace step or the two entry steps. A launcher emitted per sealed image, set-group-id root, walks its fixed path from / on O_PATH descriptors, refuses a chain or image root did not install, and execveats the descriptor it checked with a fixed argv and an empty environment (pg-launch at emit). Each failure exits with its own code. Every path from a process image to an outside observer is refused, declared, or named as a limit | law | Linux's ptrace access mode check and PR_SET_DUMPABLE (TRCPTRACE, FD-169, FD-207); the kernel's set-id rule at execve (LXCOMMONCAP, FD-211); OpenSSH's platform_disable_tracing and its set-group-id note; dbus's group-gated activation helper; Chromium's set-user-id sandbox helper; OpenSSH's safe_path; memfd_secret's hibernation inhibit | IMPL | records/author-calls.md:769's program grain under :776, with :789 and :792 settled and :790 ruled (f) with (g): E336 keeps a secret word out of the program's pages and zeroes what it leaves in registers, and the process image still reached any same-uid observer through a core, a tracer, the proc files, a sampler, a hibernation image and whatever was set up before the program ran. The profile names the requirement, the image's composed facts are checked against it, the kernel refuses a set-group-id entry to a watched launcher, and the entry seals the process before any program code runs. Holds at rung 1 against observers short of the OS, with root's install trusted; the kernel's copy is O14's, the full observer KC95's, the install step O15's. Designed by lowering-and-emit/LE58, folding LE66 | SH |`
+  `| E<NN> | **A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its install**: the program grain of placement. A profile clause (placement (secrets registers or memory) (observer sealed or open)) states the requirement, sealed taking an admission list of two positions, namespace-owner and starting-party; several profiles meet at the strongest, keeping the admissions all of them state; an axis no profile states takes the strongest value when the image holds a secret and none otherwise. At emit E336's sec-census is joined over the image: under registers a mem label anywhere is refused (pg-mem); under sealed the image's entry is a generated seal-entry calling nb-seal with the meet's admissions before the program's first instruction (pg-unsealed), and a sealed image reaches no crossing or registry row outside the seal-preserving set, two lists in the target registry judged by a call walk from the entry, which ptrace, a general prctl, the general set*id calls and a general mmap and munmap stay out of, so a sealed program has no mmap crossing and keeps its pools (pg-relax). nb-seal refuses an image the kernel entered dumpable, refuses an image not entered through a set-group-id transition from a root install, gives the launcher's group up, makes the process undumpable, refuses a non-initial user namespace, a tracer already attached, a host whose perf_event_paranoid admits unprivileged CPU-wide sampling or with /proc unreadable, and holds a memfd_secret page for its lifetime so no hibernation the kernel checks after that can start, one already past its check a named limit; the admissions skip the namespace step or the two entry steps. A launcher emitted per sealed image, set-group-id root, walks its fixed path from / on O_PATH descriptors, refuses a chain or image root did not install, and execveats the descriptor it checked with a fixed argv and an empty environment (pg-launch at emit). Each failure exits with its own code. Every path from a process image to an outside observer is refused, declared, or named as a limit | law | Linux's ptrace access mode check and PR_SET_DUMPABLE (TRCPTRACE, FD-169, FD-207); the kernel's set-id rule at execve (LXCOMMONCAP, FD-211); OpenSSH's platform_disable_tracing and its set-group-id note; dbus's group-gated activation helper; Chromium's set-user-id sandbox helper; OpenSSH's safe_path; memfd_secret's hibernation inhibit | IMPL | records/author-calls.md:769's program grain under :776, with :789 and :792 settled and :790 ruled (f) with (g): E336 keeps a secret word out of the program's pages and zeroes what it leaves in registers, and the process image still reached any same-uid observer through a core, a tracer, the proc files, a sampler, a hibernation image and whatever was set up before the program ran. The profile names the requirement, the image's composed facts are checked against it, the kernel refuses a set-group-id entry to a watched launcher, and the entry seals the process before any program code runs. Holds at rung 1 against observers short of the OS, with root's install trusted; the kernel's copy is O14's, the full observer KC95's, the install step O15's. Designed by lowering-and-emit/LE58, folding LE66 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Program placement and the sealed entry: the (placement …) clause with its admission list in parse.chiral and four refusals; Profile's placement field in kernel.chiral and its five match sites; placement-manifest in compile-front.chiral; at emit the census join over E336's sec-census, pg-mem, the seal-entry wrapper, pg-unsealed and pg-relax in compile-emit.chiral; the launcher's emit, launch-entry and pg-launch-path and pg-launch; nb-seal (steps 0, 0b, 0c, 1, 1b, 2, 3, 4) and nb-launch with ten new fixed-argument crossings in sys.chiral; their rows and the seal-preserving and launcher sets in target-linux.manifest; the program grain's paragraph in lower.md | SH |`
+  `| E<NN> | lower-level | design | Program placement and the sealed entry: the (placement …) clause with its admission list in parse.chiral and four refusals; Profile's placement field in kernel.chiral and its five match sites; placement-manifest in compile-front.chiral; at emit the census join over E336's sec-census, pg-mem, the seal-entry wrapper, pg-unsealed and pg-relax in compile-emit.chiral; the launcher's emit, launch-entry and pg-launch-path and pg-launch; nb-seal (steps 0, 0b, 0c, 1, 1b, 2, 3, 4) and nb-launch with eleven new fixed-argument crossings in sys.chiral; their rows, the two seal-preserving lists (seal-safe-crossings, seal-safe-rows) and the launcher set in target-linux.manifest; the program grain's paragraph in lower.md | SH |`
 - **The gate**, a new phase numbered at SPEC. Every executed row runs the
   program and its observer at one unprivileged uid through `setpriv` with its
   groups cleared, the image and launcher installed by the suite as root in a
@@ -869,18 +930,22 @@ privileged group.
     with a run mutant: the clause accepted with both axes, with one, in either
     order, with one and two admissions; each of the four refusals, `admit`
     under `open` among the shape refusals.
-  - **Compile rows C1 to C7**, each with a mutant that removes its check and
+  - **Compile rows C1 to C8**, each with a mutant that removes its check and
     reddens it: a hand-set `rung-mem` label refused under a default
     requirement and under `(secrets registers)` (`pg-mem`), and admitted
     under `(secrets memory)`; an image under `(observer sealed)` whose emitter
     is mutated to skip the wrapper (`pg-unsealed`); a fixture registry
-    carrying a `setuid` row outside the seal-preserving set, called by an
-    image under `(observer sealed)` (`pg-relax`); a source with no profile and
+    carrying a `setuid` row and its crossing, outside both seal-preserving
+    lists, called by an image under `(observer sealed)` (`pg-relax`); a source with no profile and
     no label, its image byte-identical to the build without this element;
     C5, two profiles admitting `namespace-owner` and `starting-party` meet to
     `seal-entry` constants admitting neither; C6, a launcher path with a `..`
     component refused (`pg-launch-path`); C7, a launcher emitter mutated to
-    call `nb-sys-execve` by path, refused (`pg-launch`), `LE66`'s V7.
+    call `nb-sys-execve` by path, refused (`pg-launch`), `LE66`'s V7;
+    C8, under `(observer sealed)` an image calling the `mmap` crossing
+    refused (`pg-relax`), the same image calling `pool-create` and
+    `pool-close` instead admitted, and a fixture hand function reached from
+    the entry outside any crossing that calls `nb-sys-munmap` refused.
   - **Executed rows X1 to X15**, on the canonical build through the launcher
     unless the row names another, each seal and launcher step with a mutant
     that drops it and reddens its row:
@@ -923,12 +988,13 @@ privileged group.
     is C7.
   - **A1:** the compiler rebuilt converges `C1 == C2`, equal to the
     committed binary, since no compiler source declares a placement clause.
-- **Size:** about 870 lines of compiler and library code: the clause with its
+- **Size:** about 910 lines of compiler and library code: the clause with its
   admission list 80, `Profile` and its match sites 10, the projection and meet
-  40, the census join and the three judges 90, the wrapper 30, `nb-seal` 360
-  (eight steps, the `TracerPid` and integer parses, nine failure lines), the
-  ten crossings 130 (`E257`'s at 15 lines each, `sys.chiral:649-721`), the
-  registry rows and the two sets 30, the launcher's emit, `nb-launch` and its
+  40, the census join, the walk and the three judges 120, the wrapper 30,
+  `nb-seal` 360 (eight steps, the `TracerPid` and integer parses, nine failure
+  lines), the eleven crossings 140 (`E257`'s at 15 lines each,
+  `sys.chiral:649-721`), the registry rows, the two seal-preserving lists and
+  the launcher set 30, the launcher's emit, `nb-launch` and its
   judge 100 (`LE66` Shape C, R5's launcher 30 lines of C for one component).
   The gate about 640: script 380, fixtures 260. Basis: `mf-memory-of`
   (`parse.chiral:1043-1059`) and `port-gate` for the front half, the hand
@@ -974,10 +1040,16 @@ Every `E#` named here is minted. `LE56`, `LE66`, `K68`, `KC62`, `KC75`,
   that this design carries its §6 text (`lowering-and-emit-LE66.md` §6, §7),
   a write outside this run.
 - **Owed research.** FD-207 and FD-210 pinned what this design first read
-  unpinned, and FD-215 pins `LE66`'s sources. Still unread: whether a frozen
-  task's user registers reach the hibernation image as §5c infers; the
-  `execve(2)` statement that the blocked signal mask survives, which §5f's
-  second table leans on, unpinned.
+  unpinned, FD-215 pins `LE66`'s sources, and FD-223
+  (`records/findings.md:6473`) pins the hibernation image and the blocked
+  mask surviving `execve` (§5f's second table). Still unpinned: OpenSSH's
+  seccomp argument masks on `mmap` and `mprotect`, the published form of
+  judging a call by its arguments (E360 SPEC §5); for question 25, the
+  default policy under which a session manager lets a user start a
+  hibernation, lockdown's rule that its level only rises, and how published
+  secret-holding systems meet a host that hibernates.
+- **Question 25** is the author's: a row in `records/author-calls.md`, put
+  in plain words with §5e's options and recommendation.
 - **Owed to banks, a `doc-audit` each.** [[banks/attack-position]] Shard 10
   (`:279-297`) predates the fold: its tracer, acquisition and namespace rows,
   `LE66`'s nine rows and §5f's third table. [[banks/register-placement]]

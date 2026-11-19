@@ -3,7 +3,7 @@ element: E360
 slug: program-states-where-secrets-may
 title: "**A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its …"
 design: arcs/parts/lowering-and-emit-LE58.md
-status: blocked
+status: draft
 updated: 2026-11-19
 ---
 
