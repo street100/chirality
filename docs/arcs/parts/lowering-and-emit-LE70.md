@@ -49,9 +49,10 @@ by the build's first step.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| `SkReason`, four arms: `sk-extern (op)`, `sk-callee (name)`, `sk-defunc (name why)`, `sk-peel (name why)`; `SkRec` pairs a def name with one | `lib/lowering/skip-diag.chiral:15-16` | IMPLEMENTED | `compile-back.chiral:21`, `compile-front.chiral:25`, `typing/diag.chiral:57` |
+| `SkReason`, four arms: `sk-extern (op)`, `sk-callee (name)`, `sk-defunc (name why)`, `sk-peel (name why)`; `SkRec` pairs a def name with one | `lib/lowering/skip-diag.chiral:15-16` | IMPLEMENTED | `compile-back.chiral:21`, `compile-front.chiral:25`, `upper/closconv.chiral:26`, `typing/diag.chiral:57` |
 | the comment naming `sk-defunc`'s two `why`s, "no declared type" and "family arity disagrees with the global's" | `skip-diag.chiral:11-14` | stale | no live site builds either string (grep over `lib/`); the live whys are below |
 | per-arm text: `leaf-label` writes `<name>: extern does not lower: <op>`; `defunc-lines` writes `defunctionalization refused: <name>: <why>` and `<name> does not lower: <why>`; `join-arrows` joins a `sk-callee` chain with ` <- `; `skwhy-tag` answers four literal tags no refusal line prints | `skip-diag.chiral:92-94`, `:44-57`, `:117-124`, `:28-29` | IMPLEMENTED | `format-blame` `:127-130`, `format-causes` `:70-74` |
+| the chain walk: `blame-chain` reads each record's arm through `skwhy-tag`; `sk-extern` is a leaf rendered by `leaf-label`, `sk-peel` a leaf rendered as its def name alone, and `sk-callee` and `sk-defunc` both walk on to the record's `skwhy-name` | `skip-diag.chiral:98-114` | IMPLEMENTED | `format-blame` `:129` |
 
 **The construction sites**, every list headed by a `SkReason` arm in an
 expression position, grep over `lib/` and `prog/`:
@@ -63,7 +64,7 @@ expression position, grep over `lib/` and `prog/`:
 | `lib/lowering/compile-back.chiral:215` | `sk-callee` | `first-missing` finds a callee absent from the pool | the callee | yes |
 | `lib/lowering/compile-back.chiral:274` | `sk-extern` | `compile-fn` answers `le-skip` | `compile-fn`'s sentence, relayed | yes |
 | `lib/lowering/upper/closconv-driver.chiral:208` | `sk-defunc` | `u-site-why` answers `some` at a `cs-g` site | `"lambda chain shorter than its type"` (`:192`) or the previous round's measured text from `ex` (`:193`, `ex-site` `:188-189`) | yes |
-| `lib/lowering/upper/closconv.chiral:653` | `sk-defunc` | `key-in?` false inside `st-pois-defunc` (`:647`) | its `why` parameter | **no**: `st-pois-defunc` has no caller; the one hit is a comment at `:579` |
+| `lib/lowering/upper/closconv.chiral:653` | `sk-defunc` | `key-in?` false (`:650`) inside `st-pois-defunc` (`:647`) | its `why` parameter | **no**: `st-pois-defunc` has no caller; the one hit is a comment at `:579` |
 
 Six sites, four arms, four modules. No premise is a boolean `and`/`or` tree, so
 `E210`'s n+1 rule adds nothing, and no site sits outside a choice, so none is a
@@ -75,10 +76,15 @@ maker (`E210-gate-census-SPEC.md:240-241`). Two arms hold two sites each:
 
 - `bridge-sig`'s `fr-err`, literal first: `"the entry def does not lower: "`
   then the name and `format-causes` (`compile-front.chiral:489`). Only `sk-peel`
-  and `sk-defunc` render here.
+  reaches it: the list is `peel-recs`, `peel-globals`' records alone (`:487`),
+  though `format-causes` would render `sk-defunc` too.
 - `ca-round`'s `ca-err`, the emit symptom first:
   `(str-cat m (str-cat " | " (str-cat (format-blame entry skips) (format-causes skips))))`
   (`lib/lowering/compile-all.chiral:64`). All four arms render here.
+
+A third renderer prints nothing: `dg-chain-msg` (`lib/typing/diag.chiral:462`)
+and `r-skipped`'s doc arm (`:734`) render a chain, but no module outside
+`diag.chiral` constructs `r-skipped` (grep over `lib/` and `prog/`).
 
 **The lines, measured.** Four Phase 57 fixtures (dispatched at
 `tools/test/run-tests.sh:412` at `HEAD`), compiled 2026-11-19, each exit 1:
@@ -130,7 +136,7 @@ lowering refusal line whole, which is what `E210`'s `GcFix` compares
 test for each, with the untested ones in a named exemption constant, which is
 this census's residue (FD-28 §6, `records/findings.md:431`, RUSTTIDYEC:11,
 :35-36). Go's rule keys a code to emission sites: two errors are one code only if
-a refactoring could emit them from one place (FD-24 §2, `records/findings.md:296`,
+a refactoring could emit them from one place (FD-24 §2, `records/findings.md:302`,
 GOERRCODES:17-21). `sk-extern`'s two sites fail that test, which is PRB-81
 restated as a site count. Queries run over `records/findings.md`: `tidy`,
 `error_codes`, `diagnostic code`, `FileCheck`, `clang.*verify`; the two rows
@@ -227,16 +233,16 @@ sites already have a dispatched fixture whose line carries their arm.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Profile today's sum, or wait for `E184`'s retype? | RESOLVED: today's | `decision-census-gates.md:36-42`: an obligation is fixtured or an owned entry; the kernel profile is built that way over the relays and unconfirmed arms (`E210-gate-census-SPEC.md:441-457`) |
+| 1 | Profile today's sum, or wait for `E184`'s retype? | RESOLVED: today's | `decision-census-gates.md:32-42`: an obligation is fixtured or an owned entry; the kernel profile is built that way over the relays and unconfirmed arms (`E210-gate-census-SPEC.md:441-457`) |
 | 2 | Owner of the `:274` site, `sk-extern` relaying `compile-fn`'s sentence | RESOLVED: `enforcement/N1` | PRB-81 (`records/lenses/problems.md:1140`) assigns it to `E184` R2; `LE43.md:58` agrees |
 | 3 | Owner of the `:195` site | RESOLVED: `lowering-and-emit/LE43` | `LE43.md:53`; unfixtured today, its fixture is `E303`'s |
 | 4 | Owners of `sk-callee`, `sk-defunc` `:208`, `sk-peel` | RESOLVED: `LE7`, `enforcement/N4`, `LE34` | the elements that built each site (§2, last table) |
-| 5 | The `:653` site, in a def with no caller | RESOLVED: a residue entry, reason "no caller since `E256` retired it", owner `enforcement/N4` until the deletion has a row | `closconv.chiral:579`, `:647`; the deletion is residue R1 |
+| 5 | The `:653` site, in a def with no caller | RESOLVED: a residue entry, reason "no caller since `E256` retired it", owner `enforcement/N4` until the deletion has a row | `closconv.chiral:579`, `:647`; the deletion is residue item 1 |
 | 6 | `attr.sk-extern` and `attr.sk-defunc`, two-site arms with fixtures | RESOLVED: `enforcement/N1` and `enforcement/N4` | `E184` step 5 splits `sk-extern` into `skr-extern` and `skr-body`; the dead def's deletion leaves `sk-defunc` one site |
 | 7 | Where the library generalization lands | RESOLVED: in this element, after `E361` | `E210-gate-census-SPEC.md:83-84`, `:593-595` hand the `SkReason` profile to this row; one writer per file serializes `E210`, `E361`, this |
-| 8 | The positive set | RESOLVED: none, a named limit | G2 is defined over the judgment's arms (`enforcement-N48.md:209-210`); the lowering's analogue has no row, residue R4 |
+| 8 | The positive set | RESOLVED: none, a named limit | G2 is defined over the judgment's arms (`enforcement-N48.md:209-210`); the lowering's analogue has no row, residue item 4 |
 | 9 | Sub-causes carried as text | DEFERRED(`enforcement/N1`) | `E184` steps 3, 4 and 6 type them (`SkLow`, `DefWhy`, `PeelR`); `E361` then discovers each sum and owes it a profile or an entry |
-| 10 | Confirming a chain line | RESOLVED: within the line, after the egress frame | the four measured lines each carry two or three records (§2) |
+| 10 | Confirming a chain line | RESOLVED: within the line, after the egress frame | `E210`'s `gc-confirm` fits one arm to the whole line after the prefix (`E210-gate-census-SPEC.md:280-281`); the four measured lines each carry two or three records (§2), so none fits it |
 | 11 | GHC's diagnostic-code coverage test as prior art | RESOLVED: returned as owed research | unpinned, so no claim rests on it; one `research` run, beside `E210`'s owed clang `-verify` (`E210-gate-census-SPEC.md:607`) |
 
 **NEEDS-AUTHOR:** none.
@@ -265,8 +271,8 @@ swept under [[banks/attack-position]] Shard 3's gate log
   about 40 (the profile in the run, its L-rows, 3 to 5 mutants);
   `tools/test/refusal-census.sh` about 10; `tools/test/census/refusal-sums.chiral`
   one line removed; a flat fixture vocab under `tools/test/samples/e210/` about
-  40; a `records/enforcement-arc.md` row for the survey, written before the
-  index binds; `docs/definitions/status-ledger.md` one row. Basis: `E210`'s
+  40; a `records/lowering-and-emit.md` row for the survey, written before the
+  index binds (one record file per arc, `records/README.md:11-12`); `docs/definitions/status-ledger.md` one row. Basis: `E210`'s
   library and judge (`E210-gate-census-SPEC.md:313`, `:424-425`)
   scaled to six sites.
 - **Blocking:** `E210` built through step 3, and `E361` built.
@@ -296,3 +302,12 @@ swept under [[banks/attack-position]] Shard 3's gate log
 6. `E184`, `E303`, `E315` and `lowering-and-emit/LE48` each change `SkReason`'s
    arms or sites; once this lands, each moves the profile in its own commit.
    Their SPECs' residue should say so.
+7. `blame-chain` (`skip-diag.chiral:98-114`) walks a `sk-defunc` record as it
+   walks a `sk-callee`, on to `skwhy-name`, which is the record's own def name
+   (`closconv-driver.chiral:208`). A chain reaching a def whose first record
+   in the list is its `sk-defunc` would re-find that record until `fuel` runs
+   out, printing the name about a hundred times. A reading of the source, not
+   measured; no measured line shows it. And a `sk-peel` leaf prints its name
+   alone, so a confirm within the line cannot attribute that segment to an arm.
+   Both belong to `lowering-and-emit/LE7`; the SPEC states how the chain
+   template reads them.
