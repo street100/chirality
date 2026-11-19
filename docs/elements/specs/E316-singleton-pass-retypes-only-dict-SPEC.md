@@ -38,7 +38,7 @@ updated: 2026-11-18
 
 **Order.** `E316` blocks on `E310` (`audited`, unbuilt; ledger `docs/elements/ledger.md:563`
 reads `design`). `lib/lowering/label.chiral` is absent at HEAD `cad35c0d`, and `lbl-w` is one line
-appended to the module `E310`'s step 1 creates (E310 SPEC `:124-146`). So: `E310` implement,
+appended to the module `E310`'s step 1 creates (E310 SPEC `:127-151`). So: `E310` implement,
 then this SPEC's audit (which may run now, before `E310` builds), then `E316` implement. Step 0
 refuses while the module is absent. `E316` built unblocks `enforcement/N84`
 (`docs/arcs/enforcement-arc.md:1691`), another lane's row, cited here and edited nowhere. ⚑ 2026-11-18, revisit LE-13 (§7): `E328` also lands first (E315 b to d, then `E328`, then `E316`, `E323`, `E325`, `E326`; E328 SPEC §2 *Order*, accepted in `.planning/DISPATCH-QUEUE.md`), so this element builds on its globals entry `(Pair Str (Pair Term GBody))`.
@@ -68,8 +68,8 @@ the results the design tables: nineteen exit 42 and `fx7` is refused at
 | a `Sig` with no singleton | "every global of the returned `Sig`" | `sp-run` returns the loaded `Sig` unchanged when `collect-singles` finds none, as `libY/` measured; that `Sig` is the loader's own output, checked def by def at load | constrains: no re-check on that arm. The re-check runs whenever the pass changed anything, and every row of §4 sits on the other arm |
 | `occ-ok` crediting inside `t-pi`, `t-tcon`, `t-refine`, `t-row` while `ww-rw` leaves a call there naming the wrapper (left to this stage by design §9, `:1217-1220`) | not settled | the kernel scores every such term at zero usage: `infer-pi2` returns `uzero` (`lib/typing/kernel.chiral:1180`), `finish-tcon` (`:1423-1425`), `check-ratoms` (`:1822`), and a row "is a type and erases" (`:1080-1081`) (⚑ `:1071`, `:1303-1305`, `:1694`, `:971-972` before `E260` and `E261` grew the kernel) | agrees: an occurrence inside a type former costs nothing, so its credit is sound, and a call left naming the wrapper there checks at the declared type |
 | `front-load`'s refusal arm | "no runtime row reaches" it (design `:799-801`) | reached by a mutant compiler: M13's, built over the scratch text, refuses `fx15` with `specialize-singletons broke a checked def: #(w:drv-b): linear binder usage mismatch` (this run) | agrees; the arm prints as designed |
-| `lbl-w` in `E310`'s module (design `:687-698`) | one line | `E310`'s step 1 text ends at `lbl-b` (E310 SPEC `:145`); the audit (design `:1411-1430`) found no `E310` needle or reader the line matches | agrees: appended after `lbl-b` |
-| `lift-lifted` at `:195` | `E310` moves it to `lbl-lift` (E310 SPEC `:158`) | one `let`; this element edits nothing there | constrains: order only. Step 0 re-reads the file after `E310` lands |
+| `lbl-w` in `E310`'s module (design `:687-698`) | one line | `E310`'s step 1 text ends at `lbl-b` (E310 SPEC `:150`); the audit (design `:1411-1430`) found no `E310` needle or reader the line matches | agrees: appended after `lbl-b` |
+| `lift-lifted` at `:195` | `E310` moves it to `lbl-lift` (E310 SPEC `:170`) | one `let`; this element edits nothing there | constrains: order only. Step 0 re-reads the file after `E310` lands |
 | the fixtures' home | `tools/test/samples/le50_*` (design question 11, written before the element had a number) | every gate's samples sit in a directory named for its element: `samples/e272/`, `e277/`, `e259/` | constrains: `tools/test/samples/e316/`, the design's ids as stems (`fx.prog`, `fx2.prog` to `fx19.prog`, `fx25.prog`). The scratch originals do not persist, so Appendix B carries the text |
 | the phase number | "the next free number" (question 11) | `run-tests.sh` dispatches up to 100 at HEAD; audited SPECs claim 101 to 116 (`E176` 115, `E314` 116); another lane holds an uncommitted `run_phase 46` (E243) | constrains: Phase 117, re-read at step 0 |
 | the corpus record, `tools/test/samples/e39/corpus.tsv` | not named | of its 38 roots one blob holds the pass: `prose-lint` (resolved under `lib:prog`, grepped for `(def specialize-singletons`, 2026-11-18); `e259/q_no_buffer.prog` and `e185_apply_word.prog` hold none | constrains: step 1 re-records `prose-lint`'s `blob-sha256` and `elf-sha256` through Phase 58's `--record` (`tools/test/effect-row.sh:39`, `:88`); a second row moving stops the step |
@@ -88,7 +88,7 @@ second re-reads the lines it edits at its own step 0:
 
 | sibling | shared files | its lines | this SPEC's lines |
 |---|---|---|---|
-| `E310` (audited) | `specialize-singleton.chiral`, `lowering/label.chiral`, `prog/e256-closure-dispatch.prog`, `prog/e186-capture-fields.prog`, `corpus.tsv`, `run-tests.sh` | a new import near `:16`, `:195`; the module; a new import in each probe, `e256:64`, `:78`, `e186:288`, `:291` (E310 SPEC `:168-171`), inside the `case` each probe's line here wraps; the `prose-lint` row; Phase 112 | `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`; one line after `lbl-b`; `e256:76`, `e186:286`, each one line lower after `E310`'s import; the same row; Phase 117. Strict: `E310` first |
+| `E310` (audited) | `specialize-singleton.chiral`, `lowering/label.chiral`, `prog/e256-closure-dispatch.prog`, `prog/e186-capture-fields.prog`, `corpus.tsv`, `run-tests.sh` | a new import near `:16`, `:195`; the module; a new import in each probe, `e256:64`, `:78`, `e186:288`, `:291` (E310 SPEC `:181-184`), inside the `case` each probe's line here wraps; the `prose-lint` row; Phase 112 | `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`; one line after `lbl-b`; `e256:76`, `e186:286`, each one line lower after `E310`'s import; the same row; Phase 117. Strict: `E310` first |
 | `E243` (audited; another lane holds its uncommitted `run_phase 46`) | `compile-front.chiral`, `prog/e186-capture-fields.prog`, `run-tests.sh` | `:58-78`, +79 −42 (E243 SPEC `:78`, `:159`); the comments at `e186:21`, `:39` (`:146-150`); Phase 46 | `front-load`, `:527`, which moves with that diff; `e186:286`; one line |
 | `E315` (audited) | `compile-front.chiral` | `peel-globals`, `:361-370` (its §3) | `front-load`, `:527` |
 | `E294`, `E295`, `E297`, `E300` (audited) | `corpus.tsv`, `run-tests.sh` | the `prose-lint` row; one `run_phase` line each | the same row; one line |
@@ -288,7 +288,7 @@ Nothing was built: `lib/lowering/label.chiral` is absent, so `E310` has not land
   `verification.md:447`, `judge.sh:51-60`, `gate-judge.sh:17-21`, `:83`, `:90-97`,
   `duplicate-label.sh:83-101`, `effect-row.sh:39`, `:88`, ledger `:563` and `:569`, the roster
   row `:691`, requirement 8 `:245`, `enforcement-arc.md:1691`, PRB-215, PRB-216, PRB-220,
-  PRB-70, `FD-200`, `FD-203`, `author-calls.md:556`, `:558`, `:760`, E310 SPEC `:124-146`,
+  PRB-70, `FD-200`, `FD-203`, `author-calls.md:556`, `:558`, `:760`, E310 SPEC `:127-151`,
   `:145`, `:158`, and the design's `:504-511`, `:574-670`, `:672-698`, `:687-698`,
   `:747-801`, `:843-847`, `:851-860`, `:925`, `:1074`, `:1217-1220`, `:1295`, `:1411-1430`.
   Four fixed: the last PASS is `:1383` (the heading at `:1380`); PRB-216's missing evidence is
@@ -302,7 +302,7 @@ Nothing was built: `lib/lowering/label.chiral` is absent, so `E310` has not land
   `(ww-emit nil (z-init dn rwg) rw)` matches `q0-dom` binder for binder: `cand-pos` walks the
   same codomain spine `q0-dom` does and skips only binders already at `q0`, which `dom-q0`
   leaves unchanged. The siblings were short: `E310` also edits `e256:78`, `e186:288`, `:291`
-  and adds an import to each probe (E310 SPEC `:168-171`), inside the `case` this SPEC wraps,
+  and adds an import to each probe (E310 SPEC `:181-184`), inside the `case` this SPEC wraps,
   and `E243` (audited, in flight in another lane) moves `compile-front.chiral` by +79 −42 and
   edits two comments in `e186`. Both added to §2's table and to step 0's re-read.
 - **Plan sizing and the build rule.** Step 1 is one commit because the type change, its three
@@ -330,7 +330,7 @@ Nothing was built: `lib/lowering/label.chiral` is absent, so `E310` has not land
 - **Residue.** Every `E#` named is minted: `E310`, `E243`, `E315`, `E294`, `E295`, `E297`,
   `E300`, `E176`, `E314`, `E208`.
 - **Prior art.** No fork at this stage; §5 states the pinned precedents (`FD-200`, `FD-203`)
-  and leaves `E310`'s naming precedents owed to `E310`'s SPEC §5, as that SPEC says (`:279`).
+  and leaves `E310`'s naming precedents owed to `E310`'s SPEC §5, as that SPEC says (`:296`).
 
 **Next step.** `E310` implement; then `E316` implement from this SPEC.
 
@@ -869,8 +869,8 @@ The shape holds; the listing's spellings moved.
   audit); `effect-row.sh:39`, `:88`; `corpus.tsv`'s 38 roots and its `prose-lint` row (`:37`);
   ledger `:563`, `:569`; roster `:691`; requirement 8 `:245`; `enforcement-arc.md:1691`;
   PRB-215 `:2853`, PRB-216 `:2861`, PRB-220 `:2911`, PRB-70 `:982`; FD-200 `:5925`, FD-203
-  `:5986`; `author-calls.md:556`, `:558`, `:760`; E310 SPEC `:124-146`, `:145`, `:158`,
-  `:168-171`, `:279`; `emitted-speed-arc.md:134`. Phase 117 is still claimed by this SPEC alone
+  `:5986`; `author-calls.md:556`, `:558`, `:760`; E310 SPEC `:127-151`, `:150`, `:170`,
+  `:181-184`, `:296`; `emitted-speed-arc.md:134`. Phase 117 is still claimed by this SPEC alone
   (`run-tests.sh` dispatches up to 122 at HEAD). `E310`, `E243`, `E315`, `E294`, `E295`, `E297`,
   `E300` and `E328` still read `design` in the ledger.
 - **Measured.** The amended Appendix A, with `E310`'s import and a stand-in `lbl-w`, over a

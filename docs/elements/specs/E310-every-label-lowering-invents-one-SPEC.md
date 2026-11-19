@@ -4,7 +4,7 @@ slug: every-label-lowering-invents-one
 title: **Every label the lowering invents is one no source name can spell**
 design: arcs/parts/lowering-and-emit-LE44.md
 status: audited
-updated: 2026-11-09
+updated: 2026-11-18
 ---
 
 # E310 SPEC: **Every label the lowering invents is one no source name can spell**
@@ -18,8 +18,8 @@ updated: 2026-11-09
 - **After this runs:** a new module `lib/lowering/label.chiral`, importing `prelude/prelude`
   and `prelude/string` alone, builds every label the lowering invents as
   `#(<kind>:<fields>)`: `#(clo)`, `#(k:i:j)`, `#(p:i:j:t)`, `#(applyn:n)`, `#(probe:n:cn)`,
-  `#(lift:i:g)`, `#(case:n:name)`, `#(spec:name)`, `#(lit:n)`, `#(b:n)`. The eleven invention
-  sites call it, `disp?` tests the head `#(applyn:` through it, and the five probe programs
+  `#(lift:i:g)`, `#(case:n:name)`, `#(spec:name)`, `#(entry:c)`, `#(lit:n)`, `#(b:n)`. The twelve invention
+  sites call it (⚑ eleven before `E261` built the crossing entry `<c> entry` at `ac52688e`, §2, 2026-11-18), `disp?` tests the head `#(applyn:` through it, `cw-entry-of` the head `#(entry:`, and the five probe programs
   read the closure sum and its constructors through it. PRB-196's repros compile and run:
   `(def $applyn1 …)` beside `(use1 inc)` prints `v 42 101`, `(data $clo () (zz))` beside it
   prints `v 42 7`, a source `f$0` beside an `f` holding a non-tail case prints `v 6 101`, a
@@ -46,30 +46,32 @@ updated: 2026-11-09
 | `disp?`, `lib/lowering/compile-back.chiral:367` | a prefix test on `$applyn` | `(str-starts-with "$applyn" nm)`; `str-starts-with` compares `(str-sub s 0 (str-len prefix))` (`lib/prelude/string.chiral:15-17`), and `str-sub` does not clamp (`E176`, `docs/elements/catalog.md:495`), so a name shorter than the head is read past its end today | constrains: the module's kind test checks the length first, so the longer head `#(applyn:` reads nothing past a short name |
 | arm probes, `compile-back.chiral:388` (`probe-name`) | one builder | one builder, its caller at `:394`; the comment at `:387` states the spelling | agrees |
 | lifted fields, `lib/lowering/upper/specialize-singleton.chiral:195` | one site | one `let` in `lift-lifted` | agrees |
-| outlined cases, `lib/lowering/upper/lower.chiral:363`, `:365`, `:369` | one scheme | the same expression written three times | agrees; each becomes one call |
-| specialized copies, `lib/lowering/upper/optimize.chiral:262` | one site | one site inside `specialize-raw`, no caller | agrees |
-| literals and joins, `lib/lowering/mach/emit-core.chiral:147-148` (`lit-label`), `:219` (`emit-branches`), `:357` (`mk-labels`), `:412` (`emit-fused-branches`) | four sites | four sites; `lit-label` keeps its name and callers (`:166`, `:557`), which `E297`'s cells also call (`docs/elements/specs/E297-constant-cells-constructor-value-built-SPEC.md:148-149`) | agrees |
-| the module's place | x64-free, one module | callers sit in `upper/`, `mach/` and the root; `lib/lowering/skip-diag.chiral` is a root module `compile-back` imports, and `emit-core` already imports outside `mach/` (`lowering/tal/ir`, `emit-core.chiral:13`). No def in `lib` or `prog` is named `lbl-` plus any of the module's suffixes; `lbl-list` (`lib/lowering/listing/mach.chiral:32`) is the one `lbl-` def | constrains: the key is `lowering/label`, every def prefixed `lbl-` |
-| the image | "the ELF carries none" (design `:143`, `:112-113`) | measured: a probe with a closure use, an outlined case and two string literals, compiled by `bin/chirality-bin` under `tools/contain/contain.sh -m 1024 -t 60` on 2026-11-09, holds none of `$applyn`, `$clo`, `$k`, `$p`, `f$0`, `$lit`, `$b`, `use1`, `compile-main` in its 70,008 bytes. Order is name-free by reading: the label table is a `Map Str I64` read by lookup alone (`lib/lowering/mach/asm-reloc.chiral:79`, `:86`); `dedup-str` keys literal text (`compile-back.chiral:124-129`); `Sig` is lists (`lib/typing/kernel.chiral:233-240`); the one in-order map walk, `m-fold` (`lib/prelude/map.chiral:163`), is reached only through `prelude/alist`, which no module under `lowering`, `typing`, `module` or `surface` imports; the constructors' order is built before their names (`closconv-driver.chiral:236`) | constrains: the bytes of an image move only where its blob holds a moved file. Phase 61's `Q` (`prog/gate-region-buffer.chiral:309`, want at `:331`) compiles `tools/test/samples/e259/q_no_buffer.prog` and Phase 25's R6 compiles `tools/test/samples/e185_apply_word.prog` (`tools/test/apply-word.sh:131`, base `:147`); neither blob holds a moved site (each resolved under `lib:prog` and grepped, 2026-11-09), so neither moves and `E185_BASE_REV` stays. Of `tools/test/samples/e39/corpus.tsv`'s 38 roots one blob holds the moved sites: `prose-lint` (`prog/prose-lint.prog`, through `lowering/compile-all`), so its `blob-sha256` and `elf-sha256` move and no other row does. The compiler's own build reaches its first agreement at `C1 == C2` |
+| outlined cases, `lib/lowering/upper/lower.chiral:369`, `:371`, `:375` (⚑ `:363`, `:365`, `:369` before `E263` at `4b05b72b`, re-taken 2026-11-18) | one scheme | the same expression written three times | agrees; each becomes one call |
+| specialized copies, `lib/lowering/upper/optimize.chiral:266` (⚑ `:262` before `E263`) | one site | one site inside `specialize-raw`, no caller | agrees |
+| literals and joins, `lib/lowering/mach/emit-core.chiral:156-157` (`lit-label`), `:229` (`emit-branches`), `:367` (`mk-labels`), `:422` (`emit-fused-branches`) (⚑ `:147-148`, `:219`, `:357`, `:412` before `E263`) | four sites | four sites; `lit-label` keeps its name and callers (`:175`, `:587`, ⚑ `:166`, `:557` before `E263`), which `E297`'s cells also call (`docs/elements/specs/E297-constant-cells-constructor-value-built-SPEC.md:148-149`) | agrees |
+| the module's place | x64-free, one module | callers sit in `upper/`, `mach/`, `tal/` (`crossing-wraps.chiral`, a leaf importing `prelude/prelude` alone, imported by `erase`, `sys-linkage` and `module/loader`) and the root; `lib/lowering/skip-diag.chiral` is a root module `compile-back` imports, and `emit-core` already imports outside `mach/` (`lowering/tal/ir`, `emit-core.chiral:13`). The module imports only `prelude/`, so no edge it adds closes a cycle. `prelude/string` enters `erase`'s closure through it; the one def elsewhere sharing a `prelude/string` name is `str-join` in `prog/scriba/render-str.chiral`, which no importer of `erase`, `sys-linkage`, `crossing-wraps` or `module/loader` reaches (grep, 2026-11-18). No def in `lib` or `prog` is named `lbl-` plus any of the module's suffixes; `lbl-list` (`lib/lowering/listing/mach.chiral:39`, ⚑ `:32` before `E263`) is the one `lbl-` def | constrains: the key is `lowering/label`, every def prefixed `lbl-` |
+| the image | "the ELF carries none" (design `:143`, `:112-113`) | measured: a probe with a closure use, an outlined case and two string literals, compiled by `bin/chirality-bin` under `tools/contain/contain.sh -m 1024 -t 60` on 2026-11-09, holds none of `$applyn`, `$clo`, `$k`, `$p`, `f$0`, `$lit`, `$b`, `use1`, `compile-main` in its 70,008 bytes. Re-measured 2026-11-18 at `6229a31f` by binary `9a34400c` under `contain.sh -m 1024 -t 900`: the six controls of the probe table each 70,008 bytes, no section headers, and none of those spellings, `#spec`, `$armprobe`, `heapptr`, `nb-sys` or ` entry` (the crossing entries' suffix) in any of them. Order is name-free by reading: the label table is a `Map Str I64` read by lookup alone (`lib/lowering/mach/asm-reloc.chiral:79`, `:86`); `dedup-str` keys literal text (`compile-back.chiral:124-129`); `Sig` is lists (`lib/typing/kernel.chiral:241-251`, ⚑ `:233-240` before `E260` and `E261`); `cross-entries` orders the entries by first call (`lib/lowering/compile-emit.chiral:258-260`); the one in-order map walk, `m-fold` (`lib/prelude/map.chiral:163`), is reached only through `prelude/alist`, which no module under `lowering`, `typing`, `module` or `surface` imports; the constructors' order is built before their names (`closconv-driver.chiral:236`) | constrains: the bytes of an image move only where its blob holds a moved file. Phase 61's `Q` (`prog/gate-region-buffer.chiral:309`, want at `:331`) compiles `tools/test/samples/e259/q_no_buffer.prog` and Phase 25's R6 compiles `tools/test/samples/e185_apply_word.prog` (`tools/test/apply-word.sh:131`, base `:147`); neither blob holds a moved site (each resolved under `lib:prog` and grepped, 2026-11-09), so neither moves and `E185_BASE_REV` stays. Of `tools/test/samples/e39/corpus.tsv`'s 38 roots one blob holds the moved sites: `prose-lint` (`prog/prose-lint.prog`, through `lowering/compile-all`), so its `blob-sha256` and `elf-sha256` move and no other row does. Re-taken 2026-11-18 under `effect-row.sh`'s roots `tools/test/samples/e39/mods:lib` (`effect-row.sh:94`, `E315`), with `crossing-wraps.chiral` among the moved files: `prose-lint` holds every moved file, `holds` holds `crossing-wraps` through `module/loader` and records `-` in both hash cells, and neither `q_no_buffer` nor `e185_apply_word` holds one. The compiler's own build reaches its first agreement at `C1 == C2` |
 | the build rule's agreement | not stated | the compiler's source changes and its emission does not, so `C0` and `C1` emit the same bytes for any blob and `C2 = C1(blob) = C0(blob) = C1` | constrains: step 1 expects `C1 == C2`; `C1 != C2` falsifies the image row and stops the step |
 | Phase 70's mutants, `prog/gate-duplicate-label.chiral:211`, `:213` | M1 and M3 drop R7 and R8 (design `:177`) | M1 (`tools/test/duplicate-label.sh:102`) makes the table replace on a second insert, so R1 to R8 compile today; after the flip R7 and R8 compile and print as they should, so M1's set loses them. M3 (`:104`) refuses every program on its second insert, so C1, a run row, is red under it today (`:213`), and R7 and R8 as run rows are red with it | constrains: M1's pin becomes `R1 R2 R3 R4 R5 R6 `; M3's pin stays `R1 R2 R3 R4 R5 R6 R7 R8 C1 `. This corrects design row 2 in its M3 half; the shape is untouched |
 | R7 and R8 after the flip | flipped rows | a flipped row with no mutant that reddens it passes by looking at nothing (`docs/decisions/decision-scope.md`); none of M0 to M3 reddens R7 or R8 alone | constrains: Phase 70 gains M4 (`lbl-lit` back to `$lit<n>`, red set `R7 `) and M5 (`lbl-b` back to `$b<n>`, red set `R8 `) |
 | the probes' printed tags, `prog/e256-closure-dispatch.prog:80`, `prog/e258-seal-probe.prog:61-62` | the readers move | each probe prints a tag (`==E256== $p`, `==E258== $k <n>`) that Phase 57 (`prog/gate-closure-dispatch.chiral:241`) and Phase 60 (`prog/gate-seal.chiral:184`) compare as text | constrains: the prefix tests at `e256:64` and `e258:46` move to the module and the printed tags stay, so neither judge moves |
-| other needles on moved text | three gate scripts (design `:102`) | `tools/test/apply-word.sh:310` (Phase 25's M3) needles `(cons (nt-data "$clo" nil) (word-ptys` in `closconv-driver.chiral`; `tools/test/opt-census.sh:295-297` (M5) seds the outline expression in `lower.chiral`, and its R3 (`:217`) requires every callee to equal `<tfn>$0`. `opt-census.sh` is no `run_phase` in `tools/test/run-tests.sh`. No other needle under `tools/test/` matches a moved line (grep for each moved fragment, 2026-11-09) | constrains: both scripts move in step 1 |
+| other needles on moved text | three gate scripts (design `:102`) | `tools/test/apply-word.sh:310` (Phase 25's M3) needles `(cons (nt-data "$clo" nil) (word-ptys` in `closconv-driver.chiral`; `tools/test/opt-census.sh:295-297` (M5) seds the outline expression in `lower.chiral`, and its R3 (`:217`) requires every callee to equal `<tfn>$0`. `opt-census.sh` is no `run_phase` in `tools/test/run-tests.sh`. No other needle under `tools/test/` matches a moved line (grep for each moved fragment, 2026-11-09; re-taken 2026-11-18 over `tools/test/*.sh`, `tools/test/samples/e314/mut/` and `prog/gate-*.chiral` with the entry fragments added: Phase 5's M6 and M7 (`tools/test/syscall-manifest.sh:285`, `:296`) needle the calls `(cw-entry c)` and `(cw-entry op)`, which keep their text, and the gates built since, Phases 64, 65, 116 and 122, needle no moved line) | constrains: both scripts move in step 1 |
 | `lib/prelude/prelude.chiral:90`, `:138` | not named | two comments naming `$applyn1` as the arm a fix let lower; every corpus root and `q_no_buffer` import `prelude/prelude`, so any edit moves 38 `blob-sha256` cells | constrains: the two comments stay as written |
-| a source constructor in the closure family's spelling | "unprobed" (design `:53`) | measured 2026-11-09: `(data T () ($k0_0 (x I64)))` beside `(use1 inc)` compiles and prints `v 42 7`, as does its renamed control | agrees: constructors are scoped to their type, and Phase 112 carries no row for `k` or `p` |
+| a source constructor in the closure family's spelling | "unprobed" (design `:53`) | measured 2026-11-09: `(data T () ($k0_0 (x I64)))` beside `(use1 inc)` compiles and prints `v 42 7`, as does its renamed control; the same on 2026-11-18 by binary `9a34400c` | agrees: constructors are scoped to their type, and Phase 112 carries no row for `k` or `p` |
+| the crossing entries, `lib/lowering/tal/crossing-wraps.chiral:83` (`cw-entry`), `:85-95` (`cw-entry-of`) | absent: the census (design `:50-67`) predates them | ⚑ built by `E261` at `ac52688e` after the census, 2026-11-18: a twelfth invented family, `(str-cat c " entry")`, one `TIFn` label per crossing the object calls (`compile-emit.chiral:208-213`), built at `sys-linkage.chiral:106` and `erase.chiral:344`, keyed by `h8-key` (`compile-emit.chiral:264`). `cw-entry-of` inverts it on every `ti-call` label of every compile, testing for the space with `str-find` before it allocates (`crossing-wraps.chiral:76-82`). No source name holds a space (`lib/surface/sexp.chiral:72-78`), so the family collides with none today; it spells its distinctness by a delimiter of its own, outside the module, the one rule `checker-core-CK53.md:232` gives every mark no source wrote. No gate want names an entry label | constrains: the family joins the module as `#(entry:c)`. `cw-entry` and `cw-entry-of` keep their names and their callers. The reader keeps an allocation-free first test through a literal head the module holds, `lbl-entry-open`, and confirms by rebuilding, as today. Phase 5 is the witness: if `cw-entry` and `cw-entry-of` disagree, no entry links and its profiled rows go red. Phase 112 carries no row for the family, since even its old spelling is one no source name holds |
+| line citations into the lib files step 1 edits | "each file gaining `(import "lowering/label")`" | 314 files under `docs`, `records`, `lib`, `prog`, `tools` and `MAP.md` cite lines in the eight lib files (grep, 2026-11-18), among them `lib/memory/alloc.chiral:12` and `docs/banks/verification.md:447` on `specialize-singleton.chiral:78-84`, which `E316`'s SPEC names as owed here (`E316` SPEC `:254-257`); `alloc.chiral` sits in most corpus blobs, so mending its comment moves their `blob-sha256` cells. `E322` set the form at `closconv.chiral:25`: three imports share one line. `chirality_imports` reads every `(import …)` on a line (`bin/chirality-resolve.sh:115-117`) | constrains: in each lib file the import joins an existing import line, so no line of a lib file moves and both citations stay true. The five probes under `prog/` take theirs on a line of their own, which `E316`'s §2 counts (`E316` SPEC `:91`) |
 
 - **Constraints carried into §3:** the module is `lowering/label` with an `lbl-` prefix;
   `ctor-name`, `gctor-name`, `u-apply-name`, `lit-label` and `probe-name` keep their names;
   the kind test checks length first; the probes' printed tags stay; Phase 70's M1 pin moves,
-  M3's stays, and M4 and M5 join; `prelude.chiral` is untouched; step 1 expects `C1 == C2`.
+  M3's stays, and M4 and M5 join; `prelude.chiral` is untouched; step 1 expects `C1 == C2`; `cw-entry` and `cw-entry-of` keep their names, the reader's first test allocates nothing, and Phase 5 witnesses the pair; a lib file's import joins an existing import line.
 - **Refusals:** none.
 
 **Probes, 2026-11-09**, each compiled by `bin/chirality-bin` under
 `tools/contain/contain.sh -m 1024 -t 60`, importing `prelude/prelude` and `ports/stdio`, with
 `compile-main` printing `v` and the values and exiting 20. Each want is measured on a control
 that renames the colliding source name (`f_0`, `g_0`, `applyn_1`, `clo_t`), which reads the
-same program with nothing to collide:
+same program with nothing to collide. Re-run 2026-11-18 at `6229a31f` by binary `9a34400c` under `contain.sh -m 1024 -t 900`, one at a time: every row and control reads as tabled, each control ELF 70,008 bytes; P2's message now ends `| skip chain for compile-main: compile-main`, and P5's reads `… reference stays upper: inc | defunctionalization refused: inc: its arm does not lower: branch not a ctor`:
 
 | row | the program | today | the control |
 |---|---|---|---|
@@ -89,7 +91,7 @@ so Phase 112 carries P1, P2, P4 and P5, the four the design's §6 names (`:217-2
 `gensym`, `hygien`, `inaccessible`, `uninterned`, `.L local` and `macro scope`, 2026-11-09, no
 match). The owed `FD` row stands as the design states it (`:198-202`): Lean 4's inaccessible
 names, GHC's `$w` and `$s`, Scheme's `gensym`, the assembler's `.L` prefix. The build does not
-wait on it; the form is the tree's own ruling.
+wait on it; the form is the tree's own ruling. One precedent now stands pinned: GHC's worker is a fresh identifier made from a fresh unique, `mkWorkerId work_uniq` (`FD-203`, `records/findings.md:5986`, `GHCWORKWRAP:838`), so an invented name there is told apart by a unique the source never writes. This element tells its labels apart by a delimiter the source never writes (grep of `records/findings.md` for `worker`, `unique`, `gensym`, 2026-11-18). Lean 4, `gensym` and `.L` stay owed.
 
 **Serial edits with siblings.** No build order with `E294`, `E295`, `E297` or `E300`. Each
 shares files with this one, and whichever lands second re-reads the lines it edits at its own
@@ -97,10 +99,11 @@ step 0 and re-records `corpus.tsv` from its own candidate:
 
 | sibling | shared files | its lines | this SPEC's lines |
 |---|---|---|---|
-| `E294` (audited) | `compile-back.chiral`, `lower.chiral`, `optimize.chiral`, `prog/e185-apply-word.prog`, `prog/e188-apply-spine.prog`, `corpus.tsv`, `run-tests.sh` | its steps 1 and 2 (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md`, §3) | `:367`, `:388`; `:363-369`; `:262`; `e185:75`, `:121-123`; `e188:64`; the `prose-lint` row; one `run_phase` line |
+| `E294` (audited) | `compile-back.chiral`, `lower.chiral`, `optimize.chiral`, `prog/e185-apply-word.prog`, `prog/e188-apply-spine.prog`, `corpus.tsv`, `run-tests.sh` | its steps 1 and 2 (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md`, §3) | `:367`, `:388`; `:369-375`; `:266`; `e185:75`, `:121-123`; `e188:64`; the `prose-lint` row; one `run_phase` line |
 | `E295` (audited) | `compile-back.chiral`, `closconv.chiral`, `closconv-driver.chiral`, `corpus.tsv`, `run-tests.sh` | `compile-back.chiral:393`, `:425`; `closconv.chiral:653`; `closconv-driver.chiral:192` (its §2) | `:367`, `:388`; `:1112`, `:1350-1351`, `:1440`, `:1475`; `:243`, `:249`, `:258` |
-| `E297` (audited) | `emit-core.chiral`, `compile-back.chiral`, `apply-word.sh`, `corpus.tsv`, `run-tests.sh` | the cell emit beside `lit-label`; `apply-word.sh`'s `E185_BASE_REV` default (`:147`) | `lit-label`'s body (`:148`), `:219`, `:357`, `:412`; `apply-word.sh:310` |
-| `E300` (audited) | `emit-core.chiral`, `run-tests.sh` | `emit-core.chiral:46-62`, `:113-129`, `:150-180`, `:448-523` | `:147-148`, beside `emit-instr` at `:150`; Phase 112's line after Phase 111's |
+| `E297` (audited) | `emit-core.chiral`, `compile-back.chiral`, `apply-word.sh`, `corpus.tsv`, `run-tests.sh` | the cell emit beside `lit-label`; `apply-word.sh`'s `E185_BASE_REV` default (`:147`) | `lit-label`'s body (`:157`), `:229`, `:367`, `:422`; `apply-word.sh:310` |
+| `E300` (audited) | `emit-core.chiral`, `run-tests.sh` | `emit-core.chiral:46-62`, `:113-129`, `:150-180`, `:448-523` | `:156-157`, beside `emit-instr` at `:159`; Phase 112's line at the block's end |
+| `E316` (audited, blocks on this one) | `specialize-singleton.chiral`, `lowering/label.chiral`, `prog/e256-closure-dispatch.prog`, `prog/e186-capture-fields.prog`, `corpus.tsv`, `run-tests.sh` | `lbl-w` appended after `lbl-b`; `specialize-singleton.chiral:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`; `e256:76`, `e186:286`, one line lower after this element's import; Phase 117 (`E316` SPEC `:91`, `:115-116`) | the module, which ends at `lbl-b`; `:16`, joined, and `:195`; one import line in each probe, `e256:64`, `:78`, `e186:288`, `:291`. Strict: this element first |
 
 `E295`'s `str-shown` passes `#`, `(`, `:` and digits as themselves (design `:180`), so a refusal
 naming an invented label prints it as built whichever lands first.
@@ -112,12 +115,12 @@ naming an invented label prints it as built whichever lands first.
 - **Target:** none in the tree.
 - **Change:** a worktree of `HEAD` (the shared tree holds other lanes' edits; no stash). Read
   which of `E294`, `E295`, `E297`, `E300` have landed and re-read every line §2 cites that
-  one of them edits. Save the gate-check baseline for Phases 25, 26, 28, 57, 58, 60, 61 and 70.
+  one of them edits. Save the gate-check baseline for Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 70 and 122 (⚑ without 5, 65 and 122 before `E261`, `E263` and `E322` built, 2026-11-18).
   Re-run the six probes of §2 and their controls under `contain.sh -m 1024 -t 60` and confirm
   each still reads as tabled.
 - **Size:** S.
 
-### Step 1: the module, the eleven sites, the readers, Phase 70
+### Step 1: the module, the twelve sites, the readers, Phase 70
 
 - **New `lib/lowering/label.chiral`**, x64-free, this text (each mutant needle below matches
   it once):
@@ -141,14 +144,23 @@ naming an invented label prints it as built whichever lands first.
   (def lbl-lift (-> I64 Str Str) (lam (i g) (lbl-shut "lift" (str-cat (lbl-i i) g))))
   (def lbl-case (-> I64 Str Str) (lam (n name) (lbl-shut "case" (str-cat (lbl-i n) name))))
   (def lbl-spec (-> Str Str) (lam (name) (lbl-shut "spec" name)))
+  (def lbl-entry-open Str "#(entry:")
+  (def lbl-entry (-> Str Str) (lam (c) (str-cat lbl-entry-open (str-cat c ")"))))
   (def lbl-lit (-> I64 Str) (lam (n) (lbl-shut "lit" (i64->str n))))
   (def lbl-b (-> I64 Str) (lam (n) (lbl-shut "b" (i64->str n))))
   ```
   The colon ends each head, so `#(p:` and `#(probe:` never prefix one another. `lbl-kind?`
   guards with `case` because `and` is a function of two evaluated arguments
   (`lib/prelude/prelude.chiral:169-170`), so `(and (<=i …) (str-starts-with h nm))` would run
-  the unclamped `str-sub` on a short name before `and` saw the length test.
-- **The sites**, each file gaining `(import "lowering/label")`:
+  the unclamped `str-sub` on a short name before `and` saw the length test. `lbl-entry-open` is
+  `(lbl-open "entry")` held as a literal, and `lbl-entry` builds from it, so the entry head has
+  one spelling and `cw-entry-of`, asked of every `ti-call` label, tests it with `str-find` and
+  allocates nothing first (`crossing-wraps.chiral:76-78`). `#(entry:` and `E316`'s `#(w:` prefix
+  no other head. The module still ends at `lbl-b`, where `E316` appends `lbl-w`.
+- **The sites**, each file's `(import "lowering/label")` joining an existing import line before
+  any comment on it, so no line of a lib file moves (§2): `closconv.chiral:25`,
+  `closconv-driver.chiral:25`, `compile-back.chiral:20`, `specialize-singleton.chiral:16`,
+  `lower.chiral:21`, `optimize.chiral:29`, `emit-core.chiral:13`, `crossing-wraps.chiral:20`:
   - `closconv.chiral`: `ctor-name`'s body (`:1112`) `(lbl-k i j)`; `gctor-name`'s false arm
     (`:1350`) `(lbl-p i j t)`; `u-apply-name`'s body (`:1351`) `(lbl-applyn n)`; `"$clo"` at
     `:1440` and `:1475` `lbl-clo`.
@@ -156,16 +168,17 @@ naming an invented label prints it as built whichever lands first.
   - `compile-back.chiral`: `disp?` (`:367`) `(lbl-kind? "applyn" nm)`; `probe-name`'s body
     (`:388`) `(lbl-probe n cn)`.
   - `specialize-singleton.chiral:195`: the `let`'s value `(lbl-lift i gname)`.
-  - `lower.chiral:363`, `:365`, `:369`: each `(str-cat (str-cat name "$") (i64->str ncase))`
+  - `lower.chiral:369`, `:371`, `:375`: each `(str-cat (str-cat name "$") (i64->str ncase))`
     becomes `(lbl-case ncase name)`.
-  - `optimize.chiral:262`: `(str-cat name "#spec")` becomes `(lbl-spec name)`.
-  - `emit-core.chiral`: `lit-label`'s body (`:148`) `(lbl-lit i)`; `:219` and `:412`
-    `(lbl-b lbl)`; `:357` `(lbl-b s)`.
-- **Comments:** a comment in a moved file or in `compile-emit.chiral:281-282`,
-  `compile-front.chiral:258` or `seal-erase.chiral:17` that spells a label as the lowering
+  - `optimize.chiral:266`: `(str-cat name "#spec")` becomes `(lbl-spec name)`.
+  - `emit-core.chiral`: `lit-label`'s body (`:157`) `(lbl-lit i)`; `:229` and `:422`
+    `(lbl-b lbl)`; `:367` `(lbl-b s)`.
+  - `crossing-wraps.chiral`: `cw-entry`'s body (`:83`) `(lbl-entry c)`; in `cw-entry-of`, `:86` `(case (=i (str-find l lbl-entry-open) 0)`, `:87` `(false (none))`, `:88` `(true (case (<i (str-len l) 9)`, `:90` `(false (let (c (str-sub l 8 (- (str-len l) 1)))` in place of the suffix cut, each line in place, and the comment `:76-82` restated at its seven lines: the head tested before any allocation, the head and the closing `)` cut, the rebuild confirming. The `str-sub` keeps a path guard, the class `E314`'s census gives the line it replaces (`tools/bounds-census/census.tsv`, `cw-entry-of`, C2).
+- **Comments:** a comment in a moved file or in `compile-emit.chiral:340-341`, `:209`,
+  `compile-front.chiral:259` or `seal-erase.chiral:17` that spells a label as the lowering
   spells it today takes the module's function name. A dated note describing a state before
   `E256` (`$clo0`, `$apply<i>`) is history and stays. `prelude.chiral` stays (§2).
-- **The probes**, each gaining `(import "lowering/label")`:
+- **The probes**, each gaining `(import "lowering/label")` on a line of its own after its last import (§2):
   `prog/e256-closure-dispatch.prog:64` `(lbl-kind? "p" cn)`, `:78` `lbl-clo`;
   `prog/e258-seal-probe.prog:46` `(lbl-kind? "k" cn)`, `:60` `lbl-clo`;
   `prog/e186-capture-fields.prog:288`, `:291` `lbl-clo`;
@@ -177,7 +190,8 @@ naming an invented label prints it as built whichever lands first.
   `$2 != "#(case:0:" n ")"`; `:295-297`, M5 edits `lowering/label.chiral` with
   `s|(lbl-shut "case" |(lbl-shut "kase" |`, which moves R3 alone as before. Row descriptions
   and header comments in `apply-word.sh`, `capture-fields.sh`, `apply-spine.sh`,
-  `prog/gate-closure-dispatch.chiral` and `prog/gate-seal.chiral` naming a label take the new
+  `prog/gate-closure-dispatch.chiral`, `prog/gate-seal.chiral` and `prog/gate-arm-own-type.chiral`
+  (`:145`, s7's note naming `$applyn2`, built by `E322`) naming a label take the new
   spelling; no want string in those files names one (§2, the tags row).
 - **Phase 70:** `prog/gate-duplicate-label.chiral:176-177`, R7 and R8 become `gdl-runs` rows,
   `"a def named $lit0, a literal cell's label, compiles, prints alloc 42 and exits 20" 20
@@ -197,19 +211,19 @@ naming an invented label prints it as built whichever lands first.
   `e100_poly_ho.prog:5-6` and `e186_capture_fields.prog:14`, `:30`, `:38` describe earlier
   states and stay.
 - **`corpus.tsv`:** re-recorded by `tools/test/effect-row.sh --record` with the candidate; the
-  diff moves the `prose-lint` row's two hash cells and nothing else.
+  diff moves the `prose-lint` row's two hash cells and nothing else (`holds` records `-`).
 - **Check:** the build rule (`docs/definitions/working-discipline.md`), every build under
   `(ulimit -s unlimited; …)` through `tools/test/contain.sh`, one at a time. The first
   agreement is expected at `C1 == C2` (§2); `C1 != C2` stops the step, since it means a label
   reaches the bytes, and the step then takes `E265`'s route for every image (`corpus.tsv`
   whole, `Q` re-pinned at `prog/gate-region-buffer.chiral:331`, `E185_BASE_REV` moved in the
   next commit) after the stop is reported. With the candidate as `CHIRALITY_COMPILE`:
-  Phases 25, 26, 28, 57, 60 green at their baseline counts; Phase 58 green against the
+  Phases 5, 25, 26, 28, 57, 60, 65, 122 green at their baseline counts; Phase 58 green against the
   re-recorded `corpus.tsv`; Phase 61 green with `Q` unchanged; Phase 25's R6 green at its
   current default; Phase 70 green with R7 and R8 accepted and M0 to M5 at their pins. The six
   probes of §2 re-run: P1, P2, P4, P5, R7, R8 each print their control's output, and the
   `nb-blen` program still refuses with `E272`'s message.
-- **Size:** module 22 lines; sites 14 lines in 7 files plus 7 imports; probes about 15 lines in
+- **Size:** module 24 lines; sites 19 lines in 8 files plus 8 joined import lines; probes about 15 lines in
   5 files; gate scripts 4 lines; Phase 70 about 15 lines; comments about 50 lines; one
   re-recorded row. M.
 
@@ -220,8 +234,9 @@ naming an invented label prints it as built whichever lands first.
   `duplicate-label.sh`'s frame (its `edit`, `blob`, `row`, `mutant`, `judge_build`); new
   `prog/gate-label-space.chiral`, entry `gate-label-space-main`, on
   `gate-duplicate-label.chiral`'s frame, every def prefixed `gls-`; one line at the end of the
-  `run_phase` block in `tools/test/run-tests.sh` (after `run_phase 74` at `:426` today, or after
-  Phase 111's if `E300` has landed, since `run-tests.sh` holds no `run_phase 111` yet):
+  `run_phase` block in `tools/test/run-tests.sh`, after `run_phase 67` at `:433` at `f076c9e4`
+  (⚑ "after `run_phase 74` at `:426`" before Phases 75, 77, 116, 64, 122 and 67 were appended, 2026-11-18; 112 is
+  free there, and `E319`'s SPEC names it this element's):
   `run_phase 112 "a label the lowering invents is one no source name spells (E310)" label-space.sh`.
 - **Rows:** P1, P2, P4, P5, each a run row: the compile exits 0 and the ELF exits 20 printing
   its control's line (§2).
@@ -260,7 +275,7 @@ naming an invented label prints it as built whichever lands first.
   refusals; no Phase 112.
 - **Expected:** Phase 112 green, four rows and five mutants at their pins; Phase 70 green with
   R7 and R8 accepted, M1 at `R1 R2 R3 R4 R5 R6 `, M3 unchanged, M4 at `R7 `, M5 at `R8 `;
-  Phases 25, 26, 28, 57, 58, 60, 61 green at the saved baseline; the build's first agreement
+  Phases 5, 25, 26, 28, 57, 58, 60, 61, 65, 122 green at the saved baseline; the build's first agreement
   at `C1 == C2`.
 - **Named phase:** Phase 112, "a label the lowering invents is one no source name spells
   (E310)", and Phase 70.
@@ -269,7 +284,9 @@ naming an invented label prints it as built whichever lands first.
   `$b<n>` and redden R7 and R8 alone. Phase 57 green is the witness that `disp?` and the
   arm-probe prune read the new head (`tools/test/closure-dispatch.sh:149-152`, M11, M12, M14,
   run against it), and Phases 57 and 60 green with their tags unchanged witness that the
-  probes read the constructors through the module.
+  probes read the constructors through the module. Phase 5 green witnesses that `cw-entry` and
+  `cw-entry-of` agree on `#(entry:c)`: if they part, no entry links and its profiled rows
+  refuse, while its M6 and M7 (`tools/test/syscall-manifest.sh:285`, `:296`) keep their reds.
 - **Done when:** Phase 112 and Phase 70 are green on the promoted binary with every mutant at
   its pinned red set, `C1 == C2` held at the build, and `corpus.tsv`'s diff is the `prose-lint`
   row alone.
@@ -277,15 +294,17 @@ naming an invented label prints it as built whichever lands first.
 ## 5. Residue and links
 
 - **Deliberately unbuilt:** the prior-art `FD` row, owed to a `research` run (design
-  `:198-202`); removing `specialize` (`optimize.chiral:255-271`), to whichever row next
+  `:198-202`), save the GHC precedent §2 cites from `FD-203`; removing `specialize` (`optimize.chiral:258-275`, ⚑ `:255-271` before `E263`), to whichever row next
   touches `optimize.chiral` (design row 4); `str-sub`'s missing clamp under every other
   `str-starts-with` caller, `E176`'s; the two `prelude.chiral` comments, left so 38 corpus
   blobs hold still.
-- **Follow-on:** `X18`'s join labels take `lbl-b` or a new kind from this module when it builds
-  (`docs/arcs/parts/emitted-speed-X18.md:201-202`); `E297`'s cells inherit `#(lit:n)` through
-  `lit-label` with no edit of their own; `E294`, `E295` and `E300` per §2's table.
+- **Follow-on:** `X18`'s join labels moved to `E319` (`docs/arcs/parts/emitted-speed-X18.md:432`,
+  ⚑ cited `:201-202` as `X18`'s own, 2026-11-18), which appends `lbl-cont`, `#(cont:n)`, to this
+  module (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:85`);
+  `E316` appends `lbl-w`, `#(w:<global>)`, after `lbl-b` (`E316` SPEC `:115-116`); `E297`'s cells inherit `#(lit:n)` through
+  `lit-label` with no edit of their own; `E294`, `E295`, `E300` and `E316` per §2's table.
 - **Related:** [[arcs/parts/lowering-and-emit-LE44]], [[arcs/parts/checker-core-CK53]],
-  `E272`, `E294`, `E295`, `E297`, `E300`, PRB-196.
+  `E272`, `E294`, `E295`, `E297`, `E300`, `E261`, `E316`, `E319`, PRB-196.
 
 ## 6. SPEC audit, 2026-11-09
 
@@ -338,3 +357,42 @@ clause has no caller to row.
 
 **Prior art.** Unpinned, as §2 and the design (`:198-202`) state; the owed `FD` row is §5's
 residue.
+
+## 7. Revisit against the landings since the audit, 2026-11-18
+
+Trigger: every commit after this SPEC's audit (`c21ca425`) in a file it cites, re-taken at
+`6229a31f` with binary `9a34400c` (2,113,912 B): `E263` (`4b05b72b`), `E278` and `E279`
+(`38f1263f`), `E315` a5 (`f623649b`), `E261` (`ac52688e`), `E314` (`7ca76a97`), `E260`
+(`2409f649`) and `E322` (`6fd43edc`); `E329` built (`1a61cabc`) in `tools/contain/` alone; and
+`E316`'s design and SPEC, which use this element's module and land after it. `E269` landed at
+`00c32fdd` during the run, in `kernel.chiral` (`Sig` holds at `:241-251`), `corpus.tsv`'s
+`prose-lint` row and one `run_phase` line, re-read at `f076c9e4`; the probes ran on `9a34400c`,
+and `E269` edits no lowering file. Records row LE-16.
+
+**Verdict: AMEND.** Shape A stands and Phase 112 is free. Details moved, each marked ⚑ above.
+
+- **Lines.** `E263` moved `lower.chiral` (`:369`, `:371`, `:375`), `optimize.chiral` (`:266`),
+  `emit-core.chiral` (`:156-157`, `:229`, `:367`, `:422`, `lit-label`'s callers `:175`, `:587`)
+  and `listing/mach.chiral` (`lbl-list` `:39`). `E260` and `E261` moved `Sig` to
+  `kernel.chiral:241-251` and the comments to `compile-emit.chiral:340-341` and
+  `compile-front.chiral:259`. Every other cited line holds at its number: `closconv.chiral`'s five
+  (`E322` edited in place and appended after `:1475`), `closconv-driver.chiral`'s, `disp?`,
+  `probe-name`, `lift-lifted` at `:195`, the probes, Phase 57's, 60's and 70's needles and pins,
+  `Q` at `gate-region-buffer.chiral:309` and `:331`.
+- **The census.** Twelve families, where the audit's grep found eleven: `E261`'s crossing entry,
+  `<c> entry`, built after it. Safe today by a space, which ends an atom, and outside the one
+  module. It joins as `#(entry:c)`, `cw-entry-of` keeping a first test that allocates nothing.
+  No other invention site appeared (grep of every added `lib` line since `c21ca425` for `str-cat`
+  and string literals).
+- **`E316`.** It appends `lbl-w` after `lbl-b`; the module still ends there. It named the shift of
+  `specialize-singleton.chiral:78-84` as owed here. The import now joins `:16`, as every lib
+  import joins an existing line (the form `E322` set at `closconv.chiral:25`), so nothing shifts
+  and `alloc.chiral:12` and `verification.md:447` stay true. The probes' imports stay a line of
+  their own, which `E316` counts.
+- **Probes.** All six and their controls, the closure-family constructor probe and the image
+  check re-ran on `9a34400c`; each reads as tabled, and no label, ` entry` included, reaches an
+  ELF. `effect-row.sh` now resolves corpus roots under `tools/test/samples/e39/mods:lib`
+  (`E315`); `prose-lint` still holds every moved file and `holds`, which records no hash, holds
+  `crossing-wraps`.
+- **Phase 112** is free at `f076c9e4`; the block now ends at `run_phase 67` (`:433`). Phases 5,
+  65 and 122 join the baseline.
