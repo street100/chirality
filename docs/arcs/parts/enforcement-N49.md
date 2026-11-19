@@ -5,7 +5,7 @@ title: the mutant derivation, per element and on every run (FD-73 §7, M1 to M5)
 kind: tool
 origin: new
 req: 6
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -47,9 +47,9 @@ scratchpad. Nothing under `lib/`, `prog/` or `bin/` was written.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the mutant harness: count, substitute, build, compare to base, fixpoint, run a phase under a compiler | `tools/test/mutant.sh:105-245` | IMPLEMENTED | Phases 3, 4 and 6 source it (`:25-31`); the `--matrix` driver is run by hand ⚑ *2026-11-19: the harness spans `:105-255`; the header still names Phases 3, 4 and 6, and `E213`'s audit counts five sourcing scripts (`docs/arcs/parts/enforcement-N11.md:370`); `--matrix` now writes a per-phase `matrix.tsv` row, §7 item 3* |
+| the mutant harness: count, substitute, build, compare to base, fixpoint, run a phase under a compiler | `tools/test/mutant.sh:105-245` | IMPLEMENTED | Phases 3, 4 and 6 source it (`:25-31`); the `--matrix` driver is run by hand ⚑ *2026-11-19: the harness spans `:105-255`; the header still names Phases 3, 4 and 6, and `E213`'s design counts five dispatched phases sourcing it, 3, 4, 6, 36 and 37 (`docs/arcs/parts/enforcement-N11.md:47`, `:282`; ⚑ *Audit 2026-11-19: read "`E213`'s audit counts five sourcing scripts" at `:370`, which holds item 5's judge counts*); `--matrix` now writes a per-phase `matrix.tsv` row, §7 item 3* |
 | the compiler-equivalence check M2 names | `mutant_differs`, `tools/test/mutant.sh:160` | IMPLEMENTED | `mut_matrix_one` (`:308`, ⚑ *2026-11-19: read `:157` and `:306`*) |
-| the seam that puts a chosen compiler under a phase | `CHIRALITY_COMPILE`, used by `mutant_red` (`tools/test/mutant.sh:174-183`, ⚑ *2026-11-19: read `:167-172`*) | IMPLEMENTED | the matrix driver and the three phases |
+| the seam that puts a chosen compiler under a phase | `CHIRALITY_COMPILE`, used by `mutant_red` (`tools/test/mutant.sh:174-182`, ⚑ *Audit 2026-11-19: read `:174-183`* ⚑ *2026-11-19: read `:167-172`*) | IMPLEMENTED | the matrix driver and the three phases |
 | seven declared mutants: four `qtt` table arms, two kernel binder audits, one parse rule | `tools/test/mutant.sh:264-304` ⚑ *2026-11-19: read `:254-294`* | IMPLEMENTED, hand-written | the matrix driver |
 | the scratch rule: every mutant tree and compiler lands under `MUT_WORK` | `tools/test/mutant.sh:90-95` | IMPLEMENTED | every `mutant_build` |
 | the refusal sites, 59, keyed (module, `def`, arm, ordinal) | `docs/arcs/parts/enforcement-N48.md` §2, §5 | designed at `402e982`, minted `E210` at `3ebcb23` (⚑ *Audit 2026-10-03*), unbuilt | `N48`'s enumerator, owed ⚑ *2026-11-19: 81 sites in 56 `def`s over four modules; `E210`'s design revisited (EN-95) and re-audited PASS (§8), its SPEC scaffolded at `b2882ce1`; the walk is `lib/evidence/gate-census.chiral`, §7 item 1* |
@@ -118,7 +118,7 @@ its first run is the figure of record.
 | AOR on `+`, `-` | 40 | 0 | 4: the other four of `+ - * / %` | 160 |
 | UOI: `not` on a boolean scrutinee, or one removed | 67 + 1 | 18 | 1 | 86 |
 | arm select, the statement-deletion analog: a boolean case replaced by one arm | 67 | 18 | 2 | 170 |
-| **total** | | | | **774** ⚑ *2026-11-19: 1,174 over the profile's four modules, §7 item 4* |
+| **total** | | | | **774** ⚑ *2026-11-19: 1,174 over the profile's four modules, §7 item 4* ⚑ *Audit 2026-11-19: 1,177; the loader holds 27 boolean cases, §8 item 1* |
 
 A boolean case is counted by its `(true` arm. A functional kernel has no
 statements, and a case decision is the nearest unit. At a refusal site in a
@@ -131,24 +131,24 @@ select coincide at those 25 sites.
 `refine.chiral` carries 12 relational sites, 8 logical, 6 arithmetic and 13
 boolean cases. `qtt.chiral`'s `qfits` and `qjoin` are tables of nullary
 constructors, which none of the five operators reach; `mutant.sh`'s four `qtt`
-mutants (`:255-278`) are constructor replacements.
+mutants (`:265-288`, ⚑ *Audit 2026-11-19: read `:255-278`*) are constructor replacements.
 
 ## 3. The delta
 
 1. **No generator.** Every mutant in the tree is a hand-written anchor and
-   replacement (`tools/test/mutant.sh:254-294`). Nothing produces M1 from the
+   replacement (`tools/test/mutant.sh:264-304`, ⚑ *Audit 2026-11-19: read `:254-294`*). Nothing produces M1 from the
    code, and nothing keys a mutant to a site so it survives a line move.
 2. **The build is six times slower than it has to be.** `mutant_build` copies
    the tree, re-resolves it and searches 80 KB in bash per mutant (probe 1).
    774 mutants at 6.5 s is 84 minutes of building alone.
-3. **No kill matrix.** `mut_matrix_one` (`:298-322`) runs whole phases and
+3. **No kill matrix.** `mut_matrix_one` (`:308-335`, ⚑ *Audit 2026-11-19: read `:298-322`*) runs whole phases and
    records `RED` or `green` per phase. Nothing records a kill per fixture, so
    nothing can compute subsumption, and a refusal that changes arm without
    changing exit code reads as survived (probe 6).
 4. **The reduction and the score are absent.** No instrument computes dynamic subsumption, a
    required set, or the ratio FD-73 asks for.
 5. **No live-mutant accounting.** The matrix prints `SURVIVED EVERY PHASE`
-   (`:320`) and nothing else; no residue keys a live mutant, owns it, or
+   (`:333`, ⚑ *Audit 2026-11-19: read `:320`*) and nothing else; no residue keys a live mutant, owns it, or
    blocks on it.
 6. **TCE as built separates an inert mutant from the base and does nothing
    more.** `mutant_differs` compares one mutant to the base. No step groups
@@ -241,7 +241,7 @@ overhead.
   re-printed through the same path. Its binary must equal the base's byte for
   byte, or the run aborts: a re-printer that moves bytes would make every
   mutant differ and M2 blind. This is `mutant.sh`'s silent-failure list
-  (`:39-54`) with a fifth entry.
+  (`:39-55`, ⚑ *Audit 2026-11-19: read `:39-54`*) with a fifth entry.
 - **Stillborn.** A mutant the base compiler refuses is counted and listed by
   operator and leaves the denominator. It is neither killed nor live.
 - **M2, TCE.** The shell prints a hash per binary; the analysis groups them.
@@ -289,7 +289,7 @@ overhead.
 | tier | runs | cost, measured basis |
 |---|---|---|
 | change: a change touching a profile module | per changed line, one mutant: RD when the line holds a site, else the first operator that applies in the order ROR, LCR, AOR, UOI, arm select (MUTGOOGLE:211, deterministic so a rerun repeats it); plus the last promotion's required set, re-run against the current fixtures | (changed lines + required) x 0.22 s, plus fixtures |
-| promotion | the full M1 for every profile, M2 to M5 recomputed, the required set stored; then the required set as full compilers through B and the phases the manifest names | 774 x 0.22 s = 2.8 min of builds for the kernel profile, plus fixtures; the required set x 1.05 s plus its phases ⚑ *2026-11-19: 1,174 builds of the probe, re-based in §7 item 5* |
+| promotion | the full M1 for every profile, M2 to M5 recomputed, the required set stored; then the required set as full compilers through B and the phases the manifest names | 774 x 0.22 s = 2.8 min of builds for the kernel profile, plus fixtures; the required set x 1.05 s plus its phases ⚑ *2026-11-19: 1,174 builds of the probe, re-based in §7 item 5* ⚑ *Audit 2026-11-19: 1,177 builds, and the whole run is one heavy job, §8 item 3* |
 
 The change tier re-runs the stored required set because a fixture deleted or
 weakened shows as a required mutant gone live, which the changed-line mutants
@@ -309,7 +309,7 @@ because none is ever a file in the tree. ⚑ *2026-11-19: a judge on `E208`'s fl
 ```
 mutant-derive  profile kernel  typing/kernel module/loader typing/port-gate lowering/compile-front(4 defs)  <commit>
 identity       re-printed defs compile byte-identical to base: ok   observer agrees with $CC: <f> of <f>
-M1 generated   <1174>  rd <81>  ror <296>  lcr <198>  aor <216>  uoi <131>  arm <252>
+M1 generated   <1177>  rd <81>  ror <296>  lcr <198>  aor <216>  uoi <132>  arm <254>
    stillborn   <n>    per operator ...
 M2 tce         equivalent <n> (<p>%)  duplicate <n> (<p>%)       C programs: 7% and 21% (MUTTCE:22)
 M3 matrix      <m> mutants x <f> fixtures  killed <k>  live <l>
@@ -322,7 +322,7 @@ score          <k> / (<g> - <e>) = <s>%   beside required <r>
 cross-check    required set through the full compiler: <r> agree, <d> disagree
 ```
 
-Below it (⚑ *Audit 2026-10-03: the attribution block widened to eight arms and M5 split keyed from proposed equivalents, per §3 item 7 and M5* ⚑ *2026-11-19: the block above names four modules, M1 at 1,174, the observer's agreement on the identity line and ten arms at their HEAD lines, §7 items 1, 2 and 4*), a table per operator (generated, stillborn, equivalent, duplicate,
+Below it (⚑ *Audit 2026-10-03: the attribution block widened to eight arms and M5 split keyed from proposed equivalents, per §3 item 7 and M5* ⚑ *2026-11-19: the block above names four modules, M1 at 1,174, the observer's agreement on the identity line and ten arms at their HEAD lines, §7 items 1, 2 and 4* ⚑ *Audit 2026-11-19: M1 1,177, `uoi` 132 and `arm` 254 in the block above, §8 item 1*), a table per operator (generated, stillborn, equivalent, duplicate,
 killed, live, required) and, on a block, the tree view `N48` defines with each
 live mutant under its `def` and the one-line fix. The per-operator table is the
 measurement FD-73 §8 found in no source: the score, the TCE rate and the
@@ -370,10 +370,10 @@ strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q10 is ruled, so no question 
 - **Band:** none. `E184-E189` is spent and bands are advisory
   (`docs/decisions/decision-lane-split.md:40-48`); the allocator takes the next
   number free tree-wide, as `N48`'s packet does.
-- **Catalog row:** ⚑ *Audit 2026-10-03: the track cell read `enforcement`; now the catalog's track `SH`, as `E208`'s to `E210`'s.* ⚑ *2026-11-19: the minted row lags; replacement at §7 item 11.*
-  `| E<NN> | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a listed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | the tree's seven mutants are hand-written and 2 of 38 arms carry one | SH |`
-- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, `| E# | Module | State | Title | Cites | Track |`, as `E208`'s to `E210`'s.* ⚑ *2026-11-19: the minted row lags; replacement at §7 item 11.*
-  `| E<NN> | mutant-derive | design | The mutant derivation: per refusal profile on every run, candidate mutants generated from the source and built by blob splice in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned | enforcement/N49 | SH |`
+- **Catalog row:** ⚑ *Audit 2026-10-03: the track cell read `enforcement`; now the catalog's track `SH`, as `E208`'s to `E210`'s.* ⚑ *2026-11-19: the minted row lags; replacement at §7 item 11.* ⚑ *Audit 2026-11-19: the row below is that replacement, moved here so §6 is the one packet; it read as `docs/elements/catalog.md:660` reads.*
+  `| E211 | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch into a probe outside every judge's closure, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures written in E213's trace grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | every mutant in the tree is a hand-written needle, mutant.sh's seven and each native judge's own; 2 of the 38 arms counted 2026-10-01 carry a rule mutant | SH |`
+- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, `| E# | Module | State | Title | Cites | Track |`, as `E208`'s to `E210`'s.* ⚑ *2026-11-19: the minted row lags; replacement at §7 item 11.* ⚑ *Audit 2026-11-19: the row below is that replacement, moved here; it read as `docs/elements/ledger.md:482` reads.*
+  `| E211 | mutant-derive | design | The mutant derivation: per refusal profile on every run, candidate mutants generated from the source and built by blob splice into an observer probe in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix written to $T/derived/<profile>.trace in E213's grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; a native judge on E208's floor | enforcement/N49 | SH |`
 - **Size:** about 600 native lines in `prog/mutant-derive.prog`: generation and
   `def` re-printing 250, matrix read, TCE grouping, subsumption and the score
   200, the live census and the print 150, on `prog/shape-census.prog`'s 671 for
@@ -417,7 +417,7 @@ Re-taken at `300baad5` against drift since 2026-10-03 and the three consumers sp
 
 1. **The vocabulary and the sites.**
    ⚑ §2 and §3 item 7 read 59 refusal sites in two modules and eight multi-site arms until 2026-11-19.
-   - By `E210`'s walk as audited: `Judg` 52 arms, `Reason` 11, 81 sites in 56 `def`s over `lib/typing/kernel.chiral` (59), `lib/module/loader.chiral` (20), `lib/typing/port-gate.chiral:110` and `lib/lowering/compile-front.chiral:545` (`enforcement-N48.md` §7 item 1). Ten arms are built at more than one site, 31 sites. The five other-`Reason` arms with two or more sites are the five §3 item 7 names.
+   - By `E210`'s walk as audited: `Judg` 52 arms, `Reason` 11, 81 sites in 56 `def`s over `lib/typing/kernel.chiral` (59), `lib/module/loader.chiral` (20), `lib/typing/port-gate.chiral:110` and `lib/lowering/compile-front.chiral:545` (`enforcement-N48.md` §7 item 1). Ten arms are built at more than one site, 31 sites. The five other-`Reason` arms with two or more sites are the five §3 item 7 names, ⚑ *Audit 2026-11-19: at HEAD `r-unbound` 5, `r-redeclared` 4, `r-usage` 4, `r-linear` 4, `r-arity` 2, 19 sites (`enforcement-N48.md:322`); §3 item 7's counts are October's*.
    - Probe 6's base half, re-run at HEAD under `tools/contain/contain.sh`: `bin/chirality check` on `(def f (-> 3 I64) (lam (x) 1))` prints the one stderr line `load: pi domain is not a type`, exit 1, peak 8 MB. The site is `kernel.chiral:1160`.
    - Moved anchors, re-taken: `MutRun` `lib/evidence/test-floor.chiral:486-488`, `Gate` `:622`; `ctx-lookup` `kernel.chiral:682-686`; the `fold` call `compile-back.chiral:254`; `refine.chiral` 203 lines; `CK26` `checker-core-arc.md:226`; the QTT core row `status-ledger.md:222`, still 2 of 38 arms with a rule mutant. Held: `qtt.chiral` 78 lines, `FormPos` `lib/surface/sexp.chiral:35-36`, `prelude.chiral:48`, `decision-lane-split.md:40-48`, `prog/shape-census.prog` 671 lines, `mutant.sh:39-56` and `:90-95`.
    - The attribution block's site lines are `:1758`, `:1770`, `:1855`, `:1856`, `:1889`, `:1890`, and the arms printed one line each gain `jg-ctor-arity` and `jg-kind-not-erased`. The all-sites mutant per arm is ten builds.
@@ -452,23 +452,23 @@ Re-taken at `300baad5` against drift since 2026-10-03 and the three consumers sp
      | ROR on `str-eq`, x2 | 39 | 38 | 1 | 0 | 156 |
      | LCR, x3 | 53 | 11 | 0 | 2 | 198 |
      | AOR, x4 | 54 | 0 | 0 | 0 | 216 |
-     | UOI | 96 + 4 | 26 + 1 | 3 | 1 | 131 |
-     | arm select, x2 | 96 | 26 | 3 | 1 | 252 |
-     | **total** | | | | | **1,174** |
+     | UOI | 96 + 4 | 27 + 1 | 3 | 1 | 132 |
+     | arm select, x2 | 96 | 27 | 3 | 1 | 254 |
+     | **total** | | | | | **1,177** |
 
-     Kernel and loader alone give 1,152 against October's 774. The RD and arm-select coincidence at boolean refusal arms stays uncounted here; the generator merges textually identical edits.
+     Kernel and loader alone give 1,155 against October's 774 (⚑ *Audit 2026-11-19: the table read the loader's boolean cases as 26, UOI 131, arm select 252, 1,174 and 1,152; `grep -oF '(true'` over `loader.chiral` gives 27, §8 item 1*). The RD and arm-select coincidence at boolean refusal arms stays uncounted here; the generator merges textually identical edits.
 5. **The cost, re-based.**
    ⚑ §4 Shape C and the promotion row read 0.22 s a build from probe 4's 361,544-byte census blob until 2026-11-19.
    - The probe's closure is the front's. `prog/e270-entry-probe.prog` resolves to 630,116 bytes in 2.19 s and compiles to 803,199 bytes, byte-identical across three compiles of the resolved blob, at 2.25, 2.73 and 3.35 s and about 225 MB peak each, under `contain.sh` with a suite running on the box. These are ceilings; the SPEC measures on an idle box.
-   - At 2.25 s, 1,174 builds are 44 minutes serial. Cost picks the tier and exempts nothing (`records/author-calls.md:549`); the change tier's (changed lines + required) x one build is unchanged in form.
-   - The call holds on fixture cost. The probe's closure is 56% of the full compiler's blob (1,129,439 B, E213 SPEC `:108`), so B's build is no longer five times C's; B still pays a process per fixture (probe 5, 75 to 80 ms), C one process per mutant.
+   - At 2.25 s, 1,177 builds are 44 minutes serial (⚑ *Audit 2026-11-19: read 1,174*). Cost picks the tier and exempts nothing (`records/author-calls.md:549`); the change tier's (changed lines + required) x one build is unchanged in form.
+   - The call holds on fixture cost. The probe's closure is 56% of the full compiler's blob (1,129,439 B, E213 SPEC `:108`), so B's build is no longer five times C's; B still pays a process per fixture (probe 5, 75 to 80 ms), C one process per mutant. ⚑ *Audit 2026-11-19: probe 5's figure goes through `bin/chirality check`, whose bash resolve neither route pays per mutant; `$CC` over a resolved blob refuses in 9 ms (`docs/elements/specs/E210-gate-census-SPEC.md:91`). So B's penalty is about 9 ms per mutant and fixture plus the back half on an accepted fixture, and the margin is about two to one, unmeasured on one basis. The call holds on item 2's ground: C's kills are B's, and C errs only toward live, which costs residue and exempts nothing (§8 item 3).*
 6. **The matrix is `E213`'s derived trace.**
    ⚑ M3 and Q3 read *"one TSV per run in scratch"* until 2026-11-19.
    - `E213` fixed the carrier: `$T/derived/<profile>.trace`, read with `trc-parse`, no TSV reader built, and this element's SPEC adopts it or opens a revisit there (E213 SPEC `:160-170`). This design adopts it.
-   - The base line holds one row per fixture in `E210`'s index for the profile, id the fixture's key, `<line>` its index line, `ok` when the base probe's observation equals the pinned line: X1, row for row. Each mutant line carries one distinct built mutant after M2, `matched=1` when X3 holds, `built=no` for a stillborn one, and a row `bad` where its observation differs from the base's, so `trc-covers` is the kill set and `trc-runs?` excludes the stillborn. TCE-equivalent and duplicate mutants get no line; this element's own rows count them.
+   - The base line holds one row per fixture in `E210`'s index for the profile, id the fixture's key, `<line>` its index line (⚑ *Audit 2026-11-19: the 1-based line of the fixture's entry in `E210`'s index module, an integer and a view aid no verdict reads, as `E213` reads a row's line, E213 SPEC `:101`, `:278`*), `ok` when the base probe's observation equals the pinned line: X1, row for row. Each mutant line carries one distinct built mutant after M2, `matched=1` when X3 holds, `built=no` for a stillborn one, and a row `bad` where its observation differs from the base's, so `trc-covers` is the kill set and `trc-runs?` excludes the stillborn. TCE-equivalent and duplicate mutants get no line; this element's own rows count them.
    - `E213`'s text reads one line *"per derived mutant and phase ... the phase's own base line read under that mutant compiler"* (`:163-166`). One file has one base line, and a mutant line's rows must be exactly its ids (`trc-r-rows`, `:290`), so phases cannot share it. Here the rows are the profile's fixtures; route B's phase runs are judged inside this element (X2), and a kill only a phase sees is an X2 disagreement, a fixture owed in `E210`'s index. That wording is owed to `E213`'s derived-half revisit.
    - Names. A mutant's name is its key in `E213`'s alphabet, 1 to 64 bytes (`trc-id?`, `:276`): the module path with `.` for `/`, the `def`, the operator as a word (`rd`, `ror`, `lcr`, `aor`, `uoi`, `arm`), the ordinal, and the replacement as a word (`lt`, `le`, `eq`, `add`, `sub`, `mul`, `div`, `mod`, `true`, `false`, `not`), since `<`, `=`, `+` and `%` fall outside it; an RD mutant's name is `E210`'s site key. 42 of the 391 `def`s in the four modules hold `?` (22) or `>` (20). No `def` there holds `_` or `.`, so one escape on `_` spells them injectively today; the SPEC fixes it, one library function both this element and `E209`'s step 6 call, and a name that collides or exceeds 64 bytes blocks. The longest `module.def` is 41 bytes, so an operator key fits.
-   - Bounds. 1,174 mutant lines and a base line sit under `trc-r-bound`'s 4,096 lines; a line of about 150 rows under 65,536 bytes.
+   - Bounds. 1,177 mutant lines (⚑ *Audit 2026-11-19: read 1,174*) and a base line sit under `trc-r-bound`'s 4,096 lines; a line of about 150 rows under 65,536 bytes.
    - The required set. M4 is a library function over a `TrcTrace`, which `E213` calls for its required-mutant block, as it calls `E210`'s for the required gates. The change tier re-runs the last promotion's required set, so that set is stored in the tree, written whole by the promotion route, read by one parser, with no reading of git history (`records/author-calls.md:553`). Its home is the SPEC's.
 7. **The residue.**
    ⚑ M5 read the profile's manifest under `tools/test/census/` until 2026-11-19.
@@ -483,7 +483,7 @@ Re-taken at `300baad5` against drift since 2026-10-03 and the three consumers sp
    - The dated reading: a `CR-mutant-<n>` row in `records/census-readings.md`, written only by the front end's `--record` route (E208 SPEC `:150-183`), feeding the view and the change since; no verdict reads it.
 9. **The seams.**
    - `E213`: reads the derived file with `trc-parse` and the required set by library call (item 6). Its W8 to W10 stay its revisit's (`:828-833`). This element's own rows print through `E213`'s floor function like every native judge.
-   - `E209`: step 6 reads the derived file *"through the reader E211's SPEC places in `lib/evidence/`"* (`:497-498`); that reader is `trc-parse`, with this element's name-to-`def` function beside it. ENFORCED for a derived clause is zero live mutants in the named `def`s other than keyed equivalents (Q8), unchanged.
+   - `E209`: step 6 reads the derived file *"through the reader E211's SPEC places in `lib/evidence/`"* (`:498-499`, ⚑ *Audit 2026-11-19: read `:497-498`*); that reader is `trc-parse`, with this element's name-to-`def` function beside it. ENFORCED for a derived clause is zero live mutants in the named `def`s other than keyed equivalents (Q8), unchanged.
    - `E210`: gives the site list and keys, the fixture index with its pinned lines (X1's reference) and the profile's module set; reads site attribution for its ten multi-site arms. Its §8 item 5 owed this element the observer, folded at item 2. Its keys are at most 58 bytes (`enforcement-N48.md` §8 item 5), inside `trc-id?`.
    - `N44`, `N21`, `N45`, `CK26`: unchanged.
 10. **Size.**
@@ -491,10 +491,10 @@ Re-taken at `300baad5` against drift since 2026-10-03 and the three consumers sp
     Unmeasured: the library about 450 (generation and re-printing 250, M2 to M5 and the required set 200), the judge about 200 (rows X1 to X3, the census, the view, the reading route), the probe about 40 against `prog/e270-entry-probe.prog`'s 28, the front end about 150, the residue module about 80, the stored required set, and one dispatch line. Seven files.
 11. **Minted rows lag the packet.** Replacement text, for whoever edits those files:
     - `docs/elements/catalog.md:660`, whole row:
-      `| E211 | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch into a probe outside every judge's closure, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures written in E213's trace grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | every mutant in the tree is a hand-written needle, mutant.sh's seven and each native judge's own; 2 of the 38 arms counted 2026-10-01 carry a rule mutant | SH |`
+      ⚑ *Audit 2026-11-19: this replacement now stands in §6 (`:374`), the one packet; it read:* `| E211 | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch into a probe outside every judge's closure, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures written in E213's trace grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | every mutant in the tree is a hand-written needle, mutant.sh's seven and each native judge's own; 2 of the 38 arms counted 2026-10-01 carry a rule mutant | SH |`
     - `docs/elements/ledger.md:482`, whole row:
-      `| E211 | mutant-derive | design | The mutant derivation: per refusal profile on every run, candidate mutants generated from the source and built by blob splice into an observer probe in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix written to $T/derived/<profile>.trace in E213's grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; a native judge on E208's floor | enforcement/N49 | SH |`
-    - `docs/arcs/enforcement-arc.md:603`: `tools/test/mutant.sh:157` becomes `tools/test/mutant.sh:160`, and *"statement deletion"* becomes *"arm select, the statement-deletion analog"*.
+      ⚑ *Audit 2026-11-19: now in §6 (`:376`); it read:* `| E211 | mutant-derive | design | The mutant derivation: per refusal profile on every run, candidate mutants generated from the source and built by blob splice into an observer probe in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix written to $T/derived/<profile>.trace in E213's grammar, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned; a native judge on E208's floor | enforcement/N49 | SH |`
+    - `docs/arcs/enforcement-arc.md:603`: `tools/test/mutant.sh:157` becomes `tools/test/mutant.sh:160`, and *"statement deletion"* becomes *"arm select, the statement-deletion analog"*; ⚑ *Audit 2026-11-19: and *"whose built compiler is byte-identical to the base"* becomes *"whose built probe is byte-identical to the base's"*, since the binary compared is the probe (item 2).*
 12. **Rulings since.** `records/author-calls.md:545` moves the observer (item 2) and bounds the judge's imports (item 8). `:546` and `:547` leave one shell front end with no judgment. `:553` places the stored required set in the tree (item 6). `:556`, *"Nothing should ever check itself"*, is met by the identity control and X1 to X3, which check the harness by a second route, and their limit is item 2's last point. `:557` lands `:625`'s key at the commit through `enforcement/N51` (`docs/arcs/enforcement-arc.md:605`), rostered, unminted; the needed row at `:407` is that row now. `:698` is item 8. `:552` and `:558` do not reach this part. [[decisions/decision-census-gates]] is unchanged since 2026-10-03 (`af7dea9b`).
 13. **The position**, against [[banks/attack-position]]. This element parses a subject's output, the mutant probe's observation stream, which is Shard 3's gate-log position seen from the judge (`docs/banks/attack-position.md:351-365`, FD-220); parses compiler source and a residue module, Shard 4's (`:105-108`); reads lines the front end hands it; writes the derived trace, which `E213` and `E209` parse in `E213`'s grammar, a position `E213` holds; and writes a `CR-mutant-<n>` row its next run reads back.
 
@@ -519,4 +519,62 @@ Re-taken at `300baad5` against drift since 2026-10-03 and the three consumers sp
 
     The limit: the probe and the compiler are two builds of one source, so X1 and X2 catch a harness defect and no kernel defect, and the generator shares the compiler's reader as `E210`'s census does.
 14. **Prior art.** FD-73 is the method, unchanged: generation, TCE, the kill matrix and dynamic subsumption (MUTMINIMAL:406, MUTTCE:22). FD-222 bounds what the observer's agreement with the compiler buys (item 2). FD-220 gives the stream's classes. Owed research, unpinned: whether a published mutation tool observes its kills in a binary other than the shipped one and how it cross-checks them (mutant schemata are the candidate precedent), and Stryker's report schema and PIT's XML, which EN-92 already owes; `grep -c 'schemata\|Stryker' records/findings.md` is 0.
-15. **Status.** `draft`. The observer, the matrix's carrier, the mutation set, the file kinds and rows X1 to X3 change what an audit gates, so the DESIGN audit re-runs before the SPEC, as it did for `E210` and `E213`.
+15. **Status.** `draft`. The observer, the matrix's carrier, the mutation set, the file kinds and rows X1 to X3 change what an audit gates, so the DESIGN audit re-runs before the SPEC, as it did for `E210` and `E213`. ⚑ *Audit 2026-11-19: `audited`, PASS, §8.*
+
+## 8. The audit, 2026-11-19
+
+The DESIGN gate, re-run after EN-98's AMEND, at `c622aedc`. Fixes sit on the lines they correct, each with its old reading in a ⚑ beside it, and no line above moved.
+
+1. **Citation truth.** Every `file:line` in §7 and in each ⚑ of 2026-11-19 was re-read at HEAD. These were wrong and are fixed in place:
+   - The `mutant.sh` anchors outside §2's table kept October's lines. They now read `:174-182` (`:52`), `:265-288` for the four `qtt` mutants (`:134`), `:264-304` (`:139`), `:308-335` for `mut_matrix_one` (`:144`), `:333` for `SURVIVED EVERY PHASE` (`:151`) and `:39-55` for the silent-failure list (`:244`).
+   - `:50`'s ⚑ cited `enforcement-N11.md:370` for five sourcing scripts. That line holds item 5's judge counts. The five phases, 3, 4, 6, 36 and 37, are at `:47` and `:282`.
+   - The loader holds 27 boolean cases, not 26. `grep -oF '(true'` over `lib/module/loader.chiral` gives 27, with or without comments stripped, and the file is unchanged since `300baad5`. So UOI is 132, arm select 254, M1 1,177, and kernel plus loader 1,155. The fix lands at `:121`, `:292`, `:312`, `:325`, `:455-459`, `:463` and `:471`, and the 44 minutes holds. The other cells re-count as tabled: ROR 33 and 2, `str-eq` 39, 38 and 1, LCR 53, 11 and 2, AOR 54, `not` 4 and 1, kernel cases 96, port-gate 3, `compile-front` 1.
+   - `:486`: `E209`'s quote sits at `:498-499`.
+   - `:420`: the five other-`Reason` arms' counts at HEAD are added.
+   - `:468`: the base row's `<line>` is defined as `E213`'s integer.
+   - Held: `test-floor.chiral:486-488`, `:622` and `:515-518`; `kernel.chiral:1160`, `:682-686` and the six attribution lines; `compile-back.chiral:254`; `refine.chiral` at 203 lines and `qtt.chiral` at 78; `checker-core-arc.md:226`; `status-ledger.md:222`; `sexp.chiral:35-36`; `prelude.chiral:48`; `decision-lane-split.md:40-48`; `shape-census.prog` at 671 lines; `mutant.sh:42-47`, `:90-95`, `:105-255`, `:160`, `:238-255` and `:308`; `port-gate.chiral:32` and `:110`; `compile-front.chiral:518`, `:540-556` and `:545`, with 63 `def`s, 59 outside the four; `load-batch.chiral:81` and `:104`; `prog/e270-entry-probe.prog` at 28 lines, calling `compile-front` at `compile-main`; `gate-judge.chiral:164-168`, `:298-302`, `:349` and `:417`; `gate-default-arm.chiral:194`; `gate-registration.chiral:35-38`; E208 SPEC `:150-183`; E213 SPEC `:79`, `:108`, `:160-170`, `:163-166`, `:276`, `:290`, `:296` and `:828-833`; E209 SPEC `:493-503`; `enforcement-N48.md:296`, `:322` and `:414`; `records/author-calls.md:545-547`, `:549`, `:552`, `:553`, `:556-558`, `:625` and `:698`; `enforcement-arc.md:603` and `:605`; `attack-position.md:105-108` and `:351-365`; FD-220 and FD-222.
+   - Names: 391 `def`s in the four modules, 42 holding `?` (22) or `>` (20), none holding `_` or `.`. The longest `module.def` is 41 bytes.
+2. **Phantom feature.** None. Nothing in `lib/`, `prog/` or `tools/` generates a mutant from source, keys one to a site, records a kill per fixture or computes dynamic subsumption; the `subsum` hits are type subsumption. §7 item 3's pieces are reuse.
+3. **Shape honesty.** A, B and C are three shapes.
+   - **Sizing against the one-heavy-job rule.** Builds: 1,177 at 2.25 to 3.35 s under load, 44 to 66 minutes. Fixtures: at about 150 index rows (item 6), with E210 SPEC `:91`'s 9 ms for `$CC` over a resolved blob as the ceiling, 1,177 x 150 x 9 ms is about 26 minutes. So the kernel profile's promotion tier is up to about 90 minutes serial, plus route B over the required set.
+   - That makes it one heavy job:
+     - it runs serially and alone, with no suite, compiler generation or other census live beside it;
+     - it holds one probe binary at a time. A binary whose hash equals the base's or an earlier one's runs no fixture, the comparison `mutant_differs` makes (`tools/test/mutant.sh:160`), and each binary is deleted once observed, keeping its hash;
+     - each build and probe run sits under the suite's `contain.sh` cap with the floor's deadline, at about 225 MB a build (§7 item 5);
+     - the SPEC measures a ten-mutant slice on an idle box before any full run.
+   - Where the measured full set sits among the tiers is `N44`'s (Q4), under `records/author-calls.md:549`. None of this changes the shape.
+   - **The call's margin.** On one-basis estimates (the closure is 56% of the compiler's, a fixture costs 9 ms), C costs about half of B, against October's factor of five (§7 item 5's ⚑). The call holds because both routes run one front on one fixture. C's kills are therefore B's: a kill only a later pass sees reads live and owes an entry, and X2 checks the required set by B. If the SPEC measures B as no dearer than C, that is a revisit trigger for §5, since fidelity would then cost nothing.
+4. **Decision discipline.**
+   - `:545` holds. The judge imports none of `typing/kernel`, `module/loader` or `typing/diag`, and the promoted binary builds it. The probe is the subject: `$CC` builds it (`docs/arcs/parts/enforcement-N10.md:224`) and no judge imports it.
+   - `:546` and `:547` hold: there is one shell front end. Its hash-equality skip (item 3) is `mutant.sh`'s comparison, and the judge re-derives the groups from the printed hashes.
+   - `:549` holds. C's blind spot reads live, so the route exempts no mutant.
+   - `:553` holds: the stored required set is in the tree, and no verdict reads history.
+   - `:556` holds through the identity control and X1 to X3, with the limit §7 items 2 and 13 name.
+   - `:698` holds. It bars a judge from `.prog`, and the probe is no judge.
+   - `:552` and `:558` do not reach this part.
+   - Q4's DEFERRED target and the needed rows point at rostered rows: `N44`, `N51` and `N40`. That is the reading `E210`'s audit gave its own (`enforcement-N48.md:410`).
+   - [[decisions/decision-census-gates]] `:34` has a residue entry name its `file:line`. Here an entry is keyed by the mutant's name, and its `def`'s `file:line` is printed in the view on every run. That is the reading `E210`'s audit gave its site key (`enforcement-N48.md:409`).
+   - The judge's rows beyond X1 to X3 each owe a run mutant by `:549`: the identity control, the name block, item 13's fail-closed blocks, M4 and M5. `gj-residue`'s four findings are `E208`'s rows and carry its mutants. The SPEC names the rest.
+5. **Seams.**
+   - **`E210`'s SPEC** (`6f92ba19`, draft):
+     - The index binds file fixtures only (`docs/elements/specs/E210-gate-census-SPEC.md:99`), so the matrix's columns are file fixtures. An obligation fixtured inline is `E210`'s residue entry and no column here.
+     - Its whole-line compare (`:91`) is X1's reference.
+     - A fixture blob with no `compile-main` takes the stub `bin/chirality check` appends (`bin/chirality:177-178`). The probe calls `compile-front` at `compile-main`, and the front refuses an absent entry (`compile-front.chiral:486`), so without the stub every accepted fixture would redden X1 at the base. The probe and `E210`'s runner read one resolved blob per fixture.
+     - Until the key line exists (`:74-75`, needed and unrostered), the observation is the rendered line, as `enforcement-N48.md:414` reads.
+   - **`E213`**:
+     - The derived file is adopted.
+     - The `ptrace` key (`a1e78963`) names the phase trace and does not touch this file. The judge writes this file whole through `gj-write-path`, to a path the front end hands in (`gate-judge.chiral:411-415`), so it has one writer.
+     - The "per mutant and phase" wording stays owed to its revisit (§7 item 6).
+   - **`E209`**: step 6 reads through `trc-parse` and this element's name-to-`def` function (`:498-499`), unchanged.
+6. **The position.**
+   - Shard 3's nine classes (`docs/banks/attack-position.md:357-365`) and Shard 4's eight CWEs each have a row in §7 item 13's table.
+   - Shard 8, a program nobody trusted run against gates, does not reach. Every mutated `def` is pure: `grep -c '(=> '` is 0 over `kernel.chiral`, `loader.chiral`, `port-gate.chiral` and `compile-front.chiral:540-556`. So a mutant probe's crossings are the base probe's stdin read and `put`, which also backs the table's one writer. A mutant that loops meets the floor's deadline.
+7. **The mint packet.**
+   - `E211` is minted (`docs/arcs/enforcement-arc.md:603`), so `--mint` refuses the row, and this gate's flip is the status.
+   - §6 is the one packet. Its rows now read as amended (`:374`, `:376`), and §7 item 11 points there.
+   - `docs/elements/catalog.md:660` and `docs/elements/ledger.md:482` each lag and take §6's rows whole. `docs/arcs/enforcement-arc.md:603` takes §7 item 11's three replacements. This run edited none of those files.
+   - One element, no band (`decision-lane-split.md:40-48`). Every `E#` named is minted.
+8. **Prior art.**
+   - FD-73 is the method, FD-222 bounds what the observer's agreement buys, and FD-220 gives the stream's classes.
+   - Owed research, unpinned, unchanged: mutant schemata, which compile every mutant into one program and observe kills in a binary other than the shipped one, as the observer's precedent; and Stryker's report schema and PIT's XML (EN-92). `grep -c 'schemata\|Stryker' records/findings.md` is 0, and the SPEC can proceed without them.
+9. **Verdict.** PASS. `status: audited`. Next: `design-to-spec` for `E211`.
