@@ -5,7 +5,7 @@ title: an effect's definition and the user model's tag are one name at the kind;
 kind: law
 origin: new
 req: 1
-status: draft
+status: blocked
 updated: 2026-11-19
 ---
 
@@ -13,10 +13,10 @@ updated: 2026-11-19
 
 > One roster row worked up by the `element-design` run. Measured at `7cb56e38`,
 > 2026-11-19. The dispatch allowed this one file, so `pack.py --start` was not
-> run and the roster row's `state` is still `open`; the move is the
-> orchestrator's. `docs/arcs/parts/enforcement-N57.md` did not exist when this
-> was written (checked twice), so this design reads `N57` from its row and
-> FD-217 and states what it asks of `N57`'s design in §6. No probe was run: the
+> run; the orchestrator moved the roster row to `designed` in `3326a3cf`.
+> `docs/arcs/parts/enforcement-N57.md` did not exist when this was written, so
+> this design read `N57` from its row and FD-217; the audit read its draft (§6,
+> ⚑ 2026-11-19). No probe was run: the
 > question is a naming rule over declarations that do not exist yet, and no
 > single `bin/chirality` call measures it.
 
@@ -108,7 +108,7 @@ as a string.
   profile is an ATTENUATION of that closed set, never a grant"
   (`lib/lowering/compile-front.chiral:409-423`; the intersection at `:433-439`).
 - `E261` judges a profile's port set against the crossings the composite's defs
-  name, at check time (`lib/typing/port-gate.chiral:1-9`, `:31-36`).
+  name, at check time (`lib/typing/port-gate.chiral:1-9`).
 - A porttype is opaque and linear and its constructor is the extern at its
   declaring registry (`docs/banks/capability.md:124-128`), so the instance side
   of the split already exists for crossings; the kind side, a declaration a
@@ -190,7 +190,7 @@ declare a kind that aliases shrednet's.
 
 | shape | form | costs | forbids |
 |---|---|---|---|
-| R1, the dedication revokes | an instance minted to a user under a dedication is minted revocable, its forwarder's revoker held by the dedication; withdrawing the allowance cuts it, and the next use fails | one forwarded call per use on dedicated instances, the price item 2 already names (`:62-64`) | a withdrawn allowance acting at a running program's next use |
+| R1, the dedication revokes | an instance minted to a holder under a user's dedication carries a second forwarder built over the minter's, as item 2 builds a facet over its forwarder (`:58-61`), itself a membrane (`:47-53`), its revoker placed with the dedication (`KC84`) and never with the user, who holds nothing (`:614`); the minter's own revoker stands; withdrawing the allowance cuts the second forwarder, and the next use fails | one forwarded call per forwarder per use, the price item 2 names (`:62-64`), so two on an instance its minter also minted revocable | a withdrawn allowance acting at a running program's next use |
 | R2, a per-use table | each use consults the user model | a kernel table per call | excluded by decision item 1 (`:21-28`) |
 | R3, frozen per staging | the allowance is checked once at staging and a withdrawal waits for the next start | none at run time | a withdrawal reaching a running program |
 
@@ -210,11 +210,43 @@ declare a kind that aliases shrednet's.
 | 3 | kind identity | **RESOLVED: owning module plus type name, resolved by the loader.** `:735`'s refusal of a module reaching past its own declaration, and A9's one origin per porttype (`:607`), both fail if a name can alias across modules. | `:735` (4), `:607` |
 | 4 | where the split is enforced | **RESOLVED, with no new mechanism.** The kind side: the type is exported and its constructors kept (`N54`), so an importer can name a kind and cannot build an instance. The instance side: minted only at the declaring crossing (`:607`), linear (Shard A), revocable through the forwarder where minted so (`N89`). The user model's grant lowers into a bound, the way a profile does (`lib/lowering/compile-front.chiral:423`, "an ATTENUATION ... never a grant"), and holds no constructor. | `N54`, `N89`, `:607`, Shard A |
 | 5 | static half of the allowance | **RESOLVED.** At staging, the kinds a program's row names must lie inside the kinds the user is allowed, met by intersection like several profiles (`lib/lowering/compile-front.chiral:413-418`), beside the type check that the instance is held. Both verify or the program does not stage. **DEFERRED** in its exact reading to `enforcement/N56`: under `:799` (a) the comparison is over the row's kinds; under (b) over the binder's authority set. The rule holds either way. | `:614`, `:799`, `N56` |
-| 6 | run-time half of the allowance | **RESOLVED: R1 in the canonical profile, R3 available to others.** `:614`'s standing reading has each use check the dedication's witness; decision item 1 forbids a kernel table; item 2's forwarder is the per-use check it allows. So the dedication (`KC84`, generalized by `:614`) holds the revoker of every instance minted to the user under it, and withdrawal is a cut (`N89`, joined with `KC91`). `:614` makes which capabilities a user may use configurable per profile, and a profile with no dedication has the static half alone. | `:614`, items 1 and 2, `N89`, `KC92` |
-| 7 | where the rule lands | **RESOLVED: L1.** Settled direction goes to `docs/decisions/`; five rows cite it, and one of them, `KC92`, is in another arc. | `docs/decisions/decision-ai-tier.md` (the human tier holds settled doctrine) |
+| 6 | run-time half of the allowance | **RESOLVED: R1 in the canonical profile, R3 available to others.** `:614`'s standing reading has each use check the dedication's witness; decision item 1 forbids a kernel table; item 2's forwarder is the per-use check it allows. So every instance minted to a holder under a user's dedication (`KC84`, generalized by `:614`) carries a second forwarder over the minter's, its revoker placed with the dedication and never with the user, and withdrawal is a cut (`N89`, joined with `KC91`). Where `KC84` places that revoker is `KC84`'s. `:614` makes which capabilities a user may use configurable per profile, and a profile with no dedication has the static half alone. | `:614`, items 1 and 2, `N89`, `KC92` |
+| 7 | where the rule lands | **NEEDS-AUTHOR. Recommended: L1.** Settled direction goes to `docs/decisions/`; five rows cite it, and one of them, `KC92`, is in another arc. L1 writes into a note the author confirmed as a whole, so it needs the author's yes. L3, its own decision note citing the model, needs none and puts one model in two notes. | `docs/decisions/decision-ai-tier.md` (the human tier holds settled doctrine); `docs/decisions/decision-capability-model.md:11-13` (the author confirmed the restatement) |
 
-No question goes to the author. The one dependency on an open call is row 5's
-reading under `:799`, and the rule is written to hold under either answer.
+⚑ *2026-11-19 audit: row 7 read RESOLVED and the line below said no question
+goes to the author. `docs/decisions/decision-capability-model.md:11-13` records
+the five items as a restatement the author confirmed ("ok cool"); a sixth item
+appended under that heading reads as confirmed when the author never saw it.
+Its revisits so far (EN-96) corrected items against pinned precedent and
+added none. L3, a separate note, was a missing option in §4's landing table.*
+
+⚑ *2026-11-19 audit: row 1 also stands on `records/enforcement-arc.md:655`
+(EN-61, item 4), "A crossing effect's definition is its porttype", the tree's
+prior statement of N1, which §2 did not cite.*
+
+⚑ *2026-11-19 audit: row 6 and R1 had the dedication hold the revoker of
+instances "minted to the user". A user holds nothing (`records/author-calls.md:614`),
+and item 2 gives the cut of a revocable instance to its minter's revoker
+(`docs/decisions/decision-capability-model.md:43-46`). Read together, the
+dedication's cut is a second forwarder over the minter's, built the way item 2
+builds a facet (`:58-61`), each revoker cutting alone; the cost line counts one
+call per forwarder.*
+
+One question goes to the author, row 7. The one dependency on an open call is
+row 5's reading under `:799`, and the rule is written to hold under either
+answer.
+
+**The question, plainly.** The capability model you confirmed on 2026-11-19
+has five items. This design adds a sixth: a capability kind has one name, the
+type its owning module declares, and a user's allowance names that kind; the
+value that opens a resource is a minted instance of it, held apart; the
+allowance is checked once at staging and, in the canonical profile, withdrawing
+a dedication cuts every instance minted under it at its next use. May that go
+in as item 6 of the note you confirmed, or as a separate decision note that
+cites it? **Recommended: item 6.** `N57`, `N62`, `N88`, `N89` and `KC92` read
+the capability model in one place, and a second note for one model is a second
+statement that drifts from the first. (`docs/decisions/decision-capability-model.md`;
+§6 below holds the text.)
 
 **Plainly, for the author's review.** The effect's definition and the user
 model's tag are one name for the kind of capability, and two different things
@@ -244,12 +276,18 @@ that builds it (§3). An element here would build what `N57`, `N54`, `N88`,
 >    nothing. An access passes when both verify (`records/author-calls.md:614`):
 >    at staging, the kinds the program's row names lie inside the user's
 >    allowance, beside the type check that the instance is held; at run time,
->    in the canonical profile, every instance minted to a user under a
->    dedication carries the dedication as its revoker, so a withdrawn allowance
->    is a cut (`enforcement/N89`, `key-custody/KC84`, `KC91`, `KC92`). A
+>    in the canonical profile, every instance minted to a holder under a
+>    user's dedication carries a second forwarder over its minter's, its
+>    revoker placed with the dedication and never with the user, so a
+>    withdrawn allowance is a cut while the minter's own revoker stands
+>    (`enforcement/N89`, `key-custody/KC84`, `KC91`, `KC92`). A
 >    profile without a dedication has the static half alone. The word "tag" in
 >    `records/author-calls.md:735` names the kind in its reading (2) and the
 >    instance in its reading (4).
+
+⚑ *2026-11-19 audit: the text gave the dedication the revoker of instances
+"minted to a user"; corrected with §5 row 6. It lands only on the author's yes
+to §5 row 7. Under L3 the same text opens its own note and cites items 1 to 4.*
 
 **Constraints to register on other rows** (the orchestrator's, one line each):
 
@@ -261,11 +299,37 @@ that builds it (§3). An element here would build what `N57`, `N54`, `N88`,
   `:799` (a).
 - `enforcement/N88`: the mint registry's kinds are the definitions, keyed by
   module and type name; the user model's grants name the same keys.
-- `enforcement/N89`: a dedication holds the revoker of the instances minted to
-  its user.
+- `enforcement/N89`: an instance minted under a user's dedication carries a
+  second forwarder over its minter's, its revoker placed with the dedication;
+  both revokers cut alone.
+- `key-custody/KC84`: places the revoker that instances minted under a
+  dedication carry; the user holds nothing.
 - `key-custody/KC92`: the allowance's static half is the staging comparison,
   its run-time half the dedication's cut through `N89`.
 
 **Row state.** `closed` once item 6 lands, with the constraint lines above
 registered. **Size:** one settled note, about 25 lines added and an `updated:`
 line; no `lib/` or `prog/` file. Basis: the text above is 22 lines.
+
+⚑ *2026-11-19 audit, `N57`'s draft: `docs/arcs/parts/enforcement-N57.md`
+(uncommitted, `status: blocked`) takes N1 as its Shape C, a module's
+`porttype` as its capability kind's definition (`:219-255`), and refuses the
+separate head as N2, so the `N57` constraint above holds against the draft. It
+cites this file at `:174`, `:175` and `:210`; the audit kept those three lines
+where they were. It also gives the region kind no definition and the handled
+kind nothing held, so the N1 row's "keeps its role for the region kind" is
+`N57`'s to settle.*
+
+⚑ *2026-11-19 audit, how this row closes: §3's delta is a rule, not empty, so
+the audit's CLOSED verdict (an empty delta the shards already cover) does not
+fit, and §6 mints nothing, so a PASS must not run `pack.py --mint`: its guard
+refuses only a §3 `**Verdict:** closed` line, which this design does not
+carry. On the author's yes and a re-audit PASS, `status: audited`; the roster
+row goes `designed` to `closed` by hand once the decision text lands and the
+constraint lines are registered (`tools/pack/pack.py:388`, `closed` is set by
+hand), its note citing the item.*
+
+⚑ *2026-11-19 audit, edits above line 210 kept their line counts so `N57`'s
+citations hold: the preamble (row state and `N57`'s draft), §2's
+`port-gate.chiral` cite (`:31-36` carried no claim), and §4's R1 row (the
+second forwarder, the user holding nothing, the cost per forwarder).*
