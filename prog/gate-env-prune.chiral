@@ -22,11 +22,14 @@
 ; The rows, SPEC §4, each off a generator line:
 ;   K1   fold keeps the kill: r3 := r0 + r0 after r0's redefinition stays a prim
 ;   K2   the emitter keeps the kill: the listing line `r3 = r4 + r0`, no `#5`
-;   K3a  the prune on a hand-built entry list: pruned [pe pf], every other
-;        entry kept in order (pf pins LE73: a t-refine base is not read)
-;   K3b  the compiler's own Sig: prune-live's answer and drop-pruned's names
-;        equal the generator's reference scan; the prune list non-empty, at
-;        least one name live and one pruned
+;   K3a  the prune on a hand-built entry list: pruned [pe], every other
+;        entry kept in order (pf, a t-refine base, kept since E364)
+;   K3b  the compiler's own Sig: the names sp-finish prunes (E364's
+;        sp-refd-sig over prune-live's answer) and drop-pruned's names equal
+;        the generator's reference scan, widened to every position E364's walk
+;        reads; the prune list non-empty, at least one name live and one pruned
+;   K3c  the closure walk over K3a's surviving entries and over the compiler's
+;        returned Sig: both closed (E364 SPEC §4)
 ;   K4a  cenv-pop: one present-key deletion allocates (Dh > 0), and 100,000
 ;        absent-key deletions allocate below one eighth of a copy each
 ;   K4b  the same for cenv-del
@@ -35,7 +38,7 @@
 ; asserted to differ from the base and its whole red set pinned:
 ;   M1   cenv-pop's hit arm answers the env       K1 K4a
 ;   M2   cenv-del's hit arm answers the env       K2 K4b
-;   M3   sp-refd's t-case arm walks the scrutinee alone   K3a
+;   M3   sp-refd's t-case arm walks the scrutinee alone   K3a K3c
 ;   M4a  cenv-pop's miss arm runs the filter      K4a
 ;   M4b  cenv-del's miss arm runs the filter      K4b
 ;   M5   drop-keep's membership answers none      K3a K3b
@@ -44,7 +47,8 @@
 ; bound is an eighth of, falls to the lookup's one cell and K4a (K4b) reds
 ; beside K1 (K2). K3b reds under M5, whose drop keeps all 46 prune names, and
 ; not under M3: each of the four live names the compiler's Sig holds is also
-; read outside a case arm. K3a carries M3 (SPEC §4).
+; read outside a case arm. K3a carries M3 (SPEC §4), and K3c's fixture half
+; with it: pa and pb are pruned while u1 and u2 name them (E364 SPEC §4).
 ;
 ; The judge declares no extern and no porttype.
 
@@ -180,7 +184,8 @@
 
 (def ge-k1-want Str "const r0 5; prim r0 + r1 r2; prim r3 + r0 r0; ret r3")
 (def ge-k2-want Str "r3 = r4 + r0")
-(def ge-k3a-want Str "pruned=pe pf kept=pa pb pc pd u1 u2 u3 u4 u5")
+(def ge-k3a-want Str "pruned=pe kept=pa pb pc pd pf u1 u2 u3 u4 u5")
+(def ge-k3c-want Str "fixture=closed blob=closed")
 
 (def ge-eq-row (-> GeOut Str Str Str GeRow)
   (lam (o id lab want)
@@ -220,11 +225,12 @@
       ((ge-var pr ls)
         (cons (ge-eq-row pr "K1" "K1 fold keeps the kill: r3 := r0 + r0 after r0 is redefined stays a prim" ge-k1-want)
         (cons (ge-eq-row ls "K2" "K2 the emitter keeps the kill: r3's listing line is the bin form, no #5" ge-k2-want)
-        (cons (ge-eq-row pr "K3a" "K3a the prune on a hand-built entry list: pe and pf pruned, the rest kept in order" ge-k3a-want)
+        (cons (ge-eq-row pr "K3a" "K3a the prune on a hand-built entry list: pe pruned, the rest kept in order" ge-k3a-want)
         (cons (ge-k3b-row pr "K3b the prune on the compiler's own Sig equals the reference scan")
+        (cons (ge-eq-row pr "K3c" "K3c the closure walk over K3a's survivors and the compiler's returned Sig: no dangling name" ge-k3c-want)
         (cons (ge-k4-row pr "K4a" "K4a cenv-pop: an absent-key deletion allocates below one eighth of a copy")
         (cons (ge-k4-row pr "K4b" "K4b cenv-del: an absent-key deletion allocates below one eighth of a copy")
-          (the (List GeRow) nil)))))))))))
+          (the (List GeRow) nil))))))))))))
 
 ; ---- tallies -----------------------------------------------------------------
 (declare ge-reds (-> (List GeRow) Str))
@@ -256,7 +262,7 @@
   (lam (label)
     (cond ((str-eq label "M1") "K1 K4a ")
           ((str-eq label "M2") "K2 K4b ")
-          ((str-eq label "M3") "K3a ")
+          ((str-eq label "M3") "K3a K3c ")
           ((str-eq label "M4a") "K4a ")
           ((str-eq label "M4b") "K4b ")
           ((str-eq label "M5") "K3a K3b ")

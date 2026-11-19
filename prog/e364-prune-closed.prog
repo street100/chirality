@@ -1,0 +1,161 @@
+; e364-prune-closed.prog -- E364's generator, suite phase 165
+; (docs/elements/specs/E364-singleton-prune-keeps-every-global-SPEC.md §4). It
+; imports what it measures, judges nothing, and prints one line per row,
+; `<id> <result>`, for prog/gate-prune-closed.chiral to judge. Its stdin is the
+; LE73 probe (tools/test/samples/e364/le73-probe.chiral), which P11 loads.
+; tools/test/prune-closed.sh resolves it through tools/test/judge.sh's
+; `judge_blob` with e364-prune-closed-main as compile-main, over lib/ and over
+; each mutant's scratch lib/.
+;
+;   P1..P8  sp-finish on a hand-built Sig whose prune list is c0..c8: whether
+;           c<i> is among the returned globals, `present` or `absent`; c1..c8
+;           are each named once, in a seat row, a refinement base, an atom
+;           operand, a row entry argument, a row variable, a declared type, an
+;           extern's type and a target requirement
+;   P9      the returned globals, prims and targets by name, in order
+;   P10     the closure walk over the returned Sig: `closed`, or the names a
+;           t-global holds that no returned entry defines
+;   P11     the probe loaded and run through specialize-singletons: the prune
+;           list accumulate built, whether the-dct and dct-f are returned, and
+;           the closure walk over the returned Sig
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/fd")                ; read
+(import "ports/stdio")             ; put
+(import "lowering/upper/specialize-singleton")
+(import "module/load-batch")       ; load-source-batched, and the loader
+
+(def pc-say (=> Str Str Unit) (lam (id s) (put (str-cat id (str-cat " " (str-cat s "\n"))))))
+
+; every byte of stdin, the chunks newest first, joined once
+(declare pc-chunks (=> I64 (List Bytes) (List Bytes)))
+(def pc-chunks (lam (fd acc)
+  (let (c (read fd 65536)) (case (=i (blen c) 0) (true acc) (false (pc-chunks fd (cons c acc)))))))
+(declare pc-join (-> (List Bytes) Bytes))
+(def pc-join (lam (bs) (case bs (nil (str->bytes "")) ((cons b r) (bcat b (pc-join r))))))
+(def pc-stdin (=> Unit Str) (lam (u) (bytes->str (pc-join (reverse Bytes (pc-chunks 0 (the (List Bytes) nil)))))))
+
+(declare pc-words (-> (List Str) Str))
+(def pc-words (lam (xs) (case xs (nil "") ((cons x r) (case r (nil x) (_ (str-cat x (str-cat " " (pc-words r)))))))))
+(declare pc-mem (-> (List Str) Str Bool))
+(def pc-mem (lam (xs y) (case xs (nil false) ((cons x r) (case (str-eq x y) (true true) (false (pc-mem r y)))))))
+(declare pc-names (-> (List (Pair Str (Pair Term Term))) (List Str)))
+(def pc-names (lam (gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (cons nm (pc-names r))))))))
+(declare pc-pnames (-> (List (Pair Str Term)) (List Str)))
+(def pc-pnames (lam (ps) (case ps (nil nil) ((cons p r) (case p ((pair nm t) (cons nm (pc-pnames r))))))))
+(declare pc-tnames (-> (List TargetDef) (List Str)))
+(def pc-tnames (lam (ts) (case ts (nil nil) ((cons t r) (case t ((mk-target n rq) (cons n (pc-tnames r))))))))
+
+; ---- the closure walk: every t-global in the Sig, total over the seventeen
+; ---- Term constructors and the two Sig lists (SPEC §3 decision 4) ---------
+(declare pc-gl (-> Term (List Str) (List Str)))
+(declare pc-gl-l (-> (List Term) (List Str) (List Str)))
+(declare pc-gl-a (-> (List KArm) (List Str) (List Str)))
+(declare pc-gl-r (-> (List RfAtom) (List Str) (List Str)))
+(declare pc-gl-e (-> (List REnt) (List Str) (List Str)))
+(def pc-gl (lam (t acc)
+  (case t
+    ((t-var i)            acc)
+    ((t-type n)           acc)
+    ((t-pi q s dom cod m) (pc-gl cod (pc-gl dom (pc-gl (seat-row s) acc))))
+    ((t-lam b)            (pc-gl b acc))
+    ((t-app f a)          (pc-gl a (pc-gl f acc)))
+    ((t-let q v b)        (pc-gl b (pc-gl v acc)))
+    ((t-ann e ty)         (pc-gl ty (pc-gl e acc)))
+    ((t-global g)         (cons g acc))
+    ((t-prim n)           acc)
+    ((t-primty n)         acc)
+    ((t-lit-i v)          acc)
+    ((t-lit-s v)          acc)
+    ((t-con dn cn as)     (pc-gl-l as acc))
+    ((t-tcon dn as)       (pc-gl-l as acc))
+    ((t-case sc arms df)  (case df (none (pc-gl-a arms (pc-gl sc acc))) ((some dd) (pc-gl dd (pc-gl-a arms (pc-gl sc acc))))))
+    ((t-refine b as)      (pc-gl-r as (pc-gl b acc)))
+    ((t-row tp es vs)     (pc-gl-l vs (pc-gl-e es acc))))))
+(def pc-gl-l (lam (ts acc) (case ts (nil acc) ((cons x r) (pc-gl-l r (pc-gl x acc))))))
+(def pc-gl-a (lam (as acc) (case as (nil acc) ((cons a r) (case a ((karm cn nv b) (pc-gl-a r (pc-gl b acc))))))))
+(def pc-gl-r (lam (as acc) (case as (nil acc) ((cons a r) (case a ((r-atom op o) (pc-gl-r r (pc-gl o acc))))))))
+(def pc-gl-e (lam (es acc) (case es (nil acc) ((cons e r) (case e ((rent k lb xs) (pc-gl-e r (pc-gl-l xs acc))))))))
+(declare pc-gl-gs (-> (List (Pair Str (Pair Term Term))) (List Str) (List Str)))
+(def pc-gl-gs (lam (gs acc) (case gs (nil acc) ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body) (pc-gl-gs r (pc-gl body (pc-gl ty acc)))))))))))
+(declare pc-gl-ps (-> (List (Pair Str Term)) (List Str) (List Str)))
+(def pc-gl-ps (lam (ps acc) (case ps (nil acc) ((cons p r) (case p ((pair nm t) (pc-gl-ps r (pc-gl t acc))))))))
+(declare pc-gl-tg (-> (List TargetDef) (List Str) (List Str)))
+(def pc-gl-tg (lam (ts acc) (case ts (nil acc) ((cons t r) (case t ((mk-target n rq) (pc-gl-tg r (pc-gl-ps rq acc))))))))
+; the held names no entry defines, each once
+(declare pc-dangle (-> (List Str) (List Str) (List Str) (List Str)))
+(def pc-dangle (lam (defd held out)
+  (case held (nil out) ((cons h r) (case (or (pc-mem defd h) (pc-mem out h)) (true (pc-dangle defd r out)) (false (pc-dangle defd r (cons h out))))))))
+(def pc-closure (-> Sig Str)
+  (lam (s) (case s ((mk-sig g p d la ld tg pf km sh)
+    (let (dn (pc-dangle (pc-names g) (pc-gl-tg tg (pc-gl-ps p (pc-gl-gs g nil))) nil))
+      (case dn (nil "closed") (_ (str-cat "dangling=" (pc-words dn)))))))))
+
+; ---- the fixture: c0..c8 prune candidates, h1..h6 their holders ------------
+(def pc-ty Term (t-primty "I64"))
+(def pc-z Term (t-lit-i 0))
+(def pc-ent (-> Str Term Term (Pair Str (Pair Term Term))) (lam (nm ty b) (pair nm (pair ty b))))
+(def pc-c (-> Str (Pair Str (Pair Term Term))) (lam (nm) (pc-ent nm pc-ty pc-z)))
+(def pc-all (List (Pair Str (Pair Term Term)))
+  (cons (pc-c "c0") (cons (pc-c "c1") (cons (pc-c "c2") (cons (pc-c "c3") (cons (pc-c "c4")
+  (cons (pc-c "c5") (cons (pc-c "c6") (cons (pc-c "c7") (cons (pc-c "c8")
+  ; c1 in a seat row
+  (cons (pc-ent "h1" pc-ty (t-pi (qw) (seat (t-global "c1")) (t-primty "I64") (t-primty "I64") (qw)))
+  ; c2 a refinement base
+  (cons (pc-ent "h2" pc-ty (t-refine (t-global "c2") nil))
+  ; c3 an atom operand
+  (cons (pc-ent "h3" pc-ty (t-refine (t-primty "I64") (cons (r-atom (s-lt) (t-global "c3")) nil)))
+  ; c4 a row entry argument
+  (cons (pc-ent "h4" pc-ty (t-row false (cons (rent (ek-region) "st" (cons (t-global "c4") nil)) nil) nil))
+  ; c5 a row variable
+  (cons (pc-ent "h5" pc-ty (t-row false nil (cons (t-global "c5") nil)))
+  ; c6 a declared type
+  (cons (pc-ent "h6" (t-global "c6") pc-z)
+    nil))))))))))))))))
+; c7 an extern's type, c8 a target requirement
+(def pc-prims (List (Pair Str Term)) (cons (pair "x7" (t-global "c7")) nil))
+(def pc-targets (List TargetDef) (cons (mk-target "T8" (cons (pair "r8" (t-global "c8")) nil)) nil))
+(def pc-prune (List Str)
+  (cons "c0" (cons "c1" (cons "c2" (cons "c3" (cons "c4" (cons "c5" (cons "c6" (cons "c7" (cons "c8" nil))))))))))
+(def pc-sig Sig (mk-sig pc-all pc-prims nil nil nil pc-targets nil nil nil))
+
+(def pc-has (-> (List Str) Str Str) (lam (xs nm) (case (pc-mem xs nm) (true "present") (false "absent"))))
+
+(def pc-fixture (=> Unit Unit)
+  (lam (u)
+    (case (sp-finish pc-sig (sp-accr nil nil pc-prune nil))
+      ((mk-sig g p d la ld tg pf km sh)
+        (let (ns (pc-names g))
+          (do (pc-say "P1" (pc-has ns "c1"))
+          (do (pc-say "P2" (pc-has ns "c2"))
+          (do (pc-say "P3" (pc-has ns "c3"))
+          (do (pc-say "P4" (pc-has ns "c4"))
+          (do (pc-say "P5" (pc-has ns "c5"))
+          (do (pc-say "P6" (pc-has ns "c6"))
+          (do (pc-say "P7" (pc-has ns "c7"))
+          (do (pc-say "P8" (pc-has ns "c8"))
+          (do (pc-say "P9" (str-cat "globals=" (str-cat (pc-words ns)
+                (str-cat " prims=" (str-cat (pc-words (pc-pnames p)) (str-cat " targets=" (pc-words (pc-tnames tg))))))))
+            (pc-say "P10" (pc-closure (mk-sig g p d la ld tg pf km sh)))))))))))))))))
+
+; ---- P11: the LE73 probe ---------------------------------------------------
+(def pc-p11 (=> Str Unit)
+  (lam (src)
+    (case (load-source-batched src)
+      ((ld-err m) (pc-say "P11" "err the probe did not load"))
+      ((ld-ok s) (case s ((mk-sig g p d la ld tg pf km sh)
+        (case (collect-singles s d)
+          (nil (pc-say "P11" "err no singleton in the probe's Sig"))
+          ((cons c0 cr) (case (accumulate s (cons c0 cr)) ((sp-accr lifted pm prune dnames)
+            (case (specialize-singletons s) ((mk-sig g2 p2 d2 la2 ld2 tg2 pf2 km2 sh2)
+              (let (ns (pc-names g2))
+                (pc-say "P11" (str-cat "prune=" (str-cat (pc-words prune)
+                  (str-cat " the-dct=" (str-cat (pc-has ns "the-dct")
+                  (str-cat " dct-f=" (str-cat (pc-has ns "dct-f")
+                  (str-cat " " (pc-closure (mk-sig g2 p2 d2 la2 ld2 tg2 pf2 km2 sh2)))))))))))))))))))))))
+
+(def e364-prune-closed-main (=> I64 I64)
+  (lam (n)
+    (do (pc-fixture unit)
+      (do (pc-p11 (pc-stdin unit)) 0))))

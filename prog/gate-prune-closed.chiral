@@ -1,0 +1,279 @@
+; gate-prune-closed.chiral -- E364's native judge, suite phase 165
+; (docs/elements/specs/E364-singleton-prune-keeps-every-global-SPEC.md §4). A
+; raw entry module (records/author-calls.md:698), its entry
+; `gate-prune-closed-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/prune-closed.sh, which hands it
+; its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF and every generator run goes
+;   probe <path>          the LE73 probe, handed to every generator run on stdin
+;   gen <blob>            prog/e364-prune-closed.prog resolved over lib/
+;   mut <label> <base-src> <mut-src> <blob>   the generator over a scratch lib/
+;                         with one edit, the file it edited, and the edited copy
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generator imports the singleton pass and the loader, compiled by the compiler
+; under test and run as a child in a directory of its own; this file reads its
+; lines. Every deadline is here.
+;
+; The rows, SPEC §4, each off a generator line:
+;   P1..P8  c1..c8 among the returned globals: a seat row, a refinement base, an
+;           atom operand, a row entry argument, a row variable, a declared type,
+;           an extern's type, a target requirement
+;   P9      the returned globals in order, c0 alone removed; prims and targets
+;           as built
+;   P10     the closure walk over the fixture's returned Sig: closed
+;   P11     the LE73 probe: the-dct and dct-f on the prune list, both returned,
+;           and the closure walk over the returned Sig closed
+;
+; The mutants, each the generator over a scratch lib/ with one edit to
+; lib/lowering/upper/specialize-singleton.chiral, its source asserted to differ
+; from the base and its whole red set pinned:
+;   MK1  the t-pi arm skips the seat row             P1 P9 P10
+;   MK2  the t-refine arm skips the base             P2 P9 P10
+;   MK3  the atom walk skips the operand             P3 P9 P10 P11
+;   MK4  the row-entry walk skips the arguments      P4 P9 P10
+;   MK5  the t-row arm skips the variables           P5 P9 P10
+;   MK6  the entry walk skips the declared type      P6 P9 P10 P11
+;   MK7  sp-refd-sig skips the externs               P7 P9 P10
+;   MK8  the target walk skips the requirements      P8 P9 P10
+;   MK9  sp-finish prunes nothing                    P9
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gq-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gq-get key r)))))))
+
+(def gq-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gq-all key r)))
+          (false (gq-all key r)))))))
+
+(def gq-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gq-nth (-> I64 (List Str) Str))
+(def gq-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gq-nth (- i 1) r)))))))
+
+(def gq-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gq-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def gq-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- compiles and runs ------------------------------------------------------
+(def gq-cdeadline Deadline (dl-ms 300000))
+(def gq-gdeadline Deadline (dl-ms 300000))
+
+(def gq-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -s unlimited && \"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gq-cdeadline gr-none)))
+
+; a generator runs in a directory of its own, its stdin the named file
+(def gq-gen-run (=> Str Str Str GjRunR)
+  (lam (elf dir input)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "mkdir -p \"$1\" && cd \"$1\" && ulimit -s unlimited && exec \"$0\" <\"$2\""
+                   (cons elf (cons dir (cons input nil))))))
+      gq-gdeadline gr-none)))
+
+(def gq-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; the generator compiled and run: ok with its exit and stdout, or the reason
+(data GqOut () (gq-out (ok Bool) (code I64) (text Str)))
+
+(def gq-gen (=> Str Str Str Str Str GqOut)
+  (lam (cc blob elf dir input)
+    (case (=i (blen (gq-read blob)) 0)
+      (true (gq-out false 0 "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (gq-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gq-exit x) 0)
+                (false (gq-out false 0 (gq-c3 "compile exit " (i64->str (gq-exit x)) (str-cat ": " (gq-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (gq-gen-run elf dir input))
+                    (case r2
+                      ((gj-ran x2 o2 e2) (gq-out true (gq-exit x2) (gj-obs-text o2)))
+                      (_ (gq-out false 0 (str-cat "the generator " (gj-run-show r2)))))))))
+            (_ (gq-out false 0 (str-cat "the compile " (gj-run-show r))))))))))
+
+(def gq-variant (=> Str Str Str Str Str GqOut)
+  (lam (cc tmp probe tag blob)
+    (let (dir (gq-c3 tmp "/" tag))
+      (gq-gen cc blob (str-cat dir ".gen") dir probe))))
+
+; ---- rows ------------------------------------------------------------------
+(data GqRow () (gq-row (label Str) (ok Bool) (why Str)))
+
+(def gq-want (-> Str Str Str GqRow)
+  (lam (lab want got)
+    (case (str-eq got want)
+      (true (gq-row lab true ""))
+      (false (gq-row lab false (gq-c3 "got \"" got (gq-c3 "\", want \"" want "\"")))))))
+
+; the line for id from the generator's output, or why there is none
+(data GqLine () (gq-line (ok Bool) (text Str)))
+(def gq-line-of (-> GqOut Str GqLine)
+  (lam (o id)
+    (case o
+      ((gq-out ok code text)
+        (case ok
+          (false (gq-line false (str-cat "the generator: " text)))
+          (true
+            (let (got (gq-get id (str-split "\n" text)))
+              (case (=i (str-len got) 0)
+                (true (gq-line false (gq-c3 "no " id (str-cat " line; the generator exited " (i64->str code)))))
+                (false (gq-line true got))))))))))
+
+(def gq-eq-row (-> GqOut Str Str Str GqRow)
+  (lam (o id lab want)
+    (case (gq-line-of o id)
+      ((gq-line ok t) (case ok (false (gq-row lab false t)) (true (gq-want lab want t)))))))
+
+(def gq-p9-want Str "globals=c1 c2 c3 c4 c5 c6 c7 c8 h1 h2 h3 h4 h5 h6 prims=x7 targets=T8")
+(def gq-p11-want Str "prune=the-dct dct-f the-dct=present dct-f=present closed")
+
+(def gq-rows (-> GqOut (List GqRow))
+  (lam (o)
+    (cons (gq-eq-row o "P1" "P1 c1 kept: named in a seat row" "present")
+    (cons (gq-eq-row o "P2" "P2 c2 kept: named as a refinement base" "present")
+    (cons (gq-eq-row o "P3" "P3 c3 kept: named as an atom operand" "present")
+    (cons (gq-eq-row o "P4" "P4 c4 kept: named as a row entry argument" "present")
+    (cons (gq-eq-row o "P5" "P5 c5 kept: named as a row variable" "present")
+    (cons (gq-eq-row o "P6" "P6 c6 kept: named in a declared type" "present")
+    (cons (gq-eq-row o "P7" "P7 c7 kept: named in an extern's type" "present")
+    (cons (gq-eq-row o "P8" "P8 c8 kept: named in a target requirement" "present")
+    (cons (gq-eq-row o "P9" "P9 the returned globals in order, c0 alone removed; prims and targets as built" gq-p9-want)
+    (cons (gq-eq-row o "P10" "P10 the closure walk over the fixture's returned Sig: no dangling name" "closed")
+    (cons (gq-eq-row o "P11" "P11 the LE73 probe: the-dct and dct-f pruned candidates, both returned, the Sig closed" gq-p11-want)
+      (the (List GqRow) nil))))))))))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare gq-reds (-> (List GqRow) Str))
+(def gq-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gq-row l ok w)
+            (case ok
+              (true (gq-reds q))
+              (false (gq-c3 (gq-nth 0 (gq-words l)) " " (gq-reds q))))))))))
+
+(declare gq-print (=> GjCount (List GqRow) GjCount))
+(def gq-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gq-row l ok w)
+            (case ok
+              (true (gq-print (gj-ok c l) q))
+              (false (gq-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gq-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") "P1 P9 P10 ")
+          ((str-eq label "MK2") "P2 P9 P10 ")
+          ((str-eq label "MK3") "P3 P9 P10 P11 ")
+          ((str-eq label "MK4") "P4 P9 P10 ")
+          ((str-eq label "MK5") "P5 P9 P10 ")
+          ((str-eq label "MK6") "P6 P9 P10 P11 ")
+          ((str-eq label "MK7") "P7 P9 P10 ")
+          ((str-eq label "MK8") "P8 P9 P10 ")
+          ((str-eq label "MK9") "P9 ")
+          (else "?"))))
+
+(def gq-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") "the t-pi arm skips the seat row")
+          ((str-eq label "MK2") "the t-refine arm skips the base")
+          ((str-eq label "MK3") "the atom walk skips the operand")
+          ((str-eq label "MK4") "the row-entry walk skips the arguments")
+          ((str-eq label "MK5") "the t-row arm skips the variables")
+          ((str-eq label "MK6") "the entry walk skips the declared type")
+          ((str-eq label "MK7") "sp-refd-sig skips the externs")
+          ((str-eq label "MK8") "the target walk skips the requirements")
+          ((str-eq label "MK9") "sp-finish prunes nothing")
+          (else "an unknown mutant"))))
+
+(def gq-mut-row (=> GjCount Str Str Str Str GjCount)
+  (lam (c cc tmp probe line)
+    (let (w (gq-words line))
+      (let (label (gq-nth 0 w))
+        (let (lab (gq-c3 label " " (gq-what label)))
+          (let (base (gq-read (gq-nth 1 w)))
+            (let (mut (gq-read (gq-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (o (gq-variant cc tmp probe label (gq-nth 3 w)))
+                    (let (reds (gq-reds (gq-rows o)))
+                      (case (=i (str-len reds) 0)
+                        (true (gj-fail c lab "survived: every row green"))
+                        (false
+                          (case (str-eq reds (gq-pinned label))
+                            (true (gj-ok c (gq-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                            (false (gj-fail c lab (gq-c3 "red set [" reds (gq-c3 "], pinned [" (gq-pinned label) "]"))))))))))))))))))
+
+(declare gq-muts (=> GjCount Str Str Str (List Str) GjCount))
+(def gq-muts
+  (lam (c cc tmp probe ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gq-muts (gq-mut-row c cc tmp probe m) cc tmp probe r)))))
+
+(def gq-mut-names Str "MK1 MK2 MK3 MK4 MK5 MK6 MK7 MK8 MK9 ")
+
+(declare gq-labels (-> (List Str) Str))
+(def gq-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gq-c3 (gq-nth 0 (gq-words m)) " " (gq-labels r))))))
+
+(def gate-prune-closed-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gq-get "cc" ls))
+        (let (tmp (gq-get "tmp" ls))
+          (let (probe (gq-get "probe" ls))
+            (let (o (gq-variant cc tmp probe "base" (gq-get "gen" ls)))
+              (let (c1 (gq-print gj-zero (gq-rows o)))
+                (let (ms (gq-all "mut" ls))
+                  (let (c2 (gj-row c1 "M the nine mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M") (ob-bytes (str->bytes gq-mut-names)) (pv-meaning "docs/elements/specs/E364-singleton-prune-keeps-every-global-SPEC.md §4 Mutants"))
+                             (ob-bytes (str->bytes (gq-labels ms)))))
+                    (gj-tally "prune-closed" (gq-muts c2 cc tmp probe ms))))))))))))

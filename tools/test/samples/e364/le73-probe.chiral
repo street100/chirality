@@ -1,0 +1,7 @@
+(data Dct () (mk-dct (f (-> I64 I64))))
+(def inc (-> I64 I64) (lam (x) 42))
+(def the-dct Dct (mk-dct inc))
+(def dct-f (-> Dct (-> I64 I64)) (lam (d) (case d ((mk-dct f) f))))
+(def g (-> (refine I64 (< (let (_ the-dct) 100))) I64) (lam (x) x))
+(def compile-main (-> I64 I64)
+  (lam (n) (let (z ((the (-> (refine I64 (< (let (_ dct-f) 100))) I64) g) 0)) ((dct-f the-dct) z))))

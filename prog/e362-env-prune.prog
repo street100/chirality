@@ -12,9 +12,13 @@
 ;           instruction of the result, `;`-separated
 ;   K3a     prune-live and drop-pruned on a hand-built entry list:
 ;           `pruned=<names> kept=<names>`
-;   K3b     the compiler's own Sig: prune-live's answer and drop-pruned's
-;           surviving names (`K3b`), the same two from this file's own
-;           per-name reference scan (`K3b-ref`), and the counts (`K3b-count`)
+;   K3b     the compiler's own Sig: the names sp-finish prunes, E364's
+;           sp-refd-sig over prune-live's answer, and drop-pruned's surviving
+;           names (`K3b`), the same two from this file's own per-name
+;           reference scan (`K3b-ref`), and the counts (`K3b-count`)
+;   K3c     the closure walk over K3a's surviving entries and over the Sig
+;           sp-finish returns for the compiler: `fixture=<r> blob=<r>`, each
+;           `closed` or `dangling=<names>` (E364 SPEC §4)
 ;   K4a/b   heap-allocated deltas around cenv-pop (a) and cenv-del (b) on a
 ;           64-entry env: `dh=<one present-key deletion> dm=<100000 absent-key
 ;           deletions>`
@@ -80,16 +84,20 @@
   (cons (ep-ent "u3" (t-ann ep-z (ep-pi (ep-g "pc"))))
   ; pd only under t-con arguments
   (cons (ep-ent "u4" (t-con "D" "mk" (cons ep-z (cons (ep-g "pd") nil))))
-  ; pf only as a t-refine base, which no walk reads (LE73)
+  ; pf only as a t-refine base, which sp-refd reads since E364 (LE73)
   (cons (ep-ent "u5" (t-ann ep-z (t-refine (ep-g "pf") nil)))
     nil))))))))))))
 (declare ep-names (-> (List (Pair Str (Pair Term Term))) (List Str)))
 (def ep-names (lam (gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (cons nm (ep-names r))))))))
 
-; ---- K3b: the reference scan, today's term-refs over the same arms ---------
+; ---- K3b: the reference scan, per name, over every Term position E364's walk
+; reads: seat rows, refinement bases and operands, row arguments and variables,
+; each entry's type and body, each extern's type and each target's reqs
 (declare ep-refs (-> Str Term Bool))
 (declare ep-refs-l (-> Str (List Term) Bool))
 (declare ep-refs-a (-> Str (List KArm) Bool))
+(declare ep-refs-r (-> Str (List RfAtom) Bool))
+(declare ep-refs-e (-> Str (List REnt) Bool))
 (def ep-refs (lam (nm t)
   (case t
     ((t-global g)        (str-eq g nm))
@@ -99,21 +107,81 @@
     ((t-ann e ty)        (or (ep-refs nm e) (ep-refs nm ty)))
     ((t-con home cn as)  (ep-refs-l nm as))
     ((t-tcon cn as)      (ep-refs-l nm as))
-    ((t-pi q s dom cod _) (or (ep-refs nm dom) (ep-refs nm cod)))
+    ((t-pi q s dom cod _) (or (ep-refs nm (seat-row s)) (or (ep-refs nm dom) (ep-refs nm cod))))
     ((t-case sc arms df) (or (ep-refs nm sc) (or (ep-refs-a nm arms)
                             (case df (none false) ((some dd) (ep-refs nm dd))))))
+    ((t-refine b as)     (or (ep-refs nm b) (ep-refs-r nm as)))
+    ((t-row tp es vs)    (or (ep-refs-e nm es) (ep-refs-l nm vs)))
     (_ false))))
 (def ep-refs-l (lam (nm ts) (case ts (nil false) ((cons x r) (or (ep-refs nm x) (ep-refs-l nm r))))))
 (def ep-refs-a (lam (nm as) (case as (nil false) ((cons a r) (case a ((karm cn nv b) (or (ep-refs nm b) (ep-refs-a nm r))))))))
-; the body of every entry, never its type
+(def ep-refs-r (lam (nm as) (case as (nil false) ((cons a r) (case a ((r-atom op o) (or (ep-refs nm o) (ep-refs-r nm r))))))))
+(def ep-refs-e (lam (nm es) (case es (nil false) ((cons e r) (case e ((rent k lb xs) (or (ep-refs-l nm xs) (ep-refs-e nm r))))))))
+; the type and the body of every entry
 (declare ep-gs-refs (-> (List (Pair Str (Pair Term Term))) Str Bool))
-(def ep-gs-refs (lam (gs nm) (case gs (nil false) ((cons p r) (case p ((pair n2 tb) (case tb ((pair ty body) (case (ep-refs nm body) (true true) (false (ep-gs-refs r nm)))))))))))
-(declare ep-live (-> (List (Pair Str (Pair Term Term))) (List Str) (List Str)))
-(def ep-live (lam (all pr) (case pr (nil nil) ((cons nm r) (case (ep-gs-refs all nm) (true (ep-live all r)) (false (cons nm (ep-live all r))))))))
+(def ep-gs-refs (lam (gs nm) (case gs (nil false) ((cons p r) (case p ((pair n2 tb) (case tb ((pair ty body) (case (or (ep-refs nm ty) (ep-refs nm body)) (true true) (false (ep-gs-refs r nm)))))))))))
+; each extern's type; each target's requirements
+(declare ep-ps-refs (-> (List (Pair Str Term)) Str Bool))
+(def ep-ps-refs (lam (ps nm) (case ps (nil false) ((cons p r) (case p ((pair n2 t) (case (ep-refs nm t) (true true) (false (ep-ps-refs r nm)))))))))
+(declare ep-tg-refs (-> (List TargetDef) Str Bool))
+(def ep-tg-refs (lam (ts nm) (case ts (nil false) ((cons t r) (case t ((mk-target n2 rq) (case (ep-ps-refs rq nm) (true true) (false (ep-tg-refs r nm)))))))))
+(declare ep-live (-> (List (Pair Str (Pair Term Term))) (List (Pair Str Term)) (List TargetDef) (List Str) (List Str)))
+(def ep-live (lam (all ps tg pr) (case pr (nil nil) ((cons nm r)
+  (case (or (ep-gs-refs all nm) (or (ep-ps-refs ps nm) (ep-tg-refs tg nm))) (true (ep-live all ps tg r)) (false (cons nm (ep-live all ps tg r))))))))
 (declare ep-mem (-> (List Str) Str Bool))
 (def ep-mem (lam (xs y) (case xs (nil false) ((cons x r) (case (str-eq x y) (true true) (false (ep-mem r y)))))))
 (declare ep-drop (-> (List Str) (List (Pair Str (Pair Term Term))) (List Str)))
 (def ep-drop (lam (pr gs) (case gs (nil nil) ((cons p r) (case p ((pair nm tb) (case (ep-mem pr nm) (true (ep-drop pr r)) (false (cons nm (ep-drop pr r))))))))))
+
+; ---- K3c: the closure walk, every t-global, total over the seventeen Term
+; constructors and the two Sig lists (E364 SPEC §3 decision 4) -------------
+(declare ep-gl (-> Term (List Str) (List Str)))
+(declare ep-gl-l (-> (List Term) (List Str) (List Str)))
+(declare ep-gl-a (-> (List KArm) (List Str) (List Str)))
+(declare ep-gl-r (-> (List RfAtom) (List Str) (List Str)))
+(declare ep-gl-e (-> (List REnt) (List Str) (List Str)))
+(def ep-gl (lam (t acc)
+  (case t
+    ((t-var i)            acc)
+    ((t-type n)           acc)
+    ((t-pi q s dom cod m) (ep-gl cod (ep-gl dom (ep-gl (seat-row s) acc))))
+    ((t-lam b)            (ep-gl b acc))
+    ((t-app f a)          (ep-gl a (ep-gl f acc)))
+    ((t-let q v b)        (ep-gl b (ep-gl v acc)))
+    ((t-ann e ty)         (ep-gl ty (ep-gl e acc)))
+    ((t-global g)         (cons g acc))
+    ((t-prim n)           acc)
+    ((t-primty n)         acc)
+    ((t-lit-i v)          acc)
+    ((t-lit-s v)          acc)
+    ((t-con dn cn as)     (ep-gl-l as acc))
+    ((t-tcon dn as)       (ep-gl-l as acc))
+    ((t-case sc arms df)  (case df (none (ep-gl-a arms (ep-gl sc acc))) ((some dd) (ep-gl dd (ep-gl-a arms (ep-gl sc acc))))))
+    ((t-refine b as)      (ep-gl-r as (ep-gl b acc)))
+    ((t-row tp es vs)     (ep-gl-l vs (ep-gl-e es acc))))))
+(def ep-gl-l (lam (ts acc) (case ts (nil acc) ((cons x r) (ep-gl-l r (ep-gl x acc))))))
+(def ep-gl-a (lam (as acc) (case as (nil acc) ((cons a r) (case a ((karm cn nv b) (ep-gl-a r (ep-gl b acc))))))))
+(def ep-gl-r (lam (as acc) (case as (nil acc) ((cons a r) (case a ((r-atom op o) (ep-gl-r r (ep-gl o acc))))))))
+(def ep-gl-e (lam (es acc) (case es (nil acc) ((cons e r) (case e ((rent k lb xs) (ep-gl-e r (ep-gl-l xs acc))))))))
+(declare ep-gl-gs (-> (List (Pair Str (Pair Term Term))) (List Str) (List Str)))
+(def ep-gl-gs (lam (gs acc) (case gs (nil acc) ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body) (ep-gl-gs r (ep-gl body (ep-gl ty acc)))))))))))
+(declare ep-gl-ps (-> (List (Pair Str Term)) (List Str) (List Str)))
+(def ep-gl-ps (lam (ps acc) (case ps (nil acc) ((cons p r) (case p ((pair nm t) (ep-gl-ps r (ep-gl t acc))))))))
+(declare ep-gl-tg (-> (List TargetDef) (List Str) (List Str)))
+(def ep-gl-tg (lam (ts acc) (case ts (nil acc) ((cons t r) (case t ((mk-target n rq) (ep-gl-tg r (ep-gl-ps rq acc))))))))
+; the held names no entry defines, each once
+(declare ep-dangle (-> (List Str) (List Str) (List Str) (List Str)))
+(def ep-dangle (lam (defd held out)
+  (case held (nil out) ((cons h r) (case (or (ep-mem defd h) (ep-mem out h)) (true (ep-dangle defd r out)) (false (ep-dangle defd r (cons h out))))))))
+(def ep-closed-r (-> (List Str) Str) (lam (dn) (case dn (nil "closed") (_ (str-cat "dangling=" (ep-words dn))))))
+(def ep-closure (-> Sig Str)
+  (lam (s) (case s ((mk-sig g p d la ld tg pf km sh)
+    (ep-closed-r (ep-dangle (ep-names g) (ep-gl-tg tg (ep-gl-ps p (ep-gl-gs g nil))) nil))))))
+; K3a's surviving entries, walked as entries alone
+(def ep-k3c-fixture (=> Unit Str)
+  (lam (u)
+    (let (kept (drop-pruned (prune-live ep-k3a-all ep-k3a-prune) ep-k3a-all))
+      (ep-closed-r (ep-dangle (ep-names kept) (ep-gl-gs kept nil) nil)))))
 
 (def ep-k3b (=> Str Unit)
   (lam (src)
@@ -124,12 +192,14 @@
           (nil (ep-say "K3b" "err no singleton in the compiler's Sig"))
           ((cons c0 cr) (case (accumulate s (cons c0 cr)) ((sp-accr lifted pm prune dnames)
             (let (all (app-g (sp-rw-only pm dnames g) lifted))
-              (let (live (prune-live all prune))
-                (let (rlive (ep-live all prune))
+              (let (live (sp-refd-sig p tg (prune-live all prune)))
+                (let (rlive (ep-live all p tg prune))
                   (do (ep-say "K3b" (str-cat "pruned=" (str-cat (ep-words live) (str-cat " kept=" (ep-words (ep-names (drop-pruned live all)))))))
                     (do (ep-say "K3b-ref" (str-cat "pruned=" (str-cat (ep-words rlive) (str-cat " kept=" (ep-words (ep-drop rlive all))))))
-                      (ep-say "K3b-count" (str-cat "prune=" (str-cat (i64->str (length Str prune))
-                        (str-cat " pruned=" (i64->str (length Str live)))))))))))))))))))))
+                      (do (ep-say "K3b-count" (str-cat "prune=" (str-cat (i64->str (length Str prune))
+                            (str-cat " pruned=" (i64->str (length Str live))))))
+                        (ep-say "K3c" (str-cat "fixture=" (str-cat (ep-k3c-fixture unit)
+                          (str-cat " blob=" (ep-closure (sp-finish s (sp-accr lifted pm prune dnames)))))))))))))))))))))))
 
 ; ---- K4: what an absent-key deletion allocates -----------------------------
 (def ep-n I64 100000)
