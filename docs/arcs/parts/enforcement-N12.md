@@ -5,8 +5,8 @@ title: the TFn census as a gate: fold `ck-prog` over every emitted TFn and repor
 kind: tool
 origin: connect
 req: 2, 3
-status: blocked
-updated: 2026-09-29
+status: draft
+updated: 2026-11-18
 ---
 
 # enforcement/N12: the TFn census as a gate
@@ -265,3 +265,147 @@ which this element absorbs; this table leaves it out.
   registration's reason is now the 21-23 band.
 - `docs/goals/enforcement.md:33-34` still wants the re-check *"running in the
   shipping compile"*, which PRB-70 rules out for `ck-prog`. Question 9.
+
+## ⚑ Revisit 2026-11-18: REOPEN, the design stage re-runs
+
+The frontmatter read `status: blocked` until 2026-11-18, on §5 questions 8 and
+9. Both are settled and no NEEDS-AUTHOR remains, so it reads `draft`. The body
+above is left as written on 2026-09-29; what fell is listed here, and the
+`element-design` re-run rewrites §1 and §4 to §6 from it.
+
+**The trigger.** `records/author-calls.md:116`, cited at §5 question 9 (`:198`)
+as the value-check twin. At HEAD `cec62520` that line is the egress row: the
+value-check row sits at `:117` since a row was inserted above it at `9a9b047b`.
+It was ruled 2026-09-29: *"Gate now plus a check inside every compile *on the
+map queued* obviously."* Its words name the value-agreement check of `N23` and
+`N13`, and `docs/decisions/decision-floor-check-per-compile.md:147-151` reads
+them the same way: they do not reach `ck-prog`. Scoped to its subject, the
+trigger changes nothing here beyond question 9's pointer.
+
+**What moved the design.**
+
+| claim here | true at HEAD | source |
+|---|---|---|
+| `req: 2, 3`; §1 serves requirement 2 as the census taken from outside the closure (`:22-27`) | question 9's fork dissolved 2026-09-29: the gate discharges neither `N8` nor condition 3, both owe `ck-prog` on every shipping compile in a checker process of its own with the output withheld on `tck-err`, and the census stays requirement 3's instrument alone. Condition 3 now reads *"Observed by `ck-prog` running on every shipping compile"* | `records/author-calls.md:120`; `docs/decisions/decision-floor-check-per-compile.md:33-37`, `:191-194`; `docs/goals/enforcement.md:46-51` |
+| §5 Q8 NEEDS-AUTHOR, recommending invariant pins with counts printed (`:197`) | ruled 2026-10-03, neither option as put: every site is fixed or listed in a residue file with its `file:line`, its reason and its owning row; the gate blocks on an unlisted site, a stale entry, and an entry with no reason or owner; no number is edited by hand; the failure view is a tree of the blocking items with each fix | `records/author-calls.md:551`; `docs/decisions/decision-census-gates.md:22-51`, `:64-68`, which names this row |
+| §5 Q7: the judge is bash over the root's printed lines, `N10`'s judge floor unbuilt (`:196`) | `N10` is built as `E208`. Every gate is chirality and no new gate is written in shell; a script is a front end; the judge is built by the promoted binary and its closure holds no module that defines what it judges | `records/author-calls.md:545`, `:546`, `:547`; roster `enforcement/N10` `built` |
+| §4: Shape A keeps a replica of `lower-defs`' loop, Shape B costs an edit inside the closure (`:144-166`); §5 chooses A (`:183-186`) | `E256` split `lower-defs` at the prune: `lower-pool` (`lib/lowering/compile-back.chiral:256-275`) answers the folded, erasable pool and `prune-fix` (`:217`) leaves the shipped set as `(TFn, NFn)` pairs, both callable from a `prog/` root. B's closure edit exists, made by another element, and the A-or-B fork as written is moot. A root still repeats the prune step (`:280`) and runs round one alone, while `compile-all` re-runs rounds (`lib/lowering/compile-all.chiral:33-69`) | `E256`, ledger `docs/elements/ledger.md:509` |
+| §6: catalog row, ledger row and size table (`:210-229`) | written on Q7's bash judge, Q8's invariant pins and the replica; none of the three stands | the rows above |
+| §2 Readings 1 to 5, 1,549 TFns (2026-09-29) | dated facts and they stand as such. The subject has grown; measured below | |
+
+**Measured 2026-11-18 at `cec62520`**, committed `bin/chirality-bin`, each step
+one call under `tools/contain/contain.sh` with an unlimited stack.
+
+- `prog/optimizer-census.prog`, unchanged since 2026-09-08, builds (995,704 B,
+  peak 280 MB) and reads over the 1,109,105-byte compiler blob
+  `census tfns=2045 ok=1984 err=61 defs=1975 skipped=4 unfolded-ok=1984`: one
+  class, `call: unknown tal function` n=61, first `ra-words`, each instance the
+  TFn's own `<name>$0`. PRB-226 read 2042/1982/60 at `4d8d2278`.
+- A scratch root reading the compiler's own functions, with no replica:
+  `compile-front`, then `lower-pool`, then `prune-fix`. The pool holds 2,045
+  TFns and the shipped set 2,045, since `prune-fix` drops none today. Under
+  `prog-fns` all 2,045 accept; under `def-sigs` 1,984 accept and 61 refuse,
+  first `ra-words`; `ck-prog ok`. Skip records: lower 6, erase 0, prune 0. 3.3 s
+  wall and 387 MB peak, contain's own start included.
+- So Reading 2's finding holds at HEAD: the compiler's output accepts whole, and
+  the refusals belong to the instrument's `CEnv`. Not re-taken: Reading 3's
+  mutant, Reading 4 over every root, Reading 5's costs.
+
+**Neighbours since 2026-09-29 that claim part of the delta.**
+
+- PRB-226 (`records/lenses/problems.md:2963`, 2026-11-18): `opt-census.sh`'s
+  stale pins and missing dispatch, owner `enforcement/N7` for the re-pin. The
+  arc's residue items 34 and 47 (`docs/arcs/enforcement-arc.md:923`, `:936`)
+  name this row the gate's owner, and this design finishes that gate. Two
+  owners on one file is a home to move: `N7` keeps the per-rewrite re-check
+  (`docs/decisions/decision-floor-check-per-compile.md:184-189`).
+- `enforcement/N39`, open: ports every declared-out script that judges, and
+  `tools/test/census/gate-reach.chiral:56` lists `opt-census.sh` declared out.
+  Under `records/author-calls.md:546` this row's gate is native from its first
+  commit, so that port is this row's, and the gate-reach entry goes stale when
+  the gate registers.
+- `E332`, the peel census (`enforcement/N14`, specced): the form to follow, a
+  native judge on `E208`'s floor, a residue file, readings written by a witness
+  in `records/census-readings.md`, a phase and a front-end script. Its §5
+  (`docs/elements/specs/E332-peel-census-SPEC.md:439-447`) leaves `opt-census`
+  to this row and says the re-pin should take that form. Its `lowered` and
+  `extern` counts meet `opt-census`'s `defs` and `skipped` on the compiler,
+  1,975 and 4, unpinned.
+- `E331`, import scope (`enforcement/N53`, specced, ledger `:584`): direct reach
+  with a carry mark. The probe reads `cenv`, `prog`, `prim-table`, `def-sigs`,
+  `lower-pool` and `prune-fix` through two imports; once `E331` lands, a census
+  root imports each owning module it reads.
+- Passes designed on the typed pool after `prune-fix` at both back entries,
+  `E264`, `E280`, `E318` and `E321` (ledger `:517`, `:533`, `:571`, `:574`).
+  When one lands, `lower-pool` plus `prune-fix` stops being the shipped set,
+  and the arc's residue item 38, one compiler function returning the shipped
+  program (`docs/arcs/enforcement-arc.md:927`), is what keeps a census on it.
+- `records/author-calls.md:760`, direction of 2026-11-17: every optimisation
+  pass keeps the program checkable and is re-checked after the pass. FD-200's
+  bearing reads the census as that re-check at the type grade, outside the
+  closure.
+
+**Prior art.** FD-20: TAL checks the target apart from its producer (TALTR:54,
+NECTHESIS:2159). FD-55 §4: Alive2 runs over LLVM's unit tests, a corpus gate
+outside the shipping compile. FD-200: GHC's Core Lint, FLINT's `check` and
+MLton's `typeCheck` re-type each pass's output behind a flag. Suppression
+baselines in published tools, the residue file's precedent, stay unpinned and
+owed to a `research` run, as `E332` records.
+
+**Citations re-taken at `cec62520`.** Lines that did not move: `check.chiral`
+none; `prog/optimizer-census.prog` and `tools/test/opt-census.sh` all
+(unchanged files); `lib/lowering/upper/lower.chiral:20`, `:115`;
+`optimize.chiral:22`; `prog/e186-capture-fields.prog:28-30`;
+`compile-all.chiral:14`; `tools/test/shape-census.sh:3`;
+`records/lenses/problems.md:525`, `:598`; `docs/arcs/enforcement-arc.md:171-177`;
+`docs/arcs/parts/enforcement-N11.md:200-202`;
+`docs/decisions/decision-lane-split.md:31-35`, `:40`; `tools/test/run-tests.sh:134-138`.
+
+| cited | at HEAD |
+|---|---|
+| `lib/lowering/tal/check.chiral:289-291` `ck-fn` | `:345-349`, and `ck-fn` now refuses a TFn that declares no result (`E263`) |
+| `check.chiral:293-298` `prog-fns` | `:351-356` |
+| `check.chiral:299-305` `ck-fns` | `:357-363` |
+| `check.chiral:306-312` `ck-prog` | `:364-370` |
+| `check.chiral:225-230` fail-fast | `:281-286` |
+| `lib/lowering/compile-back.chiral:249-267` `lower-defs` | `lower-pool` `:256-275`, `lower-defs` `:277-281` |
+| `compile-back.chiral:252-253` the `nil` arm | `filter-erasable` at `:262`, `prune-fix` at `:280` |
+| `compile-back.chiral:243-247` `opt-tfns` | `:250-254` |
+| `compile-back.chiral:327-331` `back-program` | `:341-351`; the compile calls `back-program-x` (`:432-450`, from `compile-all.chiral:39`) |
+| `compile-back.chiral:78` `def-sigs` | `:84-87` |
+| `lib/lowering/upper/closconv-driver.chiral:126` | `:133` |
+| `tools/test/run-tests.sh:173` | `:182` |
+| `run-tests.sh:175-176` | `:184-185`, 113 files define `compile-main` |
+| `run-tests.sh:347-351` | `:356-358` |
+| `run-tests.sh:356-360` | `:364-368`, which still says `tal-check.sh` stays out red on G18 |
+| `records/author-calls.md:116` | `:117` |
+| `records/lenses/problems.md:968` | `:969` |
+| `problems.md:986` | `:987` |
+| `problems.md:1024` | `:1025` |
+| `docs/arcs/enforcement-arc.md:89-100` | `:89-103` |
+| `enforcement-arc.md:99-100` | `:102-103` |
+| `enforcement-arc.md:123` | `:126` |
+| `enforcement-arc.md:310` | `:311-313` |
+| `docs/goals/enforcement.md:33-34` | `:46-51` |
+| `docs/arcs/parts/enforcement-N10.md:275` | `N10` built as `E208`; the citation no longer bears |
+| `docs/elements/ledger.md:134` (`E17`) | `:135`, still reading *"Wired 2026-09-05"* |
+| `.planning/DISPATCH-QUEUE.md:67` | no longer resolves; the queue was rewritten, and `N12` sits at its `E3e` row (`:420`) |
+
+**What the re-run takes.**
+
+1. `req: 3`, and §1 on requirement 3 (`docs/arcs/enforcement-arc.md:126`), with
+   `N8` and condition 3 owed by [[decisions/decision-floor-check-per-compile]]
+   and outside this row. The roster row's `req` cell reads `2`
+   (`docs/arcs/enforcement-arc.md:566`) and owes the same move.
+2. The subject read through `lower-pool` and `prune-fix`, with the prune repeat
+   and round one against `compile-all`'s rounds stated as residue or closed.
+3. The gate as `E332`'s form: a native judge on `E208`'s floor, a residue file
+   under [[decisions/decision-census-gates]] whose sites are refused TFns, empty
+   at HEAD, and the key a site carries (its def's `file:line` or the TFn name)
+   chosen by the design.
+4. Questions 4 and 6 hold: 2,045 of 2,045 accept, so fail-fast hides nothing,
+   and the phase is the first free (`tools/test/run-tests.sh:356-358`).
+5. Mutants re-derived against the native judge; the packet re-sized on `E332`'s
+   basis.
+6. The homes above: PRB-226's owner, `N39`'s port of this script, and the
+   gate-reach entry.
