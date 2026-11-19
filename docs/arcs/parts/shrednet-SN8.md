@@ -1,11 +1,11 @@
 ---
 row: shrednet/SN8
 arc: shrednet
-title: "parcel size and `H` per medium: two erased `I64` indices `(n I64) (h I64)` after `CryptoForm` on every sized shrednet type, a payload of exactly `n` bytes made only at one of the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, the literal pairs held closed by a census"
+title: "parcel size and `H` per medium: two erased `I64` indices `(n I64) (h I64)` after `CryptoForm` on every sized shrednet type, a payload of exactly `n` bytes made only at one of the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, closed by that maker as its one introduction and by every sized type holding its payload at its pair"
 kind: law
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -14,17 +14,18 @@ updated: 2026-11-19
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 >
-> Written without `pack.py --start`, which would move the roster row in
-> `docs/arcs/shrednet-arc.md:176`; the row still reads `open` and the
-> orchestrating session moves it. Designed together with `SN10`; what `SN10`
-> inherits is its own section after §5.
+> Written without `pack.py --start`; the orchestrating session moved the
+> roster row (`docs/arcs/shrednet-arc.md:176`), which reads `designed`.
+> Designed together with `SN10`; what `SN10` inherits is its own section after
+> §5. The design audit of 2026-11-19 (§7) replaced the draft's census with
+> closure by construction.
 
 ## 1. The obligation
 
 - **The row** (`docs/arcs/shrednet-arc.md:176`): the payload size and the hop
   count `H` of each medium are erased indices, taken from the per-medium table
-  (`.planning/REACH-MODEL.md:630-632`: pool 2048 B at `H` 8, tether 1024 B at
-  `H` 8, radio 256 B at `H` 3), so a parcel sized for one medium does not
+  (`.planning/REACH-MODEL.md:630-632`, refracted at `docs/banks/wire.md:249-253`:
+  pool 2048 B at `H` 8, tether 1024 B at `H` 8, radio 256 B at `H` 3), so a parcel sized for one medium does not
   construct on another. It settles R4, whether one instance holds two parcel
   sizes (`:754`), and R18, whether `H` is per medium (`:768`).
 - **Serves:** requirement 3, *"Every parcel is the fixed length of its medium"*
@@ -55,11 +56,12 @@ refracts, so no new bank is owed.
 | a byte size in a type as an `I64` index: `(porttype Pool (n I64))`, its creator `(w n I64)` | `lib/ports/pool.port:13`, `:26` | IMPLEMENTED (`E122`) |
 | the same carrier on data: `Buf`, `Bbuf`, `Harr`, each `(n I64)`, and an access bounded by `(refine I64 (>= 0) (< n))` | `lib/memory/buf.chiral:34-38`, `:43`, `:61` | BUILT, suite Phase 61 (`buf.chiral:30`) |
 | the security index: `CryptoForm` the first parameter of every data under `lib/protocol/shrednet/`, one constructor `insecure`, one index constant per part spelled `<part>-crypto-form` | `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:28-40` | SPEC audited, unbuilt; `lib/protocol/shrednet/` does not exist |
-| a constructor takes its type's indices from the expected type, unchecked against its fields | `lib/typing/kernel.chiral:1441-1449` (`con-with-targs`) | BUILT |
+| a constructor takes its type's indices from the expected type, unchecked against its fields | `lib/typing/kernel.chiral:1441-1449` (`con-with-targs`); the same hole held `SN1`'s first census open (`records/shrednet.md` SN-03) | BUILT |
 | a constructor is a name and fields, so no constructor fixes its result index | `lib/surface/parse.chiral:621-636` | BUILT |
+| a refinement is a conjunction of `(op operand)` atoms, so the set it admits is convex | `lib/surface/parse.chiral:389-417` | BUILT |
 | globals never unfold in conversion | `lib/typing/kernel.chiral:785`; `checker-core/CK64` (`docs/arcs/checker-core-arc.md:682`) | open |
 | the loader's order: porttypes first, then one data group per blob whose scope holds data names only | `lib/surface/parse.chiral:1551-1557`, `senv-add-datanames` at `:1457-1459`; `lib/module/load-batch.chiral:103-108` | BUILT |
-| a data kind at a porttype index refused, an `I64` one admitted | `docs/arcs/parts/shrednet-SN4.md:844-847` (A1, A2, A4) | measured 2026-11-19 |
+| a data kind at a porttype index refused, an `I64` one admitted | `docs/arcs/parts/shrednet-SN4.md:861-864` (A1, A2, A4) | measured 2026-11-19 |
 | the beat: per link a fixed schedule of full medium-length frames, idle ones marked by a reserved link id in the first slot; a local stream and a bus sized at the pool's frame | `docs/arcs/parts/shrednet-SN9.md:312`, `:317`, `:365-370`; `E347` | SPEC |
 | the outbox generic in its parcel type; its round robin equals byte-fair DRR because one medium has one parcel size | `shrednet-SN9.md:310`, `:399-400` | SPEC (`E347`) |
 | the constructor-privacy hold every shrednet introduction waits on | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`) | open |
@@ -85,6 +87,35 @@ constant beside the types it probes. **Measured, unpinned.**
 | P9 | `(porttype Lnk (n I64) (h I64))` with a linear extern over it; a `(256 3)` handle at a `(2048 8)` seat | loads; `load: type mismatch` |
 | P10 | the shape §5 takes: `Payload`, `payload-make` over `(w n I64) (w h I64)`: 256 B at `(256 3)`; 255 B there; 2048 B at `(2048 3)`; 256 B at `(2048 8)`; a `(256 3)` result at a `(2048 8)` holder | made, exit 1; wrong length, exit 2; no medium, exit 3; wrong length, exit 2; `load: type mismatch` |
 
+### The audit's probes: a pair outside the rows with no literal pair in a type
+
+Run by the design audit 2026-11-19 on `efb42830`, source under
+`/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/sn8a/`,
+outside the repo, each through `bin/chirality run`. Each file holds
+`(data CryptoForm () (insecure))`, `(def k CryptoForm insecure)`,
+`(data Payload ((f CryptoForm) (n I64) (h I64)) (payload (bytes Bytes)))` and a
+reader `plen` over `(0 n I64) (0 h I64) (Payload k n h)` answering the byte
+count. Every type the census of the draft would have printed is
+`(Payload k n h)` with both arguments bound variables, which it admitted, or
+names a def. **Measured, unpinned.**
+
+| # | form | result |
+|---|---|---|
+| Q0 | the control: `(the (Payload k 2048 8) (payload <2 B>))` read by `plen` at `2048 8` | exit 2 |
+| Q1 | a def `mk` over `(0 n I64) (0 h I64) Bytes` building `(payload b)` at `(Payload k n h)`, called `(mk 7 7 <3 B>)` and read at `7 7`: the literals are term arguments | runs, exit 3 |
+| Q2 | the same with the indices `(+ a 6)` and `(* 7 1)`, the first from `compile-main`'s run-time argument | runs, exit 4 |
+| Q3 | `(def seven I64 7)`; a holder at `(Payload k seven seven)` handed `(payload <5 B>)` | runs, exit 5 |
+| Q4 | a higher-order position: a def taking `(-> (0 n I64) (0 h I64) Bytes (Payload k n h))` and calling it at `9 9`, handed `(lam (n h b) (payload b))` | runs, exit 6 |
+| Q5 | the constructor bare at `plen 5 5`, no annotation: the expected type supplies the pair | runs, exit 7 |
+| Q6 | a builder over `(w n I64) (w h I64)` called with the run-time value at both | runs, exit 8 |
+
+A value at a pair outside the three rows is built at every position the brief
+named, and no literal pair appears in any type. A census of literal pairs in
+types sees none of it: the pair reaches the value's type through a term
+argument, an erased argument, a def's name, arithmetic, a function argument or
+the expected type. P4 still holds for each such value: it converts with no row
+seat, since conversion compares the indices unevaluated.
+
 ### Prior art
 
 Sphinx makes the maximum path length `r` a parameter of the format and keeps
@@ -108,8 +139,8 @@ matching.
    `.planning/REACH-MODEL.md:630-632`; nothing reads them and no gate holds them.
 3. **No maker.** Nothing refuses a payload whose length departs from its
    medium's.
-4. **No law and no census.** No rule places the pair on shrednet types, and no
-   gate refuses a pair outside the table.
+4. **No law.** No rule places the pair on shrednet types, and nothing keeps a
+   value off a pair outside the table.
 5. **R4 and R18 open** (`.planning/REACH-MODEL.md:754`, `:768`;
    `docs/banks/wire.md:272-273`).
 
@@ -146,10 +177,18 @@ handle, and the hop count usable as a bound on a header slot index.
   (`pool.port:13`, `buf.chiral:34-38`).
 - **Costs.** Any pair is a type (P4: `(2048 3)`, `(7 7)`), conversion compares
   literals unevaluated (P4), and an index constant converts only with itself
-  until `CK64` and cannot appear in a data field at all (P8), so index positions
-  spell literals. The open set is closed by a census of literal pairs, and the
-  maker refuses a pair outside the rows at run time.
-- **Forbids.** What A forbids, once the census runs; a chimera reaches no arm.
+  until `CK64` and cannot appear in a data field at all (P8), so a fixed pair is
+  spelled as literals. The type does not close the set: a value is built at an
+  outside pair with no literal pair in any type (Q1 to Q6), and no refinement
+  can close it, since a conjunction of comparisons admits a convex set and the
+  three rows' hull holds other pairs, `(1536, 8)` among them
+  (`parse.chiral:389-417`). The set is closed by the introduction: the maker is
+  the one way to a value, it refuses a pair outside the rows, and every sized
+  type holds its payload at its own pair, so a parcel or frame at an outside
+  pair holds a payload nobody can make. The constructor itself stays callable
+  until `enforcement/N54` keeps it (P3, Q1 to Q6), the hold `E341` rests on.
+- **Forbids.** What A forbids, once `N54` keeps the constructor; before then, a
+  chimera still reaches no row seat (P4), so no medium carries one.
 
 ### Shape C: one type per medium
 
@@ -168,30 +207,52 @@ handle, and the hop count usable as a bound on a header slot index.
 The tree settles the carrier for a byte size (B's citations), but A is the
 closed form a reader would expect, so the choice is measured, not given.
 
+### Refused within B: a census of literal pairs
+
+The draft closed B's open set with a native census: every literal pair at a
+pair-indexed type a row, a pair half literal refused, both variables a generic
+def. It held nothing. Q1 to Q6 build a value at an outside pair while every type
+the census reads is `(Payload k n h)` over bound variables or names a def, the
+case `SN1`'s first census lost to the same `con-with-targs` rule
+(`records/shrednet.md` SN-03). A census also adds no refusal the introduction
+lacks: a seat at an outside literal pair holds only a value nobody can make
+once `N54` lands, and a medium arm at a wrong pair carries nothing, which
+`SN7`'s own crossing rows and `SN10`'s golden bytes per medium read red.
+
+### Refused within B: a constructorless `Payload` with a pinned extern maker
+
+`Bbuf`'s pattern (`lib/memory/buf.chiral:26-38`): a data with no constructor
+and an `extern` the loader pins. It closes introduction before `N54`, but the
+maker and its table become a compiler trust root, a lowering primitive and a
+loader pin in another lane, for one shrednet type, while `N54` closes every
+shrednet type's introduction at once and `E341` already waits on it.
+
 ## 5. The call
 
 **Chosen: Shape B.** The pair loads at every position the law needs, data
 signatures, arm fields and porttypes, and refuses a departing pair at each;
 `h` bounds a slot index by refinement as `n` bounds `buf-get`'s. A fails at
 the arm the row names (P5) and at any porttype (P6). B's open set is closed by
-the census and the maker, so it forbids what A would. C forbids nothing B does
-not and triples the code; D forbids nothing at check.
+construction: `payload-make` is the one introduction and makes a value only at
+a row, and every sized type holds its payload at its own pair, so it forbids
+what A would once `N54` keeps the constructor. C forbids nothing B does not
+and triples the code; D forbids nothing at check.
 
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | the carrier: `(n I64) (h I64)` | RESOLVED | P4, P5, P7, P9, P10; the tree's size carrier, `lib/ports/pool.port:13`, `lib/memory/buf.chiral:34-38` |
-| 2 | the rows: `(2048, 8)`, `(1024, 8)`, `(256, 3)`; held once in code as `medium-pair?` | RESOLVED | `.planning/REACH-MODEL.md:630-632` |
+| 2 | the rows: `(2048, 8)`, `(1024, 8)`, `(256, 3)`; held once in code as `medium-pair?`, which the maker reads, so an arm spelling another pair holds nothing | RESOLVED | `docs/banks/wire.md:249-253`, from `.planning/REACH-MODEL.md:630-632` |
 | 3 | the ceremonial row is no pair: it shares `(2048, 8)` and changes the header, which is a route kind's | DEFERRED(`shrednet/SN22`) | `:633`; `docs/arcs/shrednet-arc.md:190` |
 | 4 | the index names a size profile: two media at one profile are one type. A local stream and a bus both take `(2048, 8)` | RESOLVED | `docs/arcs/parts/shrednet-SN9.md:317` sizes a local stream frame at the pool's; the guarantee the row asks for is size and `H`, so splitting one profile into two types adds no refusal |
 | 5 | R4: one instance holds one type per pair it has links on | RESOLVED | `.planning/REACH-MODEL.md:754`; `pool.port`'s two sizes are two types (`docs/banks/wire.md:496-500`); P4 |
 | 6 | R18: `H` is per medium, the second index | RESOLVED | `.planning/REACH-MODEL.md:635-636`, `:768` |
 | 7 | a payload is exactly `n` bytes; a shorter content is padded by whoever fills it | RESOLVED | `:625`, *"a fixed size"*; requirement 3 (`docs/arcs/shrednet-arc.md:146`). How a content length is carried inside the payload is DEFERRED(`shrednet/SN17`) for the verbs and DEFERRED(`shrednet/SN47`) for the packer |
-| 8 | index positions spell literal pairs | RESOLVED | P8; an index constant converts only with itself (`docs/arcs/parts/shrednet-SN1.md:88`, V3) until `checker-core/CK64` |
-| 9 | the pair set is closed by a census: every literal pair at a pair-indexed type is a row; a pair half literal, half variable is refused; both variables is a generic def | RESOLVED | Shape B's cost, closed in the substrate; the census form is `E341`'s (its SPEC `:63-67`) |
-| 10 | the constructor called directly at any pair (P3) | DEFERRED(`enforcement/N54`) | the hold `E341` waits on for `secure` (`docs/arcs/parts/shrednet-SN1.md:257`); until then the maker is the module's one introduction by convention, and `SN10`'s encode re-checks the length (below) |
-| 11 | a route's links carry one pair: forwarding keeps a frame's pair, since a link's `put` takes its own pair, so a route crossing two pairs has no typed hop. Whether a narrower pair rides a wider link padded, telling each hop the route's narrowest capacity, or the asker splits a value per route as a chunked mark does (`.planning/REACH-MODEL.md:314-316`) | DEFERRED(`shrednet/SN18`), which forms routes | forced by this law, extended there; Sphinx and HORNET hold one length along a route (§2 prior art) |
+| 8 | a fixed pair is spelled as literals; a generic def binds both as variables | RESOLVED | P8; an index constant converts only with itself (`docs/arcs/parts/shrednet-SN1.md:88`, V3) until `checker-core/CK64` |
+| 9 | the pair set is closed by construction, not by a census: `payload-make` is `Payload`'s one introduction and answers `payload-made` only at a row; every sized shrednet type holds its `Payload` at its own pair or is made only from one, so a type at an outside pair is uninhabited, and a sized porttype moves only frames at its pair (decision 13, `SN7`'s item 3); no census of literal pairs runs | RESOLVED | Q1 to Q6 build an outside pair with no literal pair in a type, so a census misses positions, as `SN1`'s did (`records/shrednet.md` SN-03, fixed there by making the forbidden value unconstructible); a refinement admits a convex set (`lib/surface/parse.chiral:389-417`); the `w` binder is the index, so testing `n` and `h` tests the type's pair (P10) |
+| 10 | the constructor called directly, at any length and any pair (P3, Q1 to Q6) | DEFERRED(`enforcement/N54`) | the hold `E341` waits on for `secure` (`docs/arcs/parts/shrednet-SN1.md:257`); until then the maker is the module's one introduction by convention, `SN10`'s encode re-checks length and pair, and a value at an outside pair converts with no row seat (P4), so no medium carries one |
+| 11 | a route's links carry one pair: a link's `put` takes its own pair, so a hop between two pairs re-makes the payload through `payload-make` at the outgoing pair, which refuses a length change. Whether a narrower pair rides a wider link padded, telling each hop the route's narrowest capacity, or the asker splits a value per route as a chunked mark does (`.planning/REACH-MODEL.md:314-316`) | DEFERRED(`shrednet/SN18`), which forms routes | not a stand-in: this element builds nothing in the crossing's place and forecloses neither option, and `SN18`'s `Way` already mixes `w-bus` and `w-tether` (`docs/arcs/shrednet-arc.md:186`), so the crossing is inside that row's subject; Sphinx and HORNET hold one length along a route (§2 prior art) |
 | 12 | size classes inside one medium | DEFERRED(`shrednet/SN36`) | `.planning/REACH-MODEL.md:648`, `crypto-primitives/K70` |
-| 13 | a sized porttype takes the pair first and no `CryptoForm` | RESOLVED | P9; a data kind at a porttype does not load (P6; `shrednet-SN4.md:844-845`) |
+| 13 | a sized porttype takes the pair first and no `CryptoForm` | RESOLVED | P9; a data kind at a porttype does not load (P6; `shrednet-SN4.md:861-862`) |
 | 14 | names: `Payload`, constructor `payload`, `PayloadMade` with `payload-made`, `payload-wrong-length`, `payload-no-medium`, `payload-make`, `payload-crypto-form`, `medium-pair?` | RESOLVED | §2's grep, `E342`'s rule (`docs/arcs/parts/shrednet-SN41.md:269-270`) |
 
 **The face**, in `lib/protocol/shrednet/payload.chiral`:
@@ -210,29 +271,27 @@ not and triples the code; D forbids nothing at check.
 The row test first, then the length: P10 runs this face. A holder takes
 `(0 n I64) (0 h I64)`; only the maker and the codec take them at `w`.
 
-**The gate**, native, on `E341`'s form (its SPEC `:63-67`): a walker section in
-`prog/shape-census.prog` printing every application of a pair-indexed type
-with its two arguments and every pair-indexed declaration's parameter kinds,
-the judge `prog/gate-medium-pair.chiral`, the front end
-`tools/test/medium-pair.sh`, the residue `tools/test/census/medium-pair.chiral`,
-empty. A pair-indexed type is a data under `lib/protocol/shrednet/` whose
-first three parameters are `CryptoForm`, `I64`, `I64`, or a porttype there
-whose first two are `I64`, `I64`. Rows:
+**The gate**, native: the judge `prog/gate-payload.chiral`, entry
+`gate-payload-main`, built by `tools/test/judge.sh`'s `judge_build` on `E208`'s
+floor and run by the front end `tools/test/payload.sh`, which builds and judges
+nothing itself; each fixture compiles as the judge's child under a deadline, on
+`tools/test/dep-seat.sh:29-30`'s `cc` line (the form the `E341` SPEC takes).
+Fixtures under `tools/test/samples/e<NN>/`. Rows:
 
 - **L1** a `(256 3)` payload at a `(2048 8)` seat, `load: type mismatch` (P10).
 - **L2** an arm fixing a pair loads, and its field at another pair's seat is
   refused (P5).
 - **L3** an index constant at a seat handed a literal-made value, refused (P8).
 - **L4** a slot index past `h`, `load: cannot prove refinement` (P7).
+- **L5** a value built at `(7 7)` through a generic def, Q1's form, handed to
+  a `(2048 8)` seat, `load: type mismatch`: an outside pair reaches no row seat.
 - **M1 to M4** the maker: exact length at each row made; `n - 1` and `n + 1`
   wrong length; `(2048 3)` no medium; 256 B at `(2048 8)` wrong length (P10).
-- **C1** a fixture tree holding `(Payload k 2048 3)` red; **C2** one holding
-  `(Payload k 2048 h)` red; **C3** the three rows green; **C4** a pair-indexed
-  data whose `I64` pair does not follow `CryptoForm` red.
+- **M5** the maker at a pair read at run time, `7` and `7` at `w`, Q6's path:
+  no medium.
 - **Run mutants:** K1 the maker's `=i` made `<=i` (M2's `n - 1` row red); K2
-  the table admitting `(2048, 3)` (M3 red); K3 the judge accepting any literal
-  pair (C1 red); K4 the walker skipping data fields (a C1 variant with the
-  chimera in a field red).
+  the table admitting `(2048, 3)` (M3 red); K3 the maker skipping the row test
+  (M3 and M5 red).
 
 ### What the call fixes for `SN10`
 
@@ -246,12 +305,16 @@ whose first two are `I64`, `I64`. Rows:
    `medium-pair?`, answering a refusal arm and never truncating, since the
    constructor is open until `N54` (decision 10, P3).
 4. Decode takes the pair at `w` from the link it reads, never from the bytes,
-   and is total: input of the pair's frame length or a refusal arm.
+   and is total: input of the pair's frame length or a refusal arm. It makes
+   its payload through `payload-make` at that pair, never the constructor, so
+   decoding is no second introduction.
 5. A header slot index is `(refine I64 (>= 0) (< h))` (P7).
 6. The idle frame of `SN9`'s decision 9 is a full frame at its link's pair
    (`docs/arcs/parts/shrednet-SN9.md:312`, `:365-370`).
-7. Index positions spell literal pairs, and the census reads `SN10`'s types
-   from their declarations with no edit to it.
+7. Every sized type `SN10` defines holds its payload at its pair, the parcel a
+   `(Payload f n h)` and the frame its parcel, or is made only from one, so a
+   parcel or frame at an outside pair is uninhabited (decision 9). A fixed pair
+   is spelled as literals.
 8. Decoding is [[banks/attack-position]] Shard 4, unswept
    (`docs/banks/attack-position.md:105-109`); `SN10`'s design stops for the
    sweep.
@@ -266,7 +329,8 @@ whose first two are `I64`, `I64`. Rows:
 2. `connection-put` on an arm takes the parcel at the arm's pair, and
    `connection-hear` yields at it.
 3. A porttype handle, if `SN7` adds one, carries the pair first and no
-   `CryptoForm` (decision 13).
+   `CryptoForm` (decision 13), and its put and hear move only frames at its
+   pair, never raw bytes, so a handle opened at an outside pair carries nothing.
 4. The bus's `(Pool n)` holds frames at `(2048 8)`, its size a multiple of
    `SN10`'s frame length there.
 
@@ -275,30 +339,79 @@ whose first two are `I64`, `I64`. Rows:
 Not an exposed position in [[banks/attack-position]]'s sense. The maker builds
 no bytes: it holds the caller's `Bytes` and copies nothing. It parses nothing
 (decoding is `SN10`'s, Shard 4), indexes nothing (it supplies `h` as a bound
-`SN10`'s slot access uses), and adds no crossing. No class reaches it that the
-type does not.
+`SN10`'s slot access uses), and adds no crossing. `SN10`'s decode hands it
+wire bytes (inheritance 4); what it reads of them is `blen` alone, compared
+with `n`, and that call sits inside the Shard 4 sweep `SN10` owes. No class
+reaches it that the type does not.
 
 ## 6. The mint packet
 
-- **Elements:** one. The type, the maker, the table and the census constrain
-  each other: the census is what makes the open `I64` pair a closed set, and
-  the maker and the table share the three rows.
+- **Elements:** one. The type, the maker and the table constrain each other:
+  the maker is the type's one introduction and reads the table, so the table's
+  three rows are the only pairs a value takes.
 - **Band:** `UNASSIGNED`. The arc holds no band, and the allocator takes the
   next free number ([[decisions/decision-lane-split]]).
-- **Build order:** after `E341` (the directory, the kind, the census section's
-  neighbour in `prog/shape-census.prog`) and `E342` (the name check reads the
-  new names).
+- **Build order:** after `E341` (the directory and the kind) and `E342` (the
+  name check reads the new names).
 - **Catalog row:**
-  `| E<NN> | **Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a payload is made only at one of three pairs.** lib/protocol/shrednet/payload.chiral, CryptoForm first per E341: Payload, exactly n bytes at the pair (n I64) (h I64); payload-make over (w n I64) (w h I64), answering payload-made, payload-wrong-length or payload-no-medium; medium-pair?, the rows of .planning/REACH-MODEL.md:630-632 (2048 and 8 for a bus or a local stream, 1024 and 8 for a tether, 256 and 3 for radio); the payload-crypto-form constant. The law: every data under lib/protocol/shrednet/ sized by a medium takes (n I64) (h I64) after its CryptoForm, a sized porttype takes them first, and every index position spells a literal pair that is a row, judged by a native census with an empty residue. A Medium kind was refused: a data field cannot fix a constructor index and a porttype cannot take a data kind. Settles R4 and R18 | law | FD-53, FD-117: Sphinx's maximum path length r a parameter of the format, the length invariant at each hop (SPHINXOAK09:189-191, :248-250); HORNET's r = 7, header and payload padded to a fixed length (HORNET15:438-440, :1617-1619); Loopix's equal-length messages (LOOPIX:431-433); a network running two packet geometries, owed research | PAPER | requirement 3 of the shrednet arc and its edge making the medium arms sized by the frame's payload and H; the probes of shrednet/SN8 measure the I64 pair loading in signatures, arm fields and porttypes and refusing a departing pair, a Medium constructor refused in a data field and a data kind at a porttype, and H bounding a slot index; a route keeps one pair, its extension shrednet/SN18's | SH |`
+  `| E<NN> | **Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a payload is made only at one of three pairs.** lib/protocol/shrednet/payload.chiral, CryptoForm first per E341: Payload, exactly n bytes at the pair (n I64) (h I64); payload-make over (w n I64) (w h I64), the type's one introduction, answering payload-made, payload-wrong-length or payload-no-medium; medium-pair?, the rows of docs/banks/wire.md:249-253 (2048 and 8 for a bus or a local stream, 1024 and 8 for a tether, 256 and 3 for radio); the payload-crypto-form constant. The law: every data under lib/protocol/shrednet/ sized by a medium takes (n I64) (h I64) after its CryptoForm and holds its payload at that pair or is made only from one, and a sized porttype takes the pair first, so a type at a pair outside the rows is uninhabited once enforcement/N54 keeps the constructor. No census: a value reaches an outside pair through a term argument, an erased argument, a def, arithmetic, a function argument or the expected type with no literal pair in any type. A Medium kind was refused: a data field cannot fix a constructor index and a porttype cannot take a data kind. Settles R4 and R18 | law | FD-53, FD-117: Sphinx's maximum path length r a parameter of the format, the length invariant at each hop (SPHINXOAK09:189-191, :248-250); HORNET's r = 7, header and payload padded to a fixed length (HORNET15:438-440, :1617-1619); Loopix's equal-length messages (LOOPIX:431-433); a network running two packet geometries, owed research | PAPER | requirement 3 of the shrednet arc and its edge making the medium arms sized by the frame's payload and H; the probes of shrednet/SN8 measure the I64 pair loading in signatures, arm fields and porttypes and refusing a departing pair, a Medium constructor refused in a data field and a data kind at a porttype, H bounding a slot index, and an outside pair built at six positions no census reads (records/shrednet.md SN-03, the same rule); a route keeps one pair, its crossing shrednet/SN18's | SH |`
 - **Ledger row:**
-  `| E<NN> | payload | design | parcel size and H per medium: Payload with (n I64) (h I64) after CryptoForm, payload-make, medium-pair? and payload-crypto-form in lib/protocol/shrednet/payload.chiral; the census of pair-indexed types and literal pairs (a walker section in prog/shape-census.prog, the judge prog/gate-medium-pair.chiral, the front end tools/test/medium-pair.sh, the empty residue tools/test/census/medium-pair.chiral); load rows L1 to L4, maker rows M1 to M4, census rows C1 to C4, run mutants K1 to K4 | shrednet/SN8, E341, E342, shrednet/SN7, shrednet/SN10 | SH |`
-- **Size:** about eighteen files and 650 lines, by `E341`'s packet
-  (`docs/arcs/parts/shrednet-SN1.md`, its §6 size) for the census half.
+  `| E<NN> | payload | design | parcel size and H per medium: Payload with (n I64) (h I64) after CryptoForm, payload-make as its one introduction, medium-pair? and payload-crypto-form in lib/protocol/shrednet/payload.chiral; the judge prog/gate-payload.chiral and front end tools/test/payload.sh; load rows L1 to L5, maker rows M1 to M5, run mutants K1 to K3 | shrednet/SN8, E341, E342, enforcement/N54, shrednet/SN7, shrednet/SN10 | SH |`
+- **Size:** about eight files and 400 lines.
   `lib/protocol/shrednet/payload.chiral`, about 45 lines (P10's face is 14).
-  The walker section, about 60, beside `E341`'s. The judge, about 250, and the
-  front end, about 80, on `E341`'s pattern. The residue file, about 10. About
-  twelve fixtures of 10 to 20 lines. One phase line in
-  `tools/test/run-tests.sh`, its number taken when the SPEC lands. No compiler
-  generation: the walker is outside the compiler's closure, and no `lib/` file
-  the compiler imports changes.
+  The judge, about 200, and the front end, about 50, on `E341`'s pattern
+  without its walker or residue. About ten fixtures of 10 to 20 lines. One
+  phase line in `tools/test/run-tests.sh`, its number taken when the SPEC
+  lands. No compiler generation: no `lib/` file the compiler imports changes.
 - **Next step:** the design audit (`pipeline-audit`, DESIGN level).
+
+## 7. Design audit, 2026-11-19
+
+**PASS** after FIX. No author-tier FLAG. Not minted, by the dispatch.
+
+- **Citation truth.** FIX: `SN4`'s A1, A2 and A4 moved to
+  `shrednet-SN4.md:861-864` when that design was re-run (§2 and decision 13).
+  FIX: the header said the roster row reads `open`; it reads `designed`. FIX:
+  the rows now cite the human-tier refraction `docs/banks/wire.md:249-253`
+  beside the reach model, and the catalog row cites the bank alone. Every
+  other citation was read in place and holds, `SN9`'s `:317` sizing a local
+  stream frame at the pool's among them.
+- **Phantom feature.** None. No sized shrednet type, maker or table exists.
+- **Shape honesty.** FIX, the call's closure. The draft held B's open pair set
+  by a census of literal pairs in types. Q1 to Q6 build a `Payload` at `(7 7)`,
+  `(5 5)`, `(9 9)`, a def's name and a run-time pair with no literal pair in any
+  type, through a term argument, arithmetic, a def, a function argument, the
+  expected type and a `w` argument: `con-with-targs` takes the index from the
+  expected type (`kernel.chiral:1441-1449`), the hole `SN1`'s first census fell
+  to (`records/shrednet.md` SN-03). A refinement cannot close the set either,
+  being convex (`parse.chiral:389-417`). The closure is now by construction, as
+  SN-03's fix was: `payload-make` is the one introduction and makes a value only
+  at a row, every sized type holds its payload at its pair, and the
+  constructor's privacy is `enforcement/N54`, the hold `E341` rests on and
+  decision 10 already named for the length. The census, its walker section,
+  judge, residue, rows C1 to C4 and mutants K3 and K4 are cut; the census and a
+  constructorless extern maker are recorded as refused within B (§4).
+- **Decision discipline.** FIX, decisions 9 and 10 restated to the
+  construction; decision 2 says the maker reads the one table. R4 and R18 hold:
+  the arc row assigns both to this row (`shrednet-arc.md:176`), neither is an
+  author call, and the reach model states the answer each forces (`:754`,
+  `:768`). Decision 11 holds as a deferral and is not a stand-in: the element
+  builds nothing in the crossing's place, a hop between pairs re-makes through
+  the maker, and `SN18`'s `Way` already mixes bus and tether arms
+  (`shrednet-arc.md:186`). `SN18`'s arc row does not yet name the crossing
+  rule; the arc is not this run's to edit.
+- **`SN10`'s inheritance.** FIX: decode makes through `payload-make` at the
+  link's pair (item 4); item 7 replaces the census with containment. `SN7`
+  item 3 gains that a sized handle moves only frames at its pair.
+- **Names.** Every name is free at a definition site in `lib/` and `prog/`,
+  re-grepped: `payload` occurs only as a field, a binder and in comments, and no
+  component is a reserved word or a bare reserved name under `SN41` question 7
+  (`shrednet-SN41.md:270`).
+- **Mint packet.** Band `UNASSIGNED`, correct. One element: the type, maker
+  and table hold each other. Gate re-stated to L1 to L5, M1 to M5 and K1 to K3
+  with L5 and M5 from the audit's probes; size about eight files and 400 lines.
+  Every `E#` named is minted.
+- **Position sweep.** Not an exposed position, as §The position states; the
+  maker's one read of wire bytes sits in `SN10`'s Shard 4 sweep.
+- **Prior art.** FD-53 and FD-117 as cited. A network with two packet
+  geometries and its crossing rule remains owed research, unpinned.
