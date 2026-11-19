@@ -1,0 +1,7 @@
+id: LXCOMMONCAP
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/security/commoncap.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: f8dba4df187cd446bc336dfeed000b41bdd0a9afd8b8d985d9c9d502cec587d7
+lines: 1478
+bytes: 43585
