@@ -1,0 +1,501 @@
+---
+row: unknown-program/UP25
+arc: unknown-program
+title: the admission ceremony for unchecked code, folding `UP22`'s admission rule. Unchecked code enters only through a ceremony use, `admit`, that records who admitted which bytes under which grants and for how long. It then passes four stages (unchecked, under battery, accepted with a bound form, checked), each admitting less than the next, inside the secured envelope (`UP2`, `UP1`, `syscall-custody/SC3` and `SC9`, the seal floor of `lowering-and-emit/LE58`) until it is checked. Unchecked time ends when the program is checked, refused, expired or revoked, and the ceremony's record is where `enforcement/N88`'s witnesses start for the program. **Blocking condition**: none to design
+kind: decision
+origin: new
+req: 5, 4
+status: draft
+updated: 2026-11-19
+---
+
+# unknown-program/UP25: the admission ceremony for unchecked code
+
+> One roster row worked up, produced by the `element-design` run. It runs BEFORE
+> the row has an element number. §6 is the packet the mint executes.
+
+## 1. The obligation
+
+- **The row:** code whose source nobody trusted runs only after a ceremony has
+  admitted it. The ceremony records who admitted it, the bytes by digest, the
+  grants and the term. Until the program is checked it runs only inside the
+  secured envelope, with its grants held at the floor the ceremony set, and every
+  route out of that time is a recorded event: checked, refused, expired or
+  revoked. The cheap route out is the checked one. The author, 2026-11-19,
+  scoped to this row: *"unchecked ceremony to force checked and secure that
+  unchecked time"*.
+- **Serves:** requirement 5 of [[arcs/unknown-program-arc]], "Only a program
+  that shows itself legitimate runs" (`docs/arcs/unknown-program-arc.md:135-139`),
+  and requirement 4's rule that "no evidence verdict admits a program alone"
+  (`:131-134`), which the admission rule carries.
+- **Goal:** [[goals/enforcement]], by the ruling at `records/author-calls.md:772`
+  that the adversarial aim is an amendment to that goal. The amendment is queue
+  MO192 and unwritten: `docs/goals/enforcement.md:196-200` still places an
+  adversary who controls the source out of reach, and a grep for "untrusted",
+  "not trusted" and "unknown program" over the goal file returned nothing on
+  2026-11-19. The row's goal condition reads `UNWRITTEN` until MO192 lands.
+- **Settled model:** `docs/decisions/decision-capability-model.md:48-52`, item 5:
+  run-time enforcement stays at the unchecked boundary, which on rung 1 is
+  seccomp (`SC3`), Landlock and `no_new_privs` (`SC9`), and the seal (`LE58`).
+
+## 2. What the tree holds
+
+Measured 2026-11-19.
+
+- **Banks.** Three banks name the concept, and none holds admission of a
+  program as a shard.
+  - [[banks/attack-position]] Shard 8, "a program nobody trusted, run against
+    gates" (`docs/banks/attack-position.md:142-173`), is the position. It lists
+    26 rows with a holder each, and none of them is the act of admitting.
+  - [[banks/ceremony]] holds the one handling and its closed set of uses
+    (`docs/banks/ceremony.md:158-190`). Admitting a program is absent from that
+    set. The pieces and what a captured one yields are Shard 6 (`:271-296`), and
+    the record is Shard 7 (`:297-318`).
+  - [[banks/capability]] holds the type as the authority, which the capability
+    model's item 1 cites (`docs/decisions/decision-capability-model.md:21-27`).
+- **Rulings that bind the shape.**
+  - `records/author-calls.md:758`, ruled (c): every def carries one of four
+    bound forms (constant, over sizes `checker-core/CK29`, per step
+    `enforcement/N73`, over fuel `enforcement/N74`), no unbounded mark exists,
+    and code run on fuel also passes the battery (`enforcement/N75`). The
+    author's words there include *"arbitrary code can be ran under sandbox
+    sectioned off from everything with watchdog and just do gates until it
+    isn't arbitrary anymonre"*.
+  - `records/author-calls.md:735`: a program declares the tags it needs and
+    grants itself none, and a grant only narrows what the granter holds (the
+    session's constraints 2 and 3, open to the author's veto).
+  - `records/author-calls.md:614`: a user holds nothing and is a typed verifier
+    beside possession, and under the canonical profile a user needs a typed
+    dedication, made through a ceremony, to use a capability.
+  - `docs/decisions/decision-ceremony.md`: one handling (`:52-54`), factors
+    always required (`:55-56`), the profile the only configuration (`:57-63`),
+    the canonical profile the most hardened (`:64-66`), a held capability a
+    factor of every ceremony (`:67-71`), checked pieces with none certifying
+    itself (`:72-75`), a broken record answered by profile (`:243-258`).
+
+| what exists | where | rung | reached by |
+|---|---|---|---|
+| the admission rule: a program runs on the canonical profile when accepted with a bound form, or when its battery record covers every class with no failing verdict and no evidence verdict alone | `unknown-program/UP22`, `docs/arcs/unknown-program-arc.md:173` | open, undesigned | nothing |
+| fuel-run code holds an empty effect row; once it passes the checker with its own bound it runs at that bound with no fuel | `enforcement/N74`, `docs/arcs/enforcement-arc.md:1665` | open | nothing |
+| the battery: run under fuel and an empty or named effect row, a recorded verdict per question | `enforcement/N75`, `docs/arcs/enforcement-arc.md:1666`; realized by `UP3` to `UP20`, `UP23` (`docs/arcs/unknown-program-arc.md:154-174`) | open | nothing |
+| the run cell: memory, step and time caps, own pid namespace, empty environment, no inherited descriptor past the declared ones, a fixed clock, a default-deny filter "in log mode" | `UP2`, `docs/arcs/unknown-program-arc.md:153` | open | nothing |
+| the metered evaluator, fuel returned to the caller, each crossing logged allowed or denied | `UP1`, `docs/arcs/unknown-program-arc.md:152`; today's tal evaluator bounds depth only (`lib/lowering/tal/eval.chiral:143-175`) | SEEDED | nothing imports it |
+| the host watchdog | `tools/contain/contain.sh:1-30` | tooling, shell | the suite |
+| seccomp default-deny from the permitted set | `syscall-custody/SC3`, `docs/arcs/syscall-custody-arc.md:178`; `E77` at `design` (`docs/elements/ledger.md:200`) | DESIGNED | nothing |
+| Landlock and `no_new_privs`, derived from held capabilities | `syscall-custody/SC9`, `docs/arcs/syscall-custody-arc.md:184` | open | nothing |
+| process rights (observe, signal, spawn) as graded capabilities, grade 0 the right erased | `enforcement/N87`, `docs/arcs/enforcement-arc.md:1694` | open | nothing |
+| the second judgment: grants, mints and run-time witnesses, never the types, with four named disagreement classes | `enforcement/N88`, `docs/arcs/enforcement-arc.md:1695`; `docs/decisions/decision-capability-model.md:37-47` | open | nothing |
+| the revocable capability, a forwarder its minter's revoker cuts | `enforcement/N89`, `docs/arcs/enforcement-arc.md:1696` | open | nothing |
+| the seal: a program's observer stance stated at the entry; for a program nobody trusted the canonical requirement applies as to any program, and the battery's register-reading instruments run under `open` | `lowering-and-emit/LE58`, `docs/arcs/lowering-and-emit-arc.md:699`; `docs/arcs/parts/lowering-and-emit-LE58.md:508` (§5e row 13) | designed, blocked on `records/author-calls.md:789`, `:790` | nothing |
+| a cell that sets `no_new_privs` refuses a sealed build unless its filter is installed with privilege | `docs/decisions/decision-seal-entry-window.md:216`; `docs/decisions/decision-seal-pid-namespace.md:230` | settled and narrowed decisions | nothing |
+| the sealed-build battery gate | `UP24`, `docs/arcs/unknown-program-arc.md:175` | open, blocked on `LE58` minted | nothing |
+| the ceremony as one witness-bound run, Shape C: invoke (`KC76`), open (`KC74`), prompt (`KC75`), ask (`KC83`), section (`KC62`), close (`KC74`), over a closed `Use` type, one ask per use, a use's own piece fixed by its type | `docs/arcs/parts/key-custody-KC82.md:174-215`, `:249`, `:253`; row `docs/arcs/key-custody-arc.md:551` | designed, `status: blocked` on its N1 | nothing |
+| the audit trail: append-only, chained, only its holder appends | `key-custody/KC74`, `docs/arcs/key-custody-arc.md:498` | open | nothing |
+| who may invoke a ceremony: a capability only the profile's named works hold | `key-custody/KC76`, `docs/arcs/key-custody-arc.md:500` | open | nothing |
+| the factor set per ceremony; the dedication; the user as a verifier | `KC83` `:552`, `KC84` `:553`, `KC92` `:618` | open | nothing |
+| the port's inbound verify: untyped substrate to checkable evidence to a typed value | `docs/definitions/category-bridge.md:40-44`; inbound verification CUT in code (`docs/definitions/status-ledger.md:236`) | doctrine; no code | nothing |
+| a replayed message or stale state accepted | `docs/definitions/bug-classes.md:496`, owners `crypto-primitives/K30` and `key-custody/KC69` | register row; no code outside `lib/crypto/` | nothing |
+
+No ceremony code exists (`docs/banks/ceremony.md` §1, "It has no
+realization"), no gate runs a program it did not check
+(`docs/arcs/unknown-program-arc.md:87-89`), and no row
+names who admits a program, under which grants, or for how long.
+
+## 3. The delta
+
+Subtracting §2 leaves five things no row holds.
+
+1. **The act.** No ceremony use admits a program. [[banks/ceremony]]'s use set
+   has no member for it, and `KC82`'s closed `Use` type needs one, with its ask,
+   its labels and any piece its type fixes.
+2. **The stages and their guards.** `UP22` states one predicate for running.
+   Nothing states what a program may do before the predicate holds, which is
+   the time the author's direction names, or what ends that time. `UP22`'s
+   "refused before its first step" (requirement 5) also collides with `N75`
+   running the program to build the record the predicate reads, and with
+   `:758`'s *"ran under sandbox ... until it isn't arbitrary anymonre"*. The
+   stages resolve the collision.
+3. **The grant floor of the envelope.** `N74` fixes the row at empty, `N75`
+   allows a named one, and nobody says who names it, what may never be named,
+   or how the names reach `SC3`'s filter and `SC9`'s Landlock rules.
+4. **The term.** Nothing bounds unchecked time. Without a term an admission is
+   permanent, and `:758`'s "until it isn't arbitrary anymore" has no clock.
+5. **The record and the agreement.** No row says which events go to `KC74`,
+   or how the envelope's log becomes `N88`'s witness stream, or what the two
+   judgments must agree on before a program leaves for its checked grants.
+
+**Verdict:** a real delta.
+
+## 4. The shapes
+
+### Shape A: a linear admission held by the run cell, minted by an `admit` ceremony, its stage in its type
+
+- **Form:** the `admit` use of `KC82`'s run mints one linear admission value
+  per program, held by the run cell (the spawn and runtime component of
+  `decision-capability-model.md:28-34`) and minted revocable (`N89`). It
+  carries the digest, the stage, the grant floor, the term and the record's
+  run id. Each stage change consumes it and mints the next, guarded by
+  `UP22`'s predicate over `UP3`'s verdict records, and each change appends to
+  `KC74`. The cell runs only bytes it holds under that digest, at that stage's
+  grants. `UP22` folds in, since its predicate is the guard of two of these
+  transitions and has no other consumer.
+- **Costs:** a new member of `KC82`'s `Use` set with its ask; a stage-indexed
+  linear type in the cell; a `KC74` entry kind per transition; the cell's
+  reach into `SC3` and `SC9` at each start; one element covering two rows.
+- **Forbids:** a run without an admission, since the cell has no constructor
+  for the value outside the ceremony's close; a skipped stage, since each
+  transition takes the previous stage's value; a run of other bytes than were
+  admitted; a stage held in a file anyone edits; an admission outliving its
+  term or its revoke.
+
+### Shape B: a ceremony-signed manifest entry the cell reads
+
+- **Form:** the ceremony writes a signed entry (digest, grants, term, stage)
+  to a manifest; the cell reads it at each start, and a stage change rewrites
+  the entry under a second signature.
+- **Costs:** less type work; a signature check per start.
+- **Forbids:** an unsigned entry. It leaves the stage as state outside the
+  type (CWE 642, External Control of Critical State Data, `CVCWECSV:547`): a
+  rollback to an older signed entry with a wider stage verifies, unless a
+  monotone version is added, which rebuilds Shape A's chain by hand. It also
+  puts a second authority, the manifest signer, beside the ceremony's record.
+
+### Shape C: no entry ceremony; admission is mechanical, the person enters at the release
+
+- **Form:** `UP22`'s predicate alone moves a program through the stages, and
+  the only ceremony is the `KC84` dedication of its checked grants.
+- **Costs:** the least. No new use.
+- **Forbids:** nothing the author asked to secure. Nobody is recorded as
+  having brought the bytes in, unchecked time has no owner to revoke it, and
+  a checker bomb on bytes nobody admitted (`checker-core/CK49`) has no one
+  accountable. It contradicts the row's "enters only through a ceremony" and
+  the author's direction.
+
+### The fold, two sub-shapes under A
+
+- **A1, one element:** `UP22`'s predicate is stated inside this element as the
+  guard of the moves to accepted and to checked. `UP3` then depends on this
+  element for which verdict kinds admit (`docs/arcs/unknown-program-arc.md:111`,
+  the GX to G0 edge).
+- **A2, two elements:** `UP22` mints alone as a law over the verdict record,
+  and this element consumes it. The predicate's meaning ("runs") depends on the
+  stage this element defines, so the two would be specced against each other.
+
+The tree does not settle the shape. `KC82`'s Shape C fixes how a use runs and
+leaves which uses exist open; `UP22` fixes a predicate and no stages.
+
+## 5. The call
+
+- **Chosen:** Shape A with A1. It is the one shape that records an admitter
+  (Shape C does not), keeps the stage in a type with no rollback (Shape B does
+  not), and composes from pieces the tree already designed: `KC82`'s run for
+  the act, `N89` for the revoke, `UP2` and `SC3` and `SC9` for the floor, `UP3`
+  for the verdicts, `KC74` for the record. A1 because the predicate and the
+  stages constrain each other (the skill's rule, two parts that constrain each
+  other are one element), and A2 would mint a law whose word "runs" is
+  defined in a second element.
+
+### 5a. The stages, what each admits
+
+"Unchecked time" is every stage before checked. The term runs from the admit
+ceremony's close.
+
+| stage | entered by | admits | grants held | leaves by |
+|---|---|---|---|---|
+| 1 unchecked | the `admit` ceremony's close | the bytes as data under their digest, copied into the cell's store at the close. Only judges that execute nothing run, each inside `UP2`'s caps: the display detector `UP12`, the per-hole detectors `UP11`, checking under fuel `UP13`, and the static image scans of `UP15`, `UP17` and `UP18`. Nothing of the program executes | none | refused (a detector fires, a checker bomb answers `v-fuel`, an escape shape is found); checked, when the checker accepts every def with a bound form other than fuel and no detector fires; otherwise under battery |
+| 2 under battery | stage 1 completing with no refusal, mechanical and recorded | execution inside the envelope only. Every run is observed and recorded: the battery's own runs (`UP23`'s corpora) and use runs on inputs the user hands in. Outputs leave only verified at their declared types at the cell's port (`docs/definitions/category-bridge.md:40-44`) | the floor of §5c | refused, expired, revoked; accepted; checked |
+| 3 accepted with a bound form | `UP22`'s battery route: the record covers every Shard 8 class with no failing verdict and no evidence verdict standing alone (requirement 4), and the program's bound is the metered runner's fuel (`N74`, one of `:758`'s four forms) | runs at its fuel bound inside the envelope with the battery's per-run instruments off. The attempt log and the witness recorder stay on, since run-time enforcement stays at this boundary (`decision-capability-model.md:48-52`) | the same floor as stage 2 (`N74`: fuel-run code holds the empty or named row) | refused, expired (renewed only by a fresh `admit` run), revoked; checked |
+| 4 checked | `UP22`'s checker route: the checker accepts every def with one of the four bound forms, a def at the fuel form also holding a clean battery record (`:758`); no open-hole detector fires (`UP11`, the GE to GX edge at `docs/arcs/unknown-program-arc.md:109`); and `N88` agrees over every witness gathered since admission (§5e). On the canonical profile a `release` ceremony then dedicates the checked grants | runs as checked code at its proven bound, needing no fuel (`N74`) for defs outside the fuel form | the target grants named at admission, as types, through the release dedication (`KC84`), narrowed by §5e's over-grant rule | unchecked time ends; afterwards a revoke works as for any revocable capability (`N89`) |
+
+Requirement 5's "refused before its first step" reads, under these stages, as
+refused before any step outside the envelope: a program with no admission is
+refused before stage 1, and a program with an admission and neither route
+holding never runs past the envelope. The reading rests on `:758`'s *"ran under
+sandbox ... until it isn't arbitrary anymonre"* and the author's 2026-11-19
+direction to secure unchecked time, which presume that the program runs
+during it. Use runs inside the envelope are the session's reading of those two
+quotes, open to the author's veto. The arc's requirement text owes a revisit
+to say "past the envelope" (§7).
+
+### 5b. Who may admit, and with which factors
+
+| piece | under `admit` | settled by |
+|---|---|---|
+| invoke (`KC76`) | the invoke capability for `admit` is held only by the works the profile names; on the canonical profile that is the run cell's front end alone, so a call from anywhere else does not typecheck | `docs/arcs/key-custody-arc.md:500`; `docs/arcs/parts/key-custody-KC82.md:203` |
+| the person | a user whose allowance (`KC92`) includes admitting unchecked code and covers every grant the admission names, since a grant only narrows what the granter holds (`records/author-calls.md:735`, constraint 3) | `:614`, `:735` |
+| factors (`KC83`) | the person's factors plus the capabilities the profile names for `admit`, the allowance's witness and the invoke capability among them; the canonical ask is the top of the order | `docs/decisions/decision-ceremony.md:55-56`, `:64-71`; `KC82.md:249` |
+| prompt (`KC75`) | shows the digest, the program's declared needs, the floor and target grants, the term, and any prior record for the digest (a refusal, an expiry, a revoke) | `KC82.md:205` |
+| record (`KC74`) | opens and closes the run; §5e lists its entry | `docs/arcs/key-custody-arc.md:498` |
+| the use's own piece | none beyond the five. The admission value is the use's output, minted at close | `KC82.md:211-215` |
+
+Two members join `KC82`'s closed `Use` set: `admit` (entry and each renewal)
+and `release` (the move to checked grants). The canonical profile requires a
+person present for both. An admission whose factors are all capabilities, the
+autorun form of `records/author-calls.md:634`, is a lighter profile's option,
+for a build gate that admits its own corpus, and no default
+(`docs/decisions/decision-ceremony.md:64-66`). A revoke runs no ceremony: it
+lowers authority, its holder is named by `N89`, and a forged revoke yields a
+refused run and nothing more.
+
+### 5c. The grants held at the floor during unchecked time
+
+Stage 1 holds no grant: nothing executes. Stages 2 and 3 hold the floor below,
+realized at each start of the cell from the admission value.
+
+| reach | the floor | realized by |
+|---|---|---|
+| effects | the row the `admit` ceremony names, empty by default (`N74`); a named effect only narrows the admitter's allowance and shows in the prompt | the effect row in `UP1`; the derived filter of `SC3`, every attempt outside the row refused and recorded. A filter action that logs and then allows the call meets neither half; seccomp's `SECCOMP_RET_LOG` is such an action (seccomp(2), unpinned, owed) |
+| paths and ports | a cell-private scratch directory and the declared inputs, read-only; no network port unless named | `SC9`'s Landlock rules, derived from the admission |
+| privilege | none gained | `SC9`'s `no_new_privs` |
+| process rights | observe, signal and spawn at grade 0 (`N87`): no ptrace, `process_vm_readv`, `perf_event_open` or `pidfd_getfd`; signals only inside the cell's pid namespace; no `execve` after the cell's own | `SC3`'s filter and `UP2`'s pid namespace |
+| the program's own protection | the program is held unobservable by same-uid parties outside the cell, since its inputs are the user's data, and it cannot undo that: a dumpable or credential change is refused (Shard 10's row at `docs/banks/attack-position.md:292`, `LE58`'s PG5 (c)) | `UP2`'s install of the image under the step 0 condition of `docs/decisions/decision-seal-entry-window.md` (an image its executor cannot read), and `SC3`. A sealed build of the program itself, under `no_new_privs`, needs the privileged-filter path (`decision-seal-entry-window.md:216`), which `UP24`'s gate takes |
+| secrets | no secret-bearing capability may be named into the floor on the canonical profile, so the cell never holds a secret for an unchecked program | `LE58` §5e row 13 then holds trivially for use runs; the battery's register-reading instruments run under `open` |
+| environment and clock | empty environment, no inherited descriptor past the declared, a fixed clock | `UP2` |
+| cost | fuel per run, memory and time caps | `UP1`, `UP2`, `tools/contain/contain.sh` |
+
+Which effect kinds a profile lets the ceremony name into the floor is a
+profile setting (`decision-ceremony.md:57-63`). The canonical set excludes
+process rights and secrets, as above.
+
+### 5d. What ends unchecked time
+
+| end | trigger | what happens | re-entry |
+|---|---|---|---|
+| checked | stage 4's guard holds and, on the canonical profile, the `release` ceremony closes | the admission value is consumed; the checked grants are dedicated as types | none needed |
+| refused | a detector fires in stage 1; any failing verdict in stages 2 and 3; a reach outside the floor (`N88`'s first class); a token no component minted (`N88`'s fourth class) | the cell's revoker cuts the admission (`N89`), the running instance is killed, the refusal and its verdict are recorded | the digest is refused for good on the canonical profile: a run under fuel is reproducible, so the same bytes give the same verdict. It re-enters only if the verdict that refused it is overturned by a revisit of its gate |
+| expired | the term's first limit reached: a fuel total, a run count, or a deadline | the instance is stopped at the limit and outputs after it are refused | a fresh `admit` run at the canonical ask, its prompt showing the expiry |
+| revoked | the admitting user, the instance owner's position, or the cell itself on a refusal, holding `N89`'s revoker | as refused, with the revoker recorded | a fresh `admit` run, its prompt showing the revoke |
+
+The deadline is read from the instance clock with its trust state
+([[banks/time]], `docs/banks/time.md:35-36`). An instant whose trust state is
+below the profile's floor counts as past the deadline, so an unreadable clock
+expires the admission. The profile sets the three limits. The canonical
+figures are the SPEC's, from `UP23`'s measured battery time, and the canonical
+term is finite for stages 2 and 3 alike.
+
+### 5e. The record, the second judgment, and the audit trail
+
+**`KC74` entries.** Every event is one entry, appended only by `KC74`'s holder,
+which is a different holder from the cell (`KC82.md:248`, pieces disjoint):
+
+- the `admit` run: run id, digest, admitting user, invoking work, the kinds of
+  the factors presented and never their values, floor grants, target grants,
+  term, profile;
+- each stage change, with the digests of the `UP3` verdict records that
+  justified it;
+- each renewal, refusal, expiry and revoke, with its cause and, for a revoke,
+  its revoker;
+- per run, the digest of the outputs that left the cell's port.
+
+A broken record is answered as the profile sets (`decision-ceremony.md:243-258`),
+and the cell refuses every start while its record is broken, since the
+admission's term and stage are read from it.
+
+**Where `N88`'s witnesses start.** `N88` reads grants, mints and run-time
+witnesses and never types (`decision-capability-model.md:37-47`). For an
+admitted program the three arrive from this element:
+
+| `N88` input | from |
+|---|---|
+| grants | the `admit` and `release` entries: the floor and the target |
+| mints | the cell's mint of the admission value; each component's token mint |
+| witnesses | from the first run of stage 2: every crossing attempted, allowed or refused, from `UP5`'s attempt log and `SC3`'s filter |
+
+Its four disagreement classes read, for an admitted program:
+
+| class (`decision-capability-model.md:44-47`) | during unchecked time | at the move to checked |
+|---|---|---|
+| a reach the user never granted | an attempt outside the floor: a failing verdict, the program refused | the checker's grades require a reach outside the target grants: the move refused |
+| a grant never used | a floor grant no run exercised: reported | a target grant neither the types require nor any witness exercised: dropped from the release unless the person names it again in the `release` prompt |
+| a witness on a grade-0 right | the envelope failed (a process right at grade 0 was exercised): alarm, and every admission under the same envelope build suspended | a right the checker grades 0 that an unchecked run exercised: the move refused and a checker defect registered in `records/lenses/problems.md` |
+| an exercised capability its owner never minted | a forged token: refused, alarm | the same |
+
+The move to checked is the program's first verdict from two judgments: the
+checker's grades on one side and the history of what its runs did on the
+other. A program whose types claim less authority than its runs used is
+refused, and that disagreement is the one only an admitted program can
+produce, since a checked program has no unchecked history.
+
+### 5f. The path that forces toward checked
+
+The checked path is the cheap one, `PRINCIPLES.md:124-129`:
+
+| | stages 2 and 3 | stage 4 |
+|---|---|---|
+| grants | the floor, empty by default | the target, as types |
+| term | finite; each renewal a ceremony at the canonical ask | none |
+| meter | fuel on every run | none outside fuel-form defs |
+| census | each live admission a row of a census gate under `docs/decisions/decision-census-gates.md`, a residue that should fall | absent from it |
+
+Two routes reach stage 4 or settle a program for good:
+
+1. **Typing it.** The program is rewritten or translated into chirality
+   source, then checked, then judged by §5e's agreement. The digest changes,
+   so the typed version is a new `admit` run whose prompt names the old
+   admission, and its witness history carries over by that link.
+2. **Wrapping its outputs.** Code that cannot be typed stays at stage 3 behind
+   a port whose every crossing is typed and verified at the cell
+   (`docs/definitions/category-bridge.md:40-44`; `PRINCIPLES.md:77-87`, govern
+   the ports). This is the settled endpoint for such code: run-time enforced,
+   metered, holding the floor, renewed by ceremony, its outputs verified for
+   structure. What an output claims about the world stays `UP21`'s residue.
+
+### 5g. How `UP22` and `UP25` split, and the fold
+
+`UP22` is the predicate, and this element is the stages, the act, the floor,
+the term and the record around it. The predicate guards two transitions here
+(to accepted and to checked) and nothing else reads it, and its row's word
+"runs" takes its meaning from the stages. They mint as one element (§6), and
+`UP22`'s row is marked folded into it at the mint. `UP22`'s open clause, that
+an unbounded mark stays absent until `N74` and `N75` are judged strong enough,
+is carried unchanged: `:758` rules it absent now.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 1 | Does admission run a ceremony, or the predicate alone? | RESOLVED | the row's "enters only through a ceremony"; the author's 2026-11-19 direction; `decision-capability-model.md:64-67` names "the admission ceremony that forces unchecked code toward checked" |
+| 2 | Ceremony before or after the static judges? | RESOLVED: before | bytes the static judges read have entered; the row says unchecked code enters only through the ceremony, and a checker bomb then has an accountable admitter |
+| 3 | Does a program do the user's work during unchecked time? | RESOLVED, the session's reading open to the author's veto | yes, inside the envelope at the floor, outputs verified at the port: `:758` (*"ran under sandbox ... until it isn't arbitrary anymonre"*) and the 2026-11-19 direction presume runs during that time |
+| 4 | What grants does accepted code hold? | RESOLVED | the floor only: `N74` (`docs/arcs/enforcement-arc.md:1665`), fuel-run code holds the empty or named row; wider grants come only with checked |
+| 5 | Who names the floor's effects, and which kinds may be named? | RESOLVED | the `admit` ceremony names them, each narrowing the admitter's allowance (`:735`); the profile sets the nameable kinds (`decision-ceremony.md:57-63`), canonical excluding process rights and secrets (`:64-66`) |
+| 6 | Does the move to checked grants run a ceremony? | RESOLVED | on the canonical profile, yes (`release`), by the most-hardened rule (`decision-ceremony.md:64-66`); a lighter profile may pre-dedicate the target at admission, released mechanically when the guard holds |
+| 7 | Does a revoke run a ceremony? | RESOLVED: no | it lowers authority; the revoker is `N89`'s, held by the minter (the cell) and delegated to the admitting user and the owner's position (`decision-capability-model.md:28-34`) |
+| 8 | Is a refused digest re-admissible? | RESOLVED | not on the canonical profile, since a fuel-bounded run is reproducible; only when the refusing verdict is overturned by a revisit of its gate (`decision-ceremony.md:64-66`) |
+| 9 | Canonical term figures | resolved in shape; the figures are this element's SPEC's, measured from `UP23` | a measurement bar, and no call |
+| 10 | Autorun admission | RESOLVED | a lighter profile's option (`records/author-calls.md:634` permits all-capability factors); the canonical profile requires a person (`decision-ceremony.md:64-66`) |
+| 11 | How the cell's filter refuses and records at once | DEFERRED(`unknown-program/UP2`) | §5c states the requirement; `UP2`'s row says "log mode", which as `SECCOMP_RET_LOG` allows the call |
+| 12 | The image install that keeps an unchecked program unobservable | DEFERRED(`unknown-program/UP2`, `lowering-and-emit/LE58`) | the requirement is §5c's; the mechanism rides `:790`'s survivor |
+| 13 | The `admit` and `release` members of the `Use` type, their asks and labels | DEFERRED(`key-custody/KC82`) | `KC82.md:249` makes the ask a total function over the closed set; this design names the two members |
+| 14 | A conditional dedication, released by a guard, for the lighter profile of question 6 | DEFERRED(`key-custody/KC84`) | the dedication's design owns its forms |
+| 15 | The goal condition | DEFERRED(queue MO192, `records/author-calls.md:772`) | ruled; the `goal-open` run is queued |
+
+No question is NEEDS-AUTHOR. Question 3 is a session reading the author may
+veto.
+
+### 5h. Position sweep: Shard 8, a program nobody trusted, and the act that admits it
+
+Shard 8 is swept (`docs/banks/attack-position.md:142-173`). This element holds
+every class the same way at the stage level: a class's verdict is a guard of
+stage 3, a failing verdict refuses, and the run happens inside §5c's floor.
+The table gives each class's holder from the arc's coverage
+(`docs/arcs/unknown-program-arc.md:194-200`) and what this element adds.
+
+| class (bank line) | holder | this element |
+|---|---|---|
+| never halts, exhausts the host (`:148`) | `UP1`, `UP2` | fuel and caps on every run of stages 2 and 3; stage 1 runs nothing |
+| cost grows past its input (`:149`) | `UP4` | a guard of stage 3 |
+| an effect or syscall outside the row (`:150`) | `UP5`, `SC3` | refused at the filter; a failing verdict; `N88` class 1 |
+| a probe for ambient authority (`:151`) | `UP2`, `UP5` | the floor's empty environment and fixed clock; each read a verdict |
+| a handle leaked or closed twice (`:152`) | `UP6` | a guard of stage 3 |
+| outputs vary with a secret (`:153`) | `UP7` | a guard of stage 3; the canonical floor holds no secret |
+| run time varies with a secret (`:154`) | `UP8` | an evidence verdict, which never admits alone (requirement 4) |
+| access pattern keyed on a secret (`:155`) | `UP7` | as `:153` |
+| a covert output (`:156`) | `UP7` | as `:153`; outputs leave only through the port |
+| a different answer on another run or host (`:157`) | `UP9` | a guard of stage 3 |
+| an output that does not parse at its type (`:158`) | the port's verify, `bridge/C5` | outputs leave only verified at the port (§5a) |
+| a trap at an edge input (`:159`) | `UP10` | a guard of stage 3 |
+| a declared property fails (`:160`) | `UP10` | a guard of stage 3 |
+| a construct that triggers an open soundness hole (`:161`) | `UP11` | stage 1 refuses on a hit; stage 4 requires no live detector to fire |
+| a checker bomb (`:162`) | `UP13` | stage 1 checks inside `UP2`'s caps, after an accountable admission |
+| an output bomb (`:163`) | `UP14` | a guard of stage 3 |
+| an escape: unsafe extern, computed jump, write to code (`:164`) | `UP15`, `N70`; the RWX image a named limit | stage 1's static scan refuses a hit; the write to code stays the named limit |
+| source that reads differently than it compiles (`:165`) | `UP12` | stage 1 refuses on a hit |
+| a dormant trigger (`:166`) | `UP9` | a guard of stage 3; the term bounds how long a trigger can wait unobserved in stages 2 and 3 |
+| behaviour that changes under observation (`:167`) | `UP16` | a guard of stage 3; stage 3's runs keep the attempt log, so a program that behaves only while instrumented still meets the filter |
+| a speculative gadget (`:168`) | `UP17` | the static half in stage 1; a hit's silence is evidence only |
+| a cache probe loop (`:169`) | `UP18` | stage 1's opcode scan |
+| row hammering (`:170`) | `UP18` | stage 1's opcode scan; a named limit (`docs/definitions/bug-classes.md:476`) |
+| a wrong result under an injected fault (`:171`) | `UP19` | a guard of stage 3 |
+| a result that differs across platforms (`:172`) | `UP20` | a guard of stage 3 |
+| a well-typed lie about the world (`:173`) | `UP21` | named residue, never a guard (requirement 6) |
+
+**The act of admitting**, a sub-position Shard 8 does not list. Its classes are
+read from the pinned CWE research view (`CVCWECSV`), each answered by the
+shape. The bank shard extension is owed to the session (§7).
+
+| class | CWE (`CVCWECSV`) | held by |
+|---|---|---|
+| the bytes run differ from the bytes admitted | 367 (`:322`), 494 (`:424`) | construction: the cell copies the bytes into its own store at the ceremony's close and runs only what it holds under the admitted digest |
+| an admission replayed, or used for other bytes | 294 (`:254`) | the run id drawn from the record's head (`KC82.md:204`), the digest and the term bound in the linear value; `docs/definitions/bug-classes.md:496` is the register row |
+| an admission that never expires | 613 (`:525`) | the term of §5d, failing closed on an untrusted clock |
+| more authority than the program needs | 250 (`:217`) | the empty floor by default; the over-grant rule at release (§5e) |
+| the admitter's authority used by the program (a confused deputy) | 441 (`:380`) | the cell runs at the floor and never at the admitter's authority; a grant only narrows the admitter's allowance (`:735`) |
+| the stage held as state the program or a user can edit | 642 (`:547`) | the stage in the linear value's type and in `KC74`; Shape B set aside for this |
+| an admission by someone not allowed to | 863 (`:680`) | `KC76`'s invoke capability, `KC92`'s allowance and `KC83`'s factors, each checked by another piece (`decision-ceremony.md:72-75`) |
+| an admission or transition left unrecorded | 778 (`:630`) | every event a `KC74` entry; the cell refuses to start on a broken record |
+| the person admits without the facts | 223 (`:194`) | `KC75`'s prompt shows digest, needs, grants, term and prior record |
+
+Absent from [[bug-classes]] by name: every row of this second table except the
+replay (`:496`). Named for the register.
+
+### Prior art
+
+- **The consumer validates.** FD-175 §1 (`records/findings.md:5586-5601`):
+  proof-carrying code runs code from an untrusted source because the consumer
+  validates, and the producer is never trusted. Stage 4's guard is that rule;
+  stages 2 and 3 are its fallback where no certificate exists.
+- **Revocation by a forwarder.** FD-65 (`records/findings.md:2140`): Miller,
+  Yee and Shapiro's caretaker, a forwarding facet and a revoking facet. The
+  admission's revoke is `N89`'s form of it.
+- **Ambient authority that remains.** FD-71 (`records/findings.md:2667-2693`):
+  nine capability models each keep a root that holds everything, and
+  revocation is a run-time search or a forwarder in each. The floor's
+  defaults answer the first; the second is `N89`'s.
+- **Queries that matched nothing.** A grep of `records/findings.md` on
+  2026-11-19 for Gatekeeper, notarization, Mark-of-the-Web, quarantine,
+  `pledge(`, Landlock and caretaker found the caretaker alone. Published
+  admission flows (macOS quarantine with first-launch approval and
+  notarization, Windows Mark-of-the-Web, Android's runtime permissions with
+  automatic reset of permissions an unused app holds, the closest precedent
+  for §5e's over-grant rule, Deno's permission flags), Landlock's rule set,
+  and seccomp's `SECCOMP_RET_LOG` semantics are unpinned and owed to one
+  `research` run.
+
+## 6. The mint packet
+
+- **Elements:** one. It covers `unknown-program/UP25` and folds
+  `unknown-program/UP22` (§5g), since the predicate guards two of this
+  element's transitions and its meaning depends on the stages.
+- **Band:** `UNASSIGNED`. The arc holds no reserved block
+  (`docs/arcs/unknown-program-arc.md:25`).
+- **Catalog row:**
+  `| E<NN> | **Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends checked, refused, expired or revoked.** Two members join key-custody/KC82's Use set, admit and release. The admit run records the digest, the admitting user, the floor and target grants and a finite term in key-custody/KC74, and mints one linear, revocable (enforcement/N89) admission value held by the run cell (unknown-program/UP2). Stage 1, unchecked: only judges that execute nothing (UP11, UP12, UP13, the static halves of UP15, UP17, UP18). Stage 2, under battery: every run inside the envelope at the floor (an empty or named effect row, the SC3 filter refusing and recording, SC9 Landlock and no_new_privs, process rights at grade 0, no secret), outputs verified at the cell's port. Stage 3, accepted: UP22's battery route, the runner's fuel as the bound form, the floor kept. Stage 4, checked: UP22's checker route, no live hole detector, and enforcement/N88's agreement between the checker's grades and the witnesses gathered since admission, then a release ceremony dedicating the target grants, unexercised ones dropped. A refusal cuts the admission and bars the digest; expiry and revoke allow a fresh admit run; the deadline fails closed on an untrusted clock | law | FD-175 §1 (proof-carrying code, the consumer validates); FD-65 (the caretaker); FD-71 (ambient authority remaining); admission flows of published systems owed research | published | records/author-calls.md:758 rules fuel plus the battery for code nobody trusted and no unbounded mark; docs/decisions/decision-capability-model.md item 5 keeps run-time enforcement at the unchecked boundary; the author on 2026-11-19 asked for a ceremony that forces unchecked code toward checked and secures its unchecked time. No ceremony use, stage, floor, term or record for an admitted program exists in the tree (UP25 §2) | SH |`
+- **Ledger row,** under `## TR · Trust, custody & security`:
+  `| E<NN> | admission | design | Admission of unchecked code: admit and release uses of KC82, a linear revocable admission value held by the run cell, four stages (unchecked, under battery, accepted at the fuel form, checked) guarded by UP22's predicate, the floor derived into SC3 and SC9, a finite term failing closed, every event a KC74 entry, and N88's agreement at the move to checked | SH |`
+- **Arc edits the mint makes:** `UP22`'s state to `folded` with this `E#`;
+  `UP25`'s element cell to the `E#`.
+- **Size:** about four files and 500 to 800 lines, by the nearest analogues:
+  the admission value, its stages and transitions in one module under
+  `lib/runtime/` (the spawn and runtime component, 250 to 400 lines, against
+  `lib/runtime/supervisor.chiral`'s 139 for a coarser loop); the two `Use`
+  members and their `KC74` entry kinds, 50 to 100 lines inside whatever module
+  `KC82` builds; the derivation of the floor into `SC3`'s filter and `SC9`'s
+  rules, 100 to 150 lines beside them; a native judge and its `tools/test`
+  script with a mutant per transition, 150 to 200 lines, on the
+  `prog/gate-*.chiral` shape. The basis is estimate by analogue, and nothing
+  was measured. It builds after `KC82`, `KC74`, `UP2`, `UP3`, `SC3`, `SC9`,
+  `N88` and `N89`; the SPEC can stage the stage machine against stubs of those.
+- **Related:** [[arcs/unknown-program-arc]], [[arcs/enforcement-arc]],
+  [[arcs/key-custody-arc]], [[arcs/syscall-custody-arc]],
+  [[decisions/decision-capability-model]], [[decisions/decision-ceremony]],
+  [[banks/ceremony]], [[banks/attack-position]].
+
+Every `E#` named here is already minted (`E77`). Every follow-on is a roster row.
+
+## 7. Residue for the session
+
+- **The arc's requirement 5 text** (`docs/arcs/unknown-program-arc.md:135-139`)
+  owes a `revisit` to read "refused before any step past the envelope", per
+  §5a. The coverage paragraph (`:182-184`) then lists `UP25` beside `UP22` for
+  requirement 5.
+- **`UP2`'s "log mode"** (`docs/arcs/unknown-program-arc.md:153`) owes a
+  `revisit` against §5c: the envelope refuses and records; a filter that logs
+  and allows does not meet it. `UP2` also owes the image install of §5c.
+- **[[banks/ceremony]] Shard 2's use set** gains `admit` and `release`, and
+  [[banks/attack-position]] Shard 8 gains the admitting sub-position of §5h.
+  Both are bank edits for the session, by the bank's own rule
+  (`docs/banks/attack-position.md` §1).
+- **[[bug-classes]]** lacks eight of the nine admission classes by name (§5h).
+- **Research owed**, one `research` run: published admission flows and their
+  terms, Android's unused-permission reset, Landlock's rule set and scoping on
+  6.12, seccomp's `SECCOMP_RET_LOG` and logged refusals.
+- **The goal condition** waits on MO192 (`records/author-calls.md:772`).
