@@ -631,6 +631,7 @@ The 28, by the next cell missing:
 | C | 1 |
 | G | 2 |
 | M | 1 |
+| an attacker chooses keys that collide in a hash map, so each lookup degrades to a scan (hash flooding) | resources | none above; `LE53` §5a, Shard 11 of [[banks/attack-position]] | a map whose collision cost is bounded by construction: `LE53`'s hashed trie keeps each leaf's bucket an ordered map under the key's order, so a colliding key set costs a logarithm with no secret (CWE-407) | not reachable today: the compiler's maps are association lists, linear for every key | `LE53` designed, DESIGN audit running | `lowering-and-emit/LE53` | none needed (a keyed hash upgrades the seat, `records/author-calls.md:773`) |
 
 **One class is fully enforced**, IO from something that reads as pure, on its
 one bit: every cell from J to M reads `yes`. Sixteen of the 28 have J as the
