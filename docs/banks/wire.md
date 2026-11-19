@@ -248,9 +248,9 @@ data layer to a compositor.
 
   | profile | `H` | payload | header | total |
   |---|---|---|---|---|
-  | pool, LAN segment | 8 | 2048 B | 336 B | 2400 B |
-  | tether | 8 | 1024 B | 336 B | 1376 B |
-  | radio, ceiling 500 B | 3 | 256 B | 126 B | 398 B |
+  | pool, LAN segment | 8 | 2048 B | at the parcel budget tables | at the parcel budget tables |
+  | tether | 8 | 1024 B | at the parcel budget tables | at the parcel budget tables |
+  | radio, ceiling 500 B | 3 | 256 B | at the parcel budget tables | at the parcel budget tables |
   | ceremonial, rotating tag | 8 | 2048 B | ~384 B, no blinding element | ~2.4 KB |
 
   The radio row binds: a 500 B MTU cannot carry the LAN profile at any hop
