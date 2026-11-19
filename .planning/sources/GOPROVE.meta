@@ -1,0 +1,7 @@
+id: GOPROVE
+url: https://raw.githubusercontent.com/golang/go/6e676ab2b809d46623acb5988248d95d1eb7939c/src/cmd/compile/internal/ssa/prove.go
+origin: raw
+pinned: 2026-11-19
+sha256: ff1ca0aef66286fc0c1973c199e07685e1418614f51f9582b85706102e0ff911
+lines: 2544
+bytes: 72566

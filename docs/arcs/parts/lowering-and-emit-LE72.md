@@ -534,7 +534,7 @@ read.
     re-derives it.
   - **R9.** Research owed: a compiler choosing the unchecked twin by its own
     proof (Go's prove pass, HotSpot's range-check elimination), pinned with an
-    `FD` row against Shape P.
+    `FD` row against Shape P. ⚑ *2026-11-19: done, [[records/findings]] FD-234: no surveyed compiler checks its own removal (Go's prove, HotSpot C2's RCE, V8 before 2019); Go issue 34802 removed a needed check.*
   - **R10.** The three classes of §5b for [[bug-classes]].
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE56`, `LE64` (`E346`), `LE68`
   (`E363`), `LE71` (`E368`, element facts, which can feed an index this row

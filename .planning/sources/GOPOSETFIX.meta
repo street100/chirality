@@ -1,0 +1,7 @@
+id: GOPOSETFIX
+url: https://github.com/golang/go/commit/3c56eb4083f2aca21804c341ca5f09032fe82989.patch
+origin: raw
+pinned: 2026-11-19
+sha256: 489044c8fcf3c3b37b183777fdacba21f86224379f1ebef573d7af0f5d0ec1fe
+lines: 139
+bytes: 5299

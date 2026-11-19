@@ -1,0 +1,7 @@
+id: C2PREDS
+url: https://raw.githubusercontent.com/openjdk/jdk/6c48f4ed707bf0b15f9b6098de30db8aae6fa40f/src/hotspot/share/opto/predicates.hpp
+origin: raw
+pinned: 2026-11-19
+sha256: 9b286c2a27b6b0545eb2dc508eb0c5da35969170e53d2bb7f029c3012dfea45d
+lines: 1273
+bytes: 63443
