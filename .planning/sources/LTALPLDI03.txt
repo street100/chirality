@@ -1,0 +1,974 @@
+             A Provably Sound TAL for Back-end Optimization
+
+                    Juan Chen                         Dinghao Wu                      Andrew W. Appel                Hai Fang
+                                                  Princeton University                                             Yale University
+                                   {juanchen, dinghao, appel}@cs.princeton.edu                                    hai.fang@yale.edu
+
+
+
+
+ABSTRACT                                                                              1. INTRODUCTION
+Typed assembly languages provide a way to generate machine-                              The idea of Proof-Carrying Code (PCC) [18] is that the
+checkable safety proofs for machine-language programs. But                            compiler should produce machine code accompanied by a
+the soundness proofs of most existing typed assembly lan-                             proof of safety. A weakness of previous PCC systems is that
+guages are hand-written and cannot be machine-checked,                                the proof-checking infrastructure is too complex to prove
+which is worrisome for such large calculi. We have de-                                sound. We have built the first compiler that produces ma-
+signed and implemented a low-level typed assembly language                            chine code accompanied by safety proofs that are machine-
+(LTAL) with a semantic model and established its soundness                            checkable in a simple logic from minimal axioms.
+from the model. Compared to existing typed assembly lan-                                 Most PCC compilers, including ours, are based on typed
+guages, LTAL is more scalable and more secure; it has no                              intermediate languages or Typed Assembly Language (TAL)
+macro instructions that hinder low-level optimizations such                           [17], which provide a way to generate safety proofs auto-
+as instruction scheduling; its type constructors are expres-                          matically. TAL has a soundness guarantee: If a TAL pro-
+sive enough to capture dataflow information, support the                              gram type-checks and there is no bug in the assembler, the
+compiler’s choice of data representations and permit typed                            machine code is safe to execute. Soundness is proved as
+position-independent code; and its type-checking algorithm                            a metatheorem outside of the proving system; the proof is
+is completely syntax-directed.                                                        hand-written and not machine-checkable. The typing rules
+   We have built a prototype system, based on Standard ML                             and the type checker are in the trusted computing base
+of New Jersey, that compiles most of core ML to Sparc code.                           (TCB), that is, bugs in these components can let unsafe code
+We explain how we were able to make the untyped back end                              slip past the checker. There have been many variants of TAL
+in SML/NJ preserve types during instruction selection and                             [15, 23, 16], which rely on similar soundness metatheorems.
+register allocation, without restricting low-level optimiza-                          A recent variant [10] has a machine-checkable metatheorem.
+tions and without knowledge of any type system pervading                                 It is hard to manage the soundness proofs and avoid errors
+the instruction selector and register allocator.                                      when scaling up to realistic type systems for real compilers.
+                                                                                      The goal of the Foundational Proof-Carrying Code (FPCC)
+                                                                                      [2] project at Princeton is to build machine-checkable safety
+Categories and Subject Descriptors                                                    proofs for machine-code programs from the minimal set of
+F.3.1 [Theory of Computation]: Logics and Meanings                                    axioms. We have designed a low-level typed assembly lan-
+of Programs—specifying and verifying and reasoning about                              guage (LTAL) to be the interface between the compiler and
+programs; D.3.4 [Software]: Programming Languages—pro-                                the checker: the compiler compiles a source program to ma-
+cessors, compilers                                                                    chine code annotated by an LTAL program.
+                                                                                         This paper focuses on the LTAL interface and the com-
+General Terms                                                                         piler. Our design and implementation has the following de-
+                                                                                      sirable properties, some of which are shared by some other
+Languages, Verification
+                                                                                      TAL and PCC systems (see Figure 1 and Appendix A):
+                                                                                         Compiles a “real” source language. We have built
+Keywords                                                                              a compiler for almost all of core ML—a full-scale source
+Typed Assembly Language, Proof-Carrying Code                                          language with polymorphic higher-order functions, disjoint-
+                                                                                      sum recursive datatypes, and so on.
+To appear in PLDI 2003: ACM SIGPLAN Conference on Programming
+                                                                                         Compiles to a real target machine. We generate
+Language Design and Implementation. This research was supported in part
+by DARPA award F30602-99-1-0519.                                                      high-quality Sparc code.
+ c 2003 by the Association for Computing Machinery, Inc. Permission                      Foundational specification. We have a concise logical
+to make digital or hard copies of part or all of this work for personal or            specification, independent of any type system, of the safety
+classroom use is granted without fee provided that copies are not made or             property guaranteed by our system: in our prototype we
+distributed for profit or commercial advantage and that new copies bear this          guarantee memory safety and that only a certain subset of
+notice and the full citation on the first page. Copyrights for components of
+                                                                                      Sparc instructions will be executed [2]. Furthermore, our
+this work owned by others than ACM must be honored. Abstracting with
+credit is permitted. To copy otherwise, to republish, to post on servers, or to       specification relates to the actual machine language to be
+redistribute to lists, requires prior specific permission and/or a fee. Request       executed—not assembly language—we model (and check)
+permissions from Publications Dept, ACM Inc., fax +1 (212) 869-0481, or               instruction encodings explicitly.
+(permissions@acm.org).
+
+
+                                                                                  1
+                Machine-checked soundness proof
+                                                                        making it easy for an optimizing compiler to reorder blocks
+
+
+
+
+                Compiles “real” source language
+
+
+
+
+                Compiler can choose data reprs.
+                Compiles to real target machine
+                                                                        to optimize cache placement or shorten span-dependent in-
+                                                                        structions.
+
+
+
+
+                Position-independent code
+                Foundational specification
+                                                                           Syntax-directed. Typechecking LTAL is syntax-directed;
+
+
+
+
+                Syntax-directed checking
+                                                                        that way, if a compiler generates a well-typed LTAL pro-
+                                                                        gram it doesn’t have to worry about whether the checking
+                                                                        algorithm will be smart enough to find a proof.
+
+
+
+
+                Dataflow analysis
+                Minimal checker
+
+
+
+
+                Basic blocks
+                                                                        2. OVERVIEW OF FPCC
+Key:
+
+                Atomicity
+                                                                           Necula’s PCC system [18] constructs for untrusted code
+◦ partially
+                                                                        a verification condition (VC), which has the property that
+◦· nearly
+                                                                        if VC holds with regard to the logic axioms and the typ-
+• completely
+                                                                        ing rules, the program is safe. A VC generator (VCGen)
+                 1 2 3 4 5 6 7 8 9 10 11
+                                                                        is used by both the code producer and the code consumer
+SpecialJ [9]     • •             ◦   •
+                                                                        to construct VCs. VCGen examines a machine-code pro-
+TALx86 [17]      ◦· •            ◦ • ◦        ◦ ◦
+                                                                        gram instruction by instruction and calculates the weakest
+DTAL [23]                            •
+                                                                        preconditions for each instruction in Hoare-logic style. This
+FTAL [12]             ◦· •              •
+                                                                        VC-based verification builds the type system and machine
+TALT [10]           • ◦· ◦·     • • ◦
+                                                                        instruction semantics into the algorithm for formulating the
+Our LTAL         ◦· • • ◦· • ◦· • • • • •
+                                                                        safety predicate. VCGen must be trusted to generate the
+                                                                        right formula, but it is a large program (23,000 lines of C
+Figure 1: Comparison of typed assembly languages
+                                                                        code [6]), thus difficult to guarantee bug-free.
+(see Appendix A)
+                                                                        2.1 FPCC
+                                                                           The motivation of Foundational PCC is to make the TCB
+   Machine-checked proof. We have a machine-checked
+                                                                        as small as possible, without committing to any specific type
+proof (mostly finished) of the soundness of our system—
+                                                                        system. We believe that the smaller the TCB, the more con-
+that is, if the LTAL type-checks, the machine code is safe.
+                                                                        fidence PCC users can have. Our TCB consists of the spec-
+Unlike any other TAL or PCC system, our proof is with
+                                                                        ification of the safety policy, machine instruction semantics,
+respect to a minimal set of axioms, the largest part of which
+                                                                        and the proof checker. In the current implementation, it is
+is a specification (in logic) of the instruction set architecture
+                                                                        less than 2,700 lines of code [5, 22], of which more than half
+of the Sparc processor.
+                                                                        is the specification of the Sparc instruction set architecture.
+   Minimal checker. Just in case you are worried about
+                                                                        To make the TCB minimal, we choose Church’s higher-order
+bugs (or Trojan horses) in proof checkers, our soundness
+                                                                        logic with a few axioms of arithmetic, give types a semantic
+proof is checkable in a very minimal logic: the trusted base
+                                                                        model to move the type system out of the TCB, and model
+of our system (including axioms, machine specification, and
+                                                                        machine instructions by a step relation between machine
+a C program implementing LF checking) is less than 2700
+                                                                        states; we avoid VCGen entirely [3].
+lines of code [5, 22], an order of magnitude smaller than
+                                                                           In order to support contravariant recursive datatypes and
+other systems.
+                                                                        mutable fields, we model types as predicates on states, ap-
+   Atomicity. Some other TALs have “macro” instruction
+                                                                        proximation indices [4], and type levels [1]. We have an
+sequences (or even worse, calls to the runtime system) for
+                                                                        abstraction layer, Typed Machine Language (TML) [20], to
+compare-and-branch, or datatype tag-checking, or memory
+                                                                        hide the complex semantic models for types. TML pro-
+allocation. This inhibits optimizations such as hoisting and
+                                                                        vides a rich set of constructors for types, type maps, and
+scheduling.1 Each of our LTAL instructions corresponds to
+                                                                        instructions, and an orthogonal set of primitive type con-
+at most one machine instruction.
+                                                                        structors such as union, intersection, existential and univer-
+   Compiler can choose data representations. For data
+                                                                        sal quantification, and so on. TML is so expressive that
+structures such as tagged disjoint sums, a compiler may want
+                                                                        type-checking for it is undecidable; it is more a logic than a
+to exercise discretion in choosing data layouts, unhampered
+                                                                        type system. However, it is very useful for building seman-
+by assumptions built into a typed assembly language. LTAL
+                                                                        tic models of higher-level, application-specific type systems
+permits this flexibility; some other TALs do not.
+                                                                        such as LTAL: we give LTAL constructors a semantic model
+   Dataflow & induction analysis. LTAL includes ex-
+                                                                        in terms of TML.
+istential and singleton types that are powerful enough to
+                                                                           The soundness of LTAL typing rules is proved not by a
+permit dataflow-based safety proofs of optimized machine
+                                                                        metatheorem as in TAL, but by their semantic model [21],
+code (though our prototype compiler does not exploit all of
+                                                                        bottom up: first we use higher-order logic with axioms for
+this power yet).
+                                                                        arithmetic to prove lemmas about machine instructions and
+   Position-independent code. To avoid the need to trust
+                                                                        types, then we prove the TML typing rules based on these
+a linker, we show how to check typed position-independent
+                                                                        lemmas, then we prove the soundness of LTAL typing rules
+code—even in the presence of long jumps and of operations
+                                                                        in the TML model. Each typing rule is represented as a
+that move code addresses into pointer variables and closures.
+                                                                        derived lemma in our logic.
+   Basic blocks. LTAL groups instructions into basic blocks,
+                                                                           LTAL benefits from its semantic model in many aspects:
+1
+ These optimizations can be done in the assembler, but need             first, it is more scalable. Adding new rules that can be
+to be trusted bug-free, whereas our system does not need to             described in our semantic model generally does not affect
+trust them.                                                             the soundness of existing rules, which we found very useful
+
+
+                                                                    2
+                                                                           ML program
+                                                                                                              guage like Morrisett’s λC [17]). The next few phases break
+                                                                                                              down complex instructions, build basic blocks, and insert
+
+
+
+
+               COMPILATION
+                                                                                FLINT
+                                                                                                              coercions to get machine-independent LTAL programs. The
+
+
+
+
+                               |Components described in this paper|
+                                                                            Typed closure
+                                                                            conversion                        back end takes machine-independent LTAL, and produces
+                                                                             Typed back                       machine code with machine-specific LTAL annotations and
+                                                                             end MLRISC                       some auxiliary information, such as mapping from labels to
+                                                                                                              their addresses.
+                                                                       LTAL               Machine
+                                                                      Program             Code                   SML/NJ’s back end uses the untyped MLRISC retar-
+                                                                                                              getable instruction selection, register allocation, and low-
+                                                                                Checker             OK!       level optimization software [11]. The difficulty is to make
+                                                                                                              MLRISC preserve and manipulate type information, with-
+               STATIC PROOFS
+
+
+
+
+                                                    LTAL rules                                                out rewriting the MLRISC or making it dependent on our
+                                                 Machine−checked
+                                                                                                              particular type system. Fortunately, MLRISC already had
+                                                 proofs of LTAL rules
+                                                     TML rules
+                                                                                                              some support for an annotation mechanism [13] that per-
+                                                Machine−checked                                               mits “comments” on the instructions; we have generalized
+                                                proofs of TML rules
+                                         Indexed     Stratified Model of                                      this mechanism and used it to propagate types.
+                                         model of model of register
+                                         recursive mutable      conventions                                   2.3 Checker
+                                         types       fields
+                                                                                                                 Our checker has two main components. First, it uses a
+                TCB                                                   Axioms & Architecture Spec
+                                                                                                              simple LF type-checker to check a proof, in higher-order
+                                                                                                              logic, of the soundness of the LTAL typing rules [5, 22]. We
+      Figure 2: Foundational PCC Framework                                                                    can view these LTAL rules as a set of lemmas.
+                                                                                                                 On the other hand, the LTAL rules can be regarded as
+                                                                                                              a set of Prolog-like clauses. Then, because these rules are
+in evolving the design. Second, it is more secure because                                                     syntax-directed, the checker can run a very simple subset
+the typing rules are moved out of the TCB. Third, TML                                                         Prolog interpreter (without backtracking and with only a
+connects LTAL to real machine instruction semantics, thus                                                     limited form of unification) on these rules to type-check the
+bridges the gap between typed assembly language and ma-                                                       machine-language program [5, 22].
+chine language.                                                                                                  The LTAL program is only an untrusted hint so that
+   The FPCC framework is shown in Figure 2. A source                                                          the checker can take advantage of type and dataflow in-
+program is compiled into a machine-code program and an                                                        formation from the compiler in proving the safety of the
+LTAL program. The “code consumer” receives the LTAL                                                           machine code. The process of running the checker on a
+rules, along with their soundness proof; checks the soundness                                                 machine code and the corresponding LTAL program is like
+proof [5, 22]; and then runs the LTAL checker, which is a                                                     type-checking the machine code according to structural in-
+simple computation (like Prolog but without backtracking                                                      formation from the LTAL program. The overall goal of the
+and with only a very limited form of unification).                                                            checker is judge_prog H P where P is the binary code (a
+   LTAL is not intended as a universal TAL. Instead, it is                                                    sequence of instruction words) and H is the correspond-
+extensible. Our semantic modeling technique is very mod-                                                      ing LTAL program. The predicate judge prog characterizes
+ular. New operators can be added to LTAL (and proved                                                          well-typedness. The checker solves this goal according to
+sound) without disturbing the soundess proofs for existing                                                    the structure of H. In the underlying semantic model, we
+operators, as long as the new operators conform to the as-                                                    can prove that well-typedness implies safety:
+sumptions in the semantic model. We started with a very
+simple model [3], and when we added contravariant recursive                                                      judge_prog H P -> safe_program P.
+types [4] and mutable record fields [1] these changes did vio-
+                                                                                                              The predicate safe program is the machine-level safety pol-
+late previous assumptions and require nonmodular rewrites.
+                                                                                                              icy. When the checker succeeds on the goal judge prog H
+But now our model is very powerful and general: none of
+                                                                                                              P, we apply this lemma to get a proof of safe program P.
+the existing LTAL soundness proofs will need to be touched
+when we add operators to handle extensible sums, various
+kinds of exception handling mechanisms, various kinds of                                                      3. LTAL
+multidimensional arrays (with or without pointer indirec-                                                         We have designed our own typed assembly language be-
+tions), or arbitrary predicates on scalar values.                                                             cause we want to generate safety proofs of machine code,
+                                                                                                              with as much flexibility as possible for an optimizing com-
+2.2 FPCC-ML Compiler                                                                                          piler. Thus, even part-way through a sequence of instruc-
+   Our compiler transforms core ML (ML without the mod-                                                       tions that allocates on the heap or that does datatype-tag
+ule system) into Sparc code with LTAL annotations. At                                                         discrimination, the LTAL type system must be able to de-
+present our prototype omits exceptions, arrays, and strings.                                                  scribe the machine state. That is, LTAL has no “macro” in-
+We have built our compiler based on the Standard ML of                                                        structions: each LTAL instruction corresponds to one Sparc
+New Jersey system.                                                                                            instruction (or is a coercion with no runtime effect). Be-
+   There are several stages: the front end of SML/NJ trans-                                                   cause no sequence of instructions is unbreakable, low-level
+lates source ML programs to FLINT (a typed intermediate                                                       optimizations such as instruction scheduling are permissible
+language based on Fω ) [19]; we have reused the FLINT front                                                   (however, at present our LTAL does not accommodate the
+end. Our newly built typed CPS-conversion and closure con-                                                    filling of branch-delay slots on the Sparc). Macro instruc-
+version phases generate NFLINT (a typed intermediate lan-                                                     tions in other TALs (such as malloc and test-and-branch)
+
+
+                                                                                                          3
+τ   ::= α | > | ⊥ | int | ∃α.τ | µα.τ | boxed                        Types             stractions, such as singleton integer type n̄ and refined in-
+      | n̄ | intπ τ | field i τ | τ1 ∩ τ2 | τ1 ∪ τ2                                    teger type intπ n̄ for integers (i has type intπ n̄ means i π n
+      | codeptr[α1 , . . . , αj ](m, cc, v1 : τ1 , . . . , vn : τn )                   is true, where π is a predicate on integers such as = or ≤),
+      | addr(l) | diff(l1 , l2 ) | def                                                 field types, intersection types and union types for records
+cc  ::= cc cmp(τ1 , τ2 )                                    Cond.Codes                 and user-defined datatypes.
+      | cc testm(m) | cc none                                                              To model basic blocks (with their live variables) and func-
+v   ::= x | i | l | c(v) | vdiff(l1 , l2 )                          Values             tions (with their formal parameters) we have polymorphic
+c   ::= cid | c1 ◦ c2 | cpack(τ1 , τ2 )                         Coercions              “code pointer” types codeptr[~        α](m, cc, v1 : τ1 , . . . , vn : τn ).
+      | cfold[τ ] | cunfold | crange[n1 , n2 ]                                         where α    ~ is a list of type variables, m is the available memory
+      | cinj1 τ | cinj2 τ | cproj1 | cproj2                                            size known at this point, cc is the condition code require-
+      | cunion(c1 , c2 ) | cinters(c1 , c2 ) | cname | cdef                            ment, and vi : τi are the input arguments.
+op ::= + | − | ∗ | /                                          Arith. Ops                   For label arithmetic we have type constructors addr and
+π   ::= = | 6= | > | ≥ | < | ≤                       Arith. Compares                   diff, which will be explained further in Section 3.7.
+                                                            Instructions                   Type def refers to a type expression by a name ; in our
+ι   ::= (α, v 0 ) = open(v)                                no instruction              implementation, names are just integers. Each program can
+      | v0 = v                                             move, or nop                have a sequence of type abbreviations that give names to
+      | v = v1 op v2                                   ALU instructions                type expressions. This mechanism makes LTAL programs
+      | v = sethi(n)                                                     sethi         concise, and saves the checker some work. The checker ex-
+      | store(vi , v)                                                    store         pands a name to the type expression it stands for only when
+      | v = record                                                      move           such expansion is needed. Otherwise, the checker simply
+      | inc alloc(v)                                                       add         passes the name around, which is more efficient than pass-
+      | v = load(v1 , v2 )                                                load         ing the type expression.
+      | v = addradd(v1 , v2 )                                              add             We have a special category cc to capture the condition
+      | call(v, [τ1 , . . . , τn ])                                     jump           codes status (on machines with condition codes), which in-
+      | calln(l, [τ1 , . . . , τn ])                           fall through            cludes cc cmp for comparison, cc testm for memory avail-
+?     | cmpcc(v1 , v2 )                                                 subcc          ability testing, and cc none for arbitrary status.
+?     | (α, v10 ) = cmpcci(v1 , v2 )                                    subcc              A value can be a variable x, an integer i, a label l, a
+?     | testm(n)                                                        subcc          coerce value c(v), or a vdiff value. We use variables to track
+?     | if(π) then l1 else l2                                        branch            aliases of registers. Different variables with different types
+?     | ifr(π){v} then (v1 , l1 ) else (v2 , l2 )                           ”          can be assigned the same register, indicating different views
+?     | iffull then l1 else l2                                              ”          of the same register to the type-checker. Value constructor
+?     | iftag(π){v} then (v1 , l1 ) else (v2 , l2 )                         ”          vdiff and type constructors addr and diff are used for typed
+                                                             Basic block               position-independent code. Their meaning is explained in
+B   ::= l[α1 , . . . , αj ](m, cc, v1 : τ1 , . . . , vn : τn ) = ι1 ; . . . ; ιk       Section 3.7.
+LRT ::= (L, R, T )                                       Environments                      Coercions are used to change the type of values; all coer-
+L   ::= {l1 7→ a1 , . . . , ln 7→ an }                           label map             cions are free of runtime effect, as they follow subtyping
+R   ::= {x1 7→ r1 , . . . , xn 7→ rn }                        register map             relations in the underlying model. Many of these coer-
+T   ::= { 1 7→ τ1 , . . . , n 7→ τn }                  type abbrev . map               cions are conventional, such as identity, composition, pack,
+                   ~                                                                   fold/unfold, inject, and project. Coercion rules are further
+P   ::= (LRT, B)                                                 Program
+                                                                                       discussed in Section 3.5.
+                                                                                           LTAL has a machine-independent core, which includes:
+Figure 3: LTAL Syntax. Marked ? operators are specific                                 move and ALU instructions, sethi for loading large integers,
+to machines with condition codes.                                                      store, record, and inc alloc for heap allocation, calln
+                                                                                       for “call by fall-through,” (which generates no code), and
+                                                                                       addradd for address arithmetic. Each target machine re-
+that expand to a fixed sequence of machine instructions, in-                           quires the addition of machine-specific operators and rules.
+terfere with low-level optimization.                                                   The instructions in LTALSparc that are specific to machines
+                                                                                       with condition codes are: cmpcc compares two integers
+3.1 Syntax                                                                             and sets condition codes; cmpcci compares a value with
+   LTAL is a calculus with conventional features such as vari-                         a compile-time-known integer, sets condition codes and re-
+able names and scoping rules. The LTAL syntax is shown                                 fines the type of the value; testm tests for out-of-heap; if
+in Figure 3. LTAL supports first-order kinds; it has only                              is normal conditional branch without type refinement; ifr is
+limited support for higher-order kinds, since TML does not                             conditional branch with type refinement in both branches,
+model higher-order kinds in full generality. For core ML,                              and iffull and iftag specialize type refinement for memory
+this is enough.                                                                        allocation and datatype tag discrimination, respectively.
+   LTAL has a set of standard types: type variables2 , top and                             Function declaration l[~     α](m, cc, v1 : τ1 , . . . , vn : τn ) =
+bottom types, integer types, existential types, and recursive                          ι1 ; . . . ; ιk defines a function (basic block) with label l, type
+types. We give type boxed to pointers pointing to heap                                 parameters α      ~ , formal parameters v1 : τ1 , . . . , vn : τn , and
+values.                                                                                function body ι1 . . . ιk which is a sequence of LTAL instruc-
+   There are low-level constructors to model high-level ab-                            tions. The number m specifies how much memory is guaran-
+2
+                                                                                       teed to be available when the function is called. If a function
+ In our implementation we use de Bruijn indices, but in this                           specifies m words and allocates no more than m words, there
+presentation we will show named variables.                                             is no need to test the memory availability. Otherwise, it has
+
+
+                                                                                   4
+to check explicitly if there is enough memory. The condition-                     The first and second premises state that both x and y
+code requirement cc specifies the status of condition codes                    have type int32 , the 32-bit integer type. Address ` is the
+when the function is called. The function label l is assigned                  location of current instruction z = x + y; `0 is the location of
+a code pointer type codeptr[~     α](m, cc, v1 : τ1 , . . . , vn : τn ).       the next instruction. Premise (3) specifies that the length
+Each function is closed in the sense that there are no free                    of the add instruction is 4 bytes.
+type variables or value variables.                                                Premises (4) and (5) relate variables z and x to their tem-
+   Triple LRT represents three environments that keep aux-                     porary numbers, and premises (6) and (7) map temporaries
+iliary information for type checking: label environment L                      to registers; this rule would not be applicable to operands
+maps labels to addresses (offset from the beginning of the                     represented in spill locations (but of course that’s true of
+program); register environment R maps variables to tempo-                      the actual Sparc add instruction too). There are about 1000
+raries (registers or spill locations); type abbreviation envi-                 temporaries (after register allocation); the first 20 are reg-
+ronment T maps type abbreviations to their expansions.                         isters, and the remainder are in the spill area. The per-
+   An LTAL program consists of the above environments and                      program rmap—the R component of LRT —maps variables
+a set of function declarations.                                                to temporaries; the program-independent relations realreg
+                                                                               and memtemp relate temporaries to their machine represen-
+3.2 Static Semantics                                                           tation.
+   The low-level type and term constructors in LTAL make                          Since value y can be either a register or an immediate,
+the typing system expressive. Yet we need a decidable and                      we use match reg or imm in premise (8) to match either a
+simple type-checking algorithm so that proof generation can                    register or an immediate. So ym can be either (rmode ry )
+be done without a complicated decision procedure or con-                       for some register ry or (imode i) for some immediate i.
+straint solver. To this end, we have made LTAL completely                         Premise (9) states the relation between the value typing
+syntax-directed. There are no subtyping rules; instead, we                     context before and after execution of the current instruction.
+use coercions to avoid nondeterministic choices during type                    Before we add the type of variable z into the context, all
+checking. We explain various typing judgments, and then                        aliases of z should be killed since they are not live anymore,
+show some typing rules in this section.                                        which is what Φ\z does.
+   The typing judgment for values LRT ; ρ; Φ ` v : τ means                        Premise (10) will be explained in the next subsection.
+value v has type τ under environment LRT ; ρ; Φ. Triple                           The conclusion is like a Hoare-logic judgment. In envi-
+LRT is part of the program. Kind environment ρ is a list of                    ronment LRT , the instruction z = x + y is at location `;
+type variables bound so far (in our implementation we use de                   the length of the instruction is `0 − `; this instruction does
+Bruijn numbers, so ρ is just a number). Value environment                      not affect type contexts ρ or heap allocation environment
+Φ maps variables to their types.                                                 ; value context Φ becomes Φ0 after execution; the machine
+   The judgment LRT ` (ρ; ; Φ; cc) {ι} (ρ0 ; 0 ; Φ0 ; cc0 ) means              code at location `0 is P 0 .
+after instruction ι is executed, environment (ρ; ; Φ; cc) be-
+comes (ρ0 ; 0 ; Φ0 ; cc0 ). The construction Φ, v : τ augments Φ               3.3 Instruction decoding
+with a new binding v : τ and keeps the bindings other than v                      The decode list relation in premise (10) maps an instruc-
+unchanged. The heap-allocation environment is explained                        tion word to a higher-level instruction with semantic mean-
+in Section 3.4. Environment cc specifies the current status                    ing. Specifically, it says that the instruction word at the be-
+of condition codes.                                                            ginning of P with length `0 − ` is an add instruction
+   As an example we will show a simplified rule for an LTAL                    i ADD(rx , ym , rz ). We check for proper instruction encod-
+add instruction. In Section 3.7 we will show a different typed                 ing with rules such as the following:
+version of add. These two different typed versions of add
+expand to the same Sparc machine instruction. The first rule                        10    Z         000000    X     0 00000000        Y
+                                                                               32    30        25        19       14 13          5         0
+we show here is useful for compiling a source-language add
+for which no dataflow tracking is needed to prove safety; the                                 32 · 2 + Z = X9   64 · X9 + 0 = X7
+second is useful for compiling address arithmetic. Having                                     32 · X7 + X = X6 2 · X6 + 0 = X4
+multiple LTAL instructions for the same machine instruction                                   256 · X4 + 0 = X1 32 · X1 + Y = W
+simplifies type-checking.                                                                     decode(i ADD(X, rmode(Y ), Z), W )
+                                                                               This rule is not an axiom of our system, it is a lemma derived
+         LRT ; ρ; Φ ` x : int LRT ; ρ; Φ ` y : int
+                                                                               from a more concise and readable definition of instruction
+     LRT ` (ρ; ; Φ; cc) {z = x + y} (ρ; ; Φ, z : int; cc)                      encodings [14]. The predicate A · B + C = D shown here is
+                                                                               a simplification of an actual predicate that also checks that
+  In fact, this rule is dramatically simplified for clarity. The
+                                                                               C < A and that A, B, C, D are natural numbers.
+full version looks like this:
+                                                                               3.4 Heap Allocation
+  (1) LRT ; ρ; Φ ` x : int32       (2) LRT ; ρ; Φ ` y : int32                     Like SML/NJ, our compiler allocates closures and records
+  (3) `0 = ` + 4                                                               in registers or on the heap; we don’t push and pop the stack.
+  (4) rmap(LRT )(z) = tz           (5) rmap(LRT )(x) = tx                      At present, our type system (like most TALs) also does not
+  (6) realreg(tz ) = rz            (7) realreg(tx ) = rx                       accommodate reasoning about garbage collection either. We
+  (8) ym = match reg or imm(y)                                                 intend to handle stacks and GC in the future, after we de-
+  (9) Φ0 = {z : int32 } ∩ (Φ\z)                                                velop a unified theory of stack and heap deallocation (prob-
+ (10) decode list ` `0 P P 0 i ADD(rx , ym , rz )                              ably based on a region calculus).
+  LRT ; Γ ` (`; ρ; ; Φ; cc; P ){z = x + y}(`0 ; ρ; ; Φ0 ; cc; P 0 )               As in SML/NJ, with so much heap allocation we need ex-
+
+
+                                                                           5
+tremely efficient, in-line allocation of records. We model the                                    0 ≤ n ≤ 1024
+allocable heap memory as a large contiguous region bounded
+                                                                               LRT ` (ρ; ; Φ; cc) {testm(n)} (ρ; ; Φ; cc testm(n))
+by two pointers, allocptr and limitptr. Heap allocation is
+broken into two steps: first, test whether there is enough                         cc = cc testm(n)        LRT ; ρ; ; Φ; cc `` l1
+memory for allocation; second, initialize memory.
+                                                                                   LRT ; ρ; (n, −1, boxed); Φ; cc `` l2
+   Before the runtime system starts executing a program, it
+reserves a chunk of memory, and sets the allocptr to the                       LRT ` (ρ; ; Φ; cc) {iffull then l1 else l2 } (ρ; ; Φ; cc)
+lowest address of the memory chunk, and the limitptr the
+highest address (minus a constant C = 4096). When the                        LRT ; ρ; Φ ` vi : int= i     0≤i<n             m0 = max (m, i)
+program needs n memory words, where 4n ≤ C, it tests                         LRT ; ρ; Φ ` v : ti      t = t ∩ (field i ti )
+                                                                                                       0
+
+whether allocptr ≤ limitptr; if so, then at least n words                  LRT ` (ρ; (n, m, t); Φ; cc) {store(vi , v)} (ρ; (n, m0 , t0 ); Φ; cc)
+must be available. Then it fills in n words consecutively to
+addresses from allocptr to allocptr + 4n − 4, then increases
+allocptr by 4n.                                                              LRT ` (ρ; (n, m, t); Φ; cc) {v = record} (ρ; ; Φ, v : t; cc)
+   The following LTAL instruction sequence creates a 3-field
+record [v0 , v1 , v2 ] and assigns it to v. The corresponding                       LRT ; ρ; Φ ` v : int= n0      m < n0 ≤ n
+Sparc instructions are on the right side of the table (d, d 0 ,                  LRT ` (ρ; (n, m, t); Φ; cc testm(k)) {inc alloc v}
+d1 , d2 are registers assigned to LTAL variables v, v0 , v1 , v2 ).                      (ρ; (n − n0 , −1, boxed); Φ; cc none)
+
+                                                                             LRT ; ρ; Φ ` v : int= n0      m < n0 ≤ n      cc 6= cc testm(k)
+  LTAL                        Sparc
+  l0 :                        l0 :                                                     LRT ` (ρ; (n, m, t); Φ; cc) {inc alloc v}
+     testm(3)                    subcc allocptr, limitptr, %g0                               (ρ; (n − n0 , −1, boxed); Φ; cc)
+     iffull then l1 else l2      bg l1
+  l2 :                        l2 :                                             Figure 4: Rules for Allocation Instructions
+     store(0, v0 )               st d0 , [allocptr + 0]
+     store(1, v1 )               st d1 , [allocptr + 4]
+     store(2, v2 )               st d2 , [allocptr + 8]
+                                                                             A tuple type [τ0 , τ1 , . . . , τn−1 ] is represented in LTAL as
+     v = record                  mov allocptr, d
+                                                                          (field 0 τ0 ) ∩ (field 1 τ1 ) ∩ . . . ∩ (field (n − 1) τn−1 ). If v has
+     inc alloc 3                 add allocptr, 12, allocptr
+                                                                          this type, then the word located at memory address v has
+      ...                         ...
+                                                                          type τ0 , at address v + 4 type τ1 , etc. (where 4 is the word
+  l1 : . . .                  l1 : . . .
+                                                                          size). When a field is initialized by a store instruction, one
+                                                                          more conjunct (a field type) is added into the type of the
+                                                                          partial record in the allocation environment.
+   Block l0 tests if there are at least 3 words in the memory
+                                                                             After initialization, the allocptr is copied to a variable
+for allocation; after the testm comparison the condition-
+                                                                          (with record type) by instruction v = record, and then the
+code environment is cc testm(3). Then the branch instruc-
+                                                                          allocptr is adjusted to point to the next available memory
+tion iffull “consumes” this condition code, and statically
+                                                                          word by instruction inc alloc. After instruction inc alloc,
+guarantees 3 words in the fall-through case (memory is not
+                                                                          the condition codes set by testm are invalid because allocptr
+full).
+                                                                          has been changed. So we reset the condition-code environ-
+   Block l2 initializes the three newly allocated words. In-
+                                                                          ment if it is cc testm.
+struction store(i, vi ) initializes the word whose address is
+allocptr +4i with vi . Instruction v = record copies allocptr
+to v. Instruction inc alloc n increases allocptr by 4n.                   3.5 Coercions
+   The instruction sequence for allocation is not fixed. The                A coercion only changes the static type of a value; it has
+instruction scheduler can shuffle these instructions with oth-            no runtime effect. A coercion c defines a type transformation
+ers, as long as certain constraints hold.                                 function fc . If c is applied to value v of type τ , we get
+   An allocation environment is used to check heap allo-                  another value c(v) of type fc (τ ). Type τ and fc (τ ) should
+cation. It consists of three parts: the number of words that              be compatible, more accurately, it should be provable in the
+are guaranteed to be available in the memory, the largest                 underlying model that τ is a subtype of fc (τ ). Coercions
+index of initialized fields, and the type of the partial record           simplify type-checking by telling the checker, in effect, where
+initialized so far. We don’t need the initialization flags used           to apply subtyping. However, this can significantly increase
+in TALx86 [17].                                                           the size of the LTAL code.
+   The typing rules for the allocation instructions are shown               We list some coercion rules in Figure 5. The coercion
+                                                                                                           c
+in Figure 4. The judgement LRT ; ρ; ; Φ; cc `` l states that              typing judgement ρ; LRT `c τ ,→ τ 0 means that under kind
+the signature of block l matches the current environment. If              environment ρ and maps LRT , coercion c changes τ to τ 0 .
+this judgement holds, it is safe to jump to block l. Instruc-               Sometimes after applying a coercion we need to use the
+tions testm and iffull establish the allocation environment               value both at its old type and its new type. This has been
+in which the store instructions type-check. The compiler                  a difficulty in some previous TALs, which assign types to
+can (and does) optimize by making one iffull cover the se-                registers: they have to emit a mov instruction to handle
+quential allocation of several different records in a control-            this case.
+flow path that covers several basic blocks. The parameter                   We solve this problem by assigning types to variables,
+m of codeptr conveys the necessary information about how                  not to registers: A variable has only one type, but different
+much memory is guaranteed to remain.                                      variables can be assigned the same register. A move-with-
+
+
+                                                                      6
+                                                                           (1) The most straightforward representation is to tag each
+                            cinj1 [τ1 ∪τ2 ]                                constructor with a small integer: nil is tagged 0, and cons
+               ρ; LRT `c τ1      ,→         τ 1 ∪ τ2
+                                                                           tagged 1.
+
+                                cinj2 [τ1 ∪τ2 ]                                       intlist 1 = µα.([int= 0] ∪ [int= 1, [int, α]])
+               ρ; LRT `c τ2          ,→         τ 1 ∪ τ2
+                                                                           (2) We assume that small integers can be distinguished from
+                         τ 0 = τ [µα.τ /α]                                 pointers, thus constant data constructors can be represented
+                                                                           as small integers: nil is represented as integer 0; cons is a
+                                  cfold[µα.τ ]                             boxed record with tag 0.
+                 ρ; LRT `c τ 0        ,→       µα.τ
+                                                                                    intlist 2 = µα.(range(0, 1) ∪ [int= 0, [int, α]])
+                          c2                          c1
+           ρ; LRT `c τ ,→ τ 0       ρ; LRT `c τ 0 ,→ τ 00
+                                                                           (3) A datatype with only one value-carrying constructor can
+                                     c1 ◦ c 2
+                     ρ; LRT `c τ       ,→ τ 00                             be optimized further. If the value-carrying constructor car-
+                                                                           ries an always-boxed value, it need not be tagged. Since cons
+                           c1
+           ρ; LRT `c τ1 ,→ τ10  ρ; LRT `c τ2 ,→ τ20
+                                                      c2                   carries a tuple that is always boxed, its tag can be removed.
+                              cunion(c1 ,c2 ) 0                                          intlist 3 = µα.(range(0, 1) ∪ [int, α])
+            ρ; LRT `c τ1 ∪ τ2       ,→       τ1 ∪ τ20
+
+            Figure 5: Selected coercion rules
+                                                                           Creating Sum Values. We create an empty list of intlist 1
+                                                                           by building a 1-element record v0 = [0], then coercing it to
+                                                                           type intlist 1 :
+coercion creates a new variable (in the same register) with-                  LTAL                                                     Sparc
+out executing an instruction. In effect, the variable name in                 v0 : [int= 0]
+an LTAL instruction tells the checker which type to use.                      v1 = cinj1 ([int= 0] ∪ [int= 1, [int, intlist 1 ]])(v0 )
+   This means that when we “kill” a variable (by assigning                    v2 = cfold[intlist 1 ](v1 )
+a new value to its underlying register), we must also kill all
+the other variables bound to that register. When adding a                     The only difference between v0 , v1 and v2 is coercions.
+new type binding v : τ , we examine each binding v 0 : τ 0 in Φ            They are assigned the same register, so no Sparc instruction
+and remove it from Φ if v 0 is assigned the same register as v,            is emitted for the above LTAL instructions.
+which means v 0 should be no longer live. We use (Φ\v), v : τ                 By inserting coercions, the type-checker can easily tell
+to represent this operation; it can be seen in premise (9) of              that value v0 can be coerced to be of type intlist 1 . It sim-
+the big rule in Section 3.2. When there is no ambiguity, it                ply checks if the type of v0 is the first part of union type
+is abbreviated to Φ, v : τ .                                               [int= 0]∪[int= 1, [int, intlist 1 ]] (by the rule of coercion cinj1),
+   On the other hand, a move-with-coercions such as v =                    and if the type of v1 is exactly the same as intlist 1 with type
+c(v 0 ) does not require the application of the \v operator;               variable α replaced with intlist 1 (coercion cfold).
+other aliases of v continue to be active.                                     The following two LTAL instructions create an empty list
+                                                                           of intlist 3 by coercing integer 0 to be of type intlist 3 .
+3.6 User-defined Datatypes
+   LTAL’s low-level type constructors provide support for                     v1 = crange[0, 1](0)                              mov 0, d1
+various data representations, and extracting and checking                     v2 = cinj1 (range(0, 1) ∪ [int, intlist 3 ])(v1 )
+tags. The type-checker can check the connection between                       v3 = cfold[intlist 3 ](v2 )
+a sum value and its tag, and refine the type of sum values
+after tag-checking. We provide flexibility for the compiler                  Coercion crange[n1 , n2 ] changes a value of type int= n to
+writer to choose her preferred style of datatype representa-               type range(n1 , n2 ) if n1 ≤ n < n2 . In the first instruction
+tion; the representations we describe in this section are not              the type-checker only needs to check if 0 ≤ 0 < 1 holds.
+new, but the point is that we can type each aspect of their
+construction and deconstruction.                                           Eliminating Sum Values. Consider what happens when
+   For simplicity, we use the notation [τ0 , τ1 , . . . , τn−1 ] for       doing case discrimination on a boxed-tag style of sum type
+tuple types and use the following two type macros:                         representation, such as is used when there are multiple value-
+                                                                           carrying constructors. Given a value x, one fetches the tag
+   • Type range(n1 , n2 ) for type (int≥ n1 ) ∩ (int< n2 ). A              into a variable y, then does a conditional branch on y; at this
+     sum type is often represented as range(0, n) ∪ t. The                 point, the difficulty is in relating the outcome of the condi-
+     number n indicates the number of constant construc-                   tional branch to the refined type of x. One solution is to use
+     tors, which are represented as integer 0, 1, . . . , n − 1.           a “macro” TAL instruction to code for the load+compare+
+     Type t is the union of types for the boxed constructors.              branch; we wanted to avoid all such macro instructions. We
+   • Type hastag(τtag , τ ) for (field 0 τtag ) ∩ τ . It means             use type quantification and singleton types to keep track of
+     that the tag of a sum value has type τtag , and the sum               the implicit dataflow.
+     value is of type τ .                                                     User-defined datatype
+                                                                                    datatype t = A | B | C of int | D of int ∗ t
+   The compiler can choose from different data representa-
+tions for user-defined datatypes such as intlist:                          can be represented in LTAL as:
+         datatype intlist = nil | cons of int ∗ intlist                         τ = µα.(range(0, 2) ∪ [int= 0, int] ∪ [int= 1, int, α]).
+
+
+                                                                       7
+  “Switching” on sum values in source program                                      (field 0 α0 ), and only by instruction load(v, 0) can we get a
+                                                                                   variable of type α0 .
+                  case(v : t)     of   A ⇒ eA
+                                                                                      For simplicity we use linear search here. LTAL also per-
+                                   |   B ⇒ eB
+                                                                                   mits binary search; to do an indexed jump we would need
+                                   |   C(x) ⇒ eC
+                                                                                   to extend LTAL, but our underlying semantic model will
+                                   |   D(x, y) ⇒ eD
+                                                                                   permit this in a modular way.
+is translated to the following LTAL and Sparc instruction
+sequence (Variables v0 , v, v00 , v1 , v2 , v3 , v30 , v300 are all assigned       3.7 Don’t trust the linker!
+register d, and variable t is assigned dt ):                                          To avoid the need to reason about possible bugs in the
+                                                                                   link-loader, we arrange that each compilation unit needs no
+     LTAL                                    Sparc                                 link-editing, and links to others using closures, in the style
+        v0 = cunfold(v)                                                            of SML/NJ [7, §3]. We must avoid the need for a linker to
+        (β, v00 ) = cmpcci(v0 , 256)             subcc d, 256                      do relocation. Our safety policy says, “a program is safe if,
+        ifr(≥){v00 } then (v1 , lCD )                                              no matter where we load it in memory, it will never access
+            else (v2 , lAB )                    bge lCD                            an illegal address or execute an illegal instruction” [2].
+     lAB : . . .                             lAB : . . .                              Position-independent code must use relative addresses in-
+     lCD :                                   lCD :                                 stead of absolute ones. The problem arises when we move
+        (α1 , v3 ) = open(v1 )                                                     a label into a register or store it in memory, to make a
+        t = load(v3 , 0)                         ld [d], dt                        function-pointer or a closure. The value of the label depends
+        cmpcc(t, 0)                              subcc dt , 0, %g0                 on where the code is loaded.
+        iftag(=){v3 } then (v30 , lC )                                                We adopt the solution that SML/NJ uses, but we show
+            else (v300 , lD )                   be lC                              how to type-check it. Each function takes a base parameter,
+     lD : . . .                              lD : . . .                            which is the start address of its own machine code in the
+     lC : . . .                              lC : . . .                            memory. We keep the base address of the current function
+                                                                                   in a register, and calculate the addresses of labels as offsets
+   We need to generate code that tests v to decide which
+                                                                                   from base. When a function f is called, the address f is
+branch to take. Each test and each branch should be an
+                                                                                   passed as its own base argument.
+explicit LTAL instruction. From our assumption that no
+                                                                                      In the body of a function f , moving a label g to variable v
+pointers point to the first 256 words in the memory, if v is a
+                                                                                   is implemented as v = addradd(base, g−f ), where g−f is a
+small integer (less than 256), then it is either A or B, other-
+                                                                                   constant computed by the compiler. Instruction addradd
+wise it is C or D. Instruction cmpcci performs this test and
+                                                                                   is translated to Sparc add instruction, and used only for
+sets condition codes. Instruction ifr examines the condition
+                                                                                   address arithmetic.
+codes and rebinds two fresh variables v1 and v2 with refined
+types for boxed and unboxed cases respectively. Variable v 1                                         Φ0 = Φ, v : addr(g)
+has type ∃α.hastag(α, [int= 0, int] ∪ [int= 1, int, τ ]), which                                      LRT ; ρ; Φ ` v1 : addr(f )
+means it is tagged (we do not know the tag yet). Variable                                            LRT ; ρ; Φ ` v2 : diff(g, f )
+v2 has type range(0, 2), which means it is either 0 or 1.
+                                                                                      LRT ` (ρ; ; Φ; cc) {v = addradd(v1 , v2 )} (ρ; ; Φ0 ; cc)
+Both v1 and v2 are forced to be assigned the same register
+as v0 , so no machine instruction is needed to move v0 to v1                        To type-check position-independent code, we introduce type
+or v2 .                                                                            constructors addr and diff. The former gives a type to base
+   In the unboxed case, we further test if v2 is 0 or 1, which                     and the latter types the difference between two labels. For
+is easy. In the boxed case, we need to test the tag of v1 .                        example, in the above example v = addradd(base, g − f ),
+Variable v1 hides the type of its tag by existential types.                        variable base has type addr(f ); the constant g − f , which
+We first open v1 to v3 and bind a brand new type vari-                             is represented as a value vdiff(g, f ), has type diff(g, f ); and
+able α1 . Again, no Sparc instruction is needed because                            the typing rule for addradd will give type addr(g) to v.
+v1 and v3 are assigned the same register. Variable v3 has                             When a function f is called in a compilation unit other
+type hastag(α1 , [int= 0, int] ∪ [int= 1, int, τ ]). Instruction                   than where it is defined, its label is (statically) unknown
+load extracts the tag t and gives it type α1 . Then cmpcc                          at the call site. Then the type of its base cannot be addr.
+checks if tag t is 0 and set condition-code environment to be                      We use existential types to hide the base type; the type of
+cc cmp(α1 , 0̄). Instruction iftag checks condition codes set                      f becomes ∃β.codeptr[~    α](m, [base : β, . . . ]). To make sure
+by cmpcc, rebinds two new variables v30 and v300 as aliases                        that f itself is passed to its base when f is called, we make
+of v3 and does conditional branch. The type-checker checks                         f have type ∃β.(β ∩ codeptr[~    α](m, [base : β, . . . ])).
+in iftag instruction that: cc is cc cmp(τ0 , 0̄), v3 is of type                       As an important optimization, when a function is called
+hastag(τ00 , τ ), and τ0 = τ00 ; and it refines the types of v30                   only by direct jumps from known locations, it does not need
+and v300 to [int= 0, int] and [int= 1, int, τ ], respectively. This                its own base argument—it can use the base of one of its
+refinement rules out disjuncts by the result of comparing                          known callers. This avoids addradd instructions in local
+tags with integers. All these rules will be explained in detail                    loops and branches.
+in an upcomping thesis [8]. A constraint solver as in DTAL
+[23] is overkill for our purpose.                                                  4. MAKING AN UNTYPED BACK END
+   The connection between a tagged value and its tag is
+established by existential types, since every time we open                            PRESERVE TYPES
+a variable of type ∃α.hastag(α, τ ) and assign it to some                             Our compiler is based on SML/NJ, whose back end uses
+variable v, we get a fresh type variable α0 , and only v’s                         MLRISC [11], a generic framework for compiler back ends.
+type contains the new type variable α0 in the first conjunct                       It can be customized to different source languages and retar-
+
+
+                                                                               8
+geted to different architectures. MLRISC provides instruc-
+tion selection, register allocation, and instruction scheduling                  l1 : . . .          l1 : . . .
+modules parameterized by machine specifications. To gener-                          be l2 (else l3 )    bne l3 (else l2 )
+ate a compiler back end, users customize these modules for                       (l3 :)neq case      (l2 :)eq case
+their target machine. MLRISC has been used in many com-                          l2 : eq case        l3 : neq case
+piler projects including SML/NJ for years, and generates
+high-performance code.                                                   Newly created block l3 needed to be annotationed with an
+   We did not originally intend to take advantage of ML-              LTAL function signature, which MLRISC could not provide
+RISC, because MLRISC is totally untyped while we need                 since there was no LTAL function that corresponds to this
+type-preserving transformations. When we learned of the               new block. So we changed LTAL to make each basic block a
+annotation mechanism [13], we tried using annotations to              function. Thus in the above example, when MLRISC moves
+connect the typed representation we need and the untyped              blocks, the LTAL function signature for l3 is already there.
+one MLRISC uses. The experiment turned out to be re-                     The important lesson here is that a good TAL should serve
+warding: reusing MLRISC this way is much less work than               not only as an interface between a compiler and a checker,
+writing a back end from scratch, and has the advantages               but also as a useful intermediate language in the back-end
+that MLRISC provides, such as generating code with good               phases of the compiler itself. By using basic blocks instead
+performance and being retargetable.                                   of extended basic blocks, LTAL becomes useful as such an
+                                                                      intermediate language.
+
+                                                                      4.3 Hooks
+4.1 Annotations                                                          Our approach needs tight connection between machine
+   Annotations in MLRISC are like comments; in fact, they             code and LTAL annotations. But MLRISC sometimes breaks
+are emitted as comments in assembly code. They have no                annotations. This causes problems. For example, MLRISC
+runtime effect. One can annotate cells (pseudo-registers that         transformed instruction d1 = 3 + d2 to d1 = d2 + 3 (thus
+will be mapped to physical registers or memory words), in-            one Sparc instruction suffices), and annotated the new in-
+structions, code blocks, and compilation units. Each anno-            struction with the annotation of the old one. The LTAL
+tation describes a property of the construct it annotates,            annotation of d1 = 3 + d2 would be like v1 = 3 + v2 where
+and a construct can have many annotations addressing dif-             v1 and v2 are assigned register d1 and d2 respectively. This
+ferent properties. MLRISC provides ways to create, append,            annotation is not valid for d1 = d2 + 3. The checker will try
+extract and remove annotations.                                       to map 3 to d2 and v2 to 3, and fail.
+   By annotating cells with variables, instructions with LTAL            This problem results from the fact that MLRISC does not
+instructions, code blocks with function signatures, compila-          know the meaning of annotations or the connection between
+tion units with type definitions, we get a close correspon-           annotations and code, thus could not preserve them. Yet
+dence between MLRISC code and LTAL programs.                          MLRISC should not understand annotations because differ-
+   Originally MLRISC developers added this mechanism to               ent users give different annotations. Our solution is that
+propagate type information to code optimization phases.               MLRISC users provide hooks (functions) that manipulate
+Annotations have been used extensively in MLRISC to pass              annotations, and MLRISC calls those hooks when it trans-
+information without changing existing data structures. Data           forms the code. The commuting transformation (shown
+abstraction hides the representation of client annotations            above) will call a function of type annotation → annotation
+from MLRISC’s register allocator and instruction selector.            to restore annotations before it exchanges the two operands.
+   However, we found that MLRISC did not take care to                 This function takes the old instruction’s annotation and
+maintain annotations through every program transforma-                rewrites it to fit the new instruction.
+tion. For example, sometimes MLRISC removes annotations                  Another case in which MLRISC breaks LTAL annotations
+of instructions, or creates new constructs without annota-            is when it splits an instruction into several ones. For exam-
+tions because it does not know what annotations to give               ple, pseudo-instruction d = 4097 is split into two instruc-
+them. So the main difficulty in using MLRISC is how to                tions, d = sethi 4 and d = d or 1, where the first instruc-
+restore the missing annotations.                                      tion loads the high 22 bits of constant 4097 to the high 22
+                                                                      bits of register d, and the second instruction loads the low
+                                                                      10 bits. In our modified back end, MLRISC calls a function
+4.2 Basic Blocks                                                      to get the annotations for the two new instructions.
+   Part of the solution to missing annotations is to design
+LTAL to provide annotations when MLRISC rewrites in-                  5. MEASUREMENTS
+structions.                                                              The LTAL calculus is a large engineering artifact, just
+   At first we used extended basic blocks in LTAL: instruc-           like the compiler that produces it and the Sparc machine
+tions such as if(v) then(l, σ) else(l 0 , σ 0 ) could appear in       that consumes it. It comprises (at the current state of im-
+the middle of a function body. To avoid long jumps, ML-               plementation) approximately 1200 operators and rules, in-
+RISC would create a new block for the fall-through case and           cluding 196 machine-language Sparc instruction construc-
+change the “jump” block to be fall-through case. In the fol-          tors (many of which are not used by the compiler and could
+lowing example, the neq case has more than 221 instructions,          be deleted from our checker), 263 Sparc instruction decod-
+but the eq case does not. MLRISC simply switches the two              ing rules, 30 coercion operators and 49 coercion rules, 48
+cases, changing the code in the left column to the one in the         explicit-substitution operators and reduction rules, 41 types
+right. Label l3 is for illustration purpose. It does not exist        and constructors for such things as label-maps and register-
+before MLRISC switches branches.                                      maps, 27 type operators (union, intersection, field, etc.),
+
+
+                                                                  9
+69 rules for type refinement, 98 rules for wellformedness of              Simple encodings should be able to represent LTAL in
+types, 73 operators and rules for local environment man-               a few bits per token, so the LTAL expression should not
+agement, 44 operators and rules for static arithmetic cal-             be significantly bigger than the machine-language program.
+culations, 38 rules for parsing the label, register, and type          Eliminating the coercions—thus requiring some backtrack-
+maps, 50 structural matching heuristics for type expressions,          ing in the checker—could save about 20% in LTAL size.
+51 LTAL instruction constructors, and 53 typing rules for              The builders of SpecialJ [9] and TALx86 [15] have devoted
+instructions.                                                          substantial effort to reducing proof size—not just removing
+   A typical large rule, such as the one shown in Section 3.2,         coercions but getting the checker to reconstruct other data
+is quantified over a dozen variables and has a dozen premises.         as well. Clearly, there is some engineering to be done in this
+In all, the current LTAL type checker is 3900 lines of (non-           respect, although we would not want to complicate any part
+blank, non-comment) Prolog-like source code. The machine-              of the checker that is in the trusted base.
+checked proof of the soundness of all the LTAL rules (which
+is nearing completion) is over 98,000 lines of higher-order            6. RELATED WORK AND CONCLUSION
+logic as represented in the Twelf system. The axioms com-
+                                                                          Morrisett et al.’s TAL [17] demonstrated the idea of typed
+prise 1850 lines, almost all of which is the specification of
+                                                                       assembly language, but was too limited for practical pro-
+the Sparc instruction set.
+                                                                       gramming languages. Extensions of this work supported
+   The compiler from core ML to LTAL+machine code is
+                                                                       stack allocation [16] and implemented a more realistic cal-
+written in ML; its size (including blank lines and comments)
+                                                                       culus (TALx86) [15] for compiling a safe C-like language to
+is 50k lines of the Standard ML of New Jersey (110.35) front
+                                                                       Intel IA32 assembly language. Xi and Harper’s DTAL [23]
+end (unmodified); 1.8k lines of code copied and modified
+                                                                       added a restricted form of dependent types to TAL to sup-
+from the implementation of the SML/NJ interactive top-
+                                                                       port array bound check elimination and datatype tag dis-
+level loop; 2.7k lines to translate FLINT to NFLINT; 7.8k
+                                                                       crimination. These implementations have soundess proved
+lines to translate NFLINT to LTAL; 1.2k lines to interface
+                                                                       by hand about abstractions of subsets of the system that is
+of MLRISC; and approximately 50k lines of the MLRISC
+                                                                       actually implemented; the proofs cannot be machine-checked.
+system3 itself, of which 400 lines are new or modified to
+                                                                       These TALs each have a macroinstruction “malloc” for heap
+support our more-general annotation interface.
+                                                                       allocation (and TALx86 has another macro “btagi” which
+                                                                       tests tags and branches).
+5.1 Performance                                                           Hamid et al. proposed a syntactic approach to build
+  We compared our performance4 to that of SML/NJ 110.35                machine-checkable foundational proofs. They designed Feath-
+on two small benchmarks: Life (adapted from the Standard               erweight Typed Assembly Language (FTAL) [12], mapped
+ML benchmark suite) and RedBlack, which uses balanced                  each valid machine state to a well-typed FTAL program, and
+trees to do queries on integer sets.                                   related transition of machine states to evaluation of FTAL
+    Benchmark                    redblack      life                    programs by a machine-checked syntactic metatheorem. It
+                                                                       is not clear whether syntactic metatheorems scale very well,
+    SML/NJ Compile time             0.300    0.490 sec.
+                                                                       or can be made as modular as our semantic-modelling ap-
+    SML/NJ Run time                 0.013    0.262
+                                                                       proach; FTAL is too featherweight to tell. Crary [10] has
+    FPCC Compile time               0.955    2.998
+                                                                       built a more substantial TALT, with a machine-checked syn-
+    Safety check time               0.183    0.432
+                                                                       tactic metatheorem proving progress and preservation; he is
+    FPCC Run time                   0.014    0.407
+                                                                       now working on the machine-checked metatheorem relating
+    FPCC/SMLNJ slowdown             1.036    1.555
+                                                                       his typed calculus to the “bare machine” untyped step rela-
+    Sparc instrs.                     870     1816                     tion.
+    LTAL tokens                     34278    57670                        We have designed a syntactic low-level typed assembly
+    Coercion tokens                  17%      23%                      language with a semantic model that backs up its soundness
+   Our compile time is not competitive (2.998 seconds to               with a machine-checkable proof. The semantic modelling
+compile Life compared to 0.49 seconds for the production               technique makes LTAL easily and safely extensible. It has
+release of SML/NJ); we have not engineered our compiler                a rich set of expressive constructors, yet its type-checking
+algorithms as necessary for a production compiler. Run                 is decidable and simple. We have implemented a prototype
+time is almost as good as SML/NJ. We do not garbage col-               compiler that transforms core ML programs to Sparc code
+lect; SML/NJ spends 0.02% of its time garbage-collecting on            annotated with LTAL programs. In our compiler an untyped
+these benchmarks. SML/NJ’s better performance is proba-                back end preserves types by annotations and hooks.
+bly because it has more sophisticated liveness-based closure
+conversion and fills branch-delay slots.                               7. ACKNOWLEDGEMENTS
+   To measure Safety check time, we translate our lemmas                 We would like to thank Noam Zeilberger for his improve-
+into Prolog rules and time the execution in SICStus Prolog.            ments on the implementation of calling conventions and run-
+As an alternative, we are building a minimal-size interpreter          time exception controls. Also, we are grateful to many re-
+for syntax-directed lemmas; it is much simpler than Prolog             viewers who gave us very constructive comments on earlier
+because it doesn’t require backtracking or full unification; we        versions of this paper.
+have yet to measure the checking speed in that interpreter.
+3
+  The MLRISC software has several other analyses, opti-
+                                                                       8. REFERENCES
+mizations, and target machine specifications that we did not            [1] Amal J. Ahmed, Andrew W. Appel, and Roberto
+use and that we don’t count here.                                           Virga. A stratified semantics of general references
+4
+  Measured on Sun UltraSparc E250, 400 MHz.                                 embeddable in higher-order logic. In 17th Annual
+
+
+                                                                  10
+     IEEE Symposium on Logic in Computer Science                 [15] Greg Morrisett, Karl Crary, Neal Glew, Dan
+     (LICS 2002), pages 75–86. IEEE, June 2001.                       Grossman, Richard Samuels, Frederick Smith, David
+ [2] Andrew W. Appel. Foundational proof-carrying code.               Walker, Stephanie Weirich, and Steve Zdancewic.
+     In Symposium on Logic in Computer Science (LICS                  TALx86: A realistic typed assembly language. In
+     ’01), pages 247–258. IEEE, 2001.                                 Second ACM SIGPLAN Workshop on Compiler
+ [3] Andrew W. Appel and Amy P. Felty. A semantic                     Support for System Software, pages 25–35, Atlanta,
+     model of types and machine instructions for                      GA, 1999. INRIA Technical Report 0288, March 1999.
+     proof-carrying code. In POPL ’00: The 27th ACM              [16] Greg Morrisett, Karl Crary, Neal Glew, and David
+     SIGPLAN-SIGACT Symposium on Principles of                        Walker. Stack-based typed assembly language. J.
+     Programming Languages, pages 243–253. ACM Press,                 Functional Programming, 12(1):43–88, January 2002.
+     January 2000.                                               [17] Greg Morrisett, David Walker, Karl Crary, and Neal
+ [4] Andrew W. Appel and David McAllester. An indexed                 Glew. From System F to typed assembly language.
+     model of recursive types for foundational                        ACM Transactions on Programming Languages and
+     proof-carrying code. ACM Transactions on                         Systems, 21(3):527–568, May 1999.
+     Programming Languages and Systems, 23(5):657–683,           [18] George Necula. Proof-carrying code. In 24th ACM
+     September 2001.                                                  SIGPLAN-SIGACT Symposium on Principles of
+ [5] Andrew W. Appel, Neophytos Michael, Aaron Stump,                 Programming Languages, pages 106–119, New York,
+     and Roberto Virga. A trustworthy proof checker. In               January 1997. ACM Press.
+     Iliano Cervesato, editor, Foundations of Computer           [19] Zhong Shao. An overview of the FLINT/ML compiler.
+     Security workshop, pages 37–48. DIKU, July 2002.                 In Proc. 1997 ACM SIGPLAN Workshop on Types in
+     diku.dk/publikationer/tekniske.rapporter/2002/02-                Compilation, June 1997.
+     12.pdf.                                                     [20] Kedar N. Swadi and Andrew W. Appel. Typed
+ [6] Andrew W. Appel and Daniel C. Wang. JVM TCB:                     machine language and its semantics.
+     Measurements of the trusted computing base of Java               www.cs.princeton.edu/~appel/papers, July 2001.
+     virtual machines. Technical Report CS-TR-647-02,            [21] Gang Tan, Kedar Swadi, Dinghao Wu, and
+     Princeton University, April 2002.                                Andrew W. Appel. Construction of a semantic model
+ [7] Matthias Blume and Andrew W. Appel.                              for a typed assembly language. January 2003.
+     Lambda-splitting: A higher-order approach to                [22] Dinghao Wu, Andrew W. Appel, and Aaron Stump.
+     cross-module optimizations. In Proc. ACM SIGPLAN                 Foundational proof checkers with small witnesses.
+     International Conference on Functional Programming               March 2003.
+     (ICFP ’97), pages 112–124, New York, June 1997.             [23] Hongwei Xi and Robert Harper. A dependently typed
+     ACM Press.                                                       assembly language. In 2001 ACM SIGPLAN
+ [8] Juan Chen. A Sound Typed Assembly Language for                   International Conference on Functional Programming,
+     Real Languages on Real Machines. PhD thesis,                     pages 169–180. ACM Press, September 2001.
+     Princeton University, 2003. In preparation.
+ [9] Christopher Colby, Peter Lee, George C. Necula, Fred
+     Blau, Ken Cline, and Mark Plesko. A certifying              APPENDIX
+     compiler for Java. In Proceedings of the 2000 ACM
+     SIGPLAN Conference on Programming Language
+                                                                 A. COMPARISON OF TAL SYSTEMS
+     Design and Implementation (PLDI ’00). ACM Press,               Figure 1 makes sweeping claims about many competing
+     June 2000.                                                  proof-carrying-code (PCC) and typed-assembly-language (TAL)
+[10] Karl Crary. Toward a foundational typed assembly            systems. Here we explain the basis for these claims, based
+     language. In POPL ’03: The 30th ACM                         on our understanding of the various cited works. Boxed nu-
+     SIGPLAN-SIGACT Symposium on Principles of                   merals i reference the columns of the table.
+     Programming Languages, page (to appear). ACM                   SpecialJ [9] is a PCC compiler from Java byte code 1 to
+     Press, January 2003.                                        x86 machine language 2 . It includes a verification condition
+                                                                 (VC) generator that scans the Java .class files (that contain
+[11] Lal George. MLRISC: Customizable and reusable code
+                                                                 compiled information about the data layout and formal pa-
+     generators. Technical report, Bell Laboratories, May
+                                                                 rameters of methods) and the machine code, extracting a
+     1997.
+                                                                 formula that is supposed to imply the correctness of the
+[12] Nadeem Hamid, Zhong Shao, Valery Trifonov, Stefan
+                                                                 machine code. The closest that SpecialJ comes to a founda-
+     Monnier, and Zhaozhong Ni. A syntactic approach to
+                                                                 tional specification 3 is a reference [9, §4.2] to a proof about
+     foundational proof-carrying code. In Proc. 17th
+                                                                 a different VC generator in an earlier system. Assumptions
+     Annual IEEE Symposium on Logic in Computer                  about instruction encodings and about the safety policy are
+     Science (LICS’02), pages 89–100, July 2002.                 implicit in the VC generator (a C program tens of thousands
+[13] Allen Leung and Lal George. MLRISC Annotations.             of lines long), and there is no machine-checked soundness
+     http://cm.bell-labs.com/cm/cs/what/smlnj/compiler-          proof 4 5 .
+     notes/annotations.ps.                                          SpecialJ mostly treats instructions atomically 6 : for ex-
+[14] Neophytos G. Michael and Andrew W. Appel.                   ample, comparisons that set condition codes can be sepa-
+     Machine instruction syntax and semantics in                 rated from branches that depend on them. However, mem-
+     higher-order logic. In CADE-17: 17th International          ory allocation is done by a call to the runtime system. Data
+     Conference on Automated Deduction, pages 7–24.              representations are fixed by the surrounding Java runtime 7 .
+     Springer-Verlag, June 2000. LNAI 1831.                      The VC generator and prover can accommodate dataflow-
+
+
+                                                            11
+based optimizations 8 . Position-independent code does not               TALT [10] is a “Foundational” typed assembly language,
+seem to have been a design goal 9 . Since the VC is entirely          meaning that, like ours, it is intended to support machine-
+a post-compilation pass, support for basic blocks as a tool           checked proofs from first principles. It has not yet been
+for back-end optimization is beside the point 10 . There              demonstrated (as far as we can tell) in a compiler for any
+is no syntax-directed calculus at the interface between the           source language 1 , but its application to Pentium assembly
+SpecialJ compiler and the prover/checker 11 .                         language is quite explicit 2 . There is a near-foundational
+    TALx86 [17, 16, 15] is the typed assemply language of             specification of safety, but it does not model instruction de-
+the Popcorn compiler, which compiles a superset of a subset           coding 3 . Soundness of TALT type-checking will be proved
+of C 1 to Pentium code 2 . Several papers about differ-               by machine-checked metatheorems of progress, type preser-
+ent subsets of TALx86 each specify overlapping subsets of             vation, and a simulation relation between the typed cal-
+the safety property, but there is no formal specification of          culus and the untyped machine calculus; machine-checked
+the safety achieved by the actual implementation 3 . There            progress and preservation proofs have been built, but work
+is no machine-checked soundness proof 4 5 . TALx86 has                on the simulation proof is still ongoing 4 . However, the
+nonatomic instruction sequences for compare-and-branch and            implementation of Twelf’s metatheorem checker (in which
+for memory allocation 6 ; later versions of TALx86 can sep-           these theorems are written) is two orders of magnitude larger
+arate the compare from the branch. Disjoint-sum datatype              than our minimal LF checker 5 . TALT has nonatomic
+tag-checking is done in separable atomic instructions in the          compare-branch and memory-allocation instructions 6 . Its
+implementation 6 , and with some flexibility in choosing rep-         use of explicit unions and tags for representing disjoint sums
+resentations 7 . There is limited support for dataflow-based          appears to allow a compiler flexibility in choosing represen-
+reasoning on integer variables 8 or for position-independent          tations 7 . Its use of singleton types (like ours) gives the
+code 9 . “Blocks” in TALx86 are extended basic blocks, not            power to reason about dataflow 8 . TALT does not support
+basic blocks—this would hamper optimizations that reorder             position-independent code 9 , but it does support reason-
+blocks—but in the implementation there is a pseudoinstruc-            ing about relative addressing that is almost enough for that
+tion to handle “fall-through” that could mitigate this prob-          purpose. TALT has no notion of blocks (neither extended
+lem 10 . TALx86 (as implemented) is approximately syntax-             nor basic) 10 . TALT has no syntax-directed type-checking
+directed, but omits many coercions to save space; there is            algorithm (type-checking is not even decidable), so typing
+no formal specification of what a compiler-writer must do to          derivations must be sent from compiler to checker 11 .
+guarantee that proofs will be checkable 11 .                             The LTAL system described in this paper achieves almost
+    DTAL [23] is a Dependently Typed Assembly Language.               all of our goals. However, we don’t yet compile all of core
+DTAL has been demonstrated with a toy source language 1               ML 1 ; we expect to do all of core ML in a few months.
+and no translation to any particular target machine 2 . Ex-           Our soundness proofs based on the semantic model are con-
+cept for the lack of correspondence to a real machine, there          structed by hand and checked by machine, but the machine-
+is a formal specification 3 of the safety property; there is          checked proofs are not finished 4 ; we expect to finish in a
+no machine-checked proof 4 5 . Atomicity of instructions is           few months. All of our instructions are atomic except for
+impossible to judge in the absence of a translation to a real         the delayed branch on the Sparc processor, which we bundle
+machine 6 . There is only one tagged 2-way sum datatype               with a nop instruction in the delay slot 6 .
+ 7 . The dependent types permit reasoning about dataflow
+analysis on user program variables and other quantities 8 .
+There is no position-independent code 9 . Extended basic
+blocks are used instead of basic blocks 10 . Type-checking
+is not syntax-directed, but requires a more sophisticated de-
+cision procedure 11 .
+    Featherweight Typed Assembly Language, FTAL [12],
+demonstrates an approach to foundational proof-carrying
+code using machine-checked soundness proofs based on syn-
+tactic operational semantics. There’s no compiler for a source
+language nor translation to any target machine 1 2 , but
+there is a type-independent specification of the safety prop-
+erty, encoded in the Stratified Calculus of Inductive Con-
+structions (CiC), with a machine-checked proof in the Coq
+system 4 . However, the safety specification does not in-
+clude instruction encodings or other “real-machine” issues
+ 3 . Existing checkers for CiC are at least an order of mag-
+nitude larger than our minimal LF checker 5 . Atomicity of
+instructions is impossible to judge in the absence of a trans-
+lation to a real machine 6 . There is not enough support for
+data structures to judge whether the compiler has flexibility
+to choose data representations 7 . Although the possibility
+is mentioned of adding existentials and singletons to sup-
+port dataflow-based reasoning, this has not been done 8 .
+There is no position-independent code 9 . Extended basic
+blocks are used instead of basic blocks 10 . Typechecking is
+syntax-directed 11 .
+
+
+                                                                 12
+

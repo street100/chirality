@@ -321,3 +321,5 @@ signatures).
   `N15` (`E345`), `N18`, `N19`; `E185`, `E259`; [[records/findings]] FD-62, FD-152,
   FD-175, FD-195, FD-214, FD-228, FD-232; [[banks/erasure]], [[banks/memory]],
   [[banks/attack-position]].
+
+⚑ *2026-11-19: residue 3 closed by [[records/findings]] FD-233. T11's annotation is TALx86's `tapp` restricted to the five producers, and E2t is TAL's jump re-check cut to the `A` seats. Two differences to state at build: T11 drops an atom naming no register or ghost where TAL refuses an ill-formed type (sound, a dropped atom only weakens the claim), and the producers' parametricity in `A` is trusted where TAL checks the callee abstractly.*
