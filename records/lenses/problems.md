@@ -2977,3 +2977,18 @@
 - measured: `lib/memory/buf.chiral:41-69` declares 23 externs (`E259`, `buf-new`, `buf-put` and the rest) and `lib/memory/seal.chiral:18` one (`E258`, `seal`). The raw-layer rule (`records/author-calls.md:551`, ruled; `E335`, minted from `enforcement/N46`) allows an extern only in a `.port`. Both elements landed after the 2026-10-02 ruling and neither SPEC cites it; no roster row moves them, and `E335`'s census would list them unowned.
 - checked:  2026-11-18
 - owner:    `memory-discipline/M18`
+
+### PRB-228 a failed socket send or receive leaks its descriptor
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/lowering/tal/sys.chiral
+- found:    2026-11-18, by the `sys-face/SF5` design run (session 74287982)
+- claim:    `lib/ports/sock.port` types `send-err` and `recv-err` with a message alone, so the linear `Sock` is consumed on error, and `E125`'s TAL bodies build the error arm without closing its fd.
+- measured: `lib/ports/sock.port:44-46` declares `(send-err (msg Str))`, against `SendFdR`'s `sfd-err`, which returns the `Sock` and the `Fd` for the caller to discharge (`:47-52`). `lib/lowering/tal/sys.chiral:960-966` builds `(send-err msg)` from an empty `Str` and returns; `:1000-1004` does the same for `recv-err`. No `close` runs on either path, so each failed send or receive leaves one open descriptor the type says is gone. The message is also always empty.
+- evidence: `lib/ports/sock.port:44-52`, `lib/lowering/tal/sys.chiral:960-966`, `:1000-1004`, `docs/arcs/parts/sys-face-SF5.md` (the same choice for `acc-err`, ruled there to return the listener)
+- checked:  2026-11-18
+- owner:    `sys-face/SF15`, socket use
+- from:     none
