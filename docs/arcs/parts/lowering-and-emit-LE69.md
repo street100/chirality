@@ -30,13 +30,14 @@ updated: 2026-11-19
 - **Serves:** requirement 7 of [[arcs/lowering-and-emit-arc]], "A compile does
   each piece of its work once, finds a name without scanning a list, and lowers
   only what the entry reaches." The routing decision happens at erase
-  and again at emit today (§2 fact 1). ⚑ The roster row's `req` cell reads `4`
-  (requirement 4, state claims naming their code). That does not fit, and §7
-  hands it back to the session.
+  and again at emit today (§2 fact 1). ⚑ The roster row's `req` cell read `4`
+  (requirement 4, state claims naming their code) when this was written. At
+  HEAD `470a296b` it reads `7` (`docs/arcs/lowering-and-emit-arc.md:710`).
 - **Goal:** [[goals/self-hosting]], condition 5 (the arc's own). Through
   requirement 7, [[goals/emitted-speed]] condition 4, short of its gate, as
   requirement 7 itself states.
-- **The ruling it carries:** `shrednet/SN42` decision 11
+- **The decision it carries** (a design decision of SN42, not an author
+  ruling): `shrednet/SN42` decision 11
   (`docs/arcs/parts/shrednet-SN42.md:294`): *"One `crossing-route` answering
   `(some (route-of entry (cons wrapper nil)))` or `none` replaces `cw-lookup`
   and `cw-entry` at the six lookups; erase takes the entry by `route-next` and
@@ -103,10 +104,16 @@ import both (`:3-23`). The form uses prelude types and `n-` constructors only
 erases to `n-call dst (cw-entry op) srcs`, plus an `n-con dst 0` for a Unit
 crossing (`erase.chiral:345-348`).
 `reify-instr` rebuilds each arm one to one in `tal-ir`
-(`lib/lowering/tal/reify.chiral:24-38`, `n-call` at `:30`). Only reify reads
-`NInstr`, and only erase writes it. The `n-sput` and `n-blen` arms occur
-only in `erase.chiral`, `reify.chiral` and `erased-nf.chiral`, and no program
-under `prog/` builds an `n-call` to an entry or wrapper label (git grep at HEAD).
+(`lib/lowering/tal/reify.chiral:24-38`, `n-call` at `:30`). In `lib/`, only
+reify reads `NInstr`, and `reify-instr` is the one exhaustive match over it;
+only erase writes it. Outside `lib/`, `prog/e265-transparent.prog`'s
+`g-cnt-instr` reads it with a `_` arm, so it needs no new arm, and the
+probes `prog/e263-n-ary-return.prog`, `prog/e266-tail-stack.prog` and
+`prog/e266-tail-listing.prog` write hand-built NFns. No program under `prog/`
+builds a call to an entry label. Two build a call straight to a wrapper label,
+both in `e263-n-ary-return.prog`: W1's `n-calln "wrap-put"` (`:156`) and an
+unprofiled `n-call 5 "nb-heap-allocated"` (`:186`). Both stay on the wrapper
+rule, unchanged by this row (git grep at HEAD).
 `emit-elf-m` receives the `(List NFn)`
 (`compile-emit.chiral:450`), reifies it into `obj` (`:452`), and appends
 `(cross-entries obj)` to the image (`:453`). It calls
@@ -116,6 +123,25 @@ under `prog/` builds an `n-call` to an entry or wrapper label (git grep at HEAD)
 through `back-program-x` to `ca-round`
 (`lib/lowering/compile-all.chiral:51`). The prune drops whole functions, so
 any per-program side list would have to be pruned in step with them.
+
+**Every caller of what this row changes, outside the seven `lib/` files.**
+By git grep at HEAD for `cw-lookup`, `cw-entry-of`, `cross-entries`,
+`seam-lowered?` and the erase arm's text:
+
+| caller | what it reads | phase |
+|---|---|---|
+| `prog/e266-tail-stack.prog:216` | `(cross-entries obj)` over `(reify-all nfns)`, the image `emit-elf-m` builds | Phase 66, `tail-stack.sh` |
+| `prog/tail-area-census.prog:59` | the same expression | none, run by hand (`tools/test/census/gate-reach.chiral:36`) |
+| `tools/test/syscall-manifest.sh:284-288`, mutant M6 `h8-keyed-on-wrapper` | a sed whose replacement calls `cw-lookup crossing-wraps c` | Phase 5 |
+| `tools/test/syscall-manifest.sh:295-305`, mutant M7 `erase-calls-wrapper` | a sed whose needle is `(let (tgt (cw-entry op))` | Phase 5 |
+| `tools/test/transparent.sh:105`, mutant MQ, labelled at `prog/gate-transparent.chiral:368` | a needle holding `seam-lowered?`'s `(cw-lookup crossing-wraps op)` | Phase 90 |
+| `tools/bounds-census/census.tsv:43` | the generated census row for `cw-entry-of`'s `str-sub` | none; the file is generated against a `lib/` tree hash (`census.tsv:1`) and drops the row when it is next generated |
+
+Once `cw-lookup` is deleted, M6 builds no mutant (`mut_blob` scores
+`BUILD:fail`, `syscall-manifest.sh:265`). M7 finds no needle and scores
+`INERT` (`:268-269`). MQ finds no needle, and `transparent.sh`'s `m` then
+hands the judge an empty generator (`:87-92`). Each one has to be re-aimed at
+the new text in the same step.
 
 **The entry function.** `cw-entry-fn c w k`, cited by symbol in `sys-linkage.chiral`,
 builds `(ti-fn (cw-entry c) k (+ k 1) ...)`. The body tail-calls `w` with
@@ -130,8 +156,9 @@ text is pinned: Phase 65's W1 at `prog/gate-n-ary-return.chiral:212-213`
 (`"... wrapper wrap-put (in w1-main) is called around its crossing's
 entry"`, from a hand-built `n-calln "wrap-put"`,
 `prog/e263-n-ary-return.prog:156`), Phase 5's rows
-(`tools/test/syscall-manifest.sh:291-292`), and E295's R5, which takes the
-crossing's name from H8.
+(`tools/test/syscall-manifest.sh:193`, and the wrapper-alias rows at `:226`
+and `:232`, which name `fd-close` and `poll`, crossings that share a wrapper),
+and E295's R5, which takes the crossing's name from H8.
 
 **Ledger rungs.** E350 is built (`docs/elements/ledger.md:603`) and E261 is
 built (`:514`). E70's ledger row reads `design` (`:119`). Its catalog title
@@ -167,11 +194,19 @@ Every piece exists except the three joins this row makes:
    from label spelling and a table lookup. They have to read the carried
    value instead. `cw-entry-of` and `cw-lookup` then have no caller left.
 
-Byte identity holds. Each crossing call still reifies to the same `ti-call`
-with the same entry label. The entries are built in the same first-call order,
-because `reify` maps one to one and the walk order over `NCode` is the walk
-order over `TCode`. Every program this compiler emits keeps its bytes. Only
-the compiler's own binary changes, because its code does.
+Byte identity holds for what the compiler emits from a program it does not
+contain. Each crossing call still reifies to the same `ti-call` with the same
+entry label. The entries are built in the same first-call order, deduplicated
+by entry label as `xe-has` does today, because `reify` maps one to one and the
+walk order over `NCode` is the walk order over `TCode`. A program whose import
+closure holds a changed module changes, because its code does: the compiler
+itself, the probes that import `lowering/compile-emit`, and any program that
+imports `lowering/compile-all`. One of those is pinned.
+`prog/prose-lint.prog:42` imports `lowering/compile-all`, so Phase 58's
+`prose-lint` row (`tools/test/samples/e39/corpus.tsv:37`, its `blob-sha256`
+and `elf-sha256` cells) re-pins. E362's revisit settled that same re-pin as
+its B3a (`docs/elements/specs/E362-lowerings-constant-envs-copy-only-SPEC.md:255`). Every other Phase 58 row
+and every other emitted-program pin stays.
 
 **Verdict:** a real delta. It spans seven files and is small. It is a
 promotion, so it serialises with every other build that touches `lib/`.
@@ -191,9 +226,12 @@ inside A, which field does H8 judge (A1 against A2)?
   which E261 keyed on the entry (`docs/elements/catalog.md:692`). Reify
   rebuilds `n-cross` as `ti-call dst entry args`. `cross-entries` and H8 walk
   the `NFn` list, which is `obj` before reify, one to one. `cross-entries`
-  calls `route-next` on each first-seen `onward`: `rn-last w` builds the
-  entry by `cw-entry-fn entry w k`, now taking the entry label rather than
-  re-spelling it, and `rn-step` is an emit refusal, because an entry
+  keys its first-seen test on the carried `entry` label, as `xe-has` keys on
+  the label today. It never keys on `onward`, because four crossings share
+  the onward route to `nb-sys-close` and each needs its own entry. On each
+  first-seen entry it calls `route-next` on that call's `onward`: `rn-last w`
+  builds the entry by `cw-entry-fn entry w k`, now taking the entry label
+  rather than re-spelling it, and `rn-step` is an emit refusal, because an entry
   tail-jumps to exactly one target (`sys-linkage.chiral` `cw-entry-fn`'s
   header). The allow keys become `cw-entry` over the ports with no table
   read. A port with no row gives a key no entry ever carries, so it still
@@ -203,16 +241,27 @@ inside A, which field does H8 judge (A1 against A2)?
   that its shape is "EXACTLY the subset of tal-ir a lowered pure function can
   reach" (`:22-24`) gets a named exception: `n-cross` reifies to a `ti-call`
   and drops two fields. `cross-entries` and the H8 walk move from `TCode` to
-  `NCode` (`n-call`, `n-calln`, `n-cross`). `cross-entries` gains an error
-  channel. `cw-entry-fn` changes signature in a file other lanes edit often.
+  `NCode` (`n-call`, `n-calln`, `n-cross`). `cross-entries` takes `(List NFn)`
+  and gains an error channel, so its two callers under `prog/` change with it
+  (§2, the caller table). `cw-entry-fn` keeps its type, `(-> Str Str I64 TIFn)`,
+  and its first argument becomes the entry label, in a file other lanes edit
+  often. Phase 5's M6 and M7 and Phase 90's MQ are re-aimed (§2).
 - **Forbids:** a route decided twice. A label inverted to the wrong key, the
   class the leaf's own header warns of. A route out of step with its call
   site, because a pruned function takes its `n-cross` with it.
   - **A1: H8 judges the carried entry, the executed target, and names the
     crossing field in its message.** The two fields agree because erase
-    alone builds them from one route. A hand-built `n-cross` that made them
-    disagree could only mislabel a refusal. It could never admit a call
-    outside the set.
+    alone builds them from one route. A hand-built `n-cross` whose crossing
+    field disagrees with its entry could only mislabel a refusal. One whose
+    `onward` names another crossing's wrapper is a different case: H8 admits
+    the entry, and the entry built from that `onward` jumps to the other
+    wrapper. At HEAD the table derives the wrapper, so this cannot happen.
+    Under A it is a named limit. In `lib/`, only erase writes an `NInstr`,
+    and it builds every `n-cross` from `crossing-route`. Nothing reads an
+    `NFn` from outside the compiler. The probes under `prog/` that build
+    `NFn`s by hand are trusted test code. The `NInstr` constructors are
+    public, as `route-of` is (`lib/prelude/route.chiral:11-12`,
+    `enforcement/N54`).
   - **A2: H8 judges the carried crossing name directly against the ports.**
     One spelling fewer. But the gate then judges a label that is not the
     target executed, so a disagreeing `n-cross` would be admitted under the
@@ -257,17 +306,18 @@ entry calls its wrapper and would be refused as reaching it around the entry
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Where the route travels from erase to emit | RESOLVED: on the call, `n-cross` | the row's text and SN42 decision 11 (`docs/arcs/parts/shrednet-SN42.md:294`); the prune drops whole functions (`lib/lowering/compile-back.chiral:183-215`), so a carrier inside the function needs no separate pruning |
-| 2 | What `n-cross` holds | RESOLVED: dst, the crossing, the entry step, the onward route, the args | the entry is reify's call target; the onward route is what emit's entry function jumps to; the crossing is H8's message text, pinned at `prog/gate-n-ary-return.chiral:212-213` and `tools/test/syscall-manifest.sh:291-292`, and E295's R5 takes it from H8 |
+| 2 | What `n-cross` holds | RESOLVED: dst, the crossing, the entry step, the onward route, the args | the entry is reify's call target; the onward route is what emit's entry function jumps to; the crossing is H8's message text, pinned at `prog/gate-n-ary-return.chiral:212-213` and `tools/test/syscall-manifest.sh:193`, `:226`, `:232`, and E295's R5 takes it from H8 |
 | 3 | Who takes the first step | RESOLVED: erase, by `route-next` | SN42 decision 11; erase has an error channel (`XC`), and reify has none (`reify.chiral:16`, total `NInstr -> TInstr`) |
 | 4 | `rn-last` from the router at erase | RESOLVED: a compile refusal naming the crossing | the entry carries the crossing's identity (E261, `docs/elements/catalog.md:692`); a call reaching a wrapper around its entry is "a lowering defect" (`compile-emit.chiral:228-229`); the only constructor builds two steps, so a gate mutant reaches this arm |
-| 5 | `rn-step` on the onward route at emit (a route longer than two steps) | RESOLVED: an emit refusal | an entry tail-jumps to one target (`sys-linkage.chiral` `cw-entry-fn`); the route's length is not in its type, because SN42 rejected the length-indexed `Route S n` (`docs/arcs/parts/shrednet-SN42.md:257`). This is a named limit, held by the refusal |
+| 5 | `rn-step` on the onward route at emit (a route longer than two steps) | RESOLVED: an emit refusal | an entry tail-jumps to one target (`sys-linkage.chiral` `cw-entry-fn`); the route's length is not in its type, because SN42 rejected the length-indexed `Route S n` (Shape D, `docs/arcs/parts/shrednet-SN42.md:255-258`; decision 10, `:293`). This is a named limit, held by the refusal |
 | 6 | Which field H8 judges | RESOLVED: the entry (A1) | E261 keys H8 on the entry (`docs/elements/catalog.md:692`); judging the executed target means a disagreeing `n-cross` mislabels a message and admits nothing |
-| 7 | A plain `n-call` or `n-calln` to an entry label | RESOLVED: refused under a profile as reached around its entry, beside the wrapper rule | at HEAD `cw-entry-of` would judge it as a crossing, so the class is held. Under A the entry set is the names `cross-entries` built, so the around set is wrappers plus entries. Without a profile it passes, as a wrapper call passes today (`manifest-offender`, `:332-335`) |
+| 7 | A plain `n-call` or `n-calln` to an entry label | RESOLVED: refused under a profile as reached around its entry, beside the wrapper rule | at HEAD `cw-entry-of` would judge it as a crossing, so the class is held. Under A the entry set is the names `cross-entries` built, so the around set is wrappers plus entries. Without a profile H8 passes it, as a wrapper call passes today (`manifest-offender`, `:332-335`). Where no `n-cross` built that entry, profile or not, H8 does not see it as an entry, no entry is linked, and the assembler halts on `asm: unknown label` (`lib/lowering/mach/asm-reloc.chiral:88`). At HEAD the inversion linked one. This is a named limit, reachable only by a hand-built `NFn`, and the compile still fails closed |
 | 8 | The two whole-table reads | RESOLVED: they stay on the table | SN42 decision 5: no table in the primitive, and each router keeps its own lookup (`docs/arcs/parts/shrednet-SN42.md:288`); an enumeration of rows answers no request |
 | 9 | Where the router lives | RESOLVED: `crossing-route` in the leaf, which imports `prelude/route` | SN42 decision 4 placed the route so the leaf can import it (`docs/arcs/parts/shrednet-SN42.md:287`); the leaf's prelude-only constraint holds (its header) |
 | 10 | The loader's lookup | RESOLVED: re-pointed to `crossing-route` now | SN42 decision 11 names the six; E274 (`design`, `docs/elements/ledger.md:527`) later moves it onto E262's leaf, and its SPEC re-aims from `cw-lookup` to `crossing-route`. The SPEC orders the two both ways |
-| 11 | The entry label's spelling | RESOLVED: `cw-entry` stays and has two callers, the router and the allow keys; the inverse is deleted | after this row E310 (`design`, `:563`) re-spells one function and inverts nothing |
+| 11 | The entry label's spelling | RESOLVED: `cw-entry` stays and has two callers, the router and the allow keys; the inverse is deleted | after this row E310 (`design`, `:563`) re-spells one function and inverts nothing. This narrows SN42 decision 11's "replaces `cw-lookup` and `cw-entry` at the six lookups" (`docs/arcs/parts/shrednet-SN42.md:294`): no lookup site calls `cw-entry` on a call's path any more, and `ports->keys` keeps it because the allow keys spell a port's entry with no table read. Answering them through `crossing-route` would add a table read per port, which requirement 7 removes |
 | 12 | `erased-nf`'s 1:1 claim | RESOLVED: amended in its header | the module's own claim (`lib/typing/erased-nf.chiral:22-24`) must match the code (requirement 4) |
+| 13 | A hand-built `n-cross` whose `onward` names another crossing's wrapper | RESOLVED as a named limit, stated in `erased-nf`'s header beside row 12's exception | in `lib/` only erase writes `NInstr`, every `n-cross` from `crossing-route`; no `NFn` enters from outside the compiler; the constructors are public as `route-of`'s are (`lib/prelude/route.chiral:11-12`, `enforcement/N54`). Checking the onward step at emit would ask the table again, which is the re-ask this row removes |
 
 No NEEDS-AUTHOR.
 
@@ -292,13 +342,13 @@ does not name follow.
 | a call the program's effect row did not grant | 862 | `E39`, the port gate (E261), H8 | **moved:** H8 now reads the carried entry in place of an inverted label (§5 rows 6 and 7). Gate rows: an `n-cross` for a crossing outside `(ports ...)` is refused with the same text; an `n-cross` whose crossing field is permitted and whose entry is not is refused; a plain call to an entry label under a profile is refused as around |
 | the far side builds the wrong tag or field order | 843 | `lowering-and-emit/LE41` | untouched |
 | socket rows (stale file, abstract namespace, failed accept, leaked handle, `MSG_CTRUNC`, extra descriptors, empty data, `CLOEXEC`, flags, `SCM_PIDFD`, descriptor kind, sender's fd) | 459, 284, 400, 772, 775, 770, 403, 393, 843 | `sys-face/SF5`, `SF15`, `SF19`, `shrednet/SN3`, `SN4`, `E199` | untouched: each lives in a wrapper or its caller, not in the routing |
-| the memfd rows (shrink, check before seal, hole punch, peer size, late seal, exec inheritance, peer offset) | 367, 400, 770, 403, 617 | `shrednet/SN4`, `memory-discipline/M15`, `sys-face/SF12` | untouched |
+| the memfd rows (shrink, check before seal, hole punch, peer size, late seal, exec inheritance, peer offset), crossing rows that sit after Shard 11's text (`docs/banks/attack-position.md:313-319`) | 367, 400, 770, 403, 617 | `shrednet/SN4`, `memory-discipline/M15`, `sys-face/SF12` | untouched |
 
 | routing class (not in Shard 7) | CWE (`CVCWECSV`) | today | under Shape A |
 |---|---|---|---|
-| a call resolved to another crossing's routine, a label inverted to the wrong key | 706 (`:600`) | `cw-entry-of` cuts a suffix and confirms the spelling. A key holding a space would invert wrongly (the leaf's header), held today only because the reader allows no space in a name | **construction:** nothing is inverted. The router spells the label once, and emit reads the route the call carries |
+| a call resolved to another crossing's routine, a label inverted to the wrong key | 706 (`:600`) | `cw-entry-of` cuts a suffix and confirms the spelling. A key holding a space would invert wrongly (the leaf's header), held today only because the reader allows no space in a name | **construction** for every `n-cross` the compile path writes: nothing is inverted. The router spells the label once, and emit reads the route the call carries. **Named limit** for a hand-built `n-cross` whose `onward` names another crossing's wrapper: H8 admits its entry and the entry jumps to that wrapper (§4, A1). Only erase writes `NInstr` in `lib/`, and no `NFn` enters from outside the compiler |
 | one label defined twice, an object def taking a wrapper's or entry's name | 694 (`:592`) | `first-dup-go` (`compile-emit.chiral:190-197`), called at `:464` | untouched |
-| a crossing reached without the gate judging it, around its entry or by a plain call to the entry | 862 (`:679`) | H8's around rule for wrappers. An entry reached by a plain call is judged as a crossing by inversion | **gate:** the around set is wrappers plus the entries built (§5 row 7) |
+| a crossing reached without the gate judging it, around its entry or by a plain call to the entry | 862 (`:679`) | H8's around rule for wrappers. An entry reached by a plain call is judged as a crossing by inversion | **gate:** the around set is wrappers plus the entries built (§5 row 7). A plain call to an entry label that no `n-cross` built links nothing, and the assembler halts on it (§5 row 7, a named limit) |
 | the routing decided at one stage and acted on at another, so the two can differ | no CWE in the pinned view. It is SN42 §2 fact 1's class | erase decides, discards the wrapper, and emit decides again | **construction:** decided once at erase. The route rides in the instruction, so neither the prune nor a later stage can separate it from its call |
 
 The first and fourth routing classes have no row in [[bug-classes]].
@@ -316,9 +366,9 @@ The first and fourth routing classes have no row in [[bug-classes]].
   element block: none"). The next free number tree-wide at mint, per
   [[decisions/decision-lane-split]] (`docs/decisions/decision-lane-split.md:47-60`).
 - **Catalog row:**
-  `| E<NN> | **E70's crossing routing decides once: one router answers a two-step route, and the erased call carries it to emit.** crossing-route (-> Str (Maybe (Route Str))) in lib/lowering/tal/crossing-wraps.chiral, importing prelude/route (E350), answers (route-of (cw-entry c) (cons wrapper nil)) or none; it replaces cw-lookup at seam-lowered?, erase's crossing arm and load-extern-honest, and cw-lookup and cw-entry-of are deleted. Erase takes the entry by route-next and writes n-cross (dst, crossing, entry, onward route, args), a new arm of erased-nf that reify rebuilds as the same ti-call; rn-last is a compile refusal. emit-elf-m's cross-entries and H8 walk the NFns: each entry is built from the carried onward route (rn-step an emit refusal), H8 judges the carried entry against cw-entry over the ports and names the carried crossing, and a plain call to a wrapper or an entry under a profile is refused as around. The two whole-table reads (cw-wrappers, sys-bindings) stay on the table. Every emitted program's bytes are unchanged | law | E350's route (lib/prelude/route.chiral); WebAssembly resolving an import by name once and carrying its index (FD-154 point 6, WASMSYNMOD:321, :334); the ELF PLT stub and a resolved-callee call operand owed research | OURS | lowering-and-emit/LE69 under shrednet/SN42 decision 11: SN42 §2 fact 1's double decision removed, and requirement 7's "each piece of work once" for the crossing route | SH |`
+  `| E<NN> | **E70's crossing routing decides once: one router answers a two-step route, and the erased call carries it to emit.** crossing-route (-> Str (Maybe (Route Str))) in lib/lowering/tal/crossing-wraps.chiral, importing prelude/route (E350), answers (route-of (cw-entry c) (cons wrapper nil)) or none; it replaces cw-lookup at seam-lowered?, erase's crossing arm and load-extern-honest, and cw-lookup and cw-entry-of are deleted. Erase takes the entry by route-next and writes n-cross (dst, crossing, entry, onward route, args), a new arm of erased-nf that reify rebuilds as the same ti-call; rn-last is a compile refusal. emit-elf-m's cross-entries and H8 walk the NFns: each entry is built from the carried onward route (rn-step an emit refusal), H8 judges the carried entry against cw-entry over the ports and names the carried crossing, and a plain call to a wrapper or an entry under a profile is refused as around. The two whole-table reads (cw-wrappers, sys-bindings) stay on the table. Every program the compiler emits keeps its bytes, except one whose import closure holds a changed module (prose-lint's Phase 58 row re-pins) | law | E350's route (lib/prelude/route.chiral); WebAssembly resolving an import by name once and carrying its index (FD-154 point 6, WASMSYNMOD:321, :334); the ELF PLT stub and a resolved-callee call operand owed research | OURS | lowering-and-emit/LE69 under shrednet/SN42 decision 11: SN42 §2 fact 1's double decision removed, and requirement 7's "each piece of work once" for the crossing route | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | crossing-route in the leaf over prelude/route; n-cross in erased-nf and reify; erase's crossing arm and seam-lowered? and load-extern-honest on the router; cross-entries and H8 over the NFns, cw-entry-fn taking the entry label, cw-lookup and cw-entry-of deleted. Check: the Phase 58 corpus pins and every other emitted-program pin unmoved, C1 == C2; Phase 4, Phase 5 and Phase 65's W1 at their pinned texts; new rows on hand-built NFns through emit-elf-m: an n-cross outside (ports ...) refused with H8's text, an n-cross with a permitted crossing field and an unpermitted entry refused, a plain n-call to an entry label under a profile refused as around, an n-cross whose onward route has two steps refused at emit, one n-cross per crossing linking one entry in first-call order; a census row (cw-lookup and cw-entry-of absent from lib/, crossing-route the leaf's one router, erase's crossing arm calling route-next); run mutants: H8 judging the crossing field, the around set without entries, cross-entries re-reading the table, crossing-route answering a one-step route, the rn-step refusal dropped | lowering-and-emit/LE69, shrednet/SN42, E350, E261, E70, E262, E274, E310, E295, E300 | SH |`
+  `| E<NN> | lowering | design | crossing-route in the leaf over prelude/route; n-cross in erased-nf and reify; erase's crossing arm and seam-lowered? and load-extern-honest on the router; cross-entries and H8 over the NFns, cw-entry-fn taking the entry label, cw-lookup and cw-entry-of deleted. Check: the Phase 58 corpus pins unmoved except prose-lint's two hash cells (corpus.tsv:37), re-pinned as E362's B3a was, every other emitted-program pin unmoved, C1 == C2; Phase 4, Phase 5 and Phase 65's W1 at their pinned texts; Phase 5's M6 and M7 and Phase 90's MQ re-aimed at the new text and each still reddening its pinned set; Phase 66 green with prog/e266-tail-stack.prog's image on the new cross-entries, and prog/tail-area-census.prog compiling; new rows on hand-built NFns through emit-elf-m: an n-cross outside (ports ...) refused with H8's text, an n-cross with a permitted crossing field and an unpermitted entry refused, a plain n-call to an entry label under a profile refused as around, an n-cross whose onward route has two steps refused at emit, one n-cross per crossing linking one entry in first-call order; a census row (cw-lookup and cw-entry-of absent from lib/, crossing-route the leaf's one router, erase's crossing arm calling route-next); run mutants: H8 judging the crossing field, the around set without entries, cross-entries re-reading the table, cross-entries deduplicating on the onward route, crossing-route answering a one-step route, the rn-step refusal dropped | lowering-and-emit/LE69, shrednet/SN42, E350, E261, E70, E262, E274, E310, E295, E300, E297, E362 | SH |`
 - **Size:** seven `lib/` files. `crossing-wraps.chiral`: about +8 and -19
   (the router in, the lookup and inverse out). `typing/erased-nf.chiral`:
   +3 (import, arm, header line). `tal/reify.chiral`: +1.
@@ -330,12 +380,22 @@ The first and fourth routing classes have no row in [[bug-classes]].
   `module/loader.chiral`: 1. Net about +85 and -75 in `lib/`. A probe
   program in the style of `prog/e263-n-ary-return.prog`, plus its judge and
   phase script, adds about 250. Basis: the HEAD bodies quoted in §2, and the
-  e263 probe's size for hand-built NFns through `emit-elf-m`.
+  e263 probe's size for hand-built NFns through `emit-elf-m`. Outside `lib/`
+  and the probe: `prog/e266-tail-stack.prog` and `prog/tail-area-census.prog`,
+  a few lines each, for `cross-entries`' new type; Phase 5's M6 and M7 and
+  Phase 90's MQ with its judge label, one sed each; the `prose-lint` row of
+  `tools/test/samples/e39/corpus.tsv`, two cells.
 - **Ordering, for the SPEC:** a promotion, serialised with every other build
   that touches `lib/`. It touches the files of E262, E274, E310, E300 and
-  E295 (all `design`). It also touches any unbuilt element that adds an
-  `NInstr` arm or edits `emit-elf-m`'s join; the SPEC enumerates these from
-  the ledger at its HEAD. Where E274 lands first, the loader site is already
+  E295 (all `design`). It also touches unbuilt elements whose audited SPECs
+  read this ground: E297 adds an `NInstr` arm, `n-kref`, and a `kc-table`
+  walk over `NCode` in `compile-emit.chiral`, so whichever lands second gives
+  the other's walk the new arm. E319 adds terminator arms to `NCode` and
+  `TCode` and lists `xe-code` and `xw-code` among the `TCode` walkers it
+  extends (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:69`),
+  and this row moves both walks onto `NCode`. E334 reads `cross-entries`. E340,
+  E343 and E352 read `cw-lookup`. The SPEC confirms these from the ledger at
+  its HEAD and orders each both ways. Where E274 lands first, the loader site is already
   off this table, and this row's step drops it.
 - **Related:** [[arcs/shrednet-arc]] `SN42`, [[banks/port]],
   [[banks/attack-position]], `E350`, `E261`, `E70`.
@@ -348,7 +408,7 @@ This run wrote only this file and the roster row's state, so these are named
 for homing:
 
 1. **The roster row's `req` cell** (`docs/arcs/lowering-and-emit-arc.md:710`)
-   reads `4`. The requirement served is `7` (§1).
+   read `4`. It reads `7` at HEAD `470a296b`, so nothing is owed.
 2. **One `research` row** pinning the ELF PLT stub (the System V gABI / psABI
    procedure linkage table) and LLVM's `call` instruction with its callee
    operand, for §2's prior art.
@@ -360,5 +420,16 @@ for homing:
    both as routing rows.
 4. **SN42's line cites for E70** (`docs/arcs/parts/shrednet-SN42.md:80-90`)
    name `compile-emit.chiral:235`, `:271` and `:289`, which at HEAD are
-   `cw-wrappers`'s declaration, `cross-entries` and an `xw-code` declaration.
-   The lookups sit at `:247`, `:283` and `:301` (§2 table).
+   `cw-wrappers`'s declaration, `cross-entries` and `h8-msg`'s declaration.
+   Its `:323` for `cw-wrappers` is inside `xw-branches` at HEAD; `cw-wrappers`
+   is at `:235-237`. The lookups sit at `:247`, `:283` and `:301` (§2 table).
+5. **A bank placement defect.** Shard 7's memfd rows sit after Shard 11's
+   closing paragraph (`docs/banks/attack-position.md:313-319`), outside the
+   Shard 7 table (`:224-251`). A `doc-audit` of [[banks/attack-position]]
+   moves them.
+6. **SPECs that cite what this row deletes.** E295's SPEC R5 names
+   `cw-extern-of crossing-wraps` (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md:98`),
+   which E261 retired. E262, E274, E297, E310, E319, E334, E340, E343 and
+   E352's audited SPECs cite `cw-lookup`, `cw-entry-of`, `cross-entries` or
+   `NInstr`. Whichever of them builds after this row takes a `revisit`
+   against it.
