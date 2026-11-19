@@ -384,3 +384,5 @@ and the ledger row six, and every `E#` named is minted. Check 6: §5a sweeps Sha
 
 **Residue.** Prior art for the split stays owed to `research` (§6). `E184`'s SPEC step 5 is re-taken
 by a `revisit` when this element lands (Q8).
+
+⚑ *2026-11-19, from `lowering-and-emit/LE70`'s design: once `LE70` lands, `SkReason`'s arms and sites carry a refusal profile (`tools/test/census/refusal-skip.chiral`); a build here that adds, removes or moves a `SkReason` arm or site moves the profile in its own commit.*

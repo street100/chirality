@@ -217,3 +217,5 @@ name bounded by its source.
   10 at the two skips and `E294`'s recovery. The basis is §2.2's spans and `E294`'s plumbing,
   which this row reuses whole.
 - **Related:** [[arcs/lowering-and-emit-arc]], `lowering-and-emit/LE43`, `lowering-and-emit/LE40`, `E294`, `E295`, `E303`, `E184`, PRB-205.
+
+⚑ *2026-11-19, from `lowering-and-emit/LE70`'s design: once `LE70` lands, `SkReason`'s arms and sites carry a refusal profile (`tools/test/census/refusal-skip.chiral`); a build here that adds, removes or moves a `SkReason` arm or site moves the profile in its own commit.*

@@ -457,3 +457,5 @@ Phases 12 and 71, each green alone). Two departures, both to keep a phase green:
   `docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md:590` (R15);
   E187 (the record channel), E243 (`sk-peel`), E219 (the blob reader), E262 and
   E274 (disjoint, Q14); [[working-discipline]].
+
+⚑ *2026-11-19, from `lowering-and-emit/LE70`'s design: once `LE70` lands, `SkReason`'s arms and sites carry a refusal profile (`tools/test/census/refusal-skip.chiral`); a build here that adds, removes or moves a `SkReason` arm or site moves the profile in its own commit.*
