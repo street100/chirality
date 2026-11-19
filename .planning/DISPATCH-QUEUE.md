@@ -1742,3 +1742,4 @@ Opened 2026-11-18: shrednet (`docs/goals/own-web.md` condition 3, §Shrednet) an
 - **Owed before more design:** the part names of `SN40`'s skeleton, worked with the author in session, then `SN40`'s re-spelling pass over the arc (rows still say "the socket" for the per-instance handle).
 - **Not this lane's:** `vocabulary/M1` blocks `canvas/G1` and is the file-types lane's call; `native-protocol-arc.md:18`, `:63` correction is `SN37`.
 - Promotions take `bin/chirality-bin`'s LOCK like every lane.
+**294b32ac (2026-11-18, night):** SPECs re-taken against HEAD for E269 (CK-26), E271 (CK-27), E270 (CK-28), E266 (ES-19) and E283 (LE-11); E283's source is carried onto `b3b5770b` in /workspace/wt-294b32ac/w283h, to re-merge after E315. `enforcement/N53` (PRB-112) revisited against `:732` (EN-84), DESIGN audit PASS, minted **E331** (`fe317814`); its SPEC is written after E328 lands, since E328 rewrites the loader entry E331 reads.
