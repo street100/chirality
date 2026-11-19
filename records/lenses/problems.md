@@ -2683,7 +2683,7 @@
 
 ### PRB-196 a source name can spell a lowering label, and the collision is reported as something else
 
-- state:    OPEN
+- state:    FIXED 2026-11-19 by `E310` (`5dce260a`), Phase 112 the owner
 - found:    2026-11-08, by `E295`'s SPEC (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md`)
 - claim:    The lowering invents labels such as `$applyn1` and `$clo` from the same symbol space source names use.
 - measured: `(def $applyn1 …)` beside a closure use `(use1 inc)` is refused as "partial application"; `(data $clo () (zz))` as "branch not a ctor". `$lit0` and `$b0` are refused already by `E272`'s Phase 70; `#spec` has no caller; `f$0` runs. ⚑ *Measured by `LE44`'s DESIGN audit: a source `f$0` beside an `f` with a non-tail case (P1), and a source `g$0` beside `g = (mk (lam (x) (+ x 1)))` (P2), are refused with `duplicate label (an object def collides with the linked runtime)`, naming the wrong cause; "`f$0` runs" holds only where nothing invents `f$0`. Owner `E310` (`LE44`).* ⚑ *A related route, measured by `CK38`'s design: a def that redefines a prelude global, `(def and (-> Bool Bool Bool) (lam (x y) true))` beside `(import "prelude/prelude")`, passes the kernel, which binds the newer body, and is caught only at link as `duplicate label (an object def collides with the linked runtime): and`. Declaration shadowing is `records/author-calls.md:740`'s subject.*
