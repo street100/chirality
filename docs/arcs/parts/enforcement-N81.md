@@ -1,85 +1,169 @@
 ---
 row: enforcement/N81
 arc: enforcement
-title: the scaffolder re-specs a re-minted element: `tools/pack/pack.py --spec --start` bundles the design, retires the DEAD SPEC and its INDEX row, and flips from the live state. Today it cannot re-spec an element whose old example still exists, so the stage's writes are done by hand. Beside `N48` and `N49`. Owns PRB-128; opened 2026-11-18 by the minor-hole triage. Second fault, 2026-11-19: `pack.py enforcement/N82 --start` printed `E365`'s SPEC bundle in place of the row's design bundle, though it scaffolded the file and flipped the row (N82's design run)
-kind: primitive | law | port | decision | tool
-origin: new | bind | connect
-req: <the numbered arc requirements this row serves>
+title: the scaffolder reads what the tree declares about an artifact, not where a file or a line sits; a re-minted element re-specs from its design and retires its old example, SPEC and INDEX row in the same run
+kind: tool
+origin: new
+req: 6
 status: draft
 updated: 2026-11-19
 ---
 
-# enforcement/N81: the scaffolder re-specs a re-minted element: `tools/pack/pack.py --spec --start` bundles the design, retires the DEAD SPEC and its INDEX row, and flips from the live state. Today it cannot re-spec an element whose old example still exists, so the stage's writes are done by hand. Beside `N48` and `N49`. Owns PRB-128; opened 2026-11-18 by the minor-hole triage. Second fault, 2026-11-19: `pack.py enforcement/N82 --start` printed `E365`'s SPEC bundle in place of the row's design bundle, though it scaffolded the file and flipped the row (N82's design run)
+# enforcement/N81: the scaffolder re-specs a re-minted element, and mints what its packet declares
 
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
 ## 1. The obligation
 
-- **The row:** <one line, what must become true>.
-- **Serves:** requirement <N> of [[arcs/enforcement-arc]], "<the requirement, quoted>".
-- **Goal:** [[goals/<name>]], condition <N>.
+- **The row:** `pack.py E<#> --spec --start` on an element re-minted from a design bundles the design, scaffolds a new SPEC, marks the old example and the old SPEC as replaced, retires the INDEX row, and moves the roster row from `designed` or `minted` to `specced`, with every check before the first write. `--mint` mints every element its packet's labelled rows declare, and nothing else. The second fault, a stage reading another stage's bundle, cannot recur.
+- **Serves:** requirement 6 of [[arcs/enforcement-arc]], "Every gate row names a mutant that is actually run", through [[goals/enforcement]] condition 4, "A passing gate means the property holds": ledger-lint check AH and `N11`'s witness read the roster and the SPECs, and today the scaffolder can set `specced` over a DEAD SPEC (§2, reproduction 3).
+- **Goal:** [[goals/enforcement]], condition 4.
 
 ## 2. What the tree holds
 
-Measured. The bank comes first: a feature that is one thing elsewhere is here a
-sum of shards, each in its own home, usually mostly built.
+Measured 2026-11-19 at `e89f986f`. Reproductions ran in scratch worktrees, never on the live tree's catalog, ledger or rosters.
 
-- **Bank:** [[banks/<name>]], <the refraction, and which shards touch this row.
-  If the concept has no bank, say so and build one before continuing>.
+- **Bank:** none. No bank in `docs/banks/` names `pack.py`, the examples INDEX or the mint packet; the bundle's bank hits are term matches only. The concept is one tool file, two templates and three registries, every shard cited below, so the census here is the refraction. A bank is not built in this run; the audit may ask for one.
+- **Position:** not an exposed position. Every input is a tracked file the pipeline's own stages write ([[banks/attack-position]] covers code a program receives).
+
+### The re-spec half (PRB-128)
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| <shard> | `file:line` | DESIGNED / SEEDED / IMPLEMENTED / ENFORCED | <what calls it, or nothing> |
+| the tier pick: a live example wins over a design whenever one exists | `tools/pack/pack.py:276-281` | IMPLEMENTED | every post-mint mode: `--spec`, `--audit`, `--mark`, `--kb` |
+| the `replaced_by:` reader: a file naming a successor leaves every stage's pick | `tools/pack/pack.py:321-325`, used at `:276` and `:309-318`; landed at `407a7eda` (2026-11-08), after PRB-128 | IMPLEMENTED | `pipeline_artifact`, `live_specs` |
+| the `replaced_by:` writer | nowhere. E07's re-mint wrote both by hand at `407a7eda`: `docs/examples/E07-strict-positivity.md:9` names `checker-core-CK14.md`, `docs/elements/specs/E07-strict-positivity-SPEC.md:8` names the new SPEC beside it under a new slug | absent | hand edits |
+| the SPEC slug for a design: the first live SPEC on disk, whatever tier wrote it | `tools/pack/pack.py:301-305` | IMPLEMENTED | `spec_mode` |
+| an existing SPEC at the slug's path is read as a re-run: "already exists, left as-is", exit 0 | `tools/pack/pack.py:896-897` | IMPLEMENTED | `spec_mode --start` |
+| the roster flip, only when the design won the pick | `tools/pack/pack.py:860-861`, `:924`; legal from `designed` or `minted` (`:393`) | IMPLEMENTED | `spec_mode --start` |
+| the INDEX path: patches only a row with no SPEC link yet | `tools/pack/pack.py:941-944` | IMPLEMENTED | `spec_mode --start`, example tier |
+| `--mark audited`, INDEX path: writes the SPEC's status, then checks the INDEX predecessor and dies | `tools/pack/pack.py:822-829` before `:844` | IMPLEMENTED | `mark_mode` |
+| the INDEX status vocabulary: five readiness states and one exit, `superseded` | `docs/examples/INDEX.md:17-22`, `:24-30` | settled | ledger-lint checks N and the rot corpus (`tools/ledger-lint/ledger-lint.py:1548`, `audited` read as a live blueprint) |
+| an example on disk owes an INDEX row | `tools/ledger-lint/ledger-lint.py:1325-1330`, check T | IMPLEMENTED | ledger-lint |
+
+**Census of elements with a design row and a live example**, by `design_rows` and `examples_for` over every roster: three. `E29` (`sys-face/SF5`, `built`, `docs/arcs/sys-face-arc.md:182`), its SPEC written from the example, which is right for it. `E38` (`enforcement/N30`, `designed`, `docs/arcs/enforcement-arc.md:584`), its SPEC DEAD (`docs/elements/specs/E38-graded-cost-SPEC.md:13`), its INDEX row `audited` (`docs/examples/INDEX.md:82`): the next live case. `E39` (`enforcement/N25`, `specced`, `docs/arcs/enforcement-arc.md:579`), its SPEC rewritten in place from the design (frontmatter `design:` at `docs/elements/specs/E39-effect-row-SPEC.md:5`), its example still live and its INDEX row `audited` (`docs/examples/INDEX.md:83`).
+
+**Reproductions.**
+
+1. Worktree at `b8053669^`, `enforcement/N25` `minted` with `E39`: `pack.py E39 --spec --start` exits 0, bundles `docs/examples/E39-effect-row.md` as the primary input, prints "already exists, left as-is" over the DEAD SPEC and "INDEX row for E39 missing or already SPEC-linked, untouched", and leaves the roster at `minted`. PRB-128 as measured.
+2. Same worktree, the SPEC's status set to `draft`: `pack.py E39 --mark audited` prints "SPEC frontmatter status -> audited", then "INDEX E39 status 'audited', expected 'specced'; not marked", exit 1. A write lands before the refusal.
+3. Worktree at HEAD: `pack.py E38 --spec --start` reproduces 1 today. With `replaced_by:` written into the example's frontmatter by hand, the bundle routes to `docs/arcs/parts/enforcement-N30.md` and the roster flips `designed -> specced`, but the slug comes from the DEAD SPEC (`:303-305`), the scaffold is skipped as a re-run, and the row reads `specced` over a SPEC that plans the cut oracle.
+
+### The mint half (the quirks)
+
+| what exists | where | rung | reached by |
+|---|---|---|---|
+| the packet section: the first header naming "mint packet" | `tools/pack/pack.py:1381`, `arc_section` at `:1030-1037` | IMPLEMENTED | `mint_mode` |
+| the row reader: every whole line of the row shape, optional indent and one backtick pair; the first is the catalog row, the second the ledger row, any others ignored | `tools/pack/pack.py:1386-1392` (`cat` at `:1386` is unused) | IMPLEMENTED | `mint_mode` |
+| the unfilled-template guard: two placeholders of §1 and §2 | `tools/pack/pack.py:1374` | IMPLEMENTED | `mint_mode` |
+| one element per run, one element in the roster cell | `tools/pack/pack.py:1345`, `:1271` | IMPLEMENTED | `mint_mode`, `set_roster_state` |
+| the template's packet rows, a placeholder line under each label; its ledger row has five cells where every mint since `E368` writes six (module, state, title, cites, track; the header at `docs/elements/ledger.md:162`) | `docs/arcs/parts/_TEMPLATE.md:77-80` | settled, stale | the design scaffold |
+
+**Reproductions**, in the HEAD worktree on a scaffold of this row:
+
+4. The template's two placeholder lines left in §6 and two filled rows below them: `--mint` mints the placeholders ("E373 <title> <kind> ...") into the catalog and ledger and ignores the filled rows. The guard at `:1374` passes because §1 and §2 were filled.
+5. A filled row carrying an escaped backtick: the escape lands in the catalog verbatim. Live residue: `docs/elements/catalog.md:664` (`E215`), `:677` (`E246`), `:687` (`E256`); `E331`'s was unescaped by hand at `6f08b699`. Seven designed, unminted packets carry escapes today: `crypto-primitives/K12`, `K13`, `K30`, `K34`, `K47`, `K60`, `enforcement/N16`.
+6. Rows on the label's own line: "Found 0", exit 1. `enforcement/N12` hit this on 2026-11-19; its rows were moved to their own lines by hand at `c3fcdbf0`.
+7. Two elements in one packet: rows three and four are dropped silently. `enforcement/N86`'s second element was minted by hand (`E352`, `E353`, `docs/arcs/enforcement-arc.md:1693`); `baseline-alignment/AL1` (designed) holds two label pairs and `crypto-primitives/K48` spells its second row with a numbered placeholder, both owed the same hand mint.
+
+**Census of the 64 other designed rows with a part file:** 47 packets hold exactly two row-shape lines, `baseline-alignment/AL1` four, two hold one (`crypto-primitives/K4`, `K58`) and 14 none. The mint labels seen open with "Catalog row" or "The catalog row", the colon inside or outside the bold, some with a part name after a comma (`K48`, `AL1`): 47, 7, 2 and 4 of them, each with its ledger twin. One packet labels an amendment to another element's rows ("What `K45`'s catalog row gains", `docs/arcs/parts/crypto-primitives-K46.md:278`, `:280`) and carries no row-shape line.
+
+**Not a pack fault: the indented row "missed on one run".** The N82 mint ran as `grep -c '^`| E' <design> && pack.py enforcement/N82 --mint`. The rows are indented, so `grep -c` printed 0 and exited 1, and `&&` never ran pack. Re-run in a worktree at `8b2dd7f1`, `pack.py enforcement/N82 --mint` mints `E371` on its first run.
+
+### The second fault (N82's bundle)
+
+Reproduced at `3caa8d08^`: `pack.py enforcement/N82 --start` prints the design bundle for `enforcement/N82`, no `E365` text in 1,055 lines, then scaffolds and flips. Pack printed the right bundle. The session's agent transcripts show three stages started within six seconds, each redirecting into one shared file, `<session scratchpad>/bundle.txt`: `enforcement/N85 --start` at 19:22:34 UTC, `enforcement/N82 --start` at 19:22:35, and `E365 --spec` at 19:22:40. N82's run read the file after E365's run had overwritten it. Concurrent agents of one session share one scratchpad, and no tracked document tells a stage where its scratch goes: `.planning/protocol/dispatch.md:60-73`, the table of what a stage prompt carries, names the `pack.py` command and no scratch path.
+
+**Prior art.** FD-29 §8 (`records/findings.md:470`): adr-tools edits the superseded record in the same command that writes its successor (ADRTOOLS:41-43), and PEP 1 carries the pair in both documents (PEP1:707-709). FD-29 §3 (`records/findings.md:460`): Kubernetes keeps a closed status token in machine-readable metadata beside the prose and validates it with a tool (KEPYAML:9). No FD row pins per-process scratch naming; the shape chosen below does not lean on one.
 
 ## 3. The delta
 
-<What is missing once §2 is subtracted. Not a restatement of §1.>
+Three roots, the first two in `tools/pack/pack.py`.
 
-**Verdict:** <a real delta, or `closed`>.
+1. **The scaffolder infers an artifact's role from where a file or a line sits.** A live example wins because it exists (`:276-278`); a SPEC on disk is this cycle's because its filename matches (`:303-305`, `:896`); a packet row is the catalog row because it comes first (`:1392`). The tree already declares each role: the roster's state, a SPEC's `design:` field, `replaced_by:`, and the packet's labels. Missing:
+   - a pick keyed on those declarations: the design wins when its roster row is `designed` or `minted`, or when a live SPEC's `design:` names it;
+   - the retirement writer in `--spec --start`: `replaced_by:` into the example (to the design) and into each live SPEC not written from this design (to the new SPEC), the INDEX row's status to `replaced`, a new slug beside a replaced one, all checks before the first write;
+   - an existing file at the new SPEC's path refused unless its `design:` names this design;
+   - `--mark audited`'s INDEX predecessor checked before the SPEC is written;
+   - a packet reader that takes rows from their labels, on the label's line or the next one; refuses a row-shape line under no label and any template placeholder; unescapes an escaped backtick; checks seven cells for a catalog row and six for a ledger row; and mints one element per label pair, the roster cell listing all of them;
+   - the template's packet: the ledger row in the six-cell form, the placeholders refused by name;
+   - the residue: `E39`'s example and INDEX row retired once, and the three escaped catalog rows unescaped in place (one line each, no line moves).
+2. **The same root, one register over:** INDEX's Status section has no word for an example its own element replaced. `replaced` is added there beside `superseded`.
+3. **The bundle collision is outside pack.** A stage's scratch needs its own folder, and the stage prompt has to carry it.
 
-> An empty delta is a real result and the most valuable one this stage produces.
-> If §2 finds the work built, say so here, write `closed by §3` into §4 and §5,
-> mint nothing, and name the shards that cover it.
+A gate is owed as well: nothing tests `pack.py` today (`grep` over `tools/test/` and `prog/gate-*.chiral` finds no caller).
+
+**Verdict:** a real delta.
 
 ## 4. The shapes
 
-<At least two candidate forms, unless the tree settles it.>
+### Re-spec: Shape A, retire in the run that writes the successor
+- **Form:** the pick in `pipeline_artifact` reads the roster state and the SPEC's `design:`; `spec_mode --start` checks everything, then writes the new SPEC, the two `replaced_by:` fields, the INDEX status and the roster flip in one run. Without `--start` the bundle names the writes it owes and makes none.
+- **Costs:** about 90 lines in `pack.py`; one vocabulary paragraph in `docs/examples/INDEX.md`.
+- **Forbids:** a re-spec that leaves the old artifacts reading live; an existing file taken as this cycle's SPEC on its name alone. adr-tools' rule (FD-29 §8).
 
-### Shape A: <name>
-- **Form:** <what it looks like>
-- **Costs:** <what it spends>
-- **Forbids:** <what it makes impossible, and whether that is wanted>
+### Re-spec: Shape B, retire at an adoption mint
+- **Form:** `--mint --adopt E<#>` re-mints an existing number from the design: it replaces the catalog and ledger rows in place, sets the roster cell, and writes the retirement. `--spec` then needs only the slug fix.
+- **Costs:** a new mode and in-place registry rewrites. It does not reach `E38`, already adopted by hand at `designed`, without Shape A's pick as well.
+- **Forbids:** adopting a number by hand. Today's live case already did.
 
-### Shape B: <name>
-- …
+### Re-spec: Shape C, derive and never write
+- **Form:** the pick reads the roster and `design:` forever, with no `replaced_by:` writes.
+- **Costs:** the least code.
+- **Forbids:** nothing, and it leaves `E38`'s DEAD SPEC unmarked and its INDEX row `audited`, which the rot corpus reads as a live blueprint (`tools/ledger-lint/ledger-lint.py:1548`). The row asks for retirement.
 
-**Or, the tree settles it:** <the citation showing the shape is forced. The row
-is `direct`: it mints and goes to implement with no SPEC, because the defect is
-the blueprint.>
+### Packet: Shape P1, labelled rows, validated
+- **Form:** as §3 item 1, with all three label spellings in the census accepted and the legacy row placement (next line, indented, one backtick pair) kept.
+- **Costs:** about 70 lines. The 47 two-row packets mint unchanged, `AL1` mints both its elements, and a label that does not open with "Catalog row" or "The catalog row" is not a mint label, so `K46`'s amendment is never read as one.
+- **Forbids:** prose or a placeholder minted as a row, a dropped second element, a swapped pair (the cell counts differ), an escape in the catalog.
+
+### Packet: Shape P2, one fenced block per row
+- **Form:** a new template with a fence under each label, so no escape is ever needed.
+- **Costs:** the 47 written packets are refused until rewritten, or a second reader is kept for them.
+- **Forbids:** what P1 forbids. It buys nothing P1's unescape lacks.
+
+### Packet: Shape P3, guards on the ordinal reader
+- **Form:** refuse placeholders, refuse more than two rows.
+- **Costs:** small.
+- **Forbids:** silent wrong mints, but a second element stays a hand mint. A stand-in.
+
+### Scratch: Shape S1, the stage prompt carries a scratch folder of its own
+- **Form:** a row in `.planning/protocol/dispatch.md`'s table: every stage writes outside the tree only under `<scratchpad>/<unit>-<stage>/`, and a worktree goes there too.
+- **Costs:** one table row.
+- **Forbids:** a collision on any scratch file: bundles, probes, worktrees.
+
+### Scratch: Shape S2, pack writes each bundle to a per-run file
+- **Form:** pack writes the bundle to a file named by target and process and prints the path.
+- **Costs:** changes Step 1 in all ten skills.
+- **Forbids:** a collision on bundles only. Probes and worktrees still share a name.
 
 ## 5. The call
 
-- **Chosen:** <Shape X>, because <the reason>.
+- **Chosen:** A, P1 and S1. A, because it is the one shape that reaches `E38` as it stands and leaves no artifact reading live, and FD-29 §8 is its published form. P1, because every written packet already labels its rows, so the reader follows the declaration with no rewrite. S1, because the collision belongs to the shared scratchpad, not to pack.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | <q> | RESOLVED / DEFERRED(row or minted E#) / NEEDS-AUTHOR | <the settled doc cited, the row it waits on, or the author call owed> |
-
-RESOLVED cites a settled doc. DEFERRED points at something that already exists.
-NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
+| 1 | Which artifact is an element's rationale when it has both? | RESOLVED | The design, when its roster row sits where `--spec --start` may move it (`tools/pack/pack.py:393`) or when a live SPEC's `design:` names it; the example otherwise. Census: this picks the design for `E38` and `E39` and keeps the example for `E29` |
+| 2 | The retirement form | RESOLVED | `replaced_by:` in both files, read today at `tools/pack/pack.py:321-325`; E07's hand re-mint is the precedent (`407a7eda`); both directions in one command, FD-29 §8 |
+| 3 | The INDEX row's retired state | RESOLVED | `replaced`, first token of the status cell, the artifact cell gaining the design's link. `docs/examples/INDEX.md:17-22` makes a status a readiness value and `:24-30` keeps `superseded` for a retired element; `replaced` is the frontmatter state `pack.py:321-325` already defines, and it leaves the rot corpus's live set (`ledger-lint.py:1548`) with no lint edit. Check T keeps the row (`:1325-1330`) |
+| 4 | The new SPEC's slug | RESOLVED | `slugify` of the catalog title; on a clash with a replaced SPEC, the row id appended. E07's `-over-components` file beside the old one is the precedent |
+| 5 | The packet grammar | RESOLVED | A mint label opens with "Catalog row" or "The catalog row" (the ledger twin likewise), as the census measures them; pairs in order; a numbered placeholder takes the pair's allocated number. The skill's §6 allows several elements (`.claude/skills/element-design/SKILL.md:83`) |
+| 6 | Unescape or refuse an escaped backtick | RESOLVED | Unescape. The escape exists only to survive the packet's code span; the catalog row has none. `6f08b699` is the intended text |
+| 7 | The cell counts | RESOLVED | Seven and six, the form every mint writes (`E368` to `E371`, `docs/elements/catalog.md` and `docs/elements/ledger.md` tails) |
+| 8 | The scratch rule's home | RESOLVED | `.planning/protocol/dispatch.md:60-73`, the table of what a stage prompt carries |
+| 9 | The gate's form | RESOLVED | A native judge (`records/author-calls.md:546`) running `pack.py` as a child through `gj-run-argv` (`lib/evidence/gate-judge.chiral:164`), as `prog/gate-duplicate-label.chiral:105` runs the compiler |
+| 10 | `pack.py` itself in chirality | DEFERRED(`enforcement/N10`) | Requirement 5's row; this element changes the Python in place |
 
 ## 6. The mint packet
 
-- **Elements:** <one, or several with the reason they split. Where two parts
-  constrain each other, one element covers both>.
-- **Band:** <`E<a>-E<b>` per [[decisions/decision-lane-split]], or `UNASSIGNED`>.
+- **Elements:** one. The three parts share the root and one gate: one fixture tree, one judge. Step 1 the re-spec (A), step 2 the packet reader (P1) with the template, step 3 the residue (`E39`'s example and INDEX row, the three catalog rows) and the scratch rule (S1), step 4 the gate.
+- **Band:** `E184-E189` is the arc's block and all six are minted. **UNASSIGNED**: the next free number tree-wide (`docs/decisions/decision-lane-split.md:43-48`).
+- **Blocking condition:** none.
+- **Gate (sketch for the SPEC):** a judge builds a fixture tree in scratch with a copy of `pack.py` (its root is three levels above the file, `tools/pack/pack.py:44`) and runs it as a child. R1 a two-tier element, roster `designed`: `--spec --start` names the design, writes both `replaced_by:` fields, a new SPEC with `design:`, INDEX `replaced` and roster `specced`. R2 the same without `--start` leaves the fixture byte-identical. R3 an example-only element runs the INDEX path as today. R4 the `E29` shape (`built`) keeps the example. R5 the `E39` shape: `--mark audited` takes the design path and leaves INDEX alone. R6 an INDEX predecessor mismatch exits 1 with the SPEC byte-identical. R7 a file at the new slug not written from the design is refused, fixture unchanged. R8 rows on their labels' lines mint. R9 a row-shape line under no label, and a placeholder, are refused. R10 an escaped backtick lands unescaped. R11 two label pairs mint two consecutive numbers and a two-element roster cell. R12 a six-cell catalog row is refused. R13 the N82 packet mints the row `E371` carries. Mutants: M1 example wins again (R1, R5 red); M2 the example's `replaced_by:` write dropped (R1); M3 the slug from any live SPEC (R1, R7); M4 the mark check after the write (R6); M5 the ordinal reader (R9, R11); M6 no unescape (R10); M7 no cell check (R12); M8 the same-line label branch off (R8).
 - **Catalog row:**
-  `| E<NN> | <title> | <kind> | <ref> | <refclass> | <rationale> | <track> |`
+  `| E<NN> | **The scaffolder reads what the tree declares, not where a file or a line sits**: pack.py's tier pick reads the roster state and a SPEC's design field, so a re-minted element re-specs from its design and the same run writes replaced_by into its old example and SPEC, retires its INDEX row as replaced, takes a new slug and flips the roster, every check before the first write; mark checks its predecessor before writing; the mint reads its rows from the packet's labels, refuses unlabelled rows and placeholders, unescapes backticks, checks seven and six cells and mints one element per label pair; a stage's scratch goes in its own folder | tool | adr-tools writes the superseded record in the successor's command and PEP 1 carries the pair both ways (FD-29 section 8); Kubernetes' tool-validated status metadata (FD-29 section 3) | published-pattern | enforcement requirement 6 and goal condition 4: a roster row read specced over a DEAD SPEC; records/lenses/problems.md PRB-128; E07's hand re-mint at 407a7eda; the hand repairs behind E331, E344 and E353; N82's bundle read from a shared scratch file. Designed by enforcement/N81 | SH |`
 - **Ledger row:**
-  `| E<NN> | <category> | <module> | design | <track> |`
-- **Size:** <files touched, lines, and the basis for the estimate>.
-- **Related:** [[links]].
-
-Every `E#` named here is already minted. Where one is owed, this names a roster
-row instead.
+  `| E<NN> | pack-scaffold | design | The scaffolder reads declarations: the design-keyed tier pick, the retirement writes in spec --start, the slug and dest guard, mark's check first, the labelled packet reader with cell checks and multi-element mint, the template's six-cell ledger row, INDEX's replaced status, E39's backfill and three catalog rows unescaped, the dispatch scratch rule; a native judge over a fixture tree, R1 to R13, M1 to M8 | enforcement/N81, PRB-128, E07, E38, E39, FD-29, records/author-calls.md:546 | SH |`
+- **Size:** `tools/pack/pack.py` about +170 and -30 lines (the pick 15, the retirement 60, slug and dest 15, mark 10, the reader 70, the roster cell 5; measured against the functions in §2). `docs/arcs/parts/_TEMPLATE.md` 4 lines; `docs/examples/INDEX.md` about 8 lines and `E39`'s row; `docs/examples/E39-effect-row.md` 1 line; `docs/elements/catalog.md` 3 lines in place; `.planning/protocol/dispatch.md` 1 row. The judge about 300 lines, against `prog/gate-duplicate-label.chiral` at 278 and `prog/gate-default-arm.chiral` at 250; a fixture tree of about 15 files and 200 lines under `tools/test/samples/`; one phase line in `tools/test/run-tests.sh`. About 12 files.
+- **Related:** [[arcs/enforcement-arc]] `N10`, `N11`, `N48`, `N49`; [[records/findings]] FD-29; [[records/lenses/problems]] PRB-128.
