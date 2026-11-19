@@ -4,8 +4,8 @@ arc: enforcement
 title: a case with no arm for its scrutinee's constructor never runs on to a value; the lowering refuses a synthesized case whose arms miss a declared constructor, and the emitter's no-match tail ends through the invariant guard
 kind: law
 origin: new
-req: 7, 3
-status: draft
+req: 7
+status: audited
 updated: 2026-11-19
 ---
 
@@ -25,15 +25,20 @@ updated: 2026-11-19
   returns a value. Where the compiler can see that a case it synthesized lacks
   an arm for a declared constructor, it refuses the compile by name; where it
   cannot, the no-match path ends through one stated exit.
-- **Serves:** requirement 7 of [[arcs/enforcement-arc]], "every translation
-  that changes emitted code carries evidence that its output means what its
-  input meant, and a rewrite or translation without that evidence is refused"
+- **Serves:** requirement 7 of [[arcs/enforcement-arc]], "Every rewrite the
+  optimizer adopts, and every translation that changes emitted code, carries
+  evidence that its output means what its input meant, and a rewrite or
+  translation without that evidence is refused"
   (`docs/arcs/enforcement-arc.md:487-488`). A dispatcher lacking an arm is a
-  translation whose output does not mean its input. It also touches
-  requirement 3, the check agreeing with the compiler (`:126`): the reference
-  evaluator stops on the no-match path and the emitter does not (§2).
+  translation whose output does not mean its input. Requirement 3 (`:126`) asks
+  the checker's verdicts to agree with the compiler, another subject. The
+  disagreement here, the reference evaluator stopping on the no-match path and
+  the emitter returning (§2), is the goal's third observation below, the
+  reference interpreter and native code computing one value, whose pair is
+  `enforcement/N13`'s.
 - **Goal:** [[goals/enforcement]], condition 3, "every adopted rewrite is
-  checked" (`docs/goals/enforcement.md:46-51`).
+  checked", observed in part by "the folder, the reference interpreter and
+  native code computing one value" (`docs/goals/enforcement.md:46-51`).
 - **Problem owned:** PRB-129 (`records/lenses/problems.md:1808-1818`), claim
   "A compiled program computes what its checked source means, or stops."
 
@@ -41,8 +46,11 @@ updated: 2026-11-19
 
 ### The bank
 
-No bank names case lowering or match coverage below the kernel.
-[[bug-classes]] holds the source-level row, "a case arm falling through",
+No bank names match coverage below the kernel. [[banks/erasure]] shard E
+banks `$clo` and its dispatchers, `$applyn1` among them, as built by `E256`
+(`docs/banks/erasure.md:82`), and says nothing of an arm's coverage;
+[[banks/profile]] names source case coverage as a pillar refused at every load
+(`docs/banks/profile.md:182`). [[bug-classes]] holds the source-level row, "a case arm falling through",
 answered by construction and `jg-nonexhaustive` (`docs/definitions/bug-classes.md:443`);
 it says nothing about a case the compiler writes after the check. None is
 owed: the concept is one coverage test and one tail, each with a home below,
@@ -57,9 +65,9 @@ register in the report.
 | `$applyn1`, the one dispatcher with no default; `n > 1` takes the one-at-a-time default | `lib/lowering/upper/closconv.chiral:1461-1463` | IMPLEMENTED | every program with a closure (`E256`) |
 | `$clo`'s constructors and `$applyn1`'s arms, both from the same `gs` (`u-in?` answers `true` at `n = 1`) | `lib/lowering/upper/closconv-driver.chiral:254` (`gs`), `:258` (the data), `:248` (the dispatcher); `closconv.chiral:1450-1457` | IMPLEMENTED | covered by construction on the base |
 | `E256`'s probe: a one-arm case with no default per dispatcher arm, lowered to test the arm, never shipped | `lib/lowering/compile-back.chiral:395`; SPEC `docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md:258` | IMPLEMENTED | `probe-disps` when a dispatcher skips (`compile-back.chiral:406-414`) |
-| the lowering's case: `tail-case` and `build-outline` each hold the data's full constructor list `ctors` beside the arms, and call `tail-branches` and `tail-default` | `lib/lowering/upper/lower.chiral:403-414`, `:378-387` | IMPLEMENTED | every `lc-case` |
+| the lowering's case: `tail-case` and `build-outline` each hold the data's full constructor list `ctors` beside the arms, and call `tail-branches` and `tail-default`; `tail-default` takes neither list today (`:428-431`), so the test passes both in or sits at its two callers | `lib/lowering/upper/lower.chiral:403-414`, `:378-387` | IMPLEMENTED | every `lc-case` |
 | a coverage-style skip already in the lowering: an arm naming no constructor | `lower.chiral:420`, `(tb-skip "branch not a ctor")` | IMPLEMENTED | the precedent for a lowering refusing a case it cannot dispatch |
-| a skipped def that is reachable refuses the compile by name, with the blame chain | `lib/lowering/compile-all.chiral:57-67`, `compile-back.chiral:433-451` | IMPLEMENTED | the refusal path step 1 rides |
+| a skipped def that is reachable refuses the compile by name, with the blame chain: the prune drops every caller of a missing label to a fixpoint (`compile-back.chiral:152-153`), the entry's own loss refuses at emit (`lib/lowering/compile-emit.chiral:480`), and a label outside the prune's view halts the assembler (`lib/lowering/mach/asm-reloc.chiral:88`); an unreachable skipped def emits no code, so nothing of it runs | `lib/lowering/compile-all.chiral:57-67`, `compile-back.chiral:433-451` | IMPLEMENTED | the refusal path step 1 rides |
 | the TAL checker's coverage test, `covers-all?`, refusing "non-exhaustive tal case" | `lib/lowering/tal/check.chiral:303-307`, `:325-327` | IMPLEMENTED, unreached | outside the compiler closure by the author's ruling of 2026-09-08 (PRB-70, `records/lenses/problems.md:983-994`); `enforcement/N8` owns its call site |
 | the reference evaluator's no-match path: an error | `lib/lowering/tal/eval.chiral:241-243`, `(r-err "case fell through, no default")` | IMPLEMENTED, unreached by the emitter | `N23`'s comparisons |
 
@@ -69,8 +77,10 @@ register in the report.
 arm (`lib/lowering/mach/emit-core.chiral:231-251`, every arm compared) and
 then a tail `(ti-ret src)` (`:529`): the no-match path **returns the
 scrutinee word**, a cell pointer when boxed, the tag when not. The fused
-comparison path does the same (`:482`), commented as a "synthesized dead tail
-... which never executes" (`:403-404`). This is PRB-129's face: under
+comparison path ends the same way (`:482`), commented as a "synthesized dead
+tail ... which never executes" (`:403-404`), and there `src` is the
+comparison's destination, whose slot the fused path never writes (`:400-402`),
+so a one-arm `Bool` case would return a stale word. This is PRB-129's face: under
 `E256`'s M10 (`tools/test/closure-dispatch.sh:148`), which keeps only the
 `t = 0` constructors in `$applyn1`, R8, R9, R12, R13 and R23 compute another
 value and R28's refused fixture runs to 11 (`prog/gate-closure-dispatch.chiral:357-361`).
@@ -222,9 +232,9 @@ tail.
 |---|----------|-------------|-------------------|
 | 1 | Trap or refuse, for a missing arm the lowering can see | RESOLVED, refuse | requirement 7's "is refused" (`docs/arcs/enforcement-arc.md:487-488`); the roster's "traps" is the triage's wording, and the trap stays, as step 2, for what the lowering cannot see |
 | 2 | Does step 1 refuse anything the base compiles | RESOLVED, no by construction for `$applyn1`; a SPEC measurement for the rest | `$clo`'s constructors and `$applyn1`'s arms come from one `gs` (`closconv-driver.chiral:248`, `:254`, `:258`; `closconv.chiral:1450-1457`); source cases pass the kernel's test. The SPEC's first measurement is the self-compile and the suite with step 1 in: zero new refusals, any one a finding. `ctor-data`'s recovery for a word-typed scrutinee takes the first data declaring the arm's name (`lower.chiral:177-182`); under a name two types declare (`E322`) it can read the wrong list, and the SPEC tests it |
-| 3 | `E256`'s probe is a one-arm case with no default by design | RESOLVED, a SPEC obligation | the probe must lower exactly as today: Phase 57's R15 to R29 hold unchanged. Two placements, the SPEC chooses: the probe's case takes a default, or the test sits in `lower-pool` (`compile-back.chiral:260-273`), which the probe does not call |
+| 3 | `E256`'s probe is a one-arm case with no default by design | RESOLVED, a SPEC obligation | the probe must lower exactly as today: Phase 57's R15 to R29 hold unchanged. Unexempted, every probe of a skipped dispatcher would skip on step 1's test, record its arm as not lowering (`compile-back.chiral:398-399`), and the next round would take every such site out of the sum (`closconv-driver.chiral:195-197`), so the refusal would name the wrong cause. Two placements, the SPEC chooses: (a) the probe's case takes a default, the test staying where both lists sit; (b) the test sits in `lower-pool` (`compile-back.chiral:260-273`), which the probe does not call, where it sees only `compile-fn`'s output, so it restates `covers-all?` over `TFn`s or the lowering's data recovery over `NCore`, a second statement of one rule, and R1 runs through `lower-pool` |
 | 4 | The stated exit and its status, step 2 | DEFERRED to `diagnostics/L9` | the `invariant` class's line and status are `L9`'s per class; the alarm's spelling is `N76`'s `tg-guard` and decision 3 |
-| 5 | The tables' trust for a tag outside the sum | RESOLVED, a named limit | after step 1 every no-default case the lowering writes covers its declaration, so a table's index is in range for every well-typed value. A tag outside the sum is a representation fault, the typed-assembly floor's to catch (`enforcement/N8`, requirement 2), as the compare chain's tail catches it under step 2. No hot-path compare is added. Revisit if the floor stays unreached when step 2 builds |
+| 5 | The tables' trust for a tag outside the sum | RESOLVED, a named limit | after step 1 every no-default case the lowering writes covers its declaration, so a table's index is in range for every well-typed value: erasure gives a constructor and an arm the same tag by one map (`ctor-tag`, `lib/lowering/tal/erase.chiral:62-65`, at `:314` and `:394`), so a value's tag is some arm's tag, and the tables take only a dense arm set (`emit-core.chiral:315-324`, `:364-373`). A tag outside the sum needs a value whose type lies: a typing fault at TAL, the typed-assembly floor's (`enforcement/N8`, requirement 2), or a fault in a translation below it, `erase-fn`'s constructor-to-tag map, whose evidence is `enforcement/N50`'s. The compare chain's tail catches either under step 2. No hot-path compare is added. Revisit if neither row is built when step 2 builds |
 | 6 | Hand-written `TIFn` cases with no default | RESOLVED, step 2 covers them | the emitter's tail is the one place they reach; their count is a SPEC measurement |
 | 7 | Does `N77`'s census list the emitter's tail | DEFERRED to `enforcement/N77` (`E365`) | the tail is one site written once through the guard; whether its residue holds one entry for it, reason "dead on every covered case, the floor under hand-written `TIFn`s and representation faults", is `N77`'s SPEC's to settle, relayed by the orchestrator |
 | 8 | Build order | RESOLVED | step 1 touches the lowering only and lands alone, closing PRB-129's observed face; step 2 waits on `N76` built and `L9` declaring `invariant`; both are lib-touching and serialized as promotions are |
@@ -238,7 +248,7 @@ The index here is a tag the compiler wrote, never input.
 
 | class | CWE | today | held by |
 |---|---|---|---|
-| an index not validated against the table | 129 | `x-ltb`, `x-jtb` index with no compare (`mach.chiral:1135`, `:1169-1179`); a missing top arm passes `table-of` and `jtb-codes` | type plus construction: step 1 makes every no-default case cover its declaration, so a well-typed tag is in range; a lying tag is the named limit of question 5, owner `N8` |
+| an index not validated against the table | 129 | `x-ltb`, `x-jtb` index with no compare (`mach.chiral:1135`, `:1169-1179`); a missing top arm passes `table-of` and `jtb-codes` | type plus construction: step 1 makes every no-default case cover its declaration, so a well-typed tag is in range; a lying tag is the named limit of question 5, owners `N8` and `N50` |
 | a range compare missing its lower bound | 839 | none, tags are unsigned from 0 | construction: a tag is a constructor ordinal, never negative; no compare is emitted to get wrong |
 | a table read on a transient path past a check | 1342 | no check exists to bypass | named limit: no bounds compare is added, so no bypassable check; the tag is not a secret, and a secret-dependent dispatch is Shard 9's (`lowering-and-emit/LE55`, `E336`) |
 | a secret index as an address | 208 | as above | Shard 9's, the same row |
@@ -246,9 +256,15 @@ The index here is a tag the compiler wrote, never input.
 
 ## 6. The mint packet
 
-- **Elements:** one. Step 1's coverage makes question 5's limit hold, step
-  2's tail is the floor under step 1, and one gate's mutants run against both.
-  Step 1 lands first, as `E365`'s census lands before its moves.
+- **Elements:** one. The roster row's own obligation is the stated exit,
+  which is step 2; step 1 is the stronger face for what the lowering can see.
+  Neither half alone holds the law in the title: step 1 alone leaves a
+  hand-written `TIFn`'s no-match path, and a tag that lies, returning a value;
+  step 2 alone ships a fault the compiler already knew. Neither needs the
+  other's code, and the gate is one phase with disjoint mutants (M1, M2, M4 on
+  step 1; M3 on step 2). Step 1 lands first and alone, closing PRB-129's
+  observed face; an element minted with `N76` built as its blocking condition
+  has precedent in `E365` (`docs/arcs/parts/enforcement-N77.md` §6, its blocking condition).
 - **Band:** `E184-E189` is the arc's block and all six are minted.
   **UNASSIGNED**: the next free number tree-wide
   (`docs/decisions/decision-lane-split.md:43-48`).
@@ -258,7 +274,8 @@ The index here is a tag the compiler wrote, never input.
 - **Gate (sketch for the SPEC, beside `E256`'s Phase 57, whose M10 is the
   falsifier):** R1 a lowering of a case over a declared sum with one
   constructor's arm missing and no default, run in the judge's process
-  through `compile-fn`, skips with a reason naming the data and the
+  through the entry question 3's placement reads (`compile-fn` under (a),
+  `lower-pool` under (b)), skips with a reason naming the data and the
   constructor; R2 the same case with a default lowers; R3 under M10's
   compiler, R8, R9, R12, R13 and R23's fixtures are refused with a cause
   naming `#(applyn:1)` and the missing constructor, where today they run to
@@ -267,11 +284,13 @@ The index here is a tag the compiler wrote, never input.
   takes, emitted and run, exits with `invariant`'s status and line. Mutants:
   M1 the coverage test answers covered (R1 red); M2 the test reads only the
   first constructor (R1 red on a sum whose second is missing); M3 (step 2)
-  a tail back to `(ti-ret src)` (R5 red, the run returns the scrutinee).
+  a tail back to `(ti-ret src)` (R5 red, the run returns the scrutinee); M4
+  the probe's exemption removed, under (a) its default dropped (R4 red, a
+  probed arm blamed).
 - **Catalog row:**
-  `| E<NN> | **A case with no arm for its scrutinee never runs on to a value**: the lowering compares a no-default case's arms against its data's declared constructors in tail-default and skips the def, naming the data and the missing constructors, so a reachable synthesized case missing an arm refuses the compile by name (E256's M10 face, PRB-129); E256's probe lowers as before; the emitter's two no-default tails end through N76's invariant alarm in place of returning the scrutinee, agreeing with the reference evaluator; the lookup and jump tables keep no bounds compare, a tag outside the sum a named limit owned by N8 | law | OCaml's and GHC's run-time arity dispatch (FD-149); one out-of-line fail routine (FD-137) | PAPER | enforcement requirement 7, a translation without evidence refused; records/lenses/problems.md PRB-129; lib/lowering/upper/lower.chiral:420's skip as the form; N76 decision 10, a partial match has one spelling | SH |`
+  `| E<NN> | **A case with no arm for its scrutinee never runs on to a value**: the lowering compares a no-default case's arms against its data's declared constructors at its case and skips the def, naming the data and the missing constructors, so a reachable synthesized case missing an arm refuses the compile by name (E256's M10 face, PRB-129); E256's probe lowers as before; the emitter's two no-default tails end through N76's invariant alarm in place of returning the scrutinee, agreeing with the reference evaluator; the lookup and jump tables keep no bounds compare, a tag outside the sum a named limit owned by N8 and N50 | law | one out-of-line fail routine (FD-137); the dispatcher shape of OCaml's and GHC's arity dispatch (FD-149); how published compilers end a no-match path, owed research, unpinned | PAPER | enforcement requirement 7, a translation without evidence refused; records/lenses/problems.md PRB-129; lib/lowering/upper/lower.chiral:420's skip as the form; N76 decision 10, a partial match has one spelling | SH |`
 - **Ledger row** (`docs/elements/ledger.md`, the section with a Cites column):
-  `| E<NN> | case-coverage | design | a case with no arm for its scrutinee never runs on: step 1 tail-default's coverage test against the declared constructors, a reachable miss refused by name, the probe untouched; step 2 emit-core's two no-default tails through N76's invariant alarm; tables a named limit; R1 to R5, M1 to M3 beside Phase 57 | enforcement/N82, PRB-129, E256, enforcement/N76, diagnostics/L9 | SH |`
+  `| E<NN> | case-coverage | design | a case with no arm for its scrutinee never runs on: step 1 the lowering's coverage test against the declared constructors, a reachable miss refused by name, the probe untouched; step 2 emit-core's two no-default tails through N76's invariant alarm; tables a named limit; R1 to R5, M1 to M4 beside Phase 57 | enforcement/N82, PRB-129, E256, enforcement/N76, diagnostics/L9 | SH |`
 - **Size:** about 6 files and 170 lines. Step 1: the coverage test and its
   skip reason in `lib/lowering/upper/lower.chiral` (~25 L, against
   `tail-branches`'s 11 lines at `:416-426`), the probe's placement
@@ -283,10 +302,14 @@ The index here is a tag the compiler wrote, never input.
   (~60 L).
 - **Related:** [[arcs/enforcement-arc]], [[arcs/parts/enforcement-N76]],
   [[arcs/parts/enforcement-N77]], [[arcs/parts/enforcement-N63]], `E256`,
-  `E365`, `diagnostics/L9`, `enforcement/N8`, `enforcement/N81`,
-  `lowering-and-emit/LE55`.
+  `E365`, `diagnostics/L9`, `enforcement/N8`, `enforcement/N13`,
+  `enforcement/N50`, `enforcement/N81`, `lowering-and-emit/LE55`.
 
 ### NEEDS-AUTHOR, carried out of the run
 
-None. Question 1 rests on requirement 7's text; `:809` and `:810` reach this
-row only through `N76` built, and step 1 waits on neither.
+None. Question 1 rests on requirement 7's text. `:809` and `:810` reach this
+row only through `N76` built, and step 1 waits on neither. `:809` touches step
+2's reach: under its option (b) a guard's reaching def carries its alarm
+(`docs/arcs/parts/enforcement-N77.md` §6, its gate's M10), and step 2's tail sits in
+every def with a no-default case, so whether `invariant` is carried in types
+under (b) is `N76`'s to settle with `:809`.
