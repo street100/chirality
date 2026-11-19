@@ -788,3 +788,18 @@ the repository.
 §5b, §5c and §6 (a step 0, a namespace step, their refusals, gate rows for
 p8 to p11, the size), and the design returns to this gate. On PASS the gate
 runs `python3 tools/pack/pack.py lowering-and-emit/LE58 --mint`.
+
+⚑ *2026-11-18, from FD-207 (`records/findings.md`), for the design's next touch:
+(1) PG6 step 2 cannot see a tracer in an ancestor pid namespace, because the
+kernel writes `TracerPid` as `task_pid_nr_ns(tracer, ns)`, which reads 0 there
+(LXPROCARRAYC:165, LXPIDC:485-496). Measured on 6.12.109: a process inside
+`unshare -Urpf --mount-proc`, seized from the parent namespace, read
+`TracerPid: 0` while the outside view read the tracer's pid. Question 16
+widens from the user namespace to the pid namespace, and question 17's option
+(a) closes it. Both are under reconcile at `records/author-calls.md:789` and
+`:790`. (2) §2's "Yama narrows it further" holds for attach-mode access only.
+A per-task perf event uses read mode, which no `ptrace_scope` level refuses,
+so only dumpable 0 stops it. (3) Three citations do not resolve at the pinned
+versions: `proc_pid_syscall.5` 53-55 and 39-43 are 28-30 and 14-17 in
+man-pages-6.20, and `ssh-agent.c:2356` is 2289 at V_10_6_P2. FD-207 pins the
+kernel at v6.12, so every kernel line this design cites resolves.*
