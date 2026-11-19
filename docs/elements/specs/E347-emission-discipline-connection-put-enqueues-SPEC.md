@@ -357,12 +357,12 @@ fixed send clock. Okasaki 1998 is unpinned; nothing here leans on its bounds.
   (`memory-discipline/M16`); cover (`shrednet/SN45`), priority classes
   (`shrednet/SN46`), the packer (`shrednet/SN47`); a free link refused at
   route formation (`shrednet/SN27`, `shrednet/SN42`); a linear parcel in an
-  outbox (`shrednet/SN7`, `checker-core/CK35`); refusing `k` outside 0..10 at
+  outbox (answered by `shrednet/SN7` decision 21: no parcel carries a descriptor, the outbox stays generic at ω; `checker-core/CK35`); refusing `k` outside 0..10 at
   construction (`enforcement/N54`'s kept constructors).
 - **For homing:** a profile clause that sets a link's schedule or sizes; no
   `(profile …)` clause carries a value (`lib/surface/parse.chiral:822`). Its
-  natural home is `SN7`'s design, which constructs links from the canonical
-  defs; no row states it yet. The fence has no gate of its own; F1 exercises
+  home is `SN7`'s design, decision 22: a `NodeLinkPlan` value each link is made from, from the canonical
+  defs (homed 2026-11-19). The fence has no gate of its own; F1 exercises
   it for this module only.
 - **Owed research:** the design's four items, §2's prior art.
 - **Follow-on:** implement, after `E342` and then `E341` land (§6 audited
