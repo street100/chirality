@@ -22,10 +22,10 @@ output, the probes `pl`, `pa`, `lc` and their shipped readings are archived in
 `session-5ac3cc62-le42.tar.xz` (`le42/`), and `t3`, `q4`, `q4n` in
 `session-5ac3cc62-le60.tar.xz` (`le60b/p/`).
 
-`E322` is specced and audited and unbuilt at this HEAD: `arm-head-dn`, `arm-dn`,
-`arm-survivors`, `arm-keep` and the map-valued `ctors` exist only in its SPEC
-(`docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md:109-153`). This SPEC
-names them as that SPEC defines them, and Step 0 re-reads them on `E322`'s landed code.
+⚑ `E322` built at `6fd43edc` (binary `9a34400c`); this paragraph read it unbuilt, its names in
+its SPEC alone (`E322` SPEC `:109-153`). `arm-head-dn`, `arm-dn`, `arm-survivors`, `arm-keep`
+and the map-valued `ctors` landed as that SPEC defines them (`closconv.chiral:418`, `:1477-1546`),
+and §7 re-takes this SPEC's lines, listings and probes on that tree, 2026-11-18.
 
 ## 1. Deliverable
 
@@ -52,17 +52,17 @@ names them as that SPEC defines them, and Step 0 re-reads them on `E322`'s lande
 | the `sigv` sites | six (design `:215`) | `closconv.chiral:418`, `:434`, `:436`, `:438`, `:905` and `closconv-driver.chiral:94` | agrees: each pattern gains `prims`, each in place |
 | `ty-of`, `closconv.chiral:489-499` | three new arms (design `:205-213`) | ten lines, ending `(_ none))))` at `:499`; 323 citations in 72 files point at `closconv.chiral` lines at or after `:418`, and 198 at `closconv-driver.chiral` lines at or after `:83` | constrains: every in-place edit keeps its line count, as `E322`'s did (`E322` SPEC `:68`). The arms `(c-prim nm)`, `(c-let q n v b)` and `(c-case sc arms df)` go on `:499` before `(_ none)`; new defs are appended at the end of each file; new declares share an existing declare line |
 | the case arm's callees | `ty-of` and `E322`'s resolver become mutually recursive, declared together (design `:212-213`) | `ty-of` sits at `:490`, above `E322`'s appended `arm-survivors` and `arm-dn` and above `arm-ctx` (`:884`, declare `:743`); a def that calls a name defined below it needs that name declared first (`E322` SPEC `:147-152`) | constrains: the `c-case` arm calls a new `ty-of-case`, declared on `:489` beside `ty-of` with its helper `ty-of-arms` and the accessor `sv-prim`; all three are defined in the appended block after `E322`'s, where `arm-survivors`, `arm-dn` and `arm-ctx` are already defined |
-| `sig-prims`, `lib/typing/kernel.chiral:249` | built "as `glist->tys` builds `tys`" (design `:204`) | `sig-prims` is `(List (Pair Str Term))`; `glist->tys` takes `(List (Pair Str (Pair Term Term)))` (`closconv-driver.chiral:71`, `:73`) and cannot take it | constrains: a new recursive `plist->tys` mapping `(pair nm ty)` to `(pair nm (term->core ty))`, its declare and def on `:94` before `build-sigv` |
-| `E322`'s `arm-head-dn` (`E322` SPEC `:134-137`) | keeps its `c-con` `home` step and gains a `c-case` step over its own three steps (design `:209-212`); its `let` step reads `ty-of` (`:284`) | `E322`'s `let` step already recurses on the body under `(cons (ty-of sig ctx v) ctx)`, and its last step is `ty-of`, so its steps name every data type `ty-of` names and a constructor besides | constrains: the `c-case` step takes the arms in order, each under the context `arm-ctx` builds from `arm-dn` on the inner scrutinee, and answers the first arm body `arm-head-dn` names, else the default's. The `let` step stays as `E322` built it, so a `let` whose body is a constructor stays named; replacing it by `ty-of` would narrow what `E322` names |
+| `sig-prims`, `lib/typing/kernel.chiral:253` (⚑ `:249` before `E260` and `E261` grew the kernel) | built "as `glist->tys` builds `tys`" (design `:204`) | `sig-prims` is `(List (Pair Str Term))`; `glist->tys` takes `(List (Pair Str (Pair Term Term)))` (`closconv-driver.chiral:71`, `:73`) and cannot take it | constrains: a new recursive `plist->tys` mapping `(pair nm ty)` to `(pair nm (term->core ty))`, its declare and def on `:94` before `build-sigv` |
+| `E322`'s `arm-head-dn` (`E322` SPEC `:134-137`, landed at `closconv.chiral:1522-1530`) | keeps its `c-con` `home` step and gains a `c-case` step over its own three steps (design `:209-212`); its `let` step reads `ty-of` (`:284`) | `E322`'s `let` step already recurses on the body under `(cons (ty-of sig ctx v) ctx)`, and its last step is `ty-of`, so its steps name every data type `ty-of` names and a constructor besides | constrains: the `c-case` step takes the arms in order, each under the context `arm-ctx` builds from `arm-dn` on the inner scrutinee, and answers the first arm body `arm-head-dn` names, else the default's. The `let` step stays as `E322` built it, so a `let` whose body is a constructor stays named; replacing it by `ty-of` would narrow what `E322` names |
 | mutual recursion inside `E322`'s block | none named | the `c-case` step calls `arm-dn`, which `E322` defines after `arm-head-dn` and declares at `:742` (`E322` SPEC `:147-152`), and `arm-ctx` (declare `:743`) | agrees |
-| the kernel's rule, `kernel.chiral:1106-1110`, `:1650-1662`, `:1672-1701` | a primitive by its stored type, a case by its first arm, else the default | `infer-prim` reads `sig-prim-ty`; `proc-branch2` infers the first arm and checks the rest against it; `case-with-default` infers the default when no arm set the type | agrees. `ty-of` takes the first arm whose `ty-of` is `some`; `peel-n-pi` answers `some` of a variable for a polymorphic codomain (`closconv.chiral:477-484`), so a first arm like `(idt B b)` ends the scan with no data name and fails closed, the `pid` limit (design `:289`) |
-| `seal-erase` before closconv | the seal family is rewritten at Term level first (design `:139`) | `compile-front.chiral:518` runs `seal-erase` and `:520` closconv; the exit primitives `seal-erase` writes (`seal-erase.chiral:92-96`) carry names `sig-prims` does not hold | agrees: the `c-prim` arm answers none for an exit primitive, as for any name absent from `sig-prims` |
+| the kernel's rule, `kernel.chiral:1141-1145`, `:1685-1697`, `:1707-1736` (⚑ `:1106-1110`, `:1650-1662`, `:1672-1701` before `E260` and `E261`) | a primitive by its stored type, a case by its first arm, else the default | `infer-prim` reads `sig-prim-ty`; `proc-branch2` infers the first arm and checks the rest against it; `case-with-default` infers the default when no arm set the type | agrees. `ty-of` takes the first arm whose `ty-of` is `some`; `peel-n-pi` answers `some` of a variable for a polymorphic codomain (`closconv.chiral:477-484`), so a first arm like `(idt B b)` ends the scan with no data name and fails closed, the `pid` limit (design `:289`) |
+| `seal-erase` before closconv | the seal family is rewritten at Term level first (design `:139`) | `compile-front.chiral:527` runs `seal-erase` and `:529` closconv (⚑ `:518` and `:520` before `E261` nested the call in `port-gate`'s `port-ok` arm); the exit primitives `seal-erase` writes (`seal-erase.chiral:92-96`) carry names `sig-prims` does not hold | agrees: the `c-prim` arm answers none for an exit primitive, as for any name absent from `sig-prims` |
 | `callee-doms` `:512-516`, `lam-lit` `:718-727`, `rw-global` `:1303-1312` | a lambda under a typed head takes its domain by the path every argument lambda takes (design `:188-192`) | `cwalk-args` and `rw-args` hand each argument its slot; `rw-global` tries the slot before the global's own type while `fv-own` (`:820`) keys by the own type | agrees. The census below finds no global passed to a primitive whose type holds an arrow outside the seal family, so no `rw-global` meets a new slot |
-| the census, design `:124-150` and `:317-321` | 104 lambda arguments under a primitive, 87 under the seal family, 17 outside it, re-run before any "no root changes" claim | re-created as `e327s/census-lamprim.py` over 922 files, 155 primitives: 103 sites, 206 binders, once `let`'s binding-list form binds (the design's 104 counted the binding pair `(f (lam …))` in `tools/test/samples/_wip/p1a-08-letbound-lam.prog:5`); 101 under the seal family, every one at the spine and the two binders `seal-erase`'s redex takes (`seal-erase.chiral:80-120`); **2 outside it**, both fixtures: `tools/test/samples/e277/mods/e277-a3.chiral:27` (`seal-bld2`, row A3 of Phase 74, compiles, exit 0, ELF sha256 `13a9c39a…`, 70,008 B) and `tools/test/samples/e277/r08_m4b.chiral:18` (`with-bbuf`, row R8, refused at load by `E277`'s rule, so closconv never sees it) | constrains: the design's 87 and 17 do not reproduce. Its script was unarchived; the re-created one counts `seal` 72 and `seal-arr` 22 against 61 and 19, and every seal site is erased. **No file under `lib/` or `prog/` holds a lambda argument under a primitive outside the seal family**, so no Phase 7 root reaches the lambda route. The audit re-counted with a parser of its own, extern names by spelling, binders ignored: 105 sites, the same 101 (`seal` 72, `seal-arr` 22, `seal-bytes` 4, `seal-harr` 3) and the same two, plus two under a local `f`, the binding pair above and `tools/test/samples/e258/n_unsaturated.prog:6`, whose `f` is let-bound. The 2 stands. A3 is the one compiled program where a lambda under a primitive head newly takes an arrow; `n_unsaturated` takes one through its let-bound head (the next row). Step 2 compares both |
-| the other forms this element newly types | not counted | the same script: primitives whose type holds an arrow in a domain, `seal`, `seal-arr`, `seal-bytes`, `seal-harr`, `seal-bld`, `seal-bld2`, `with-bbuf`; with an arrow codomain, none; applications short of a primitive's arity, read through each file's import closure, 7: six `(port)` passed as a value in `prog/scriba/` (an argument no reader types) and `tools/test/samples/e277/r09_d1.chiral:15` (row R9, refused at load); the script leaves the seal family out of that count, and the audit found one there, `tools/test/samples/e258/n_unsaturated.prog:6`, Phase 60 row N, `(let (f (seal I64 (row))) (f (lam (s u) 7)))`: `seal-erase` matches no partial spine, `f` now takes `seal`'s type peeled by two, an arrow, so `cwalk-app-head` reads an arrow head and `callee-doms` hands the lambda its block type, and the row pins the text `compile-main: extern does not lower: prim stays upper` (`prog/gate-seal.chiral:174`); one application headed by a `let`, `tools/test/samples/e276/r12.chiral:17` (Phase 73); 212 `let` binders whose value is a case or a `let`, compiler closure included (`compile-front.chiral:115`, `:160`, `:320`, `:346`) | constrains: these binders gain a type where they had none. A variable's type is read at an arrow head (`cwalk-app-head` `:791-800`, `rw-app-disp` `:1250-1262`) or as a data name at a tie (`E322`), and a captured variable's type gates a lambda's conversion (`captys-ok` over `map-ctxget`, `:657-669`, read at `:708` and `:1210`); the compiler's closure declares no shared constructor name (`E322` SPEC `:62`). A capture newly typed flips `captys-ok` only for a lambda that skipped, and a skipped def a root reaches refuses that root, so a root that compiles today reaches no such lambda. Let binders whose value is a primitive's application gain a type too; with no arrow codomain, only a partial application gives an arrow, and those are the sites counted here. The prediction is that no root moves, and Step 2 compares every root's bytes before claiming it |
-| the probes `pl`, `pa`, `lc` | not named | `pl`, `(let (g (+ 5)) (g 2))`; `pa`, `(ap (+ 5))` with `ap : (-> (-> I64 I64) I64)`; `lc`, `(let (g (case unit (unit k1))) (g 7 2))`. Shipped: all three refused, `pl` and `pa` with `extern does not lower: partial application`, `lc` with `reference stays upper: k1` | constrains: each holds a form this element newly types, a let-bound partial primitive applied, a partial primitive at an arrow slot, a let-bound case applied. They join the gate reading refused or 7, the program's value; any other exit fails the phase |
-| `E322`'s `MC` witness, `s6` | re-pointed to `pid`'s form (design `:287`) | `E322` writes `s6` with the scrutinee `(case unit (unit s))` (`E322` SPEC `:178-179`), which this element types | constrains: `s6` becomes the archived `s6` with `idt : (-> (0 T (type 0)) T T)` added and the scrutinee `(idt Sh s)`. `ty-of` answers `T`, a variable, so `MC` keeps both `sp-ok` survivors (`Sh`'s one field, `SockPairR`'s two) and refuses; the promoted rule keeps `Sh`'s alone and exits 7. The re-point is valid on `E322` alone, so it lands first (Step 1) |
-| `E322`'s four mutants | re-run on this element's build (design `:287`) | Phase 122, `tools/test/arm-own-type.sh`, builds them from the current `lib/` by needles in `arm-keep`, `arm-dn`, `arm-ctx` and `find-projs-add` (`E322` SPEC `:193-196`), none of which this element edits | agrees: Phase 122 run on the candidate is the re-run; its `edit` refuses a needle that no longer matches once |
+| the census, design `:124-150` and `:317-321` | 104 lambda arguments under a primitive, 87 under the seal family, 17 outside it, re-run before any "no root changes" claim | re-created as `e327s/census-lamprim.py` over 922 files, 155 primitives: 103 sites, 206 binders, once `let`'s binding-list form binds (the design's 104 counted the binding pair `(f (lam …))` in `tools/test/samples/_wip/p1a-08-letbound-lam.prog:5`); 101 under the seal family, every one at the spine and the two binders `seal-erase`'s redex takes (`seal-erase.chiral:80-120`); **2 outside it**, both fixtures: `tools/test/samples/e277/mods/e277-a3.chiral:27` (`seal-bld2`, row A3 of Phase 74, compiles, exit 0, ELF sha256 `13a9c39a…`, 70,008 B on the shipped `5c559476`; ⚑ `407c5c2b…`, 70,008 B, exit 0 on `9a34400c`, §7) and `tools/test/samples/e277/r08_m4b.chiral:18` (`with-bbuf`, row R8, refused at load by `E277`'s rule, so closconv never sees it) | constrains: the design's 87 and 17 do not reproduce. Its script was unarchived; the re-created one counts `seal` 72 and `seal-arr` 22 against 61 and 19, and every seal site is erased. **No file under `lib/` or `prog/` holds a lambda argument under a primitive outside the seal family**, so no Phase 7 root reaches the lambda route. The audit re-counted with a parser of its own, extern names by spelling, binders ignored: 105 sites, the same 101 (`seal` 72, `seal-arr` 22, `seal-bytes` 4, `seal-harr` 3) and the same two, plus two under a local `f`, the binding pair above and `tools/test/samples/e258/n_unsaturated.prog:6`, whose `f` is let-bound. The 2 stands. A3 is the one compiled program where a lambda under a primitive head newly takes an arrow; `n_unsaturated` takes one through its let-bound head (the next row). Step 2 compares both |
+| the other forms this element newly types | not counted | the same script: primitives whose type holds an arrow in a domain, `seal`, `seal-arr`, `seal-bytes`, `seal-harr`, `seal-bld`, `seal-bld2`, `with-bbuf`; with an arrow codomain, none; applications short of a primitive's arity, read through each file's import closure, 7: six `(port)` passed as a value in `prog/scriba/` (an argument no reader types) and `tools/test/samples/e277/r09_d1.chiral:15` (row R9, refused at load); the script leaves the seal family out of that count, and the audit found one there, `tools/test/samples/e258/n_unsaturated.prog:6`, Phase 60 row N, `(let (f (seal I64 (row))) (f (lam (s u) 7)))`: `seal-erase` matches no partial spine, `f` now takes `seal`'s type peeled by two, an arrow, so `cwalk-app-head` reads an arrow head and `callee-doms` hands the lambda its block type (since `E260` the marked `=>1`, `lib/memory/seal.chiral:18`, which `is-arrow` and `core-eq` read as any arrow, `closconv.chiral:220`, `:336-337`), and the row pins the text `compile-main: extern does not lower: prim stays upper` (`prog/gate-seal.chiral:174`); one application headed by a `let`, `tools/test/samples/e276/r12.chiral:17` (Phase 73); 222 `let` binders whose value is a case or a `let`, compiler closure included (`compile-front.chiral:116`, `:161`, `:321`, `:347`; ⚑ 212 and `:115`, `:160`, `:320`, `:346` at `b17c01b9`, the ten new all in `prog/gate-*` judges, §7) | constrains: these binders gain a type where they had none. A variable's type is read at an arrow head (`cwalk-app-head` `:791-800`, `rw-app-disp` `:1250-1262`) or as a data name at a tie (`E322`), and a captured variable's type gates a lambda's conversion (`captys-ok` over `map-ctxget`, `:657-669`, read at `:708` and `:1210`); the compiler's closure declares no shared constructor name (`E322` SPEC `:62`). A capture newly typed flips `captys-ok` only for a lambda that skipped, and a skipped def a root reaches refuses that root, so a root that compiles today reaches no such lambda. Let binders whose value is a primitive's application gain a type too; with no arrow codomain, only a partial application gives an arrow, and those are the sites counted here. The prediction is that no root moves, and Step 2 compares every root's bytes before claiming it |
+| the probes `pl`, `pa`, `lc` | not named | `pl`, `(let (g (+ 5)) (g 2))`; `pa`, `(ap (+ 5))` with `ap : (-> (-> I64 I64) I64)`; `lc`, `(let (g (case unit (unit k1))) (g 7 2))`. Shipped: all three refused, `pl` and `pa` with `extern does not lower: partial application`, `lc` with `reference stays upper: k1`; on `9a34400c` the same three texts (§7) | constrains: each holds a form this element newly types, a let-bound partial primitive applied, a partial primitive at an arrow slot, a let-bound case applied. They join the gate reading refused or 7, the program's value; any other exit fails the phase |
+| `E322`'s `MC` witness, `s6` | re-pointed to `pid`'s form (design `:287`) | `E322` writes `s6` with the scrutinee `(case unit (unit s))` (`E322` SPEC `:178-179`), which this element types; it landed as `tools/test/samples/le42/s6.prog`, and its judge row names that scrutinee and "no tiebreak types a nested case" (`prog/gate-arm-own-type.chiral:142-143`) | constrains: `s6` becomes the archived `s6` with `idt : (-> (0 T (type 0)) T T)` added and the scrutinee `(idt Sh s)`, and the judge row's two lines are rewritten in place to name `(idt Sh s)` and the variable `ty-of` answers for it. ⚑ On `9a34400c` the re-pointed `s6` compiles and exits 7 (§7). `ty-of` answers `T`, a variable, so `MC` keeps both `sp-ok` survivors (`Sh`'s one field, `SockPairR`'s two) and refuses; the promoted rule keeps `Sh`'s alone and exits 7. The re-point is valid on `E322` alone, so it lands first (Step 1) |
+| `E322`'s four mutants | re-run on this element's build (design `:287`) | Phase 122, `tools/test/arm-own-type.sh`, builds them from the current `lib/` by needles in `arm-keep`, `arm-dn`, `arm-ctx` and `find-projs-add` (`E322` SPEC `:193-196`), none of which this element edits | constrains: Phase 122 run on the candidate is the re-run; its `edit` refuses a needle that matches other than once (`tools/test/arm-own-type.sh:47-50`). ⚑ MN's needle is `(case rdn` (`:105`), matched once at `closconv.chiral:886`, so `ty-of-arms` and `hd-arms` hand `rdn` to `arm-ctx` and never case on it, and no appended line spells MC's or MT's needle (`:107`, `:108`). MN rewrites `arm-ctx`, which `ty-of-arms` now calls, so MN's red set may grow past `s2`, `s5`, `s7`; the judge reports that and the row stays green (`prog/gate-arm-own-type.chiral:30-33`) |
 | ledger row: "t3 with a binder applied" | a `t3` row whose binder the typed primitive types | `SockPairR`'s fields are `(1 a Sock) (1 b Sock)` (`lib/ports/sock.port:38-40`), and no primitive returns a data type with an arrow field, so a binder of a primitive's scrutinee has no kernel-accepted application | constrains: `t3` joins as archived, 7; the primitive's type reaching `ty-of` is witnessed by the unit program's bits P and D (§4) |
 | ledger row: "a lambda argument under a primitive" | a compiled row | the only primitives with an arrow domain outside the seal family are fixture externs with no lowering | constrains: witnessed by bit D, `callee-doms` at a primitive head, and by A3's byte compare in Step 2 |
 | ledger row: mutant ML, "last arm in place of first" | a mutant on the arm order | a scan from the last arm finds the same data name as one from the first: every later arm was checked against the first by `subtype` (design `:225-234`), so a reversed scan is equivalent | constrains: ML reads the last arm alone. A mutant MF that reads the first arm alone joins it, so the fall-through to a later arm has a witness too; MA and ME witness the arm context and the `let` arm |
@@ -90,7 +90,9 @@ was the live code's, and it turned up no new outside claim; no source is owed.
 - **Target:** none in the tree.
 - **Change:** confirm `E322` has landed: `arm-head-dn`, `arm-dn`, `arm-survivors` and the
   map-valued `ctors` are in `closconv.chiral`, and Phase 122 is green on the promoted compiler.
-  If it has not landed, stop: this element builds on it (design `:286`). Record HEAD and
+  If it has not landed, stop: this element builds on it (design `:286`). ⚑ It landed at
+  `6fd43edc`, Phase 122 at `run-tests.sh:431`; `E261`, `E314` and `E260` landed after this
+  SPEC's audit too, and §7 re-reads the lines they moved. Record HEAD and
   whether `E323`, `E325` or `E326` has landed; if one has, re-read every line §2 cites in the
   files it shares. Then, with the promoted compiler, compile each root Phase 7 sweeps (the 113
   files under `lib/` and `prog/` that define `compile-main`, `run-tests.sh:184-185`) and the
@@ -101,11 +103,14 @@ was the live code's, and it turned up no new outside claim; no source is owed.
 - **Size:** S.
 
 ### Step 1: `E322`'s `MC` witness moves
-- **Target:** `tools/test/samples/le42/s6.chiral`.
+- **Target:** `tools/test/samples/le42/s6.prog` and `prog/gate-arm-own-type.chiral:142-143`
+  (⚑ the target read `s6.chiral`; `E322` landed the fixture as `.prog`).
 - **Change:** add `(def idt (-> (0 T (type 0)) T T) (lam (t v) v))` and make `use`'s
-  scrutinee `(idt Sh s)`. Run Phase 122 on the promoted compiler: green, `s6` 7 promoted and
-  refused under `MC`.
-- **Size:** S, two lines.
+  scrutinee `(idt Sh s)`. Rewrite the judge's `s6` row text in place, its two lines kept: the
+  row names the scrutinee `(idt Sh s)`, and its reason that `ty-of` answers the variable `T`,
+  so the binder count leaves `Sh` alone. Run Phase 122 on the promoted compiler: green, `s6` 7
+  promoted and refused under `MC`.
+- **Size:** S, four lines.
 
 ### Step 2: the library build
 - **Target:** `lib/lowering/upper/closconv.chiral` (`:418`, `:434`, `:436`, `:438`, `:489`,
@@ -127,7 +132,9 @@ was the live code's, and it turned up no new outside claim; no source is owed.
   - appended after `E322`'s block: `sv-prim`, `assoc-core` over `prims`; `ty-of-case`, which
     computes `(arm-dn s ctx sc arms)` once and calls `ty-of-arms`; `ty-of-arms`, which walks
     the arms in order and answers the first `(ty-of s (arm-ctx (sv-ctors s) rdn c (slen vs) ctx) body)`
-    that is `some`, and with none left, `ty-of` of the default, or none without one.
+    that is `some`, and with none left, `ty-of` of the default, or none without one. ⚑ The
+    block follows `E322`'s last def, `arm-dn` (`:1541-1546`), and no line of it spells a
+    Phase 122 needle: `rdn` goes to `arm-ctx` as is, never through `(case rdn` (§2).
   - `arm-head-dn` gains `((c-case sc arms df) …)`, an in-place edit that keeps its line
     count: it calls `hd-arms`, appended with `ty-of-arms`, which takes the same walk over the
     arms under the same contexts and answers the first arm body `arm-head-dn` names, else the
@@ -160,6 +167,10 @@ correct build. Before promote, on the candidate:
 - **Target:** `tools/test/samples/le62/` (new), `tools/test/ty-of-kernel.sh` (new),
   `tools/test/run-tests.sh` (one line).
 - **Change:**
+  - ⚑ `ty-unit.prog` writes each primitive's arrow as a `Term` with `E260`'s fifth slot,
+    `(t-pi (qw) (seat (t-row false nil nil)) dom cod (qw))` for an unmarked arrow
+    (`lib/surface/syntax.chiral:25`, `lib/module/loader.chiral:484-496`), and bit D's arrow
+    arrives as a six-field `c-pi` whose mark is 2 (`lib/surface/surface.chiral:61`).
   - compiled fixtures: `s8` and `s9` from `le62p/`; `s8c` and `pid` from `le62x/audit/`;
     `t3`, `q4` and `q4n` from `le60b/p/`; `pl`, `pa` and `lc` from `e327s/probes/`.
   - `ty-unit.prog`, importing `module/loader` (`empty-sig` `:808`, `sig-add-data` `:95`,
@@ -192,6 +203,8 @@ correct build. Before promote, on the candidate:
 - **Baseline:** `bin/chirality-bin` as shipped: `s8` 7, `s9` 7, `s8c` 7, `pid` 7, `t3` 7,
   `q4` 124, `q4n` 124 (design `:113-118`; `LE60` design `:203-204`), `pl`, `pa`, `lc` refused
   (§2). On `E322`'s head, `s8`, `s9`, `s8c`, `pid` and `q4n` are refused (design `:113-118`).
+  ⚑ Measured on `9a34400c` (§7): those five refused with `extern does not lower: higher-order
+  application`, `t3` 7, `q4` 124, `pl`, `pa` and `lc` as §2 reads them.
   `ty-unit.prog` on HEAD's library is predicted to read 127, every bit failing: today's
   `ty-of` answers none for a `c-prim`, a `c-case` and a `c-let`. It is unwritten, so Step 3
   records the reading.
@@ -329,3 +342,73 @@ constructor body and loses L, MF reads `t1`'s and loses F, MA pushes none for `b
 ME drops the `let`. `sv-prim`, `ty-of-case`, `ty-of-arms`, `hd-arms` and `plist->tys` occur
 nowhere in `lib`, `prog` or `tools`. Prior art: the design's FD-15, FD-16 and FD-17 cover the
 one outside claim, and no source is owed. §5 names no unminted `E#`.
+
+## 7. Revisit against `E322`, 2026-11-18
+
+Trigger: `E322` built at `6fd43edc` (binary `9a34400c`, 2,113,912 B). It took `closconv.chiral`
+from 1475 to 1546 lines, every in-place edit at its line count and 71 lines appended
+(`:1477-1546`), re-keyed `ctors` to a map in `closconv-driver.chiral:83-94`, and gave
+`specialize-singleton.chiral`'s `find-projs-add` a domain test. Re-taken at `a06f6078` with
+`E260` (`2409f649`), `E261` (`ac52688e`) and `E314` (`7ca76a97`), which also landed after this
+SPEC's audit. Records row LE-14.
+
+**Verdict: AMEND.** Shape A composes with `E322`'s code as landed; details moved, each marked ⚑
+above.
+
+### The composition
+
+- `SigV` (`:418`) holds three fields with `ctors` a `Map`; `prims` joins it fourth, one line.
+  The `sigv` sites are still six, `:418`, `:434`, `:436`, `:438`, `:905` and
+  `closconv-driver.chiral:94`; no other file builds or matches a `SigV`.
+- `arm-head-dn` (`:1522-1530`), `arm-dn` (`:1541-1546`, declared `:742`) and `arm-ctx`
+  (`:884-888`, declared `:743`, signature `(cm rdn c n ctx)`) are the forms Step 2 calls,
+  argument for argument. `arm-head-dn`'s last step reads `ty-of`, so once `ty-of` answers a
+  `c-case`, a nested case reaches the tiebreak through that step too, and the new `c-case` step
+  adds the arm bodies that are constructors or `let`s over one, as §2 states.
+- The recursion `ty-of`, `ty-of-case`, `arm-dn`, `arm-head-dn`, `ty-of` takes a strict subterm
+  at each `ty-of` call, the scrutinee or an arm body, so it ends.
+- `arm-dn` picks among several survivors only when a constructor name is shared. The compiler's
+  closure shares none (`E322` SPEC `:62`), and `E322`'s new import `prelude/map` was already in
+  that closure through `compile-back.chiral`, so the `C1 == C2` prediction stands.
+- Phase 122's needles each match once at `HEAD` (`(case rdn` at `:886`, MC's in `arm-keep`,
+  MT's in `arm-dn`); §2 now bars the appended code from spelling them.
+
+### `E260` in this element's patterns
+
+`t-pi` has a fifth slot and `c-pi` a sixth (`syntax.chiral:25`, `surface.chiral:61`). No form
+this SPEC writes in `closconv.chiral` matches a Pi: `peel-n-pi` and `take-doms` already carry
+`_` (`:483`, `:510`), and `plist->tys` goes through `term->core`, which maps the slot
+(`closconv-driver.chiral:48`). The unit program builds `Term` arrows by hand, so Step 3 now
+spells the slot. The seal block is `=>1` (`lib/memory/seal.chiral:18`, `buf.chiral:67-69`);
+closconv reads the mark nowhere it decides a route (`:220`), so `n_unsaturated`'s route in §2
+holds, and on `9a34400c` it still refuses `compile-main: extern does not lower: prim stays upper`.
+
+### Re-taken at `a06f6078`
+
+Moved, corrected above: `kernel.chiral:249` to `:253`, `:1106-1110` to `:1141-1145`,
+`:1650-1662` to `:1685-1697`, `:1672-1701` to `:1707-1736`; `compile-front.chiral:518`, `:520` to
+`:527`, `:529` and `:115`, `:160`, `:320`, `:346` to `:116`, `:161`, `:321`, `:347`;
+`loader.chiral:808` (`empty-sig`) to `:813`; `s6.chiral` to `s6.prog`. Held:
+`closconv.chiral:418`, `:434-438`, `:470-474`, `:477-484`, `:489-499`, `:505-516`, `:657-669`,
+`:708`, `:718-727`, `:742-743`, `:791-800`, `:820`, `:846-855`, `:884`, `:905`, `:1210`,
+`:1250-1262`, `:1303-1312`; `closconv-driver.chiral:71-73`, `:94`; `loader.chiral:95`, `:98`;
+`seal-erase.chiral:80-120`, `:92-96`; `run-tests.sh:184-185`, 113 roots; `corpus.tsv:37`;
+`sock.port:38-40`; `gate-seal.chiral:174`; `dep-seat.sh:61-65`; arc `:245`;
+`records/findings.md:152`, `:161`, `:172`; every `E322` SPEC line cited, that file changed only
+in its front matter. Phase 126 is still named by this SPEC alone; `E328` claims 127.
+
+The census script re-run over 958 files reads the same 103 sites, 101 under the seal family, the
+same 2 outside it, the same 7 short applications by closure and the same 1 application headed by
+a `let`. Let binders over a case or a `let` read 222, the ten new in `prog/gate-arm-own-type`,
+`gate-closure-linear`, `gate-guard-audit` and `gate-test-floor`, judges Phase 7 does not sweep.
+Its list of primitives with an arrow domain drops `seal`, `seal-arr`, `seal-bytes` and
+`seal-harr`, because the script reads `->` and `=>` alone and `E260` spells their block `=>1`;
+their sites are counted as before.
+
+Probes on `9a34400c`, under `tools/contain/contain.sh -m 1024`, one at a time, peak 19 MB: `s8`,
+`s9`, `s8c`, `pid`, `q4n` refused `extern does not lower: higher-order application`; `t3` exit 7;
+`q4` exit 124 under a 10 s run bound; `pl`, `pa` and `lc` as §2 reads them; A3 `407c5c2b…`,
+70,008 B, exit 0; the re-pointed `s6` exit 7. No compiler build, mutant or gate ran.
+
+Prior art: this revisit's question is the live code's composition, and it turned up no outside
+claim; the design's FD-15, FD-16 and FD-17 still carry the one there is.
