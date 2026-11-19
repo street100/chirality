@@ -1338,7 +1338,7 @@ FOUND beyond R5 and the parts named.
 `UP24`'s row names the launcher; [[bug-classes]] the eight classes of §5f;
 `doc-audit`s of [[banks/attack-position]] Shard 10,
 [[banks/register-placement]] Shard 6 (it cites this file by line) and
-[[banks/profile]] `:319-323`; one `FD` row for §7's two unread items.
+[[banks/profile]] `:319-323`; one `FD` row for §7's two unread items. ⚑ All landed 2026-11-19: `e72b5912` (bug-classes), `70a04c95` (attack-position), `366498d7` (register-placement), `085b870e` (profile), FD-223.
 
 **Next step.** Minted `E360`. `python3 tools/pack/pack.py E360 --spec --start`, a
 `design-to-spec` run on the minted element.
