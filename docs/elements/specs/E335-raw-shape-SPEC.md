@@ -73,13 +73,13 @@ moved under them).
 | the census's size | about 340 entries in one `.chiral` data module (design §6 *Size*) | 333 sites at `748dd034` by this run's head walk: 306 `extern` and 27 `porttype` in 116 tracked files; 12 tree modules hold 76 and 2, 104 fixtures (55 `.chiral`, 49 `.prog`) hold 230 and 25. P5: a 340-entry `GjEntry` list on `tools/test/census/gate-reach.chiral`'s pattern compiled and ran (exit 0, `length` 340, peak 80 MB). P6 (the SPEC audit's, at `a8e10a75`, the tree unmoved at these files since `748dd034`): a probe reading every path of `git ls-files '*.chiral' '*.prog' '*.manifest'` (953 files, 4.6 MB) on stdin with `gj-read-path` and `read-all-forms`, counting toplevel `extern` and `porttype` heads, printed `sites 333 files-with 116 unreadable 1` (the one `tools/test/samples/shape-census-unreadable.chiral`), compile peak 37 MB, run peak 117 MB under a 2048 MB cap | agrees. The reader's walk matches the head walk, and the one unreadable file opens step 5's skip list |
 | the native resolver in R7 | both providers over one blob | `prog/resolve.prog` reads its roots and root key on stdin (`:16-17`); `gj-run`'s child inherits the judge's stdin already read to EOF (`lib/evidence/gate-judge.chiral:137-139`) | constrains: the front end runs both resolvers (the build half) and hands the judge both blob paths |
 | design §6 M5, "the marker's kind ignored, every segment read as `chiral`, reddens R1" | R1 reddens | with the `.chiral` arm off, every extent read as `chiral` loads, so R1 stays green and the `.port` refusal rows load instead | constrains: M5's red set is R2, R3, R3m, R4 and R11 |
-| the phase number, `tools/test/run-tests.sh` (the ruling, `records/author-calls.md:73`) | Phase 131 | at `a8e10a75` `run_phase` lines reach 122, and SPECs claim 128 (`E331`), 129 (`E334`), 130 (`E332`), 131 (`E336`, `docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:615`, committed `b10a2ac7` after this SPEC's base), 132 (`E199`), 133 (`E333`) and 134 (`E338`, its uncommitted SPEC `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md:67`, written beside this audit); 135 appears in no SPEC, design, `records/` file, `.planning/` file or `run-tests.sh`, the working tree's included (grep, SPEC audit). `E319`'s SPEC names Phase 131 only as `E336`'s (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:245`, `:343`) | constrains: Phase 135, re-taken at step 0 |
+| the phase number, `tools/test/run-tests.sh` (the ruling, `records/author-calls.md:73`) | Phase 131 | at `a8e10a75` `run_phase` lines reach 122, and SPECs claim 128 (`E331`), 129 (`E334`), 130 (`E332`), 131 (`E336`, `docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:615`, committed `b10a2ac7` after this SPEC's base), 132 (`E199`), 133 (`E333`) and 134 (`E338`, its uncommitted SPEC `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md:67`, written beside this audit); 135 appears in no SPEC, design, `records/` file, `.planning/` file or `run-tests.sh`, the working tree's included (grep, SPEC audit). `E319`'s SPEC names Phase 131 only as `E336`'s (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:245`, `:343`) | constrains: Phase 134, re-taken at step 0 ⚑ *2026-11-18, later: `E338`'s audit (`6c8b9f4d`) moved it to 135 the same minute this SPEC's audit took 135; this SPEC takes 134, which `E338` left and no other artifact claims.* |
 
 - **Constraints carried into §3:** the three-step marker order; the plan lifted into
   the entries and the pass outside `StepR`; the new names; the `Judg` line placement;
   Phase 24's moves; `corpus.tsv` re-recorded; the file-walk census; the front end
   running both resolvers; M5's red set; a faulted plan left to `install-porttypes`;
-  Phase 135.
+  Phase 134.
 - **Refusals:** none.
 
 ### Prior art
@@ -159,7 +159,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
     with M18 as owner.
   - **`records/author-calls.md:104`**: if ruled (a) before this build starts, stop: the
     `.port` arm gains a coordinate clause (§5) and the SPEC takes a `revisit` first.
-  - Re-take Phase 135, or the next number free in `run-tests.sh`, `docs/`, `records/`
+  - Re-take Phase 134, or the next number free in `run-tests.sh`, `docs/`, `records/`
     and `.planning/`.
 - **The census on the base**: the head walk over tracked `.chiral`, `.prog` and
   `.manifest` files, giving step 5's site list with each site's file, line, head and
@@ -310,7 +310,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
 - **Size:** M. `upper-shape.chiral` about 150; `diag.chiral` about 20; `parse.chiral`
   about 25; `load-batch.chiral` about 8; `arity.sh` about 8; the fixture 1.
 
-### Step 5: Phase 135, the gate
+### Step 5: Phase 134, the gate
 
 - **Target, new:**
   - `prog/gate-upper-shape.chiral`, a native judge (`records/author-calls.md:546-548`,
@@ -333,7 +333,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
     fixture, whose reason names what the fixture's own gate asserts.
   - fixtures under `tools/test/samples/e335/`, modules under `e335/mods/kd/`, roots
     each importing `prelude/prelude` with `compile-main` `(=> I64 I64)` returning 0.
-  - `tools/test/run-tests.sh`: `run_phase 135 "the upper layer's file shapes judged at load (E335)" upper-shape.sh`.
+  - `tools/test/run-tests.sh`: `run_phase 134 "the upper layer's file shapes judged at load (E335)" upper-shape.sh`.
   - `records/census-readings.md`: the first `CR-chiral-crossing-1` row, appended by
     `upper-shape.sh --record`.
 - **`evidence/blob-owner` taught, additively:** `bo-kinds (-> (List Sexp) (List (Pair Str Str)))`,
@@ -384,19 +384,19 @@ writer.
 
 ### Step 7: records
 
-- **Target:** `docs/elements/ledger.md` E335's check naming Phase 135 and its modules
+- **Target:** `docs/elements/ledger.md` E335's check naming Phase 134 and its modules
   cell `module/upper-shape`, `surface/parse`, `module/load-batch`, `module/resolve`,
   `typing/diag`; `docs/definitions/status-ledger.md`: the `.port` arms ENFORCED on
-  Phase 135's killed mutants, the `.chiral` arm IMPLEMENTED off; the roster row
+  Phase 134's killed mutants, the `.chiral` arm IMPLEMENTED off; the roster row
   `enforcement/N46` (`docs/arcs/enforcement-arc.md:600`) dated with steps 1 to 5 built
   and the turn-on open; `records/lenses/problems.md` PRB-19's `.port` half named
-  ENFORCED at Phase 135 in place; one row appended at the end of
+  ENFORCED at Phase 134 in place; one row appended at the end of
   `records/enforcement-arc.md` carrying P3, P5 and step 0's census.
 - **Size:** S.
 
 ### Step 8: the turn-on, when the residue is empty
 
-- **Precondition:** `tools/test/census/chiral-crossing.chiral` holds no entry, Phase 135
+- **Precondition:** `tools/test/census/chiral-crossing.chiral` holds no entry, Phase 134
   green.
 - **Target:** `upper-chiral-arm-on` and its branch deleted from
   `lib/module/upper-shape.chiral`, the arm always on; the residue file deleted and the
@@ -414,13 +414,13 @@ writer.
 
 ## 4. Conformance gate
 
-- **Baseline:** Phase 135 does not exist. At `748dd034` P1 holds: a `.port` holding a
+- **Baseline:** Phase 134 does not exist. At `748dd034` P1 holds: a `.port` holding a
   `def` loads and its program runs; P2: the shipped binary refuses a two-item marker.
   R2, R3, R3m and R4 load today, R6 and R11 do not build (no `module/upper-shape`), R7's
   blobs carry no kind, R8 finds 333 sites in 116 files and the residue file is absent.
-- **Expected:** Phase 135 green on the promoted binary, every row as tabled, every
+- **Expected:** Phase 134 green on the promoted binary, every row as tabled, every
   mutant red on exactly its stated rows.
-- **Named phase:** Phase 135, `tools/test/upper-shape.sh`, judge
+- **Named phase:** Phase 134, `tools/test/upper-shape.sh`, judge
   `prog/gate-upper-shape.chiral`.
 - **Mutants**, each a compiler built from `prog/compiler.prog` over a scratch `lib/`
   with needle patches (refused unless the needle occurs once and the file changed,
@@ -449,7 +449,7 @@ writer.
   (`:36-42`): a stale entry, an unlisted site, and an entry with no reason or no
   owner. `E208`'s G9 pins unowned (its M15) and no reasonless entry, so M13 carries
   both legs here.
-- **Done when:** `tools/test/run-tests.sh` prints Phase 135 green with M1 to M8 and M10
+- **Done when:** `tools/test/run-tests.sh` prints Phase 134 green with M1 to M8 and M10
   to M14 each red on its stated rows, Phase 24 green on the moved pins, Phase 58 green
   on the re-recorded corpus, and the compiler's fixpoint held at steps 2 and 4.
 
@@ -479,7 +479,7 @@ writer.
   - the owed prior-art research (§2 *Prior art*);
   - a residue entry is keyed on its `file:line`, as [[decisions/decision-census-gates]]
     `:33-34` rules, so any later commit that moves a listed line, in the 12 tree modules
-    or the fixtures, re-lines its entries in that commit: Phase 135 names each stale
+    or the fixtures, re-lines its entries in that commit: Phase 134 names each stale
     entry beside its unlisted twin (`:44-46`). Of the builds ahead, `E176`'s comment
     above `lib/prelude/prelude.chiral:83` does so if it lands after step 5;
   - an owner is checked non-empty, as `gj-residue` checks it

@@ -72,7 +72,7 @@ this run's: a scratch `lib/` from `git archive HEAD` with the move applied
 | `bin/chirality-resolve.sh:115-117`, `:137-140`; `lib/module/resolve.chiral:89-96` | the mark resolves after `E331` step 1a | the regex `'\(import "[^"]+"\)'` and `collect-imports`' one-item tail drop `(import "ports/prim" carry)` from the closure, so the prelude loads without its port (design §7 P2, `load: unknown name Bool`) | constrains: step 0 stops unless `E331` step 1a is on the base |
 | `E331` step 1b's `(import "<owner>")` lines (`docs/elements/specs/E331-import-scope-SPEC.md:234-237`) | not named | the census writes the owner a reference resolves to. Landing between `E331`'s 1a and 1b, the owner of the 35 and `Bool` becomes `ports/prim`, and a line written for one of them would import the port where the module's other prelude names want `prelude/prelude` | constrains: the expected base holds `E331` built, as the dispatch lists it. If only 1a stands, `E331`'s step 1b writes `prelude/prelude` for a name `ports/prim` owns, the carrying module. Stated to `E331` in §5 |
 | `E331`'s Phase 128 row C (`E331-import-scope-SPEC.md:368`) | not named | reads each import's mark off the blob through `bo-carried`, nine marks at its writing | agrees: the prelude's mark is read off the blob as the nine are, and C stays at 0 `U`, 0 `A`, since every prelude name still has one owner and the prelude carries it. Step 0 confirms on the prototype |
-| the names in `E335`'s gate (`docs/elements/specs/E335-raw-shape-SPEC.md:56`) | `raw-judge`, `N46`'s phase, `M7` | `E335` renamed its code under `records/author-calls.md:782`: `upper-judge`, `prog/gate-upper-shape.chiral`, `tools/test/upper-shape.sh`, the residue `tools/test/census/chiral-crossing.chiral`, census id `CR-chiral-crossing`, Phase 135 | constrains: this SPEC uses `E335`'s names. The design's M8 is `E335`'s M8 (`E335-raw-shape-SPEC.md:439`), run from `E335` step 5 with no dependency on this element |
+| the names in `E335`'s gate (`docs/elements/specs/E335-raw-shape-SPEC.md:56`) | `raw-judge`, `N46`'s phase, `M7` | `E335` renamed its code under `records/author-calls.md:782`: `upper-judge`, `prog/gate-upper-shape.chiral`, `tools/test/upper-shape.sh`, the residue `tools/test/census/chiral-crossing.chiral`, census id `CR-chiral-crossing`, Phase 134 | constrains: this SPEC uses `E335`'s names. The design's M8 is `E335`'s M8 (`E335-raw-shape-SPEC.md:439`), run from `E335` step 5 with no dependency on this element |
 | `E335`'s `.port` arm (`E335-raw-shape-SPEC.md:258-265`) | `ports/prim` passes it | the arm admits a head among `extern`, `porttype`, `import`, `data`, wants one `extern` or `porttype`, and keeps a `data` its externs' types name. `Bool` is named by `=i`, `<i`, `<=i`, `str-eq`; `Cover` and `Pix` by `bover`; comments are no forms | agrees |
 | `E335`'s R1 (`E335-raw-shape-SPEC.md:345`) | amended to ten sheets | reads the `port`-marked extents of the compiler's blob against `git ls-files` of `lib/ports/*.port`; the compiler's blob holds `ports/prim` through the prelude (Q1) | agrees: ten with no edit |
 | `E335`'s R8 and its residue (`E335-raw-shape-SPEC.md:327-333`, `:355`) | the prelude's 35 entries deleted in this element's commit | one `GjEntry` per site, owner `enforcement/N47` for the prelude's 35; R8 blocks on a stale entry. The census walks `.chiral`, `.prog` and `.manifest` files only, so the port's 35 are no R8 sites | constrains: step 1 deletes the 35 entries in its own commit, or R8 reads 35 stale entries |
@@ -88,7 +88,7 @@ this run's: a scratch `lib/` from `git archive HEAD` with the move applied
 | SPECs that edit the moved externs at prelude lines | `E176`, `E302`, `E245` (design §6 *Related*) | `E176` lands first (its comment above `:83`, `docs/elements/specs/E176-str-sub-bounds-SPEC.md:76`). `E302` retypes `str-find-from` at `:85` (`E302-splitting-string-costs-length-byte-SPEC.md:268`); `E245` renames the six bitwise externs (`E245-spelled-width-family-bits-n-SPEC.md:57`); both `audited`, neither in this element's predecessor list | constrains: order-conditional lines in step 0. Whichever lands second re-takes the other's sites: built first, `E302` and `E245` hand the port their edited forms; built after, they edit `lib/ports/prim.port` |
 | `E262`'s leaf (`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:59-60`, `:79`) | rows take texts from their declaring module | the leaf imports `prelude/prelude` alone and pins `Bool`, `Cover`, `Pix` by text; the texts move verbatim, and under `E331` the leaf sees them through the prelude's mark | agrees. If `E262` is built, step 0 greps its judge for a read of `lib/prelude/prelude.chiral` by path, and step 1 repoints any it finds |
 | `E333`'s step 0 (`docs/elements/specs/E333-fold-rules-SPEC.md:188-192`) | not named | already states the owner move and confirms with one compile | agrees |
-| the phase number | rows in `N46`'s phase, no new script (design §6 *The gate*) | `run_phase` lines reach 122 at HEAD; SPECs claim 128 to 135 (`E331`, `E334`, `E332`, `E336`, `E199`, `E333`, `E338`, `E335`). Every check this element owes is a row of a phase that exists or is specced: R1, R8, R10, M9 and M12 in Phase 135; A2 in 37; G6 in 32; MU1, MU5, MU8 in 79; the corpus in 58; R27 in 116 | constrains: no new phase. A phase of its own would assert R8's and R10's verdicts a second time, the duplicate the design's L1 call refuses (`enforcement-N47.md:291-294`) |
+| the phase number | rows in `N46`'s phase, no new script (design §6 *The gate*) | `run_phase` lines reach 122 at HEAD; SPECs claim 128 to 135 (`E331`, `E334`, `E332`, `E336`, `E199`, `E333`, `E338`, `E335`). Every check this element owes is a row of a phase that exists or is specced: R1, R8, R10, M9 and M12 in Phase 134; A2 in 37; G6 in 32; MU1, MU5, MU8 in 79; the corpus in 58; R27 in 116 | constrains: no new phase. A phase of its own would assert R8's and R10's verdicts a second time, the duplicate the design's L1 call refuses (`enforcement-N47.md:291-294`) |
 
 - **Constraints carried into §3:** `E331` step 1a on the base, and `E331` built
   expected; `E335` through step 5 on the base; forms moved by content; the 35 residue
@@ -128,7 +128,7 @@ lib-touching build in flight at a time, everything under `(ulimit -s unlimited; 
   - `E331` step 1a is built: a scratch root whose one import is marked resolves to a
     blob holding that module's extent under `chirality_blob_file` and
     `prog/resolve.prog`, byte-identical.
-  - `E335` is built through step 5: `run-tests.sh` dispatches Phase 135 green,
+  - `E335` is built through step 5: `run-tests.sh` dispatches Phase 134 green,
     `tools/test/census/chiral-crossing.chiral` lists the prelude's 35 sites with owner
     `enforcement/N47`, and `ports/*` extents carry the `port` kind.
   - `records/author-calls.md:104` still `unreviewed`. Ruled (a), stop: the port gains a
@@ -212,7 +212,7 @@ The suite reads red between any two of its parts (design §6), so it is one comm
   commit.
 - **Check:** the suite green against step 0's baseline row for row, with Phase 37's A2
   holding `lib/ports/prim.port`, Phase 32's G6 seeing its splice arrive, Phase 79's eight
-  mutants each applied, Phase 58 on the re-recorded corpus, Phase 135's R1 reading ten
+  mutants each applied, Phase 58 on the re-recorded corpus, Phase 134's R1 reading ten
   `port` extents and R8 no finding, Phase 128 green.
 - **Size:** M. About 14 files: the port about 75 lines, 60 of them moved; the prelude
   minus 38 forms and 25 comment lines, plus 1 import and a header of about 14; four
@@ -231,12 +231,12 @@ The suite reads red between any two of its parts (design §6), so it is one comm
 - **When:** directly after step 1, by the same run, before the promotion lock releases.
 - **Build rule:** the judge is outside the compiler's closure; the blob `cmp`; nothing
   promoted.
-- **Check:** Phase 135 green with M9 red on R10 alone.
+- **Check:** Phase 134 green with M9 red on R10 alone.
 - **Size:** S. About 35 lines.
 
 ### Step 3: records
 
-- **Target:** `docs/elements/ledger.md` E337 to `built`, its check naming Phases 135, 37,
+- **Target:** `docs/elements/ledger.md` E337 to `built`, its check naming Phases 134, 37,
   32, 79 and 58; `docs/definitions/status-ledger.md` the move's rung, R10 ENFORCED on
   M9; the roster row `enforcement/N47` (`docs/arcs/enforcement-arc.md:601`) to `built`
   with the date and the `C1` measurement; `E335`'s roster row `N46` (`:600`) noting the
@@ -251,15 +251,15 @@ The suite reads red between any two of its parts (design §6), so it is one comm
 
 ## 4. Conformance gate
 
-- **Baseline:** on step 0's base, `lib/ports/prim.port` is absent; Phase 135's residue
+- **Baseline:** on step 0's base, `lib/ports/prim.port` is absent; Phase 134's residue
   lists the prelude's 35 sites and R1 reads nine `port` extents; Phase 37's A2 names
   `lib/prelude/prelude.chiral`; a `=>` extern appended to the prelude is refused at load
   by `cat-fenced` (design §7 P4), and appended to a scratch port it loads.
-- **Expected:** the compiler's `C1` byte-identical to the tracked binary; Phase 135 green
+- **Expected:** the compiler's `C1` byte-identical to the tracked binary; Phase 134 green
   with R1 at ten, R8 clean on a residue without the prelude, R10 green, M8 red on R8
   (an extern back in the prelude is an unlisted site), M9 red on R10, M12 on its re-pinned
   set; Phases 32, 37, 58, 79, 116 and 128 green.
-- **Named phase:** Phase 135, `tools/test/upper-shape.sh`, judge
+- **Named phase:** Phase 134, `tools/test/upper-shape.sh`, judge
   `prog/gate-upper-shape.chiral` (`E335`'s), with the repointed rows of Phases 32, 37, 58
   and 79. No new phase (§2).
 - **Mutants**, each run:
@@ -270,7 +270,7 @@ The suite reads red between any two of its parts (design §6), so it is one comm
 | M9 (`E335` step 6) | `(extern zz-cross (=> I64 I64))` spliced into a scratch `lib/ports/prim.port` | R10 |
 | step 1's gate repoints | each existing mutant whose needle moved (G6, MU1, MU5, MU8) applied to its new file | its own row, as before the move; a refused needle reds its row by the scripts' own guard |
 
-- **Done when:** `tools/test/run-tests.sh` prints Phase 135 green with M8 and M9 red on
+- **Done when:** `tools/test/run-tests.sh` prints Phase 134 green with M8 and M9 red on
   their rows, Phases 32, 37, 58, 79, 116 and 128 green, `lib/prelude/prelude.chiral`
   holds no `extern` and no `porttype`, and `C1` from the new blob `cmp`s equal to the
   tracked binary or a promoted generation stands with its fixpoint recorded.
