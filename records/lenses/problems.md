@@ -3023,7 +3023,7 @@
 - owner:    `sys-face/SF12`, close-on-exec hygiene; `pool-create`'s half by `shrednet/SN4`
 - from:     none
 
-### PRB-228 effectful TFns are rewritten by the optimizer and the reference evaluator cannot check them
+### PRB-231 effectful TFns are rewritten by the optimizer and the reference evaluator cannot check them
 
 - state:    OPEN
 - author:   unreviewed
