@@ -1,0 +1,495 @@
+---
+row: shrednet/SN7
+arc: shrednet
+title: the connection type, a linear value naming its first link, over the hop table that owns every link's medium handle, schedule and outbox; three medium arms, connection-put and connection-hear, one nb-poll loop
+kind: primitive
+origin: new
+req: 1
+status: draft
+updated: 2026-11-19
+---
+
+# shrednet/SN7: the connection type
+
+> One roster row worked up, produced by the `element-design` run. It runs BEFORE
+> the row has an element number. §6 is the packet the mint executes.
+>
+> Written without `pack.py --start`, which would move the roster row; the
+> dispatch forbade an edit to the arc. The row in `docs/arcs/shrednet-arc.md`
+> still reads `open`. Line numbers under `lib/` are at `0b56f63d`;
+> `lib/prelude/route.chiral` is `E350`'s build in flight, untracked.
+
+## 1. The obligation
+
+- **The row** (`docs/arcs/shrednet-arc.md:175`): the connection type, one
+  linear value per connection carrying one `SN1` index per part, holding its
+  media as a closed sum over `Way`'s medium arms (`.planning/REACH-MODEL.md:287`):
+  a local stream over a unix `Sock`, a local bus over one `(Pool n)` per writer
+  with each peer's pool held by the others as a read-only `PoolView` (`SN4`),
+  and a tether over an AF_INET `Sock`. Two operations, `connection-put` one
+  parcel on one medium and `connection-hear` the next parcel from any medium,
+  readiness read by `nb-poll`. A new medium is one arm and one `.port`
+  (`.planning/REACH-MODEL.md:303-305`). A profile's override of `E347`'s
+  canonical beat values is this row's.
+- **Serves:** requirement 1, one connection (`docs/arcs/shrednet-arc.md:138`):
+  two independently started programs exchange a typed value through a
+  connection on one machine, and two devices over IP, with one connection type
+  above `Sock` and `LSock`. `SN5`'s phase observes it (`:173`).
+- **Handed on, settled.** The audited designs fix these inputs:
+
+| from | what it fixes here | where |
+|---|---|---|
+| `SN9` (`E347`) | `connection-put` is a pure enqueue with a full arm returning the parcel; a closing connection takes its unsent parcels back by `outbox-drain` | `docs/arcs/parts/shrednet-SN9.md:337-339`, decision 1 at `:304`, decision 17 at `:320` |
+| `SN9` | the link owns the medium handle and the outbox; the connection names its first link, and holds no handle | `:340-344` |
+| `SN9` | the driver is one loop: `nb-poll` over every link's handle with the time to the earliest due beat; reads, drops idle, hands on the rest; writes at a due beat the frame built before it; a late wake writes once and counts missed beats | `:345-351`, decisions 11 to 13 at `:314-316` |
+| `SN9` | a link holds at most one built frame; a short or refused write keeps the remainder, the next due beat finishes it, the covered beats count as missed; a closing link hands its unwritten frame and outbox back | `:352-356` |
+| `SN9` | a read budget per link per wake, against a neighbour's unilateral `k` = 0 | `:357-360`, §The position at `:386` |
+| `SN9` | the wire-rate gate row over a socketpair | `:361-363` |
+| `SN9` | how a parcel carrying a descriptor rides an outbox | decision 16 deferred here, `:319` |
+| `E347` SPEC | the canonical values are three defs in `beat.chiral`, read by this row's link constructor; a profile override of them is homed here | `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`, `:160-162`, `:362-366` |
+| `SN8` (`E351`) | each medium arm fixes its pair as literals in its field types: stream and bus `(2048 8)`, tether `(1024 8)`; put takes and hear yields at the arm's pair; a porttype handle takes the pair first and no `CryptoForm`; the bus pool a multiple of the frame length | `docs/arcs/parts/shrednet-SN8.md:324-335` |
+| `SN10` (`E354`) | the bus pool holds 2400 B frames, a tether link moves 1376 B frames; each arm decodes at its own pair at `w`; slot 0 is read by the two-guard form; `slot-idle` and a pad drop | `docs/arcs/parts/shrednet-SN10.md:340-349`, decisions 3, 10, 12, 13 at `:243`, `:250`, `:252`, `:253` |
+| `SN4` (`E349`) | `pool-close` by the creator zeroes what every reader sees; which end closes when is the bus's protocol | question 11, `docs/arcs/parts/shrednet-SN4.md:607` |
+| `SN4` | `concurrency/CC4` decides `Pool`'s lent state with this row, whose bus protocol says when a parcel is final | question 25, `:621` |
+| `SN4` | one read per parcel and decode from the copy is this row's bus | the double-fetch row, `:672` |
+| `SN42` (`E350`) | a route is `route-of first rest`, at least one step; a follower walks it by `route-next` | `docs/arcs/parts/shrednet-SN42.md:288`, `:292` |
+| `SN41` (`E342`) | `connection`, `bus`, `tether`, `medium` free; `put` and `hear` spelled `connection-put`, `connection-hear`; a link type is `NodeLink`; a constructor takes its type's short prefix | `docs/arcs/parts/shrednet-SN41.md:215-218`, `:224`, `:231`, `:234`, `:250` |
+
+- **Kernel facts in force** (the dispatch's, measured by `SN4` and `SN8`): a
+  porttype installs before any data, so no porttype takes a data-kind index
+  (`shrednet-SN4.md:861-862`); `con-with-targs` takes a data's index from the
+  expected type (`shrednet-SN8.md:81`, P3); constructors stay callable from any
+  importer until `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`).
+
+## 2. What the tree holds
+
+Measured 2026-11-19.
+
+**The bank.** [[banks/wire]] §1 lists `Mark`, `Parcel`, `Bus`, `Way` and
+`route` absent (`docs/banks/wire.md:96`), and the arc's census records
+*"connection: nothing"* (`docs/arcs/shrednet-arc.md` §3, the `connection` row).
+[[banks/port]] Shard 8 holds `Sock` and `LSock` as one wire in two protocol
+states (`lib/ports/sock.port:19-20`). [[banks/profile]] defines a profile as
+*"a typed conformance contract that stages a runtime, not a knob-set that
+configures one"* (`docs/banks/profile.md:26`). No bank names a connection, a
+link or the instance's holder of them. The concept is a sum of the shards below; none of them
+assembles it.
+
+**The socket face.**
+
+| piece | state | where |
+|---|---|---|
+| `Sock`, `LSock` porttypes | built | `lib/ports/sock.port:19-20` |
+| `sock-send`: sendall over `write(2)` with no flags; `send-err` holds a message only, so the `Sock` is gone on error | built (`E125`) | `lib/ports/sock.port:49-51`, `:72`; `lib/lowering/tal/sys.chiral:949-973`, the write at `:960`; routing `lib/lowering/tal/crossing-wraps.chiral:46` |
+| a send to a closed peer raises SIGPIPE before `send-err` is built | open, PRB-229, owner `sys-face/SF15` | `records/lenses/problems.md` PRB-229; FD-206, `records/findings.md:6055` |
+| `send-err` and `recv-err` drop the `Sock` with its descriptor open | open, PRB-228, owner `sys-face/SF15` | `lib/ports/sock.port:11`, `:28`, `:51`; `records/lenses/problems.md:2981` |
+| `sock-recv`: one `read` into a fresh cell of the asked count | built (`E125`) | `lib/lowering/tal/sys.chiral:993-1020`; `crossing-wraps.chiral:47` |
+| `socketpair`, `sock-connect` (unix), `nb-sock-connect-in` (AF_INET client) | built (`E126`, `E127`, `E129`) | `lib/ports/sock.port:65`, `:68`; `crossing-wraps.chiral:48` |
+| `sock-listen`, `sock-accept` on a pathname unix address | built (`E338`) | `crossing-wraps.chiral:50-51`; `docs/elements/ledger.md:591` |
+| listen-side AF_INET | `native-protocol/N3`, unstarted | `docs/arcs/native-protocol-arc.md:62` |
+| `sock-send-fd`, the sender's copy closed on `sfd-ok` and `sfd-cut` | SPEC audited (`E199`), unbuilt | `lib/ports/sock.port:73`; `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md:31`, `:83` |
+| `sock-recv-fd`, five arms, the `Sock` on every arm | SPEC audited (`E339`), unbuilt | `docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md:20-23` |
+| `nb-poll` over a raw cell of `pollfd` entries holding integer descriptors | lowered | `lib/ports/sock.port:79`; `crossing-wraps.chiral:33` |
+| the pure poll builder: a `(List I64)` of descriptors packed with `POLLIN` alone | built (T3) | `lib/runtime/poll.chiral:43-53` |
+| a crossing that yields a `Sock`'s descriptor number | none. `poll2` takes two `Sock`s and no more | `lib/ports/sock.port:76`; grep of `lib/ports/` |
+| `nb-poll`'s cell as a region buffer, `fcntl` cut to `F_GETFD` and `F_SETFD` | design (`E298`) | `docs/elements/catalog.md:729` |
+| a crossing that duplicates a descriptor | none; `E298` makes `F_DUPFD` answer `-22` | grep of `docs/arcs/` and `lib/` for `dup`; `docs/elements/specs/E349-pool-map-one-writer-per-SPEC.md:105` |
+| the raw floor over integer descriptors: `adopt-fd`, `read`, `write-fd`, `fcntl` | built | `lib/ports/fd.port:32-36` |
+
+**The pool face.** `(Pool n)` with four crossings (`lib/ports/pool.port:13`,
+`:26-31`); `pool-write` and `pool-read` are one byte-wise `nb-copy` each
+(`lib/lowering/tal/bytes.chiral:59-61`; `nb-pool-read` at
+`lib/lowering/tal/sys.chiral:1419`); `pool-close` zeroes the region upward from
+offset 0, one byte at a time, then unmaps (`sys.chiral:1424-1456`). `E349`
+(SPEC audited, unbuilt) adds `pool-map` answering a `(PoolView n)` with no
+store crossing, `pool-view-read` on `nb-pool-read`'s body, and the creator's
+seal word 23 (`docs/elements/ledger.md:602`). No crossing loads or stores one
+aligned machine word in a pool.
+
+**The time face.** `time-mono` on `Clock` is declared and routed to no floor
+(`lib/ports/clock.port:32`); its routing row is `sys-face/SF4`'s want
+(`docs/arcs/sys-face-arc.md:181`). `E42`'s `wait-ms` folds the earliest
+deadline into poll's timeout (`lib/runtime/supervisor.chiral:59-64`), and the
+supervisor module imports `runtime/poll`, `ports/ports` and `capability/lincoll`
+and declares a stub extern `notify` (`:25-27`, `:78`), so a composite that
+imports it for `wait-ms` names `notify` and `lincoll`'s socket crossings. `E261`
+charges every crossing the loaded composite's defs name
+(`lib/typing/port-gate.chiral:1-20`).
+
+**The linear collection.** `E106`'s `SockVec`, both cons fields quantity 1,
+monomorphic, with `sv-drain` its only end (`lib/capability/lincoll.chiral:26-28`,
+`:65-74`). A type variable carries no linearity (`checker-core/CK35`,
+`docs/arcs/checker-core-arc.md:235`).
+
+**The shrednet pieces, minted, none built** (`lib/protocol/shrednet/` does not
+exist): `E341` `CryptoForm`, `E342` the name check, `E347` the beat and outbox
+(face at `E347-…-SPEC.md:120-162`: `Beat`, `Outbox`, `outbox-put`,
+`beat-fill`, `outbox-drain`, `beat-due`, `beat-canon-local`,
+`beat-canon-tether`, `outbox-canon`), `E351` `Payload` and `payload-make`,
+`E354` `Parcel`, `parcel-make`, `parcel-idle`, `enc-parcel`, `dec-parcel`,
+`E350` `Route` and `route-next` (building). The profile form takes `ports`,
+`target`, `memory` and `total` clauses only (`lib/surface/parse.chiral:822`).
+
+### This run's probes
+
+Source under
+`/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/sn7/`,
+outside the repo, each through `tools/contain/contain.sh -- bin/chirality run`
+on the promoted binary at `0b56f63d`. Each file declares `(data CryptoForm ()
+(insecure))`, a constant `k`, `Payload` and `payload-make` as `E351`'s face
+reads, and a stand-in queue `Q`. **Measured, unpinned.**
+
+| # | form | result |
+|---|---|---|
+| P1 | `NodeLink` with arms `(nl-stream (id I64) (1 s Sock) (box (Q f (Payload f 2048 8))))` and `(nl-tether … (Q f (Payload f 1024 8)))`; a monomorphic `LinkVec` with both cons fields at 1; a put generic in `(0 n) (0 h)` that cases the arm and re-makes the payload through `payload-make` at the arm's literal pair; a 2048 B payload put on each arm over two socketpairs, then every link closed through the vector | loads and runs, exit 31: the stream arm queued it (1), the tether arm refused it as `payload-wrong-length 2048` (30); every `Sock` closed once |
+| P1b | the same vector's close written `(+ (link-close l) (lv-close t))` or through `let` | `load: field binder usage mismatch`: a linear binder inside an ω argument is scaled to ω; the close threads a one-field result sum instead |
+| P2 | `(Connection k 2048 8)` with a quantity-1 field, taken at ω | `load: function parameter of a linear type at quantity omega`: the q1 field makes the data linear |
+| P2b, P2c | put over `(1 c (Connection k n h)) (Payload k n h)` handed a `(Payload k 1024 8)` against a `(2048 8)` connection; a `(2048 8)` payload | `load: type mismatch`; runs, exit 7 |
+| P3a, P3b | a linear connection dropped; duplicated into a `Pair` | `load: linear binder usage mismatch`; `load: linear field fst` |
+| P3c | a connection whose q1 field is `(1 src I64)`, closed by returning `src` in an ω field | `load: field binder usage mismatch`: a q1 `I64` cannot leave into an ω position, so it can never be released |
+| P3d, P3e | the q1 field a `(1 live Unit)`, closed by `(case live (unit …))`; the same connection dropped | runs, exit 6; `load: linear binder usage mismatch` |
+| P5 | a socketpair with nobody reading its peer end, `sock-send` of 2400 B frames in a loop printing each count before the send | prints 0 to 49 and never returns from send 49: 117,600 B queued, then `write(2)` blocks; killed at the 15 s deadline, rc 137 |
+
+P5 is the fact the driver's write path turns on: `sock-send` blocks a thread
+once the kernel buffer holds 49 frames, so a beat loop over it stops for every
+link when one neighbour stops reading.
+
+### Prior art
+
+- **A partial non-blocking send that keeps its remainder.** libwayland's flush
+  sends with `MSG_NOSIGNAL | MSG_DONTWAIT` and advances its buffer by the
+  count returned (FD-206, `records/findings.md:6069`, `WLCONNC:495`, `:503`);
+  the kernel raises SIGPIPE only when nothing was sent and the flag is absent
+  (`LXAFUNIXC:2390`, `LXSEND2:214-217`).
+- **A sequence-cursor ring in shared memory.** The Linux seqlock, io_uring's
+  head and tail with acquire and release, the LMAX Disruptor's cursor and
+  Aeron's log buffers each publish a slot by a counter written after the
+  data. **Owed research, unpinned:** those four sources, and the x86-64 facts
+  this design rests on: Intel SDM Vol. 3A §9.1.1 (an aligned quadword access
+  is single-copy atomic) and §9.2.2 (stores seen in program order, loads not
+  reordered with older loads), or x86-TSO (Owens, Sarkar, Sewell, 2009). A
+  query of `records/findings.md` for `seqlock`, `Disruptor`, `TSO` and
+  `single-copy` matches nothing.
+- **A descriptor shared with several receivers.** `SCM_RIGHTS` is
+  *"equivalent to duplicating"* the descriptor into the receiver
+  (`LXUNIX7:441`, FD-206) and leaves the sender's open; `E199` closes the
+  sender's copy by custody choice (`E199-…-SPEC.md:83`), so one copy reaches
+  one peer.
+
+## 3. The delta
+
+Nothing of the connection layer exists. Against §2:
+
+1. **The connection value** and its four operations: open against a link,
+   put, close (draining its source), and hear, the next parcel heard on any link.
+2. **The link**: the closed medium sum, each arm owning its handle, its
+   outbox at its pair, its schedule, its one built frame, its stream tail and
+   its counters; a linear vector of links; the plan that sizes it.
+3. **The hop table** (REACH-MODEL's `Table`, `.planning/REACH-MODEL.md:288`):
+   the instance's links, its heard queue and its id counters, one linear
+   value, and its one-wake step.
+4. **Crossings no row owns:**
+   - a send that writes what the kernel takes now, keeps the `Sock` on every
+     arm and never raises SIGPIPE; `sock-send` blocks (P5) and drops the `Sock`
+     on error (PRB-228);
+   - a receive that keeps the `Sock` on every arm, without waiting; `recv-err`
+     drops it;
+   - a `Sock`'s descriptor number for the poll cell, which nothing yields;
+   - one aligned word stored into a `(Pool n)` and loaded from a `(PoolView n)`;
+     `pool-write` and `pool-read` copy byte by byte, so a multi-byte cursor
+     reads torn under a concurrent writer;
+   - a second `Fd` for one open file, since one copy reaches one peer.
+5. **The bus protocol**: the ring layout in a writer's pool, publication,
+   torn and lapped reads, join and departure, the writer's close, and when a
+   parcel is final (`SN4` questions 11 and 25).
+6. **The profile override** of `E347`'s canonical values.
+7. **`SN9` decision 16**, a descriptor and the outbox.
+
+Not in the delta: the frame codec (`E354`), the schedule and the outbox
+(`E347`), the router and its `Way` (`SN18`), forwarding (`SN19`), the tether's
+establishment and its greppable sites (`SN29`, `docs/arcs/shrednet-arc.md:197`),
+the connection's remaining fields, its ends, socket and protocol, and their
+printed form (`SN40`, `:208`), the module split per kind of sending (`SN14`,
+`:182`), and `time-mono`'s routing (`sys-face/SF4`).
+
+## 4. The shapes
+
+The tree does not settle the shape: `SN9` moved the handle out of the
+connection, and `SN8` left open whether a link carries its pair in its type
+or in its arm.
+
+### Shape A: the connection holds its medium
+
+- **Form:** the row's first text. Each `Connection` holds its own `Sock` or
+  pool, and put and hear act on it.
+- **Costs:** a handle per connection; one tether flow per connection.
+- **Forbids:** sharing a link among connections, so the per-link schedule and
+  the per-link seal `SN9` decided (`shrednet-SN9.md:290`, `:306`) have no
+  owner. `SN9`'s audited call refuses it (`:340-344`), and `SN40`'s socket is
+  an address with no handle part (`docs/arcs/shrednet-arc.md:208`).
+
+### Shape B: one link sum whose arms fix their pair; a linear connection naming its first link
+
+- **Form:** `NodeLink` is one closed sum, an arm per medium, each arm's
+  outbox, built frame and tail typed at its literal pair (P1, `SN8`'s P5). The
+  hop table holds every link in one monomorphic linear vector. `Connection`
+  carries its link's `CryptoForm` and the pair as indices; open checks the
+  first link's arm against the pair at run time; put re-makes the payload at
+  the arm's literal pair through `payload-make`, the bridge from the erased
+  pair to the literal one.
+- **Costs:** one run-time re-make per put; a hear result with an arm per pair.
+- **Forbids:** a tether link at `(2048 8)` and a stream link at `(1024 8)`, by
+  construction with no maker; a caller's payload at another pair than its
+  connection's, at check (P2b).
+
+### Shape C: a link indexed by its pair, a link set per pair
+
+- **Form:** `(NodeLink l n h)` holding a medium sum; the hop table holds one
+  link set per pair as a field at its literal pair; a maker checks that the
+  medium's row matches the pair.
+- **Costs:** the medium against the pair held by a maker, open until `N54`
+  (`SN8` decision 10's limit), since a data field cannot fix a constructor's
+  index (`shrednet-SN8.md:83`, P5); two loops over two link sets; every new
+  pair a new hop table field.
+- **Forbids:** nothing B does not, and it admits a tether medium at `(2048 8)`
+  through the open constructor.
+
+### Shape D: a type and a set per medium
+
+- **Form:** `StreamLink`, `BusLink`, `TetherLink`, each with its own set in
+  the hop table.
+- **Costs:** three copies of the wire state and the step; the stream and the
+  tether share every operation.
+- **Forbids:** nothing B does not.
+
+## 5. The call
+
+**Shape B.** It is the one shape where the medium and its pair agree by
+construction, which P1 measured loading and running, and the driver walks one
+vector. C and D buy nothing B lacks; C reopens a hold `N54` has not closed.
+
+### The face
+
+In `lib/protocol/shrednet/hop-table.chiral` (`(cat A)`, no crossing) and
+`lib/protocol/shrednet/hop-table-io.chiral` (every crossing), each data
+`CryptoForm`-first per `E341`. Sketch, for the SPEC to fix:
+
+```
+(data NodeLinkPlan ((l CryptoForm)) (node-link-plan (beat (Beat l)) (depth I64) (room I64) (budget I64)))
+(data LinkWire ((l CryptoForm) (n I64) (h I64))      ; the wire state of one link at one pair
+  (link-wire (box (Outbox l (Parcel parcel-crypto-form n h)))
+             (built (BuiltFrame l n h))              ; at most one frame, whole or its remainder
+             (tail Bytes) (t0 I64) (last I64)        ; stream bytes short of a frame; start; last beat written
+             (missed I64) (refused I64) (lapped I64)))
+(data NodeLink ((l CryptoForm))
+  (nl-stream (id I64) (plan (NodeLinkPlan l)) (1 s Sock) (wire (LinkWire l 2048 8)))
+  (nl-bus    (id I64) (plan (NodeLinkPlan l)) (1 own (Pool 79200)) (1 fd Fd)
+             (1 peers (PeerViewVec l)) (wire (LinkWire l 2048 8)))
+  (nl-tether (id I64) (plan (NodeLinkPlan l)) (1 s Sock) (wire (LinkWire l 1024 8))))
+(data PeerView ((l CryptoForm))
+  (pv-pending (id I64) (1 s Sock))
+  (pv-live    (id I64) (seen I64) (1 s Sock) (1 view (PoolView 79200))))
+(data Connection ((l CryptoForm) (n I64) (h I64))
+  (connection (link I64) (source I64)
+              (onward (List (refine I64 (>= 1) (<= 65534)))) (1 live Unit)))
+(data HopTable ((l CryptoForm))           ; REACH-MODEL's Table; SN18 adds its other fields
+  (hop-table (1 links (NodeLinkVec l)) (heard <FIFO of Heard>) (next-link I64) (next-source I64)))
+```
+
+`connection-open` `(w n) (w h)`, a `(Route I64)` of link ids and the hop table:
+the route's first step is the first link, its rest the onward ids; answers
+the connection, or a refusal: no such link, the arm's pair other than
+`(n, h)`, an onward id outside 1 to 65534, a route longer than `h - 1` onward
+steps (`SN10` decision 12). `connection-put`, pure, a `(1 c (Connection l n h))`,
+a `(Payload parcel-crypto-form n h)` and the hop table: re-makes at the arm's
+pair, `parcel-make`s with the stored onward ids, `outbox-put`s under the
+connection's source; answers queued, or full with the payload, or the link
+gone, the connection and the hop table returned on every arm.
+`connection-close`: `outbox-drain` of its source, plus the built frame if its
+parcel is this source's and not wholly written; answers the unsent parcels in
+an arm per pair. `connection-hear`: the oldest heard parcel with its arrival
+(link id, peer id), split into delivered here (`slot-deliver`) and onward (a
+`slot-next` id, for `SN19`), or none. `hop-table-step` (`=>`): one wake.
+`hop-table-close`: every link drained and every handle closed, the unsent
+parcels returned by source.
+
+### Decisions
+
+| # | decision | disposition | basis |
+|---|---|---|---|
+| 1 | the linear holder of every link is `HopTable`, REACH-MODEL's `Table`, *"what this instance knows: buses it is on, tethers it holds, peers it has heard, marks it holds, routes it has joined"* (`.planning/REACH-MODEL.md:288`), spelled by `SN41`'s check (`docs/arcs/parts/shrednet-SN41.md:233`). It is no new part: this row gives it the fields REACH-MODEL's first two clauses name, the buses it is on and the tethers it holds, as the link vector with the local streams beside them, and the heard queue and id counters those links need; `SN18` adds the peers heard, the marks held, the routes joined and the manifest read. The connection names its first link and its outbox source, and holds no handle | RESOLVED | `SN9` item 2 (`shrednet-SN9.md:340-344`); `SN40`, no per-program handle part (`docs/arcs/shrednet-arc.md:208`); the author refused a coined name for the instance's holder on 2026-11-18 and ruled the existing vocabulary used; `SN42` already types `SN18`'s router over `HopTable` (`docs/arcs/parts/shrednet-SN42.md:303-304`), so the router reads the table these links live in |
+| 2 | the medium is one closed sum, `nl-stream`, `nl-bus`, `nl-tether`, each arm fixing its pair in its field types: `(2048 8)`, `(2048 8)`, `(1024 8)` | RESOLVED | Shape B; P1; `SN8` items 1 and 2 (`shrednet-SN8.md:326-331`), decision 4 (`:246`, two media at one pair are one type). A radio arm, when `w-near`'s medium exists, is one arm at `(256 3)` and one `.port` (`.planning/REACH-MODEL.md:303-305`) |
+| 3 | the connection is linear by a `(1 live Unit)` field, released only by `connection-close`'s `case` | RESOLVED | the row's *"one linear value per connection"*; P2 to P3e: a q1 field makes a data linear, a q1 `I64` can never be released (P3c), a q1 `Unit` is released by one `case` (P3d). Linear now so that a part the connection gains at the upgrade with a quantity of its own (an end-to-end key under `K36`, `SN30`, `docs/arcs/shrednet-arc.md:198`) changes no caller: requirement 5 (`:156`). Close is where unsent parcels come back (`SN9` decision 17), so no connection's parcels are forgotten. Unrestricted was the other form: a dropped connection's parcels still go out, and nothing is lost, but the quantity would change at the upgrade |
+| 4 | put re-makes the payload at the arm's literal pair, and open has already checked the arm against `(n, h)`; the re-make's refusal arms map to put's refusal, never a truncation | RESOLVED | P1, P2b; `SN8` decision 10, the constructor open until `N54` (`shrednet-SN8.md:252`) |
+| 5 | the write: a new crossing `sock-send-some`, one `send(2)` under `MSG_DONTWAIT \| MSG_NOSIGNAL`, answering `ss-sent` with the count, `ss-again` (`EAGAIN`), `ss-closed` (`EPIPE`, `ECONNRESET`), `ss-err` with the errno, the `Sock` on every arm. A partial count keeps the frame's remainder as the link's built frame | RESOLVED | P5: `sock-send` blocks the loop; `SN9` item 4 (`:352-356`); libwayland's flush (FD-206, `records/findings.md:6069`); SIGPIPE only without the flag (`LXAFUNIXC:2390`). Refused: `SOCK_NONBLOCK` at creation, which changes `E126`'s, `E127`'s and `E338`'s every caller; `O_NONBLOCK` by `fcntl`, which `E298` refuses (`docs/elements/catalog.md:729`); writing on `POLLOUT` with the sendall, which blocks when the frame exceeds the free space |
+| 6 | a remainder is finished at the next due beat, never on writability, and the beats it covers count as missed; the poll asks `POLLIN` alone | RESOLVED | `SN9` item 4: every write instant stays a beat instant, so write timing never follows the kernel buffer |
+| 7 | the read: a new crossing `sock-recv-some`, one `recv(2)` under `MSG_DONTWAIT` of at most `budget × L` bytes into a fresh cell, answering `rs-bytes`, `rs-again`, `rs-closed`, `rs-err` with the errno, the `Sock` on every arm. Bytes join the link's tail, whole frames of `L` are cut from its front and decoded by `dec-parcel` at the arm's pair at `w`, the remainder (under `L`) kept | RESOLVED | `SN9` item 5 (`:357-360`); `SN10` item 1 (`shrednet-SN10.md:342-344`). The custody of `sock-recv`'s error arm is PRB-228's, `sys-face/SF15`'s; a new crossing leaves that row unblocked and lets `SF15` re-point onto this body, as PRB-229 already proposes for `sock-send` |
+| 8 | the read budget: at most `budget` frames per link per wake, `budget` a plan field, 8 canonical; on a bus the budget is per peer view | RESOLVED by this design as a sizing value | `SN9` item 5; 8 frames is two beats' catch-up at the canonical local `k` = 2 after a late wake of 4 beats, and bounds one wake's decode at 8 × 2400 B per link (attack-position Shard 4, the decode-cost row) |
+| 9 | the poll: a new crossing `sock-fd-number`, `(=> (1 s Sock) SockNumberR)`, the number and the `Sock` back, an identity body; the hop table packs the numbers into the `nb-poll` cell in the pure builder's form | RESOLVED | nothing yields a `Sock`'s number (§2); `poll2` stops at two. The number is no authority: the mint over it is `adopt-fd`, and the raw floor over it is `read` and `write-fd` (`lib/ports/fd.port:32-35`); a shrednet protocol's port set leaves all three out and `E261` refuses a program naming them, and `E262` holds the mint. Refused: a typed poll over a linear vector, a TAL walk over a linked structure for no guarantee the profile gate does not already give; a crossing writing the number into `E298`'s region-buffer cell, which ties this row to `E298`'s unbuilt cell type |
+| 10 | one wake of `hop-table-step`: read `time-mono`; for each link whose beat is due, finish the remainder or write the built frame, count missed beats, then build the next frame from `beat-fill` (idle encoded once per link); poll every stream and tether `Sock` and every bus peer's join `Sock` for `POLLIN`, the timeout the earliest due instant; read each ready link within its budget; scan every live bus view; split each decoded parcel on slot 0: idle and pad drop, `slot-deliver` and `slot-next` join the heard queue | RESOLVED | `SN9` items 3 to 5 and decisions 11 to 13 (`:314-316`, `:345-360`). The fold of the earliest instant is written here: importing `E42`'s supervisor for `wait-ms` names its stub `notify` and `lincoll`'s socket crossings in the composite (`lib/runtime/supervisor.chiral:25-27`, `:78`; `lib/typing/port-gate.chiral:17-20`), which every shrednet protocol would then have to admit. The arithmetic is `wait-ms`'s (`:59-64`) |
+| 11 | the clock is `time-mono`, `SF4`'s routing | DEFERRED(`sys-face/SF4`) | `docs/arcs/sys-face-arc.md:181`; `SN9` decision 13 took the same deferral (`shrednet-SN9.md:316`) |
+| 12 | the bus: each member owns one `(Pool 79200)` it created by `pool-create`, the most hardened kind, sealed 23 (`E349`): 33 slots of 2400 B, slot 0 the header whose first 8 bytes are the cursor, slots 1 to 32 a ring of `R = 32` frames. Frame `j` goes in slot `1 + j mod 32`; the writer copies the frame with `pool-write`, then stores `j + 1` into the cursor with one aligned word store | RESOLVED | `SN8` item 4, a multiple of the frame length (`shrednet-SN8.md:334-335`); `SN10` item 1; `SN4`'s receiver kind (`shrednet-SN4.md:453-472`). 32 frames is 128 ms of slack at the canonical `k` = 2, a fixed literal in the arm's type since a pool's size is its type's (`lib/ports/pool.port:13`) |
+| 13 | a reader of a live view, each wake: load the cursor `c1`; `c1 < 0` or `c1 < seen` is the writer's close; else copy frames `max(seen, c1 − 32)` up to `min(c1, seen + budget)` one `pool-view-read` each; load the cursor again as `c2`; `c2 < c1` discards the batch and closes the view; any frame `j` with `c2 ≥ j + 32` was lapped and is discarded and counted; the rest decode. Frames skipped because `c1 − seen > 32` count as lapped | RESOLVED | the writer starts rewriting frame `j`'s slot only after storing cursor `j + 32`; frame bytes are stored before their cursor, and a later load cannot see an older store than an earlier load saw, so a copy that met any byte of frame `j + 32` is followed by a `c2 ≥ j + 32`. Each frame is copied once and decoded from the copy (`SN4`'s double-fetch row, `shrednet-SN4.md:672`). The x86-64 ordering and single-copy facts are the reliance named in §2's owed research; a target with weaker ordering needs fences in the two word crossings, a property of the target's floor |
+| 14 | the cursor is one aligned 8-byte access: new crossings `pool-write-word` on `(Pool n)` and `pool-view-read-word` on `(PoolView n)`, each at an offset bounded `0 ≤ off`, `off + 8 ≤ n`, `off mod 8 = 0` | RESOLVED | `pool-write` and `pool-read` are byte-wise (`bytes.chiral:59-61`), and a cursor read byte by byte while it moves from `255` to `256` can read `0`; an aligned quadword is single-copy atomic on x86-64 (owed pin, §2). The offset check follows `pool-read`'s exit on an out-of-range offset (`sys.chiral:1419`), whose refined surface is `memory-discipline/M15`'s (`docs/arcs/memory-discipline-arc.md:238`); the offsets here are this module's constants |
+| 15 | when a bus parcel is final (`SN4` question 11's protocol, question 25's half for `Pool`): at its cursor's publication, and it stays untorn until the cursor reaches `j + 32`, which the reader's second load detects. No lent state on `Pool` is needed on the bus's account | RESOLVED for this row; `concurrency/CC4` keeps `PoolRw`'s and any other caller's | `shrednet-SN4.md:621`; decision 13 |
+| 16 | the writer's close: one word store of `−1` into the cursor, then `pool-close`, then `fd-close` of the kept `Fd`; a reader reads any negative cursor as closed, whatever order `pool-close` zeroes in | RESOLVED | `SN4` question 11 (`:607`); the marker precedes every zeroing store, so a reader whose copy met a zero byte loads a `c2` below `c1` |
+| 17 | a member that dies unclosed: each live view keeps the join `Sock` it was admitted over, polled for `POLLIN`; `rs-closed` there, or any bytes after the join, closes the view and the `Sock` | RESOLVED | silence on a fixed link reads the same whether the writer stopped or left (`shrednet-SN9.md:330-331`), so the kernel's hang-up is the only departure signal; without it a departed writer's mapping is held for the hop table's life |
+| 18 | join: `bus-offer` duplicates the bus link's kept `Fd` and sends the copy over a connected unix `Sock` with `sock-send-fd` and an 8-byte header naming 79200, and adds `pv-pending` with that `Sock`; when it reads ready, the step runs `sock-recv-fd`, checks the header, `pool-map`s at 79200 and makes `pv-live`. Every refusal (`rfd-refused`, `pm-size`, `pm-unsealed`, a wrong header) closes what it received and the `Sock` and is counted | RESOLVED | `E199` closes the sender's copy on `sfd-ok` (`E199-…-SPEC.md:31`), so one `Fd` reaches one peer; `pool-map` answers its refusals with the `Fd` (`docs/elements/ledger.md:602`) |
+| 19 | a new crossing `fd-dup`, `F_DUPFD_CLOEXEC` at a constant command in its own body, answering both `Fd`s, or the errno with the original | RESOLVED | decision 18; no row duplicates a descriptor (§2). `E298`'s cut of `fcntl`'s commands is about pointer seats and the generic command word; a dedicated key with a constant command and no pointer seat sits outside that refusal, as `E298`'s own `F_GETFD` and `F_SETFD` bodies do. Refused: a chain where each holder forwards its only copy, whose last holder is a single point the bus's membership depends on |
+| 20 | a bus frame reaches every member: the medium has put and hear and no address (`.planning/REACH-MODEL.md:136-140`), and `SN9`'s bus link is the writer's pool (`shrednet-SN9.md:306`). Every member hears it and splits it on slot 0 like any frame. What a member does with a `slot-next` frame heard on a bus, and whether a route may name a bus hop that is not the last, is the router's and the forwarder's | DEFERRED(`shrednet/SN18`), DEFERRED(`shrednet/SN19`) | `docs/arcs/shrednet-arc.md:186-187`; in the insecure form no member is told apart, and after `SN30` the members holding the bus link's key are (`SN34`, `:202`). Handed on as constraint 1 below |
+| 21 | `SN9` decision 16: no parcel carries a descriptor. A descriptor crosses only at a bus join, over the join `Sock`, before the view's first read; the outbox stays generic at ω | RESOLVED | a descriptor cannot cross a tether or a bus (`.planning/REACH-MODEL.md:150-160`), so a parcel kind carrying one would exist on one medium alone; a linear element in a generic outbox is unchecked (`checker-core/CK35`). Whether `SN13`'s fd-handoff kind of sending is wanted beyond the join is that row's (`docs/arcs/shrednet-arc.md:181`), and this answer forecloses none of it |
+| 22 | the profile override: the schedule, depth, room and budget are a `NodeLinkPlan` value each link is made from. `node-link-plan-local` and `node-link-plan-tether` are defs in `hop-table.chiral` built from `E347`'s `beat-canon-local`, `beat-canon-tether` and `outbox-canon` with budget 8; a program staged by another profile passes another plan, from a module that profile composes. A free schedule is visible in the link's plan, where route formation reads it | RESOLVED | a profile is a manifest of modules over a frozen port set (`lib/surface/parse.chiral:822-826`; `docs/banks/profile.md:26`); the canonical is the most hardened (`records/author-calls.md:605`, `:612`), which `E347`'s defs carry. Refused: a `(profile …)` clause carrying values, a change to the parser, the kernel's `Profile` and [[decisions/decision-profiles]] for a knob the bank says a profile is not; a `.manifest` row, a loader schema for four numbers no loader check needs. The free arm's refusal at route formation stays `SN9` decision 15's, `SN27` and `SN42` |
+| 23 | the tether arm takes any connected `Sock`; making the `Sock` (the AF_INET client, `N3`'s listener) and keeping each tether site greppable are `SN29`'s | DEFERRED(`shrednet/SN29`) | `docs/arcs/shrednet-arc.md:197`; this element's gate runs the arm's 1376 B framing over a socketpair, since the arm reads only a `Sock` |
+| 24 | the module layout: the pure state and every transition in `hop-table.chiral`, the crossings' callers in `hop-table-io.chiral`, one def per medium's I/O so `SN14` can move each kind of sending to its own module | DEFERRED(`shrednet/SN14`) for the split | `docs/arcs/shrednet-arc.md:181-182`: `E261` charges every crossing the composite names, so a narrowing needs each kind's operations in modules naming its crossings alone; the split is that row's |
+| 25 | the index: `hop-table.chiral` owns one constant for the link part and is generic in the connection's; the parcels inside are typed at `parcel-crypto-form`, the codec's | RESOLVED | `E341`'s producer constants (`docs/arcs/parts/shrednet-SN1.md:177-179`); `SN10` decision 15, the codec typed at its constant (`shrednet-SN10.md:255`); `SN30` moves links to `secure` (`docs/arcs/shrednet-arc.md:198`) by this module's constant |
+| 26 | the connection's other parts (ends, socket, protocol) and its printed form | DEFERRED(`shrednet/SN40`) | `docs/arcs/shrednet-arc.md:208`. `SN40` settles the closed record; it reads this row's fields (link, source, onward ids, the token) as its route and its link part |
+| 27 | names | RESOLVED | every name in the face and the crossings below was `git grep -w` free over tracked `.chiral`, `.prog` and `.port` files on 2026-11-19 (`Connection` and `connection` occur only in strings and comments: `lib/protocol/http.chiral:149`, `:751`, `lib/ports/sock.port:31`); none carries a reserved component word or equals a reserved bare word (`shrednet-SN41.md:270`); `NodeLink` is `SN41`'s spelling (`:250`), and `HopTable` is its spelling of REACH-MODEL's `Table` (`:233`); the defs `hop-table-step` and `hop-table-close` and the constructor `hop-table` carry `table` as one component, which the reserved bare word fails only as a whole name (`:270`), and each was `git grep -w` free on 2026-11-19; the crossings defined outside `lib/protocol/shrednet/` go in `E342`'s outside file through this element's SPEC (`:268`) |
+
+No question is left for the author.
+
+### What the call fixes for other rows
+
+1. **`SN18`:** `HopTable` is REACH-MODEL's `Table` (`.planning/REACH-MODEL.md:288`)
+   and lives in `lib/protocol/shrednet/hop-table.chiral` with the links in it;
+   `SN18` adds the peers heard, the marks held, the routes joined and the
+   read from its `.manifest` to the same data in the same module, so its
+   router, `(-> Mark HopTable (List Way) (Maybe (Route Hop)))` as `SN42` types
+   it (`docs/arcs/parts/shrednet-SN42.md:303-304`), reads the links this row
+   puts there. Each `Way` medium arm (`w-bus`, `w-tether`, a local stream as
+   `w-peer`) names a `NodeLink` by its id (decision 1).
+2. **`SN18`, `SN19`:** a bus frame reaches every member of the bus; in the
+   insecure form none is told apart. A route naming a bus hop that is not its
+   last makes every member forward, unless the router refuses such a route or
+   the forwarder drops `slot-next` frames heard on a bus (decision 20).
+3. **`SN19`:** onward parcels arrive through `connection-hear` with their
+   arrival link; until `SN19` builds, a caller drops them.
+4. **`SN27`, `SN42`:** a link's schedule is its plan's `beat` field (decision 22).
+5. **`SN5`:** the two-process gate runs over `hop-table-step` on each side.
+6. **`SN40`:** the connection's fields at mint are link, source, onward ids and
+   the token.
+7. **`concurrency/CC4`:** the bus needs no lent state on `Pool` (decision 15).
+8. **`sys-face/SF15`:** `sock-send` and `sock-recv` can re-point onto
+   `sock-send-some`'s and `sock-recv-some`'s bodies for PRB-228 and PRB-229.
+
+## The position
+
+This row crosses (five new crossings), indexes (a ring slot chosen by a
+cursor its writer stores) and splits peer bytes into frames (the stream
+tail). Each position is swept in [[banks/attack-position]]: Shard 7, the
+crossing (`docs/banks/attack-position.md:224-252`); Shard 6, the index
+(`:131-134`); Shard 4 for the parcel decoder (`:321-349`), which `E354` holds
+and this row feeds.
+
+**Shard 7, the crossing**, for `sock-send-some`, `sock-recv-some`,
+`sock-fd-number`, `pool-write-word`, `pool-view-read-word` and `fd-dup`:
+
+| class | CWE | how this shape holds it |
+|---|---|---|
+| the kernel writes past the cell it was handed | 787, 120 | construction: `sock-recv-some` reads into a fresh cell of the count it asks, as `nb-sock-recv` does (`sys.chiral:993-1020`); `pool-view-read-word` writes one register; `fd-dup` passes no cell |
+| the kernel writes into an immutable or shared cell | 471 | construction: no caller `Bytes` reaches a written seat; `sock-send-some` only reads |
+| an extern declared at a type other than its routine | 686, 843 | each wrapper assembles exactly its declared sum and the gate reaches every arm; `enforcement/N70` for the table |
+| a handle forged from an integer | 822, 843 | `sock-fd-number` exposes a number; the forge over it is `adopt-fd`, refused to every shrednet protocol by `E261` and held by `E262` (decision 9). The other five thread their handles |
+| an argument truncated at the crossing | 197, 681 | gate: each descriptor bounded to `[0, 2^31 − 1]`, the count to `(0, budget × L]`, offsets as decision 14, before the syscall |
+| a string without its terminator | 170, 158 | not reached: no string crosses |
+| a kernel error read as a value, one code two meanings | 393, 252 | each errno class its own arm: `EAGAIN` again, `EPIPE` and `ECONNRESET` closed, every other errno err with its value; `fd-dup`'s errno on its error arm |
+| a value read from shared memory twice, changed between reads | 367 | construction: the cursor is read twice by design, the first to choose frames and the second to validate them (decision 13); each frame is copied once and decoded from the copy |
+| a call the effect row did not grant | 862 | `E261`: a profile names each new crossing or its program is refused at check |
+| a far-side routine building its result at the wrong tag | 843 | `E300` (`lowering-and-emit/LE41`), as `SN3` and `SN4` defer it |
+| an error arm consuming a handle without closing it | 772, 775 | type: the `Sock` on every arm of both socket sums; `fd-dup`'s error arm returns the original; the pool word crossings return the pool or view |
+| the receive-side descriptor rows | 772, 775, 770, 403, 393 | `E339`'s, reached at a bus join (decision 18) |
+| a received descriptor of an unexpected kind | 843 | `E349`'s `pool-map`, which admits a sealed shmem memfd alone; a wrong one is a counted refusal (decision 18) |
+| the sender's descriptor left open | 775 | `E199` closes it; `fd-dup`'s copy is the one sent |
+| a duplicated descriptor inherited across `exec` | 403 | construction: `F_DUPFD_CLOEXEC` |
+
+**Shard 6, the index**, for the ring slot:
+
+| class | CWE | how this shape holds it |
+|---|---|---|
+| an index not validated | 129 | construction: the slot is `1 + j mod 32` over the reader's own `j ≥ 0`; the cursor chooses which `j`, never the offset; every offset is below 79200 |
+| a range compared without its minimum | 839 | construction: a negative cursor is the close (decision 16), tested before any arithmetic |
+| an offset plus a length wrapping | 190, 680 | construction: `c1 − seen` with `seen ≥ 0` and `c1 ≤ 2^63 − 1` does not wrap; counters saturate |
+| a secret index as an address | 208 | not reached in the insecure form, which holds no secret; the cursor is public |
+
+**Shard 4**, the classes `E354`'s table lists hold in `dec-parcel`
+(`docs/banks/attack-position.md:321-349`). This row adds two of its own:
+decode cost driven by the sender is held by the read budget per link per
+wake (decision 8), which that table already names as this row's (`:346`);
+trailing data is held by cutting the tail at exact multiples of `L` and
+decoding exactly `L` bytes each time.
+
+**The traffic classes** `SN9` named (`shrednet-SN9.md:383-388`): a flood
+filling an outbox is `E347`'s depth and room; a neighbour's unilateral `k` = 0
+is this row's budget; the traffic shape is the schedule's; a hop's load read
+by a participant stays `SN9`'s named limit.
+
+**Classes [[bug-classes]] lacks**, for the register: a send to a closed peer
+ending the sender by signal (PRB-229's class, held here by `MSG_NOSIGNAL`); a
+multi-byte shared word read torn by a concurrent writer (held by decision 14);
+a ring reader lapped by its writer, reading a slot mid-rewrite (held by
+decision 13).
+
+## 6. The mint packet
+
+- **Elements:** two. The crossings land in `lib/ports/` and
+  `lib/lowering/tal/`, gate alone, and serialize with every lib-touching build;
+  the hop table consumes their arms and constrains nothing in them. The hop table's
+  parts, the link sum, the bus protocol, the connection and the step, constrain
+  each other (the step reads every arm, the bus is scanned on every wake, the
+  connection's put reads the arm's pair), so they are one element.
+- **Band:** `UNASSIGNED` for both; the arc holds no band
+  ([[decisions/decision-lane-split]]).
+- **Build order:** the crossings element after nothing new. The hop table after
+  the crossings element, `E341`, `E342`, `E347`, `E350`, `E351`, `E354`, `E349`,
+  `E199`, `E339`, and `sys-face/SF4`'s `time-mono` routing.
+
+**Element 1, the hop table's crossings.**
+
+- **Catalog row:**
+  `| E<NN> | **The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a Sock's descriptor number, one aligned word in a pool, and a duplicated Fd.** lib/ports/sock.port: sock-send-some, one send(2) under MSG_DONTWAIT and MSG_NOSIGNAL, SendSomeR (ss-sent count, ss-again, ss-closed, ss-err errno, the Sock on every arm); sock-recv-some, one recv(2) under MSG_DONTWAIT into a fresh cell of at most the asked count, RecvSomeR (rs-bytes, rs-again, rs-closed, rs-err errno, the Sock on every arm); sock-fd-number, SockNumberR (sock-number-r number, the Sock), an identity body. lib/ports/pool.port: pool-write-word on (Pool n) and pool-view-read-word on (PoolView n), PoolViewWordR (pvw-r word, the view), one aligned 8-byte store or load at an offset checked 0 <= off, off + 8 <= n, off mod 8 = 0. lib/ports/fd.port: fd-dup, F_DUPFD_CLOEXEC at a constant command, FdDupR (fd-dup-r both Fds, fd-dup-err errno and the original). TAL bodies, manifest rows, crossing-wraps rows; every descriptor bounded to [0, 2^31 - 1] before its syscall | port | send(2), recv(2), unix(7), poll(2), fcntl(2) F_DUPFD_CLOEXEC; FD-206: libwayland's flush under MSG_NOSIGNAL and MSG_DONTWAIT advancing by the count returned (WLCONNC:495, :503), SIGPIPE only when nothing was sent without the flag (LXAFUNIXC:2390, LXSEND2:214-217); Intel SDM Vol. 3A 9.1.1 and 9.2.2 for the aligned word, owed | SPEC | shrednet/SN7's hop table: sock-send blocks a loop once the kernel buffer holds 49 frames of 2400 B (probe P5) and drops the Sock on error (PRB-228); no crossing yields a Sock's number for nb-poll; pool-write and pool-read copy byte by byte, so a cursor read under a concurrent writer tears; E199 closes the sender's copy, so one Fd reaches one bus peer | SH |`
+- **Ledger row:**
+  `| E<NN> | sys-net | design | the hop table's crossings: sock-send-some (SendSomeR, MSG_DONTWAIT and MSG_NOSIGNAL, the Sock on every arm), sock-recv-some (RecvSomeR, MSG_DONTWAIT, the Sock on every arm), sock-fd-number (SockNumberR), pool-write-word and pool-view-read-word (PoolViewWordR, one aligned 8-byte access, offset checked), fd-dup (FdDupR, F_DUPFD_CLOEXEC); TAL bodies, manifest and crossing-wraps rows; a native judge: partial send over a full socketpair keeping the count, again on a full buffer, closed with no SIGPIPE, the Sock threaded on every arm; recv again on an empty buffer, closed, bytes; the number equal to the slot probe; a word stored and loaded across a pool and its view; dup giving two open descriptors, both close-on-exec; every arm reached, a mutant per arm | shrednet/SN7, E199, E339, E349, E298, E261, E262, enforcement/N70, memory-discipline/M15, sys-face/SF15 | SH |`
+- **Size:** about eight files and 750 lines. TAL about 300 across six bodies
+  on `nb-sock-recv-t`'s and `nb-sys-fcntl-t`'s patterns (`sys.chiral:993-1020`,
+  `:214`); port declarations about 40; six manifest and six `crossing-wraps`
+  rows; a judge about 280 and a front end about 100 on `E339`'s form; fixtures
+  about 120. One phase line. A compiler generation: the native lib changes.
+
+**Element 2, the hop table.**
+
+- **Catalog row:**
+  `| E<NN> | **The connection type over the hop table: one linear connection naming its first link, REACH-MODEL's Table as HopTable owning every link's medium handle, schedule and outbox, three medium arms, connection-put and connection-hear, and one nb-poll loop.** lib/protocol/shrednet/hop-table.chiral, CryptoForm-first per E341, category A: NodeLink, a closed sum nl-stream (a unix Sock, (2048 8)), nl-bus (its own (Pool 79200), the kept Fd, the peers' PoolViews, (2048 8)), nl-tether (a Sock, (1024 8)), each arm fixing its pair in its LinkWire (E347's outbox at the arm's Parcel, one built frame or its remainder, the stream tail, the beat start, missed, refused and lapped counts); PeerView (pv-pending, pv-live with the join Sock); NodeLinkVec, linear and monomorphic; NodeLinkPlan (schedule, depth, room, read budget) with node-link-plan-local and node-link-plan-tether from E347's canonical defs; Connection (link, source, onward ids, a (1 live Unit) token); HopTable, REACH-MODEL's Table (the links, the heard queue, id counters; shrednet/SN18 adds peers heard, marks held, routes joined and its manifest read); connection-open, connection-put (re-make at the arm's pair, parcel-make, outbox-put), connection-close (outbox-drain and the unwritten frame), connection-hear (delivered or onward, with arrival). lib/protocol/shrednet/hop-table-io.chiral: hop-table-step (time-mono, due beats written or finished, the next frame built, nb-poll over every Sock for POLLIN, reads within budget, bus views scanned by cursor), node-link-bus, bus-offer, hop-table-close. The bus ring: 32 frames after a header slot, the cursor stored after its frame by one aligned word, read before and after the copy, -1 the close. No parcel carries a descriptor | primitive | FD-206: libwayland's non-blocking flush; FD-94's fixed-interval send through E347; a sequence cursor published after its slot (the Linux seqlock, io_uring's rings, the LMAX Disruptor, Aeron's log buffers) and x86-TSO, owed | PAPER | requirement 1 of the shrednet arc: one connection type above Sock and LSock; the link owns the handle and the outbox (shrednet/SN9), each medium arm fixes its pair (shrednet/SN8), the linear connection and the pair checks measured by probes P1 to P3e; SN4's questions 11 and 25 answered by the cursor protocol | SH |`
+- **Ledger row:**
+  `| E<NN> | hop-table | design | the connection type over the hop table: NodeLink (nl-stream, nl-bus, nl-tether, each at its pair), PeerView, NodeLinkVec, NodeLinkPlan and its two canonical plans, Connection with a q1 Unit token, HopTable, connection-open, connection-put, connection-close, connection-hear in lib/protocol/shrednet/hop-table.chiral; hop-table-step, node-link-bus, bus-offer, hop-table-close in lib/protocol/shrednet/hop-table-io.chiral; a native judge and front end: the wire-rate row (parcels per window of w beats equal w within one, outbox empty and full), a remainder finished at the next beat with missed beats counted and every frame decoding at the peer, the read budget, idle never heard, delivered and onward split, close returning the outbox and the unwritten frame, a (1024 8) payload at a (2048 8) connection refused at check, a dropped connection refused at check, open at the wrong arm refused, the bus: frames heard by a second member, a reader lapped counting and never decoding a torn frame, the writer's close mid-batch discarding it, a join Sock's hang-up closing the view, a refused join closing what it received; mutants per row | shrednet/SN7, E341, E342, E347, E349, E350, E351, E354, E199, E339, the hop table's crossings, sys-face/SF4, shrednet/SN14, shrednet/SN18, shrednet/SN19, shrednet/SN29, shrednet/SN40, concurrency/CC4, checker-core/CK35, enforcement/N54 | SH |`
+- **Mutants**, for the SPEC to pin: the remainder dropped on a partial send
+  (the remainder row red); the budget ignored (the budget row red); idle
+  handed to hear (the idle row red); the second cursor load skipped (the lapped
+  row decodes a torn frame); the close marker read as a cursor (the close row
+  red); `connection-close` dropping the built frame (the close row red); the
+  late wake bursting (the wire-rate row red).
+- **Size:** about ten files and 1,700 lines. `hop-table.chiral` about 520
+  (seven data, the pure transitions, the FIFO, two plans); `hop-table-io.chiral`
+  about 330; the judge about 480 and its front end about 150 on `E347`'s
+  subject-and-judge form (`E347-…-SPEC.md:71`); subjects and fixtures about
+  220. One phase line, one `MAP.md` line. No compiler generation: a leaf
+  imported by nothing the compiler reaches.
+
+Every `E#` named is minted: `E27`, `E42`, `E106`, `E125`, `E126`, `E127`,
+`E129`, `E199`, `E261`, `E262`, `E298`, `E300`, `E338`, `E339`, `E341`, `E342`,
+`E347`, `E349`, `E350`, `E351`, `E354`. Every roster row named exists at the
+line cited.
+
+### Residue for the orchestrating session
+
+This run writes only this file.
+
+1. **Owed research:** the four ring precedents and the x86-64 ordering and
+   single-copy pins (§2); without them decisions 13 and 14 rest on unpinned
+   facts. An `FD` row before the hop table's SPEC.
+2. **The register:** three classes for [[bug-classes]] (§The position).
+3. **`sys-face/SF15`** may re-point `sock-send` and `sock-recv` onto this
+   row's bodies (constraint 8).
+4. **`SN18`** carries constraint 1, the fields it adds to `HopTable`, and
+   with `SN19` constraint 2, the bus as a broadcast hop.
+5. **The roster row's text** reads *"holding its media"*; under this call the
+   hop table holds them and the connection names its first link. A revisit of
+   the row's wording is clerical.
