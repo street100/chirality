@@ -3007,3 +3007,18 @@
 - checked:  2026-11-18
 - owner:    `sys-face/SF15`, socket use; `native-window/W5`'s revisit (NW-01, `records/native-window.md`) left it out of W5 (its question 9), and `sock-send` can re-point onto W5's `nb-sock-send-rest` worker (`sendto` under `MSG_NOSIGNAL`) once it builds
 - from:     none
+
+### PRB-230 both memfd callers create without close-on-exec
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/lowering/tal/sys.chiral
+- found:    2026-11-18, by the `shrednet/SN4` design run (session 74287982)
+- claim:    `docs/arcs/parts/sys-face-SF5.md:67` read close-on-exec at every descriptor-creating open since `E110`, `MFD_CLOEXEC` on memfd included.
+- measured: `nb-sys-exec-elf-t` loads `(ti-const 1 0)` as its memfd flags (`lib/lowering/tal/sys.chiral:279`) and `nb-pool-create`'s arm does the same (`:1183`), so every pool memfd and the exec image's memfd cross `exec` into any child. `E110` (`docs/elements/catalog.md:446`) covers the pty path and the three opens only. `shrednet/SN4`'s design fixes `pool-create` (`MFD_CLOEXEC|MFD_ALLOW_SEALING`); the exec path stays.
+- evidence: `lib/lowering/tal/sys.chiral:277-282`, `:1180-1184`, `docs/arcs/parts/shrednet-SN4.md` §5 question 7
+- checked:  2026-11-18
+- owner:    `sys-face/SF12`, close-on-exec hygiene; `pool-create`'s half by `shrednet/SN4`
+- from:     none
