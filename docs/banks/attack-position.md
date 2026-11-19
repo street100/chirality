@@ -241,3 +241,11 @@ The position `memory-discipline/M16` designs first: a cell passed to a system ca
 | a socket name with no access control, reachable by any local process (the Linux abstract namespace) | 284 | | `sys-face/SF5`: the path guard refuses a leading NUL, so every listener is a pathname whose file permission gates it |
 | one failed accept ends the listener, so any client can stop a server | 400 | | `sys-face/SF5`: `acc-err` returns the `LSock` |
 | an error arm that consumes a handle without closing it, leaking one descriptor per failure | 772, 775 | PRB-228: `send-err` and `recv-err` drop the `Sock` | open: `sys-face/SF15`; `SendFdR`'s `sfd-err` and `SF5`'s `acc-err` return the handle |
+| a truncated control (`MSG_CTRUNC`): descriptors installed before the truncation leak, or the read is taken as whole | 772, 775 | | `shrednet/SN3`: the bit tested alone, the installed descriptors closed, `rfd-refused` |
+| more descriptors than the protocol expects, installed untruncated into the receiver's table | 770, 400 | a second fd fits a one-fd buffer with no `MSG_CTRUNC` (measured, `SN3` K1) | `shrednet/SN3`: the count read from `cmsg_len`, each extra closed |
+| descriptors with no data, read as end of stream and leaked | 772 | | `shrednet/SN3`: the control decoded before `r = 0` is read as end of stream |
+| a received descriptor inherited across `exec` | 403 | | `shrednet/SN3`: `MSG_CMSG_CLOEXEC` on every receive |
+| returned flags compared whole, so a flag the kernel echoes reads as a fault | 393 | the kernel copies `MSG_CMSG_CLOEXEC` into `msg_flags` (`SN3` K9) | `shrednet/SN3`: each flag tested as its own bit |
+| a control of another level or type that carries a descriptor (`SCM_PIDFD`) skipped and leaked | 775 | | named limit in `shrednet/SN3`: unreachable while the tree has no `setsockopt` crossing; a row adding one reopens it |
+| a received descriptor of an unexpected kind (a directory, a device, a socket where a memfd is wanted) | 843 | | named limit: `Fd` carries no kind; the pool consumer checks size and seals (`shrednet/SN4`) |
+| the sender's descriptor left open after a successful send | 775 | measured by `SN3` K12 and `E199`'s SPEC audit | `E199`: the wrapper closes it after `sfd-ok` |
