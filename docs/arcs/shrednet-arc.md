@@ -213,7 +213,7 @@ protocols are `(profile …)` forms judged by the same gate, `E261`.
 | `shrednet/SN45` | the cover mix, `.planning/REACH-MODEL.md:757`'s R7: what an idle beat carries, where it sits between useful filler and pure padding, and whether it is a constant or a profile's choice. `SN9`'s design (`docs/arcs/parts/shrednet-SN9.md`) fills idle beats and leaves their content to this row | frame | decision | new | 3, 4 | open | `unminted` |
 | `shrednet/SN46` | priority classes for `SN9`'s per-beat pick, one class per kind of sending once `SN13` names the kinds; the pick serves sources in turn today, and a class changes which source fills a beat, never the wire rate | connection | law | new | 2, 4 | open | `unminted` |
 | `shrednet/SN47` | the packer: `CL5`'s useful padding (`.planning/DISPATCH-QUEUE.md:599`, the author's direction 2026-10-03), streams packed into fixed parcels with per-stream order inside, as the filler `SN9`'s beat sends. `CL5` reads cover as opt-in while `SN9`'s decision 2 makes the fixed schedule canonical by the rulings at `records/author-calls.md:605` and `:612`; the types are the same either way, and this row's design states the canonical default | frame | primitive | new | 3 | open | `unminted` |
-| `shrednet/SN48` | the give's way back: a `give` travels a route the asker supplies, and `.planning/REACH-MODEL.md`'s single-use reply block (`Surb`) has no way built or rostered. Found 2026-11-19 by `SN12`'s design (`docs/arcs/parts/shrednet-SN12.md`), whose destination view hands the payload alone with no return route | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN49` | the give's way back: a `give` travels a route the asker supplies, and `.planning/REACH-MODEL.md`'s single-use reply block (`Surb`) has no way built or rostered. Found 2026-11-19 by `SN12`'s design (`docs/arcs/parts/shrednet-SN12.md`), whose destination view hands the payload alone with no return route | reach | primitive | new | 4 | open | `unminted` |
 | `shrednet/SN48` | shrednet mints its capabilities under `docs/decisions/decision-capability-model.md`: route and socket capabilities as types this arc's modules own, facets that narrow them, revocation through `enforcement/N89`, and the wire form a capability takes when it leaves the process, a sealed or MACed token. Beside `SN26` (revocation by the endpoint). **Blocking condition**: `enforcement/N57` | frame | primitive | new | 3 | open | `unminted` |
 
 ### Coverage
@@ -225,7 +225,7 @@ Run 2026-11-18 over the roster above.
 | 1 one connection | `SN3`, `SN4`, `SN5`, `SN6`, `SN7`, `SN9`, `SN29`, `SN40` |
 | 2 narrowing | `SN13`, `SN14`, `SN15`, `SN46` |
 | 3 the secure frame | `SN8`, `SN10`, `SN11`, `SN12`, `SN30`, `SN36`, `SN45`, `SN47` |
-| 4 reach by identity, under rules | `SN9`, `SN12`, `SN16` to `SN29`, `SN31` to `SN35`, `SN42`, `SN43`, `SN48` |
+| 4 reach by identity, under rules | `SN9`, `SN12`, `SN16` to `SN29`, `SN31` to `SN35`, `SN42`, `SN43`, `SN48`, `SN49` |
 | 5 the index | `SN1`, `SN2`, `SN30` to `SN36`, `SN39`, `SN44` |
 | 6 one account | `SN37`, `SN38`, `SN39`, `SN41` |
 
