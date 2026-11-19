@@ -2,8 +2,8 @@
 node: decision-seal-entry-window
 layer: decision
 related: [records/author-calls, records/findings, lowering-and-emit-LE58, decisions/decision-seal-user-namespace, decisions/decision-profiles, decisions/decision-ceremony, decisions/decision-deployment-custody, trust-boundary]
-status: narrowed
-updated: 2026-11-18
+status: settled
+updated: 2026-11-19
 ---
 
 # Decision: the canonical seal refuses an image the kernel started dumpable, and a profile admits its starting party by name and keeps every other step
@@ -239,3 +239,18 @@ the owner's attach and an executor-owned one keeps it
 (`decision-seal-user-namespace.md` §8, probe D). §6's "Hosts" line: at
 `suid_dumpable` 1, step 0's refusal holds only against an honest starting
 party.
+
+## 8. The author's ruling, 2026-11-19: (f) with (g)
+
+The author ruled `records/author-calls.md:790`, in session, verbatim:
+*"a is fine with me prob best for now"*, answering the option put as (f)
+with (g). Under the canonical profile a sealed image is entered only through
+the root-installed set-group-id launcher (§7's (g)), step 0 (`seal-window`)
+stays as the witness to an honest install, and a profile that runs from a
+readable install states (f)'s admission naming its starting party. (g)'s
+three conditions hold with it (`decision-seal-pid-namespace.md` §7): the
+launcher executes only an image fixed at install, the group is dropped
+before any other program runs, and the gid lies outside every
+`/etc/subgid` range. "For now" places the ruling at the Linux floor of the
+unchecked boundary (`decision-capability-model.md` item 5); phase 2's native
+kernel enforces that boundary itself. `:792` is settled with it.

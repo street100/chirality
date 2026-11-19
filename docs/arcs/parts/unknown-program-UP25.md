@@ -378,7 +378,7 @@ is carried unchanged: `:758` rules it absent now.
 | 1 | Does admission run a ceremony, or the predicate alone? | RESOLVED | the row's "enters only through a ceremony"; the author's 2026-11-19 direction; `decision-capability-model.md:64-67` names "the admission ceremony that forces unchecked code toward checked" |
 | 2 | Ceremony before or after the static judges? | RESOLVED: before | bytes the static judges read have entered; the row says unchecked code enters only through the ceremony, and a checker bomb then has an accountable admitter |
 | 3a | Does a program do the user's work in stage 3? | RESOLVED: yes | at its fuel bound, inside the envelope at the floor, outputs verified at the port: requirement 5's battery route (`docs/arcs/unknown-program-arc.md:135-139`) and `:758`'s fuel with the battery |
-| 3b | Does a program do the user's work in stage 2, before its battery record covers every class? | NEEDS-AUTHOR | The draft answered yes as a session reading. `:758`'s *"sectioned off from everything with watchdog and just do gates until it isn't arbitrary anymonre"* and requirement 5's two routes read against it, and no settled doc permits it. Pending the answer, stage 2 admits the battery's runs alone. Plain question for the author: should a program nobody trusted be allowed to do your work, inside the envelope with no secrets and its outputs checked, before the battery has finished with it? The audit recommends no on the canonical profile, by the most-hardened rule (`docs/decisions/decision-ceremony.md:64-66`), with the answer saying whether a lighter profile may allow it |
+| 3b | Does a program do the user's work in stage 2, before its battery record covers every class? | RESOLVED by the author 2026-11-19 (`records/author-calls.md:797`): not on the canonical profile | Verbatim: *"not on canonical but like language should be able to be configured to allow through ceremony or other situation relevant means"*. The canonical stage 2 admits the battery's runs alone. The language owes a profile the means to admit earlier use runs, and that admission passes through a ceremony or another means fitted to the situation, checked; a bare profile flag admits nothing. §5a's stage 2 row owes the shape of that admission (re-audit) |
 | 4 | What grants does accepted code hold? | RESOLVED | the floor only: `N74` (`docs/arcs/enforcement-arc.md:1665`), fuel-run code holds the empty or named row; wider grants come only with checked |
 | 5 | Who names the floor's effects, and which kinds may be named? | RESOLVED | the `admit` ceremony names them, each narrowing the admitter's allowance (`:735`); the profile sets the nameable kinds (`decision-ceremony.md:57-63`), canonical excluding process rights and secrets (`:64-66`) |
 | 6 | Does the move to checked grants run a ceremony? | RESOLVED | on the canonical profile, yes (`release`), by the most-hardened rule (`decision-ceremony.md:64-66`); a lighter profile may pre-dedicate the target at admission, released mechanically when the guard holds |
@@ -387,13 +387,14 @@ is carried unchanged: `:758` rules it absent now.
 | 9 | Canonical term figures | resolved in shape; the figures are this element's SPEC's, measured from `UP23` | a measurement bar, and no call |
 | 10 | Autorun admission | RESOLVED | a lighter profile's option (`records/author-calls.md:634` permits all-capability factors); the canonical profile requires a person (`decision-ceremony.md:64-66`) |
 | 11 | How the cell's filter refuses and records at once | DEFERRED(`unknown-program/UP2`) | §5c states the requirement; `UP2`'s row says "log mode", which as `SECCOMP_RET_LOG` allows the call, and its 2026-11-19 flag (`docs/arcs/unknown-program-arc.md:153`) names the fix. The floor holds on Linux only with a refusing action, and its record half only through the cell's own record (`SECCOMP_RET_USER_NOTIF`) or a host with auditing on |
-| 12 | The image install that keeps an unchecked program unobservable | DEFERRED(`unknown-program/UP2`, `lowering-and-emit/LE58`) | the requirement is §5c's; the mechanism rides `:790`'s survivor |
+| 12 | The image install that keeps an unchecked program unobservable | DEFERRED(`unknown-program/UP2`, `lowering-and-emit/LE58`) | the requirement is §5c's; the mechanism is `:790`'s (f) with (g), ruled 2026-11-19 |
 | 13 | The `admit` and `release` members of the `Use` type, their asks and labels | DEFERRED(`key-custody/KC82`) | `KC82.md:249` makes the ask a total function over the closed set; this design names the two members |
 | 14 | A conditional dedication, released by a guard, for the lighter profile of question 6 | DEFERRED(`key-custody/KC84`) | the dedication's design owns its forms |
 | 15 | The goal condition | DEFERRED(queue MO192, `records/author-calls.md:772`) | ruled; the `goal-open` run is queued |
 
-Question 3b is NEEDS-AUTHOR (audit 2026-11-19). Every other question is
-resolved or deferred to a roster row.
+Question 3b was NEEDS-AUTHOR (audit 2026-11-19) and the author ruled it at
+`records/author-calls.md:797` on 2026-11-19. Every question is resolved or
+deferred to a roster row.
 
 ### 5h. Position sweep: Shard 8, a program nobody trusted, and the act that admits it
 
@@ -626,5 +627,5 @@ the ones that change a reading carry a dated flag.
 
 ### Next step
 
-The author answers 3b. A re-audit of §5a's stage 2 row and question 3b alone
-follows, then `python3 tools/pack/pack.py unknown-program/UP25 --mint`.
+The author answered 3b (`:797`, 2026-11-19). A re-audit of §5a's stage 2 row
+and question 3b alone follows, then `python3 tools/pack/pack.py unknown-program/UP25 --mint`.

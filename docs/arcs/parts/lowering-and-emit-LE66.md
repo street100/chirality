@@ -285,13 +285,12 @@ mistake, as step 0 does.
 | 6 | Step 0b under `:790`'s admission for a readable install | RESOLVED: admitted with step 0 | the admitted party already holds code write in the window, a `/proc/<pid>/mem` descriptor (p10) or a tracer's register write (A2), so admitting its rewrite of the file admits nothing more; the admission's scope is unchanged |
 | 7 | The `ETXTBSY` refusal R1 measured | RESOLVED: not relied on | absent from the pinned `v6.12` source (LXEXECC:884-917), present on 6.12.109; root's install refuses the write on either (R2) |
 | 8 | A host that mounts its install trees `nosuid` | RESOLVED: under (f) alone, step 0b refuses an image there | `:612`; FUSE and every unprivileged mount are `nosuid` (LXFUSERST:233-235), so the test admits only a mount root made. Under (g) the kernel already refuses: the launcher's group is not conferred on a `nosuid` mount |
-| 9 | Which answer to `:790` | NEEDS-AUTHOR, carried by `records/author-calls.md:790` (no new row) | §5a names what each answer gets; `decision-seal-entry-window.md` §7 recommends (f) with (g) |
+| 9 | Which answer to `:790` | RESOLVED: (f) with (g), ruled by the author 2026-11-19 (`records/author-calls.md:790`) | §5a's left column applies: Shape C in the launcher, step 0b's (g) predicate, gate rows V1 to V7. The (f)-alone column stays as the record of what the other answer got |
 | 10 | The trusted path | DEFERRED(`key-custody/KC75`) | `docs/definitions/bug-classes.md:497`; no check at the image reaches a program the human never started |
 | 11 | An image changed at rest while the host is down, or by root | RESOLVED: a named limit at rung 1; its rung-2 hold is owed a roster row (§6, owed row 2) | `trust-boundary.md:123-135`; the B1 and B2 sites no row holds (`bug-classes.md:400`, `:421`) |
 
-`status: blocked` on question 9 alone. The design's two branches are
-complete; `:790`'s answer selects one, and `LE58` takes it when it returns to
-its audit.
+Question 9 resolved 2026-11-19: the author ruled `:790` (f) with (g), which
+selects §5a's left column. `LE58` takes it when it returns to its audit.
 
 ## 5f. Position sweep: the image written from outside, and Shard 10
 

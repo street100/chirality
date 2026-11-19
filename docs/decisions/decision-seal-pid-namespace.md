@@ -3,7 +3,7 @@ node: decision-seal-pid-namespace
 layer: decision
 related: [records/author-calls, records/findings, lowering-and-emit-LE58, decisions/decision-seal-entry-window, decisions/decision-seal-user-namespace, decisions/decision-profiles, decisions/decision-deployment-custody, trust-boundary, arcs/unknown-program-arc]
 status: settled
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # Decision: a pid namespace is not refused; the tracer above it is kept off the image by the set-group-id launcher, the option `:790` holds for the author
@@ -21,7 +21,9 @@ that `:790`'s adversarial check brought back
 (`decision-seal-entry-window.md` §7). `:790` is `NARROWED` between (f) and
 (f) with (g), and the author decides it. This call has one survivor and it
 is that same (g), so the two calls take one answer: taking (f) with (g) at
-`:790` settles this row, and a veto of (g) there vetoes this note.
+`:790` settles this row, and a veto of (g) there vetoes this note. The author
+ruled `:790` (f) with (g) on 2026-11-19 (`decision-seal-entry-window.md` §8),
+so this note stands.
 
 ## 0. The fork
 
