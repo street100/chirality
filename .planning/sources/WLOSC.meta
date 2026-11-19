@@ -1,0 +1,7 @@
+id: WLOSC
+url: https://gitlab.freedesktop.org/wayland/wayland/-/raw/f2ecaa61a3a82944ae069de5413104ab7ba2109f/src/wayland-os.c
+origin: raw
+pinned: 2026-11-19
+sha256: e41100992a482dd4d626df922da651205980b7b459c0b4e0087cd4a075ab8bf6
+lines: 294
+bytes: 6721

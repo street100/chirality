@@ -1,0 +1,7 @@
+id: LXSOCKETC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/socket.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 95ec72eeccec766e102b6d532270bc52813c2f86d9bfa761d20900e07b2216db
+lines: 3719
+bytes: 92491

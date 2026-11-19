@@ -1,0 +1,7 @@
+id: WLSERVERC
+url: https://gitlab.freedesktop.org/wayland/wayland/-/raw/f2ecaa61a3a82944ae069de5413104ab7ba2109f/src/wayland-server.c
+origin: raw
+pinned: 2026-11-19
+sha256: 77bfc0fdf911cf8288430b40227f22c4e37dcd4abaa4cc1f367d597e75abf893
+lines: 2938
+bytes: 81339

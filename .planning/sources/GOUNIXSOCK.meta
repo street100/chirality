@@ -1,0 +1,7 @@
+id: GOUNIXSOCK
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/net/unixsock_posix.go
+origin: raw
+pinned: 2026-11-19
+sha256: 472016972215bcb170c588bab5d36fb920e071e64c0b595d68da91a45147d561
+lines: 245
+bytes: 6801

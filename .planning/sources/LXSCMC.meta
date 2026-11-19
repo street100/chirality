@@ -1,0 +1,7 @@
+id: LXSCMC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/core/scm.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 5effc14f500ec38f0227ae596d78fb3ffc9b6a5d6cc2852b130f62b53b6eea0f
+lines: 406
+bytes: 9615

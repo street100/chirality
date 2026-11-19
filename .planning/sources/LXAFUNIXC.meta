@@ -1,0 +1,7 @@
+id: LXAFUNIXC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/unix/af_unix.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: ca383e5c97b6367d8da6924f2420dfa5d2c42b58c9fd6d0cab1c4fd7dd4b30ea
+lines: 3854
+bytes: 91380

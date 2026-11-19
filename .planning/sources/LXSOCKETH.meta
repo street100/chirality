@@ -1,0 +1,7 @@
+id: LXSOCKETH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/linux/socket.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 5b1ccd2da913fc10771555e048d13c39eb80b6a78cba0b470758eea83d66c9dd
+lines: 464
+bytes: 15892

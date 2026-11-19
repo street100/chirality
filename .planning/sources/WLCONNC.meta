@@ -1,0 +1,7 @@
+id: WLCONNC
+url: https://gitlab.freedesktop.org/wayland/wayland/-/raw/f2ecaa61a3a82944ae069de5413104ab7ba2109f/src/connection.c
+origin: raw
+pinned: 2026-11-19
+sha256: a6f8bf44091122ae9eb83d5b9a5972af4ec08c26509cb65cf81b0abaefe7f622
+lines: 1694
+bytes: 38903
