@@ -129,7 +129,7 @@ without it. It is a named limit in §5.
 | carriage, transitive | every sum reachable from a failing arm's field types | all, with `Term`, `Qty`, `Bool`, `List`, `Maybe` | 23 extra in the closure alone | cut: evidence types such as `Term` ride in failing arms and are not refusals |
 | **C**, carriage, exclusive | a sum with no type parameters and two or more arms, reached from a failing arm's field through one-arm records and `List`, whose every direct field occurrence in a sum of two or more arms is a failing arm | `Judg`, `SkReason` | 7 more | kept. `SkReason` reaches `r-skipped` only through the record `SkRec` (`skip-diag.chiral:16`), and `SkRec` also rides in the success arms `fr-ok` and `br-ok` (`compile-front.chiral:457`, `compile-back.chiral:133`). So the exclusivity test must stop at the record |
 | translation, any arm | a sum some `case` arm on which has a body building a failing arm | `TotalR` | 60 more, `Term`, `Sexp`, `Value`, `Instr` among them | cut: a checker refuses some input forms, so input sums match |
-| **E**, translation, every arm | a sum with no type parameters and two or more arms, with a field-carrying constructor whose every `case` arm in the tree has a body headed by a failing constructor | `TotalR` (its one match, `compile-front.chiral:525`, is `(fl-err …)`) | 7 more (6 before the audit's re-measurement below) | kept |
+| **E**, translation, every arm | a sum with no type parameters and two or more arms, with a field-carrying constructor matched by one or more `case` arms in the tree whose body is headed by a constructor, every such arm headed by a failing one. An arm whose body is headed by no constructor (a print, a trace, a call, a literal) reports or stops and translates nothing, so it counts neither way | `TotalR` (its one match, `compile-front.chiral:525`, is `(fl-err …)`) | 6 more by the native walk at `9995d6ef`; the scratch reader's 7 (6 before the audit's re-measurement below) held `Surf` | kept |
 
 A **failing arm** is a vocabulary arm, or any arm of a profiled or C-found
 sum. An E-found sum contributes only its translated arm, to C and to E
@@ -173,8 +173,8 @@ forms.
   other places.
 - **C finds:** `Decl`, `ExRefusal`, `MfErr`, `Relay`, `SpawnErr`,
   `StreamMode`, `Subject`, beside `Judg` and `SkReason`.
-- **E finds:** `AsmR`, `DiffR`, `FldR`, `PortR`, `Surf`, `TblR`, `Verdict`,
-  beside `TotalR`.
+- **E finds:** `AsmR`, `DiffR`, `FldR`, `PortR`, `TblR`, `Verdict`,
+  beside `TotalR`. The scratch reader also found `Surf`; the native walk does not.
 - **Precision, sampled by hand at 82%, about 91% weighted.** A refusal sum
   here is a sum one or more of whose arms is a refusal or a failed outcome,
   result sums included. Every C and E find (14) and 20 of the 100 D finds
@@ -186,10 +186,10 @@ forms.
     `StreamMode` (`lib/protocol/http.chiral:469`) is a parse state: its one
     direct occurrence is inside the one-arm record `ChatStream` (`:473`),
     so C's exclusivity test holds vacuously.
-  - **E, 6 of 7.** `AsmR`, `DiffR`, `FldR`, `PortR`, `TblR` and `Verdict`
+  - **E, 6 of 7, and 6 of 6 by the native walk.** `AsmR`, `DiffR`, `FldR`, `PortR`, `TblR` and `Verdict`
     are refusal sums. `Surf` (`lib/surface/surface.chiral:32`), the surface
     syntax, is not: one of its constructors is refused at every match, the
-    input-sum class E's every-arm test narrows and does not close.
+    input-sum class E's every-arm test narrows and does not close. The native walk does not find it.
   - **D, 19 of 20.** `Cond` (`lib/runtime/poll.chiral:17`, `c-err`) is a
     poll readiness flag, not a refusal. The other 19 are result sums whose
     err arm is a refusal or a crossing's failed outcome (`SendR`, `TimeR`,
@@ -200,7 +200,7 @@ forms.
     reading, each with its reason and owner.
 
 ⚑ *Audit 2026-11-19: this read "precision is unmeasured", naming `StreamMode` and `Surf` as likely false positives. The audit measured the sample above and found C's two structural false-positive mechanisms.*
-
+⚑ *Revisit 2026-11-19 (EN-100): rule E read "whose every `case` arm in the tree has a body headed by a failing constructor" until 2026-11-19. Under that reading the native walk at `9995d6ef` (`E361`'s SPEC §2) does not find `AsmR`: five `asm-dup` arms in four `prog/` programs print or trace instead of translating (`prog/e266-tail-listing.prog:85`, `prog/e266-tail-stack.prog:238`, `:250`, `prog/e273-i64str-subject.chiral:54`, `prog/zero-subject.chiral:101`), and `TblR`, whose one match builds `asm-dup` (`lib/lowering/mach/asm-reloc.chiral:174`), falls with it. The scratch reader found both only because it read `case` arms in files holding a `data` form. Re-measured with the native probe under the amended reading: 126 keys (D 108, C 9, E 7, two profiled), 121 outside the five `E210` names, 118 distinct names (113 outside); `lib/` 109 (104 outside), the compiler closure 52 (48 outside). The change against the SPEC's 124 is `AsmR` and `TblR` and nothing else; `Surf` stays unfound. Recall holds 4 of 4 with `Judg` unprofiled. Precision: E 6 of 6 outside the five, C 4 of 8, D 19 of 20 sampled, about 112 of 121 weighted, near 93%.*
 ## 3. The delta
 
 Not closed. `E201` discovers result sums by one of the three rules, D, over
@@ -378,7 +378,7 @@ so it takes the next free number tree-wide.
 
 catalog row:
 
-`| E<NN> | **Refusal-sum discovery**: every data form in lib/ and prog/ read for refusal sums by three rules to a fixpoint (an arm in the failing vocabulary; a sum carried only in failing arms through records; a constructor every case arm of which builds a failing arm), keyed by module and name, and each one found accounted in E210's census as profiled, or as a declared or excluded entry with a reason and an owner, blocking on an unlisted or stale sum | tool | FD-28 §6 (rustc tidy error-code registry) | published method, adapted | E210's census sees only the sums a profile or an entry names; measured 2026-11-19, 114 sums outside the five it names by distinct name over lib/ and prog/, at least 121 by module and name, about 91% of them refusal sums by a hand sample | SH |`
+`| E<NN> | **Refusal-sum discovery**: every data form in lib/ and prog/ read for refusal sums by three rules to a fixpoint (an arm in the failing vocabulary; a sum carried only in failing arms through records; a constructor every case arm of which that builds a constructor builds a failing one), keyed by module and name, and each one found accounted in E210's census as profiled, or as a declared or excluded entry with a reason and an owner, blocking on an unlisted or stale sum | tool | FD-28 §6 (rustc tidy error-code registry) | published method, adapted | E210's census sees only the sums a profile or an entry names; measured 2026-11-19, 114 sums outside the five it names by distinct name over lib/ and prog/, at least 121 by module and name, about 91% of them refusal sums by a hand sample | SH |`
 
 ledger row:
 
@@ -401,7 +401,7 @@ ledger row:
    (`E210-gate-census-SPEC.md:105`).
 4. **Rows:**
    - **X15**, fixture mode: a planted D sum, a C sum through a record that
-     also rides in a success arm, and an E sum are found. A parametric
+     also rides in a success arm, and an E sum, one of whose matches only prints, are found. A parametric
      container and an input sum refused in some arms and not others are not
      found. A same-name pair in two modules is keyed apart. A fixture sum
      the fixture list omits is reported unlisted.
@@ -461,3 +461,5 @@ The basis: `E210`'s step sizes for the walk (`E210-gate-census-SPEC.md:313`,
   revisit (named limit, §5).
 
 ⚑ *Audit 2026-11-19: the E210 revisit was "a revisit for the three `sum.` lines"; it now lists every place the move touches. The roster line read `open`, owed to the session; the session moved it at `f7685a3d`.*
+
+⚑ *Revisit 2026-11-19 (EN-100): §6's catalog row read "a constructor every case arm of which builds a failing arm", and X15's E sum carried no printing match, until 2026-11-19. Rule E now counts only `case` arms whose body is headed by a constructor (§2's table). `E361`'s SPEC owes a mutant beside MF19 and MF20: an arm headed by no constructor counted as a success arm, so X15's E sum is missed.*
