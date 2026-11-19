@@ -29,9 +29,9 @@ updated: 2026-11-19
 > `E301`, `E319`, `E334`, `E336` or `E360` (grep, 2026-11-19), so each cell's state
 > comes from the ledger, the roster or the code.
 
-Measured 2026-11-18 at `HEAD` `41d8c95d`. No `lib/` file is modified in the
-working tree (`git status --short lib/`). Shard 6, C6, C7 and §5 re-measured
-2026-11-19 at `HEAD` `e72b5912`, after `LE58`'s re-audit minted `E360`.
+Measured 2026-11-18 at `HEAD` `41d8c95d`. Shard 6, C6, C7 and §5 re-measured
+2026-11-19 at `HEAD` `e72b5912`, after `LE58`'s re-audit minted `E360`. Shards 1 to 5
+re-measured 2026-11-19 at `HEAD` `6f99adeb`, read through `git show HEAD:` since other lanes hold uncommitted `lib/` edits.
 
 ---
 
@@ -81,12 +81,12 @@ designed, each in its own element or row.
 level. `lib/lowering/x64/mach.chiral:7` reads "every virtual register in a stack
 slot, rax/rcx scratch"; the shipping `emit` is `rd-cache` (`x64-peep` over
 truthful slots), beside `emit-truthful` and `emit-param`
-(`lib/lowering/x64/emit.chiral:6-15`). The convention is stated six times,
-each positional (`docs/arcs/parts/lowering-and-emit-LE54.md:88-100`), and
+(`lib/lowering/x64/emit.chiral:6-15`). The convention is stated positionally six times in
+`LE54`'s count (`docs/arcs/parts/lowering-and-emit-LE54.md:88-100`), a seventh in `arg-lo3` (`E334`'s SPEC, `docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md:54`) and again in `E266`'s area arithmetic, built 2026-11-19 (`lib/lowering/mach/tail-area.chiral:88`, `emit-core.chiral:161`), and
 "Caller and callee agree today by construction ... Nothing states the
-agreement" (`:102-104`). The hand library is 157 `ti-fn` at the erased level
-(106 in `lib/lowering/tal/sys.chiral`, 46 in `bytes.chiral`, 5 in
-`sys-linkage.chiral`, `grep -c '(ti-fn '`), emitted on truthful slots and never
+agreement" (`:102-104`). The hand library is 163 `ti-fn` at the erased level
+(112 in `lib/lowering/tal/sys.chiral`, 46 in `bytes.chiral`, 5 in
+`sys-linkage.chiral`, `git show HEAD:<path> | grep -c '(ti-fn '` at `6f99adeb`; `E338` added six), emitted on truthful slots and never
 handed to an allocator (`docs/implementation/rd-packed-cert.md:40-43`).
 
 ---
@@ -105,14 +105,14 @@ is that of the row owning the higher rung.
 | # | case | stated by | checked by | state | owner |
 |---|---|---|---|---|---|
 | 1 | argument k below six in `rdi rsi rdx rcx r8 r9` | `arg-modrm`, `x-load-arg`, `x-store-arg` (`lib/lowering/x64/mach.chiral:124-147`) | construction: every call and entry goes through the same encoder | built | none; `E334` makes it a record |
-| 2 | argument k from six at `[rbp + 16 + 8(k-6)]` | `stk-arg-disp` (`lib/lowering/x64/mach.chiral:101`) | construction | built | none; `E266` lifts the tail-call demotion past six, specced (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md`) |
-| 3 | result 0 in `rax`, 1 to 6 in `rdx rdi rsi rcx r8 r9`, 7 and past in the outgoing zone | `res-argreg` (`lib/lowering/x64/mach.chiral:1720`) | the whole-image arity judge, `arity-offender` (`lib/lowering/compile-emit.chiral:454`) | built | `E263` (`docs/elements/ledger.md:516`) |
+| 2 | argument k from six at `[rbp + 16 + 8(k-6)]` | `stk-arg-disp` (`lib/lowering/x64/mach.chiral:101`) | construction | built | none; `E266`, built 2026-11-19 (`docs/elements/ledger.md:519`), keeps a tail call past six a jump, its stack arguments stored into the incoming area at this displacement; each function's area is `tail-areas` (`lib/lowering/mach/tail-area.chiral:142`) |
+| 3 | result 0 in `rax`, 1 to 6 in `rdx rdi rsi rcx r8 r9`, 7 and past in the outgoing zone | `res-argreg` (`lib/lowering/x64/mach.chiral:1717`) | the whole-image arity judge, `arity-offender` (`lib/lowering/compile-emit.chiral:467`) | built | `E263` (`docs/elements/ledger.md:516`) |
 | 4 | every lowered vreg in a stack slot, `rax` and `rcx` scratch | `lib/lowering/x64/mach.chiral:7` | nothing: the slot is the only location | built | `emitted-speed/X19` retires it (Shard 2) |
-| 5 | a syscall: number in `rax`, arguments in `rdi rsi rdx r10 r8 r9`, result in `rax`; `rcx`, `r11` lost | `sys-rex`, `sys-modrm`, `x-sys` (`lib/lowering/x64/mach.chiral:784-834`); `clb-all` (`:1452`) | construction: nothing lives in a register between chunks (`:784-788`) | built | none; `E334`'s `conv-linux-sys` makes it a record |
-| 6 | a syscall reachable only through a registered hand function, keyed by name | `SysRow` (`lib/lowering/tal/sys-check.chiral:17`) | `ck-tiprog`, default-deny (`lib/lowering/compile-emit.chiral:445`) | built | `E76`, ENFORCED (`docs/elements/ledger.md:199`) |
-| 7 | `ti-sys` outside the hand library | the instruction (`lib/lowering/tal/ir.chiral:38`) | refused twice, `pure-lib-offender` (`lib/lowering/compile-emit.chiral:370`) and `ck-tiprog` (`:445`) | built | `E76` |
-| 8 | hand code at the erased level: 157 `ti-fn`, every value in a truthful slot | `docs/implementation/rd-packed-cert.md:40-43` | construction: emitted through `store-params` and `x-ret`, and no encoding writes `rbx` or `r12` to `r15` (`docs/arcs/parts/lowering-and-emit-LE54.md:393`) | built | `lowering-and-emit/LE56` types it (Shard 5) |
-| 9 | the process entry: a stub calls the entry def and reads `rax` alone | `lib/lowering/compile-emit.chiral:138-152` | `ret-arity`'s rule 5 (`lib/lowering/tal/ret-arity.chiral:15`) | built | `E263`; `E334`'s C5 states it |
+| 5 | a syscall: number in `rax`, arguments in `rdi rsi rdx r10 r8 r9`, result in `rax`; `rcx`, `r11` lost | `sys-rex`, `sys-modrm`, `x-sys` (`lib/lowering/x64/mach.chiral:791-841`); `clb-all` (`:1459`) | construction: nothing lives in a register between chunks (`:791-797`) | built | none; `E334`'s `conv-linux-sys` makes it a record |
+| 6 | a syscall reachable only through a registered hand function, keyed by name | `SysRow` (`lib/lowering/tal/sys-check.chiral:17`) | `ck-tiprog`, default-deny (`lib/lowering/compile-emit.chiral:458`) | built | `E76`, ENFORCED (`docs/elements/ledger.md:199`) |
+| 7 | `ti-sys` outside the hand library | the instruction (`lib/lowering/tal/ir.chiral:38`) | refused twice, `pure-lib-offender` (`lib/lowering/compile-emit.chiral:382`) and `ck-tiprog` (`:458`) | built | `E76` |
+| 8 | hand code at the erased level: 163 `ti-fn`, every value in a truthful slot | `docs/implementation/rd-packed-cert.md:40-43` | construction: emitted through `store-params` and `x-ret`, and no encoding writes `rbx` or `r12` to `r15` (`docs/arcs/parts/lowering-and-emit-LE54.md:393`) | built | `lowering-and-emit/LE56` types it (Shard 5) |
+| 9 | the process entry: a stub calls the entry def and reads `rax` alone | `lib/lowering/compile-emit.chiral:148-164`; since `E266` the stub first reserves the entry's tail area (`docs/elements/ledger.md:519`) | `ret-arity`'s rule 5 (`lib/lowering/tal/ret-arity.chiral:15`) | built | `E263`; `E334`'s C5 states it |
 | 10 | a conformer-written call: `arena-grow` pushes eight registers and places `nb-arena-grow`'s four arguments by fixed bytes, at stack residue 8 | `lib/lowering/x64/mach.chiral:552-570` | construction (`docs/arcs/parts/lowering-and-emit-LE54.md:84`) | built | `E334`'s C5, C6 and J2 hold the callee at `cv-own` (`:396`) |
 | 11 | an indirect call | none exists: a call is encoded only as a relative call to a label (`docs/arcs/parts/lowering-and-emit-LE54.md:74`) | `ti-callee` is exhaustive with no wildcard (`:390`) | built | absent by construction |
 | 12 | closures and dispatchers | defunctionalized: a call through a closure is a direct call to `$applyn<n>` (`docs/arcs/parts/lowering-and-emit-LE54.md:75`) | the direct-call cells | built | `emitted-speed/X23` owns which dispatchers get a record |
@@ -152,7 +152,7 @@ is that of the row owning the higher rung.
 | 26 | the entry, hand code, refused defs and conformer labels at `cv-own`; a certificate-less def's promise of `rbx`, `r12` to `r15` to its caller | origin | C5, C6, J2, J3, J9, and J10, PJ10 added by the SPEC (`docs/arcs/parts/lowering-and-emit-LE54.md:358-369`, `:627-632`) | specced | `E334` |
 | 27 | every label a call names has a well-formed record whose result count is `E263`'s arity | the image table | C7, J1, J8 (`docs/arcs/parts/lowering-and-emit-LE54.md:370-372`) | specced | `E334` |
 | 28 | a foreign callee, with the state a C callee assumes (16-byte alignment, `DF` clear, x87 and MXCSR control, the vector count in `rax`, the red zone) | `cv-foreign "sysv"`, `conv-sysv-c` (`docs/arcs/parts/lowering-and-emit-LE54.md:323`, `:328-335`) | refused at emit, J4 (`:398`, `:412`) | specced | `E334`; admitting one reopens `substrate-floor/SU2` |
-| 29 | a slot-path continuation jump, a seventh positional statement of `conv-own` | `E319`'s jump encoder | reads `conv-own.args`; P7 for a kept register inside a body (`docs/arcs/parts/lowering-and-emit-LE54.md:391`) | specced | whichever of `E334` and `E319` builds second |
+| 29 | a slot-path continuation jump, which states `conv-own`'s argument order again | `E319`'s jump encoder, one more positional statement past `arg-lo3` and `E266`'s area counts (`docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md:54-55`) | reads `conv-own.args`; P7 for a kept register inside a body (`docs/arcs/parts/lowering-and-emit-LE54.md:391`) | specced | whichever of `E334` and `E319` builds second |
 | 30 | a convention per known callee: arguments, results and preserved registers following the callee's real use | `cv-known` records | C1 to C7 check whatever is assigned; the assignment and demotion are untrusted (`docs/arcs/parts/lowering-and-emit-LE54.md:408`) | open | `emitted-speed/X23` (`docs/arcs/emitted-speed-arc.md:594`), blocked on `X19` built |
 | 31 | vector registers as homes, in every clobber set and in the dirty universe | `Loc` names the sixteen general registers alone | none yet | open | `emitted-speed/X24` (`docs/arcs/emitted-speed-arc.md:595`) |
 | 32 | an argument's width at the syscall crossing (CWE 197, 681) | each registry row's width per argument | none: every record location is a 64-bit register (`docs/arcs/parts/lowering-and-emit-LE54.md:430`) | open | `syscall-custody/SC8` (`docs/arcs/syscall-custody-arc.md:183`) |
