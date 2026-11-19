@@ -3,7 +3,7 @@ element: E322
 slug: case-arm-resolved-inside-scrutinees
 title: **A case arm is resolved inside its scrutinee's own data type above erase**
 design: arcs/parts/lowering-and-emit-LE42.md
-status: audited
+status: built
 updated: 2026-11-18
 ---
 

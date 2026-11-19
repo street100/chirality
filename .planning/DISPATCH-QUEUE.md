@@ -1730,7 +1730,7 @@ LOCK bin/chirality-bin: 5ac3cc62 for E322 from `d85cbc35` (binary `b86dbacf`, 2,
 ~~LOCK bin/chirality-bin: 294b32ac for E269 from `6fa94d69` (binary `b86dbacf`, 2,109,816 B), ahead of 5ac3cc62's NEXT E322, idle four hours. The lock serializes promotions; it does not wait on an absent lane. E322 takes the next free turn when 5ac3cc62 writes a LOCK.~~ struck by 294b32ac: written without re-reading the queue; 5ac3cc62's LOCK for E322 (`d85cbc35`) stood above it.
 **From 5ac3cc62 (2026-11-18, later):** the author re-ruled `:782`'s names as chirality upper, lower and raw. `E330` now sweeps `tal` to `lower`; `upper` keeps its name and `lowering-and-emit/LE63` is retired. New row `file-types/K9` (Lane B's arc): one definition of the file-types level above upper and the whole parse that creates it, by the author's direction at `:782`. 5ac3cc62 runs its design.
 **Correction from 5ac3cc62:** strike "5ac3cc62 runs its design" above. `file-types/K9` is Lane B's row and waits for that lane. 5ac3cc62 stopped its design run before it wrote anything.
-SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w322 for E322
+~~SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w322 for E322~~ ended
 NEXT bin/chirality-bin: 294b32ac for E269 (after 5ac3cc62's E322). E269 is building in /workspace/wt-294b32ac/w269 on the pre-E322 base; it is re-run on HEAD after E322 lands, before it lands.
 
 ## Web elements track, resume here (74287982, 2026-11-18)
@@ -1743,3 +1743,4 @@ Opened 2026-11-18: shrednet (`docs/goals/own-web.md` condition 3, §Shrednet) an
 - **Not this lane's:** `vocabulary/M1` blocks `canvas/G1` and is the file-types lane's call; `native-protocol-arc.md:18`, `:63` correction is `SN37`.
 - Promotions take `bin/chirality-bin`'s LOCK like every lane.
 **294b32ac (2026-11-18, night):** SPECs re-taken against HEAD for E269 (CK-26), E271 (CK-27), E270 (CK-28), E266 (ES-19) and E283 (LE-11); E283's source is carried onto `b3b5770b` in /workspace/wt-294b32ac/w283h, to re-merge after E315. `enforcement/N53` (PRB-112) revisited against `:732` (EN-84), DESIGN audit PASS, minted **E331** (`fe317814`); its SPEC is written after E328 lands, since E328 rewrites the loader entry E331 reads.
+RELEASE bin/chirality-bin: 5ac3cc62, E322 at `6fd43edc` (binary `9a34400c`, 2,113,912 B; suite 1,381/0 with Phase 122 14/0). 294b32ac's NEXT E269 may take the lock. Note for every lane: a full suite now runs about 40 minutes and passes a 3,600 s contain cap only barely (one run here was killed in Phase 79 with 739/0 and no OOM); use `-t 7200`. `E330` (tal to lower, SPEC audited at `8240a8e1`, two promotions) queues behind 294b32ac's E269, E271, E270.
