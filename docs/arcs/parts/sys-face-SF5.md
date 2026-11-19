@@ -5,7 +5,7 @@ title: "the socket server half lowers: `sock-listen` over pathname unix `socket`
 kind: port
 origin: new
 req: 1, 6
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -15,7 +15,7 @@ updated: 2026-11-18
 > the row has an element number. §6 is the packet the mint executes.
 
 The row already carries `E29`, filed `built`, so `pack.py --start` refuses it
-(`tools/pack/pack.py:392`, `designed` only from `open`). The state cell was moved
+(`tools/pack/pack.py:390`, `designed` only from `open`). The state cell was moved
 `built -> designed` by `pack.py sys-face/SF5 --reopen designed`, the one backward
 writer (`tools/pack/pack.py:1627-1630`), which touches the state cell alone.
 This file was written from `docs/arcs/parts/_TEMPLATE.md` by hand.
@@ -58,7 +58,7 @@ Measured in the working tree 2026-11-18.
 | the result sums, `LisR` (`lis-r (1 l LSock)` / `lis-err (msg Str)`) and `AccR` (`acc-r (1 l LSock) (1 s Sock)` / `acc-err (msg Str)`) | `lib/ports/sock.port:41-43`, `:28-30` | IMPLEMENTED | `prog/demo/node-sensor.chiral:23-27`, the only caller in the tree |
 | the custody law the sums state: "a real error is a corpse -- the *-err arm drops the operand handle" | `lib/ports/sock.port:4-8` | written | E29 v1, `docs/elements/specs/E29-sockets-SPEC.md:86`, Decision 2 |
 | `LSock` as a word carrier, so a crossing taking or returning one peels | `lib/lowering/compile-front.chiral:45` | BUILT (E123) | every compile through `porttype-word?` |
-| the release: `lsock-close -> nb-sys-close` | `lib/lowering/tal/crossing-wraps.chiral:52` | ENFORCED | erase at `lib/lowering/tal/erase.chiral:216` |
+| the release: `lsock-close -> nb-sys-close` | `lib/lowering/tal/crossing-wraps.chiral:52` | ENFORCED | erase's `cw-lookup` at `lib/lowering/tal/erase.chiral:343` |
 | `socket(2)` as a single-syscall helper, value in, rax out: `nb-sys-socket`, nr 41, its type argument a register | `lib/lowering/tal/sys.chiral:1033-1036`, row `lib/lowering/tal/target-linux.manifest:50` | BUILT | `nb-sock-connect-t` at `sys.chiral:1083`, `nb-sock-connect-in-t` at `:1125` |
 | the `sockaddr_un` packer and its tight length, pure byte ops: `nb-sa-un-pack` (zero-filled cell, family 1 at offset 0, path at offset 2) and `nb-sa-un-len` (2 + strlen + 1). Its own comment: "Reusable by the future sock-listen bind" | `lib/lowering/tal/sys.chiral:1046-1071`, `:1059` | BUILT | `nb-sock-connect-t` at `:1093-1095` |
 | the fused client acquisition this row mirrors: `socket` then `connect`, close-on-error, two-level `ti-tcase` and `ti-cona` assembling `ConnR` | `lib/lowering/tal/sys.chiral:1073-1111`, row `crossing-wraps.chiral:49` | BUILT (E127) | `prog/samples/e127_sock_connect_err.prog`, whose header at `:10` records the server side as deferred |
@@ -67,7 +67,7 @@ Measured in the working tree 2026-11-18.
 | close-on-exec at every descriptor-creating open since E110: `MFD_CLOEXEC` on memfd, `O_CLOEXEC` on open-rw, open-create, open-wo | `lib/lowering/tal/sys.chiral:74`, `:789-795`, `:806-810`, `:822-827` | IMPLEMENTED | `docs/elements/catalog.md:446` (E110) |
 | the client socket crossings set no close-on-exec: `nb-sock-connect-t` passes type 1 | `lib/lowering/tal/sys.chiral:1081-1083` | IMPLEMENTED as is | the inheritance class is `tool-authority/TA4`'s (`docs/definitions/bug-classes.md:75`) |
 | the syscall numbers, pinned: accept 43, bind 49, listen 50, accept4 288 | `.planning/sources/LXSYSTBL64.txt:55`, `:61`, `:62`, `:300` | pinned 2026-10-04 | none: no manifest row for any of the four (`target-linux.manifest:20-72`) |
-| what an unlowered crossing does today: the lookup misses, `prim2lib` refuses loud at emit, and the profile gate drops the port silently | `lib/lowering/tal/erase.chiral:216-223`; `lib/lowering/compile-emit.chiral:220-226` | ENFORCED | the arc measured it at `docs/arcs/sys-face-arc.md` §3 G3 |
+| what an unlowered crossing does today: the lookup misses, `prim2lib` refuses loud at emit ("prim not in native subset"), and the profile gate's `ports->keys` drops the port silently | `lib/lowering/tal/erase.chiral:343`, `:280-282`; `lib/lowering/compile-emit.chiral:265-273` | ENFORCED | the arc measured it at `docs/arcs/sys-face-arc.md:81-82`, whose spans (`erase.chiral:216-223`, `compile-emit.chiral:220-221`) predate E261's move |
 | E29's own SPEC, CPython era: Decision 2 makes every error arm a corpse and DEFERS "does a self-hosted wrapper still need an explicit local close on the operand error path?" to the native socket element; Decision 5 calls the native crossings "a distinct later element" | `docs/elements/specs/E29-sockets-SPEC.md:86`, `:89`, residue `:194-202` | history | this design takes both |
 | the catalog and ledger cells for E29 | `docs/elements/catalog.md:144`; `docs/elements/ledger.md:193`, `:452` | the catalog cell states the server half unlowered; the ledger reads `built` | |
 
@@ -100,7 +100,18 @@ by the fact that sun_path[0] is a null byte"; "Socket permissions have no meanin
 for abstract sockets"; "On Linux, connecting to a stream socket object requires
 write permission on that socket"; "Binding to a socket with a filename creates a
 socket in the filesystem that must be deleted by the caller"; `EADDRINUSE`
-"the filesystem socket object already exists". `nb-sa-un-pack` checks none of
+"the filesystem socket object already exists". Re-read 2026-11-18 at audit, also
+unpinned: "pathname sockets honor the permissions of the directory they are in";
+"The socket file has all permissions enabled, other than those that are turned
+off by the process umask(2)"; `SO_PEERCRED` "returns the credentials of the peer
+process connected to this socket", "in effect at the time of the call to
+connect(2), listen(2), or socketpair(2)", and is possible "only for connected
+AF_UNIX stream sockets and for AF_UNIX stream and datagram socket pairs"; and of
+`SO_PASSCRED`, "When this option is set and the socket is not yet connected, a
+unique name in the abstract namespace will be generated automatically". From
+man7.org `accept(2)`, unpinned: "Linux accept() (and accept4()) passes
+already-pending network errors on the new socket as an error code from accept()",
+and the application should "treat them like EAGAIN by retrying". `nb-sa-un-pack` checks none of
 the first two: a `Str` of 108 bytes or more packs a cell longer than the
 structure, and a `Str` whose first byte is 0 selects the abstract namespace with
 no sign in the type (`lib/lowering/tal/sys.chiral:1061-1071`).
@@ -147,10 +158,11 @@ declines it.
 
 | residue | owed as |
 |---|---|
-| `send-err` and `recv-err` drop the `Sock` and leave the fd open (`lib/lowering/tal/sys.chiral:965`, `:1003`), E125's arms, CWE-775 (`.planning/sources/CVCWECSV.txt:627`) | a `PRB-` row in `records/lenses/problems.md`, unopened; `sys-face/SF15` homes E125. The orchestrator owes the row |
+| `send-err` and `recv-err` drop the `Sock` and leave the fd open (`lib/lowering/tal/sys.chiral:965`, `:1003`), E125's arms, CWE-775 (`.planning/sources/CVCWECSV.txt:627`) | PRB-228 (`records/lenses/problems.md:2981`), opened 2026-11-18 after this design; `sys-face/SF15` homes E125 |
 | removing a pathname socket after use | `sys-face/SF19` (`E149`, minted, `design`): unlink is filesystem mutation, "write authority is its own grant" (`docs/elements/catalog.md:469`) |
 | polling a listener beside its connections: `nb-poll` takes a cell of raw fds and an `LSock` yields none | `shrednet/SN7`, whose connection reads readiness by `nb-poll` (`docs/arcs/shrednet-arc.md:175`) |
-| the peer's identity on accept (`SO_PEERCRED`, nr 55 `getsockopt`, `.planning/sources/LXSYSTBL64.txt:67`) and the socket file's mode | unrostered; shrednet's party group is where an identity slot lands (`docs/arcs/shrednet-arc.md:101`). Owed a row |
+| the peer's credentials (`SO_PEERCRED`, nr 55 `getsockopt`, `.planning/sources/LXSYSTBL64.txt:67`) | a separate crossing on `Sock`, §5 question 13; owed a row, unrostered |
+| the socket file's mode, which the process umask sets at bind (`unix(7)`, §2 Measurement three) | unrostered: the tree has no `umask` or `fchmodat` crossing. The access control this element relies on is the directory's, which the caller chooses |
 | the client crossings' missing close-on-exec (`sys.chiral:1081-1083`, `:1123-1125`, socketpair at `:910-912`) | `tool-authority/TA4`, the inheritance default (`docs/definitions/bug-classes.md:75`) |
 | listen-side AF_INET | `native-protocol/N3` (`docs/arcs/native-protocol-arc.md:62`) |
 | `shrednet/SN6`'s ruling that `socket` names an endpoint's address, applied to shrednet's rows by `SN40` (`docs/arcs/shrednet-arc.md:15`) | a rename of the `sock-*` crossings, if one is wanted, is the orchestrator's to home; this element keeps the names the face declares |
@@ -164,7 +176,7 @@ and is common to every shape.
 
 ### Shape A: the declared face, fused at the floor, guard in the routine, the listener returned on accept error
 
-- **Form.** Four single-syscall helpers, each with its own manifest row:
+- **Form.** Three new single-syscall helpers, each with its own manifest row:
   `nb-sys-bind` (49), `nb-sys-listen` (50), `nb-sys-accept4` (288), on the
   `nb-sys-connect-t` shape (`sys.chiral:1041-1044`); `socket` reuses
   `nb-sys-socket` with type `SOCK_STREAM | SOCK_CLOEXEC`. One pure helper,
@@ -247,13 +259,19 @@ Not `direct`: the element takes a SPEC.
 - **Unix-domain bind, settled: pathname only.** The listener binds a filesystem
   path and refuses the abstract namespace. Pathname is what both named consumers
   need: `shrednet/SN5`'s "listening address" and `SN7`'s local stream over a
-  unix `Sock` (`docs/arcs/shrednet-arc.md:173`, `:175`), and a Wayland rendezvous,
-  which is a socket in a directory. Pathname carries the one access control unix
-  sockets have, write permission on the file (`unix(7)`, §2 Measurement three).
+  unix `Sock` (`docs/arcs/shrednet-arc.md:173`, `:175`), and a Wayland server's
+  rendezvous, which is a socket in the runtime directory (libwayland's practice,
+  unpinned, §5 question 9). `SN6` rules a socket to be an endpoint's address
+  "defined one way" (`docs/arcs/shrednet-arc.md:174`); one local address form
+  keeps that. Pathname carries the access control unix sockets have: the
+  directory's permissions, which the kernel honors on connect, and the file's
+  mode, which the process umask sets at bind (`unix(7)`, §2 Measurement three).
   Abstract names carry none, so an abstract listener is reachable by every
-  process in the network namespace; it is the weaker rendezvous, nothing in the
-  tree asks for it, and adding it later is one address arm. A stale path makes
-  `sock-listen` return `lis-err` loudly; removing it is `sys-face/SF19`'s.
+  process in the network namespace, an unknown program included; it is the
+  weaker rendezvous, nothing in the tree asks for it, and adding it later is one
+  address arm. A stale path makes `sock-listen` return `lis-err` loudly;
+  removing it is `sys-face/SF19`'s, so a Wayland server that restarts over its
+  own stale socket needs `SF19` too, and this element does not claim one.
 
 - **The gate**, in the Phase 20 shape (`tools/test/run-tests.sh:335`,
   `tools/test/transport.sh:164-171`): roots under `prog/samples/`, each run and
@@ -268,60 +286,61 @@ Not `direct`: the element takes a SPEC.
   - **R1 to R6, the refusals, each `lis-err`.** A leading NUL (the abstract
     namespace); an interior NUL; 108 bytes; empty; a second `sock-listen` on a
     live path; a `sock-listen` on a path left by an earlier closed listener.
+  - **S2, a failed accept leaves a listener.** The phase script runs the root
+    under `ulimit -n` set so that, with the listener and one queued client
+    open, no descriptor is free: `accept4` fails `EMFILE`, the root takes
+    `acc-err` with the `LSock` back, frees one descriptor it holds, accepts
+    again on the same listener and reads the client's bytes. The limit is the
+    harness's, so no crossing is owed for it; the descriptors the runtime itself
+    holds, and that `EMFILE` leaves the connection queued, are readings the
+    SPEC measures before pinning the number.
   - **Mutants.** The guard removed: R1 and R2 must redden. The close on the bind
-    failure removed: the SPEC names the observation.
-  - **Bound.** The `acc-err` arm is unreachable hermetically: a blocking
-    listener's accept does not fail on demand, and the tree has no crossing that
-    lowers a descriptor limit. QTT forces every caller to discharge the returned
-    `LSock`, which is the arm's checked half. Close-on-exec is set and not
-    observed: the `fcntl` readback takes a raw integer (`lib/ports/fd.port:36`)
-    and an `LSock` yields none. The SPEC names an observation for both or
-    states each as a limit.
+    failure removed: the SPEC names the observation. Shape D's close put back
+    into the accept error path: S2 must redden.
+  - **Bound.** Close-on-exec is set and not observed: the `fcntl` readback
+    takes a raw integer (`lib/ports/fd.port:36`) and an `LSock` yields none.
+    The SPEC names an observation or states it as a limit.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | E29 v2, or a new element | RESOLVED: a new element, homed on this row beside `E29` | E29's own SPEC calls the native socket crossings "a distinct later element" (`docs/elements/specs/E29-sockets-SPEC.md:89`); every native socket family since minted its own number, E125, E126, E127, E129 and E199 (`docs/arcs/parts/native-window-W5.md:353`). E29 v1, the typed sums, is built (`lib/ports/sock.port:22-46`), so its `built` cell is honest once its title stops claiming the floor. A row may carry two elements (`tools/pack/pack.py:220-227`, `bridge/C4`), so `E29` keeps its home under condition 5 |
-| 2 | A `bind` extern, or bind behind `sock-listen` | RESOLVED: a floor crossing behind the declared face | `lib/ports/sock.port:64` declares listen as one crossing from a path; E29 v1 typed it so (`docs/elements/specs/E29-sockets-SPEC.md:109-116`); Shape B's staged types serve no caller |
+| 1 | E29 v2, or a new element | RESOLVED: a new element, homed on this row beside `E29` | E29's own SPEC calls the native socket crossings "a distinct later element" (`docs/elements/specs/E29-sockets-SPEC.md:89`); every native socket family since minted its own number: E125, E126 and E127 as separate elements over E29 (`docs/arcs/parts/native-window-W5.md:353`), E129 (`lib/ports/sock.port:55-60`) and E199 (W5's own). E29 v1, the typed sums, is built (`lib/ports/sock.port:22-46`), so its `built` cell is honest once its title stops claiming the floor. A row may carry two elements (`tools/pack/pack.py:220-227`, `bridge/C4`), so `E29` keeps its home under condition 5 |
+| 2 | A `bind` extern, or bind behind `sock-listen` | RESOLVED: a floor crossing behind the declared face | `lib/ports/sock.port:64` declares listen as one crossing from a path; E29 v1 typed it so (`docs/elements/specs/E29-sockets-SPEC.md:111-117`); Shape B's staged types serve no caller: no `lib/` or `prog/` file binds a socket outside listen, by grep 2026-11-18. Requirement 6 is observed as no `declare`-only stub where a crossing belongs (`docs/arcs/sys-face-arc.md:163-164`), and none stands for bind; requirement 1's second half, every `sys-row` reachable from an extern (`:130-133`), holds with row 49 reached from `sock-listen`. The arc row's "no `bind` extern anywhere" (`:182`) and own-web's "`bind` [is] missing" (`docs/goals/own-web.md:76`, `:170-171`) measure the absent syscall crossing, which row 49 and `nb-sys-bind` supply; their cells are re-measured once this builds. The one seat Shape B adds, between socket and bind, holds only options no row wants, and the peer-credential row (question 13) needs no seat there |
 | 3 | Pathname, abstract, or both | RESOLVED: pathname; a leading NUL refused | the consumers above (`docs/arcs/shrednet-arc.md:173`, `:175`); the bank's string class (`docs/banks/attack-position.md:235`) refuses the NUL that selects abstract |
-| 4 | `sock-accept`'s error arm | RESOLVED: the listener threads back, `(acc-err (msg Str) (1 l LSock))` | Decision 2 deferred the native close question here (`docs/elements/specs/E29-sockets-SPEC.md:86`); its premise is evicted (§2 Measurement one); `SendFdR` (`lib/ports/sock.port:47-52`) is the precedent for caps returned on error. One caller changes, `prog/demo/node-sensor.chiral:26` |
+| 4 | `sock-accept`'s error arm | RESOLVED: the listener threads back, `(acc-err (msg Str) (1 l LSock))` | Decision 2 resolved every error arm a corpse and deferred the native close question here (`docs/elements/specs/E29-sockets-SPEC.md:86`); its residue says the self-hosted wrapper "must close-on-error at the floor" (`:198-200`), which is Shape D for accept. This element departs from both for accept's operand alone, on three grounds. Decision 2's premise, that "the errored fd is not a *live* resource the caller still holds" (`:86`), is false for a listener: `accept(2)`'s failures leave the listening socket open, and Linux hands pending network errors to accept with the advice to retry (§2 Measurement three). The same SPEC's Decision 1 threads a durable authority back "through every arm, error arms included" (`:85`, `lib/ports/clock.port:21-27`), and a listener is reused across accepts as a `Clock` is across reads. And `decision-effect-facets.md:69-71` admits no implicit destructor, which a close inside the wrapper on a handle the program holds would be. `SendFdR` (`lib/ports/sock.port:47-52`) is the socket-side precedent. Decision 2 cites no author ruling, so the departure is the session's by principle. Close-on-error stands where no handle was minted, question 5. One caller changes, `prog/demo/node-sensor.chiral:26` |
 | 5 | `sock-listen`'s error arm | RESOLVED: corpse kept, the wrapper closes what it opened | no handle exists before success, and `nb-sock-connect-t` closes on the same failures (`sys.chiral:1100-1101`) |
 | 6 | Close-on-exec on the listener and the accepted fd | RESOLVED: `SOCK_CLOEXEC` on `socket`, `accept4` with `SOCK_CLOEXEC` | every descriptor-creating open since E110 sets it (`sys.chiral:74`, `:793`, `:806`, `:822`); `bug-classes.md:75` names inheritance as an unheld part of the leak class, CWE-403 (`.planning/sources/CVCWECSV.txt:348`) |
 | 7 | Backlog | RESOLVED: a constant in the wrapper; the SPEC pins the value with its source | the declared face carries no backlog (`lib/ports/sock.port:64`), and no caller asks for one |
 | 8 | Does the path guard also go into `sock-connect` | RESOLVED: yes, one helper both bodies call | the class is the same on both ends and the packer is shared (`sys.chiral:1046-1071`); leaving connect unguarded holds the class at one end |
-| 9 | The `unix(7)` readings and the cleanup prior art | DEFERRED: a `research` run's `FD` row, owed before the SPEC's gate rests on them | `records/findings.md:23-24`: "A citation nobody can open is not evidence." Nothing in §5 rests on them except the gate's queueing reading, which the SPEC measures |
+| 9 | The `unix(7)` readings and the cleanup prior art | DEFERRED: a `research` run's `FD` row, owed before the SPEC's gate rests on them | `records/findings.md:23-24`: "A citation nobody can open is not evidence." Questions 4 and 13 cite them as corroboration beside in-tree grounds that decide alone; the gate's queueing and `EMFILE` readings (S1, S2) the SPEC measures first |
 | 10 | Removing a stale socket path | DEFERRED: `sys-face/SF19` (`E149`) | filesystem mutation is its own grant (`docs/elements/catalog.md:469`) |
-| 11 | Polling a listener | DEFERRED: `shrednet/SN7` | the connection that reads readiness (`docs/arcs/shrednet-arc.md:175`) |
-| 12 | Tags written as literals in the two new `ti-cona` bodies | DEFERRED: `E300` (`lowering-and-emit/LE41`, specced) | PRB-190; until it lands, S1 and R1 to R6 reach each built arm |
+| 11 | Polling a listener | DEFERRED: roster row `shrednet/SN7`, open | the connection that reads readiness (`docs/arcs/shrednet-arc.md:175`) |
+| 12 | Tags written as literals in the two new `ti-cona` bodies | DEFERRED: `E300` (`lowering-and-emit/LE41`, specced) | PRB-190; until it lands, S1, S2 and R1 to R6 reach each built arm |
+| 13 | Does accept read the peer's credentials (`SO_PEERCRED`) | RESOLVED: no; a separate crossing on `Sock`, owed a row | `SO_PEERCRED` belongs to every connected unix stream socket and socket pair, captured at connect, listen or socketpair (`unix(7)`, §2 Measurement three), so it is one crossing on `Sock` that `sock-connect`'s, `sock-accept`'s and `socketpair`'s results all reach; folded into `AccR` it would serve one of three acquisitions and leave a client unable to ask who listens, which a stale or squatted path makes the question that matters. Its consumer is unsettled: `shrednet/SN23`'s insecure identity is "self-asserted bytes the party chooses" (`docs/arcs/shrednet-arc.md:191`), a seal that crosses a tether too, where no kernel credential exists; whether the local medium also checks a uid is `SN23`'s or `SN7`'s design. The crossing carries its own sweep: `getsockopt` writes a caller's cell (Shard 7, the first class), which this element's `accept4 (0, 0)` avoids, and the `ucred` pid is captured at connect and can name a reused process. It must read `SO_PEERCRED` and not `SO_PASSCRED`, which autobinds an abstract name. Accept without it returns exactly the declared `AccR` and nothing downstream reads a credential, so this element is complete without it, no stand-in for it |
 
 No NEEDS-AUTHOR. `records/author-calls.md` earns no row.
 
 ## The position: the crossing
 
-[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-239`),
-each class against this element.
+[[banks/attack-position]] Shard 7 (`docs/banks/attack-position.md:224-243`),
+each class against this element. The last four rows were joined to the shard
+from this design's sweep after it was written (`:240-243`).
 
 | class | CWE | today | held by |
 |---|---|---|---|
 | the kernel writes past the cell it was handed | 787, 120 | no server crossing exists | construction: `accept4` is handed no address cell (0, 0); `bind` and `listen` write nothing back |
 | the kernel writes into an immutable or shared cell | 471 | | construction: the one cell crossing is the `sockaddr_un`, which `bind` reads, freshly built by `nb-sa-un-pack` (`sys.chiral:1065`) |
-| an extern declared at a type that differs from the routine | 686, 843 | `sock-listen` and `sock-accept` declared, unlowered | the wrappers build exactly `LisR` and `AccR` and S1 runs both success arms; `enforcement/N70` holds the extern table in general |
+| an extern declared at a type that differs from the routine | 686, 843 | `sock-listen` and `sock-accept` declared, unlowered | the wrappers build exactly `LisR` and `AccR`; S1 runs both success arms and S2 the accept error arm; `enforcement/N70` holds the extern table in general |
 | a handle forged from an integer | 822, 843 | | `LSock` and `Sock` minted only from a kernel return inside the wrapper; the atom pin of `E262`; linear handles |
 | an argument truncated at the crossing | 197, 681 | | construction: no program integer crosses; the path is the only input, and flags and backlog are constants |
 | a string without its terminator, or with an interior NUL | 170, 158 | unheld at `nb-sa-un-pack` for `sock-connect` | gate in the routine: `nb-sa-un-ok` refuses an empty path, 108 bytes or more, and any NUL, which includes the leading NUL that means abstract; the terminator from the zero-filled cell (`sys.chiral:1065`); R1 to R4 and the guard mutant |
-| a kernel error read as a value, one code two meanings | 393, 252 | | errors as values: `lis-err` and `acc-err` arms. Named limit: the message is empty and carries no errno, the precedent at `lib/ports/sock.port:36`, so `EADDRINUSE` and `EACCES` read alike |
+| a kernel error read as a value, one code two meanings | 393, 252 | | errors as values: `lis-err` and `acc-err` arms. Named limit: the message is empty and carries no errno, the precedent at `lib/ports/sock.port:36`, so `EADDRINUSE` and `EACCES` read alike. On accept it costs nothing a caller needs: the failures `accept(2)` lists that a live `LSock` can still meet (`EINTR`, `ECONNABORTED`, `EMFILE`, `ENFILE`, `ENOBUFS`, `ENOMEM`, `EPROTO`) are transient, and `EBADF`, `ENOTSOCK`, `EINVAL` and `EFAULT` are unconstructible with a minted listener and no address cell, so retry is the one response |
 | a double fetch from shared memory | 367 | | not reached: no shared mapping crosses |
-| a call the effect row did not grant | 862 | | the port gate, `E261`; `profile-node-sensor` names all three (`prog/demo/profile-node-sensor.chiral:14`), and the rows end `ports->wrappers`' silent drop (`compile-emit.chiral:220-226`) |
-| a far-side routine builds its result at the wrong tag or field order | 843 | PRB-190 | `E300` (§5 question 12); S1 and R1 to R6 reach every arm built |
-
-**Classes the sweep found that Shard 7 and [[bug-classes]] lack**, for the
-register: a pathname socket left on disk after its listener closes, CWE-459
-(`.planning/sources/CVCWECSV.txt:393`), here a loud `lis-err` on the next bind
-and removal owed to `SF19`; an abstract-namespace rendezvous with no access
-control, CWE-284 (`:245`), here refused; and a transient accept failure that ends
-a listener, CWE-400 (`:345`), here held by question 4. The descriptor leak in
-E125's error arms (§3 residue) falls under the existing leak row,
-`docs/definitions/bug-classes.md:75`, at the lowering, where that row reads the
-program's handles as held.
+| a call the effect row did not grant | 862 | | the port gate, `E261`; `profile-node-sensor` names all three (`prog/demo/profile-node-sensor.chiral:14`), and the rows end `ports->keys`' silent drop (`compile-emit.chiral:265-273`) |
+| a far-side routine builds its result at the wrong tag or field order | 843 | PRB-190 | `E300` (§5 question 12); S1, S2 and R1 to R6 reach every arm built |
+| a socket file left on disk after its listener ends | 459 | | a stale path is `lis-err` (R6), never removed silently; removal is `sys-face/SF19` (`E149`) |
+| a socket name with no access control (the abstract namespace) | 284 | | the path guard refuses a leading NUL (R1), so every listener is a pathname the directory's permission gates |
+| one failed accept ends the listener | 400 | | `acc-err` returns the `LSock` (§5 question 4); S2 and the Shape D mutant |
+| an error arm that consumes a handle without closing it | 772, 775 | PRB-228 | for this element's arms: `lis-err` mints no handle and the wrapper closes what it opened; `acc-err` returns the `LSock`. E125's two arms stay PRB-228's, owned by `sys-face/SF15` |
 
 ## 6. The mint packet
 
@@ -348,7 +367,7 @@ program's handles as held.
 
 - **Ledger row** (`SYS` section, beside E29 at `docs/elements/ledger.md:193`, columns `| E# | Module | State | Title | Cites | Track |`):
 
-  `| E<NN> | sys-net | design | Socket server half lowers: `nb-sock-listen` (guard, socket SOCK_CLOEXEC, bind, listen, close on each failure) and `nb-sock-accept` (accept4 SOCK_CLOEXEC, listener returned on error) over `nb-sys-bind`/`nb-sys-listen`/`nb-sys-accept4`, the `nb-sa-un-ok` path guard also called by `nb-sock-connect`; pathname unix only. Gate: round trip S1, refusals R1-R6 | →`sys-face/SF5` | SH |`
+  `| E<NN> | sys-net | design | Socket server half lowers: `nb-sock-listen` (guard, socket SOCK_CLOEXEC, bind, listen, close on each failure) and `nb-sock-accept` (accept4 SOCK_CLOEXEC, listener returned on error) over `nb-sys-bind`/`nb-sys-listen`/`nb-sys-accept4`, the `nb-sa-un-ok` path guard also called by `nb-sock-connect`; pathname unix only. Gate: round trip S1, accept-failure survival S2, refusals R1-R6 | →`sys-face/SF5` | SH |`
 
 - **E29, by hand, replacing `docs/elements/catalog.md:144`:**
 
@@ -365,7 +384,7 @@ program's handles as held.
   | `lib/lowering/tal/crossing-wraps.chiral` | two rows | 2 | |
   | `lib/ports/sock.port` | `AccR`'s field and the header's accept sentence | about 4 | |
   | `prog/demo/node-sensor.chiral` | the `acc-err` arm discharges the listener | 1 to 2 | |
-  | gate | roots S1, R1 to R6 under `prog/samples/`, and a phase per the rule at `tools/test/run-tests.sh:358` | about 200 | Phase 20's script is the shape |
+  | gate | roots S1, S2, R1 to R6 under `prog/samples/`, and a phase per the rule at `tools/test/run-tests.sh:358` | about 200 | Phase 20's script is the shape |
 
   `sys.chiral`, the manifest and the table are in the compiler's closure, so the
   build rule runs.
@@ -376,6 +395,10 @@ program's handles as held.
   `lowering-and-emit/LE41` (`E300`), `records/author-calls.md:81`,
   [[banks/attack-position]] Shard 7.
 
-**Owed by the orchestrator, none of it this run's:** the `PRB-` row for E125's
-leaking error arms; a row for peer identity on accept; the `research` run of §5
-question 9.
+**Owed by the orchestrator, none of it this run's:** a row for the peer-credential
+crossing on `Sock` (§5 question 13), homed where `SN23` or `SN7` can consume it;
+the `research` run of §5 question 9, which now also pins the `SO_PEERCRED`,
+directory-permission and `accept(2)` readings of §2 Measurement three; and, once
+this builds, the re-measure of `docs/arcs/sys-face-arc.md:81-82`, `:168`, `:182`
+and `docs/goals/own-web.md:76`, `:170-171`, which state `bind` missing and cite
+spans E261 moved.
