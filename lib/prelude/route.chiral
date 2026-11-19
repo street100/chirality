@@ -1,0 +1,34 @@
+; route.chiral -- the route: a router's decision as one value (E350).
+; SPEC docs/elements/specs/E350-route-routers-decision-one-value-SPEC.md, design
+; docs/arcs/parts/shrednet-SN42.md, Shape B.
+;
+; A route holds at least one step: its constructor takes the first step and the
+; rest, so an empty route is not constructible. A router that has no route
+; answers `none` at a Maybe of Route; refusal is the absence of a route, never an
+; empty one. `route-next` is the one eliminator a follower walks: it answers the
+; last step, or a step and the onward route, and recurses nowhere.
+;
+; Limit: the constructor is not hidden from importers today, so a follower can
+; still case a route open. Keeping it in this module is enforcement/N54.
+;
+; Pure, category A, and it binds no crossing: the cat-A fence refuses this
+; coordinate if one is ever added under it.
+
+(import "prelude/prelude")
+
+(module prelude/route (cat A) (alt upper))
+
+(data Route ((S (type 0)))
+  (route-of (first S) (rest (List S))))
+
+(data RouteNext ((S (type 0)))
+  (rn-last (step S))
+  (rn-step (step S) (onward (Route S))))
+
+(def route-next (-> (0 S (type 0)) (Route S) (RouteNext S))
+  (lam (S r)
+    (case r
+      ((route-of a rs)
+        (case rs
+          (nil (rn-last a))
+          ((cons b more) (rn-step a (route-of b more))))))))

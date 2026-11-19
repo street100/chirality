@@ -1,0 +1,52 @@
+; E350 walk fixture (SPEC §3 step 2). It imports prelude/route, PRINTS what
+; route-next answers, and asserts nothing: it always exits 0, so a mutant cannot
+; pass by rechecking itself. Every verdict is a row of prog/gate-route.chiral,
+; which reads this output and imports no route module. Built by
+; tools/test/route.sh over lib/ and over one scratch lib/ per mutant.
+;
+; Output, six lines:
+;   r1 last 7                  route-next on a one-step route
+;   r2 step 7 then last 8      on a two-step route, then on its onward route
+;   r3 step 1                  one line per route-next walking a three-step
+;   r3 step 2                  route to its last step
+;   r3 last 3
+;   end
+
+(import "prelude/prelude")
+(import "ports/ports")
+(import "prelude/route")
+
+(def rtf-line (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+
+(def rtf-cat3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; one answer of route-next, shown
+(def rtf-next (-> (RouteNext I64) Str)
+  (lam (x)
+    (case x
+      ((rn-last s) (str-cat "last " (i64->str s)))
+      ((rn-step s o) (str-cat "step " (i64->str s))))))
+
+; a step, then the answer on its onward route; a last step alone
+(def rtf-two (-> (RouteNext I64) Str)
+  (lam (x)
+    (case x
+      ((rn-last s) (rtf-next x))
+      ((rn-step s o) (rtf-cat3 (rtf-next x) " then " (rtf-next (route-next I64 o)))))))
+
+(declare rtf-walk (=> (Route I64) Unit))
+(def rtf-walk
+  (lam (r)
+    (let (x (route-next I64 r))
+      (do (rtf-line (str-cat "r3 " (rtf-next x)))
+        (case x
+          ((rn-last s) unit)
+          ((rn-step s o) (rtf-walk o)))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (rtf-line (str-cat "r1 " (rtf-next (route-next I64 (route-of 7 nil)))))
+        (rtf-line (str-cat "r2 " (rtf-two (route-next I64 (route-of 7 (cons 8 nil))))))
+        (rtf-walk (route-of 1 (cons 2 (cons 3 nil))))
+        (rtf-line "end")
+        0)))

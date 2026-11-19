@@ -1,0 +1,6 @@
+; E350 R6: prelude/route compiles under a (total) profile, over prelude/prelude
+; and prelude/route alone.
+(import "prelude/prelude")
+(import "prelude/route")
+(target rtf-svc (require run (-> I64 I64)))
+(profile rtf-p (ports) (target rtf-svc) (total))

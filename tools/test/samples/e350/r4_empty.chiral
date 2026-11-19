@@ -1,0 +1,4 @@
+; E350 R4: a route of no step is not constructible; route-of takes two fields.
+(import "prelude/prelude")
+(import "prelude/route")
+(def rtf-empty (Route I64) (route-of nil))

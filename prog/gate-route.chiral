@@ -1,0 +1,380 @@
+; gate-route.chiral -- E350's native judge
+; (docs/elements/specs/E350-route-routers-decision-one-value-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry `gate-route-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/route.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written
+;   set base <dir>        the base set, resolved over lib/
+;   mut <M> <dir>         M1 to M7: a set resolved over a scratch lib/ whose
+;                         prelude/route.chiral carries SPEC §4's edit
+;   mode full             run the mutant rows
+;
+; A set directory holds walk.blob, r4.blob, r5d.blob, r5w.blob and r6.blob,
+; the five samples of tools/test/samples/e350/ resolved over that set's lib/
+; (the four that are not walk with a compile-main appended), and route.chiral,
+; the module source the set was resolved over.
+;
+; Each blob compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob and the exit code and stderr are the
+; compiler's. The walk ELF then runs as a child.
+;
+;   R1   walk compiles to a non-empty ELF, runs to exit 0 with stderr empty, and
+;        its first line is `r1 last 7`
+;   R2   its second line is `r2 step 7 then last 8`
+;   R3   it prints exactly six lines, the third to sixth `r3 step 1`,
+;        `r3 step 2`, `r3 last 3`, `end`
+;   R4   r4 is refused, no non-empty ELF, last stderr line
+;        `load: route-of wrong number of arguments (expected 2, actual 1)`
+;   R5   r5d is refused, last stderr line `load: non-exhaustive case`, and its
+;        twin r5w compiles to a non-empty ELF
+;   R6   r6 compiles to a non-empty ELF under its (total) profile
+;   R7   route.chiral's non-comment lines: one holds an import, and it is
+;        prelude/prelude's; one is the coordinate; none opens an extern or a
+;        porttype
+;   M1-M7  each set's source asserted to differ from the base's, then judged
+;        by the same rows, its whole red set pinned (SPEC §4).
+;
+; The judge imports neither prelude/route nor any typing/ module, and declares
+; no extern and no porttype (records/author-calls.md:545).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grt-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(def grt-head (-> (List Str) Str)
+  (lam (ws) (case ws (nil "") ((cons h t) h))))
+
+(def grt-tail (-> (List Str) (List Str))
+  (lam (ws) (case ws (nil (the (List Str) nil)) ((cons h t) t))))
+
+; a line's words after its first, joined back
+(def grt-rest (-> Str Str) (lam (l) (str-join " " (grt-tail (grt-words l)))))
+
+(declare grt-get (-> Str (List Str) Str))
+(def grt-get
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-eq (grt-head (grt-words l)) key)
+          (true (grt-rest l))
+          (false (grt-get key r)))))))
+
+(declare grt-all (-> Str (List Str) (List Str)))
+(def grt-all
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-eq (grt-head (grt-words l)) key)
+          (true (cons (grt-rest l) (grt-all key r)))
+          (false (grt-all key r)))))))
+
+(declare grt-nth (-> I64 (List Str) Str))
+(def grt-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grt-nth (- i 1) r)))))))
+
+(declare grt-drop (-> I64 (List Str) (List Str)))
+(def grt-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil (the (List Str) nil)) ((cons l r) (grt-drop (- i 1) r)))))))
+
+(def grt-read (=> Str Str)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true "")
+      (false (case (gj-read-path p) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) ""))))))
+
+(def grt-size (=> Str I64)
+  (lam (p)
+    (case (gj-read-path p) ((gj-read-ok b) (blen b)) ((gj-read-err q n) 0))))
+
+(def grt-in (-> Str Str Str) (lam (dir f) (str-cat dir (str-cat "/" f))))
+
+(def grt-elf (-> Str Str Str Str)
+  (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; the last line of s that is not blank, or ""
+(declare grt-last-go (-> (List Str) Str Str))
+(def grt-last-go
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r) (grt-last-go r (case (=i (str-len (str-trim l)) 0) (true acc) (false l)))))))
+
+(def grt-last-line (-> Str Str) (lam (s) (grt-last-go (str-split "\n" s) "")))
+
+; ---- one compile, one run --------------------------------------------------
+(def grt-deadline Deadline (dl-ms 120000))
+
+(def grt-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) grt-deadline gr-none)))
+
+(def grt-exit0? (-> GjRunR Bool)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (case x ((ob-exit c) (=i c 0)) (_ false)))
+      (_ false))))
+
+(def grt-err (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x o e) (gj-obs-text e)) (_ ""))))
+
+(def grt-out (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x o e) (gj-obs-text o)) (_ ""))))
+
+; why a run did not end clean: its outcome and its last stderr line
+(def grt-why (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (str-cat (obs-show x) (str-cat ", " (grt-last-line (gj-obs-text e)))))
+      (_ (gj-run-show r)))))
+
+; a compile that must be refused, observed: its last stderr line when it was
+; refused and left no ELF, or why not
+(def grt-refused (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (r (grt-compile cc blob elf))
+      (case (grt-exit0? r)
+        (true "compiled")
+        (false
+          (case (<i 0 (grt-size elf))
+            (true "refused, but left a non-empty ELF")
+            (false (case r ((gj-ran x o e) (grt-last-line (gj-obs-text e))) (_ (gj-run-show r))))))))))
+
+; a compile that must build, observed: `built`, or why not
+(def grt-builds (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (r (grt-compile cc blob elf))
+      (case (grt-exit0? r)
+        (false (str-cat "did not compile: " (grt-why r)))
+        (true (case (<i 0 (grt-size elf)) (true "built") (false "compiled, ELF empty")))))))
+
+; the walk fixture built and run: its stdout, or why it gave none
+(data GrtWalk () (grt-walk-ok (text Str)) (grt-walk-bad (reason Str)))
+
+(def grt-walk (=> Str Str Str GrtWalk)
+  (lam (cc blob elf)
+    (let (b (grt-builds cc blob elf))
+      (case (str-eq b "built")
+        (false (grt-walk-bad (str-cat "walk " b)))
+        (true
+          (let (r (gj-run elf grt-deadline gr-none))
+            (case (grt-exit0? r)
+              (false (grt-walk-bad (str-cat "walk ran, " (grt-why r))))
+              (true
+                (case (=i (str-len (grt-err r)) 0)
+                  (true (grt-walk-ok (grt-out r)))
+                  (false (grt-walk-bad (str-cat "walk wrote to stderr: " (grt-last-line (grt-err r))))))))))))))
+
+(def grt-walk-line (-> I64 GrtWalk Str)
+  (lam (i w)
+    (case w
+      ((grt-walk-ok t) (grt-nth i (str-split "\n" t)))
+      ((grt-walk-bad why) why))))
+
+; lines three on, the trailing newline's empty piece kept, so six lines exactly
+; read `...|end|`
+(def grt-walk-tail (-> GrtWalk Str)
+  (lam (w)
+    (case w
+      ((grt-walk-ok t) (str-join "|" (grt-drop 2 (str-split "\n" t))))
+      ((grt-walk-bad why) why))))
+
+; ---- R7, the source --------------------------------------------------------
+(declare grt-code-lines (-> (List Str) (List Str)))
+(def grt-code-lines
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with ";" (str-trim l))
+          (true (grt-code-lines r))
+          (false (cons l (grt-code-lines r))))))))
+
+(declare grt-count-has (-> Str (List Str) I64))
+(def grt-count-has
+  (lam (needle ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-contains l needle) (true 1) (false 0)) (grt-count-has needle r))))))
+
+(declare grt-first-has (-> Str (List Str) Str))
+(def grt-first-has
+  (lam (needle ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (str-contains l needle) (true (str-trim l)) (false (grt-first-has needle r)))))))
+
+(declare grt-count-eq (-> Str (List Str) I64))
+(def grt-count-eq
+  (lam (s ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-eq (str-trim l) s) (true 1) (false 0)) (grt-count-eq s r))))))
+
+(declare grt-count-cross (-> (List Str) I64))
+(def grt-count-cross
+  (lam (ls)
+    (case ls
+      (nil 0)
+      ((cons l r)
+        (let (t (str-trim l))
+          (+ (case (or (str-starts-with "(extern " t) (str-starts-with "(porttype " t)) (true 1) (false 0))
+             (grt-count-cross r)))))))
+
+(def grt-coordinate Str "(module prelude/route (cat A) (alt upper))")
+
+(def grt-source (-> Str Str)
+  (lam (src)
+    (let (ls (grt-code-lines (str-split "\n" src)))
+      (str-cat "imports " (str-cat (i64->str (grt-count-has "(import \"" ls))
+        (str-cat " [" (str-cat (grt-first-has "(import \"" ls)
+          (str-cat "] coordinate " (str-cat (i64->str (grt-count-eq grt-coordinate ls))
+            (str-cat " crossings " (i64->str (grt-count-cross ls))))))))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GrtRow () (grt-row (label Str) (e Expect) (got Obs)))
+
+(def grt-mk (-> Str Str Str Str Str GrtRow)
+  (lam (id title law want got)
+    (grt-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes want)) (pv-meaning law))
+      (ob-bytes (str->bytes got)))))
+
+(def grt-arity Str "load: route-of wrong number of arguments (expected 2, actual 1)")
+(def grt-cover Str "load: non-exhaustive case")
+
+; every row, in SPEC §3 step 3's order, over one set compiled by `cc`
+(def grt-rows (=> Str Str Str Str (List GrtRow))
+  (lam (cc scratch tag dir)
+    (let (w (grt-walk cc (grt-in dir "walk.blob") (grt-elf scratch tag "walk")))
+      (cons (grt-mk "R1" "route-next on a one-step route answers its last step: walk prints `r1 last 7`"
+              "a route of one step is rn-last of it (SN42 §6 R1)" "r1 last 7" (grt-walk-line 0 w))
+      (cons (grt-mk "R2" "a two-step route answers rn-step, its onward route rn-last: `r2 step 7 then last 8`"
+              "the onward route is route-of of the rest, read by a second route-next (SN42 §6 R2; SPEC §2)" "r2 step 7 then last 8" (grt-walk-line 1 w))
+      (cons (grt-mk "R3" "walking a three-step route visits 1, 2, 3 in order and ends on rn-last"
+              "route-next keeps the order of the steps (SN42 §6 R3)" "r3 step 1|r3 step 2|r3 last 3|end|" (grt-walk-tail w))
+      (cons (grt-mk "R4" "(route-of nil) at (Route I64) is refused on arity"
+              "a route of no step is not constructible (SN42 §6 R4; lib/typing/diag.chiral arity sentence)" grt-arity
+              (grt-refused cc (grt-in dir "r4.blob") (grt-elf scratch tag "r4")))
+      (cons (grt-mk "R5" "a follower casing (Maybe (Route I64)) without a none arm is refused; its twin with one builds"
+              "refusal is none, and a follower must meet it (SN42 §6 R5; jg-nonexhaustive)" (str-cat grt-cover " / built")
+              (str-cat (grt-refused cc (grt-in dir "r5d.blob") (grt-elf scratch tag "r5d"))
+                (str-cat " / " (grt-builds cc (grt-in dir "r5w.blob") (grt-elf scratch tag "r5w")))))
+      (cons (grt-mk "R6" "prelude/prelude and prelude/route compile under a (total) profile"
+              "route-next recurses nowhere and the module imports prelude/prelude alone (SN42 §6 R6; tot-gate)" "built"
+              (grt-builds cc (grt-in dir "r6.blob") (grt-elf scratch tag "r6")))
+      (cons (grt-mk "R7" "route.chiral imports prelude/prelude alone, carries its cat-A coordinate, and opens no extern or porttype"
+              "decision 4's one import and an empty crossing set, the cat-A fence carrying the latter on every compile above (SPEC §2 R7)"
+              "imports 1 [(import \"prelude/prelude\")] coordinate 1 crossings 0"
+              (grt-source (grt-read (grt-in dir "route.chiral"))))
+            (the (List GrtRow) nil)))))))))))
+
+(def grt-pass? (-> GrtRow Bool)
+  (lam (r) (case r ((grt-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(declare grt-reds (-> (List GrtRow) Str))
+(def grt-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (grt-pass? r)
+          (true (grt-reds q))
+          (false (case r ((grt-row l e g) (str-cat (grt-head (grt-words l)) (str-cat " " (grt-reds q)))))))))))
+
+(declare grt-print (=> GjCount (List GrtRow) GjCount))
+(def grt-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((grt-row l e g) (grt-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def grt-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "R2 R3 ")
+          ((str-eq label "M2") "R2 R3 ")
+          ((str-eq label "M3") "R3 ")
+          ((str-eq label "M4") "R1 R2 R3 R4 R5 ")
+          ((str-eq label "M5") "R2 R3 R6 ")
+          ((str-eq label "M6") "R6 R7 ")
+          ((str-eq label "M7") "R1 R2 R3 R4 R5 R6 R7 ")
+          (else "?"))))
+
+(def grt-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the onward route drops its head")
+          ((str-eq label "M2") "rn-last at every route")
+          ((str-eq label "M3") "the onward route's first two steps swapped")
+          ((str-eq label "M4") "B0's shape: the constructor takes the step list alone, an empty route constructs")
+          ((str-eq label "M5") "route-next recurses, and is no longer total")
+          ((str-eq label "M6") "a second import, prelude/list")
+          ((str-eq label "M7") "the module binds a crossing, an extern at =>")
+          (else "an unknown mutant"))))
+
+(def grt-mut-row (=> GjCount Str Str Str Str GjCount)
+  (lam (c cc scratch basesrc entry)
+    (let (label (grt-head (grt-words entry)))
+      (let (dir (grt-rest entry))
+        (let (lab (str-cat label (str-cat " " (grt-what label))))
+          (let (msrc (grt-read (grt-in dir "route.chiral")))
+            (case (or (=i (str-len msrc) 0) (str-eq msrc basesrc))
+              (true (gj-fail c lab "unapplied: the mutant source is empty or equal to the base"))
+              (false
+                (let (reds (grt-reds (grt-rows cc scratch label dir)))
+                  (case (=i (str-len reds) 0)
+                    (true (gj-fail c lab "survived: every row green"))
+                    (false
+                      (case (str-eq reds (grt-pinned label))
+                        (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                        (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (grt-pinned label) "]"))))))))))))))))))
+
+(declare grt-muts (=> GjCount Str Str Str (List Str) GjCount))
+(def grt-muts
+  (lam (c cc scratch basesrc ms)
+    (case ms
+      (nil c)
+      ((cons m r) (grt-muts (grt-mut-row c cc scratch basesrc m) cc scratch basesrc r)))))
+
+(def grt-mut-names Str "M1 M2 M3 M4 M5 M6 M7 ")
+
+(declare grt-labels (-> (List Str) Str))
+(def grt-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (grt-head (grt-words m)) (str-cat " " (grt-labels r)))))))
+
+(def gate-route-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (grt-get "cc" ls))
+        (let (scratch (grt-get "scratch" ls))
+          (let (base (grt-get "base" (grt-all "set" ls)))
+            (let (c1 (grt-print gj-zero (grt-rows cc scratch "base" base)))
+              (let (c2 (case (str-eq (grt-get "mode" ls) "full")
+                         (true
+                           (let (ms (grt-all "mut" ls))
+                             (grt-muts
+                               (gj-row c1 "MX the seven mutant lines SPEC §4 names, M1 to M7, are each handed in once"
+                                 (ex (obk-given "MX") (ob-bytes (str->bytes grt-mut-names)) (pv-meaning "docs/elements/specs/E350-route-routers-decision-one-value-SPEC.md §4"))
+                                 (ob-bytes (str->bytes (grt-labels ms))))
+                               cc scratch (grt-read (grt-in base "route.chiral")) ms)))
+                         (false c1)))
+                (gj-tally "route" c2)))))))))

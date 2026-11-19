@@ -1,0 +1,9 @@
+; E350 R5's twin: the same follower with the refusal arm compiles.
+(import "prelude/prelude")
+(import "prelude/route")
+(def rtf-router (-> I64 (Maybe (Route I64))) (lam (k) (some (route-of k nil))))
+(def rtf-follow (-> I64 I64)
+  (lam (k)
+    (case (rtf-router k)
+      (none 0)
+      ((some r) 1))))
