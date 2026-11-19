@@ -4,7 +4,7 @@ layer: bank
 tier: depth
 related: [decision-profiles, glossary, vocabulary, joining-law, modules-core, category-typed, totality, memory-model, open-edges, status-ledger, banks/module, banks/runtime]
 status: draft
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # Bank: profile
@@ -108,11 +108,11 @@ declaration half: `mf-check-ports` (`lib/surface/parse.chiral:1012`) rejects any
 listed name that is **not a declared extern** (`mf-port-unknown`) and any name that
 is **pure** (`mf-port-pure`). ⚑ The use-site half, built 2026-11-18 as `E261`
 (`syscall-custody/SC6`, `SC7`): `port-gate` (`lib/typing/port-gate.chiral:114`),
-called in `front-load` after `tot-gate` (`lib/lowering/compile-front.chiral:525`),
+called in `front-load` after `tot-gate` (`lib/lowering/compile-front.chiral:527`),
 walks every def body the loader stored and refuses a def naming a crossing that
 some profile's own port list lacks, naming the def, the crossing and that profile.
-H8 stays the floor at emit: `manifest-offender` (`lib/lowering/compile-emit.chiral:448`)
-compares per-crossing entry labels (`h8-key`, `:264`), so crossings sharing a wrapper
+H8 stays the floor at emit: `manifest-offender` (`lib/lowering/compile-emit.chiral:332`)
+compares per-crossing entry labels (`h8-key`, `:276`), so crossings sharing a wrapper
 are told apart. Evidence: `prog/demo/profile-tomodachi.chiral:28-29` omits `time-mono`;
 Phase 4 (`tools/test/profile-target.sh:126-146`) refuses PRB-135's three wrapper aliases
 at check. The ledger row is GATED, UNPROVEN (`docs/definitions/status-ledger.md:223`).
@@ -183,7 +183,7 @@ and case coverage (`non-exhaustive case`). Termination is classified and refused
 only where a profile carries `(total)`; the global flip stays gated on E47 sized types (E50 is built). No per-def ledger is kept.
 `mf-has-total` (`lib/surface/parse.chiral:1061`) reads `(total)` as a bare flag
 onto the profile record, and `tot-gate` (`lib/typing/totality-check.chiral:153`)
-is the gate, called from `front-load` at `lib/lowering/compile-front.chiral:522`;
+is the gate, called from `front-load` at `lib/lowering/compile-front.chiral:524`;
 a source declaring no `(total)` profile pays nothing (`:502-503`). Phase 4 refuses an unproven def under the clause (`tools/test/profile-target.sh:108`), its mutant `total-clause-dead` (`:298`). Evidence:
 `prog/demo/verify-total.chiral` — adding an unguarded `spin` loop turns the gate
 against the source. ⚑ That demo's own header, measured 2026-09-04, still invokes
@@ -316,13 +316,48 @@ The refraction is real, but not everything is done. Preserving the gradient:
 - **The per-profile report (Shard G).** `chirality check` runs every judgment and
   renders no per-profile, per-target pass/fail.
 
-- **A placement clause, designed and unminted.** `lowering-and-emit/LE58` designs
-  `(placement (secrets registers|memory) (observer sealed|open))`, judged at emit
-  over the closed image (`docs/arcs/parts/lowering-and-emit-LE58.md` §5). No
-  element number exists, `Profile` holds no placement field
-  (`lib/typing/kernel.chiral:69-70`), and the parser refuses `placement` today as
-  an unknown profile clause (`mf-clause-unknown`, `lib/surface/parse.chiral:870`).
-  It becomes a shard here once it builds.
+- **A placement clause, minted as `E360` and unbuilt.** `lowering-and-emit/LE58`,
+  re-audited and minted 2026-11-19 folding `LE66`, designs
+  `(placement (secrets registers|memory) (observer sealed|open))`, where `sealed`
+  alone may carry `(admit namespace-owner starting-party)`, one or both atoms, each
+  naming a position and never an identity (`docs/arcs/parts/lowering-and-emit-LE58.md`
+  §5a). It is judged at emit over the closed image (§5b). Several profiles meet at
+  the strongest value per axis, and between `sealed` values the meet keeps only the
+  admissions every one of them states, so a composing library cannot widen what the
+  program's own profile admits. An axis no profile states takes `sealed` with no
+  admission when the image holds a secret, and nothing when it holds none. Under the
+  canonical requirement the seal refuses a non-initial user namespace
+  (`records/author-calls.md:789`, settled by
+  `docs/decisions/decision-seal-user-namespace.md` §6), and a sealed image is entered
+  only through a root-installed set-group-id launcher, step 0 refusing an image the
+  kernel entered dumpable (`:790`, ruled (f) with (g),
+  `docs/decisions/decision-seal-entry-window.md` §8). `namespace-owner` admits the
+  owner of the namespace the image runs in; `starting-party` admits the party that
+  starts it, and so a readable install. Each admission, `memory` and `open` is a
+  declaration, the loud opt-in of `decision-profiles` §"Why this resolves it": the
+  permission stays in the type. `E360` reads `design` (`docs/elements/ledger.md:613`),
+  `Profile` holds no placement field (`lib/typing/kernel.chiral:69-70`), and the
+  parser refuses `placement` as an unknown profile clause (`mf-clause-unknown`,
+  raised in `mf-check-clauses` at `lib/surface/parse.chiral:977`). It becomes a
+  shard here once it builds.
+
+- **The stage 2 stance on unknown programs, minted as `E359` and unbuilt.**
+  `unknown-program/UP25`, re-audited and minted 2026-11-19, configures an admitted
+  unchecked program's reach by profile (`docs/arcs/parts/unknown-program-UP25.md`
+  §5a to §5e). `records/author-calls.md:797`, ruled: on the canonical profile stage 2
+  runs the battery alone. Another profile admits use runs in stage 2 only while the
+  run cell holds an early-use grant, minted by the `early-use` ceremony or by a guard
+  the profile names over the battery record. Neither constructor takes a profile
+  setting, so a bare flag admits nothing, and the canonical profile names no holder
+  for either (UP25 §5a). On every profile stage 2 keeps the floor: no secret, process
+  rights at grade 0, each output verified at the port and marked unvetted. The
+  profile also names who may invoke `admit`, the effect kinds the ceremony may name
+  into the floor, the term's limits and the answer to a broken record (§5b to §5e).
+  ⚑ The guard is a predicate in the profile's composite type checked by conformance
+  at load (UP25 §5a, `docs/decisions/decision-profiles.md:79-82`). That is Shard D's
+  absent step, so the guard waits on target conformance, as `key-custody/KC82`'s ask
+  floors do (`docs/arcs/parts/key-custody-KC82.md:226`). `E359` reads `design`
+  (`docs/elements/ledger.md:612`), and `Profile` holds none of these fields.
 
 - **Sequencing note (settled, not a gap):** conformance needs "at least that much
   subtyping machinery": [[modules-core]] deferred the subtype feature to a later
