@@ -3,7 +3,7 @@ element: E348
 slug: preserve-t1
 title: "**The preserve-check's T1 rung: the source program and the program the compiler ships agree in value over every first-order definition that …"
 design: arcs/parts/enforcement-N13.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -18,7 +18,9 @@ Written 2026-11-19 against `bd99aa28`, `bin/chirality-bin` `efb42830…`
 measurement below is a single `bin/chirality-bin` call under
 `tools/contain/contain.sh`, `ulimit -s unlimited`, from scratch probes outside
 the tree. No generation was built, the suite was not run, and nothing in the
-tree was written but this file.
+tree was written but this file. SPEC audit 2026-11-19 at `cf7c20b9`: fixes in
+place; the target half (steps 1 to 4) is implement-ready, steps 5 and 6 wait on
+a `revisit` once `LE19`'s widening and `LE32` are built (§1).
 
 ## 1. Deliverable
 
@@ -43,6 +45,21 @@ tree was written but this file.
   T1 rows. They need `lowering-and-emit/LE19`'s widening (fuel and a closed
   result) and `LE32` (the extern face), neither minted nor in the landing order
   this SPEC was handed (§2 row 1). Step 5 stops until both are built.
+- **After step 4, what Phase 146 checks and what it does not.** It checks the
+  cast claim: every written cast holds at its site on every target run the
+  draw and the corpus make (CB), the cast test answers a blame on a failing
+  cast (CN), the subject's rounds ship what `compile-all` ships (W, NM), the
+  draw's counts (R) and the residue (RES); `M-cast-id`, `M-cast-target`, `MW`
+  and `MG` redden it. It checks **no value agreement**: no source side runs,
+  `M1` is not run, and a target run that answers a value, a structural `err`,
+  a halt or `oot` is printed and counted and judged by nothing until step 6's
+  verdict table. That half is owed to `lowering-and-emit/LE19`'s widening and
+  `LE32`, both roster rows, so the deferral names rows as
+  [[working-discipline]] requires; the element stays `specced` meanwhile (step
+  7). Steps 5 and 6 are written against an interface neither row has fixed
+  (`LE32`'s term language is its own design, §2 row 1), so they are not
+  implement-ready as written: a `revisit` of this SPEC against `LE32`'s landed
+  design and `LE19`'s widening runs before step 5 (§5).
 - **Non-goals:** the check inside every compile (`enforcement/N43`); a crossing
   in `tal-eval` (`enforcement/N86`); the evaluator's op table, halt and literal
   table (`E218`); the source evaluator's fuel, closed result, extern face, halt
@@ -55,20 +72,20 @@ tree was written but this file.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | 1. the source evaluator, `lib/evidence/interp.chiral:25-38`, `:68-71`, `:100-105` | "Rests on ... `LE19`, `LE32`" (catalog row); the evaluator repairs are other rows (design §6) | unchanged since `c6e2c5da`: seven term forms, no global, no prim, no string, `=>`, sentinel `-1`. `LE19`'s row reads `built` for `E15` and carries the widening unbuilt; `LE32` reads `open`, `unminted` (`docs/arcs/lowering-and-emit-arc.md:296`, `:309`). Whether `LE32` widens `E15`'s `Term` or adds a module is `LE32`'s design (`:309`), so the translator's target language is not yet fixed | **constrains**: the source half waits at step 5 on both rows built; the target half does not touch `interp` beyond the rename. The generator cannot draw into a source value language that does not exist yet, so it draws into the bridge's own sum and two total maps carry each draw to each side; that pair of maps is §3 item 4's relation read constructively, as §7.1 item 3 states it |
-| 2. the five names that collide at load, `interp.chiral:25`, `:28`, `:31`, `:55-59`, `:71` | five names, measured by the audit for `Value` and `Term` | a name scan over the resolved closure of a root importing `lowering/compile-all`, `lowering/upper/optimize`, `lowering/tal/eval`, `lowering/tal/check`, `evidence/blob-owner` and `typing/kernel` (1,166,561 B) finds exactly five: `Term` (`lib/surface/syntax.chiral:22`), `Value` (`lib/typing/kernel.chiral:25`), `v-con` (`kernel.chiral:32`, `lib/lowering/tal/eval.chiral:32`), `arm-body` (`lib/lowering/upper/closconv.chiral:1063`), `eval-args` (`kernel.chiral:753`). `eval`, `run`, `eval-step`, `list-nth`, `bind-args`, `Step` and the six other constructors are free. Proposed names `IVal`, `ITerm`, `iv-lit`, `iv-clo`, `iv-con`, `ip-arm-body`, `ip-eval-args`: 0 occurrences each in that closure | **constrains**: step 1, `E343` step 1's precedent; `Value`'s three constructors move together so the sum reads as one family, as `E343` moved `r-oot` |
+| 2. the five names that collide at load, `interp.chiral:25`, `:28`, `:31`, `:55-59`, `:71` | five names, measured by the audit for `Value` and `Term` | a name scan over the resolved closure of a root importing `lowering/compile-all`, `lowering/upper/optimize`, `lowering/tal/eval`, `lowering/tal/check`, `evidence/blob-owner` and `typing/kernel` (1,166,561 B) finds exactly five: `Term` (`lib/surface/syntax.chiral:22`), `Value` (`lib/typing/kernel.chiral:25`), `v-con` (`kernel.chiral:32`, `lib/lowering/tal/eval.chiral:32`), `arm-body` (`lib/lowering/upper/closconv.chiral:1063`), `eval-args` (`kernel.chiral:753`). `eval`, `run`, `eval-step`, `list-nth`, `bind-args`, `Step` and the six other constructors are free. Proposed names `IVal`, `ITerm`, `iv-lit`, `iv-clo`, `iv-con`, `ip-arm-body`, `ip-eval-args`: 0 occurrences each in that closure. The audit re-ran the scan with `lowering/tal/check` and `evidence/gate-judge` added (1,221,913 B): the five still collide, the seven proposed names are free, and so are the names steps 2 and 3 add (`EvFt`, `EvData`, `EvC`, `evf-*`, `evd`, `evc-*`, `ev-blame`, `e-blame`, `ev-cast-ok`, `T1Draw`, `td-*`, every `t1-` name) | **constrains**: step 1, `E343` step 1's precedent; `Value`'s three constructors move together so the sum reads as one family, as `E343` moved `r-oot` |
 | 3. the cast arm, `eval.chiral:165-231` (`eval-instr`), `lib/lowering/tal/ssa.chiral:27-37` | `E345` adds `i-cast` with an identity arm; this element tests it (§7.1 item 5) | `Instr` holds no `i-cast` at HEAD. `E345`'s SPEC appends `(i-cast (dst I64) (src I64) (ty TalTy))` (`docs/elements/specs/E345-written-casts-SPEC.md:215`) and writes the identity over `E218`'s signature and `E343`'s `ev-` names (`:109`). Its producer writes 8,354 casts over the compiler's 2,049 TFns (`:91-92`, *probe*) | agrees; step 2 replaces the identity |
 | 4. the blame's TFn name, `eval.chiral:130-135`, `:147-148` | the blame names the TFn, the register and the target (§7.1 item 5) | only `tal-eval` holds the TFn (`:148`); `eval-block`, `eval-instrs`, `eval-instr`, `ev-term` and `eval-branches` receive a register file and a block, no name | **constrains**: the name threads beside the data table through the five, and both `ER` and `RunR` carry it, so a callee's blame crosses `i-call` (`:171-182`) with its own name |
-| 5. the cast's data table, `eval.chiral:28-32`, `:183-185`; `lib/lowering/compile-front.chiral:375-381`, `:482-487`, `:557-558`; `lib/lowering/upper/closconv-driver.chiral:257`, `:316-331` | the table from the round's `ccout` `Sig` (audit note, §7.1 item 5), passed beside `E218`'s literal table, `N35`'s Shape L1 | as assumed. `v-con` carries a constructor name only (`:32`); `closconv-sig-x` appends `$clo` to the datas (`:257`, `:328`); `front-round` is the one line `(bridge-sig (closconv-sig-x sig ex) name)` (`:558`) and returns only the `FR`; `field-tys->n` keeps every field in declaration order (`:375-381`). `eval.chiral` imports only `prelude` and `ssa` (`:23-24`) | **constrains**: the table's types are declared in `eval.chiral` over prelude types alone, so the evaluator stays independent of the kernel; the bridge builds it from `DataDecl`. Until `LE33` returns the round's `ccout` `Sig`, the subject composes `front-round`'s two calls itself (§5) |
+| 5. the cast's data table, `eval.chiral:28-32`, `:183-185`; `lib/lowering/compile-front.chiral:375-381`, `:482-487`, `:557-558`; `lib/lowering/upper/closconv-driver.chiral:257`, `:316-331` | the table from the round's `ccout` `Sig` (audit note, §7.1 item 5), passed beside `E218`'s literal table, `N35`'s Shape L1 | as assumed. `v-con` carries a constructor name only (`:32`); `closconv-sig-x` appends `$clo` to the datas (`:258`, `:329`); `front-round` is the one line `(bridge-sig (closconv-sig-x sig ex) name)` (`:558`) and returns only the `FR`; `field-tys->n` keeps every field in declaration order (`:375-381`). `eval.chiral` imports only `prelude` and `ssa` (`:23-24`) | **constrains**: the table's types are declared in `eval.chiral` over prelude types alone, so the evaluator stays independent of the kernel; the bridge builds it from `DataDecl`. Until `LE33` returns the round's `ccout` `Sig`, the subject composes `front-round`'s two calls itself (§5) |
 | 6. the checked `Sig`, `compile-front.chiral:519-529`, `:546-556` | the `Sig` `port-gate` accepted, before `specialize-singletons`; owed by `LE33` (design residue `:311`, §7.1 item 1) | `front-load` keeps it local (`:528-529`); its parts are public: `load-source-batched`, `tot-gate`, `port-gate`, `specialize-singletons`, `seal-erase`, `entry-gate` | **constrains**: until `LE33` lands, the subject composes `front-load`'s chain and keeps the port-gated `Sig`; the byte witness `W` and the name witness `NM` bind what it lowers from it to `compile-all`'s output (§4). `LE33`'s entry replaces the composition |
 | 7. the first-order share, unmeasured (design §7.4) | every first-order definition that lowers | measured over `prog/compiler.prog`, round one, at HEAD: 2,011 checked-`Sig` globals, 2,055 shipped NFns, 1,965 globals with a shipped NFn of their name; of those, 1,926 take no function-typed parameter (counting function types inside a parameter's data declaration), and 1,909 of those do not cross (`def-crosses`, `kernel.chiral:422-423`). Kept parameters per definition among the 1,909: 279 none, 559 one, 586 two, 247 three, 104 four, 134 five or more, at most 14. Probe built in 3 s, run peak 375 MB | **constrains**: a full product over five integers is 5^14 runs for one definition, so the draw combines parameters by a fixed rule (step 3); the cost of a population run is measured at step 6 before the gate runs whole, as the design requires |
 | 8. a crossing definition, `kernel.chiral:331-336`, `:422-423` | an effectful definition reads `vacuous-crossing` (§7.1 item 6); the source crossing model has no row (audit hole 2) | `def-crosses` reads the stored type's arrows, the authority (`:415-421`) | **constrains**: the bridge classes a definition whose type crosses before any run, `vacuous-source-crossing`, owner `lowering-and-emit/LE32` (`docs/arcs/lowering-and-emit-arc.md:309`, widened at `4501ca7c`) |
-| 9. a type variable in a kept position, `compile-front.chiral:98` | the draw lists integers, strings, bytes, constructors (§7.1 item 3) | `term->ntalty` lowers `t-var` to `nt-word`; the probe counts 1,320 lowered definitions whose kept types reach a variable, most through a parameterised data type's fields | **constrains**: a variable in a kept parameter is instantiated at `I64` and draws `I64`'s values; the TFn is one body over words, so any instance exercises it, and the instance is printed per definition |
+| 9. a type variable in a kept position, `compile-front.chiral:100` | the draw lists integers, strings, bytes, constructors (§7.1 item 3) | `term->ntalty` lowers `t-var` to `nt-word`; the probe counts 1,320 lowered definitions whose kept types reach a variable, most through a parameterised data type's fields | **constrains**: a variable in a kept parameter is instantiated at `I64` and draws `I64`'s values; the TFn is one body over words, so any instance exercises it, and the instance is printed per definition |
 | 10. an indexed parameter, `compile-front.chiral:62-78` | not named | a kind-map flag `false` marks a value index, which the draw cannot honour without the family's index discipline | **constrains**: such a definition is `unreached`, reason `indexed`, owner this row |
 | 11. the target values a cast can meet, `eval.chiral:28-32`, `:186-188` | `tt-i64`, `tt-str`, `tt-bytes`, `tt-data`, `tt-word` (§7.1 item 5) | `v-cell` comes only from `i-bnew` (`:186-188`), which `lib/lowering/upper/lower.chiral` never writes (grep), and from `N86`'s allocators, which answer "not modelled" under `E218` | **constrains**: a `v-cell` at a cast answers `ev-err "cast: a cell value"`, class `vacuous-other`, owner `enforcement/N86`, and never a blame |
 | 12. the consumers of `eval.chiral` | `prog/e263-n-ary-return.prog`, `tools/test/samples/e314/e314_eval.prog`, the `M23` needle, `E218`'s probe, `E343`'s run module (size table) | as listed: `e263` cases `RunR` (`:96-100`), `e314` cases `ER` (`:10-11`) and calls `eval-instr` (`:16`), `M23` is `eval-instr` whole (`tools/test/guard-audit.sh:144`); after `E218`, `prog/e218-eval-ops.prog` calls `tal-eval`; after `E343`, `lib/lowering/tal/rewrite-check.chiral` renders `RunR` and runs `tal-eval`, and `prog/rewrite-check.prog` calls it per round. A `case` missing a constructor refuses at load (`E218-eval-ops-SPEC.md:70`) | **constrains**: every consumer moves in step 2's commit. `E343`'s SPEC owes the table argument and the blame arm (`E345-written-casts-SPEC.md:50-55`); where `E343` built without them, step 2 writes them |
 | 13. the closure, `prog/compiler.prog` | no file inside it changes (catalog row) | `eval.chiral` is outside it (`E218-eval-ops-SPEC.md:73`: 0 occurrences of `(def tal-eval` in the compiler blob); `interp.chiral` has zero importers (`grep -rln 'evidence/interp"' lib prog tools` empty); the new files are outside | agrees: no generation is owed; the compiler blob's hash, non-empty-checked, is each step's evidence |
 | 14. the judge size | 150 to 250 lines with its front end (design §6) | `E343`'s judge on the same floor is sized 450 to 550 (`E343-rewrite-check-SPEC.md:332`), `E333`'s likewise | **constrains**: the judge is sized 350 to 450 and the front end 120 to 160 |
-| 15. the phase number | a phase number (design Q8) | claimed: 128 to 144 (`144` twice, `E345` and `E347`); `Phase 146`, `phase 146` and `run_phase 146` occur nowhere in `tools/`, `docs/`, `records/`, `.planning/`, `prog/` or `lib/`, working tree included | **constrains**: Phase 146; step 0 re-greps ⚑ *2026-11-19: `E345`'s audit moved it to 145 (E347 holds 144), so this SPEC takes 146.* |
+| 15. the phase number | a phase number (design Q8) | claimed: 128 to 145 (`E347` 144, `E345` 145 since its audit, `E345-written-casts-SPEC.md:159`, `:201`); `Phase 146`, `phase 146` and `run_phase 146` occur nowhere in `tools/`, `docs/`, `records/`, `.planning/`, `prog/` or `lib/`, working tree included (re-grepped by the audit at `cf7c20b9`) | **constrains**: Phase 146; step 0 re-greps |
 | 16. `E330`'s rename (`records/author-calls.md:782`) | either order (design §7.2) | `lib/lowering/tal/` to `lib/lowering/lower/`, `tal-eval` to `lower-eval`, `lower-pool` and `lower-defs` to `lowering-` (`E330-chirality-lower-defined-built-SPEC.md:376-378`, `:403-411`, `:418-422`) | **constrains**: whichever lands second takes the other's names; no name this element adds carries `tal` |
 
 - **Constraints carried into §3:** the five-name rename first (row 2); the TFn
@@ -114,7 +131,7 @@ draw.
   not-modelled messages, and every structural `ev-err` message (row 12 of §4's
   classing table needs the list); `E343`'s `rc-tfn-text`, `rc-run-text`,
   `rc-err-class`, `rc-reaches`, its subject's round control, its residue
-  file's class names and the owner it gives `vacuous-alloc`; whether `E343`
+  file's class names and owners; whether `E343`
   already took the data-table argument and the blame arm.
 - **Order-conditional reads**, each on the landed tree: `E330` (every renamed
   path and name); `E344` (`prog/tfn-census.prog`'s round control and its `F2`
@@ -187,8 +204,13 @@ draw.
     take `datas`, and `prog/rewrite-check.prog` builds the table per round from
     that round's `ccout` `Sig` through step 3's builder (until step 3 lands in
     the same series, step 2's commit passes `nil` there and step 3's commit
-    replaces it). `E343`'s judge reads a `blame` run as any other: unequal runs
-    disagree. Each is skipped where `E343`'s build already did it.
+    replaces it). The text is `E343`'s `blame <hex payload>` with the payload
+    in three fields; `E343`'s judge compares a halt or a blame by its first
+    word and prints the payload in its failure view
+    (`E343-rewrite-check-SPEC.md:171`, `:309-311`, `:363-369`), so a rewrite
+    that moves a blame's register keeps the site's verdict, and a before-run
+    `blame` is kept, not dropped as `err` is. Each is skipped where `E343`'s
+    build already did it.
 - **Check:** the compiler blob's hash equals step 0's; Phase 65, Phase 116,
   `E218`'s Phase 142 and `E343`'s Phase 140 read as before; a scratch probe
   runs three hand-built TFns: a `Bool` constructor cast to `(tt-data "Unit"
@@ -212,15 +234,16 @@ draw.
   - `T1Draw`, the bridge's own value sum: `(td-int (n I64))`, `(td-str (s
     Str))`, `(td-bytes (b Bytes))`, `(td-con (dn Str) (cn Str) (fields (List
     T1Draw)))`.
-  - `t1-draw-ty : Sig I64 Term -> (List T1Draw)`, the per-type enumeration of
+  - `t1-draw-ty : Sig I64 Term -> T1Drawn`, with `(data T1Drawn ()
+    (tdn-ok (vs (List T1Draw))) (tdn-none (why Str)))`, the per-type enumeration of
     §7.1 item 3 at depth `d`: `I64` and a word porttype 0, 1, -1, `I64` max,
     `I64` min; `Str` and `Backend` `""` and `"a"`; `Bytes` empty and one zero
     byte; a refinement its base's values (filtered at step 5, when the source
     evaluator can judge an atom); a variable `I64`'s; a data type at depth 0
     its nullary constructors, at depth `d > 0` each constructor with its fields
     drawn at `d - 1` by the combination rule below. Depth 2. A function type, an
-    indexed type (§2 row 10) or an empty list answers the reason, and the
-    definition is `unreached`.
+    indexed type (§2 row 10) or an empty draw answers `tdn-none` with the
+    reason, and the definition is `unreached`.
   - The combination rule over a list of parameters: the full product when it
     holds at most 64 tuples, else the base tuple (each parameter's first value)
     and each tuple that changes one parameter to one of its other values. Fixed
@@ -302,7 +325,7 @@ t1-residue-entries (List GjEntry) ...)`. A site is `<root> <owner>::<name>
 |---|---|---|
 | `vacuous-crossing` | the target errs on an op `rc-err-class` names a crossing | `enforcement/N86` (`docs/arcs/enforcement-arc.md:1693`) |
 | `vacuous-op` | the target errs on an op `E218` does not model | `enforcement/N35` |
-| `vacuous-alloc` | one of the eleven region-buffer allocators | `E343`'s owner for the class, read at step 0 |
+| `vacuous-alloc` | one of the eleven region-buffer allocators | `enforcement/N86`, as `E343` owns the class (`E343-rewrite-check-SPEC.md:267`, `:452-458`) |
 | `vacuous-other` | a target error `E218` lists as a model gap (the slot face's length word, a `v-cell` at a cast) | `enforcement/N35`, `enforcement/N86` for the cell |
 | `vacuous-source-crossing` | the definition's type crosses | `lowering-and-emit/LE32` |
 | `vacuous-halt` | the target halts and the source result has no halt to answer | `lowering-and-emit/LE19` |
@@ -311,8 +334,18 @@ t1-residue-entries (List GjEntry) ...)`. A site is `<root> <owner>::<name>
 | `unreached` | a higher-order definition no run reaches; `indexed`; a refinement the source cannot decide; an empty draw | `enforcement/N13` |
 
 Entries are written from the base leg's first run, each with its reason. Until
-step 6, the base leg prints no source run, so the T1 classes have no sites and
-the residue holds the target-side classes alone.
+step 6 no source run exists, so the sites step 4 reads are two kinds:
+a definition classed before any run (`vacuous-source-crossing`; `unreached` for
+a higher-order definition no run reaches, an indexed parameter or an empty
+draw), and a first-order definition every one of whose tuples the target
+answers with a residue-class `err` or `ev-oot`, which takes its first tuple's
+class, `E343`'s rule for a site with every entry dropped
+(`E343-rewrite-check-SPEC.md:302-304`). `vacuous-halt` and `vacuous-closure`
+need a source result and have no site before step 6; the refinement reason
+needs the source evaluator and has none either. A refined parameter draws its
+base's values unfiltered until step 5, and CB holds over those runs as well:
+a cast claims its type and a refinement lowers as its base
+(`compile-front.chiral:99`), so no cast's truth turns on an atom.
 
 **`prog/gate-t1-agree.chiral` (new), the judge.** A raw entry module, entry
 `gate-t1-agree-main`, imports `prelude/*`, `ports/*`, `runtime/proc`,
@@ -322,7 +355,8 @@ the residue holds the target-side classes alone.
 (`E332-peel-census-SPEC.md:63`), `slices <n>`, `subject base <elf>`, `mut <label>
 <elf> <base-src> <mut-src>` (an absent ELF or an empty `<mut-src>` reads red).
 Per root and slice it runs the subject as a child in a directory of its own
-(`E263`'s form), deadline pinned at step 6, every deadline here. The base leg
+(`E263`'s form), the deadline and the slice count pinned by the measurement
+below and re-pinned at step 6, every deadline here. The base leg
 runs every root; a mutant leg runs the corpus members. It reads the last
 round's lines. Dedup: a `(owner, name, shipped TFn text)` judged in an earlier
 root is skipped.
@@ -336,14 +370,18 @@ Rows, step 4:
 | NM | every round reads `names same` |
 | CN | `N1`, `N2`, `N3` answer `blame` naming their TFn, register and target; `P1`, `P2` answer their values |
 | CB | no `t` or `w` line answers `blame` |
-| R | the corpus members' counts as pinned: definitions per class, tuples per definition, higher-order reached and unreached; the population's printed beside them |
+| R | the corpus members' counts as pinned: definitions per class, tuples per definition, higher-order reached and unreached; the population's printed beside them, with the `t` and `w` runs counted by outcome (value, structural `err`, residue-class `err`, `halt`, `oot`) and the first structural `err` per root named. No row judges a value, a structural `err`, a `halt` or an `oot` before step 6 |
 | RES | `gj-residue` over the base leg's sites and `t1-residue-entries` finds nothing; on failure the view of `docs/decisions/decision-census-gates.md:48-51`, root then module then definition, each with why it blocks and the line to add or delete |
 
 **`tools/test/t1-agree.sh` (new), the front end.** `tools/test/rewrite-check.sh`'s
 form: header naming suite phase 146, no `timeout` and no stderr file
 (`records/author-calls.md:546`, `:547`); sources `judge.sh`; exports
 `CHIRALITY_NO_CACHE=1`; builds the subject with `$CC` over `lib/` as a program
-under test; lists the population as `E332` does and resolves each root once;
+under test; lists the population as `E332` does and resolves each root once
+(where `E332` has not landed, the listing is written here from its row,
+`E332-peel-census-SPEC.md:63`, and `E332`'s build moves it onto its own; `NM`'s
+set comparison is likewise written in the subject where `E344` has not landed,
+so steps 1 to 4 need `E345`, `E218` and `E343` alone);
 builds each mutant's subject over a scratch copy with one `edit` (the needle
 occurs once and the file changed, else the source is emptied and the leg reads
 red); removes each scratch tree once its ELF exists; `judge_build
@@ -351,11 +389,21 @@ red); removes each scratch tree once its ELF exists; `judge_build
 under `ulimit -s unlimited`. No compiler generation: every mutant reaches the
 subject through its imports.
 
-**`tools/test/run-tests.sh`:** `run_phase 146 "every first-order definition
-that lowers agrees with its source, and every written cast holds at its site
-(E348)" t1-agree.sh`. Where the working copy carries another lane's hunks, the
+**`tools/test/run-tests.sh`:** `run_phase 146 "every written cast holds at its
+site over every first-order definition that lowers and every corpus entry
+(E348, target half)" t1-agree.sh`, the label naming only what step 4 checks;
+step 6 retitles it. Where the working copy carries another lane's hunks, the
 commit carries this hunk alone (`git apply --cached`, commit without a
-pathspec).
+pathspec). The judge's and the front end's headers say the same: the target
+half, no value agreement, `M1` unrun, owed to `LE19` and `LE32`.
+
+**Measure before the gate runs whole** (design §7.4), since the base leg
+already runs `tal-eval` over every first-order definition of every root: the
+subject over one small root, then over `prog/compiler.prog` in one slice, wall
+and peak through `contain.sh`; the slice count `n` set so a child stays under
+1,500 MB peak; then the whole population once. The child deadline is pinned at
+three times the largest child measured, and each figure goes in the judge's
+header.
 
 - **Size:** L. Subject 220 to 280, judge 350 to 450, front end 120 to 160,
   fixtures and corpus about 70, residue 20 to 40.
@@ -363,7 +411,9 @@ pathspec).
 
 ### Step 5: the bridge, source half (waits on `LE19`'s widening and `LE32` built)
 
-- **Stop unless both are built.** Read their landed files: `interp`'s term
+- **Stop unless both are built and a `revisit` of this SPEC against them has
+  run** (§1): the text of steps 5 and 6 below guesses at an interface those rows
+  fix, and the revisit re-derives it from their landed files. Read their landed files: `interp`'s term
   language with globals, prims, strings, constructors by name and a case
   default; the closed result's constructors; the fuel parameter; whether a
   halt exists; whether a crossing is modelled.
@@ -418,16 +468,17 @@ pathspec).
 - **Rows added:** `F`, `apply-spine`'s `t1-apply` agrees on all 13 tuples;
   `V`, no site disagrees, a failure printing the root, the definition, the first
   differing tuple and both texts.
-- **Measure before the gate runs whole** (design §7.4): the subject over one
-  small root, then over `prog/compiler.prog` in one slice, wall and peak
-  through `contain.sh`; the slice count `n` set so a child stays under 1,500 MB
-  peak; then the whole population once. Each figure goes in the judge's header
-  and step 7's `records/` row, and the child deadline is pinned at three times
-  the largest child measured.
+- **Re-measure before the gate runs whole**, the source runs now added: step
+  4's three measurements repeated, `n` and the child deadline re-pinned by the
+  same rule, each figure in the judge's header and step 7's `records/` row.
+- **Retitle** Phase 146's `run_phase` line to `"every first-order definition
+  that lowers agrees with its source, and every written cast holds at its site
+  (E348)"`, and drop the target-half note from both headers.
 - **Size:** M. Subject about 60 lines added, judge about 120.
 
 ### Step 7: pin and record
 
+- Runs after step 4 for the target half, and again after step 6.
 - Run Phase 146 alone through `contain.sh`, one heavy job on the machine. Pin
   each mutant's whole red set in the judge's header from that run, with the
   reason where it differs from §4's column.
@@ -459,7 +510,7 @@ pathspec).
 | mutant | step | edit | red set, at least |
 |---|---|---|---|
 | `M-cast-id` | 4 | `eval.chiral`, the `i-cast` arm binds dst to src's value whatever `ev-cast-ok` answers | CN (`N1` to `N3` answer values) |
-| `M-cast-target` | 4 | `lower.chiral`, `E345`'s `l-coerce` writes a `tt-data` cast's name as `"Unit"` (needle read at step 0) | CB (the `casts` fixture's `$clo` and `List` casts blame) |
+| `M-cast-target` | 4 | `lower.chiral`, `E345`'s `l-coerce` writes a `tt-data` cast's name as `"Unit"` (needle read at step 0) | CB (the `casts` fixture's `$clo` and `List` casts blame). The kill needs `Unit` in the round's table (`lib/prelude/prelude.chiral:17`, which every fixture loads): a name absent from the table answers `evc-err`, which CB does not read, so step 0 confirms `Unit` is in `t1-datas` of the fixture's `ccout` `Sig` |
 | `MW` | 4 | `prog/t1-agree.prog`, the re-round stops after round one | W (`e256` refuses at round one while `compile-all` emits) |
 | `MG` | 4 | `t1-bridge.chiral`, the combination rule answers the base tuple alone | R (`t1-apply` draws 1 tuple against 13) |
 | `M1` | 6 | `closconv.chiral`, `(cspine (c-global g) (spine-args 0 0 fields (+ k d) k m d))` to `(c-lit-i 0)`, `tools/test/apply-spine.sh:309-310`'s edit | F and V (`t1-apply`'s dispatcher arm answers `i0` where the source answers `a + (x - y)`) |
@@ -470,9 +521,13 @@ pathspec).
   writes is on the target side alone, which a cut at `NCore` could not see
   (design §2 reading 1). Before step 6, `M-cast-id` and `M-cast-target` are the
   run mutants, each killed by a row that reads only the cast.
-- **Done when:** Phase 146 reads green on HEAD with every row passing, each
-  mutant leg reddens exactly its pinned set, Phases 65, 116, 140 and 142 read as
-  before step 2, and the compiler blob's hash equals step 0's.
+- **Done when, the target half:** Phase 146 reads green on HEAD with the step 4
+  rows passing, `M-cast-id`, `M-cast-target`, `MW` and `MG` each redden exactly
+  their pinned sets, Phases 65, 116, 140 and 142 read as before step 2, and the
+  compiler blob's hash equals step 0's. This does not build the element: its
+  catalog row requires `M1` to redden (§1).
+- **Done when, the element:** the above, and the step 6 rows passing with `M1`
+  and `MT` each reddening exactly their pinned sets.
 
 ## 5. Residue and links
 
@@ -497,7 +552,11 @@ pathspec).
     build moves both subjects onto its entry.
   - `LE19`'s fuel and closed result and `LE32`'s extern face: preconditions of
     steps 5 and 6, **unminted and outside the landing order** this SPEC was
-    handed. The target half stands without them.
+    handed. `LE19`'s row reads `built` for `E15` with the widening carried on
+    it, so the widening has no element and no pipeline stage yet
+    (`docs/arcs/lowering-and-emit-arc.md:296`); `LE32` is `open` (`:309`). The target half stands without them; when both are
+    built, a `revisit` of this SPEC re-derives steps 5 and 6 from their landed
+    files before step 5 runs.
   - The in-compile half, `enforcement/N43` (`docs/arcs/enforcement-arc.md:597`;
     `records/author-calls.md:117`, `:558`); a crossing in `tal-eval`,
     `enforcement/N86`; `E264`'s n-word arm relating several results to the
@@ -509,7 +568,8 @@ pathspec).
   `docs/banks/verification.md:468` naming E348 (design §8); `E343`'s SPEC
   taking the table argument, the blame arm and the composed round `Sig`
   (step 2 writes them where it did not).
-- **Follow-on:** the owed research of §2 (generator and combination rule), then
+- **Follow-on:** the `revisit` of steps 5 and 6 once `LE19`'s widening and
+  `LE32` are built (§1, step 5); the owed research of §2 (generator and combination rule), then
   a `revisit` of step 3 if it moves the draw; a `revisit` of `E343`'s judge if
   its parser refuses a `blame` run.
 - **Related:** [[arcs/parts/enforcement-N13]] · [[arcs/parts/enforcement-N35]]
