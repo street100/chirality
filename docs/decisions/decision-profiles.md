@@ -103,8 +103,9 @@ by the existing connectors:
    **subtyping at the seam** (a structural demand like "offers port X"). The cheap
    default.
 2. **Node-local at single-node stage time** — the only place a *closed* composite
-   exists. The built `(total)` clause is this class: `chirality verify` demands every
-   def in the composite be proven total, at the one node where the composite is
+   exists. The built `(total)` clause is this class: `chirality check` demands every
+   def in the composite be proven total (⚑ *2026-11-18: this read `chirality verify`,
+   a subcommand that does not exist*), at the one node where the composite is
    closed.
 3. **A named gap** — genuinely non-compositional, held at its honest rung per
    [[split-role]]'s "do what you can, named." Not faked, not silently dropped.
