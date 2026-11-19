@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 6
 status: draft
-updated: 2026-10-03
+updated: 2026-11-19
 ---
 
 # enforcement/N48: the gate derivation, per element and on every run
@@ -30,34 +30,34 @@ updated: 2026-10-03
 
 ## 2. What the tree holds
 
-Measured 2026-10-03 at `db52aa3`.
+Measured 2026-10-03 at `db52aa3`. ⚑ *2026-11-19: re-taken at `21a9dcb4`; what moved is §7.*
 
 - **Bank:** [[banks/verification]] Shard 7 (`docs/banks/verification.md:260-270`)
   holds the run-the-mutant rule and its typed carrier: E168's `Gate` cannot be
-  built without a `MutRun` (`lib/evidence/test-floor.chiral:423`). No bank
+  built without a `MutRun` (`lib/evidence/test-floor.chiral:622`, ⚑ *read `:423` until 2026-11-19*). No bank
   shard derives which gates an element owes. The concept is FD-73's and has no
   bank; the shards below are its parts, and none is a premise-to-fixture
   census.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the refusal vocabulary: 38 `Judg` arms, 10 `Reason` arms | `lib/typing/diag.chiral:99-113`, `:123-143` | IMPLEMENTED | every compile, through the kernel and the loader |
-| the refusal sites, 59 in code | `lib/typing/kernel.chiral` 45, `lib/module/loader.chiral` 14 (probe below) | IMPLEMENTED | every compile |
+| the refusal vocabulary: 38 `Judg` arms, 10 `Reason` arms | `lib/typing/diag.chiral:99-113`, `:123-143` | IMPLEMENTED | every compile, through the kernel and the loader ⚑ *2026-11-19: 52 `Judg` arms at `:101-123`, 11 `Reason` arms at `:133-156` with `r-port` (E261), §7 item 1* |
+| the refusal sites, 59 in code | `lib/typing/kernel.chiral` 45, `lib/module/loader.chiral` 14 (probe below) | IMPLEMENTED | every compile ⚑ *2026-11-19: 81 in four modules, §7 item 1* |
 | the census rule: every site fixed or listed, the gate blocks on unlisted, stale and unowned, a tree view | `docs/decisions/decision-census-gates.md:32-51` | ruled 2026-10-03 | `E201`, `N12`, `N46` owe revisits against it (`:66-68`) |
 | a native census that reads the tree's source with the compiler's own reader | `prog/shape-census.prog:42` (671 L), `tools/test/shape-census.sh` (379 L), E201 | IMPLEMENTED, held out of dispatch | its own script |
 | a native census beside a gate | `prog/optimizer-census.prog` (225 L), `tools/test/opt-census.sh` (307 L) | IMPLEMENTED, declared out | its own script |
 | kernel rules as data: `JForm`, `SpecRule (form name statement)`, `Spec` | `lib/typing/kernel-core.chiral:27-29` (60 L) | SEEDED: no value populates them, zero importers | nothing. `docs/elements/ledger.md:446` reads `kernel-spec` OWNERLESS, an author call |
 | tal semantics as data: `SpecEntry`, two entries (`div`, `byte-zero`) | `lib/lowering/tal/spec.chiral:43`, `:125` (126 L) | SEEDED: zero importers | nothing |
 | the prose of tal semantics, spec-as-golden | `docs/definitions/tal-spec.md:10-36` | provisional, unratified | `tal/spec.chiral` is its data form |
-| a generator keyed to `infer`'s arms, quantified over the closed sum | `tools/test/samples/e170_infer_arms.prog`, cited by `docs/arcs/checker-core-arc.md:206` | written | no dispatched phase names it |
-| the arm-level baseline: 5 of 38 arms with a refusal fixture in a dispatched phase, 2 with a rule mutant | `docs/definitions/status-ledger.md:199` ⚑ *Audit 2026-10-03: was `:171`; the QTT core row moved* | measured 2026-10-01 | nothing re-derives it |
-| an arm-level coverage instrument, wanted | `checker-core/CK19`, `docs/arcs/checker-core-arc.md:217` | open, unminted | |
+| a generator keyed to `infer`'s arms, quantified over the closed sum | `tools/test/samples/e170_infer_arms.prog`, cited by `docs/arcs/checker-core-arc.md:208` (⚑ *read `:206` until 2026-11-19*) | written | no dispatched phase names it |
+| the arm-level baseline: 5 of 38 arms with a refusal fixture in a dispatched phase, 2 with a rule mutant | `docs/definitions/status-ledger.md:199` ⚑ *Audit 2026-10-03: was `:171`; the QTT core row moved* | measured 2026-10-01 | nothing re-derives it ⚑ *2026-11-19: the QTT core row is `:222`, still 5 of 38 measured 2026-10-01, against 52 arms at HEAD* |
+| an arm-level coverage instrument, wanted | `checker-core/CK19`, `docs/arcs/checker-core-arc.md:219` (⚑ *read `:217` until 2026-11-19*) | open, unminted | |
 
 **The probe.** `sites.py`, run from the scratchpad and not committed, reads both
 modules with comments stripped, finds every construction of a `Judg` arm or of
 a `Reason` arm other than `r-judged`, and walks outward to the innermost
 enclosing `case`, its scrutinee, the arm the site sits in, and the enclosing
-`def`. Every one of the 59 sites resolved. Five readings:
+`def`. Every one of the 59 sites resolved. Five readings: ⚑ *2026-11-19: 81 sites, 80 resolved to an enclosing `case`, §7 item 1.*
 
 1. **The row's 42 is 41 in code.** `grep -c '(jg-'` counts 42 lines; one is the
    comment at `lib/module/loader.chiral:70`. Code sites: 32 in the kernel, 9 in
@@ -67,10 +67,10 @@ enclosing `case`, its scrutinee, the arm the site sits in, and the enclosing
    `jg-refine-i64` (`:1418`, `:1419`), `jg-refine-unproved` (`:1452`, `:1453`).
    The 18 other-`Reason` sites spread over seven arms: `r-unbound` 4,
    `r-redeclared` 4, `r-usage` 3, `r-linear` 3, `r-arity` 2, `r-mismatch` 1,
-   `r-arrow` 1.
+   `r-arrow` 1. ⚑ *2026-11-19: §7 item 1 re-takes readings 1 to 5.*
 3. **Every refusal originates at a literal.** Every other `tc-err`, `ck-err`,
    `ld-err` in both modules re-raises a bound `m` (e.g. `kernel.chiral:865`,
-   `loader.chiral:393`), so the 59 are the whole origin set for these modules.
+   `loader.chiral:393`), so the 59 are the whole origin set for these modules. ⚑ *2026-11-19: the re-raises are at `kernel.chiral:1156` and `loader.chiral:396`.*
 4. **The premise is the enclosing case's scrutinee, in four forms.** 25 sit in a
    boolean arm (`false` 17, `true` 8): the premise is a predicate call, such as
    `(in-range c ix)` at `:621`. 16 sit in a lookup arm (`none` 12, `(some` 4):
@@ -89,14 +89,14 @@ enclosing `case`, its scrutinee, the arm the site sits in, and the enclosing
    the `def` is no rule: `infer-pi`, `infer-pi-lin` and `infer-pi2` are one
    formation rule split by the trampoline idiom. The rule set that is
    mechanical is the judgment's dispatch over the closed `Term` sum: `infer`
-   (`kernel.chiral:827`) cases 16 constructors, `t-var` to `t-refine`.
+   (`kernel.chiral:827`) cases 16 constructors, `t-var` to `t-refine`. ⚑ *2026-11-19: `infer` is at `:1059` and cases 17, `t-var` to `t-row` (E39).*
 
 **Existing fixtures carry no arm key.** `grep -o 'jg-[a-z0-9-]*'` over the
 three dispatched scripts that name arms returns eight live arm names, against
 the ledger's five fixtured arms. The surplus are mutant substitutions and
 renderer tags: `tools/test/arity.sh:427` and `:436` rewrite a site to
 `(jg-ctor-arity)` and `(jg-tcon-arity)`, and `:219` calls `dg-reason-tag` on a
-literal. A name occurrence is no fixture, so the census cannot count by grep.
+literal. A name occurrence is no fixture, so the census cannot count by grep. ⚑ *2026-11-19: `arity.sh` no longer rewrites a site to either arm; `:212-221` call `dg-reason-tag` on literals.*
 
 **The P4 count, and how it transfers.** P4NEGTEST counts *dangling premises*,
 *"premises in the typing rules that, when violated, cause type errors"*, 939 of
@@ -157,7 +157,7 @@ code omits.
   `check` over `Term`. Fixtures are listed in a manifest beside the residue,
   each with its expected arm and site key, and the census runs each one through
   the loader in process and compares the returned `Reason` value by
-  constructor.
+  constructor. ⚑ *2026-11-19: refused by `records/author-calls.md:545`; each fixture compiles in a child, §7 item 4.*
 - **Costs:** about 650 native lines (§6). The premise names are code
   expressions and read as such. A premise the code omits cannot appear.
 - **Forbids:** a hand-kept count; a fixture counted by name occurrence; a site
@@ -199,7 +199,7 @@ code omits.
 - **Element profiles.** One named profile per refusal sum: modules, the sum's
   type, the wrapper that carries it. The first profile is the kernel:
   `kernel.chiral` plus `loader.chiral`, `Reason` with `Judg` under `r-judged`.
-  A refusal sum with no profile is itself a census entry.
+  A refusal sum with no profile is itself a census entry. ⚑ *2026-11-19: the kernel profile spans four modules, derived from the sum, §7 item 5.*
 - **G1, required set.** Per site: a negative obligation, refused with the
   site's arm. Per site in a boolean arm whose predicate is a helper with a
   compound body, or with a visible `and`/`or`: n+1 obligations, one per
@@ -207,25 +207,25 @@ code omits.
   that delegates to another judgment (`subtype`, `satisfies`) owes one
   negative here and its conditions belong to that judgment's own profile.
 - **G2, positive set.** One accepted fixture per `infer` and `check` arm over
-  `Term` (16 for `infer`), and per loader toplevel form.
+  `Term` (17 for `infer`, ⚑ *read 16 until 2026-11-19; E39 added `t-row`*), and per loader toplevel form.
 - **Fixture index.** A manifest line per fixture: path or phase row, expected
   arm, site key. The census loads it in process and compares the `Reason`
   value. A fixture whose refusal arm differs, or whose phase is not
-  dispatched, blocks.
+  dispatched, blocks. ⚑ *2026-11-19: compared as the child's refusal line, §7 item 4.*
 - **Site attribution.** A fixture is credited to a site when its arm has one
   site, or when `N49`'s disable mutant for that site flips it. Until `N49`
   runs, every multi-site arm prints *arm-fixtured, site unattributed* and
-  carry a residue entry owned by `checker-core/CK25`. ⚑ *Audit 2026-10-03: was "the three two-site arms"; reading 2's three `Judg` arms and five other-`Reason` arms (`r-unbound`, `r-redeclared`, `r-usage`, `r-linear`, `r-arity`), of which `CK25` names `r-linear` and `r-redeclared` sites (`docs/arcs/checker-core-arc.md:223`).*
+  carry a residue entry owned by `checker-core/CK25`. ⚑ *Audit 2026-10-03: was "the three two-site arms"; reading 2's three `Judg` arms and five other-`Reason` arms (`r-unbound`, `r-redeclared`, `r-usage`, `r-linear`, `r-arity`), of which `CK25` names `r-linear` and `r-redeclared` sites (`docs/arcs/checker-core-arc.md:223`).* ⚑ *2026-11-19: ten multi-site arms, §7 item 6.*
 - **Residue.** Each unfixtured obligation is an entry: site key, `file:line`
   as read on this run, the reason, the owning row. The owner comes from a
   declared arm-to-row map in the same manifest. Blocks on an unlisted
   obligation, a stale entry, and an entry with no reason or no owner, per
-  `decision-census-gates.md:36-42`.
+  `decision-census-gates.md:36-42`. ⚑ *2026-11-19: carried as E208's `GjEntry` and judged by `gj-residue`, §7 item 7.*
 - **Where it lives.** The census and enumerator: `prog/gate-census.prog`,
   native, on requirement 5's ground and the two census precedents. The front
   end and phase: `tools/test/gate-census.sh`. The residue and the fixture
   index: one `.manifest` per profile under `tools/test/census/`, the first
-  `kernel.manifest`; `.manifest` is the tree's pure-data kind (`MAP.md:13`).
+  `kernel.manifest`; `.manifest` is the tree's pure-data kind (`MAP.md:13`). ⚑ *2026-11-19: no `.prog` and no `.manifest`, §7 item 7.*
 - **The tree view.** On failure: profile, then module, then `def`, then site
   `file:line`, holding only blocking items, each with why it is iffy and the
   one-line fix (the fixture to write with its expected arm, the entry to add,
@@ -237,9 +237,9 @@ code omits.
   prints, per arm, the site count and fixtured or residue, and the line
   `judg arms with a dispatched refusal fixture: 5 of 38`, the ledger's
   `status-ledger.md:199` figure (⚑ *Audit 2026-10-03: was `:171`*). A different number is a finding written to a
-  record before the manifest is touched.
+  record before the manifest is touched. ⚑ *2026-11-19: `status-ledger.md:222`, 52 arms, §7 item 8.*
 - **Output for the seams.** A per-arm record line (arm, sites, fixtured,
-  attributed, residue owner) that `N21` reads, and for `N11` the required set: each fixtured obligation's phase row from the fixture index. ⚑ *Audit 2026-10-03: was "that `N21` and `N11` read"; `N11` blocks on a required gate absent (`docs/arcs/parts/enforcement-N11.md:162-165`), which a per-arm line cannot name, and the `N11` seam row below already reads the required gate set.*
+  attributed, residue owner) that `N21` reads, and for `N11` the required set: each fixtured obligation's phase row from the fixture index. ⚑ *Audit 2026-10-03: was "that `N21` and `N11` read"; `N11` blocks on a required gate absent (`docs/arcs/parts/enforcement-N11.md:162-165`), which a per-arm line cannot name, and the `N11` seam row below already reads the required gate set.* ⚑ *2026-11-19: exported by a `lib/evidence/` module, §7 item 9.*
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -248,7 +248,7 @@ code omits.
 | 3 | Where the census and residue live, and the tree view | RESOLVED as above | `decision-census-gates.md:32-51`; `MAP.md:13`; precedents `prog/shape-census.prog`, `prog/optimizer-census.prog` |
 | 4 | Does the census land blocking with about 55 residue entries? | RESOLVED: yes, every uncovered obligation declared | the ruling on `N11` Q7 by derivation from `decision-census-gates` (`records/author-calls.md:550`) ⚑ *Audit 2026-10-03: pinned; the row reads every uncovered row declared, and an undeclared, stale or unowned entry blocks, which is this answer* |
 | 5 | Site attribution for every multi-site arm (⚑ *Audit 2026-10-03: was "the three two-site arms", see §3 item 3*) | RESOLVED: by `N49`'s disable mutant; the vocabulary is unchanged | a split arm per site is a kernel edit `CK25` owns if it wants it |
-| 6 | Positive fixtures generated from the judgment (RANDJUDG) | DEFERRED(the kernel-spec row in §6) | generation needs the rules as data. ⚑ *Audit 2026-10-03: that row is ruled at `records/author-calls.md:624` and is not yet on the `checker-core` roster* |
+| 6 | Positive fixtures generated from the judgment (RANDJUDG) | DEFERRED(the kernel-spec row in §6) | generation needs the rules as data. ⚑ *Audit 2026-10-03: that row is ruled at `records/author-calls.md:624` and is not yet on the `checker-core` roster* ⚑ *2026-11-19: still on no roster; `independent-judgment/J5` holds `SpecRule.statement`'s form.* |
 | 7 | `checker-core/CK19`'s arm census overlaps this census at arm granularity | DEFERRED(`checker-core/CK19`): a revisit of CK19 against this part. CK19's two directions are this census's fixtured-arm count and its stale-entry check, since fixtures here compare by constructor value | the splitting law: one census, one element |
 | 8 | Should the kernel's rules be written as data at all (`kernel-spec`), and who owns it? | RESOLVED by the author: yes, its own `checker-core` row built after this one, owning `kernel-spec`; Shape A stands | `records/author-calls.md:624`, ruled 2026-10-03. ⚑ *Audit 2026-10-03: read NEEDS-AUTHOR at `402e982`, citing `docs/elements/ledger.md:446` OWNERLESS and no author-calls row; the row landed at `799f106`* |
 
@@ -275,9 +275,9 @@ strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q8 is ruled, so no question s
 - **Band:** none. `E184-E189` is spent and bands are advisory
   (`docs/decisions/decision-lane-split.md:40-48`); the allocator takes the next
   number free tree-wide.
-- **Catalog row:** ⚑ *Audit 2026-10-03: the track cell read `enforcement`; now the catalog's track `SH`, as `E208`'s and `E209`'s.*
+- **Catalog row:** ⚑ *Audit 2026-10-03: the track cell read `enforcement`; now the catalog's track `SH`, as `E208`'s and `E209`'s.* ⚑ *2026-11-19: the minted row lags; replacement at §7 item 11.*
   `| E<NN> | **The gate derivation**: per refusal profile, the required gates computed from the source on every run (each refusal site's premise owes a negative fixture refused with its arm, each compound guard n+1 cases, each judgment arm over Term a positive), and a census accounting each as a dispatched fixture or a residue entry with reason and owner, blocking on unlisted, stale and unowned | tool | FD-73 §7 G1-G4; P4NEGTEST; MCDCTUT:662 | published method, adapted | the 38 Judg arms carry 5 dispatched fixtures and nothing re-derives the count | SH |`
-- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, `| E# | Module | State | Title | Cites | Track |`, as `E208`'s and `E209`'s.*
+- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, `| E# | Module | State | Title | Cites | Track |`, as `E208`'s and `E209`'s.* ⚑ *2026-11-19: replacement at §7 item 11.*
   `| E<NN> | gate-census | design | The gate derivation: per refusal profile, the required gates computed from the source on every run, each site's premise a negative fixture with its arm, each compound guard n+1 cases, each judgment arm over Term a positive; a native census accounts each as a dispatched fixture or a residue entry with reason and owner, blocking on unlisted, stale and unowned | enforcement/N48 | SH |`
 - **Size:** about 650 native lines in `prog/gate-census.prog` (site walk 250,
   in-process fixture runner 150, census, manifest read and tree view 250), on
@@ -285,7 +285,7 @@ strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q8 is ruled, so no question s
   lines of `tools/test/gate-census.sh` against `opt-census.sh`'s 307, kept thin
   because the judgment is native; about 110 manifest lines (38 owner-map
   lines, about 55 residue, the five fixtures); two dispatch lines in
-  `tools/test/run-tests.sh`. Four files (⚑ *Audit 2026-10-03: read "Five"; the list names four*).
+  `tools/test/run-tests.sh`. Four files (⚑ *Audit 2026-10-03: read "Five"; the list names four*). ⚑ *2026-11-19: re-sized at §7 item 10.*
 - **Related:** [[records/findings]] FD-73; [[decisions/decision-census-gates]];
   `enforcement/N49`, `N21`, `N11`; `checker-core/CK19`, `CK25`, `CK26`.
 
@@ -296,8 +296,8 @@ strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q8 is ruled, so no question s
 | `enforcement/N49` | the site list with arm patterns as M1's rule-disable candidates; the fixture set as the kill matrix's tests | site attribution for multi-site arms; each live mutant becomes a fixture owed here or an equivalent entry there |
 | `enforcement/N21` | the per-arm record, rolled up through each class's arms into its G cell | the class-to-arm map |
 | `checker-core/CK26` | the per-site negative fixture its rule mutant must redden | the rule mutant, which is `N49`'s rule-disable half over the kernel |
-| `enforcement/N11` | the required gate set, beside the run's traces | a block on a required gate absent from the run |
-| `enforcement/N38` | nothing; it checks from ledger row to dispatch table, where this census checks each fixture's phase from element to table | a profile's name and its module and `def` names, which `N38`'s derived clause cites (`docs/arcs/parts/enforcement-N38.md:331`). ⚑ *Audit 2026-10-03: row added; `N38` relies on it* |
+| `enforcement/N11` | the required gate set, beside the run's traces | a block on a required gate absent from the run ⚑ *2026-11-19: computed by `E213` from this element's library, §7 item 9* |
+| `enforcement/N38` | nothing; it checks from ledger row to dispatch table, where this census checks each fixture's phase from element to table | a profile's name and its module and `def` names, which `N38`'s derived clause cites (`docs/arcs/parts/enforcement-N38.md:331`). ⚑ *Audit 2026-10-03: row added; `N38` relies on it* ⚑ *2026-11-19: `E209`'s derived clause reads the same library, §7 item 9* |
 | `E208` (`enforcement/N10`) | the census as a judge program on its floor, which its registration witness and reach row read | the floor: a native judge built by the promoted binary and dispatched the day it lands (`docs/arcs/parts/enforcement-N10.md:172`, `:279-284`). ⚑ *Audit 2026-10-03: row added; `N10` minted `E208` at `3d439f6`* |
 
 **Needed and unrostered.**
@@ -307,5 +307,78 @@ strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q8 is ruled, so no question s
 | the kernel's rules as data: `SpecRule` populated per rule, premises and arms, cross-checked against this census both ways | positive generation (Q6) and the only partial catch of an omitted premise; ownerless at `docs/elements/ledger.md:446` | `checker-core`, after this element builds; Q8, ruled yes at `records/author-calls.md:624` (⚑ *Audit 2026-10-03*) |
 | a refusal profile for `SkReason` | G1 for the lowering skip channel; without one the sum is an entry owned by nobody | `lowering-and-emit`, which owns the skip channel |
 | `TckR`'s verdict as a closed sum | the tal checker refuses in text, so its G1 is undefined; goal condition 2 reads *"Four text verdicts are unrostered"* | `enforcement`, beside `N12` |
-| the roster figure `42 sites` corrected to 41 in code | `loader.chiral:70` is a comment | clerical, the row itself |
+| the roster figure `42 sites` corrected to 41 in code | `loader.chiral:70` is a comment | clerical, the row itself ⚑ *2026-11-19: 58 `Judg` sites and 23 other-`Reason` sites at HEAD; replacement roster text at §7 item 11* |
 | a revisit of `checker-core/CK19` against this part | the two rows census the same arms | a `revisit` run, no new row |
+| the compiler's refusal line carries its key: the `Reason` tag, the `Judg` tag under `r-judged`, and the `Subject` tag, from a closed alphabet beside the rendered text (⚑ *2026-11-19*) | the census reads a refusal across a process boundary (§7 item 4) and confirms only the 52 `Judg` arms from their templates; the eight other-`Reason` arms and every `Subject` are lost in the text, so their bindings stay declared and ten multi-site arms stay unattributed past seven key-sharing groups (§7 item 6). rustc prints its code in the rendered line for this use (FD-24, RUSTDIAG:29; FD-28 §6) | `diagnostics`, beside `V5`; the `Reason` must first reach the egress, and `checker-core/CK23` names the parse step's flatten (`docs/arcs/checker-core-arc.md:223`) |
+| a derived clause naming a helper `def`: 42 `def`s in the profile's modules fall outside the closed label alphabet (⚑ *2026-11-19*) | an `E211` mutant in `operand-ok?` cannot be cited in `E209`'s grammar (`docs/elements/specs/E209-ledger-check-SPEC.md:72`) | `E211`'s SPEC and `E209`'s step-6 revisit; this element keys no helper (§7 item 9) |
+
+## 7. What moved by 2026-11-19
+
+Re-taken at `21a9dcb4` against drift since 2026-10-03 and the two consumers that stage after this element: `E213` (`enforcement/N11`, re-audited at `43d3c574`, its derived half waiting on `E210` and `E211`, `docs/arcs/parts/enforcement-N11.md:345`, `:372`) and `E209` (`enforcement/N38`, its step 6 left to a revisit when `E211` builds, `docs/elements/specs/E209-ledger-check-SPEC.md:493`). Shape A and the call stand. The probe is `sites2.py`, kept in the scratchpad and uncommitted: §2's walk with string and comment handling, over every `lib/` module that constructs an arm.
+
+1. **The vocabulary and the sites.**
+   ⚑ §2 read 38 `Judg` arms, 10 `Reason` arms and 59 sites in two modules until 2026-11-19.
+   - `Judg` has 52 arms (`lib/typing/diag.chiral:101-123`). Fourteen came after 2026-10-03: `jg-esc-dangling`, `jg-let-escapes`, `jg-refine-empty`, `jg-refine-opnd-bind`, `jg-top-misses-region`, `jg-row-exceeds`, `jg-kind-not-erased` (E39), `jg-dep-effectful` (E277), `jg-seal-type`, `jg-seal-unit` (E258), `jg-buf-type`, `jg-buf-ctor`, `jg-buf-unit` (E259), `jg-entry-type` (E270). `Reason` has 11 (`:133-156`), `r-port` added by E261. `Subject` has 14 (`:80-94`).
+   - 81 sites in 56 `def`s, every arm built: `lib/typing/kernel.chiral` 59 (43 `Judg`, 16 other), `lib/module/loader.chiral` 20 (15, 5), `lib/typing/port-gate.chiral:110` (`r-port`), `lib/lowering/compile-front.chiral:545` (`jg-entry-type`). The 23 other-`Reason` sites: `r-unbound` 5, `r-usage` 4, `r-linear` 4, `r-redeclared` 4, `r-arity` 2, `r-mismatch` 1, `r-arrow` 1, `r-port` 1.
+   - Ten arms are built at more than one site, 26 sites: `jg-empty-case` (`kernel.chiral:1758`, `:1770`), `jg-refine-i64` (`:1855`, `:1856`), `jg-refine-unproved` (`:1889`, `:1890`), `jg-ctor-arity` (`:1106`, `:1473`), `jg-kind-not-erased` (`:1171`, `:1266`, `:1354`, `loader.chiral:714`), and the five other-`Reason` arms with two or more.
+   - Premise forms: 41 boolean (`false` 26, `true` 15), 16 lookup, 2 `nil`, 21 constructor arms (wildcard 14, seven named). A fifth form is new: the **maker `def`**, whose body builds the refusal and whose premise sits at each call. `entry-refused` (`compile-front.chiral:544-545`) has no enclosing `case` and two callers (`:555`, `:556`); `seat-refusal` (`kernel.chiral:633-634`) returns a `Judg`, its `case` picks the arm, and its caller holds the premise (`:1248`). The walk reads a maker one call level up, as G3 reads a helper predicate one level down.
+   - Reading 3 holds. The re-raises sit at `kernel.chiral:1156` and `loader.chiral:396`; the one non-literal `Judg` wrapped is `seat-refusal`'s result at `:1248`, whose literals are `:634`'s.
+   - Reading 5's anchors moved: the compound guard `kernel.chiral:1393`, `operand-ok?` `:1830`, `subsume` `:1330`, `check-against` `:1878`; `infer` (`:1059`) cases 17 constructors, `t-row` added by E39. Nothing else in reading 5 was re-derived.
+   - §2's table: `Gate` at `lib/evidence/test-floor.chiral:622`; `e170_infer_arms` cited at `docs/arcs/checker-core-arc.md:208`; the baseline at `docs/definitions/status-ledger.md:222`; `CK19` `:219`, `CK21` `:221`, `CK25` `:225`, `CK26` `:226`, all `open`, `unminted`. Both census precedents stand declared out (`tools/test/census/gate-reach.chiral:57`, `:64`). `kernel-spec` still reads OWNERLESS (`docs/elements/ledger.md:446`) and no roster holds the row `records/author-calls.md:624` ruled.
+2. **Rulings since.** `records/author-calls.md:545`'s closure condition reaches the fixture runner (item 4). `:698` reaches the file kind (item 7). `:546` and `:547` leave one shell file, a judge front end whose build is a `judge_build` call. `:553` is met: the change since the last reading comes from a `CR-` row, and no verdict reads git history. `:556`, *"Nothing should ever check itself"*, is item 4's second ground. `:552`, `:557` and `:558` do not reach this part. [[decisions/decision-census-gates]] is unchanged since 2026-10-03.
+3. **Built since.** Nothing derives a required gate from a refusal site. Registration's G1 to G9 judge dispatch, reach and the builder (`prog/gate-registration.chiral:25-50`); G9's census counts unreached judges and scripts; `E314` counts `str-sub` and `bslice` call sites in Python (`tools/bounds-census/census.py:35`). Four built pieces now carry part of this element: `gj-run` for a child compile, `gj-residue`'s four findings, which are [[decisions/decision-census-gates]] `:36-42` (`lib/evidence/gate-judge.chiral:296-349`), the `CR-` reading row (E208 SPEC `:150-183`), and `dt-phases` for a fixture's phase dispatched (`lib/evidence/dispatch-table.chiral:114-175`). The census's own mutants print through `E213`'s trace function once that builds.
+4. **The fixture runner leaves the process.**
+   ⚑ §4 Shape A and §5's fixture index read "the census runs each one through the loader in process and compares the returned `Reason` value by constructor" until 2026-11-19.
+   - Two facts refuse it. `records/author-calls.md:545` holds a judge's import closure to no module that defines what it judges, and an in-process runner imports `typing/kernel` and `module/loader`; the refusal judges built since each state they import neither (`prog/gate-default-arm.chiral:32-34`, `prog/gate-entry-type.chiral:47-49`, `prog/gate-refine-empty.chiral:35-37`). And no entry above the loader returns the `Reason`: the parse step renders it at `lib/surface/parse.chiral:682`, `:701`, `:725`, `:778`, `:801`, `:810` and `:913`, `lib/module/load-batch.chiral:104` relays the text, and `compile-front.chiral` renders at `:522`, `:528` and `:545`.
+   - Probe, two `bin/chirality check` calls under `tools/contain/contain.sh`: an empty `case` prints `load: empty case`, exit 1; an unbound name prints `load: unknown name nosuch`, exit 1; peak 8 MB each.
+   - Now each fixture compiles under `$CC` in a child through `gj-run`, the probe role `$CC` keeps (`docs/arcs/parts/enforcement-N10.md:224`). A refusal is exit 1 with exactly one line; an accept is exit 0; a spawn failure, a deadline or a signal is HOST and counts neither way. The line is compared whole against the fixture's expected line, pinned in the fixture index under an `ExProv` label, the needle form every refusal judge uses.
+   - The line's arm is confirmed from source. The census reads each `Judg` arm's template from `dg-judg-msg`'s `case` (`lib/typing/diag.chiral:466-521`) with the compiler's reader: a literal, or a literal joined to one name at either end. It blocks on an index entry whose line fits no template of its declared arm, and on two arms whose templates can render one line, a name being one reader symbol. The eight other-`Reason` arms render through `Subject`-dependent helpers (`dg-msg`, `:352-365`); each binding there is declared and unconfirmed, one residue entry per arm owned by the key line's row (the first row added to the table above). The grain stays the design's, the arm.
+5. **The profile's modules are derived.**
+   ⚑ §5 read the kernel profile as "`kernel.chiral` plus `loader.chiral`" until 2026-11-19.
+   A profile declares its sum and the modules it expects. The census scans every `lib/` module for a construction of the sum's arms and blocks on one outside the list as an unlisted site, so a fifth module cannot add a refusal unseen. The wrapper leaves the profile: the runner reads the line, and `TcR`, `CkR`, `LoadR`, `PortR` and `FL` never reach it.
+6. **Site attribution.**
+   ⚑ §3 item 3 and §5 counted eight multi-site arms until 2026-11-19; there are ten (item 1).
+   The rendered line carries a subject's name and seldom its constructor. With the `Subject` tag on a key line, seven groups would still share one (`Reason`, `Judg`, `Subject`) key, 14 sites: `jg-empty-case`, `jg-refine-i64`, `jg-refine-unproved`, `jg-kind-not-erased`'s let sites (`kernel.chiral:1266`, `:1354`), `r-linear`'s (`:1264`, `:1352`), `r-redeclared` on a data name (`loader.chiral:751`, `:773`), `r-unbound` on a data name (`kernel.chiral:1405`, `:1436`). Until `N49` runs, all ten print *arm-fixtured, site unattributed* with the `CK25` residue, as §5 reads.
+7. **File kinds and the residue**, from `records/author-calls.md:698` and E208.
+   ⚑ §5's "Where it lives" read `prog/gate-census.prog` and one `.manifest` per profile under `tools/test/census/` until 2026-11-19.
+   - The walk, the template read, the fixture-index reader and the required-set function: `lib/evidence/gate-census.chiral`, outside the compiler's closure (registration C1), imported by `E211`, `E209` and `E213`.
+   - The judge: `prog/gate-census.chiral`, raw `.chiral` on E208's floor, built by `judge_build` with the promoted binary. It imports `surface/sexp` for the reader, as `prog/gate-dep-seat.chiral:82` does, and none of `typing/kernel`, `module/loader` and `typing/diag`.
+   - The front end: `tools/test/refusal-census.sh`. G8 refuses a run-set line naming a judge's basename outside a `judge_build` call (`prog/gate-registration.chiral:35-38`), so `gate-census.sh` cannot dispatch `gate-census`; `E209` met the same rule with `ledger-check.sh` (`docs/elements/specs/E209-ledger-check-SPEC.md:125`).
+   - The residue and the fixture index, one `.chiral` data module per profile, the first `tools/test/census/refusal-kernel.chiral`, each residue entry a `GjEntry`, the form `tools/test/census/gate-reach.chiral` holds (E208 SPEC `:143-149`, which takes the directory from this part's `:226-228`).
+   - The dated reading: a `CR-refusal-<n>` row in `records/census-readings.md`, written only by `refusal-census.sh --record` (E208 SPEC `:150-183`).
+8. **The first run.**
+   ⚑ §5 read the line `judg arms with a dispatched refusal fixture: 5 of 38` against `status-ledger.md:199` until 2026-11-19.
+   The figure sits at the QTT core row, `docs/definitions/status-ledger.md:222`, still 5 of 38, measured 2026-10-01. The line prints `N of 52`. The fourteen arms added since came with elements that gate them, so a number other than 5 is expected, and it is the finding §5 requires before the index is touched. The first index binds every refusal fixture a dispatched judge holds, each with its phase row's label.
+9. **The seams `E213` and `E209` read.**
+   ⚑ §5's "Output for the seams" named no channel until 2026-11-19.
+   - `E213`'s fold blocks on a required gate absent from the run (`docs/arcs/parts/enforcement-N11.md:162-165`), its view keys a derived item under this element's site key (`:199`), and its derived half waits on this element (`:345`, `:372`). `E209`'s derived clause is `derived <profile>: <def> <def>…` (`docs/elements/specs/E209-ledger-check-SPEC.md:70`), and it takes the profile and `def` names from this part (`:585`).
+   - Both read through item 7's library. `E213` and `E209`'s step-6 revisit call the same walk and index reader over the same source, so no file carries the set and no second reader of it exists. `N21`'s per-arm record comes the same way.
+   - Names: a profile name and every site-key field come from `E213`'s alphabet, letters, digits, `.`, `_` and `-` (`enforcement-N11.md:383`, `E209-ledger-check-SPEC.md:72`); a module path is written with `.` for `/`. All 56 `def`s holding a site fit it. 42 `def`s in the four modules do not (`operand-ok?` and `all-covered?` among them), and no key names one, since a G3 condition is keyed by its site and a condition index. A site-holding `def` outside the alphabet blocks.
+10. **Size.**
+    ⚑ §6 read about 650 native lines in one `.prog` with its own residue, manifest reader and in-process runner until 2026-11-19.
+    E208's floor now carries the child run, the four residue findings, the reading's write and the dispatch reading. Unmeasured: the walk about 250 lines, the template read and fixture runner about 150, the census, index reader and view about 200, over `lib/evidence/gate-census.chiral` and `prog/gate-census.chiral`; the front end about 40, against `ledger-check.sh`; the residue module about 110; two dispatch lines in `tools/test/run-tests.sh`. Five files.
+11. **Minted rows lag the packet.** Replacement text, for whoever edits those files:
+    - `docs/elements/catalog.md:659`, the last cell before the track, which reads *"the 38 Judg arms carry 5 dispatched fixtures and nothing re-derives the count"*: `the 52 Judg arms and 8 other originating Reason arms are built at 81 sites in four modules; the last count, 5 dispatched fixtures against 38 arms on 2026-10-01, is a hand count nothing re-derives`.
+    - `docs/elements/ledger.md:481`: `| E210 | gate-census | design | The gate derivation: per refusal profile, the required gates computed from the source on every run, each site's premise a negative fixture with its arm, each compound guard n+1 cases, each judgment arm over Term a positive; a native judge on E208's floor compiles each fixture under the candidate compiler in a child and accounts each obligation as a dispatched fixture or a residue entry with reason and owner, blocking on unlisted, stale and unowned; its walk is a lib/evidence module E211, E209 and E213 import | enforcement/N48 | SH |`
+    - `docs/arcs/enforcement-arc.md:602`, its measured sentence: `Measured 2026-11-19 at 21a9dcb4: the 52 arms of Judg (lib/typing/diag.chiral:101-123) are built at 58 sites and the eight other originating Reason arms at 23, 81 in lib/typing/kernel.chiral, lib/module/loader.chiral, lib/typing/port-gate.chiral and lib/lowering/compile-front.chiral; 5 of the 38 arms counted 2026-10-01 had a refusal fixture in a dispatched phase ([[status-ledger]], the QTT core row).`
+12. **The position**, against [[banks/attack-position]]. This element reads a subject's output, the candidate compiler's refusal line on a fixture, which is Shard 3's gate-log position seen from the judge (`docs/banks/attack-position.md:351-365`, FD-220), and parses source and a residue module, Shard 4's (`:105-108`). It writes no line another gate parses (item 9).
+
+    | class | CWE | how `E210` holds it |
+    |---|---|---|
+    | a forged result: a fixture's text spells another arm's line | 117 | the line is compared whole, a name is one reader symbol, and the census blocks on two templates that can render one line (item 4) |
+    | a forged host stop | 117 | HOST comes from `gj-run`'s result alone (spawn failure, deadline, signal); a refusal needs exit 1 and an accept exit 0 |
+    | one line read as two | 117, 93 | a refusal is exactly one line; more is no match, printed with its text |
+    | two entries for one key, or entries that disagree | 1288 | the census refuses a second entry per site key, since `gj-residue` has no duplicate finding (`lib/evidence/gate-judge.chiral:298-302`); an index entry whose declared arm differs from its key's arm blocks |
+    | a truncated read | 1286 | `gj-run` reads the child to its end under a deadline; a deadline reads HOST, and a short line is never formed |
+    | an entry naming a site or fixture that is gone | 20 | `gj-residue`'s stale and unlisted findings; a missing fixture file blocks |
+    | nothing read taken for no failure | 20 | fail closed: an unreadable module, a profile with no site, an index with no fixture for a profile with sites, and a fixture phase `dt-phases` does not dispatch, each block |
+    | a flood from the child | 400 | `gj-run`'s deadline bounds the run; a byte bound on the read is the SPEC's, a named limit until then |
+    | input not validated | 20 | the index and residue are a typed `.chiral` module, so a malformed entry fails the judge's build |
+    | invalid source read | 1286 | the compiler's own reader (`surface/sexp`); a read failure blocks |
+    | validated before canonicalized | 180 | keys come from parsed forms (module, `def`, arm, ordinal); `file:line` is printed and never keyed |
+    | two readers of one input disagree | 436 | one reader shared with the compiler; one walk, exported, for `E211`, `E209` and `E213` |
+    | uncontrolled recursion | 674 | the walk follows the source's nesting under the reader's own bound; named limit |
+
+    The limit: the census and the compiler share the reader, so a reader defect that drops a form drops its site from both. That is one axis, and FD-73 §8's residue covers it.
+13. **Prior art.** FD-73 (P4NEGTEST's dangling premises; MCDCTUT's n+1) is the method, unchanged. FD-28 §6 pins rustc's tidy check, the published census nearest this one: error codes listed from the compiler source (RUSTTIDYEC:5), each owed a UI test that *"fails with the correct error code"* (`:8`, `:11`), each checked as emitted (`:16-17`), and the exemptions two named lists (`:32-35`). It matches by a code printed in the rendered line, `E0308` (FD-24, RUSTDIAG:29), which this tree's line lacks; the key-line row above is that piece, and the template read is how the arm is confirmed until it exists. `grep -c 'FileCheck\|expected-error' records/findings.md` is 0, so clang's `-verify` mode, which binds an expected diagnostic to a source line, is owed research, unpinned.
+14. **Status.** `draft`. The DESIGN audit re-runs before a SPEC, on §5's census shape and items 4 to 12; none of them carries an audited reading.
