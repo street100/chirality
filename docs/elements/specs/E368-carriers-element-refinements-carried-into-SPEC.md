@@ -3,7 +3,7 @@ element: E368
 slug: carriers-element-refinements-carried-into
 title: **A carrier's element refinements carried into lowered code**
 design: arcs/parts/lowering-and-emit-LE71.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -26,18 +26,22 @@ step 0 re-takes every one by name at its base.
 
 | cited here | moved by | how |
 |---|---|---|
-| every path under `lib/lowering/tal/` | `E330` | to `lib/lowering/lower/`; `TalTy`, `TalSig`, `tal-ty=?` renamed `LowerTy`, `LowerSig`, `lower-ty=?`, and `E363`'s `tal-sub?` read as `lower-sub?` (`E330 SPEC:44-48`) |
-| `ssa.chiral:22-23` `TalTy`, `:27-37` `Instr` | `E346` step 1 and 2, `E363` step 1, `E345` step 2 if built | `tt-rng`, `tt-len`, `Bx` fields; `tt-ghost`, `tt-ix`, `i-ghost`, `i-gcopy`; `i-cast` appended last |
-| `check.chiral:68-77` `tal-ty=?`, `:149-185` `ck-args`, `ck-app`, `:191` `const-fits?`, `:218-235` the slot face, `:262-274` `ck-instr`'s slot arms, `:310` `t-ret`, `:343-344` `seed-params` | `E346` step 2 and 3, `E363` steps 1 and 2 | the walk state, `tal-sub?`, `tck-sig-wf`, the length and capacity tie tables, `ck-args` reading the state, `seed-params` placing ghosts, `tck-fn-acc` |
-| `compile-front.chiral:90-102` `term->ntalty` (the refine arm `:99`), `:111-120` `term->ntalty-targs`, `:176-183` `tnc-keep`, `:464-471` `prim->n`, `:482-497` `bridge-sig` | `E363` step 3 | T1 at the refine arm, T4 and the `I64` index flags in the targs walk, ghost arguments in `tnc-keep`, `buf-fixed-ty` results in `prim->n`, V and `gmap` in `bridge-sig` |
+| every path under `lib/lowering/tal/`; the `tal` stems in every file | `E330` | paths to `lib/lowering/lower/`; `TalTy`, `NTalTy`, `TalSig`, `talsig`, `ntalty->talty`, `term->ntalty(-list, -targs)`, `tal-ty=?` renamed `LowerTy`, `NLowerTy`, `LowerSig`, `lowersig`, `nlowerty->lowerty`, `term->nlowerty(...)`, `lower-ty=?`, and `E363`'s `tal-sub?` read as `lower-sub?`; `lower-pool` renamed `lowering-pool` (`E330 SPEC:44-48`, `:240-243`, `:409-421`). Every `E330` edit keeps line counts (`:308`), so no line number moves with it |
+| `ssa.chiral:22-23` `TalTy`, `:27-37` `Instr` | `E346` step 1 and 2, `E363` step 1, `E345` step 2 if built | `tt-rng`, `tt-len`, `Bx` fields, `typing/refine`'s import line; `tt-ghost`, `tt-ix`, `i-ghost`, `i-gcopy`; `i-cast` appended last |
+| `check.chiral:68-77` `tal-ty=?`, `:149-185` `ck-args`, `ck-app`, `:191` `const-fits?`, `:218-235` the slot face, `:262-274` `ck-instr`'s byte and slot arms, `:310` `t-ret`, `:343-344` `seed-params` | `E346` steps 1 to 3, `E363` steps 1 and 2, `E345` step 2 if built | the `Bx` field at `:262-274`; the walk state, `tal-sub?`, `tck-sig-wf`, the length and capacity tie tables, `ck-args` reading the state, `seed-params` placing ghosts, `tck-fn-acc`; `tal-ty<=?` and the `i-cast` arm |
+| `compile-front.chiral:90-102` `term->ntalty` (the refine arm `:99`), `:111-120` `term->ntalty-targs`, `:147-174` `term->ncore`, `:176-183` `tnc-keep`, `:206-222` `ty-erased`, `build-pmap`, `:464-471` `prim->n`, `:482-491` `bridge-sig` | `E363` step 3 | the `I64` index flags in `kmap-of` (`:81-83`, above every other cited line), T1 at the refine arm, T4 in the targs walk, ghost arguments in `tnc-keep`, `buf-fixed-ty` results in `prim->n`, V and `gmap` in `bridge-sig` |
 | `compile-back.chiral:26-32`, `:39-51`, `:65-72` `prim-table`, `:103-115` `clits-nc`, `:259-275` `lower-pool` | `E363` steps 1 and 3 | the `NTalTy` and ghost `NCore` arms; the seal exits spelled with `tt-ix (ix-capof 0)`; `settle` called at `lower-pool`'s `nil` arm |
 | `lowspec.chiral:30-57` | `E363` step 1 | `nt-rng`, `nt-ix`, `nt-ghost`; `nc-gvar`, `nc-glit`, `nc-gnone`; `NDef`'s `ghosts` |
-| `upper/lower.chiral:116-122` `LCore`, `:124` `St`, `:263-273` `mk-calls`, `:288-346` `expr`, `expr-args`, `emit-call`, `:367-377` `outline` | `E363` steps 1, 3, 4 | ghost arms, `St`'s ghost fields, the base env (`tt-base`), T7, `bget` to `i-bget` |
-| `erase.chiral:294-326`, `:502-506` | `E363` step 1 | ghost drops, the kept `nparams` |
+| `upper/lower.chiral:116-122` `LCore`, `:124` `St`, `:198` `env-get`, `:263-273` `mk-calls`, `:288-346` `expr`, `expr-args`, `emit-call`, `:357-365` `expr-case`, `:367-377` `outline` | `E363` steps 1, 3, 4 | ghost arms, `St`'s ghost fields, the base env (`tt-base`), T7, `bget` to `i-bget` |
+| `erase.chiral:294-326`, `:502-506`, `:508-510` | `E346` step 2, `E363` step 1, `E345` step 2 if built | `i-const`'s `tt-rng` and `tt-len` arms; ghost drops, the kept `nparams`; `i-cast`'s arm |
+| `erase.chiral:220-234` `nt-walk`, `:241-249` `seam-offender` | `E330` alone | the path; every `E346`, `E363` and `E345` edit to `erase.chiral` sits below `:249` |
 | `lib/lowering/settle.chiral`, `prog/settle-census.chiral`, `tck-fn-acc` | `E363` steps 2 to 4 create them | cited by `E363 SPEC` section and name; none exists at HEAD |
 
-Unmoved by `E363`: `lib/lowering/upper/seal-erase.chiral`, `lib/memory/buf.chiral`,
-`lib/module/loader.chiral`, `lib/typing/kernel.chiral`, `tools/test/region-buffer.sh`.
+Unmoved by `E363` and its prerequisites: `lib/lowering/upper/seal-erase.chiral`,
+`lib/memory/buf.chiral`, `lib/module/loader.chiral`, `lib/typing/kernel.chiral`,
+`tools/test/region-buffer.sh`, `tools/test/samples/e259/`. `E330` edits
+`kernel.chiral:116` and `region-buffer.sh:49`, `:54` in place, keeping line counts
+(`E330 SPEC:282`, `:308`).
 
 ## 1. Deliverable
 
@@ -77,11 +81,11 @@ Unmoved by `E363`: `lib/lowering/upper/seal-erase.chiral`, `lib/memory/buf.chira
 | `seal-erase.chiral:92-96`, `:116`; `compile-back.chiral:65-72` | T12: `sle-exit` keeps `A` "where `prim->n` reads it for T11, and the exit's arity is unchanged after the front drops it" (`:358`) | `sle-redex` holds `A` as `ty0` at the `seal-arr` arm (`:116`) and calls `(sle-exit t "seal-arr exit" a)`, which builds `(t-app (t-prim ex) body)`; `"seal-arr exit"` is a `prim-table` row in the back with no Sig type, so the front's `emap` holds no entry for it and `tnc-keep` would convert a kept `A` by `term->ncore`, which answers `none` for a type and skips the def | constrains: the `seal-arr` arm calls a new `sle-exit-a` building `(t-app (t-app (t-prim "seal-arr exit") ty0) body)`; `bridge-sig`'s `emap` gains `("seal-arr exit", [0])`, so `tnc-keep` drops `A` and T11 reads it at position 0; the exit's `talsig` keeps one argument. Phase 61's MB13 quotes `(true (sle-exit t "seal-arr exit" a))` (`tools/test/region-buffer.sh:144`) and is re-spelled in the same commit; MB9's `(str-eq n "seal-arr")` (`:128`) still matches once, so no second occurrence is written |
 | `E363`'s gmap in `bridge-sig` (`E363 SPEC:66`) | T5': "an erased `I64` binder an element atom names" takes a ghost (`:359`) | `gmap` is built from the signatures T1, T3 and T4 read; a T11 atom sits in a body | constrains: `gmap` adds the erased `I64` binders a T10 atom names in a signature, and those a T11 atom names in the def's own body, found by a walk over the body that counts the enclosing binders, so an index at depth `d` naming binder `d - 1 - i` below the def's binder count names that binder. A def in V takes no ghost, as `E363` orders it (T8 before T5) |
 | `lower.chiral:288-327`, `:367-377`; `E363`'s `tt-base` and T7 | the env, `expected` and every annotation stay base; T7' gives an outlined block's carrier parameters the binders' carried elements (`:360`) | `E363`'s `tt-base` maps `tt-rng` to `tt-i64` and `tt-ix` to `tt-word` inside a carrier's arguments; T7 re-keys a binder's carried type into the block | constrains: `tt-base` maps an element `tt-rng` to `tt-i64`, so `def-sigs`' refined domains reach `expected` base; T7's re-key walks into a carrier's element argument. Every block parameter that is not one of the TFn's own binders stays base, as `E363` leaves it: a carrier let-bound from a producer and used inside a non-tail `case` crosses an outlined block untied (the gate row below) |
-| `prog/` fixtures `tools/test/samples/e259/t2_carried.prog:10-19`, `t4_guarded_write.prog:8-9` | the proved rows name `t2_carried.prog`'s `t2-gen` access and `t4`'s `Arr` read after its seal (`:436-444`) | each `compile-main` makes its cell from `buf-new` in a `let` and uses it inside a non-tail `case` the lowering outlines (`expr-case` to `outline`, `lower.chiral:364`, `:367-377`); the outlined block's parameter for the cell is base, so `t2-gen`'s seat atoms meet an argument with none and S drops them, and `t4`'s cell returns from a block whose result is base, so `seal-arr exit`'s E2t premise fails | constrains the gate: each proved row is its fixture's pattern with the cell held by a caller's own binder or used straight-line, as `E363`'s P4 and P5 are patterns (`E363 SPEC:365-366`); each verbatim fixture is a demoted row whose census names the outlined block's edge. Carrying a let-bound carrier's tie into an outlined block is owed to a roster row (§5) |
+| `prog/` fixtures `tools/test/samples/e259/t2_carried.prog:11-21`, `t4_guarded_write.prog:8-10` | the proved rows name `t2_carried.prog`'s `t2-gen` access and `t4`'s `Arr` read after its seal (`:436-444`) | each `compile-main` makes its cell from `buf-new` in a `let` and uses it inside a non-tail `case` the lowering outlines (`expr-case` to `outline`, `lower.chiral:364`, `:367-377`); the outlined block's parameter for the cell is base, so `t2-gen`'s seat atoms meet an argument with none and S drops them, and `t4`'s cell returns from a block whose result is base, so `seal-arr exit`'s E2t premise fails | constrains the gate: each proved row is its fixture's pattern with the cell held by a caller's own binder or used straight-line, as `E363`'s P4 and P5 are patterns (`E363 SPEC:365-366`); each verbatim fixture is a demoted row whose census names the outlined block's edge. Carrying a let-bound carrier's tie into an outlined block is `lowering-and-emit/LE76`'s (§5) |
 | `check.chiral:343-344` `seed-params`; `:225-228` `ck-handle?`; `:68-77` `tal-ty=?` | E1t ties a parameter at entry, a `tt-ro` parameter "marked read-only" (`:366`) | `ck-handle?` passes a `tt-word` handle and otherwise calls `ck-carrier-in?`, whose `tal-ty=?` against `(tt-data dn nil)` would answer false for a `tt-ro` | constrains: `seed-params` seeds the register file with the carrier at base (element and `tt-ro` stripped, as `E363` holds the capacity beside the register, `LE68.md:413-416`) and E1t enters the tie with its read-only mark; `tt-ro` stands only in signatures, so `ck-handle?`, `ck-carrier-in?` and the register-file arms never meet one |
-| `check.chiral:169-185` `ck-app`; `E346`'s `tal-sub?` meeting a signature result to its annotation (`E346 SPEC`, the `ck-args` row) | E2t accepts a producer's annotation element where its premises hold (`:367`) | `ck-app` meets each signature result to the annotation; the producer's signature element is `tt-word` (the loader's `A` lowered, `compile-front.chiral:100`), and `tal-sub?` decides a refined element before it delegates (design `:344-349`) | constrains: for the five producers `ck-app` meets the annotation with its element position read by E2t, and the rest by `tal-sub?`; E2t's premises read a five-row table of source positions in `check.chiral`, each producer's fill and carrier sources (`buf.chiral:41`, `:44-46`; the exit's one source), fixed by `load-extern-buf` |
+| `check.chiral:169-185` `ck-app`; `E346`'s `tal-sub?` meeting a signature result to its annotation (`E346 SPEC`, the `ck-args` row) | E2t accepts a producer's annotation element where its premises hold (`:367`) | `ck-app` meets each signature result to the annotation; the producer's signature element is `tt-word` (the loader's `A` lowered, `compile-front.chiral:100`), and `tal-sub?` decides a refined element before it delegates (design `:344-349`) | constrains: for the five producers `ck-app` meets the annotation with its element position read by E2t, and the rest by `tal-sub?`; E2t's premises read a five-row table of source positions in `check.chiral`, each producer's fill and carrier sources: the four `load-extern-buf` fixes (`buf.chiral:41`, `:44-46`) and the exit's one source, which `prim-table` fixes (`compile-back.chiral:68`) |
 | E2t, F7el, F10el against `tal-sub?` | `tal-sub?` decides the element "before it delegates" (`:344-349`) | an argument's element atoms live in the tie table and its register holds the base type, so a pure type relation cannot see them | constrains: the element meet is `tck-elem-meet`, taking the tie table, the argument register and the seat, called at F7, F10 and E2t ahead of `tal-sub?`; `tal-sub?` then compares the carrier with its element position skipped where the seat's element is `tt-rng` or the seat is `tt-ro` |
-| `erase.chiral:502-506`; `:220-234` `nt-walk`; `:298-303` the `i-const` arm | `tt-ro` erases to its inner type (`:339`); the mutant "`tt-ro` kept through `erase` (the corpus moves)" (`:485`) | `erase-fn` drops parameter and result types and keeps the arity (`:508-510`); `nt-walk` reads prim signatures alone (`seam-offender`, `:241-249`), never a `TFn` parameter; the `i-const` case is exhaustive over `TalTy` | constrains: `erase` reads `tt-ro` at one site, `E363`'s kept count over parameters other than `tt-ghost`, where a `tt-ro` counts; the `i-const` arm gains `tt-ro` answering `xi-err` (unreachable: no constant is typed `tt-ro`). The design's mutant has no site to keep a type at, and is spelled as the count skipping `tt-ro` (mutant ME13), which moves `nparams` and every corpus ELF with a read-only `Buf` parameter |
+| `erase.chiral:502-506`; `:220-234` `nt-walk`; `:298-303` the `i-const` arm | `tt-ro` erases to its inner type (`:339`); the mutant "`tt-ro` kept through `erase` (the corpus moves)" (`:485`) | `erase-fn` drops parameter and result types and keeps the arity (`:508-510`); `nt-walk` reads prim signatures alone (`seam-offender`, `:241-249`), never a `TFn` parameter; the `i-const` case is exhaustive over `TalTy` | constrains: `erase` reads `tt-ro` at one site, `E363`'s kept count over parameters other than `tt-ghost`, where a `tt-ro` counts; the `i-const` arm gains `tt-ro` answering `xi-err` (unreachable: no constant is typed `tt-ro`). The design's mutant has no site to keep a type at, and is spelled as the count skipping `tt-ro` (mutant ME13), which moves `nparams` and the ELF of every program with a read-only `Buf` parameter. No corpus root imports `memory/buf` (grep of `corpus.tsv`'s paths, 2026-11-19; its `Buf` is a local data type with a constructor), so ME13 is killed on a fixture, row I3e |
 | `E363`'s S at `lower-pool`'s `nil` arm (`E363 SPEC:79`); T9's set from `N8` | S infers the read-only seats before round 1 over "a function in the image" (`:380-381`) | a function `N8` leaves unchecked passes the pool unchecked, so its own RO is re-checked by nobody | constrains: the inference treats a T9 function as outside the image: none of its parameters is marked, and a use at one of its seats disqualifies, as question 7's list reads for a function outside the image |
 | `E363`'s monotonicity statement (`E363 SPEC:80`) | S extends with element atoms and stays monotone (question 9, `:311`) | W-el, E2t, an invariant edge and E5t each read the held atoms; none reads the absence of an atom as a premise (E4t reads a redefinition) | agrees: each verdict fails sooner under fewer atoms except E5t, which passes once a class holds none, and S drops on E5t; the read-only set is fixed before round 1, so it stays out of the rounds. Row M3 tests order independence |
 | `E345`'s `i-cast` (`E345 SPEC:212-221`) | whichever of `E345` and this element lands second writes E3t and C-el (question 13, `:315`) | `i-cast` exists in no tree; `E345` is SPEC `audited`, unbuilt | constrains the order: step 1 writes E3t, C-el and the cast-copy RO row where `E345` step 2 has landed; otherwise those three rows and their mutants are owed to `E345`'s build (§5) |
@@ -135,8 +139,8 @@ runs under `tools/contain/contain.sh`.
   of this file; `E363`'s helpers (`tt-base`, `gmap`, the tie table, `tck-fn-acc`, `settle`)
   read by their landed names.
 - **Phase 58.** Measure which `corpus.tsv` rows' blobs hold a file of each step.
-- **Baselines taken:** `tools/test/run-tests.sh`'s summary line; Phases 58, 61 and 164 at
-  their pins.
+- **Baselines taken:** `tools/test/run-tests.sh`'s summary line; Phases 26, 58, 61, 143
+  and 164 at their pins.
 
 ### Step 1: the forms and the walk, on hand-built TFns
 
@@ -155,7 +159,9 @@ runs under `tools/contain/contain.sh`.
     `E345` step 2 has landed: E3t in its `i-cast` arm and C-el.
   - `erase.chiral`: the `i-const` arm's `tt-ro` case answering `xi-err`.
   - Every other exhaustive `TalTy` case the kernel names at the base gains an arm reading
-    through `tt-ro`.
+    through `tt-ro`. At HEAD only `tal-ty=?` and `erase`'s `i-const` are exhaustive; every
+    other `TalTy` case carries a `_` arm (`E346 SPEC:77-78`); the cases `E346` and `E363`
+    add (`tal-sub?`, `tck-sig-wf`, `tt-base`) are re-taken at the base.
 - **Gate:** registers Phase 167, `tools/test/carried-element.sh` behind
   `prog/gate-carried-element.chiral`, fixtures under `tools/test/samples/e368/`, with §4's
   step-1 rows. Every row is a hand-built `TFn` through `ck-fn` and `tck-fn-acc`; each
@@ -198,8 +204,9 @@ One commit: an element claim with no weakening reaches `N8`'s check unmet (desig
 - **Gate:** §4's step-2 rows. Mutants of the translation and S run through
   `tools/test/mutant.sh`'s compiler rebuild; the walk's mutants of step 1 stay on the scratch
   tree. Phases 58 (re-pinned rows only), 61 (MB13 re-spelled, every pin unmoved) and 164
-  (every pin unmoved) green.
-- **Size:** about 340 lines (T10 40; T11's channel, fold and re-key 75: `nc-elem` and
+  (every pin unmoved) green; Phase 26, and Phase 46 once `E243` has registered it, green
+  on the needles over the targs walk T10's helper leaves matching once (§2).
+- **Size:** about 310 lines (T10 40; T11's channel, fold and re-key 75: `nc-elem` and
   `lc-elem` arms 15, `tnc-keep` 20, `emit-call` 30, `A`'s position 10; T12 and the `emap`
   entry 12; T5' with the body walk 30; `tt-base` and T7' 20; read-only inference 60; element
   candidates, edges and drops 70; census 30 outside the count); fixtures about 260. Every
@@ -209,10 +216,11 @@ One commit: an element claim with no weakening reaches `N8`'s check unmet (desig
 ## 4. Conformance gate
 
 - **Baseline:** Phase 167 does not exist. Nothing was measured by this run; step 0 takes
-  the suite's summary line and Phases 58, 61 and 164 at their pins, and every phase green
-  there stays green.
+  the suite's summary line and Phases 26, 58, 61, 143 and 164 at their pins, and every
+  phase green there stays green.
 - **Expected:** Phase 167 green with each landed step's rows and every mutant killed;
-  Phases 58, 61 and 164 green as step 2 states.
+  Phases 26, 58, 61, 143 and 164 green as step 2 states (143, `E346`'s, over the walk
+  step 1 extends), and Phase 46 once `E243` has registered it.
 - **Named phase:** Phase 167, "a carrier's element refinements carried into lowered code
   (E368)", `tools/test/carried-element.sh`, judge `prog/gate-carried-element.chiral`,
   fixtures `tools/test/samples/e368/`. Every judgment native. 161 to 166 are claimed
@@ -241,7 +249,7 @@ twin).
 | RO8 | a read-only register returned | refused, RO | RO allowing a return |
 | RS1 | `tck-sig-wf` over a `tt-rng` at a `Buf`'s argument 2, at a nested carrier's element, and a `tt-ro` around an `Arr` and at a result | each refused | the exemption at every argument: accepted |
 | PR1 | `i-sget` through a tied `p` feeding an index into a cell of capacity 4, the element under 4 | the access proved | R-el installing no fact: refused |
-| T1r | `tal-ty=?` of `tt-ro` against each `TalTy` | false at every pair, `tt-word` included | the `tt-word` left arm reached: true |
+| T1r | `tal-ty=?` with `tt-ro` on the left against each `TalTy` (the right-hand `tt-ro` meets `tt-word`'s left arm, which answers true, and `tal-sub?` keeps every such pair from it, design `:339-343`) | false at every pair, `tt-word` included | the `tt-ro` arm answering as `tt-word`'s: true |
 | RC2 | where `E345` step 2 has landed: a cast to a refined element; a cast to `tt-ro`; a `tt-ro` register's cast copy at a writing seat | refused, C-el; C-el; RO through E3t | C-el dropped; E3t keeping the tie and losing the mark |
 | RC3 | where `E345` step 2 has landed: a tied register cast, the copy read | the read takes the element's facts | E3t not copying: the read takes none |
 | S2g | `tck-fn-acc` over a function failing one element atom of two at a seat | the failing atom alone reported | the seat reported failed whole |
@@ -269,15 +277,18 @@ signatures).
 | RI1 | the read-only inference admitting a parameter whose only write is two calls deep, through a callee that is not `tt-ro` | left unmarked | the inference reading one call deep: `ck-fn` refuses RO and the compile fails closed |
 | RI2 | a parameter of a function `N8` leaves unchecked, used only as an `i-sget` handle | left unmarked | T9 functions inside the inference: marked, re-checked by nobody (the row reads the settled signature) |
 | M3 | the corpus pool and the fixtures settled in order and in reverse | identical settled signatures, read-only sets and element census | an E5t drop read as absence success: the orders differ |
-| I1e | every corpus ELF of `tools/test/samples/e39/corpus.tsv` | byte-identical to step 0 | ME13: `erase`'s kept count skipping `tt-ro`: every ELF with a read-only `Buf` parameter moves |
+| I1e | every corpus ELF of `tools/test/samples/e39/corpus.tsv` | byte-identical to step 0 | (none of its own: no corpus root links `memory/buf`, §2; I2e's and I3e's mutants move bytes) |
 | I2e | every step-2 fixture | ELF byte-identical between the step-0 compiler and the step-2 compiler | `sle-exit-a`'s `A` kept through the front (no `emap` entry): the exit's arity moves, or the def skips |
+| I3e | P8's fixture, its reader's seat inferred `tt-ro` | the reader's `nparams` its kept count; ELF byte-identical to step 0 | ME13: `erase`'s kept count skipping `tt-ro`: `nparams` one lower and the ELF moves |
 | C1e | the element census for the corpus and the self-compile | pinned in `tools/test/samples/e368/census.tsv` | (rows above move it) |
 
-- **Mutant:** every row names one, and each is run: step 1's on the scratch tree under the
-  gate program, step 2's through the compiler rebuild. A row whose mutant does not move it
-  fails the phase.
+- **Mutant:** every row names one except D5 and D6, which pin a limit, and I1e and C1e,
+  which the other rows' mutants move; each named mutant is run: step 1's on the scratch
+  tree under the gate program, step 2's through the compiler rebuild. A row whose mutant
+  does not move it fails the phase.
 - **Done when:** Phase 167 reads green with every row of the landed steps and every mutant
-  killed, Phases 58, 61 and 164 stay green with only the re-pins step 2 names, every corpus
+  killed, Phases 26, 58, 61, 143 and 164 stay green (46 once `E243` registers it) with only
+  the re-pins step 2 names, every corpus
   ELF and every step-2 fixture's ELF is byte-identical to step 0, and the compiler converges
   at `C1 == C2` at each step.
 
@@ -289,10 +300,11 @@ signatures).
   (`enforcement/N19`); the typed copy and fill routines that E2t trusts (`LE56`);
   speculation (`records/author-calls.md:656`).
 - **Owed, from this run, for the orchestrating session:**
-  - (1) A roster row in `lowering-and-emit`: a carrier let-bound from a producer keeps its
+  - (1) Closed: the roster row is open as `lowering-and-emit/LE76`
+    (`docs/arcs/lowering-and-emit-arc.md:717`): a carrier let-bound from a producer keeps its
     tie, capacity and element, across an outlined block's parameter. `E363`'s T7 and this
     element's T7' carry a TFn's own binders alone (§2), so every refined cell made in a body
-    and used inside a non-tail `case` loses its facts; rows D6 pin it.
+    and used inside a non-tail `case` loses its facts; row D6 pins it.
   - (2) If `E345` lands after this element: E3t, C-el and rows RC2, RC3 with their mutants
     are `E345`'s to write. Its SPEC (`audited`) does not yet state them; a `revisit` on it
     with this SPEC as trigger, as R4 was recorded (`docs/arcs/enforcement-arc.md:569`,
@@ -305,7 +317,7 @@ signatures).
 - **Follow-on:** `enforcement/N19` sheds the trap at an access an element read proves;
   `LE56` types the copy and fill routines E2t trusts.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE51` (`E330`), `LE56`, `LE64` (`E346`),
-  `LE68` (`E363`), `LE71` (this element), `LE72`; [[arcs/enforcement-arc]] `N8` (`E18`),
+  `LE68` (`E363`), `LE71` (this element), `LE72`, `LE76`; [[arcs/enforcement-arc]] `N8` (`E18`),
   `N15` (`E345`), `N18`, `N19`; `E185`, `E259`; [[records/findings]] FD-62, FD-152,
   FD-175, FD-195, FD-214, FD-228, FD-232; [[banks/erasure]], [[banks/memory]],
   [[banks/attack-position]].

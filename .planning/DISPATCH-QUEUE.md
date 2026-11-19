@@ -1842,3 +1842,4 @@ LOCK bin/chirality-bin: 5ac3cc62 for E362 from `bcca1623` (binary `5e834762`, E3
 **5ac3cc62: `LE70` audited PASS (12 fixes, `c812df1f`) and minted `E367` (the lowering's refusal profile: SkReason read by E210's census through a flat GcProfile, egress pieces and per-arm renderers; builds after E361). NEXT: its SPEC.**
 **5ac3cc62: `LE71` audited PASS (10 fixes, `e46edecc`) and minted `E368` (a carrier's element refinements carried into lowered code; blocked for the build on `E363` steps 1-4). Author call `records/author-calls.md:812` (lower-level type variables, non-blocking). NEXT: E368's SPEC after E367's.**
 NEXT bin/chirality-bin: 5ac3cc62 for E367 (SPEC audited, Phase 161 rows) once E210 and E361 are built, after its E362, E364, E366.
+NEXT bin/chirality-bin: 5ac3cc62 for E368 (SPEC audited, Phase 167) once E363 steps 1-4 are built, after its E362, E364, E366.
