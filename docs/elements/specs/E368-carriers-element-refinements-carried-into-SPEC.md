@@ -323,3 +323,5 @@ signatures).
   [[banks/attack-position]].
 
 ⚑ *2026-11-19: residue 3 closed by [[records/findings]] FD-233. T11's annotation is TALx86's `tapp` restricted to the five producers, and E2t is TAL's jump re-check cut to the `A` seats. Two differences to state at build: T11 drops an atom naming no register or ghost where TAL refuses an ill-formed type (sound, a dropped atom only weakens the claim), and the producers' parametricity in `A` is trusted where TAL checks the callee abstractly.*
+
+⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design (R2, R4): once `LE76` builds, T7' retires and D6's let-bound fixtures become proved rows; the gate's D6 pointer then reads `LE76`.*

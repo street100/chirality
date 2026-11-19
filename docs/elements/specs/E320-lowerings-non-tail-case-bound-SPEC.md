@@ -370,3 +370,5 @@ stand. Nothing is built: `lib/lowering/passes.chiral`, `tools/test/cont-case.sh`
   for a revisit in which it gives way.
 - **Prior art.** §2 names FD-183 and FD-19 and the queries run for when a producer
   computes a frame; the owed research stays §5's.
+
+⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design (R5): the writer `LE76` adds to `E363`'s settle step (parameters from the walk at the single call, the result from every return) applies at this element's continuation entry too.*

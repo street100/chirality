@@ -353,3 +353,5 @@ compiled by the promoted compiler, end to end, carrying none.
   (`E176`), `L6` (`E314`), `L7`, `L8`; `E204`, `E266`, `E300`; [[records/findings]] FD-26,
   FD-40, FD-63, FD-175, FD-214, FD-228, FD-234; [[banks/text]], [[banks/attack-position]],
   [[banks/erasure]].
+
+⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design (R4): `LE76`'s `tt-cmp` seat carries a non-tail guard's comparison into the outlined block, so D10's tail-position limit lifts once it builds and D10 becomes a proved row.*

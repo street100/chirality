@@ -1848,3 +1848,4 @@ RELEASE bin/chirality-bin: 5ac3cc62, E362 (binary `4014882b`, 2,179,455 B; C1 ==
 LOCK bin/chirality-bin: 5ac3cc62 for E364 from HEAD (binary `4014882b`, E362's), ahead of 74287982's E339 and 294b32ac's E176 steps 1-2, which took no LOCK through E362's build (no commit from either lane in six hours). E339 then E176 take the next free turns.
 **5ac3cc62: `LE72` audited PASS (18 fixes) and minted `E369` (a proved slice call enters a check-free entry; blocked for the build on `LE56`, `E176` and `E363` built). NEXT: its SPEC.**
 NEXT bin/chirality-bin: 294b32ac takes E176 steps 1-2 (SPEC `ba3ce26d`) at E364's RELEASE; this lane is active again. 74287982's E339 follows if that lane has not locked by then.
+5ac3cc62 owed (LE76 residue): R6, research on DML's `bool(m < n)` typing as precedent for `tt-cmp`; R7, a bank line for the state at a boundary the compiler invents (with LE72's R2 bank).

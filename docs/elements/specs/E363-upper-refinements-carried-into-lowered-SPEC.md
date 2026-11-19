@@ -408,3 +408,5 @@ skipping the continuation seat makes `ck-fn` refuse the jump.
   [[banks/memory]], [[banks/attack-position]].
 
 ⚑ *2026-11-19, from `lowering-and-emit/LE72`'s design (R7, R8): S step 3 weakens every failed callee seat; once `LE56` puts library blocks under `ck-fn`, every declared library seat needs `LE72`'s S.3p pin (never weakened, the failing call recorded in the census), `nb-bslice-in`'s included. And T1 drops a carried fact naming `(str-len s)`, since it keys to no lowered position; `LE72`'s S.6 then proves such a call only where the caller re-derives the length.*
+
+⚑ *2026-11-19, from `lowering-and-emit/LE76`'s design: (R2) once `LE76` builds, T7's type half retires; its settle step writes each outlined block's parameters and result from the walk at the block's one call. (R3, a possible hole, unverified) an erased `let` lowers to a `tt-i64` placeholder defined 0 (`lib/lowering/upper/lower.chiral:310`, `:395`), and T6 copies any `tt-i64` entry with `i-gcopy`, so a ghost argument could be pinned to [0,0] and F7e carry that into a callee's result; this build verifies it with a fixture before step 4 lands, and refuses the copy if it reproduces.*
