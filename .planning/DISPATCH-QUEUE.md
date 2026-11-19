@@ -1758,3 +1758,14 @@ LOCK bin/chirality-bin: 294b32ac for E271 from `00c32fdd` (binary `fcaa7e2e`), n
 **5ac3cc62 doc residue, added:** `docs/definitions/bug-classes.md` also owes two classes from LE56's design §5b (a raw address laundered as a cell by the `-8` idiom; the allocator re-entered from inside itself). LE56's question 5 lifts the hand-code exemption ratified 2026-08-02 at `docs/implementation/rd-packed-cert.md:40-43` on the strength of `records/author-calls.md:776`; that document is restated when E301 or LE56 builds.
 RELEASE bin/chirality-bin: 294b32ac, E271 at `b3f9e7ea` (binary `e6a7a6cb`, 2,118,008 B; suite 1,405/0, Phase 69 11/0). PRB-133 fixed.
 LOCK bin/chirality-bin: 294b32ac for E270 from `b3f9e7ea` (binary `e6a7a6cb`), no NEXT from another lane standing.
+
+## Web elements track, resume here (74287982, 2026-11-18, later)
+
+Supersedes the block above for state. Part names settled (`SN40`, re-spelled `cf11b44f`): client, destination, node, route, socket (an address), protocol, parcel, connection. Open to the author: whether party and socket are kinds of the `K5` mark (socket = mark of party and service; REACH-MODEL's `Seal` as address retires; `SN16` and `SN23` merge).
+
+- `E199` SPEC `f24d31ce`, SPEC audit running (told to fold `MSG_NOSIGNAL` and the short send into E199, repoint W7 to `SF5` and recv-fd to `SN3`). Then implement, under the bin LOCK.
+- `sys-face/SF5` designed `cda0bdd1` (new element, unix pathname only), DESIGN audit running. Then mint by hand (CK14/E7 precedent), SPEC, build.
+- `shrednet/SN1` designed `cde09595` (kind `Sealing`); owes its DESIGN audit. `checker-core/CK64` opened for the one-line upgrade.
+- `shrednet/SN3` design running.
+- Owed: one `research` run pinning libwayland `connection.c`, Linux `net/core/scm.c` EBADF, `unix(7)`, socket-file cleanup prior art; [[banks/erasure]] owes a shard for a data-term index (`E214`, `E212`, `SN1`); peer credentials on accept, judged by SF5's audit.
+- Next designs after SN3: `SN4` (pool map), `SN9` (emission), `SN39` (mark boundary), `SN42` (route primitive).
