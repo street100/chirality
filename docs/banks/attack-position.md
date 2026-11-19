@@ -102,7 +102,7 @@ JSON, HTTP headers, shell arguments, logs, paths. CWE 74 (`CVCWECSV:60`),
 sweeps it, `lib/protocol/json.chiral` and `lib/protocol/http.chiral` being the
 present writers.
 
-### Shard 4: the parser and decoder · **unswept**
+### Shard 4: the parser and decoder · **swept for `dec-parcel` (2026-11-19), table at "Shard 4, the parcel decoder" at the end**
 
 CWE 20 (`CVCWECSV:12`), 1286 (`:874`), 1288 (`:876`), 180 (`:156`), 502 (`:432`),
 674 (`:575`), 409 (`:354`), 776 (`:628`). Unswept.
@@ -317,3 +317,33 @@ The position `LE53` takes (`docs/arcs/parts/lowering-and-emit-LE53.md` §5a): a 
 | a peer adding a seal after the hand-off to refuse a third party's map | 400 | | `shrednet/SN4`: the creator seals `F_SEAL_SEAL` at birth |
 | a pool's memfd inherited across `exec` | 403 | PRB-230: both memfd callers pass flags 0 | `shrednet/SN4` for `pool-create`; the exec path `sys-face/SF12` |
 | a peer-written offset driving a fatal bounds check, so any peer can end the receiver | 617, 400 | | open: `memory-discipline/M15`; the raw arms exit by design today |
+
+### Shard 4, the parcel decoder: a fixed-length frame from a neighbour · **swept (2026-11-19)**
+
+The position `shrednet/SN10` (`E354`) designs: `dec-parcel` reading an untrusted byte string fixed in length by the link's pair. Swept in session by its design run, `docs/arcs/parts/shrednet-SN10.md` §The position; the state column is omitted because `lib/protocol/shrednet/` does not exist yet.
+
+| class | CWE (`CVCWECSV`) | held by, in `E354` |
+|---|---|---|
+| input not validated before use | 20 (`:12`) | construction: `dec-parcel` is the one way from `Bytes` to a `Parcel`, and every byte is judged before the value exists (decision 10); gate D1 to D4 |
+| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is every string of exactly `L` bytes with zero crypto fields, no delimiters, no optional parts; anything else is a named refusal arm, never a trap (errors as values); gate D1, D3 |
+| fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: no byte depends on another (no length, count or kind field, decision 9). Route consistency, a delivery followed by links, is no judgment the secure decoder could make over later slots, so it stays a reader's: a pad at slot 0 reads idle and drops (decision 3, `SN19`) |
+| validated before canonicalized | 180 (`:156`) | construction: no canonicalization step exists. Each field has one encoding (decision 3's bijection, decision 8's zeros), so RT2 holds and two byte strings never decode to one parcel; gate G4, D4, mutant K2 |
+| untrusted data deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | construction: no byte selects a type or a constructor beyond `SlotId`'s three arms; the parcel's type is fixed by the link's pair and the module's form |
+| uncontrolled recursion | 674 (`:575`) | construction: no nesting; the slot walk is bounded by `h`, which is 8 or 3 after the row test |
+| data amplification | 409 (`:354`) | construction: no compression and no expansion; the value holds the input's bytes and nothing more. Compression is `K48`'s, inside the seal (`SN36`) |
+| recursive entity expansion | 776 (`:628`) | construction: no references or entities in the format |
+| read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | gate: `bget` and `unpack-u16` answer past the end with no trap (B2; `docs/definitions/bug-classes.md:54`), so the order in decision 10 carries it: the exact length is tested before any read and every offset is below `parcel-length n h`. Rows D1, mutant K1 (an unchecked 0-byte input decodes as an idle parcel). The trap that would make the order a second line is `bug-classes.md:54`'s owner's |
+| a length field inconsistent with the data | 130 (`:113`) | construction: no length field; the content length inside the payload is `SN17`'s and `SN47`'s, which inherit this row |
+| a quantity or count read from the input | 1284 (`:872`) | construction: `h` and `n` come from the link at `w` (decision 10) |
+| an index or offset read from the input | 1285 (`:873`) | type: the slot-0 id indexes the hop's links and is refined to 1 to 65534 (R5); the lookup and an unknown id are `SN19`'s. A slot index in code is `arr-get`'s refinement (R3) |
+| offset arithmetic overflow | 190 (`:165`) | construction by order: the pair is tested a row before `parcel-length` is computed, so no offset exceeds 2400; gate D2 at `(2^40, 8)` |
+| wrong byte order | 198 (`:173`) | gate: little-endian by decision 2, fixed by the golden files with the asymmetric id 258; mutant K3 |
+| trailing data accepted with the frame | 349 (`:307`) | construction: length equality, never a minimum; gate D1 at `L + 1`, mutant K5 |
+| two readers of one frame disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder; the views, forwarding and the outbox read the decoded `Parcel` and never the bytes (decision 18). The accepted set is finite, so the agreement LangSec asks of two parsers (`LSCALI23:11`) is decidable by enumeration had a second existed |
+| authenticity not verified | 345 (`:303`), 347 (`:305`) | limit, carried in the type: the `insecure` form verifies nothing, and requirement 5's seat fixture refuses an insecure parcel where `secure` is named (`shrednet/SN44`, `docs/arcs/shrednet-arc.md:212`); `SN30` fills the checks |
+| a frame read at a weaker form than written | 757 (`:610`) | construction: the form is the link's type and never a byte (decision 9); the insecure decoder refuses a nonzero check or tag (decision 8), so a sealed frame never reads as an insecure one, and `SN30`'s decoder fails a zero tag; gate D3 |
+| a replayed frame accepted | 294 (`:254`) | limit until `SN19`'s replay cache (decision 19); in the insecure form the cache keys a readable slot |
+| decode cost driven by the sender | 400 (`:345`) | construction: decode is linear in a length fixed by the pair, at most 2400 B, with no allocation chosen by content; the rate of frames is `SN7`'s read budget per link per wake (`shrednet-SN9.md` §What the call fixes for `SN7`, item 5) |
+| an idle, pad or delivery slot read as a link | 843 (`:678`) | type: `SlotId`'s three arms; a parcel at one pair cannot sit at another's seat (L1, R2) |
+| a decode branch timed to reveal content | 208 (`:182`) | limit: the insecure decode exits at the first nonzero byte, and the insecure form holds no secret; the secure tag comparison in constant time is `SN30`'s, inside `K58`'s `aead-open` |
+| a malformed frame crashing the reader | 617 (`:529`), 248 (`:216`) | construction: `dec-parcel` is total, an arm per refusal; the totality row of the gate feeds every length from 0 to `L + 1` |

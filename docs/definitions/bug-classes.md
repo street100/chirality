@@ -646,3 +646,19 @@ design, 1 by construction, 11 none.*
 program", "effectful and dependent code never lowering", "type information
 discarded at codegen" and "reference semantics to check against" are features and
 mechanism state. They moved into the rows and notes they belong to.
+
+## Classes found 2026-11-19, by the shrednet designs
+
+Five classes that `shrednet` designs name as absent from this list: `SN10`
+(`E354`, the parcel codec) §The position, `SN9` (`E347`, the beat) residue and
+`SN42` (`E350`, the route primitive) residue, under
+`docs/arcs/parts/shrednet-SN<NN>.md`. This section sits at the end because the
+tables above are cited by line. Columns as in `## Classes found 2026-11-18`.
+
+| class | category | obligations | how it gets said | state | next | owner | crypto |
+|---|---|---|---|---|---|---|---|
+| two readers of one wire format disagree on what a frame says (a parser differential) | fidelity | none above; `SN10` §The position | one decoder per format, every other reader holding the decoded value and never the bytes, CWE-436 and CWE-115 (`CVCWECSV:376`, `:98`) | held by construction in `E354`'s design | `E354` built | `shrednet/SN10` | no |
+| a frame read at a weaker protection form than it was written | authority | none above; `SN10` §The position | the form is the link's type index, never a byte of the frame, and the weaker decoder refuses a frame carrying the stronger form's fields, CWE-757 (`CVCWECSV:610`) | held by construction in `E354`'s design | `E354` built | `shrednet/SN10` | yes |
+| trailing data accepted after a fixed-length frame | fidelity | none above; `SN10` §The position | length equality at decode, never a minimum, CWE-349 (`CVCWECSV:307`) | held by construction in `E354`'s design | `E354` built | `shrednet/SN10` | no |
+| traffic shape leaks what a link carries (timing, volume, rate) | authority | none above; `SN9` residue | a fixed per-link schedule sending one parcel per beat, real or idle, the rate never adapting; idle and real indistinguishable only under the seal | the schedule designed (`E347`), indistinguishability waits on `SN30`, `SN31` | `E347` built | `shrednet/SN9` | yes |
+| a route that makes a node send more than it received (route amplification) | authority | none above; `SN42` residue | a route is a value one router decides; a node reads only its own step and forwards one parcel per parcel, so no route can name a node twice to multiply load | open: `SN12`'s hop view and `SN18`'s router carry it | `SN18` designed | `shrednet/SN18` | no |
