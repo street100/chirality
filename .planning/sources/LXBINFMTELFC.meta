@@ -1,0 +1,7 @@
+id: LXBINFMTELFC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/binfmt_elf.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: b2607af6ac1522fd28a34902ba8c8bd101a1ce59a2beb4c4aad3ee97753d5bad
+lines: 2159
+bytes: 58817

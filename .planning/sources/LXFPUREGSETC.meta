@@ -1,0 +1,7 @@
+id: LXFPUREGSETC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/fpu/regset.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 842d4358bbdaf40f45954fd3e749ef505677f2fa6754b4b9e3da72c0cf1f496e
+lines: 467
+bytes: 12018

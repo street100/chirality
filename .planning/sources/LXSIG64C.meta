@@ -1,0 +1,7 @@
+id: LXSIG64C
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/signal_64.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 4040fad3e88f819ef2ac4f7426256dac5a135b8564867d6912e0a5981ebe2582
+lines: 522
+bytes: 15342

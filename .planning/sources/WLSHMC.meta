@@ -1,0 +1,7 @@
+id: WLSHMC
+url: https://gitlab.freedesktop.org/wayland/wayland/-/raw/f2ecaa61a3a82944ae069de5413104ab7ba2109f/src/wayland-shm.c
+origin: raw
+pinned: 2026-11-19
+sha256: 7d43272099cae7c856da550e5ad3d7e878266349b67f845f966f79e0515fb07c
+lines: 817
+bytes: 21372

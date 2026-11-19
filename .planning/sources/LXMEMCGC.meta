@@ -1,0 +1,7 @@
+id: LXMEMCGC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/memcontrol.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 71194ea09344219f9abd78dd51aff4b4aa94e89f92d45fd878406516a64459d1
+lines: 5471
+bytes: 145468

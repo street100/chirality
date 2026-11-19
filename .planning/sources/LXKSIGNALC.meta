@@ -1,0 +1,7 @@
+id: LXKSIGNALC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/signal.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: e93c014e2354c8806dfe3504c4f274cab250df0251745e1fd9af9c60616e9326
+lines: 4905
+bytes: 129959

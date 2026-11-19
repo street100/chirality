@@ -1,0 +1,7 @@
+id: LXXSTATEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/fpu/xstate.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: a2dfae381c959f245519fa804a09c9b65c9d71cc0926f56ce1eb7cdc4f6847fe
+lines: 1945
+bytes: 54567

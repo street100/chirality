@@ -1,0 +1,7 @@
+id: LXMEMFDH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/uapi/linux/memfd.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: e8d31a91125828cee9e0c723c12e71011017047cf708278eeffc0ab23340eaeb
+lines: 39
+bytes: 1482

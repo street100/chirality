@@ -1,0 +1,7 @@
+id: LXXSTATEH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/fpu/xstate.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 58b1cb07f8900c24e54299ca188f6bb0788bdf04a1b597b2b459c65ff944cc23
+lines: 329
+bytes: 9241

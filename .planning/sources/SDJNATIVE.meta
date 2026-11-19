@@ -1,0 +1,7 @@
+id: SDJNATIVE
+url: https://raw.githubusercontent.com/systemd/systemd/v258.9/src/journal/journald-native.c
+origin: raw
+pinned: 2026-11-19
+sha256: 325f312c47e7fb491bd1c2bba602e50067c8afc1bff7725bce96e5b3f9a02129
+lines: 556
+bytes: 22562

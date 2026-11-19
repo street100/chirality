@@ -1,0 +1,7 @@
+id: LXPROC64C
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/process_64.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 29049ec1e7dbfeabcd844675b7bd10677aa2eb0f9271a0fcc43a7b8987c5b880
+lines: 1004
+bytes: 26917

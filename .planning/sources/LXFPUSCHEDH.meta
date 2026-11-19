@@ -1,0 +1,7 @@
+id: LXFPUSCHEDH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/include/asm/fpu/sched.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 5fd270514295e32d6ab734c8b729b78eaf0460e9eecee553bc9082d1cf3ed9c7
+lines: 71
+bytes: 2203

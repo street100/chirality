@@ -1,0 +1,7 @@
+id: LXMEMFDC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/memfd.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: c20bc57fb0d0bad29c0a348c241f5480e169cb438719c71dd71bd99c8effd31e
+lines: 495
+bytes: 12563

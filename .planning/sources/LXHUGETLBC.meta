@@ -1,0 +1,7 @@
+id: LXHUGETLBC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/hugetlb.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: ea8386f1193775ed8dd4d6b8913b57feae502d23b2a5ecca2eb6b1927fa2b2c8
+lines: 7766
+bytes: 220415

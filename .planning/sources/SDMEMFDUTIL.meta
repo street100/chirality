@@ -1,0 +1,7 @@
+id: SDMEMFDUTIL
+url: https://raw.githubusercontent.com/systemd/systemd/v258.9/src/basic/memfd-util.c
+origin: raw
+pinned: 2026-11-19
+sha256: 2701ad36d79b1a230ae679885b48be174c02c4760e62657528afb083d0b3e95e
+lines: 152
+bytes: 3790

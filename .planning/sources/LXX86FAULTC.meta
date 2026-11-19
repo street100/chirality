@@ -1,0 +1,7 @@
+id: LXX86FAULTC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/mm/fault.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: c0b0cf3642ed8f010996b6d966a06bf578e0321d62a68bc59100f9428e0243ea
+lines: 1538
+bytes: 42664

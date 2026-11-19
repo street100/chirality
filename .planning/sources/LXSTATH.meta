@@ -1,0 +1,7 @@
+id: LXSTATH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/include/uapi/asm/stat.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 5cca0ba1e1a55cfa1e853e326eaf4a69f48c1d0caf2d3724ee41917fff042ca6
+lines: 138
+bytes: 3131

@@ -1,0 +1,7 @@
+id: LXHUGETLBFSC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/hugetlbfs/inode.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-19
+sha256: 42acd626dd3a008ee58680bed3745f55238cdfaea10af96279d740aed8e0d9b6
+lines: 1716
+bytes: 45616

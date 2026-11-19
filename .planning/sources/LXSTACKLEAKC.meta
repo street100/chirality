@@ -1,0 +1,7 @@
+id: LXSTACKLEAKC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/stackleak.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: ccf5a6ec337cc66e74850afc0724d7b949be281020b38db160966833d1bf3c1b
+lines: 176
+bytes: 4847

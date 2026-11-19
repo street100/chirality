@@ -1,0 +1,7 @@
+id: LXFPUSIGC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/kernel/fpu/signal.c?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 27159f64b06eccb03a089761f6a06c291a1fbd1e855ca77aac8b872019d7eeb5
+lines: 556
+bytes: 15638

@@ -1,0 +1,7 @@
+id: LXCALLINGH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/arch/x86/entry/calling.h?h=v6.12
+origin: raw
+pinned: 2026-11-19
+sha256: 7af242e37965c0821649cca9213b54fa6d4b57a2af882dceb6114e9fdf95775f
+lines: 487
+bytes: 12832
