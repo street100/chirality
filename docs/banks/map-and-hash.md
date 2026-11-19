@@ -76,7 +76,7 @@ structure is the right one.
 | `str-index`, the literal index | `Str` | `lib/lowering/upper/lower.chiral:149` | part of 1.48% | `E340` step 3d, `CEnv`'s `litix` beside the ordered `lits` | specced |
 | `assoc-tt`, `assoc-t`, the kernel's signature | `Str` | `lib/typing/kernel.chiral:401`, `:404` | 0.76% | `checker-core/CK65`, blocked on `E340` built | open |
 | `find-decl`, `find-ctor`, `ctor-field-types` (kernel) | `Str` | `lib/typing/kernel.chiral:425`, `:1376`, `:1386` | part of 2.25%; the kernel's rows about 1.9% | `checker-core/CK65` | open |
-| `cenv-pop`, `cenv-del`, `cenv-set`, register constant maps | `I64` | `lib/lowering/upper/optimize.chiral:51`, `lib/lowering/mach/emit-core.chiral:24` | 3.00% | `lowering-and-emit/LE67`, blocked on `E340` built | open |
+| `cenv-pop`, `cenv-del`, `cenv-set`, register constant maps | `I64` | `lib/lowering/upper/optimize.chiral:51`, `lib/lowering/mach/emit-core.chiral:24` | 3.00% | `lowering-and-emit/LE67`, designed 2026-11-19 without `E340` (R1, T1) | designed |
 | `term-refs`, `-l`, `-a`, a whole-term scan per name | name | `lib/lowering/upper/specialize-singleton.chiral:211-224` | 1.72% | `lowering-and-emit/LE67` | open |
 | `cw-lookup` over `crossing-wraps`, 44 pairs rebuilt per reference | `Str` | `lib/lowering/tal/crossing-wraps.chiral:22`, `:69-74` | part of 1.48% | `lowering-and-emit/LE29` builds the constant once and adopts `E340`'s map (`docs/arcs/lowering-and-emit-arc.md:306`); blocked on `enforcement/N23` | open |
 | `offs-lookup`, five lookups per compile | `Str` | `lib/lowering/compile-emit.chiral:155-158` | part of 1.48% | none owed: reading `assemble`'s label table would change `AsmR` and three readers (`E340` SPEC §2) | none owed |
@@ -246,7 +246,7 @@ carries the node read. Summary, one cell per class:
 | the seat, the trie, the gate, the adoption | `E340` (`lowering-and-emit/LE53`) | specced; build waits on `X19`, `LE52`, `X22`, `X23` |
 | the keyed instance | `records/author-calls.md:791`, then its design on `crypto-primitives/K19` (`E244`) or a second construction | unreviewed |
 | the kernel's lookups | `checker-core/CK65` | open, blocked on `E340` |
-| register maps, `term-refs` | `lowering-and-emit/LE67` | open, blocked on `E340` |
+| register maps, `term-refs` | `lowering-and-emit/LE67` | designed 2026-11-19, R1 and T1, no `E340` |
 | `crossing-wraps` built once and keyed | `lowering-and-emit/LE29` | open, blocked on `enforcement/N23` |
 | constructor index by `dn` | `lowering-and-emit/LE26` | open, blocked on `E294` |
 | the comparison memo on the trie | `E317` (`checker-core/CK54`), `E340` step 3f | designed, waits on `enforcement/N54` |
