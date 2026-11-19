@@ -3,7 +3,7 @@ element: E339
 slug: sock-recv-fd-lowers-one
 title: "`sock-recv-fd` lowers: one `recvmsg` (47) with a 24-byte `SCM_RIGHTS` control and `MSG_CMSG_CLOEXEC`, decoded into `RecvFdR` (`rfd-r` …"
 design: arcs/parts/shrednet-SN3.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -40,9 +40,12 @@ updated: 2026-11-18
 
 ## 2. What the code forces
 
-Re-read 2026-11-18 at `10971c82`. `E199` and `E338` are unbuilt at this
-HEAD; rows that lean on their landed text cite their SPECs by section, since
-`E199`'s is under audit and moving.
+Re-read 2026-11-18 at `10971c82`; re-checked by the SPEC audit at `89dcdbda`,
+where `lib/`, `prog/` and `tools/` are unchanged since `10971c82` but for
+`tools/test/run-tests.sh`'s working copy. `E199` and `E338` are unbuilt at this
+HEAD, and both SPECs are audited (`E199` at `43a8a3cb`, re-lined at `8b638c16`);
+rows that lean on their landed text cite their SPECs by section, since their
+line numbers move when they land.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -52,7 +55,7 @@ HEAD; rows that lean on their landed text cite their SPECs by section, since
 | the out-cell readers, `nb-unpack32` and `nb-get-u64` (`bytes.chiral:225-244`, `:483-524`) | readers for the returned words (`:64`) | `nb-unpack32 (cell, off)` reads four bytes unsigned; `nb-get-u64` is declared with arity 3 and every caller passes two, `(cell, off)` (`sys.chiral:1232`, `:1234`, `:1291`) | agrees: `msg_flags` and the fds through `nb-unpack32`, `msg_controllen` and `cmsg_len` through `nb-get-u64` with two arguments |
 | the bit test | `MSG_CTRUNC` tested alone (K9) | `op-band` is a prelude op (`lib/prelude/prelude.chiral:38`) used in a TAL body at `sys.chiral:194` | agrees |
 | the decode's arms | the wrapper about 80 lines, `nb-sock-recv-t`'s two levels grown to four (`:227-229`) | a `ti-tcase` arm has no join: every arm runs to its own `ti-ret` (`nb-sock-recv-t`, `sys.chiral:993-1020`; `nb-sys-socketpair-t`, `:908-933`). The refused arm is reached from four conditions, so written inline it is written four times | **constrains:** the decode is factored into three pure helpers, `nb-rfd-count` (k), `nb-rfd-class` (the arm's tag) and `nb-rfd-drop` (the closes), each issuing no `ti-sys` and owing no E76 row (the `:1022-1029` reason). The wrapper writes the refused arm once. The design costed two TAL functions; this is five, the same decode |
-| the truncation of the data cell, `nb-sock-recv-t` (`:1010-1012`) | the data truncated to r | `ti-bnew` of r then `nb-copy`; `nb-copy` with a count of 0 returns its destination (`bytes.chiral:60-64`) | agrees: one copy serves r = 0 (the refused and closed arms) and r > 0 |
+| the truncation of the data cell, `nb-sock-recv-t` (`:1009-1011`) | the data truncated to r | `ti-bnew` of r then `nb-copy`; `nb-copy` with a count of 0 returns its destination (`bytes.chiral:60-64`) | agrees: one copy serves r = 0 (the refused and closed arms) and r > 0 |
 | the sum, `lib/ports/sock.port:47-52` | `RecvFdR` after `SendFdR` as `E199` leaves it, with `sfd-cut` (`:394`) | `SendFdR` holds two arms at this HEAD; `E199`'s §3 step 2 appends `sfd-cut` and restates the comment. Five constructors, each with a field: `dc-cell` (`lib/lowering/tal/erase.chiral:98`) | agrees: `RecvFdR` and its comment go after `SendFdR`'s last constructor |
 | the extern, `sock.port:68-69` | `(=> (1 s Sock) (refine I64 (> 0)) RecvFdR)` after `sock-send-fd` | `sock-send-fd` at `:68`, `sock-recv` at `:69` with the same refined count | agrees: one line after `:68` |
 | the header, `sock.port:3-8` | `rfd-err` and `rfd-refused` named in the header's list of error arms (`:394`) | `E338`'s SPEC rewrites the header to name no sum's arms (its build-order rule 3, `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md:169-173`), *"true … with `RecvFdR` absent or present, so neither E199's amendment nor SN3 owes it an edit"* | **constrains:** no header edit. `RecvFdR`'s own comment states which arms return what. If `E338` has not landed at step 0, the header still goes untouched: its old text is false for `sfd-err` already, and `E338` replaces it |
@@ -63,14 +66,14 @@ HEAD; rows that lean on their landed text cite their SPECs by section, since
 | the entry stub, `lib/lowering/tal/sys-linkage.chiral:95-106` | not in the design | `cw-entry-fn` forwards k parameters, k from the first call's argument count (`lib/lowering/compile-emit.chiral:233-240`) | agrees: k = 2, `(sock, n)`, the extern's order |
 | extern honesty, `lib/module/loader.chiral:472-474` (E204); H8, `compile-emit.chiral:262-274` | not in the design | E204 refuses a `->` spine on a routed name; H8 drops a port with no row | agrees: the extern is `=>`; the row lets a root's call reach its entry |
 | the hand map, `tools/syscall-map/syscall-map.py:143-155` | `"sock-recv-fd": ["recvmsg"]` | `"sock-send-fd": ["sendmsg"]` shares line 152 with `"poll2"`, and `E199` edits that line | **constrains:** the entry goes on a line of its own after it, so neither element edits the other's text; `docs/definitions/syscall-map.md:77` (47, `-`) reads the crossing after `--md` |
-| the sender | `E199`'s built crossing (`:287-288`) | `sock-send-fd` has no row and no wrapper at this HEAD | **constrains:** a hard predecessor. Step 0 refuses to start until `E199`'s step 2 has landed |
+| the sender | `E199`'s built crossing (`:287-288`) | `sock-send-fd` has no row and no wrapper at this HEAD | **constrains:** a hard predecessor, `E199`'s step 2 and nothing else of it. The gate leans on four things that step lands: the crossing and its row (every fd-sending row), `iov_len` 1 (OK's one byte and MERGED's five), the close of the sender's copy on `sfd-ok` (every slot prediction), and `SendFdR`'s `sfd-cut` (every fixture's case); the staged senders lean on `nb-sys-send-fd-t`'s landed body. `E199`'s Phase 132 is not a predecessor. Step 0 refuses to start until step 2 has landed |
 | the staged senders, design `:302-306` | a mutant compiler whose `nb-sys-send-fd-t` writes the fd twice (`cmsg_len` 24) or three times into a 32-byte control (`cmsg_len` 28) | `edit_def` in `tools/test/open-ro.sh:57-81` refuses unless the needle occurs once in the def's span and exactly one line changed | **constrains:** each staged sender is a sequence of `edit_def` calls, each one line: the extra stores ride the fd store's line as further `t-seq`s, and their closing parens ride the `(ti-ret 49)` line (§3 step 3). A staged sender is the fixture's peer, so it is not counted among the mutants, and a wrong stage reads red (a receive that is not `rfd-refused`), never green |
 | one descriptor repeated | two or three fds sent (K1, K2) | measured 2026-11-18, CPython `socket.recvmsg(16, 24, MSG_CMSG_CLOEXEC)` over a `socketpair`, kernel 6.12.109: the same memfd sent twice installs two slots with `MSG_CTRUNC` clear and `cmsg_len` 24; thrice, two slots with `MSG_CTRUNC` set; each slot reads `FD_CLOEXEC` 1 | agrees: the staged senders repeat the one descriptor `E199` already writes |
 | the bit's mutant | the design's rows: refused-two and refused-three (`:302-306`) | refused-three is refused by the bit and by the count alike (k = 2, K2), so no design row turns red when the bit test goes. Measured 2026-11-18 the same way: two fds sent to a receiver with one free slot install one, `MSG_CTRUNC` set, `cmsg_len` 20, the case the design reads from `LXSCMC:347-351`, `:371` (design `:106-109`) and names unstaged (`:358`) | **constrains:** a row FULL, `E199`'s sender staged to two fds and a receiver run under `ulimit -n` with one slot free: k = 1, the count passes, the bit refuses. It carries the bit's mutant (§4 M7) |
 | the error row, design `:300-301` (K11) | data sent, the peer closed unread, receive | measured 2026-11-18: `a` sends, `b` closes unread, `a`'s `recvmsg` is errno 104; with `b` the sender, `a` reads the bytes | **constrains:** the fixture sends on the half it then receives on |
 | the echo, K9 | `msg_flags` carries `0x40000000` on every return | re-measured 2026-11-18 on a bare receive: `msg_flags` 1073741824 | agrees: the whole-compare mutant (M3) reads every non-error arm refused |
 | slot prediction, design `:280-287` (K13) | each fixture checks the slot it predicts is free first | `F_DUPFD` of stdout, `(fcntl 1 0 0)`, returns the lowest free number, closed through `(fd-close (adopt-fd …))` (`E199` SPEC §3 step 1; `E338` SPEC §2, the close-on-exec row); `E199` closes the sender's copy on `sfd-ok` (its §1) | **constrains:** each fixture probes before it opens anything predicted, and reads `F_GETFD` -9 on every predicted slot before the receive |
-| the gate's phase | the next free after `E199` 132 and `E338` 133 (`:399`) | `run_phase` lines reach 122 at HEAD and in the working copy; SPECs claim through 135: 132 `E199`, 133 `E333`, 134 `E335` (`docs/elements/specs/E335-raw-shape-SPEC.md:76`, `:336`, moved there from 135 during this run), 135 `E338` (its SPEC `:67`); 136 appears in no file under `docs/`, `records/`, `.planning/`, `tools/` or `prog/` (grep, working tree included, 2026-11-18) | **constrains:** Phase 136, re-grepped at step 0 |
+| the gate's phase | the next free after `E199` 132 and `E338` 133 (`:399`) | `run_phase` lines reach 122 at HEAD and in the working copy; SPECs claim through 135: 132 `E199`, 133 `E333`, 134 `E335` (`docs/elements/specs/E335-raw-shape-SPEC.md:76`, `:336`, moved there from 135 during this run), 135 `E338` (its SPEC `:67`). This SPEC claimed 136 at `ee3188b8` (22:30), when no file under `docs/`, `records/`, `.planning/`, `tools/` or `prog/` named it. The audit's re-grep at `89dcdbda`, working tree included, finds one later claim: `docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:29`, `:257`, untracked, written after that commit (22:31), whose own step 0 re-greps 136 (`:158`) | **constrains:** Phase 136, the earlier claim; `E340`'s step 0 meets this committed claim and moves. Re-grepped at step 0 by the rule there |
 | the gate's form | native, on `E199`'s SPEC form (`:280-281`) | a judge is a raw `.chiral` module with no `extern` (`records/author-calls.md:698`), built by `tools/test/judge.sh:51-58` on `lib/evidence/gate-judge.chiral`, whose `gj-run` and `gj-run-argv` (`:165-170`) run an ELF or an argv; `E338`'s FULL-shaped row runs `/bin/sh -c '… ulimit -n 5 && exec "$0"'` (its §3 step 3) | agrees: judge `prog/gate-recv-fd.chiral`, front end `tools/test/recv-fd.sh`, fixtures under `tools/test/samples/e339/` (Phase 7 does not sweep them) |
 
 - **Constraints carried into §3:** the control zeroed and every msghdr and
@@ -106,7 +109,7 @@ the rule.
 
 | file | E339 | E199 (Shape D) | E338 |
 |---|---|---|---|
-| `lib/lowering/tal/sys.chiral` | five defs after `nb-sock-send-fd-t`; five `sys-lib` entries after `(cons nb-sock-send-fd-t` | `nb-sys-send-fd-t`'s head, `iov_len` and flags; `nb-sock-send-rest-t` and `nb-sock-send-fd-t` after `nb-sock-recv-t`; two entries after `(cons nb-sock-recv-t` | six defs after `nb-sock-connect-in-t`; `nb-sock-connect-t` wrapped; six entries after `(cons nb-sa-un-len-t` |
+| `lib/lowering/tal/sys.chiral` | five defs after `nb-sock-send-fd-t`; five `sys-lib` entries after `(cons nb-sock-send-fd-t` | `nb-sys-send-fd-t`'s head, `iov_len` and flags; `nb-sock-send-rest-t` and `nb-sock-send-fd-t` after `nb-sock-recv-t`; two entries after `(cons nb-sock-recv-t` | six defs after `nb-sock-connect-in-t`; `nb-sock-connect-t` wrapped; the comment above `nb-sa-un-pack-t`; six entries after `(cons nb-sa-un-len-t` |
 | `lib/lowering/tal/target-linux.manifest` | `nb-sys-recvmsg` 47 after the `nb-sock-send-rest` row | `nb-sock-send-rest` 44 after the `nb-sock-recv` row | 49, 50, 288 after the `nb-sys-connect` row |
 | `lib/lowering/tal/crossing-wraps.chiral` | one row after `"sock-send-fd"` | one row after `"sock-recv"`; the header `:1-10` | two rows after `"sock-connect"` |
 | `lib/ports/sock.port` | `RecvFdR` and its comment after `SendFdR`; the extern after `sock-send-fd`; the note at `:10-11` | `SendFdR`'s comment and `sfd-cut` | the header `:3-8`; `acc-err` |
@@ -117,7 +120,11 @@ five carried:
 
 1. **Anchors are names.** Every insertion point in step 2 is a named def,
    entry, row or line; a line number is the reading at `10971c82`. Step 0
-   re-reads each anchor on HEAD and moves line numbers only.
+   re-reads each anchor on HEAD and moves line numbers only. The four anchors
+   shared with `E199` are the def, entry, row and table row `E199` adds, so
+   E339 is the second to land by construction and inserts directly after them,
+   as `E199`'s rule 1 provides. `E338`'s table describes SN3 by the design's
+   two defs and two entries; the five here touch no anchor of `E338`'s.
 2. **Closing runs are counted on HEAD.** `sys-lib` gains five `)`, the
    manifest list one, the table one, over whatever HEAD's runs hold, matched
    `(cons` for `)` against the reader. Rows are found by name (`sys-check`'s
@@ -133,13 +140,20 @@ five carried:
    `sock-send-fd`, `sock-recv-fd`, `sock-close`, `fcntl`, `read`, `adopt-fd`
    and `fd-close`. `E338` changes none of them, so its landing moves no pinned
    red set. Every mutant is anchored on an E339 def span or row; the staged
-   senders are anchored on `nb-sys-send-fd-t` as `E199` leaves it.
+   senders are anchored on `nb-sys-send-fd-t` as `E199` leaves it. The other
+   way, E339 adds a sum, an extern, five defs and three rows and edits no body
+   that `E199`'s or `E338`'s fixtures call, so its landing moves neither's red
+   sets.
 
 ### Step 0: re-measure (writes nothing)
 - **Predecessor:** `E199`'s step 2 has landed: `crossing-wraps.chiral` holds a
   `"sock-send-fd"` row, `sys.chiral` holds `nb-sock-send-fd-t` and
-  `nb-sock-send-rest-t`, the manifest holds `nb-sock-send-rest` 44, and
-  `SendFdR` holds `sfd-cut`. Otherwise stop and report.
+  `nb-sock-send-rest-t`, the manifest holds `nb-sock-send-rest` 44,
+  `SendFdR` holds `sfd-cut`, `nb-sock-send-fd-t` calls `nb-sys-close` on its
+  non-negative arm, and `nb-sys-send-fd-t`'s span holds
+  `(t-seq (ti-const 22 1)`, the one-byte `iov_len` that OK's and MERGED's
+  byte counts read. Otherwise stop and report. `E199`'s step 3 need not have
+  landed.
 - **Staged-sender anchors:** inside `nb-sys-send-fd-t`'s span, each of
   `(ti-fn "nb-sys-send-fd" 3 54`, `(t-seq (ti-const 3 24)`,
   `(t-seq (ti-const 6 20)`,
@@ -150,15 +164,18 @@ five carried:
   line, the closes on the return's line) and records the change here.
 - **Phase number:** grep `tools/test/run-tests.sh` (HEAD and working copy),
   `docs/`, `records/`, `.planning/`, `prog/` and `tools/test/*.sh` for
-  `run_phase 136` and `Phase 136`. A claim found moves the gate to the next
-  free number, and §4 follows it.
+  `run_phase 136` and `Phase 136`. A `run_phase 136` line, or a claim
+  committed before this SPEC's at `ee3188b8`, moves the gate to the next free
+  number, and §4 follows it. A later claim is its own SPEC's to move (`E340`'s
+  at the audit, §2).
 - **Anchors:** `sock-recv-fd`, `nb-sock-recv-fd`, `nb-sys-recvmsg`,
   `nb-rfd-count`, `nb-rfd-class`, `nb-rfd-drop` and `RecvFdR` name nothing in
   `lib/`, `prog/` or `tools/`; the manifest holds no row for 47. Record
   whether `E338` has landed; if so, re-read each line number by its anchor.
-- **Base reading:** the six fixtures of step 1 compiled with today's
-  `bin/chirality-bin` each refuse (`sock-recv-fd` is undeclared); record the
-  text. This is M1's red set on the shipped binary.
+- **Baseline reading:** the six fixtures of step 1 compiled with today's
+  `bin/chirality-bin` over today's `lib/` each refuse, `sock-recv-fd` being
+  undeclared; record the text. This is §4's baseline. M1's red set is a
+  different refusal, a declared extern with no row, and is read in step 2.
 - **Size:** S.
 
 ### Step 1: the six fixtures
@@ -205,8 +222,9 @@ five carried:
     `sp-err`, 2 `send-err`, 10 `rfd-r`, 11 `rfd-bare`, 12 `rfd-closed`, 13
     `rfd-refused`, 14 `e` not 104.
   - `recv-refused.prog`, rows TWO and THREE (one source, built by the staged
-    compilers S2 and S3 of step 3): `socketpair`; probes `p1` then `p2`, both
-    closed; `pool-create 4096` (takes `p1`); `sock-send-fd a <payload> fd` →
+    compilers S2 and S3 of step 3): `socketpair`; probes `p1 < p2`, the
+    second taken while the first is open, then both closed;
+    `pool-create 4096` (takes `p1`); `sock-send-fd a <payload> fd` →
     `sfd-ok a2`; slots `p1` and `p2` read -9 → `sock-recv-fd b 16` →
     `rfd-refused bs b2` with `bs` equal to `"f"`, then slots `p1` and `p2`
     each read -9 (K1, K2: the two installed fds took `p1` and `p2`, and both
@@ -243,7 +261,9 @@ five carried:
   every cell word written since `ti-bnew` does not zero; the control read only
   off a nonzero returned `msg_controllen`; `MSG_CTRUNC` tested as the bit of
   value 8 because the kernel echoes `MSG_CMSG_CLOEXEC` into `msg_flags`; at
-  most two fds installed, so two closes cover every refusal; `RecvFdR` tags)
+  most two fds installed, so two closes cover every `SCM_RIGHTS` refusal; a
+  control of another level or type refused without a close, the named limit;
+  `RecvFdR` tags)
   and five defs. The registers, constants, frames and shapes are the
   contract; each def's closing runs were balanced and its `t-seq`,
   `ti-tcase`, `cons` and `pair` arities checked by a script over this text,
@@ -486,9 +506,11 @@ five carried:
   ; takes its first byte, so the rest of its message arrives bare. rfd-closed
   ; is end of stream. rfd-refused is a control outside one descriptor
   ; (truncated, two installed, another level or type, a descriptor with no
-  ; data): the bytes are kept and every descriptor it installed is already
-  ; closed. rfd-err is the positive errno. Tags in declaration order: rfd-r 0,
-  ; rfd-bare 1, rfd-closed 2, rfd-refused 3, rfd-err 4.
+  ; data): the bytes are kept and every SCM_RIGHTS descriptor it installed is
+  ; already closed. A control of another level or type is refused without a
+  ; close; it reaches a socket only after a setsockopt the tree has no
+  ; crossing for. rfd-err is the positive errno. Tags in declaration order:
+  ; rfd-r 0, rfd-bare 1, rfd-closed 2, rfd-refused 3, rfd-err 4.
   (data RecvFdR ()
     (rfd-r       (bs Bytes) (1 f Fd) (1 s Sock))
     (rfd-bare    (bs Bytes) (1 s Sock))
@@ -518,6 +540,12 @@ five carried:
   links and a row erase reads, so the first agreement may land at `C2 == C3`.
   One lib-touching build in flight across the tree; a build on an older base is
   re-run on HEAD before it lands.
+- **Base reading, before `C1`:** once this step's `sock.port` edit is in the
+  working tree, the six fixtures built by the shipped `bin/chirality-bin` over
+  that `lib/` each refuse, since the shipped binary carries no
+  `"sock-recv-fd"` row; record the binary's size and the refusal text (it may
+  name a different extern, PRB-88). This is M1's red set observed on the
+  shipped binary, `E199`'s step 2 reading on the same mechanism.
 - **Land checks, same commit:** OK, MERGED, CLOSED and ERR built by `C(n)` and
   run by hand: 42 each. S2 built from the landed `lib/` with step 3's stage
   edits, TWO built by it and run, and FULL built by it and run as
@@ -541,14 +569,14 @@ five carried:
     `(t-seq (ti-call 15 "nb-put-u32" (cons 13 (cons 14 (cons 2 nil))))` to
     that text followed on the same line by
     `(t-seq (ti-const 54 20) (t-seq (ti-call 55 "nb-put-u32" (cons 15 (cons 54 (cons 2 nil))))`;
-    `(ti-ret 49)` to `(ti-ret 49))`, two `)` added.
+    `(ti-ret 49)` to `(ti-ret 49)))`, two `)` added.
   - S3, three copies in a 32-byte control, `cmsg_len` 28,
     `msg_controllen` 32: the frame to 58; `(t-seq (ti-const 3 24)` to
     `(t-seq (ti-const 3 32)`; `(t-seq (ti-const 6 20)` to
     `(t-seq (ti-const 6 28)`; the fd store's line followed by
     `(t-seq (ti-const 54 20) (t-seq (ti-call 55 "nb-put-u32" (cons 15 (cons 54 (cons 2 nil)))) (t-seq (ti-const 56 24) (t-seq (ti-call 57 "nb-put-u32" (cons 15 (cons 56 (cons 2 nil))))`;
     `(t-seq (ti-const 42 24)` to `(t-seq (ti-const 42 32)`; `(ti-ret 49)`
-    with four `)` added.
+    to `(ti-ret 49)))))`, four `)` added.
   - `nb-put-u32` stores in place and returns its cell, so registers 15, 55 and
     57 name one cell and the later `(ti-bptr 39 15)` still points at it.
 - **Change:** the front end copies `open-ro.sh`'s shape
@@ -556,8 +584,9 @@ five carried:
   build OK, MERGED, CLOSED and ERR with `$CC`; build S2 and S3 as compilers
   from `prog/compiler.prog` over their scratch `lib/`s, then TWO and FULL
   with S2 and THREE with S3; for each mutant, apply its one `edit_def` or
-  `drop_line` over a fresh copy of `lib/` (M1 to M5) or of S2's `lib/` (M6 to
-  M9), build the compiler, and rebuild the rows §4 names for it; hand the judge
+  `drop_line` over a fresh copy of `lib/` (M1 to M5), of S2's `lib/` (M6 to
+  M8) or of S3's `lib/` (M9), build the compiler, and rebuild the rows §4
+  names for it; hand the judge
   its inputs on stdin as lines and run it last. The judge runs each fixture ELF
   through `gj-run` under its deadline, FULL through `gj-run-argv` as
   `/bin/sh -c 'ulimit -n 6 && exec "$0"' <elf>`, and reads `gj-ran
@@ -600,9 +629,13 @@ five carried:
 
 - **Mutants, each run** (each a compiler build, `records/author-calls.md:549`).
   M1 to M5 are built over `lib/` and rebuild OK, MERGED, CLOSED and ERR; M6 to
-  M9 are built over S2's `lib/` and rebuild TWO and FULL. A pinned red set
-  names the rows that turn red among the rows its mutant rebuilds; every other
-  rebuilt row stays green.
+  M8 are built over S2's `lib/` and rebuild TWO and FULL; M9 is built over
+  S3's `lib/` and rebuilds THREE, so every row has a mutant that turns it red.
+  THREE's control is refused by the bit and by the count alike, so neither
+  guard's mutant reaches it; what it alone gates is the close of the two
+  descriptors installed before a truncation (the design's truncated-control
+  class), which M9 breaks. A pinned red set names the rows that turn red among
+  the rows its mutant rebuilds; every other rebuilt row stays green.
 
 | mutant | edit, in a scratch `lib/` | rebuilds | pinned red set |
 |---|---|---|---|
@@ -614,7 +647,7 @@ five carried:
 | M6 | in `nb-rfd-class-t`, `(ti-prim 8 (op-eqi) 1 7)` made `(ti-prim 8 (op-eqi) 7 7)`, the count test dropped | TWO FULL | [TWO]: k = 2 reads `rfd-r`, exit 10, the second fd left open; FULL stays green on the bit |
 | M7 | in `nb-sock-recv-fd-t`, `(ti-prim 35 (op-band) 33 34)` made `(ti-prim 35 (op-band) 33 9)`, the bit never read | TWO FULL | [FULL]: k = 1 with the truncation unread reads `rfd-r`, exit 10; TWO stays green on the count |
 | M8 | in `nb-rfd-drop-t`, `(ti-prim 4 (op-lti) 1 3)` made `(ti-prim 4 (op-lei) 3 3)`, no close | TWO FULL | [TWO FULL]: the first installed fd stays open, exit 15 each |
-| M9 | in `nb-rfd-drop-t`, `(ti-prim 9 (op-lti) 1 8)` made `(ti-prim 9 (op-lei) 8 8)`, the second close dropped | TWO FULL | [TWO]: the second fd stays open, exit 16; FULL stays green (k = 1) |
+| M9 | in `nb-rfd-drop-t`, `(ti-prim 9 (op-lti) 1 8)` made `(ti-prim 9 (op-lei) 8 8)`, the second close dropped, over S3's `lib/` | THREE | [THREE]: of the two fds installed before the truncation, `p2` stays open, exit 16 |
 
 - **No mutant, by impossibility** (`:549` admits impossibility alone):
   - the refusal of an fd with no data (`r = 0`, k = 1, `nb-rfd-class`'s
@@ -675,7 +708,8 @@ five carried:
   `:207-209`'s `st_ino` round trip becomes reachable, owed a `doc-audit`;
   Shard 7's receive-side rows (`docs/banks/attack-position.md:244-251`) gain
   their gate rows.
-- **Follow-on:** SPEC audit of this file; `shrednet/SN4`, `SN5`, `SN7`.
+- **Follow-on:** the build, from step 0, once `E199`'s step 2 has landed;
+  `shrednet/SN4`, `SN5`, `SN7`.
 - **Related:** [[arcs/shrednet-arc]] requirement 1, [[goals/own-web]]
   condition 3, [[arcs/parts/shrednet-SN3]],
   `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md` (the sender and
