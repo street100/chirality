@@ -3,7 +3,7 @@ element: E359
 slug: unchecked-code-runs-only-under
 title: "**Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends …"
 design: arcs/parts/unknown-program-UP25.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -23,19 +23,18 @@ updated: 2026-11-19
   their guards, and every route out of unchecked time (checked, refused,
   expired, revoked) is a `KC74` entry. Phase 156 holds each transition with a
   run mutant.
-- **Chosen shape:** Shape A with A1 (design §5, `unknown-program-UP25.md:200-209`):
+- **Chosen shape:** Shape A with A1 (design §5, `unknown-program-UP25.md:190-197`):
   one linear, revocable admission value per program, held by the run cell,
   its stage carried by its type, with `UP22`'s predicate folded in as the
-  guard of the moves to accepted and to checked (§5g, `:425-433`). The early
+  guard of the moves to accepted and to checked (§5g, `:483-491`). The early
   use of stage 2 is the author's ruling at `records/author-calls.md:797`, given
-  its shape at `:242-283`. Not re-argued here.
+  its shape at `:230-300`. Not re-argued here.
 - **What lands, by file:**
   - `lib/runtime/admission.chiral` (new, prefix `adm-`): the stage law, the
-    term, the canonical floor law (step 1); the stage-indexed admission
-    porttypes and their accessors (step 4); the stage guards (steps 6 to 9);
-    the early-use grant (step 10).
-  - `lib/lowering/tal/crossing-wraps.chiral` and the native wrappers: one
-    crossing per mint and per transition (step 4).
+    term, the canonical floor law (step 1); the four stage types, their
+    kept constructors, the mint, the transitions and the accessors (step 4);
+    the stage guards (steps 6 to 9); the early-use grant (step 10). It holds
+    no `extern` and no `porttype`, and adds no crossing.
   - `KC82`'s module, wherever its build puts it: the `admit`, `early-use` and
     `release` members and the admission's entry kinds (step 3).
   - The cell's start, in `UP2`'s module: the floor derived into `SC3`'s filter
@@ -59,7 +58,8 @@ updated: 2026-11-19
 ## 2. What the code forces
 
 Measured 2026-11-19 at `2391cb34`, the working tree carrying other lanes'
-uncommitted edits (none under the targets below).
+uncommitted edits (none under the targets below); re-measured by the SPEC
+audit at `a935071e`.
 
 ### The prerequisites, measured
 
@@ -69,15 +69,17 @@ read from its arc's roster or the ledger, not from the design's table.
 | prerequisite | E359 takes from it | state, measured | stops step |
 |---|---|---|---|
 | `syscall-custody/SC1`, `E76` | the crossing registry the floor's names resolve through | built (ENFORCED), `docs/elements/ledger.md:199`; `docs/arcs/syscall-custody-arc.md:176` | none |
-| `E32` clock port | `time-mono` for the term's deadline | built: `lib/ports/clock.port:17`, `:21`, `:32` | none |
+| `E32` clock port | `Clock` and `TimeR` for the term's deadline | declared: `lib/ports/clock.port:17`, `:21-23`, `:32`. `time-mono` has no row among the 46 of `crossing-wraps`, so it reaches no native lowering: `prog/samples/e42_supervisor_accept.prog:10-14` passes the checker and stops at emit for it; `nb-sys-clock-gettime` is built and bound by no routing row (`docs/arcs/sys-face-arc.md:181`) | none for the type (steps 1, 2) |
+| `clock/TI2` | the monotonic read routed to its floor, so the cell's supervisor reads the deadline natively | open, unminted, `docs/arcs/clock-arc.md:147` | 4, 7, 8 |
 | `lib/lowering/tal/crossing-wraps.chiral` | the 46 crossings the floor classifies | built, `:22` | none |
-| `E248`, SHA-256 | the admitted bytes' digest | `design`, `docs/elements/ledger.md:501`. No native hash exists in `lib/` or `prog/`: a grep for a SHA-256 or Keccak sponge `def` returned none; `lib/evidence/pin-text.chiral` parses pins and hashes nothing | 4 |
+| `E248`, SHA-256 | the admitted bytes' digest | `design`, `docs/elements/ledger.md:501`. Its SPEC is audited; step 1, `lib/evidence/pin-text.chiral`, is built (Phase 50) and holds no hash (`:7`); the hash is its step 3, `evidence/sha256`, unbuilt (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:147`). A grep for a SHA-256 or Keccak sponge `def` in `lib/` and `prog/` returned none | 3 (the prompt and verdict-record digests), 4 |
 | `key-custody/KC82` | the run, the closed `Use` set, the close value | roster `designed`, `docs/arcs/key-custody-arc.md:551`; its design reads `status: blocked`, `needs-author: [N1]` (`docs/arcs/parts/key-custody-KC82.md:8-9`). `docs/decisions/decision-ceremony.md:243-258` gives the session's reading of N1 for the author's veto and leaves the response profile-set | 3 |
 | `key-custody/KC74` | the record every event appends to | open, unminted, `docs/arcs/key-custody-arc.md:498` | 3, and every step after it that records |
 | `key-custody/KC75`, `KC76`, `KC83`, `KC92` | prompt, invoke capability, factors, allowance | open, unminted, `:499`, `:500`, `:552`, `:618` | 3 |
 | `key-custody/KC84` | the release dedication | open, unminted, `:553` | 9 |
 | `key-custody/KC97`, `KC98` | the unvetted mark at a seam; the ask ordering | open, unminted, registered from this element (`:695`, `:696`) | 10 |
-| `enforcement/N89` | the revoker and forwarder | open, unminted, `docs/arcs/enforcement-arc.md:1696` | 4 |
+| `enforcement/N89` | the revoker and forwarder, and the membrane a capability-typed output leaves under | open, unminted, `docs/arcs/enforcement-arc.md:1696`, blocked on `N57` and `N54`; its 2026-11-19 EN-96 flag carries the membrane | 4, 8 |
+| `enforcement/N54`, after `N53` | a type whose constructors its module keeps: only `runtime/admission` builds or cases open a stage value | open, unminted, `docs/arcs/enforcement-arc.md:608`, GAP-28; its blocking condition `N53` (`:607`) specced as `E331`, ledger `design` (`docs/elements/ledger.md:584`) | 4 |
 | `enforcement/N88` | the agreement at the move to checked | open, unminted, `:1695` | 9 |
 | `enforcement/N87` | process rights as grades, read by `N88`'s third class | open, unminted, `:1694` | 9 |
 | `enforcement/N74`, `N75` | fuel as the bound form; the battery | open, `:1665`, `:1666` | 8 (`N74`), 7 (`N75`) |
@@ -90,7 +92,7 @@ read from its arc's roster or the ledger, not from the design's table.
 | `unknown-program/UP5` | the attempt log | open, unminted, `:156` | 7 |
 | `unknown-program/UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18` | stage 1's judges | open, unminted, `:162` to `:169` | 6 |
 | `unknown-program/UP23` | the corpora and the measured battery time | open, unminted, `:174`; depends on every GA to GF row | 7, 11 |
-| `unknown-program/UP22` | folded here (design §5g) | roster still `open`, `unminted`, `:173`. The mint packet's arc edit (`unknown-program-UP25.md:558-559`, state `folded` with `E359`) is not in the roster | none; a clerical edit owed, §5 |
+| `unknown-program/UP22` | folded here (design §5g) | `folded`, `E359`, `docs/arcs/unknown-program-arc.md:173`, the mint packet's arc edit (`unknown-program-UP25.md:667-668`) made at `a935071e` with `UP3`'s row (`:154`) and the GX to G0 edge (`:111`) | none |
 | inbound verify at the port, `bridge/C5` | outputs verified at their declared types | CUT in code (`docs/definitions/status-ledger.md:236`); `C5` open, `docs/arcs/bridge-arc.md:71` | 8, 10 |
 | profile ceremony settings | the holders, the guard, the term figures | absent: `Profile` carries name, ports, target, memory and total and nothing else (`lib/typing/kernel.chiral:69-70`) | 10, 11 |
 
@@ -101,26 +103,35 @@ rows land, and the table names which.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the admission as a linear value (§4 Shape A, `:146-154`) | a value the cell has no constructor for outside the ceremony's close, its stage in its type | No module-private constructor exists: a grep of `lib/` and `prog/` for an export, opaque or private form returned none, so any module builds any `data` value. The one unforgeable form is a `porttype`, an opaque q1 atom with no constructor (`lib/capability/secret.chiral:18-21`), minted only by an extern whose arrow is `=>` (`tools/test/linear-mint.sh:19-23`). A `data` record holding a real token beside a stage field could be rebuilt with a wider stage | **constrains.** The admission is three porttypes, one per stage before checked, each minted by one crossing whose argument is the previous stage's value and the guard's evidence; digest, floor, term and run id live behind the porttype and are read by accessors. Step 4 |
-| the mint's gate | "no constructor outside the ceremony's close" | `secret-seal` is callable from any module (`lib/capability/secret.chiral:36`); reach by type is `KC76`'s, unbuilt | **constrains.** The mint crossing takes the `admit` run's close value, linear, as its argument, so no call typechecks without a closed run. The same holds for the early-use grant's ceremony constructor (`:249-252`). Steps 4 and 10 |
-| the mints as crossings | (silent) | a crossing is a row of `crossing-wraps` routed to a native wrapper (`lib/lowering/tal/crossing-wraps.chiral:1-22`, `:65` the spawn's row) and must agree with `sys-linkage`'s `sys-bindings` (`:8-10`) | **constrains.** Step 4 adds rows there, an emission change, so its build's first agreement is `C2 == C3` |
-| the stage law (§5a, §5d) | a total table of stages, events and ends | pure data and a total function, which the language holds without help (`lib/typing/effects.chiral:9-30` is the shape: a names list and total functions over it) | agrees. Step 1. Its events are the law's alphabet and carry no authority; the authority is step 4's crossings, whose arguments are evidence |
-| the term's deadline (§5d, `:344-349`) | read from the instance clock with its trust state | `time-mono` reads the trusted monotonic anchor and answers `time-err` on failure (`lib/ports/clock.port:4`, `:21-23`, `:32`); there is no wall clock (`:7-8`). The admission is a linear value in the cell's memory and the record is never read back as its authority (§5e, `:368-370`), so an admission never outlives the cell process and never meets a second boot | **constrains.** The deadline is a monotonic instant read by the cell's supervisor on its own `Clock`, never the program's fixed clock (`UP2`); `time-err` counts as past the deadline. A cell that ends holding an admission ends it: the next start finds an `admit` entry with no end and appends an expiry, cause `cell ended`. This stays inside §5d's four ends |
-| the floor's effects (§5c, `:314`) | names resolved into `UP1`'s row and `SC3`'s filter | crossings are names in `crossing-wraps` (46 rows); the effect row is a names list (`lib/typing/effects.chiral:9-30`) | agrees; step 1 classifies every crossing as nameable or excluded on the canonical profile, and the judge's census refuses an unclassified one |
-| refuse and record (§5c, `:314`; question 11) | a refusing action, recorded by the cell before the call returns | measured through `tools/contain/contain.sh` on this rung (6.12.109): `/proc/sys/kernel/seccomp/actions_avail` reads `kill_process kill_thread trap errno user_notif trace log allow`. `SECCOMP_RET_LOG` runs the call (`.planning/sources/SECCOMP2MP69.txt:672-675`). `SECCOMP_RET_USER_NOTIF` forwards the call to a supervisor, and with no supervisor attached, the listener never installed or its descriptor closed, the filter returns `ENOSYS` (`:606-614`), which fails closed. A filter of higher precedence silences the notifier (`:622-624`), and a filter that allows `seccomp(2)` or `prctl(2)` lets the program install one (`.planning/sources/SECUNOT2MP69.txt:960-966`, FD-152 row 54). `SECCOMP_USER_NOTIF_FLAG_CONTINUE` races on pointer arguments (`:952-958`, FD-152 row 53) | **constrains.** Every attempt outside the floor returns `SECCOMP_RET_USER_NOTIF`; the cell's supervisor appends the attempt and answers with an errno, never `CONTINUE`; the filter refuses `seccomp` and `prctl` outright; the cell refuses to start when the listener cannot be installed or the record cannot be appended. `SECCOMP_RET_LOG` appears nowhere in the derived filter, and step 5's judge greps the filter for it. Step 5 |
-| paths and ports by Landlock (§5c, `:315`) | Landlock at ABI 6 on the 6.12 rung | measured on this rung through `tools/contain/contain.sh`: `landlock_create_ruleset(NULL, 0, LANDLOCK_CREATE_RULESET_VERSION)` (syscall 444, x86_64) answers `-1`, `errno 38`, `ENOSYS`. This kernel has no Landlock built in; the design's ABI reading is upstream 6.12's | **constrains.** A start that cannot realize the floor cannot hold it, so the cell refuses to start stages 2 and 3 when the Landlock ABI reads below the one the floor needs, and records the refusal. On this rung that refusal is the live row; the positive rows of step 5 run only on a host whose kernel has Landlock. Whether `SC9` owes a second realization of the path floor for kernels without it is `SC9`'s design (§5 residue) |
-| the cell's supervisor | (silent) | `lib/runtime/supervisor.chiral:100-136` polls fds and fires alarms over a linear `Clock`; `lib/runtime/proc.chiral:193-228` spawns under a cgroup, a deadline and a grace | agrees. The notifier's listener is one more polled descriptor, and the term's deadline one more alarm. Which module carries them is `UP2`'s |
-| the phase number | first free, `records/author-calls.md:73`, the rule at `tools/test/run-tests.sh:358` | `run_phase` lines run to 147 (`:436`); SPEC claims: 150 E209, 151 E351, 152 E354, 153 E355, 155 E213. 154 is left to E358 by E213's SPEC (`docs/elements/specs/E213-gate-witness-SPEC.md:193-196`), and E358's SPEC, committed at `b0ea7552`, reuses 153 against E355's earlier claim and moves at its audit, so 154 stays its. E356's SPEC is an unfilled scaffold with no phase | **Phase 156.** Step 0 re-checks; if E356 takes 156 first, this element moves to the next free number |
+| the admission as a linear value (§4 Shape A, `:134-150`) | a value the cell has no constructor for outside the ceremony's close, its stage in its type | No module keeps a constructor today: `def->export` gives every `def` and `data` an export and no visibility (`lib/module/loader.chiral:201-209`), so any module builds or cases open any `data` value, GAP-28. The form that keeps a constructor to its module is `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`), open and blocked on `N53`. A `porttype` is an opaque q1 atom with no constructor (`lib/capability/secret.chiral:18-21`), but it holds no pure value, and a `.chiral` file may hold no `porttype` or `extern` (`docs/decisions/decision-program-kinds.md:137-140`, settled; refused at load by `N46`, specced as `E335`). An extern that mints one is callable from any module that imports its port, as `secret-seal` is (`lib/capability/secret.chiral:36`). Porttypes minted by crossings would put the stage law, the guard and the `KC74` append inside hand-written TAL wrappers (`lib/lowering/tal/sys.chiral:223-227` is the form), or leave each transition crossing a bare rewrap any importer calls with forged evidence | **constrains.** The admission is four linear `data` types, one per stage of unchecked time (step 1's `AdmStage`), each holding `N89`'s revocable capability, so each is linear by `E242`'s rule (Phase 45). `N54` keeps their constructors to `runtime/admission`: a construction or a case open in any other extent is refused at load. The mint and the transitions are that module's own defs. Step 4 stops on `N54` |
+| the mint's gate | "no constructor outside the ceremony's close" | reach by type is `KC76`'s, unbuilt | **constrains.** The mint takes the `admit` run's close value, linear, as its argument, so no call typechecks without a closed run. The same holds for the early-use grant's ceremony constructor (`:237-240`). Steps 4 and 10 |
+| each transition's evidence | each stage change consumes the previous stage's value, guarded by `UP22`'s predicate over `UP3`'s verdict records (`:134-142`) | a kept constructor on the admission stops a forged stage and leaves the evidence open: a `UP3` record any module can build lets any holder of the previous stage pass the guard with an invented verdict | **constrains.** Each transition takes evidence whose constructor its producer keeps under `N54`: `KC82`'s close, `UP3`'s verdict record, `N88`'s agreement, the term's `term-out`. `UP3`'s keeping its constructor is owed to its row (§5). Steps 4, 6, 7, 9 |
+| the stage law (§5a, §5d) | a total table of stages, events and ends | pure data and a total function, which the language holds without help (`lib/typing/effects.chiral:9-30` is the shape: a names list and total functions over it) | agrees. Step 1. Its events are the law's alphabet and carry no authority; the authority is step 4's kept constructors and the evidence each transition takes |
+| the term's deadline (§5d, `:396-401`) | read from the instance clock with its trust state | `time-mono` reads the trusted monotonic anchor and answers `time-err` on failure (`lib/ports/clock.port:4`, `:21-23`, `:32`); there is no wall clock (`:7-8`). It has no native lowering yet (the `E32` and `clock/TI2` rows of the prerequisite table). The admission is a linear value in the cell's memory and the record is never read back as its authority (§5e, `:426-428`), so an admission never outlives the cell process and never meets a second boot | **constrains.** The deadline is a monotonic instant read by the cell's supervisor on its own `Clock`, never the program's fixed clock (`UP2`); `time-err` is the trust state below the floor and counts as past the deadline. A monotonic deadline needs no wall-clock trust, which `TI1`'s record carries for instants. A cell that ends holding an admission ends it: the next start finds an `admit` entry with no end and appends an expiry, cause `cell ended`. This stays inside §5d's four ends. The read stops steps 4, 7 and 8 on `TI2` |
+| the floor's effects (§5c, `:331`) | names resolved into `UP1`'s row and `SC3`'s filter | crossings are names in `crossing-wraps` (46 rows); the effect row is a names list (`lib/typing/effects.chiral:9-30`) | agrees; step 1 classifies every crossing as nameable or excluded on the canonical profile, and the judge's census refuses an unclassified one |
+| refuse and record (§5c, `:331`; question 11) | a refusing action, recorded by the cell before the call returns | measured through `tools/contain/contain.sh` on this rung (6.12.109): `/proc/sys/kernel/seccomp/actions_avail` reads `kill_process kill_thread trap errno user_notif trace log allow`. `SECCOMP_RET_LOG` runs the call (`.planning/sources/SECCOMP2MP69.txt:672-675`). `SECCOMP_RET_USER_NOTIF` forwards the call to a supervisor, and with no supervisor attached, the listener never installed or its descriptor closed, the filter returns `ENOSYS` (`:606-617`), which fails closed. A filter of higher precedence silences the notifier (`:622-624`), and a filter that allows `seccomp(2)` or `prctl(2)` lets the program install one (`.planning/sources/SECUNOT2MP69.txt:960-966`, FD-152 row 54). `SECCOMP_USER_NOTIF_FLAG_CONTINUE` races on pointer arguments (`:952-958`, FD-152 row 53). The `arch` word must be checked, x86-64 and x32 share it, and a rule keyed on `nr` without `__X32_SYSCALL_BIT` is bypassed (`SECCOMP2MP69:340-348`, `:361-395`, FD-152 row 51). A filter answers per call and holds no state, so it cannot tell the cell's own `execve` from a later one | **constrains.** The filter is an allow-list; every call outside it, `seccomp`, `prctl` and the named refusals among them, returns `SECCOMP_RET_USER_NOTIF`, so every refusal is appended. A foreign `arch` or a set x32 bit returns it too. The supervisor appends the attempt and answers with an errno, and never sets `CONTINUE` on a call the program made. No rule returns `SECCOMP_RET_LOG` or `SECCOMP_RET_ERRNO`, and step 5's judge reads the filter for both. The cell refuses to start when the listener cannot be installed or the record cannot be appended. How the cell's own image is entered with `execve` refused after it, an image loaded without `execve` or the one call answered before any program code exists, is `UP2`'s design (§5). Step 5 |
+| paths and ports by Landlock (§5c, `:332`) | Landlock at ABI 6 on the 6.12 rung | measured on this rung through `tools/contain/contain.sh`: `landlock_create_ruleset(NULL, 0, LANDLOCK_CREATE_RULESET_VERSION)` (syscall 444, x86_64) answers `-1`, `errno 38`, `ENOSYS`. This kernel has no Landlock built in; the design's ABI reading is upstream 6.12's | **constrains.** A start that cannot realize the floor cannot hold it, so the cell refuses to start stages 2 and 3 when the Landlock ABI reads below the one the floor needs, and records the refusal. On this rung that refusal is the live row; the positive rows of step 5 run only on a host whose kernel has Landlock. Whether `SC9` owes a second realization of the path floor for kernels without it is `SC9`'s design (§5 residue) |
+| the cell's supervisor | (silent) | `lib/runtime/supervisor.chiral:100-136` polls fds and fires alarms over a linear `Clock`; it passes the checker and does not emit native, `time-mono` and `notify` having no lowering (`prog/samples/e42_supervisor_accept.prog:10-14`). `lib/runtime/proc.chiral:193-228` spawns under a cgroup, a deadline and a grace | agrees in shape. The notifier's listener is one more polled descriptor, and the term's deadline one more alarm, once `TI2` lowers the read. Which module carries them is `UP2`'s |
+| the phase number | first free, `records/author-calls.md:73`, the rule at `tools/test/run-tests.sh:358` | `run_phase` lines run to 147 (`:437` at HEAD; the working copy carries another lane's uncommitted hunks). SPEC claims: 150 E209, 151 E351, 152 E354, 153 E355, 155 E213, 157 E198 (`docs/elements/specs/E198-bounds-census-SPEC.md:25`, committed at `17b4dfc3`, naming 156 as this SPEC's). 154 is left to E358 by E213's SPEC (`docs/elements/specs/E213-gate-witness-SPEC.md:193-196`), and E358's SPEC, committed at `b0ea7552`, reuses 153 against E355's earlier claim and moves at its audit, so 154 stays its. E356's SPEC is an unfilled scaffold with no phase | **Phase 156.** Step 0 re-checks; if E356 takes 156 first, this element moves to the next free number |
 
-- **Constraints carried into §3:** stage-indexed porttypes minted by
-  crossings (step 4); the mint's argument is the close value (steps 4 and
-  10); step 4 is an emission change; the deadline is the supervisor's
-  monotonic instant and a cell's end is an expiry (steps 1 and 4); the
-  filter is notifier-only for refusals, refuses `seccomp` and `prctl`, never
-  continues (step 5); a start without Landlock is refused and recorded
-  (step 5).
-- **Refusals:** none. The code constrains the shape at seven points and
-  admits it at each.
+- **Constraints carried into §3:** four linear stage types whose
+  constructors `runtime/admission` keeps under `N54` (step 4); each
+  transition's evidence is kept by its producer (steps 4, 6, 7, 9); the mint's
+  argument is the close value (steps 4 and 10); step 4 adds no crossing and
+  is no emission change; the deadline is the supervisor's monotonic instant,
+  read once `TI2` lowers it, and a cell's end is an expiry (steps 1 and 4);
+  the filter is an allow-list whose every refusal is a notification, the
+  `arch` word and the x32 bit checked, no `RET_LOG` or `RET_ERRNO`, no
+  `CONTINUE` on a call the program made (step 5); a start without Landlock
+  is refused and recorded (step 5); the digest bar is read at every start of
+  every live admission and at the mint (step 4); an output at a capability
+  or token type leaves the port only wrapped under the admission's revoker
+  (step 8).
+- **Refusals:** none of the design's shape. The code constrains it at each
+  row marked so above and admits it at each once `N54` lands. The draft's means, three
+  porttypes minted by crossings, is withdrawn: a `.chiral` file may hold no
+  `porttype` (`decision-program-kinds.md:137-140`), and a transition crossing
+  callable from any module with forged evidence keeps no stage.
 
 ### Prior art
 
@@ -128,8 +139,22 @@ rows land, and the table names which.
   caretaker; FD-71, ambient authority remaining (design, Prior art).
   FD-221 (`records/findings.md:6422`) pins the capability model's precedents,
   Redell's caretaker among them, which `N89` builds on.
+- **Admission flows of published systems** (FD-224, `records/findings.md:6490`,
+  its "Bears on `E359`" paragraph at `:6510`). Every published revocation is
+  pushed to programs that already ran and blocks their next launch
+  (APPLEPSG:6374-6376, IOSDMA:299, PLAYPROT:121), and macOS before Ventura
+  checked at first launch alone (MITRE1553:119), the case for step 4's bar
+  read at every start. No pin records a person's override beside the
+  evidence shown (`:6506`), which step 3's prompt digest records. Digest
+  binding over per-source grants (ANDALT:793, IOSINST:85) holds step 4's
+  mint as written. Step 8's port rule rests on item 2's membrane
+  (`docs/decisions/decision-capability-model.md:47-53`, Miller's membrane at
+  `MILLERRC:2829-2833`), not on FD-224.
+  ⚑ *2026-11-19: the prior art named no admission flow; FD-224 pins them and
+  `docs/arcs/parts/unknown-program-UP25.md` was amended against it
+  (`records/unknown-program.md` UP-01).*
 - **seccomp's actions are pinned.** The design read seccomp(2) live and
-  called it unpinned (`unknown-program-UP25.md:542-545`). It is pinned:
+  called it unpinned (`unknown-program-UP25.md:633-636`). It is pinned:
   `.planning/sources/SECCOMP2MP69.txt` (man-pages 6.9, `raw`, pinned
   2026-11-07, sha256 `5fb9486b…`), with seccomp_unotify(2) beside it as
   `SECUNOT2MP69`, both cited by FD-152 rows 53 and 54. The `RET_LOG`,
@@ -138,14 +163,21 @@ rows land, and the table names which.
   through a notifier supervisor (LXD and Incus syscall interception, the OCI
   runtime spec's `listenerPath`). Unpinned; owed to the design's `research`
   run.
-- **A Landlock absent from the kernel.** The Rust `landlock` crate's
-  best-effort compatibility, which applies what the running kernel supports
-  and degrades in silence, is the precedent this SPEC refuses: the start fails
-  closed. Unpinned; owed to the same run, beside the Landlock userspace API
-  the design read live.
-- **Queries that matched nothing.** A grep of `records/findings.md` on
-  2026-11-19 for `Landlock`, `landlock` and `best-effort` returned none;
-  `USER_NOTIF` and `unotify` matched FD-152 alone.
+- **A Landlock absent from the kernel.** FD-208 (`records/findings.md:6127`)
+  pins Chromium's best-effort namespaces and systemd's opt-in defaults, which
+  assume the hardening must never stop the program, and reads
+  `records/author-calls.md:612` as refusing that for the canonical profile.
+  The start fails closed on the same ground. The Rust `landlock` crate's
+  best-effort compatibility is the same precedent, unpinned, owed to the
+  design's `research` run beside the Landlock userspace API the design read
+  live.
+- **Constructors kept by their module.** `N54`'s row names Haskell 2010's
+  export list, a type named without its constructors, unpinned and owed to
+  `N54`'s own research.
+- **Queries.** A grep of `records/findings.md` on 2026-11-19: `Landlock`
+  matched FD-124 (`:4196`, named and unpinned) alone; `best-effort` matched
+  FD-208 (`:6127`) as above, and three unrelated rows; `USER_NOTIF` and
+  `unotify` matched FD-152 alone.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -170,8 +202,8 @@ commit message. A row still open stops the step there, with nothing written.
     step 1's classification table.
   - The kernel's `actions_avail` and the Landlock ABI, each through
     `tools/contain/contain.sh -m 128 -t 10`, as §2 measured them.
-  - `UP22`'s roster row reads `folded` with `E359`; if not, say so in the
-    message and go on, since the edit is the session's.
+  - `UP22`'s roster row still reads `folded` with `E359` (it does at
+    `a935071e`).
 - **Size:** S.
 
 ### Step 1: the admission law (lands now)
@@ -179,7 +211,9 @@ commit message. A row still open stops the step there, with nothing written.
 - **Target:** `lib/runtime/admission.chiral`, new, imports the preludes,
   `ports/ports` for `TimeR`, and nothing from the compiler.
 - **Change:**
-  - `AdmStage`: `adm-unchecked`, `adm-battery`, `adm-accepted`. Checked is no
+  - `AdmStage`: `adm-unchecked`, `adm-battery`, `adm-accepted`,
+    `adm-await-release` (the checker route held, the `release` run not yet
+    closed; unchecked time goes on, and the term still runs). Checked is no
     stage of the value: entering it ends unchecked time (§5a, row 4; §5d).
   - `AdmEnd`: `end-checked`, `end-refused (cause Str)`, `end-expired (limit
     AdmLimit)`, `end-revoked (by Str)`. `AdmLimit`: `lim-fuel`, `lim-runs`,
@@ -191,12 +225,13 @@ commit message. A row still open stops the step there, with nothing written.
   - `adm-next : AdmStage AdmEv -> AdmNext`, total, `AdmNext` either a stage,
     an end, or `adm-illegal`. The legal edges, from §5a's "leaves by" column:
     unchecked to battery on `ev-static-clean`; unchecked, battery or accepted
-    to `end-checked` on `ev-checker-route` followed by `ev-release-closed` on
-    the canonical profile, held as `adm-await-release` between them; battery
-    to accepted on `ev-battery-route`; any stage to `end-refused` on
+    to `adm-await-release` on `ev-checker-route`, and `adm-await-release` to
+    `end-checked` on `ev-release-closed`, the canonical profile's order;
+    battery to accepted on `ev-battery-route`; any stage to `end-refused` on
     `ev-static-hit` (unchecked only) or `ev-fail`; any stage to
     `end-revoked` on `ev-withdrawn`. Every other pair is `adm-illegal`,
-    `ev-battery-route` in unchecked among them (no battery has run).
+    `ev-battery-route` in unchecked among them (no battery has run), and
+    `ev-release-closed` in any stage but `adm-await-release`.
   - `adm-reentry : AdmEnd -> Reentry`: `end-refused` bars the digest
     (`re-barred`, design §5d and question 8); `end-expired` and `end-revoked`
     allow a fresh `admit` (`re-fresh`); `end-checked` needs none.
@@ -214,9 +249,11 @@ commit message. A row still open stops the step there, with nothing written.
     with a reason each: process rights (spawn, ptrace-class reads, signals
     past the cell), secret custody (`secret-seal`, `secret-reveal`,
     `secret-wipe`, `lib/capability/secret.chiral:36-45`), and any crossing
-    `SC3` cannot refuse. `adm-floor-check : AdmFloor -> FloorR` refuses a
-    name absent from `crossing-wraps`, a name in `adm-excluded`, and a
-    duplicate.
+    `SC3` cannot refuse. The secret externs have no `crossing-wraps` row
+    (`records/lenses/gaps.md:503`) and are listed for their reason, so a
+    later row cannot make them nameable in silence. `adm-floor-check :
+    AdmFloor -> FloorR` refuses a name absent from `crossing-wraps`, a name
+    in `adm-excluded`, and a duplicate.
 - **Size:** M, 150 to 220 lines.
 - **Build rule:** new `lib/` module. Build-new, test, promote; no emission
   change, so `C1 == C2` is the expected agreement.
@@ -232,9 +269,10 @@ commit message. A row still open stops the step there, with nothing written.
 - **Change:** the judge imports `runtime/admission` and holds its own
   expected values; it prints one line per row and a count. Rows:
   - **L1** every `(AdmStage, AdmEv)` pair against the judge's own table of
-    the legal edges; 3 stages by 7 events plus `adm-await-release`.
+    the legal edges; 4 stages by 7 events, 28 pairs.
   - **L2** `ev-battery-route` in unchecked is `adm-illegal`; accepted never
-    returns to battery.
+    returns to battery; `ev-release-closed` outside `adm-await-release` is
+    `adm-illegal`.
   - **L3** `adm-reentry`: refused bars, expired and revoked allow `re-fresh`.
   - **L4** `adm-draw` at each limit's edge: fuel exactly spent, the last run,
     the deadline instant itself, one before it; the order fuel, runs,
@@ -248,106 +286,214 @@ commit message. A row still open stops the step there, with nothing written.
   compiled and run by the script, each expected to turn its row red:
   M-SKIP (unchecked takes `ev-battery-route` to accepted: L1, L2);
   M-UNBAR (refused gives `re-fresh`: L3); M-EDGE (`>` for `>=` at the
-  deadline: L4); M-CLOCK (`time-err` answers `term-ok`: L5); M-PTRACE (a
-  process-right crossing dropped from `adm-excluded`: L6, L7).
+  deadline: L4); M-CLOCK (`time-err` answers `term-ok`: L5); M-SPAWN
+  (`raw-proc-spawn`, a process-right crossing, dropped from `adm-excluded`:
+  L6, L7); M-RELEASE (accepted goes to `end-checked` on `ev-checker-route`
+  with no release: L1).
 - **Size:** M, 180 to 250 lines across the three files.
 - **Build rule:** `prog/` judge. Build-new, test, promote.
 
-### Step 3: the three `Use` members and the record (stops on `KC82`, `KC74`, `KC75`, `KC76`, `KC83`, `KC92`)
+### Step 3: the three `Use` members and the record (stops on `KC82`, `KC74`, `KC75`, `KC76`, `KC83`, `KC92`, `E248`)
 
 - **Target:** `KC82`'s module, wherever its build puts the closed `Use` type;
   `KC74`'s entry type.
 - **Change:**
   - `admit`, `early-use`, `release` as members, each with its ask in the
     total ask function (`KC82.md:249`), its labels, and its prompt fields
-    (design §5b, `:285-305`; the early-use prompt at `:259`). The canonical
+    (design §5b, `:302-322`; the early-use prompt at `:247`). The canonical
     profile names the run cell's front end as the one holder of `admit`'s
     invoke capability and names no holder for `early-use`.
   - The `admit` close value, linear, carrying run id, digest, admitting user,
     invoking work, factor kinds, floor, target grants, term and profile, the
     argument step 4's mint takes.
-  - The admission's entry kinds in `KC74` (design §5e, `:353-363`): admit,
+  - The admission's entry kinds in `KC74` (design §5e, `:405-421`): admit,
     stage change with the verdict-record digests, renewal, refusal, expiry,
     revoke with its revoker, per-run output digest, guard evaluation.
-  - The census of live admissions (design §5f, `:410`), under
+  - The `admit` and `early-use` close entries carry the digest of what the
+    prompt showed, the prior record, the verdict records and the classes
+    pending (`:416-420`), so an override is recorded beside the evidence the
+    person decided on. The digest is taken over the prompt's rendered
+    fields as `KC75` hands them to the person, not over a later re-render,
+    with `E248`'s SHA-256, as are the verdict-record digests above.
+  - A bar entry kind, carrying its writer and the digest it bars (`:421`),
+    and whether it bars or lifts. Under question 16's option (a)
+    (`records/author-calls.md:802`, unreviewed), which this
+    SPEC builds, the writer is a closed sum of two members: the cell, the
+    one writer of a bar, on a refusal (step 4's `adm-refuse`), and the
+    revisit that overturns the refusing verdict, the one writer of a lift
+    (design question 8, `:503`). The entry's constructors pair each act with
+    its writer, so no other writer, and neither member on the other's act,
+    is constructible.
+  - What question 16's option (b) would add, not built here: a third writer
+    member, a position the user model names, exercising a bar-writer
+    capability, a `KC92` allowance "bar a digest" granted through the user
+    model (`docs/decisions/decision-capability-model.md:65-66`, item 3); its
+    entry names the position, runs no ceremony since it lowers authority
+    (design question 7), and its lift takes the writer's position and a
+    fresh `admit` at the canonical ask (`:529-538`). A list from outside the
+    instance enters only through that position's work, verified at the port
+    and recorded with its source (`:535-538`). (b) adds a member to the
+    writer sum and moves nothing in step 4's read. Option (c) would add a
+    feed signer as a writer of its own, the outside list read by the cell at
+    each start and authenticated by its signer (`:539-541`), which adds a
+    second source to step 4's read.
+  - The census of live admissions (design §5f, `:468`), under
     `docs/decisions/decision-census-gates.md`: an `admit` entry with no end
     entry is one live row.
 - **Phase 156 rows:** R1 each event writes its entry kind and a start with
   the record broken is refused; R2 the census counts a fixture record's live
-  admissions. Mutants: M-NOREC (a stage change appends nothing: R1),
-  M-LIVE (an expiry not counted as an end: R2).
+  admissions; R3 an `admit` and an `early-use` close over a fixture prompt
+  each carry that prompt's digest, a close over a second prompt carries a
+  different one, and a bar entry carries its writer and digest, a bar
+  written by any member but the cell and a lift written by any member but
+  the overturning revisit each failing to construct (checker-refusal
+  fixtures). The `early-use` arm runs under a fixture profile that names a
+  holder, so it prints once the profile ceremony settings exist (step 10's
+  prerequisite) and is named unrun before then.
+  Mutants: M-NOREC (a stage change appends nothing: R1), M-LIVE (an expiry
+  not counted as an end: R2), M-PROMPT (the close entry carries the digest
+  of the empty prompt: R3), M-LIFT (a lift constructor taking the cell as
+  writer: R3's lift fixture checks).
+  ⚑ *2026-11-19: this step recorded no prompt digest and no bar entry. The
+  design's §5e gained both against FD-224 (`records/unknown-program.md`
+  UP-01); R3 and M-PROMPT are added.*
 - **Size:** M, 80 to 140 lines.
 - **Build rule:** applies.
 
-### Step 4: the admission value (stops on step 3, `N89`, `E248`, `UP2`)
+### Step 4: the admission value (stops on step 3, `N54`, `N89`, `E248`, `UP2`, `TI2`)
 
-- **Target:** `lib/runtime/admission.chiral`; `crossing-wraps.chiral`,
-  `sys-linkage`'s `sys-bindings`, and the native wrappers.
+- **Target:** `lib/runtime/admission.chiral` alone. No `extern`, no
+  `porttype`, no `crossing-wraps` row.
 - **Change:**
-  - Three porttypes, `AdmU`, `AdmB`, `AdmA`, for the three stages of
-    step 1's `AdmStage`.
-  - The mint crossing `adm-mint : (=> (1 c AdmitClose) AdmU)`: copies the
-    bytes into the cell's store, digests them with `E248`'s SHA-256, refuses
-    a digest on the cell's bar list, mints revocable under one `N89` revoker
-    the cell holds.
-  - Transition crossings, one per legal edge of step 1, each consuming the
-    previous porttype and the edge's evidence: `adm-to-battery` (stage 1's
-    record, step 6), `adm-to-accepted` (the battery route, step 7),
-    `adm-checked` (the checker route and the release close, step 9),
-    `adm-refuse`, `adm-expire`, `adm-revoke`. Each calls `adm-next` and refuses
-    `adm-illegal`, mints its successor under the same revoker (§5d,
-    `:336-342`), appends its `KC74` entry before it returns, and refuses if
-    the append fails. Refuse adds the digest to the bar list.
-  - Accessors for digest, floor, term and run id, each threading the
-    porttype back.
+  - Four linear `data` types, `AdmU`, `AdmB`, `AdmA`, `AdmR`, for the four
+    stages of step 1's `AdmStage`, each holding the digest, the floor, the
+    term, the run id and `N89`'s revocable capability (`1` quantity, so the
+    type is linear by `E242`). Their constructors are kept to this module
+    in `N54`'s form, so a construction or a case open in another extent is
+    refused at load.
+  - The mint `adm-mint`, taking `(1 c AdmitClose)`: copies the bytes into
+    the cell's store, digests them with `E248`'s SHA-256, refuses a digest
+    on the cell's bar list, sets the deadline from the supervisor's
+    monotonic read (`TI2`), mints revocable under one `N89` revoker the cell
+    holds, and builds `AdmU`.
+  - Transitions, one def per legal edge of step 1, each consuming the
+    previous stage's value and the edge's evidence, a value its producer's
+    constructor is kept for: `adm-to-battery` (stage 1's `UP3` records,
+    step 6), `adm-to-accepted` (the battery route, step 7),
+    `adm-to-release` (the checker route, step 9), `adm-checked` (the
+    `release` close, step 9), `adm-refuse`, `adm-expire` (a `term-out`),
+    `adm-revoke`. Each calls `adm-next` (`adm-expire` reads `adm-draw`'s
+    `term-out` instead) and refuses `adm-illegal`, builds its
+    successor under the same revoker (§5d, `:353-359`), appends its `KC74`
+    entry before it returns, and refuses if the append fails. Refuse adds
+    the digest to the bar list and appends step 3's bar entry, writer the
+    cell, unless its cause is a bar entry already standing for that digest.
+  - The bar read at every start. `adm-start`, one def per stage type,
+    called by the cell's start (step 5) before every run of every live
+    admission, reads the bar list for the value's digest, as the mint does.
+    On a hit it consumes the value through `adm-refuse` with `ev-fail`, its
+    cause the barring entry's id and writer, so the admission ends
+    `end-refused` with the barring entry as cause and `adm-reentry` gives
+    `re-barred`; otherwise it threads the value back. A refusal by the bar
+    appends its refusal entry and no second bar entry.
+  - The cut mid-run. `adm-bar-cut`, called by the cell after every bar
+    entry is appended, takes each other live admission of that digest the
+    cell holds through `adm-refuse` with the same cause, which cuts it under
+    its own revoker and kills its running instance, as the refused row does
+    (design §5d, `:361-376`). Under (a) the call follows the cell's own
+    `adm-refuse`, since the cell writes every bar. The bar is keyed to the
+    digest, so another person's admission of the same bytes is reached. The
+    bar is an input the cell reads, as a withdrawal through the user model
+    is, so the cell stays the one revoker
+    (`docs/decisions/decision-capability-model.md:36-46`, item 2), and
+    writing an entry hands its writer no revoker.
+  - The bar's writers are step 3's writer sum, option (a) of design
+    question 16 (`unknown-program-UP25.md:511`, stated at `:519-547`;
+    `records/author-calls.md:802`, unreviewed). Under (b) the read, the cut
+    and V7 and V8 stand unchanged; (b) adds the bar-writer capability's
+    exercise as one more input that appends an entry, read by the cell's
+    supervisor and followed by `adm-bar-cut`, and a row that an entry
+    without the capability is refused.
+  - Accessors for digest, floor, term and run id, each threading the value
+    back.
   - The cell runs only bytes it holds under the admitted digest.
   - At start, an `admit` entry with no end becomes an expiry, `lim-cell`.
 - **Phase 156 rows:** V1 a run with no admission is refused; V2 each
   transition consumes its predecessor (a second use fails to check, a
   checker-refusal fixture); V3 a revoke reaches the live successor; V4 a
   refused digest is refused at a fresh mint; V5 bytes changed after the close
-  are not run. Mutants: M-FORGE (the mint takes `Unit`: V1's fixture
-  checks), M-REVOKER (a successor minted under a fresh revoker: V3),
-  M-BAR (refuse forgets the digest: V4).
-- **Size:** L, 200 to 300 lines.
-- **Build rule:** applies; an emission change, so `C2 == C3` is the first
-  agreement and `C1 != C2` alone reports a correct build.
+  are not run; V6 a fixture module outside `runtime/admission` that builds
+  `AdmA` or cases `AdmB` open is refused at load, naming the kept
+  constructor. Mutants: M-FORGE (the mint takes `Unit`: V1's fixture
+  checks), M-KEEP (`AdmA`'s constructor left exported: V6's fixture loads),
+  M-REVOKER (a successor built under a fresh revoker: V3), M-BAR (refuse
+  forgets the digest: V4). V7 two admissions of one digest by two users,
+  both minted before either is refused; the first is refused, and the
+  second is refused at its next start, its end `end-refused` naming the
+  first's bar entry; V8 a bar entry appended
+  while an instance of a live admission runs kills the instance, its
+  outputs after the entry refused at the port, and its end names the
+  barring entry; under (a) the fixture appends it by refusing a second
+  admission of the same digest while the first's instance runs. Mutant:
+  M-MINTBAR (the bar read at the mint alone, no `adm-start` read and no
+  `adm-bar-cut`: the sibling of V7 starts and the instance of V8 runs on).
+  ⚑ *2026-11-19: this step read the bar at a fresh mint alone. The design's
+  §5d reads it at every run start against FD-224's revocation precedent
+  (`records/unknown-program.md` UP-01); `adm-start`, V7, V8 and M-MINTBAR
+  are added.*
+- **Size:** L, 230 to 340 lines.
+- **Build rule:** applies; no emission change, so `C1 == C2` is the expected
+  agreement.
 
 ### Step 5: the floor at each start (stops on `SC3`/`E77`, `SC9`, `UP2`)
 
 - **Target:** the cell's start in `UP2`'s module; `SC3`'s filter derivation;
   `SC9`'s rule derivation.
 - **Change:**
-  - From the admission's floor, derive `SC3`'s filter: every syscall outside
-    the floor returns `SECCOMP_RET_USER_NOTIF`; `seccomp` and `prctl` return
-    `SECCOMP_RET_ERRNO`; `socket` refuses every family and type not named;
-    `execve` and `execveat` refuse after the cell's own; `ptrace`,
-    `process_vm_readv`, `process_vm_writev`, `perf_event_open` and
-    `pidfd_getfd` refuse; no rule returns `SECCOMP_RET_LOG`.
+  - From the admission's floor, derive `SC3`'s filter as an allow-list. Its
+    first rule returns `SECCOMP_RET_USER_NOTIF` for an `arch` word other than
+    the build's and for any number with `__X32_SYSCALL_BIT` set
+    (`SECCOMP2MP69:340-348`, `:383-395`). Every syscall outside the floor
+    returns `SECCOMP_RET_USER_NOTIF`, and so do the named refusals, none of
+    them on the allow-list: `seccomp`, `prctl`, `socket` for every family
+    and type not named, `execve` and `execveat` once the program's image is
+    entered, `ptrace`, `process_vm_readv`, `process_vm_writev`,
+    `perf_event_open` and `pidfd_getfd`. No rule returns `SECCOMP_RET_LOG`
+    or `SECCOMP_RET_ERRNO`, so no refusal goes unrecorded.
   - The supervisor reads each notification, appends the attempt, answers an
-    errno, and never sets `SECCOMP_USER_NOTIF_FLAG_CONTINUE`.
+    errno, and never sets `SECCOMP_USER_NOTIF_FLAG_CONTINUE` on a call the
+    program made. The cell's own entry of the image is `UP2`'s design: an
+    image loaded without `execve`, or the one call answered before any
+    program code exists, while the target is the cell's single thread
+    (`SECUNOT2MP69:955-958` needs a second thread to race).
   - Derive `SC9`'s rules: the declared inputs read-only, the scratch
     directory read-write, the named TCP ports, abstract unix sockets and
     signals scoped at ABI 6. On an unprivileged cell, `no_new_privs`; on the
     canonical, privileged cell, the `execve` refusal holds the privilege row
-    (design §5c, `:316`).
+    (design §5c, `:333`).
   - The start refuses, and records why, when the listener cannot be
     installed, the record cannot be appended, or the Landlock ABI reads below
     6.
+  - Before any of it, the start calls step 4's `adm-start` on the live
+    admission and runs nothing when the bar ends it.
 - **Phase 156 rows:** F1 the derived filter for a fixture floor, read back,
-  holds no `SECCOMP_RET_LOG` and refuses `seccomp` and `prctl`; F2 on this
+  holds no `SECCOMP_RET_LOG` or `SECCOMP_RET_ERRNO`, notifies `seccomp` and
+  `prctl`, and checks the `arch` word and the x32 bit before any allow; F2 on this
   rung, a stage 2 start is refused with cause Landlock ABI 0, recorded; F3
   (Landlock host) a fixture program's `openat` outside its inputs is refused
   and its attempt recorded before the call returns; F4 a fixture's `socket(AF_INET6, SOCK_DGRAM)`
   with no family named is refused; F5 the supervisor killed, the next
-  refused call answers `ENOSYS` and the program does not proceed. Mutants:
-  M-LOG (the default action `SECCOMP_RET_LOG`: F1, and F3 sees the call
-  run), M-PRCTL (`prctl` allowed: F1), M-BESTEFFORT (the start goes on
-  without Landlock: F2).
+  refused call answers `ENOSYS` and the program does not proceed; F6 a
+  fixture program's `execve` after its entry is refused and recorded.
+  Mutants: M-LOG (the default action `SECCOMP_RET_LOG`: F1, and F3 sees the
+  call run), M-PRCTL (`prctl` allowed: F1), M-ERRNO (`prctl` answered by
+  `SECCOMP_RET_ERRNO`, refused and never recorded: F1), M-X32 (the x32 check
+  dropped: F1), M-EXEC (`execve` allowed: F6), M-BESTEFFORT (the start goes
+  on without Landlock: F2).
 - **Size:** M, 100 to 150 lines (design §6).
 - **Build rule:** applies.
 
-### Step 6: stage 1 (stops on `UP2`, `UP3`, `UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18`)
+### Step 6: stage 1 (stops on `UP2`, `UP3`, `UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18`, step 4)
 
 - **Target:** `lib/runtime/admission.chiral`, the stage 1 driver.
 - **Change:** over `AdmU`, run each static judge inside `UP2`'s caps, the
@@ -361,7 +507,7 @@ commit message. A row still open stops the step there, with nothing written.
 - **Size:** M.
 - **Build rule:** applies.
 
-### Step 7: stage 2 and the battery route, `UP22` folded (stops on `UP3`, `UP5`, `UP23`, `N75`, step 5)
+### Step 7: stage 2 and the battery route, `UP22` folded (stops on `UP3`, `UP5`, `UP23`, `N75`, `TI2`, steps 4 and 5)
 
 - **Target:** `lib/runtime/admission.chiral`, the stage 2 driver and
   `adm-battery-route`.
@@ -379,27 +525,49 @@ commit message. A row still open stops the step there, with nothing written.
 - **Size:** M.
 - **Build rule:** applies.
 
-### Step 8: stage 3 (stops on `UP1`, `N74`, inbound verify at the port, step 7)
+### Step 8: stage 3 (stops on `UP1`, `N74`, `N89`, `TI2`, inbound verify at the port, step 7)
 
 - **Target:** the stage 3 driver.
 - **Change:** `AdmA` runs at the fuel bound inside the floor, use runs
   included, the battery's per-run instruments off, the attempt log and the
   witness recorder on; each output leaves verified at its declared type at
   the cell's port and its digest goes to `KC74`.
+- **The membrane at the port.** An output at a capability or token type
+  leaves the cell's port only wrapped under the admission's revoker, as a
+  forwarder of `N89`'s whose cut the cell holds, or the port refuses it
+  (design §5d, `:378-389`; item 2's membrane,
+  `docs/decisions/decision-capability-model.md:47-53`). A cut of the
+  admission then reaches every capability the program handed out. A
+  capability a crossing returns inside a run (a `Sock` from `sock-accept`,
+  `lib/ports/sock.port:33-34`) is realized inside the instance and dies
+  with it; the port is the one way out. The port check is one, so step 10's
+  use-run outputs take it as well. What already left as data no revoke
+  undoes (`docs/decisions/decision-ceremony.md:270-271`).
 - **Phase 156 rows:** A1 an output that fails its type at the port does not
   leave; A2 an attempt outside the floor in a use run is refused and refuses
-  the program. Mutant: M-PORT (an output passed unverified: A1).
+  the program; A3 a fixture whose output is a capability leaves it wrapped,
+  and after the admission is revoked a call through the wrapped capability
+  fails, while an output at a capability or token type the port cannot wrap
+  is refused and recorded. Mutants: M-PORT (an output passed unverified:
+  A1), M-MEMBRANE (a capability-typed output passed unwrapped: A3's call
+  after the revoke succeeds, and the output the port cannot wrap leaves).
+  ⚑ *2026-11-19: this step verified outputs at their types and said nothing
+  of a capability-typed output. The design's §5d tests the admission
+  against item 2's membrane (EN-96, `records/enforcement-arc.md:954`;
+  `records/unknown-program.md` UP-01); the port rule, A3 and M-MEMBRANE are
+  added.*
 - **Size:** M.
 - **Build rule:** applies.
 
-### Step 9: stage 4 and release (stops on `N88`, `N87`, `KC84`, `CK22`, `UP11`, step 3)
+### Step 9: stage 4 and release (stops on `N88`, `N87`, `KC84`, `CK22`, `UP11`, steps 3 and 4)
 
 - **Target:** the move to checked.
 - **Change:** the checker route: every def at one of the four bound forms, a
   fuel-form def also holding a clean battery record, no open-hole detector
   firing, and `N88` agreeing over every witness since admission (design §5e,
-  `:386-393`); then the `release` ceremony and `KC84`'s dedication of the
-  target grants, a grant neither the types require nor any witness exercised
+  `:444-451`), which `adm-to-release` takes; then the `release` ceremony,
+  whose close `adm-checked` takes, and `KC84`'s dedication of the target
+  grants, a grant neither the types require nor any witness exercised
   dropped unless the person names it again.
 - **Phase 156 rows:** C1 grades requiring a reach outside the target refuse
   the move; C2 an unexercised target grant is dropped; C3 a grade-0 right a
@@ -413,7 +581,7 @@ commit message. A row still open stops the step there, with nothing written.
 - **Target:** `lib/runtime/admission.chiral`, the early-use grant.
 - **Change:** the grant's two constructors, one taking the closed
   `early-use` run, one taking a recorded guard evaluation (design §5a,
-  `:246-265`); the guard's conformance at load (a non-empty required class
+  `:234-253`); the guard's conformance at load (a non-empty required class
   set that includes the output bomb); each output marked with the digest and
   stage 2 (`KC97`); use runs never counted toward the battery's coverage;
   the grant consumed at the move to stage 3.
@@ -431,7 +599,7 @@ commit message. A row still open stops the step there, with nothing written.
 - **Change:** fuel total, run count and deadline from `UP23`'s measured
   battery time on the canonical corpora, the measurement and its host
   recorded beside the figures (design question 9). Finite for stages 2 and 3
-  alike (`:347-349`).
+  alike (`:399-401`).
 - **Phase 156 rows:** T1 the canonical figures are finite and the battery
   fits inside them on the measured host.
 - **Size:** S.
@@ -440,21 +608,28 @@ commit message. A row still open stops the step there, with nothing written.
 ## 4. Conformance gate
 
 - **Baseline:** no Phase 156 in `tools/test/run-tests.sh` (`run_phase`
-  lines end at 147, `:436`). No admission, stage or term exists in the tree
+  lines run to 147, `:437` at HEAD). No admission, stage or term exists in the tree
   (design §2).
 - **Expected:** after step 2, Phase 156 prints L1 to L7 green with each of
-  M-SKIP, M-UNBAR, M-EDGE, M-CLOCK and M-PTRACE turning its rows red. Each
-  later step adds its rows and mutants under the same phase. F3 and F4
-  print as rows only on a Landlock host; on a host without it the phase
-  prints F2 and names F3 and F4 unrun with the measured ABI, which counts
-  as neither green nor a pass of the floor.
+  M-SKIP, M-UNBAR, M-EDGE, M-CLOCK, M-SPAWN and M-RELEASE turning its rows
+  red. Each
+  later step adds its rows and mutants under the same phase. F3 to F6 run
+  a program in a stage 2 cell, so they print as rows only on a Landlock
+  host; on a host without it the phase prints F2 and names F3 to F6 unrun
+  with the measured ABI, which counts as neither green nor a pass of the
+  floor.
 - **Named phase:** Phase 156, `admission.sh`.
 - **Mutant:** every row above names its mutant, each a file under
   `tools/test/samples/e359/` the script compiles and runs. M-SKIP is the
   one that matters most: it lets unchecked code reach accepted with no
   battery run, the collision design §3 item 2 names, and L1 and L2 catch it.
   M-LOG is the floor's: a filter that logs and allows passes every check
-  that reads the record alone, and F1 and F3 catch it.
+  that reads the record alone, and F1 and F3 catch it. M-MINTBAR is the
+  bar's: a barred digest admitted before the bar keeps running, and V7 and
+  V8 catch it. M-MEMBRANE is the port's: a capability handed out outlives
+  the cut, and A3 catches it. M-KEEP is the
+  value's: with the constructor exported, every stage guard is optional,
+  and V6 catches it.
 - **Done when:** Phase 156 runs every row of steps 1 to 11 green on HEAD
   with every named mutant red, on a host with Landlock, and until steps 3 to
   11 land the element's ledger row reads built for steps 1 and 2 only.
@@ -466,23 +641,32 @@ commit message. A row still open stops the step there, with nothing written.
     `KC82` (and its N1), `KC83`, `KC84`, `KC92`, `KC97`, `KC98`; `N74`,
     `N75`, `N87`, `N88`, `N89`; `SC3` (`E77`), `SC9`; `UP1`, `UP2`, `UP3`,
     `UP5`, `UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18`, `UP23`; `CK22`;
-    `bridge/C5`; `E248`.
+    `N54` (after `N53`, `E331`); `clock/TI2`; `bridge/C5`; `E248`.
   - Lighter profiles' ceremony settings: `Profile` holds none
     (`lib/typing/kernel.chiral:69-70`); the owner is `KC82`'s profile
     conformance, with `KC98` for the ask ordering.
 - **Owed to rows, from this run:**
-  - `syscall-custody/SC9`: this rung's 6.12.109 kernel answers `ENOSYS` to
-    `landlock_create_ruleset` (measured 2026-11-19). `SC9`'s design owes the
-    answer for a kernel without Landlock: a second realization of the path
-    floor, or the refusal this SPEC takes. Until then stages 2 and 3 never
-    start on this rung.
-  - `unknown-program/UP2`: the cell's filter takes step 5's notifier form;
-    its row's "log mode" revisit (design §7) now has pinned grounds,
-    `SECCOMP2MP69:672-675` and `:606-614`.
-  - `unknown-program/UP22`: the roster row still reads `open`, `unminted`
-    (`docs/arcs/unknown-program-arc.md:173`); the mint packet's fold edit,
-    state `folded` with `E359`, is owed, and `UP3`'s row (`:154`) and the GX
-    to G0 edge (`:111`) repoint with it.
+  - `syscall-custody/SC9`: carried, the 2026-11-19 flag at
+    `docs/arcs/syscall-custody-arc.md:184` (Landlock `ENOSYS` on this rung;
+    whether the canonical refuses or a second realization stands is `SC9`'s
+    design). Until then stages 2 and 3 never start on this rung.
+  - `unknown-program/UP2`: the cell's filter takes step 5's form: an
+    allow-list, every refusal a notification, the `arch` word and x32 bit
+    checked, no `RET_LOG` or `RET_ERRNO`, no `CONTINUE` on a program's call.
+    Its design owes how the cell enters the image with `execve` refused
+    after it. Its row's "log mode" flag has pinned grounds,
+    `SECCOMP2MP69:672-675` and `:606-617`.
+  - `enforcement/N54`: `E359` is a consumer, four stage types whose
+    constructors `runtime/admission` keeps and no other extent cases open.
+  - `unknown-program/UP3`: the verdict record's constructor kept to its
+    producer under `N54`, so a stage guard reads no forged verdict.
+  - `clock/TI2`: `E359`'s cell supervisor is a consumer of the routed
+    monotonic read, for the term's deadline.
+  - The author: design question 16, who besides the cell may bar a digest
+    (`unknown-program-UP25.md:511`, `:519-547`; `records/author-calls.md:802`,
+    unreviewed). Steps 3 and 4 build option (a) and name what (b) adds.
+  - `enforcement/N89`: `E359` is a consumer of the membrane, step 8's
+    wrapping of a capability-typed output under the admission's revoker.
   - The design's prior art calls seccomp(2) unpinned; it is pinned as
     `SECCOMP2MP69`. A `revisit` of the design's Prior art and §7 research
     line can strike that item.
@@ -493,9 +677,86 @@ commit message. A row still open stops the step there, with nothing written.
   ceremony bank's Shard 2, attack-position Shard 8's admitting
   sub-position, the ten bug-class rows, the goal condition (MO192).
 - **Follow-on:** none past the rows above. Every `E#` named here is minted:
-  `E32`, `E76`, `E77`, `E213`, `E248`, `E359`.
+  `E32`, `E76`, `E77`, `E198`, `E209`, `E213`, `E242`, `E248`, `E331`,
+  `E335`, `E351`, `E354`, `E355`, `E356`, `E358`, `E359`.
 - **Related:** [[arcs/parts/unknown-program-UP25]],
   [[arcs/unknown-program-arc]], [[arcs/key-custody-arc]],
   [[arcs/enforcement-arc]], [[arcs/syscall-custody-arc]],
   [[decisions/decision-capability-model]], [[decisions/decision-ceremony]],
   [[decisions/decision-census-gates]], [[working-discipline]].
+
+## Audit 2026-11-19 (SPEC level)
+
+Verdict **PASS** after fixes. Measured at `a935071e`; the kernel facts
+re-run through `tools/contain/contain.sh -m 128 -t 10` (`actions_avail` as
+§2 reads it; `landlock_create_ruleset` `-1`, errno 38).
+
+- **Citation truth.** Every design citation sat twelve lines low and is
+  moved (`:190-197`, `:413-421`, `:230-271` and the rest). `run_phase 147`
+  is `:437` at HEAD. `UP22` already reads `folded` (`a935071e`), and
+  `SC9` already carries the Landlock flag (`:184`); both residue items are
+  closed. The query line for `Landlock` and `best-effort` matched rows and
+  is restated, FD-208 now the pinned precedent for failing closed.
+- **Code-forces honesty.** The draft's porttypes minted by crossings stood
+  in for a constructor kept by its module, which is `enforcement/N54`
+  (GAP-28), unmentioned. A `.chiral` file may hold no `porttype`
+  (`decision-program-kinds.md:137-140`), and a transition crossing is a
+  hand-written TAL wrapper or a rewrap any importer calls with forged
+  evidence. Step 4 now builds four linear stage types whose constructors
+  `runtime/admission` keeps, stops on `N54`, and is no emission change.
+  Each transition's evidence must be kept by its producer. `time-mono` has
+  no native lowering, so `clock/TI2` joins the prerequisites for steps 4,
+  7 and 8. `E248`'s hash is its SPEC's step 3, unbuilt.
+- **Plan sizing.** Step 1's `adm-await-release` was named as a held state
+  and missing from `AdmStage`, so `adm-next` could not take it; it is the
+  fourth stage, and L1 counts 28 pairs.
+- **Gate soundness.** `seccomp` and `prctl` answered by `RET_ERRNO` would
+  be refused and never recorded; every refusal is now a notification. The
+  `arch` word and the x32 bit were unchecked (FD-152 row 51). A stateless
+  filter cannot refuse `execve` "after the cell's own"; the entry is
+  `UP2`'s design and F6 holds the refusal. M-PTRACE named a crossing the
+  tree lacks and is M-SPAWN. New mutants: M-RELEASE, M-KEEP, M-ERRNO,
+  M-X32, M-EXEC.
+- **Residue.** Every `E#` named is minted. Owed rows: `N54` and `TI2` gain
+  `E359` as a consumer, `UP3` keeps its verdict constructor, `UP2` takes the
+  filter form and owes the image entry.
+
+
+## Audit 2026-11-19 (SPEC level, steps 3, 4 and 8 after UP-02)
+
+Verdict **PASS** after fixes, scoped to the rows and mutants UP-02 added (R3,
+V7, V8, A3; M-PROMPT, M-MINTBAR, M-MEMBRANE). Citations checked against the
+design and `records/unknown-program.md` as they stand beside this SPEC in the
+index (`f501af88`'s content); every one into UP25 (§5b `:302-322`, `:247`,
+§5d `:353-359`, `:361-376`, `:378-389`, §5e `:405-421`, question 8 `:503`,
+question 16 `:511`, `:519-547`) and into the decision (item 2 `:36-46`, its
+membrane `:47-53`, item 3 `:65-66`) lands on its claim. `records/author-calls.md:802`
+reads `unreviewed`; `enforcement/N89` reads open, unminted, at
+`docs/arcs/enforcement-arc.md:1696`.
+
+- **Plan sizing.** The prompt and verdict-record digests are SHA-256, so
+  `E248` stops step 3 as well as step 4. Step 4 asserted that a bar entry
+  appended mid-run kills a live instance and named no def that does it:
+  `adm-bar-cut`, called after every bar entry, takes each other live
+  admission of the digest through `adm-refuse`. `adm-refuse` appended a bar
+  entry on every refusal, against the same step's "no second bar entry";
+  it now skips the entry when its cause is a standing bar. Step 5 now calls
+  `adm-start`. "No writer of an entry holds a revoker" was false of the
+  cell, which writes every bar under (a) and holds every revoker; it reads
+  that writing an entry hands its writer no revoker. `N89`'s blocking
+  condition (`N57`, `N54`) joins its prerequisite row.
+- **Decision discipline.** `:802` is built as (a), the cell the one writer
+  of a bar and the overturning revisit the one writer of a lift, each act
+  paired with its writer in the constructors. (b) is named and not built,
+  with its outside-list clause (`:535-538`). (c) was said to move nothing in
+  step 4's read; it adds a feed the cell reads at each start, and is stated
+  so.
+- **Gate soundness.** R3's lift arm had no mutant: M-LIFT added. R3's
+  `early-use` arm needs a profile that names a holder, which no `Profile`
+  carries today; it prints once the profile ceremony settings exist and is
+  named unrun before. V8's fixture under (a) is a second admission of the
+  digest refused while the first runs. M-MEMBRANE also reddens A3's
+  unwrappable-output arm.
+- **Residue.** Rows owed, carried in §5: `N89` gains `E359` as a consumer of
+  the membrane (its roster row names no consumer yet); `:802` stays with
+  the author.

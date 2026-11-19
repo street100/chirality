@@ -34,7 +34,7 @@ updated: 2026-11-19
   adversary who controls the source out of reach, and a grep for "untrusted",
   "not trusted" and "unknown program" over the goal file returned nothing on
   2026-11-19. The row's goal condition reads `UNWRITTEN` until MO192 lands.
-- **Settled model:** `docs/decisions/decision-capability-model.md:48-52`, item 5:
+- **Settled model:** `docs/decisions/decision-capability-model.md:104-108`, item 5:
   run-time enforcement stays at the unchecked boundary, which on rung 1 is
   seccomp (`SC3`), Landlock and `no_new_privs` (`SC9`), and the seal (`LE58`).
 
@@ -52,7 +52,7 @@ Measured 2026-11-19.
     set. The pieces and what a captured one yields are Shard 6 (`:271-296`), and
     the record is Shard 7 (`:297-318`).
   - [[banks/capability]] holds the type as the authority, which the capability
-    model's item 1 cites (`docs/decisions/decision-capability-model.md:21-27`).
+    model's item 1 cites (`docs/decisions/decision-capability-model.md:21-24`).
 - **Rulings that bind the shape.**
   - `records/author-calls.md:758`, ruled (c): every def carries one of four
     bound forms (constant, over sizes `checker-core/CK29`, per step
@@ -84,7 +84,7 @@ Measured 2026-11-19.
 | seccomp default-deny from the permitted set | `syscall-custody/SC3`, `docs/arcs/syscall-custody-arc.md:178`; `E77` at `design` (`docs/elements/ledger.md:200`) | DESIGNED | nothing |
 | Landlock and `no_new_privs`, derived from held capabilities | `syscall-custody/SC9`, `docs/arcs/syscall-custody-arc.md:184` | open | nothing |
 | process rights (observe, signal, spawn) as graded capabilities, grade 0 the right erased | `enforcement/N87`, `docs/arcs/enforcement-arc.md:1694` | open | nothing |
-| the second judgment: grants, mints and run-time witnesses, never the types, with four named disagreement classes | `enforcement/N88`, `docs/arcs/enforcement-arc.md:1695`; `docs/decisions/decision-capability-model.md:37-47` | open | nothing |
+| the second judgment: grants, mints and run-time witnesses, never the types, with four named disagreement classes | `enforcement/N88`, `docs/arcs/enforcement-arc.md:1695`; `docs/decisions/decision-capability-model.md:67-79` | open | nothing |
 | the revocable capability, a forwarder its minter's revoker cuts | `enforcement/N89`, `docs/arcs/enforcement-arc.md:1696` | open | nothing |
 | the seal: a program's observer stance stated at the entry; for a program nobody trusted the canonical requirement applies as to any program, and the battery's register-reading instruments run under `open` | `lowering-and-emit/LE58`, `docs/arcs/lowering-and-emit-arc.md:699`; `docs/arcs/parts/lowering-and-emit-LE58.md:508` (§5e row 13) | designed, blocked on `records/author-calls.md:789`, `:790` | nothing |
 | a cell that sets `no_new_privs` refuses a sealed build unless its filter is installed with privilege | `docs/decisions/decision-seal-entry-window.md:216`; `docs/decisions/decision-seal-pid-namespace.md:230` | settled and narrowed decisions | nothing |
@@ -133,7 +133,7 @@ Subtracting §2 leaves five things no row holds.
 
 - **Form:** the `admit` use of `KC82`'s run mints one linear admission value
   per program, held by the run cell (the spawn and runtime component of
-  `decision-capability-model.md:28-34`) and minted revocable (`N89`). It
+  `decision-capability-model.md:36-39`) and minted revocable (`N89`). It
   carries the digest, the stage, the grant floor, the term and the record's
   run id. Each stage change consumes it and mints the next, guarded by
   `UP22`'s predicate over `UP3`'s verdict records, and each change appends to
@@ -205,7 +205,7 @@ ceremony's close.
 |---|---|---|---|---|
 | 1 unchecked | the `admit` ceremony's close | the bytes as data under their digest, copied into the cell's store at the close. Only judges that execute nothing run, each inside `UP2`'s caps: the display detector `UP12`, the per-hole detectors `UP11`, checking under fuel `UP13`, and the static image scans of `UP15`, `UP17` and `UP18`. Nothing of the program executes | none | refused (a detector fires, a checker bomb answers `v-fuel`, an escape shape is found); checked, when the checker accepts every def with a bound form other than fuel and no detector fires; otherwise under battery |
 | 2 under battery | stage 1 completing with no refusal, mechanical and recorded | execution inside the envelope only. On the canonical profile, only the battery's own runs (`UP23`'s corpora), each observed and recorded, with outputs leaving only as verdicts: `records/author-calls.md:797`, ruled 2026-11-19, beside `:758`'s *"just do gates until it isn't arbitrary anymonre"* and requirement 5. A profile may also admit use runs on inputs the user hands in, each only while the cell holds an early-use grant minted by the `early-use` ceremony or by a checked guard the profile names (below the table); such a run keeps every battery instrument on, and its outputs leave verified at the port and marked unvetted | the floor of §5c on every profile, with no secret and process rights at grade 0 even where a profile admits early use; an early-use grant adds use runs and no reach | refused, expired, revoked; accepted; checked. An early-use grant is consumed at the move to stage 3 and otherwise ends with the admission |
-| 3 accepted with a bound form | `UP22`'s battery route: the record covers every Shard 8 class with no failing verdict and no evidence verdict standing alone (requirement 4), and the program's bound is the metered runner's fuel (`N74`, one of `:758`'s four forms) | runs at its fuel bound inside the envelope with the battery's per-run instruments off, use runs included, its outputs leaving only verified at their declared types at the cell's port (`docs/definitions/category-bridge.md:40-44`). Requirement 5's battery route and `:758`'s fuel with the battery settle these runs. The attempt log and the witness recorder stay on, since run-time enforcement stays at this boundary (`decision-capability-model.md:48-52`) | the same floor as stage 2 (`N74`: fuel-run code holds the empty or named row) | refused, expired (renewed only by a fresh `admit` run), revoked; checked |
+| 3 accepted with a bound form | `UP22`'s battery route: the record covers every Shard 8 class with no failing verdict and no evidence verdict standing alone (requirement 4), and the program's bound is the metered runner's fuel (`N74`, one of `:758`'s four forms) | runs at its fuel bound inside the envelope with the battery's per-run instruments off, use runs included, its outputs leaving only verified at their declared types at the cell's port (`docs/definitions/category-bridge.md:40-44`). Requirement 5's battery route and `:758`'s fuel with the battery settle these runs. The attempt log and the witness recorder stay on, since run-time enforcement stays at this boundary (`decision-capability-model.md:104-108`) | the same floor as stage 2 (`N74`: fuel-run code holds the empty or named row) | refused, expired (renewed only by a fresh `admit` run), revoked; checked |
 | 4 checked | `UP22`'s checker route: the checker accepts every def with one of the four bound forms, a def at the fuel form also holding a clean battery record (`:758`); no open-hole detector fires (`UP11`, the GE to GX edge at `docs/arcs/unknown-program-arc.md:109`); and `N88` agrees over every witness gathered since admission (§5e). On the canonical profile a `release` ceremony then dedicates the checked grants | runs as checked code at its proven bound, needing no fuel (`N74`) for defs outside the fuel form | the target grants named at admission, as types, through the release dedication (`KC84`), narrowed by §5e's over-grant rule | unchecked time ends; afterwards a revoke works as for any revocable capability (`N89`) |
 
 Requirement 5's "refused before its first step" reads, under these stages, as
@@ -348,13 +348,13 @@ process rights and secrets, as above.
 | checked | stage 4's guard holds and, on the canonical profile, the `release` ceremony closes | the admission value is consumed; the checked grants are dedicated as types | none needed |
 | refused | a detector fires in stage 1; any failing verdict in stages 2 and 3; a reach outside the floor (`N88`'s first class); a token no component minted (`N88`'s fourth class) | the cell's revoker cuts the admission (`N89`), the running instance is killed, the refusal and its verdict are recorded | the digest is refused for good on the canonical profile: a run under fuel is reproducible, so the same bytes give the same verdict. It re-enters only if the verdict that refused it is overturned by a revisit of its gate |
 | expired | the term's first limit reached: a fuel total, a run count, or a deadline | the instance is stopped at the limit and outputs after it are refused | a fresh `admit` run at the canonical ask, its prompt showing the expiry |
-| revoked | the cell, holding `N89`'s revoker as the admission's minter, cuts on its own refusal, or when the admitting user or the instance owner's position withdraws the admission's grant through the user model (`decision-capability-model.md:35-36`, item 3) | as refused, with who withdrew recorded | a fresh `admit` run, its prompt showing the revoke |
+| revoked | the cell, holding `N89`'s revoker as the admission's minter, cuts on its own refusal, or when the admitting user or the instance owner's position withdraws the admission's grant through the user model (`decision-capability-model.md:65-66`, item 3) | as refused, with who withdrew recorded | a fresh `admit` run, its prompt showing the revoke |
 
 One revoker serves the whole admission. Each stage change mints its successor
 under the same revoker, since stage 3 runs with fewer instruments than stage 2
 and so is no facet narrowed from it that `N89`'s cut would reach. A cut reaches
 whichever stage is live. `N89` places the revoker with its minter
-(`docs/arcs/enforcement-arc.md:1696`; `decision-capability-model.md:32-33`),
+(`docs/arcs/enforcement-arc.md:1696`; `decision-capability-model.md:40-46`),
 and this design hands it to no one else: the user and the owner's position
 reach the cut by withdrawing the grant, which the cell acts on.
 
@@ -428,7 +428,7 @@ witnesses them and is never read back as their authority, which is Shape B's
 defect.
 
 **Where `N88`'s witnesses start.** `N88` reads grants, mints and run-time
-witnesses and never types (`decision-capability-model.md:37-47`). `N88` here
+witnesses and never types (`decision-capability-model.md:67-75`). `N88` here
 is the capability and user model's own engines, the user model, the mint
 registry and the witness recorder; the independent-judgment quorum
 (`independent-judgment/J2` to `J4`) stays postponed and nothing below rests on
@@ -443,7 +443,7 @@ admitted program the three arrive from this element:
 
 Its four disagreement classes read, for an admitted program:
 
-| class (`decision-capability-model.md:44-47`) | during unchecked time | at the move to checked |
+| class (`decision-capability-model.md:76-79`) | during unchecked time | at the move to checked |
 |---|---|---|
 | a reach the user never granted | an attempt outside the floor: a failing verdict, the program refused | the checker's grades require a reach outside the target grants: the move refused |
 | a grant never used | a floor grant no run exercised: reported | a target grant neither the types require nor any witness exercised: dropped from the release unless the person names it again in the `release` prompt |
@@ -492,14 +492,14 @@ is carried unchanged: `:758` rules it absent now.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Does admission run a ceremony, or the predicate alone? | RESOLVED | the row's "enters only through a ceremony"; the author's 2026-11-19 direction; `decision-capability-model.md:64-67` names "the admission ceremony that forces unchecked code toward checked" |
+| 1 | Does admission run a ceremony, or the predicate alone? | RESOLVED | the row's "enters only through a ceremony"; the author's 2026-11-19 direction; `decision-capability-model.md:122-123` names "the admission ceremony that forces unchecked code toward checked" |
 | 2 | Ceremony before or after the static judges? | RESOLVED: before | bytes the static judges read have entered; the row says unchecked code enters only through the ceremony, and a checker bomb then has an accountable admitter |
 | 3a | Does a program do the user's work in stage 3? | RESOLVED: yes | at its fuel bound, inside the envelope at the floor, outputs verified at the port: requirement 5's battery route (`docs/arcs/unknown-program-arc.md:135-139`) and `:758`'s fuel with the battery |
 | 3b | Does a program do the user's work in stage 2, before its battery record covers every class? | RESOLVED by the author 2026-11-19 (`records/author-calls.md:797`): not on the canonical profile; a profile admits it only through an early-use grant | Verbatim: *"not on canonical but like language should be able to be configured to allow through ceremony or other situation relevant means"*. The canonical stage 2 admits the battery's runs alone. A profile reaches use runs in stage 2 only through an early-use grant, minted by the `early-use` ceremony or by a guard the profile names over the battery record, each checked and recorded; a setting alone reaches neither constructor. The envelope holds unchanged, no secret and process rights at grade 0 on every profile, and results leave verified and marked (§5a, the early-use subsection). The ceremony's position is `decision-ceremony.md:57-71` (the profile the only configuration, the canonical most hardened, a held capability a factor); the guard's checking is `docs/decisions/decision-profiles.md:79-82` |
 | 4 | What grants does accepted code hold? | RESOLVED | the floor only: `N74` (`docs/arcs/enforcement-arc.md:1665`), fuel-run code holds the empty or named row; wider grants come only with checked |
 | 5 | Who names the floor's effects, and which kinds may be named? | RESOLVED | the `admit` ceremony names them, each narrowing the admitter's allowance (`:735`); the profile sets the nameable kinds (`decision-ceremony.md:57-63`), canonical excluding process rights and secrets (`:64-66`) |
 | 6 | Does the move to checked grants run a ceremony? | RESOLVED | on the canonical profile, yes (`release`), by the most-hardened rule (`decision-ceremony.md:64-66`); a lighter profile may pre-dedicate the target at admission, released mechanically when the guard holds |
-| 7 | Does a revoke run a ceremony? | RESOLVED: no | a revoke is a ceremony use where it re-wraps keys inside decision 1's handling, and a grant held by dedication alone is revoked by dropping it (`docs/decisions/decision-ceremony.md:260-269`); the admission holds no key. The revoker is `N89`'s, held by its minter, the cell (`decision-capability-model.md:32-33`); the admitting user and the owner's position reach it by withdrawing the grant through the user model (item 3, `:35-36`), and no revoker is handed on (§5d) |
+| 7 | Does a revoke run a ceremony? | RESOLVED: no | a revoke is a ceremony use where it re-wraps keys inside decision 1's handling, and a grant held by dedication alone is revoked by dropping it (`docs/decisions/decision-ceremony.md:260-269`); the admission holds no key. The revoker is `N89`'s, held by its minter, the cell (`decision-capability-model.md:40-46`); the admitting user and the owner's position reach it by withdrawing the grant through the user model (item 3, `:65-66`), and no revoker is handed on (§5d) |
 | 8 | Is a refused digest re-admissible? | RESOLVED | not on the canonical profile, since a fuel-bounded run is reproducible; only when the refusing verdict is overturned by a revisit of its gate (`decision-ceremony.md:64-66`) |
 | 9 | Canonical term figures | resolved in shape; the figures are this element's SPEC's, measured from `UP23` | a measurement bar, and no call |
 | 10 | Autorun admission | RESOLVED | a lighter profile's option (`records/author-calls.md:634` permits all-capability factors); the canonical profile requires a person (`decision-ceremony.md:64-66`) |
@@ -742,7 +742,7 @@ the ones that change a reading carry a dated flag.
 | 1 | Citation truth | Every `file:line` in §2, §5 and §6 was opened and says what the design says, with one defect: §3 and §5a quoted `:758` with *"sectioned off from everything with watchdog and just do gates"* elided, and those words weigh against the reading they were cited for. Restored (fix 1) |
 | 2 | Phantom feature | None. `UP22`, `N74`, `N75`, `N88`, `N89`, `KC74`, `KC76` and `KC82` are open or designed with no code, and no bank holds admission as a shard |
 | 3 | Shape honesty | Three distinct shapes, each with its own cost and what it forbids, and a two-way fold under A |
-| 4 | Decision discipline | Question 3 was a NEEDS-AUTHOR answered inside the run as a session reading. Split: 3a, use runs in stage 3, is settled by requirement 5's battery route and `:758`; 3b, use runs in stage 2, is NEEDS-AUTHOR (fix 2). Question 7's revoker delegation rested on `decision-capability-model.md:28-34`, which gives the revoker to the minter alone (fix 3). Every DEFERRED names a roster row |
+| 4 | Decision discipline | Question 3 was a NEEDS-AUTHOR answered inside the run as a session reading. Split: 3a, use runs in stage 3, is settled by requirement 5's battery route and `:758`; 3b, use runs in stage 2, is NEEDS-AUTHOR (fix 2). Question 7's revoker delegation rested on `decision-capability-model.md:40-46`, which gives the revoker to the minter alone (fix 3). Every DEFERRED names a roster row |
 | 5 | Mint packet | Band `UNASSIGNED` as the arc holds none; the catalog row has the seven cells of `docs/elements/catalog.md` and the ledger row the five of the TR section; `E77` is minted; the fold's reason holds. The build order lacked `UP22`'s dependencies (fix 9) |
 | 6 | Position sweep | Shard 8 and the admitting sub-position both carry a class table with a holder per class |
 
