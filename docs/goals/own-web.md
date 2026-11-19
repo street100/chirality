@@ -73,7 +73,7 @@ neither owned by an arc:
 
 | blocker | measurement |
 |---|---|
-| nothing reaches a screen | `lib/lowering/tal/crossing-wraps.chiral` carries 44 lowered crossings and `sock-send-fd` is absent from them, so `prog/demo/wl-client.chiral:201` does not lower. `sock-listen`, `sock-accept` and `bind` are missing too |
+| nothing reaches a screen | `lib/lowering/tal/crossing-wraps.chiral` carries 44 lowered crossings and `sock-send-fd` is absent from them, so `prog/demo/wl-client.chiral:201` does not lower. `sock-listen`, `sock-accept` and `bind` lowered 2026-11-19 (`E338`) |
 | nothing draws varying content in linear time | `display-calculus/R3`, the measured wall. `brepeat` makes a solid span and varying content has no linear-time path |
 
 The terminal host is unaffected by either, so condition 1 and most of condition
@@ -167,8 +167,8 @@ place without changing a shape.
 The second blocker in §State is cleared: `display-calculus/R3` built as `E200`,
 `bover`, on 2026-09-18. The first stands, re-measured today:
 `lib/lowering/tal/crossing-wraps.chiral` lowers `sock-connect`, `sock-send`,
-`sock-recv` and `sock-close`, and none of `sock-send-fd`, `sock-listen`,
-`sock-accept` or `bind`. **Those missing crossings are both what keeps a canvas
+`sock-recv` and `sock-close`, and since 2026-11-19 `sock-listen`,
+`sock-accept` and `bind` (`E338`), not yet `sock-send-fd`. **The missing crossings were both what keeps a canvas
 off the screen and shrednet's local transport**, since Wayland is itself a unix
 socket that passes the pixel buffer as an fd.
 
