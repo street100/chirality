@@ -3,7 +3,7 @@ element: E336
 slug: secret-stays-registers-leaves-none
 title: **A secret stays in registers and leaves none behind**
 design: arcs/parts/lowering-and-emit-LE55.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -61,7 +61,7 @@ grow stub, signal, and the zero step.
 | `E301`'s `Step` and `Mv` (`E301 SPEC:273-276`) and the step list's lockstep with the walk (`:76-96`) | "`place.chiral`'s steps gain `(z loc)`" (design V6, `:364`) | a `Step` is `(step pre srcs dsts)`, one per walk point in the order `emit-code` emits; a constructor outside a walk point would break that lockstep; `pre` is the move list emitted before the step's instruction | constrains: the zero step is an arm of `Mv`, `(mv-zero (at Loc))`, inside a step's `pre`. It runs right before the leak step that needs it and keeps every walk point's count. `z` is a local binder in the same blob (`lib/lowering/x64/mach.chiral:1770`, `lib/typing/totality.chiral:91`), so the arm is `mv-zero`; `zr`, `mv-zero`, `RfWhy`, `rf-*`, `pw-rf`, `PaR`, `SecSig` and `rung.chiral` are free under `lib/` and `prog/` (grep at `1d3e9838`) |
 | the Mach record, `lib/lowering/mach/mach.chiral:31-69` | a new key `zr` (V6) | the record is built positionally by both conformers, `x64` at `x64/mach.chiral:1871` and the listing Mach | constrains: `zr (-> I64 (List Asm))` taking a machine register, added to both conformers in one commit; the listing prints `zr %<name>` |
 | the clobber table, `x64/mach.chiral:1442-1500`, retyped to machine registers with `x64-clobber-keys` by `E301` step 1 (`E301 SPEC:303-311`) | `zr`'s row "is `r` and the flags" (V6, `:366`) | the table maps a key to a fixed set; `zr`'s written register is its operand. `mv` meets the same fact: "a move with a register on either side emits one `mov` and answers key `mv`, set empty" (`E301 SPEC:112-113`), the destination being the step's own write | constrains: `zr`'s row is empty, its operand the step's own write; `E301`'s row T measures `zr` with the operand excluded from the parked set, as it measures `mv` |
-| the flags | V5's transfer: a step with a source in L makes the flags dirty "when the op sets them"; a step with none makes "the flags it sets become clean" (`:331-337`) | nothing in the tree models flags: no value crosses a step in them (`docs/arcs/parts/emitted-speed-X19.md:384-393`) and the clobber table carries no flag column. The register half of V5 is sound because the table is a superset of what an encoding writes, so a public step leaves a dirty register dirty (`:333-335`). The flag half needs the opposite direction for its clean rule: a public step may clean the flags only if its encoding defines every status flag, and an over-approximate "sets flags" reading would clean flags it leaves holding secret bits. `xor`, `and`, `imul` and `shl` each leave some status flag undefined (X86XOR:218 "The state of the AF flag is undefined.") | constrains: two facts in `place.chiral`. The keys whose encoding writes no flag are `mv` and `mvm` (`E301 SPEC:117-118`, "No `mv` encoding writes the flags"); a step of any other key with a source in L makes the flags dirty. The keys whose encoding defines all six status flags are `zr` alone, by X86SUB:219 "The OF, SF, ZF, AF, PF, and CF flags are set according to the result."; a step with no source in L leaves the flag state as it was. This is the design's own superset argument carried to the flags; it costs zero steps in labelled defs only. Widening the clean set by a key needs that key's last flag writer cited to a pinned page |
+| the flags | V5's transfer: a step with a source in L makes the flags dirty "when the op sets them"; a step with none makes "the flags it sets become clean" (`:331-337`) | nothing in the tree models flags: no value crosses a step in them (`docs/arcs/parts/emitted-speed-X19.md:384-393`) and the clobber table carries no flag column. The register half of V5 is sound because the table is a superset of what an encoding writes, so a public step leaves a dirty register dirty (`:333-335`). The flag half needs the opposite direction for its clean rule: a public step may clean the flags only if its encoding defines every status flag, and an over-approximate "sets flags" reading would clean flags it leaves holding secret bits. `xor` and `shl` each leave a status flag undefined (X86XOR:218 "The state of the AF flag is undefined."; X86SHIFT:551 "For a non-zero count, the AF flag is undefined."); the AND and IMUL pages are unpinned (FD-129 §4) | constrains: two facts in `place.chiral`. The keys whose encoding writes no flag are `mv` and `mvm` (`E301 SPEC:117-118`, "No `mv` encoding writes the flags"); a step of any other key with a source in L makes the flags dirty. The keys whose encoding defines all six status flags are `zr` alone, by X86SUB:219 "The OF, SF, ZF, AF, PF, and CF flags are set according to the result."; a step with no source in L leaves the flag state as it was. This is the design's own superset argument carried to the flags; it costs zero steps in labelled defs only. Widening the clean set by a key needs that key's last flag writer cited to a pinned page |
 | the leak-step check point, `x64/mach.chiral:522-529` (`x-galo`) and the call, return and tail sequences `E301` simulates (`E301 SPEC:97-107`) | the check at a leak step reads the state "at that step" (`:342-344`) | `x-galo` writes `rax` and `rcx` before `call arena-grow` (`:525-529`); a call's or return's encoding moves its operands into place inside the step | constrains: at a call, tail call, return and syscall the check reads the content state after `pre` and after the step's simulated boundary sequence, so a register the sequence overwrites with a handed-on or public value needs no zero; at `alo` and `bnw` it reads the state after `pre`, before the step's own writes, which zeroes a dirty `rax` or `rcx` the encoding would overwrite anyway and is sound |
 | the grow stub, `x64/mach.chiral:550-561` | pushes `rcx rsi rdi rdx r8 r9 r10 r11` (§2 machine facts) | bytes `51 56 57 52 41 50 41 51 41 52 41 53` at `:554`: exactly that set | agrees |
 | the peephole, `x64/mach.chiral:1272-1348` | "no peephole rule matches `zr`" (V6) | `peep-hit` and `peep-hit-rcx` require both chunks at least seven bytes (`:1276-1280`); `zr` is two or three bytes (`29 /r`, `REX 45` for `r8` to `r15`, X86SUB:120-121, FD-129) in its own `a-bytes` chunk | agrees; gate row ZB1 runs a mutant peephole that deletes such a chunk |
@@ -72,15 +72,21 @@ grow stub, signal, and the zero step.
 | `sys.chiral:728-737` (`nb-signal`) | no handler frame is ever written (§2, §5c) | the act cell is 152 zeroed bytes with the handler at offset 0 and `sa_flags` at offset 8 left zero; the extern admits any `I64` | agrees; the claim rests on the kernel refusing a handler without `SA_RESTORER`, whose source is unpinned (design §7), so gate row ZS1 measures it on the running kernel and runs a mutant `nb-signal` that sets the flag |
 | the label seat, `lower.chiral:35-49` (`ttype`) | V1 sets the rung where `tt-sec` is set from the surface label | no surface type carries a label, and `E301` step 4 gives `lower.chiral` strips and no producer (`E301 SPEC:69`) | agrees: V1 and ZL1 wait on `K68` (step 10) |
 | `E319`'s certificate entries (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:201-210`) | V5 enters each continuation body with unnamed registers dirty in a def with L non-empty; V8 checks a jump's moves (`:353-356`, `:388-390`) | `E319` step 6 has `Cert` consume one entry per continuation at `ti-cont`, `place-check` compare a jump's `pre` at the entry and walk each body once from its entry | agrees: both rules sit at those two points |
-| Phase 98, `E301`'s gate (`E301 SPEC:514-517`) | the gate is "rows added to `E301`'s Phase 98" (design `:542`), named A1, R, P, E1, L1 | Phase 98 already names A1, A2, B, D, E, S, T and K1 to K19 (`E301 SPEC:518-604`), and `E334`'s Phase 129 names P1 to P7 | constrains: this element's rows and mutants carry a `Z` prefix (ZA, ZR, ZP, ZE, ZL, MZ) in their own block of `prog/gate-rd-packed.chiral`, with a sibling probe `tools/test/samples/e336/resid-probe.prog` built the way `E301`'s check probe is |
+| Phase 98, `E301`'s gate (`E301 SPEC:508-517`) | the gate is "rows added to `E301`'s Phase 98" (design `:542`), named A1, R, P, E1, L1 | Phase 98 is "a placement is checked before it is emitted (E301)" (`E301 SPEC:510`), its front end, judge, check probe and sentinel generator all files `E301` creates and has not built, in 294b32ac's lane; it names A1, A2, B, D, E, S, T and K1 to K19 (`E301 SPEC:518-604`), and `E334`'s phase names A0, A1, E1, E2, J1 to J10, K1, P1 to P8, PJ2, PJ10. Precedent puts a second element's rows in a phase of its own: `E288` refused "reshaping `E259`'s gate to carry another element's rows" and took Phase 84, as `E84` and `E276` did (`docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md:62`); `E308` keeps a row "once, in Phase 109, since a Phase 77 copy would restate it" (`E308 SPEC:49`); `E334`, which extends the same checker, took its own phase. The number is the first colliding with nothing (`records/author-calls.md:73`, ruled 2026-09-06): the highest `run_phase` line is 122 (`tools/test/run-tests.sh:432` at `b9553cad`); SPECs claim through 129, which two claim (`E334 SPEC`, its step 0 and its named phase; `docs/elements/specs/E332-peel-census-SPEC.md:66`); 130 appears in no SPEC, design, `records/` or `.planning/` file (grep at `b9553cad`). One leg cannot move: `E301`'s row T enumerates `x64-clobber-keys`, "so a key the table answers cannot go unmeasured" (`E301 SPEC:598-603`), and step 2 adds `zr` to that list | constrains: Phase 131, `tools/test/resid.sh` behind `prog/gate-resid.chiral`, probe `tools/test/samples/e336/resid-probe.prog` built the way `E301`'s check probe is, created by whichever step of this element lands first. ZT1 is row T's `zr` leg in Phase 98, its mutant added to `rd-packed.sh`. The rows keep the `Z` prefix (ZA, ZR, ZP, ZE, ZL, ZS) so they stay distinct from `E301`'s and `E334`'s names, which cross-cite |
 
 **Constraints carried into §3:** the `rung.chiral` leaf; `NFn`'s `secret-rets`; `SecSig`
 and the retyped label map; `mv-zero` as an `Mv` arm; `zr`'s empty clobber row; the two
-flag sets; the check point per leak-step kind; `PaR` and `pw-rf`; the `Z` prefix.
+flag sets; the check point per leak-step kind; `PaR` and `pw-rf`; Phase 131 and the `Z`
+prefix.
 
 **Refusals:** none. The flag rule above reads the design's "the flags it sets become
 clean" as "the flags a step defines in full", the reading its own register argument
 gives; the design could state it in V5 at its next touch, and nothing here waits on that.
+Two placements depart from the design's text and are reported here. The gate sits in
+Phase 131 where design `:542` says Phase 98, for the reasons in the row above. The order
+refines design `:584` ("after `E330`, `E301` and `E334` build"): steps 1 to 5 read
+nothing of `E334` and step 9 reads nothing of this element's code, so step 0 lets them
+land earlier; every step that reads `E334` still waits on it.
 
 **Prior art for what this SPEC settles.** Jasmin zeroizes registers and flags at an
 export function's exit on request, with no analysis, since the targets are known
@@ -112,9 +118,13 @@ Sizes are lines added or changed. The total is about 430 of code and 610 of gate
 the design's 320 and 290: the growth is the `PaR` ripple through `E301`'s allocator and
 mutants (about 15), `SecSig` and the census (about 20), the two flag sets (about 10), one
 mutant per leak-step kind, the executed signal row (about 45) and the executed zero row's
-raw probe (about 60). The trusted checker, `place.chiral` with `place-check.chiral`, grows
-by about 165 over `E301`'s 460 and `E334`'s 80; each step's commit reports `wc -l` of the
-two, and an overrun of this SPEC's per-step figure is named there and in §5.
+raw probe (about 60). Phase 131's front end, judge skeleton and `run_phase` line add about
+60 of gate to whichever step lands first, so the gate totals about 670. The trusted
+checker, `place.chiral` with `place-check.chiral`, grows by about 185 over `E301`'s 460 and
+`E334`'s 80 (`place-check` about 141: steps 2 to 6 and 8 give 6, 37, 30, 45, 8 and 15;
+`place.chiral` about 44: `SecSig`, step 2's 30 and the census's 8); each step's commit
+reports `wc -l` of the two, and an overrun of this SPEC's per-step figure is named there
+and in §5.
 
 ### Step 0: preconditions (no commit)
 
@@ -127,16 +137,19 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   - **`E301`** (`emitted-speed/X19`, 294b32ac's lane, SPEC `audited`, unbuilt). Every
     file this element extends is `E301`'s: steps 1 to 8 need `E301` step 4 landed
     (`tt-sec`, `NFn`'s `secret`, `emit-packed`, the label map), and step 2 also its step
-    3 (the `Loc`-typed Mach and the walker emitting `pre`). Step 9 needs only `E301`
-    step 1 (Phase 98's front end, judge and probe pattern exist). This run edits no
-    `E301` file.
-  - **`E334`** (`lowering-and-emit/LE54`, 5ac3cc62's lane, SPEC `draft`, written beside
-    this run). Step 6 needs `E334` step 5 (`CvTab` in `place-check`, `Rg.kept`, the
+    3 (the `Loc`-typed Mach and the walker emitting `pre`). Step 9 needs no `E301` step:
+    it builds in `prog/zero-subject.chiral`'s pattern, which `E301`'s sentinel generator
+    also follows (`E301 SPEC:466-468`), and in Phase 131, which it creates if it lands
+    first. This run edits no `E301` file.
+  - **`E334`** (`lowering-and-emit/LE54`, 5ac3cc62's lane, SPEC `audited` at `b9553cad`,
+    unbuilt). Step 6 needs `E334` step 5 (`CvTab` in `place-check`, `Rg.kept`, the
     syscall drop by `conv-linux-sys`); step 7's kept placement needs step 6. Steps 1 to 5
     read nothing of `E334`. Both elements append to `NFn`, `PlWhy` and `place-check`'s
     signature: whichever lands second appends after the other and re-takes the lines.
-  - **`E330`** (`lowering-and-emit/LE51`, 5ac3cc62's lane, specced, queued behind
-    294b32ac's `E269`, `E271`, `E270` promotions, `E334 SPEC:122-126`). It `git mv`s
+  - **`E330`** (`lowering-and-emit/LE51`, 5ac3cc62's lane, SPEC `audited`, unbuilt; its
+    promotions serialize under the lock with every other lane's; of the three 294b32ac
+    promotions it was queued behind, `E269` and `E271` built 2026-11-18 and `E270` is at
+    `design`, `docs/elements/ledger.md:522-524`). It `git mv`s
     `lib/lowering/tal/` to `lib/lowering/lower/` and renames `TalTy` to `LowerTy`,
     `TalSig` to `LowerSig` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:376-432`).
     Read after it, every `tal/` path here sits under `lower/` with its basename
@@ -150,8 +163,18 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
     where that step carries the jump's record.
 - **Which steps land before which.** 1, 2, 3, 4, 5 in order; 6 after 5 and `E334` step 5;
   7 after 6; 8 after 5 and `E319` step 6, either side of 6 and 7 (its allocator half
-  after 7 if 7 has landed, else carried by 7); 9 any time after `E301` step 1; 10 after 1
-  and `K68`.
+  after 7 if 7 has landed, else carried by 7); 9 any time, the one step that can land
+  before `E301`; 10 after 1 and `K68`. Every intermediate tree builds: each step adds
+  arms, fields or clauses that no compiled def reaches while L is empty, each type
+  change ripples through its readers in the same commit (`tt-sec` and `NFn` in step 1,
+  `PaR` in step 2), and the only cross-element seats, `NFn`, `PlWhy`, `place-check`'s
+  signature and the Mach record, are appended by whichever element lands second.
+  **The one interval to name:** if `E319` step 6 lands after this element's step 5 and
+  before step 8, its entry walk meets the content state. It lands with step 8's entry
+  clause (unnamed registers `cs-dirty`, the flags dirty, in a def with L non-empty;
+  every register clean in a def with L empty), carried in `E319`'s step-6 commit or
+  in a commit of this element's ahead of it; an entry entered clean in a labelled def is
+  the defect ZR15 convicts. Until step 8 lands, ZR15, ZR16 and ZP6 do not run.
 - **The lock.** Before each promoting step, wait for any live `LOCK bin/chirality-bin` in
   `.planning/DISPATCH-QUEUE.md` to release, append the `LOCK` line naming this element and
   step, and after the landing commit the `RELEASE` line with commit, binary sha8 and size.
@@ -165,8 +188,12 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   `lib/` and `prog/` for the names §2 found free. Write the moved lines into the step-1
   commit.
 - **The baseline:** one suite run in the worktree, its totals line saved; Phase 98's and
-  Phase 129's rows read into the gate-check baseline; for ZP6, the sha256 of the probe
-  image's bytes recorded at step 0.
+  `E334`'s phase's rows read into the gate-check baseline; Phase 131 absent. ZP6's
+  sha256 is recorded at step 8's base (§4), since no continuation exists before `E319`
+  step 6.
+- **The phase number** re-grepped across `tools/test/run-tests.sh`,
+  `docs/elements/specs/`, `docs/arcs/parts/` and `records/` before the first step of
+  this element lands; if 130 went, take the next free number and say so in the commit.
 
 ### Step 1: the rung on the label, carried to the emit entry
 
@@ -193,8 +220,8 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   - Rows ZK1, ZK2 (§4).
 - **Size:** about 50: `rung.chiral` 12, `ssa` 6, `erase` 15, `erased-nf`, `reify` and the
   fixtures 6, the map and signatures 11; the gate 40. S.
-- **Build:** every label clear, so `C1 == C2`; Phase 98 and Phase 129 green with `E301`'s
-  K19 (g) and (h) on the new types.
+- **Build:** every label clear, so `C1 == C2`; Phase 98 and `E334`'s phase green with
+  `E301`'s K19 (g) and (h) on the new types; Phase 131 green with ZK1 and ZK2.
 
 ### Step 2: the zero step, its Mach key and its emission; the reasons as data
 
@@ -228,7 +255,8 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 - **Size:** about 80: `place.chiral` 30, the Mach and both conformers 18, `emit-core` 6,
   `place-check` 6, the `PaR` ripple 15, `skip-diag` 5; the gate 60. M.
 - **Build:** no certificate the shipping allocator returns holds `mv-zero`, so `C1 == C2`;
-  Phase 98's `E301` rows (T among them, with its new `zr` row) and Phase 129 green.
+  Phase 98's `E301` rows (T among them, with its new `zr` leg, ZT1) and `E334`'s phase
+  green; Phase 131 green with ZB1.
 
 ### Step 3: stores and label closure inside a def (V2, V8)
 
@@ -246,7 +274,7 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
     `rf-flow`. A call's arguments and results, a return and a jump are V3's and step 8's.
   - Rows ZR1, ZP3, ZR2, ZR3 (§4).
 - **Size:** about 37 in `place-check`; the gate 70. M.
-- **Build:** L is empty on every compiled def, so `C1 == C2`; Phase 98 green.
+- **Build:** L is empty on every compiled def, so `C1 == C2`; Phases 98 and 130 green.
 
 ### Step 4: the call rule and the duplicating syscall (V3 without `kept`, V4)
 
@@ -269,7 +297,7 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
     is admitted, the kernel copy being the rung-1 limit (design §5c).
   - Rows ZR4 to ZR7, ZP2, ZP7 (§4).
 - **Size:** about 30 in `place-check`; the gate 80. M.
-- **Build:** `C1 == C2`; Phase 98 and Phase 129 green.
+- **Build:** `C1 == C2`; Phase 98, `E334`'s phase and Phase 131 green.
 
 ### Step 5: the content state and the leak-step check (V5, V6's checker half)
 
@@ -303,19 +331,22 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   - Rows ZR8 to ZR12, ZP4, ZP5, ZP8 (§4).
 - **Size:** about 45 in `place-check`; the gate 90. M.
 - **Build:** a def with L empty never makes a register dirty, so the check passes it with
-  no zero step and `C1 == C2`; Phase 98 green, `E301`'s A1 and A2 unchanged.
+  no zero step and `C1 == C2`; Phases 98 and 130 green, `E301`'s A1 and A2 unchanged.
 
 ### Step 6: a secret across a call in a kept register (V3's `kept` clause)
 
 - **Target:** `E301`'s `place-check.chiral` after `E334` step 5; the probe and judge.
-- **Change:** O10's across-call clause and V3: a member of L live across a call or tail
-  call to `g` is admitted only in a register of `g`'s row `kept` (`E334`'s `CvTab`);
-  `saved` is excluded. At `sys`, the live set is admitted in `conv-linux-sys.kept`, read
-  through the same table, the duplicating numbers still refused. With every row `cv-own`
-  (`kept` empty) this refuses what O10 refused, so `E301`'s K19 (b) holds unchanged.
+- **Change:** O10's across-call clause and V3: a member of L live across a call to `g`
+  is admitted only in a register of `g`'s row `kept` (`E334`'s `CvTab`); `saved` is
+  excluded. At `sys`, the live set is admitted in `conv-linux-sys.kept`, read through
+  the same table, the duplicating numbers still refused. Step 5's leak-step check gains
+  the same admission at a call: a member of L live across it in a register of `g`'s
+  `kept` is not required zero, since without this clause the check would refuse with
+  `rf-zero` the value O10 now admits. With every row `cv-own` (`kept` empty) this
+  refuses what O10 refused, so `E301`'s K19 (b) holds unchanged.
 - **Rows:** ZP1, ZR13, ZR14 (§4).
-- **Size:** about 8 in `place-check`; the gate 40. S.
-- **Build:** `C1 == C2`; Phase 98 and Phase 129 green.
+- **Size:** about 10 in `place-check`; the gate 40. S.
+- **Build:** `C1 == C2`; Phase 98, `E334`'s phase and Phase 131 green.
 
 ### Step 7: the allocator inserts zero steps, keeps secrets in kept registers, names its reasons
 
@@ -344,8 +375,8 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 - **Size:** about 98: `place-alloc` 70, `emit-packed` 5, the census 8, `lower.md` 15; the
   gate 110. L.
 - **Build:** a def with L empty is placed as before, so `C1 == C2` whether or not
-  `E301` step 5 has made `p-packed` shipping; `E301`'s A2 counts equal step 0's; Phase 98
-  green.
+  `E301` step 5 has made `p-packed` shipping; `E301`'s A2 counts equal step 0's; Phases 98
+  and 130 green.
 
 ### Step 8: continuations (V5's entry rule, V8 at a jump)
 
@@ -356,21 +387,30 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   with L empty every register enters clean. At a jump, after its `pre`, a member of L
   moved into an entry parameter the entry does not label, or labels at a weaker rung, is
   `rf-flow`; the entry's labels are the parameters' membership in L. The allocator zeroes
-  the dirt an entry brings in before the next leak step on each path.
-- **Rows:** ZR15, ZR16, ZP6 (§4).
+  the dirt an entry brings in before the next leak step on each path. If `E319` step 6
+  carried the entry clause (step 0, the interval), this step adds the jump clause and the
+  allocator half alone.
+- **Rows:** ZR15, ZR16, ZP6 (§4); ZP6's sha256 recorded at this step's base, before its
+  edit, and written into the commit with its origin.
 - **Size:** about 25: `place-check` 15, `place-alloc` 10; the gate 50. S.
-- **Build:** `C1 == C2`; Phase 98 and Phase 119 green.
+- **Build:** `C1 == C2`; Phases 98, 119 and 130 green.
 
 ### Step 9: the signal path, measured (gate only)
 
-- **Target:** new `tools/test/samples/e336/signal-probe.prog`; the judge and the front end
-  `tools/test/rd-packed.sh`.
-- **Change:** the probe assembles, in `E301`'s sentinel generator's pattern, a program
-  whose entry takes a hand handler label's address through the Mach's `lea`
-  (`x64/mach.chiral:758`), calls `nb-signal` with signal 4 (`SIGILL`) and that address,
+- **Target:** new `tools/test/samples/e336/signal-probe.prog`; Phase 131's judge and front
+  end, created here with the `run_phase 131` line if no step of this element has landed.
+- **Change:** the probe assembles, in `prog/zero-subject.chiral`'s pattern (hand `TIFn`s
+  emitted with the runtime linked, written as an ELF), a program whose entry forms a hand
+  handler label's address, calls `nb-signal` with signal 4 (`SIGILL`) and that address,
   then executes a raw `ud2` (`0F 0B`); the handler label calls `nb-sys-exit-group` with
   42. The front end runs it under `ulimit -c 0` and reads the status. Row ZS1 (§4).
-- **Size:** about 45: the probe 25, the judge 10, the front end 10. S.
+  **The address has no `TInstr`:** the Mach's `lea` (`x64/mach.chiral:758`) is reached
+  only from `ti-lit` with a literal's label (`lib/lowering/mach/emit-core.chiral:175`),
+  so the generator splices one `(mach-lea m) d "<handler>"` chunk into the entry's
+  `List Asm` before assembly. If no emit entry the generator can reach takes that list,
+  the step stops and reports the route it needs.
+- **Size:** about 45: the probe 25, the judge 10, the front end 10; plus Phase 131's
+  scaffolding if this step lands first (§3's opening). S.
 - **Build:** no module of the compiler's closure changes; the `prog/compiler.prog` blob
   with the step's edits equals the blob without them (`E301` step 2's check), nothing is
   promoted, no lock taken.
@@ -394,18 +434,24 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 
 ## 4. Conformance gate
 
-- **Baseline:** Phase 98 as `E301` lands it, with no Z row; Phase 129 as `E334` lands it;
-  the suite's totals line at step 0.
-- **Named phase:** Phase 98, `tools/test/rd-packed.sh` behind `prog/gate-rd-packed.chiral`
-  (`E301 SPEC:514-517`), built through `judge_build` (`records/author-calls.md:546`); this
-  element's rows in their own block, its fixtures under `tools/test/samples/e336/`, the
-  checker fixtures in `resid-probe.prog`. Every label is hand-set in a fixture until step
-  10, in `E301`'s K19 pattern (`E301 SPEC:563-568`). Expected values are derived along
-  paths that never call what they check, or labelled with their origin (`:547`). Each
-  mutant is a scratch `lib/` with one named edit; checker mutants rebuild only the probe,
-  emission mutants rebuild the probe and the sentinel programs (about one `C1` each, under
-  `tools/contain/contain.sh`); every mutant runs on every suite run and reddens exactly its
-  row.
+- **Baseline:** Phase 131 absent; Phase 98 as `E301` lands it; `E334`'s phase as `E334`
+  lands it; the suite's totals line at step 0.
+- **Named phase:** Phase 131, `run_phase 131 "a secret stays in registers and leaves none
+  behind (E336)" resid.sh`, judge `prog/gate-resid.chiral` built through `judge_build`
+  (`records/author-calls.md:546`), its fixtures under `tools/test/samples/e336/`, the
+  checker fixtures in `resid-probe.prog` (§2, the Phase 98 row). ZT1 alone is a leg of
+  `E301`'s row T in Phase 98, its mutant added to `tools/test/rd-packed.sh`. Every label
+  is hand-set in a fixture until step 10, in `E301`'s K19 pattern (`E301 SPEC:563-568`).
+  Expected values are derived along paths that never call what they check, or labelled
+  with their origin (`:547`). Each mutant is a scratch `lib/` with one named edit; checker
+  mutants rebuild only the probe, emission mutants rebuild the probe and the sentinel
+  programs (about one `C1` each, under `tools/contain/contain.sh`); every mutant runs on
+  every suite run and reddens exactly its predicted red set. The cell below names the row
+  each mutant is aimed at. Where a mutant reaches more rows, its set is: `x-zr` returning
+  nil {ZB1, ZP4, ZE1}; the peephole mutant {ZB1, ZE1}; each ZR8 kind mutant {its ZR8
+  fixture, and ZR9, ZR11, ZR15 for the return kind, ZR10 for the tail-call kind}; the
+  mutant leaving the state unchanged at `mv-zero` {ZP4, ZA2, ZE1}. Each step's commit records
+  every set as measured, and a set that differs from this list is named there and in §5.
 
 | row | step | path | what it reads | expected | mutant, and what it breaks |
 |---|---|---|---|---|---|
@@ -421,7 +467,7 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 | ZR5 | 4 | call result (V3) | a labelled result into an unlabelled destination; an unlabelled result into a labelled destination | `rf-result` each | V3's result clause skipped |
 | ZR6 | 4 | return and tail (V3) | (a) a return placing a member of L at a result the def leaves unlabelled, and a `reg` member at a `mem` result; (b) a tail call to a `g` whose labelled result the def does not label | (a) `rf-flow`; (b) `rf-result` | (a) the return clause skipped; (b) the tail clause skipped |
 | ZP2 | 4 | labelled callee | a labelled argument and result through a labelled callee at equal rungs; a `mem` argument at a `reg` parameter | accepted | V3 refusing every labelled argument |
-| ZR7 | 4 | fork (V4, V3) | (a) a member of L live across a hand-built `ti-sys 57` in a certified fixture; (b) the same at 56, 58, 435; (c) a member of L live across a call to `nb-sys-fork` | (a), (b) `rf-across` naming the number; (c) refused at the call | `dup-syscalls` emptied, reddening (a) and (b); (c) is `E301`'s MC17's |
+| ZR7 | 4 | fork (V4, V3) | (a) a member of L live across a hand-built `ti-sys 57` in a certified fixture; (b) the same at 56, 58, 435; (c) a member of L live across a call to `nb-sys-fork` | (a), (b) `rf-across` naming the number; (c) `pw-secret` at the call | `dup-syscalls` emptied, reddening (a) and (b); for (c), `E301`'s MC17 edit (O10 skipped, `E301 SPEC:636`) run in this phase |
 | ZP7 | 4 | a plain syscall | a member of L live across a hand-built `ti-sys 0` in `rbx` | accepted | V4 refusing every syscall with L live |
 | ZR8 | 5 | dirty scratch (V5) | `rax` dirty after an ALU op on a secret, then one leak step: a return, a call, a tail call, a `ti-sys`, an `alo`, a `bnw`, one fixture each | `rf-zero` naming `rax` at that step | six mutants, the check skipped at one kind each, each reddening its own fixture |
 | ZR9 | 5 | flags | a labelled `add` whose result is dead, then public constants placed in `rax`, `rcx` and the result's register, then a return with no zero step | `rf-zero` naming the flags | the flag state never set dirty |
@@ -431,16 +477,16 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 | ZP4 | 5 | zeroed and accepted | ZR8's six fixtures and ZR9's with their zero steps, emitted | accepted; `sub r32, r32` bytes at each leak step | the checker leaving the state unchanged at `mv-zero` |
 | ZP5 | 5 | the grow stub | a live secret in `rbx` across an `alo` under `alloc-growing` and across a `bnw` | accepted | the grow-stub admission removed |
 | ZP8 | 5 | the induction | a labelled def calling an unlabelled callee, then returning with no zero step | accepted | the call's clobber set marked dirty |
-| ZP1 | 6 | across a call, kept | a hand `CvTab` row for `g` keeping `r12`, a member of L in `r12` across the call | accepted | O10's across-call refusal left whole |
-| ZR13 | 6 | across a call, saved | a member of L in `rbx` across a call to a `g` whose row saves `rbx` | refused | the kept clause admitting `saved` too |
-| ZR14 | 6 | across a syscall, kept | a member of L in `rdi` across a `ti-sys 0`, and one in `r11` | the first accepted (`conv-linux-sys.kept`), the second refused | V4 reading `conv-own`'s `kept` at `sys` |
+| ZP1 | 6 | across a call, kept | a hand `CvTab` row for `g` keeping `r12`, a member of L in `r12` across the call | accepted | O10's across-call refusal left whole; the leak-step check's kept admission removed (`rf-zero`) |
+| ZR13 | 6 | across a call, saved | a member of L in `rbx` across a call to a `g` whose row saves `rbx` | `pw-secret` at the call | the kept clause admitting `saved` too |
+| ZR14 | 6 | across a syscall, kept | a member of L in `rdi` across a hand-built `ti-sys 39` (`getpid`, no argument, so `rdi` carries none), and one in `r11` | the first accepted (`conv-linux-sys.kept`), the second `pw-secret` | V4 reading `conv-own`'s `kept` at `sys` |
 | ZA2 | 7 | the allocator | the shipping allocator on every labelled fixture of ZP1 to ZP8 and ZE1 | accepted, refusals 0, zero steps counted and printed | a mutant allocator omitting its last zero step (`rf-zero`); one placing a member of L across a call in a saved register (refused) |
-| ZD1 | 7 | the reasons | a def with 15 members of L live at one point; a def with one live across a call to a hand label | `pk-refuse` text carrying `rf-pressure` with 15 and the free count, and `rf-across` naming the callee | an allocator declining with `pw-decline` |
+| ZD1 | 7 | the reasons | a def with 15 members of L live at one point; a def with one live across a call to a hand label; a labelled def under `rd-param` | `pk-refuse` text carrying `rf-pressure` with 15 and the free count, `rf-across` naming the callee, and `rf-discipline` | an allocator declining with `pw-decline` (the first two); the guard's `PlRef` carrying `pw-decline` (the third) |
 | ZC1 | 7 | the census | a label map with an unlabelled def, a `reg`-only def and a def with a `mem` label | `(false, false)`, `(true, false)`, `(true, true)` | the census reading every rung as `reg` |
 | ZE1 | 7 | executed zeroing | a hand labelled def taking a sentinel in `rdi`, computing on it, returning a constant; placed by the shipping allocator, checked, emitted; a raw caller reads the fourteen universe registers and `pushfq` at the return | exits 42 when no register holds the sentinel or the step's result and the status flags read `ZF PF` set, `OF SF AF CF` clear | `x-zr` returning nil (`rdi` keeps the sentinel, the flags keep `add`'s); ZB1's peephole mutant |
 | ZR15 | 8 | continuation entry | a def with L non-empty whose continuation entry names two registers, a dirty-free path, then a return with no zero step | `rf-zero` | unnamed registers entering clean |
 | ZR16 | 8 | a jump | a jump moving a member of L into an unlabelled entry parameter, and a `reg` member into a `mem` one | `rf-flow` each | V8's jump clause skipped |
-| ZP6 | 8 | no new bytes | a def with L empty holding a continuation, through the packed walker | bytes equal to step 0's recorded sha256 | unnamed registers entering dirty in every def |
+| ZP6 | 8 | no new bytes | a def with L empty holding a continuation, through the packed walker | accepted, no `mv-zero` in its certificate, bytes equal to the sha256 recorded at step 8's base | unnamed registers entering dirty in every def |
 | ZS1 | 9 | signal | `signal-probe.prog`, run | killed by `SIGSEGV`, the shell reading 139; the handler never entered | `nb-signal` writing `SA_RESTORER` (`0x04000000`) at offset 8 and the handler's address at 16: the handler runs and exits 42 |
 | ZL1 | 10 | surface to L | a surface-labelled root compiled end to end; a labelled `Bytes` written without `mem` | the root's vreg in `secret` at its rung; the `Bytes` refused with `rf-boxed` and no bytes | the seat dropping the rung (every label `reg`, the `mem` case refused); the boxed check skipped |
 
@@ -448,14 +494,15 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   reaches them, so the zeroing's timing is independent of a secret (design §5c,
   COMPCERTCT20:1109); gated by construction and unproven (`records/author-calls.md:549`).
 - `no-mutant:` A def with no label emits today's bytes: carried by every step's
-  `C1 == C2` and by `E301`'s rows A1 and E, whose mutants are `E301`'s; ZP6 adds the
-  continuation case with its own mutant.
-- **Expected:** Phase 98 green with every Z row of the steps landed so far and every MZ
-  mutant reddening exactly its row; `E301`'s and `E334`'s rows unchanged; the suite's
-  totals equal to step 0's plus the Z rows.
-- **Done when:** Phase 98 reads every Z row through ZS1 green with each mutant red on
-  exactly its row, every build in §3 converged at `C1 == C2`, and ZL1 green once `K68`
-  has built.
+  `C1 == C2` and by `E301`'s rows A1 and E, whose mutants are `E301`'s. This is the
+  design's A1, so the table has no ZA1. ZP6 adds the continuation case with its own
+  mutant.
+- **Expected:** Phase 131 green with every Z row of the steps landed so far and every
+  mutant on its predicted red set; Phase 98 green with ZT1's leg in row T; `E301`'s and
+  `E334`'s rows otherwise unchanged; the suite's totals equal to step 0's plus the Z rows.
+- **Done when:** Phase 131 reads every Z row through ZS1 green with each mutant on its
+  predicted red set, ZT1 green in Phase 98, every build in §3 converged at `C1 == C2`,
+  and ZL1 green once `K68` has built.
 
 ## 5. Residue and links
 
@@ -486,6 +533,12 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
 - **For the session:** design V5's flag sentence could read "the flags a step defines in
   full become clean" (§2); a `revisit` is optional and nothing here waits on it. The
   attack-position shard and the five [[bug-classes]] entries stay owed (design §7).
+  Design `:542` places the gate in Phase 98 and this SPEC in Phase 131 (§2); the design
+  can follow at its next touch. Phase 129 is claimed by both `E334`'s and `E332`'s SPECs;
+  each re-greps at its step 0, and the second to land moves. `E319`'s step 6 carries the
+  entry clause if it lands between this element's steps 5 and 8 (step 0); its SPEC does
+  not say so yet, a trigger for a `revisit` of it. The promotion lock that step 0 follows
+  is stated only in the agent tier's queue; no human-tier document holds it.
 - **Follow-on:** `E301` (`emitted-speed/X19`) supplies every file steps 1 to 8 extend;
   `E334` (`lowering-and-emit/LE54`) supplies `kept` for step 6; `E319`
   (`lowering-and-emit/LE52`) the entries for step 8; `E330` (`lowering-and-emit/LE51`)
@@ -496,3 +549,67 @@ two, and an overrun of this SPEC's per-step figure is named there and in §5.
   [[banks/custody]], [[working-discipline]]; `E264`, `E265`, `E301`, `E319`, `E330`,
   `E334`; `records/author-calls.md:769`, `:776`, `:777`, `:778`, `:782`; FD-129, FD-190,
   FD-191, FD-202.
+
+## 6. SPEC audit, 2026-11-18
+
+`pipeline-audit` at SPEC level, at `b9553cad`. **Verdict: PASS**, with sixteen FIXes and
+no FLAG. Gated against design §5a to §6 and its audit (§8), `E301`'s, `E334`'s, `E319`'s
+and `E330`'s SPECs, FD-129's pins and `records/author-calls.md:776`'s full scope.
+
+**`:776`'s paths, each with a step and a row.** Spill: O10 (`E301`), V2 at step 3 (ZR1,
+ZP3), V8's unlabelled spill (ZR2 d). Call: step 4 (ZR4, ZR5, ZP2), step 6 (ZP1, ZR13,
+ZR14). Return: step 4 (ZR6), step 5 (ZR8). Continuation: step 8 (ZR15, ZR16, ZP6). Fork
+refusal: step 4 (ZR7). Grow stub: step 5 (ZP5, ZR8's `alo` and `bnw`), O10's pushed set
+(`E301`'s K19 c). Signal: step 9 (ZS1). The zero step: steps 2 and 7 (ZB1, ZT1, ZP4, ZA2,
+ZE1). Label closure V8: steps 3, 4 and 8 (ZR2, ZR3, ZR6 a, ZR16). Every `RfWhy` arm has a
+row: `rf-discipline` had none until FIX 11. The design's R1 to R10, P1 to P6, E1 and L1
+each map to a Z row; its A1 is the `no-mutant:` line.
+
+**V5's narrowing holds.** X86SUB:219 and X86XOR:218 say what §2 quotes, on the pages
+pinned under FD-129. Cleaning the flags only at `zr` and keeping their state at every
+other step is a conservative reading of the design's transfer, sound by the same
+superset argument the register half uses; it costs one `zr` per leak step in a labelled
+def whose flags are dirty. `E334`'s SPEC models no flags and adds no Mach key, so the two
+meet only at the clobber table, where each appends a row.
+
+**Prior art.** FD-202 (Jasmin's zeroization, CompCert's validator) as §2 states. The gate
+home follows `E288`, `E84` and `E276`. No new query was run.
+
+FIXes:
+
+1. §2: the gate moved from `E301`'s Phase 98 to Phase 131 of its own, on `E288`'s and
+   `E308`'s precedent and `E334`'s for the same checker; ZT1 stays in row T, which
+   enumerates the key list. Reported as a departure from design `:542`.
+2. §2: `E334`'s phase names A0, A1, E1, E2, J1 to J10, K1, P1 to P8, PJ2, PJ10, where it
+   read P1 to P7.
+3. §2: `and` and `imul` were said to leave a flag undefined on no pin; now `xor` and
+   `shl`, with X86SHIFT:551 quoted.
+4. §2: the order's refinement of design `:584` reported.
+5. Step 0: `E334`'s SPEC read `draft`; it is `audited`.
+6. Step 0: `E330` was "queued behind `E269`, `E271`, `E270`"; the first two built
+   2026-11-18.
+7. Step 0: step 9 waited on `E301` step 1, whose generator lands at its step 4 and is
+   itself `prog/zero-subject.chiral`'s pattern; step 9 now lands any time.
+8. Step 0: buildability stated per step, and the one interval named, `E319` step 6
+   between steps 5 and 8, with the entry clause it must carry.
+9. Step 0 and §4: ZP6's sha256 was recorded at step 0, before any continuation can
+   exist; now at step 8's base, with no `mv-zero` in its certificate added.
+10. Step 6: O10's kept admission had no twin in step 5's leak-step check, which would
+    have refused ZP1 with `rf-zero`; the admission added, with a second ZP1 mutant.
+11. §4 ZD1: `rf-discipline` had no row; a labelled def under `rd-param` added.
+12. §4: "reddens exactly its row" was false for shared mutants (`x-zr` nil reaches ZB1,
+    ZP4 and ZE1; the ZR8 return mutant reaches ZR9, ZR11, ZR15); red sets listed. "MZ"
+    named no mutant and is gone.
+13. §4: ZR13, ZR14 and ZR7 c read "refused" with no arm; now `pw-secret`. ZR7 c's mutant
+    is `E301`'s MC17 edit run in this phase.
+14. §4 ZR14: a secret in `rdi` across `ti-sys 0` collides with the syscall's first
+    argument; the fixture is `getpid`, which takes none.
+15. Step 9: the handler's address has no `TInstr` route (`emit-core.chiral:175` reaches
+    `lea` from `ti-lit` alone); the splice is stated, or the step stops.
+16. §3: the checker's growth was about 165; the steps sum to about 185. Phase 131's
+    scaffolding adds about 60 of gate.
+
+**Next step:** `E336` waits on `E301` step 4 and `E330` for steps 1 to 8; step 9 can be
+implemented now.
+
+⚑ *2026-11-18, the session: Phase 130 was claimed by `E199`'s and `E332`'s SPECs as well, so this gate takes Phase 131, free in `run-tests.sh` and every SPEC and design at `2b56a864` (the first-free rule, `records/author-calls.md:73`). `E332` moved from 129 to 130 at its audit, so §5's note on a shared 129 is stale.*

@@ -1769,3 +1769,4 @@ Supersedes the block above for state. Part names settled (`SN40`, re-spelled `cf
 - `shrednet/SN3` design running.
 - Owed: one `research` run pinning libwayland `connection.c`, Linux `net/core/scm.c` EBADF, `unix(7)`, socket-file cleanup prior art; [[banks/erasure]] owes a shard for a data-term index (`E214`, `E212`, `SN1`); peer credentials on accept, judged by SF5's audit.
 - Next designs after SN3: `SN4` (pool map), `SN9` (emission), `SN39` (mark boundary), `SN42` (route primitive).
+**Phase claims, from 5ac3cc62 (2026-11-18):** Phase 130 is claimed by both `E199`'s SPEC (`send-fd.sh`) and `E332`'s (peel-census, moved there from 129 at its audit). The first-free rule (`records/author-calls.md:73`) moves the later one. E336 took 131. Claimed now: 123 E323, 124 E325, 125 E326, 126 E327, 127 E328, 128 E331, 129 E334, 130 E199 and E332 (collision), 131 E336.
