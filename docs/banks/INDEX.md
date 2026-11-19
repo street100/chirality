@@ -40,6 +40,10 @@ exist to end it.
 | [[banks/wire]] | reaching another instance: routes, hops, parcels, the position of each primitive, and the byte budget | TCP/TLS / the VPN / the onion network / the message bus / the RPC framework |
 | [[banks/attack-position]] | the position a primitive takes, and the attack classes it draws, read before the primitive is designed | the threat model / the secure-coding checklist / the CWE list |
 | [[banks/time]] | one read of the clock with its trust state, and pure typed views over the instant | `time.h` / `java.time` / `chrono` / epoch milliseconds |
+| [[banks/unboxed-products]] | a product value held in registers or stack words with no cell: n-ary returns (E263), product unboxing across direct calls (E264), the transparent one-field type (E265) | "the struct" of C and Rust, one memory layout for every product, and the boxed cell of a lisp, one pointer for every product |
+| [[banks/benchmarking]] | an outside control and an inside tracer for the emitted code's speed: the gcc control (E281), the cell and slot tracer (E282), the per-target timing model (E285) | "the benchmark suite", a wall-clock number with no stated control, no stated run selection and no stated pass set |
+| [[banks/register-placement]] | where a value sits at each boundary, stated as a requirement and checked at four grains: the one convention built today (E263, E76), the placement certificate (E301), the convention record (E334), a secret's residency (E336), the block grain (LE56) and the program grain (LE58), with the rung limits O14 and KC95 | the calling convention kept matched by hand on both sides of a call, and the register allocator trusted as a pass |
+| [[banks/map-and-hash]] | a keyed lookup: the structure its site needs, a total order on the key, and a hash drawn from a seat with a keyed instance later: association lists and the ordered map built (E27), the hashed trie and its `KeyHash` seat specced (E340) | "the hash map", one `dict` or `HashMap` at every site with a seeded default hash and the table's own iteration order |
 
 ## The schema
 
@@ -54,6 +58,3 @@ relational anchors (the thin notes that link in).
 To add a bank: follow the schema, ground every build-state claim in the conformance
 map, hunt the cross-cuts, and never name a phantom feature. `ledger-lint` checks
 that every bank is listed here and carries sections 1/3/6.
-| [[banks/unboxed-products]] | a product value held in registers or stack words with no cell: n-ary returns (E263), product unboxing across direct calls (E264), the transparent one-field type (E265) | "the struct" of C and Rust, one memory layout for every product, and the boxed cell of a lisp, one pointer for every product |
-| [[banks/benchmarking]] | an outside control and an inside tracer for the emitted code's speed: the gcc control (E281), the cell and slot tracer (E282), the per-target timing model (E285) | "the benchmark suite", a wall-clock number with no stated control, no stated run selection and no stated pass set |
-| [[banks/register-placement]] | where a value sits at each boundary, stated as a requirement and checked at four grains: the one convention built today (E263, E76), the placement certificate (E301), the convention record (E334), a secret's residency (E336), the block grain (LE56) and the program grain (LE58), with the rung limits O14 and KC95 | the calling convention kept matched by hand on both sides of a call, and the register allocator trusted as a pass |
