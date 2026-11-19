@@ -80,6 +80,7 @@ which is what the rule must do. The pair compiled and exited 42, and was refused
 | **C, re-measured 2026-11-18** at `709bf077`, nine marks on `ports/ports` | **126** of 249 | 1,413 | **258** in 117 files: 119 in 47 modules, 139 in 70 roots | **73 lines in 24 files**, `prog/compiler.prog` among the refused |
 | A, re-measured the same run | **2** (the same two scriba roots) | 2 | 1, and the `dispatch` declare | 0 |
 | C with a tenth mark, on the prelude import, the same run | 126 | 1,396 | 255 | 73 |
+| **C with the two-owner refusal counted**, re-measured 2026-11-18 at `95f761b6`, nine marks ⚑ *new row, `E331` SPEC §2 (`:71`); the rows above read a use as visible when any owner is visible* | **159** of 261: 127 by a name no visible extent owns, 40 by two visible owners, **32 of them by that alone** | n-m | **263** in 119 files: 122 in 48 modules, 141 in 71 roots; the two-owner repair below | **75 lines in 24 modules**, plus 2 in `prog/compiler.prog` |
 
 - **The two transitive hits are one site.** `prog/scriba/dispatch.chiral:55` (⚑ *read `:54` until 2026-11-18*)
   declares `command-loop-inner`. The def sits in `scriba/command-loop`, which
@@ -141,6 +142,50 @@ Two things the 2026-10-10 rows did not show:
   with one owner, the first definer, 51 roots read refused under A for
   `runtime/proc` naming its own `sp-ok`. The figures above read a use as
   visible when any owner of the name is visible.
+- **The two-owner refusal, counted** (⚑ *2026-11-18, `E331` SPEC §2 `:71`,
+  re-taken at `95f761b6`; the audit's figures above admit every two-owner
+  use*). The same probe, rebuilt on `evidence/blob-owner` with every owner
+  `bo-owners` lists, over the same run set at `95f761b6` (261 read; the SPEC's
+  259 at `4d8d2278` held the untracked `prog/gate-peel-index.chiral` and
+  lacked `prog/gate-default-arm.chiral` and E269's two renamed samples). Rule C
+  refuses **159 roots**: 127 for a name no visible extent owns (126 of 249 at
+  the audit), 40 for a name two visible extents own, 32 of the 40 for that
+  alone. The two-owner sites, and what clears each:
+  - `evidence/gate-judge` matches `sp-err` and `sp-ok` in a case
+    (`lib/evidence/gate-judge.chiral:171`, `:175`) and sees `runtime/proc`'s
+    (`:32`) and `ports/sock`'s through the façade (`:31`). Every native judge's
+    blob holds it: 31 roots, 25 of them refused by nothing else. Cleared by
+    `(import "ports/ports")` becoming `ports/fd`, `ports/file` and `ports/stdio`,
+    the façade ports it names: 3 lines for 1, one module.
+  - `prog/samples/a5_proc_spawn.prog:15`, `:26`, the same two constructors in
+    arms. Cleared by `ports/ports` becoming `ports/stdio`: 1 line for 1.
+  - `port` in `scriba/file-io` (`:202`, `:259`), `scriba/command-loop`
+    (`:2463`, `:2990`) and both scriba roots: `ports/ports`' constructor of
+    `Port` (`lib/ports/ports.chiral:63`) and `scriba/puffer`'s extern
+    (`prog/scriba/puffer.chiral:19`). Every use is `(port)` where a `Port` is
+    wanted (`puffer-new` at `puffer.chiral:143`, the `handle` field at `:37`),
+    so each site needs `ports/ports` for the constructor and `scriba/puffer`
+    for the rest. No import set clears it. The repair is at the definition:
+    puffer's extern stub, which nothing in `lib/` or `prog/` calls, renamed
+    or removed. 2 roots,
+    both also refused for an unowned name.
+  - `E322`'s fixtures `tools/test/samples/le42/s1`, `s2`, `s5` (arms on
+    `ports/sock` against `runtime/proc`) and `s4`, `s4l`, `s6` (a root's own
+    `sp-err` or `sp-ok` against `ports/sock`'s, in an arm and in a plain use).
+    6 roots, re-expressed as the SPEC's step 1b states, since their subject is
+    the two constructors in one blob.
+  - Outside the run set: `tools/test/samples/e257/e257-show.chiral` (SPEC §2).
+
+  So the two-owner refusal costs 2 façade lines replaced by 4 port lines, one
+  stub in `scriba/puffer`, and the six `le42` fixtures, and it clears 32 roots
+  that nothing else refuses. Most of that count rests on a case arm: the
+  `gate-judge` site, `a5_proc_spawn` and `s1`, `s2`, `s5` match the
+  constructor in arms and never construct it. Under
+  `records/author-calls.md:787`'s option (b), an arm resolved by the
+  scrutinee's type as `E322` does above erase, the refusal reaches only the
+  plain uses: 5 roots (`s4`, `s4l`, `s6` and the two scriba roots), 3 of them
+  by it alone. The figures here are option (a)'s, the call's recommendation,
+  which is unruled.
 
 **Prior art.** Fetched 2026-10-10 and **not pinned**. Pinning writes to
 `.planning/sources/`, which is outside this run's write surface, so the pins are
@@ -212,6 +257,11 @@ What is missing:
    plus the one `dispatch` forward declaration. ⚑ *Read "315, 202 or 0 lines by the rule
    chosen" until 2026-11-18; C was ruled 2026-10-14
    (`records/author-calls.md:732`).*
+   ⚑ *2026-11-18, `E331` SPEC §2 `:71`: 263 lines in 119 files at
+   `95f761b6`, the tree having grown, and the 258 counted no two-owner use.
+   Counted, 40 more roots refuse, 32 by that alone; their repair is 2 façade
+   lines replaced by 4 port lines, `scriba/puffer`'s `port` stub, and `E322`'s
+   six fixtures (§2).*
 6. **A gate and its mutants.**
 
 **A correction to the row cell.** It reads "PRB-112's two orders as its refusal
@@ -260,6 +310,8 @@ question 1 chooses" until 2026-11-18.*
   the fix is 202 lines and 97 roots, and `N47` costs one mark. ⚑ *Re-measured
   at the audit 2026-11-18 with nine marks: 258 lines, 126 of 249 roots (§5
   check 1).*
+  ⚑ *2026-11-18, `E331` SPEC §2 `:71`, at `95f761b6`: 263 lines, and 159 of
+  261 roots once a use two visible owners hold is counted (§2).*
 - **Costs:** the lines (258 at the audit); one new surface form, the mark, in
   `parse.chiral`'s import arm and in both providers' import readers; and a
   constraint on `N54`: its export form must read the carried names as exported
@@ -312,6 +364,14 @@ independent reading.
 | 7 | E219's fixtures G4 to G6, which load today and are refused once this lands | RESOLVED: this element's build re-expects them | The suite is red between the rule and the fixtures, so one commit carries both. Under C, `r-sec` (A2) gains its import too. |
 | 8 | The 79 inline-program import lines in 20 gate scripts | Owed measurement; no decision | The SPEC stage counts them under the chosen rule before step 1's line list is final. |
 
+⚑ *2026-11-18, question 2, `E331` SPEC §2 `:71`, re-taken at `95f761b6`: the
+audit's 126 of 249 roots and 258 lines counted no use two visible owners hold.
+Counted, C refuses 159 of 261 roots, 127 for an unowned name and 40 for two
+visible owners, 32 of them for that alone; 263 lines in 119 files, 75 in 24
+compiler modules plus 2 in `prog/compiler.prog`. The two-owner repair is §2's:
+2 façade lines replaced by 4 port lines, one `scriba/puffer` stub, the six
+`le42` fixtures.*
+
 **Question 1, ruled: Shape C.** Ruled 2026-10-14 by the author
 (`records/author-calls.md:732`): *"I think that C is the correct call make sure
 nuances are correct though"*. The ruling settles whether an import carries
@@ -342,6 +402,16 @@ core atoms of `base-senv` (`parse.chiral:507`), has no owner and is visible to
 every extent. The rule reads at both name sites, `resolve` and a case arm's
 constructor (§4 Axis 3). ⚑ *Audit 2026-11-18: the ownerless atoms and the
 second site added.*
+⚑ *2026-11-18, `E331` SPEC §2 `:71`: the two-owner clause refuses 40 roots at
+`95f761b6`, 32 of them for nothing else (§2). Since the audit, `E322` (built
+`6fd43edc`) resolves a case arm's constructor by the scrutinee's type above
+erase, so at an arm the compiler knows which owner is meant. Whether the
+clause still reads at a case arm is `records/author-calls.md:787`, unruled,
+recommended (a), the clause at both sites as written here. Under (b), an arm
+exempt, the clause reaches plain uses only and refuses 5 roots, 3 for nothing
+else. §6's two-owner gate row stands under either answer when its refused
+use is a plain one, and so does M7; a refusal written as an arm, and the
+repair list's arm sites, are (a)'s.*
 
 **The mark.** A trailing symbol inside the import form, `(import "<key>"
 carry)`, the ruled question's own word. Both providers' import readers and the
@@ -373,6 +443,11 @@ against the tree at that run. What the tree settles for each:
    would carry 35 names through a module whose text uses none of them. An
    importer that leaned on that reach takes its own prelude import, and the
    re-measure counts it.
+   ⚑ *2026-11-18, `E331` SPEC §2 `:71`, re-taken at `95f761b6` with every
+   owner of a name read: 263 lines in 119 files (122 in 48 modules, 141 in 71
+   roots), 75 in 24 compiler modules plus 2 in `prog/compiler.prog`; 159 of
+   261 roots refused, 40 by two visible owners and 32 by that alone (§2). The
+   audit's figures read a use as visible when any owner was.*
 2. **The prelude's mark on `N47`'s port.** It lets every prelude importer name
    the moved externs, which is the prelude's reach today. All 35 are `->`
    spines (`lib/prelude/prelude.chiral:59-130`, 35 of 35), and the loader
@@ -435,6 +510,22 @@ list leaves out imported names (`:476-478`) and `module M` carries them
 | 2 | owner per `SEnv` entry (15 lines build or match `senv` across `parse.chiral` and `surface.chiral`); the import arm records the key and its mark (`parse.chiral:1408`); `handle-end-module` closes the extent's set and its exports; the hoisted `data` group elaborated per extent in both loaders (`parse.chiral:1546-1581`, `load-batch.chiral:96-124`); the check in `resolve` and in `elab-arms` (`surface.chiral:388-396`); the declare check in `handle-finish` and `handle-def4`; `r-unimported` and its renderers in `diag.chiral`; both providers' import readers accept the mark (`bin/chirality-resolve.sh:115-117`, `lib/module/resolve.chiral:89-96`) | 4 compiler files and 2 providers, estimated 180 to 260 lines ⚑ *read 11 lines, `:1303`, 3 files and 150 to 220 until 2026-11-18, and 170 to 250 until the audit added the case-arm site the same day* | the build rule. Emission is untouched, so convergence is expected at `C1 == C2`. `C1` must load the compiler's own blob under the rule, which is why step 1 lands first |
 | 3 | the gate: a new phase at the next free number. Rows: PRB-112's `lk/a`/`lk/b` refused in both orders, naming `lk/b secret-a lk/a`; the admit with the import added; a declare-across-extents refusal; a case arm on an unimported module's constructor refused; a hoisted-`data` refusal (the shape of E219's fixture G5, `r-hoist`); an unmarked transitive refusal; a carried admit; a two-hop carried admit; a resolve row, a marked import found as a dependency by both providers; a malformed mark refused at load; a constructor name two extents hold, admitted from the one the module imports and refused when it imports both and names it; and a census row over every live root reading 0 through `evidence/blob-owner`, the independent reader outside the closure, taught the mark and a name with several owners. E219's G4 to G6 re-expected as load refusals, and A2. ⚑ *Read rows for A and B until 2026-11-18; the case-arm, malformed-mark and two-owner rows added by the audit the same day* | 1 script, 1 judge, about 12 fixtures; estimated 250 to 350 lines | none |
 
+  ⚑ *2026-11-18, step 1's size, `E331` SPEC §2 `:71`, re-taken at
+  `95f761b6`: 263 lines in 119 files, 75 in 24 compiler modules plus 2 in
+  `prog/compiler.prog` (258, 117 and 73 in 24 at the audit, which counted no
+  two-owner use). The two-owner refusal adds 40 refused roots to the run set,
+  32 refused by nothing else, cleared by `evidence/gate-judge`'s and
+  `a5_proc_spawn`'s façade imports narrowed (2 lines become 4), by
+  `scriba/puffer`'s unused `port` extern renamed or removed (no import set
+  clears it), and by `E322`'s six `le42` fixtures re-expressed (§2). Outside
+  the run set, recounted from the SPEC's own output at `4d8d2278`, without
+  a re-run: 22 roots under `tools/test/samples/*/` refuse by two owners, 12
+  through `evidence/gate-judge`, cleared by the same lines, and 10 through
+  `tools/test/samples/e257/e257-show.chiral`'s arms, 9 of the 22 by that
+  alone. The gate scripts' inline programs are the SPEC's count, 82 import
+  lines in 21 scripts, 3 to add. Under `records/author-calls.md:787`'s (b),
+  the arm sites drop out and 5 run-set roots remain (§5's rule).*
+
   **Mutants:** M1, the import arm back to a no-op, reddens the admit rows. M2,
   the check in `resolve` answering true, reddens every refusal row whose use
   reaches `resolve`. M3, the visible set transitive with the marks ignored, reddens
@@ -479,3 +570,9 @@ list leaves out imported names (`:476-478`) and `module M` carries them
   §5 question 4, and the order above); E315 (the order above); `enforcement/N46` (its K1 marker is untouched by this
   row); E219 (fixtures re-expected; `blob-owner` reused as the census reader);
   `crypto-primitives/K55`, `K57`, `K44`, E206.
+- **Depends on** (⚑ *2026-11-18, new*): `records/author-calls.md:787`,
+  unruled, whether a case arm keeps the two-owner refusal now that `E322`
+  (built `6fd43edc`) resolves an arm's constructor by the scrutinee's type.
+  This design states (a), the call's recommendation; the count and the repair
+  list in §2, §3 item 5, §5 and step 1 are (a)'s, and (b) shrinks them to the
+  plain uses (§5's rule).
