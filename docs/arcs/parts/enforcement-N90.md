@@ -374,7 +374,7 @@ compares, and the first reading is the pass's first output. Band: Lane A's
 `E184-E189` is spent and bands are advisory (`decision-lane-split.md:38-48`),
 so it takes the next free number tree-wide.
 
-`| E<NN> |`
+(each row below starts with the element number)
 
 catalog row:
 
