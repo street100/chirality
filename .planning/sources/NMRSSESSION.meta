@@ -1,0 +1,7 @@
+id: NMRSSESSION
+url: https://raw.githubusercontent.com/rust-lang/rust/1.90.0/compiler/rustc_session/src/session.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 8d112275eedb5d4f0c1f4d6ea8674ac016a38df72ddf47b65730e39a05aea51a
+lines: 1577
+bytes: 62476

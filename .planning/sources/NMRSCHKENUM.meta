@@ -1,0 +1,7 @@
+id: NMRSCHKENUM
+url: https://raw.githubusercontent.com/rust-lang/rust/1.90.0/compiler/rustc_mir_transform/src/check_enums.rs
+origin: raw
+pinned: 2026-11-19
+sha256: f435d132a06432b17da929c3662a68934007087080ba5e2ffa342d14a8de4ad7
+lines: 522
+bytes: 19589

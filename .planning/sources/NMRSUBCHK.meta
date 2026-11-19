@@ -1,0 +1,7 @@
+id: NMRSUBCHK
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/library/core/src/ub_checks.rs
+origin: raw
+pinned: 2026-11-19
+sha256: fc1de4d29c6fad4ac0a9c307385e6729a6c82501d4ccb004fa5eaae0ec53b936
+lines: 163
+bytes: 7636

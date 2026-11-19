@@ -1,0 +1,7 @@
+id: NMGHCPMCU
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/HsToCore/Pmc/Utils.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 32ef4552bd76aeb02f0c9b394bffa2668273fcbe4a3653b9c7f30a69dcd99623
+lines: 173
+bytes: 6855

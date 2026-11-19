@@ -1,0 +1,7 @@
+id: NMRSVALID
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/compiler/rustc_mir_transform/src/validate.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 232ba861417c679693afa9e2a0b013341e55cc1894d483f8a5c998ec771d4f11
+lines: 1527
+bytes: 68537

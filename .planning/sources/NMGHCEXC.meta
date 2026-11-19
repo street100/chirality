@@ -1,0 +1,7 @@
+id: NMGHCEXC
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/libraries/ghc-internal/src/GHC/Internal/Control/Exception/Base.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 60da9861abe8c9c7a66d14b17d7169047d3dfe46c252d5afaa65b7b6a4886c9e
+lines: 442
+bytes: 15249

@@ -1,0 +1,7 @@
+id: NMGHCCORE
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Core.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 7ed8e797bc34a244a137c2de96aecf1adc06622e824a0f9bad98cc8dc710d388
+lines: 2311
+bytes: 92491

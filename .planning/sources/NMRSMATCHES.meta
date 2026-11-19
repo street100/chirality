@@ -1,0 +1,7 @@
+id: NMRSMATCHES
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/compiler/rustc_mir_build/src/build/matches/mod.rs
+origin: raw
+pinned: 2026-11-19
+sha256: c148d7b8de366b62861cc922064df55b2a2bf43d65f34f8d00909711b4909eb5
+lines: 2825
+bytes: 119979

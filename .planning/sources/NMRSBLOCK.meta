@@ -1,0 +1,7 @@
+id: NMRSBLOCK
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/compiler/rustc_codegen_ssa/src/mir/block.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 3220280a50f36bdbb75b564c9f511c75db9df388fc47abdf6ee16feedcfa0e87
+lines: 1891
+bytes: 78616

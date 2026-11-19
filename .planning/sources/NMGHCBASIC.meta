@@ -1,0 +1,7 @@
+id: NMGHCBASIC
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Types/Basic.hs
+origin: raw
+pinned: 2026-11-19
+sha256: cb6b0ef81b6584b9626819e6d9a5ed046b1f5b458b9aac36b355af2ef79d9ff7
+lines: 2361
+bytes: 86377

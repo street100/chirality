@@ -1,0 +1,7 @@
+id: NMRSMIRSYN
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/compiler/rustc_middle/src/mir/syntax.rs
+origin: raw
+pinned: 2026-11-19
+sha256: 0bd3a2770cd24fc8cfa35c13af71b78af76a5065575a7b77e40c4d929e5f1c69
+lines: 1593
+bytes: 75512

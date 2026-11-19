@@ -143,6 +143,13 @@ tail is IMPLEMENTED with the wrong semantics, a returned value
   `patError`, Rust MIR's exhaustive match with an `unreachable` otherwise, LLVM's
   `switch` with an `unreachable` default. One `research` question; it informs
   §5's table limit and blocks no call.
+- **Answered, FD-236** (`records/findings.md:6724`): no compiler read (OCaml,
+  GHC, Rust, LLVM) refuses a synthesized match missing an arm, so step 1 has
+  no precedent; GHC's obstacle, a floated case, does not reach a test at the
+  lowering. Step 2's trap matches OCaml native and rustc's `trap_unreachable`
+  default, where GHC and LLVM leave a no-default switch undefined. Question 5's
+  check-free tables match all four; LLVM's 2023 return of the compare under
+  branch-target enforcement is the condition that would reopen it.
 
 ## 3. The delta
 

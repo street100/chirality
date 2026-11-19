@@ -1,0 +1,7 @@
+id: NMLLSCFG
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/Transforms/Utils/SimplifyCFG.cpp
+origin: raw
+pinned: 2026-11-19
+sha256: 97ba26d6c96cc6bf041ec60f8ec907c2c1e392fc0ece864999a123207fbaba61
+lines: 7874
+bytes: 307277

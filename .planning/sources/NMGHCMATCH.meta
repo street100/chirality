@@ -1,0 +1,7 @@
+id: NMGHCMATCH
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/HsToCore/Match.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 3c0dbdd15f445dadf67a71dc435537b84e6ce3080db4a72e781a39751675ba07
+lines: 1298
+bytes: 53221

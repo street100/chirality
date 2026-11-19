@@ -1,0 +1,806 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+ <HEAD>
+   <TITLE> [llvm] r352484 - [CodeGen] Omit range checks from jump tables when lowering switches with unreachable default
+   </TITLE>
+   <LINK REL="Index" HREF="index.html" >
+   <LINK REL="made" HREF="mailto:llvm-commits%40lists.llvm.org?Subject=Re%3A%20%5Bllvm%5D%20r352484%20-%20%5BCodeGen%5D%20Omit%20range%20checks%20from%20jump%20tables%20when%0A%20lowering%20switches%20with%20unreachable%20default&In-Reply-To=%3C20190129120133.8C26B8B546%40lists.llvm.org%3E">
+   <META NAME="robots" CONTENT="index,nofollow">
+   <style type="text/css">
+       pre {
+           white-space: pre-wrap;       /* css-2.1, curent FF, Opera, Safari */
+           }
+   </style>
+   <META http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <LINK REL="Previous"  HREF="622339.html">
+   <LINK REL="Next"  HREF="622343.html">
+ </HEAD>
+ <BODY BGCOLOR="#ffffff">
+   <H1>[llvm] r352484 - [CodeGen] Omit range checks from jump tables when lowering switches with unreachable default</H1>
+    <B>Ayonam Ray via llvm-commits</B> 
+    <A HREF="mailto:llvm-commits%40lists.llvm.org?Subject=Re%3A%20%5Bllvm%5D%20r352484%20-%20%5BCodeGen%5D%20Omit%20range%20checks%20from%20jump%20tables%20when%0A%20lowering%20switches%20with%20unreachable%20default&In-Reply-To=%3C20190129120133.8C26B8B546%40lists.llvm.org%3E"
+       TITLE="[llvm] r352484 - [CodeGen] Omit range checks from jump tables when lowering switches with unreachable default">llvm-commits at lists.llvm.org
+       </A><BR>
+    <I>Tue Jan 29 04:01:33 PST 2019</I>
+    <P><UL>
+        <LI>Previous message: <A HREF="622339.html">[compiler-rt] r352483 - Add zlib feature test to lit configuration
+</A></li>
+        <LI>Next message: <A HREF="622343.html">[PATCH] D56784: [X86][SSE] Use PSLLDQ/PSRLDQ to mask out zeroable ends of a shuffle
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#622341">[ date ]</a>
+              <a href="thread.html#622341">[ thread ]</a>
+              <a href="subject.html#622341">[ subject ]</a>
+              <a href="author.html#622341">[ author ]</a>
+         </LI>
+       </UL>
+    <HR>  
+<!--beginarticle-->
+<PRE>Author: ayonam
+Date: Tue Jan 29 04:01:32 2019
+New Revision: 352484
+
+URL: <A HREF="http://llvm.org/viewvc/llvm-project?rev=352484&amp;view=rev">http://llvm.org/viewvc/llvm-project?rev=352484&amp;view=rev</A>
+Log:
+[CodeGen] Omit range checks from jump tables when lowering switches with unreachable default
+
+During the lowering of a switch that would result in the generation of a 
+jump table, a range check is performed before indexing into the jump 
+table, for the switch value being outside the jump table range and a 
+conditional branch is inserted to jump to the default block. In case the 
+default block is unreachable, this conditional jump can be omitted. This 
+patch implements omitting this conditional branch for unreachable 
+defaults.
+
+Review ID: D52002
+Reviewers: Hans Wennborg, Eli Freidman, Roman Lebedev
+
+
+Added:
+    llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll
+Modified:
+    llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp
+    llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h
+    llvm/trunk/test/CodeGen/X86/pr38743.ll
+    llvm/trunk/test/CodeGen/X86/switch-jump-table.ll
+
+Modified: llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp
+URL: <A HREF="http://llvm.org/viewvc/llvm-project/llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff">http://llvm.org/viewvc/llvm-project/llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff</A>
+==============================================================================
+--- llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp (original)
++++ llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.cpp Tue Jan 29 04:01:32 2019
+@@ -2176,24 +2176,31 @@ void SelectionDAGBuilder::visitJumpTable
+                                     JumpTableReg, SwitchOp);
+   JT.Reg = JumpTableReg;
+ 
+-  // Emit the range check for the jump table, and branch to the default block
+-  // for the switch statement if the value being switched on exceeds the largest
+-  // case in the switch.
+-  SDValue CMP = DAG.getSetCC(
+-      dl, TLI.getSetCCResultType(DAG.getDataLayout(), *DAG.getContext(),
+-                                 Sub.getValueType()),
+-      Sub, DAG.getConstant(JTH.Last - JTH.First, dl, VT), ISD::SETUGT);
+-
+-  SDValue BrCond = DAG.getNode(ISD::BRCOND, dl,
+-                               MVT::Other, CopyTo, CMP,
+-                               DAG.getBasicBlock(JT.Default));
++  if (!JTH.OmitRangeCheck) {
++    // Emit the range check for the jump table, and branch to the default block
++    // for the switch statement if the value being switched on exceeds the
++    // largest case in the switch.
++    SDValue CMP = DAG.getSetCC(
++        dl, TLI.getSetCCResultType(DAG.getDataLayout(), *DAG.getContext(),
++                                   Sub.getValueType()),
++        Sub, DAG.getConstant(JTH.Last - JTH.First, dl, VT), ISD::SETUGT);
++
++    SDValue BrCond = DAG.getNode(ISD::BRCOND, dl,
++                                 MVT::Other, CopyTo, CMP,
++                                 DAG.getBasicBlock(JT.Default));
++
++    // Avoid emitting unnecessary branches to the next block.
++    if (JT.MBB != NextBlock(SwitchBB))
++      BrCond = DAG.getNode(ISD::BR, dl, MVT::Other, BrCond,
++                           DAG.getBasicBlock(JT.MBB));
+ 
+-  // Avoid emitting unnecessary branches to the next block.
+-  if (JT.MBB != NextBlock(SwitchBB))
+-    BrCond = DAG.getNode(ISD::BR, dl, MVT::Other, BrCond,
+-                         DAG.getBasicBlock(JT.MBB));
+-
+-  DAG.setRoot(BrCond);
++    DAG.setRoot(BrCond);
++  } else {
++    SDValue BrCond = DAG.getNode(ISD::BR, dl, MVT::Other, CopyTo,
++                                 DAG.getBasicBlock(JT.MBB));
++    DAG.setRoot(BrCond);
++    SwitchBB-&gt;removeSuccessor(JT.Default, true);
++  }
+ }
+ 
+ /// Create a LOAD_STACK_GUARD node, and let it carry the target specific global
+@@ -10308,38 +10315,6 @@ void SelectionDAGBuilder::visitSwitch(co
+   // if there are many clusters.
+   sortAndRangeify(Clusters);
+ 
+-  if (TM.getOptLevel() != CodeGenOpt::None) {
+-    // Replace an unreachable default with the most popular destination.
+-    // FIXME: Exploit unreachable default more aggressively.
+-    bool UnreachableDefault =
+-        isa&lt;UnreachableInst&gt;(SI.getDefaultDest()-&gt;getFirstNonPHIOrDbg());
+-    if (UnreachableDefault &amp;&amp; !Clusters.empty()) {
+-      DenseMap&lt;const BasicBlock *, unsigned&gt; Popularity;
+-      unsigned MaxPop = 0;
+-      const BasicBlock *MaxBB = nullptr;
+-      for (auto I : SI.cases()) {
+-        const BasicBlock *BB = I.getCaseSuccessor();
+-        if (++Popularity[BB] &gt; MaxPop) {
+-          MaxPop = Popularity[BB];
+-          MaxBB = BB;
+-        }
+-      }
+-      // Set new default.
+-      assert(MaxPop &gt; 0 &amp;&amp; MaxBB);
+-      DefaultMBB = FuncInfo.MBBMap[MaxBB];
+-
+-      // Remove cases that were pointing to the destination that is now the
+-      // default.
+-      CaseClusterVector New;
+-      New.reserve(Clusters.size());
+-      for (CaseCluster &amp;CC : Clusters) {
+-        if (CC.MBB != DefaultMBB)
+-          New.push_back(CC);
+-      }
+-      Clusters = std::move(New);
+-    }
+-  }
+-
+   // The branch probablity of the peeled case.
+   BranchProbability PeeledCaseProb = BranchProbability::getZero();
+   MachineBasicBlock *PeeledSwitchMBB =
+
+Modified: llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h
+URL: <A HREF="http://llvm.org/viewvc/llvm-project/llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff">http://llvm.org/viewvc/llvm-project/llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff</A>
+==============================================================================
+--- llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h (original)
++++ llvm/trunk/lib/CodeGen/SelectionDAG/SelectionDAGBuilder.h Tue Jan 29 04:01:32 2019
+@@ -278,11 +278,12 @@ private:
+     const Value *SValue;
+     MachineBasicBlock *HeaderBB;
+     bool Emitted;
++    bool OmitRangeCheck;
+ 
+     JumpTableHeader(APInt F, APInt L, const Value *SV, MachineBasicBlock *H,
+-                    bool E = false)
++                    bool E = false, bool ORC = false)
+         : First(std::move(F)), Last(std::move(L)), SValue(SV), HeaderBB(H),
+-          Emitted(E) {}
++          Emitted(E), OmitRangeCheck(ORC) {}
+   };
+   using JumpTableBlock = std::pair&lt;JumpTableHeader, JumpTable&gt;;
+ 
+
+Added: llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll
+URL: <A HREF="http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll?rev=352484&amp;view=auto">http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll?rev=352484&amp;view=auto</A>
+==============================================================================
+--- llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll (added)
++++ llvm/trunk/test/CodeGen/AArch64/switch-unreachable-default.ll Tue Jan 29 04:01:32 2019
+@@ -0,0 +1,124 @@
++; RUN: llc -O3 -o - %s | FileCheck %s
++
++; Test that the output in the presence of an unreachable default does not have
++; a compare and branch at the top of the switch to handle the default case.
++
++target triple = &quot;aarch64-unknown-linux-gnu&quot;
++
++; Function Attrs: nounwind
++define void @fn(i4) {
++  switch i4 %0, label %default [
++    i4 0, label %case_0
++    i4 1, label %case_1
++    i4 2, label %case_2
++    i4 3, label %case_3
++    i4 4, label %case_4
++    i4 5, label %case_5
++  ]
++
++; CHECK-LABEL: fn:
++; CHECK-NOT:    sub
++; CHECK-NOT:    cmp
++; CHECK-NOT:    b.hi
++; CHECK:        ldr {{x[0-9]+}}, [{{x[0-9]+}}, {{x[0-9]+}}, lsl #3]
++; CHECK:        br {{x[0-9]+}}
++
++default:
++  unreachable
++
++case_0:
++  tail call void @handle_case_00(i4 %0) #2
++  br label %return_label
++
++case_1:
++  tail call void @handle_case_01(i4 %0) #2
++  br label %return_label
++
++case_2:
++  tail call void @handle_case_02(i4 %0) #2
++  br label %return_label
++
++case_3:
++  tail call void @handle_case_03(i4 %0) #2
++  br label %return_label
++
++case_4:
++  tail call void @handle_case_04(i4 %0) #2
++  br label %return_label
++
++case_5:
++  tail call void @handle_case_05(i4 %0) #2
++  br label %return_label
++
++return_label:
++  ret void
++}
++
++declare  void @handle_case_00(i4)
++declare  void @handle_case_01(i4)
++declare  void @handle_case_02(i4)
++declare  void @handle_case_03(i4)
++declare  void @handle_case_04(i4)
++declare  void @handle_case_05(i4)
++; RUN: llc -O3 -o - %s | FileCheck %s
++
++; Test that the output in the presence of an unreachable default does not have
++; a compare and branch at the top of the switch to handle the default case.
++
++target triple = &quot;aarch64-unknown-linux-gnu&quot;
++
++; Function Attrs: nounwind
++define void @fn(i4) {
++  switch i4 %0, label %default [
++    i4 0, label %case_0
++    i4 1, label %case_1
++    i4 2, label %case_2
++    i4 3, label %case_3
++    i4 4, label %case_4
++    i4 5, label %case_5
++  ]
++
++; CHECK-LABEL: fn:
++; CHECK-NOT:    sub
++; CHECK-NOT:    cmp
++; CHECK-NOT:    b.hi
++; CHECK:        ldr {{x[0-9]+}}, [{{x[0-9]+}}, {{x[0-9]+}}, lsl #3]
++; CHECK:        br {{x[0-9]+}}
++
++default:
++  unreachable
++
++case_0:
++  tail call void @handle_case_00(i4 %0) #2
++  br label %return_label
++
++case_1:
++  tail call void @handle_case_01(i4 %0) #2
++  br label %return_label
++
++case_2:
++  tail call void @handle_case_02(i4 %0) #2
++  br label %return_label
++
++case_3:
++  tail call void @handle_case_03(i4 %0) #2
++  br label %return_label
++
++case_4:
++  tail call void @handle_case_04(i4 %0) #2
++  br label %return_label
++
++case_5:
++  tail call void @handle_case_05(i4 %0) #2
++  br label %return_label
++
++return_label:
++  ret void
++}
++
++declare  void @handle_case_00(i4)
++declare  void @handle_case_01(i4)
++declare  void @handle_case_02(i4)
++declare  void @handle_case_03(i4)
++declare  void @handle_case_04(i4)
++declare  void @handle_case_05(i4)
+
+Modified: llvm/trunk/test/CodeGen/X86/pr38743.ll
+URL: <A HREF="http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/X86/pr38743.ll?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff">http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/X86/pr38743.ll?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff</A>
+==============================================================================
+--- llvm/trunk/test/CodeGen/X86/pr38743.ll (original)
++++ llvm/trunk/test/CodeGen/X86/pr38743.ll Tue Jan 29 04:01:32 2019
+@@ -18,41 +18,43 @@ declare void @llvm.memcpy.p0i8.p0i8.i64(
+ 
+ define void @pr38743() #1 align 2 {
+ ; CHECK-LABEL: pr38743:
+-; CHECK:       # %bb.0: # %bb
+-; CHECK-NEXT:    cmpl $3, %eax
+-; CHECK-NEXT:    je .LBB0_4
+-; CHECK-NEXT:  # %bb.1: # %bb
+-; CHECK-NEXT:    cmpl $1, %eax
+-; CHECK-NEXT:    je .LBB0_2
+-; CHECK-NEXT:  # %bb.3: # %bb5
+-; CHECK-NEXT:    movzwl .str.17+{{.*}}(%rip), %eax
+-; CHECK-NEXT:    movw %ax, -{{[0-9]+}}(%rsp)
+-; CHECK-NEXT:    movq {{.*}}(%rip), %rax
+-; CHECK-NEXT:    jmp .LBB0_5
+-; CHECK-NEXT:  .LBB0_4: # %bb8
+-; CHECK-NEXT:    movq .str.18+{{.*}}(%rip), %rax
+-; CHECK-NEXT:    movq %rax, -{{[0-9]+}}(%rsp)
+-; CHECK-NEXT:    movq {{.*}}(%rip), %rax
+-; CHECK-NEXT:    jmp .LBB0_5
+-; CHECK-NEXT:  .LBB0_2: # %bb2
+-; CHECK-NEXT:    movq .str.16+{{.*}}(%rip), %rax
+-; CHECK-NEXT:    movq %rax, -{{[0-9]+}}(%rsp)
+-; CHECK-NEXT:    movq {{.*}}(%rip), %rax
+-; CHECK-NEXT:  .LBB0_5: # %bb12
+-; CHECK-NEXT:    movq %rax, -{{[0-9]+}}(%rsp)
+-; CHECK-NEXT:    movq -{{[0-9]+}}(%rsp), %rax
+-; CHECK-NEXT:    movq %rax, (%rax)
+-; CHECK-NEXT:    movb -{{[0-9]+}}(%rsp), %al
+-; CHECK-NEXT:    movq -{{[0-9]+}}(%rsp), %rcx
+-; CHECK-NEXT:    movzwl -{{[0-9]+}}(%rsp), %edx
+-; CHECK-NEXT:    movl -{{[0-9]+}}(%rsp), %esi
+-; CHECK-NEXT:    movb -{{[0-9]+}}(%rsp), %dil
+-; CHECK-NEXT:    movb %al, (%rax)
+-; CHECK-NEXT:    movq %rcx, 1(%rax)
+-; CHECK-NEXT:    movw %dx, 9(%rax)
+-; CHECK-NEXT:    movl %esi, 11(%rax)
+-; CHECK-NEXT:    movb %dil, 15(%rax)
+-; CHECK-NEXT:    retq
++; CHECK:       # %bb.0:                                # %bb
++; CHECK-NEXT:  	xorl	%eax, %eax
++; CHECK-NEXT:  	jmpq	*.LJTI0_0(,%rax,8)
++; CHECK-NEXT: .[[LABEL1:[A-Z_0-9]+]]:                                # %bb5
++; CHECK-NEXT: 	movzwl	.str.17+{{.*}}(%rip), %eax
++; CHECK-NEXT: 	movw	%ax, -{{[0-9]+}}(%rsp)
++; CHECK-NEXT: 	movq	.str.17(%rip), %rax
++; CHECK-NEXT: 	jmp	.[[LABEL4:[A-Z_0-9]+]]
++; CHECK-NEXT: .[[LABEL2:[A-Z_0-9]+]]:                                # %bb2
++; CHECK-NEXT: 	movq	.str.16+{{.*}}(%rip), %rax
++; CHECK-NEXT: 	movq	%rax, -{{[0-9]+}}(%rsp)
++; CHECK-NEXT: 	movq	.str.16(%rip), %rax
++; CHECK-NEXT: 	jmp	.[[LABEL4]]
++; CHECK-NEXT: .[[LABEL3:[A-Z_0-9]+]]:                                # %bb8
++; CHECK-NEXT: 	movq	.str.18+{{.*}}(%rip), %rax
++; CHECK-NEXT: 	movq	%rax, -{{[0-9]+}}(%rsp)
++; CHECK-NEXT: 	movq	.str.18(%rip), %rax
++; CHECK-NEXT: .[[LABEL4]]:                                # %bb12
++; CHECK-NEXT: 	movq	%rax, -{{[0-9]+}}(%rsp)
++; CHECK-NEXT: 	movq	-{{[0-9]+}}(%rsp), %rax
++; CHECK-NEXT: 	movq	%rax, (%rax)
++; CHECK-NEXT: 	movb	-{{[0-9]+}}(%rsp), %al
++; CHECK-NEXT: 	movq	-{{[0-9]+}}(%rsp), %rcx
++; CHECK-NEXT: 	movzwl	-{{[0-9]+}}(%rsp), %edx
++; CHECK-NEXT: 	movl	-{{[0-9]+}}(%rsp), %esi
++; CHECK-NEXT: 	movb	-{{[0-9]+}}(%rsp), %dil
++; CHECK-NEXT: 	movb	%al, (%rax)
++; CHECK-NEXT: 	movq	%rcx, {{[0-9]+}}(%rax)
++; CHECK-NEXT: 	movw	%dx, {{[0-9]+}}(%rax)
++; CHECK-NEXT: 	movl	%esi, {{[0-9]+}}(%rax)
++; CHECK-NEXT: 	movb	%dil, {{[0-9]+}}(%rax)
++; CHECK-NEXT: 	retq
++; CHECK-LABEL: .LJTI0_0:
++; CHECK:      	.quad	.[[LABEL2]]
++; CHECK-NEXT: 	.quad	.[[LABEL1]]
++; CHECK-NEXT: 	.quad	.[[LABEL3]]
++; CHECK-NEXT: 	.quad	.[[LABEL1]]
+ bb:
+   %tmp = alloca %0, align 16
+   %tmp1 = bitcast %0* %tmp to i8*
+
+Modified: llvm/trunk/test/CodeGen/X86/switch-jump-table.ll
+URL: <A HREF="http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/X86/switch-jump-table.ll?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff">http://llvm.org/viewvc/llvm-project/llvm/trunk/test/CodeGen/X86/switch-jump-table.ll?rev=352484&amp;r1=352483&amp;r2=352484&amp;view=diff</A>
+==============================================================================
+--- llvm/trunk/test/CodeGen/X86/switch-jump-table.ll (original)
++++ llvm/trunk/test/CodeGen/X86/switch-jump-table.ll Tue Jan 29 04:01:32 2019
+@@ -2,14 +2,12 @@
+ ; RUN: llc -mtriple=i686-pc-gnu-linux -print-machineinstrs=expand-isel-pseudos %s -o /dev/null 2&gt;&amp;1 | FileCheck %s -check-prefix=CHECK-JT-PROB
+ 
+ 
+-; An unreachable default destination is replaced with the most popular case label.
++; An unreachable default destination is ignored and no compare and branch
++; is generated for the default values.
+ 
+ define void @foo(i32 %x, i32* %to) {
+ ; CHECK-LABEL: foo:
+ ; CHECK: movl 4(%esp), [[REG:%e[a-z]{2}]]
+-; CHECK: cmpl $3, [[REG]]
+-; CHECK: ja .LBB0_6
+-; CHECK-NEXT: # %bb.1:
+ ; CHECK-NEXT: jmpl *.LJTI0_0(,[[REG]],4)
+ ; CHECK: movl $4
+ ; CHECK: retl
+@@ -45,10 +43,12 @@ default:
+ 
+ ; The jump table has four entries.
+ ; CHECK-LABEL: .LJTI0_0:
++; CHECK-NEXT: .long  .LBB0_1
+ ; CHECK-NEXT: .long  .LBB0_2
+ ; CHECK-NEXT: .long  .LBB0_3
+ ; CHECK-NEXT: .long  .LBB0_4
+ ; CHECK-NEXT: .long  .LBB0_5
++; CHECK-NEXT: .long  .LBB0_5
+ }
+ 
+ ; Check if branch probabilities are correctly assigned to the jump table.
+
+
+</PRE>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!--endarticle-->
+    <HR>
+    <P><UL>
+        <!--threads-->
+	<LI>Previous message: <A HREF="622339.html">[compiler-rt] r352483 - Add zlib feature test to lit configuration
+</A></li>
+	<LI>Next message: <A HREF="622343.html">[PATCH] D56784: [X86][SSE] Use PSLLDQ/PSRLDQ to mask out zeroable ends of a shuffle
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#622341">[ date ]</a>
+              <a href="thread.html#622341">[ thread ]</a>
+              <a href="subject.html#622341">[ subject ]</a>
+              <a href="author.html#622341">[ author ]</a>
+         </LI>
+       </UL>
+
+<hr>
+<a href="https://lists.llvm.org/cgi-bin/mailman/listinfo/llvm-commits">More information about the llvm-commits
+mailing list</a><br>
+</body></html>

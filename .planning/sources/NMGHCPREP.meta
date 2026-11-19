@@ -1,0 +1,7 @@
+id: NMGHCPREP
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/CoreToStg/Prep.hs
+origin: raw
+pinned: 2026-11-19
+sha256: f11bf29b61f1068d630281e7cd519e3d7d81d8a188b57acf2ba09877bab144b2
+lines: 2588
+bytes: 104974

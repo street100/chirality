@@ -1,0 +1,7 @@
+id: NMGHCDSUTIL
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/HsToCore/Utils.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 623a0ec25a512c6f7ae304ab628b0b256e181879006b91a6ac70d0e9f426cf2d
+lines: 1094
+bytes: 42363

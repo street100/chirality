@@ -1,0 +1,7 @@
+id: NMGHCSWITCH
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Cmm/Switch.hs
+origin: raw
+pinned: 2026-11-19
+sha256: 2c741434f7246f9ad856e409d584526f1e23bbd5fd0ed1c2d92435d61b168d42
+lines: 491
+bytes: 18482
