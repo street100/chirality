@@ -5,7 +5,7 @@ title: "the parcel codec: `Parcel` at `CryptoForm` then the pair `(n I64) (h I64
 kind: primitive
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -15,8 +15,8 @@ updated: 2026-11-19
 > the row has an element number. §6 is the packet the mint executes.
 >
 > Written without `pack.py --start`, by the dispatch: the arc is not this run's
-> to edit, so the roster row (`docs/arcs/shrednet-arc.md:178`) still reads
-> `open` and the orchestrating session moves it. `SN8`'s inheritance
+> to edit, and the orchestrating session moved the roster row
+> (`docs/arcs/shrednet-arc.md:178`) to `designed`. `SN8`'s inheritance
 > (`docs/arcs/parts/shrednet-SN8.md:296-322`) and `SN9`'s
 > (`docs/arcs/parts/shrednet-SN9.md:365-370`) are inputs. The decoder's
 > position, [[banks/attack-position]] Shard 4, was unswept; the dispatch asked
@@ -57,9 +57,9 @@ creating: the parcel is a shard of the wire bank.
 
 | what exists | where | rung |
 |---|---|---|
-| the field widths: link id 1 to 2 B, key material 16 to 32 B (16 B if the hop expands a seed), per-hop MAC 16 B or 8 B truncated, the blinding element 32 B classical or ~1.1 KB under PQ, the payload a fixed size | `.planning/REACH-MODEL.md:620-625` | DESIGNED |
-| the per-medium totals: header ~304 B at `H` 8, ~134 B at `H` 3, radio total ~390 B under a 500 B MTU, the ceremonial row with no blinding element | `:630-633` | DESIGNED |
-| the header arithmetic behind those figures: `8 × (2 + 16 + 16) + 32 = 304`, `3 × 34 + 32 = 134`, and `256 + 134 = 390`, so the figures take a 2 B link id, 16 B key, 16 B MAC, a 32 B element, and **no end-to-end tag** | computed from `:620-632` | measured here |
+| the field widths: link id 1 to 2 B, key material 16 to 32 B (16 B if the hop expands a seed), per-hop MAC 16 B or 8 B truncated, the blinding element 32 B classical or ~1.1 KB under PQ, the payload a fixed size then the end-to-end tag at 16 B; the human-tier refraction is the wire bank's Shard 6 (`docs/banks/wire.md:245-247`), which points at these lines | `.planning/REACH-MODEL.md:620-625` | DESIGNED |
+| the per-medium totals: header ~304 B at `H` 8, ~134 B at `H` 3, radio total ~390 B under a 500 B MTU, the ceremonial row with no blinding element | `:630-633`; `docs/banks/wire.md:249-254` | DESIGNED |
+| the header arithmetic behind those figures: `8 × (2 + 16 + 16) + 32 = 304`, `3 × 34 + 32 = 134`, and `256 + 134 = 390`, so the figures take a 2 B link id, 16 B key, 16 B MAC, a 32 B element, and leave the end-to-end tag out of the totals; the tag's own line was added at `:625` on 2026-11-19 | computed from `:620-632` | measured here |
 | the per-hop check: the duplex's 8 B check at every 8-byte site, the per-hop check on a packet among them; the ChaCha20-Poly1305 pair at a parcel's payload end to end, 16 B | `records/author-calls.md:696`, `:637` | ruled |
 | the AEAD's 16 B tag | `.planning/REACH-MODEL.md:519`; `aead-seal` returns `Bytes` (`lib/crypto/poly1305.chiral:217`) | ENFORCED, unreached |
 | a derived key at 256 bits, goal condition 4's post-quantum key | `docs/goals/own-web.md:46`; the site table of `docs/arcs/parts/crypto-primitives-K27.md:152` (draft) | goal; design |
@@ -70,6 +70,8 @@ creating: the parcel is a shard of the wire bank.
 | every data under `lib/protocol/shrednet/` takes `CryptoForm` first; a producer returns its constant, spelled `<part>-crypto-form`; `SN1`'s own sketch names `parcel-crypto-form` | `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:28-40`, `:37-40`; `docs/arcs/parts/shrednet-SN1.md:177-179` | SPEC audited, unbuilt |
 | an index constant converts only with itself until `checker-core/CK64` | `shrednet-SN1.md:88` (V3) | open |
 | a constructor is callable from any importer until `enforcement/N54` keeps it | `docs/arcs/enforcement-arc.md:608` | open |
+| a constructor takes its type's indices from the expected type, then checks every argument against its field type at those indices; with no expected type it solves the indices from the fields and checks again | `lib/typing/kernel.chiral:1441-1456` (`con-with-targs`), `:1457-1466` (`con-check`); the hole that held `SN1`'s first census open (`records/shrednet.md:35`, SN-03) and `SN8`'s audit probes Q1 to Q6 (`shrednet-SN8.md:59`, `:90-118`) | BUILT |
+| the label-indexed tag type, so a tag at 8 B cannot pass where 16 B is required | `E212`, ledger rung `design`; `records/author-calls.md:637` | unbuilt |
 | the frozen array with its length in the type, no constructor, a loader-pinned trust root; `arr-get` at `(refine I64 (>= 0) (< n))`; `seal-arr` and `seal-bytes` the only exits from a block | `lib/memory/buf.chiral:9-10`, `:26-30`, `:37`, `:47`, `:67-68` | BUILT, suite Phase 61 (`E259`) |
 | bytes: `bget` and `unpack-u16` unrefined, `pack-u16` two bytes; `bget`, `bslice` and `str-sub` read past their buffers, registered | `lib/prelude/prelude.chiral:97`, `:103-104`; `docs/definitions/bug-classes.md:54` | BUILT, the overread open |
 | every `str-sub` and `bslice` call carries a committed bounds verdict, read by Phase 116 | `records/bounds-census.md:3-11` | BUILT |
@@ -101,6 +103,35 @@ outside the repo. Every file opens with `head.inc`: the kind, the constant
 | B3 | `unpack-u16` of `"ab"` at 0 | exit 97, the low byte `0x61`: little-endian |
 | B2 | `bget` of a 2-byte value at offset 5000 | exit 0, no trap: a read past the end answers a byte |
 
+### The audit's probes: a header at the wrong `h` through the expected type
+
+Run by the design audit 2026-11-19 on `efb42830`, source under
+`/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/sn10a/`,
+outside the repo, each through `bin/chirality run`. Each file holds the types of
+`head.inc` above, `mk-slots` over `(w h …)` building the array by `seal-arr`
+over `buf-new` at `h`, a holder at `(Parcel k 2048 8)` and a body
+`(Payload k 2048 8)`. Every position at which `SN8`'s audit built a payload at
+an outside pair (Q1 to Q6) is tried for the header. **Measured, unpinned.**
+
+| # | form | result |
+|---|---|---|
+| H0 | the control: `(parcel (mk-slots 8) body tag)` bare at the holder | exit 8 |
+| H1 | a def over `(0 n I64) (0 h I64)` building `(parcel (mk-slots 3) b tag)` at `(Parcel k n h)`, called at `2048 8` | `load: type mismatch` |
+| H2 | no expected type: `(let (p (parcel (mk-slots 3) body tag)) …)`; the same with 8 slots | `load: cannot infer type parameters of parcel`, both |
+| H3 | `(seal-arr … 8 …)` over a `buf-new` of 3, at `(Arr … 8)` | `load: type mismatch` |
+| H4 | a def over `(0 h I64) (w m …)` returning `buf-new` at `m` as `(Arr … h)`, called at `8 3` | `load: type mismatch` |
+| H6 | a function argument at `(-> (0 h I64) (Arr … h))` handed `(lam (h) (mk-slots 3))` | `load: type mismatch` |
+| H7 | `arr-get` at slot 7 of an 8-slot header | exit 8 |
+| H8 | a maker over `(w h …)` building `(Parcel k 7 h)` with `(mk-slots h)`, called at 9, held at `(Parcel k 7 9)` | runs, exit 8: a parcel at a pair outside the rows, its header 9 slots long |
+
+The expected type supplies `h`, and `con-check` then holds the header to it
+(H1, H6); no path builds an array whose index differs from its length (H3,
+H4), since `buf-new`'s `w` binder makes its length argument the index. What
+stays open is `SN8`'s: the pair set (H8), held by `payload-make`, by
+`enc-parcel`'s pair re-check (decision 11) and by `enforcement/N54`
+(decision 20). H8's header is 9 slots at `h` 9, so the count still equals the
+index.
+
 ### Prior art
 
 Every pinned onion or mix format holds one fixed geometry and re-pads at each
@@ -109,9 +140,9 @@ by dropping trailing bits as each hop prepends its block (`HORNET15:664-668`),
 each basic block an FS and a MAC (`:681-683`), and pads header and payload
 against size correlation (`:1617-1619`; FD-117). Sphinx embeds at most `r`
 identifiers, and its proof notes `r + 1` fit when the last is short
-(`SPHINXOAK09:922-925`; FD-53), a slot bound held by convention. Loopix pads
+(`SPHINXOAK09:924-929`; FD-53), a slot bound held by convention. Loopix pads
 every message to one length (`LOOPIX:431-433`). WireGuard stores no length
-field, letting the tag decide legitimacy (`WGWHITEPAPER:735-736`), and writes
+field, letting the tag decide legitimacy (`WGWHITEPAPER:734-735`), and writes
 three reserved zero bytes after its type byte so the first four read as one
 little-endian integer (`:510-512`, `:742-743`), so a nonzero reserved byte reads
 as an unknown type. For the decoder, FD-67 (`records/findings.md:2308`) pins
@@ -122,7 +153,8 @@ parser differential (`LSCALI23:11`). **Owed research, unpinned:** a
 measurement of strict reserved-zero checking in a deployed fixed-frame protocol
 (WireGuard's receiver, Nym's Sphinx packet reader); queries over
 `records/findings.md` for `reserved`, `strict decode`, `canonical encoding`
-matched nothing on point.
+matched nothing on point. `WGWHITEPAPER` is pinned and its quotes hold, but no
+`FD` row reads it; a row for it is owed with that measurement.
 
 ## 3. The delta
 
@@ -161,6 +193,8 @@ shapes differ in how the header holds `h` slots.
 - **Forbids.** A header of the wrong slot count at every position, by
   construction: `Arr` has no constructor and the loader pins its operations
   (`buf.chiral:9-10`, `:26-30`), so the count is not a maker's convention.
+  The expected type cannot build one either: it supplies `h`, and `con-check`
+  holds the header field to it (`kernel.chiral:1457-1466`; H1 to H6).
 
 ### Shape B: the header a `(List (ParcelSlot f))`
 
@@ -185,10 +219,12 @@ shapes differ in how the header holds `h` slots.
 ### Within every shape: the insecure value holds its crypto fields
 
 The key, check and tag fields are in the value, and the insecure maker fills
-them with zeros. Leaving them out and having encode write zeros saves 42 h + 16
-bytes of zeros per value, and makes `SN30` add fields to `ParcelSlot` and
-`Parcel`, an edit to every consumer that cases a slot open, which requirement 5
-forbids (`docs/arcs/shrednet-arc.md:156`).
+them with zeros. Requirement 3 puts the seal slot and the per-hop envelope in
+the first build (`docs/arcs/shrednet-arc.md:146-149`), and a value that left
+them out would carry them only in encode's output. Leaving them out saves
+42 h + 16 bytes of zeros per value and makes `SN30` add fields to `ParcelSlot`
+and `Parcel` where it should only fill them, a layout change requirement 5
+keeps out of the upgrade (`:156`).
 
 ## 5. The call
 
@@ -202,7 +238,7 @@ requirement 5 puts the upgrade.
 
 | # | decision | disposition | basis |
 |---|---|---|---|
-| 1 | the header carrier: `(Arr (ParcelSlot f) h)` | RESOLVED | R1, R2, R4b; `lib/memory/buf.chiral:9-10`, `:37`, `:47` |
+| 1 | the header carrier: `(Arr (ParcelSlot f) h)` | RESOLVED | R1, R2, R4b; H1 to H6, no expected type builds a header at another `h` (`lib/typing/kernel.chiral:1457-1466`); `lib/memory/buf.chiral:9-10`, `:37`, `:47` |
 | 2 | the link id: 2 B, little-endian, every value 0 to 65535 | RESOLVED | the range at `.planning/REACH-MODEL.md:620`; the reach model's own totals take 2 B (`8 × 34 + 32 = 304`, `:630`); little-endian is the tree's `pack-u16` and `unpack-u16` (`prelude.chiral:103-104`, B1, B3), and WireGuard's header (`WGWHITEPAPER:742-743`) |
 | 3 | the id space, `SlotId`: 0 is `slot-idle`, 65535 is `slot-deliver`, 1 to 65534 is `slot-next` with the id refined to that range; a bijection over 16 bits, so every two bytes decode and re-encode exactly | RESOLVED | `SN9`'s constraint (`shrednet-SN9.md:367-370`); the refinement holds the range (R5, R5e). Idle at 0 makes `SN9`'s zero filler (`:312`) the idle frame itself and makes a pad slot read idle: a pad reaches the first slot only on a route that names no delivery, and dropping it is that parcel's correct end, the drop Loopix's flag gives (`LOOPIX:484-485`, via `SN9`) |
 | 4 | per-hop key material: 32 B | RESOLVED | the range at `:621`; goal condition 4's post-quantum key (`docs/goals/own-web.md:46`) and the canonical profile most hardened (`records/author-calls.md:605`): a 16 B seed caps the hop key's entropy at 128 bits, which Grover's search halves; `K27`'s draft site table reads a derived key at 256 (`crypto-primitives-K27.md:152`). The 16 B lever's saving is `K47`'s by erasure, `SN36`'s revisit (`docs/arcs/shrednet-arc.md:204`) |
@@ -210,19 +246,20 @@ requirement 5 puts the upgrade.
 | 6 | the end-to-end tag: 16 B | RESOLVED | `records/author-calls.md:637` and `:696` (the pair at a parcel's payload end to end), `.planning/REACH-MODEL.md:519` |
 | 7 | the order: a slot is id, key, check; the parcel is header, payload, tag. Slot `i` at `42 i`, the payload at `42 h`, the tag at `42 h + n`, length `42 h + n + 16`: **2400 B** at `(2048 8)`, **1376 B** at `(1024 8)`, **398 B** at `(256 3)`, under radio's 500 B MTU | RESOLVED | the row's order (`docs/arcs/shrednet-arc.md:178`); HORNET's basic block, an FS then its MAC (`HORNET15:681-683`) |
 | 8 | the insecure form: the maker writes key, check and tag as zeros; decode refuses any nonzero byte in them with its offset; encode refuses one too, so a value built by the open constructor never round-trips differently | RESOLVED | the row; requirement 5 (`:156`); `SN8` item 3, never a silent rewrite (`shrednet-SN8.md:304-306`); WireGuard's reserved zeros (`WGWHITEPAPER:742-743`) |
-| 9 | nothing else on the wire: no length field, no form byte, no version, no count | RESOLVED | `SN11` fails a field with no line (`docs/arcs/shrednet-arc.md:179`); the pair is the link's (`shrednet-SN8.md:307-310`) and the form is the link's type; WireGuard stores no length (`WGWHITEPAPER:735-736`) |
+| 9 | nothing else on the wire: no length field, no form byte, no version, no count | RESOLVED | `SN11` fails a field with no line (`docs/arcs/shrednet-arc.md:179`); the pair is the link's (`shrednet-SN8.md:307-310`) and the form is the link's type; WireGuard stores no length (`WGWHITEPAPER:734-735`) |
 | 10 | `dec-parcel` takes `(w n) (w h)` from the link and judges in order: the pair a row, else `parcel-dec-no-medium`; the input exactly `parcel-length n h` bytes, else `parcel-dec-length`; every key, check and tag byte zero, else `parcel-dec-form` at the first offset; then the slots, and the payload through `payload-make` at the pair, its two refusals mapped to the first two arms. No byte is read before the length test passes | RESOLVED | `shrednet-SN8.md:307-310`; LangSec's full recognition before acting (`LSCHAMPRIMER:18-21`); the order closes the arithmetic and overread classes (§The position) |
 | 11 | `enc-parcel` re-checks the pair, the payload's length against `n`, each key, check and tag width, and the zeros, answering `parcel-encoded` with exactly `parcel-length n h` bytes or a refusal naming the field, never truncating; the slot count needs no check (decision 1) | RESOLVED | `shrednet-SN8.md:252`, `:304-306`; the constructors open until `N54` |
-| 12 | `parcel-make` takes the route's link ids, `(List (refine I64 (>= 1) (<= 65534)))`, at most `h - 1` of them, appends `slot-deliver`, pads with zero slots to `h`, and writes zero key, check and tag; a longer route is `parcel-route-long`. A parcel names at most `h` nodes after its sender, the last the destination; the sender's own first link is its outbox's (`E347`) | RESOLVED | the row's *"padded to constant length"*; HORNET's constant FS payload (`HORNET15:664-668`); R6 measures the refined list; Sphinx's `r + 1` (`SPHINXOAK09:922-925`) is the bound a convention leaves open, and the array holds it |
+| 12 | `parcel-make` takes the route's link ids, `(List (refine I64 (>= 1) (<= 65534)))`, at most `h - 1` of them, appends `slot-deliver`, pads with zero slots to `h`, and writes zero key, check and tag; a longer route is `parcel-route-long`, and a pair outside the rows `parcel-no-medium`, which is why it takes `n` and `h` at `w`. A parcel names at most `h` nodes after its sender, the last the destination; the sender's own first link is its outbox's (`E347`) | RESOLVED | the row's *"padded to constant length"*; HORNET's constant FS payload (`HORNET15:664-668`); R6 measures the refined list; Sphinx's `r + 1` (`SPHINXOAK09:924-929`) is the bound a convention leaves open, and the array holds it |
 | 13 | `parcel-idle` at `(w n) (w h)`: the all-zero parcel of the pair's length, its payload `n` zero bytes through `payload-make` | RESOLVED | `SN9` decision 9 (`shrednet-SN9.md:312`); `SN8` item 6 |
-| 14 | the blinding element is no field of this frame | DEFERRED(`shrednet/SN31`) | the row lists none and requirement 3 names the seal slot and the per-hop envelope (`docs/arcs/shrednet-arc.md:146-149`); at 32 B classical it contradicts goal condition 4, at ~1.1 KB it takes radio out of one frame (`.planning/REACH-MODEL.md:638-640`), and the ceremonial row carries none (`:633`). `SN31` owns *"the header's asymmetric element where a route needs one"* (`docs/arcs/shrednet-arc.md:199`). **The cost, named:** a route kind that carries one has a longer header, so one medium would carry two lengths unless both pad to the longer; that is `SN31`'s and `SN36`'s to settle, and this element builds nothing in the element's place |
+| 14 | the blinding element is no field of this frame | DEFERRED(`shrednet/SN31`) | the row lists none and requirement 3 names the seal slot and the per-hop envelope (`docs/arcs/shrednet-arc.md:146-149`); at 32 B classical it contradicts goal condition 4, at ~1.1 KB it takes radio out of one frame (`.planning/REACH-MODEL.md:638-640`), and the ceremonial row carries none (`:633`). `SN31` owns *"the header's asymmetric element where a route needs one"* (`docs/arcs/shrednet-arc.md:199`), and `K32`, which sets the element, is live only if open stranger relays hold against paired relays' *"symmetric hop keys and no KEM on any route"* (`docs/arcs/crypto-primitives-arc.md:233`, `K43`, research `KS1`; `records/author-calls.md:627` reads toward the paired side). Every stranger-admitting design pays the element and the paired ones set hop keys out of band (FD-117). **A true dependency, not a stand-in:** whether any route carries the element, and at what width, is `K32`'s and open; the frame built here is complete for a route with symmetric hop keys, the only kind whose header fits radio under goal condition 4, and nothing is built in the element's place. **The cost, named:** a route kind that carries one has a longer header, so one medium would carry two lengths unless both pad to the longer; that is `SN31`'s and `SN36`'s to settle, and this element builds nothing in the element's place |
 | 15 | the codec is typed at `parcel-crypto-form`, never generic in the form: its bodies are the form's (zeros now, seals after `SN30`) and an erased index cannot be cased | RESOLVED | `E341`'s producer constant (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:37-40`; `shrednet-SN1.md:177-179`); a holder names the constant (V3, `shrednet-SN1.md:88`) |
 | 16 | the widths are stated once: `ParcelField`, a closed sum `pf-link-id`, `pf-key`, `pf-check`, `pf-payload`, `pf-tag`, and `parcel-field-width` total over it, the payload arm answering `n`; `enc-parcel`, `dec-parcel` and `parcel-length` read it, and `SN11` compares each arm with its line | RESOLVED for the declaration; the comparison DEFERRED(`shrednet/SN11`) | requirement 3 (`:146-149`); a new field is one arm the compiler makes every reader face |
-| 17 | the end-to-end tag has no line in `.planning/REACH-MODEL.md:618-626`, so `SN11` as rostered fails `pf-tag` | DEFERRED(`shrednet/SN11`) | the value is ruled (decision 6); the reach model's totals omit it (§2's arithmetic). A clerical line in the reach model's §12, before `SN11` gates, at 16 B by `records/author-calls.md:637` |
-| 18 | reading the first slot, the audience views, forwarding and re-padding | DEFERRED(`shrednet/SN12`), DEFERRED(`shrednet/SN19`) | `docs/arcs/shrednet-arc.md:180`, `:187`; each reads slot 0 by the two-guard form (R4b), or by a refinement `h ≥ 1` if its own design measures one |
+| 17 | the end-to-end tag's budget line: `.planning/REACH-MODEL.md:625` carries it at 16 B, added 2026-11-19 on the payload's line so no cited line moved, so `SN11` compares `pf-tag` against a line and does not fail it as a field with none | RESOLVED | `records/author-calls.md:637` (decision 6); `docs/arcs/shrednet-arc.md:179` |
+| 18 | reading the first slot, the audience views, forwarding and re-padding | DEFERRED(`shrednet/SN12`), DEFERRED(`shrednet/SN19`) | `docs/arcs/shrednet-arc.md:180`, `:187`; each reads slot 0 by the two-guard form (R4b), or by a refinement `h ≥ 1` if its own design measures one. Once `N54` keeps the constructors in this module, a reader elsewhere cannot case a `ParcelSlot` open, so the slot's id reaches it through a def this module exports, which that design names |
 | 19 | the replay cache | DEFERRED(`shrednet/SN19`) | `:187` |
-| 20 | `Parcel`, `ParcelSlot` and `SlotId` built by their constructors from outside the module | DEFERRED(`enforcement/N54`) | the hold `E341` and `E351` wait on; until then encode re-checks (decision 11), `SlotId`'s range is the refinement's (R5), and the slot count the array's (R2) |
+| 20 | `Parcel`, `ParcelSlot` and `SlotId` built by their constructors from outside the module | DEFERRED(`enforcement/N54`) | the hold `E341` and `E351` wait on; until then encode re-checks (decision 11), `SlotId`'s range is the refinement's (R5), and the slot count the array's (R2, H1 to H6). The pair set stays open as `SN8` left it: H8 builds a parcel at `(7 9)` through the constructor, and encode's pair test refuses it |
 | 21 | names: §2's list, `parcel-crypto-form` as `SN1` sketched it; no layout type, since `ParcelField` and `parcel-length` carry what `SN41`'s `ParcelLayout` would | RESOLVED | §2's grep; `shrednet-SN41.md:235`, `:255`, `:257`, `:270` |
+| 22 | the check and tag fields are `Bytes`, holding zero filler and no tag: `E212`'s label-indexed tag type, which keeps an 8 B tag from a 16 B site, is unbuilt, and the insecure form computes no tag to type. Their widths are held by `parcel-field-width` and encode's re-check (decision 11). `SN30`, which seals, gives the two fields `E212`'s type when both are built; it runs after `N54` (`SN44` waits on `N54` and precedes `SN30`), so the retyping stays inside this module | RESOLVED | `records/author-calls.md:637` (the length carried in the type), `E212` at ledger rung `design`; `docs/arcs/shrednet-arc.md:212`; `shrednet-SN41.md:257` (no second `Tag`) |
 
 **The face**, in `lib/protocol/shrednet/parcel.chiral`, importing
 `memory/buf` and `E351`'s `payload`:
@@ -245,7 +282,7 @@ requirement 5 puts the upgrade.
   (parcel-enc-no-medium) (parcel-enc-width (field (ParcelField f)) (len I64)) (parcel-enc-form (at I64)))
 (def parcel-field-width (-> (0 f CryptoForm) I64 (ParcelField f) I64) …)  ; 2, 32, 8, n, 16
 (def parcel-length (-> I64 I64 I64) …)                                       ; 42 h + n + 16
-(def parcel-make (-> (0 n I64) (w h I64) (List (refine I64 (>= 1) (<= 65534)))
+(def parcel-make (-> (w n I64) (w h I64) (List (refine I64 (>= 1) (<= 65534)))
                      (Payload parcel-crypto-form n h) (ParcelMade parcel-crypto-form n h)) …)
 (def parcel-idle (-> (w n I64) (w h I64) (ParcelMade parcel-crypto-form n h)) …)
 (def enc-parcel (-> (w n I64) (w h I64) (Parcel parcel-crypto-form n h) (ParcelEncoded parcel-crypto-form)) …)
@@ -290,7 +327,8 @@ front end `tools/test/parcel.sh`, on `E351`'s pattern
   (`pf-payload`), a nonzero tag byte (`parcel-enc-form`), a payload at `(7 7)`
   (`parcel-enc-no-medium`).
 - **Load rows:** L1 a `(256 3)` parcel at a `(2048 8)` seat, mismatch; L2 a
-  header of 3 slots at `h` 8, mismatch (R2); L3 `(slot-next 0)` and
+  header of 3 slots at `h` 8, at a seat and built by a def generic in `h`,
+  mismatch (R2, H1); L3 `(slot-next 0)` and
   `(slot-next 65535)`, refused (R5); L4 `arr-get` at an unproved slot index,
   refused (R3).
 - **Run mutants:** K1 decode without the length test (D1's 0-byte row decodes
@@ -304,8 +342,8 @@ front end `tools/test/parcel.sh`, on `E351`'s pattern
 1. `SN7`: the bus's `(Pool n)` holds frames of 2400 B at `(2048 8)`, and a
    tether link reads and writes 1376 B frames. The medium arm decodes with its
    own pair at `w` and never a pair read from the bytes.
-2. `SN11`: the widths are `parcel-field-width`'s arms; the tag's line is owed
-   (decision 17).
+2. `SN11`: the widths are `parcel-field-width`'s arms; the tag's line is
+   `.planning/REACH-MODEL.md:625` (decision 17).
 3. `SN12` and `SN19`: the first slot is read through `arr-get` by the two-guard
    form; a pad and an idle frame both read `slot-idle` and drop; forwarding
    shifts the array by one slot and appends a zero slot, keeping `h`.
@@ -369,7 +407,7 @@ bank is the orchestrating session's to write.
 - **Build order:** after `E341` (the directory and the kind), `E342` (the name
   check reads the new names) and `E351` (`payload.chiral`). `E259` is built.
 - **Catalog row:**
-  `| E<NN> | **The parcel codec: every parcel is header, payload and tag at its medium's fixed length, encoded and decoded by one pair of total functions, with the insecure form's crypto fields zero on both sides.** lib/protocol/shrednet/parcel.chiral, CryptoForm first per E341: Parcel at (n I64) (h I64), its header an (Arr (ParcelSlot f) h) so the slot count is the type's, each slot a 2 B little-endian link id, 32 B of per-hop key material and an 8 B per-hop check, its body E351's (Payload f n h), a 16 B end-to-end tag; 2400 B at (2048 8), 1376 B at (1024 8), 398 B at (256 3); SlotId a bijection over 16 bits, 0 idle and pad, 65535 delivery, 1 to 65534 a link refined to that range; ParcelField and parcel-field-width the one statement of each width, read by the codec, parcel-length and shrednet/SN11; parcel-make padding a route of at most h - 1 links and its delivery slot to h; parcel-idle the all-zero parcel; enc-parcel and dec-parcel at parcel-crypto-form, dec-parcel taking the pair from the link and judging the row, the exact length, then the zeros before reading a slot, making its payload through payload-make, refusing as values. The blinding element is shrednet/SN31's; the replay cache and the slot views are shrednet/SN19's and SN12's | primitive | FD-117, FD-53: HORNET's fixed-length FS payload of FS and MAC blocks re-padded per hop (HORNET15:664-668, :681-683) and its padded header and payload (:1617-1619); Sphinx's identifier bound with r + 1 embeddable (SPHINXOAK09:922-925); Loopix's equal lengths (LOOPIX:431-433); WireGuard's reserved zeros read as one little-endian integer and no length field (WGWHITEPAPER:510-512, :735-743); FD-67's LangSec rules (LSCHAMPRIMER:18-21, LSCPDV:177-179, LSCRFC9413:197-198, LSCALI23:11); strict reserved-zero checking in deployed receivers, owed | PAPER | requirement 3 of the shrednet arc: every parcel the fixed length of its medium with the seal slot and the per-hop envelope present in the first build; widths from records/author-calls.md:637 and :696 and .planning/REACH-MODEL.md:620-622, the key at 32 B by own-web condition 4; Shard 4 of the attack-position bank swept for this decoder in shrednet/SN10, three classes for the register | SH |`
+  `| E<NN> | **The parcel codec: every parcel is header, payload and tag at its medium's fixed length, encoded and decoded by one pair of total functions, with the insecure form's crypto fields zero on both sides.** lib/protocol/shrednet/parcel.chiral, CryptoForm first per E341: Parcel at (n I64) (h I64), its header an (Arr (ParcelSlot f) h) so the slot count is the type's, each slot a 2 B little-endian link id, 32 B of per-hop key material and an 8 B per-hop check, its body E351's (Payload f n h), a 16 B end-to-end tag; 2400 B at (2048 8), 1376 B at (1024 8), 398 B at (256 3); SlotId a bijection over 16 bits, 0 idle and pad, 65535 delivery, 1 to 65534 a link refined to that range; ParcelField and parcel-field-width the one statement of each width, read by the codec, parcel-length and shrednet/SN11; parcel-make padding a route of at most h - 1 links and its delivery slot to h; parcel-idle the all-zero parcel; enc-parcel and dec-parcel at parcel-crypto-form, dec-parcel taking the pair from the link and judging the row, the exact length, then the zeros before reading a slot, making its payload through payload-make, refusing as values. The blinding element is shrednet/SN31's; the replay cache and the slot views are shrednet/SN19's and SN12's | primitive | FD-117, FD-53: HORNET's fixed-length FS payload of FS and MAC blocks re-padded per hop (HORNET15:664-668, :681-683) and its padded header and payload (:1617-1619); Sphinx's identifier bound with r + 1 embeddable (SPHINXOAK09:924-929); Loopix's equal lengths (LOOPIX:431-433); WireGuard's reserved zeros read as one little-endian integer and no length field (WGWHITEPAPER:510-512, :734-743); FD-67's LangSec rules (LSCHAMPRIMER:18-21, LSCPDV:177-179, LSCRFC9413:197-198, LSCALI23:11); strict reserved-zero checking in deployed receivers, owed | PAPER | requirement 3 of the shrednet arc: every parcel the fixed length of its medium with the seal slot and the per-hop envelope present in the first build; widths from records/author-calls.md:637 and :696 and the wire bank's Shard 6 (docs/banks/wire.md:245-254), the key at 32 B by own-web condition 4; Shard 4 of the attack-position bank swept for this decoder in shrednet/SN10, three classes for the register | SH |`
 - **Ledger row:**
   `| E<NN> | parcel | design | the parcel codec: SlotId, ParcelSlot, Parcel (header an Arr of h slots), ParcelField, parcel-field-width, parcel-length, parcel-make, parcel-idle, enc-parcel, dec-parcel and parcel-crypto-form in lib/protocol/shrednet/parcel.chiral; six golden files, two per medium; the judge prog/gate-parcel.chiral and front end tools/test/parcel.sh; rows G1 to G4, T1, D1 to D4, M1 to M3, E1, L1 to L4; run mutants K1 to K6 | shrednet/SN10, E341, E342, E351, E259, enforcement/N54, shrednet/SN7, shrednet/SN11, shrednet/SN12, shrednet/SN19, shrednet/SN30, shrednet/SN31 | SH |`
 - **Size:** about fifteen files and 750 lines, on `E351`'s gate pattern and
@@ -383,6 +421,70 @@ bank is the orchestrating session's to write.
   the codec adds carries a bounds verdict for Phase 116
   (`records/bounds-census.md:3-11`), or the SPEC copies through a `Bbuf` loop
   and adds none.
-- **Opened rows:** none. The tag's budget line (decision 17) is a clerical line
-  in the reach model before `SN11` gates, carried in the return.
-- **Next step:** the design audit (`pipeline-audit`, DESIGN level).
+- **Opened rows:** none. The tag's budget line (decision 17) landed at
+  `.planning/REACH-MODEL.md:625` on 2026-11-19.
+- **Next step:** the mint (`pack.py shrednet/SN10 --mint`), held for the
+  orchestrating session.
+
+## 7. Design audit, 2026-11-19
+
+**PASS** after FIX. No author-tier FLAG. Not minted, by the dispatch.
+
+- **Citation truth.** FIX: the header said the roster row reads `open`; it
+  reads `designed`. FIX: `.planning/REACH-MODEL.md:625` now carries the
+  end-to-end tag at 16 B, so decision 17 is RESOLVED against a line, §2's
+  arithmetic row says the tag is out of the totals and has its own line, and
+  the return's clerical line is gone. FIX: `SPHINXOAK09:922-925` to `:924-929`,
+  where the `r + 1` note sits; `WGWHITEPAPER:735-736` to `:734-735`. FIX: §2
+  cites the wire bank's Shard 6 (`docs/banks/wire.md:245-254`) beside the reach
+  model, and the catalog row cites the bank in its place, as `SN8`'s audit did.
+  Every other citation was read in place and holds, the 31 CWE line numbers
+  into `CVCWECSV` among them.
+- **Widths.** Each holds against its authority. Link id 2 B: the top of
+  `:620`'s range and the width the reach model's own totals take. Key 32 B:
+  the top of `:621`, forced by goal condition 4 (`own-web.md:46`) and the
+  canonical-most-hardened rule (`records/author-calls.md:605`). Check 8 B:
+  `:637`'s application names the per-hop check on a packet at 8 B, and `:696`
+  puts every 8-byte site on the duplex, so no shortened Poly1305 tag. Tag 16 B:
+  `:637` and `:696`, the pair at a parcel's payload. FIX, decision 22: the
+  check and tag are `Bytes`, since `E212`'s label-indexed tag is unbuilt and the
+  insecure form computes no tag; `SN30` retypes them after `N54`, inside the
+  module.
+- **Decode.** Total, and judges row, then exact length, then the zero fields,
+  before reading a slot; no byte is read before the length test (decision 10,
+  gate D1 to D4, mutants K1 and K5). Every two id bytes decode, so the id read
+  cannot fail.
+- **The id space.** 0 idle and pad, 65535 delivery, links 1 to 65534: the idle
+  id is distinct from every link id and the delivery value, as `E347`'s design
+  asks (`shrednet-SN9.md:367-370`).
+- **The header's index.** The draft never named `con-with-targs`. The audit's
+  probes H0 to H8 try every position `SN8`'s audit used against the payload:
+  the expected type supplies `h` and `con-check` holds the header to it, no
+  path builds an array whose index differs from its length, and with no
+  expected type the constructor refuses to infer. The pair set stays `SN8`'s
+  open set (H8), held by encode and `N54`. FIX: §2 row, the probe table, Shape
+  A's forbids, decisions 1 and 20, gate row L2.
+- **Phantom feature.** None. No parcel type, id space or codec exists, and the
+  names are free at every definition site (re-grepped).
+- **Shape honesty.** Three distinct carriers. FIX: the within-every-shape
+  paragraph rested on consumers casing a slot open at `SN30`, but `SN30` runs
+  after `N54`, when none can; its basis is now requirement 3 and requirement
+  5's fill-only upgrade.
+- **Decision discipline.** FIX, decision 14: the blinding element's deferral is
+  a true dependency and not a stand-in. `K32` is live only if open stranger
+  relays hold against paired relays (`crypto-primitives-arc.md:233`, `K43`),
+  `:627` reads toward the paired side, and FD-117 finds the paired designs set
+  hop keys out of band; the frame is complete for symmetric hop keys, the only
+  kind that fits radio under condition 4, and nothing is built in the
+  element's place. FIX: `parcel-make` takes `n` at `w`, since it answers
+  `parcel-no-medium` and an erased `n` cannot be tested. FIX, decision 18:
+  after `N54` a reader elsewhere takes the slot id through a def this module
+  exports.
+- **Position sweep.** Shard 4's eight classes and fifteen more, 23 rows, each
+  answered by construction, type, gate or a named limit (`SN19`'s replay
+  cache, `SN30`'s checks and constant-time compare).
+- **Mint packet.** Band `UNASSIGNED`, correct. One element; the split reason
+  holds. Every `E#` named is minted (`E259`, `E341`, `E342`, `E347`, `E351`).
+- **Prior art.** FD-53, FD-67 and FD-117 as cited. Strict reserved-zero
+  checking in a deployed receiver stays owed, and `WGWHITEPAPER` has no `FD`
+  row.
