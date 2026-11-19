@@ -3,7 +3,7 @@ element: E211
 slug: mutant-derive
 title: **The mutant derivation**
 design: arcs/parts/enforcement-N49.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -92,22 +92,22 @@ binary and step 0 re-takes them on the promoted one. Nothing under `lib/`,
 | `lib/surface/sexp.chiral:35-36`, `:89`, `:254`, `:276-287` | M1 replaces one whole `def` at its `FormPos` offset (§5) | `read-all-forms` records `fp pos f` with `pos` taken **before** `skip-trivia` (`:282-285`), and no end offset | **constrains**: a `def`'s extent is `[p, q)`, `p = skip-trivia b pos`, `q` the cursor `read-form b p` returns. The splice replaces exactly those bytes, so the comment above a `def` stays |
 | the re-printer and the identity control (§5, §7 item 8) | `sexp.chiral` has no printer; a re-printer that moves compiled bytes would blind M2 | `Sexp` is four arms (`:12-16`); strings unescape `\n`, `\t`, `\"`, `\\` and keep any other `\X` as `X` (`:180-186`). A measurement re-printer (single spaces, comments dropped, those four escapes written back) re-printed all 225 `def`s of `kernel.chiral`, all 92 of `loader.chiral` and `compile-front`'s four: each probe compiled to 803,199 B, byte-identical to the base (`cmp`), with every line after the first re-printed `def` moved | **agrees**, and it fixes the identity control's cost: one build of the blob with every profile `def` re-printed. On a difference the run blocks and rebuilds module by module to name the module |
 | the accept templates (§5, §7 item 4) | `(tc-ok stuck nil)`, `(esc-ok stuck)` and the rest, declared per sum | `stuck` is no name at HEAD: the RD mutant at `infer-pi`'s `jg-pi-dom` site (`kernel.chiral:1160`) with `(tc-ok stuck nil)` is refused by `$CC` with `load: unknown name stuck` and builds nothing. With `(tc-ok (v-type 0) nil)` it builds (hash `21051221`, base `39cb5fd2`) and the mutant probe prints `front ok` where the base prints `front refused: load: pi domain is not a type`. `TcR`, `CkR`, `FtR`, `UR`, `CaseR`, `EscR` sit at `kernel.chiral:436-444`, `LoadR` at `loader.chiral:64`, `PortR` at `port-gate.chiral:32`, `FL` at `compile-front.chiral:518` | **constrains**: the profile declares a template per sum against the live constructors, `(tc-ok (v-type 0) nil)` and `(esc-ok (v-type 0))` among them. A template may hold the hole `@Sig`, filled with the enclosing `def`'s `lam` parameter whose declared type is `Sig`; none blocks. **A stillborn RD mutant blocks** (row S1): RD is the premise negated, the mutant `:549`'s reading of *enforced* stands on, and a template that does not type would drop it silently. A stillborn operator mutant is counted by operator and leaves the denominator (§5) |
-| RD at a maker (§5; `E210` SPEC §2, the maker row) | one RD mutant per site | `entry-refused` (`compile-front.chiral:544-545`) has no `case` and no `Sig` in scope; `seat-refusal` returns `Judg` (`kernel.chiral:633`), so arm select inside it swaps one refusal for another. `E210` keys a maker site's obligations `<key>.c<k>`, one per call | **constrains**: a site in a maker gives one RD mutant per call of the maker, named `<site key>.c<k>`, which replaces the nearest enclosing expression headed by a declared error constructor (`fl-err`, `tc-err`, …) at the call with that sum's template, `(fl-ok sig)` at `entry-gate`'s calls (`:555`, `:556`). A call under no declared error constructor blocks. The generator's count is the figure of record, so M1 moves from 1,177 by the makers |
-| `E210`'s exports (`E210-gate-census-SPEC.md:282-302`) | `gc-sites` with `path`, `case-form` and `arm-ix` | as assumed: `GcSite (profile module def arm ord key form premise case-form arm-ix path offset line)`, `form` one of `bool`, `lookup`, `nil`, `ctor`, `cond`, `maker`; `GcSrc (path text)`; `gc-vis`; the index `GcFix (id path phase row key polarity want)` with one fixture per key (`:285`) | **agrees**. A column of the matrix is a bound fixture, its trace id the fixture's obligation `key`, which `E210`'s L1 holds to the alphabet and 64 bytes. The RD rule reads `form` and `arm-ix`: `bool` with a sibling that binds nothing takes the sibling's body; every other form takes the template |
-| the observer (§7 item 2) | a probe at `compile-front`, one process per mutant, observations in order | `prog/e270-entry-probe.prog:16-28` reads one blob on stdin and prints one line. A check-style fixture blob needs `compile-main` (`compile-front.chiral:486`), which `bin/chirality check` appends (`bin/chirality:176-177`). Over 14 resolved `samples/e270/` blobs the base probe's refusal lines equal `$CC`'s stderr lines exactly, 101 ms for 14 at one process each (7 ms a fixture) against `$CC`'s 297 ms | **constrains**: the probe reads a framed stream, `fx <id> <n>\n` then `n` bytes, per fixture; the front end appends the check stub's text to a blob with no `(def compile-main`, as `bin/chirality:176-177` does |
+| RD at a maker (§5; `E210` SPEC §2, the maker row) | one RD mutant per site | `entry-refused` (`compile-front.chiral:544-545`) has no `case` and no `Sig` in scope; `seat-refusal` returns `Judg` (`kernel.chiral:633`), so arm select inside it swaps one refusal for another. `E210` keys a maker site's obligations `<key>.c<k>`, one per call | **constrains**: a site in a maker gives one RD mutant per call of the maker, named `<site key>.c<k>`, which replaces, with that sum's template, the call itself where the maker's codomain is a declared sum (`entry-refused` returns `FL`, so `(fl-ok sig)` at `entry-gate`'s calls, `:555`, `:556`), and otherwise the nearest enclosing expression headed by a declared error constructor (`seat-refusal`'s one call, `(tc-err (r-judged (subj-none) (seat-refusal amb)))` at `kernel.chiral:1248`). A call that is neither blocks. ⚑ *Audit 2026-11-19: read only the enclosing-constructor rule, under which `entry-gate`'s calls, under no error constructor, would block.* The generator's count is the figure of record: `entry-refused`'s second call adds one RD mutant, M1 is 1,178 before merges (`seat-refusal`'s two sites at its one call give one text, merged), and the ten `attr.<arm>` mutants (row below) bring the builds to at most 1,188 |
+| `E210`'s exports (`E210-gate-census-SPEC.md:226`, `:242-247`, `:282-310`; ⚑ *Audit 2026-11-19: read `:282-302`, which holds the index and `gc-sites` but neither `GcSite`, `GcSrc` nor `gc-vis`*) | `gc-sites` with `path`, `case-form` and `arm-ix` | as assumed: `GcSite (profile module def arm ord key form premise case-form arm-ix path offset line)`, `form` one of `bool`, `lookup`, `nil`, `ctor`, `cond`, `maker`; `GcSrc (path text)`; `gc-vis`; the index `GcFix (id path phase row key polarity want)` with one fixture per key (`:285`) | **agrees**. A column of the matrix is a bound fixture, its trace id the fixture's obligation `key`, which `E210`'s L1 holds to the alphabet and 64 bytes. The RD rule reads `form` and `arm-ix`: `bool` with a sibling that binds nothing takes the sibling's body; every other form takes the template |
+| the observer (§7 item 2) | a probe at `compile-front`, one process per mutant, observations in order | `prog/e270-entry-probe.prog:16-28` reads one blob on stdin and prints one line. A check-style fixture blob needs `compile-main` (`compile-front.chiral:486`), which `bin/chirality check` appends (`bin/chirality:177-178`, ⚑ *Audit 2026-11-19: read `:176-177`*). Over 14 resolved `samples/e270/` blobs the base probe's refusal lines equal `$CC`'s stderr lines exactly, 101 ms for 14 at one process each (7 ms a fixture) against `$CC`'s 297 ms | **constrains**: the probe reads a framed stream, `fx <id> <n>\n` then `n` bytes, per fixture; the front end appends the check stub's text to a blob with no `(def compile-main`, as `bin/chirality:177-178` does |
 | the arena (`tools/contain/contain.sh:12-13`) | one probe process per mutant runs every fixture | the arena never frees. A process per fixture peaked at 18 MB over those 14 | **constrains**: a probe process takes a chunk of at most 32 fixtures, so about five processes a mutant at 150 columns. Step 2 measures the base probe's peak over the kernel index and halves the chunk while it exceeds 1,024 MB |
 | HOST and the deadline (§7 item 2, item 13) | a mutant probe's deadline or signal is that fixture's `crash`; HOST only from the floor's `host-stop` | `host-stop` owns HOST through the run primitives `gj-run-argv` and `run-src` (`lib/evidence/host-stop.chiral:1-11`); a shell `timeout` holds neither | **constrains**: the probe runs go through the judge's `observe` mode, one judge process per distinct binary, each chunk a `gj-run-argv` child over `/bin/sh -c 'exec "$0" <"$1"'` (E332's form) under a 10 s deadline. The shell keeps the splice, the compile and the hash (§7 item 8). A mutant past three deadlines stops; its remaining fixtures read `unrun`, equal to the base, so a cut errs toward live, and the view prints `cut <n>` |
-| the judge's memory | one judge process could splice and judge every mutant | 1,177 spliced 630 KB blobs held in a never-freeing arena is about 1.5 GB | **constrains**: three judge modes. `plan` writes each mutant's `def` text whole through `gj-write-path` and one plan file; `observe` runs one binary's chunks; `judge` reads the plan, the build records, the hashes and the observation files. No mode holds more than one blob |
-| X3, the splice applied | the spliced blob holds the mutant `def` once and the base `def` nowhere | `str-find` and `str-find-from` are primitives (`lib/prelude/prelude.chiral:84-85`); reading 1,177 spliced blobs back is the memory row above | **constrains**: the front end hands each spliced blob's length and a window, its bytes from 64 before the offset to 64 past the new text (`dd`). X3 holds when the length is the base's less the old extent plus the new, and the window is the base's 64 bytes, the mutant text, then the base's 64 bytes after the old extent. That proves the edit at its offset and nowhere else |
-| `E213`'s grammar (`E213-gate-witness-SPEC.md:270-310`) | the derived file in `trc-file`'s form, read by `trc-parse` (§7 item 6) | a mutant line's rows must be exactly the base ids in order (`trc-r-rows`); `trc-runs?` is `built` and `matched > 0`; `trc-covers` the rows bad under the mutant and ok in the base; 4,096 lines and 65,536 bytes a line | **agrees**. A stillborn mutant's line reads `built=no` with every row `ok`; a TCE-equivalent or duplicate mutant has no line. At 150 ids of at most 64 bytes a line is under 10 KB, and 1,179 lines fit. The wording *"per derived mutant and phase"* (`:163-166`) stays owed to `E213`'s revisit (§7 item 6) |
+| the judge's memory | one judge process could splice and judge every mutant | 1,177 spliced 630 KB blobs held in a never-freeing arena is about 740 MB of text before the copy each splice's concatenation makes (⚑ *Audit 2026-11-19: read "about 1.5 GB"; 1,177 x 630,116 B is 742 MB*) | **constrains**: three judge modes. `plan` writes each mutant's `def` text whole through `gj-write-path` and one plan file; `observe` runs one binary's chunks; `judge` reads the plan, the build records, the hashes and the observation files. No mode holds more than one blob |
+| X3, the splice applied | the spliced blob holds the mutant `def` once and the base `def` nowhere | `str-find` and `str-find-from` are primitives (`lib/prelude/prelude.chiral:84-85`); reading 1,177 spliced blobs back is the memory row above | **constrains**: the front end hands each spliced blob's length and a window, its bytes from 64 before the offset to 64 past the new text (`dd`). X3 holds when the length is the base's less the old extent plus the new, and the window is the base's 64 bytes, the mutant text, then the base's 64 bytes after the old extent, one window per splice for a multi-splice mutant (row below). That proves the edit at its offset and nowhere else |
+| `E213`'s grammar (`E213-gate-witness-SPEC.md:270-310`) | the derived file in `trc-file`'s form, read by `trc-parse` (§7 item 6) | a mutant line's rows must be exactly the base ids in order (`trc-r-rows`); `trc-runs?` is `built` and `matched > 0`; `trc-covers` the rows bad under the mutant and ok in the base; 4,096 lines and 65,536 bytes a line | **agrees**. A stillborn mutant's line reads `built=no` with every row `ok`; a TCE-equivalent or duplicate mutant has no line. At 150 ids of at most 64 bytes a line is under 10 KB, and at most 1,188 mutant lines (the maker row), a base line and an end line fit (⚑ *Audit 2026-11-19: read "1,179 lines"*). The wording *"per derived mutant and phase"* (`:163-166`) stays owed to `E213`'s revisit (§7 item 6) |
 | subject text in the phase log | none named; `E210` adds `gc-vis` and MF14 | a mutant probe's refusal line, a stillborn mutant's compile stderr and a garbled stream are a candidate compiler's output relayed into the log | **constrains**: every subject text this judge prints goes through `gc-vis` (`E210-gate-census-SPEC.md:305-310`), so no candidate can spell an `  ok    ` row or a tally. Row V1 and its mutant MV1 |
 | route B (X2, §7 item 2) | the vector `E210`'s census phase gives under the mutant built as a full compiler | `E210`'s judge prints rows and fixtures beneath L8, no vector a second judge could read without parsing its log. Its L8 compiles each fixture in a child by `prog/gate-entry-type.chiral:23-26`'s argv. A full compiler with the `jg-pi-dom` mutant built in 8.18 s at 684 MB peak (2,179,455 B) and accepted the fixture, as the probe did | **constrains**: route B runs inside this judge by L8's own argv under the mutant compiler, one child per fixture, and compares exit and stderr line against the probe's observation. One route B build is 8.2 s, a probe build 1.1 to 1.6 s idle: C is about five to seven times cheaper per build, against the audit's two to one estimate. The revisit trigger the audit named, B no dearer than C (§8 item 3), does not fire |
-| the change tier (§5, the tier table) | one mutant per changed line | a re-printed `def` has no lines, and `FormPos` gives toplevel offsets only; `:553` bars reading git history | **constrains**: the unit is the `def`. The stored module holds each profile `def`'s FNV-1a 64 fingerprint over its re-printed text (`fnv1a`, `lib/protocol/apc.chiral:126-130`, copied as six lines, no import); a `def` whose fingerprint moved is changed, and the change tier runs every RD mutant in it plus, at each other candidate position, the first operator that applies in the order ROR, LCR, AOR, UOI, arm select (MUTGOOGLE:211). A forged collision defers a `def` to the next full run and exempts it from nothing there |
+| the change tier (§5, the tier table) | one mutant per changed line | a re-printed `def` has no lines, and `FormPos` gives toplevel offsets only; `:553` bars reading git history | **constrains**: the unit is the `def`. The stored module holds each profile `def`'s FNV-1a 64 fingerprint over its re-printed text (`fnv1a`, `lib/protocol/apc.chiral:126-130`, copied as five lines, no import; ⚑ *Audit 2026-11-19: read "six"*); a `def` whose fingerprint moved is changed, and the change tier runs every RD mutant in it plus, at each other candidate position, the first operator that applies in the order ROR, LCR, AOR, UOI, arm select (MUTGOOGLE:211). A forged collision defers a `def` to the next full run and exempts it from nothing there |
 | the multi-site attribution (§5, §7 item 1) | one all-sites mutant per multi-site arm, ten builds | sites of one arm sit in several `def`s (`r-unbound` at 5 sites) | **constrains**: a mutant is a list of splices applied from the highest offset down; the all-sites mutant is named `attr.<arm>` |
 | registration and G8 (`prog/gate-registration.chiral:31-38`; `tools/test/judge.sh:45-47`) | the judge built by `judge_build` over the census root | a judge is a `.chiral` under `prog/` or `samples/` carrying the floor import; G8 refuses a run-set line naming a judge's basename outside `judge_build` or an assignment. `judge_blob` resolves `${JB_LIB:-lib}:prog:tools/test/census` | **constrains**: the front end's basename `mutant-derive.sh` holds no judge basename; library paths appear on assignment lines only. Falsifiers of the library take a scratch `lib/` through `JB_LIB`, as `E210`'s do. The probe imports no floor module, so it is no judge, and the fixture probe under `samples/e211/` neither |
 | `E209`'s L4 (`E209-ledger-check-SPEC.md:439-443`) | none named | a dispatched phase whose title names an element no status-ledger key names blocks | **constrains**: the commit that dispatches Phase 162 appends `E211`'s row keyed `E211 · P162` with its mutant names |
 | the closure | the library and judge sit outside the compiler's closure (§7 item 8) | `prog/compiler.prog` imports `lowering/compile-all` alone (`:13`); registration's C1 holds no `evidence/` module there | **agrees**: no step changes the compiler blob, so no step owes a fixpoint |
-| the phase number | free across `run-tests.sh`, `docs/`, `records/` and `.planning/` | claims run to 161 (`E210`, `E210-gate-census-SPEC.md:115`, `:414`; `E356` 160, `E357` 159, `E360` 158). `grep -rE '([Pp]hases? \|run_phase \|P)16[2-5]\b'` over the four trees finds nothing | **agrees**: Phase 162, re-checked at step 0 |
+| the phase number | free across `run-tests.sh`, `docs/`, `records/` and `.planning/` | claims run to 161 (`E210`, `E210-gate-census-SPEC.md:114`, `:413`, ⚑ *Audit 2026-11-19: read `:115`, `:414`*; `E356` 160, `E357` 159, `E360` 158). `grep -rE '([Pp]hases? \|run_phase \|P)16[2-5]\b'` over the four trees finds nothing | **agrees**: Phase 162, re-checked at step 0 |
 
 - **Constraints carried into §3:** blob segments checked against the files;
   extent `[skip-trivia, read-form)`; one all-`def` identity build; templates
@@ -156,10 +156,11 @@ generation or other census beside a full run.
   - Phase 162 still free.
   - `E210`'s built API: `GcSite`'s fields, `GcSrc`, `GcFix`, `gc-vis`, the
     kernel index's fixture count, and the obligation keys' longest length.
-  - `E213`'s built API: `trc-file`, `trc-parse`, `trc-runs?`, `trc-covers`,
-    `gj-start`, `gj-mut`, `GjMut`; and whether `E213`'s step 3 has converted
-    the judges, which decides whether this judge starts from `gj-start` or
-    `gj-zero`.
+  - `E213`'s built API: `trc-file`, `trc-parse`, `trc-runs?`, `trc-covers`
+    (its step 2); and whether its step 3 has landed `gj-start`, `gj-mut` and
+    `GjMut` (`E213-gate-witness-SPEC.md:375-379`), which decides whether this
+    judge starts from `gj-start` or `gj-zero`. ⚑ *Audit 2026-11-19: listed
+    those three with step 2's API; they are step 3's.*
   - The idle-box re-take on the promoted binary: the probe blob's size and
     build time over three runs, the all-`def` identity build against the base
     (`cmp`), and one RD mutant build and observation (the `jg-pi-dom` site
@@ -174,7 +175,11 @@ generation or other census beside a full run.
 - **Target:** `lib/evidence/mutant-derive.chiral` (new). Imports
   `prelude/prelude`, `prelude/list`, `prelude/string`, `surface/sexp`,
   `evidence/gate-judge`, `evidence/gate-census`, `evidence/gate-trace`.
-  `(def md-` occurs nowhere in `lib`, `prog` or `tools` at HEAD.
+  `(def md-` occurs nowhere in `lib` or `tools` at HEAD; in `prog` only
+  `md-config` and `md-pipeline` (`prog/scriba/scriba-manas-test.prog:52`,
+  `:54`), a `.prog` no judge or probe imports, and neither a name this
+  library defines. ⚑ *Audit 2026-11-19: read "nowhere in `lib`, `prog` or
+  `tools`".*
 - **Change:**
   - **The profile.** `MdProfile (name census modules defs templates owners)`:
     `census`, the `GcProfile` it rides on; `modules`, each mutated whole or by
@@ -229,7 +234,7 @@ generation or other census beside a full run.
     this element's entries, plus a second-entry and malformed-owner finding.
     Entry kinds `owed` and `proposed-equivalent`, both accounting, neither
     leaving the score.
-  - **The change selection.** `md-fnv` (FNV-1a 64, six lines) over each
+  - **The change selection.** `md-fnv` (FNV-1a 64, five lines) over each
     `def`'s re-print; `md-changed` against the stored list; `md-select`
     applies the change-tier rule of §2.
   - **The score.** `md-score`: killed over (generated after M2, stillborn out,
@@ -255,9 +260,17 @@ generation or other census beside a full run.
     40 lines holding every operator, a maker, a string with `\"` and `\\`, and
     the `def` pair `p?` and `p_q`), `fxprobe.prog` (the probe's twin over
     `fx/check`), `fxcc.prog` (route B's twin: one fixture in, exit 1 and the
-    line on refusal), five fixture programs, and planted streams for the
-    garbled classes. `mutant-e211fx.chiral` holds its profile, index with
-    pinned lines, templates and residue.
+    line on refusal), five fixture programs, planted streams for the
+    garbled classes (O1's list), and a planted build record whose stderr
+    holds a newline then `  ok    ` (V1). The positions and fixtures are
+    chosen so the pinned matrix holds a TCE-equivalent mutant and a
+    duplicate (M2), a stillborn operator mutant (SC), a mutant that turns
+    one refusal arm into the other (M3), a live mutant (M4, M5), a strict
+    subset pair of covers (M4), and a stored-module fingerprint for one
+    `def` that differs from its text (CH); each of those rows' mutants is
+    equivalent without its case. ⚑ *Audit 2026-11-19: the matrix's required
+    cases were unstated.* `mutant-e211fx.chiral` holds its profile, index
+    with pinned lines, templates and residue.
   - **`census_fx_lines`** in `judge.sh`: `E210`'s literal rule
     (`E210-gate-census-SPEC.md` §2, the blob row) moved here, the check stub
     appended; `refusal-census.sh` calls it in place of its own copy.
@@ -328,7 +341,12 @@ generation or other census beside a full run.
   - `--full --store` writes the stored module whole: the required names and
     each profile `def`'s fingerprint.
   - Phase 162 then runs the fixture rows and the kernel change tier: the
-    stored required set and every changed `def`'s selection.
+    stored required set and every changed `def`'s selection. A stored name
+    the generator no longer produces sits in a `def` whose fingerprint
+    moved or vanished, so that `def`'s selection runs in its place; the
+    view prints each such name as `gone`, never silently, and the next
+    `--full --store` drops it. ⚑ *Audit 2026-11-19: a stored name no
+    longer generated was unhandled.*
 - **Gate:** a full run reads L0 to L8 green; Phase 162 green in change mode
   with the stored set re-run; its wall time pinned in the status-ledger row.
 - **Size:** M, plus the residue (sized by `CR-mutant-1`'s live count).
@@ -336,7 +354,8 @@ generation or other census beside a full run.
 ## 4. Conformance gate
 
 - **Baseline:** no Phase 162. Every mutant in the tree is a hand-written
-  needle (`tools/test/mutant.sh:254-294` and each native judge's own); 2 of
+  needle (`tools/test/mutant.sh:264-304`, ⚑ *Audit 2026-11-19: read
+  `:254-294`*, and each native judge's own); 2 of
   38 arms carry a rule mutant (`docs/definitions/status-ledger.md:222`).
 - **Expected:** Phase 162 green in the suite (fixture rows and the kernel
   change tier), and one `--full` run green with L0 to L8, its reading
@@ -355,14 +374,14 @@ generation or other census beside a full run.
   | X1 | the base probe's observation equals the pinned line per fixture | XM1: probe prints `accepted` always; XM2: probe prints the constructor name | the refused fixtures |
   | X2 | route B's vector equals the probe's per required mutant | XM4: route B handed the base `fxcc` | every required mutant disagrees |
   | X3 | length and window prove the splice | XM3: the front end splices the base `def`'s re-print | every window |
-  | O1 | each planted garbled stream reads `garbled` at its line | MO1: the control-byte check dropped | the control-byte stream |
+  | O1 | each planted garbled stream reads `garbled` at its line: a control byte, a field extra, an id not handed, an id out of order, a second line per id, a line over 65,536 bytes, a missing `obs end` | MO1: the control-byte check dropped | the control-byte stream |
   | C1 | a crash makes that fixture `crash` and the next is observed | MO2: resume skips one more | the fixture after the crash unobserved |
   | V1 | relayed subject text passes `gc-vis` | MV1: the stillborn stderr relayed raw | a planted stderr spelling `  ok    ` reaches the log |
   | F1 | each fail-closed input blocks: empty plan, base probe silent, stale segment | MF1: an empty plan reads green | the empty-plan input |
-  | T1 | the written trace parses and its covers equal M3 | MT1: stillborn lines written `built=yes` | `trc-runs?` admits them |
+  | T1 | the written trace parses, its covers equal M3, and `trc-runs?` holds for exactly the built mutants (⚑ *Audit 2026-11-19: read only "parses and its covers equal M3", which MT1 leaves green: a stillborn line's rows are all `ok`, so its cover is empty either way*) | MT1: stillborn lines written `built=yes` | `trc-runs?` admits them |
   | M2 | TCE and duplicate counts equal the pins | MT2: grouping ignores the hash | both counts 0 |
   | M3 | the kill matrix equals the pin | MM1: compare by `accepted`/`refused` alone | the arm-swap mutant reads live (probe 6) |
-  | M4 | the required set equals the pin | MR1: strict subset read as subset | a required class dropped |
+  | M4 | the required set equals the pin | MR1: the non-empty filter dropped, so a live mutant's empty cover is a strict subset of every class (⚑ *Audit 2026-11-19: read "strict subset read as subset", equivalent wherever classes, distinct covers by construction, are compared only with others*) | every killed class dropped from the required set |
   | M5 | the planted unlisted, stale and unowned entries each block; owed-by-`E210` needs no entry | MC1: `md-owe` skips the `E210` subtraction | the owed mutant reads unlisted |
   | A1 | the two-site arm's attribution reads per site | MA1: `attr.<arm>` not generated | attribution `none` |
   | CH | an edited fixture `def` is selected; an unedited one is not | MCH1: `md-changed` always false | the edited `def` unselected |
@@ -384,14 +403,23 @@ generation or other census beside a full run.
   and the deadline; subject text spelling a row by `gc-vis` (V1, MV1).
 - **Gate time.** Phase 162 in the suite: the fixture rows (about 30 tiny
   mutants at under 0.5 s each) plus the stored required set and changed
-  `def`s at about 2 to 3 s a mutant, about 1 to 4 minutes, pinned at step 5.
-  The `--full` route, alone on the box: 1,177 candidates at 0.05 s splice,
-  1.1 to 1.6 s build (a stillborn one 0.6 s) and up to about 1 s of
-  observation (150 fixtures at 7 ms or less, about five chunks), so 30 to 55
-  minutes; route B at 8.2 s a build plus about 3 s of fixtures per required
-  mutant, 2 to 10 minutes at 15 to 60 required. About 35 to 65 minutes in
-  all, under the audit's 90-minute ceiling (§8 item 3), measured on a
-  ten-mutant slice before the first full run.
+  `def`s at about 2 to 3 s a mutant, about 1 to 4 minutes when the changed
+  `def`s are few and small, pinned at step 5. The unit is the `def`, so a
+  changed `def` adds a mutant per expression position in it, and the set
+  is every `def` changed since the last `--full --store`: the phase grows
+  with the kernel edits since then until a full run re-stores, and when
+  that runs is `N44`'s. ⚑ *Audit 2026-11-19: read "about 1 to 4 minutes"
+  with no dependence on the change.* The `--full` route, alone on the box:
+  at most 1,188 builds (the maker row) at 0.05 s splice, 1.1 to 1.6 s build
+  (a stillborn one 0.6 s) and up to about 1 s of observation (150 fixtures
+  at 7 ms or less, about five chunks), so 30 to 55 minutes, plus up to 30 s
+  for each mutant that loops into three deadlines, a count the slice first
+  measures; route B at 8.2 s a build plus about 3 s of fixtures per
+  required mutant, 3 to 11 minutes at 15 to 60 required. About 35 to 70
+  minutes in all, under the audit's 90-minute ceiling (§8 item 3), measured
+  on a ten-mutant slice before the first full run. ⚑ *Audit 2026-11-19:
+  read 1,177 candidates, route B 2 to 10 minutes and 35 to 65 in all; 60 x
+  11.2 s is 11.2 minutes.*
 - **Done when:** a suite run shows Phase 162 passing with every listed mutant
   killed on its pin, and a `--full` run on an idle box reads L0 to L8 green
   with `CR-mutant-<n>` and the stored module written by it.
@@ -400,7 +428,16 @@ generation or other census beside a full run.
 
 - **Deliberately unbuilt:**
   - The tier triggers, and the move of `mutant_build` to the splice:
-    `enforcement/N44`.
+    `enforcement/N44`. Until it lands nothing schedules a `--full` run,
+    so a green Phase 162 reads the change tier alone: the fixture rows,
+    the stored required set, and the `def`s of the four modules whose
+    fingerprint moved. Every other mutant's verdict is the last `--full`
+    run's, dated by its `CR-mutant-<n>` row, and a change outside the four
+    modules (a helper the kernel calls, `diag`'s rendering) selects no
+    `def`, so its effect on the unselected mutants waits for the next full
+    run; the required set's re-run is the only part of the suite that
+    sees it. ⚑ *Audit 2026-11-19: added; the suite's reach against the
+    full run's was unstated.*
   - A counting `equivalent` entry: `enforcement/N51`
     (`docs/arcs/enforcement-arc.md:605`, `records/author-calls.md:625`).
   - Mutation profiles for passes with no refusal sum, `compile-front`'s
@@ -413,7 +450,9 @@ generation or other census beside a full run.
   - Owed research: mutant schemata, Stryker's schema, PIT's XML (EN-92).
 - **Follow-on:**
   - A `revisit` of `E213` against this element built: W8 to W10, the
-    required-mutant block by `md-required`, and the *"per mutant and phase"*
+    required-mutant block by `md-required` (over a change-mode trace, which
+    holds the selected mutants only, so whether that block reads the stored
+    set there is the revisit's), and the *"per mutant and phase"*
     wording.
   - A `revisit` of `E209` for its step 6 through `trc-parse` and
     `md-name-def`.
