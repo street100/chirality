@@ -1,0 +1,7 @@
+id: IMAPOLABI
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/ABI/testing/ima_policy
+origin: raw
+pinned: 2026-11-19
+sha256: 6e8f644c51ad9a7d8d632f31322ef82264b57641bec376f586e34ebe017d0203
+lines: 190
+bytes: 6494
