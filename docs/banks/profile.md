@@ -4,7 +4,7 @@ layer: bank
 tier: depth
 related: [decision-profiles, glossary, vocabulary, joining-law, modules-core, category-typed, totality, memory-model, open-edges, status-ledger, banks/module, banks/runtime]
 status: draft
-updated: 2026-09-04
+updated: 2026-11-18
 ---
 
 # Bank: profile
@@ -39,7 +39,7 @@ Sharpened, a profile is exactly four things bound together:
 Optionally it carries a **memory-discipline** clause (`(memory linear)` /
 `(memory region)`) and a **`(total)`** clause. Its validity is a *type-checking
 question*, taken by the front end while the source is read: `chirality check FILE`
-(`bin/chirality:161`) compiles and discards the ELF, and the profile judgments run
+(`bin/chirality:166`) compiles and discards the ELF, and the profile judgments run
 on that path.
 
 **What it IS:**
@@ -92,7 +92,7 @@ staging / port-composition — the four connectors). The manifest is the *set-of
 the elements live in the module bank.
 **Build-state:** CONFORMS. The manifest is the `import` lines
 above the `(profile …)` form; the composite is the loaded globals, `sig-globals`
-at `lib/typing/kernel.chiral:239`. Rosters "held loosely, derived
+at `lib/typing/kernel.chiral:252`. Rosters "held loosely, derived
 not asserted" (`decision-profiles`). Evidence:
 `prog/demo/profile-tomodachi.chiral:30`.
 
@@ -103,19 +103,19 @@ are in scope*; it never mints or removes a port.
 **Home:** the `(ports …)` clause + P3 (the port set is closed; [[category-typed]],
 [[vocabulary]] "port"). This is the capability/containment shard — see cross-cut
 §3.
-**Build-state:** the declaration half is checked while the profile form is read.
-`mf-check-ports` (`lib/surface/parse.chiral:907`) rejects any listed name that is
-**not a declared extern** (`mf-port-unknown`) and any name that is **pure**
-(`mf-port-pure`), and the manifest reaches the front end at
-`lib/lowering/compile-front.chiral:322`. ⚑ The use-site half, computing the
-crossings the composite actually reaches and flagging one outside the frozen set,
-was the oracle's `verify_profiles` and has **no live referent**.
-`lib/surface/parse.chiral:723-724` states the boundary in its own words: the slice
-parses, judges and stores, and the refusal at emit reads `sig-profiles` later and
-is not there. Evidence: `prog/demo/profile-tomodachi.chiral:28-29` deliberately
-*omits* `time-mono` — "the companion has no clock beyond the poll deadline". The
-ledger's **IMPLEMENTED** rung for "Frozen-port-set conformance" is the right one
-and the reason is now the missing use-site check rather than a host-side driver.
+**Build-state:** both halves are built, and both run under `chirality check`. The
+declaration half: `mf-check-ports` (`lib/surface/parse.chiral:1012`) rejects any
+listed name that is **not a declared extern** (`mf-port-unknown`) and any name that
+is **pure** (`mf-port-pure`). ⚑ The use-site half, built 2026-11-18 as `E261`
+(`syscall-custody/SC6`, `SC7`): `port-gate` (`lib/typing/port-gate.chiral:114`),
+called in `front-load` after `tot-gate` (`lib/lowering/compile-front.chiral:525`),
+walks every def body the loader stored and refuses a def naming a crossing that
+some profile's own port list lacks, naming the def, the crossing and that profile.
+H8 stays the floor at emit: `manifest-offender` (`lib/lowering/compile-emit.chiral:448`)
+compares per-crossing entry labels (`h8-key`, `:264`), so crossings sharing a wrapper
+are told apart. Evidence: `prog/demo/profile-tomodachi.chiral:28-29` omits `time-mono`;
+Phase 4 (`tools/test/profile-target.sh:126-146`) refuses PRB-135's three wrapper aliases
+at check. The ledger row is GATED, UNPROVEN (`docs/definitions/status-ledger.md:223`).
 
 ### Shard C — the target as a requirement type
 **What:** the target ("be an OS substrate," "host the broker," "be the
@@ -125,7 +125,7 @@ must support, the guarantees it must provide — expressed as a list of
 **Home:** the `(target …)` top-form; the `types`/`effects` modules of
 [[modules-core]] supply the types the rows are written in.
 **Build-state:** CONFORMS (the slice of G9 that is parsed and judged).
-`handle-target` (`lib/surface/parse.chiral:833`) with `mf-req` (`:783`) elaborates
+`handle-target` (`lib/surface/parse.chiral:938`) with `mf-req` (`:888`) elaborates
 each requirement's type in the empty local scope and refuses it unless it infers
 to a universe (`mf-req-not-type`), so a target is a *well-typed* spec, not prose.
 Evidence: `prog/demo/profile-tomodachi.chiral:15`'s `(target tomodachi (require main …)
@@ -139,14 +139,14 @@ requirement type: at least those ports, at least those effects, the demanded
 guarantees." Satisfaction is a **subtyping relation in the existing type system**
 — which is why validity is checkable, not a slogan (`decision-profiles`
 §"Conformance").
-**Home:** the checker's `subtype` relation (`lib/typing/kernel.chiral:807`).
+**Home:** the checker's `subtype` relation (`lib/typing/kernel.chiral:1026`).
 Conformance is *not a
 new analysis* — it is three reused checks (preserving connectors, port-routing,
 subtyping). See cross-cut §3.
 **Build-state:** ⚑ **the conformance check has no live referent, recorded
 2026-09-04.** The mechanism it would reuse is real: `subtype`
-(`lib/typing/kernel.chiral:799`) is IMPLEMENTED, and a target's rows are parsed and
-judged into the Sig by `handle-target` (`lib/surface/parse.chiral:833`). What is
+(`lib/typing/kernel.chiral:1026`) is IMPLEMENTED, and a target's rows are parsed and
+judged into the Sig by `handle-target` (`lib/surface/parse.chiral:938`). What is
 missing is the step between them. The oracle's `_target_rows`, which looked each
 requirement's provider up and called subtype on it, went with the Python and
 nothing in `lib/` decides that a composite satisfies its target's rows. So the
@@ -162,29 +162,29 @@ composite's allocation discipline over the same `(Pool n)` substrate.
 **Home:** the memory-discipline modules (`lib/memory/mem-linear.chiral`,
 `lib/memory/mem-region.chiral`; [[memory-model]]). Discipline is a *profile choice*
 because space is a port (P3).
-**Build-state:** linear CONFORMS/ENFORCED (E22 — `mem-put-checked`, bounds
-discharged at compile time for literal/guarded offsets); region REFACTOR (E41/E22
-— lib built but the capacity check is still a *runtime* branch, gated on the E9
-arithmetic-expression fragment (`cursor + size ≤ cap`; symbolic `v < n` landed
-2026-07-06)). `mf-memory-of` (`lib/surface/parse.chiral:939`) admits `linear` and
-`region` and refuses anything else with `mf-memory-unknown`;
-`tools/test/profile-target.sh:92` asserts the refusal and its message. Evidence:
-`prog/demo/profile-tomodachi.chiral` `(memory linear)` — "a different discipline over
-the same `(Pool n)` substrate is a one-word change here plus its import."
+**Build-state:** ⚑ corrected 2026-11-18: the clause is parsed, judged and pinned, and it selects
+nothing. `mf-memory-of` (`lib/surface/parse.chiral:1044`) admits `linear` and `region` and refuses
+anything else with `mf-memory-unknown`; Phase 4 pins the accepts and the refusal
+(`tools/test/profile-target.sh:80-92`, `:182-183`). `memory-discipline/M5`'s probes Q1 to Q5
+(`docs/arcs/parts/memory-discipline-M5.md:71-81`) emit the same bytes under either word, no clause and no profile. The
+ledger row is SEEDED (`docs/definitions/status-ledger.md:248`): neither module has an importer on a shipping path, and `E22` and `E41` read `design`.
+Settled 2026-11-18 and unbuilt: [[decisions/decision-memory-clause-words]] retires both words, the
+clause naming the value heap's allocator (`growing`, `fixed`) under `E85`, whose build rewrites this
+shard; [[decisions/decision-mem-region-retired]] retires `mem-region`. Evidence: `prog/demo/profile-tomodachi.chiral:38`.
 
 ### Shard F — the `(total)` clause
 **What:** a flag demanding the composite be **a sub-category where every morphism
 is total** — the `chirality-verify` requirement type.
-**Home:** the totality modality ([[totality]]; the `(total)` profile clause is one
-of two enforcement handles, the other being `sig.require_total`).
-**Build-state:** EXTEND (E11). Totality is *classified* everywhere (all three
-pillars — positivity, coverage, termination — built and recording
-`sig.totality`), and **enforced on demand** via the profile clause, but not yet
-globally on-by-default (gated on E47 sized types + E50 mutual/lexicographic). ⚑ *2026-11-07, `checker-core/CK14`'s design (probe c1): positivity refuses at every load, with no profile clause.*
-`mf-has-total` (`lib/surface/parse.chiral:956`) reads `(total)` as a bare flag
+**Home:** the totality modality ([[totality]]); the `(total)` clause is its one enforcement
+handle, the oracle's `sig.require_total` being CUT (`docs/definitions/totality.md:139-141`).
+**Build-state:** EXTEND (E11). ⚑ corrected 2026-11-18. Two pillars refuse at every
+load with no profile clause: strict positivity (`E7`, built by `checker-core/CK14`)
+and case coverage (`non-exhaustive case`). Termination is classified and refused
+only where a profile carries `(total)`; the global flip stays gated on E47 sized types (E50 is built). No per-def ledger is kept.
+`mf-has-total` (`lib/surface/parse.chiral:1061`) reads `(total)` as a bare flag
 onto the profile record, and `tot-gate` (`lib/typing/totality-check.chiral:153`)
-is the gate, called from the front end at `lib/lowering/compile-front.chiral:340`;
-a source declaring no `(total)` profile pays nothing (`:333`). Evidence:
+is the gate, called from `front-load` at `lib/lowering/compile-front.chiral:522`;
+a source declaring no `(total)` profile pays nothing (`:502-503`). Phase 4 refuses an unproven def under the clause (`tools/test/profile-target.sh:108`), its mutant `total-clause-dead` (`:298`). Evidence:
 `prog/demo/verify-total.chiral` — adding an unguarded `spin` loop turns the gate
 against the source. ⚑ That demo's own header, measured 2026-09-04, still invokes
 the cut oracle by module and names a subcommand the CLI does not have; the repoint
@@ -196,14 +196,14 @@ profile and per target.
 **Home:** the CLI entrypoint (E2), `bin/chirality`.
 **Build-state:** ⚑ **partly present, corrected 2026-09-04.** There is no
 `chirality verify`: `bin/chirality` dispatches `compile`, `run`, `check` and
-`test` (`:211-214`) and has never had a `verify` arm. What survives of this shard
-is `chirality check FILE` (`:161`), which compiles and discards the ELF, so every
+`test` (`:217-220`) and has never had a `verify` arm. What survives of this shard
+is `chirality check FILE` (`:166`), which compiles and discards the ELF, so every
 judgment the front end takes while reading a profile runs on that path: the port
-list, the discipline, the target rows, the `(total)` gate. What does not survive
-is the *report*, a per-profile and per-target pass/fail rendering, and the two
-use-site checks it carried (Shards B and D). The *testability* consequence
+list, the discipline, the target rows, the `(total)` gate and, since `E261`, the port gate.
+What does not survive is the *report*, a per-profile and per-target pass/fail
+rendering, and the use-site check of Shard D. The *testability* consequence
 (`decision-profiles` §"Consequence: profiles are testable") is real for the
-declaration half and absent for the use half.
+declaration half and the port set's use site, and absent for target conformance.
 
 ---
 
@@ -230,11 +230,11 @@ is really "that already lives in another home."
 
 - **conformance-as-subtyping ↔ the checker's subtype relation (Shard D).** There
   is **no profile-validation engine**. Conformance is meant to reuse `subtype`
-  (`lib/typing/kernel.chiral:799`) verbatim, and the call site that would do it is
+  (`lib/typing/kernel.chiral:1026`) verbatim, and the call site that would do it is
   absent (Shard D). Any request for "a profile matcher / compatibility
   resolver" is answered by the *type system's existing subtyping* — the same
   relation that does universe cumulativity. If subtyping gets richer (grant
-  narrowing, effect rows), conformance gets richer *for free*.
+  narrowing; effect rows, which `subtype` reads since `E39`), conformance gets richer *for free*.
 
 - **frozen-port-set ↔ capability / containment (Shard B).** The `(ports …)` clause
   is a **capability manifest**: authority is the set of ports you hold
@@ -264,8 +264,8 @@ is really "that already lives in another home."
 | Conventional monolith | The MISFIRE | The correction (built shards + genuinely-new residue) |
 |---|---|---|
 | **Build config / feature flags** (`#ifdef`, Cargo features, `-D`) | "chirality needs a feature-flag / build-variant system to configure builds." | **Already refracted.** Variants = *additive module selection* (Shard A) over an **invariant** port set (Shard B); a "flag" that grants a capability is *a port in the type* (`decision-profiles`). No flag system to build — the composite's type IS the variant. New residue: none. |
-| **Dependency manifest / lockfile** (`package.json`, `Cargo.lock`) | "chirality needs a manifest + resolver to declare and pin deps." | **Already refracted.** The manifest is the module roster (Shard A); "does it fit together" is not version-resolution but **subtyping against the target** (Shard D). New residue: none for the *typed* question. (Fetch/version pinning is out of the language's scope by design.) |
-| **DI container / service wiring** (Spring, Guice) | "chirality needs a DI container to wire modules and inject implementations." | **Already refracted.** Wiring = the four **connectors** ([[joining-law]]), each preserving an invariant; "graph complete & safe" is discharged by conformance subtyping (Shard D), not a runtime resolver. New residue: none — the resolver is a compile-time type check. |
+| **Dependency manifest / lockfile** (`package.json`, `Cargo.lock`) | "chirality needs a manifest + resolver to declare and pin deps." | **Already refracted.** The manifest is the module roster (Shard A); "does it fit together" is not version-resolution but **subtyping against the target** (Shard D, whose call site is unbuilt). New residue: none for the *typed* question. (Fetch/version pinning is out of the language's scope by design.) |
+| **DI container / service wiring** (Spring, Guice) | "chirality needs a DI container to wire modules and inject implementations." | **Already refracted.** Wiring = the four **connectors** ([[joining-law]]), each preserving an invariant; "graph complete & safe" is discharged by conformance subtyping (Shard D, its call site unbuilt), not a runtime resolver. New residue: none — the resolver is a compile-time type check. |
 | **Runtime/OS image spec** ("this is an OS build", "this is firmware") | "chirality needs a target-triple / image-builder for OS vs app vs firmware." | **Mostly refracted.** Each target is a **requirement type** (Shard C); "be an OS substrate / firmware" is a spec the composite subtypes. `chirality-bare` = minimal conforming module set, not app-minus-features. New residue: the **whole-assembly** requirement types (non-interference, tier-weight compositionality) — see §5. |
 | **Conformance / cert test suite** ("does this runtime meet the spec?") | "chirality needs a conformance test harness." | **Refracted into type-checking.** The front end runs the *judgment*, not tests, and `chirality check FILE` is the command that runs it (`decision-profiles` §"Consequence"). Show-your-work, not a test-pass. New residue: only the properties that are *not compositional* need a dedicated global argument (§5). |
 
@@ -275,46 +275,63 @@ is really "that already lives in another home."
 
 The refraction is real, but not everything is done. Preserving the gradient:
 
-- **Whole-assembly conformance — DECISION-gated (E44 / edge 18).** This is the one
-  true open edge. Structural demands ("offers port X") are **plain subtyping and
-  work today**. But a *whole-assembly* property — every morphism total for
-  `chirality-verify`, **non-interference across the composite**, tier-weight
-  compositionality — is subtyping-checkable *only if each module preserves it so
-  the composite does*; where it is **not** compositional it needs a **global
-  analysis**, not a per-row subtype check. **Which properties are compositional is
-  UNPINNED** (CONFORMANCE-MAP G-row "Whole-assembly conformance": DECISION;
-  `decision-profiles` §final; [[open-edges]] edge 18). **Tier-weight specifically
+- **Target conformance (Shard D): unbuilt.** A target's rows are parsed and
+  judged as types, and nothing decides that a composite satisfies them. A
+  structural demand ("offers port X") would be plain subtyping at the seam once
+  the call site exists; today no profile is checked against its target.
+
+- **Whole-assembly conformance (E44 / edge 18): shape settled, catalogue open.**
+  A *whole-assembly* property (every morphism total for `chirality-verify`,
+  **non-interference across the composite**, tier-weight compositionality) is
+  subtyping-checkable *only if each module preserves it so the composite does*.
+  `decision-profiles` §"Whole-assembly conformance: three classes" settled the
+  shape 2026-07-27 (D4): signature-compositional properties go by subtyping at the
+  seam, node-local ones at single-node stage time (the `(total)` clause is this
+  class), and the rest are named gaps. What stays open is the per-property
+  catalogue, which property lands in which class (`records/conformance-map.md:172`
+  still reads DECISION; [[open-edges]] edge 18). **Tier-weight specifically
   was shaped 2026-07-25** (edge 18 edge-walk): it is *not* a fourth mechanism but
-  lands inside the D4 three-class shape by leg — **containment** class 1 (the tier
+  lands inside the D4 three-class shape by leg: **containment** class 1 (the tier
   of the composite's effective port set, meet-composed by port-set subtyping, a
   narrowing wrapper *lifts* it); **independence** class 2 for the disjointness
   relation (checked node-local at the guarded combine) with the per-member tag
   class 1 at the seam; **verdict** rides independence. So the tier-weight part of
   this residue narrows to the per-axis tier *arithmetic* and the lifted-containment
-  rule, not "whether it composes." The current `verify_profiles` still does
-  named-crossings + the `(total)` clause and *no more* — status-ledger flags
-  exactly this: "named crossings only; edge 18 open." So a profile today
-  **CONFORMS on port-set + target-rows + per-def totality, and does NOT yet cover
-  cross-composite non-interference/tier-weight.**
+  rule. What runs today is named crossings (`port-gate` at check, H8 at emit) and
+  the `(total)` clause, which is the map row's "Named-crossings + (total) clause
+  only". So a profile today is checked on its port set and on per-def termination
+  under `(total)`, its target rows are judged as types only, and cross-composite
+  non-interference and tier-weight are not covered.
 
-- **`(total)` enforcement default — EXTEND, gated (E11 on E47+E50).** The clause
+- **`(total)` enforcement default: EXTEND, gated (E11 on E47).** The clause
   *works on demand*; flipping enforcement global-default-ON is deferred until sized
-  types (E47) and mutual/lexicographic termination (E50) prove enough measures not
-  to regress real code.
+  types (E47) prove enough measures not to regress real code. Mutual and
+  lexicographic termination (E50) is built.
 
-- **`region` memory discipline — REFACTOR (E41/E22).** Selectable as a profile
-  clause, but the capacity check is still a runtime branch until E9's
-  arithmetic-expression bounds (`cursor + size ≤ cap`) land — symbolic `v < n`
-  landed 2026-07-06 (edge 3). `linear` is fully ENFORCED (E22).
+- **The memory clause selects nothing (Shard E).** Both words emit the bytes no
+  clause emits, and the modules they name are SEEDED. The settled direction, the
+  clause naming the heap's allocator under `E85` and `mem-region` retired, is
+  unbuilt.
+
+- **The per-profile report (Shard G).** `chirality check` runs every judgment and
+  renders no per-profile, per-target pass/fail.
+
+- **A placement clause, designed and unminted.** `lowering-and-emit/LE58` designs
+  `(placement (secrets registers|memory) (observer sealed|open))`, judged at emit
+  over the closed image (`docs/arcs/parts/lowering-and-emit-LE58.md` §5). No
+  element number exists, `Profile` holds no placement field
+  (`lib/typing/kernel.chiral:69-70`), and the parser refuses `placement` today as
+  an unknown profile clause (`mf-clause-unknown`, `lib/surface/parse.chiral:870`).
+  It becomes a shard here once it builds.
 
 - **Sequencing note (settled, not a gap):** conformance needs "at least that much
-  subtyping machinery" — [[modules-core]] deferred the subtype feature to a later
+  subtyping machinery": [[modules-core]] deferred the subtype feature to a later
   slice, now IMPLEMENTED (status-ledger). This is an ordering constraint that has
   been discharged, recorded so no one re-files it as missing.
 
-Everything else in §2 (Shards A–G minus the above) is CONFORMS/built. **Do not
-name a phantom "profile system," "flag engine," or "conformance harness" — those
-are the refraction, already homed.**
+Shards A, B and C are built, and so is F's `(total)` gate; the residue is the list
+above. **Do not name a phantom "profile system," "flag engine," or "conformance
+harness": those are the refraction, already homed.**
 
 ---
 
