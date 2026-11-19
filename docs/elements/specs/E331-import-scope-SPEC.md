@@ -3,7 +3,7 @@ element: E331
 slug: import-scope
 title: **A name its module neither defines nor imports is refused at load**
 design: arcs/parts/enforcement-N53.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -47,13 +47,13 @@ Read at HEAD `4d8d2278`, the working tree's uncommitted `run-tests.sh` hunk and 
 untracked `prog/gate-peel-index.chiral` being `E243`'s lane. `bin/chirality-bin` sha256
 `9a34400c`, 2,113,912 B, is `E322`'s (`6fd43edc`, locked for `E269` at `e781192f`).
 `E322` landed 19 minutes after this design's audit (`fe317814`) and the audit did not see
-it. Step 0 re-reads every line below on the base it builds from.
+it. Step 0 re-reads every line below on the base it builds from. At this SPEC's audit (HEAD `56daafa6`) `E269` has landed (`00c32fdd`, binary `fcaa7e2e`, 2,118,008 B): of the files cited below it moved `lib/typing/diag.chiral` (one to three lines from `:93` down, `subj-default-arm` at `:94`), `tools/test/arity.sh` (from `:516` down) and `run-tests.sh` (Phase 67); `parse.chiral`, `surface.chiral`, `load-batch.chiral`, `blob-owner.chiral`, `chirality-resolve.sh` and the gate scripts cited are byte-identical at HEAD.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `lib/surface/surface.chiral:92-106`, `SEnv` and its seven accessors | an owner per entry (design §6 step 2, "15 lines build or match `senv`") | seven lists, no owner. Every reader of a `se-*` list is in `surface.chiral` (`:190`, `:211-219`, `:252-258`, `:340`, `:392`) or `parse.chiral` (`:559`, `:698`); `(senv …)` is built or matched at 8 sites, all in `parse.chiral:507-528` | constrains: one eighth field, `(sc Scope)`, so the seven tables keep their types and readers. 7 accessor patterns and 8 `parse.chiral` sites gain one variable |
 | `parse.chiral:511-524`, `senv-add-global`, `-data`, `-ctor`, `-prim`, `-atom` | owners recorded at install | every install of a name goes through these five; `senv-set-shape` and `senv-set-lin` install no name | agrees: each of the five also conses an owner entry for the current extent. No call site changes |
-| `surface.chiral:207-221`, `resolve` | the check here | five namespaces tried in order, the first hit wins; `assoc` (`:113-115`) answers the most recently consed constructor, so a constructor two extents hold resolves to whichever was hoisted last | constrains: the Core is built from the visible owner entry, not from the old chain, or M7's row cannot hold. A name with no owner entry falls through to today's chain, which is where the five core atoms of `base-senv` (`parse.chiral:507`) and an unknown name stay |
+| `surface.chiral:208-221`, `resolve` | the check here | five namespaces tried in order, the first hit wins; `assoc` (`:111-114`) answers the most recently consed constructor, so a constructor two extents hold resolves to whichever was hoisted last | constrains: the Core is built from the visible owner entry, not from the old chain, or M7's row cannot hold. A name with no owner entry falls through to today's chain, which is where the five core atoms of `base-senv` (`parse.chiral:507`) and an unknown name stay |
 | `surface.chiral:388-396`, `elab-arms` | the second site | `cname` reaches only the total `shape-find`; the kernel later judges it against the scrutinee's type | agrees: the arm checks `cname` among constructor entries before elaborating the arm body. No entry keeps today's path (the kernel's refusal) |
 | `PR`'s error channel, `surface.chiral:27-29` | `r-unimported` in `Reason` | `p-err` carries a `Str`. `handle-def4`, `handle-finish` and `handle-declare` turn it into `step-err m` (`parse.chiral:673-698`, `:722`), and `load-forms` relays it as `(r-relayed (rl-step) m)` (`:1421`); on the data-group path as `(r-relayed (rl-parse) m)`, rendered with a `data-group: ` prefix (`diag.chiral:561-568`). `tools/test/diag.sh:211-214` pins exactly 10 `r-relayed` construction lines in `parse.chiral` and `load-batch.chiral`, and `:243-251` pins that `PR`-adjacent sums keep a `Str` payload | constrains: `resolve` and `elab-arms` build the `Reason` and render it at the site with `dg-msg`, so `surface/surface` imports `typing/diag` (no cycle: `diag.chiral:53-59` imports nothing that imports `surface/surface`). No new `r-relayed` line, so G4 stays at 10. The structured value lives at the site; what reaches the CLI is its rendering, as for every elaborator refusal today |
 | the owner of a hoisted form, `parse.chiral:1546-1581` and `load-batch.chiral:96-124` | "the import arm records the key and its mark; `handle-end-module` closes the extent's set and its exports" (design §6 step 2) | phase 1 installs every `porttype` and phase 2 elaborates every `data` form under one `SEnv` before the linear pass reads a single marker. An extent's key is written **after** its forms (`bin/chirality-resolve.sh:257`), so neither a hoisted form's owner nor its extent's visible set is known when the linear pass reaches it, and the root has no marker at all | constrains: a pre-scan over the read forms, before phase 1, maps each form to its extent key (the next marker's string, or `<root>` after the last, as `bo-split` reads it at `lib/evidence/blob-owner.chiral:126-140`) and builds each extent's visible set from its `import` forms in blob order. The hoist installs and elaborates each form under its own extent's scope; the linear pass advances the scope at each `(end-module …)`. The import arm in the linear pass stays a no-op. This is not the pre-pass check design §4 Axis 3 refuses: it reads keys and imports, never owners or references, and the check stays in the elaborator |
@@ -68,7 +68,7 @@ it. Step 0 re-reads every line below on the base it builds from.
 | E219's fixtures, `prog/gate-user-refusal.chiral:258-268` (F0), `tools/test/user-refusal.sh:70-77` | G4 to G6 re-expected as load refusals (design §5 question 7) | F0 asserts all twelve fixture roots build an ELF; the census rows G4 to G6 read blobs through `blob-owner` and do not load them | constrains: F0 expects an ELF for nine rows and none for G4, G5, G6; the census rows keep their text. The refusal text of those three shapes is Phase 128's (R5, R3 and R1's shapes) |
 | `E322`'s fixtures `tools/test/samples/le42/s1.prog` to `s6.prog`, Phase 122 (`tools/test/arm-own-type.sh:42-67`) | not named (landed after the audit) | s1, s2, s5 import `ports/ports` and `runtime/proc` and case on `sp-ok`/`sp-err`; s4, s4l, s6 define their own `sp-err`/`sp-ok` and import `ports/ports`. Under C with nine marks `ports/ports` carries `ports/sock`, so each arm sees two owners and the design's rule refuses it: measured below, six roots | constrains: step 1b re-expresses each fixture so the blob still holds both constructors (`E322`'s subject, resolved above erase by the scrutinee's type) and the arm's module sees one: the second owner enters through a fixture module that imports it without a mark. Exits unchanged, rows unchanged; `arm-own-type.sh` resolves over `$FX/mods:$REPO/lib` |
 | `E328`'s Phase 127 (E328 SPEC §3 step 3) | "the declare check rides its completion path" | P4 declares `f` in `mods/p4m.chiral` and completes it in the root, expected to run, exit 8; D1's `d1-doc.prog` builds `Core` (`surface/surface`) importing only `module/loader` and `typing/diag` | constrains: P4 is a declare completed in another extent and refuses under this rule; step 2 re-expects it with the refusal text. D1 takes the imports step 0's census names, in step 1b |
-| the line census, design §2 (258 lines in 117 files, 126 of 249 roots) | "the figures above read a use as visible when any owner of the name is visible" | that reading admits every two-owner use. Re-measured below with the two-owner refusal counted: **40 roots refuse by it, 32 of them by it alone** | constrains: step 1b narrows the façade import at each two-owner site; the design's §2 figure is short by those 40 (a `revisit` AMEND on the design's §2, §5) |
+| the line census, design §2 (258 lines in 117 files, 126 of 249 roots) | "the figures above read a use as visible when any owner of the name is visible" | that reading admits every two-owner use. Re-measured below with the two-owner refusal counted: **40 roots refuse by it, 32 of them by it alone** | constrains: step 1b narrows the façade import at each two-owner site; the design's §2 figure is short by those 40 (a `revisit` AMEND on the design's §2, §5, made at `56daafa6`, `records/enforcement-arc.md` EN-85) |
 | the phase number | "a new phase at the next free number" | `git show HEAD:tools/test/run-tests.sh` dispatches to 122; SPECs claim 101 to 127 (`E328` 127). 128 appears in no SPEC, design, `records/` or `.planning/` file; `import-scope.sh`, `gate-import-scope.chiral` and `samples/e331/` do not exist | constrains: Phase 128; step 0 re-takes |
 | names | free | `Scope`, `SOwn`, `SNs`, `scope`, `sown`, `ns-atom`, `ns-ctor`, `ns-data`, `ns-global`, `ns-prim`, `r-unimported`, `k-import-shape`, `scope-plan` match nothing in `lib/`, `prog/`, `tools/` (grep at `4d8d2278`) | agrees |
 
@@ -84,18 +84,18 @@ under `tools/contain/contain.sh -m 1024` and run in batches of 12 to 15 blobs at
 
 | run set | read | refused | by `U` | by `A` | `A` alone | import lines (`U`) |
 |---|---|---|---|---|---|---|
-| design §2's set (compile-main roots under `lib/`, `prog/`; `prog/*.{prog,chiral}`, `prog/samples/*.prog`, `tools/test/samples/*.{prog,chiral}`) plus `le42/` | 259 (`gate-registration.chiral` unresolved, `shape-census-unreadable.chiral` unreadable) | **159** | 127 | 40 | 32 | **263 in 119 files**: 122 in 48 modules, 141 in 71 roots; 75 lines in 25 files of `prog/compiler.prog`'s closure |
-| every `.prog`/`.chiral` under `tools/test/samples/*/`, resolved over its own directory first (`e219-roots` over `e219`), `_wip/` and `le42/` excluded | 385 (20 unresolved: three `e219/crypto/` modules, `e241/r1`-`r6` and probe, others resolve only through their gate's search path) | 14 roots, 4 fixture-module families | 14 | 9 (`e257/`) | 0 | 18 in 14 roots; about 23 in fixture modules (`e255/alloc-*` 8, `memory/alloc-growing` 2, `e276/w` and `e278/w` 5 each, `gate-pin` via `e314_gp` 1); `crypto/e219-noimp`, `-hoist`, `-decl` are G4 to G6, re-expected, not repaired |
+| design §2's set (compile-main roots under `lib/`, `prog/`; `prog/*.{prog,chiral}`, `prog/samples/*.prog`, `tools/test/samples/*.{prog,chiral}`) plus `le42/` | 259 (`gate-registration.chiral` unresolved, `shape-census-unreadable.chiral` unreadable; the untracked `prog/gate-peel-index.chiral`, another lane's, among them, where HEAD's `prog/gate-default-arm.chiral`, also a `gate-judge` blob, now stands: EN-85 re-took 159 of 261 at `95f761b6`) | **159** | 127 | 40 | 32 | **263 in 119 files**: 122 in 48 modules, 141 in 71 roots; of them 75 lines in 24 modules of `prog/compiler.prog`'s closure and 2 in `prog/compiler.prog` itself |
+| every `.prog`/`.chiral` under `tools/test/samples/*/`, resolved over its own directory first (`e219-roots` over `e219`), `_wip/` and `le42/` excluded | 385 (20 unresolved: three `e219/crypto/` modules, `e241/r1`-`r6` and probe, others resolve only through their gate's search path) | **40** (14 roots with import lines of their own, 4 fixture-module families; the rest reach an unowned name only through `lib/` and `prog/` modules the row above repairs, or are E219's G4 to G6) | 31 | 22 (12 through `evidence/gate-judge`, 10 through `e257/e257-show.chiral`'s arms) | 9 | 18 in 14 roots; about 23 in fixture modules (`e255/alloc-*` 8, `memory/alloc-growing` 2, `e276/w` and `e278/w` 5 each, `gate-pin` via `e314_gp` 1); `crypto/e219-noimp`, `-hoist`, `-decl` are G4 to G6, re-expected, not repaired |
 | the 21 heredoc programs in `tools/test/*.sh` (82 `(import` lines in 21 scripts, the design's owed count) | 21 | 1 own-root (`arity.sh:205`'s G1 probe: `prelude/prelude`, `typing/qtt`, `surface/syntax`) | 1 | 0 | 0 | 3; three more hit only through `lib/` modules the module lines repair |
 
 The two-owner sites: `evidence/gate-judge` (`sp-ok`, `sp-err` in arms at
 `lib/evidence/gate-judge.chiral:171`, `runtime/proc` against `ports/sock` through the
 façade, so **every native judge's blob**, 31 here); `prog/samples/a5_proc_spawn.prog`;
-`scriba/file-io`, `scriba/command-loop` and both scriba roots (`port`, `scriba/puffer`'s
+`scriba/file-io`, `scriba/command-loop` and both scriba roots, `scriba-main.prog` and `scriba-test-b1.prog` (`port`, `scriba/puffer`'s
 extern against `ports/ports`' constructor); `tools/test/samples/e257/e257-show.chiral`;
-and `E322`'s s1, s2, s4, s4l, s5, s6. Each but the `le42/` six is repaired by replacing
-`(import "ports/ports")` with the ports the module names, which excludes `ports/sock` (or
-`ports/ports` itself for `port`). The `U` sites include `scriba/dispatch`'s
+and `E322`'s s1, s2, s4, s4l, s5, s6. `gate-judge`, `a5_proc_spawn` and `e257-show` are repaired by replacing
+`(import "ports/ports")` with the ports the module names, which excludes `ports/sock` (EN-85 measured `gate-judge`'s as `ports/fd`, `ports/file`, `ports/stdio` and `a5_proc_spawn`'s as `ports/stdio`). The `port` sites take no import repair: every `(port)` is `Port`'s constructor (`lib/ports/ports.chiral:63`), passed where `puffer-new` takes a `Port` (`prog/scriba/puffer.chiral:143`, `file-io.chiral:202`, `:259`, `command-loop.chiral:2463`, `:2990`), and each site needs `scriba/puffer` too, so the repair deletes `prog/scriba/puffer.chiral:19`, `(extern port (=> Unit Unit))`, which nothing in `lib/`, `prog/` or `tools/` calls; `port` then has one owner. The `le42/` six are step 1b's re-expression.
+`ports/ports` stays where a module names `Port`. The `U` sites include `scriba/dispatch`'s
 `command-loop-inner` (the declare, design §5 question 4) and `scriba/str-edit`'s `append`
 (design §2's second transitive site). Quoted (non-heredoc) programs in gate scripts,
 read by hand: `check-cli.sh:65-75` (three, `Unit` under `ports/ports` alone),
@@ -127,8 +127,9 @@ clashes"), each line re-read in the pin at this run. This SPEC's one-arm refusal
 the two-owner clause at both sites, patterns included, as Haskell's rule does. One fork no pin covers: OCaml resolves an ambiguous constructor by
 the expected type (type-directed disambiguation, since 4.01), which is `E322`'s rule
 above erase applied at the source; it would exempt a case arm from the two-owner refusal.
-Unpinned; no query run here; owed to a `research` run only if the author reopens
-design §5's "the rule reads at both name sites". The Rust Reference's `pub use` stays
+Unpinned (`records/findings.md` holds no row on it: "type-directed" and "disambiguat" hit
+four rows at this audit, none about constructors); owed to a `research` run only if the author leans to (b) at
+`records/author-calls.md:787`, the fork's row (§5). The Rust Reference's `pub use` stays
 unpinned and owed (design §2).
 
 ## 3. Change plan (ordered, commit-sized)
@@ -160,12 +161,18 @@ HEAD outside the shared tree, one lib-touching build in flight at a time.
     step 1b filed (`command-loop-inner`'s declare beside its definition) is `open` or
     `built` in `docs/arcs/scriba-arc.md`.
   - **After `E315`** steps b to d: `lowering/root-lowers` and Phase 114's fixtures join
-    the census; `lib/capability/secret.chiral`'s reworded `:47-52` (E315 SPEC step e) is
-    the text step 1b adds its import above.
-  - **After `E269`**: `Subject` holds `subj-default-arm`, moving `diag.chiral`'s seven
-    Subject tables; Phase 24's G3 and M10 read fourteen arms; Phase 67's fixtures join the
-    census. `r-unimported` adds no `Subject` arm.
-  - **After `E270` and `E271`**: `Judg` arms added (Phase 24 G7/M7 counts as moved);
+    the census; `lib/capability/secret.chiral:47-52`, which E315's step e rewords and
+    which may land after steps b to d, is re-read for the text step 1b adds its import
+    above.
+  - **`E269`, landed at `00c32fdd` after this SPEC's base** (checked at the audit, HEAD
+    `56daafa6`): `Subject` holds `subj-default-arm` (`diag.chiral:94`), moving
+    `diag.chiral`'s Subject tables and every `Reason` table line below `:93`; Phase 24's
+    G3 and M10 read fourteen arms (`arity.sh:243`, `:265`); Phase 67's fixtures
+    (`tools/test/samples/e269/`) and `prog/gate-default-arm.chiral`, a `gate-judge` blob
+    and so a two-owner root until step 1b narrows `gate-judge`, join the census.
+    `r-unimported` adds no `Subject` arm. `E322` (`6fd43edc`) is in this SPEC's base.
+  - **After `E270` and `E271`** (both `design` in the ledger at the audit, `56daafa6`):
+    `Judg` arms added (Phase 24 G7/M7 counts as moved);
     `bin/chirality`'s stub and `--entry` alias (`:101`, `:177-178`), which sit in the root
     extent, name nothing outside it (if `E270` changed the stub to name a type or
     function, the stub's names join the census and the root's visible set must hold
@@ -224,13 +231,20 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
   `ports/pool`, `ports/file`, `ports/pty`, `ports/tty`, `ports/stdio`, `ports/clock`,
   `ports/process` gains ` carry`; `prelude/prelude` (`:31`) stays unmarked (design §5
   nuance 1). The prelude marks nothing until `N47`.
-- **The import lines**, by step 0's list: about 263 in 119 files for §2's run set, 75 of
-  them in 25 compiler files, plus about 41 in `tools/test/samples/*/`, 3 in `arity.sh`'s
+- **The import lines**, by step 0's list: about 263 in 119 files for §2's run set, 77 of
+  them in the compiler's 25 files (75 in 24 modules, 2 in `prog/compiler.prog`), plus about 41 in `tools/test/samples/*/`, 3 in `arity.sh`'s
   G1 probe and about 6 in quoted gate programs. Each line is `(import "<owner>")` after
   the file's last import; nothing else in the file moves.
-- **The two-owner sites:** `lib/evidence/gate-judge.chiral:31`, `a5_proc_spawn.prog`,
-  `scriba/file-io`, `scriba/command-loop`, the two scriba roots, `e257-show.chiral`: the
-  façade import replaced by the ports each names, as step 0's census lists them.
+- **The two-owner sites:** `lib/evidence/gate-judge.chiral:31`, `a5_proc_spawn.prog`
+  (`:9`), `e257-show.chiral`: the façade import replaced by the ports each names, as step
+  0's census lists them (EN-85: two lines become four for `gate-judge` and
+  `a5_proc_spawn`). `scriba/file-io`, `scriba/command-loop` and the two scriba roots:
+  `prog/scriba/puffer.chiral:19`, the unused `(extern port (=> Unit Unit))`, deleted, so
+  every `(port)` resolves to `ports/ports`' `Port` constructor, the one owner left; no
+  import line changes (§2). `prog/scriba/flook.chiral`, which no root imports and no run
+  set reads, uses `(port)` (`:79`) without importing `ports/ports` and gains that import in
+  the same commit. Both are the scriba lane's files, edited in the worktree of HEAD as the
+  `dispatch` move below.
 - **`E322`'s fixtures.** Two fixture modules: `tools/test/samples/le42/mods/le42/hold-proc.chiral`
   (`(import "runtime/proc")`, nothing else) and `…/le42/hold-sock.chiral` (`(import
   "ports/sock")`). s1, s2, s5 import `prelude/prelude`, `ports/sock` and `le42/hold-proc`
@@ -273,7 +287,7 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
     chain if the name has no entry at all, else `r-unimported` with `seen` nil), one
     distinct owner (the Core from its entries, ranked atom, constructor, data, global,
     extern as `resolve` ranks them today), two or more (`r-unimported` with `seen`);
-    `resolve` (`:207-221`) through it; `elab-arms` (`:388-396`) through its constructor
+    `resolve` (`:208-221`) through it; `elab-arms` (`:388-396`) through its constructor
     entries only.
   - `lib/surface/parse.chiral`: `base-senv` (`:507`) with the empty scope keyed `<root>`;
     the five `senv-add-*` (`:511-522`) stamping `(sown n <ns> (sc-cur …))`; the other
@@ -386,9 +400,9 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
 ## 4. Conformance gate
 
 - **Baseline:** Phase 128 does not exist. On step 0's base, R1 loads and exits 42, R2
-  refuses `load: unknown name secret-a`, R3 to R6, R5d and R9 load, R8 loads (the import
-  arm ignores the shape), A1 to A3 load, A4 refuses as a type mismatch (`assoc` answers
-  `tw/two`'s constructor, hoisted last; re-measured at step 0), R7's marked import is dropped from
+  refuses `load: unknown name secret-a`, R3 to R6 and R5d load, R8 loads (the import
+  arm ignores the shape), A1 to A3 load, A4 and R9 refuse as a type mismatch (`assoc` answers
+  `tw/two`'s constructor, hoisted last, so `(tw 3)` meets a `Str` field; re-measured at step 0), R7's marked import is dropped from
   the closure until step 1a. `E219`'s twelve fixture roots all build.
 - **Expected:** Phase 128 green on the promoted binary, every row as tabled, every mutant
   red on its pinned set; Phase 44 green with F0's nine and three; Phase 24 green at twelve
@@ -398,10 +412,10 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
 
 | mutant | patch | red set |
 |---|---|---|
-| M1 | `scope-plan`'s import reader answers no imports | A1, A2, A3, A4 (each refused) |
-| M2 | the scoped lookup in `resolve` counts every owner as visible | R1, R2, R5, R5d, R6, R9 (each loads); R3, R4, R8 hold |
-| M3 | `reach` ignores the mark, every import carried | R6 (loads) |
-| M4 | `r-unimported`'s `owners` built as the current extent | R1, R2, R3, R4, R5, R5d, R6 (texts); R9 holds (`seen`) |
+| M1 | `scope-plan`'s import reader answers no imports | A1, A2, A3, A4 (each refused); R4 (refused at `ar/mid`'s `Box` or `ar/use`'s `mid-box`, before the arm), R9 (`seen` nil, the not-imported text); any row whose module names an import's definition before its subject also moves, pinned as measured |
+| M2 | the scoped lookup in `resolve` counts every owner as visible | R1, R2, R5, R5d, R6 (each loads); A4 (refused: `tw/two`'s `tw` becomes visible, two owners); R3, R4, R8, R9 hold (R9's two owners are visible already) |
+| M3 | `reach` ignores the mark, every import carried | R4, R6 (each loads: `ar/mid`'s import of `ar/box` carries `box` to `ar/use`) |
+| M4 | `r-unimported`'s `owners` built as the current extent, in the scoped lookup | R1, R2, R4, R5, R5d, R6 (texts); R9 holds (`seen`); R3 holds (the declare check builds its owners as the current extent already, §3 step 2) |
 | M5 | the mark read as a plain import (`reach = {m}`) | A2, A3 (refused) |
 | M6 | the check in `elab-arms` removed | R4 alone (loads; the kernel judges `box` against `Box`) |
 | M7 | the Core built by today's chain once the check passes | A4 (refused, `tw/two`'s home) |
@@ -411,7 +425,7 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
 | M11 | the data group elaborated under one scope seeing every extent | R5d alone |
 
   Each set is measured at step 3 and a wider measured set is pinned as measured and
-  stated in the commit, as `E265` did. M2 to M7, M9 to M11 are compiler mutants built from
+  stated in the commit, as `E265` did. M1 to M7, M9 to M11 are compiler mutants built from
   `prog/compiler.prog`; M8 alone reaches C, which no compiler mutant touches (design §6
   *Mutants*).
 - **Done when:** `tools/test/run-tests.sh` prints Phase 128 green with M1 to M11 on their
@@ -428,19 +442,29 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
   no row owns it, and opening one in the enforcement roster is the session's); a name a
   `profile` or `target` form lists (E261's gate); a positions-bearing refusal (the
   unminted element `diag.chiral:41-45` names).
-- **Owed revisit, this run as the trigger:** the design's §2 census and §5 question 2 read
-  a use as visible when any owner is visible, so they count none of the 40 roots the
-  two-owner refusal reaches (31 native-judge blobs through `evidence/gate-judge`, `E322`'s
-  six fixtures, the scriba roots, `a5_proc_spawn.prog`, `e257/`). An AMEND on
-  `docs/arcs/parts/enforcement-N53.md` §2 and §5, not on its call; this SPEC carries the
-  repair in step 1b. Also owed to `E328`'s SPEC: its P4 row expects a run that this
-  element refuses (§2), re-expected here at step 2.
-- **Author tier:** none blocking. One fork for the author's eye, registered here and not
-  ruled: whether a case arm's constructor, which `E322` resolves by the scrutinee's type
-  above erase, keeps the two-owner refusal design §5 states for both name sites. This
-  SPEC builds the design as written; the cost of building it is the 40 roots above,
-  repaired by narrowing imports. Opening the `records/author-calls.md` row is the
-  session's (appended at the end).
+- **Revisit made, this SPEC as the trigger:** the design's §2 census and §5 question 2
+  read a use as visible when any owner is visible, so they counted none of the 40 roots
+  the two-owner refusal reaches (31 native-judge blobs through `evidence/gate-judge`,
+  `E322`'s six fixtures, the scriba roots, `a5_proc_spawn.prog`; 22 more under
+  `tools/test/samples/*/`, `e257/` among them). `records/enforcement-arc.md` EN-85 AMENDed
+  `docs/arcs/parts/enforcement-N53.md` §2, §3, §5 and §6 at `56daafa6`, not its call; this
+  SPEC carries the repair in step 1b. Still owed to `E328`'s SPEC: its P4 row expects a
+  run that this element refuses (§2), re-expected here at step 2.
+- **Author tier:** none blocking. One fork, registered at `records/author-calls.md:787`,
+  `unreviewed`, recommended (a): whether a case arm's constructor, which `E322` resolves by
+  the scrutinee's type above erase, keeps the two-owner refusal design §5 states for both
+  name sites. This SPEC builds (a), the design as written; its cost is the 40 roots above,
+  repaired by narrowing imports. **Under (b)** the arm is exempt: step 2's `elab-arms`
+  check refuses only a constructor with no visible owner, and two visible owners pass to
+  the kernel, which judges the arm against the scrutinee's type; the run set's two-owner
+  roots fall from 40 to 5 (`le42` s4, s4l, s6, which construct `sp-err`/`sp-ok` in a plain
+  use, and the two scriba roots), 3 by that alone, and the `tools/test/samples/*/` set's
+  22 to 0 (EN-85 for the run set; the 22 match only in `gate-judge`'s and `e257-show`'s arms), so step 1b drops the façade narrowings at `gate-judge`,
+  `a5_proc_spawn` and `e257-show` and the re-expression of `le42` s1, s2, s5, while the
+  `puffer.chiral:19` deletion stays; Phase 128 gains an admit row (an arm whose
+  constructor two visible modules define, matched against the scrutinee's type) and a
+  mutant on the exemption; OCaml's rule is pinned by a `research` run first (§2 *Prior
+  art*). A ruling of (b) before the build is re-specced against this paragraph.
 - **Prior art owed:** the Rust Reference's `pub use` (design §2) and OCaml's
   type-directed constructor disambiguation (§2 *Prior art*), each to a `research` run,
   non-blocking.
@@ -448,7 +472,8 @@ and admits every use the rule will refuse; step 0's census reads 0 after it.
   prelude mark; `crypto-primitives/K55`, `K57`, `K44` and `E206` rest on this element's
   refusal; `E219`'s G4 to G6 stand as census rows over blobs this element refuses.
 - **Related:** [[arcs/parts/enforcement-N53]], [[arcs/enforcement-arc]], PRB-112, LIM-03,
-  GAP-28, [[records/findings]] FD-162 (`ENTH2010`), `records/author-calls.md:732`,
+  GAP-28, [[records/findings]] FD-162 (`ENTH2010`), `records/author-calls.md:732`, `:787`,
+  `records/enforcement-arc.md` EN-85,
   `docs/elements/specs/E328-global-installs-once-SPEC.md`,
   `docs/elements/specs/E315-def-refused-unlowerable-SPEC.md`,
   `docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md`,
