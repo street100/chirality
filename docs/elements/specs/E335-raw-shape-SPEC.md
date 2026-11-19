@@ -3,7 +3,7 @@ element: E335
 slug: raw-shape
 title: **The raw layer's content rule, refused at load**
 design: arcs/parts/enforcement-N46.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -53,31 +53,33 @@ moved under them).
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the names, against `records/author-calls.md:782` (ruled 2026-11-18) | `RawKind`, `raw-judge`, `jg-raw-crossing`, `lib/module/raw-shape.chiral`, `prog/gate-raw-shape.chiral`, `tools/test/raw-shape.sh`, `tools/test/census/raw-chiral.chiral` | the ruling names the levels upper, lower and raw, and resolves *"Raw is the hardware level only"*; the older use of "raw" for plain `.chiral` is reworded in live documents as "chirality upper" (the level) or "the s-expression surface" (the notation). `raw` now names `chirality-machine/CM24`'s level. None of the new names exists in `lib/`, `prog/`, `tools/` or `bin/` (grep at `748dd034`) | **constrains**: the new code takes names off the level it judges, chirality upper: `FileKind` (`fk-port`, `fk-chiral`, `fk-manifest`), `upper-judge`, `jg-chiral-crossing`, `lib/module/upper-shape.chiral`, `prog/gate-upper-shape.chiral`, `tools/test/upper-shape.sh`, `tools/test/census/chiral-crossing.chiral`, census id `CR-chiral-crossing`. The element's slug `raw-shape` and this file's name stay as ids; step 7 rewrites the ledger's modules cell. The spelling is derived from the ruling and stays open to the author's veto as `:782`'s own spelling is. All free (grep at `748dd034`) |
+| the names, against `records/author-calls.md:782` (ruled 2026-11-18) | `RawKind`, `raw-judge`, `jg-raw-crossing`, `lib/module/raw-shape.chiral`, `prog/gate-raw-shape.chiral`, `tools/test/raw-shape.sh`, `tools/test/census/raw-chiral.chiral` | the ruling names the levels upper, lower and raw, and resolves *"Raw is the hardware level only"*; the older use of "raw" for plain `.chiral` is reworded in live documents as "chirality upper" (the level) or "the s-expression surface" (the notation). `raw` now names `chirality-machine/CM24`'s level. None of the new names exists in `lib/`, `prog/`, `tools/` or `bin/` (grep at `748dd034`) | **constrains**: the new code takes names off the level it judges, chirality upper: `FileKind` (`fk-port`, `fk-chiral`, `fk-manifest`), `upper-judge`, `jg-chiral-crossing`, `lib/module/upper-shape.chiral`, `prog/gate-upper-shape.chiral`, `tools/test/upper-shape.sh`, `tools/test/census/chiral-crossing.chiral`, census id `CR-chiral-crossing`. The element's slug `raw-shape` and this file's name stay as ids; step 7 rewrites the ledger's modules cell. The title, copied from the catalog row, still reads "the raw layer" in the older sense; its rewording is `E330`'s sweep of live documents, which `:782` names. The spelling is derived from the ruling and stays open to the author's veto as `:782`'s own spelling is. All free (grep at `748dd034`) |
 | `bin/chirality-resolve.sh:234`, `:255-258`, the emit loop | the kind from the path the provider holds | `seen[$key]` holds the resolved path (`:234`); the loop prints `(end-module "%s")` from the key alone (`:257`). `CHIRALITY_EXTS` is `.chiral .port .manifest` (`:65`), so `${seen[$k]##*.}` is the kind symbol itself | agrees: one `printf` argument |
-| `lib/module/resolve.chiral:117-118`, `:352-361`, `concat-mods` | the kind from `Mod`'s path | `(mod name path src)`, `path` the key plus its extension (`:114-115`); `concat-mods` matches `(mod name _ src)` and drops it (`:357`) | agrees: a helper `mod-kind` over the path's suffix. The file is outside the compiler's closure (its importers are `lib/evidence/test-floor.chiral` and `prog/resolve.prog`) |
+| `lib/module/resolve.chiral:117-118`, `:352-361`, `concat-mods` | the kind from `Mod`'s path | `(mod name path src)`, `path` the key plus its extension (`:115-116`); `concat-mods` matches `(mod name _ src)` and drops it (`:357`) | agrees: a helper `mod-kind` over the path's suffix. The file is outside the compiler's closure (its importers are `lib/evidence/test-floor.chiral` and `prog/resolve.prog`) |
 | the shipped binary against a two-argument marker | refused as `k-extent-shape` | P2: refused at exit 1 with `load: (end-module "<module>")` | constrains: three ordered steps. The compiler accepts an optional kind and promotes (step 2); the providers write it (step 3); the compiler requires it and judges (step 4). K1's own *"Forbids: a module reaching the loader with its kind unstated"* (`enforcement-N46.md:242`) is what makes the kind mandatory in step 4 |
 | `lib/surface/parse.chiral:1342-1361`, `handle-end-module` | one argument; the kind added | three arms on a one-item rest; any other shape is `k-extent-shape` (`:1360-1361`), whose text is `(end-module "<module>")` (`:1218`). No test pins that text (grep over `tools/`, `prog/`, `lib/`) | agrees. The marker's shape stays this function's one check: the judging pass reads a missing or unknown kind as no kind and leaves the extent to this refusal, so a malformed marker fails the load as it does today and the pass builds no `r-relayed` site (`tools/test/diag.sh:211-213` pins 10) |
 | `parse.chiral:1546-1581` `load-source`; `lib/module/load-batch.chiral:96-124` `load-source-batched` | the pass runs after the read and before step 1 in both | both read, then `install-porttypes` (`:1552`, `load-batch.chiral:103`), whose result is a `StepR` carrying `Str` (`parse.chiral:502`). `compile-front` runs the batched entry (`compile-front.chiral:519`); `load-source`'s one caller is `tools/test/samples/e39/holds.prog:65` | constrains: the pass returns `(Maybe Reason)` and the entry answers `(ld-err r)` straight, outside `StepR`, so the verdict stays a value (goal condition 2). Run inside `install-porttypes` it would cross `step-err (msg Str)` and become text. R11 gates the unbatched entry, since the shipping path reaches only the other |
-| `E331`'s `scope-plan` (`docs/elements/specs/E331-import-scope-SPEC.md:294-297`, step 2) | this element's pass is that plan with each extent's kind added (design §3 item 3) | unbuilt at `748dd034`. E331's SPEC runs the plan at the start of `install-porttypes`, inside its `StepR`, and fixes no record type | constrains: step 4 computes the plan once in each entry, before the judge, and hands it to `install-porttypes`; the plan's extent gains `kind` and its forms in blob order. Step 0 reads the built plan; if `E331` has not landed, step 4 writes the extent walk (key, kind, forms) under the name `scope-plan` and `E331` rebases on it (design §6 *Related*) |
-| `lib/typing/diag.chiral:101-121`, `Judg` | four arms added | 51 arms (`tools/test/arity.sh:552` pins 51). Phase 24's M7 patches the last line `(jg-not-positive) (jg-linear-field-decl) (jg-field-nontype))` by needle (`arity.sh:570-571`) | constrains: the four arms go on a line of their own after `(jg-extern-pure-crossing)` (`:117`), leaving M7's needle whole; `arity.sh:552` and `:575` move by four plus whatever lands before |
+| `E331`'s `scope-plan` (`docs/elements/specs/E331-import-scope-SPEC.md:294-297`, step 2) | this element's pass is that plan with each extent's kind added (design §3 item 3) | unbuilt at `748dd034`. E331's SPEC runs the plan at the start of `install-porttypes`, inside its `StepR`, and fixes no record type. The plan is the one reader of import forms and refuses a malformed one as `(k-import-shape)`, which rides `rl-step` inside that `StepR` and so adds no `r-relayed` line (`E331-import-scope-SPEC.md:62`) | constrains: step 4 computes the plan once in each entry, before the judge, and hands it to `install-porttypes`; the plan's extent gains `kind` and its forms in blob order. A malformed import stays a fault the plan records: the judge answers `none` on a faulted plan and `install-porttypes` refuses it inside its `StepR` as `E331` built it, the way a malformed marker is left to `handle-end-module`, so G4 stays at 10. Step 0 reads the built plan; if `E331` has not landed, step 4 writes the extent walk (key, kind, forms) under the name `scope-plan` and `E331` rebases on it (design §6 *Related*) |
+| `lib/typing/diag.chiral:101-122`, `Judg` | four arms added | 51 arms (`tools/test/arity.sh:552` pins 51). Phase 24's M7 patches the last line `(jg-not-positive) (jg-linear-field-decl) (jg-field-nontype))` by needle (`arity.sh:570-571`) | constrains: the four arms go on a line of their own after `(jg-extern-pure-crossing)` (`:117`), leaving M7's needle whole; `arity.sh:552` and `:575` move by four plus whatever lands before |
 | `diag.chiral:80-94`, `Subject`, and its seven tables | `subj-module` added | fourteen arms; cased in `dg-subject-name` (`:176`), `dg-subject-tag` (`:195`), `dg-redeclared-msg` (`:366`), `dg-usage-msg` (`:389`), `dg-linear-msg` (`:410`), `dg-unbound-msg` (`:443`), `dg-arity-noun` (`:525`). Phase 24 reads every arm: `G3_WANT` (`arity.sh:265`), M10's loop (`:500-502`, count `:519`), the fixture `tools/test/samples/e182_arity.prog:72`. `E269` took the same path at `00c32fdd` | constrains: one row in each table, and Phase 24's three sites gain the arm in the same commit |
 | `dg-judg-msg`, `diag.chiral:465-519`; `dg-doc`'s `r-judged` arm, `:740-750` | four renderings | `dg-doc` renders any `Judg` through `dg-judg-msg` and the subject's tag and name | agrees: four rows in `dg-judg-msg`; `dg-doc` unchanged |
 | `lib/ports/tty.port:13-23`, `lib/ports/pty.port:19-21` (the four `data` forms, design §5 question 1) | moved as the first landing step | both files sit in the compiler's blob (`chirality_blob_file "lib:prog" prog/compiler.prog` holds 66 markers, `ports/pty` and `ports/tty` among them). P3: the compiler's blob with the four forms deleted, compiled by `bin/chirality-bin`, is byte-identical to `bin/chirality-bin` (2,118,008 bytes, peak 659 MB, 2 s) | agrees: the move is byte-neutral on the compiler and promotes nothing |
 | the home of `Key`, `KeySeq`, `Keymap` | a module of its own, fixed from the 13 consumers | every consumer sits under `prog/scriba/`: `cmd-types`, `command-loop`, `dispatch`, `editor-state`, `flook`, `help`, `init-loader`, `key-parser`, `keymap`, `minipuffer`, `vim-mode` (`.chiral`), `scriba-main`, `scriba-test-b1` (`.prog`), by a word grep over the three type names and `keyseq`/`keymap` (grep at `748dd034`); `lib/` names them only in comments (`lib/ports/ports.chiral:21`) | constrains: `prog/scriba/key.chiral`, key `scriba/key`. Under `E331` a module sees a name only through its own imports, so each consumer that names a key type or constructor imports `scriba/key`; step 0's reference reader (E331's census, over `bo-refs`) gives the list, since the word grep also hits the module name `scriba/keymap` |
 | `PtyAcqR`'s consumers | beside its producer, `lib/capability/session.chiral:31` | named in `session.chiral` and two samples, `prog/scriba/samples/t7_pty_cap.prog:25` and `t7-pty-cap-dead.chiral:7`, both importing `capability/session` | agrees |
-| marker readers outside the loader | `tools/test/registration.sh:55`, `tools/test/shape-census.sh:187` widened; `bo-end-key` tolerant (design §4 K1 costs) | the two `sed` lines anchor `")$`; `bo-end-key` reads item 1 (`lib/evidence/blob-owner.chiral:118-122`). No other reader in `tools/`, `prog/`, `lib/`, `bin/` | agrees |
+| marker readers outside the loader | `tools/test/registration.sh:55`, `tools/test/shape-census.sh:187` widened; `bo-end-key` tolerant (design §4 K1 costs) | the two `sed` lines anchor `")$`; `bo-end-key` reads item 1 (`lib/evidence/blob-owner.chiral:118-122`). No other reader in `tools/`, `prog/`, `lib/`, `bin/`. Two fixtures hold the bytes `\n(end-module \"prelude\")\n` as a fixed expectation, `tools/test/samples/e170_fixed_digest.prog:63` and `tools/test/samples/e168_rank_floor.prog:70`, against the old-tree anchor `scaffold/tests/fixed/end-module-prelude.txt`, absent from this tree (`prog/gate-test-floor.chiral:283-284` knows e170 as exit 3). The key there has read `prelude/prelude` since keys became paths, so the bytes are already stale and the kind moves nothing they reach | agrees. The two fixtures stay as they are; they belong to the anchor's unrostered row (design §6 *Needed and unrostered*, the providers' differential) |
 | pinned blob digests | not named | `tools/test/samples/e39/corpus.tsv` pins `blob-sha256` for 38 roots and Phase 58 compares it on every run (`tools/test/effect-row.sh:23-25`); every root's blob holds markers | constrains: step 3 re-records it with `effect-row.sh --record`; the `elf-sha256` and `observation` columns must not move |
 | `E331`'s R7 (`docs/elements/specs/E331-import-scope-SPEC.md:364`; the dispatch prompt and the design cite `:350`, where it sat at the design audit) | whichever lands second re-expects it | expects both providers' blobs to hold `(end-module "mk/m")` | constrains: step 3, order-conditional |
 | R8's census, against [[decisions/decision-census-gates]] `:33-34` | "every site in an extent read as `chiral`, over every tracked root" (design §6 R8) | the ruling keys a residue entry on its `file:line`. A blob extent carries its key and, after step 3, its kind, and no search root, so `tools/test/samples/x/m.chiral` and `lib/x/m.chiral` read alike off a blob | constrains: the census walks tracked files by extension: every `git ls-files '*.chiral' '*.prog' '*.manifest'`, each read with `surface/sexp`'s `read-all-forms`, a site per toplevel `extern` or `porttype`. That reads every extent any root can form and the orphan files besides. A `.port` is read only by the `.port` arm |
-| the census's size | about 340 entries in one `.chiral` data module (design §6 *Size*) | 333 sites at `748dd034` by this run's head walk: 306 `extern` and 27 `porttype` in 116 tracked files; 12 tree modules hold 76 and 2, 104 fixtures (55 `.chiral`, 49 `.prog`) hold 230 and 25. P5: a 340-entry `GjEntry` list on `tools/test/census/gate-reach.chiral`'s pattern compiled and ran (exit 0, `length` 340, peak 80 MB) | agrees |
-| the native resolver in R7 | both providers over one blob | `prog/resolve.prog` reads its roots and root key on stdin (`:16-17`); `gj-run`'s child inherits the judge's stdin already read to EOF (`lib/evidence/gate-judge.chiral:131-133`) | constrains: the front end runs both resolvers (the build half) and hands the judge both blob paths |
+| the census's size | about 340 entries in one `.chiral` data module (design §6 *Size*) | 333 sites at `748dd034` by this run's head walk: 306 `extern` and 27 `porttype` in 116 tracked files; 12 tree modules hold 76 and 2, 104 fixtures (55 `.chiral`, 49 `.prog`) hold 230 and 25. P5: a 340-entry `GjEntry` list on `tools/test/census/gate-reach.chiral`'s pattern compiled and ran (exit 0, `length` 340, peak 80 MB). P6 (the SPEC audit's, at `a8e10a75`, the tree unmoved at these files since `748dd034`): a probe reading every path of `git ls-files '*.chiral' '*.prog' '*.manifest'` (953 files, 4.6 MB) on stdin with `gj-read-path` and `read-all-forms`, counting toplevel `extern` and `porttype` heads, printed `sites 333 files-with 116 unreadable 1` (the one `tools/test/samples/shape-census-unreadable.chiral`), compile peak 37 MB, run peak 117 MB under a 2048 MB cap | agrees. The reader's walk matches the head walk, and the one unreadable file opens step 5's skip list |
+| the native resolver in R7 | both providers over one blob | `prog/resolve.prog` reads its roots and root key on stdin (`:16-17`); `gj-run`'s child inherits the judge's stdin already read to EOF (`lib/evidence/gate-judge.chiral:137-139`) | constrains: the front end runs both resolvers (the build half) and hands the judge both blob paths |
 | design §6 M5, "the marker's kind ignored, every segment read as `chiral`, reddens R1" | R1 reddens | with the `.chiral` arm off, every extent read as `chiral` loads, so R1 stays green and the `.port` refusal rows load instead | constrains: M5's red set is R2, R3, R3m, R4 and R11 |
+| the phase number, `tools/test/run-tests.sh` (the ruling, `records/author-calls.md:73`) | Phase 131 | at `a8e10a75` `run_phase` lines reach 122, and SPECs claim 128 (`E331`), 129 (`E334`), 130 (`E332`), 131 (`E336`, `docs/elements/specs/E336-secret-stays-registers-leaves-none-SPEC.md:615`, committed `b10a2ac7` after this SPEC's base), 132 (`E199`), 133 (`E333`) and 134 (`E338`, its uncommitted SPEC `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md:67`, written beside this audit); 135 appears in no SPEC, design, `records/` file, `.planning/` file or `run-tests.sh`, the working tree's included (grep, SPEC audit). `E319`'s SPEC names Phase 131 only as `E336`'s (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:245`, `:343`) | constrains: Phase 135, re-taken at step 0 |
 
 - **Constraints carried into §3:** the three-step marker order; the plan lifted into
   the entries and the pass outside `StepR`; the new names; the `Judg` line placement;
   Phase 24's moves; `corpus.tsv` re-recorded; the file-walk census; the front end
-  running both resolvers; M5's red set.
+  running both resolvers; M5's red set; a faulted plan left to `install-porttypes`;
+  Phase 135.
 - **Refusals:** none.
 
 ### Prior art
@@ -96,7 +98,7 @@ the kind carrier and moves no shape the tree settles.
 
 ## 3. Change plan (ordered, commit-sized)
 
-Eight steps: 0 to 8. Steps 2 and 4 promote; step 8 promotes later, at the turn-on.
+Nine steps, 0 to 8. Steps 2 and 4 promote; step 8 promotes later, at the turn-on.
 Steps 1 and 3 change the compiler's blob and expect `C1` byte-identical to the
 tracked binary. One writer per file, every commit pathspecced, each build in a
 worktree of HEAD outside the shared tree (`/workspace/wt-294b32ac/e335s` or the
@@ -105,13 +107,17 @@ implementer's own), one lib-touching build in flight at a time, everything under
 
 ### Step 0: preconditions, the re-takes and the prototype, no commit
 
-- **The base.** `docs/elements/ledger.md` reads `built` for `E331`; take the promotion
-  lock as `E328` §3 step 0 states it. The base is its own fixpoint: the compiler blob
+- **The base.** HEAD, in a worktree outside the shared tree, with no other
+  lib-touching build in flight; take the promotion lock as `E315` §3 step 0 states it
+  (`docs/elements/specs/E315-def-refused-unlowerable-SPEC.md:96-97`). `E331` may stand
+  either side: the two promotions serialize and the one landing second rebases (design
+  §6 *Related*), which the `E331` lines below carry. The base is its own fixpoint: the compiler blob
   resolved, non-empty, compiled by `bin/chirality-bin` to `C1`, `C1` non-empty and
   `cmp` equal to `bin/chirality-bin`.
 - **Order-conditional lines**, each checked on the base:
   - **After `E331`**: where `scope-plan` runs (inside `install-porttypes` or in the
-    entries) and its record per extent; `handle-end-module`'s arms as `E331` left them
+    entries), its record per extent, and how it reports `k-import-shape`, which step 4
+    keeps a fault of the plan; `handle-end-module`'s arms as `E331` left them
     (the scope advances on the no-op and match arms); `blob-owner`'s `bo-carried` and
     `bo-owners-of`; `prog/gate-import-scope.chiral`'s R7 text and the extension of
     `samples/e331/mods/mk/m`; `E331`'s census row C and its skip list, which this
@@ -121,15 +127,25 @@ implementer's own), one lib-touching build in flight at a time, everything under
   - **After `E328`**: `Judg` holds `jg-declare-undefined`, so `arity.sh`'s pins read 52
     and 53 before this element's four; `load-source`'s success arm and `rest-batched`'s
     `batch-done` arm carry `load-close-unit`, re-read before the pass is placed.
-  - **After `E270`**: any `Judg` arm it adds moves the same pins; `bin/chirality`'s
-    stub sits in the root extent and is judged as `chiral`.
+  - **After `E270`**: its one `Judg` arm, `jg-entry-type`, moves the same pins by one
+    more. `bin/chirality check`'s appended `compile-main` (`bin/chirality:177-178`,
+    which `E270` leaves as it is) is a `def` in the root extent, judged as `chiral`
+    and refused nothing.
   - **After `E315` steps b to d**: `lib/capability/secret.chiral` re-read (`E315`'s
-    step e rewords `:47-52`), so its residue lines are taken from the tree as it then
-    stands; `lowering/root-lowers` and Phase 114's fixtures join the census.
+    step e rewords `:47-52`, below its last site at `:45`, so it moves no residue line
+    whichever lands first); `lowering/root-lowers` and Phase 114's fixtures join the
+    census.
   - **After `E176`**: `lib/evidence/gate-judge.chiral` and `lib/prelude/string.chiral`
-    re-read before the judge imports them.
-  - **After `E283`**: `lib/runtime/proc.chiral`'s two `extern` lines re-read for the
-    residue.
+    re-read before the judge imports them; its comment line above
+    `lib/prelude/prelude.chiral:83` moves every prelude site from `:83` on by one, so
+    the prelude's entries are taken after it. Landing after step 5, `E176` re-lines
+    those entries in its own commit (§5).
+  - **After `E283`**: no shared file. Its SPEC names `lib/runtime/proc.chiral` only as
+    another session's working-tree edit (`docs/elements/specs/E283-closed-frame-SPEC.md:44-50`);
+    the census takes `proc.chiral`'s two `extern` lines as the base holds them.
+  - **`tools/test/samples/e39/corpus.tsv`**: `E176`, `E266`, `E315` and `E328` each
+    re-record it as they land. Phase 58 green on the base, so step 3's `blob-sha256`
+    diff is this element's alone.
   - **After `E266`, `E332`**: their fixtures join the census; `E332`'s Phase 130 and its
     `CR-peel` readings exist; neither shares a file with this element beyond
     `run-tests.sh`'s dispatch table and `records/census-readings.md`, each appended.
@@ -143,7 +159,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
     with M18 as owner.
   - **`records/author-calls.md:104`**: if ruled (a) before this build starts, stop: the
     `.port` arm gains a coordinate clause (§5) and the SPEC takes a `revisit` first.
-  - Re-take Phase 131, or the next number free in `run-tests.sh`, `docs/`, `records/`
+  - Re-take Phase 135, or the next number free in `run-tests.sh`, `docs/`, `records/`
     and `.planning/`.
 - **The census on the base**: the head walk over tracked `.chiral`, `.prog` and
   `.manifest` files, giving step 5's site list with each site's file, line, head and
@@ -170,8 +186,9 @@ implementer's own), one lib-touching build in flight at a time, everything under
     `(import "prelude/prelude")`, the three forms verbatim.
   - `lib/ports/pty.port`: `PtyAcqR` (`:19-21`) and its comment out.
   - `lib/capability/session.chiral`: `PtyAcqR` with its comment above `open-pty-cap`
-    (`:31`); the import comment at `:25` and the header line at `:12` drop the
-    port's claim to it.
+    (`:31`); the import comment at `:25` drops it from the names `ports/ports`
+    supplies. The header (`:10-13`) names `PtyAcqR` as the result and makes no
+    claim on its home, so it stays.
   - every consumer step 0 listed: `(import "scriba/key")` beside its existing imports.
   - `lib/ports/ports.chiral:21`: the `ports/tty` line drops `Key/KeySeq/Keymap`.
 - **Build rule:** the compiler's blob changes (`ports/tty`, `ports/pty`). `C1` built by
@@ -202,10 +219,10 @@ implementer's own), one lib-touching build in flight at a time, everything under
 
 - **Target:**
   - `bin/chirality-resolve.sh:255-258`: `printf '\n(end-module "%s" %s)\n' "$k" "${seen[$k]##*.}"`;
-    the comment above (`:247-253`) names the kind and this element.
+    the comment above (`:246-253`) names the kind and this element.
   - `lib/module/resolve.chiral`: `mod-kind (-> Str Str)`, the path's text after its
     last `.`; `concat-mods` (`:352-361`) writes `"\" "` and `mod-kind path` before
-    `")\n"`; its comment (`:340-351`) names the kind. `bundle-src`'s root stays
+    `")\n"`; its comment (`:339-351`) names the kind. `bundle-src`'s root stays
     unmarked.
   - `tools/test/registration.sh:55` and `tools/test/shape-census.sh:187`: the pattern
     `^(end-module "\([^"]*\)"\( \(chiral\|port\|manifest\)\)\{0,1\})$`, key in group 1;
@@ -268,10 +285,13 @@ implementer's own), one lib-touching build in flight at a time, everything under
     record gains `kind (Maybe FileKind)` and its forms; the plan computed once in
     `load-source` right after `a-ok forms` and handed to `install-porttypes` (where
     `E331` computed it inside, that call moves out); `(case (upper-judge-plan plan)
-    ((some r) (ld-err r)) (none <step 1 as today>))`; `handle-end-module` refuses a
+    ((some r) (ld-err r)) (none <step 1 as today>))`. A plan carrying `E331`'s
+    malformed-import fault judges `none`, and `install-porttypes` refuses it inside its
+    `StepR` as `k-import-shape`, as `E331` built it, so no `r-relayed` line is added; `handle-end-module` refuses a
     one-item rest as `k-extent-shape`, the kind now required.
   - `lib/module/load-batch.chiral`: `load-source-batched` (`:96-124`) the same, before
-    its phase 1; `rest-forms-capped` untouched.
+    its phase 1, the plan handed to its `install-porttypes` call (`:103`);
+    `rest-forms-capped` untouched.
 - **Target, outside the closure, same commit:**
   - `tools/test/arity.sh`: `G3_WANT` (`:265`) gains a fifteenth `arguments,`; M10's loop
     (`:500-502`) gains `"(subj-module n)"`, its count (`:519`) 14 and its messages
@@ -290,7 +310,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
 - **Size:** M. `upper-shape.chiral` about 150; `diag.chiral` about 20; `parse.chiral`
   about 25; `load-batch.chiral` about 8; `arity.sh` about 8; the fixture 1.
 
-### Step 5: Phase 131, the gate
+### Step 5: Phase 135, the gate
 
 - **Target, new:**
   - `prog/gate-upper-shape.chiral`, a native judge (`records/author-calls.md:546-548`,
@@ -301,8 +321,9 @@ implementer's own), one lib-touching build in flight at a time, everything under
   - `tools/test/upper-shape.sh`, the front end on `tools/test/default-arm.sh`'s plan:
     builds fixtures with `$CC`, resolves R7 under both providers, builds the mutant
     compilers and the mutant resolver and judge, writes the compiler's blob, hands
-    `file <path>` lines from `git ls-files '*.chiral' '*.prog' '*.manifest'`, the
-    readings path, and `--record`; judges nothing.
+    `file <key> <path>` lines from `git ls-files '*.chiral' '*.prog' '*.manifest'`
+    (`<key>` the tracked name a site is keyed on, `<path>` the file read, the same on
+    every row but a mutant's), the readings path, and `--record`; judges nothing.
   - `tools/test/census/chiral-crossing.chiral`, the residue, on `gate-reach.chiral`'s
     pattern: one `GjEntry` per step 0 site, `"<file>:<line>"`, why it stands, the owner:
     `enforcement/N47` for the prelude's 35; `memory-discipline/M18` for
@@ -312,7 +333,7 @@ implementer's own), one lib-touching build in flight at a time, everything under
     fixture, whose reason names what the fixture's own gate asserts.
   - fixtures under `tools/test/samples/e335/`, modules under `e335/mods/kd/`, roots
     each importing `prelude/prelude` with `compile-main` `(=> I64 I64)` returning 0.
-  - `tools/test/run-tests.sh`: `run_phase 131 "the upper layer's file shapes judged at load (E335)" upper-shape.sh`.
+  - `tools/test/run-tests.sh`: `run_phase 135 "the upper layer's file shapes judged at load (E335)" upper-shape.sh`.
   - `records/census-readings.md`: the first `CR-chiral-crossing-1` row, appended by
     `upper-shape.sh --record`.
 - **`evidence/blob-owner` taught, additively:** `bo-kinds (-> (List Sexp) (List (Pair Str Str)))`,
@@ -363,19 +384,19 @@ writer.
 
 ### Step 7: records
 
-- **Target:** `docs/elements/ledger.md` E335's check naming Phase 131 and its modules
+- **Target:** `docs/elements/ledger.md` E335's check naming Phase 135 and its modules
   cell `module/upper-shape`, `surface/parse`, `module/load-batch`, `module/resolve`,
   `typing/diag`; `docs/definitions/status-ledger.md`: the `.port` arms ENFORCED on
-  Phase 131's killed mutants, the `.chiral` arm IMPLEMENTED off; the roster row
+  Phase 135's killed mutants, the `.chiral` arm IMPLEMENTED off; the roster row
   `enforcement/N46` (`docs/arcs/enforcement-arc.md:600`) dated with steps 1 to 5 built
   and the turn-on open; `records/lenses/problems.md` PRB-19's `.port` half named
-  ENFORCED at Phase 131 in place; one row appended at the end of
+  ENFORCED at Phase 135 in place; one row appended at the end of
   `records/enforcement-arc.md` carrying P3, P5 and step 0's census.
 - **Size:** S.
 
 ### Step 8: the turn-on, when the residue is empty
 
-- **Precondition:** `tools/test/census/chiral-crossing.chiral` holds no entry, Phase 131
+- **Precondition:** `tools/test/census/chiral-crossing.chiral` holds no entry, Phase 135
   green.
 - **Target:** `upper-chiral-arm-on` and its branch deleted from
   `lib/module/upper-shape.chiral`, the arm always on; the residue file deleted and the
@@ -393,18 +414,18 @@ writer.
 
 ## 4. Conformance gate
 
-- **Baseline:** Phase 131 does not exist. At `748dd034` P1 holds: a `.port` holding a
+- **Baseline:** Phase 135 does not exist. At `748dd034` P1 holds: a `.port` holding a
   `def` loads and its program runs; P2: the shipped binary refuses a two-item marker.
   R2, R3, R3m and R4 load today, R6 and R11 do not build (no `module/upper-shape`), R7's
   blobs carry no kind, R8 finds 333 sites in 116 files and the residue file is absent.
-- **Expected:** Phase 131 green on the promoted binary, every row as tabled, every
+- **Expected:** Phase 135 green on the promoted binary, every row as tabled, every
   mutant red on exactly its stated rows.
-- **Named phase:** Phase 131, `tools/test/upper-shape.sh`, judge
+- **Named phase:** Phase 135, `tools/test/upper-shape.sh`, judge
   `prog/gate-upper-shape.chiral`.
 - **Mutants**, each a compiler built from `prog/compiler.prog` over a scratch `lib/`
   with needle patches (refused unless the needle occurs once and the file changed,
   `default-arm.sh`'s `edit`), one build at a time under `contain.sh`; M6 a resolver,
-  M7 a judge, M8 a scratch file list:
+  M7 and M13 a judge, M8 a scratch file row, M14 a scratch provider script:
 
 | mutant | change | reddens |
 |---|---|---|
@@ -415,15 +436,21 @@ writer.
 | M5 | `upper-judge-plan` reads every extent as `fk-chiral` | R2, R3, R3m, R4, R11 |
 | M6 | `mod-kind` answers `"chiral"`, in a resolver built from `prog/resolve.prog` over the scratch `lib/` | R7 |
 | M7 | the census's head test skips `porttype`, in a judge built from a patched copy of `prog/gate-upper-shape.chiral` | R8, each of the 27 `porttype` entries stale |
-| M8 | `(extern zz-plus (-> I64 I64 I64))` spliced into a scratch copy of `lib/prelude/prelude.chiral` the file list names | R8, one unlisted site |
-| M10 | `handle-end-module` admits any second item | R9 |
+| M8 | `(extern zz-plus (-> I64 I64 I64))` appended after the last line of a scratch copy of `lib/prelude/prelude.chiral`, handed as the prelude's `<path>` under its own `<key>`, so no listed line moves | R8, one unlisted site |
+| M10 | `handle-end-module` admits any second item | R9, its `bogus` leg |
 | M11 | `load-source`'s pass deleted | R11 alone |
 | M12 | `upper-chiral-arm-on` set `true` | R6o, and every admit row whose blob holds the prelude, pinned as measured |
+| M13 | one residue entry's reason set to `""` and another's owner set to `""`, in a judge built over a patched copy of `tools/test/census/chiral-crossing.chiral` | R8, one unreasoned and one unowned entry |
+| M14 | the shell emit loop writes `chiral` for every module, in a scratch copy of `bin/chirality-resolve.sh` the front end sources for the compiler's blob and R7 | R1 (no extent marked `port`), R7 |
 
   M9 is `E337`'s, run from step 6. M8 is the row `E337` names M8
-  (`enforcement-N47.md:364`), run from this step with no `E337` dependency.
-- **Done when:** `tools/test/run-tests.sh` prints Phase 131 green with M1 to M8 and M10
-  to M12 each red on its stated rows, Phase 24 green on the moved pins, Phase 58 green
+  (`enforcement-N47.md:364`), run from this step with no `E337` dependency. M7, M8 and
+  M13 cover R8's blocking findings under [[decisions/decision-census-gates]]
+  (`:36-42`): a stale entry, an unlisted site, and an entry with no reason or no
+  owner. `E208`'s G9 pins unowned (its M15) and no reasonless entry, so M13 carries
+  both legs here.
+- **Done when:** `tools/test/run-tests.sh` prints Phase 135 green with M1 to M8 and M10
+  to M14 each red on its stated rows, Phase 24 green on the moved pins, Phase 58 green
   on the re-recorded corpus, and the compiler's fixpoint held at steps 2 and 4.
 
 ## 5. Residue and links
@@ -449,7 +476,15 @@ writer.
   - the census tree printer is written in this judge a second time
     (`prog/gate-registration.chiral:1115`, `rg-say-tree`, is local to that judge); the
     shared one in `evidence/gate-judge` is unrostered and the orchestrator homes it;
-  - the owed prior-art research (§2 *Prior art*).
+  - the owed prior-art research (§2 *Prior art*);
+  - a residue entry is keyed on its `file:line`, as [[decisions/decision-census-gates]]
+    `:33-34` rules, so any later commit that moves a listed line, in the 12 tree modules
+    or the fixtures, re-lines its entries in that commit: Phase 135 names each stale
+    entry beside its unlisted twin (`:44-46`). Of the builds ahead, `E176`'s comment
+    above `lib/prelude/prelude.chiral:83` does so if it lands after step 5;
+  - an owner is checked non-empty, as `gj-residue` checks it
+    (`lib/evidence/gate-judge.chiral:328-341`); that it names a live roster row is read
+    by hand at step 0 and on each entry added, and no row checks it.
 - **Follow-on:** `E337` (step 6, its steps 0 to 2 read this SPEC's residue file and
   judge); `E331` (the plan, R7); `TA15`'s revisit; `file-types/K5`'s RESCOPE revisit
   (design §6).
