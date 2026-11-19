@@ -1841,7 +1841,17 @@
           ((v-type l)
             (case (eval-term (env-of c) base)
               ((v-primty n) (case (str-eq n "I64")
-                              (true  (check-ratoms sig c atoms))
+                              ; E271 (checker-core/CK34): atoms that fold empty from c-top are
+                              ; refused where the refinement is written. After check-ratoms
+                              ; answers tc-ok the fold is some, so its none arm is unreached.
+                              (true  (case (check-ratoms sig c atoms)
+                                       ((tc-err m) (tc-err m))
+                                       ((tc-ok rt ru)
+                                         (case (fold-atoms (env-of c) c-top atoms)
+                                           (none (tc-ok rt ru))
+                                           ((some fc) (case (is-empty fc)
+                                             (true  (tc-err (r-judged (subj-none) (jg-refine-empty))))
+                                             (false (tc-ok rt ru))))))))
                               (false (tc-err (r-judged (subj-none) (jg-refine-i64))))))
               (_ (tc-err (r-judged (subj-none) (jg-refine-i64))))))
           (_ (tc-err (r-judged (subj-none) (jg-refine-base)))))))))

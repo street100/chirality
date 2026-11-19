@@ -431,6 +431,7 @@ run_phase 116 "every str-sub and bslice call shown in range before the trap (E31
 run_phase 64 "a closure over a linear value is linear (E260)" closure-linear.sh
 run_phase 122 "a case arm resolved inside its scrutinee's own data type (E322)"   arm-own-type.sh
 run_phase 67 "a default arm judged as the named arms it stands for (E269)" default-arm.sh
+run_phase 69 "an uninhabitable refinement refused where it is written (E271)" refine-empty.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

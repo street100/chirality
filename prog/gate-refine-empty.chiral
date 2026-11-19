@@ -1,0 +1,249 @@
+; gate-refine-empty.chiral -- E271's native judge
+; (docs/elements/specs/E271-refine-empty-SPEC.md §3 step 1, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-refine-empty-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/refine-empty.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written
+;   fx <row> <blob>       R2 R3 R4: a sample of tools/test/samples/e271/,
+;                         resolved under lib:prog with a compile-main appended,
+;                         its judged form off that compile-main's reach; R1:
+;                         the moved Phase 12 fixture
+;                         tools/test/samples/e271_reject_uninhabitable_refinement.prog,
+;                         and A1 A2, resolved and not appended (each defines
+;                         its own)
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   M0 to M3: a compiler built
+;                         from prog/compiler.prog over a scratch lib/, M0's
+;                         unedited, M1's with one edit to typing/kernel, M2's
+;                         and M3's with one edit to typing/refine
+;
+; Each row compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob and the exit code and stderr are the compiler's.
+;
+;   R1 R2 R3 R4   refused, `load: refinement holds no value`: a Pi domain in a
+;                 def type ([0,0] less 0, and [6,2]), a data field, an
+;                 extern's codomain
+;   A1 A2         compile, and the ELF runs to exit 42: {1}, one hole away
+;                 from R1, and a narrowed branch whose [0,-1] still entails
+;   M0-M3         each run over every row, its source asserted to differ from
+;                 the base (M0's to equal it), its whole red set pinned (SPEC §4).
+;
+; Each row's form is docs/arcs/parts/checker-core-CK34.md §6's. The judge
+; declares no extern and no porttype, and imports none of typing/kernel,
+; typing/refine and typing/diag (records/author-calls.md:545).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gre-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gre-get key r)))))))
+
+(def gre-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gre-all key r)))
+          (false (gre-all key r)))))))
+
+(def gre-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gre-nth (-> I64 (List Str) Str))
+(def gre-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gre-nth (- i 1) r)))))))
+
+(def gre-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gre-deadline Deadline (dl-ms 120000))
+
+(def gre-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) gre-deadline gr-none)))
+
+(def gre-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def gre-err-text (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ "")))
+      (_ (gj-run-show r)))))
+
+; what a refused row observes: the compiler's stderr, or `compiled` when it
+; built the sample
+(def gre-refused-obs (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (gre-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; what an admitted row observes: the ELF's exit when the sample compiled to a
+; non-empty ELF, or why not
+(def gre-admit-text (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (c (gre-compile cc blob elf))
+      (case (str-eq (gre-show c) "ran exit 0")
+        (false (str-cat "did not compile: " (str-cat (gre-show c) (str-cat ", " (gre-err-text c)))))
+        (true (case (<i 0 (blen (gre-read elf)))
+                (true (gre-show (gj-run elf gre-deadline gr-none)))
+                (false "compiled, ELF empty")))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GreRow () (gre-row (label Str) (e Expect) (got Obs)))
+
+(def gre-elf (-> Str Str Str Str) (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; a refused row: the sample's compile fails with the arm's text on stderr
+(def gre-empty Str "load: refinement holds no value")
+
+(def gre-refuse (=> Str Str Str (List Str) Str Str Str GreRow)
+  (lam (cc scratch tag ls id title law)
+    (gre-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes gre-empty) (pv-meaning law))
+      (gre-refused-obs (gre-compile cc (gre-get (str-cat "fx " id) ls) (gre-elf scratch tag id))))))
+
+; an admitted row: the sample compiles and its ELF runs to exit 42
+(def gre-admit (=> Str Str Str (List Str) Str Str Str GreRow)
+  (lam (cc scratch tag ls id title law)
+    (gre-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "ran exit 42")) (pv-meaning law))
+      (ob-bytes (str->bytes (gre-admit-text cc (gre-get (str-cat "fx " id) ls) (gre-elf scratch tag id)))))))
+
+; every row, in SPEC §4's order, compiled by `cc`
+(def gre-rows (=> Str Str Str (List Str) (List GreRow))
+  (lam (cc scratch tag ls)
+    (cons (gre-refuse cc scratch tag ls "R1" "e271_reject_uninhabitable_refinement: q's domain (>= 0) (<= 0) (<> 0) is refused"
+            "[0,0] less 0 is empty, a Pi domain in a def type (CK34 §6 R1; PRB-133)")
+    (cons (gre-refuse cc scratch tag ls "R2" "q's domain (refine I64 (> 5) (< 3)) is refused"
+            "[6,2] is empty, an inverted range (CK34 §6 R2)")
+    (cons (gre-refuse cc scratch tag ls "R3" "(data B () (mk-b (f (refine I64 (> 5) (< 3))))) is refused"
+            "a data field reaches check-refine through check-dfields (CK34 §6 R3; lib/module/loader.chiral)")
+    (cons (gre-refuse cc scratch tag ls "R4" "(extern e (-> I64 (refine I64 (> 5) (< 3)))) is refused"
+            "an extern's codomain reaches check-refine through load-extern (CK34 §6 R4; lib/module/loader.chiral)")
+    (cons (gre-admit cc scratch tag ls "A1" "q's domain (>= 0) (<= 1) (<> 0), {1}, compiles and runs to exit 42"
+            "one hole away from R1, the refinement holds 1 (CK34 §6 A1)")
+    (cons (gre-admit cc scratch tag ls "A2" "the true branch of (<i x 0) over (>= 0), narrowed to [0,-1], calls p at (> 0), compiles and runs to exit 42"
+            "an empty constraint narrowing derives entails everything (lib/typing/refine.chiral, entails; CK34 §6 A2)")
+          (the (List GreRow) nil)))))))))
+
+(def gre-pass? (-> GreRow Bool)
+  (lam (r) (case r ((gre-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gre-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gre-reds (-> (List GreRow) Str))
+(def gre-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gre-pass? r)
+          (true (gre-reds q))
+          (false (case r ((gre-row l e g) (str-cat (gre-first-word l) (str-cat " " (gre-reds q)))))))))))
+
+(declare gre-print (=> GjCount (List GreRow) GjCount))
+(def gre-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gre-row l e g) (gre-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-11-18.
+(def gre-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "")
+          ((str-eq label "M1") "R1 R2 R3 R4 ")
+          ((str-eq label "M2") "A2 ")
+          ((str-eq label "M3") "A1 ")
+          (else "?"))))
+
+(def gre-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "the base, built by the mutants' own path over an unedited scratch lib/")
+          ((str-eq label "M1") "the rule: check-refine's (is-empty fc) answers false")
+          ((str-eq label "M2") "the vacuous answer: entails' (case (is-empty c1) reads false, so an empty left side no longer entails")
+          ((str-eq label "M3") "the fold: c-atom's s-le arm takes k less 1, over-tightening a ceiling")
+          (else "an unknown mutant"))))
+
+(def gre-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls scratch line)
+    (let (w (gre-words line))
+      (let (label (gre-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gre-what label))))
+          (let (base (gre-read (gre-nth 2 w)))
+            (let (mut (gre-read (gre-nth 3 w)))
+              (let (same (str-eq (bytes->str base) (bytes->str mut)))
+                (case (or (=i (blen base) 0) (not (str-eq (i64->str (case same (true 1) (false 0))) (case (str-eq label "M0") (true "1") (false "0")))))
+                  (true (gj-fail c lab "the mutant source is empty, or equal to the base where an edit was owed, or edited where M0 owes none"))
+                  (false
+                    (case (=i (blen (gre-read (gre-nth 1 w))) 0)
+                      (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                      (false
+                        (let (reds (gre-reds (gre-rows (gre-nth 1 w) scratch label ls)))
+                          (case (and (=i (str-len reds) 0) (not (str-eq label "M0")))
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gre-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gre-pinned label) "]"))))))))))))))))))))))
+
+(declare gre-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gre-muts
+  (lam (c ls scratch ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gre-muts (gre-mut-row c ls scratch m) ls scratch r)))))
+
+(def gre-mut-names Str "M0 M1 M2 M3 ")
+
+(declare gre-labels (-> (List Str) Str))
+(def gre-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gre-nth 0 (gre-words m)) (str-cat " " (gre-labels r)))))))
+
+(def gate-refine-empty-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gre-get "cc" ls))
+        (let (scratch (gre-get "scratch" ls))
+          (let (c1 (gre-print gj-zero (gre-rows cc scratch "base" ls)))
+            (let (c2 (case (str-eq (gre-get "mode" ls) "full")
+                       (true
+                         (let (ms (gre-all "mut" ls))
+                           (gre-muts
+                             (gj-row c1 "MX the four mutant lines SPEC §4 names, M0 to M3, are each handed in once"
+                               (ex (obk-given "MX") (ob-bytes (str->bytes gre-mut-names)) (pv-meaning "docs/elements/specs/E271-refine-empty-SPEC.md §4 The mutants"))
+                               (ob-bytes (str->bytes (gre-labels ms))))
+                             ls scratch ms)))
+                       (false c1)))
+              (gj-tally "refine-empty" c2))))))))

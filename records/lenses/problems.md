@@ -1862,14 +1862,14 @@
 
 ### PRB-133 an uninhabitable refinement is accepted as a type, and a binder of it entails every refinement
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    element
 - about:    `lib/typing/refine.chiral:62-72` (`is-empty`), `:92-102` (`entails`)
 - claim:    PRB-17's claim reads "a refinement that cannot be inhabited is refused." (`records/lenses/problems.md:235`), and its measurement covers only the bound that wraps at the I64 maximum.
 - measured: **2026-11-06**, found by the rule probes as E-F9 and re-run at `3c373a40`. A `compile-main` typed `(=> (refine I64 (>= 0) (<= 0) (<> 0)) I64)` passes its argument to `p : (=> (refine I64 (> 0)) I64)`. It checks clean, and `bin/chirality run` prints `p got 0` and exits 7. The constraint is lo 0, hi 0 with a hole at 0, which `is-empty` reports empty (`refine.chiral:62-72`). `is-empty`'s one reader is `entails` (`:97`), where an empty left side entails anything, so the empty binder proves `(> 0)`. Nothing refuses the empty type where it is written. `tools/test/samples/punch/reject_uninhabitable_refinement.prog` gives the empty type to a def `q` that passes its argument to `p`, and checks OK at exit 0. The entry form above is the rule probes' `r20_empty_entry.chiral`.
-- evidence: `tools/test/samples/punch/reject_uninhabitable_refinement.prog`; the entry probe at `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/emit/p/r20_empty_entry.chiral`; `lib/typing/refine.chiral:62-72`, `:97`; PRB-17
+- evidence: `E271` (2026-11-18): `tools/test/samples/e271_reject_uninhabitable_refinement.prog`, refused by Phase 12 on its `; want:` line and by Phase 69 row R1 (`tools/test/refine-empty.sh`, `prog/gate-refine-empty.chiral`), beside R2 to R4 and the admitted A1 and A2; `check-refine`'s success arm in `lib/typing/kernel.chiral` refuses an `is-empty` fold as `jg-refine-empty`; the entry form re-written at `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w271/probes/entry.chiral`, refused at exit 1 with `load: refinement holds no value`; `lib/typing/refine.chiral:62-72`, `:97`; PRB-17 ⚑ *was `tools/test/samples/punch/reject_uninhabitable_refinement.prog` and the entry probe `scratchpad/emit/p/r20_empty_entry.chiral`, gone by 2026-11-18*
 - checked:  2026-11-06
 - owner:    `checker-core/CK34`
 - from:     none

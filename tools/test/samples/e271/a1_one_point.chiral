@@ -1,0 +1,5 @@
+; E271 A1: {1}, one hole away from R1, is inhabited and admitted. exit 42 =
+(import "prelude/prelude")
+(def p0 (=> (refine I64 (>= 0)) I64) (lam (x) (+ x 41)))
+(def q (=> (refine I64 (>= 0) (<= 1) (<> 0)) I64) (lam (x) (p0 x)))
+(def compile-main (=> I64 I64) (lam (n) (q 1)))

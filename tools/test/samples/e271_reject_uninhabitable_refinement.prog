@@ -1,3 +1,5 @@
+; E271: an empty written refinement is refused where it is written (PRB-133).
+; want: exit 1, `load: refinement holds no value`
 (import "prelude/prelude")
 (import "ports/stdio")
 (def p (=> (refine I64 (> 0)) I64) (lam (x) (do (put (str-cat "p got " (str-cat (i64->str x) "\n"))) x)))
