@@ -1,0 +1,7 @@
+id: BPFVERIFIER
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/bpf/verifier.rst
+origin: raw
+pinned: 2026-11-19
+sha256: 1cb80def036a9b1aa4498c919d5b108d2723baea4b2903d14fe2a011201658df
+lines: 824
+bytes: 31662

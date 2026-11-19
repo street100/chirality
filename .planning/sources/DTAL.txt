@@ -1,0 +1,979 @@
+                        A Dependently Typed Assembly Language
+
+                                      Hongwei Xi                                          Robert Harper
+                                 University of Cincinnati                            Carnegie Mellon University
+                                        hwxi@ececs.uc.edu                                     rwh@cs.cmu.edu
+
+
+
+
+ABSTRACT                                                                             typed assembly language in which the dependent types can
+We present a dependently typed assembly language (DTAL)                              capture both type safety and memory safety.
+in which the type system supports the use of a restricted                               Speci c approaches to certi cation include proof-carrying
+form of dependent types, reaping some bene ts of dependent                           code (PCC) (adopted in Touchstone [8]) and type systems
+types at the assembly level. DTAL improves upon TAL,                                 (adopted in TIL [11]). In PCC, both type safety and mem-
+enabling certain important compiler optimizations such as                            ory safety are expressed by ( rst-order) logic assertions about
+run-time array bound check elimination and tag check elim-                           program variables and are checked by a veri cation condi-
+ination. Also, DTAL formally addresses the issue of rep-                             tion generator and a theorem prover, and code is then certi-
+resenting sum types at assembly level, making it suitable                              ed by an explicit representation of the proof. In TIL, type
+for handling not only datatypes in ML but also dependent                             safety is expressed by type annotations and is checked by
+datatypes in Dependent ML (DML).                                                     a type checker and no additional certi cation is required.
+                                                                                     The Touchstone approach draws on established results for
+                                                                                     veri cation of rst-order imperative programs. The TIL ap-
+1.     INTRODUCTION                                                                  proach draws on established methods for designing and im-
+   A compiler for a realistic programming language is often                          plementing type systems, making it unclear (a priori) that
+large and complex. Though it is highly desirable to establish                        it can be extended to low-level languages or to account for
+the correctness of such a compiler, there seems no e ective                          memory safety.
+approach to reaching this goal currently. Instead, the on-                              Typed Assembly Language [7] is introduced by Morrisett
+going research on certifying compilers attempts to partially                         et al., where a form of type system is designed at assembly-
+address this problem from a di erent angle.                                          level suitable for compiling functional languages and a com-
+   Suppose we have a compiler that translates source pro-                            pilation from System F to TAL is given. TAL provides both
+gram e into target code jej; if e possesses some property P                          type safety and memory safety, but at the cost of making
+(e.g. e is terminating) that we know jej must also possess if                        critical instructions such as array subscripting atomic to en-
+the compiler is implemented correctly, we can then design                            sure memory safety. For instance, each array subscripting
+the compiler to produce a veri able certi cate asserting that                        instruction in TAL involves checking whether a given array
+jej possesses the property P ; if the certi cate is successfully                     index is between the lower and upper bounds of the array
+veri ed, our con dence in the compiler is raised; otherwise,                         before fetching the data item.
+a compiler error needs to be located and then xed.                                      We enrich TAL to allow for more ne-grained control over
+   In DML [18, 13], a functional programming language that                           memory safety so as to support array bound check elimina-
+supports the use of a restricted form of dependent types, a                          tion, hoisting bound checks out of loops, eÆcient representa-
+well-typed program is both type safe (which excludes, for ex-                        tion of sum types, etc. We draw on the formalism of depen-
+amples, programs that attempt to add an integer to a oat-                            dent types to extend TAL with such a concept. However,
+ing point number) and memory safe (which excludes stray                              we cannot rely directly on standard systems of dependent
+memory accesses). If we compile a well-typed program in                              types [4] for languages with computational e ects. For in-
+DML into some target code at assembly level, the target                              stance, it is entirely unclear what it means to say that A
+code should also be both type safe and memory safe. Obvi-                            is an array of length x for some mutable variable x: if we
+ously, the immediate question is how both type safety and                            update x with a di erent value, this changes the type of
+memory safety can be captured at assembly level. In this                             A but A itself is unchanged! Drawing on our experience
+paper, we address this question by designing a dependently                           with a restricted form of dependent types in DML [18], we
+                                                                                     introduce a clear separation between ordinary run-time ex-
+                                                                                     pressions and a distinguished family of index expressions,
+                                                                                     linked by singleton types of form int(x): every integer ex-
+Permission to make digital or hard copies of all or part of this work for            pression of type int(x) must have value equal to x. The
+personal or classroom use is granted without fee provided that copies are            index expressions are chosen from an integer domain in this
+not made or distributed for profit or commercial advantage and that copies           paper. Given an expression e (in DML), checking whether
+bear this notice and the full citation on the first page. To copy otherwise, to      e has type int(x) (written as e : int(x)) involves non-trivial
+republish, to post on servers or to redistribute to lists, requires prior specific
+                                                                                     equational reasoning about the run-time behavior of e. For
+permission and/or a fee.
+                                                                                     instance, e : int(3) means that e, when evaluated, must eval-
+                                                     $
+ICFP’01, September 3-5, 2001, Florence, Italy.
+Copyright 2001 ACM 1-58113-415-0/01/0009 ... 5.00.
+{m:nat, n:nat | m <= n}                                            words, it can be statically veri ed that there is no need
+void copy(int src[m], int dst[n]) {                                for run-time array bound checking in this case. Although
+  var: int i, length;;                                             this is a very simple example, it is nonetheless impossible
+  length = arraysize(src);                                         to infer that the store instruction is safe without the depen-
+  for (i = 0; i < length; i = i + 1) {                             dent type associated with the label loop. In DTAL, array
+    dst[i] = src[i];                                               access is separated from array bound checks and the type
+  }                                                                system of DTAL guarantees that the execution of well-typed
+  return;                                                          DTAL can never perform out-of-bounds array access. It is
+}                                                                  this separation that makes array bound check elimination
+        Figure 1: A copy function in Xanadu                        possible. In the case where it is impossible to prove in the
+                                                                   type system of DTAL whether an array access may be out-
+                                                                   of-bounds, run-time array bound checks can be inserted to
+uate to 3. Clearly, 3 : int(3), and perhaps, 1+2 : int(3), but     ensure safety.
+it is, in general, undecidable whether an arbitrary (possibly         We also address in DTAL the issue of representing sum
+e ectful) e has type int(3). This is where theorem proving         types at assembly level. Furthermore, we demonstrate how
+and constraint satisfaction comes into the picture.                dependent datatypes in DML can be translated into DTAL,
+   It is diÆcult to read assembly code. In the following pre-      allowing, for instance, an implementation of the list reverse
+sentation, we will occasionally use programs in Xanadu [15],       function in DTAL that uses the type system of DTAL to
+a dependently typed imperatively programming language              guarantee this function to be length-preserving.
+with C-like syntax, to facilitate the presentation of DTAL.           In a realistic setting, machine-level arithmetic is often
+We could also use programs in DML for this purpose but the         modulo a power of 2, say, 232 . This can be readily handled
+great di erence between DML and DTAL would make this               in our framework. For instance, we can assign the follow-
+alternative less desirable. The Xanadu program in Figure 1         ing type to + for handling (unsigned) addition          modulo 232 ,
+implements a copy function on arrays. The function header          where int32 is the sort fa : int j 0  a < 232 g.
+in the program states that for all natural numbers m and            i : int32 :j : int32 :int(i)  int(j ) ! int((i + j ) mod 232 )
+n satisfying m  n the function takes two integer arrays of
+sizes m and n, respectively, and returns no value. Note that       The reason that we do not treat modulo arithmetic in this
+{m:nat, n:nat | m <= n} is a universal quanti er and               paper is merely for a less involved presentation.
+                  int src[m] and int dst[n]                           The main contribution of the paper is a formulation of a
+mean that src and dst are integer arrays of sizes m and            dependent type system for a language at assembly level that
+n, respectively. We use var: to start variable declaration,        (a) is non-trivial for reasons outlined previously, (b) gener-
+which ends with ;;. Furthermore, the function arraysize            alizes TAL to allow for capturing signi cant loop-based op-
+returns the size of an array. Note that the type index m is        timizations, (c) yields an application of dependent types to
+not available at run-time and we use arraysize here to get         managing low-level representation of sum types, setting up
+an integer equal to m (or literally, an integer of type int(m)).   some machinery needed for compiling dependent datatypes
+   The DTAL code in Figure 2 corresponds to the Xanadu             supported in DML into assembly level, and (d) provides an
+program. Note that r1; : : : ; r5 are registers. The instruc-      approach to certi cation based on type-checking. One trade-
+tion arraysize r3, r1 is non-standard, which means that            o is that we presume that the constraint solver is part of
+we store into r3 the size of the array to which r1 points.         trusted computing base in order for the recipient to verify
+The branch instruction bgte r5, finish jumps to the la-            the code it receives. Future work might include some means
+bel finish if the integer in r5 is greater than or equal to        of formally representing proofs of constraints so that the
+zero. Also load r5, r1(r4) means that we store into r5             constraint solver can be moved out of the trusted comput-
+the content of the ith cell in the array to which r1 points,       ing base.
+where i is the integer stored in r4. The store instruction is         Also, it is to be studied what are the advantages and dis-
+interpreted similarly.                                             advantages of using a DTAL-like language as the target lan-
+   Every label in the code is associated with a dependent          guage of a compiler. When compared with the work in DML
+type. The dependent type associated with the label loop            and Xanadu, novelties in DTAL include:
+basically means that there exist a natural number m and a
+natural number n satisfying m  n and a natural number i                Datatype representation at assembly level. For in-
+such that r1, r2, r3, r4 are of types int array(m), int                   stance, assume that a function in DML is given the
+array(n), int(m), int(i), respectively, that is, they are                 type a : nat:( )list(n) ! ( )list(n), that is, it is
+an integer array of size m, an integer array of size n, an                length preserving; how can such a property be trans-
+integer of value m and an integer of value i. This enables                lated into low-level code?
+us to state, for instance, that the type of r1 depends on the           Control ow at assembly level that involves dependent
+value in r3. The type system of DTAL guarantees that these                types. There are simply no jumps, conditional or un-
+properties are satis ed when the code execution reaches the               conditional, in either DML or Xanadu, but we have to
+label loop.                                                               deal with such language features in DTAL.
+   The DTAL code is well-typed, which guarantees that the
+integer in r4 is always a natural number and its value is al-      In general, the design of DML and Xanadu is more con-
+ways less than the size of the array to which r1 (1r2) points      cerned with type inference while the design of DTAL is more
+when the load (store) instruction is executed. In other            concerned with type checking as the types in DTAL are to
+1 This point should become clear if one reasons about in-          struction 4 and 5 in the code.
+               00.    copy:    {m:nat, n:nat | m <= n} [r1: int array(m), r2: int array(n)]
+               01.             arraysize r3, r1       // obtain the size of source array
+               02.             mov       r4, 0        // initialize the loop count to 0
+
+               03.    loop:    {m:nat, n:nat | m <= n, i:nat}
+                               [r1: int array(m), r2: int array(n), r3: int(m), r4: int(i)]
+               04.             sub       r5, r4, r3   // r5 <- r4 - r3
+               05.             bgte      r5, finish   // r4 >= r3
+               06.             load      r5, r1(r4)   // safe load
+               07.             store     r2(r4), r5   // safe store
+               08.             add       r4, r4, 1    // increase the count by 1
+               09.             jmp       loop         // loop again
+
+               10.    finish: []
+               11.            halt // it can also return to the caller if needed
+
+                                   Figure 2: A copy function implemented in DTAL
+
+
+be generated by a compiler. For instance, some of the typ-          We present the syntax for type index expressions in Fig-
+ing rules in DTAL are not syntax directed, and annotations       ure 4, where we use a to range over type index variables and
+may need to be generated by a compiler in DTAL code to           i for xed integers. Note that the language for type index
+direct type-checking. We consider this to be a crucial point     expressions is typed. We use sorts for the types in this lan-
+in the design of DTAL.                                           guage in order to avoid potential confusion. We use  for the
+   We organize the paper as follows. The syntax of DTAL          empty index context and omit the standard sorting rules for
+is given in Section 2. We then form evaluation and typ-          this language. The subset sort fa : j P g stands for the sort
+ing rules so as to assign dynamic and static semantics to        for those elements of sort satisfying the proposition P . For
+DTAL, respectively. We, however, postpone until Section 3        example, we use nat as an abbreviation for fa : int j a  0g.
+the treatment of constraints, which are generated during            We postpone the treatment of constraint satisfaction in
+type-checking programs in DTAL. In Section 4, we give a de-      this type index language until Section 3 for simplicity of
+tailed example explaining how type-checking is performed in      exposition. However, we informally explain the need for
+DTAL. The soundness of the type system of DTAL is stated         constraints through the DTAL code in Figure 2. Notice that
+in Section 5 and an extension of DTAL to handle sum types        register r4 is assumed to be of type int(i1 ) for some natural
+is given in Section 6. We then in Section 7 mention a type-      number i1 when the execution reaches the label loop. The
+checker for DTAL and a compiler which compiles Xanadu, a         type of r4 changes into int(i1 + 1) after the execution of
+language resembling Safe C [9] and Popcorn [6] with C-like       the instruction add r4, r4, 1. Then the execution jumps
+syntax, into DTAL. The rest of the paper discusses some          back to the label loop. This jump requires it to be veri ed
+closely related work and future directions.                      (among many other requirements) that r4 is of type int(i2 )
+                                                                 for some natural number i2 . Therefore, we need to prove
+2.   DTAL                                                        that i1 + 1 is a natural number under the condition that i1
+   In this section we present a dependently typed assembly       is a natural number. This is a constraint, though it is trivial
+language (DTAL), forming both dynamic and static seman-          in this case. In general, type-checking in DTAL involves
+tics for DTAL.                                                   solving a great number of constraints of this form.
+                                                                    We use top for the type of uninitialized registers and as-
+2.1 Syntax                                                       sume that a register is initialized if it is not of type top . A
+   We assume that there are a xed number n of regis-             block B = :(R; I ) roughly means that B is polymor-
+ters. A register le R is a nite mapping from the set
+                                                  r
+                                                                 phic in type variable context  and index variable context
+f0; 1; : : : ; n 1g into types. The intent is to capture some    . We may omit  () if  () is empty. In order to
+type information on registers with R. The syntax for DTAL
+           r
+                                                                 execute the block on an abstract machine, we need to nd
+is given in Figure 3. Note that stacks, which are treated in     substitutions  and  for  and , respectively, such that
+[16], are omitted here for simplicity, though we do use stacks   the current machine state entails the state R[][] and then
+in some code example. One may simply think of a stack as         execute I [][]. The entailment of R means that the type
+an in nite list of registers. Also, we omit tuples, which can    assignment to registers in R correctly re ects the types of
+be handled as in TAL.                                            registers in the current abstract machine. For instance, if R
+   Intuitively speaking, dependent types are types which de-     indicates that an integer is in a register r, then an integer
+pend on the values of language expressions. For instance,        must be stored in r in the abstract machine. A state type
+we may form a type (int)array(x) to mean that every heap         state (::R), when associated with a label, means that
+pointer of this type points to an integer array of size x,       there are substitutions  and  for  and , respectively,
+where x is the expression on which this type depends. We         such that the current abstract machine state entails R[][]
+use the name type index expression for such an expression.       whenever the execution reaches the label. The explanation
+We restrict type index expressions to an integer domain.         here assumes that we carry types around when we evaluate
+The justi cation for this choice is that we have used this       DTAL code. Of course, we do not actually need to carry
+domain to eliminate array bound checks e ectively [17].          types around in practice when we evaluate DTAL code as it
+                           type variables
+                           state types               ::= state (::R)
+                           reg le types             R ::= [r0 : 0 ; : : : ; r r 1 :  r 1 ]
+                           types                     ::= j  j top j unit j int(x) j  array(x) j 9:
+                                                                               n               n
+
+
+
+                           type erasures             ::= j top j unit j int j  array
+                           type variable contexts  ::= tv j ;
+                           registers                r ::= r0 ; : : : ; r r 1
+                           instructions           ins ::= aop r ; r ; v j bop r; v j arraysize r ; r j
+                                                                          n
+
+
+
+                                                           mov r; v j load r ; r (v ) j store r (v ); v j
+                                                                    d    s                             d   s
+
+
+
+                                                           newarray[ ] r; r0 ; r00 j jmp v j halt
+                                                                                   d       s       d       s
+
+
+
+                             xed integers            i ::=    j 1 j 0 j 1 j   
+                           constants                c ::= hi j i j l
+                           values                   v ::= c j r
+                           instruction sequences I ::= jmp v j halt j ins; I
+                           blocks                  B ::= ::(R; I )
+                           arithmetic ops         aop ::= add j sub j mul j div
+                           branch ops             bop ::= beq j bne j blt j blte j bgt j bgte
+                           labels                    l
+                           label mappings            ::= fl1 : 1 ; : : : ; l :  g
+                           programs                P ::= l1 : B1 ; : : : ; l : B
+                                                                               n       n
+
+                                                                              n        n
+
+
+
+
+                                                       Figure 3: Syntax for DTAL
+
+
+                   index variables a
+                 index expressions x; y ::= a j i j x + y j x y j x  y j x  y
+                index propositions P ::= x < y j x  y j x = y j x  y j x > y j :P j P1 ^ P2 j P1 _ P2
+                       index sorts      ::= int j fa : j P g
+                    index contexts  ::=  j ; a : j ; P
+                                        Figure 4: Syntax for type index expressions
+
+
+
+     P = (copy : B1 ; loop : B2 ; finish : B3 )                         attach the state type  of a label l to the label explicitly
+     (P ) = fcopy : 1 ; loop : 2 ; finish : 3 g                     in the program, and the label mapping of the program can
+     J (P ) = copy; I1 ; loop; I2 ; finish; halt                        be immediately extracted from the code if necessary. We
+     B1 = (m : nat; n : nat; m  n):(R1 ; I1 )                         explain these de nitions in Figure 5, where the program P
+     B2 = (m : nat; n : nat; m  n; i : nat):(R2 ; I2 )                is given in Figure 2; I1 and I2 are the sequences of instruc-
+     B3 = (R        ; halt)                                             tions between the labels copy and loop and those between
+     1 = state ((m : nat; n : nat; m  n):R1 )
+              empty
+                                                                        labels loop and finish, respectively. R1 is a mapping which
+     2 = state ((m : nat; n : nat; m  n; i : nat):R2 )               maps 1 and 2 to (int)array(m) and (int)array(n), respec-
+     3 = state (R        )                                             tively, and R1 (i) = top for i 6= 1; 2; R2 maps 1; 2; 3 and 4 to
+                   empty
+                                                                        (int)array(m), (int)array(n), int(m) and int(i), respectively,
+                                                                        and R2 (i) = top for i 6= 1; 2; 3; 4; R (i) = top for i in
+                                                                        all its domain. Note that we write int for 9a : int:int(a),
+                                                                                                               empty
+Figure 5: The representation of the program in Fig 2
+                                                                        that is, int is the sum of all singleton types int(a), where a
+                                                                        ranges over integers.
+is clear types play no r^ole in evaluation of DTAL code. This              The following erasure function k  k transforms types into
+is precisely like the case where a well-typed ML program is             type erasures, that is, non-dependent types.
+evaluated.                                                                 ktop k = top kunit k = unit k k = kint(x)k = int
+   We use J for a general instruction sequence in the follow-             kk = unit k array(x)k = k k array k9: k = k k
+ing presentation, which consists of a sequence of instructions
+or labels. Given a block B = ::(R; I ), we write (B )              It can be readily veri ed after the presentation of DTAL that
+for state (::R) and I (B ) for I . Also we de ne functions          DTAL becomes a TAL-like language if one erases all syntax
+ and J on program P = l1 : B1 ; : : : ; l : B as follows.
+                                           n       n
+                                                                        related to type index expressions. In this TAL-like language,
+            (P ) = fl1 : (B1 ); : : : ; l : (B )g                    the erasure of a program is well-typed if it is well-typed in
+            J (P ) = l1 ; I (B1 ); : : : ; l ; I (B )
+                                           n           n
+                                                                        DTAL. In this respect, DTAL generalizes TAL. We stress
+                                       n       n
+                                                                        the erasure property because it indicates that DTAL does
+We refer (P ) as the label mapping of P , in which we re-              not make more programs typable than TAL but, instead,
+quire that all labels be distinct. For a valid program P ,              can assign more accurate types to programs.
+all labels in J (P ) must be declared in (P ). In all the
+examples of DTAL code that we present in this paper, we                 2.2 Dynamic Semantics
+                  k k = ()array J (ic) = newarray[ ] r; r0 ; r00 M(r0 ) = n  0 h 62 dom(H) (eval-newarray)
+                              (ic; M) ! (ic + 1; M[h 7! (M(r00 ); : : : ; M(r00 ))][r 7! h])
+                                            P
+
+                     J (ic) = load r ; r (v ) H(M(r )) = (hc0 ; : : : ; hc 1 ) M(v ) = i 0  i < n
+                                        d       s               s                     n
+
+                                               (ic; M) ! (ic + 1; M[r 7! hc ])
+                                                                 P               d        i
+                                                                                                            (eval-load)
+
+                                   J (ic) = store r (v ); v M(r ) 7! h M = (H; R)
+                            H(h) = (hc0 ; : : : ; hc 1 ) M(v) = i 0  i < n M(v ) = hc
+                                                            d        s       d
+
+                                                        n                                            s
+
+                         (ic; M) ! (ic + 1; (H[h 7! (hc0 : : : ; hc 1 ; hc; hc +1 ; : : : ; hc 1 )]; R)) (eval-store)
+                                    P                                        i            i          n
+
+                                                                  J (ic) = halt
+                                                                (ic; M) ! HALT (eval-halt)
+                                                                         P
+
+
+
+
+                                                    Figure 6: Some evaluation rules for DTAL
+
+
+   We use an abstract machine for assigning operational se-                          an out-of-bounds array access stalls the abstract machine.
+mantics to DTAL, which is a standard approach. A machine                             These rules also indicate that the length of the tuple H(h)
+state M is a pair (H; R), where H and R are nite mappings                            can always be determined for every h 2 dom(H) at run-
+which stand for heap and register le, respectively.                                  time. We will soon design a type system for DTAL and prove
+   The domain dom(H) of H is a set of heap addresses, the                            that 0  i < n in both rules (eval-load) and (eval-store)
+domain dom(R) of R is f0; : : : ; n 1g. We do not specify                            always holds when these rules are applied during the eval-
+how a heap address is represented, but the reader can simply                         uation of a well-typed DTAL program. Therefore, there is
+                                            r
+
+
+
+assume it to be a natural number. Given h 2 dom(H), H(h)                             no need for determining the length of the tuple H(h) for ev-
+is a tuple (hc0 ; : : : ; hc 1 ) such that for i = 0; : : : ; n 1,                   ery h 2 dom(H) if we only evaluate well-typed DTAL pro-
+every hc is either a heap address or a constant. Given                               grams. In the case where it cannot be determined in the type
+                          n
+
+
+
+i 2 dom(R), R(i) is either a heap address or a constant.                             system of DTAL whether a subscript is within the bounds
+          i
+
+
+
+   Given a program P ,  = (P ) associates every label in                           of an array, the array subscripting instruction is ill-typed
+J = J (P ) with a state type  . We use length (J ) for the                          and thus rejected. This sounds like a severe restriction, but
+length of the sequence J , counting both instructions and                            it is not because we can always insert run-time array bound
+labels. We use J (i) for the ith item in J , which           is either               checks to make the instruction typable in DTAL (we give
+an instruction or a label. Also we write J 1 (l) for i if l                          such an example at the end of Section 2.3).
+is J (i). This is well-de ned since all labels in a program                              The rule (eval-newarray) is non-standard. If k k is
+are distinct. We de ne a P -snapshot Q as either HALT or                             of form ()array, then newarray[ ]r; r0 ; r00 allocates n new
+a pair (ic; M) such that 0  ic < length (J ). The relation                          word-sized   memory on heap, where n is the integer stored in
+(ic; M) ! (ic0 ; M0 ) means       that the current machine state                     r0 , and initializes each word with the content in r00 and then
+M transforms into M0 after executing 0the instruction J (ic)                         stores a point in r which points to the allocated memory. We
+              P
+
+
+
+and the instruction counter is set to ic .                                           emphasize that h must be new in the rule (eval-newarray),
+   Given M = (H; R), we de ne the following.                                         that is, h is not already in the domain of H. The typing con-
+                    8
+                              if v is hi;                                            sequences of this memory allocation instructions is explained
+                    < hi
+                    >
+                        i     if v is integer i;                                     in the next section, where the typing rule (type-newarray)
+         M(v) = > l                                                                  is introduced.
+                    : R(i) ifif vv isis the
+                                        label l;
+                                            ith register r .
+                                                                                         Let us call a program well-structured if its evaluation halts
+                                                                 i
+                                                                                     normally (when the rule (eval-halt) is applied) or continues
+Given a nite mapping f and an element x in the domain of                             forever. In other words, the evaluation of a well-structured
+f , we use f (x) for the value to which f maps x, and f [x 7! v ]                    program can never be stuck. Certainly it is undecidable to
+for the mapping such that                                                            determine precisely whether a program is well-structured,
+                                                                                    but this is also less relevant. We intend to nd a conser-
+             f [x 7! v ](y ) = fv (y ) ifif yy is  not x;
+                                                is x.
+                                                                                     vative approach to examining whether a program is well-
+                                                                                     structured. Such an approach must be sound, that is, it
+Clearly, f [x 7! v] is also meaningful when x is not already in                      can only accept well-structured programs. For instance, a
+the domain of f . In this case, we simply extend the domain                          straightforward approach is to adopt a method based on
+of f with x.                                                                         TAL for type-safety and then insert run-time checks for all
+   We use the notation R[r 7! hc] to mean that we update                             array operations. Unfortunately, this approach seems too
+the content of register r with hc, that is, R[r 7! hc] is really                     conservative, making it impossible to eliminate array bound
+R[i 7! hc], where i is the numbering of register r. Also we                          checks. Notice that this is essentially the case in all JVML
+use M[r 7! hc] for (H; R[r 7! hc]) given M = (H; R).                                 veri ers. In the next section, we present a less conservative
+   We present some evaluation rules for DTAL in Figure 6.                            approach based on a dependent type system.
+We do not consider garbage collection in this abstract ma-
+chine, and therefore the typing of the heap can only be af-                          2.3 Static Semantics
+fected by the memory allocation instructions newarray. No-                             We present the typing rules for DTAL in this section. Note
+tice that the rules (eval-load) and (eval-store) imply that                          that we use an array representation for a register le R. We
+                                                                   spectively, and we can prove  j= 0  y but not  j= y < x;
+              ; ; R ` hi : unit
+                                      (type-unit)
+                                                                   we can then insert the following (where subscript is the en-
+                                                                   try to some routine that handles errors) in front of the load
+              ;; R ` i : int(i)
+                                      (type-int)
+                                                                   instruction, and this insertion guarantees that x y > 0 is al-
+                  (l) =  (type-label)                            ready added to  when the load instruction is type-checked,
+               ; ; R ` l :                                     making sure that y < x is provable.
+                  0i<n           r                                          arraysize r; r ; sub r; r; v ; blte r; subscript;
+                                                                                         s
+
+             ; ; R ` r : R(i)
+                                   (type-reg)
+                              i
+                                                                   A dual case is to remove a redundant array bound check. For
+      ; ; R ` v : 1 ;  j= 1  2                            instance, we want to type-check blt r; subscript; I under
+               ; ; R ` v : 2         (type-sub)
+                                                                   ; ; R; suppose that r has type int(x) for some x and  j=
+                                                                   x  0 can be proven; this implies that blt r; subscript can
+                                                                   never branch and thus this instruction can be removed.
+Figure 7: Typing rules for integers, labels, registers                We use ` P [well-typed] to mean that a program P = (l1 :
+                                                                   B1 ; : : : ; l : B ) is well-typed and the following rule is for
+                                                                   typing a program, where  is the label mapping of P .
+                                                                            n     n
+
+
+
+omit the standard rules for forming legal types and assume                      ` B1 [well-typed]    ` B [well-typed]
+that all types are well-formed in the following presentation.                                                n
+
+                                                                                              ` P [well-typed]
+   We use a judgment of form ; ; R ` v :  to mean that
+value v is assigned type  under the context ; ; R and           Given a block B = ::(R; I ), the rule for deriving `
+the label mapping . The label mapping  is always xed             B [well-typed] is given as follows.
+when we type-check a program, and therefore we will omit
+it if this causes no confusion. The rules in Figure 7 are for                           ;; R ` I
+typing unit, integers, labels and registers.                                         ` B [well-typed] (type-block)
+   We present some typing rules for DTAL in Figure 8. We
+use  and  for index and type variable substitutions, re-
+spectively, which are de ned as usual. Given a term  such         3. TYPE EQUALITY AND COERCION
+as a type or a register le, we write [] ([]) for the result       As we have mentioned before, a novelty in DML is the
+of applying  () to . A judgment of form ; ; R ` I             separation between language expressions and type index ex-
+means that the instruction sequence I is well-typed under          pressions. This notion of separation seems indispensable
+context ; ; R. The notation R[r :  ] means that we up-          when we intend to form a dependent type system for an
+date the type of register r to  in R, that is, if r is the ith    imperative language such as DTAL. For instance, it is com-
+register, then we update the value of R(i) with  . We use         pletely unclear at the moment how a register can be used as
+the rule (type-newarray) for typing arrays allocated on            a type index expression, since it is mutable. The separation
+heap. We have explained in the previous section how mem-           allows us to simply avoid such a problematic issue. Another
+ory allocation is performed. Also we require that the index        advantage is that the separation enables us to choose a rel-
+variables declared in 0 in the rule (type-open-reg) have          atively simple domain for type index expressions so that
+no free occurrence in the conclusion of the rule.                  constraints (on type index expressions) generated during
+   The typing rule (type-add) indicates that the type of reg-      type-checking can be eÆciently solved. This is crucial to
+ister r become int(x + y) after the instruction add r ; r ; v is   the design of a practical type-checking algorithm. In this
+executed, where we assume that r and v have types int(x)           section, we present type equality and coercion, which lead
+      d                                               d   s
+
+
+
+and int(y), respectively. If arithmetic over ow is to be con-      to constraint generation in type-checking.
+                                      s
+
+
+
+sidered, we may require the instruction to be followed by             In the presence of dependent types, it is no longer trivial
+an instruction that traps over ow; if an over ow occurs, we        to check whether two types are equivalent. For instance,
+jump to a subroutine to handle it; otherwise, we know r            we have to prove that the constraint 1 + 1 = 2 in order to
+indeed has type int(x + y).                                        claim int(1 + 1) is equivalent to int(2). In other words, type
+                                                              d
+
+
+
+   We give some explanation on the rule (type-beq)0 . We           equality is modulo constraint satisfaction. Similarly, type
+use  `  : 0 to mean that  is a substitution   for  under      coercion also involves constraint satisfaction.
+, that is, for every a : declared in 0 ,  ` (a) : is              We use  for index constraints,
+derivable and for every P in 0 ,0  j= P [] is satis able.                       ::= > j P j P   j 8a : :
+The explanation for ; `  :  is similar. Suppose that
+we type-check beq; r; v; I under ; ; R; we rst check that        and  j= P for a satis ability relation, stating that ()P is
+r has type int(x) for some x; we then type-check I under           satis able in the domain of integers, where ()P is de ned
+; x 6= 0; ; R (x 6= 0 is added into  since the jump is not      below.
+taken in this case); we also verify that v has a state type                 () =          (; a : int) = ()8a : int:
+and ; x = 0; ; R entails the state type (x = 0 is added to                  (; a : fa : j P g) = (; a : )(P  )
+ since the jump is taken in this case). The typing rules for
+other conditional jumps are similar.                                                    (; P ) = ()(P  )
+   We sketch a case where a DTAL program that does not             For instance, the satis ability relation a : nat; b : int; a +1 =
+type-check can be modi ed to type-check with the insertion         b j= b > 0 holds since the following formula is true in the
+of a run-time array bound check. Assume that we want               integer domain.
+to type-check load r ; r (v); I under ; ; R, and we have
+veri ed that r and v have types  array(x) and int(y), re-                   8a : int:a  0  8b : int:a + 1 = b  b > 0
+                      d   s
+
+               s
+                                               ; 0 ; ; R[r :  ] ` I
+                                              ; ; R[r : 90 : ] ` I
+                                                                        (type-open-reg)
+
+             ; ; R ` r0 : int(x)  j= x  0 ; ; R ` r00 :  ; ; (R[r :  array(x)]) ` I
+                                       ;; R ` newarray[ ] r; r0 ; r00 ; I
+                                                                                                    (type-newarray)
+
+                     ; ; R ` r : int(x) ; ; R ` v : int(y ) ; ; (R[r : int(x + y )]) ` I
+                                 s                                              d
+
+                                                ; ; R ` add r ; r ; v ; I
+                                                               d   s
+                                                                                                  (type-add)
+
+           ; ; R ` r :  array(x) ; ; R ` v : int(y )  j= 0  y < x ;; R[r :  ] ` I
+                       s                                                                        d
+
+                                          ; ; R ` load r ; r (v ); I
+                                                                                                     (type-load-array)
+                                                           d   s
+
+    ; ; R ` r :  array(x) ; ; R ` v : int(y )  j= 0  y < x
+               d                                                              ; ; R ` v :  ; ; R ` I
+                                                                                            s
+
+                                        ; ; R ` store r (v ); v ; I
+                                                                                                          (type-store-array)
+                                                           d       s
+
+                ; ; R ` v : state (0 :0 :R0 )  `  : 0 ;  `  : 0 ; ; R j= R0 [][]   c
+
+                                                   ; ; R ` jmp v ; I
+                                                                                                       (type-jmp)
+
+                    ; ; R ` r : int(x) ; x 6= 0; ; R ` I ; ; R ` v : state (0 :0 :R0 )
+                       ; x = 0 `  : 0 ; x = 0;  `  : 0 ; x = 0; ; R j= R0 [][]
+                                                                                        c
+
+                                                  ; ; R ` beq r; v ; I
+                                                                                                     (type-beq)
+
+
+
+                                            Figure 8: The typing rules for DTAL
+
+
+         ;  `  :                              2  (coerce-type-var)                  j= x = y
+       ;  j=   top                      ;  j=                              ;  j= int(x)  int(y )
+                           (coerce-top)                                                                    (coerce-int)
+
+                ; 0 ;  j= 1  2                        `  : 0 ;  j= 1  2 []
+                ; j= 90 :1  2                             ;  j= 1  90 :2
+                                     (coerce-exi-ivar-l)                                   (coerce-exi-ivar-r)
+
+             ;  j= 1  2  j= x = y                        ;  j= R(i)  R0 (i) for 0  i < n          r
+
+                                                                           ; ; R j= R0
+                                                                                                       (coerce-reg)
+          ;  j= 1 array(x)  2 array(y )
+                                             (coerce-array)
+                                                                                                    c
+
+
+
+
+                                      Figure 9: Some type coercion rules for DTAL
+
+
+We currently only accept linear constraints, using linear in-          of the type system.
+teger programming to solve them. Though the constraint
+satisfaction is NP-complete, most constraints in practice are
+eÆciently solved.                                                      4. AN EXAMPLE
+                                                                         We demonstrate some key steps involved in type-checking
+   We write ;  j= 1  2 to mean that types 1 and 2 are           the DTAL code in Figure 2. We stick to the notations
+equal under context ; . Similarly, we write ;  j= 1  2          given in Figure 5. Let ins be the ith instruction and I2
+to mean that type 1 coerces into type 2 under context                be ins ; : : : ; ins9 for 4  i  9. In order to derive `
+                                                                                                        i                            ;i
+
+; . Note that type coercion can simply be view as a form
+                                                                       B2 [well-typed], that is, to type block B2 , we need to derive
+                                                                                i
+
+subtyping here. Some rules for type coercion are presented             the following.
+in Figure 9. Notice that for the rule (coerce-exi-ivar-l) ,
+there is an obvious side condition requiring that the type                        m : nat; n : nat; m  n; i : nat; ; R2 ` I2
+2 does not contain free occurrences of the index variables
+declared in 0 .                                                       Then there must be derivations D with a conclusion of form
+   The rules for type equality are similar and thus omitted.            ;  ; R ` I2 for i = 4; : : : ; 9. We list these contexts
+                                                                                                            i
+
+
+
+   For instance, the following derivation shows that the type           ;  ; R in Figure 10. In the derivation of 6 ; 6 ; R6 ` I6 ,
+                                                                        i   i       i   ;i
+
+
+
+9a : nat:int(a) coerces into the type 9b : int:int(b), where the       the last rule is (type-load-array), where we need to prove
+                                                                        i   i       i
+
+
+
+the top applied rule is (coerce-exi-ivar-r) and the other is           6 j= 0  i < m. This is trivial since i : nat and i < m are
+(coerce-exi-ivar-l) .                                                  assumed in 6 . Similarly, we need to prove 7 j= 0  i < n
+         a : nat j= a : int a : nat;  j= int(a)  int(a)              when deriving 7 ; 7 ; R7 ` I7 . This is also trivial since
+                                                                       m  n; i : nat; i < m are assumed in 7 .
+                a : nat;  j= int(a)  9b : int:int(b)
+              ;  j= 9a : nat:int(a)  9b : int:int(b)                5. SOUNDNESS
+We have so far nished the presentation of the type system                By the type soundness of DTAL, we essentially mean that
+of DTAL, which is rather involved. We will use a concrete              the evaluation of well-typed DTAL code either halts nor-
+example in the next section to provide some explanation on             mally (when the instruction halt is executed) or goes on
+type-checking before proceeding to establish the soundness             inde nitely. The main ingredient in the proof of the type
+                            No.                                                      R
+                             04 m : nat; n : nat; m  n; i : nat                        R2
+                             05 m : nat; n : nat; m  n; i : nat                        R2 [r5 : int(i m)]
+                             06 m : nat; n : nat; m  n; i : nat; i       m<0           R2 [r5 : int(i m)]
+                             07 m : nat; n : nat; m  n; i : nat; i       m<0           R2 [r5 : int]
+                             08 m : nat; n : nat; m  n; i : nat; i       m<0           R2 [r5 : int]
+                             09 m : nat; n : nat; m  n; i : nat; i       m<0           R2 [r5 : int][r4 : int(i + 1)]
+
+                                              Figure 10: Contexts k      ;  ; R for k = 4; : : : ; 9
+                                                                             k   k
+
+
+
+
+                             ; x = 0;  j= 0      ; x = n 1;  j=  1      n
+
+                                        ;  j= choose (x; 0 ; : : : ;  1 )  
+                                                                                           (coerce-choose-l)
+                                                                      n
+
+                                            ;  j=     j= x = i
+                                                              i
+
+                                        ;  j=   choose (x; 0 ; : : : ;  1 )
+                                                                                  (coerce-choose-r)
+                                                                            n
+
+
+
+
+                                  Figure 11: Additional type coercion rules for sum types
+
+
+soundness of DTAL is an entailment relation, for which we                       Assume ; ; R ` J [ic] is derivable,         M entails R[][] for
+                                                                                                                     0 ; ic0 ), what we essentially
+present a brief explanation.                                                some  and  and (M; 0ic) !          ( M
+   Given a program P , we use J for the list consisting of                  need   to prove is that  ; 0 0 ; R0 ` J [ic0 0 ]0 is derivable for some
+                                                                                                               P
+
+
+
+labels and instructions in P and J [ic] for the suÆx of J                    and  such that M entails R [ ][0 ]. Unfortunately,
+                                                                              0        0
+starting with the ic item in J . Assume ;; R ` J [ic]
+                     th
+                                                                            the above example shows that this is not provable as it is
+is derivable and there are substitutions  and  for  and                  simply false. In order to overcome the problem, we impose a
+, respectively, such that M j= R[][] holds, that is, M                   regularity condition on the derivation of M j= R. Roughly
+entails R[][]. We use H j= hc :  to mean that hc has                     speaking, we associate type  with heap address h whenever
+type  under the heap mapping H. For instance, we have                      the rule (heap-array) is applied and a derivation is regular
+H j= i : int(i). The following rule (heap-array) is for                     if a heap address is associated with at most one type. This
+assigning array types.                                                      notion of regularity is essentially the same as the notion of
+  H(h) = (hc0 ; : : : ; hc 1 ) H j= hc0 :     H j= hc 1 :              store typing in [2], which was used to address the circularity
+                        n                                     n
+                                                                            of references in ML. Clearly, there is no regular derivation
+                         H j= h : ( )array(n)                              for the above example: in order to derive M j= R, we have
+We write (H; R) j= R, that is, (H; R) entails R, if H j=                    to associate h with at least two distinct types int (when we
+R(i) : R(i) holds for every i 2 dom(R). In other word,                      derive H j= R(0) : R(0)) and nat (when we derive H j=
+(H; R) j= R means that the content in each register does                    R(1) : R(1)).
+have the type assigned by R.                                                    In essence, by a regular derivation of (H; R) j= R, we
+   We state the type soundness theorem for DTAL below.                      mean that there is a heap typing that maps each heap ad-
+                                                                            dress h 2 dom(H ) to a xed type and under this typing
+   Theorem 5.1. Let P = (l1 : B1 ; : : : ; l : B ) be a pro-                R(i) can be assigned the type R(i), that is, the value in each
+gram and  = (P ). Assume ` P [well-typed] is derivable
+                                                  n   n
+                                                                            register has the type that is delcared for the register. As a
+and (l1 ) = R            , where R        maps each register to            heap typing can never be altered (but it may be extended
+type top. For every machine state M0 , If (0; M0 ) !
+                empty                 empty
+                                                                            by the execution of newarray), We can then 0prove0 that                 if
+(ic; M) then0 either (ic;0 M) ! HALT, or (ic; M) ! (ic0 ; M0 )
+                                                                  P
+                                                                            M j= R[][] has a regular derivation then M j= R [0 ][0 ]
+                                  P
+
+for some ic and M . In other words, the execution of a
+                                                          P
+                                                                            also has a regular derivation, where we use the notation in
+well-typed program in DTAL either halts normally or runs                    the above paragraph. The proof bears a great deal of simi-
+forever.                                                                    larity to the soundness proof in [2].
+                                                                                In summary, if we start with an entailment that has a reg-
+The proof of this theorem is involved. We have to deal with                 ular derivation, then all entailments in the proof of the type
+a subtle issue involving shared pointers and impose some                    soundness of DTAL have regular derivations. Therefore, the
+regularity condition on the heap mapping H in a machine                     scenario of shared pointers mentioned previously can never
+state in order to establish the result. We give some brief                  occur. This allows us to establish Theorem 5.1. Note the
+explanation on this issue.                                                  issue here, which we think is rather subtle to recognize, does
+   Suppose H(h) = (0) for some h, R(0) = R(1) = h, R(0) =                   not occur in either DML or TAL. Please see [16] for details.
+(int)array(1) and R(1) = (nat)array(1), where we write nat
+for 9a : nat:int(a). We can now derive (H; R) j= R since
+(0) can be viewed as both an integer array of size 1 and a                  6. EXTENSION WITH SUM TYPES
+natural number array of size 1. Clearly, if we store a negative                The programmer can declare in Xanadu a polymorphic
+integer into the array pointed by r1 , then the type of r2 is               union type as in Figure 12 for representing lists and then im-
+invalidated because it no longer points to a natural number                 plement the length function. The concrete syntax <'a> list
+array.                                                                      is for the type of lists in which all elements are of type 'a
+('a) union list with nat =
+ {Nil(0); {n:nat} Cons(n+1) of 'a * <'a>list(n)}
+                                                                     the type constructor list as follows,
+                                                                             t: :n : nat:(90 :unit ) + (91 :  ( )t(a));
+('a){n:nat} int(n) length (xs: <'a> list(n)) {                       where  is the xed point operator and 0 is n = 0 and 1
+  var: int x = 0;;                                                   is a : nat; a + 1 = n. If we unfold ( )list(n), we obtain the
+  invariant:                                                         type (90 :unit ) + (91 :  ( )list(a)), which can be folded
+  [i:nat,j:nat | i+j=n] (xs:<'a>list(i), x:int(j))                   into ( )list(n). It is straightforward to apply this strategy
+  while (true) {                                                     to a general case of dependent datatypes. We provide two
+    switch(xs) {                                                     auxiliary instructions fold[ ] r and unfold r to indicate the
+      case Nil: return x;                                            need for folding the type of r into  and unfolding the type
+      case Cons(_, xs): x = x + 1;                                   of r, respectively.
+    }                                                                   The DTAL code in Figure 13 corresponds to the Xanadu
+  }                                                                  program in Figure 12. The state type following the label
+  exit; /* can never be reached */                                   length indicates that the top element on the stack is a list
+}                                                                    and the second one is a label; the list is the argument of
+    Figure 12: A list length function in Xanadu                      the function and the label is the return address (pushed
+                                                                     onto the stack by the caller); the type of the label states
+                                                                     that the top element of the stack is an integer, which is
+(we use 'a for a type variable). Note that the union types           to be the return value of the function, and the rest of the
+in Xanadu correspond to datatypes in ML and the values               stack is the same as the current stack excluding the top
+of union types are decomposed through pattern matching.              two elements. The state type following the label length
+We informally explain the meaning of the switch statement            precisely indicates that this is a function that accepts a list
+in Figure 12; if xs matches the pattern Nil, the value of            of length n and return an integer of value n. We regard the
+x is returned; if xs matches the pattern Cons(_, xs) (_ is           representation of dependent datatypes at assembly level as a
+a wildcard), then we update xs with its tail and increase            signi cant contribution, which makes it possible to perform
+x by 1. The type following the keyword invariant states              compilation with dependent types for programs in DML and
+an invariant at the program point: xs is a list of length i          thus certify more program properties.
+and x is an integer of value j for some integers i; j satisfying        The DTAL code in Figure 13 is unsatisfactory for the
+i + j = n, where n is the length of the function argument.           following reason. In practice, the list constructors are usu-
+    A union type is internally represented as a sum type. In         ally represented without tags for both eÆciency and mem-
+the case above, a tag is used to indicate whether the out-           ory concern. In other words, we can interpret ( )list as
+most constructor of a list is Nil or Cons. We can compile the        9a : nat2 :choose (a; unit ;  ( )list). The reason is that
+length function essentially in the following manner; we ini-         it can be readily tested in practice whether a value equals
+tialize x with 0 and start the following loop; given a list xs,      hi (which is commonly represented as a null pointer), and
+we perform a tag check to see whether it is Nil; if it is, we        therefore there is no need for a tag. This optimized list rep-
+return x; otherwise, we know that the outmost constructor            resentation can also be handled in DTAL. Please see [16] for
+of xs must be Cons and it is unnecessary to perform another          details.
+tag check; we can simply update xs with its tail, increase x            The treatment of sum types extends the one in [3]. There
+by 1 and loop again.                                                 indexed sums 1 + 2 (i = 1; 2) are introduced for types 1
+                                                                     and 2 in addition to the standard sum 1 + 2 . The typing
+                                                                                        i
+
+    We now extend the system of DTAL to handle sum types.
+In an implementation, we can use a pair on heap to represent         rules for indexed sums essentially state that for i = 1; 2,
+a sum type sum (0 ; : : : ;  1 ), which is often written as 0 +   in (e) : 1 + 2 is derivable if e :  is, where in is used
+                                                                     to indicate which rule is applied. To relate indexed sums to
+                                                                       i          i                        i              i
+
+   +  1 in the literature. The rst element of the pair is
+                           n
+
+
+
+an integer i such that 0  i < n and the second element              sum, there are subtyping rules for making 1 + 2 a subtype
+       n
+
+
+
+                                                                     of 1 + 2 for i = 1; 2. In DTAL, 1 + 2 can be interpreted
+                                                                                                                     i
+
+is of type  . We can use choose (x; 0 ; : : : ;  1 ) to stand
+                                                                     as int(i 1)  choose (i 1; 1 ; 2 ) and the subtyping relation
+                                                                                                            i
+
+for a type which must be one of 0 ; : : : ;  1 , determined
+            i                                      n
+
+
+
+by the value of x: the type is  if x = i. Also we present           can be derived with the use of type coercion rules.
+                                               n
+
+
+
+some additional rules in Figure 11 for handling type coercion
+                                   i
+
+
+
+involving sum types (rules for type equality are omitted).           7. IMPLEMENTATION
+    Now we can de ne sum (0 ; : : : ;  1 ) as:
+                                       n
+                                                                        We have prototyped a type-checker and an interpreter for
+           9a : nat :int(a)  choose (a; 0 ; : : : ;  1 );         DTAL and veri ed many examples, providing a proof of
+                  n                                n
+                                                                     concept. The implementation and examples are available
+that is, a value of type sum (0 ; : : : ;  1 ) is represented as   on-line [14].
+a pair in which the rst part is a tag determining the type
+                                           n
+
+                                                                        We have also prototyped a compiler which produces DTAL
+of the second part. We present an example to illustrate the          code from source programs in Xanadu, a language with C-
+use of sum types.                                                    like syntax in which only top level functions are supported
+    In Figure 12, we declare a dependent datatype in Xanadu          and no pointers are allowed. Xanadu shares many common
+for lists; Nil is given the type <'a> list(0), that is, it is a      features with languages like Safe C [9] and Popcorn [6]. The
+list of length 0; Cons is assigned the type                          most signi cant feature of Xanadu is its type system, which
+    fn:natg 'a * <'a> list(n) -> <'a> list(n+1);                     supports a restricted form of dependent types that are sim-
+                                                                     ilar to those in DTAL, though registers are replaced with
+indicating that Cons takes an element and a list of length n         local variables in a program. Please see [15] for more de-
+and yields a list of length n + 1. This leads us to represent        tails.
+      length: ('r, 'a){n:nat} [sp: 'a list(n) :: [sp: int(n) :: 'r] :: 'r]
+              // [sp: int(n) :: 'r] represents the state type of the return
+              // address (label) which is pushed on the stack by the caller.
+              // Note that 'a list is represented as a dependent type internally
+              pop     r1         // pop the list argument into r1
+              mov     r2, 0      // initialize r2
+
+      loop:     ('r, 'a){i:nat, j:nat | i+j=n} [r1: 'a list(i), r2: int(j), sp: [sp: int(n) :: 'r] :: 'r]
+                unfold r1          //
+                load    r3, r1(0) // load list tag into r3 (r3 = 0 or 1)
+                beq     r3, finish // goto finish if r1 is empty (r3 = 0)
+                load    r1, r1(1) // r1: 'a * 'a list(i-1) (r3 = 1 since r3 is not 0)
+                load    r1, r1(1) // move list tail into r1
+                add     r2, r2, 1 // r2: int(j+1)
+                jmp     loop       // loop again
+
+      finish: ('r){n:nat} [r2: int(n), sp: [sp: int(n) :: 'r] :: 'r]
+              pop     r1 // return address pops into r1
+              push    r2 // result pushes onto the stack
+              jmp     r1 // return
+
+
+                      Figure 13: An implementation of the length function on lists in DTAL
+
+
+   The compilation is like compiling C into a typical untyped
+assembly language except that here we need to construct            There is a great deal of ongoing research on certifying com-
+state types2for labels. We have compiled all the examples in    pilers. Examples of certifying compilers for type and mem-
+this paper.                                                     ory safety include various ones compiling Java into Java vir-
+   In Xanadu, we allow the programmer to provide loop in-       tual machine language (JVML), Touchstone compiling Safe
+variants in the form of dependent types so that signi cantly    C into a form of proof-carrying code (which we call TPCC)
+more array bound checks can be eliminated in practice. In       [9], TIL [11] and its successor TILT and FLINT/ML [10]
+Figure 14, the top part is a program in Xanadu, which ini-      compiling SML [5] into a typed intermediate language [11],
+tializes an array with zeros, and the rest is the DTAL code     and ROML [12] compiling a restricted set of ML into a por-
+compiled from the program. The function header:                 tion of C that is type safe.
+                                                                   DTAL is an extension of TAL with dependent types, and
+         fn:natg unit initialize(int vec[n])                    it can be readily transformed into a TAL-like language if
+indicates that for every natural number n, initialize takes     one erases all syntax related to type index expressions. In
+an integer array of size n and returns no value. The type       this respect, DTAL generalizes TAL. In DTAL, initializa-
+following the keyword invariant essentially states that i       tion is treated di erently from in TAL. A type in TAL can
+and l are of types int(a) and int(b), respectively, where a     be annotated with a ag to indicate the initialization sta-
+and b are natural numbers satisfying a + b = n. Note that       tus of a value with this type, but the type top is used in
+n is the size of array vec.
+                                                                DTAL to represent the type of all uninitialized values. This
+   The Xanadu program can be compiled into the DTAL             strategy works because every array (and tuple if presented)
+code excluding the state types for labels in a standard man-    is initialized upon allocation in DTAL.
+ner. This part is exactly like compiling a corresponding C         The notion of proof-carrying code introduced in [8] can
+program. We brie y mention the construction of the state        address the memory safety issue in mobile code as follows.
+types in Figure 14. Notice that the state type attached         The essential idea is to generate a proof asserting the mem-
+to loop is essentially translated from the type annotation in   ory safety property of code and then attach it to the code.
+the source program. We simply modify the annotation to in-      The proof carried by the code can then be veri ed before
+clude the types of variables not mentioned and then replace     execution. This is an attractive approach but a challenging
+the variables with the registers to which these variables are   question remains, that is, how to generate a proof to as-
+mapped. We expect to formalize such a compilation strat-        sert memory safety property of a (large and complex) pro-
+egy in future and show that a well-typed Xanadu program         gram. The Touchstone compiler [9], which compiles pro-
+can always be thus compiled into well-typed DTAL code.          grams written in a type-safe subset of C into proof-carrying
+At present, we may merely view the type annotations in          code (TPCC for Touchstone's PCC), handles this question
+Xanadu as compilation hints to generating well-typed DTAL       through a general veri cation condition generator [1], gener-
+code.                                                           ating veri cation conditions for both type safety and mem-
+                                                                ory safety. Also TPCC performs some loop invariant syn-
+                                                                thesis for eliminating array bound checks. In general, TPCC
+8.   RELATED WORK                                               seems more involved in handling type safety when compared
+2 We currently do not have a pretty printer for the generated   to TAL, while TAL seems less exible than TPCC.
+DTAL code, and therefore we took the liberty to prettify the       DML is a functional programming language that enriches
+DTAL code presented in this paper.                              ML with a restricted form of dependent types [18], allow-
+                    {n:nat} unit initialize(int vec[n]) {
+                       var: int i, l;;
+                       i = 0; l = arraysize(vec);
+                       invariant: [a:nat, b:nat | a + b = n] (i: int(a), l: int(b))
+                       while (l > 0) { vec[i] = 0; i = i + 1; l = l - 1; }
+                    }
+
+                    init:     ('r) {n:nat} [sp: int array(n) :: [sp: 'r] :: 'r]
+                              pop        r1
+                              mov        r2, 0
+                              arraysize r3, r1
+
+                    loop:     ('r) {n:nat, a:nat, b:nat | a + b = n}
+                              [r1: int array(n), r2: int(a), r3: int(b), sp: [sp: 'r] :: 'r]
+                              blte       r3, finish
+                              store      r1(r2), 0
+                              add        r2, r2, 1
+                              sub        r3, r3, 1
+                              jmp        loop
+
+                    finish: ('r) [sp: [sp: 'r] :: 'r]
+                            pop r1
+                            jmp r1
+
+
+                 Figure 14: Implementations of an initialization function in Xanadu and DTAL
+
+
+ing the programmer to capture more program invariants               TAL is a typed assembly language with a type system at
+through types and thus to detect more program errors at          assembly level. The type system of TAL contains some limi-
+compile-time. In particular, the programmer can capture          tations that prevent certain important loop-based optimiza-
+more invariants in data structures by re ning datatypes          tions such as array bound check elimination and tag check
+with type index expressions. For instance, one can form          elimination. We have enriched TAL with a restricted form of
+a datatype in DML that is precisely for all red/black trees      dependent types and the enrichment leads to a dependently
+and program with such a type. The type system of DML is          typed assembly language (DTAL) that overcomes these lim-
+also studied for array bound check elimination [17].             itations. We have established the soundness of the type
+   DTAL stands as an alternative design choice to TPCC, ex-      system of DTAL and implemented a type-checking algo-
+tending TAL with a form of dependent types that is largely       rithm. We have also constructed a prototype compiler which
+adopted from DML. The design of DTAL is partly motivated         compiles Xanadu programs into DTAL, where Xanadu is a
+by an attempt to build a certifying compiler for DML. Un-        programming language with C-like syntax that supports a
+like TPCC, there are no proofs attached to DTAL code. The        dependent type system similar to that of DTAL but signi -
+veri er for DTAL code is a dependent type-checker consist-       cantly more involved.
+ing of a constraint generator and a constraint solver. In           In future work, we intend to study compilation with de-
+general, proof veri cation is easier than proof search, and      pendent types, translating programs in DML into DTAL.
+therefore the TPCC startup overhead should be less than          We feel that the presented approach to representing depen-
+that for DTAL code, though it seems too diÆcult at this          dent datatypes in DTAL has made a signi cant step towards
+stage to perform a meaningful comparison. In future, we          achieving this goal. On a larger scale, we are interested
+are also interesting in constructing a proof asserting the       in both using types to capture more program properties in
+well-typedness of DTAL code and thus provide a means to          high-level languages and constructing certifying compilers
+generating a form of proof-carrying code from programs in        to translate these properties into low-level languages.
+Xanadu. This is appealing as Xanadu allows the program-
+mer to formally supply program invariants that may be too        10. ACKNOWLEDGMENT
+sophisticated to synthesize and thus facilitates the construc-      We thank the anonymous referees for their detailed con-
+tion of proof-carrying code.                                     structive comments, which have undoubtedly raised the qual-
+   We view DTAL as a type-theoretic approach to reasoning        ity of the paper.
+about memory safety at assembly level. With a stronger
+type system than that of TAL, DTAL is expected to capture
+program errors that can slip through the type system of          11. REFERENCES
+TAL. This is supported by the fact that DML can capture           [1] R. W. Floyd. Assigning meanings to programs. In
+program errors in practice which eludes the type system of            J. T. Schwartz, editor, Mathematical Aspects of
+ML.                                                                   Computer Science, volume 19 of Proceedings of
+                                                                      Symposia in Applied Mathematics, pages 19{32,
+                                                                      Providence, Rhode Island, 1967. American
+9.   CONCLUSION                                                       Mathematical Society.
+ [2] R. Harper. A simpli ed account of polymorphic            Symposium on Principles of Programming Languages,
+     references. Information Processing Letters,              pages 214{227, San Antonio, January 1999.
+     51:201{206, 1994.
+ [3] R. Harper and C. Stone. A type-theoretic
+     interpretation of Standard ML. In G. Plotkin,
+     C. Stirling, and M. Tofte, editors, Robin Milner
+     Festschri t. MIT Press, 1998. (To appear).
+ [4] P. Martin-Lof. Intuitionistic Type Theory. Bibliopolis,
+     Naples, Italy, 1984.
+ [5] R. Milner, M. Tofte, R. W. Harper, and
+     D. MacQueen. The De nition of Standard ML. MIT
+     Press, Cambridge, Massachusetts, 1997.
+ [6] G. Morrisett et al. Talx86: A realistic typed assembly
+     language. In Proceedings of Workshop on Compiler
+     Support for System Software, 1999.
+ [7] G. Morrisett, D. Walker, K. Crary, and N. Glew. From
+     system F to typed assembly language. In Proceedings
+     of ACM Symposium on Principles of Programming
+     Languages, pages 85{97, January 1998.
+ [8] G. Necula. Proof-carrying code. In Conference Record
+     of 24th Annual ACM Symposium on Principles of
+     Programming Languages, pages 106{119. ACM press,
+     1997.
+ [9] G. Necula and P. Lee. The design and implementation
+     of a certifying compiler. In ACM SIGPLAN '98
+     Conference on Programming Language Design and
+     Implementation, pages 333{344. ACM press, June
+     1998.
+[10] Z. Shao. An Overview of the FLINT/ML compiler. In
+     Proceedings of ACM SIGPLAN Workshop on Types in
+     Compilation (TIC '97), June 1997.
+[11] D. Tarditi, G. Morrisett, P. Cheng, C. Stone,
+     R. Harper, and P. Lee. A type-directed optimizing
+     compiler for ML. In Proceedings of ACM SIGPLAN
+     Conference on Programming Language Design and
+     Implementation, pages 181{192, June 1996.
+[12] A. Tolmach and D. P. Oliva. From ML to Ada(!?!):
+     Strongly-typed language interoperability via source
+     translation. Journal of Functional Programming,
+     8(4):367{412, July 1998.
+[13] H. Xi. Dependent Types in Practical Programming.
+     PhD thesis, Carnegie Mellon University, 1998. pp.
+     viii+189. Available as
+     http://www.cs.cmu.edu/~hwxi/DML/thesis.ps.
+[14] H. Xi. Implementations and Examples for Xanadu and
+     DTAL. Available at
+     http://www.ececs.uc.edu/~hwxi/Xanadu-DTAL, 1999.
+[15] H. Xi. Imperative Programming with Dependent
+     Types. In Proceedings of 15th IEEE Symposium on
+     Logic in Computer Science, pages 375{387, June 2000.
+[16] H. Xi and R. Harper. A Dependently Typed Assembly
+     Language. Technical Report CSE-99-008,
+     Oregon Graduate Institute, July 1999. Also available as
+     http://www.ececs.uc.edu/~hwxi/academic/papers/DTAL.ps.
+[17] H. Xi and F. Pfenning. Eliminating array bound
+     checking through dependent types. In Proceedings of
+     ACM SIGPLAN Conference on Programming
+     Language Design and Implementation, pages 249{257,
+     Montreal, June 1998.
+[18] H. Xi and F. Pfenning. Dependent types in practical
+     programming. In Proceedings of ACM SIGPLAN
+
