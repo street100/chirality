@@ -622,7 +622,7 @@ column writes is the replay cache.
 | per-hop MAC | 16 B | that hop | 8 B truncated, at a stated cost in forgery resistance |
 | the above, times `H` | ×`H` | | the triple-duty constant below |
 | the blinding element | 32 B classical | every hop | **~1.1 KB under PQ. This is the wall** |
-| the payload | a fixed size | the recipient | size classes, at a stated leak |
+| the payload, then the end-to-end tag | a fixed size, then 16 B (the tag ruled at `records/author-calls.md:637`; added 2026-11-19 for `shrednet/SN10` and `SN11`, kept on this line so the lines cited below do not move) | the recipient | size classes, at a stated leak; the tag does not shrink |
 | a mark's digest | 32 B | the holder | 24 B buys 96-bit security instead of 128 |
 
 | profile | `H` | payload | header | total | fits |
