@@ -157,7 +157,7 @@ is that of the row owning the higher rung.
 | 31 | vector registers as homes, in every clobber set and in the dirty universe | `Loc` names the sixteen general registers alone | none yet | open | `emitted-speed/X24` (`docs/arcs/emitted-speed-arc.md:595`) |
 | 32 | an argument's width at the syscall crossing (CWE 197, 681) | each registry row's width per argument | none: every record location is a 64-bit register (`docs/arcs/parts/lowering-and-emit-LE54.md:430`) | open | `syscall-custody/SC8` (`docs/arcs/syscall-custody-arc.md:183`) |
 | 33 | a signal handler entry | none reachable: `sa_flags` zero and the kernel refuses a frame without `SA_RESTORER` (`docs/arcs/parts/lowering-and-emit-LE54.md:397`; FD-210, `records/findings.md:6166`) | the kernel; the handler argument is any `I64` | open | `concurrency/CC3` closes the type to `SIG_DFL` and `SIG_IGN` (`docs/arcs/concurrency-arc.md:150`) |
-| 34 | a block that moves `rsp` and `rbp`, a context switch | a record whose universe holds them | a checker rule for the switch | open | `lowering-and-emit/LE65` (`docs/arcs/lowering-and-emit-arc.md:706`) |
+| 34 | a block that moves `rsp` and `rbp`, a context switch | `conv-swap` under a second universe `x64-univ-sw`, `0` to `15` whole: args `7 6`, rets `0 2`, saved `3 4 5 12 13 14 15`, kept none, whose clobbers equal `conv-own`'s under `x64-univ`, so every call-boundary check reads a switch as a `cv-own` call and cell 17 stands for every other record; `t-swap` and `i-ctxnew` over `tt-ctx` and `tt-stk`, the registers pushed on the suspended stack, whose `rsp` is the context (A1) (`docs/arcs/parts/lowering-and-emit-LE65.md:209-217`, `:280-292`) | `conv-wf` under `x64-univ-sw`; `ck-fn` S1 to S4 (a context or region only from a switch, each read exactly once) and admission S5 to S7 (`:386-394`); S8 at emit: the encoder writes `rsp` only through a closed set of constant steps, and a gate row scans the emitted image for every `rsp`-writing encoding (`:395`); the guard on every fiber stack at least the image's largest unwritten span, over every function its frame plus its largest call zone plus 8 B, 9,592 B at `54c9fb01`, three pages, written by the conformer from the values the encoder writes (question 6, `:301`); attack positions in [[banks/attack-position]] Shard 12 | designed, blocked on `records/author-calls.md:804` (`unreviewed`) and `LE56` | `lowering-and-emit/LE65` (`docs/arcs/lowering-and-emit-arc.md:706`), revisited at LE-23 (`records/lowering-and-emit.md:214`) |
 
 ### Shard 4: the value grain, a secret's residency · **BUILD (E336), specced**
 - **Home.** `lib/lowering/mach/rung.chiral` (new), `place.chiral`'s zero step,
@@ -306,7 +306,8 @@ here are 50 to 54, 60, 62 and 63.
    `E334`; `E360` after `E330`, `E301`, `E334` and `E336`, its SPEC owed
    (`docs/arcs/parts/lowering-and-emit-LE58.md:938-944`); `LE56` unminted. A
    user's sealed program also needs `ownership-and-trust/O15`'s install step.
-3. **Open author calls.** `records/author-calls.md:788` blocks cell 46. The
+3. **Open author calls.** `records/author-calls.md:788` blocks cell 46, and
+   through `LE56` cell 34, which `:804` also blocks. The
    seal's three, `:789`, `:790` and `:792`, are settled (Shard 6).
 4. **Owed research.** One `FD` row for LLVM's, Rust's and Zig's convention on
    the function and the call; the vDSO's convention for any row admitting a

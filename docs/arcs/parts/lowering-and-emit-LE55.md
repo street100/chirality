@@ -120,7 +120,7 @@ so L is empty on every def the tree compiles.
 | the arena grow stub pushes `rcx rsi rdi rdx r8 r9 r10 r11` onto the stack | `lib/lowering/x64/mach.chiral:545-561`, `docs/arcs/parts/emitted-speed-X19.md:76` |
 | no value lives in a vector register, and no value crosses a step in the flags: a fused compare consumes them where it sets them | `docs/arcs/parts/emitted-speed-X19.md:384-393` |
 | the kernel saves every general register into `pt_regs` on its own stack at each entry | `records/findings.md:5811` (FD-190) |
-| the one signal crossing, `nb-signal`, writes the handler word it is given with `sa_flags` zero, and its extern admits any `I64` as the handler; Linux's x86-64 frame setup refuses a handler without `SA_RESTORER` before it writes a frame, so no handler frame is written to the user stack and delivery to an address ends the process | `lib/lowering/tal/sys.chiral:723-737`; `lib/ports/process.port:18`; `LE54.md` §2 (`:85`), whose `signal_64.c:171-173` is fetched and unpinned |
+| the one signal crossing, `nb-signal`, writes the handler word it is given with `sa_flags` zero, and its extern admits any `I64` as the handler; Linux's x86-64 frame setup refuses a handler without `SA_RESTORER` before it writes a frame, so no handler frame is written to the user stack and delivery to an address ends the process | `lib/lowering/tal/sys.chiral` `nb-signal-t`; `lib/ports/process.port:18`; `LE54.md` §2 (`:85`), whose `signal_64.c:171-173` is fetched and unpinned |
 | `fork` is a hand function the program calls (`nb-sys-fork`, syscall 57) | `lib/lowering/tal/sys.chiral:454-460` |
 | freed heap words are zeroed at the free, a store the optimizer may not drop, under `E83`'s design | `docs/banks/attack-position.md` Shard 5, row "bytes left in a reused cell" |
 
@@ -509,7 +509,7 @@ to the bank as a shard by the session (§7).
 | the compiler removes the clearing code | 14 (`:10`) | no clearing code exists | construction and gate: the zero step is in the certificate the checker verifies, its Mach key `zr` matched by no peephole rule, a mutant dropping it |
 | a secret handed to code that stores it: hand TAL, an extern, a polymorphic parameter | 212 (`:186`) | nothing checks a labelled argument | gate: V3, `rf-param` |
 | the kernel copies the registers at a syscall or interrupt | 316 (`:275`) | FD-190 | limit at rung 1, §5c; V5 zeroes the dead ones before a syscall; `O14` at rung 2 |
-| a core dump or a debugger reads registers | 528 (`:450`) | default dispositions only (`sys.chiral:723-737`) | limit; `LE58`'s entry; TRESOR patched `ptrace` (FD-191) |
+| a core dump or a debugger reads registers | 528 (`:450`) | default dispositions only (`sys.chiral` `nb-signal-t`) | limit; `LE58`'s entry; TRESOR patched `ptrace` (FD-191) |
 | secret pages swapped or hibernated | 591 (`:506`) | every vreg in the stack today | V1 to V5 keep `reg` words out of the program's pages; `mem` content is custody's (`KC89`) |
 | a spilled value read under speculation | 1342 (`:922`), 1420 (`:936`) | slots everywhere | construction for labelled values: none reaches a slot; the public-spill case is `:726`'s |
 | the zeroing's timing varies with a secret | 208 (`:182`) | none | construction: the zero steps are fixed at compile time (COMPCERTCT20:1109) |
