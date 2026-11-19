@@ -436,3 +436,5 @@ refuses both first and the present list moves to a cast in `G7c` and `G15c`.
   `records/author-calls.md:540`, `:541`, `:546`, `:782`, `FD-14`, `FD-16`, `FD-17`,
   PRB-70, PRB-74, `E18`, `E185`, `E259`, `E263`, `E265`, `E330`, `E333`, `E343`,
   `E344`, `E347`, `E348`, `enforcement/N10`, `N13`, `N39`, `emitted-speed/X19`.
+
+⚑ *2026-11-19, from `E368`'s SPEC (`lowering-and-emit/LE71`): if this element lands after `E368`, the cast rules E3t and C-el and refusal rows RC2 and RC3 (an `i-cast` whose target holds an element fact, or `E346`'s `tt-rng`, `tt-ix` or `tt-ghost`) are this element's to write; this SPEC does not state them yet, so a `revisit` of it against `E368` is owed before it builds.*
