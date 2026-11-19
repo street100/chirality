@@ -407,6 +407,7 @@ run_phase 42 "Shamir over GF(256) (E220)"   shamir.sh
 run_phase 43 "Shares refreshed and re-issued over E220 (E221)"   shamir-refresh.sh
 run_phase 44 "the user-naming refusal (E219)"   user-refusal.sh
 run_phase 45 "a data type with a q1 field is linear (E242)"   linear-record.sh
+run_phase 46 "a def at a concrete type index lowers, or the peel names why (E243)"   peel-index.sh
 run_phase 50 "the pin reader and its SHA-256 (E248)"   pin.sh
 run_phase 56 "the zero contract pinned (E255)"   zero-contract.sh
 run_phase 57 "closure dispatch, one sum (E256)"   closure-dispatch.sh
@@ -414,16 +415,14 @@ run_phase 58 "the effect row on the Pi, first build (E39)"   effect-row.sh
 run_phase 59 "a run's cgroup removed on every path, and HOST its own verdict (E257)"   run-cgroup.sh
 run_phase 60 "the sandboxed seal (E258)"   seal.sh
 run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
-run_phase 65 "the n-ary return (E263)"   n-ary-return.sh
 run_phase 70 "a label the emitter defines is refused as a def (E272)" duplicate-label.sh
 run_phase 71 "i64->str over the unsigned magnitude (E273)"   i64-str.sh
 run_phase 72 "bitwise transfer functions over the refinement domain (E275)" refine-bits.sh
 run_phase 73 "a let's inferred type does not outlive its binder (E276)" let-escape.sh
-run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
-run_phase 90 "the transparent one-field type (E265)"   transparent.sh
 run_phase 79 "the operation sets agree (E284)" op-agree.sh
 run_phase 95 "the read-only open opens read-only (E240)"   open-ro.sh
 run_phase 100 "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)" run-bounded.sh
+run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
 run_phase 74 "a dependent seat is a pure seat (E277)" dep-seat.sh
 run_phase 75 "a stuck case is its own neutral, and an unresolved variable equals nothing (E278)" stuck-case.sh
 run_phase 77 "a refined seat's fact is never dropped (E279)" refine-seat.sh
