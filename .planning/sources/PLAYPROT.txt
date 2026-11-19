@@ -1,0 +1,285 @@
+Use Google Play Protect to help keep your apps safe & your data private - Google Play Help Skip to main content
+
+Google Play Help
+
+Sign in
+
+Google Help
+
+Ask Google Help
+
+Community
+
+Get started with Google Play
+
+Google Play
+
+Privacy Policy
+
+Terms of Service
+
+Submit feedback
+
+Afrikaans‎azərbaycan‎dansk‎Deutsch‎eesti‎English (United Kingdom)‎español‎español (Latinoamérica)‎Filipino‎français‎français (Canada)‎Gaeilge‎hrvatski‎Indonesia‎italiano‎latviešu‎lietuvių‎magyar‎Malti‎Melayu‎Nederlands‎norsk‎polski‎português‎português (Brasil)‎română‎slovenčina‎slovenščina‎suomi‎svenska‎Tiếng Việt‎Türkçe‎íslenska‎čeština‎Ελληνικά‎български‎русский‎српски‎українська‎‏עברית‏اردو‏العربية‏فارسیमराठी‎हिन्दी‎বাংলা‎ગુજરાતી‎தமிழ்‎తెలుగు‎ಕನ್ನಡ‎ไทย‎中文（简体）‎中文（繁體）‎中文（香港）‎日本語‎한국어‎ English‎
+
+Enable Dark Mode
+
+Send feedback on...
+
+This help content & information
+
+General Help Center experience
+
+CloseNext
+
+Help Center
+
+Community
+
+Get started with Google Play
+
+Google Play
+
+Google Play Store
+
+Find & download apps
+
+Use Google Play Protect to help keep your apps safe & your data private
+
+Use Google Play Protect to help keep your apps safe & your data private
+
+Google Play Protect checks your apps and devices for harmful behavior.
+
+It runs a safety check on apps from the Google Play Store before you download them.
+
+It checks your device for potentially harmful apps from other sources. These harmful apps are sometimes called malware.
+
+It warns you about potentially harmful apps.
+
+It may deactivate or remove harmful apps from your device.
+
+It warns you about detected apps that violate our Unwanted Software Policy by hiding or misrepresenting important information.
+
+It sends you privacy alerts about apps that can get user permissions to access your personal information, violating our Developer Policy.
+
+It may reset app permissions to protect your privacy on certain Android versions.
+
+It may prevent an application from being installed that is unverified and uses sensitive device permissions that are commonly targeted by scammers to commit financial fraud.
+
+Verify your device certification status
+
+Open the Google Play Store app .
+
+At the top right, tap the profile icon.
+
+Tap Settings.
+
+To check if your device is Play Protect certified, tap About.
+
+How to turn Google Play Protect on or off
+
+Important: Google Play Protect is on by default, but you can turn it off. For security, we recommend that you always keep Google Play Protect on.
+
+Open the Google Play Store app .
+
+At the top right, tap the profile icon.
+
+Tap Play Protect Settings .
+
+Turn Scan apps with Play Protect on or off.
+
+Send unknown apps to Google
+
+If you install apps from unknown sources outside of the Google Play Store, Google Play Protect may ask you to send unknown apps to Google. When you turn on the “Improve harmful app detection” setting, you allow Google Play Protect to automatically send unknown apps to Google.
+
+Open the Google Play Store app .
+
+At the top right, tap the profile icon.
+
+Tap Play Protect Settings .
+
+Turn Improve harmful app detection on or off.
+
+Information for developers
+
+If you're an app developer, you may be asked to send each new version of your app to Google. If Google Play Protect flags your app as harmful:
+
+Visit the Google Play Developer Policy Center for guidance on protecting user privacy and providing a safe and secure environment for users.
+
+Learn more about Google policy on Unwanted Software.
+
+If you believe that your app was incorrectly flagged or blocked by Google Play Protect, file an appeal.
+
+How Google Play Protect works
+
+Google Play Protect checks apps when you install them. It also periodically scans your device. If it finds a potentially harmful app, it might:
+
+Send you a notification. To remove the app, tap the notification, then tap Uninstall.
+
+Disable the app until you uninstall it.
+
+Remove the app automatically. In most cases, if a harmful app has been detected, you will get a notification saying the app was removed.
+
+How malware protection works
+
+To protect you against malicious third party software, URLs, and other security issues, Google may receive information about:
+
+Your device's network connections
+
+Potentially harmful URLs
+
+Operating system, and apps installed on your device through Google Play or other sources.
+
+You may get a warning from Google about an app or URL that may be unsafe. The app or URL may be removed or blocked from installation by Google if it is known to be harmful to devices, data, or users. You may get a recommendation to scan an app from outside of Google Play that has never been scanned by Google Play Protect before. Scanning the app will send app details to Google for a code-level evaluation. A short time later, you’ll receive a result letting you know if the app looks safe to install or if the scan determined the app is potentially harmful.
+
+You can choose to disable some of these protections in your device settings. But Google may continue to receive information about apps installed through Google Play.
+
+How Google resets permissions for unused apps
+
+To keep your data private, Google Play Protect may reset app permissions for apps you rarely use. This feature protects devices that run on Android versions 6.0–10.
+
+Google may reset any permissions you grant from apps that you haven’t used for 3 months. When this happens, you may receive a notification from Play Protect. Play Protect doesn’t automatically reset permissions from apps that are needed for the usual operation of your device.
+
+To review or manage which app permissions are reset
+
+Open the Google Play Store app .
+
+At the top right, tap the profile icon.
+
+Tap Play Protect Settings .
+
+Tap Permissions for unused apps.
+
+To prevent Play Protect from automatically resetting permissions:
+
+From the list, select an app.
+
+Turn off any of the options:
+
+Remove permissions if app isn’t used.
+
+Remove permissions if app is unused.
+
+Pause app activity if unused.
+
+To turn this setting on and off for an individual app:
+
+Select the app.
+
+Turn on or off either:
+
+Remove permissions if app isn't used.
+
+Pause app activity if unused.
+
+For apps that had their permissions automatically reset by Google Play Protect, you need to grant permissions again.
+
+How Privacy alerts work
+
+Google Play Protect will alert you if an app is removed from the Google Play Store because the app may access your personal information and you’ll have an option to uninstall the app.
+
+Fix the “Device is not certified” error
+
+Google Play Protect and Device certification works separately. If you get the “Device is not certified” error, do not troubleshoot Google Play Protect.
+
+To help troubleshoot:
+
+Click Fix device issue.
+
+Follow the on-screen instructions.
+
+To find the “Device not certified” error and “Fix device issue” button:
+
+Open the Google Play app .
+
+Tap your Profile image Settings About.
+
+Scroll to Play Protect certification.
+
+To learn about errors and remedies, learn how to check & fix Play Protect certification status.
+
+Need more help?
+
+Try these next steps:
+
+Contact us Tell us more and we’ll help you get there
+
+Post to the help community Get answers from community members
+
+true
+
+Find & download apps
+
+1 of 9
+How to add & use accounts in the Google Play Store on your device
+
+2 of 9
+Find the Google Play Store app
+
+3 of 9
+Get Android apps & digital content from the Google Play Store
+
+4 of 9
+Use your phone or computer to install apps & content on other devices
+
+5 of 9
+Pre-order or pre-register for books, apps & games
+
+6 of 9
+Use Google Play Protect to help keep your apps safe & your data private
+
+7 of 9
+Can’t find an app
+
+8 of 9
+Use Google Play Collections to access content & organize apps
+
+9 of 9
+Create & manage AI-generated personal apps on Google Play
+
+©2026 Google
+
+Privacy Policy
+
+Google Play Terms of Service
+
+Language Afrikaans‎azərbaycan‎dansk‎Deutsch‎eesti‎English (United Kingdom)‎español‎español (Latinoamérica)‎Filipino‎français‎français (Canada)‎Gaeilge‎hrvatski‎Indonesia‎italiano‎latviešu‎lietuvių‎magyar‎Malti‎Melayu‎Nederlands‎norsk‎polski‎português‎português (Brasil)‎română‎slovenčina‎slovenščina‎suomi‎svenska‎Tiếng Việt‎Türkçe‎íslenska‎čeština‎Ελληνικά‎български‎русский‎српски‎українська‎‏עברית‏اردو‏العربية‏فارسیमराठी‎हिन्दी‎বাংলা‎ગુજરાતી‎தமிழ்‎తెలుగు‎ಕನ್ನಡ‎ไทย‎中文（简体）‎中文（繁體）‎中文（香港）‎日本語‎한국어‎ English‎
+
+Enable Dark Mode
+
+Send feedback on...
+This help content & information General Help Center experience
+
+Google apps
+
+Main menu
+
+16585456745897121842
+
+true
+
+Search Help Center
+
+false
+
+true
+
+true
+
+true
+
+true
+
+true
+
+84680
+
+true
+
+false
+
+false
+
+true
+
+false

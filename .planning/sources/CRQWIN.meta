@@ -1,0 +1,7 @@
+id: CRQWIN
+url: https://raw.githubusercontent.com/chromium/chromium/1a48f36d09c2b09770038e0747ea58a840f29276/components/services/quarantine/quarantine_win.cc
+origin: raw
+pinned: 2026-11-19
+sha256: 0f133e934d8bbbc70b819c35429e6ea18594bb02da9d320c7c11fa64c38d28f3
+lines: 282
+bytes: 11776
