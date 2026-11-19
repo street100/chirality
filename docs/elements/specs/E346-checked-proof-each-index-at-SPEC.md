@@ -30,7 +30,7 @@ design file's own.
   facts F1 to F10 and accepts a `bx-proved` access only under A1 to A3; judge E1 refuses
   any proved mark in an image function `ck-fn` did not admit; `LE56`'s rule B3 admits a
   block holding byte accesses at `(cat A)` under question 4's conditions; the hand
-  library's provable accesses are marked and a census pins the counts. Phase 142 holds
+  library's provable accesses are marked and a census pins the counts. Phase 143 holds
   every row and runs every mutant. No emitted byte moves until `enforcement/N19` makes the
   two marks emit differently.
 - **Chosen shape:** Shape A with Shape L2 (design `:341-349`, questions 1 and 5 at `:353`,
@@ -186,7 +186,7 @@ runs under `tools/contain/contain.sh`.
     gains the two arms.
   - `tck-fn-acc`, the per-access summary (form, mark, verdict, write target, slot floor),
     read by steps 5 and 6.
-- **Gate:** Phase 142 registers, with `tools/test/index-proof.sh` behind
+- **Gate:** Phase 143 registers, with `tools/test/index-proof.sh` behind
   `prog/gate-index-proof.chiral` and §4's step-2 rows and mutants.
 - **Size:** about 370 lines into the trusted checker (types, relation and signature 110,
   walk 260); fixtures and judge about 300. `check.chiral` sits outside the compiler closure
@@ -243,13 +243,13 @@ runs under `tools/contain/contain.sh`.
 
 ## 4. Conformance gate
 
-- **Baseline:** Phase 142 absent; the suite green on its pins; `tools/test/tal-check.sh`
+- **Baseline:** Phase 143 absent; the suite green on its pins; `tools/test/tal-check.sh`
   and `tools/test/opt-census.sh`, run directly, as they read at step 0.
-- **Expected:** Phase 142, "a byte access's index proved in range at chirality lower
+- **Expected:** Phase 143, "a byte access's index proved in range at chirality lower
   (E346)", green with every row of the steps landed and every mutant convicted on its named
   row; Phases 56, 61, 71, 72 and 116 green; Phase 58 moved only on re-pinned rows; the two
   direct scripts unchanged.
-- **Named phase:** Phase 142, free at `1058da75`: `run-tests.sh` registers through 122, and
+- **Named phase:** Phase 143, free at `1058da75`: `run-tests.sh` registers through 122, and
   the highest number any tracked SPEC, design or queue claims is 141 (`E344`), with 123 to
   141 all claimed somewhere; `E218`'s scaffold claims none. `tools/test/index-proof.sh`
   behind `prog/gate-index-proof.chiral`, every judgment native
@@ -335,7 +335,7 @@ runs under `tools/contain/contain.sh`.
   B5 at admission [census].
 - **Images:** no emitted byte of any program moves at any step; every build converges at
   `C1 == C2`; Phase 58 moves only on re-pinned rows.
-- **Done when:** Phase 142 is green with each landed step's rows, every mutant above
+- **Done when:** Phase 143 is green with each landed step's rows, every mutant above
   convicted on its row, and the steps' pins unchanged elsewhere.
 
 ## 5. Residue and links
@@ -379,3 +379,5 @@ refuses today; the design's slot row and its `Bbuf` write target imply the widen
 do not state it. The SPEC audit confirms or sends it to the same `revisit`.
 
 Next step: `pipeline-audit` at SPEC level.
+
+⚑ *2026-11-18, the session: `E218`'s SPEC claimed Phase 142 at `3238c470`, before this SPEC landed, so this gate takes Phase 143, free across `docs/`, `records/`, `tools/`, `prog/` and `.planning/` at `605c9b47` (the first-free rule, `records/author-calls.md:73`).*
