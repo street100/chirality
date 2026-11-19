@@ -1,0 +1,7 @@
+id: MLIRFUNCTD
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/mlir/include/mlir/Dialect/Func/IR/FuncOps.td
+origin: raw
+pinned: 2026-11-19
+sha256: 3b655b9a20bd6652efafc83dce38e05f9c64b40586da4a8cf4663159b8792215
+lines: 370
+bytes: 13961

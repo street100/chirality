@@ -412,6 +412,9 @@ for homing:
 2. **One `research` row** pinning the ELF PLT stub (the System V gABI / psABI
    procedure linkage table) and LLVM's `call` instruction with its callee
    operand, for §2's prior art.
+   ⚑ *2026-11-19: closed by [[records/findings]] FD-230. Both resolve the
+   target once and carry it to the use; MLIR's `func.call`, which looks its
+   callee up in a symbol table, is Shape C's re-ask. Shape A stands.*
 3. **For the register:** two routing classes have no [[bug-classes]] row. One
    is a call resolved to another routine by an inverted label (CWE-706, which
    `docs/definitions/bug-classes.md:506` holds only as path traversal). The

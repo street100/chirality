@@ -1,0 +1,7 @@
+id: MLIRFUNCCPP
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/mlir/lib/Dialect/Func/IR/FuncOps.cpp
+origin: raw
+pinned: 2026-11-19
+sha256: 0fc8db9b96663114df8f6f9494bde1d8db7ed4d3fe31e88ae1e1ca087e29c24c
+lines: 313
+bytes: 12448

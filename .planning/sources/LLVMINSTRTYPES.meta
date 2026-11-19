@@ -1,0 +1,7 @@
+id: LLVMINSTRTYPES
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/include/llvm/IR/InstrTypes.h
+origin: raw
+pinned: 2026-11-19
+sha256: 0692337f7178ffc5975be610adcf5014e420b7e327ea99ce805c7f3d0c38867e
+lines: 2483
+bytes: 98016
