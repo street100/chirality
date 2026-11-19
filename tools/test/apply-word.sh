@@ -144,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-c3c88e3b}"
+BASE_REV="${E185_BASE_REV:-c0cdbb64}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -381,3 +381,4 @@ exit 0
 # commit holding the promoted binary. This note sits below the last command
 # because the lines above it are cited by number.
 # ⚑ E265 STEP 1 IS THE EIGHTH SUCH CHANGE, AND THE PIN MOVED AGAIN. `nb-bover-t`, the last routine of `native-lib`, lost its two Cover and Pix unwraps when a one-field type became its field's word. The fixture's image stays 70,008 bytes and differs from char 275 under `6d9fcd28`'s lineage (ff0f419d) and the E265 binary (c455d4ad). Measured 2026-11-08 before the move: R6 was green on the unmodified worktree and red only for this change, with R1 to R5 ok. The default moves from `6d9fcd28` to `<landing commit>`, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
+# ⚑ E338 IS THE NINTH SUCH CHANGE, AND THE PIN MOVES AGAIN. Six routines joined `sys-lib`, which every image carries (`nb-sock-listen`, `nb-sock-accept`, `nb-sa-un-ok` and the bind, listen and accept4 helpers), so the fixture's image grew a page: 70,008 bytes under `6b355a06`'s binary, 74,104 under E338's (`efb42830`). Measured 2026-11-19 before the move: `c3c88e3b`'s binary and `6b355a06`'s emit the fixture byte for byte (R6 green in the 1,430/0 suite at `6b355a06`), and R6 is red against `6b355a06` only for this change, with R1 to R5 ok. The default at :147 moves from `c3c88e3b` to E338's landing commit, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
