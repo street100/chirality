@@ -847,8 +847,8 @@ The field table is what a parcel admits, one row per budget line, each citing th
 | radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 398 B |
 | ceremonial, rotating tag | none (a route kind, no pair of its own) | 8 | 2048 B | none | ~384 B, no blinding element | ~2.4 KB |
 
-The header is H slots of link id, key and check, 42 B a slot at E354's
-widths; the total is header, payload and the 16 B tag, which is
+The header is H slots of link id, key and check, at the slot widths
+`parcel-field-width` states; the total is header, payload and the tag, which is
 `parcel-length`. The reach model's `~304 B` and `~134 B` take a 16 B key,
 a 16 B MAC and a 32 B blinding element and leave the tag out
 (`docs/arcs/parts/shrednet-SN10.md:62`). The ceremonial row's figures are
@@ -864,4 +864,4 @@ payload; on a `none` row it is the line's figure in prose and is not
 read. `line` is provenance and is not read. `pair` is a backticked
 `(<n> <h>)` or `none (<reason>)`, and H and payload equal it. `ceiling`
 is `<n> B` or `none`. Header and total are exact bytes on a row with a
-pair, and prose, not read, on a `none` row.
+pair, and prose, not read, on a `none` row. Each table's header row occurs once in this file, the line after it is the separator `|---|`, H is a decimal numeral, and payload is `<k> B`.
