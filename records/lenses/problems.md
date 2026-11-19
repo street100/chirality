@@ -2976,4 +2976,4 @@
 - found:    2026-11-18, by the `enforcement/N46` DESIGN audit (session 294b32ac)
 - measured: `lib/memory/buf.chiral:41-69` declares 23 externs (`E259`, `buf-new`, `buf-put` and the rest) and `lib/memory/seal.chiral:18` one (`E258`, `seal`). The raw-layer rule (`records/author-calls.md:551`, ruled; `E335`, minted from `enforcement/N46`) allows an extern only in a `.port`. Both elements landed after the 2026-10-02 ruling and neither SPEC cites it; no roster row moves them, and `E335`'s census would list them unowned.
 - checked:  2026-11-18
-- owner:    `memory-discipline/M17`
+- owner:    `memory-discipline/M18`
