@@ -15,49 +15,503 @@ updated: 2026-11-19
 
 ## 1. Deliverable
 
-- **After this runs:** <the one-sentence observable delta, carried from the
-  design's §5 call>.
-- **Chosen shape:** <the design's call, cited. Do not re-argue it>.
-- **Non-goals:** <what this run does not build. Residue lives in §5>.
+- **After this runs:** each rung row under a `## Built` heading of
+  `docs/definitions/status-ledger.md` carries a `Gate` cell. A native judge,
+  `prog/gate-ledger-check.chiral`, runs after the registration witness on every
+  suite run. It reads the ledger, the dispatch table and this run's phase logs.
+  It blocks on four things:
+  - an ENFORCED row whose key is missing, names an undispatched phase, or names
+    a mutant that did not run, build, differ and redden its phase in this run;
+  - a GATED, UNPROVEN row whose key names no dispatched phase;
+  - a dispatched phase, or an element a `run_phase` title names, that no key
+    and no residue entry accounts for;
+  - a residue entry that is stale, or has no reason or no owner.
+
+  Its own gate is Phase 150.
+- **Chosen shape:** Shape K, the design's call (`enforcement-N38.md:238-244`,
+  shape at `:205-218`). The key sits in the ledger row and has a fixed grammar.
+  The judge is native on `E208`'s floor, judges L1 to L4
+  (`:246-263`), prints the view (`:264-266`) and runs the falsifiers X1 to X7 in
+  memory (`:267-273`). Questions 1 to 9 stand as the design dispositioned them
+  (`:277-285`).
+- **Names and rules this SPEC fixes,** which the design left to the build or
+  which E208 settled after it:
+  - **The judge** is `prog/gate-ledger-check.chiral`, a raw `.chiral` entry
+    module with the entry `gate-ledger-check-main`. It is built by
+    `tools/test/judge.sh`'s `judge_build` with `bin/chirality-bin` (ruling
+    `records/author-calls.md:698`; E208 SPEC `:117-128`). The design's
+    `prog/ledger-check.prog` (`enforcement-N38.md:309`) is no longer an
+    admissible kind for a judge. §2 F5.
+  - **The front end** is `tools/test/ledger-check.sh`, dispatched as Phase 150.
+    It has three modes. With no argument it runs the fixture gate.
+    `--live <dir>` judges this run's logs in `<dir>`, and the suite's
+    unnumbered block calls this mode. `--record` writes the dated reading.
+  - **The residue** is `tools/test/census/ledger-residue.chiral`, a `.chiral`
+    data module of `gj-entry` values: site, why, owner
+    (`lib/evidence/gate-judge.chiral:296`). It is imported by the key
+    `ledger-residue` under the census root that `judge_blob` adds
+    (`tools/test/judge.sh:44-47`). The precedent is
+    `tools/test/census/gate-reach.chiral:1-12`. It replaces the design's
+    `ledger.manifest` (`:312`). §2 F5.
+  - **The dated reading** is a `CR-ledger-<n>` row in
+    `records/census-readings.md`. It has E208's six fields and RETIRED
+    treatment (E208 SPEC `:150-183`), and only `ledger-check.sh --record`
+    writes it. It replaces the design's row in `records/enforcement-arc.md`
+    (`:313`).
+  - **The key grammar.** A Gate cell is written in plain text, with no code span,
+    so `ledger-lint` check A's code-span scan stays out of it
+    (`tools/ledger-lint/ledger-lint.py:163-187`). The grammar:
+    `<elements> · <clause>; <clause>…`.
+    - `<elements>` is `E<n>` separated by `, `, or `—` when there are none.
+    - A clause has one of three forms:
+      - `P<n>` followed by zero or more mutant labels;
+      - `Preg` followed by zero or more labels. This is the unnumbered
+        registration witness, whose log is `$T/registration.log`
+        (`tools/test/run-tests.sh:460` at HEAD). §2 F8.
+      - `derived <profile>: <def> <def>…`.
+    - A cell of `—` alone is an empty key.
+    - Labels are matched exactly, and each must be unique within its phase
+      (`docs/arcs/parts/enforcement-N11.md:201`).
+    - The live ledger judge has no token and cannot appear in a key, because it
+      would judge its own row.
+  - **A row** is a line opening `| ` under a heading opening `## Built`, up to
+    the next `## ` heading. The column header and its separator are not rows.
+    The diagnostics banner table at `status-ledger.md:60-67` is not a row (Q5).
+    Blank lines inside a rung's table are skipped. §2 F11.
+- **Non-goals.**
+  - The trace grammar and its parser. They are `E213`'s (`enforcement/N11`),
+    and step 5 imports them.
+  - The kill matrix a derived clause reads. It is `E211`'s
+    (`enforcement/N49`), and step 6 reads it.
+  - A tier other than every run. That is `enforcement/N44` (Q6).
+  - The class cells of [[bug-classes]]. Those are `enforcement/N21` (Q8).
+  - Repairing the phases that skip at shallow depth. That is
+    `enforcement/N36` (Q9).
+  - Moving any row to another rung. The judge reports the computed rung and
+    blocks on disagreement, and it never rewrites the ledger (Shape G refused,
+    `:220-230`).
+  - Re-filing the three IMPLEMENTED rows that cite gating phases. §2 F12 and
+    §5 cover them.
 
 ## 2. What the code forces
 
-The design chose a shape against structural outlines. This is where the live
-files push back.
+Every design citation was re-taken at HEAD `170f8225` on 2026-11-19. Ledger
+lines from the design's `:153` on sit ten to twenty-three lower now. The
+rung split is `status-ledger.md:163-178`, with the interim reading at
+`:173-176` and *"Every gate owes a run mutant"* at `:178`. The ENFORCED table is
+`:194-217`, the GATED table `:218-223`, the IMPLEMENTED table `:225-239`, the
+SEEDED table `:241-254`, and "status source of truth" `:320`. The ruled text
+(`records/author-calls.md:545-549`, `:698`) reads as the design and E208 cite it.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `file:line` | <assumption> | <what is actually there> | agrees / constrains / **refuses** |
+| `lib/evidence/gate-judge.chiral:43-427` (E208, built 2026-10-08, `docs/elements/ledger.md:479`) | `N10`'s floor, unbuilt then (`enforcement-N38.md:151`) | built: `gj-read-path` (`:88`), `gj-stdin-lines` (`:112`), `gj-row`, `gj-ok`, `gj-fail` (`:248-264`), `gj-tally` (`:279`), `gj-residue` over `GjEntry` (`:296-349`), `gj-edit` (`:401`), `gj-write-path` (`:417`) | **agrees** |
+| `lib/evidence/dispatch-table.chiral:30-175` | a dispatch-table reader with no `lib/` home (`enforcement-N38.md:317-320`, seam `:331`) | built. `dt-phases` gives `ph-dispatched` and `ph-inline` (`:114-175`), and its header names this judge as the second importer (`:5-6`). Its inline rule reads `echo "=== Phase <digits>:` at line start (`:136-157`), which is the form at `run-tests.sh:79`, `:98` and `:181`. `run_phase`'s own `echo "=== Phase $num:` (`:137`) is indented and carries no digits, so it is no match | **agrees** |
+| Reading 2, the dispatch table (`enforcement-N38.md:78-87`) | 25 numbered `run_phase` lines; inline phases at `:73`, `:92`, `:172`; registration at `registration.sh:50-55` and `run-tests.sh:398-417` | 58 `run_phase` lines at HEAD (3 to 147, unordered: `:424`, `:427-429`, `:431` and `:434-436` follow higher numbers), plus inline 1, 2 and 7 at `:79`, `:98`, `:181`, so 61 dispatched. Registration is the native `prog/gate-registration.chiral` (rows G1 to G9 and C1, C2 at `:24-48`), invoked unnumbered at `run-tests.sh:438-476`. The probe `e209p1` (below) read the same 61 through `dt-phases` | **constrains**: counts move (F4) |
+| Reading 2, the logs (`:82`, `:87`) | a log per phase in `$T/p<num>.log`, the scratch directory removed at exit | `run_phase` tees `$T/p$num.log` (`run-tests.sh:134`, `:138`), Phase 2 tees `$T/p2.log` (`:112`), registration `$T/registration.log` (`:460`), and `T` is `mktemp -d` with an EXIT trap (`:63`). **Phases 1 and 7 write no log** | **constrains**: F6 |
+| `tools/test/judge.sh:62-84`, a HOST stop (E257, after the design) | a phase runs or fails | `host_stopped` and `suite_verdict`: a phase stopped for a host reason is *"never green, never a failure"* (`run-tests.sh:62`), and the suite returns 99 (`judge.sh:31-34`) | **constrains**: F7 |
+| `docs/definitions/status-ledger.md:194-254`, the rung tables | 29 rows, four two-column tables (`enforcement-N38.md:213`, `:311`) | 42 rows: ENFORCED 19 (`:198-204`, `:206-217`), GATED 2 (`:222-223`), IMPLEMENTED 11 (`:229-239`), SEEDED 10 (`:245-254`). SEEDED has **three** columns (`:243`), so Gate is its fourth. A blank line at `:205` splits the ENFORCED table, and `:217` runs into the `:218` heading with no blank line. The probe counted 42 | **constrains**: F1, F11 |
+| Reading 3, ledger rows against the table (`:88-122`) | ten built elements and phases 1 and 31 unaccounted; rows cite undispatched 8, 12, 22 | re-read by a scratch script over both HEAD files, prose citations only. **20 dispatched phases are cited by no rung row**: 1, 13 to 18, 20, 24, 29, 31, 32, 50, 56, 60, 75, 77, 79, 122, 135. **18 title elements are named by no rung row**: E157 (13), E158 (17), E174 (15), E175 (16), E181 (18), E182 (24), E189 (32), E196 (29), E197 (30), E248 (50), E255 (56), E258 (60), E259 (61), E278 (75), E279 (77), E284 (79), E322 (122), E338 (135). E159 and E130/E131 are now named. Phase 12 is dispatched (`:156`). The SEEDED rows `:245` and `:247` cite undispatched 63, 8 and 22. E248's element-ledger state reads `design` (`docs/elements/ledger.md:501`) while Phase 50 dispatches its gate | **constrains**: F2 |
+| Reading 4, mutant labels (`:124-145`) | four of six ENFORCED rows give a count | 19 ENFORCED rows. Counts or ranges still stand in for labels in several of them, for example `:200` *"14 mutants"* and `:201` *"five mutants"* | **constrains**: F3 |
+| `docs/arcs/parts/enforcement-N11.md:195-224`, `:280`, the trace (E213) | `N11`'s trace grammar and parser, built before this element (`enforcement-N38.md:177-180`, `:316-320`) | `E213` is minted with no SPEC (`docs/arcs/enforcement-arc.md:565`), and its part *"predates the widening and owes a revisit"* (same row). `grep -rln 'trace mutant' tools lib prog` finds nothing, so no gate prints the line. Today a mutant's result prints in each gate's own form: `M1: RUN, killed, red set [...]` in native judges (`prog/gate-open-ro.chiral:256`), and `mut_row` in shell gates (`tools/test/check-cli.sh:130`) | **constrains**: F9. L2's named reading waits on E213 (step 5). This ordering was the design's own (`:315-316`) |
+| `enforcement/N49`, `E211` | the matrix exists from N49's first run (`:316-317`) | minted, unbuilt (`docs/elements/ledger.md:482`) | **constrains**: F10 |
+| `records/author-calls.md:698`, E208 SPEC `:135-149` | `prog/ledger-check.prog`, `ledger.manifest`, a reading in `records/enforcement-arc.md` | a judge is a raw `.chiral`; phase-1 file kinds only, with no `.manifest`; a census reading is a `CR-` row in `records/census-readings.md` (`records/census-readings.md:18-21`) | **constrains**: F5 |
+| registration and ledger-lint, against this element's job | none reads the ledger against the table (`enforcement-N38.md:162`) | **still none.** Registration reads only the table, the scripts, the judges and the closures. G1 to G6 check script against table, G7 and G8 check reach and builder, and G9 counts unreached `prog/*.prog` and `tools/test/*.sh` (`prog/gate-registration.chiral:24-48`). Ledger-lint's one reader of the status ledger is check A, which tests that code-span paths exist (`ledger-lint.py:163-187`). Checks J, N, AB and AC read `docs/elements/ledger.md`. No check reads a phase number or a mutant label against the ledger. What this element reuses: `dt-phases`, `gj-residue`, and G5 (*"no phase number is dispatched twice"*, `gate-registration.chiral:29`), on which L1's phase-to-log map rests | **agrees**: no overlap |
+| `tools/test/judge.sh:44-47`, `bin/chirality-resolve.sh:293-294` | the judge built once | `judge_blob` resolves a root outside every root by its imports, which is how `registration.sh:56-63` builds over scratch copies. G8 refuses any non-comment line of a run-set script that names a judge's basename and is not a `judge_build` call (`gate-registration.chiral:35-38`) | **constrains**: the front end's basename (`ledger-check`) must not contain the judge's (`gate-ledger-check`), and the live block in `run-tests.sh` names only `ledger-check.sh` |
 
-- **Constraints carried into §3:** <an ordering, an extra helper, a name already
-  taken>.
-- **Refusals:** <a target that will not admit the chosen shape. Do NOT re-decide
-  it here: that is a `revisit` on the design with this run as the trigger. Name
-  the design artifact and set `status: blocked`.>
+**The flags.** These are design claims that no longer hold. None breaks
+Shape K or a row. All but F12 are counts, file kinds or inputs that moved,
+and F12 is a case the design did not meet. Each is carried into §3:
+
+- **F1. The table size.** It is now 42 rows on four tables, and SEEDED's Gate
+  cell is its fourth column. The design said 29 rows and two columns
+  (`:213`, `:311`).
+- **F2. Reading 3's counts.** There are now 20 unaccounted phases and 18
+  unaccounted elements, against the design's 2 and 10. The catalog row's
+  measurement (`docs/elements/catalog.md`, E209) is stale with them. Step 0
+  re-takes the counts at the implementer's HEAD, because every build in
+  flight adds a phase and a row.
+- **F3. Reading 4.** The *"four of six"* is now some of 19. Step 1 reads each
+  gate's labels from its script or judge.
+- **F4. Reading 2's line numbers and count.** The reader already handles
+  both forms, so nothing changes in shape.
+- **F5. The design's three file kinds.** `.prog`, `.manifest` and the
+  `records/enforcement-arc.md` reading are refused by `:698` and E208's §1.
+  The renames are in §1.
+- **F6. Phases 1 and 7 write no log.** A named-mutant clause on P1 or P7 has
+  nothing to read, so L2 blocks on it with the reason *"phase writes no log"*.
+  A bare `P1` or `P7` in a key is fine for L1, L3 and L4.
+- **F7. HOST.** E257 landed after the design. A named-mutant clause whose
+  phase log ends in the HOST line prints `HOST` for that row. It is neither
+  ok nor bad, and the judge exits 99 when HOST is its only non-ok outcome. The
+  live block then counts it through `host_stopped`, which is
+  `suite_verdict`'s three-valued rule (`judge.sh:31-34`).
+- **F8. Registration's mutants.** Registration's in-memory and closure
+  mutants (`M1` to `M16`, `MC1` and `MC2`) run in an unnumbered witness, so
+  under the design's phase-only grammar the registration half of E208's row
+  could not be keyed. Hence the `Preg` token. It counts as dispatched when
+  `run-tests.sh` carries the `REG=` invocation (`:456`), which `pretty.sh`
+  G8(e) already witnesses.
+- **F9. L2's named reading has no input until E213 lands.** This SPEC lands
+  L1, L3 and L4 first, each complete in its own rows. L2 named is step 5,
+  and E209 reads `built` only after step 5. Before that the live view prints
+  `L2: unread, E213 unbuilt` beside each ENFORCED row and does not pass it.
+- **F10. A derived clause fails closed until E211 lands.** It prints
+  `L2:bad derived <profile>: no E211 kill matrix in this run`.
+- **F11. The parser reads rows by heading.** The blank line at `:205`, which
+  leaves twelve ENFORCED rows rendering with no header, is a doc-tier defect.
+  E209 does not repair it, because removing a line shifts every ledger
+  citation below it. §5 carries it.
+- **F12. Three IMPLEMENTED rows cite gating phases**: `:229` cites 73, `:231`
+  cites 30, 68, 69 and 72, and `:232` cites 12 and 81. A gate contradicts the
+  rung's definition, *"no gate fails if you break it"* (`:157-158`). The
+  design's Q4 reasoning (*"promoting is a filing someone argues, demoting is
+  mechanical"*, `:280`) gives the judge's behaviour: it prints such a row as
+  `under-filed` and never blocks. The re-filing is the doc tier's (§5).
+
+**Prior art.** FD-73 §4 and §5 (`records/findings.md:2828-2830`) pin the two
+halves. DO-178 traces each requirement to its tests and asks for no mutant
+(`MCDCTUT:440`). Google mutates changed lines and traces no requirement
+(`MUTGOOGLE:240`). FD-73 also records that no published system checks both
+per build (`:2856`). The ledger key is the trace from claim to gate, and L2 is
+the per-build killed-mutant half. Requirement-tracing tools that run per build
+(OpenFastTrace, which imports coverage tags from source and reports items not
+covered) answer L1 and L4's direction from claim to test and back. No `FD` row
+pins them. Query run 2026-11-19: *"OpenFastTrace requirement tracing uncovered
+items build fails coverage test tags"*. It returned OFT's design spec (deep
+coverage, duplicate-item detection) and Eclipse Ankaios's use of it as a report
+step, and it did not show whether OFT exits non-zero on a gap. **Owed
+research:** one `research` run pinning OpenFastTrace's user guide, on whether
+an uncovered item fails the trace. Doorstop is a second candidate. The SPEC
+quotes neither.
+
+**The probe** (`e209p1`, scratchpad, not committed): one `judge_build` with
+`bin/chirality-bin` and one run under `tools/contain/contain.sh`, over HEAD's
+`run-tests.sh` and `status-ledger.md`. It imports `evidence/gate-judge` and
+`evidence/dispatch-table` and prints `dt-phases`' count split by arm, and the
+rows under `## Built` headings. Result: `phases 61 dispatched 58 inline 3`, `built-rows 42`; `contain.sh: rc=0 peak=35MB cap=1024MB oom_kill=0`. The floor reads both files and the reader parses HEAD's table as §2 counts it.
+
+- **Constraints carried into §3:** the three renames (F5); the `Preg` token
+  (F8); no log for P1 and P7 (F6); HOST (F7); L2's two halves after E213 and
+  E211 (F9, F10); the front end's basename (G8); reading rows by heading
+  (F11); re-taking the counts at HEAD (F2); `under-filed` (F12).
+- **Refusals:** none.
 
 ## 3. Change plan (ordered, commit-sized)
 
-### Step 1: <name>
-- **Target:** `<file>`, at <symbols>
-- **Change:** <precise description>
-- **Size:** ~<S / M / L>
+No step touches the compiler's closure. The judge and its fixture judge sit
+under `prog/` and `tools/test/samples/`, import only `evidence/*`, `ports/*`
+and the preludes, and are built by `judge_build` with the promoted binary.
+Registration's C1 and C2 hold that line on every run
+(`gate-registration.chiral:39-42`). **Nothing is promoted and no generation
+is built.** Each step's check is that the compiler blob is unchanged: resolve
+`prog/compiler.prog` under `lib:prog` before and after, `[ -s ]`, then `cmp`.
+No step edits `lib/`. If a step finds it must, it stops and reports, because a
+`lib/` edit is compiler source under [[working-discipline]].
+
+Both `tools/test/run-tests.sh` and `docs/definitions/status-ledger.md` are
+edited by nearly every build in flight (`E266`, `E310`, `E176`, `E315`, `E328`,
+`E283`, `E331`, `E332`, `E335`, `E337`, `E333`, `E344`, `E218`, `E345`, `E343`,
+`E348`, `E352`, `E353`). So steps 1 and 4 build in a worktree of HEAD, re-take
+step 0 there, and land through the shared land rule (PRB-150, owner
+`enforcement/N51`). Another lane's uncommitted `run_phase` lines are never
+this element's input.
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same
 > blob until two consecutive agree, a non-empty check before every `cmp`, a stop
-> at `C4`. A comment-only edit counts.
+> at `C4`. A comment-only edit counts. Here `prog/` holds only the judge, which
+> sits outside `prog/compiler.prog`'s closure, so the rule reduces to the
+> unchanged-blob check above.
+
+### Step 0: re-take at HEAD. Waits on nothing
+
+- **Target:** none written.
+- **Change:** at the implementer's HEAD, take four readings:
+  - the dispatched phases (`dt-phases` over `run-tests.sh`);
+  - the 42-or-more rung rows;
+  - per row, the phases and labels its prose cites, and per gate the labels
+    its script or judge prints;
+  - the phases and title elements that no row names.
+
+  This is the list step 1 keys or enters as residue. Record the counts in
+  the step 1 commit message.
+- **Size:** S.
+
+### Step 1: the Gate column, and rows for what no row names. Waits on step 0
+
+- **Target:** `docs/definitions/status-ledger.md`, the four `## Built`
+  tables.
+- **Change:**
+  - **The header.** Each header and separator gains `| Gate |` and `|---|`
+    (8 lines edited in place).
+  - **The Gate cell.** Each row gains one, in the §1 grammar. The elements
+    are those its claim covers.
+    - An ENFORCED row names every label it rests on, read from the gate. A
+      count such as `:200`'s *"14 mutants"* becomes the labels. A part of the
+      claim no label reaches stays named in the Evidence cell, as `:176`
+      requires.
+    - A GATED row names its phases, and its labels where any exist (Q4).
+    - An IMPLEMENTED or SEEDED row names its elements and, where its prose
+      cites a gate, that phase.
+    - E208's row adds `Preg` with registration's labels.
+  - **New rows.** For each element and phase step 0 found on no row, append
+    a row at the end of the rung table its gate puts it on, with Evidence
+    from its `docs/elements/ledger.md` build note. This is the tail-append
+    convention, and appending is the only line shift this step makes. The
+    convention matters because E-row specs cite ledger lines by number; check
+    G re-reads every line citation after the step.
+  - **Residue.** Where a filing cannot be measured, the site goes into the
+    residue instead (step 2) with its reason and owner. Phase 31 (*"N1 slices
+    1 and 2"*, `run-tests.sh:376`) names no element and is keyed as `— · P31`
+    on a crypto-kernels row.
+  - **The blank line.** `:205` is left as it is (F11).
+- **Size:** M. About 42 cells, 8 header lines and up to about 20 appended
+  rows, re-counted at step 0.
+
+### Step 2: the judge, L1, L3, L4, and the residue. Waits on step 1
+
+- **Target:** `prog/gate-ledger-check.chiral` (new),
+  `tools/test/census/ledger-residue.chiral` (new).
+- **Change:**
+  - **The judge's front matter.** It is a raw entry module. Its `;` header
+    lists the stdin keys and the rows, on `gate-registration.chiral:1-48`'s
+    model, and it imports `evidence/gate-judge`, `evidence/dispatch-table`,
+    `ledger-residue` and the preludes. Its stdin keys are:
+    - `ledger <path>`
+    - `table <path>`
+    - `log <num> <path>`, one for each log the live block finds
+    - `reglog <path>`
+    - `mode live|fixture|record`
+  - **Its parts:**
+    - the row parse (§1);
+    - the key parse, where a malformed cell is its own finding `K:bad <line>
+      <cell>` and never an empty key;
+    - **L1**: an ENFORCED row is keyed, and every `P<n>` is a `dt-phases`
+      number and `Preg` matches `REG=`;
+    - **L3**: a GATED row names at least one dispatched phase;
+    - **L4**: every dispatched number and every title `E<n>` appears in some
+      key or as a residue site (`P<n>` or `E<n>`), and `gj-residue` gives
+      the unlisted, stale and unreasoned or unowned findings;
+    - the `under-filed` print (F12);
+    - the derived clause failing closed (F10);
+    - the view (`enforcement-N38.md:264-266`), with the census tree on
+      [[decisions/decision-census-gates]]'s form (`:44-51`);
+    - the falsifiers **X4** (a key's phase renumbered to an undispatched
+      number) and **X6** (a dispatched phase's only keyed row deleted), run
+      in memory on copies of the live inputs and each pinned on its full
+      verdict line. Each refuses a vacuous subject: no ENFORCED row to edit,
+      or no phase with exactly one keyed row, reads `X<n>: nothing to
+      mutate`, bad.
+  - **The ENFORCED view.** Until step 5 an ENFORCED row prints `L2: unread,
+    E213 unbuilt` (F9).
+  - **The residue module** holds only what step 1 could not key, each entry
+    cited to its owner's roster line, on `gate-reach.chiral:14-25`'s header
+    model.
+- **Size:** L, about 350 to 450 native lines; the residue 0 to 20 entries.
+
+### Step 3: Phase 150, the judge's own gate. Waits on step 2
+
+- **Target:** `tools/test/ledger-check.sh` (new); `tools/test/samples/e209/`
+  (new): `table.sh`, `ledger.md`, `logs/`, and
+  `e209_fixture_judge.chiral`, which imports `gate-ledger-check` and holds
+  its fixture residue inline. `tools/test/run-tests.sh` gains
+  `run_phase 150 "the ledger judge on fixtures (E209)" ledger-check.sh`,
+  appended after the last dispatch line.
+- **Change:** with no argument, the front end builds the fixture judge and
+  runs it over the fixture set. It runs the rows below.
+
+  | row | the fixture | the pinned verdict |
+  |---|---|---|
+  | F1 | the base | `K:ok L1:ok L3:ok L4:ok`, exit 0 |
+  | F2 | an ENFORCED key naming `P9`, which is undispatched | `L1:bad` |
+  | F3 | an ENFORCED row with an empty key | `L1:bad` |
+  | F4 | a GATED key naming no dispatched phase | `L3:bad` |
+  | F5 | a dispatched phase, and a title element, that no key names | `L4:bad`, both sites printed |
+  | F6 | three residue cases: an entry covering F5's element (ok), a stale entry (bad), an entry with no owner (bad) | as stated per case |
+  | F7 | a malformed Gate cell | `K:bad`, with the line named |
+  | F8 | a derived clause | `L2:bad … no E211 kill matrix` |
+  | F9 | `Preg` against a table with and without `REG=` | `L1` ok, then bad |
+  | F10 | an IMPLEMENTED key naming a dispatched phase | `under-filed` printed, verdict ok |
+  | F11 | `tools/test/run-tests.sh` itself | carries the line `bash "$HERE/ledger-check.sh" --live "$T"` once, outside a comment |
+
+  F11 is half of the pair witness. The other half is L1 on E209's own row
+  keyed `P150` (step 5), so neither invocation can be dropped with one
+  edit, which is the `pretty.sh` G8(e) pairing (`run-tests.sh:452-455`).
+
+  **Mutants.** Each is a text edit to a scratch copy of the judge. The edit's
+  needle must match exactly once, as in `registration.sh:56-63`. Each mutant
+  is built by `judge_build`, run on the fixtures, and pinned on its red set:
+
+  | mutant | the edit | red set |
+  |---|---|---|
+  | ML1 | the dispatched test answers true | {F2, F9} |
+  | ML1E | an empty ENFORCED key is accepted | {F3} |
+  | ML3 | L3's test is dropped | {F4} |
+  | ML4P | the phase half of the census is skipped | {F5} |
+  | ML4E | the element half of the census is skipped | {F5} |
+  | MR | the residue's stale finding is dropped | {F6} |
+  | MK | a malformed cell reads as an empty key | {F7} |
+  | MD | the derived clause is accepted | {F8} |
+  | M0 | none: every mutant source differs from the base and built | none |
+
+  The front end prints the tally `ledger-check: <p> passed, <f> failed`.
+- **Size:** M, about 150 shell lines, the fixture judge about 120 native lines,
+  and about 10 fixture files.
+
+### Step 4: the live block and the first reading. Waits on step 3
+
+- **Target:** `tools/test/run-tests.sh`, a block after registration's
+  (`:438-476` at HEAD), unnumbered on registration's precedent and with the
+  same comment form. `tools/test/ledger-check.sh`'s `--live` and `--record`
+  modes. `records/census-readings.md`.
+- **Change:**
+  - **The live block.** It runs `bash "$HERE/ledger-check.sh" --live "$T"`
+    and tees `$T/ledger.log`. It counts a host stop through `host_stopped`
+    and any other non-zero exit as `fail+1`, and adds the tally as
+    registration's block does.
+  - **`--live`.** The front end lists `$T/p*.log` and `$T/registration.log`
+    as `log` and `reglog` lines, builds `gate-ledger-check-main` with
+    `judge_build`, and runs it in `mode live`.
+  - **`--record`.** This mode reads no logs and skips L2 by name. It appends
+    `CR-ledger-1` with `state: OPEN` while the residue is non-empty, under
+    E208's field rules. Write the dated reading **before** any residue entry
+    is touched (`enforcement-N38.md:313`).
+- **Size:** S, about 25 lines in `run-tests.sh` and about 30 in the front end.
+
+### Step 5: L2, the named reading. Waits on `E213` built
+
+- **Target:** `prog/gate-ledger-check.chiral`; the fixture set; and
+  `docs/definitions/status-ledger.md`, which gets E209's own row.
+- **Change:**
+  - **The import.** The judge imports E213's trace parser from the
+    `lib/evidence/` module E213's SPEC names. It needs from each trace: the
+    label, `built`, `matched`, whether the vector differs from base, and each
+    row's ok or bad (`enforcement-N38.md:248-254`). If E213's revisit changes
+    the line, this step reads whatever record its parser returns, which
+    carries those five facts or E213's SPEC owes them.
+  - **L2.** For each named clause of an ENFORCED key, each label's trace in
+    `P<n>`'s log (or registration's for `Preg`) must show:
+    - `built=yes`;
+    - `matched>0`;
+    - a vector that differs from base;
+    - at least one row bad.
+
+    Exceptions: no log is a block (F6), and a HOST-stopped log prints HOST
+    (F7). A miss prints `computed: GATED, UNPROVEN` and the two fix lines
+    (`:252-254`).
+  - **Falsifiers.** X1, X2, X3, X5 and X7 join X4 and X6 in memory.
+  - **Phase 150's new rows:**
+    - F12, a passing trace;
+    - F13 to F16, X1 to X3 and no row bad;
+    - F17, HOST;
+    - F18, an empty log set;
+    - F19, a named mutant on P1.
+  - **Phase 150's new mutants:**
+    - ML2R, the red test dropped;
+    - ML2B, `built` unread;
+    - ML2D, `differs` unread;
+    - ML2H, HOST read as a pass;
+    - ML2E, an empty log set accepted.
+  - **The view.** `L2: unread` goes.
+  - **E209's own row.** Phase 150's own mutant results print in E213's
+    grammar, and E209's row is appended to ENFORCED keyed
+    `E209 · P150 ML1 ML1E ML3 ML4P ML4E MR MK MD ML2R ML2B ML2D ML2H ML2E`.
+    The roster row and `docs/elements/ledger.md` move to `built`.
+- **Size:** M, about 120 native lines, 8 fixture logs and 5 mutants.
+
+### Step 6: L2, the derived reading. Waits on `E211` built
+
+- **Target:** `prog/gate-ledger-check.chiral`, and Phase 150's F8.
+- **Change:**
+  - **The derived reading.** For a derived clause, the judge reads E211's
+    kill matrix for the profile in this run, through the reader E211's SPEC
+    places in `lib/evidence/`. It blocks on a live mutant in a named `def`
+    unless that mutant is a listed equivalent (`enforcement-N49.md` Q8).
+  - **The fixture.** F8 becomes a passing and a failing fixture.
+  - **The mutant.** MD's red set moves to the failing one.
+- **Size:** S to M, sized when E211's matrix form exists.
 
 ## 4. Conformance gate
 
-- **Baseline:** <what the gate reads today>.
-- **Expected:** <what it reads after>.
-- **Named phase:** <the phase in `tools/test/run-tests.sh`>.
-- **Mutant:** <the mutant that is actually run, and what it breaks. A gate with
-  no run mutant passes by looking at nothing>.
-- **Done when:** <one sentence an executor can verify>.
+- **Baseline:**
+  - **The suite.** At HEAD `170f8225`, 61 phases are dispatched and nothing
+    reads the ledger against them (§2).
+  - **Phase 150** does not exist.
+  - **The census.** Of the 42 rung rows, none carries a key. 20 dispatched
+    phases and 18 title elements are named by no row, and the SEEDED rows cite
+    three undispatched phases.
+- **Expected:**
+  - **Phase 150** reads `ledger-check: N passed, 0 failed`. At step 3 these
+    are F1 to F11 and the 8 mutants, each `RUN, killed` on its pinned red
+    set, plus M0. Step 5 adds F12 to F19 and 5 mutants.
+  - **The live block.**
+    - Ledger rows: every row is keyed.
+    - L1 and L3: no `bad`.
+    - L4: every dispatched phase and title element is accounted for, by a
+      key or by a reasoned and owned residue entry.
+    - X4 and X6 are pinned on their lines.
+    - From step 5, every ENFORCED row computes ENFORCED, or the run fails
+      naming it.
+  - **The reading.** `CR-ledger-1` is written.
+  - **Unchanged:** the compiler blob is byte-identical before and after, and
+    registration's G1 to G9 and C1, C2 stay green. G2 sees `ledger-check.sh`
+    dispatched, and G7 and G8 see both judges reached through `judge_build`.
+- **Named phase:** Phase 150, `tools/test/ledger-check.sh`, plus the
+  unnumbered live block after registration.
+- **Mutant:** the mutant table in steps 3 and 5. For example, ML1 makes the
+  dispatched test answer true, and F2's ENFORCED key naming `P9` then reads
+  `L1:ok`, so F2 goes red. ML2R drops the red test, and F16's mutant that left
+  every row ok then reads ENFORCED, so F16 goes red. Each mutant is built and
+  run, never assumed.
+- **Done when:**
+  - **Steps 1 to 4:** Phase 150 passes with every mutant killed on its pinned
+    set, the live block passes on the tree with every row keyed and the census
+    accounted for, and `CR-ledger-1` stands in `records/census-readings.md`.
+  - **Step 5:** E209 is `built` when, in addition, each ENFORCED row's
+    named mutants are read from E213's traces in the same run and found
+    killed.
 
 ## 5. Residue and links
 
-- **Deliberately unbuilt:** <each item with the home that owns it>.
-- **Follow-on:** <roster rows, or already-minted elements>.
-- **Related:** [[links]].
+- **Deliberately unbuilt:**
+  - **Tiers.** A mutant run at a tier other than every run is
+    `enforcement/N44`'s (Q6).
+  - **Class cells.** [[bug-classes]]' ENFORCED cells are `enforcement/N21`'s
+    (Q8).
+  - **Depth.** Phases 25, 27 and 28 at shallow depth are `enforcement/N36`'s
+    (Q9; `status-ledger.md:203`). L2 blocks on them there, correctly.
+  - **The blank line** at `status-ledger.md:205`, which splits the ENFORCED
+    table (F11). This is a `doc-audit` of [[status-ledger]], and it is the same
+    run as the next item.
+  - **The three under-filed IMPLEMENTED rows** at `status-ledger.md:229`,
+    `:231` and `:232` (F12). A `doc-audit` of [[status-ledger]] re-files them
+    against the rung definitions, and it can land before or after this
+    element.
+  - **E248's element-ledger state** `design` (`docs/elements/ledger.md:501`)
+    against a dispatched Phase 50 (F2). This is ledger-lint check AC's class.
+    The owner is E248's lane.
+  - **Stale design citations** that this SPEC reads past rather than edits.
+    The catalog row's measurement, F2. The roster row's
+    *"ten built elements … Phases 1 and 31"* (`docs/arcs/enforcement-arc.md:592`).
+    Condition 4's *"the ledger check are unrostered"*
+    (`docs/goals/enforcement.md:59-60`). Each is a `revisit` of its own
+    document, triggered by this SPEC.
+  - **The per-build habit.** After step 4, every build's way out
+    (`.planning/protocol/workflow.md:153-156`) writes its row's Gate cell, or
+    the live block blocks. `workflow.md` owes that one line, and it is the
+    agent tier's to write.
+  - **Prior art:** the OpenFastTrace pin, as owed research (§2).
+- **Follow-on:**
+  - `E213`, minted, which owes its part's revisit, its SPEC and its build.
+    Step 5 waits on all three.
+  - `E211`, minted, which step 6 waits on.
+  - `E210`, minted, which names the profile `def`s a derived clause cites
+    (design seams, `enforcement-N38.md:331`).
+- **Related:** [[status-ledger]]; [[decisions/decision-census-gates]];
+  [[banks/verification]] Shard 7; `E208`
+  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md`);
+  `enforcement/N10`, `N11`, `N21`, `N36`, `N44`, `N48`, `N49`;
+  `records/author-calls.md:545-549`, `:698`; `records/findings.md` FD-73.
+- **NEEDS-AUTHOR:** none. Every fork above follows from the design's Q1 to Q9,
+  E208's settled homes, or a ruling cited at its line.
