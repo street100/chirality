@@ -466,3 +466,15 @@ each class against this element, then the classes this design found.
   `:1229`, `:1263`, `:1288`;
 - an immutable one-shot hand-off (Shape D) has no row; if a protocol asks for
   one, it is a new row with its own read-only region type.
+
+⚑ *2026-11-18: reopened to `open`, record SN-02 (`records/shrednet.md`).* The
+design said `F_SEAL_SHRINK` on tmpfs keeps every byte of `[0, n)` backed (§5
+question 3, S13) and that creator flags 3 read seals 7 (S1, the gate's ok row).
+FD-209 (`records/findings.md:6132`) measured both false off the default
+sysctls: under `vm.overcommit_memory = 2` a receiver touching any hole of
+`[0, n)`, punched or never written, dies of `SIGBUS`, and only a write seal
+stops a punch, which forbids the receiver's writable map; flags 3 read 39 at
+`vm.memfd_noexec = 1` and fail `EACCES` at 2. Shape A's receiver cannot be both
+writable and safe from its peer. SN-02 carries the settled seal set and checks
+the re-run starts from: one writer per pool, the creator allocating and sealing
+`FUTURE_WRITE`, the receiver allocating `[0, n)` itself and mapping read-only.
