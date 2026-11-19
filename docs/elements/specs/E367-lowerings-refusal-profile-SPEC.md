@@ -3,7 +3,7 @@ element: E367
 slug: lowerings-refusal-profile
 title: **The lowering's refusal profile**
 design: arcs/parts/lowering-and-emit-LE70.md
-status: draft
+status: audited
 updated: 2026-11-19
 ---
 
@@ -20,7 +20,7 @@ unless it says otherwise. The working tree holds other lanes' uncommitted files
 none is cited, and `run-tests.sh` is read as `git show HEAD:`. `E362` is being
 built in a worktree and is not read. `git log 87b96315..HEAD -- lib
 prog/compiler.prog` is empty, so the design's four measured lines
-(`lowering-and-emit-LE70.md:100-108`) stand at this commit; nothing was
+(`lowering-and-emit-LE70.md:89-97`) stand at this commit; nothing was
 re-run. `E210` and `E361` are unbuilt: `lib/evidence/gate-census.chiral`,
 `prog/gate-census.chiral`, `tools/test/refusal-census.sh` and every
 `tools/test/census/refusal-*.chiral` are absent, so every target in them is
@@ -40,7 +40,7 @@ read from the two audited SPECs.
   `sum.lowering.skip-diag.SkReason` entry and its owner line leave in the same
   commit.
 - **Chosen shape:** Shape B, `E210`'s record generalized and today's sum
-  profiled (`lowering-and-emit-LE70.md:189-215`, called at `:238-243`). Not
+  profiled (`lowering-and-emit-LE70.md:178-204`, called at `:227-232`). Not
   re-argued.
 - **What lands, by file:**
   - `lib/evidence/gate-census.chiral` (`E210`'s, extended by `E361`): the
@@ -80,21 +80,21 @@ read from the two audited SPECs.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `E210`'s `GcProfile` (`E210-gate-census-SPEC.md:216-225`) | a two-arm shape field, nested or flat (`lowering-and-emit-LE70.md:191-198`) | the record holds `container`, `inner`, `judg-renderer` and `dispatch-renderer` as fields of their own; `SkReason` has no container (`skip-diag.chiral:15-16`: `SkRec` is a one-arm record carrying it, outside the sum) | **constrains**: those four fields move into `gc-nested`; `gc-flat` holds the renderer list. `relays`, `vocab`, `sum`, `modules` and `positives` stay top-level. The kernel's and the fixture profile's records are restated in one commit with Phase 161's pins unmoved |
-| the egress read (`E210-gate-census-SPEC.md:273-274`) | each egress's arm read as pieces (`lowering-and-emit-LE70.md:192-194`) | `E210` reads the literal first argument of `str-cat` in the arm. `ca-round`'s `elf-err` arm puts a pattern-bound symbol first, `(str-cat m (str-cat " \| " …))` (`lib/lowering/compile-all.chiral:64`), and `m` holds emit's sentence, measured `no emitted label for entry compile-main` (`lowering-and-emit-LE70.md:105`). The `str-cat` sits under a `let` and two `case`s inside the arm (`compile-all.chiral:58-64`) | **constrains**: an egress is the one maximal `str-cat` tree under its arm, at any depth; none or two is a finding. Its pieces are read as `E210` reads a helper's arm, every hole a text hole, since a pattern-bound `m` read as a symbol hole would refuse every measured line. The **frame** is the pieces up to and including the first literal; a frame with no literal is a finding |
+| `E210`'s `GcProfile` (`E210-gate-census-SPEC.md:216-225`) | a two-arm shape field, nested or flat (`lowering-and-emit-LE70.md:180-187`) | the record holds `container`, `inner`, `judg-renderer` and `dispatch-renderer` as fields of their own; `SkReason` has no container (`skip-diag.chiral:15-16`: `SkRec` is a one-arm record carrying it, outside the sum) | **constrains**: those four fields move into `gc-nested`; `gc-flat` holds the renderer list. `relays`, `vocab`, `sum`, `modules` and `positives` stay top-level. The kernel's and the fixture profile's records are restated in one commit with Phase 161's pins unmoved |
+| the egress read (`E210-gate-census-SPEC.md:273-274`) | each egress's arm read as pieces (`lowering-and-emit-LE70.md:181-183`) | `E210` reads the literal first argument of `str-cat` in the arm. `ca-round`'s `elf-err` arm puts a pattern-bound symbol first, `(str-cat m (str-cat " \| " …))` (`lib/lowering/compile-all.chiral:64`), and `m` holds emit's sentence, measured `no emitted label for entry compile-main` (`lowering-and-emit-LE70.md:94`). The `str-cat` sits under a `let` and two `case`s inside the arm (`compile-all.chiral:58-64`) | **constrains**: an egress is the one maximal `str-cat` tree under its arm, at any depth; none or two is a finding. Its pieces are read as `E210` reads a helper's arm, every hole a text hole, since a pattern-bound `m` read as a symbol hole would refuse every measured line. The **frame** is the pieces up to and including the first literal; a frame with no literal is a finding |
 | `bridge-sig`'s egress (`lib/lowering/compile-front.chiral:482-492`) | `bridge-sig`'s `fr-err` with its literal first | two `fr-err`s: `glookup`'s `none` arm, `"no such def: "` (`:486`), which carries no `SkRec`, and `has-def`'s `false` arm, `"the entry def does not lower: "` (`:489`). The arm's pattern is the bare symbol `false` | **constrains**: an egress names its arm by pattern head, a bare-symbol pattern included, and that head occurs exactly once among the `def`'s `case` arms, or it is a finding. The two egresses are (`lowering/compile-front`, `bridge-sig`, `false`) and (`lowering/compile-all`, `ca-round`, `elf-err`). `"no such def: "` is outside the profile |
-| the per-arm renderers (`skip-diag.chiral:44-57`, `:92-94`, `:117-124`) | a `def` and the ordinal of the `str-cat` tree it renders through (`lowering-and-emit-LE70.md:194-197`) | `defunc-lines` dispatches by `(str-eq (skwhy-tag w) "defunc")` and `"peel"` and holds no `case` over `SkReason`, with two maximal `str-cat` trees in walk order, `:51` and `:55`. `leaf-label` holds one (`:94`), `join-arrows` one (`:124`) | **agrees**: `sk-extern` `leaf-label` 1, `sk-callee` `join-arrows` 1, `sk-defunc` `defunc-lines` 1, `sk-peel` `defunc-lines` 2. An ordinal past the `def`'s tree count, or a `def` absent from `vocab`, is a finding |
-| hole classes (`E210-gate-census-SPEC.md:100`, `:270-272`) | the collision check by `E210`'s product walk | `E210` reads a symbol hole only where the arm's pattern or the `let` of `(dg-subject-name w)` binds it; anything else is a text hole. Here the holes are a `lam`'s parameters (`leaf-label`'s `name` and `op`, `join-arrows`' `x`) and calls (`skwhy-name`, `skwhy-detail`). Read all as text, the four templates collide pairwise, six pairs. `skwhy-name` returns `op` for `sk-extern` (`:26`), so declaring the accessor a name everywhere would be false | **constrains**: each renderer entry declares its name holes, a `lam` parameter of its `def` or a call head inside its tree: `leaf-label` `name`, `join-arrows` `x`, both `defunc-lines` trees `skwhy-name`. A name hole is one reader symbol (`is-delim`, `lib/surface/sexp.chiral:74-78`); every other hole is text. A declared name absent from its tree is a finding. With the names declared the four templates are pairwise disjoint: a symbol holds no space, so two templates must agree at their first space, and none do (`S: extern…`, `S <- …`, `defunctionalization refused: …`, `S does not lower: …`). The step's L4 measures it |
-| the within-line fit (design Q10, `lowering-and-emit-LE70.md:256`) | confirm within the line after an egress frame | whole-template disjointness does not make a substring fit discriminate. `defunc-lines`' second tree, `S does not lower: T`, occurs inside every `leaf-label` rendering with `S` = `extern`, and the measured `e256_erased_arg` line carries both (`lowering-and-emit-LE70.md:107`). `blame-chain` renders a walked `sk-defunc` record through `join-arrows` as it does a `sk-callee` (`skip-diag.chiral:113-114`), and a `sk-peel` leaf as its name alone (`:111-112`) | **constrains**, the chain template stated as residue item 7 asks. Fit `within`: some split of the line matches the frame as a prefix and the arm's template matches a substring of the rest. A within-fit profile adds a **within-collision** walk: arm X collides into arm Y when X's template can match inside a string of Y's language with at least one byte of an X literal on a Y literal. An arm that collides into another owes `<profile>.confirm.<arm>`, `E210`'s key kind (`E210-gate-census-SPEC.md:288-292`). At HEAD that is `skip.confirm.sk-peel` alone, owned by `lowering-and-emit/LE7` (residue item 7). A `<def> <- ` segment confirms `sk-callee` whichever record wrote it, and the bare peel leaf confirms nothing; `sk-peel` confirms through the cause clause |
-| the sites (`lowering-and-emit-LE70.md:71-83`) | six sites, four arms, no G3 premise, no maker | grep over `lib/` and `prog/` at HEAD finds the six and a seventh string inside a literal (`prog/gate-closure-dispatch.chiral:390`, not a list). Each sits alone of its arm in its `def`: `peel-globals` (`compile-front.chiral:362`), `filter-erasable` (`compile-back.chiral:189`), `prune-pass` (`:209`), `lower-pool` (`:260`), `u-dsk-fam` (`closconv-driver.chiral:204`), `st-pois-defunc` (`closconv.chiral:647`). Innermost two-arm choices: `peel-def`'s `none` (`compile-front.chiral:368`), `first-nonlowering-op`'s `(some op)` through a one-arm destructure (`compile-back.chiral:194-195`), `first-missing`'s `(some cn)` (`:215`), `compile-fn`'s `(le-skip er)` (`:273`), `find-skip`'s `(none)` (`closconv-driver.chiral:207-208`), `key-in?`'s `false` (`closconv.chiral:650-653`). No def in the four modules has codomain `SkReason` | **agrees**. The `:208` premise the walk reads is `find-skip`'s, inside the `u-site-why` arm the design names; the count is unchanged. Keys, ordinal 1 each, longest `lowering.upper.closconv-driver.u-dsk-fam.sk-defunc.1` at 51 bytes, inside `E210`'s 64 |
+| the per-arm renderers (`skip-diag.chiral:44-57`, `:92-94`, `:117-124`) | a `def` and the ordinal of the `str-cat` tree it renders through (`lowering-and-emit-LE70.md:183-186`) | `defunc-lines` dispatches by `(str-eq (skwhy-tag w) "defunc")` and `"peel"` and holds no `case` over `SkReason`, with two maximal `str-cat` trees in walk order, `:51` and `:55`. `leaf-label` holds one (`:94`), `join-arrows` one (`:124`) | **agrees**: `sk-extern` `leaf-label` 1, `sk-callee` `join-arrows` 1, `sk-defunc` `defunc-lines` 1, `sk-peel` `defunc-lines` 2. An ordinal past the `def`'s tree count, or a `def` absent from `vocab`, is a finding |
+| hole classes (`E210-gate-census-SPEC.md:100`, `:270-272`) | the collision check by `E210`'s product walk | `E210` reads a symbol hole only where the arm's pattern or the `let` of `(dg-subject-name w)` binds it; anything else is a text hole. Here the holes are variables the `def` binds (`leaf-label`'s `lam` parameters `name` and `op`; `join-arrows`' `x`, bound by the `(cons x r)` pattern at `:121`) and calls (`skwhy-name`, `skwhy-detail`). Read all as text, the four templates collide pairwise, six pairs. `skwhy-name` returns `op` for `sk-extern` (`:26`), so declaring the accessor a name everywhere would be false | **constrains**: each renderer entry declares its name holes, a variable its `def` binds (a `lam` parameter or a `case` pattern variable) or a call head inside its tree: `leaf-label` `name`, `join-arrows` `x`, both `defunc-lines` trees `skwhy-name`. A name hole is one reader symbol (`is-delim`, `lib/surface/sexp.chiral:74-78`); every other hole is text. A declared name absent from its tree is a finding. With the names declared the four templates are pairwise disjoint: a symbol holds no space and every text hole follows the second space, so two meeting templates must agree on their second space-separated token, a literal in all four, and none do (`extern`, `<-`, `refused:`, `does`). The step's L4 measures it |
+| the within-line fit (design Q10, `lowering-and-emit-LE70.md:245`) | confirm within the line after an egress frame | whole-template disjointness does not make a substring fit discriminate. `defunc-lines`' second tree, `S does not lower: T`, occurs inside every `leaf-label` rendering with `S` = `extern`, and the measured `e256_erased_arg` line carries both (`lowering-and-emit-LE70.md:96`). `blame-chain` renders a walked `sk-defunc` record through `join-arrows` as it does a `sk-callee` (`skip-diag.chiral:113-114`), and a `sk-peel` leaf as its name alone (`:111-112`) | **constrains**, the chain template stated as residue item 7 asks. Fit `within`: some split of the line matches the frame as a prefix and the arm's template matches a substring of the rest. A within-fit profile adds a **within-collision** walk: arm X collides into arm Y when X's template can match inside a string of Y's language with every byte of every X literal on a Y literal byte, X's holes free to span either; a match that needs an X literal on a Y hole depends on the hole's content and is the existential residue below. An arm that collides into another owes `<profile>.confirm.<arm>`, `E210`'s key kind (`E210-gate-census-SPEC.md:288-292`). At HEAD that is `skip.confirm.sk-peel` alone, owned by `lowering-and-emit/LE7` (residue item 7). A `<def> <- ` segment confirms `sk-callee` whichever record wrote it, and the bare peel leaf confirms nothing; `sk-peel` confirms through the cause clause |
+| the sites (`lowering-and-emit-LE70.md:60-72`) | six sites, four arms, no G3 premise, no maker | grep over `lib/` and `prog/` at HEAD finds the six and a seventh string inside a literal (`prog/gate-closure-dispatch.chiral:390`, not a list). Each sits alone of its arm in its `def`: `peel-globals` (`compile-front.chiral:362`), `filter-erasable` (`compile-back.chiral:189`), `prune-pass` (`:209`), `lower-pool` (`:260`), `u-dsk-fam` (`closconv-driver.chiral:204`), `st-pois-defunc` (`closconv.chiral:647`). Innermost two-arm choices: `peel-def`'s `none` (`compile-front.chiral:368`), `first-nonlowering-op`'s `(some op)` through a one-arm destructure (`compile-back.chiral:194-195`), `first-missing`'s `(some cn)` (`:215`), `compile-fn`'s `(le-skip er)` (`:273`), `find-skip`'s `(none)` (`closconv-driver.chiral:207-208`), `key-in?`'s `false` (`closconv.chiral:650-653`). No def in the four modules has codomain `SkReason` | **agrees**. The `:208` premise the walk reads is `find-skip`'s, inside the `u-site-why` arm the design names; the count is unchanged. Keys, ordinal 1 each, longest `lowering.upper.closconv-driver.u-dsk-fam.sk-defunc.1` at 52 bytes, inside `E210`'s 64 |
 | the arm-to-row map and the residue's names (`E210-gate-census-SPEC.md:104`; `E361-refusal-sums-SPEC.md:247-271`) | owners per arm, the `:274` site's entries through the explicit-owner form | `E361` takes `rs-vocab`, `rs-owners`, `rs-e` and `rs-x` in a module the judge imports beside this one | **constrains**: the prefix here is `rsk-`: `rsk-owners`, `(rsk-e <key> <why>)`, `(rsk-eo <key> <why> <owner>)`, `rsk-index`, `rsk-profile`. Step 0 re-checks `(def rsk-` occurs nowhere |
 | the `:653` site's owner (design Q5) | `enforcement/N4` "until the deletion has a row" | the deletion has its row: `lowering-and-emit/LE74`, opened at `fdb401b0` (`docs/arcs/lowering-and-emit-arc.md:715`), which moves this profile in its commit | **constrains**: the `:653` entry is `rsk-eo` under `LE74`, by Q5's own condition. `attr.sk-defunc` keeps Q6's `enforcement/N4`. If `LE74` lands first, step 0 finds five sites, `sk-defunc` holds one and `attr.sk-defunc` is not owed; both entries are then absent |
 | `E361`'s profiled keys (`E361-refusal-sums-SPEC.md:77`) | the flat shape takes `sum.<vocab>.<sum>` alone (residue item 5) | `gc-discover` seeds its fixpoint with the profiled keys, `sum.<vocab>.<sum>` and `sum.<vocab>.<inner>` per profile | **agrees**, carried as step 1's change. `SkReason` then seeds as profiled, where it was found by C; the 126 keys stand, profiled 3 |
-| `E361`'s owner map (`E361-refusal-sums-SPEC.md:188-193`, `:251-253`) | `refusal-sums.chiral` loses one line (`lowering-and-emit-LE70.md:283-284`) | `rs-owners` holds `lowering.skip-diag` for `SkReason` alone, and a map line no entry uses is a finding (stale). `SkRec` is one arm, so neither D nor C finds it | **constrains**: two lines leave, the `rs-e` line and the `lowering.skip-diag` owner line, in one commit |
+| `E361`'s owner map (`E361-refusal-sums-SPEC.md:188-193`, `:251-253`) | `refusal-sums.chiral` loses one line (`lowering-and-emit-LE70.md:272-273`) | `rs-owners` holds `lowering.skip-diag` for `SkReason` alone, and a map line no entry uses is a finding (stale). `SkRec` is one arm, so neither D nor C finds it | **constrains**: two lines leave, the `rs-e` line and the `lowering.skip-diag` owner line, in one commit |
 | fixture blobs (`E210-gate-census-SPEC.md:108`) | the front end resolves fixture blobs | it scans "the two census modules" for `tools/test/samples/…\.(prog\|chiral)` literals | **constrains**: the scan covers `refusal-skip.chiral`. The four fixtures sit at `tools/test/samples/e256_*.prog` and match the pattern |
-| the bound lines (`lowering-and-emit-LE70.md:103-108`) | four Phase 57 fixtures, each one stderr line at exit 1 | Phase 57 is dispatched (`git show HEAD:tools/test/run-tests.sh`, line 412); its judge pins R16, R18, R19 and R28 on substrings (`prog/gate-closure-dispatch.chiral:188`, `:192`, `:194`, `:208`). `compiler.prog:20` traces one message | **agrees**: one `GcFix` per site key, four distinct paths. `e256_short_chain` (R17, `:190`) carries the `:208` site's other `why` and is an alternative the survey lists |
+| the bound lines (`lowering-and-emit-LE70.md:92-97`) | four Phase 57 fixtures, each one stderr line at exit 1 | Phase 57 is dispatched (`git show HEAD:tools/test/run-tests.sh`, line 412); its judge pins R16, R18, R19 and R28 on substrings (`prog/gate-closure-dispatch.chiral:188`, `:192`, `:194`, `:208`). `compiler.prog:20` traces one message | **agrees**: one `GcFix` per site key, four distinct paths. `e256_short_chain` (R17, `:190`) carries the `:208` site's other `why` and is an alternative the survey lists |
 | G2 (`enforcement-N48.md:209-210`) | no positive set (design Q8) | `positives` is a list | **agrees**: empty; L6 reads nothing for `skip` |
-| the phase | shares Phase 161 (`lowering-and-emit-LE70.md:42`) | `run-tests.sh` at HEAD holds no `run_phase 161`; `E210`'s step 2 adds it (`E210-gate-census-SPEC.md:413`). 162 to 165 are claimed (`E211-mutant-derive-SPEC.md:25`; `E362`'s 163 and `E364`'s 165, `E364-singleton-prune-keeps-every-global-SPEC.md:119`, `:197`; `E363`'s 164, `lowering-and-emit-LE71.md:418`) | **agrees**: Phase 161, no new phase |
+| the phase | shares Phase 161 (`lowering-and-emit-LE70.md:31`) | `run-tests.sh` at HEAD holds no `run_phase 161`; `E210`'s step 2 adds it (`E210-gate-census-SPEC.md:413`). 162 to 165 are claimed (`E211-mutant-derive-SPEC.md:25`; `E362`'s 163 and `E364`'s 165, `E364-singleton-prune-keeps-every-global-SPEC.md:119`, `:197`; `E363`'s 164, `E363-upper-refinements-carried-into-lowered-SPEC.md:189`) | **agrees**: Phase 161, no new phase |
 | the closure (`E210-gate-census-SPEC.md:113`) | no compiler change | every file here sits outside `prog/compiler.prog`'s closure | **agrees**: the blob check stands in for generations |
 
 - **Constraints carried into §3:**
@@ -180,8 +180,8 @@ One lib-touching build in flight at a time. Measure through
     absent or twice, no tree or two, a frame with no literal.
   - **The flat templates.** Per `GcRend`: the `def` in `vocab`, its `ord`-th
     maximal `str-cat` tree in walk order, read as pieces; a hole that is a
-    declared name (a `lam` parameter of the `def`, or a call whose head is a
-    declared name) is a symbol hole, the rest text holes. Findings: the `def`
+    declared name (a variable the `def` binds by `lam` or `case` pattern, or a
+    call whose head is a declared name) is a symbol hole, the rest text holes. Findings: the `def`
     absent, `ord` past the tree count, a declared name with no hole.
     Collisions: `E210`'s product walk over every pair of flat templates, a
     meeting pair a finding, as for the kernel.
@@ -192,10 +192,14 @@ One lib-touching build in flight at a time. Measure through
     kernel's one literal-first egress this is `E210`'s compare
     (`E210-gate-census-SPEC.md:280-281`).
   - **The within-collision walk**, `gc-within` only: for each ordered pair
-    (X, Y), whether X's pieces match inside a string of Y's language with at
-    least one byte of an X literal consumed on a Y literal. The product walk's
-    state gains a start-free mode for Y and one bit for the overlap; it stays
-    bounded by the piece counts.
+    (X, Y), whether X's pieces match inside a string of Y's language with every
+    byte of every X literal consumed on a Y literal byte, X's holes free to
+    span Y's literals or holes. The product walk gains a start-free mode for
+    Y and refuses a step that puts an X literal byte on a Y hole; it stays
+    bounded by the piece counts. At HEAD this yields `sk-peel` into
+    `sk-extern` alone: `" does not lower: "` lies inside
+    `": extern does not lower: "`, and no other arm has every literal inside
+    another arm's literals.
   - **The owed list.** `gc-owe` gains, for a flat within-fit profile,
     `<profile>.confirm.<X>` for each X that collides into another arm. Its
     other items read the arm set above; a flat profile owes no `confirm.` key
@@ -216,7 +220,8 @@ One lib-touching build in flight at a time. Measure through
   `tools/test/refusal-census.sh`.
 - **Change:**
   - **`flat.chiral`**, importing nothing of the floor: a flat sum `FxSk` of
-    four arms carried only inside a one-arm record; a tag-dispatched renderer
+    six arms carried only inside a one-arm record, that record carried by a
+    vocabulary arm (`fx-err`), so `E361`'s C finds `FxSk` with no profile; a tag-dispatched renderer
     with two trees, as `defunc-lines`; a two-parameter leaf renderer whose
     literal contains the second tree's literal, as `leaf-label` contains
     `" does not lower: "`; a joiner, as `join-arrows`; a pair of renderers
@@ -225,9 +230,9 @@ One lib-touching build in flight at a time. Measure through
     under a `let` and a nested `case`, and one `def` whose named arm holds two
     `str-cat` trees.
   - **The flat fixture profile** in `refusal-e210fx.chiral`: `gc-flat`,
-    `gc-within`, the two good egresses and the two-tree one, renderer entries
-    including one `ord` past its `def`'s trees and one undeclared-name entry
-    on a declared name the tree lacks; an `rsk-eo`-shaped residue holding the
+    `gc-within`, the egresses in the order literal-first, hole-first,
+    two-tree; one renderer entry per arm, the fifth arm's `ord` past its
+    `def`'s trees and the sixth arm's entry declaring a name its tree lacks; an `rsk-eo`-shaped residue holding the
     expected `confirm.` key; pinned lines for X17: one under the hole-first
     frame carrying the joiner's arm, one under no frame.
   - **X16**, fixture mode, the shape and renderers: the flat arm set; each
@@ -241,10 +246,12 @@ One lib-touching build in flight at a time. Measure through
     exactly one `confirm.` key and the residue is clean.
   - **Mutants**, each an edit of `evidence/gate-census.chiral` in a scratch
     `lib/` built with `JB_LIB`, run as `E210`'s MF mutants are, red set pinned:
-    - MF22 every renderer read at tree 1: X16.
+    - MF22 every renderer read at tree 1: X16 (the second tree and the
+      past-`ord` finding) and X17 (the leaf no longer contains the read tree,
+      so the `confirm.` entry reads stale).
     - MF23 declared names read as text holes: X16 (the declared pair meets).
-    - MF24 the egress list read at its first entry only: X17 (the chain line
-      confirms nothing).
+    - MF24 the egress list read at its first entry only: X16 (the two-tree
+      finding vanishes) and X17 (the chain line confirms nothing).
     - MF25 `gc-within` fitted as `gc-whole`: X17.
     - MF26 the within-collision walk answers no: X17 (the `confirm.` entry
       reads stale).
@@ -253,7 +260,8 @@ One lib-touching build in flight at a time. Measure through
     The design sized three to five; the sixth, MF26, guards the within-collision
     walk §2 adds for residue item 7. Each needle matches once and changes the
     text (`entry-type.sh:50-58`).
-  - The front end hands `flat.chiral` on the fixture `src` lines.
+  - The front end hands `flat.chiral` on the fixture `src` lines and on a
+    `dfx` line for X16's discovery read (`E361-refusal-sums-SPEC.md:86`).
 - **Gate:** Phase 161 reads 66 passed: step 1's 58, X16, X17, and MF22 to MF27
   each killed on its pin. Registration passes. The closure blob is unchanged.
 - **Size:** M. About 40 fixture lines, 30 fixture-profile lines, 25 judge
@@ -356,7 +364,7 @@ One lib-touching build in flight at a time. Measure through
 
 - **Baseline:** Phase 161 at `E361`'s step 4, 58 passed. It holds `SkReason`
   as one `rs-e` line; no lowering refusal line is pinned whole by any
-  dispatched gate (`lowering-and-emit-LE70.md:116-121`), and a new skip site
+  dispatched gate (`lowering-and-emit-LE70.md:105-110`), and a new skip site
   reddens nothing.
 - **Expected:** Phase 161 at 69 passed: X16 and X17 green, MF22 to MF27 and
   MS10 to MS12 each `RUN, killed` on its pin, M0 and M1 green. `skip arms with
