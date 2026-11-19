@@ -128,7 +128,7 @@ from the design; no step here relies on it, since the call rests on the design's
   `prog/e362-env-prune.prog`, `prog/e362-env-listing.prog`,
   `prog/gate-env-prune.chiral`, `tools/test/env-prune.sh`; one
   `run_phase 163 "the constant envs copy only on a hit, the prune walks once (E362)" env-prune.sh`
-  line in `tools/test/run-tests.sh`.
+  line in `tools/test/run-tests.sh`; `tools/test/samples/e39/corpus.tsv:37`, `prose-lint`'s two hash cells (B3a).
 - **Change:** §2's layout for the two files. The gate per §4, rows K1, K2, K4a,
   K4b, mutants M1, M2, M4a, M4b. The scratch edit is `hA.diff` with the
   layout change; it built and compiled HEAD's blob byte-identical (design §2).
@@ -147,7 +147,7 @@ from the design; no step here relies on it, since the call rests on the design's
 ### Step 2: T1 at the singleton prune, with gate rows K3a, K3b
 
 - **Target:** `lib/lowering/upper/specialize-singleton.chiral:16`, `:181-184`,
-  `:211-228`; the step 1 generator, judge and front end extended.
+  `:211-228`; the step 1 generator, judge and front end extended; `tools/test/samples/e39/corpus.tsv:37`, `prose-lint`'s two hash cells again (B3a).
 - **Change:** §2's layout. `term-refs`, `term-refs-l`, `term-refs-a`, `gs-refs`
   retire with their declares. The gate gains K3a, K3b and mutants M3, M5.
 - **Ordering against `E328`.** Whichever lands second re-aims; neither moves
@@ -242,9 +242,51 @@ implementation run and recorded, not by Phase 163:
   2,179,455 B equal, peak 596 MB against the binary's 683 to 686 MB
   (`records/probes/session-5ac3cc62-le67.tar.xz`, `hA.diff`).
 - **B2:** `C1 == C2` (non-empty checked), measured for R1 by the same audit.
-- **B3:** Phase 58's corpus and Phase 25's R6 green with their pins unmoved:
-  emission is unchanged, so a re-pin here is a red saying the change moved
-  bytes (`tools/test/apply-word.sh:49-53`).
+- **B3:** one pin re-pins per step and the rest stay. ⚑ *2026-11-19: this row
+  read "Phase 58's corpus and Phase 25's R6 green with their pins unmoved".
+  `E364`'s SPEC (`30f24c04`, §2 Phase 58 row and §5 residue) found Phase 58's
+  `prose-lint` row moves, and the import chain re-read at HEAD confirms it for
+  all three files:* `prog/prose-lint.prog:42` imports `lowering/compile-all`,
+  which imports `compile-front`, `compile-back` and `compile-emit`
+  (`compile-all.chiral:13-15`); `compile-front` imports `specialize-singleton`
+  (`compile-front.chiral:20`), `compile-back` imports `optimize`
+  (`compile-back.chiral:16`), `compile-emit` imports `x64/emit`
+  (`compile-emit.chiral:14`), which imports `emit-core` (`x64/emit.chiral:1`).
+  - **B3a, re-pinned.** `prose-lint`'s `blob-sha256` and `elf-sha256` cells
+    (`tools/test/samples/e39/corpus.tsv:37`), once after step 1's promotion
+    (`optimize`, `emit-core`) and once after step 2's (`specialize-singleton`),
+    each through `tools/test/effect-row.sh --record` in the commit that lands
+    its step ("the commit that moves a row re-records it", `effect-row.sh:22-25`).
+    The blob cell is the sha256 of the edited source, and the ELF cell moves
+    with emission unchanged because the image carries its closure's code:
+    `E276` step 1 (`51641795`, `C1 == C2`) moved both cells, as did `E7` step 1
+    (`df2fb833`) and `E275` step 1 (`45e285fd`). Each re-pin stands on two
+    readings recorded beside it, the build rule's evidence that the step moved
+    no emitted byte (`docs/definitions/working-discipline.md:19-47`): B1 and B2
+    hold for the step; and the promoted binary compiles the pre-change
+    `prose-lint` blob, resolved over the step's base `lib/`, to an ELF whose
+    sha256 is the cell being replaced. Then `git diff` of `corpus.tsv` is line
+    `:37`, columns 4 and 5 alone, verdict and observation unchanged. A wider
+    diff, or the old blob's ELF off its cell, is a red saying the step moved
+    bytes, and the step stops.
+  - **B3b, unmoved.** Every other Phase 58 row: an import walk of each root in
+    `corpus.tsv` and of `prog/samples/e42_reject_pure_as_process.prog` reaches
+    none of the three files (`holds` stops at `surface/parse` and
+    `surface/pretty`). Phase 25's R6 (`tools/test/apply-word.sh:147`,
+    `:207-215`), whose fixture imports `prelude/prelude` alone
+    (`tools/test/samples/e185_apply_word.prog:19`); Phase 61's Q
+    (`prog/gate-region-buffer.chiral:331`), the sha256 of `q_no_buffer`'s ELF,
+    whose closure misses the three files; the base-binary comparisons of
+    Phases 27, 28 and 57 (`defunc-blame.sh:152`, `apply-spine.sh:122`,
+    `closure-dispatch.sh:86`). Each reads emitted bytes of a root outside the
+    edited closure, so B1's equality carries it, and a re-pin of any of them is
+    a red. The sha256 pins in `face.sh:542-546`, `row.sh:661-664`,
+    `doc.sh:593-594`, `pretty.sh:478-485` and `render-doc.sh:504-507` cover
+    gate scripts and fixtures no step writes.
+  - Outside the suite, `tools/test/opt-census.sh` (unregistered, run by hand,
+    `:13-17`) pins the compiler blob's def count (`:143`); step 1 adds two defs
+    and step 2 three net, so its R1 and R2 move. It was last re-pinned at
+    `975ed623` (2026-09-24) and is no B3 row.
 
 - **Baseline:** Phase 163 does not exist. On the base `lib/`, K4a and K4b read
   red (step 0), K1, K2, K3a, K3b green with `term-refs` in place.
