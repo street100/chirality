@@ -623,3 +623,10 @@ as §2 states; the `FD` row for this question stays owed (§7). PSABILEVELS
 
 **Next step:** `python3 tools/pack/pack.py lowering-and-emit/LE54 --mint`, by
 the session.
+
+⚑ *2026-11-18, from `E334`'s SPEC: C6 misses a case. A def with no
+certificate promises its caller `rbx` and `r12` to `r15`, and a `cv-known`
+callee that saves fewer breaks that promise with nothing checking it. The SPEC
+adds gate rows J10 and PJ10, and the code forces carrying the kind on `TFn`
+and naming the record constructor `conv-rec`, since `kernel.chiral` already
+uses `conv`. The design's shape stands.*
