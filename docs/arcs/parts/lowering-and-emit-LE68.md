@@ -272,9 +272,10 @@ question 6).
 - **Form:** an erased `I64` binder that a carried fact or capacity names keeps a
   register at the lower level, typed `tt-ghost`: a parameter appended after the
   kept ones, passed at calls in ghost seats after the kept arguments, defined
-  in a body only by `i-const` at `tt-ghost`, readable only as a fact's key, a
+  in a body only by `i-const` at `tt-ghost`, by `i-ghost`, or by `i-gcopy`
+  from a kept `I64` register, readable only as a fact's key, a
   capacity's reference or a ghost argument. `erase` drops ghost parameters,
-  ghost arguments and ghost constants. DTAL's index variable
+  ghost arguments, ghost constants and ghost copies. DTAL's index variable
   (`DTAL:145`, `:173`), erased as DML's and F\*'s are. A ghost is numbered
   outside the SSA registers and never counted in a TFn's `nregs`, and the
   EN-14 placeholder keeps its register, its `i-const` and its seat in
@@ -284,9 +285,9 @@ question 6).
   took the placeholder's place or a fresh SSA number would move bytes.
 - **Costs:** a `TalTy` arm; ghost seats in `talsig`, `i-call` and the walk; an
   `erase` rule; a second register counter; the `i-ghost` arm in every walk
-  over `Instr`; the call-site translation of a `q=0` argument (a variable to its
-  register or ghost, a literal to a ghost constant, any other term to a fresh
-  ghost with no fact).
+  over `Instr`; the call-site translation of a `q=0` argument (the caller's own
+  ghost to itself, a kept variable to a ghost copy of its register, a literal
+  to a ghost constant, any other term to a fresh ghost with no fact).
 - **Forbids:** a ghost read by emitted code, by construction and by a judge.
 
 #### Shape G2: an index type
@@ -370,6 +371,18 @@ No question is the author's.
 - `Instr` gains `(i-ghost (dst I64))`, a ghost with no value and no fact;
   `erase` drops it with the ghost constants, in `erase-instr-onto` beside
   `E265`'s transparent drop (`erase.chiral:311-313`).
+- `Instr` gains `(i-gcopy (dst I64) (src I64))`: ghost `dst` takes the value
+  kept register `src` holds, for the checker alone. It is the one form by
+  which a kept value reaches a ghost seat, and it reaches it as a ghost
+  register, so every source at a ghost seat is below 0 and `erase`'s filter
+  by number stays complete. `erase` drops it with `i-ghost`; `uses-instr`
+  counts no use of its source, so no copy keeps a value alive, and `dead`
+  (off the shipping path, `compile-back.chiral:229-237`) rewrites a copy
+  whose source it finds unused to `(i-ghost dst)`, so no copy names a
+  dropped register. Why3's rule: "a ghost
+  `GHOSTCAV14:66 "expression can use regular values and its result can be used in program annota-"`,
+  and its example binds a regular parameter to a ghost reference,
+  `GHOSTCAV14:161 "and assigns it to a ghost"`.
 - **Ghost registers** are numbered from a counter of their own in `St`, in a
   range disjoint from the SSA registers (negative ids, the SPEC to confirm),
   so no ghost enters a TFn's `nregs`, which sizes the frame
@@ -415,7 +428,7 @@ No question is the author's.
 | T3 | a constructor field `(refine I64 atoms)` | `tt-rng` of its interval, symbolic facts dropped; `i-con` checks the argument by `tal-sub?` and a branch bind installs the interval, only for a data type no prim's result type reaches (itself or through a field's type); a cell the hand library builds is checked by no one, and `nb-wait-end` builds `signaled` from the status word mod 128 (`sys.chiral:3113-3114` at HEAD) against a field refined `(< 64)` (`lib/runtime/proc.chiral:79`) |
 | T4 | a carrier's `I64` index argument `n` (`kval-index?` true) at a signature seat | `tt-ix (ix-pos k)` where `n` is the binder at lowered or ghost position `k`; `ix-const v` for a literal; `tt-word` for any other term |
 | T5 | an erased `I64` binder that T1, T3 or T4 names | a ghost parameter appended after the kept parameters, in binder order |
-| T6 | a call's argument at a callee's ghost position | a variable's register or ghost; a literal through `(i-const g (tt-ghost) v)`; any other term through `(i-ghost g)` |
+| T6 | a call's argument at a callee's ghost position | a variable whose binder holds a ghost: that ghost; a variable whose binder is kept at `tt-i64`, register `r`: `(i-gcopy g r)`; a literal through `(i-const g (tt-ghost) v)`; any other term through `(i-ghost g)`, among them an erased binder with no ghost, whose register is the EN-14 placeholder holding 0 and not the binder's value. Every ghost argument is a fresh ghost `g` or the caller's own, never a value register (G1, `tal-sub?`) |
 | T7 | `outline`'s block | its parameters take the binders' carried types, ghosts appended; the call passes them |
 | T8 | the entry, a def used as a value, a dispatcher arm | every parameter at its base before the settle step starts |
 | T9 | a function `N8` leaves unchecked | treated as outside the image: each callee parameter it passes, its own results, and each field it constructs fall to their base, and its accesses stay open (step S.4), since no `ck-fn` verdict covers a seat it meets |
@@ -425,17 +438,36 @@ No question is the author's.
 | rule | fact |
 |---|---|
 | G1 | a `tt-ghost` register is read only as a ghost argument at a ghost seat, as a symbolic fact's key, or as a capacity reference; any other operand use is refused naming the instruction |
-| G2 | `(i-const g (tt-ghost) v)`, which T6 writes for a literal, gives `g : [v, v]` (F1), true of the upper index it names; `(i-ghost g)`, which T6 writes for any other term, defines `g` with no fact |
+| G2 | `(i-const g (tt-ghost) v)`, which T6 writes for a literal, gives `g : [v, v]` (F1), true of the upper index it names; `(i-gcopy g r)`, which T6 writes for a kept variable, is accepted only where `r` is no ghost and holds `tt-i64` or `tt-rng` (a `tt-word` register, the EN-14 placeholder among them, is refused), and gives `g` the interval `r` holds and the alias `g = r` in the tie table; `(i-ghost g)`, which T6 writes for any other term, defines `g` with no fact |
 | C1 | at entry, a parameter `p` at a carrier type with `tt-ix (ix-pos k)` gives `p ~ cap(r_k)`; with `ix-const v`, `p ~ cap(v)` |
 | C2 | an `i-prim` or `i-call` result at a carrier with `tt-ix` gives the destination's capacity, positions substituted by the caller's argument registers, `ix-capof k` copying the capacity tie of argument `k` |
-| C3 | F8 drops every capacity tie naming a redefined register, on either side |
+| C3 | F8 drops every capacity tie naming a redefined register, on either side, and every alias `g = r` whose `r` is redefined; `g` keeps the interval it took, the value at the copy |
 | A4 | an access marked `bx-proved` into `p ~ cap(c)`, width `w` the form's (1 for `i-bget`, `i-bput`; `sw16` 2; `sw64` 8), is accepted when the index holds `lo >= 0` and either `(s-lt, r)` with `c` the register `r`, or a constant ceiling below a constant floor of `c`; the extent law of the carrier named by `p`'s type supplies the bytes. A4 stands beside A2 and A3, and an access passes when any of them accepts it |
-| F7c | an `i-call` argument at a callee's carrier seat with `tt-ix` is met only where the argument register's capacity tie names the seat's reference, positions substituted by the caller's argument registers (ghosts included), under the pinned equality of `tal-sub?` above; a register with no tie fails the seat |
-| F7k | at F7, F7e and F10, a seat's symbolic fact `(op, k)` whose key substitutes to a register or ghost pinned `[v, v]` is met as the constant atom `(op, v)` against the argument's interval, as the kernel's atom collapses at a concrete index (`docs/banks/erasure.md:127-133`); a ghost from `i-ghost` pins nothing |
+| F7c | an `i-call` argument at a callee's carrier seat with `tt-ix` is met only where the argument register's capacity tie names the seat's reference, positions substituted by the caller's argument registers (ghosts included, a ghost under an alias `g = r` read as `r`), under the pinned equality of `tal-sub?` above; a register with no tie fails the seat |
+| F7k | at F7, F7e and F10, a seat's symbolic fact `(op, k)` whose key substitutes to a register or ghost pinned `[v, v]` is met as the constant atom `(op, v)` against the argument's interval, as the kernel's atom collapses at a concrete index (`docs/banks/erasure.md:127-133`); a ghost from `i-ghost` pins nothing. At F7, F7c, F7e, F7k and `tal-sub?`'s `tt-ix` substitution, a ghost argument under an alias `g = r` substitutes as `r`, so a caller's fact `(s-lt, r)` meets a seat's `(< n)` at the ghost position |
 | F10e | a result's symbolic fact naming position `k` is met at `t-ret` only where register `k` is undefined since entry |
 | F10c | a result at a carrier with `tt-ix` is met at `t-ret` only where the returned register's capacity tie names the reference, a position read as its entry register under F10e's test |
 | F7e | a caller substitutes its argument at `k` into a callee's symbolic result fact, as F7 substitutes parameters |
 | F3e | `i-con` meets each argument to a `tt-rng` field by `tal-sub?`; a branch bind installs the field's interval after F8 |
+
+⚑ *Revisit 2026-11-19 (`records/lowering-and-emit.md` LE-24), trigger the
+`E363` SPEC §2 (`docs/elements/specs/E363-upper-refinements-carried-into-lowered-SPEC.md:68`): T6 read
+"a variable's register or ghost" and G2 named two definitions, while
+`tal-sub?` refuses a value at a `tt-ghost` seat and `erase` drops a ghost
+source by its number alone (`erase.chiral:306-310`), so a kept register passed
+there could not be met and would survive into the call's arity. Taking such a
+call as `i-ghost` loses no proof at HEAD `1598af9c`: the defs with a ghost
+position are `mem-put-checked` (`lib/memory/mem-linear.chiral:26-28`, no call
+site), `t2-get` and `t2-gen` (`tools/test/samples/e259/t2_carried.prog:6`,
+`:8`, whose two calls at `:18-19` pass literals), `rd`
+(`tools/test/samples/e278/r4.chiral:3`, no call site) and `need0` (twelve
+`e279` fixtures at `:4`, no call site), so zero call sites pass a kept
+variable at a ghost seat. It loses every proof of the idiom
+`mem-linear.chiral:21-23` names, generic code threading a `{< n}` offset: a
+chain of capacity-generic callees bottoms out at a literal or a run-time
+capacity, and S weakens a callee's one signature, so a single caller passing a
+run-time capacity demotes the callee's accesses for every caller. `i-gcopy`
+carries the variable's facts at no byte.*
 
 **The settle step S**, in the compiler between `opt-tfns` and
 `filter-erasable`, outside the trusted base:
@@ -461,7 +493,7 @@ No question is the author's.
 
 `ck-fn` on the shipping path then checks the settled image; a refusal there is
 a defect of S and fails the compile closed. **No emitted byte moves:** ghosts,
-ghost arguments and ghost constants erase to nothing, ghost registers sit
+ghost arguments, ghost constants and ghost copies erase to nothing, ghost registers sit
 outside `nregs` and the SSA numbering, so every frame and slot is today's, the
 EN-14 placeholder keeps its `i-const` and its `outline` seat, `nparams` counts
 the kept parameters alone, a capacity is a checker fact, both marks emit
@@ -493,8 +525,8 @@ class `E346` answers unchanged is cited to its row.
 | a length word written below a legal access | 787 (`:639`) | `bbuf-used` lowers it (`buf.chiral:64`, `lower.chiral:240`) | type: A4 proves against the capacity, which no write moves; the lowering's `bbuf-used` write at `-1` fails A3 and A4 (`lo >= 0`) and stays open; the note on `N19` for its trap (`docs/arcs/enforcement-arc.md:573`) |
 | a fact a callee assumes that some caller never proved | 345 (`:303`), 20 (`:12`) | none | type: F7 at every call, `ck-fn` on the settled image; T8 bases every parameter with a caller outside the image, T9 every seat a function `N8` leaves unchecked meets; S weakens what a call fails |
 | a symbolic result naming a redefined parameter | 367 (`:322`) | none | type: F10e's entry-value test; a mutant dropping it reddens its row |
-| a ghost read by emitted code | 457 (`:392`), 665 (`:566`) | the placeholder holds 0 and travels through `outline` (`lower.chiral:442-452`) | type: G1 refuses a ghost operand; construction: `erase` drops ghosts; gate: the G-judge over the image and the corpus byte comparison |
-| a ghost passed at a value seat, or a value at a ghost seat | 704 (`:598`) | none | type: `tal-sub?` meets `tt-ghost` with `tt-ghost` alone, `tt-word` included; `tal-ty=?`'s `tt-ghost` arm answers false |
+| a ghost read by emitted code | 457 (`:392`), 665 (`:566`) | the placeholder holds 0 and travels through `outline` (`lower.chiral:442-452`) | type: G1 refuses a ghost operand, and G2 refuses a ghost copy of a `tt-word` register, so no ghost takes the placeholder's 0 as a fact; construction: `erase` drops ghosts and ghost copies; gate: the G-judge over the image and the corpus byte comparison |
+| a ghost passed at a value seat, or a value at a ghost seat | 704 (`:598`) | none | type: `tal-sub?` meets `tt-ghost` with `tt-ghost` alone, `tt-word` included; `tal-ty=?`'s `tt-ghost` arm answers false; a kept value reaches a ghost seat only through `i-gcopy`, as a ghost register `erase` drops by its number |
 | a ghost that reaches a register, a frame slot or the calling convention | 665 (`:566`) | the placeholder is an SSA register with a frame slot (`lower.chiral:461`, `emit-core.chiral:546-552`) | construction: ghosts numbered outside `nregs`, dropped before `nparams` and from every call's sources, so `E334`'s records never place one; gate: the corpus byte comparison and a def with an erased capacity and an `outline`d case byte-identical |
 | a field interval a cell's builder never proved | 345 (`:303`) | `nb-wait-end` builds `signaled` from the status word mod 128 against a field refined `(< 64)` (`sys.chiral:3113-3114`, `proc.chiral:79`) | construction: a branch bind installs no interval for a data type a prim's result reaches (T3); T9 for fields an unchecked function builds |
 | a fact outliving its register | 367 (`:322`) | none | type: F8, C3 for capacity ties |
@@ -532,7 +564,10 @@ access the type allows, so a check against it refuses a legal access.
     (F10e, F7e); a constructor field at `[0, 255]` indexing a cell made at 256
     (F3e); a recursive call passing a carrier on to its own `tt-ix` seat
     (F7c); a literal index and a literal capacity passed to `t2-get`'s
-    pattern (F7k).
+    pattern (F7k); a caller with a run-time capacity, `(w n I64) (Bbuf s n)`
+    guarded by `(<i i n)`, passing `n`, the cell and `i` to `t2-get`'s pattern
+    over `Bbuf` (G2's copy, F7 and F7c through the alias), the callee's access
+    proved and its parameters unweakened.
   - **Demoted rows** (settled `bx-open`, the census naming the half): an
     unguarded `bget`; an index passed through a dispatcher arm (T8); the entry's
     refined parameter (T8); a callee whose one caller passes an unproved index
@@ -545,7 +580,9 @@ access the type allows, so a check against it refuses a legal access.
     ghost read by an `i-prim` (G1); a ghost at a value seat and a value at a
     ghost seat (`tal-sub?`); `tt-word` at a `tt-ix` seat; `Buf` at `ix-const
     4` passed where the seat substitutes to a register pinned at 8; a capacity
-    tie used after its register is redefined (C3); A4 at index `c`; A4 at width
+    tie used after its register is redefined (C3); an alias `g = r` used at a
+    seat after `r` is redefined (C3); a ghost copy of a ghost (G1); a ghost copy
+    of a `tt-word` register (G2); A4 at index `c`; A4 at width
     8 over a `Bbuf` capacity (the wrong extent law); a symbolic result naming a
     parameter redefined before `t-ret` (F10e); an `i-con` argument outside a
     field's interval (F3e); a proved access in a function N8 did not admit
@@ -570,20 +607,25 @@ access the type allows, so a check against it refuses a legal access.
     holding every label; `bget` left as an `i-prim` (its proved row demotes);
     ghosts drawn from the SSA counter (corpus moves); the placeholder replaced
     by the ghost (corpus moves); F7c accepting an untied register; F7k
-    pinning an `i-ghost`; T9 skipped (N8 refuses a callee's caller, or E1).
-- **Size:** about 835 lines of compiler code: the translation T1 to T9 about
+    pinning an `i-ghost`; T9 skipped (N8 refuses a callee's caller, or E1);
+    T6 writing `i-ghost` for a kept variable (the run-time capacity row
+    demotes and S weakens the callee); T6 copying the EN-14 placeholder (G2
+    refuses, the compile fails closed); `erase` keeping a ghost copy (corpus
+    moves, G-judge); C3 keeping an alias past its source's redefinition.
+- **Size:** about 845 lines of compiler code: the translation T1 to T9 about
   250 (the type peel 120, ghost parameters and call-site ghost arguments 80,
   prim results, fields and `outline` 50); ghost forms, the ghost counter and
-  `erase`'s drop 80; the walk's additions about 285 (G1, G2 50, C1 to C3 and
+  `erase`'s drop 80; the walk's additions about 295 (G1, G2 60, C1 to C3 and
   A4 with the extent law 120, F7c and F7k 35, F10e, F10c and F7e 50, F3e 30);
   the settle step 170, with `tck-fn-acc` 40 where `E346` step 5 has not
   landed; `bget` as `i-bget` 10; E1's set 10; the G-judge 30; and the census
-  90, outside the compiler and the 835. ⚑ *DESIGN audit 2026-11-19: read
-  "about 820", whose parts summed to 760 without the census.* The gate about
+  90, outside the compiler and the 845. ⚑ *DESIGN audit 2026-11-19: read
+  "about 820", whose parts summed to 760 without the census.* ⚑ *Revisit
+  2026-11-19 (LE-24): read 835 and G1, G2 50, before `i-gcopy`'s alias.* The gate about
   740 (fixtures 350, judge and script 260, mutants 130). The basis:
   `E346`'s counts for the walk it extends (`LE64.md:574-582`), `compile-front.chiral`'s
   peel at `:60-130` and `build-binders` at `lower.chiral:454-466`.
-- **The trusted checker's growth:** the walk's additions, about 285 lines, join
+- **The trusted checker's growth:** the walk's additions, about 295 lines, join
   `check.chiral`, and the extent law
   joins the trust roots `load-extern-buf` already fixes, with the ten producers and two exits of question 8. No field interval
   and no other extern's result joins them (T2, T3). The translation, the
@@ -591,7 +633,7 @@ access the type allows, so a check against it refuses a legal access.
   fails a seat, which S absorbs or N8 refuses, and never makes a mark `ck-fn`
   did not accept.
 - **Steps** in order, each touching `lib/` under the BUILD RULE: (1) the
-  carried types, ghosts in their own range and `i-ghost` with `erase`'s drop, T8, T9 and the weakening, every access
+  carried types, ghosts in their own range, `i-ghost` and `i-gcopy` with `erase`'s drop, T8, T9 and the weakening, every access
   still open, no byte moved; (2) the proposal of every access, `bget` as
   `i-bget`, C1 to C3 with A4, F7c, F7k, F10e, F10c, F7e, F3e, E1's widened set and the G-judge,
   no byte moved. Both after `E330`, `E346` steps 1 to 3 and `enforcement/N8`.
