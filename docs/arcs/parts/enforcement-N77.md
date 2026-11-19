@@ -1,0 +1,416 @@
+---
+row: enforcement/N77
+arc: enforcement
+title: every run-time safety check goes through N76, a census of the checks written by hand in emitted code and lib/, each moved onto the guard or listed with reason and owner, and a gate that reddens on a new hand-written check or a deleted guard
+kind: law
+origin: new
+req: 6, 1
+status: blocked
+updated: 2026-11-19
+---
+
+# enforcement/N77: every run-time safety check goes through N76
+
+> One roster row worked up by the `element-design` run, before any element
+> number exists. Measured at `4663d769`, 2026-11-19, `lib/` clean in the
+> working tree. No probe ran: every count below is a `grep` over the tracked
+> `lib/` and `prog/` at that commit, named beside its figure, and the SPEC's
+> parsed walk re-takes each one. `pack.py --start` moved the roster row to
+> `designed`.
+
+## 1. The obligation
+
+- **The row:** every check the tree decides at run time and ends on is written
+  through `N76`'s guard, `(guard class P BODY [else V])`, or stands in a
+  residue entry naming its `file:line`, its reason and the row that moves it;
+  a gate finds each such check mechanically, blocks on one nobody listed, and
+  reddens when a guard's check is deleted.
+- **Serves:** requirement 6 of [[arcs/enforcement-arc]] (the row's `req`
+  cell), "Every gate row names a mutant that is actually run", in its
+  2026-10-01 widening that a class with no row is invisible to it
+  (`docs/arcs/enforcement-arc.md`, requirement 6, last block): the census is
+  the row that makes "every check" countable. It also carries requirement 1
+  for the bounds and capacity classes: `N76` §1 names this row as "the census
+  that makes 'every' checkable" (`docs/arcs/parts/enforcement-N76.md:44-48`).
+- **Goal:** [[goals/enforcement]], condition 4, "A passing gate means the
+  property holds" (`docs/goals/enforcement.md:52`), and condition 1
+  (`:27`).
+- **The author's direction this serves**, `records/author-calls.md:762`,
+  2026-11-17: traps *"easy to produce and be proved in one place"*. A trap
+  written by hand is proved nowhere; the census is what keeps the one place
+  the only place.
+
+## 2. What the tree holds
+
+### The banks
+
+[[banks/attack-position]] holds the one position this row parses: its gate
+reads `N76`'s verdict file, which is "Shard 3, the gate log"
+(`docs/banks/attack-position.md:351-365`, FD-220), swept 2026-11-19. Its table
+is carried after §5. [[banks/memory]] and [[banks/verification]] name the
+bounds class; neither holds a census of hand-written checks. No bank names
+the concept "every check through one form", and none is owed: the concept is
+a census over `N76`'s form, and its rule is
+`docs/decisions/decision-census-gates.md`, which is settled.
+
+### What `N76` hands this row
+
+`N76` (designed, audited PASS at `4663d769`, blocked on
+`records/author-calls.md:809` and `:810`) gives the form, a per-site verdict
+(`kept`, `discharged`, `handled`) the check returns beside its result
+(`docs/arcs/parts/enforcement-N76.md:319-324`), and `tg-guard`, the one TAL
+spelling for hand-written `TIFn`s (`:442`). It names this row as the reader
+of the verdict list and the mover of the sites (`:211-212`, `:322-324`), and
+leaves "the file format and the reader" to its SPEC and this row (`:424`).
+
+Its census table (`:121-145`) is a hand count: 32 checks in emitted code and
+`lib/`, one value refusal, 34 demo exits and 701 primitive call sites. A hand
+count is the instrument this row replaces, and it already drifts from a rule,
+below.
+
+### The hand-written checks, by a mechanical rule
+
+Three rules find a check without reading prose. Each is an ending reached
+from code that is not itself an ending.
+
+**Rule E, the x64 emitter.** A trap constant is a def in `lib/lowering/x64/`
+whose bytes hold the `ud2` pair `(b1 15) (b1 11)`: `x-trap`
+(`lib/lowering/x64/mach.chiral:468`) and `x-trap-if-zero` (`:266`). A site is
+a reference to one outside its def.
+
+| site | what it guards | class |
+|---|---|---|
+| `mach.chiral:294` | zero divisor, shared by `op-div` and `op-mod` (`:374`, `:376`) | division |
+| `mach.chiral:500` | heap bump past `heapend`, `x-alo` | capacity |
+| `mach.chiral:685` | the same, the byte-allocation path | capacity |
+
+3 sites (`grep -rn '\bx-trap\b\|x-trap-if-zero' lib/`, comments dropped).
+
+**Rule T, hand-written TAL.** An ending is a `TIFn` every path of which ends
+in the exit syscall (`ti-sys _ 231`) or a call to an ending, closed to a
+fixpoint. Two raw exits exist, both inside endings
+(`lib/lowering/tal/sys.chiral:122` in `nb-arena-fail`, `:244` in
+`nb-sys-exit-group`); `wrap-halt` (`lib/lowering/tal/sys-linkage.chiral:72-78`)
+ends by calling `nb-sys-exit-group` at `:77`. So the closure is those three.
+A site is a `ti-call` to an ending from a routine outside the closure.
+
+| routine | sites | lines (`lib/lowering/tal/sys.chiral`) | class |
+|---|---|---|---|
+| `nb-arena-commit` | 2 | `:140` ceiling, `:152` mprotect refused | capacity, crossing |
+| `nb-pool-create` | 4 | `:1429` size, `:1438`, `:1445`, `:1456` memfd, ftruncate, mmap refused | capacity, crossing |
+| `nb-pool-write` | 2 | `:1490`, `:1497` | bounds |
+| `nb-pool-read` | 2 | `:1512`, two calls on the line | bounds |
+| `nb-spawn-in-pty` and kin | 8 | `:879`, `:884`, `:889`, `:895`, `:901`, `:907`, `:911`, `:912` | child setup |
+| `nb-cmd-child` | 5 | `:2752`, `:2803`, `:2815`, `:2843`, `:2855` | child setup |
+
+23 sites: 10 `nb-arena-fail` calls on 9 lines, 13 `nb-sys-exit-group` calls
+(`grep -rn 'ti-call [0-9]* "nb-arena-fail"\|ti-call [0-9]* "nb-sys-exit-group"' lib/`,
+14 hits, `sys-linkage.chiral:77` being `wrap-halt`'s own ending). No
+hand-written `TIFn` calls `wrap-halt`; source `halt` reaches it through the
+crossing map (`lib/lowering/tal/crossing-wraps.chiral:26`).
+
+**Rule S, `lib/` source.** A site is a call of `halt` or `exit` in a parsed
+`lib/` source. 7 sites:
+
+| site | scrutinee of the arm | class |
+|---|---|---|
+| `lib/memory/mem-region.chiral:44` | `(<=i (+ used len) cap)`, false | capacity |
+| `lib/lowering/mach/asm-reloc.chiral:96` | `(=i (blen b) sz)`, false | invariant |
+| `lib/lowering/mach/asm-reloc.chiral:88` | `m-lookup`'s `none` | invariant, constructor match |
+| `lib/lowering/mach/emit-core.chiral:388` | a list's `nil` | invariant, constructor match |
+| `lib/lowering/mach/emit-core.chiral:497`, `:498` | default `_` arms | invariant, constructor match |
+| `lib/evidence/host-stop.chiral:86` | `(exit A host-code)` | the host stop's own ending (`E257`) |
+
+`grep -n '(halt '` finds the six `halt`s; `grep -n '(exit '` over `lib/`
+finds two lines, and `lib/evidence/gate-judge.chiral:131` is a constructor
+field named `exit`, which a parsed walk does not read as a call.
+
+**Total: 33 sites** in emitted code and `lib/` (3 + 23 + 7). Against `N76`'s
+32: the rule adds `sys.chiral:911` (the other arm's exit after a failed
+`exec`, twin of `:912`, which `N76` counted) and `host-stop.chiral:86`, and
+drops `nb-bslice`'s inverted-range clamp (`lib/lowering/tal/bytes.chiral:147-151`),
+which reaches no ending. The clamp is held below, by `E198`.
+
+Of the 7 source sites, 2 decide a comparison and fit `N76`'s `P` ("a
+comparison or (with `E312`) a conjunction of comparisons over `I64`
+operands", `docs/arcs/parts/enforcement-N76.md:297-299`). Four decide a
+constructor match, and the guard's `P` cannot carry them: `resolve-label`
+binds `o` from `(some o)`, which a predicate does not bind. `mem-region:44`
+closes its pool before `halt` (`(do (pool-close n p) (halt ...))`); the
+process ends either way, so a move drops a close the kernel performs at
+`exit_group`.
+
+`prog/` holds 34 `halt` calls and 9 `exit` calls, all in `prog/demo/`
+(`git ls-files prog | xargs grep -n '(halt \|(exit '`, comments dropped; one
+further `(exit ` is inside a string literal at `prog/gate-test-floor.chiral:530`).
+Every `halt` ends on a refusal the program received (`conn-err`, `send-err`,
+`env-none`) or an unset variable. None guards an operation's precondition:
+the operations they precede carry their own checks.
+
+### The censuses already built or specced
+
+| census | population | state | residue form |
+|---|---|---|---|
+| `E314`, `tools/bounds-census/census.py`, Phase 116 | every `str-sub` and `bslice` call, three bounds each: 433 sites, C1 80, C2 327, C3 26 (`records/bounds-census.md:18-27`) | built (`docs/elements/ledger.md:567`) | `verdicts.tsv`, hand verdicts; C3 rows owned by `E176` step 3 and three `scriba` rows (`records/bounds-census.md:58-63`) |
+| `E198`, Phase 157 | the prelude externs whose lowering carries a caller value into a byte seat: 8 members of 35, 21 out-of-range cases, every outcome the trap or a residue entry (`docs/elements/specs/E198-bounds-census-SPEC.md:29-53`) | SPEC audited | `tools/test/census/byte-seat.chiral`, one entry per case, owners `E176`, `diagnostics/L7`, `E302`, `diagnostics/L8` (`:232-259`) |
+| `E210`, Phase 161 | the refusal sites per profile, each a required negative fixture | SPEC audited (`docs/elements/ledger.md:481`) | `tools/test/census/refusal-*.chiral`; the walk is `lib/evidence/gate-census.chiral`, prefix `gc-`, which `E211`, `E209`, `E213` import |
+| `E361`, Phase 161 | refusal sums found by three rules to a fixpoint | SPEC audited (`docs/elements/ledger.md:614`) | `tools/test/census/refusal-sums.chiral`, each sum profiled, declared or excluded with reason and owner by module prefix; shares `E210`'s walk, front end and phase (`docs/elements/specs/E361-refusal-sums-SPEC.md:41-56`, `:85`) |
+| `bget` call sites | 268 occurrences (`docs/arcs/parts/enforcement-N76.md:137`) | unbuilt, `diagnostics/L7` | none |
+
+`E198`'s case table holds `nb-bslice`'s clamp twice: cases `t` and `u`
+(`str-sub` and `bslice` with `2 1`) read `answer (the guard's empty slice)`,
+entry `bytes.chiral:147`, owner `E176`
+(`docs/elements/specs/E198-bounds-census-SPEC.md:246`, `:249`). A clamp is a check
+whose failure returns a value, so no ending-reach rule can find it;
+`E198` finds it by running the extern.
+
+### The rulings that bound the shape
+
+- `docs/decisions/decision-census-gates.md:32-51`: every site fixed or listed
+  with `file:line`, reason and owning row; the gate blocks on an unlisted
+  site, a stale entry, an entry with no reason or owner; no number edited by
+  hand; on failure a tree of only the blocking items.
+- `records/author-calls.md:762`: an unprovable check stays a run-time check
+  through the class's one fail routine and "sits in a census residue with its
+  reason and owning row"; discharged where proven.
+- `:741`: one out-of-line fail routine per class, inline `ud2` eliminated.
+- `:96`: the clamp is ruled out at `nb-bslice`; two properties.
+- `:796`, `:809`, `:810`, open; what each changes is stated in §5.
+
+### Ledger rung
+
+`N76` unminted, so every guard is at DESIGNED. The 33 sites are IMPLEMENTED
+as hand checks and reached on the shipping path. No gate counts them, so
+nothing about them is ENFORCED; `E314`'s Phase 116 is the only built census
+on the bounds class ([[status-ledger]]).
+
+### Prior art
+
+- FD-63: every surveyed source counts a halting bounds check as enforcing
+  memory safety (`records/findings.md:1995`). The census counts what halts.
+- FD-137: Go and Rust target one out-of-line runtime routine at a bounds
+  failure (`records/findings.md:4473`); the moves here retire per-site
+  endings onto that shape.
+- FD-214: TALx86 checks every access inside `asub` and `aupd`
+  (`records/findings.md:6262`), so the check lives in one primitive, as the
+  guard inside `str-sub`, `bslice` and `bget` will.
+- FD-220: the gate log's classes, carried after §5.
+- **Owed, unpinned.** How published toolchains report the run-time checks a
+  compiler keeps, and whether any gates on the report: Go's
+  `-d=ssa/check_bce` listing, LLVM's optimization remarks for kept checks,
+  SPARK `gnatprove`'s unproved-check summary, `cargo-geiger`'s `unsafe`
+  census (also owed by `E198`, `docs/elements/specs/E198-bounds-census-SPEC.md:346`).
+  One `research` question; it informs the view's form and blocks no call.
+
+## 3. The delta
+
+**`E314` and `E198` take part of the row, and the row narrows.** The 701
+primitive call sites leave this row's population: they are where a check is
+needed, and each is guarded inside its primitive. `E314` holds the 433
+`str-sub` and `bslice` calls, `diagnostics/L7` owes the 268 `bget` calls, and
+`enforcement/N18` is the checker that discharges per call. `E198` holds every
+extern whose check is missing or returns a value, the `nb-bslice` clamp
+included. What stays is the **definition site**: the place a check is
+written. Subtracting §2, five things are missing.
+
+1. **A rule.** The 33 are known only by hand count and grep, and the hand
+   count is already off by three. Nothing parses the tree for an ending
+   reached outside an ending.
+2. **A residue.** No site has an entry, a reason or an owner.
+3. **The kept-guard half.** `:762` puts every kept guard in a residue with an
+   owner, and `N76` writes the verdicts and leaves their reader here
+   (`docs/arcs/parts/enforcement-N76.md:424`). No reader exists, and no file
+   format.
+4. **The moves.** 23 TAL sites and 2 source sites fit the guard today, once
+   `N76` and `diagnostics/L9`'s classes exist. The 3 x64 sites move when
+   `lowering-and-emit/LE49` lowers a kept guard out of line. The 4
+   constructor-match halts fit no form (question 1).
+5. **The gate.** Nothing reddens on a new hand check or a deleted guard.
+
+**Verdict:** a real delta, narrowed by `E314` and `E198` to the definition
+site.
+
+## 4. The shapes
+
+### Shape A: a fold in `E210`'s walk, sharing Phase 161
+
+- **Form.** `gc-checks` in `lib/evidence/gate-census.chiral` reads the parsed
+  sources `E210`'s front end already hands (`dsrc` per tracked source) and
+  applies rules E, T and S, the ending closure and the trap-constant set each
+  derived to a fixpoint as `E361`'s discovery is. The same walk finds every
+  syntactic guard site (`(guard ` forms, `tg-guard` calls). A second input is
+  `N76`'s verdict file, one per root whose closure holds a guard. Each site is
+  accounted in `tools/test/census/hand-checks.chiral` as `moved` (gone,
+  entry stale), `residue` (reason, owner) or `excluded` (reason, owner by
+  module prefix, `E361`'s third account). Each kept guard carries a residue
+  entry by `:762`; a discharged guard carries none; a handled guard is shown
+  by class in the view with no entry. `E210`'s judge does the accounting
+  through `gj-residue`.
+- **Costs.** Waits on `E210`'s step that creates Phase 161 and the walk,
+  besides `N76`. Phase 161 already runs eleven discoveries in one process
+  under an arena that never frees (`docs/elements/specs/E361-refusal-sums-SPEC.md:84`),
+  so this adds one more and its peak is a SPEC measurement.
+- **Forbids.** A second source walk and a second front end. A check found by
+  grep: string literals and constructor fields are not calls.
+
+### Shape B: its own phase, own front end, native judge
+
+- **Form.** `E198`'s pattern: a shell front end, a producer root, a judge on
+  `E208`'s floor, a residue module, one phase number.
+- **Costs.** A second parsed walk over the same sources Phase 161 reads, a
+  front end of about 130 L (`E198`'s estimate,
+  `docs/elements/specs/E198-bounds-census-SPEC.md:210-211`), one more phase
+  in the suite.
+- **Forbids.** Nothing a program can do. It is independent of `E210`'s order.
+
+### Shape C: widen `E314`'s Python census
+
+- **Form.** `census.py` also classes ending reaches and reads the verdict
+  file.
+- **Costs.** Mixes a call-site table with a definition-site table in one
+  tool; Python, where `enforcement/N10` (`E208`) moves the gate tier native.
+- **Forbids.** Nothing; it makes `E314`'s table carry two populations.
+
+### Shape D: make a hand check unconstructible
+
+- **Form.** A `lib/` profile refuses `halt` and `exit` outside a guard's
+  elaboration; `ti-call` to an ending is refused outside `tg-guard`.
+- **Costs.** TAL and x64 sites are data terms: an ending is a string inside a
+  `TIFn` the kernel types as data, and `lowering/tal/check` stays outside the
+  compiler closure (`records/lenses/problems.md` PRB-70), so no refusal at
+  that level runs on the shipping path. A source-level refusal covers 7 of
+  33. `:762` puts kept guards in a residue regardless.
+- **Forbids.** The source-level hand check outright; nothing below it.
+
+## 5. The call
+
+- **Chosen: Shape A.** It is `E361`'s precedent for a second discovery over
+  the same sources (`docs/elements/specs/E361-refusal-sums-SPEC.md:85`,
+  "Phase 161, no second phase"), and decision-census-gates' entry, reason
+  and owner are already `gj-residue`'s. B pays a second walk for an
+  independence the queue does not need: `N77` already waits on `N76`, which
+  waits on `E176`'s routine commit. D is kept as a later hardening for the
+  source level, and owes no row now: rule S plus the gate blocks the same
+  sites one step later, with the residue `:762` requires.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 1 | The 4 constructor-match halts (`asm-reloc.chiral:88`, `emit-core.chiral:388`, `:497`, `:498`): how do they go through the guard? | **NEEDS-AUTHOR** | below |
+| 2 | What is a check, for the census | RESOLVED | an ending reached from code that is not an ending (rules E, T, S). A refusal returned as a value is the caller's to handle and its type shows it (`nb-sys-send-fd`'s `-22`, `sys.chiral:413-416`, which `N76` counts as "a value, no trap", `docs/arcs/parts/enforcement-N76.md:133`). A clamp hides its failure and is `E198`'s by behaviour; `:96` rules it out at `nb-bslice` |
+| 3 | `prog/` in the population | RESOLVED, out | the row bounds the census to emitted code and the prelude, and `N76` §2 counts `lib/`. The 43 demo endings end on refusals the program received, and every primitive they precede guards itself, so no safety property rests on them. The view prints the `prog/` count as a measured line; a widening is a revisit of this row |
+| 4 | The 701 call sites | DEFERRED to `E314` (built), `diagnostics/L7`, `enforcement/N18` | §3. This row never recounts a call site |
+| 5 | The clamp at `bytes.chiral:147-151` | DEFERRED to `E198`'s cases `t`, `u`, owner `E176` | one entry per finding across censuses. When `E176` builds the trap through `tg-guard`, its commit deletes `E198`'s two entries and adds the kept guard's entry here |
+| 6 | Kept guards need entries | RESOLVED | `:762`: the unprovable site "sits in a census residue with its reason and owning row" |
+| 7 | Who moves what | RESOLVED | this row moves the 23 TAL and 2 source sites onto `tg-guard` and `(guard ...)`, each under a class `diagnostics/L9` has declared at build time; a site whose class is undeclared stays residue owned by `diagnostics/L9`. The 3 x64 sites are residue owned by `lowering-and-emit/LE49`, whose row lowers a kept guard to a compare and an out-of-line jump (`:741`). `host-stop.chiral:86` is excluded, owner `E257` |
+| 8 | Exit statuses through a move | RESOLVED, a SPEC obligation | a child-setup exit reads 127 to its parent and a crossing exit its own code; each move keeps the status through `L9`'s status per class (`docs/arcs/parts/enforcement-N76.md:117`, `:313-314`) and the SPEC lists each site's status before and after |
+| 9 | Build order | DEFERRED to `N76`, `E210`, `E176`, `diagnostics/L9` | census and gate land first and touch no compiler source; the moves are a second, lib-touching step serialized as promotions are |
+
+**Question 1, NEEDS-AUTHOR.** Four `halt`s in `lib/` end the compiler on an
+invariant decided by a constructor match: an unknown label
+(`asm-reloc.chiral:88`, Maybe's `none`), a jump-table mismatch
+(`emit-core.chiral:388`, a list's `nil`), and two shape mismatches
+(`emit-core.chiral:497`, `:498`, default arms). `N76`'s guard decides a
+comparison and binds nothing, so it cannot carry them.
+(a) Widen `N76` before it mints to a pattern guard, `(guard class (pat e) BODY)`,
+whose `BODY` sees the bound fields; the kernel's case already narrows by
+constructor, so the soundness statements carry over, and the 4 move here.
+(b) Keep them as residue under an invariant class with their own owning
+row, discharged once exhaustiveness shows the arm unreachable; the
+orchestrator opens that row. (c) Exclude them: they assert the compiler's own
+invariants and guard no operation's precondition.
+**Recommended (a).** `N76`'s row says *every* run-time safety check, `:762`
+asks for one place, and `N76` is unminted and already blocked, so the
+widening costs one revisit and no rework. Until it lands, the 4 are residue
+owned by `enforcement/N76`.
+
+### What `:809`, `:810` and `:796` change
+
+- **`:809` (a), out of the type:** the residue is the only record of a kept,
+  unhandled guard, so its entries carry the whole claim; nothing here moves.
+  The 2 moved source sites keep their `=>` types; relaxing a def to `->` is
+  allowed and owed by no one. **(b), in the type:** every kept guard also
+  shows in each reaching def's type; the census is unchanged and may add a
+  row that every kept guard's def carries the alarm entry, one more mutant.
+- **`:810` (a), every class:** handled guards appear in the view by class,
+  with no entry, since the written fallback is the reason. **(b),
+  recoverable classes only:** no handled verdict on a fatal class reaches the
+  file, and the reader refuses one as a malformed row.
+- **`:796`** touches the call-site half alone. (a) or (c) at zero: every
+  call proven, so each primitive's parameters carry the refinement and the
+  guard inside `str-sub`, `bslice` and `bget` is discharged by `N76`'s route
+  (i), refined parameters; no entry here. (b): that inner guard is kept,
+  with one entry here owned by `enforcement/N18`, and `E314`'s table plus
+  `L7`'s owed table are the call-site residue.
+
+### Attack classes at the gate's position
+
+The gate reads `N76`'s verdict file and the residue module. The residue is a
+`.chiral` data module the judge imports, so only the verdict file is parsed
+text. [[banks/attack-position]] "Shard 3, the gate log"
+(`docs/banks/attack-position.md:351-365`, FD-220), each class and what holds
+it at this reader:
+
+| class | CWE | held by |
+|---|---|---|
+| a forged verdict row: a program under check prints one | 117 | construction: the front end reads the file the compiler writes at a path the front end names, never a program's stdout; `N76`'s writer, its §5 table (`docs/arcs/parts/enforcement-N76.md:415`) |
+| one row read as two: a newline or return inside a field | 117, 93 | the reader refuses a line holding a control byte; fields are from closed alphabets (def name, ordinal, `L9` class, three verdicts) |
+| a separator inside a field, a field missing or extra | 1286 | four fields, any other count refused |
+| two rows for one (def, ordinal), or rows that disagree | 1288 | the reader refuses a second row per key |
+| a truncated or interleaved row | 1286 | one writer per file; a row without its terminator refused |
+| a row naming a site that no longer exists, or a guard with no row | 20 | the walk's syntactic guard sites against the rows: a row with no site reddens, a site with no row reads `kept` and needs an entry (fail closed) |
+| no file read as no kept guard | 20 | a root whose closure holds a syntactic guard and has no file reddens; an empty file for it reddens |
+| a file too large to read | 400 | the file is apart from program output; the reader bounds a row's length |
+
+## 6. The mint packet
+
+- **Elements:** one. The rule, the residue, the verdict reader and the moves
+  constrain each other: each move makes an entry stale, each kept guard a
+  move produces needs an entry, and the gate's mutants run against all
+  three. The census and gate are step 1 and touch no compiler source; the
+  moves are step 2.
+- **Band:** `E184-E189` is the arc's block and all six are minted.
+  **UNASSIGNED**: the next free number tree-wide
+  (`docs/decisions/decision-lane-split.md:43-48`).
+- **Blocking condition:** `N76` built (the row), `E210`'s Phase 161 step, and
+  question 1 ruled. The moves wait on `E176`'s routine and `diagnostics/L9`'s
+  classes; a site without its class stays residue.
+- **Gate (Phase 161, sketch for the SPEC):** R1 every site from rules E, T
+  and S accounted, through `gj-residue`; R2 every kept guard has one entry
+  and no discharged guard has one; R3 the derived ending closure and
+  trap-constant set printed; R4 the verdict file's grammar, the table above;
+  R5 handled guards by class in the view. Mutants, each run: M1 a kept guard
+  replaced by its `BODY` in a scratch `lib/` (the guard's check deleted, the
+  row's mutant), its entry stale; M2, M3, M4 a new `x-trap` reference, a new
+  `ti-call` to `nb-arena-fail`, a new `halt`, each unlisted; M5 a new `TIFn`
+  ending in `ti-sys _ 231` and called, which a fixed ending list would miss;
+  M6 a new def holding `(b1 15) (b1 11)` and referenced; M7 an entry with no
+  owner; M8 a deleted verdict file for a root holding a guard; M9 a program
+  printing a verdict-shaped line, which must move nothing.
+- **Catalog row:**
+  `| E<NN> | **Every run-time safety check through the guard**: gc-checks in E210's walk finds every check written by hand, an ending reached from code that is not one, at three levels (x64 references to a ud2 constant, TAL calls into the exit closure, lib/ halt and exit), and reads N76's verdict file; each site moved onto the guard, or listed in tools/test/census/hand-checks.chiral with reason and owner, every kept guard with an entry per :762; Phase 161 blocks on an unlisted site, a stale or unowned entry and a deleted guard. The 23 TAL and 2 lib/ sites move under L9's classes | law | Go's and Rust's one out-of-line check routine (FD-137); a halting check counted as enforcement (FD-63) | PAPER | records/author-calls.md:762's direction, traps proved in one place, and its residue; docs/decisions/decision-census-gates.md; E314 holds the call sites, E198 the clamps | SH |`
+- **Ledger row** (`docs/elements/ledger.md`, the section with a Cites column):
+  `| E<NN> | check-census | design | every run-time safety check through N76's guard: rules E, T, S over E210's walk, N76's verdict file read under Shard 3's gate-log rows, hand-checks.chiral residue with moved, residue and excluded accounts, kept guards entered per :762, Phase 161 rows and mutants M1 to M9, then 25 sites moved onto tg-guard and guard | enforcement/N77, records/author-calls.md:762, docs/decisions/decision-census-gates.md, E210, E314, E198 | SH |`
+- **Size:** about 9 files and 650 lines. Step 1: `gc-checks` with the two
+  fixpoints and three rules (~150 L, against `E361`'s `gc-discover`); the
+  verdict reader (~60 L, eight grammar rows); the judge's third input and
+  view lines in `prog/gate-census.chiral` (~80 L); the front end's verdict
+  files (~30 L shell); `tools/test/census/hand-checks.chiral` (~45 entries,
+  ~60 L); nine mutant samples (~90 L). Step 2: 23 TAL sites onto `tg-guard`
+  in `lib/lowering/tal/sys.chiral` (~5 L changed each, ~120 L) and 2 source
+  sites (~10 L), with their entries deleted. The basis: `E198`'s judge and
+  residue estimate (`docs/elements/specs/E198-bounds-census-SPEC.md:210-211`)
+  less the front end Phase 161 already has.
+- **Related:** [[arcs/parts/enforcement-N76]], [[arcs/enforcement-arc]],
+  [[decisions/decision-census-gates]], [[banks/attack-position]],
+  `E314`, `E198`, `E210`, `E361`, `E176`, `E257`, `diagnostics/L7`,
+  `diagnostics/L9`, `lowering-and-emit/LE49`, `enforcement/N18`.
+
+### NEEDS-AUTHOR, carried out of the run
+
+- **Q1.** Four compiler `halt`s decide a constructor match, which `N76`'s
+  guard cannot carry. (a) widen `N76` to a pattern guard before it mints,
+  (b) residue under an invariant class with its own row, (c) exclude them as
+  compiler invariants. Recommended (a); until then they are residue owned by
+  `enforcement/N76`.
+- `:809`, `:810`, `:796` are `N76`'s and `N18`'s; this design works under
+  every answer, as stated in §5.
