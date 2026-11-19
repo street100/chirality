@@ -1,0 +1,1553 @@
+                                               Sound, Precise, and Fast Abstract Interpretation
+                                                           with Tristate Numbers
+                                                      Harishankar Vishwanathan∗ , Matan Shachnai† , Srinivas Narayana‡ and Santosh Nagarakatte§
+                                                                                            Rutgers University, USA
+                                                    Email: ∗ harishankar.vishwanathan@rutgers.edu, † mys35@cs.rutgers.edu, ‡ srinivas.narayana@rutgers.edu,
+                                                                                     § santosh.nagarakatte@cs.rutgers.edu
+
+
+
+                                            Abstract—Extended Berkeley Packet Filter (BPF) is a language          •  Precision: To provide a usable system, the analyzer must
+                                         and run-time system that allows non-superusers to extend the                not reject safe programs due to imprecision in its analysis.
+arXiv:2105.05398v3 [cs.PL] 15 Dec 2021
+
+
+
+
+                                         Linux and Windows operating systems by downloading user                     Users often need to rewrite their programs to get their
+                                         code into the kernel. To ensure that user code is safe to run
+                                         in kernel context, BPF relies on a static analyzer that proves              code past the analyzer [7, 34, 35].
+                                         properties about the code, such as bounded memory access and             • Speed: The analyzer must keep the time and overheads
+                                         the absence of operations that crash. The BPF static analyzer               to load a BPF program minimal [11, 36, 37]. Programs
+                                         checks safety using abstract interpretation with several abstract           are often used to trace systems running heavy workloads.
+                                         domains. Among these, the domain of tnums (tristate numbers)
+                                                                                                                  The BPF static analyzer employs abstract interpretation [38]
+                                         is a key domain used to reason about the bitwise uncertainty
+                                         in program values. This paper formally specifies the tnum             with multiple abstract domains to track the types, liveness, and
+                                         abstract domain and its arithmetic operators. We provide the          values of program variables across all executions. One of the
+                                         first proofs of soundness and optimality of the abstract arithmetic   key abstract domains, termed tristate numbers or tnums in the
+                                         operators for tnum addition and subtraction used in the BPF           Linux kernel [39], tracks which bits of a value are known to be
+                                         analyzer. Further, we describe a novel sound algorithm for
+                                                                                                               0, known to be 1, or unknown (denoted µ) across executions.
+                                         multiplication of tnums that is more precise and efficient (runs
+                                         33% faster on average) than the Linux kernel’s algorithm. Our         For example, a 4-bit variable x abstracted to 01µ0 can take
+                                         tnum multiplication is now merged in the Linux kernel.                on the binary values 0100 and 0110. The analyzer can infer
+                                            Index Terms—Abstract domains, Program verification, Static         that the expression x ≤ 8 will always return true, and use this
+                                         analysis, Kernel extensions, eBPF                                     fact later to show the safety of a memory access.
+                                                                                                                  The kernel provides algorithms to implement bit-wise oper-
+                                                                I. I NTRODUCTION                               ations such as and (&), or (|), and shifts ( << , >>) over tnums.
+                                                                                                               The kernel also provides efficient algorithms for arithmetic
+                                            Static analysis is an integral part of compilers [1, 2, 3, 4],
+                                                                                                               (addition, subtraction, and multiplication) over tnums. In
+                                         sandboxing technologies [5, 6, 7], and continuous integration
+                                                                                                               particular, addition and subtraction run in O(1) time over n-bit
+                                         testing [8]. For example, static analysis may be used to prove
+                                                                                                               program variables given n-bit machine arithmetic instructions.
+                                         that the value of a program variable will always be bounded by a         Unfortunately, the kernel provides no formal reasoning or
+                                         known constant, allowing a compiler to eliminate dead code [9]        proofs of soundness or precision of its algorithms. Prior works
+                                         or a sandbox to remove an expensive run-time check [5].               that explored abstract domains for bit-level reasoning [40, 41,
+                                            Our work is motivated by static analysis in the context            42, 43, 3, 44] provide sound and precise abstract operators
+                                         of Berkeley Packet Filter (BPF), a language and run-time              for bit-wise operations (&, |, >>, etc.). The only arithmetic
+                                         system [10, 11] that enables users to extend the functionality        algorithms we are aware of [42] are much slower than the
+                                         of the Linux and Windows operating systems without writing            kernel’s algorithms (§II). Arithmetic operations are tricky to
+                                         kernel code. BPF is widely deployed in production systems             reason about as they propagate uncertainty across bits in non-
+                                         today [12, 13, 14, 15, 16, 17, 18]. BPF uses a static analyzer        obvious ways. For example, suppose a is known to be the n-bit
+                                         to validate that user programs are safe before they are executed      constant 11 · · · 1 and b is either 0 or 1 across all executions.
+                                         in kernel context [11, 7]: the analyzer must be able to show          Only one bit is uncertain among the operands, yet all bits in
+                                         that the program does not access unpermitted memory regions,          a + b are unknown, since a + b can be either 11 · · · 1 or 00 · · · 0.
+                                         does not leak privileged kernel data, and does not crash. If the         This paper makes the following contributions (§III). We
+                                         analyzer is unable to prove these properties, the user program        provide the first proofs of soundness and optimality (i.e.,
+                                         is rejected and cannot execute in kernel context.                     maximal precision [3, 45]) of the kernel’s algorithms for
+                                            BPF static analysis must be sound, precise, and fast.              addition and subtraction. We believe this result is remarkable for
+                                           •   Soundness: Unsound analysis that accepts malicious code         abstract operators exhibiting O(1) run time and reasoning about
+                                               may result in arbitrary read-write capabilities for users in    uncertainty across bits. We were unable to prove the soundness
+                                               the kernel [19]. Unfortunately, the Linux static analyzer       of the kernel’s tnum multiplication. Instead, we present a novel
+                                               has been a source of numerous such bugs in the past [20,        multiplication algorithm that is provably sound. It is also more
+                                               21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33].            precise and 32% faster than prior implementations [42, 39].
+This algorithm is now merged into the latest Linux kernels. Galois connection. Pairs of abstraction and concretization
+Our reproducible artifact is publicly available [46].              functions (α, γ) are said to form a Galois connection if [45]:
+                                                                   1) α is monotonic, i.e., x vC y =⇒ α(x) vA α(y)
+                        II. BACKGROUND
+                                                                   2) γ is monotonic, a vC b =⇒ γ(a) vA γ(b)
+    The BPF static analyzer in the kernel checks the safety 3) γ ◦ α is extensive, i.e., ∀c ∈ C : c v γ(α(c))
+                                                                                                              C
+of BPF programs by performing abstract interpretation using 4) α ◦ γ is reductive, i.e., ∀a ∈ A : α(γ(a)) v a
+                                                                                                                     A   γ
+the tnum abstract domain (among others). In this section, we The Galois connection is denoted as (C, v ) ←               −− (A, vA ).
+                                                                                                                     C −−→
+provide a primer on abstract interpretation and describe the The existence of a Galois connection enables reasoning      α
+                                                                                                                                about
+tnum abstract domain and its operators.                            the soundness and the precision of any abstract operator.
+                                                                                                        γ
+A. Primer on Abstract Interpretation                               Optimality. Suppose (C, vC ) −     ←−
+                                                                                                       −− (A, vA ) is a Galois con-
+                                                                                                        →
+                                                                                                       α
+    Abstract interpretation [38] is a form of static analysis that nection. Given a concrete operator f : C → C, the abstract
+captures the values of program variables in all executions of the operator α ◦ f ◦ γ is the smallest sound abstraction of f :
+program. Abstract interpretation employs abstract values and that is, for any sound abstraction g : A → A of f , we have
+abstract operators. Abstract values are drawn from an abstract ∀a ∈ A : α(f (γ(a))) vA g(a). We call α ◦ f ◦ γ the optimal,
+domain, each element of which is a concise representation or maximally precise abstraction, of f .
+of a set of concrete values that a variable may take across
+                                                                   B. The Tnum Abstract Domain
+executions. For example, an abstract value from the interval
+abstract domain [47] {[a, b] | a, b ∈ Z, a ≤ b} models the set        Tnums enable performing bit-level analysis by abstracting
+of all concrete integer values (i.e., x ∈ Z) such that a ≤ x ≤ b. each bit of a program variable separately. Across executions,
+                                                                   each bit is either known to be 0, known to be 1, or uncertain,
+Abstraction and Concretization functions. An abstraction
+                                                                   denoted by µ. For an n-bit program variable, the abstract value
+function α takes a concrete set and produces an abstract value,
+                                                                   corresponding to the variable has n ternary digits, or trits. Each
+while a concretization function γ produces a concrete set from
+                                                                   trit has a value of 0, 1, or µ.
+an abstract value. For example, the abstraction of the set
+                                                                      Bit-level abstract interpretation has been addressed in several
+{2, 4, 5} in the interval domain is [2, 5], which produces the
+                                                                   prior works using the bitfield abstract domain [40, 41, 42] and
+set {2, 3, 4, 5} when concretized.
+                                                                   the known bits abstract domain [43, 3, 44]. Abstraction and
+    Formally, the domains of the abstraction and concretization
+                                                                   concretization functions forming a Galois connection already
+functions are two partially-ordered sets (posets) that induce
+                                                                   exist [41], as well as sound and optimal abstract operators for
+a lattice structure. We denote the concrete poset C with the
+                                                                   bit-level operations like bit-wise-and (&), bit-wise-or (|), and
+ordering relationship among elements vC . Similarly, we denote
+                                                                   shifts ( << , >>) [3, 41]. In contrast to prior work, this paper
+the abstract poset A with the ordering relationship vA . For
+                                                                   explores provably sound, optimal, and computationally-efficient
+example, the interval domain employs the concrete poset C ,
+                                                                   abstract operators corresponding to arithmetic operations such
+2 , the power set of Z, with the subset relation ⊆ (e.g., {1, 2} ⊆
+  Z
+                                                                   as addition, subtraction, and multiplication. The Linux kernel
+{1, 2, 3}) as its ordering relation. The abstract poset is A ,
+                                                                   analyzer, despite heavily leveraging this domain’s abstract op-
+Z × Z with the ordering relation [a, b] vA [c, d] ⇔ (c ≤
+                                                                   erations, formally lays out neither the soundness nor optimality
+a) ∧ (d ≥ b).
+                                                                   for the abstract arithmetic operations.
+    A value a ∈ A is a sound abstraction of a value c ∈ C if and
+only if c vC γ(a). Moreover, a is an exact abstraction of c if Abstract and Concrete Domains. Tnums track each bit of
+c = γ(a). Abstractions are often not exact, over-approximating variables drawn from the set of n-bit integers Zn .
+the concrete set to permit concise representation and efficient                                         Z
+                                                                       • The concrete poset is C , 2 n , the power set of Zn . The
+analysis in the abstract domain. For example, the interval [2, 5]        ordering relation vC is the subset relation:
+is a sound but inexact abstraction of the set {2, 4, 5}.
+Abstract operators are functions over abstract values which                                       a vC b , a ⊆ b                      (1)
+return abstract values. An abstract operator implements an
+                                                                        •   The abstract poset A is the set of n-trit tnums Tn (each
+“abstract version” of a concrete operation over concrete sets,
+                                                                            trit is 0, 1, or µ). Suppose we represent the trit in the ith
+hence enabling a static analysis to construct the abstract results
+                                                                            position of a by a[i]. The ordering relation vA between
+of program execution. For example, abstract integer addition
+                                                                            abstract elements is defined by:
+in the interval domain (denoted +A ) abstracts concrete integer
+addition (denoted +C ) as follows: [a1 , b1 ]+A [a2 , b2 ] , [a1 +C
+a2 , b1 +C b2 ]. Abstract operators typically over-approximate              P vA Q , ∀i, 0 ≤ i ≤ n − 1, ∀k ∈ {0, 1} :
+the resulting concrete set to enable decidable and fast analysis                    (P [i] = µ ⇒ Q[i] = µ) ∧ (Q[i] = k ⇒ P [i] = k)
+                                                                                                                                 (2)
+at the expense of precision. For a concrete set S ∈ C, suppose
+we use the shorthand f (S) to denote the set {f (x) | x ∈ S}.           Fig. 1 shows Hasse diagrams of the lattices induced by these
+An abstract operator g : A → A is a sound abstraction of a            posets for integers with bit width n = 2. The concrete domain
+concrete operator f : C → C if ∀a ∈ A : f (γ(a)) vC γ(g(a)).          consists of all elements of the power set of {0, 1, 2, 3} and the
+Further, g is exact if ∀a ∈ A : f (γ(a)) = γ(g(a)).                   abstract domain consists of tnums of the form t1 t0 where each
+                        {0,1,2,3}
+                                                    𝛾
+                                                                                                                          α& (C) , & c | c ∈ C
+                                                                                                                                    
+                                                                                  μμ
+                                                                               (00, 11)
+                                                                                                                          α| (C) , | c | c ∈ C
+                                                                                                                                    
+                                                                𝛼                                                                                                           (5)
+  {0,1,2}           {0,1,3}       {0,2,3}     {1,2,3}
+                                                                                                                            α(C) , ( α& (C), α& (C)         α| (C) )
+                                                                                                                                                        L
+
+                                                        𝛾       1μ       μ1               μ0        0μ
+                                                            (10, 01)   (01, 10)        (00, 10) (00, 01)
+                                                                                                               This abstraction function is sound. However, it is not exact, as
+                                                                                                                                                          n
+{0,1}       {0,2}      {0,3}      {1,2}     {1,3}   {2,3}
+                                                            𝛼                                                  easily seen from the fact that there are 22 elements in C but
+                                                                                                                      n
+                                                                                                               only 3 well-formed tnums in Tn . Many concrete sets will be
+                                                                11        10              01        00         over-approximated. However, α is a composition of functions
+  {0}                {1}                                    (11, 00)   (10, 00)                   (00, 00)
+                                                                                       (01, 00)
+                                                                                                               that abstract the domain exactly when each bit is considered
+                                                                                                               separately [48, 3]. Informally, given a concrete set C ∈ C and
+                              ∅                                                   ⊥                            x, y ∈ C, α(C) contains an uncertain trit at position k iff C
+              (a) Concrete domain                                      (b) Abstract domain                     contains x and y with bits differing at k.
+Fig. 1: Hasse diagrams of the lattices for (a) the concrete domain (2Zn , ⊆)
+and (b) the abstract domain (Tn , vA ) for n = 2. Below every element of                                          ∀b ∈ {0, 1} : α(C)[k] = b ⇔ ∀x ∈ C : x[k] = b
+the abstract domain, we show its Linux kernel implementation using two                                                                                                      (6)
+2-bit values (v, m). Also shown are two examples of abstraction (α, dotted
+                                                                                                                  α(C)[k] = µ ⇔ ∃x, y ∈ C : x[k] = 0 ∧ y[k] = 1
+black lines) followed by concretization (γ, solid black lines). (i) Starting                                   This abstraction function α is bitwise exact.
+with C 0 = {1, 2, 3}, α(C 0 ) gives µµ, and γ(α(C 0 )) gives {0, 1, 2, 3}, an
+overapproximation of C 0 . (ii) However, starting with C 00 = {2, 3}, α(C 00 )                                    Further, consider a tnum P ∈ Tn implemented as
+gives 1µ, and γ(α(C 00 )) gives {2, 3}, exactly equal to C 00 . In both cases,                                 (P.v, P.m) ∈ Zn × Zn . Then the concretization function
+C vC γ(α(C)).                                                                                                  γ : Zn × Zn → 2Zn is defined as:
+ti is a trit with value 0, 1, or µ. Any of 3n abstract values can
+                                                                                                                                               c ∈ Z | c & ~P.m = P.v
+                                                                                                                                              
+be used to represent concrete sets of n-bit values.                                                             γ(P ) = γ((P.v, P.m)) ,
+                                                                                                                                                                            (7)
+Implementation of tnums in the Linux kernel. The Linux                                                                              γ(⊥) , ∅
+kernel’s implementation of representing one n-trit tnum P ∈                                                    Then α and γ form a Galois connection. Informally, the tnum
+Tn uses two n-bit values (P.v, P.m), where the ‘v’ stands for                                                  obtained from applying α on a set of concrete values always
+value and the ‘m’ stands for mask. The values of the k th bits                                                 soundly over-approximates the original set if concretized.
+of P.v and P.m are used to inform the value of the k th trit                                                   An illustration of this fact can be seen in Fig. 1. Please
+of P .                                                                                                         refer to the extended technical report [49] for the (standard)
+                                                                                                               proof. The existence of the Galois connection enables, in
+                     (P.v[k] = 0 ∧ P.m[k] = 0) , P [k] = 0                                                     principle, constructing sound and optimal abstract operators
+                     (P.v[k] = 1 ∧ P.m[k] = 0) , P [k] = 1                                               (3)   over tnums. The abstraction of the concrete set {1, 2, 3} soundly
+                     (P.v[k] = 0 ∧ P.m[k] = 1) , P [k] = µ                                                     overapproximates it: {1, 2, 3} vC γ(α({1, 2, 3})).
+                                                                                                               Abstract operators on tnums. The BPF instruction set sup-
+   We define the domain of abstract values Tn , Zn × Zn .                                                      ports the following (typical) concrete operations over 64-
+If for a tnum P , P.v[k] = P.m[k] = 1 at some position k,                                                      bit registers: add, sub, mul, div, or, and, lsh, rsh,
+we say that such a tnum is not well-formed. All such tnums                                                     neg, mod, xor and arsh. To soundly analyze general BPF
+represent the abstract value ⊥ and the concrete empty set ∅.                                                   programs, the BPF static analyzer requires abstract operators
+                                                                                                               corresponding to all the above concrete operations. For some
+               ∀P : (∃k : P.v[k] & P.m[k] = 1) ⇔ P = ⊥                                                   (4)   operators, notably div and mod, defining a precise abstract
+                                                                                                               operator is challenging. In such cases, the BPF static analyzer
+                                                                                                               conservatively and soundly sets all the output trits to unknown.
+   A large fraction of random bit patterns (v, m) aren’t well Challenges. Despite enjoying a Galois connection, constructing
+formed: in particular, only 3n among the 22n n-bit (v, m) bit efficient optimal abstractions for arithmetic operators is non-
+patterns correspond to well-formed tnums that are not ⊥.      trivial. Given a concrete operator f , the optimal abstract
+   We are now ready to define the Galois connection for       operator α◦f ◦γ is infeasible to compute in practice [50, 51, 52].
+the tnum abstract domain using the above implementation       For example, if f is a concrete operator of arity 2, there may
+of abstract values. These take a form similar to the functionsbe 22n computations of f after the first concretization γ(.) in
+defined in prior work [41]. In the discussion that follows we the worst case (the average case is not much better).
+will use the notation (&, |, , ~, << , >>) respectively for the
+                             L
+                                                                 Prior work onγ the bitfield domain [41], a domain similar
+bitwise and, or, exclusive-or, negation, left-shift, and right-shift
+                                                              to tnums (2Zn −← −− Zn × Zn ), presents abstract operators for
+                                                                              −→
+operations over n-bit bit vectors.                                             α
+                                                              bitwise or, and, exclusive-or, left and right shift operations that
+Galois connection. Given a concrete set C ∈ 2Zn . The are optimal. However, most prior works on the bitfield and
+abstraction function α : 2Zn → Zn × Zn is defined as follows. known bits abstract domains [43, 3, 44, 40, 41] fail to provide
+abstract arithmetic operators for addition, subtraction, and opC : Zn × Zn → Zn . We say that opT is a sound abstraction
+multiplication. To our knowledge, Regehr and Duongsaa [42] of opC iff the following condition (Eqn. 8) holds.
+provide the only known abstract operators for arithmetic in
+this domain, based on ripple-carry logic and composition of             ∀P, Q ∈ Tn :
+abstract operators. These operators are sound but not optimal.
+                                                                        n                                 o                    (8)
+                                                                          opC (x, y) | x ∈ γ(P ), y ∈ γ(Q) vC γ(opT (P, Q))
+Further, they have a runtime of O(n) for n-bit abstract addition
+and subtraction, and O(n2 ) for abstract multiplication.            To encode (8) in first-order logic, recall that the concrete
+   In the next section, we present proofs of soundness and order vC is just the subset relationship between the two sets
+optimality for abstract operators for addition and subtraction ⊆. At a high level, the subset relationship S1 ⊆ S2 in (8) can
+originally developed (without formal proof) in the Linux be encoded by universally quantifying over the members of
+kernel. These operators run in O(1) time given n-bit machine S1 and writing down the query ∀x ∈ Zn : x ∈ S1 ⇒ x ∈ S2 .
+arithmetic instructions (n = 64 in the kernel). Such efficiency The formula x ∈ S1 is easy to encode given the left-hand
+is remarkable, given that in general addition and subtraction side of (8). To encode x ∈ S2 from the right-hand side of
+use ripple-carry operations creating dependencies between the (8), we define a membership predicate. This predicate asserts
+bits. We also present an abstract multiplication operator that is that x ∈ γ(R) where R , opT (P, Q). Finally, we ensure that
+provably sound, empirically more precise, and faster than the the universally quantified tnums P and Q are non-empty, and
+abstract multiplication in [42] and the Linux kernel. Notably, encode the action of the concrete and abstract operators opC
+none of the algorithms in this paper use the composition and opT in logic. The details follow.
+structure α ◦ f ◦ γ or “merely” compose existing sound Membership predicate x ∈ γ(P ). Consider a concrete value
+abstract operators. This motivated us to develop dedicated x that is contained in the concretization of tnum P . Using the
+proof techniques.                                                 definition of the concretization function in (7), we write down
+                                                                  the predicate member:
+      III. S OUNDNESS AND O PTIMALITY OF A BSTRACT
+                 A RITHMETIC OVER T NUMS
+                                                                                    member(x, P ) , x & ~P.m = P.v              (9)
+   We explore the soundness and optimality of tnum arithmetic
+operators, specifically addition, subtraction, and multiplication.  Quantifying over well-formed tnums. To ensure that (8)
+The kernel proposes abstract operators for each of them, but only quantifies over non-empty tnums, we encode one more
+lacks any proof of soundness. Hence, we perform an automated predicate, wellf ormed, based on (4):
+(bounded bitwidth) verification of the soundness of the kernel’s
+tnum abstract operators (§III-A) using SMT solvers. We were                        wellf ormed(P ) , P.v & P.m = 0             (10)
+able to prove the soundness of the kernel’s abstract addition,
+                                                                    Putting it all together. The soundness predicate for a given
+subtraction, and all other bitwise operators up to 64-bits, and
+soundness of the kernel’s multiplication up to 8-bits. Motivated pair of abstract and concrete operators opT , opC is
+by these results, we undertook an analytical study of these
+algorithms, which led us to paper-and-pen proofs of both              ∀P, Q ∈ Tn , x, y ∈ Zn :
+soundness and optimality of the kernel’s abstract operators            wellf ormed(P ) ∧ wellf ormed(Q) ∧ member(x, P )
+                                                                                                                               (11)
+for addition and subtraction over unbounded bitwidths (§III-B).         ∧ member(y, Q) ∧ z = opC (x, y) ∧ R = opT (P, Q)
+We were unable to analytically prove the soundness of the              ⇒ member(z, R)
+kernel’s tnum multiplication for unbounded bitwidths. Hence,
+we developed a new algorithm for tnum multiplication that is         An SMT solver can show the validity of this formula by
+provably sound for unbounded bitwidths, and empirically more       proving that the negation of this formula is unsatisfiable.
+precise and faster than all prior implementations (§III-C).        Example: encoding abstract tnum addition. We show how to
+                                                                   encode the soundness of the abstract addition operator over
+A. Automatic Bounded Verification of Kernel Tnum Arithmetic tnums. The kernel uses the algorithm tnum_add from Listing
+   We encode verification conditions corresponding to the 1 to perform abstract addition over two tnums. The predicate
+soundness of tnum abstract arithmetic operators in first order add below captures the result of abstract addition of P and Q
+logic and discharge them to a solver. We use the theory of into R.
+bitvectors. Our verification conditions are specific to a particular
+                                                                        add(P, Q, R) ,
+bitwidth (n). We use 64-bit bitvectors to encode the tnum
+operations wherever feasible (n = 64 in the kernel). For a                 (sv = P.v + Q.v) ∧ (sm = P.m + Q.m) ∧ (Σ = sv + sm)
+                                                                            ∧ (χ = Σ sv) ∧ (η = χ | P.m | Q.m) ∧ (R.v = sv & ~ η)
+                                                                                     L
+tnum P drawn from the set of n-trit tnums Tn , we denote its
+kernel implementation by (P.v, P.m) ∈ Zn × Zn .                             ∧ (R.m = η)
+                                                                                                                               (12)
+Soundness of 2-ary operators. Recall from Section §II the
+notion of soundness of an abstract operator. We can generalize           We can plug in the add predicate in place of opT in Eqn.
+this notion to 2-ary operators opT : Tn × Tn → Tn and                  11. The function opC is just n-bit bitvector addition.
+ 1     def tnum_add(tnum P, tnum Q):                                                  Input tnums                         (a) Tnum addition by hand
+ 2
+ 3         u64 sv := P.v + Q.v                                                        tnum P : 10μ0 (1000, 0010)
+                                                                                                                                1 μ      (carry)
+                                                                                      tnum Q : 10μ1 (1001, 0010)
+ 4         u64 sm := P.m + Q.m                                                                                                   10μ0    (P)
+ 5         u64 Σ := sv + sm
+                                                                                      𝛾(P) : {8, 10}                        +    10μ1    (Q)             𝛾(R) :
+           u64 χ := Σ   sv
+                      L
+ 6
+                                                                                      𝛾(Q) : {9, 11}                                           {17, 19, 21, 23}
+ 7         u64 η := χ | P.m | Q.m                                                                                               10μμ1
+ 8         tnum R := tnum(sv & ~η, η)
+ 9         return R
+                                                                                      (b) Kernel tnum addition             (c) Carry sequence from tnum
+                                                                                                                               addition proof
+     Listing 1: Linux kernel’s implementation of tnum addition (tnum_add)
+                                                                             ⠀        sm := P.m + Q.m = 00100             svc := 10000
+                                                                             ⠀        sv := P.v + Q.v = 10001      ⠀      Σc := 10100
+
+ 1     def    kern_mul(tnum P, tnum Q)                                       ⠀        Σ := sv + sm = 10101         ⠀      svc ⊕ Σc := 00100
+ 2
+                                                                             ⠀        χ := Σ ⊕ sv = 00100          ⠀      ηc := svc ⊕ Σc | P.m | Q.m = 00110
+ 3         tnum π := tnum(P.v * Q.v, 0)
+                                                                             ⠀        η := χ | P.m | Q.m = 00110
+ 4         tnum ACC := hma(π, P.m, Q.m | Q.v)
+ 5         tnum R:= hma(ACC, Q.m, P.v)                                                Result := (sv & ~η, η) = (10001,00110) = 10μμ1
+ 6         return R
+ 7
+
+ 8     def hma(tnum ACC, u64 x, u64 y)                                           Fig. 2: Illustration of tnum addition. We provide a side by side comparison
+                                                                                 of (a) tnum addition by hand and (b) the kernel algorithm for tnum addition
+ 9
+                                                                                 as well as (c) the carry sequence in the operation as discussed in the proof of
+10         while (y):                                                            tnum addition.
+11            if (y[0] == 1)
+12               ACC := tnum_add(ACC, tnum(0, x))                                example. In particular, adding two tnums “by hand”, as shown
+13            y := y >> 1                                                        in Fig. 2(a), propagates uncertainty explicitly in the carries,
+14            x := x << 1
+15         return ACC                                                            rippling the carry bits through the tnums one bit position at a
+                                                                                 time. However, as seen in Fig. 2(b), tnum_add does not use
+Listing 2: Linux kernel’s implementation of tnum multiplication (kern_mul)       any such ripple-carry structure in its computations. Yet, as we
+                                                                                 show later (and illustrated in Fig. 2(c)), tnum_add implicitly
+Observations from bounded verification. We encoded the first-                    reasons about the unknown bits in the sequence of carries
+order logic formulas to perform bounded verification of the                      produced during the addition.
+soundness of the following tnum operators defined in the Definition 1. Full adder equations. When adding two con-
+Linux kernel: addition, subtraction, multiplication, bitwise or, crete binary numbers p and q, each bit of the addition result r
+bitwise and, bitwise exclusive-or, left-shift, right-shift, and is set according to the following:
+arithmetic right-shift. We have spot-checked the correctness
+                                                                                         r[i] = p[i] q[i] cin [i]
+                                                                                                      L      L
+of our encodings with respect to the kernel source code using
+randomly-drawn tnum inputs; the details of this testing harness
+                                                                   where is the exclusive-or operation and cin [i] = cout [i − 1]
+                                                                          L
+
+are in our extended technical report [49].
+                                                                   and cout [i − 1] is the carry-out from the addition in bit position
+   For all operators except multiplication, verification succeeded
+                                                                   i − 1. The carry-out bit at the ith position is given by
+for bitvectors of width 64 in just a few seconds. In contrast,
+verification of multiplication (kern_mul), shown in Listing 2,                cout [i] = (p[i] & q[i]) | (cin [i] & (p[i] q[i]))
+                                                                                                                         L
+
+
+succeeds quickly at bitwidth n = 8, but does not complete
+even after 24 hours with bitwidth n = 16. This is due to the Key proof technique. We show the soundness and optimality of
+presence of non-linear operations and large unrolled loops. This tnum_add by reasoning about the set of all possible concrete
+observation motivated us to develop a new, provably sound outputs, i.e., the results of executions of concrete additions
+algorithm for tnum multiplication (§III-C).                        over elements of the input tnums P, Q ∈ T. If we denote
+   Further, our bounded verification efforts helped us uncover by + the concrete addition operator over Zn , this is the set
+non-obvious properties of tnum arithmetic: (1) tnum addition is {p + q | p ∈ γ(P ) ∧ q ∈ γ(Q)} or +(γ(P ), γ(Q)) in short.
+not associative, (2) tnum addition and subtraction are not inverse The proof proceeds by finding bit positions in the concrete
+operations, and (3) tnum multiplication is not commutative.        output set that can be shown to be either a 1 or a 0 in all
+                                                                   members of that set (respectively lemmas 2 and 3). Every other
+B. Soundness and Optimality of Tnum Abstract Addition
+                                                                   bit position is such that there are elements in the concrete
+   We present an analytical proof of the soundness and opti- output set that differ at that bit position. Lemma 4 invokes the
+mality of the kernel’s abstract addition operator for unbounded bitwise-exactness (Eqn. 6) of the abstraction function α, and
+bitwidths. The proof for subtraction, which is very similar in along with Lemma 5, shows that tnum_add is a sound and
+structure, is in our extended technical report [49].               optimal abstraction for + (i.e., the same as α ◦ + ◦ γ).
+An example. The source code for abstract addition (tnum_add)          Consider the addition that occurs “by hand” in Fig. 2(a).
+is shown in Listing 1. Figure 2 illustrates tnum addition with an Intuitively, at a given bit position of the output tnum, the result
+will be unknown if either of the operand bits p[i] or q[i] is that must be unknown in the resulting tnum due to the carries.
+unknown, or if the carry-in bit cin [i] (generated from less- See the extended technical report for a detailed proof.
+significant bit positions) is unknown. Note that these three bits    Hence, the mask in the resulting tnum must be
+may be (un)known independent of each other since they depend (svc Σc ) | P.m | Q.m. However, tnum_add uses the final
+                                                                        L
+
+
+on different parts of the input tnums. The crux of the proof lies mask (sv Σ) | P.m | Q.m (see Listing 1). Lemma 5 shows
+                                                                             L
+
+
+in identifying which carry-in bit positions vary across different that these two quantities are, in fact, always the same.
+concrete additions. This is done by distinguishing the carries Lemma 5. Equivalence of mask expressions. The expressions
+generated due to the unknown bits in the operands from the (sv L Σ) | P.m | Q.m and (svc L Σc ) | P.m | Q.m compute
+carries that will be present or absent in any concrete addition the same result.
+drawn from the input tnums. In the example in Fig. 2(a), the
+                                                                     We prove this lemma using the rules of propositional logic
+sequence of carries is 10µ00, with the middle carry-in bit being
+                                                                  in our extended technical report. Together, these lemmas allow
+uncertain and all others known to be 0s or 1s in all concrete
+                                                                  us to show the soundness and optimality of tnum_add below.
+additions from the input tnums.
+   Suppose p and q are two concrete values in tnum P and          Theorem    6. Soundness and optimality of tnum_add The
+tnum Q, respectively, i.e., p ∈ γ(P ), q ∈ γ(Q).                  algorithm   tnum_add shown in Listing 1 is a sound and
+                                                                  optimal abstraction of concrete addition over n-bit bitvectors
+Lemma 2. Minimum carries lemma. The addition sv = P.v+ for unbounded n.
+Q.v will produce a sequence of carry bits that has the least
+number of 1s out of all possible additions p + q.                 C. Sound and Efficient Tnum Abstract Multiplication
+   The consequence of this lemma is that any concrete addition           This section describes a novel algorithm for tnum mul-
+p + q will produce a sequence of carry bits with 1s in at least       tiplication and a proof that it is a sound abstraction of
+those positions where the sv addition produced carry bits set         multiplication of n-bit concrete values for unbounded n. Our
+to 1 (the extended technical report provides a proof of this          algorithm has O(n) run time. It is not an optimal abstraction
+lemma). Fig. 2(c) shows the set of carries produced in sv (i.e.,      of concrete multiplication. However, as we show later (§IV),
+svc , 10000). Any addition p + q will produce a 1-bit carry           our algorithm is empirically more precise and faster than all
+in the same positions as the 1 bits in svc .                          known prior implementations of multiplication in this abstract
+                                                                      domain. We were able to contribute our algorithm to the tnum
+Lemma 3. Maximum carries lemma. The addition Σ =
+                                                                      implementation in the latest Linux kernel.
+(P.v + P.m) + (Q.v + Q.m) will produce the sequence of
+carry bits with the most number of 1s out of all possible
+additions p + q.                                                      1   def our_mul_simplified(tnum P, tnum Q):
+                                                                      2
+
+   The consequence of this lemma is that any concrete addition        3      ACCv := tnum(0, 0)
+p + q will produce a sequence of carry bits with 0s in at least       4      ACCm := tnum(0, 0)
+                                                                      5
+those positions where the Σ addition produced carry bits set to
+                                                                      6      # loop runs bitwidth times
+0 (proof is available in our extended technical report). Fig. 2(c)    7      for i in range(0, bitwidth):
+shows the set of carries produced in Σ (i.e., Σc , 10100). Any        8         # LSB of tnum P is a certain 1
+addition p + q will produce a 0-bit carry in the same positions       9         if (P.v[0] == 1) and (P.m[0] == 0):
+as the 0 bits in Σc .                                                10           ACCv := tnum_add(ACCv , tnum(Q.v, 0))
+                                                                     11           ACCm := tnum_add(ACCm , tnum(0, Q.m))
+Lemma 4. Capture uncertainty lemma. Let svc and Σc be                12         # LSB of tnum P is uncertain
+the sequence of carry-in bits from the additions in sv and           13         else if (P.m[0] == 1):
+Σ, respectively. Suppose χc , svc Σc . The bit positions k
+                                     L
+                                                                     14           ACCm := tnum_add(ACCm , tnum(0, Q.v|Q.m))
+where χc [k] = 0 have carry bits fixed in all concrete additions     15         # Note: no case for LSB is certain 0
+                                                                     16         P := tnum_rshift(P, 1)
+p + q from +(γ(P ), γ(Q)). The bit positions k where χc [k] =        17         Q := tnum_lshift(Q, 1)
+1 vary depending on the concrete addition: i.e., ∃p1 , p2 ∈          18
+γ(P ), q1 , q2 ∈ γ(Q) such that p1 + q1 has its carry bit set at     19      tnum R := tnum_add(ACCv , ACCm )
+position k but p2 + q2 has that bit unset.                           20      return R
+   Intuitively, from the minimum carries lemma, any carry bit Listing 3: A simplified implementation of our tnum multiplication algorithm
+that is set in svc must be set in the sequence of carry bits in any (our_mul_simplified).
+concrete addition p + q. Similarly, from the maximum carries
+lemma, any carry bit that is unset in Σc must be unset in the Our algorithm our_mul through an example. Our tnum
+sequence of carry bits in any concrete addition p + q. Hence, abstract multiplication algorithm is shown in Listing 4. The
+svc Σc represents the carries that may arise purely from the algorithm in Listing 3 is semantically equivalent to it, but
+    L
+
+
+uncertainty in the concrete operands picked from P and Q. easier to understand, so we explain the algorithm and its proof
+Further, these carries do in fact differ in two concrete additions primarily using the algorithm in Listing 3.
+sv and Σ. From the bitwise-exactness of the tnum abstraction           Similar to the prior multiplication algorithms proposed in
+function α (Eqn. 6), it follows that these are precisely the bits bit-level reasoning domains [42, 39], our algorithm is inspired
+by the long multiplication method to generate the product of
+                                                                            Input tnums                         (a) Tnum multiplication by hand
+two binary values. The algorithm proceeds in a single loop                                                            μ10 (Q)
+iterating over the bitwidth of the input tnums. Our_mul takes               tnum P : μ01 (010, 100)               x     μ01   (P)
+two input tnums P and Q, and returns a result R.                            tnum Q : μ10 (001, 100)
+                                                                                                                        μ10
+                                                                                                                                               𝛾(R) :
+   Fig. 3(a) shows an example. Suppose we are given tnums                   𝛾(P) : {1, 5}
+                                                                                                                       0000
+                                                                                                                      μμ000
+P = µ01 (P.v = 001, P.m = 100) and Q = µ10 (Q.v =                           𝛾(Q) : {2, 6}                                           {2, 6, 10, 14, 18,
+                                                                                                                                           22, 26, 30}
+010, Q.m = 100) to multiply. Two fully concrete n-bit binary                                                          μμμ10 (R)
+numbers may be multiplied in two steps: (i) by computing the               (b) Our tnum multiplication algorithm      (* denotes unchanged value)
+products of each bit in the multiplier (P ) with the multiplicand
+                                                                  ⠀     Iteration 1         ⠀     Iteration 2                 Iteration 3
+(Q), to generate n partial products, and (ii) adding the n partial
+                                                                        (p0 is certain 1)         (p0 is certain 0)           (p0 is uncertain)
+products after appropriately bit-shifting them. To generalize
+                                                                  ⠀     ACCV := (00010, 0) ⠀      ACCV := (00010, 0) ⠀
+                                                                                                                     *        ACCV := (00010, 0) *
+long multiplication to n-bit tnums which contain unknown (µ)
+                                                                  ⠀     ACCM := (0,00100) ⠀       ACCM := (0, 00100) ⠀
+                                                                                                                     *        ACCM := (0, 11100)
+trits, we add new rules: 0 ∗ µ = 0; 1 ∗ µ = µ; and µ ∗ µ = µ.
+Since the partial products themselves contain unknown trits,⠀           P := 00μ0           ⠀     P := 0000μ           ⠀      P := 000000
+
+the addition of the partial products must occur through the⠀            Q := μ100           ⠀     Q := μ1000           ⠀      Q := μ10000
+
+abstract addition operator tnum_add.                                         μ10                       μ10 + 0000             μ10 + 0000 + μμ000
+                                                                        Final result
+                                                                        Result := (ACCV + ACCM) = (00010, 11100) = μμμ10
+ 1   def   our_mul(tnum P, tnum Q):
+ 2
+ 3      ACCv := tnum(P.v * Q.v, 0)                                    Fig. 3: Illustration of our tnum multiplication. We provide a side by side
+                                                                      comparison of (a) tnum multiplication by hand and (b) our improved algorithm
+ 4      ACCm := tnum(0, 0)
+                                                                      for tnum multiplication.
+ 5
+ 6      while P.value or P.mask:                                      products into two tnums and uses just a single loop over the
+ 7         # LSB of tnum P is a certain 1
+ 8         if (P.v[0] == 1) and (P.m[0] == 0):                        bitwidth. These modifications are crucial to the precision and
+ 9           ACCm := tnum_add(ACCm , tnum(0, Q.m))                    efficiency of our_mul (§IV).
+10         # LSB of tnum P is uncertain                               Key proof techniques. Recall that a (unary) abstract operator
+11         else if (P.m[0] == 1):
+12           ACCm := tnum_add(ACCm , tnum(0, Q.v|Q.m))                g is a sound abstraction of a concrete operator f if ∀a ∈ A :
+13         # Note: no case for LSB is certain 0                       f (γ(a)) vC γ(g(a)). We show that our abstract multiplication
+14         P := tnum_rshift(P, 1)                                     algorithm our_mul is sound by showing that {x ∗ y | x ∈
+15         Q := tnum_lshift(Q, 1)                                     γ(P ) ∧ y ∈ γ(Q)} vC γ(our_mul(P, Q)) for any tnums
+16
+                                                                      P, Q ∈ Tn . We denote the former set ∗(γ(P ), γ(Q)) in short.
+17      tnum R := tnum_add(ACCv , ACCm )
+18      return R                                                      The ∗ is the concrete multiplication over n-bit bitvectors.
+                                                                         All the known abstract multiplication algorithms in this
+      Listing 4: Our final tnum multiplication algorithm (our_mul).   domain are composed of abstract additions and abstract shifts.
+                                                                      A typical approach to prove soundness of such operators is
+   Our tnum multiplication algorithm for the same pair of             to invoke the result that when sound abstract operators are
+inputs is illustrated in Fig. 3(b). The algorithm uses two tnums,     composed soundly, i.e., in the same way as the corresponding
+ACCV and ACCM , which are initialized (v, m) , (0, 0). The            concrete operators are composed, the result is a sound abstrac-
+tnums ACCV and ACCM accumulate abstract partial products              tion of the composed concrete operator [45, Theorem 2.6].
+generated in each iteration using tnum abstract additions             The soundness of the abstract multiplication from Regehr and
+(tnum_add). The algorithm proceeds as follows:                        Duongsaa [42] may be proved as a special case of this general
+1) If the least significant bit of any concrete value x ∈ γ(P )       result. However, this approach is not applicable to proving
+   is known to be 1, then ACCV (resp. ACCM ) accumulates              the soundness of our_mul, since our_mul’s composition does
+   the known bits (resp. unknown bits) in Q (e.g., iteration 1);      not mirror any composition of (concrete) additions and shifts
+2) If the least significant bit of any x ∈ γ(P ) is known to be       to produce a product. Instead, we are forced to develop a
+   0, ACCV and ACCM remain unchanged (e.g., iteration 2);             proof specifically for our_mul by observing, through two
+3) If the least significant bit of P is unknown (µ), then ACCV        intermediate lemmas (Lemma 9 and Lemma 8) that the concrete
+   is unchanged, but ACCM accumulates a tnum with a mask              products in ∗(γ(P ), γ(Q)) ∈ γ(our_mul(P, Q)).
+   such that all possible bits that may be set in any x ∈ γ(P )          Below, we show a sketch of the proof of the soundness of
+   are also set in the mask (e.g., iteration 3).                      our_mul_simplified, and argue (Lemma 11) that our_mul
+At the end of each iteration, P (resp. Q) is bit-shifted to the       is equivalent to our_mul_simplified.
+right (resp. left) by 1 position to ensure that the next partial      Observation 7. For two concrete bitvectors x and y of width
+product is appropriately shifted before addition. The specific        n bits, the result of multiplication y ∗ x is just
+methods of updating ACCV and ACCM in each iteration make                                              n−1
+our_mul distinct from prior multiplication algorithms [42, 39].                             y∗x=
+                                                                                                      X
+                                                                                                            x[k] ∗ (y << k)
+In particular, our_mul decomposes the accumulation of partial                                         k=0
+  We call each term x[k] ∗ (y << k) a partial product.               tnums T0 , T1 , . . . , Tn−1 such that (i) any concrete j th partial
+Lemma 8. Tnum set union with zero. Given a non-empty product, zj , x[j] * (y << j) ∈ γ(Tj ), for 0 ≤ j ≤ n − 1;
+tnum P ∈ Zn × Zn , define Q , tnum(0, P.v | P.m). Then, (ii) at the k−1           end of the k th iteration of the loop, ACCV =
+(i) x ∈ γ(P ) ⇒ x ∈ γ(Q), and (ii) 0 ∈ γ(Q).                         tnum_addj=0 (tnum(Tj .v, 0)), and (iii) at the end of the k th it-
+                                                                     eration of the loop, ACCM = tnum_addk−1          j=0 (tnum(0, Tj .m)).
+   Intuitively, any tnum (0, m) when concretized contains the
+value 0. Further, building a new tnum Q whose mask has set all           At a high level,   this property states that there is a set of tnums
+the bits corresponding to the set value or mask bits of P ensures    T j , where γ(T  j ) contains  all possible  concrete  values of the j th
+that γ(P ) vC γ(Q). The full proof is in our extended technical partial product term zj , x[j] * (y << j) (Observation 7). In the
+report [49]. For example, given P = 0µ1 = (001, 010) and example in Fig. 3(b), T0 = µ10, T1 = 0000, T2 = µµ000. In
+Q , (0, 011), we have γ(P ) vC γ(Q) and 0 ∈ γ(Q).                    the case where P [0] is µ, we use Lemma 8 to show that the Tj
+   For the next lemma, we define a variable-arity version constructed by our_mul_simplified is such that γ(Q) vC
+of tnum_add as follows: tnum_addn−1                                  γ(Tj ) and 0 ∈ γ(Tj ). We also show that ACCV is the value-
+                                           j=0 (Tj ) is evaluated by
+folding the tnum_add operator over the list of tnum operands sum of the Tj (see Lemma 9) while ACCM is the mask-
+T0 , T1 , · · · , Tn−1 from left to right.                           sum. In Fig. 3(b), ACCV , tnum_add(010, 0000, 00000) and
+                                                                     ACCM , tnum_add(µ00, 0000, µµ000).
+Lemma 9. Value-mask-decomposed tnum summations. Property P3. (Product containment) Pn−1 z                                                    ∈
+                                                                                                                                       j
+Given n non-empty tnums T0 , T1 , . . . , Tn−1 ∈ Tn . Suppose γ(tnum_add(ACC , ACC )). That is, ∀x ∈ j=0                          γ(P ), y ∈
+                                                                                              V        M
+we pick n values z0 , z1 , z2 , . . . , zn−1 ∈ Zn such that ∀ 0 ≤ γ(Q) : x ∗ y ∈ γ(tnum_add(ACC , ACC )).
+                                                                                                              V         M
+j ≤ n − 1 : zj ∈ γ(Tj ). Define tnum                                     This result follows from property P2 and Lemma 9. Property
+                                                                     P3 concludes a proof of soundness of our_mul_simplified:
+          S , tnum_add(tnum_addn−1      j=0 (tnum(Tj .v, 0)),        ∀x ∈ γ(P ), y ∈ γ(Q) : x ∗ y ∈ γ(R).
+                          tnum_addn−1
+                                  j=0 (tnum(0, Tj .m)))                 Lemma 11. Correctness of strength reductions. Our_mul
+                   (·)                                                  (Listing 4) is equivalent to our_mul_simplified (Listing
+where tnum_add(·) is a variable-arity version of tnum_add
+                    Pn−1                                                3) in terms of its input-output behavior.
+defined above. Then, j=0 zj ∈ γ(S).
+                                                                    The existence of two accumulating tnums ACCV and
+   Intuitively, suppose we had n tnums Ti , 0 ≤ i ≤ n − 1 and ACC in our_mul_simplified allows us to use Lemma 9
+                                                                        M
+we seek to construct a new tnum S whose concretization γ(S) to prove soundness. However, it is unnecessary to construct
+  Pn−1 all possible concrete sums from the Ti , i.e., such that ACCV iteration by iteration. We observe that ACCV is merely
+contains
+{ j=0 xj | xi ∈ γ(Ti )} vC γ(S). The most natural method accumulating (Q.v, 0) whenever P [0] is known to be 1. All
+to construct such a tnum S is to use the sound abstract addition bits in each tnum accumulated into ACC are known. When
+                                                                                                             V
+operator tnum_add over the Ti , i.e., tnum_addn−1 j=0 (Tj ). This tnum_add is used to add n P  tnums (vi , 0), 0 ≤ i ≤ n − 1 it is
+lemma provides another method of constructing such a tnum easy to see that the result is ( n−1 v , 0). Using Observation 7,
+                                                                                                 i=0 i
+S: decompose the tnums Ti each into two tnums, consisting we see that at end of the loop, ACC = tnum(P.v ∗ Q.v, 0).
+                                                                                                       V
+of the values and the masks separately. Use tnum_add to As an added optimization, our_mul soundly terminates the
+separately add the value tnums, add the mask tnums, and loop early if P = (0, 0) at the beginning of any iteration. Since
+finally add the two resulting tnums from the value-sum and our_mul and our_mul_simplified are equivalent, our_mul
+mask-sum to produce S. Then S contains all concrete sums. is also a sound abstraction of ∗.
+The full proof of this lemma is in the extended technical           While our_mul is sound, it is not optimal. Key questions
+report. For example, suppose T1 = 1µ0 = (100, 010), T2 = remain in designing a sound and optimal algorithm with O(n)
+01µ = (010, 001). Then ∀x1 ∈ γ(T1 ), x2 ∈ γ(T2 ) : x1 + x2 ∈ or faster run time. (1) How can we incorporate correlation in
+γ(tnum_add((110, 0), (0, 011))).                                  unknown bits across partial products? For example, multiplying
+Theorem 10. Soundness of our_mul. ∀ x ∈ γ(P ), y ∈ γ(Q) P = 11, Q = µ1 produces the partial products T1 = 11, T2 =
+the result R returned by our_mul_simplified (Listing 3) µµ0. However, the two µ trits in T2 are concretely either both
+is such that x ∗ y ∈ γ(R), assuming that abstract tnum 0 or both 1, resulting from the same µ trit in Q. Failing to
+addition (tnum_add) and abstract tnum shifts (tnum_lshift, consider this in the addition makes the result imprecise. (2) Can
+tnum_rshift) are sound.                                           we design a sound, precise, and fast tnum addition operator
+   We prove this theorem by showing three properties, whose of arity n? (3) Eschewing long multiplication, is it possible to
+full proofs are in the extended technical report. Below, Pin use concrete multiplication (∗) over tnum masks to determine
+and Qin are the formal parameters to our_mul.                     the unknown bits in the result?
+Property P1. P and Q are bit-shifted versions of Pin and
+Qin . This property follows naturally from the algorithm, which                IV. E XPERIMENTAL E VALUATION
+only updates the tnums P and Q in the code using tnum bit-          Tnum operations are only one component of the Linux ker-
+shift operations (tnum_lshift, tnum_rshift).                      nel’s BPF analyzer. To keep our measurement and contributions
+Property P2. ACCV and ACCM are value-mask- focused, our evaluation focuses on the precision and speed of
+decomposed summations of partial products. There exist our tnum multiplication operation relative to prior algorithms.
+Prior algorithms for abstract multiplication. Apart from pairs of tnum inputs at a given bitwidth n. We set n = 8 to
+Linux kernel’s multiplication [39], Regehr and Duongsaa keep the running times tractable.
+[42] also provide an algorithm for abstract multiplication
+in a domain similar to tnums, which is called the bitwise               Consider two abstract tnum multiplication operations op1
+domain. Listing 5 presents their multiplication algorithm,           and  op2 . Given two tnums P and Q, suppose R1 , op1 (P, Q)
+which we call bitwise_mul. We experimentally compare the             and  R2 , op2 (P, Q). For fixed P and Q, op1 is more precise
+precision and performance of our tnum multiplication with            than  op2 if R1 6= R2 ∧ R1 vA R2 , or equivalently, R1 6= R2 ∧
+both bitwise_mul and the Linux kernel version (kern_mul).            γ(R  1 ) vC γ(R2 ), where vC is the subset relation ⊆. In general,
+We have performed bounded verification of the soundness of           two  such output tnums R1 and R2 need not be comparable
+both kern_mul and bitwise_mul at bitwidth n = 8.                     using   the abstract order vA . For example, at bitwidth n = 9,
+   Similar to our_mul, bitwise_mul is also inspired from             with   input   tnums P = 000000011, Q = 011µ011µµ, the
+long multiplication. It generates partial products that are          kern_mul       algorithm    produces R1 = µµµµ0µµµµ whereas
+subsequently added after appropriately bit-shifting them. We         our_mul     produces    R  2 = 0µµµµµµµµ. However, empirically,
+observed that bitwise_mul needs to be carefully implemented          for tnums     of  width n   = 8, outputs R1 and R2 turn out to be
+with machine arithmetic operations to have reasonable perfor-        always    comparable    using      vA . That is, at n = 8, R1 6= R2 ⇒
+mance. In bitwise_mul, the function multiply_bit modifies            R 1 v  A  R 2 ∨  R 2 v A  R  1 . Hence,    we can simply compare the
+                                        th
+the second operand Q based on the i trit of the first operand        cardinalities   of  γ(R 1 ) and    γ(R   )
+                                                                                                             2 as a measure of the relative
+            th
+P . If the i trit of P is µ, this modification is done in a trit-by- precision   of   op1 and   op  2 , for given  input tnum pair (P, Q).
+trit fashion (i.e., by iterating over the n trits of Q and setting
+                                                                        Figure 4 compares the cardinalities of γ(R1 ) and γ(R2 )
+them to µ). To improve bitwise_mul’s performance with
+                                                                     when enumerating every possible input tnum pair (P, Q) of
+tnums, we substituted this loop with a single tnum operation
+                                                                     width 8, and only considering cases where R1 6= R2 . Note
+in our implementation: when P is µ, we construct a new
+                                                                     that R1 6= R2 only when R1 (similarly R2 ) is a tnum with
+tnum (0, Q.mask | Q.value), which has the same effect
+                                                                     a larger number of unknown trits (µ) than R2 (similarly R1 ).
+as individually setting the trits of Q to µ.
+                                                                     We use a log2 scale for the x-axis: each tick on the x-axis to
+                                                                     the right of 0 is a point where our_mul produces a tnum that
+ 1   def bitwise_mul(tnum P, tnum Q):
+ 2
+                                                                     is more precise in exactly one trit position when compared to
+ 3       tnum sum = tnum(0, 0)                                       the multiplication algorithm it is pitted against. We observe
+ 4       # loop runs bitwidth times                                  that for around 80% of the cases, our_mul produces a more
+ 5       for i in range(0, bitwidth):                                precise tnum than both kern_mul and bitwise_mul (the data
+ 6           tnum product = multiply_bit(P, Q, i)                    to the right of 0 in Figure 4). In summary, our multiplication
+             sum = tnum_add(sum, tnum_lshift(product, i))
+                                                                     is more precise than kern_mul and bitwise_mul.
+ 7
+ 8       return sum
+                                                                                 Note that our_mul and kern_mul produce the same result
+ 9
+10   def multiply_bit(tnum P, tnum Q, u8 i):
+11                                                                            (R1 = R2 ) for 99.92% of all possible 8-trit input tnum pairs.
+12      # Bit position i of tnum P is a certain 0                             We evaluate how the relative precision between these algorithms
+13      if (P.v[i] == 0 and P.m[i] == 0):                                     varies with increasing bitwidth by enumerating the trends from
+14         return tnum(0, 0)                                                  bitwidth n = 5 to n = 10. We observe that (1) the fraction of
+        # Bit position i of tnum P is a certain 1
+                                                                              inputs where R1 = R2 decreases, and (2) our_mul produces
+15
+16      elif (P.v[i] == 1 and P.m[i] == 0):
+17         return Q                                                           more precise results than kern_mul for a higher fraction of
+18      # Bit position i of tnum P is uncertain                               those inputs where the outputs differ (R1 6= R2 ) but are
+19      else:                                                                 comparable (R1 vA R2 ∨ R2 vA R1 ). The full results are
+20         # "kill" all bits of Q that are a certain 1,                       in the extended technical report [49].
+21         # i.e. set them to uncertain
+22         for j in range(0, bitwidth):
+23            if (Q.v[j] == 1 and Q.m[j] == 0) :
+                                                                                 Due to the non-associativity of tnum addition (§III-A), some
+24                Q.v[j] = 0                                                  orders of adding tnums are more precise than others, while
+25                Q.m[j] = 1                                                  increasing the number of tnums added makes the result less
+26         return Q                                                           precise. Hence, the order and number of tnums added is
+                                                                              significant to the precision of each multiplication algorithm.
+Listing 5: Bitwise multiplication (i.e., bitwise_mul) by Regehr et al. [42]
+                                                                              In general, our_mul is more precise than both kern_mul
+Setup. We performed all our experiments on the Cloudlab [53]                  and bitwise_mul due to its value-mask decomposition. Both
+testbed. We used two 10-core Intel Skylake CPUs running at                    kern_mul and bitwise_mul add tnums each of which con-
+2.20 GHz for a total of 20 cores, with 192GB of memory.                       tains both certain and uncertain trits. Due to the value-mask
+                                                                              decomposition, our_mul postpones such an addition until the
+A. Evaluation of Precision of our_mul                                         very last step of the algorithm. Further, our_mul is more
+  We evaluate the precision of our_mul compared to                            precise than kern_mul with increasing bitwidth (n), since
+bitwise_mul and kern_mul by exhaustively evaluating all                       our_mul has fewer additions (n + 1) than kern_mul (2n).
+                                                                          cycles to 387 cycles). In summary, efficient use of machine
+                                                                          arithmetic and the novel computation and summation of partial
+                                                                          products makes our_mul 33% (resp. 32%) faster on average
+                                                                          than kern_mul (resp. our optimized version of bitwise_mul).
+                                                                                                 V. R ELATED W ORK
+                                                                                 BPF safety. Given the widespread use of BPF, recent efforts
+                                                                              have explored building safe JIT compilers and interpreters [54,
+                                                                              55, 56, 57]. These works assume the correctness of the in-
+                                                                              kernel static checker and the JIT translation happens after the
+                                                                              BPF code passes the static checker. Prevail [7] proposes an
+                                                                              offline BPF analyzer using abstract interpretation with the zone
+                                                                              abstract domain and supports programs with loops. In contrast
+Fig. 4: Cumulative distribution of the ratio of set sizes of the tnums (after to this paper, these prior efforts have not looked at verifying
+concretization) produced by (a) kern_mul to our_mul, and (b) bitwise_mul      the tnum operations in the Linux kernel’s static analyzer or
+to our_mul, for cases where the output from our_mul is different. Results
+presented in log scale (log2 ). The input tnums pairs are drawn from the set
+                                                                              explored the tnum domain specifically.
+of all possible tnum pairs of bitwidth 8.                                        Abstract interpretation. Many static analyses use an ab-
+                                                                              stract domain for abstract interpretation [38, 58, 59]. Abstract
+                                                                              domains like intervals, octagons [45], and polyhedra-based
+                                                                              domains [60] enhance the precision and efficiency of the
+                                                                              underlying operations. Unlike the Linux kernel’s tnums, their
+                                                                              intended use is in offline settings. Of particular relevance to our
+                                                                              work is the known-bits domain from LLVM [44, 3, 43], which,
+                                                                              like tnums, is used to reason about the certainty of individual
+                                                                              bits in a value. Our work on verifying tnums will be likely
+                                                                              useful to LLVM’s known-bits analysis, as prior work does
+                                                                              not provide proofs of precision and soundness for arithmetic
+                                                                              operations such as addition and multiplication.
+                                                                                 Safety of static analyzers. One way to check for soundness
+                                                                              and precision bugs in static analyzers is to use automated
+                                                                              random testing [61, 62]. Recently, Taneja et al. [3] test dataflow
+Fig. 5: Cumulative distribution of the minimum number of CPU cycles taken analyses in LLVM to find soundness and precision bugs by
+by bitwise_mul, kern_mul, and our_mul for 40 million randomly sampled using an SMT-based test oracle [63]. Bugariu et al. [64] test
+64-bit input tnum pairs.                                                      the soundness and precision of widely-used numerical abstract
+                                                                              domains [65, 60]. They use mathematical properties of such
+B. Performance evaluation of our_mul
+                                                                              domains as test oracles while comparing against a set of
+   We compare the performance (in CPU cycles measured representative domain elements. They assume that the oracle
+using the RDTSC time stamp counter) of all the tnum multi- specification of operations is correct and precise. This paper
+plication algorithms discussed in this paper: kern_mul [39], differs from these approaches in that we formalize and construct
+bitwise_mul [42], and our new algorithm our_mul. We analytical proofs for the abstract operations.
+perform the experiment using 40 million randomly sampled
+tnum pairs (64-bit), repeating each input pair 10 times and                                           VI. C ONCLUSION
+measuring the minimum number of cycles across these trials.                      Abstract domains like tnums are widely used to track register
+Figure 5 reports the cumulative distribution of this cycle count values in the Linux kernel and in various compilers. This
+across all the sampled inputs. All multiplication algorithms paper performs verification of tnum arithmetic operations, and
+have a loop, and for some algorithms, the number of iterations develops a new implementation for tnum multiplication. Our
+of the loop depend on number of unknown bits in the input algorithm for tnum multiplication is sound, precise, and faster
+operands. Hence, the number of cycles varies across inputs.                   than Linux’s kernel multiplication. Our new multiplication
+   We observe that our_mul is faster (i.e., fewer CPU cycles algorithm is now part of the Linux kernel.
+taken) than all the other versions of tnum multiplication. On
+average, kern_mul takes around 393 cycles, our optimized                                           ACKNOWLEDGMENTS
+version of bitwise_mul takes 387 cycles, and our_mul takes                       This paper is based upon work supported in part by the
+262 cycles (when we take the average of the minimum of National Science Foundation under FMITF-Track I Grant
+10 trials for each input tnum pair). Our optimizations to No. 2019302 and the Facebook’s Networking Systems Research
+bitwise_mul to use machine arithmetic were important as Award. We thank Edward Cree for his feedback on strength
+it improved the performance significantly (i.e., from 4921 reductions and precision improvements for tnum operations.
+                               R EFERENCES                                          [23] L. Nelson, “bpf, x32: Fix bug with alu64 LSH, RSH, ARSH bpf_x shift
+                                                                                         by 0,” [Online, Retrieved Apr 19, 2021.] https://github.com/torvalds/
+                                                                                         linux/commit/68a8357ec15bdce55266e9fba8b8b3b8143fa7d2.
+ [1] D. Krupp, “Industrial experiences with the Clang analysis toolset,”
+                                                                                    [24] J. Horn, “bpf/verifier: fix bounds calculation on bpf_rsh,” [Online,
+     [Online, Retrieved Aug 31, 2021.] https://llvm.org/devmtg/2015-04/
+                                                                                         Retrieved Apr 19, 2021.] https://github.com/torvalds/linux/commit/
+     slides/Clang_static_analysis_toolset_final.pdf.
+                                                                                         4374f256ce8182019353c0c639bb8d0695b4c941.
+ [2] J. Corbet, “Gcc and static analysis,” [Online, Retrieved Aug 31, 2021.]        [25] ——, “bpf: fix 32-bit alu op verification,” [Online, Retrieved
+     https://lwn.net/Articles/493599/.                                                   Apr        19,      2021.]     https://github.com/torvalds/linux/commit/
+ [3] J. Taneja, Z. Liu, and J. Regehr, “Testing static analyses for precision            468f6eafa6c44cb2c5d8aad35e12f06c240a812a.
+     and soundness,” in Proceedings of the 18th ACM/IEEE International              [26] D. Borkmann, “bpf: Fix incorrect verifier simulation of
+     Symposium on Code Generation and Optimization, 2020, pp. 81–93.                     arsh under alu32,” [Online, Retrieved Apr 19, 2021.]
+ [4] GCC Online Documentation, “GCC: Options that control static analysis,”              https://git.kernel.org/pub/scm/linux/kernel/git/netdev/net.git/commit/
+     [Online, Retrieved Aug 31, 2021.] https://gcc.gnu.org/onlinedocs/gcc/               kernel/bpf?id=0af2ffc93a4b50948f9dad2786b7f1bd253bf0b9.
+     Static-Analyzer-Options.html.                                                  [27] ——, “bpf: Fix precision tracking for unbounded scalars,”
+ [5] F. Brown, J. Renner, A. Nötzli, S. Lerner, H. Shacham, and D. Stefan,               [Online,      Retrieved    Apr     19,     2021.]   https://git.kernel.org/
+     “Towards a verified range analysis for javascript jits,” in Proceedings of          pub/scm/linux/kernel/git/netdev/net.git/commit/kernel/bpf?id=
+     the 41st ACM SIGPLAN Conference on Programming Language Design                      f54c7898ed1c3c9331376c0337a5049c38f66497.
+     and Implementation, 2020, pp. 135–150.                                         [28] “bpf, x32: Fix bug with ALU64 LSH, RSH, ARSH BPF_X shift by
+ [6] G. Morrisett, G. Tan, J. Tassarotti, J.-B. Tristan, and E. Gan, “Rocksalt:          0,” [Online, Retrieved Apr 14, 2021.] https://github.com/torvalds/linux/
+     Better, faster, stronger sfi for the x86,” in Proceedings of the 33rd               commit/68a8357ec15bdce55266e9fba8b8b3b8143fa7d2.
+     ACM SIGPLAN Conference on Programming Language Design and                      [29] J. Horn, “bpf: fix integer overflows,” [Online, Retrieved
+     Implementation, ser. PLDI ’12. New York, NY, USA: Association                       Apr        19,      2021.]     https://github.com/torvalds/linux/commit/
+     for Computing Machinery, 2012, p. 395–404. [Online]. Available:                     bb7f0f989ca7de1153bd128a40a71709e339fa03.
+     https://doi.org/10.1145/2254064.2254111                                        [30] “bpf: fix missing error return in check_stack_boundary(),” [Online,
+ [7] E. Gershuni, N. Amit, A. Gurfinkel, N. Narodytska, J. A. Navas,                     Retrieved Apr 19, 2021.] https://github.com/torvalds/linux/commit/
+     N. Rinetzky, L. Ryzhyk, and M. Sagiv, “Simple and precise static                    ea25f914dc164c8d56b36147ecc86bc65f83c469.
+     analysis of untrusted linux kernel extensions,” in Proceedings of the          [31] “bpf: force strict alignment checks for stack pointers,” [Online,
+     40th ACM SIGPLAN Conference on Programming Language Design and                      Retrieved Apr 19, 2021.] https://github.com/torvalds/linux/commit/
+     Implementation, 2019, pp. 1069–1084.                                                a5ec6ae161d72f01411169a938fa5f8baea16e8f.
+ [8] A. Bessey, K. Block, B. Chelf, A. Chou, B. Fulton, S. Hallem, C. Henri-        [32] “bpf: don’t prune branches when a scalar is replaced with a pointer,”
+     Gros, A. Kamsky, S. McPeak, and D. Engler, “A few billion lines of code             [Online, Retrieved Apr 14, 2021.] https://github.com/torvalds/linux/
+     later: using static analysis to find bugs in the real world,” Communications        commit/179d1c5602997fef5a940c6ddcf31212cbfebd14.
+     of the ACM, vol. 53, no. 2, pp. 66–75, 2010.                                   [33] D. Borkmann, “bpf: Fix passing modified ctx to ld/abs/ind
+ [9] D. Menendez and S. Nagarakatte, “Alive-infer: Data-driven precondition              instruction,” [Online, Retrieved Apr 19, 2021.] https://git.kernel.org/
+     inference for peephole optimizations in llvm,” SIGPLAN Not.,                        pub/scm/linux/kernel/git/netdev/net.git/commit/kernel/bpf?id=
+     vol. 52, no. 6, p. 49–63, Jun. 2017. [Online]. Available: https:                    6d4f151acf9a4f6fab09b615f246c717ddedcf0c.
+     //doi.org/10.1145/3140587.3062372                                              [34] J. Stringer, “Document navigating BPF verifier complexity,” [Online,
+[10] J. Schulist, D. Borkmann, and A. Starovoitov, “A thorough introduction              Retrieved Aug 31, 2021.] https://github.com/cilium/cilium/issues/5130.
+     to eBPF,” [Online, Retrieved Apr 16, 2021.] https://lwn.net/Articles/          [35] D. Borkmann, “bpf, doc: Add initial nodes on verifier complexity,”
+     740157/.                                                                            [Online, Retrieved Aug 31, 2021.] https://github.com/cilium/cilium/
+[11] M. Fleming, “Linux Socket Filtering aka Berkeley Packet Filter                      commit/ff7c6767180a9923fb1c0646945f29709da6fb6e.
+     (BPF),” [Online, Retrieved Apr 16, 2021.] https://www.kernel.org/doc/          [36] “BPF design Q & A,” [Online. Retrieved Jan 20, 2021.] https://
+     Documentation/networking/filter.txt.                                                www.kernel.org/doc/html/v5.6/bpf/bpf_design_QA.html, 2021.
+[12] “Netconf 2018 day 1,” [Online, Retrieved Apr 16, 2021.] https://lwn.net/       [37] “BPF: Increase complexity limit and maximum program
+     Articles/757201/.                                                                   size,” [Online. Retrieved Jul 12, 2021.] https://git.kernel.org/
+[13] P. Labs, “Instantly troubleshoot your applications on Kubernetes,” [Online,         pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=
+     Retrieved Apr 16, 2021.] https://pixielabs.ai/.                                     c04c0d2b968ac45d6ef020316808ef6c82325a82, 2019.
+[14] A. Fabre, “L4drop: Xdp ddos mitigations,” [Online, Retrieved                   [38] P. Cousot and R. Cousot, “Abstract interpretation: a unified lattice model
+     Apr 19, 2021.] https://blog.cloudflare.com/l4drop-xdp-ebpf-based-ddos-              for static analysis of programs by construction or approximation of
+     mitigations/.                                                                       fixpoints,” in Proceedings of the 4th ACM SIGACT-SIGPLAN symposium
+                                                                                         on Principles of programming languages, 1977, pp. 238–252.
+[15] N. V. Shirokov, “XDP: 1.5 years in production. Evolution and lessons
+                                                                                    [39] E. Cree, Y. Song, J. Fastabend, and D. Borkmann, “Linux tristate
+     learned.” in Linux Plumbers Conference, 2018.
+                                                                                         numbers,” [Online, Retrieved Aug 31, 2021.] https://github.com/torvalds/
+[16] D. Borkmann, “Kube-proxy replacement at the XDP layer,” [On-                        linux/blob/v5.10/kernel/bpf/tnum.c.
+     line, Retrieved Apr 16, 2021.] https://cilium.io/blog/2020/06/22/cilium-       [40] D. Monniaux, “Verification of device drivers and intelligent controllers:
+     18#kubeproxy-removal.                                                               a case study,” in Proceedings of the 7th ACM & IEEE international
+[17] “Suricata: ebpf and xdp,” [Online, Retrieved Apr 16, 2021.] https://                conference on Embedded software, 2007, pp. 30–36.
+     suricata.readthedocs.io/en/latest/capture-hardware/ebpf-xdp.html.              [41] A. Miné, “Abstract domains for bit-level machine integer and floating-
+[18] “Cilium API-aware networking and security,” [Online, Retrieved Apr 14,              point operations,” in WING’12-4th International Workshop on invariant
+     2021.] https://cilium.io/.                                                          Generation, 2012, p. 16.
+[19] J. Horn, “Arbitrary read+write via incorrect range tracking in ebpf,”          [42] J. Regehr and U. Duongsaa, “Deriving abstract transfer functions for
+     [Online, Retrieved Apr 16, 2021.] https://bugs.chromium.org/p/project-              analyzing embedded software,” ACM SIGPLAN Notices, vol. 41, no. 7,
+     zero/issues/detail?id=1454.                                                         pp. 34–43, 2006.
+[20] V. Palmiotti, “Kernel pwning with eBPF: a love story,” [Online, Retrieved      [43] M. Mukherjee, P. Kant, Z. Liu, and J. Regehr, “Dataflow-based prun-
+     August 31, 2021.] https://www.graplsecurity.com/post/kernel-pwning-                 ing for speeding up superoptimization,” Proceedings of the ACM on
+     with-ebpf-a-love-story.                                                             Programming Languages, vol. 4, no. OOPSLA, pp. 1–24, 2020.
+[21] Manfred Paul, “CVE-2020-8835: Linux kernel privilege escalation via            [44] “LLVM Known Bits analysis,” [Online, Retrieved Apr 20, 2021.] https:
+     improper eBPF program verification,” [Online, Retrieved Apr 16, 2021.]              //www.llvm.org/docs/GlobalISel/KnownBits.html.
+     https://www.zerodayinitiative.com/blog/2020/4/8/cve-2020-8835-linux-           [45] A. Miné, “Tutorial on static inference of numeric invariants by abstract
+     kernel-privilege-escalation-via-improper-ebpf-program-verification.                 interpretation,” Foundations and Trends in Programming Languages,
+[22] Rick Larabee, “eBPF and Analysis of the get-rekt-linux-hardened.c                   vol. 4, no. 3-4, pp. 120–372, 2017.
+     Exploit for CVE-2017-16995,” [Online, Retrieved Apr 14, 2021.]                 [46] Sound, Precise, and Fast Abstract Interpretation with Tristate
+     https://ricklarabee.blogspot.com/2018/07/ebpf-and-analysis-of-get-rekt-             Numbers. Zenodo, 2021. [Online]. Available: https://doi.org/10.5281/
+     linux.html.                                                                         zenodo.5703630
+[47] P. Cousot and R. Cousot, “Static determination of dynamic properties of                      VII. S UPPLEMENTARY M ATERIAL
+     programs,” 01 1976.
+[48] U. P. Khedker and D. M. Dhamdhere, “A generalized theory of bit vector
+                                                                                    A. Proofs for Auxiliary Lemmas for Tnum Addition
+     data flow analysis,” ACM Transactions on Programming Languages and               We provide proofs for the additional lemma required to
+     Systems (TOPLAS), vol. 16, no. 5, pp. 1472–1511, 1994.
+                                                                                    prove the soundness and maximal precision of tnum addition.
+[49] H. Vishwanathan, M. Shachnai, S. Narayana, and S. Nagarakatte, “Sound,
+     precise, and fast abstract interpretation with tristate numbers,” arXiv        Let x[i] denote the ith bit of an integer x ∈ Zn .
+     preprint arXiv:2105.05398, 2021.                                                 Note that by our definition of α and γ, given a non-empty
+[50] T. Reps, M. Sagiv, and G. Yorsh, “Symbolic implementation of the best          tnum T ∈ Zn × Zn , the following holds.
+     transformer,” in In Proc. VMCAI, 2004, pp. 252–266.
+[51] A. Thakur and T. Reps, “A method for symbolic computation of abstract
+     operations,” in Computer Aided Verification, P. Madhusudan and S. A.                           T.v[i] = 1 ⇔ ∀c ∈ γ(T ) : c[i] = 1
+     Seshia, Eds. Berlin, Heidelberg: Springer Berlin Heidelberg, 2012, pp.          T.v[i] = 0 ∧ T.m[i] = 0 ⇔ ∀c ∈ γ(T ) : c[i] = 0
+     174–192.
+[52] A. Thakur, A. Lal, J. Lim, and T. Reps, “Posthat and all that:                  T.v[i] = 0 ∧ T.m[i] = 1 ⇔ ∀c ∈ γ(T ) : c[i] = 0 ∨ c[i] = 1
+     Automating abstract interpretation,” in The Fourth Workshop on Tools for                                                               (13)
+     Automatic Program Analysis (TAPAS). Elsevier, January 2013. [Online].
+     Available: https://www.microsoft.com/en-us/research/publication/posthat-         Suppose p and q are two concrete values in tnum P and
+     and-all-that-automating-abstract-interpretation/                               tnum Q, respectively, i.e., p ∈ γ(P ), q ∈ γ(Q).
+[53] D. Duplyakin, R. Ricci, A. Maricq, G. Wong, J. Duerig, E. Eide,
+     L. Stoller, M. Hibler, D. Johnson, K. Webb, A. Akella, K. Wang,                Lemma 12. (Lemma 2 in the main text). Minimum carries
+     G. Ricart, L. Landweber, C. Elliott, M. Zink, E. hh0Cecchet, S. Kar,           lemma. The addition sv = P.v + Q.v will produce a sequence
+     and P. Mishra, “The design and operation of CloudLab,” in Proceedings
+     of the USENIX Annual Technical Conference (ATC), Jul. 2019, pp. 1–14.
+                                                                                    of carry bits that has the least number of 1s out of all possible
+     [Online]. Available: https://www.flux.utah.edu/paper/duplyakin-atc19           additions p + q.
+[54] L. Nelson, J. Van Geffen, E. Torlak, and X. Wang, “Specification and
+     verification in the field: Applying formal methods to bpf just-in-time         Proof. We prove any concrete addition p + q will produce a
+     compilers in the linux kernel,” in Usenix Operating Systems Design and         sequence of carry bits with 1s in at least those positions where
+     Implementation (OSDI), 2020.                                                   sv produced carry bits set to 1.
+[55] J. Van Geffen, L. Nelson, I. Dillig, X. Wang, and E. Torlak, “Synthesizing        Let csv [i] denote the carry out bit at the ith position produced
+     jit compilers for in-kernel dsls,” in International Conference on Computer
+     Aided Verification. Springer, 2020, pp. 564–586.                               by P.v + Q.v and cout [i] denote the carry out bit at the ith
+[56] L. Nelson, J. Bornholt, R. Gu, A. Baumann, E. Torlak, and X. Wang,             position produced by p + q. We will prove by induction that if
+     “Scaling symbolic evaluation for automated verification of systems code        P.v[i] + Q.v[i] produces a carry bit then so must p[i] + q[i].
+     with serval,” in Proceedings of the 27th ACM Symposium on Operating               Base case: At bit position i = 0, P.v[i] + Q.v[i] produces a
+     Systems Principles, 2019, pp. 225–242.
+[57] X. Wang, D. Lazar, N. Zeldovich, A. Chlipala, and Z. Tatlock, “Jitk:
+                                                                                    carry bit only when P.v[i] = 1 and Q.v[i] = 1. Since P.v[i] is
+     A trustworthy in-kernel interpreter infrastructure,” in 11th {USENIX}          1, and Q.v[i] is 1, by Eqn. 13, this implies that ∀p : p[i] = 1
+     Symposium on Operating Systems Design and Implementation ({OSDI}               and that ∀q : q[i] = 1. Hence, p[i] + q[i] must also produce a
+     14), 2014, pp. 33–47.
+                                                                                    carry bit. Hence, csv [0] = 1 → cout [0] = 1.
+[58] P. Cousot, “Lecture 13 notes: Mit 16.399, abstract interpretation,” [Online,
+     Retrieved Apr 16, 2021.] http://web.mit.edu/afs/athena.mit.edu/course/16/         Induction step: Assume that for all 0 ≤ j ≤ i − 1, csv [j] =
+     16.399/www/lecture_13-abstraction1/Cousot_MIT_2005_Course_13_4-                1 → cout [j] = 1. Now, we show that csv [i] = 1 → cout [i] = 1
+     1.pdf, 2005.                                                                   by considering all possible cases:
+[59] ——, “Abstract interpretation based formal methods and future chal-
+     lenges,” in Informatics. Springer, 2001, pp. 138–156.
+                                                                                      1) P.v[i] = 0 and Q.v[i] = 0. Irrespective of any carry-
+[60] G. Singh, M. Püschel, and M. Vechev, “Fast polyhedra abstract domain.”               in cin [i], 0 + 0 + cin [i] can never produce a carry-out.
+     Association for Computing Machinery, 2017, p. 46–59.                                 csv [i] = 1 → cout [i] = 1 holds vacuously.
+[61] C. Klinger, M. Christakis, and V. Wüstholz, “Differentially testing              2) P.v[i] = 1 and Q.v[i] = 1. Irrespective of any carry-in
+     soundness and precision of program analyzers.”              Association for          cin [i], 1 + 1 + cin [i] will always produce a carry-out. Now,
+     Computing Machinery, 2019, pp. 239–250.
+                                                                                          since is P.v[i] is 1, and Q.v[i] is 0, by Eqn. 13, implies
+[62] P. Cuoq, B. Monate, A. Pacalet, V. Prevosto, J. Regehr, B. Yakobowski,
+     and X. Yang, “Testing static analyzers with randomly generated programs,”            that ∀p : p[i] = 1 and ∀q : q[i] = 1. Hence all concrete
+     in NASA Formal Methods, A. E. Goodloe and S. Person, Eds. Springer                   additions p[i] + q[i] must produce a carry-out. Hence,
+     Berlin Heidelberg, 2012, pp. 120–125.                                                csv [i] = 1 → cout [i] = 1 holds.
+[63] R. Sasnauskas, Y. Chen, P. Collingbourne, J. Ketema, G. Lup, J. Taneja,
+     and J. Regehr, “Souper: A synthesizing superoptimizer,” arXiv preprint
+                                                                                      3) (P.v[i] = 1 ∧ Q.v[i] = 0) ∨ (P.v[i] = 0 ∧ Q.v[i] = 1).
+     arXiv:1711.04422, 2017.                                                              From Eqn. 13, this implies that ∀p, q. (p[i] = 1 ∧ (q[i] =
+[64] A. Bugariu, V. Wüstholz, M. Christakis, and P. Müller, “Automatically                1 ∨ q[i] = 0)) ∨ ((p[i] = 1 ∨ q[i] = 0) ∧ q[i] = 1). That is,
+     testing implementations of numerical abstract domains,” in Proceedings               either p[i] = 1 and q[i] is unknown, or q[i] = 1 and p[i]
+     of the 33rd ACM/IEEE International Conference on Automated Software
+     Engineering, 2018, pp. 768–778.                                                      is unknown. This case entails two possibilites:
+[65] A. Miné, “The octagon abstract domain,” Higher-Order and Symbolic                   a) csv [i − 1] = 0. This implies that csv [i] = 0, since there
+     Computation (HOSC), pp. 31–100, 2006.                                                   is no carry-out produced by the additions 1 + 0 + 0 or
+[66] L. De Moura and N. Bjørner, “Z3: An efficient smt solver,” in                           0 + 1 + 0. csv [i] = 1 → cout [i] = 1 holds vacuously.
+     International conference on Tools and Algorithms for the Construction
+     and Analysis of Systems. Springer, 2008, pp. 337–340.                              b) csv [i−1] = 1. . Now, csv [i] = P.v[i]+Q.v[i]+csv [i−1].
+[67] A. W. Appel, Modern compiler implementation in C. Cambridge                             Hence, csv [i] is the carry-out produced by 1 + 0 + 1
+     university press, 2004.                                                                 or 0 + 1 + 1, which always evalues to 1. Now, by the
+       induction hypothesis cout [i − 1] = 1. We know that             the additions in sv and Σ, respectively. Suppose χc , svc Σc .
+                                                                                                                                  L
+
+
+       cout [i] = p[i] + q[i] + cout [i − 1]. Hence, cout [i] is the   The bit positions k where χc [k] = 0 have carry bits fixed in all
+       carry-out produced by either 1 + q[i] + 1 or p[i] + 1 + 1,      concrete additions p+q from +(γ(P ), γ(Q)). The bit positions
+       which always evaluates to 1. Hence csv [i] = 1 →                k where χc [k] = 1 vary depending on the concrete addition:
+       cout [i] = 1 holds.                                             i.e., ∃p1 , p2 ∈ γ(P ), q1 , q2 ∈ γ(Q) such that p1 + q1 has its
+   Hence, it follows that if P.v[i] + Q.v[i] produces a carry bit      carry bit set at position k but p2 + q2 has that bit unset.
+then so must p[i] + q[i], for all p ∈ γ(P ) and q ∈ γ(Q).
+Lemma 13. (Lemma 3 in the main text). Maximum carries                  Proof. Consider the carry sequences svc and Σc . At any given
+lemma. The addition Σ = (P.v + P.m) + (Q.v + Q.m) will                 bit position i, we consider the following cases:
+produce the sequence of carry bits with the most number of              1) Σc [i] = 0, and svc [i] = 0. From the maximum carries
+1s out of all possible additions p + q.                                    lemma (Lemma 13), Σc [i] = 0 implies that no addition
+Proof. We prove that any p + q will produce a sequence of                  p[i − 1] + q[i − 1] + cin [i − 1] (where p ∈ γ(P ) and
+carry bits with 1s in at most those positions where Σ produced             q ∈ γ(Q), and cin [i] is the carry-out from bit position
+carry bits set to 1.                                                       i−2) produced a carry-out from position i−1. Equivalently,
+   Let cΣ [i] denote the carry out bit at the ith position produced        the carry-in at bit position i is always unset. That is, all
+by P.v + Q.v and cout [i] denote the carry out bit at the ith              concrete additions p + q have a fixed carry-in bit of 0 at
+position produced by p + q. We will prove by induction that                position i.
+if cΣ [i] does not produce carry bit then neither will cout [i].        2) Σc [i] = 1, and svc [i] = 1. From the minimum carries
+   Base case: At bit position i = 0, cΣ [0] = (P.v[0]+P.m[0])+             lemma, (Lemma 12), svc [i] = 1 implies that all additions
+(Q.v[0] + Q.m[0]) does not produces produce a carry bit only               p[i − 1] + q[i − 1] + cin [i − 1] (where p ∈ γ(P ) and
+when (P.v[0] = 0 ∧ P.m[0] = 0) ∨ (Q.v[0] = 0 ∧ Q.m[0] = 0).                q ∈ γ(Q), and cin [i − 1] is the carry-out from bit position
+This implies that either p[i] = 0 ∨ q[i] = 0. Hence p[0] + q[0]            i−2) produced a carry-out from position i−1. Equivalently,
+will also not produce a carry. Hence cΣ [0] = 0 → cout [0] = 0.            the carry-in at bit position i is always set. That is, all
+   Induction step: Assume that for all 0 ≤ j ≤ i − 1, cΣ [j] =             concrete additions p + q have a fixed carry-in bit of 1 at
+0 → cout [j] = 0. Now, we show that cΣ [i] = 0 → cout [i] = 0              position i.
+by considering all possible cases:                                      3) Σc [i] = 1, and svc [i] = 0. Note that it always holds
+  1) P.v[i] + P.m[i] = 0 and Q.v[i] + Q.v[i] = 0. Irrespective             that P.v ∈ γ(P ) and Q.v ∈ γ(Q). Since svc [i] = 0, we
+      of any carry-in cin [i], 0 + 0 + cin [i] can never produce           know one concrete addition p + q that definitely does
+      a carry-out. Now, P.v[i] + P.m[i] = 0 holds only when                not produce a carry-out from bit position i − 1: setting
+      P.v[i] = 0 ∧ Q.m[i] = 0. By Eqn. 13 p[i] = 0 ∧ q[i] = 0.             p = P.v and q = Q.v. Now note also that it always holds
+      Hence, irrespective of any carry-in p[i] + q[i] will not             that P.v + P.m ∈ γ(P ) and Q.v + Q.m ∈ γ(Q). Since
+      produce a carry-out. Hence, cΣ [i] = 0 → cout [i] = 0                Σc [i] = 1, we know one concrete addition p + q that
+      holds.                                                               definitely produces a carry-out from bit position i − 1:
+  2) P.v[i] + P.m[i] = 1 and Q.v[i] + Q.v[i] = 1. Irrespective             setting p = P.v + P.m and q = Q.v + Q.m.
+      of any carry-in cin [i], this will always produce a carry-        4) Σc [i] = 0, and svc [i] = 1. This case is never possible,
+      out. can never produce a carry-out. Hence, cΣ [i] = 0 →              because if the additions in sv[i − 1] produce a carry out
+      cout [i] = 0 holds vacuously.                                        (it is given that svc [i] = 1), then so must the additions in
+  3) P.v[i] + P.m[i] = 0 and Q.v[i] + Q.v[i] = 1. This case                Σ[i − 1] (but it is given that Σc [i] = 0).
+      entails two possibilites:
+                                                                       From cases 1) and 2) above, it is clear that if Σc [i] and
+     a) cΣ [i − 1] = 1. This implies that cΣ [i] = 1. Hence
+                                                                    svc [i] are the same i.e., if χc [i] = 0, then all the additions at
+         cΣ [i] = 0 → cout [i] = 0 holds vacuously.
+                                                                    position i − 1 exclusively (i) produce a carry-out, or (ii) do not
+     b) cΣ [i−1] = 0. This implies that cΣ [i] = 0. Note because
+                                                                    produce a carry-out. From case 3) it is clear that if Σc [i] and
+         P.v[i]+P.m[i] = 0 we have P.v[i] = 0 and P.m[i] = 0,
+                                                                    svc [i] differ i.e., if χc [i] = 1, then some additions at position
+         and by Eqn. 13, this implies p[i] = 0. Now, by the
+                                                                    i − 1 produce a carry-out and some additions do not produce
+         induction hypothesis cout [i−1] = 0. Hence, irrespective
+                                                                    a carry-out. This proves our result.
+         of the value of q[i], cout [i] does not produce a carry.
+         Hence cΣ [i] = 0 → cout [i] = 0 holds.
+  4) P.v[i] + P.m[i] = 1 and Q.v[i] + Q.v[i] = 0. This case            For the next lemma, recall the definitions of the full adder
+      is completely symmetrical to case 3.                          equations.
+   Hence, it follows that if (P.v+P.m)+(Q.v+Q.m) does not Definition 15. (Definition 1 in the main text). Full adder
+produce a carry, then neither will p[i] + q[i], for all p ∈ γ(P ) equations. When adding two concrete binary numbers p and
+and q ∈ γ(Q).                                                       q, each bit of the addition result r is set according to the
+                                                                    following:
+Lemma 14. (Lemma 4 in the main text). Capture uncertainty
+lemma. Let svc and Σc be the sequence of carry-in bits from                                 r[i] = p[i] q[i] cin [i]
+                                                                                                       L     L
+where is the exclusive-or operation and cin [i] = cout [i − 1]        B. Proof of our new algorithm for Tnum multiplication
+       L
+
+
+and cout [i − 1] is the carry-out from the addition in bit position     In this section, we present the complete proof of our tnum
+i − 1. The carry-out bit at the ith position is given by              multiplication algorithm in Listing 3. Recall first, the definition
+           cout [i] = (p[i] & q[i]) | (cin [i] & (p[i] q[i]))
+                                                    L                 of our concretization function γ.
+
+Lemma 16. (Lemma 5 in the main text). Equivalence
+                                                                            γ(t) = γ((t.v, t.m)) , c ∈ Z | c & ~t.m = t.v
+                                                                                                         
+of mask expressions. Tnum addition (tnum_add) uses                                                                                   (14)
+(sv Σ) | P.m | Q.m to compute the mask of the re- Observation 18. (Observation 7 in the main text). For two
+     L
+
+
+sult. It is in fact the case that (sv Σ) | P.m | Q.m and concrete bitvectors x and y of width n bits, the result of
+                                               L
+
+
+(svc Σc ) | P.m | Q.m compute the same result.
+      L
+                                                                         multiplication y ∗ x is just
+Proof. We have to prove that given svc [i + 1] Σc [i + 1] = 1,
+                                                       L
+                                                                                                    n−1
+                                                                                                     X
+this implies that there exist p1 , p2 , q1 , q2 such that p1 [i]+q1 [i]+                    y∗x=         x[k] ∗ (y << k)
+cin [i] produces a carry out, and p2 [i] + q2 [i] + cin [i] does not                                 k=0
+produce a carry out.                                                        We call each term in the summation x[k] ∗ (y  k) a partial
+   Recall that sv = P.v + Q.v and Σ = (P.v + P.m) + (Q.v + product.
+Q.m) Let svc and Σc be the sequence of carry-in bits from
+the additions in sv and Σ. respectively. We prove that the Lemma 19. (Lemma 8 in the main text). Tnum set union
+terms (svc Σc ) | P.m | Q.m and (sv Σ) | P.m | Q.m are with zero. Given a non-empty tnum P ∈ Zn × Zn , define
+             L                                  L
+
+
+exactly the same.                                                        Q , tnum(0, P.v | P.m). Then, (i) x ∈ γ(P ) ⇒ x ∈ γ(Q),
+   From Definition 15 of the full-adder equation, we have the and (ii) 0 ∈ γ(Q).
+addition result r[i] = p[i] q[i] cin [i]. Hence, the ith bit of Proof. By the definition of γ in Eqn. 14, for a tnum T such
+                              L     L
+
+
+sv, sv[i] is P.v[i] Q.v[i] svc [i]. Similarly, ith bit of Σ[i] that T.v = 0, γ(0, T.m) = {c | c&~T.m = 0}. Since c = 0
+                      L        L
+
+
+can be written as (P.v[i] + P.m[i]) (Q.v[i] + Q.m[i]) Σc [i]. satisfies the condition, it is true that 0 ∈ γ(Q). Additionally,
+                                         L                       L
+
+
+Consider sv[i] Σ[i].
+                  L
+                                                                         we can see intuitively that building a new tnum Q whose mask
+                                                                         has set all the bits corresponding to the set value or mask bits
+   sv[i] Σ[i] =P.v[i] Q.v[i] svc [i]
+         L              L        L
+                                                                         of P ensures that γ(P ) ⊆ γ(Q).
+                     (P.v[i] + P.m[i]) (Q.v[i] + Q.m[i]) Σc [i]             More formally, consider any concrete value x ∈ γ(P ). we
+                   L                    L                      L
+
+
+                                                                         observe that it is sufficient to prove the membership of x
+   Now sv[i] Σ[i] can differ from svc [i] Σc [i], if their in tnum γ(Q) bit-by-bit, since γ is bitwise exact. Note that
+                 L                                    L
+
+
+exclusive-or is 1, i.e., (sv[i] Σ[i]) (svc [i] Σc [i]) is 1.             Q.v = 0. For each bit position k, there are three possible cases.
+                                 L         L         L
+
+
+
+                                                                           1) P.v[k] = 1, P.m[k] = 0. This implies that x[k] = 1, due
+     (sv[i] Σ[i]) (svc [i] Σc [i])
+           L        L        L
+                                                                              to the bitwise exactness of γ. By the way of constructing
+      = P.v[i] Q.v[i] svc [i]
+               L        L
+                                                                              Q, we have Q.v[k] = 0, and Q.m[k] = 1. x[k] = 1
+            (P.v[i] + P.m[i]) (Q.v[i] + Q.m[i]) Σc [i]                        satisfies γ(Q.v[k], Q.m[k]). Hence x[k] ∈ γ(Q[k]).
+          L                    L                      L
+
+
+            svc [i] Σc [i]                                                 2) P.v[k] = 0, P.m[k] = 0. This implies that x[k] = 0, due
+          L        L
+
+
+      = P.v[i] Q.v[i] (P.v[i] + P.m[i]) (Q.v[i] + Q.m[i])
+               L        L                      L
+                                                                              to the bitwise exactness of γ. By the way of constructing
+      = P.v[i] (P.v[i] + P.m[i]) Q.v[i] (Q.v[i] + Q.m[i])
+               L                    L          L
+                                                                              Q, we have Q.v[k] = 0, and Q.m[k] = 0. x[k] = 0
+                                                                              satisfies γ(Q.v[k], Q.m[k]). Hence x[k] ∈ γ(Q[k]).
+   Now consider the sub-term in the above formula                          3) P.v[k] = 0, P.m[k] = 1. By the way of constructing
+P.v[i] (P.v[i] + P.m[i]). For any non-empty tnum                              Q, we have Q.v[k] = 0, and Q.m[k] = 1. Whatever
+        L
+
+
+P.v[i] & P.m[i] = 0. Hence the term P.v[i] (P.v[i] + P.m[i])                  the value of x[k], it satisfies γ(Q.v[k], Q.m[k]). Hence
+                                                   L
+
+
+reduces to P.m[i]. Similarly, term Q.v[i] (Q.v[i] + Q.m[i])                   x[k] ∈ γ(Q[k]).
+                                                  L
+
+
+reduces to Q.m[i].                                                          Hence,   we can say that without loss of generality, for all
+   Thus, sv[i] Σ[i] differs from svc [i] Σc [i] when bit positions k, x[k] ∈ γ(P [k]) ⇒ x[k] ∈ γ(Q[k]). Hence
+                   L                                    L
+
+
+P.m[i] Q.m[i] = 1. Now, if P.m[i] Q.m[i] = 1 then x ∈ γ(P ) ⇒ x ∈ γ(Q).
+         L                                       L
+
+
+P.m[i] | Q.m[i] = 1 as well. Thus, setting x , sv Σ or
+                                                                 L
+
+
+x , svc Σc is immaterial to the value x | P.m | Q.m..
+          L
+
+                                                                         Lemma 20. (Lemma 9 in the main text). Value-mask-
+Lemma 17. (Lemma 6 in the main text). Soundness and decomposed tnum summations. Given n non-empty tnums
+optimality of tnum_add. The algorithm tnum_add shown T0 , T1 , . . . , Tn−1 ∈ Tn . Suppose we pick n values
+in Listing 1 is a sound and optimal abstraction of concrete z0 , z1 , z2 , . . . , zn−1 ∈ Zn such that ∀ 0 ≤ j ≤ n − 1 : zj ∈
+addition over n-bit bitvectors.                                          γ(Tj ). Define tnum
+Proof. Since tnum_add captures all, and only, the uncertainty            S , tnum_add(tnum_addn−1
+                                                                                              j=0 (tnum(Tj .v, 0)),
+in the concrete results of tnum addition, it is sound and optimal.                                                                   (15)
+                                                                                             tnum_addn−1
+                                                                                                     j=0 (tnum(0, Tj .m)))
+                  (·)
+where tnum_add(·) is a variable-arity version of tnum_add
+                    Pn−1
+defined above. Then, j=0 zj ∈ γ(S).                                 Theorem 21. (Theorem 10 in the main text). Soundness of
+Proof. Intuitively, suppose we had n tnums Ti , 0 ≤ i ≤ n − 1       our_mul. ∀ x ∈ γ(P ), y ∈ γ(Q) the result R returned by
+and we seek to construct a new tnum S whose concretization          our_mul_simplified (Listing 3) is such that x ∗ y ∈ γ(R),
+γ(S) contains   all possible concrete sums from the Ti , i.e.,      assuming that abstract tnum addition (tnum_add) and abstract
+             Pn−1
+such that { j=0 xj | xi ∈ γ(Ti )} vC γ(S). The most                 tnum shifts (tnum_lshift, tnum_rshift) are sound.
+natural method to construct such a tnum S is to use the             Proof. At a high level, the algorithm constructs two tnums at
+sound abstract addition operator tnum_add over the Ti , i.e.,       each iteration of the loop. Intuitively, the first tnum ACCV
+tnum_addn−1j=0 (Tj ). This lemma provides another method of         sums the concrete bits of each partial product, while the second
+constructing such a tnum S: decompose the tnums Ti each into        tnum ACCM sums the uncertain bits of each partial product
+two tnums, consisting of the values and the masks separately.       using tnum addition. Then, tnum_add(ACCV , ACCM ) is a
+Use tnum_add to separately add the value tnums, add the             tnum which contains all possible sums of the partial products,
+mask tnums, and finally add the two resulting tnums from the        i.e., all possible products x ∗ y where x ∈ γ(P ) and y ∈ γ(Q).
+value-sum and mask-sum to produce S.                                   More formally, our proof proceeds by establishing three
+  Note that given a non-empty tnum T , its concretization γ(T )     properties described below. Suppose the formal parameters to
+contains T.v and also, T.v is the smallest element in γ(T ).        our_mul are denoted Pin and Qin respectively. We assume
+                                                                    that the loop counter i is initialized to 0 and is incremented by
+              x ∈ γ(T.v) ∧ ∀x ∈ γ(T ), x ≥ T.v              (16)    1 at the end of each iteration up to the bit length n of the input
+                                                                    tnums. When we say “the k th iteration” for some fixed k, we
+   For proving Lemma 20, we start by proving the simpler            mean the loop iteration where the value of the loop counter i
+property below.                                                     at the end of the loop body is k, 1 ≤ k ≤ n.
+Property P0 (value-mask decomposition of a single tnum).            Property P1. P and Q are bit-shifted versions of Pin
+Given a non-empty tnum T . For any x ∈ γ(T ), we can decom-         and Qin . At the end of the k th iteration, we have that
+pose the concrete value x as the sum of two concrete values,        P = tnum_rshift(Pin , k) and Q = tnum_lshift(Qin , k).
+i.e., x = x0 + x00 where x0 ∈ γ(T.v, 0) and x00 ∈ γ(0, T.m) .       Further, within the body of iteration k of the loop, P =
+Proof. For any x ∈ γ(T ), from Eqn. 16 it must be that x ≥ T.v.     tnum_rshift(Pin , k −1) and Q = tnum_lshift(Qin , k −1).
+Additionally, consider. (x − T.v). The only bits that may be        In particular, within the body of the k th iteration, P.v[0] =
+set in (x − T.v) are those that correspond to unknown trits         Pin .v[k−1] and P.m[0] = Pin .m[k−1], Q.v = Qin .v << (k−
+in T , which implies that the T.m = 1, i.e., ∀k ∈ {0, 1}, (x −      1) and Q.m = Qin .m << (k − 1).
+T.v) = 1 → T [i] = µ → T.m[i] = 1. Hence, it is true that           Proof. The algorithm only modifies P and Q via tnum
+(x − T.v)&~T.m = 0.                                                 bitshifting at the end of each iteration. It is straightforward to
+   In particular, setting y = x − T.v, and rewriting the equation   show the properties above by induction on the loop counter i
+above, (y − 0)&~T.m = T.v. By definition of γ (Eqn. 14), this       and the semantics of the tnum bit shifting algorithms.
+implies that y ∈ γ(tnum(0, T.m)). Since x = y + T.v, we
+can set x0 = T.v and x00 = y to prove the result.                   Property P2. ACCV and ACCM are value-mask-
+                                                                    decomposed summations of partial products. There exist
+   Using the value-mask decomposition property above, we            tnums T0 , T1 , . . . , Tn−1 such that (i) any concrete j th partial
+can rewrite all the concrete zj = zj0 + zj00 , such that zj0 ∈      product, zj , x[j] ∗ y << j is a member of γ(Tj ), i.e.,
+γ(tnum(Tj .v, 0)) and zj00 ∈ γ(tnum(0, Tj .m)). Assuming            zj ∈ γ(Tj ) for 0 ≤ j ≤ n − 1; (ii) at the end of the k th
+that tnum addition is sound, it is the case that
+      Pn−1 0                                                        iteration of the loop, ACCV = tnum_addk−1       j=0 tnum(Tj .v, 0),
+                              n−1
+  1)    j=0 zj ∈ γ(tnum_addj=0 (tnum(Tj .v, 0)),                    and (iii) at the end of the k th iteration of the loop, ACCM =
+      Pn−1                                                          tnum_addk−1 j=0 tnum(0, Tj .m).
+             00            n−1
+ 2)     j=0 zj ∈ γ(tnum_addj=0 (tnum(0, Tj .m))),
+                                                                 Proof. Consider the j th concrete partial product zj , x[j] ∗
+ 3) Hence, it follows that                                       y << j, where Pin ∈ γ(y), Qin ∈ γ(0), and ≤ j ≤ n−1. In the
+                                     n−1        n−1
+                                                                 algorithm,  the consideration of the concrete j th partial product
+                                                                 zj occurs within the code body of the j th iteration, where
+                                      X         X
+                                          zj0 +      zj00 ∈
+                                      j=0       j=0
+                                                                 k = j+1. By Property P1 and the soundness of tnum bitshifting,
+                                                                at the beginning of the k th iteration, y << j ∈ γ(Q). Further,
+          γ tnum_add tnum_addn−1 j=0   (tnum(T   j .v, 0)),      by Property P1, the soundness of tnum bitshifting, and the
+                                                                 definition of γ, it is also the case that x[j] & ~P.m[0] = P.v[0].
+                                                           
+                      tnum_addn−1
+                                                         
+                               j=0 (tnum(0, Tj .m))              (i) Construction of Tj . Given x ∈ γ(P ), there are three
+                                                                 possibilities for the bit x[j].
+PMoreover,
+  n−1 0
+              by the associativity
+           Pn−1    00
+                            Pn−1 of arithmetic addition,    0 00
+  j=0 zj +   j=0 zj is just  j=0 zj , since each zj = zj + zj .    1) x[j] is a known 1: Suppose x[j] is known to be 1 (i.e.,
+This proves our result.                                               x[j] = 1, Pin .v[j] = 1, and Pin .m[j] = 0). Then, the
+      concrete partial product zj = y << j. Since y << j ∈ Theorem 22. Tnum subtraction as defined by the linux kernel
+      γ(Q), we set Tj , Q. Hence, zj ∈ γ(Tj ).                           Listing 6 is sound and optimal.
+   2) x[j] is unknown: Suppose x[j] is uncertain (i.e.,
+                                                                         Proof. We first look at the equation for the subtraction of two
+      Pin .m[j] = 1 and Pin .v[j] = 0). The partial product
+                                                                         binary numbers using the full subtractor equation.
+      zj can take on a value 0 if x[j] = 0, else the value of the
+      partial product is y << j. Since y << j ∈ γ(Q), we can             Definition     23. When subtracting two concrete binary numbers
+      construct Tj so that it contains the concrete value 0 as well      p and    q, each   bit of the subtraction result r is set according to
+      as all concrete values in Q. Invoking Lemma 19, setting            the  following:
+      Tj , tnum(0, Q.v | Q.m) will ensure that zj ∈ γ(Tj ).                                      r[i] = p[i] q[i] bin [i]
+                                                                                                            L      L
+
+   3) x[j] is a known 0: Suppose x[j] is known to be 0 (i.e.,
+      x[j] = 0, Pin .v[j] = 0, and Pin .m[j] = 0). Then, the                where         is the exclusive-or operation and bin [i] = bout [i −
+                                                                                      L
+
+
+      partial product zj = 0. We set Tj , 0. Hence, zj ∈ γ(Tj ). 1] and bout [i − 1] is the borrow out from the subtraction in bit
+(ii) ACCV = tnum_addi−1       j=0 tnum(Tj .v, 0). Within the body
+                                                                         position i − 1. The borrow out bit at the ith position is defined
+of the loop, ACCV is only updated using tnum addition by the full subtractor equation:
+operations, and in at most one line of code per loop iteration.
+Further, it can be seen easily that this update ACCV occurs                      bout [i] = ( ~ p[i] & q[i]) | (bin [i] & ~ (p[i] q[i]))
+                                                                                                                                  L
+
+using the value component of the corresponding partial product
+tnum Tj (including the possibility of making no updates to                  At a given bit position in the tnum, the result of a tnum
+ACCV when Tj .v = 0). It is straightforward to construct subtraction will be uncertain if either of the operand bits p[i]
+an inductive proof that ACCV = tnum_addk−1         j=0 tnum(Tj .v, 0)    or q[i] is uncertain, or if the borrow-in bit bin [i] generated
+after the k th iteration.                                                from more-significant bit positions is uncertain. The crux of
+(iii) ACCM = tnum_addi−1      j=0 tnum(0,   T j .m). The  proof  is very the proof lies in identifying when borrow-in bits are uncertain,
+similar to Property P2 (ii) above.                                       by distinguishing the borrows generated due to the uncertainty
+                                                                         in the operands from the borrows present in any concrete
+                                                                         subtraction from the input tnums.
+Property P3 (product containment). At the end of the n                th    Given two tnums P and Q, the uncertainty contributed by the
+iteration, tnum_add(ACCV , ACCM ) contains the sum of all                operands     to the result is P.v | Q.v. To account for uncertainty
+concrete partial products zj for j = 0, . . . , n − 1. That is,          that   arises   in bin [i], we need to consider the sequence of
+tnum_add(ACCV , ACCM ) contains all concrete values of                   borrows     that  can result from the subtraction. Let p and q be
+x ∗ y.                                                                   any   concrete    value  in tnum P and tnum Q, respectively.
+                                                                            Suppose p and q are two concrete values in tnum P and
+Proof. We apply Lemma 20, where the constituent tnums tnum Q, respectively, i.e., p ∈ γ(P ), q ∈ γ(Q).
+are T0 , T1 , . . . , Tn−1 and the concrete values considered are
+                                                                         Lemma 24. Minimum Borrows Lemma. The subtraction α =
+the possible partial products zj . Combined with Property  Pn−1 P2, (P.v + P.m) − Q.v will produce the sequence of borrow bits
+we have that for all possible partial products zj , j=0 zj ∈ with the least number of 1s out of all possible subtractions
+γ(tnum_add(ACC    Pn−1V , ACC      )). Further, from Observation 18, p − q.
+                               PMn−1
+we know that j=0 zj = j=0 x[j]∗(y << j) = x∗y. Hence,
+tnum_add(ACCV , ACCM ) contains all concrete products Proof. Let bout [i] denote the borrow out bit at the ith position
+x ∗ y.                                                                   produced by p − q and bα [i] denote the borrow out bit at the
+                                                                         ith position produced by (P.v + P.m) − Q.v. We will prove by
+    Property P3 concludes the proof of soundness of our_mul.
+                                                                         induction that if (P.v[i] + P.m[i]) − Q.v[i] produces a borrow
+The returned tnum R contains all products of concrete values
+                                                                         bit then so must p[i] − q[i]:
+x ∗ y where x ∈ γ(P ) and y ∈ γ(Q).
+                                                                            Base case: At bit position i = 0, (P.v[i] + P.m[i]) − Q.v[i]
+                                                                         produces a borrow out bit only when P.v[i] + P.m[i] = 0 and
+C. Proof for Tnum Subtraction                                            Q.v[i] = 1. Since a certain bit has the same value across all
+                                                                         members of the set then by Eqn. 13 p[i] = 0 and q[i] = 1,
+ 1   def tnum_sub(tnum P, tnum Q):
+                                                                         which     must also produce a borrow bit. Hence, bα [i] = 1 →
+ 2
+                                                                         bout [i]  =  1 holds.
+ 3      u64 dv := P.v - Q.v                                                 Induction step: Assume that for all 0 ≤ j ≤ i−1, bout [j] ≥
+ 4      u64 α := dv + P.m                                                bα [j]. Now, we show that bout [i] ≥ bα [i] by considering all
+ 5      u64 β := dv - Q.m                                                possible cases:
+        u64 χ := α
+                         L
+ 6                          β
+ 7      u64 η := χ | P.m | Q.m                                             1) P.v[i] + P.m[i] = 1 and Q.v[i] = 0. bα [i] will never
+ 8      tnum R := tnum(dv & ~η, η)                                             produce a borrow which means bα [i] = 1 → bout [i] = 1
+ 9      return R                                                               holds.
+                                                                           2) P.v[i] + P.m[i] = 0 and Q.v[i] = 1. bα [i] will always
+Listing 6: Linux kernel’s implementation of tnum subtraction (tnum_sub)
+                                                                               produce a borrow bit. Since a certain bit has the same
+      value across all members of the set we know that by Eqn.      3) P.v[i] = 0 and Q.v[i]+Q.m[i] = 0. bβ [i] will not produce
+      13, p[i] = 0 and q[i] = 1, which will also produce a             a borrow only when position i − 1 does not produce a
+      borrow bit. This means bα [i] = 1 → bout [i] = 1 holds.          borrow. This case implies that p[i] = 0 and q[i] = 0 by
+  3) P.v[i] + P.m[i] = 0 and Q.v[i] = 0. bα [i] will produce           Eqn. 13, which will not produce a borrow only when bit
+      a borrow only when position i − 1 produces a borrow.             position i − 1 does not produces a borrow. Thus, by the
+      This case implies that p[i] = 0 and q[i] = 0 by Eqn. 13,         induction hypothesis, bβ [i] = 0 → bout [i] = 0 holds.
+      which will produce a borrow only when bit position i − 1      4) P.v[i] = 1 and Q.v[i] + Q.m[i] = 1. This case entails
+      produces a borrow. Thus, by the induction hypothesis,            two possibilites as follows:
+      bα [i] = 1 → bout [i] = 1 holds.
+                                                                       a) bβ [i − 1] = 0. This implies that bβ [i] = 0 which means
+  4) P.v[i] + P.m[i] = 1 and Q.v[i] = 1. This case entails two
+                                                                          it will not produce a borrow bit. Hence, bβ [i] = 0 →
+      possibilites as follows:
+                                                                          bout [i] = 0 holds.
+     a) bα [i − 1] = 0. This implies that bα [i] = 0 which means       b) bβ [i − 1] = 1. bβ [i] will not produce a borrow only
+         it will not produce a borrow bit. Hence, bα [i] = 1 →            when position i − 1 does not produces a borrow. This
+         bout [i] = 1 holds.                                              case implies that p[i] = 1 and q[i] = 0 ∨ 1 by Eqn. 13,
+     b) bα [i − 1] = 1. bα [i] will produce a borrow only when            which will not produce a borrow only when bit position
+         position i − 1 produces a borrow. This case implies              i − 1 does not produce a borrow. Thus, by the induction
+         that p[i] = 0 ∨ 1 and q[i] = 0 by Eqn. 13, which                 hypothesis, bβ [i] = 0 → bout [i] = 0 holds.
+        will produce a borrow only when bit position i − 1
+                                                                     Hence, if P.v[i] - (Q.v[i] + Q.m[i]) does not produce a
+         produces a borrow. Thus, by the induction hypothesis,
+                                                                   borrow bit then neither will concrete subtraction p[i] − q[i].
+         bα [i] = 1 → bout [i] = 1 holds.
+   Hence, it follows that if P.v[i] + Q.v[i] produces a borrow
+bit then so must p[i] + q[i].
+                                                                   Lemma 26. Capture uncertainty lemma. Let αb and βb be
+Lemma 25. Maximum Borrows Lemma. The subtraction                   the sequence of borrow-in bits from the subtractions in α and
+β = P.v − (Q.v + Q.m) will produce the sequence of borrow          β, respectively. Suppose χb , αb          βb . The bit positions
+                                                                                                           L
+
+
+bits with the most number of 1s out of all possible subtractions   k where χc [k] = 0 have borrow bits fixed in all concrete
+p - q.                                                             subtractions p − q from −(γ(P ), γ(Q)). The bit positions k
+                                                                   where χc [k] = 1 vary depending on the concrete subtraction:
+  We prove that That is, any p - q will produce a sequence
+                                                                   i.e., ∃p1 , p2 ∈ γ(P ), q1 , q2 ∈ γ(Q) such that p1 − q1 has its
+of borrow bits with 1s in at most those positions where β
+                                                                   borrow bit set at position k but p2 − q2 has that bit unset.
+produced borrow bits set to 1.
+                                                                     Intuitively, from the minimum borrows lemma, any borrow
+Proof. Let bout [i] denote the borrow out bit at the ith position
+                                                                  bit that is produced by αb must also be produced by any
+produced by p − q and bβ [i] denote the borrow out bit at the
+                                                                  concrete subtraction p − q because αb contains the minimal
+ith position produced by P.v − (Q.v + Q.m). We will prove
+                                                                  amount of borrow bits. From the maximum borrows lemma,
+by induction that if P.v − (Q.v + Q.m) does not produce a
+                                                                  no concrete subtraction p − q may have more borrow bits than
+borrow bit then neither will p[i] − q[i]:
+                                                                  βb . Hence, αb βb represents the borrows that arise purely
+                                                                                    L
+
+   Base case: At bit position i = 0, a concrete subtraction from the uncertainty in the concrete operands picked from P
+p[0]−q[0] produces a borrow bit only when p[0] = 0 and q[0] = and Q.
+1. If p[0] = 0 then it must mean that P.v[0] = 0 (regardless if
+                                                                     Soundness and optimality. Tnum subtraction (tnum_sub)
+the bit is certain or not). Similarly, q[0] = 1 implies Q.v[0] =
+                                                                  uses (α         β) | P.m | Q.m to compute the uncer-
+                                                                              L
+
+1 (when the bit is certain). Otherwise, Q.m[0] = 1. Thus,
+                                                                  tainty of the result. To show soundness, we prove that
+P.v − (Q.v + Q.m) will produce a borrow bit whenver any
+                                                                  (α β) | P.m | Q.m and (αb βb ) | P.m | Q.m compute
+                                                                      L                            L
+
+p[0] + q[0] produces a borrow, and not more. Hence, bβ [i] =
+                                                                  the same result.
+0 → bout [i] = 0 holds.
+                                                                     From Definition 23, we have r[i] = p[i] q[i] bin [i].
+                                                                                                                 L     L
+
+   Induction step: Assume that for all 0 ≤ j ≤ i − 1, bβ [j] ≥                  th
+bout [j]. Now, we show that bβ [i] = 0 → bout [i] = 0 holds. by Hence, the ith -bit of α[i] is (P.v[i]L+ P.m[i]) Q.v[i] L αb [i].
+                                                                                                                L       L
+
+
+
+considering all possible cases:                                   Similarly, i -bit of β[i] is P.v[i] (Q.v[i] + Q.m[i]) βb [i].
+
+ 1) P.v[i] = 1 and Q.v[i] + Q.m[i] = 0. This will never              α[i] β[i] =(P.v[i] + P.m[i]) Q.v[i] αb [i]
+                                                                         L                         L      L
+
+    produce a borrow bit. Since P.v = 1 implies p = 1 and                          L
+                                                                                     P.v[i] (Q.v[i] + Q.m[i]) βb [i]
+                                                                                           L                 L
+
+    Q.v[i] + Q.m[i] = 0 implies q = 0 (by Eqn. 13) then
+    p[i] − q[i] will not produce a borrow bit either. Hence,
+    bβ [i] = 0 → bout [i] = 0 holds.                            To identify where α β can differ from αb βb , consider
+                                                                                      L                      L
+
+
+ 2) P.v[i] = 0 and Q.v[i] + Q.m[i] = 1. This will always the exclusive-or of them (i.e., (α           β)    (αb     βb )). If
+                                                                                                   L     L       L
+
+
+    produce a borrow bit which means, bβ [i] = 0 → bout [i] = they are identical, the result is 0. They are different when
+    0 holds vacuously.                                        (α β) (αb βb ) is 1.
+                                                                 L    L     L
+   (α[i] β[i]) (αb [i] βb [i])
+        L       L       L
+                                                                      ∀P, Q ∈ Tn , x, y ∈ Zn :
+    = (P.v[i] + P.m[i]) Q.v[i] αb [i] P.v[i]
+                       L       L      L      L
+                                                                       wellf ormed(P ) ∧ wellf ormed(Q) ∧ member(x, P )
+                                                                                                                                (18)
+     (Q.v[i] + Q.m[i]) βb [i] αb [i] βb [i]
+                       L     L      L
+                                                                        ∧ member(y, Q) ∧ z = opC (x, y) ∧ R = opT (P, Q)
+    = P.v[i] (P.v[i] + P.m[i]) Q.v[i] (Q.v[i] + Q.m[i])
+             L                 L       L
+                                                                       ⇒ member(z, R)
+
+
+   Now consider the sub-term in the above formula                      Equation (19) below shows the predicate hma which encodes
+P.v[i]
+         L
+             (P.v[i] + P.m[i]). For a non-empty tnum                the hma function from Listing 2, with the loop shown unrolled
+P.v[i] & P.m[i] = 0. Hence the term P.v[i] (P.v[i] + P.m[i])
+                                          L                         2 times. The ite term encodes if-then-else and add is the
+is equivalent to P.m[i]. Similarly, term Q.v[i]
+                                                L
+                                                   (Q.v[i] +        predicate from Eqn. 12.
+Q.m[i]) is equivalent to Q.m[i].
+   Thus, α[i] β[i] differs from αc [i] βc [i] when
+               L                             L                           hma(ACCin , xin , yin , R) ,
+P.m[i] Q.m[i] = 1. Now, if P.m[i] Q.m[i] = 1 then
+       L                                L                                   (ACC0 = ACCin ) ∧ (x0 = xin ) ∧ (y0 = yin )
+P.m[i] | Q.m[i] = 1 as well. Thus, setting x , α β or
+                                                     L
+                                                                             ∧ ite(y0 & 1 = 1,
+x , αc βc is immaterial to the value x | P.m | Q.m..                             add(ACC0 , tnum(0, x0 ), ACC1 ),
+        L
+
+
+                                                                                 ACC1 = ACC0 )
+Lemma 27. Soundness and optimality of tnum_sub. The                          ∧ (y1 = y0 >> 1) ∧ (x1 = x0 << 1)
+algorithm tnum_sub shown in Listing 1 is a sound and optimal                 ∧ ite(y1 & 1 = 1,
+                                                                                                                                (19)
+abstraction of concrete subtraction over n-bit bitvectors.                       add(ACC1 , tnum(0, x1 ), ACC2 ),
+                                                                                 ACC2 = ACC1 )
+Proof. Since tnum_sub captures all, and only, the uncertainty
+in the concrete results of tnum subtraction, it is sound and                 ∧ (y2 = y1 >> 1) ∧ (x2 = x1 << 1)
+optimal.                                                                    ...
+                                                                             ∧ R = ACC64
+D. Automated verification of tnum operations using SMT
+solvers                                                             Spot-checking the correctness of our SMT encodings. To
+   We previously discussed our SMT encoding of the implemen-        ensure that our encodings of the tnum operators in first-order
+tation of tnum operators using theory of fixed-size bitvectors      logic are accurate, we developed a test harness. Consider a
+in §III-A. We use the theory of fixed-size bitvectors, and          tnum abstract operator op(tnum P, tnum Q) with a first order
+encode the implementation using the python bindings of the          logic formula fop encoding its action symbolically. fop contains
+Z3 SMT solver [66]. The size of the bitvector is a parameter        bitvector variables corresponding to values and masks for input
+for performing bounded automated verification. Given that the       tnums P and Q and output tnum R. We tested our encoding
+Linux kernel uses machine arithmetic with 64-bits, we use           as follows. First, we produced many random input tnum pairs
+bitvectors of width 64 wherever feasible.                           (X, Y ). Next, for each pair (X, Y ), we executed the C code
+                                                                    of the kernel tnum operator to produce an output tnum Z.
+Encoding abstract tnum multiplication. The Linux kernel’s           Finally, we use Z3 [66] and obtain a model for the formula
+implementation for abstract multiplication of tnums, kern_mul,      P = X ∧ Q = Y ∧ fop . The test passes only if the formula
+is shown in Listing 2. Among the kernel’s abstract operators,       above is satisfiable and its model interpretation of output R is
+multiplication is the most challenging to verify automatically,     the same as tnum Z from the C execution.
+because it involves a call to a function hma that contains
+a loop. Fortunately, the loop test is simple to encode (the         E. Comparing the precision of our_mul versus kern_mul with
+loop runs at most n times for n-bit bitvectors), hence it is        increasing bitwidth
+possible to unroll the loop and rewrite the code in static single
+                                                                    Setup. We evaluate the precision of our_mul compared to
+assignment form [67]. The rest of the encoding of multiplication
+                                                                    bitwise_mul and kern_mul with increasing bitwidth. For
+is straightforward. The details follow.
+                                                                    a particular bitwidth, we provide as input all possible tnum
+   Recall that we defined the following predicates: (1) the         pairs at that bitwidth to both these algorithms. We perform this
+member predicate which asserts for a concrete value x and           experiments for bitwidths 5 through 10 (we stop at n = 10
+tnum P that x ∈ γ(P ), and (2) the wellf ormed predicate,           to keep running times tractable). We then try to answer the
+which allows quantifying over non-empty tnums P .                   questions: What percentage of input pairs lead to a better
+                                                                    precision in the result produced by our_mul? How does this
+              member(x, P ) , x & ~P.m = P.v                        percentage change with increasing bitwidth?
+                                                            (17)
+                wellf ormed(P ) , P.v & P.m = 0                     Results. We make the following observations (see Table I).
+                                                                    (1) The percentage of inputs where our_mul produces a
+  The soundness predicate for a given pair of abstract and          different output that kern_mul increases. (2) Output tnums
+concrete operators opT , opC is                                     are always comparable for bitwidths n = 5 though n = 8. For
+higher bitwidths, although less than 100% of differing output                                   bit of c. Similarly, for a tnum T , we use the notation T [i] to
+tnums are comparable, a high fraction (> 99%) still remain                                      denote the ith trit of T .
+comparable. (3) The tnums produced by our_mul are more                                             We have to prove that α(C1 ) vA α(C2 ). By the definition
+precise than kern_mul for a higher fraction of the comparable                                   of the partial order of the abstract domain, this means:
+output tnums. (4) Considering comparable output tnums for a
+given input, the fraction of output tnums produced by our_mul                                                   ∀i, 0 ≤ i ≤ n − 1, ∀k ∈ {0, 1} :
+which are more precise than kern_mul increases as bitwidth
+                                                                                                              (α(C1 )[i] = µ ⇒ α(C2 )[i] = µ)∧              (21)
+increases. This trend is quite remarkable: it goes to show that
+our_mul produces increasingly more precise output tnums                                                        (α(C2 )[i] = k ⇒ α(C1 )[i] = k).
+than kern_mul as the bitwidth (n) of the tnums increases.                                          Take a particular bit position i. We consider each clause of
+                       outputkern_mul outputkern_mul outputkern_mul kern_mul      our_mul
+                                                                                                the conjunction one after the other.
+ bit-    total tnum    =              ≠              comparable to more           more            1) α(C1 )[i] = µ = tnum(0, 1). This implies, that
+ width   pairs         output         output         output         precise       precise
+                             our_mul       our_mul        our_mul                                    α& (C1 [i] = 0 and α| (C1 [i] = 1. It follows from Eqn. 20
+                             59041               8             8             2             6
+     5         59049       99.986%          0.014%          100%           25%       75.000%         that α& (C2 [i] = 0 and α| (C2 [i] = 1. Hence α(C2 [i]) =
+                            531261              180           180            41           139        tnum(0, 1) = µ. Hence, α(C1 [i] = µ → α(C2 [i] = µ.
+     6        531441       99.966%          0.034%          100%       22.778%       77.222%
+                                                                                                  2) We consider two cases:
+                           4780276             2693          2693           580          2113
+     7       4782969       99.944%          0.056%          100%       21.537%       78.463%        a) α(C2 )[i] = 0 = tnum(0, 0). This implies, that
+                          43013719           33002          33002          6846        26156           α& (C2 [i] = 0 and α| (C2 [i] = 0. It follows from Eqn. 20
+     8     43046721        99.923%          0.077%          100%       20.744%       79.256%
+                                                                                                       that α& (C1 [i] = 0 and α| (C2 [i] = 0. Hence α(C1 [i]) =
+                         387060652          359837        359835         72655        287180
+     9    387420489        99.907%          0.093%       99.999%       20.191%       79.808%           tnum(0, 0) = 0. Hence, α(C2 [i] = 0 → α(C1 [i] = 0.
+                        3483134012        3650389        3650321        721803       2928518        b) α(C2 )[i] = 1 = tnum(1, 0). This implies, that
+    10 3486784401          99.895%         0.105%        99.998%       19.773%       80.225%
+                                                                                                       α& (C2 [i] = 1 and α| (C2 [i] = 1. It follows from Eqn. 20
+                                                                                                       that α& (C1 [i] = 1 and α| (C2 [i] = 1. Hence α(C1 [i]) =
+TABLE I: Table comparing outputs from our_mul and kern_mul, when                                       tnum(1, 0) = 0. Hence, α(C2 [i] = 1 → α(C1 [i] = 1.
+they are given inputs drawn from all possible tnum pairs of bit of bitwidth 5
+through 10. The table shows (L − R, starting from column 3): (i) Percentage                          From both the above cases, we get: ∀k ∈ 0, 1, α(C2 [i] =
+of inputs where outpts from both the algorithms are exactly the same, (ii)                           k → α(C1 [i] = k.
+Percentage of inputs where outputs from both algorithms differ (iii) Of those
+outputs which differ, the percentage of outputs which are comparable, (iv)                      Thus we see that, for a particular i, ∀k ∈ {0, 1}α(C2 [i] =
+Of the outputs that differ but are still comparable, the percentage where                       k → α(C1 [i] = k ∧ α(C1 [i] = µ → α(C2 [i] = µ. Without loss
+kern_mul is more precise than our_mul, (v) Of the outputs that differ but                       of generality this holds for all bit positions 0 < i < n − 1.
+are still comparable, the percentage where our_mul is more precise than
+kern_mul.                                                                                       Hence Eqn. 21 holds.
+
+F. Proof of the Galios connection                                                               Property G2. γ is monotonic, i.e., ∀T1 , T2 ∈ Tn , T1 vA
+                  ←
+                    γ
+                    −
+                    − Zn × Zn )is a Galios connection.                                          T2 → γ(T1 ) vC γ(C2 ).
+Theorem 28. (2Zn − −→          α
+  We prove that our abstraction function α : 2Zn → Zn × Zn ,                                    Proof. From the definition of the partial order on the abstract
+and the concretization function γ : Zn × Zn → 2Zn form a                                        domain (Eqn. 2 in the main text), we have for two tnums T1
+Galois connection by proving the following properties:                                          and T2 .
+ 1) γ is monotonic
+ 2) α is monotonic                                                                                T1 vA T 2 , ∀i, 0 ≤ i ≤ n − 1, ∀k ∈ {0, 1} :
+ 3) γ ◦ α is extensive                                                                                          (T1 [i] = µ ⇒ T2 [i] = µ)
+ 4) α ◦ γ is reductive                                                                                                                                      (22)
+                                                                                                                ∧ (T1 [i] = k ⇒ T2 [i] = k Y T2 [i] = µ)
+Property G1. α is monotonic, i.e., ∀C1 , C2 ∈ 2Zn , C1 vC
+                                                                                                                ∧ (T2 [i] = k ⇒ T1 [i] = k)
+C2 → α(C1 ) vA α(C2 ).
+                                                                                                  We will prove γ(T1 ) ⊆ γ(T2 ) by showing that ∀x : x ∈
+Proof. We have C1 ⊆ C2 . Hence, by the definition of α in                                       γ(T1 ) → x ∈ γ(T2 ). Consider a particular x ∈ γ(T1 ). By the
+Eqn. 5, the following properties hold:                                                          defintion of γ, we have, x & ~ T1 .m = T1 .v. Or alternatively,
+                                                                                                we have, where x[i] represents the ith bit of a value: ∀i :
+                         α& (C2 ) = α& (C1 ) & α& (C2 − C1)                                     x[i] & ~ T1 .m[i] = T1 .v[i]
+                         α| (C2 ) = α| (C1 ) | α| (C2 − C1)                                       We consider the following 3 cases:
+                                                                                        (20)     1) T1 .v[i] = 0, and T1 .m[i] = 1, i.e., (T1 [i] = µ). From Eqn.
+                  ∀k ∈ 0, 1 : α| (C2) = k ↔ α| (C1) = k
+                                                                                                     22 this implies that T2 .v[i] = 0, and T2 .m[i] = 1. Hence
+                  ∀k ∈ 0, 1 : α& (C2) = k ↔ α& (C1) = k
+                                                                                                     every x[i] that satisfies x[i] & ~ T1 .m[i] = T1 .v[i] also
+Here, C2 − C1 is the set difference, which includes all the                                          satisfies x[i] & ~ T2 .m[i] = T2 .v[i]
+elements in C2 that are not in C1 . Now, For a concrete set C                                    2) T1 .v[i] = 0, and T1 .m[i] = 0, i.e., (T1 [i] = 0). By Eqn.
+and for some c ∈ C we use the notation c[i] to denote the ith                                        22, we can have the following cases:
+     a) (T2 [i] = 0) i.e., T2 .v[i] = 0, and T2 .m[i] = 0. Here                 T.v[i] = 1, T.m[i] = 0. Thus it holds that ∀c ∈
+         T2 .v[i] = T1 .v[i], and T2 .m[i] = T1 .m[i]. Hence every              C, c[i] & ~T.m[i] = T.v[i], since 1 & ~0 = 1.
+         x[i] that satisfies x[i] & ~ T1 .m[i] = T1 .v[i] also          2) ∃ca , cb ∈ C, k ∈ {0, 1} : ca [i] 6= cb [i] = k. This
+         satisfies x[i] & ~ T2 .m[i] = T2 .v[i].                            means that there are two elements drawn from the set
+     b) (T2 [i] = µ) i.e., T2 .v[i] = 0, and T2 .m[i] = 1.                  C that do not share the same value at bit position i.
+         The x[i] that satisfies x[i] & ~ T1 .m[i] = T1 .v[i] is            Consider the tnum T = α(C). From the definition of
+         only 0, but the x[i] that satisfies x[i] & ~ T2 .m[i] =            α (Eqn. 5), T.v[i] = 0, and T.m[i] = 1. Regardless
+         T2 .v[i] are {0, 1}. Again, every x[i] that satis-                 of whether c[i] = 1 or c[i] = 0, it satisfies holds that
+         fies x[i] & ~ T1 .m[i] = T1 .v[i] also satisfies                   ∀c ∈ C, c[i] & ~T.m[i] = T.v[i], since both 1 & ~1 = 0,
+         x[i] & ~ T2 .m[i] = T2 .v[i].                                      and 0 & ~1 = 0.
+  3) T1 .v[i] = 1, and T1 .m[i] = 1, i.e., (T1 [i] = 1). This case that ∀c ∈ C, c & ~T.m = T.v. This gives us the result:
+      is similar to the above case. Again, we have that every ∀c ∈ C : c ∈ γ(α(C)).
+      x[i] that satisfies x[i] & ~ T1 .m[i] = T1 .v[i] also satisfies
+      x[i] & ~ T2 .m[i] = T2 .v[i].                                   Property G4. α ◦ γ is reductive, i.e., T ∈ Tn : α(γ(T )) vA
+   From the above case analysis, we have that for a particular T .
+bit position i, and x ∈ γ(T 1 ), x[i] & ~ T1 .m[i] = T1 .v[i] →
+x[i] & ~ T2 .m[i] = T2 .v[i]. Since we are dealing with only Proof. Consider a particular T ∈ T . Let C = γ(T ).
+                                                                                                                 n
+bitwise operations, we can say that this property holds for all If C : c , c , . . . c . We know from the definition of
+                                                                                    1 2      n
+bit positions i. Hence, for some x ∈ γ(T 1 ), x & ~ T1 .m = α that α(C).v = c & c & . . . c , and α(C).m =
+                                                                                               1     2            n
+T1 .v → x & ~ T2 .m = T2 .v. Without loss of generality, this (c & c & . . . c ) L (c | c | . . . c ).
+                                                                        1     2          n    1    2        n
+holds for all x ∈ γ(T1 ). By the definition of γ, we have                To show reductivity, we will show that ∀T, α(γ(T )) ==
+∀x : x ∈ γ(T1 ) → x ∈ γ(T2 ). This proves the result.                 T ., i.e., ∀T, α(C) == T , where C = γ(T ). In other words
+                                                                      we will show that: ∀i : α(C).v[i] == T.v[i] and that ∀i :
+Property G3. γ ◦ α is extensive, i.e., C ∈ 2Zn : C vC α(C).m[i] == T.m[i]. We consider the following 3 possible
+γ(α(C)).                                                              cases:
+Proof. Consider a particular C ∈ 2Zn . This set is constructed       1) T [i] = µ, i.e., T.v[i] == 1, T.m[i] == 0. Now, C =
+by elements drawn from Zn , i.e., C : {c | c ∈ Zn }. Let                γ(T ). From the definition of γ, ∀c ∈ C : c[i] = 1. By
+T = α(C). To show extensivity, we have to show that: ∀c ∈               the definition of α, α(C).v[i] = 1, and α(C).m[i] = 0.
+C : c ∈ γ(T ).                                                          Hence, we see that α(C).v[i] = T.v[i] and α(C).m[i] =
+   Now, by the definition of γ in Eqn. 7, we have: c ∈ γ(T ) ⇔          T.m[i]
+∀i, c[k] & ~(T.m)[i] = T.v[i].                                       2) T [i] = 0, i.e., T.v[i] == 0, T.m[i] == 0. Now, C =
+   We consider the following cases:                                     γ(T ). From the definition of γ, ∀c ∈ C : c[i] = 0. By
+  1) ∀ca , cb ∈ C, k ∈ {0, 1} : ca [i] = cb [i] = k. This means         the definition of α, α(C).v[i] = 0, and α(C).m[i] = 0.
+      that all the elements in the set C share the same value at        Hence, we see that α(C).v[i] = T.v[i] and α(C).m[i] =
+      bit position i. This gives use two cases:                         T.m[i]
+     a) ∀ca , cb ∈ C : ca [i] = cb [i] = 0 Consider the              3) T [i] = 1, i.e., T.v[i] == 1, T.m[i] == 0. Now, C =
+         tnum T = α(C). By the definition of α (Eqn. 5),                γ(T ). From the definition of γ, ∀c ∈ C : c[i] = 1. By
+         T.v[i] = 0, T.m[i] = 0. Thus it holds that ∀c ∈                the definition of α, α(C).v[i] = 1, and α(C).m[i] = 0.
+         C, c[i] & ~T.m[i] = T.v[i]„ since 0 & ~0 = 0.                  Hence, we see that α(C).v[i] = T.v[i] and α(C).m[i] =
+     b) ∀ca , cb ∈ C : ca [i] = cb [i] = 1 Consider the                 T.m[i]
+         tnum T = α(C). By the definition of α (Eqn. 5),              The above property holds for all bit positions i. Hence, for a
+   Since both α and γ are bitwise exact, we can say that for       given tnum T and C = γ(T ), we can say that ∀i : α(C).v[i] =
+a particular c ∈ C, ∀i : c[i] & ~T.m[i] = T.v[i]. This implies     T.v[i] ∧ α(C).m[i] = T.m[i]. Without loss of generality, we
+c & ~T.m = T.v. Without loss of generality, we can say             can say that ∀T : α(γ(T )) = T , i.e., ∀T : α(γ(T )) vA T
+

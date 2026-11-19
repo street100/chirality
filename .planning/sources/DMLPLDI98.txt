@@ -1,0 +1,628 @@
+               Eliminating Array Bound Checking Through Dependent Types∗
+                            Hongwei Xi                                            Frank Pfenning
+                 Department of Mathematical Sciences                       Department of Computer Science
+                     Carnegie Mellon University                              Carnegie Mellon University
+                              hwxi@cs.cmu.edu                                          fp@cs.cmu.edu
+
+
+
+
+Abstract                                                               grammer annotations and are thus limited by their ability
+                                                                       to synthesize loop invariants—a problem that is in theory
+We present a type-based approach to eliminating array bound            undecidable and in practice very difficult (Susuki and Ishi-
+checking and list tag checking by conservatively extending             hata 1977). In contrast, we pursue a type-based approach
+Standard ML with a restricted form of dependent types.                 within a language already statically typed, namely ML. We
+This enables the programmer to capture more invariants                 rely on the programmer to supply some additional type in-
+through types while type-checking remains decidable in the-            formation, which is then used by the compiler to reduce
+ory and can still be performed efficiently in practice. We il-         static array bound checking to constraint satisfiability. The
+lustrate our approach through concrete examples and present            constraints consists of linear inequalities and can be solved
+the result of our preliminary experiments which support sup-           efficiently in practice.
+port the feasibility and effectiveness of our approach.                    This approach leads to several language design and im-
+                                                                       plementation questions, to which this paper provides a pos-
+1   Introduction                                                       sible answer. We have validated our ideas through a proto-
+                                                                       type implementation for a fragment of ML large enough to
+The absence of run-time array bound checks is an infamous              encompass several standard programs, taken from existing
+source of fatal errors for programs in languages such as C.            library code. Our experiments demonstrate that
+Nonetheless, compilers offer the option to omit array bound
+checks, since they can turn out to be expensive in prac-                  • the required extended type annotations are small com-
+tice (Chow 1983; Gupta 1994). In statically typed languages                 pared to the size of the program,
+such as ML, one would like to provide strong guarantees                   • the constraints which arise during extended type check-
+about the safety of all operations, so array bound checks                   ing can be solved efficiently in practice, and
+cannot be omitted in general. The same is true for Java
+bytecode interpreters or compilers (Sun Microsystems 1995)                • the compiled code can be significantly faster.
+and proof-carrying code (Necula 1997), which are aimed at
+providing safety when transmitting code across a network               Moreover, with one exception (where we had to replace on
+to be executed at a remote site.                                       occurrence of < by ≤) we did not have to modify the existing
+    Tag checking in functional languages is similar to array           code, only extend it with some annotations.
+bound checking. For example, we can more efficiently ac-                   Our approach is based on the notion of dependent type
+cess the tail of a list if we know that the list is non-empty.         (Martin-Löf 1980) which allows types to be indexed by terms.
+This kind of situation arises frequently in dynamically typed          For example, in ML we have a type of integer lists int list.
+languages such as Scheme, but it also arises from the com-             Using dependent types we can express the more precise type
+pilation of pattern matches in ML.1                                    of integer lists of length 2 as int list(2). In this example,
+    Traditional compiler optimizations do not fare well in the         2 is the index object. An function for appending two inte-
+task of eliminating redundant array bound checks, so some              ger lists would have type int list(n) -> int list(m) ->
+special-purpose methods have been developed for automated              int list (n + m) for any n and m. Unfortunately, with-
+analysis (see, for example, (Markstein and Markstein 1982;             out any restrictions on the form of index objects, automatic
+Gupta 1994)). With some notable exceptions (see below)                 type-checking in a language with dependent types is unde-
+these methods try to infer redundant checks without pro-               cidable and impractical. We avoid such problems through
+                                                                       the combination of several important ideas:
+  ∗
+    This research was sponsored in part by the Advanced Research
+Projects Agency CSTO under the title “The Fox Project: Advanced           • We separate the language of type indices from the lan-
+Languages for Systems Software”, ARPA Order No. C533.
+                                                                            guage of terms. Among other things, this separation
+                                                                            avoids the question of the meaning of effects in type
+                                                                            indices and permits a clear phase distinction between
+                                                                            type-checking and evaluation.
+                                                                          1
+                                                                            We are not aware of any empirical study regarding its practical
+                                                                       significance.
+
+
+
+
+                                                                   1
+                      assert length <| {n:nat} ’a array(n) -> int(n)
+                      and    sub <| {n:nat} {i:nat | i < n} ’a array(n) * int(i) -> ’a
+
+                      fun dotprod(v1, v2) =
+                          let
+                              fun loop(i, n, sum) =
+                                  if i = n then sum
+                                  else loop(i+1, n, sum + sub(v1, i) * sub(v2, i))
+                              where loop <| {n:nat} {i:nat | i <= n} int(i) * int(n) * int -> int
+                          in
+                              loop(0, length v1, 0)
+                          end
+                      where dotprod <| {p:nat} {q:nat | p <= q } int array(p) * int array(q) -> int
+
+
+                                                 Figure 1: The dot product function
+
+
+   • We employ singleton types (Hayashi 1991) to allow the               Our work can be seen as an attempt to narrow the gap be-
+     necessary interaction between the index and term lan-               tween full verification, which often only works for unrealis-
+     guages.                                                             tically small languages or is too time-consuming for practic-
+                                                                         ing programmers, and static type systems for programming
+   • We only consider programs which are already well-                   languages, which allow only a very restricted set of pro-
+     typed in ML. This allows our extension to be con-                   gram properties to be expressed and checked. In this way,
+     servative, that is, without the use of dependent types,             our work is also related to work on refinement types (Free-
+     programs will elaborate and evaluate exactly as in ML.              man 1994; Davies 1997) in which ML types are refined into
+   • We use bi-directional type analysis to generate linear              finitely many inductively defined sorts.
+     inequality constraints with a minimum of annotations.                   This work is part of a larger effort to introduce depen-
+                                                                         dent types over tractable constraint domains into ML (Xi
+   • The resulting constraints can be solved efficiently in              1998). In particular, the basic language architecture and
+     practice with a variant of Fourier’s method (Pugh and               the elaboration algorithm which generates index constraints
+     Wonnacott 1992).                                                    do not depend on particular properties of linear arithmetic
+                                                                         and can be used to capture other program invariants.
+   Besides the fact that programs run faster (which tends
+to be a strong motivator for programmers), our system en-                2     Preliminaries
+hances many of the benefits one derives from static typing.
+The dependent types help the programmer to think about                   In this section we sketch our type system and give some
+the properties he expects to hold, and many (often trivial)              illustrative examples. Please see (Xi 1998) for a formal de-
+errors can be detected early, during dependent type checking             scription.
+rather than at run-time. The dependent type annotations
+serve as formal and machine-checked documentation of pro-                2.1     An introductory example
+gram invariants which greatly aids maintainability through-
+out the software life-cycle. Dependent types allow program               The code in Figure 1 is an implementation of the dot prod-
+invariants and properties to be communicated and checked                 uct on integer arrays. Even automatic methods are able
+across module boundaries if they are included in signatures.2            to eliminate array bounds checks for this example—we use
+   Most closely related to our work is the work on shape                 it here to introduce the language, not to illustrate its full
+checking by Jay and Sekanina (Jay and Sekanina 1996).                    expressive power.
+They also pursue a language-based approach with a restricted                 This example should be read as follows.
+form of dependent types. However, their language and pro-                      • int(n) is a built-in singleton type which contains only
+grams are rather restricted and different from the kind of                       the integer n. The type int used later is the type of
+programs typically written in ML (including, for example,                        all integers.
+explicit shape conditionals). This allows them to perform
+shape analysis through a process of partial evaluation rather                  • ’a array(n) is a built-in polymorphic type of arrays
+than constraint simplification, but it does not seem to in-                      of size n whose elements are of type ’a.
+teract well with general recursion. We believe that their
+approach is well-suited for languages such as NESL (Blel-                      • length <| {n:nat} ’a array(n) -> int(n) expresses
+loch 1993), but that it is too restrictive to be practical for                   that length is a function which, when given an array
+ML.                                                                              of size n yields an integer of type int(n) (which must
+   Dependent types also form the basis of general theorem                        therefore be equal to n). In a full language implemen-
+proving and verified program development environments such                       tation, this would be a pervasive declaration; here, we
+as Coq (Dowek, Felty, Herbelin, Huet, Murthy, Parent, Paulin-                    assert it explicitly.
+Mohring, and Werner 1993), Nuprl (Constable et al. 1986),                      • sub <| {n:nat} {i:nat | i < n}
+or PVS (Owre, Rajan, Rushby, Shankar, and Srivas 1996).                                       ’a array(n) * int(i) -> ’a
+  2                                                                              means that sub can only be applied to an array of size
+    We have not not yet explored this possibility in our prototype
+implementation, which is restricted to the core language.                        n and an integer i such that i < n holds. It always
+                                                                                 yields a a value of type ’a.
+
+
+                                                                     2
+    We use {n:nat} as an explicit universal quantifier or                      attach a condition to the quantifier. So Πa : {a : γ | b}.τ
+dependent function type constructor. Conditions may be                         can be written as {a:g | b} t. We took advantage of these
+attached, so they can be used to describe certain forms                        shorthands in the dot product example above.
+of subset types, such as {n:nat | i < n} in the example.                          Our language extension is intended to encompass all of
+The two “where” clauses are present in the code for type-                      Standard ML. Our current prototype implementation in-
+checking purposes, giving the dependent type of the local                      cludes recursion, higher-order functions, polymorphism (with
+tail-recursive function loop and the function dotprod itself.                  a value restriction), datatypes, pattern matching, and ar-
+After type-checking the code, we are sure that the array ac-                   rays, but at present no exceptions or module-level constructs,
+cesses through sub cannot result in array bound violations,                    which are left to future work. We believe that only the ex-
+and therefore there is no need for inserting array bound                       tension to modules involves non-trivial language design is-
+checks when we compile the code. Similarly, if we use an                       sues.
+array update function update with the following type,
+      update <| {n:nat} {i:nat | i < n}                                        2.3     Built-in type families
+                  ’a array(n) * int(i) * ’a -> unit                            We have built-in type families for integers, booleans and
+                                                                               arrays.
+then no array bound checks are needed at run-time.
+   Notice that we can also index lists (and not just arrays)                         • For every integer n, int(n) is a singleton type which
+by their lengths and declare                                                           only contains n.
+         nth <| {l:nat} {n:nat | n < l}                                              • For false and true, bool(false) and bool(true) are
+                  ’a list(l) * int(n) -> ’a                                            singleton types which only contain false and true,
+thereby eliminating the need for list tag checks. Because of                           respectively.
+the similarity of our approach to eliminating array bound                            • For a natural number n, ’a array(n) is the type of
+checks and list tag checks, we shall focus on the former in                            arrays of size n whose elements are of type ’a.
+this paper.
+                                                                                   Indices may be omitted in types, in which case they are
+2.2    The language of types                                                   interpreted existentially. For example, the type int array
+                                                                               stands for Σn : nat.int array(n), that is, an integer array
+Type indices may be integer or boolean expressions of the                      of some unknown size n.
+form defined below. We use a to range over index variables.
+
+  Integer index     i, j  ::= a | i + j | i − j | i ∗ j | div(i, j)            2.4     Refinement of datatypes
+                              | min(i, j) | max(i, j)                          Besides the built-in type families int, bool, and array, any
+                              | abs(i) | sgn(i) | mod(i, j)                    user-defined data type may refined by explicit declarations.
+ Boolean index          b ::= a | false | true                                 An an example, consider the declaration of ’a list:
+                              |i<j|i≤j
+                              |i=j|i≥j|i>j                                     datatype ’a list =
+                              | ¬b | b1 ∧ b2 | b1 ∨ b2                             nil
+           Index        d ::= i | b                                              | :: of ’a * ’a list
+
+We also use certain transparent abbreviations, such as 0 ≤                     After this declaration, the constructor nil has type ’a list
+i < n which stands for 0 ≤ i ∧ i < n.                                          and :: is of type ’a * ’a list -> ’a list. The following
+    A system of dependent types allows types to be indexed                     declaration indexes the type of a list by a natural number
+by terms. For the purpose of this paper, indices are re-                       representing its length.
+stricted to the integer and boolean expressions given above,
+with the additional constraint of linearity. We have consid-                   typeref ’a list of nat
+ered a more general language schema in (Xi 1998). We use δ                     with nil <| ’a list(0)
+for base types or basic type families, either built-in (such as                   | :: <| {n:nat} ’a * ’a list(n) -> ’a list(n+1)
+int or array) or user-declared. α stands for type variables                    The structure of the dependent types for the constructors
+as usual.                                                                      nil and :: must match the corresponding ML types.
+       index sort   γ      ::= int | bool | {a : γ | b}                            Figure 2 displays an implementation of the reverse func-
+       types        τ      ::= α | (τ1 , . . . , τn )δ(d1 , . . . , dk )       tion on lists. Notice that the type of reverse ensures that
+                               | τ 1 ∗ · · · ∗ τn | τ1 → τ2                    this function always returns a list of length n when given
+                               | Πa : γ.τ | Σa : γ.τ                           one of length n.
+                                                                                   This illustrates the need for giving explicit types to lo-
+     When a type constructor has no arguments or no indices,                   cal functions (rev, in this case), since they are often more
+we omit the empty parentheses on the left or right or the                      general than the externally visible type (for reverse in this
+constructor, respectively; when a product has no compo-                        case) and cannot be synthesized automatically in general.
+nents we write unit.                                                           However, no types need to be given for bound variables.
+     The sort {a : γ | b} stands for those elements of γ satisfy-                  The next example illustrates the need for existentially
+ing the boolean constraint b. We use nat as an abbreviation                    quantified dependent types. The filter function removes all
+for {a : int | a ≥ 0}. Also notice that a is universally quan-                 the elements in a list l which do not satisfy a given prop-
+tified in Πa : γ.τ and existentially quantified in Σa : γ.τ .                  erty p. Clearly, the length of the resulting list cannot be ex-
+     In the concrete syntax, we use {a:g} t for Πa : γ.τ and                   pressed as a type index since it depends on arbitrary compu-
+[a:g] t for Σa : γ.τ . We can combine several quantifiers by                   tation, which is not permitted in type indices. Nonetheless,
+separating the quantified variables by commas and directly                     we know that the resulting list will be of the length less than
+
+
+                                                                           3
+                     fun reverse(l) =
+                     let
+                         fun rev(nil, ys) = ys
+                           | rev(x::xs, ys) = rev(xs, x::ys)
+                         where rev <| {m:nat} {n:nat} ’a list(m) * ’a list(n) -> ’a list(m+n)
+                     in
+                         rev(l, nil)
+                     end
+                     where reverse <| {n:nat} ’a list(n) -> ’a list(n)
+
+
+                                            Figure 2: The reverse function for lists
+
+
+or equal to that of the original list. This information can be             The syntax for the constraints is given as follows.
+incorporated into the type of the filter function through
+existentially quantified dependent types.                                       Constraints φ     ::= b | φ1 ∧ φ2 | b ⊃ φ
+                                                                                                      | ∃a : γ.φ | ∀a : γ.φ
+fun filter p nil = nil
+  | filter p (x::xs) =                                               3.1     Generating constraints
+    if p(x) then x::(filter p xs)
+    else filter p xs                                                 The following is the auxiliary tail-recursive function in the
+where filter <| {m: nat}                                             implementation of the reverse function in Figure 2.
+                  (’a -> bool) -> ’a list(m) ->                      fun rev(nil, ys) = ys
+                  [n:nat | n <= m] ’a list(n)                          | rev(x::xs, ys) = rev(xs, x::ys)
+                                                                     where rev <| {m:nat} {n:nat}
+    The result of this function has type [n:nat | n <= m]                           ’a list(m) * ’a list(n) ->
+’a list(n) which is concrete syntax for Σn : {n : nat | n ≤                         ’a list(m+n)
+m}.αlist(n).
+    Existential types can also be used to express subset types          Let us elaborate the clause rev(nil, ys) = ys. Accord-
+(note that this is different from subset sorts ascribed to in-       ing to the form of the type assigned to rev, we introduce
+dex variables). For instance, we can use [i:int | 0 <= i+1           two index variables M and N , and check nil against type
+] int(i) to represent the type for integers which are greater        ’a list(M) and ys against type ’a list(N ).
+than or equal to −1. This feature is exploited to eliminate             This generates two constraints M = 0 and N = n, where
+array bound checks in the implementation of Knuth-Morris-            ys is assumed to be of type ’a list(n). Then we check
+Pratt string matching algorithm shown in Appendix A. A               the type of the right hand side of the clause, ys against ’a
+detailed description of the algorithm can be found in (Cor-          list(M +N ), the result type specified for rev. This yields
+man, Leiserson, and Rivest 1989). Notice that several array          the constraint M + N = n.
+bounds checks in the body of computePrefixFunction can-                 Thus analyzing the first clause in the definition of rev
+not be eliminated. Elimination of these checks would require         generates the constraint
+a representation of deep invariants of the algorithm which
+are not expressible in our type system.                              ∀n : nat.∃M : nat.∃N : nat.(M = 0 ∧ N = n ⊃ M + N = n).
+    Existential types are also used to interpret indexed types
+                                                                     We then eliminate existential variables, simplifying the con-
+such as int, when used without an index. For example,
+                                                                     straint to
+int is interpreted as Σi : int.int(i) (or [i:int] int(i), in
+                                                                                         ∀n : nat.0 + n = n
+concrete syntax). Thus existential types provide a smooth
+boundary between annotated and unannotated programs in               which is entered into a constraint store and later easily ver-
+the context of a larger implementation. For larger and more          ified.
+interesting examples, we refer the reader to (Xi 1997).                  Note that we have been able to eliminate all the existen-
+                                                                     tial variables in the above constraint. This is true in all our
+3   Elaboration                                                      examples, but, unfortunately, we have not yet found a clear
+                                                                     theoretical explanation why this is so. In practice, it is cru-
+    The elaboration process transforms a program written             cial that we eliminate all existential variables in constraints
+in the source language into an expression in an explicitly           before passing them to a constraint solver. Otherwise, we
+typed internal language, performing type-checking along the          would have to deal with arbitrary formulas in Presburger
+way. Since it is beyond the scope of the paper to present a          arithmetic, which is decidable, but for which there are no
+detailed treatment of this process, we shall highlight a few         practically efficient decision procedures available.
+major features through examples.                                         For the second clause in the definition of reverse
+    One can think of elaboration as a two-phase process. In                      rev(x::xs, ys) = rev(xs, x::ys),
+the first phase, we ignore dependent type annotations and            we obtain the constraint
+simply perform the type inference of ML. If the term is
+                                                                               ∀m : nat.∀n : nat.(m + 1) + n = m + (n + 1)
+well-typed, we traverse it again in the second phase and col-
+lect constraints from the index expressions occurring in type        following the same procedure, where xs and ys are assumed
+families. Constraints are boolean index expressions b en-            to be of type ’a list(m) and ’a list(n), respectively. Note
+riched with explicit quantifiers and implication. The latter         that m and n are universally quantified, and the constraint
+is necessary for type-checking pattern matching expressions.         can be solved easily.
+
+
+                                                                 4
+                     fun(’a){size:nat}
+                     bsearch cmp (key, arr) = let
+                         fun look(lo, hi) =
+                             if hi >= lo then
+                                 let
+                                     val m = lo + (hi - lo) div 2
+                                     val x = sub(arr, m)
+                                 in
+                                     case cmp(key, x) of
+                                         LESS => look(lo, m-1)
+                                       | EQUAL => (SOME(m, x))
+                                       | GREATER => look(m+1, hi)
+                                 end
+                             else NONE
+                         where look <| {l:nat | 0 <= l <= size} {h:int | 0 <= h+1 <= size}
+                                         int(l) * int(h) -> ’a answer
+                     in
+                         look (0, length arr - 1)
+                     end
+                     where bsearch <| (’a * ’a -> order) -> ’a * ’a array(size) -> ’a answer
+
+
+                                             Figure 3: The binary search function
+
+
+              ∀h : int.∀l : nat.∀size : nat.(0 ≤ h + 1 ≤ size ∧ 0 ≤ l ≤ size ∧ h ≥ l) ⊃ (l + (h − l)/2) ≤ size
+              ∀h : int.∀l : nat.∀size : nat.(0 ≤ h + 1 ≤ size ∧ 0 ≤ l ≤ size ∧ h ≥ l) ⊃ 0 ≤ l + (h − l)/2 − 1 + 1
+              ∀h : int.∀l : nat.∀size : nat.(0 ≤ h + 1 ≤ size ∧ 0 ≤ l ≤ size ∧ h ≥ l) ⊃ l + (h − l)/2 − 1 + 1 ≤ size
+              ∀h : int.∀l : nat.∀size : nat.(0 ≤ h + 1 ≤ size ∧ 0 ≤ l ≤ size ∧ h ≥ l) ⊃ 0 ≤ l + (h − l)/2 + 1
+              ∀h : int.∀l : nat.∀size : nat.(0 ≤ h + 1 ≤ size ∧ 0 ≤ l ≤ size ∧ h ≥ l) ⊃ l + (h − l)/2 + 1 ≤ size
+
+
+                                                 Figure 4: Sample constraints
+
+
+    In the standard basis we have refined the types of many          3.2    Solving constraints
+common functions on integers such as addition, subtraction,
+multiplication, division, and the modulo operation. For in-          When all existential variables have been eliminated and the
+stance,                                                              resulting constraints collected, we check them for linearity.
+  + <| {m:int} {n:int} int(m) * int(n) -> int(m+n)                   We currently reject non-linear constraints rather than post-
+is declared in the system. The code in Figure 3 is an imple-         poning them as hard constraints (Michaylov 1992), which is
+mentation of binary search through an array. As before, we           planned for future work. If the constraints are linear, we
+assume                                                               negate them and test for unsatisfiability. Our technique for
+                                                                     solving linear constraints is mainly based on Fourier vari-
+      sub <| {n:nat} {i:nat | i < n}                                 able elimination, but there are many other methods avail-
+               ’a array(n) * int(i) -> ’a                            able for this purpose such as the SUP-INF method (Shostak
+                                                                     1977) and the well-known simplex method. We have chosen
+    The explicit type parameter ’a is a recent feature of            Fourier’s method mainly for its simplicity.
+Standard ML to allow explicit scoping of type variables.                  We now briefly explain this method. We use x for in-
+We extend this notation to encompass type index variables,           teger variables, a for integers, and l for linear expressions.
+{size:nat} in this case.                                             Given a set of inequalities S, we would like to show that S
+    We list some sample constraints generated from type-             is unsatisfiable. We fix a variable x and transform all the
+checking the above code in Figure 4. All of these can be             linear inequalities into one of the forms l ≤ ax or ax ≤ l
+solved easily.                                                       for a ≥ 0. For every pair l1 ≤ a1 x and a2 x ≤ l2 , where
+    Note that if we program binary search in C, the array            a1 , a2 > 0, we introduce a new inequality a2 l1 ≤ a1 l2 into
+bound check cannot be hoisted out of loops using the algo-           S, and then remove all the inequalities involving x from S.
+rithm presented in (Gupta 1994) since it is neither increasing       Clearly, this is a sound but incomplete procedure. If x were
+nor decreasing in terms of the definition given there. On the        a real variable, then the elimination would also be complete.
+other hand, the method in (Susuki and Ishihata 1977) could                In order to handle modular arithmetic, we also perform
+eliminate this array bound check by synthesizing an induc-           another operation to rule out non-integer solutions: we trans-
+tion hypothesis similar to our annotated type for look. Un-          form an inequality of form
+fortunately, synthesizing induction hypotheses is often pro-
+hibitively expensive in practice. In future work we plan in                             a1 x1 + · · · + an xn ≤ a
+investigate extensions of the type-checker which could in-
+                                                                     into
+fer certain classes of generalizations, thereby relieving the
+programmer from the need for certain kinds of “obvious”                                 a1 x1 + · · · + an xn ≤ a0 ,
+annotations.                                                         where a0 is the largest integer such that a0 ≤ a and the
+
+
+                                                                 5
+                                               constraints                     type annotations
+                  Program          number     SML of NJ      MLWorks      total number total lines      code size
+                  bcopy               187      0.59/1.17     0.72/1.37               13         50      281 lines
+                  binary search        13      0.07/0.02     0.10/0.04                2          2       33 lines
+                  bubble sort          15      0.08/0.03     0.11/0.06                3          3       37 lines
+                  matrix mult          18      0.10/0.04     0.16/0.06                5         10       50 lines
+                  queen                18      0.11/0.03     0.14/0.04                9          9       81 lines
+                  quick sort          135      0.29/0.58     0.37/0.68               16         40      200 lines
+                  hanoi towers         29      0.10/0.09     0.13/0.13                4         10       45 lines
+                  list access           4      0.07/0.01     0.08/0.01                2          3       18 lines
+
+                                     Table 1: Constraint generation/solution, time in secs
+
+
+
+greatest common divisor of a1 , . . . , an divides a0 . This is       queen This is a variant of the well-known eight queens
+used in type-checking an optimized byte copy function.                    problem which requires positioning eight queens on a
+   The above elimination method can be extended to be                     8 × 8 chessboard without one being captured by an-
+both sound and complete while remaining practical (see, for               other. We used a chessboard of size 12 × 12 in our
+example, (Pugh and Wonnacott 1992; Pugh and Wonnacott                     experiment.
+1994)). We hope to use such more sophisticated methods
+which appear to be practical, although we have not yet found          quick sort This implementation of the quick sort algorithm
+the need to do so in the context of our current experiments.               on arrays is copied from the SML of New Jersey library.
+                                                                           We sorted a randomly generated integer array of size
+                                                                           220 .
+4   Experiments
+                                                                      hanoi towers This is a variant of the original problem which
+We have performed some experiments on a small set of pro-                 requires moving 64 disks from one pole to another
+grams. Note that three of them (bcopy, binary search, and                 without stacking a larger disk onto a smaller one given
+quicksort) were written by others and just annotated, pro-                the availability of a third pole. We used 24 disks in our
+viding evidence that a natural ML programming style is                    experiments.
+amenable to our type refinements.
+    The first set of experiments were done on a Dec Alpha             list access We accessed the first sixteen elements in a ran-
+3000/600 using SML of New Jersey version 109.32. The                        domly generated list at total of 220 times.
+second set of experiments were done on a Sun Sparc 20 using
+MLWorks version 1.0. Sources of the programs can be found                 We used the standard, safe versions of sub and update
+in (Xi 1997).                                                         for array access when compiling the programs into the code
+    Table 1 summarizes some characteristics of the programs.          with array bound checks. These versions always perform
+We show the number of constraints generated during type-              run-time array bound checks according to the semantics of
+checking and the time taken for generating and solving them           Standard ML. We used unsafe versions of sub and update
+using SML of New Jersey and MLWorks. Also we indicate                 for array access when generating the code containing no
+the number of total type annotations in the code, the num-            array bound checks. These functions can be found in the
+ber lines they occupy, and the code size. Note that some of           structure Unsafe.Array (in SML of New Jersey), and in
+the type annotations are already present in non-dependent             MLWorks.Internal.Value (in MLWorks). Our unsafe ver-
+form in ML, depending on programming style and module                 sion of the nth function used cast for list access without
+interface to the code. A brief description of the programs is         tag checking.
+given below.                                                              Notice that unsafe versions of sub, update and nth can
+                                                                      be used in our implementation only if they are assigned the
+bcopy This is an optimized implementation of the byte                 corresponding types mentioned in Section 2.1.
+    copy function used in the Fox project. We used this                   In Table 2 and Table 3, we present the effects of eliminat-
+    function to copy 1M bytes of data 10 times in a byte-             ing array bound checks and list tag checks. Note that the
+    by-byte style.                                                    difference between the number of eliminated array bound
+                                                                      checks in Table 2 and Table 3 reflects the difference between
+binary search This is the usual binary search function on             randomly generated arrays used in two experiments.
+     an integer array. We used this function to look for 220              It is clear that the gain is significant in all cases, re-
+     randomly generated numbers in a randomly generated               warding the work of writing type annotations. In addition,
+     array of size 220 .                                              type annotations can be very helpful for finding and fixing
+                                                                      bugs, and for maintaining a software system since they pro-
+bubble sort This is the usual bubble sort function on an
+                                                                      vide the user with informative documentation. We feel that
+    integer array. We used this function to sort a randomly
+                                                                      these factors yield a strong justification for our approach.
+    generated array of size 213 .
+matrix mult This is a direct implementation of the ma-                5   Related work
+    trix multiplication function on two-dimensional inte-
+    ger arrays. We applied this function to two randomly              From the point of view of language design, our work falls in
+    generated arrays of size 256 × 256.                               between full program verification, either in type theory (Con-
+                                                                      stable et al. 1986; Dowek, Felty, Herbelin, Huet, Murthy,
+
+
+                                                                  6
+                           Program          with checks   without checks      gain   checks eliminated
+                           bcopy                   6.52             4.40      32%           20,971,520
+                           binary search          40.40            30.10      25%           19,072,212
+                           bubble sort            58.90            34.25      42%          134,429,940
+                           matrix mult            30.62            16.79      45%           33,619,968
+                           queen                  15.85            11.06      30%           77,392,496
+                           quick sort             29.85            25.32      15%           64,167,588
+                           hanoi towers           11.34             8.28      27%           50,331,669
+                           list access             2.24             1.24      45%            1,048,576
+
+
+                  Table 2: Dec Alpha 3000/600 using SML of NJ working version 109.32, time unit = sec.
+
+
+                           Program          with checks   without checks      gain   checks eliminated
+                           bcopy                   9.75             2.01      79%           20,971,520
+                           binary search          31.78            25.00      21%           19,074,429
+                           bubble sort            46.78            25.84      45%          134,654,868
+                           matrix mult            60.43            51.27      15%           33,619,968
+                           queen                  29.81            14.81      50%           77,392,496
+                           quick sort             79.95            70.28      12%           63,035,841
+                           hanoi towers            9.59             7.20      25%           50,331,669
+                           list access             1.58             0.77      51%            1,048,576
+
+
+                             Table 3: Sun Sparc 20 using MLWorks version 1.0, time unit = sec.
+
+
+Parent, Paulin-Mohring, and Werner 1993) or systems such             checks (Necula and Lee 1998) and generate proof-carrying
+as PVS (Owre, Rajan, Rushby, Shankar, and Srivas 1996),              code (Necula 1997). Their language is significantly simpler
+and traditional type systems for programming languages.              (for example, it does not include higher-order functions or
+When compared to verification, our system is less expres-            polymorphism), which allows them to formulate their exten-
+sive but more automatic, when compared to traditional pro-           sions without constructing a full type system. They also do
+gramming languages our system is more expressive, but also           not include existential types, which we found necessary in a
+more verbose. Since we extend ML conservatively, depen-              number of our examples.
+dent types can be used sparingly, and existing ML programs
+will work as before if there is no keyword conflict.                 6   Conclusion and future work
+    Hayashi proposed a type system ATTT (Hayashi 1991),
+which allows a notion of refinement types as in (Freeman             We have demonstrated the practicality of the use of depen-
+and Pfenning 1991), plus union and singleton types. He               dent types in a statically typed functional language to elim-
+demonstrated the value of singleton, union and intersection          inate dynamic array bound and tag checks. The required
+types in extracting realistic programs, which is similar to          additional type annotations are concise, intuitive and aid
+our use of the corresponding logical operators on constraints.       the programmer in writing correct and in many cases sig-
+However, his language does not have effects and he does not          nificantly more efficient programs. The necessary constraint
+address the practical problem of type checking or partial            simplification, though theoretically intractable, has proved
+inference.                                                           practically feasible, even with a simple-minded implementa-
+    We have already compared some of the work on array               tion and currently incomplete algorithm.
+bound checking for other languages (Markstein and Mark-                  Our immediate goal is to extend our system to accom-
+stein 1982; Gupta 1994; Susuki and Ishihata 1977), most of           modate full Standard ML which involves treating exceptions
+which is based on automated analysis or inference, and thus          and module-level constructs. We would also like to incorpo-
+more limited while requiring no annotations. In many cases           rate the ideas and observations from (Pugh and Wonnacott
+a considerable number of array bound checks remain, which            1994) into our constraint solver and improve its efficiency.
+limits the efficiency gains. Furthermore, these methods pro-             We also plan to pursue using our language as a front-end
+vide no feedback to the programmer regarding the correct-            for a certifying compiler for ML along the lines of work by
+ness of his code, which is an important component of our             Necula and Lee (Necula and Lee 1998) for a safe subset of
+solution. We also deal with advanced features of ML such             C. We can propagate program properties (including array
+as higher-order functions and polymorphism. The work by              bound information) through a compiler where they can be
+Jay and Sekanina (Jay and Sekanina 1996) which includes              used for optimizations or safety certificates in proof-carrying
+these features and has similar goals and approach to ours is         code (Necula 1997).
+more restrictive in the design and seems more promising for              This work arose from a larger effort to incorporate a more
+languages based on iteration schemas rather than general             general form of dependent types into ML (Xi 1998). Our ex-
+recursion.                                                           tended type checking algorithm is robust (in the sense that
+    Also related is the work on a certifying compiler by Nec-        it can collect constraints independently of their domain),
+ula and Lee, which introduces precondition annotations for           because we separated the language of indices and programs.
+a type-safe subset of C in order to eliminate array bound            This allows other program invariants or properties to be
+
+
+                                                                 7
+expressed, propagated, and checked, and we plan to investi-              Martin-Löf, P. (1980). Constructive mathematics and
+gate the use of other constraint domains and simplification                 computer programming. In Logic, Methodology and
+procedures.                                                                 Philosophy of Science VI, pp. 153–175. North-Holland.
+   At present, unsolved constraints generated during type-               Michaylov, S. (1992, August). Design and Implementation
+checking may provide some hints on where type errors origi-                 of Practical Constraint Logic Programming Systems.
+nate, but they are often inaccurate and obscure. Therefore,                 Ph. D. thesis, Carnegie Mellon University. Available
+we plan to investigate how to generate more informative                     as Technical Report CMU-CS-92-168.
+error messages should dependent type-checking fail. In con-
+trast, many other approaches to eliminating array bound                  Necula, G. (1997). Proof-carrying code. In Conference
+checking could give the user little or no feedback when an                  Record of 24th Annual ACM Symposium on Princi-
+error is found.                                                             ples of Programming Languages, pp. 106–119. ACM
+                                                                            press.
+7    Acknowledgements                                                    Necula, G. and P. Lee (1998, June). The design and imple-
+                                                                            mentation of a certifying compiler. In ACM SIGPLAN
+We thank Peter Lee for providing us with many interesting                   ’98 Conference on Programming Language Design and
+examples and comments. We also gratefully acknowledge                       Implementation. ACM press.
+discussions with Rowan Davies and George Necula regarding                Owre, S., S. Rajan, J. Rushby, N. Shankar, and M. Srivas
+the subject of the paper, and the help received from Kenneth                (1996, July/August). PVS: Combining specification,
+Cline on measurements. Finally, we would like to thank the                  proof checking, and model checking. In R. Alur and
+anonymous referees for their valuable comments.                             T. A. Henzinger (Eds.), Computer-Aided Verification,
+                                                                            CAV ’96, Volume 1102 of LNCS, New Brunswick, NJ,
+References                                                                  pp. 411–414. Springer-Verlag.
+                                                                         Pugh, W. and D. Wonnacott (1992). Eliminating false
+    Blelloch, G. E. (1993, April). NESL: A nested                           data dependences using the Omega test. In ACM SIG-
+       data-parallel language (version 2.6). Technical Re-                  PLAN ’92 Conference on Programming Language De-
+       port CMU-CS-93-129, School of Computer Science,                      sign and Implementation, pp. 140–151. ACM Press.
+       Carnegie Mellon University.
+                                                                         Pugh, W. and D. Wonnacott (1994, November). Experi-
+    Chow, F. (1983). A portable machine-independent global
+                                                                            ence with constraint-based array dependence analysis.
+       optimizer - design and measurements. Ph. D. disserta-
+                                                                            Technical Report CS-TR-3371, University of Mary-
+       tion, Stanford University. Technical Report 83-254.
+                                                                            land.
+    Constable, R. L. et al. (1986). Implementing Mathematics
+                                                                         Shostak, R. E. (1977, October). On the SUP-INF
+       with the Nuprl Proof Development System. Englewood
+       Cliffs, New Jersey: Prentice-Hall.                                   method for proving Presburger formulas. Journal of
+                                                                            the ACM 24 (4), 529–543.
+    Corman, T. H., C. E. Leiserson, and R. L. Rivest
+       (1989). Introduction to Algorithms. Cambridge, Mas-               Sun Microsystems (1995). The Java language specifica-
+       sachusetts: The MIT Press.                                           tion. Available as
+                                                                            ftp://ftp.javasoft.com/docs/javaspec.ps.zip.
+    Davies, R. (1997, November). Practical refinement-type
+       checking. Thesis Proposal.                                        Susuki, N. and K. Ishihata (1977). Implementation of ar-
+                                                                            ray bound checker. In 4th ACM Symposium on Prici-
+    Dowek, G., A. Felty, H. Herbelin, G. Huet, C. Murthy,                   ples of Programming Languages, pp. 132–143.
+       C. Parent, C. Paulin-Mohring, and B. Werner (1993).
+       The Coq proof assistant user’s guide. Rapport Tech-               Xi, H. (1997, November). Some examples of DML pro-
+       niques 154, INRIA, Rocquencourt, France. Version                      gramming. Available at
+       5.8.                                                                  http://www.cs.cmu.edu/~hwxi/DML/examples/.
+    Freeman, T. (1994, March). Refinement Types for ML.                  Xi, H. (1998). Dependent Types in Practical Programming.
+       Ph. D. dissertation, Carnegie Mellon University. Avail-               Ph. D. thesis, Carnegie Mellon University. Forthcom-
+       able as Technical Report CMU-CS-94-110.                               ing.
+    Freeman, T. and F. Pfenning (1991). Refinement types for
+       ML. In ACM SIGPLAN ’91 Conference on Program-                 A    Knuth-Morris-Pratt string matching
+       ming Language Design and Implementation, Toronto,
+       Ontario, pp. 268–277.                                         The following is an implementation of the Knuth-Morris-
+                                                                     Pratt string matching algorithm using dependent types to
+    Gupta, R. (1994). Optimizing array bound checks us-
+                                                                     eliminate most array bound checks.
+       ing flow analysis. ACM Letters on Programming Lan-
+       guages and Systems 2 (1–4), 135–150.
+    Hayashi, S. (1991). Singleton, union and intersection
+       types for program extraction. In A. R. Meyer (Ed.),
+       Proceedings of the International Conference on Theo-
+       retical Aspects of Computer Software, pp. 701–730.
+    Jay, C. and M. Sekanina (1996). Shape checking of ar-
+       ray programs. Technical Report 96.09, University of
+       Technology, Sydney, Australia.
+    Markstein, V., C. J. and P. Markstein (1982). Optimiza-
+       tion of range checking. In SIGPLAN ’82 Symposium
+       on Compiler Construction, pp. 114–119.
+
+
+                                                                 8
+assert length <| {n:nat} ’a array(n) -> int(n)
+
+and sub <| {size:int, i:int | 0 <= i < size} ’a array(size) * int(i) -> ’a
+    (* sub requires NO bound checking *)
+
+and subCK <| ’a array * int -> ’a (* subCK requires bound checking *)
+
+type intPrefix = [i:int| 0 <= i+1] int(i) (* notice the use of existential types *)
+
+assert arrayPrefix <| {size:nat} int(size) * intPrefix -> intPrefix array(size)
+
+and subPrefix <| {size:int, i:int | 0 <= i < size} intPrefix array(size) * int(i) -> intPrefix
+    (* subPrefix requires NO bound checking *)
+
+and subPrefixCK <| intPrefix array * int -> intPrefix (* subPrefixCK requires bound checking *)
+
+and updatePrefix <| {size:int, i:int | 0 <= i < size}
+                      intPrefix array(size) * int(i) * intPrefix -> unit
+    (* updatePrefix requires NO bound checking *)
+
+(* computePrefixFunction generates the prefix function table for the pattern pat *)
+fun computePrefixFunction(pat) = let
+        val plen = length(pat)
+        val prefixArray = arrayPrefix(plen, ~1)
+
+         fun loop(i, j) = (* calculate the prefix array *)
+             if (j >= plen) then ()
+             else
+                 if sub(pat, j) <> subCK(pat, i+1) then
+                     if (i >= 0) then loop(subPrefixCK(prefixArray, i), j)
+                     else loop(~1, j+1)
+                 else (updatePrefix(prefixArray, j, i+1); loop(subPrefix(prefixArray, j), j+1))
+         where loop <| {j:nat} intPrefix * int(j) -> unit
+    in
+        (loop(~1, 1); prefixArray)
+    end
+where computePrefixFunction <| {p:nat} int array(p) -> intPrefix array(p)
+
+fun kmpMatch(str, pat) = let
+        val strLen = length(str)
+        and patLen = length(pat)
+
+         val prefixArray = computePrefixFunction(pat)
+
+         fun loop(s, p) =
+             if s < strLen then
+                 if p < patLen then
+                     if sub(str, s) = sub(pat, p) then loop(s+1, p+1)
+                     else
+                          if (p = 0) then loop(s+1, p)
+                          else loop(s, subPrefix(prefixArray, p-1)+1)
+                 else (s - patLen)
+             else ~1
+         where loop <| {s:nat, p:nat} int(s) * int(p) -> int
+    in
+        loop(0, 0)
+    end
+where kmpMatch <| {s:nat, p:nat} int array(s) * int array(p) -> int
+
+
+           Figure 5: An Implementation of Knuth-Morris-Pratt String Matching Alogirithm
+
+
+
+
+                                                9
+

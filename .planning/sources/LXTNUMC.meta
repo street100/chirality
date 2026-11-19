@@ -1,0 +1,7 @@
+id: LXTNUMC
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/kernel/bpf/tnum.c
+origin: raw
+pinned: 2026-11-19
+sha256: dff3344a2dbd2e971c2ea128975b33209047a9199cd58bc8d559ab7c4f46141f
+lines: 213
+bytes: 5196
