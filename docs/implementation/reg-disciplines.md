@@ -54,6 +54,10 @@ and profiles. This note is the design record; the gate is the enforcement.
    `(regs <disc>)` profile clause (beside `(memory linear)`) binds by the
    same names with zero rework, and gets added when two profiles actually
    diverge.
+   ⚑ *Superseded 2026-11-18 by `records/author-calls.md:769`: no `(regs …)`
+   knob; placement requirements compose through types at four grains and an
+   untrusted allocator's certificate is checked ([[banks/register-placement]]).
+   Call 1 is also settled since, by `:776`: `rd-packed` is the shipping default.*
 
 ## The gate (what conformance means)
 
