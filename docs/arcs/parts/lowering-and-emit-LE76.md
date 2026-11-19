@@ -20,7 +20,8 @@ run. `git status --short lib/` is empty there. `E346`
 (`docs/elements/specs/E363-upper-refinements-carried-into-lowered-SPEC.md`) and `E368`
 (`docs/elements/specs/E368-carriers-element-refinements-carried-into-SPEC.md`) are SPEC
 `audited` and unbuilt; `E369`'s SPEC
-(`docs/elements/specs/E369-proved-slice-call-enters-check-SPEC.md`) is committed. Their
+(`docs/elements/specs/E369-proved-slice-call-enters-check-SPEC.md`) is `audited` since
+`b9454fcb`, after this measure, and its citations here are to that text. Their
 forms are cited from those files, since none exists under `lib/`. Paths stand under
 `lib/lowering/tal/`; `E330` moves them to `lib/lowering/lower/` keeping line counts.
 This run did not use `pack.py --start`, because that write moves the arc's state cell and
@@ -32,10 +33,11 @@ the orchestrating session holds the arc file; the six sections were written by h
   outlined block with no tie, so `E368`'s element facts and `E363`'s capacities are lost
   there (`docs/arcs/lowering-and-emit-arc.md:717`; `E368 SPEC:83-84`, row D6 at `:276`).
 - **Widened 2026-11-19 by the orchestrating session**, from `E369`'s SPEC note (2)
-  (`E369 SPEC:341-343`): a guard's facts are lost the same way. `expr-case` outlines every
+  (`E369 SPEC:371-375`): a guard's facts are lost the same way. `expr-case` outlines every
   case outside tail position, the comparison is computed in the parent and the block's
   `tt-case` reads a parameter, so F5 records nothing there (`E369 SPEC:96`, row D10 at
-  `:306`). This design takes both, for the reason §3 gives: they are one gap with three
+  `:332`). ⚑ *DESIGN audit 2026-11-19: these read `:341-343` and `:306`, lines `E369`'s
+  audit moved.* This design takes both, for the reason §3 gives: they are one gap with three
   faces.
 - **What must become true.** At each point where the lowering hands control to an outlined
   block, every fact `ck-fn`'s walk holds about a register passed there, that a lowered seat
@@ -93,7 +95,7 @@ compiler, 32 of them past six arguments; 56 TFns call their own outline at `bacb
 | `E363` step 5 | after `E319`, S weakens each `Cont` parameter a `t-jump` failed | `E363 SPEC:284-289` |
 | `E368` T7' | T7's re-key walks into a carrier's element; every non-binder block parameter stays base, so a carrier let-bound from a producer crosses untied | `E368 SPEC:83` |
 | `E368` gate | `t2_carried.prog` and `t4_guarded_write.prog` verbatim are demoted row D6; the proved rows are their patterns with the cell held by a binder or used straight-line | `E368 SPEC:84`, `:276` |
-| `E369` gate | proved rows nest guards as cases in tail position with a `let` binding the length; the same guards in a non-tail case are demoted row D10 | `E369 SPEC:96`, `:306` |
+| `E369` gate | proved rows nest guards as cases in tail position with a `let` binding the length; the same guards in a non-tail case are demoted row D10 | `E369 SPEC:96`, `:332` |
 | `E320` | with `E280`'s switch on, a non-tail case binds an `E319` continuation: arms stay in the TFn and jump to it, its parameter the case's result and its reads the registers the rest reads, "at their types"; the outline is the off path. SPEC unwritten, ledger `design` | `docs/elements/catalog.md:751`, `docs/elements/ledger.md:573` |
 
 The two fixtures, read: `t2_carried.prog`'s whole `let t … b` chain is `seal-arr`'s body
@@ -135,9 +137,9 @@ each needs X3 for the exit's E2t premise (`E368 SPEC:84`).
 - **A Boolean indexed by what it decides.** DML: `DMLPLDI98:153 "For false and true, bool(false) and bool(true) are"` singleton types. The comparison's typing into such a
   Boolean is not pinned (residue R6).
 - **Queries this run:** `records/findings.md` for "join point", "label state", "lambda
-  lift", "contif", "basic block param" (FD-183, FD-201), "stack map" (FD-19); `.planning/sources/DTAL.txt`
-  for "label" and "annotation"; `JVMS4.txt` for "data-flow"; `HOUDINI.txt` for "candidate";
-  `DML*.txt` for "bool(". Nothing found on a refined Boolean that names its comparison's
+  lift", "contif", "basic block param" (FD-183, FD-201), "stack map" (FD-19); the pinned
+  `DTAL` for "label" and "annotation"; `JVMS4` for "data-flow"; `HOUDINI` for "candidate";
+  `DMLPLDI98` and `DMLPOPL99` for "bool(". Nothing found on a refined Boolean that names its comparison's
   operands in a typed assembly.
 
 ## 3. The delta
@@ -249,7 +251,7 @@ Every name `tck-`-prefixed in `check.chiral`; K in `lib/lowering/settle.chiral`,
 |---|---|
 | Q1 | `TalTy` gains `(tt-cmp (op Str) (a CRef) (b CRef))`, `CRef := (cr-pos (k I64)) \| (cr-const (v I64))`, `op` one of F5's comparisons |
 | Q2 | `tck-sig-wf`: `tt-cmp` only at a parameter, never a result or field; each `cr-pos k` in range, other than its own position, at a parameter of base `tt-i64` (or `tt-rng`); `tal-ty=?` answers false for it; `tal-sub?` meets `tt-cmp` to the Boolean base (forgetting) and the base to `tt-cmp` never |
-| Q3 | at entry, a parameter `p` at `tt-cmp op a b` gives F5's record `p := (op, a', b')`, `a'` the entry register of position `k` or a constant register pinned `[v, v]`; F5 then fires at a `tt-case p` as it does today |
+| Q3 | at entry, a parameter `p` at `tt-cmp op a b` gives F5's record `p := (op, a', b')`, `a'` the entry register of position `k` or a constant register pinned `[v, v]`; the register file holds `p` at the Boolean base, as `seed-params` holds a refined carrier at its base (`E368 SPEC:85`), so the block's `tt-case p` type-checks as today and F5 fires there unchanged |
 | Q4 | F7q: an `i-call` argument at a `tt-cmp` seat is met only where the argument register holds F5's record with the same `op` and operands that are the call's arguments at the seat's positions (or constants pinned to the seat's values); no record fails the seat |
 | Q5 | F8 already kills a record naming a redefined register (`LE64.md:430`); no new kill |
 | Q6 | `erase`: `i-const`'s exhaustive arm answers `xi-err` for `tt-cmp` (no constant has it); the kept count over params other than `tt-ghost` counts `tt-cmp`, so `nparams` is unchanged |
@@ -259,8 +261,8 @@ round 1):
 
 | rule | |
 |---|---|
-| K1 | an outlined block is a pool TFn whose name is `lbl-kind? "case"` with exactly one `i-call` naming it across the pool; any other count leaves its seats as the lowering wrote them and records a census defect (unreachable by construction, `lower.chiral:367-377`) |
-| K2 | K walks each top-level TFn under its carried seats with `tck-fn-acc`'s rules and a hook at every `i-call` to an outlined block; at the hook it writes the block's params from the held facts by the table in §2 (`tt-rng`, `tt-ix`, element, `tt-len`, `tt-cmp`), each key re-keyed from a parent register to the position of the argument that passes it, a constant or a register pinned `[v, v]` to a constant, a parent ghost to the block's ghost of the same order, a ghost under an alias `g = r` to `r`'s position where `r` is passed; an atom whose key reaches none of these is dropped |
+| K1 | an outlined block is a pool TFn whose name is `lbl-kind? "case"` with exactly one `i-call` naming it across the pool; any other count leaves its seats as the lowering wrote them. Zero is reachable: `fold`, on the shipping path before S (`compile-back.chiral:250-254`, `:275`), dispatches a `tt-case` whose scrutinee is a known constructor and drops the other branches (`optimize.chiral:130-142`), an outlined call among them, and the uncalled block stays in the pool; the census names it uncalled. Two or more is unreachable on the shipping path, a census defect: `outline` writes the one `i-call` to its label (`lower.chiral:375`), `ncase` threads through `St` so a label is fresh in its TFn (`:376`), `lbl-case` is injective with the name last (`lib/lowering/label.chiral:1-4`, `:18`), and no other site names a `case` label (grep, 2026-11-19); `specialize`'s clone (`optimize.chiral:259-275`), off the shipping path (`compile-back.chiral:229-237`), is the one route to a second site. No `TalTerm` jumps (`ssa.chiral:41`) until `E319`, whose continuations K7 takes. ⚑ *DESIGN audit 2026-11-19: this read "unreachable by construction" for every other count* |
+| K2 | K walks each top-level TFn under its carried seats with `tck-fn-acc`'s rules and a hook at every `i-call` to an outlined block; at the hook it writes the block's params from the held facts by the table in §2 (`tt-rng`, `tt-ix`, element, `tt-len`, `tt-cmp`), each key re-keyed from a parent register to the position of the argument that passes it, a constant or a register pinned `[v, v]` to a constant, a parent ghost to the block's ghost of the same order, a ghost under an alias `g = r` to `r`'s position where `r` is passed; an atom whose key reaches none of these is dropped. A register's own facts are written at **every** position that passes it: the env holds one register at several positions where a `let` binds a variable (`lower.chiral:290`, `:313`, `:398`) and where the case is on a variable, passed again as the scrutinee (`:361`, `:375`), and an element seat written at one of them with base at another fails `E368`'s invariant `Buf` edge (F7el) and drops the parent's tie. A key naming such a register re-keys to any one of its positions, which hold the same value ⚑ *DESIGN audit 2026-11-19: the every-position clause added* |
 | K3 | K then walks the block under those params, recursively for its own blocks, and at each `t-ret` projects the returned register's facts onto the block's params (a position read as its entry register, F10e and F10c's reading); the block's candidate result keeps an interval's hull, a symbolic or element atom only if every return holds it, a `tt-ix` only if every return names the same reference; never `tt-cmp` or `tt-len` |
 | K4 | the parent's walk continues past the call with C2, F7e and E2c reading the block's candidate result, so a cell returned by a block is tied in the parent as a cell returned by any callee is (`E368`'s E2c) |
 | K5 | K is one pass over a finite tree of blocks (each has one call site and no block calls its ancestor), so it ends; the rounds start from its output and only weaken, so `E363`'s maximality argument (`E363 SPEC:80`) holds with each verdict Q2 to Q4 monotone: F7q fails sooner with fewer records and none reads an absence |
@@ -278,7 +280,7 @@ round 1):
 | 4 | A fact keyed to an unpassed temporary | RESOLVED, dropped and named in the census: passing it would move bytes, or under a ghost copy would add a lowering seat for a fact the walk alone holds; the fixture pattern binds the value with a `let`, as `E369`'s rows do (`E369 SPEC:96`) |
 | 5 | The continuation entry | DEFERRED to `E320`'s SPEC, K7 the rule it takes (residue R5) |
 | 6 | Retire T7's type half | RESOLVED, at this element's build (K6); `E363` and `E368` build T7 and T7' first because their own outlined rows need them until K lands (`E363 SPEC:344` row I2); residue R2 |
-| 7 | A refined Boolean result (a callee returning a comparison) | DEFERRED, out of scope: a result `tt-cmp` would need F10's analogue; no fixture asks it. No roster row opened |
+| 7 | A refined Boolean result (a callee returning a comparison) | RESOLVED, refused: Q2 holds `tt-cmp` at a parameter alone, as `tck-sig-wf` holds `tt-len`, "no `tt-len` result" (`E346 SPEC:211-212`); a result form would need F10's analogue and no fixture asks it ⚑ *DESIGN audit 2026-11-19: this read DEFERRED with no home* |
 
 No question needs the author.
 
@@ -296,7 +298,7 @@ are answered; every other is cited to those rows unchanged.
 | an unsound range transfer, a fact re-keyed to the wrong parameter | 190 (`:165`) | none | type: a wrong key fails the call's meet and weakens; gate: the re-key mutant moves the census and demotes a proved row |
 | a result fact one path never established | 345 (`:303`) | block result base (`:357-360`) | type: F10 and F10c at every `t-ret` of the block; K3 keeps only what every return holds |
 | a comparison fact applied to the wrong branch or operands | 129 (`:112`), 193 (`:168`) | F5 records nothing in a block (`E369 SPEC:96`) | type: Q4 matches `op` and operand order; Q3 gives the record, and F5's branch rule is unchanged |
-| a fact outliving its register | 367 (`:322`) | none | type: F8 kills a record or tie naming a redefined register before the call's meet (Q5) |
+| a fact outliving its register | 367 (`:322`) | none | type: F8 kills a record or tie naming a redefined register before the call's meet (Q5). A seat states the argument at the call alone, and the block's walk then applies to the block's own writes the rules the parent's would apply inline: a length tie stays inside the allocation across a later shrinking write (`LE64.md:382`), a `Buf` element seat is invariant and W-el meets every write through it (`E368 SPEC:53-56`), a capacity no write moves (`LE68.md:525`). A write through the cell's second position meets the same seat (K2's every-position clause) ⚑ *DESIGN audit 2026-11-19: the memory half added* |
 | an element fact broken through an alias | 843 (`:678`) | `LE71` §5b | type: a block returning its parameter is E2c's case (`E368` §1); K4 |
 | a ghost read by emitted code | 457 (`:392`), 665 (`:566`) | `LE68` §5b | construction: K writes types only; `erase` drops ghost seats as `E363` builds it |
 
@@ -323,11 +325,14 @@ transfer.
     non-tail case indexing by the guarded index; a let-bound `I64` from a callee with a
     refined result used as an index in a block; a length bound by `let` from `blen` crossing
     as `tt-len`; a cell made in the parent and read two blocks deep; a cell whose capacity is
-    a kept parameter (`ix-pos`) crossing.
+    a kept parameter (`ix-pos`) crossing; a producer's cell bound again by `(let (u t) …)`
+    and written through `u` inside the block, so its register crosses at two positions (K2's
+    every-position clause).
   - **Demoted rows** (settled `bx-open`, the census naming the cause): a capacity that is a
     temporary (`(+ k 1)` unbound) crossing, "unprojectable key"; a block whose two arms
     return cells of different capacities, then an access through the result; a comparison
-    with a temporary operand in a non-tail case.
+    with a temporary operand in a non-tail case; an outlined case under a `tt-case` on a
+    known constructor whose branch `fold` drops, the block uncalled (K1, census "uncalled").
   - **Refuse rows**, hand-built TFns through `ck-fn`, each naming its rule: a block
     parameter claiming a capacity the argument's tie does not name (F7c); a `tt-cmp` seat
     met by an argument with no record (F7q); by a record with its operands swapped, and with
@@ -339,7 +344,8 @@ transfer.
     skipped (every proved row demotes); Q3's seed dropped (the guard rows demote); F7q
     accepting with no record, and ignoring operand order (the refuse rows pass); Q2 allowing a
     result `tt-cmp` (its refuse row passes); the kept count skipping `tt-cmp` (the image row
-    below moves).
+    below moves); K writing a register's facts at its first position alone (the two-position
+    row demotes).
   - **Image rows:** every corpus ELF of `tools/test/samples/e39/corpus.tsv` byte-identical,
     re-pinning only rows whose blob holds a touched module; the self-compile at its first
     agreement with no emitted byte moved.
@@ -370,7 +376,15 @@ transfer.
   a `tt-word` source. A ghost argument naming an erased `let` would take a copy pinned
   `[0, 0]` standing for the binder's real value, and F7e would substitute it into a callee's
   symbolic result. Unverified by a run; LE-24 counted no kept variable at a ghost seat, and
-  did not name erased `let`s.
+  did not name erased `let`s. This element widens the reach and not the kind: K re-keys
+  the alias `g = r` to the placeholder's position, which every outlined call passes, and
+  writes `[0, 0]` there, the value the register holds, met at the call by F7 and F7k; inside
+  the block T6's copy of that parameter is pinned `[0, 0]` as the parent's is, where today
+  it pins nothing. Every fact K writes is one the parent's walk holds about a register, so
+  K forges nothing past what T6 and G2 already admit in the parent; whether a pinned copy
+  of a placeholder misnames the binder, against G2's "true of the upper index it names"
+  (`LE68.md:441`), is the `revisit`'s, and its answer applies to blocks unchanged.
+  ⚑ *DESIGN audit 2026-11-19: the interaction with K added.*
 - **R4.** `E368`'s D6 and `E369`'s D10 become proved rows at this element's build; both
   gates' text owes the pointer then.
 - **R5.** `E320`'s SPEC, when written, takes K7 at the continuation entry, beside `E363`
