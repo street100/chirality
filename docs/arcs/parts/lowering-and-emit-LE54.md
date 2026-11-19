@@ -18,7 +18,12 @@ Measured at `HEAD` `00c32fdd`, 2026-11-18. The working tree carried other
 sessions' edits (`git status` at session start); no file cited below is among
 them. Paths are cited as they stand, under `lib/lowering/tal/`; `E330` moves
 them to `lib/lowering/lower/` and this design names the level chirality lower
-(`records/author-calls.md:782`).
+(`records/author-calls.md:782`). Identifiers are spelled as they stand too:
+`E330` renames `TalSig` to `LowerSig` and `talsig` to `lowersig`
+(`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:418-419`), and
+the level's definition is the `docs/definitions/lower.md` that `E330` writes
+(`:44-45`), which names this row among those that extend it (`:631-632`).
+Re-read at `05be1a20` by the DESIGN audit (§8): no `lib/` file cited here moved.
 
 ## 1. The obligation
 
@@ -76,8 +81,9 @@ them to `lib/lowering/lower/` and this design names the level chirality lower
 | syscall registry | default-deny by absence, keyed by the hand function's name; rows carry a name and a number, no argument shape | `lib/lowering/tal/sys-check.chiral:1-13`, `SysRow` `:17`; called at `compile-emit.chiral:445` | ENFORCED (`E76`) | every compile |
 | ti-sys outside the hand library | refused twice: `pure-lib-offender` names "holds ti-sys" (`compile-emit.chiral:370`), and `ck-tiprog` refuses a `ti-sys` in an unregistered function | `compile-emit.chiral:442-446` | ENFORCED | every compile |
 | process entry | a 224-byte stub the emit entry prepends, which calls the entry def and reads `rax` alone | `compile-emit.chiral:138`, `assemble-elf` `:144-152`; `ret-arity.chiral:15` rule 5 | IMPLEMENTED | every ELF |
-| conformer-written functions | `arena-grow`, reached from inside the `alo` and `bnw` encodings, pushes `rcx rsi rdi rdx r8 r9 r10 r11` around a call to `nb-arena-grow`; `nb-heap-allocated`, reachable by `ti-call`, a leaf that clobbers `rsi` | `x64/mach.chiral:552-561`, `:576-590` | IMPLEMENTED | every compile |
-| foreign callee | none, by design: the image is one ELF with one `PT_LOAD` and no import table, and the FFI seam's finished shape is "nothing" | `docs/arcs/substrate-floor-arc.md:79`, `:186` (`E23`, `SU2`); `lib/lowering/x64/elf.chiral:79` | absent, IMPLEMENTED as scoped | |
+| conformer-written functions | `arena-grow`, reached from inside the `alo` and `bnw` encodings, pushes `rcx rsi rdi rdx r8 r9 r10 r11` around a call to `nb-arena-grow`, a hand function, placing its four arguments in `rdi rsi rdx rcx` by fixed bytes; `nb-heap-allocated`, reachable by `ti-call`, a leaf that clobbers `rsi` | `x64/mach.chiral:552-570`, `:572-588`; `nb-arena-grow` `lib/lowering/tal/sys.chiral:166-177` | IMPLEMENTED | every compile |
+| kernel entry into user code | the process entry above; `fork` returns in the child at the same instruction, so it enters no new code; a signal handler is never entered: `nb-signal` writes the handler word with `sa_flags` zero, and Linux's x86-64 frame setup refuses a handler without `SA_RESTORER`, so delivery to an address ends the process. The extern takes the handler as any `I64` | `sys.chiral:723-737`, `ti-sys 0 57` at `:462`; `lib/ports/process.port:18`; Linux v6.12 `arch/x86/kernel/signal_64.c:171-173` (fetched 2026-11-18, unpinned, §7) | IMPLEMENTED; the handler entry unreachable | every effectful program |
+| foreign callee | none, by design: the image is one ELF with one `PT_LOAD` and no import table, and the FFI seam's finished shape is "nothing" | `docs/arcs/substrate-floor-arc.md:79`, `:186` (`E23`, `SU2`); `lib/lowering/x64/elf.chiral:54`, `:59` | absent, IMPLEMENTED as scoped | |
 
 ### Where the one convention is stated today
 
@@ -90,7 +96,7 @@ the statements carry the Linux syscall's convention as well:
 | `stk-arg-disp`, `x-cal-stack` | argument k past five at `[rbp + 16 + 8(k-6)]`, written at `[rsp + 8(k-6)]` | `x64/mach.chiral:101`, `:1661-1681` |
 | `res-argreg` | `E263`'s result order | `x64/mach.chiral:1712-1725` |
 | the Mach's `stp`, `lda`, `clb` | "argpos slot", positional; the clobber table in argument-register indices | `lib/lowering/mach/mach.chiral:34-35`, `:62`; `emit-core.chiral:554-558` |
-| `sys-rex`, `sys-modrm`, `clb-all` | the syscall's `r10` for `rcx`; calls and syscalls kill all six | `x64/mach.chiral:784-806`, `:1452-1453`, `:1474-1476` |
+| `sys-rex`, `sys-modrm`, `clb-all` | the syscall's `r10` for `rcx`; calls and syscalls kill all six | `x64/mach.chiral:780-806`, `:1452-1454`, `:1474-1478` |
 | `E301`'s data, specced | "argument order `7 6 2 1 8 9`, result order `0 2 7 6 1 8 9`, callee-saved `3 12 13 14 15`" | `docs/elements/specs/E301-rd-packed-SPEC.md:281-285` |
 
 Caller and callee agree today by construction, because every call and every
@@ -102,9 +108,17 @@ and nothing would catch a second convention breaking it.
 - `E301` (`emitted-speed/X19`, another lane's, `audited`, no code) checks the
   convention at a call (O4), at a return and a tail call (O5), and the clobber
   set at every call and syscall (O3), all against the one fixed convention
-  (`docs/arcs/parts/emitted-speed-X19.md:373-411`). O3 already drops `rcx`,
-  `r11` and `rax` at a syscall and every caller-saved register at a call
-  (`:388-399`). O6 makes the convention the whole boundary contract between a
+  (`docs/arcs/parts/emitted-speed-X19.md:373-411`). O3 drops every
+  caller-saved register at a call, and `rcx`, `r11`, `rax` and the six
+  syscall argument registers at a syscall (`:378-382`); `E301`'s SPEC predicts
+  both as the one caller-saved set `{0 1 2 6 7 8 9 10 11}`
+  (`docs/elements/specs/E301-rd-packed-SPEC.md:305-306`). The SPEC states the
+  convention as data in `place.chiral` (`:281-285`), checks the boundary keys
+  `cal`, `tca` and `ret` by simulating their sequences as `place.chiral` states
+  them (`:293-295`), and gives `place-check` no image table among its
+  arguments (`:286-287`). The checker never walks a `ti-sys`: the emit mode
+  hands no hand def to the allocator (`docs/implementation/rd-packed-cert.md:40-43`),
+  and `ti-sys` exists only in hand code. O6 makes the convention the whole boundary contract between a
   packed def and a slot def in either direction (`:412-424`), and a refused
   certificate sends its def to `rd-param` (`:286`).
 - `E301`'s O10 refuses a secret live across any call, because a callee saves
@@ -119,10 +133,17 @@ and nothing would catch a second convention breaking it.
   (`lib/lowering/compile-back.chiral:84-87`). The erased form carries a
   parameter count alone (`ir.chiral:54-55`), and the emit entry receives
   `(List NFn)` with no signature (`compile-emit.chiral:438`).
-- The frame keeps `rsp`'s residue mod 16 at every call: `frame` rounds each
-  frame and each outgoing area to 16 (`x64/mach.chiral:53-56`, used at
-  `:1683-1700`). Whether a call is 16-aligned therefore rests on the entry
-  stub's residue, which was not measured (§5 row 9).
+- The frame keeps `rsp`'s residue mod 16 at every call the call encoder
+  emits: `x-prologue` pushes `rbp` and subtracts `frame`, which rounds to 16
+  (`x64/mach.chiral:53-59`, `:65-73`), and each outgoing area is `frame` of its
+  word count (`:1697`, `:1778`). **Read 2026-11-18 by the DESIGN audit:** the
+  kernel hands the process a 16-aligned `rsp` (PSABILEVELS:1200-1202), and the
+  entry stub holds no push, pop or `rsp` arithmetic before its `call`
+  (`lib/lowering/compile-emit.chiral:61-107`), so every call from a lowered or
+  hand def sits at residue 0. One call does not: `arena-grow`, entered by a
+  call from inside a def, pushes eight registers and calls `nb-arena-grow` at
+  residue 8 (`x64/mach.chiral:552-566`), and every call under it inherits the
+  8. No code chirality emits depends on alignment, so nothing breaks today.
 
 **Ledger rung:** [[status-ledger]] names no calling convention; the nearest
 rows are the lower level's checker and its emit judges, quoted in §8 of this
@@ -278,7 +299,16 @@ Three choices are open: what the datum is, where it lives, and who reads it.
   `CLoc := (cl-reg r) | (cl-stk k)`; `Conv := (conv args rets saved kept align)`
   with `args`, `rets : List CLoc`, `saved`, `kept : List I64`, `align : I64`.
   `CLoc` has no slot and no immediate, so no convention can place a value in a
-  frame slot; `E301`'s `Loc` reads `(cl-stk k)` as `(l-inarg k)`.
+  frame slot; `E301`'s `Loc` reads `(cl-stk j)` as `(l-inarg (j + 6))`, the
+  same word, because `l-inarg` is indexed by argument number from six through
+  `stk-arg-disp` (`docs/arcs/parts/emitted-speed-X19.md:301`,
+  `docs/elements/specs/E301-rd-packed-SPEC.md:385-386`, `x64/mach.chiral:101`),
+  and `E263`'s result `k` past seven sits at the same word `k - 7`.
+- **One statement.** `conv-own` replaces the convention data `E301` writes into
+  `place.chiral` (`E301 SPEC:281-285`): `place.chiral` imports `conv.chiral`
+  and its argument, result and callee-saved lists become reads of `conv-own`,
+  and each of §2's six positional statements becomes a read of the record, so
+  no second copy of chirality's convention survives the element.
 - **Well-formed**, judged once per record: argument locations pairwise
   distinct, result locations pairwise distinct; stack words numbered from 0
   without a gap; every register in the target's universe, which holds neither
@@ -288,7 +318,7 @@ Three choices are open: what the datum is, where it lives, and who reads it.
 
 | record | args | rets | saved | kept | align | source |
 |---|---|---|---|---|---|---|
-| `conv-own` | `7 6 2 1 8 9`, then stack 0.. | `0 2 7 6 1 8 9`, then stack 0.. | `3 12 13 14 15` | none | 16 | the six statements of §2, `E301 SPEC:281-285`; `align` from `frame` (§5 row 9) |
+| `conv-own` | `7 6 2 1 8 9`, then stack 0.. | `0 2 7 6 1 8 9`, then stack 0.. | `3 12 13 14 15` | none | none | the six statements of §2, `E301 SPEC:281-285`; `align` none because `arena-grow` calls `nb-arena-grow` at residue 8 and no own-convention code depends on alignment (§2, the frame) |
 | `conv-linux-sys` | `0` (the number), `7 6 2 10 8 9` | `0` | none | every register but `0 1 11` | none | `x64/mach.chiral:784-806`; FD-190 |
 | `conv-sysv-c` | `7 6 2 1 8 9`, then stack 0.. | `0 2` | `3 12 13 14 15` | none | 16 | PSABILEVELS:462-480, :523-524; FD-189 |
 
@@ -298,7 +328,10 @@ Three choices are open: what the datum is, where it lives, and who reads it.
   never kept. `conv-sysv-c` carries obligations no register list states (`DF`
   clear, x87 mode, MXCSR and x87 control words preserved, the vector count in
   `rax` for variable arguments, the red zone); they are listed with the record
-  and checked by nothing, because the kind is refused (row 9).
+  and checked by nothing, because the kind is refused (row 9). Its `align` of
+  16 holds at every call the call encoder emits and fails under `arena-grow`
+  (§2, the frame), so a row that admits a foreign callee owes a realignment
+  there or a refusal of foreign calls beneath it.
 
 ### 5.1 What composes, and the obligations
 
@@ -338,9 +371,15 @@ is checked against its stated record and assumes its callees' stated records.
   well-formed (§5.0); a `cv-own` row's record equals `conv-own`; result count
   equals `E263`'s image arity for the label.
 
-C1 to C3 run inside `E301`'s walk, on certified defs. C4 to C7 read records and
-the image's structure alone, so a judge checks them on every def, hand code
-included, beside the five emit judges.
+C1 to C3 run inside `E301`'s walk, on certified defs. As specced, that walk
+checks one fixed convention by simulating each boundary sequence
+(`E301 SPEC:293-295`) and takes no table (`:286-287`); this element adds the
+image table to `place-check`'s arguments and makes each boundary sequence read
+the callee's or the def's record from it. With `conv-own`, C1's drop is the
+universe less `{3 12 13 14 15}`, which is the caller-saved set `E301`'s SPEC
+predicts for `cal` (`:305-306`), so its rows hold unchanged. C4 to C7 read
+records and the image's structure alone, so a judge checks them on every def,
+hand code included, beside the five emit judges.
 
 ### 5.2 Every boundary kind, disposed
 
@@ -349,13 +388,14 @@ included, beside the five emit judges.
 | compiled def, direct call | `cv-own` from lowering; `cv-known` when `X23` assigns a record | encoders read the callee's record; C1, C2, C3 in the checker; C7 in the judge |
 | tail call | the callee's record for its arguments, the caller's for what returns | C4 in the judge; C1's argument half in the checker |
 | closures and dispatchers | direct calls to `$applyn<n>`; a dispatcher is a labelled def like any other and C4 binds each arm's tail call to its record. Which dispatchers `X23` may give a record is `X23`'s | the same rows; no indirect call form exists, and `ti-callee` is exhaustive with no `_` so a new call form is read there first (`ir.chiral:57-59`); the judge's walk is exhaustive the same way |
-| continuation | no record on any type: a continuation never escapes (`:775`), and its entry is the certificate's to locate and compare | `E319` step 6 (`pw-entry`); C3 walks continuation bodies, so a kept register holds inside them |
+| continuation | no record on any type: a continuation never escapes (`:775`), and its entry is the certificate's to locate and compare. Under slot emission `E319` lowers a jump to loads into the argument registers and stores into the parameter slots (`E319 SPEC:24-25`), a seventh positional statement of chirality's convention, so that jump encoder and its six-parameter halt read `conv-own.args` | `E319` step 6 (`pw-entry`); C3 walks continuation bodies, so a kept register holds inside them, gated by P7; whichever of this element and `E319` builds second makes `E319`'s jump encoder read `conv-own` and carries P7 |
 | n-ary return | `rets` of the record, `E263`'s order in `conv-own` | C1, C2; C7 joins the record's count to `arity-offender`'s |
 | hand-written functions | `cv-own` by origin, met by construction: emitted through `store-params` and `x-ret`, which read the record, and no encoding writes `rbx` or `r12` to `r15` (`E301`'s row T, `docs/arcs/parts/emitted-speed-X19.md:418-420`) | C6 in the judge; a non-own declaration waits on `LE56`'s typed blocks |
-| syscall | `conv-linux-sys`, data beside the registry rows in the target's OS file | `x-sys` reads the record; `ck-tiprog` and `pure-lib-offender` keep `ti-sys` in registered hand code (`compile-emit.chiral:442-446`); C3 at each `ti-sys`; the checker's O3 drop reads the record |
+| syscall | `conv-linux-sys`, data beside the registry rows in the target's OS file | `x-sys` reads the record, gated by E2; J7 judges the record; `ck-tiprog` and `pure-lib-offender` keep `ti-sys` in registered hand code (`compile-emit.chiral:442-446`). C3 at a `ti-sys` and the checker's syscall drop read the record too, and reach nothing today: `ti-sys` lives only in hand code, which never reaches the allocator (`docs/implementation/rd-packed-cert.md:40-43`). Their first reader is a certified def holding a `ti-sys`, which `LE56`'s typed blocks would make |
 | process entry | the stub calls the entry under `cv-own` | C5 in the judge |
-| conformer stubs | `arena-grow` is no lower-level function: it lives inside the `alo` and `bnw` encodings, whose clobber keys and pushed set `E301` already states (O3, O10); `nb-heap-allocated` is `cv-own` | `E301`; C5 |
-| foreign callee | the kind `cv-foreign "sysv"` and the record `conv-sysv-c` exist; any label or extern carrying `cv-foreign` is refused at emit | gate row J4 and its mutant; no row admits one (row 9) |
+| conformer stubs | `arena-grow` is no lower-level function: it lives inside the `alo` and `bnw` encodings, whose clobber keys and pushed set `E301` already states (O3, O10). Its call to `nb-arena-grow` places arguments by fixed bytes at `conv-own`'s positions (`x64/mach.chiral:552-566`), so its callee must keep `conv-own`: `nb-arena-grow` is hand code. `nb-heap-allocated` is `cv-own` | `E301`; C5; C6 and J2 hold `nb-arena-grow` at `cv-own` |
+| signal handler entry | none is reachable: the one signal crossing writes `sa_flags` zero, and the kernel refuses a handler frame without `SA_RESTORER` (§2), so no handler address is ever entered and no record is needed | the kernel alone. The extern admits any `I64` as the handler (`lib/ports/process.port:18`); refining it to `SIG_DFL` and `SIG_IGN` is a type fact outside the convention, owed to the session (§7) |
+| foreign callee | the kind `cv-foreign "sysv"` and the record `conv-sysv-c` exist; any label or extern carrying `cv-foreign` is refused at emit. No source spelling writes the kind (row 4), so J4's mutant runs over a hand-built image | gate row J4 and its mutant; no row admits one (row 9) |
 
 ### 5.3 Decisions
 
@@ -363,15 +403,15 @@ included, beside the five emit judges.
 |---|----------|-------------|-------------------|
 | 1 | Datum and seat | RESOLVED: Shape B | `LE51`'s seat on `TalSig` (`docs/arcs/parts/lowering-and-emit-LE51.md:349`); the chokepoint's target independence (`sys-check.chiral:11-13`); `E263`'s whole-image table as the carriage precedent (`ret-arity.chiral:16-17`, `:43-47`) |
 | 2 | The record's fields | RESOLVED: args, rets, saved, kept, align | fixed-register constraints and clobbers are what a validator checks (FD-202 §2); `kept` is the composition `:769` names, read by `LE55` and `LE58`; `align` is the one stack fact a foreign record needs (PSABILEVELS:523-524) |
-| 3 | How the kind reaches emit | RESOLVED: a field on `NFn` beside `E301`'s labelled set, filled by `erase-fn` from the def's `TalSig`; hand, link and conformer labels take `cv-own` by origin when `emit-elf-m` builds the table | `E301` already threads a per-def fact through `NFn` to the emit entry (`docs/arcs/parts/emitted-speed-X19.md:462-466`); 26 `n-fn` constructions, 24 of them in the fixture `prog/e263-n-ary-return.prog` |
+| 3 | How the kind reaches emit | RESOLVED: a field on `NFn` beside `E301`'s labelled set, filled by `erase-fn` from the def's `TalSig`; hand, link and conformer labels take `cv-own` by origin when `emit-elf-m` builds the table | `E301` already threads a per-def fact through `NFn` to the emit entry (`docs/arcs/parts/emitted-speed-X19.md:462-466`); 26 lines naming `(n-fn `, 22 of them in the fixture `prog/e263-n-ary-return.prog`, one the data declaration (`grep -rc '(n-fn ' lib prog`) |
 | 4 | Upper-level spelling | RESOLVED: none | no consumer: a function value reaches the machine as a closure cell called through a dispatcher label, so a convention on the upper arrow constrains nothing (`PRINCIPLES.md` §6); a foreign extern's spelling waits on row 9 and a hand block's on `LE56` |
 | 5 | Which records `X23` assigns, and how a refused `cv-known` def is demoted | DEFERRED(`emitted-speed/X23`) | C6 fixes the invariant: a def without an accepted certificate is `cv-own`. The assignment and the demotion, which resets the def to `cv-own` and re-places its callers, are `X23`'s untrusted driver; the judge and the checker check whatever it leaves |
 | 6 | Secrets across a call | DEFERRED(`lowering-and-emit/LE55`, `key-custody/KC95`) | `kept` gives a secret its one location across a call; whether `E301`'s O10 admits it there, and what a syscall's copy of the register file into kernel memory (FD-190) means for it, is the value grain's |
 | 7 | Hand functions declaring another convention | DEFERRED(`lowering-and-emit/LE56`) | today every hand function is `cv-own` by construction (§5.2) |
 | 8 | The program's requirement at the entry | DEFERRED(`lowering-and-emit/LE58`) | the entry's record and the composed `kept` sets are what a profile's requirement would read |
-| 9 | The foreign kind | RESOLVED: refused with a gate | no foreign symbol can be linked: one `PT_LOAD`, no import table, an unknown label refused at assembly (`ret-arity.chiral:12-13`), and the FFI seam's finished shape is "nothing" (`docs/arcs/substrate-floor-arc.md:79`). `:776` asks every kind covered or refused with a gate; J4 is the gate. The record and its non-register obligations are written so the row that admits a foreign callee inherits its checks; that row must also measure the entry stub's stack residue, unmeasured here |
-| 10 | Order against the specced elements | RESOLVED: after `E330` and `E301`; independent of `E319` | `E330` moves every path; `E301` retypes the same Mach fields and owns the checker this row extends; one lib-touching build at a time. `E319` reads the certificate's entries and nothing here |
-| 11 | Byte movement | RESOLVED: none | `conv-own` encodes today's positions, so every encoder reading it emits today's bytes; gate row A1 holds `C1 == C2` equal to the committed binary |
+| 9 | The foreign kind | RESOLVED: refused with a gate | no foreign symbol can be linked: one `PT_LOAD`, no import table, an unknown label refused at assembly (`ret-arity.chiral:12-13`), and the FFI seam's finished shape is "nothing" (`docs/arcs/substrate-floor-arc.md:79`). `:776` asks every kind covered or refused with a gate; J4 is the gate. The record and its non-register obligations are written so the row that admits a foreign callee inherits its checks. The stack residue is measured (§2, the frame): 0 at every encoder-emitted call, 8 under `arena-grow`, which that row must realign or refuse beneath. Refusing is no narrowing under `:776`, whose scope is "every def the lowering emits": a foreign callee is no such def, and no foreign code is reachable from the image (no import table, no vDSO use, no signal handler entered, §2). Admitting one reopens `SU2`'s finished shape, which is not this row's to do |
+| 10 | Order against the specced elements | RESOLVED: after `E330` and `E301`; in either order with `E319` | `E330` moves every path; `E301` retypes the same Mach fields and owns the checker this row extends; one lib-touching build at a time. `E319` reads the certificate's entries; its slot-path jump encoder is a positional statement of `conv-own` (§5.2), so whichever builds second makes it read the record and carries P7 |
+| 11 | Byte movement | RESOLVED: none | Read by the DESIGN audit: `conv-own`'s argument list equals `arg-modrm` and `arg-rex` (`x64/mach.chiral:124-147`: `rdi rsi rdx rcx`, then `r8 r9` under `REX.R`), its result list equals `res-argreg`'s order (`:1710-1720`), its stack words equal `stk-arg-disp` (`:101`) and the zone (`:1712-1715`), and `conv-linux-sys`'s argument list equals `sys-modrm` (`:796-806`). `saved`, `kept` and `align` are read by no slot encoder. The bytes are measured at build by gate row A1 |
 
 No question here needs the author: `:769`, `:776`, `:782` and `LE51`'s
 audited seat settle each fork, and the open ones belong to rows that exist.
@@ -387,7 +427,7 @@ every class, then the classes a convention boundary adds.
 | the kernel writes into an immutable or shared cell | 471 | `M16` | outside the convention. `M16` |
 | an extern declared at a type that differs from the routine | 686, 843 | `E262` for compiler-known names; `enforcement/N70`, `N28` for every extern (`docs/definitions/bug-classes.md:87`) | the placement half held by construction: caller and callee read one record, so argument and result positions cannot disagree. The type half stays `E262`, `N70`, `N28` |
 | a value forged from an integer at a handle type | 822, 843 | `E262`'s atom pin; linear handles | outside the convention |
-| an argument truncated at the crossing | 197, 681 | no row: `SysRow` carries a name and a number (`sys-check.chiral:17`) | not a convention fact: every record location is a 64-bit register, and the width the kernel reads is per syscall number. Owed: a width per registry row and a refined extern type that refuses a value above it, homed by the session (§7) |
+| an argument truncated at the crossing | 197, 681 | `SysRow` carries a name and a number (`sys-check.chiral:17`); `syscall-custody/SC8`, opened from this design (`docs/arcs/syscall-custody-arc.md:183`) | not a convention fact: every record location is a 64-bit register, and the width the kernel reads is per syscall number. `SC8` |
 | a string without its terminator, or with an interior NUL | 170, 158 | counted strings | outside the convention |
 | a kernel error code read as a value | 393, 252 | errors-as-values arc | outside the convention: `rets` says where `-errno` lands, its meaning is that arc's |
 | a value read twice from shared memory | 367 | `memory-discipline/M15` | outside the convention |
@@ -415,13 +455,17 @@ callee's unmet entry state. Named in the report for the register.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md` frontmatter).
 - **Catalog row:**
-  `| E<NN> | **A calling convention on a function's type**: TalSig carries a convention kind (cv-own, cv-known, cv-foreign abi) and the target holds the records, each argument and result at a register or stack word, the registers saved, the registers kept untouched, the stack alignment owed; conv-own, conv-linux-sys and conv-sysv-c stated once in lib/lowering/mach/conv.chiral and the target files. The call, entry, return and syscall encoders read the record, so chirality's own convention moves no byte. A whole-image judge checks every call target has a well-formed record, every tail call returns through its caller's convention, the entry, hand code, refused defs and conformer labels keep conv-own, and refuses every cv-foreign. E301's checker reads the callee's record at each call, the def's at each return, and keeps each kept register untouched with every callee's kept set covering it, so the check composes through calls with no fixpoint. Continuations stay E319's; secrets across a call are LE55's | primitive | LLVM calling conventions and preserve_mostcc (LLVMLANGREF:316-317, :400-412); GHC's known-call fast entry and IPRA (FD-201); regalloc2's fixed-register operands and CompCert's call-boundary check (FD-202); the SysV psABI (PSABILEVELS) and the Linux syscall ABI (PSABIKERNEL, FD-190); FD-189 | PAPER | Records/author-calls.md:769's function grain, under :776's shipping default: one convention stated six times and agreeing by test becomes one record that the encoders and the checker share, so a second convention cannot break the agreement. Designed by lowering-and-emit/LE54 | SH |`
+  `| E<NN> | **A calling convention on a function's type**: TalSig (LowerSig after E330) carries a convention kind (cv-own, cv-known, cv-foreign abi) and the target holds the records, each argument and result at a register or stack word, the registers saved, the registers kept untouched, the stack alignment owed (none for conv-own); conv-own, conv-linux-sys and conv-sysv-c stated once in lib/lowering/mach/conv.chiral and the target files, replacing E301's copy in place.chiral. The call, entry, return, syscall and slot-path continuation-jump encoders read the record, so chirality's own convention moves no byte. A whole-image judge checks every call target has a well-formed record, every tail call returns through its caller's convention, the entry, hand code, refused defs and conformer labels keep conv-own, and refuses every cv-foreign. E301's checker gains the image table and reads the callee's record at each call, the def's at each return, and keeps each kept register untouched with every callee's kept set covering it, so the check composes through calls with no fixpoint. Continuations stay E319's; secrets across a call are LE55's | primitive | LLVM calling conventions and preserve_mostcc (LLVMLANGREF:316-317, :400-412); GHC's known-call fast entry and IPRA (FD-201); regalloc2's fixed-register operands and CompCert's call-boundary check (FD-202); the SysV psABI (PSABILEVELS) and the Linux syscall ABI (PSABIKERNEL, FD-190); FD-189 | PAPER | Records/author-calls.md:769's function grain, under :776's shipping default: one convention stated six times and agreeing by test becomes one record that the encoders and the checker share, so a second convention cannot break the agreement. Designed by lowering-and-emit/LE54 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | A calling convention on a function's type: ConvK on TalSig and NFn; CLoc, Conv and the well-formedness judge in lib/lowering/mach/conv.chiral; conv-own and conv-sysv-c in the x64 target, conv-linux-sys beside the Linux registry; x-cal, x-caln, x-tca, store-params, x-ret, x-retn and x-sys reading the record; conv-offender at emit beside arity-offender (C4 to C7, J1 to J9); E301's place-check reading the table at each call and return and checking kept (C1 to C3, P1 to P6); cv-foreign refused | SH |`
+  `| E<NN> | lower-level | design | A calling convention on a function's type: ConvK on TalSig (LowerSig after E330) and NFn; CLoc, Conv and the well-formedness judge in lib/lowering/mach/conv.chiral, read by E301's place.chiral in place of its own convention data; conv-own and conv-sysv-c in the x64 target, conv-linux-sys beside the Linux registry; x-cal, x-caln, x-tca, store-params, x-ret, x-retn, x-sys and E319's slot-path jump reading the record (E1, E2); conv-offender at emit beside arity-offender (C4 to C7, J1 to J9); E301's place-check taking the image table and reading it at each call and return and checking kept (C1 to C3, P1 to P7); cv-foreign refused | SH |`
 - **The gate**, a new phase numbered at SPEC, a native judge over hand-built
   images in `E263`'s pattern (`prog/e263-n-ary-return.prog`):
-  - **A1:** the compiler rebuilt converges `C1 == C2`, equal to the committed
-    binary.
+  - **A1:** no emitted byte moves. The compiler rebuilt converges at
+    `C1 == C2`, where a change that leaves emission alone converges
+    (`docs/definitions/working-discipline.md:34-41`); `C1` is not compared with
+    the committed binary, since its sources grow by this element. Phase 58's
+    corpus keeps every `elf-sha256` it pins (`tools/test/samples/e39/corpus.tsv`).
+    The mutant: `conv-own` with two argument registers swapped reddens both.
   - **J1 to J9**, each a refusal with its mutant reddening it: a call to a label
     with no row; a certificate-less def with a kind other than `cv-own`; a
     non-own entry; any `cv-foreign`; a tail call whose results differ; a tail
@@ -437,21 +481,31 @@ callee's unmet entry state. Named in the report for the register.
     keep a value there across the call, the composition shown positive.
     `E301`'s own rows stay green unchanged, since `conv-own` is its fixed
     convention.
+  - **P7**, once `E319` and `E301` have both built, carried by whichever of
+    this element and `E319` builds second: a `cv-known` def whose continuation
+    body writes a kept register is refused.
   - **E1:** a slot-emitted caller of a hand-built `cv-known` callee with
     permuted argument registers runs and exits 42.
+  - **E2:** `x-sys` under a test record with `rdx` and `r10` swapped emits
+    the swapped loads, read off its bytes; the mutant is an `x-sys` that keeps
+    `sys-modrm`'s fixed order. It is the syscall kind's proof that the encoder
+    reads the record, which A1 cannot give, since a fixed encoder and a reading
+    one emit the same bytes under `conv-linux-sys`.
 - **Size:** about 600 lines and 250 of gate, over about twelve files:
   `conv.chiral` new, about 90 (`ret-arity.chiral` is 121 lines for a
   comparable judge over records, `sys-check.chiral` 78); the judge, about 130;
-  `ssa.chiral`, `erase.chiral`, `erased-nf.chiral` and the 22 `talsig` and 26
-  `n-fn` constructions, about 70 mostly mechanical; the encoders in
+  `ssa.chiral`, `erase.chiral`, `erased-nf.chiral` and the 22 lines naming
+  `talsig` and 26 naming `n-fn`, about 70 mostly mechanical; the encoders in
   `x64/mach.chiral`, `listing/mach.chiral`, `mach.chiral` and `emit-core.chiral`,
   about 150, on fields `E301` has already retyped to `Loc`; the target records,
   about 40; `place-check.chiral`, about 80 for C1 to C3 and the table,
   reported against `E301`'s 460-line budget (`docs/arcs/parts/emitted-speed-X19.md` §5b).
   Basis: the analog files' measured sizes and `E301`'s own estimates for the
   fields it retypes.
-- **Order:** after `E330` and `E301` build; the definition `E330` writes
-  gains the function grain's paragraph from this design.
+- **Order:** after `E330` and `E301` build, in either order with `E319`
+  (§5.3 row 10); the definition `E330` writes, `docs/definitions/lower.md`
+  (`E330 SPEC:44-45`, `:631-632`), gains the function grain's paragraph from
+  this design.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE51` (`E330`), `LE52`
   (`E319`), `LE55`, `LE56`, `LE58`; [[arcs/emitted-speed-arc]] `X19` (`E301`),
   `X23`; `E263`, `E264`, `E266`; [[arcs/key-custody-arc]] `KC95`;
@@ -468,12 +522,104 @@ roster rows.
   one file; `docs/implementation/reg-disciplines.md:9-17` stands in. Its shards
   would be the convention records (this row), the certificate (`E301`), the
   value grain (`LE55`), the block grain (`LE56`) and the program grain (`LE58`).
-- **A roster row is owed for argument width at the syscall crossing** (CWE 197,
-  681): a width per registry row and a refined extern type refusing a value
-  above it. Shard 7 names the class with no owner; `enforcement/N70`'s extern
-  table is the nearest home.
+- **Argument width at the syscall crossing** (CWE 197, 681) is homed:
+  `syscall-custody/SC8`, opened 2026-11-18 from this design
+  (`docs/arcs/syscall-custody-arc.md:183`).
+- **The signal crossing's handler argument is any `I64`**
+  (`lib/ports/process.port:18`). No handler is entered, because the kernel
+  refuses a frame without `SA_RESTORER` and ends the process (§2), so nothing
+  here needs a record; refusing a value other than `SIG_DFL` and `SIG_IGN` at
+  the crossing is a refined extern type, `enforcement/N70`'s extern table the
+  nearest home. Owed a row by the session.
 - **Owed research:** one `FD` row stating LLVM's, Rust's and Zig's convention
   on the function and the call (pins LLVMLANGREF, RUSTREFUB, ZIGLANGREF, cited
   today under other rows); the vDSO's calling convention, unpinned, for any row
-  that admits a foreign callee.
+  that admits a foreign callee; a pin of Linux `arch/x86/kernel/signal_64.c`
+  at v6.12, whose `:171-173` §2 cites as fetched and unpinned.
 - **[[bug-classes]]** lacks the four added classes of §5a.
+
+## 8. Design audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, at `05be1a20`. **Verdict: PASS**, with
+seventeen FIXes and no FLAG. Between `00c32fdd`, where §2 was measured, and
+`05be1a20`, no `lib/` file moved; `E319`'s SPEC moved one line, outside the
+spans cited here, and `records/author-calls.md` gained one row at its end. The
+flip (`pack.py lowering-and-emit/LE54 --mint`) is not run by this audit: the
+dispatch limited its writes to this file, so the mint is the session's next
+step, and the roster row stays `designed`.
+
+**The rulings.** `:769`: the function grain is seated on `TalSig`, composes
+through calls by C1 to C4 with no fixpoint, and is checked by the
+certificate's checker (C1 to C3) and a whole-image judge (C4 to C7). The
+value, block and program grains are `LE55`, `LE56` and `LE58`, roster rows.
+`:776`: every boundary kind the tree holds now has a row in §5.2 and a gate:
+compiled defs and direct calls (J1, J8, P1 to P6, E1), closures and
+dispatchers (J1, C4), continuations (`E319`'s `pw-entry`, P7), n-ary returns
+(J8, C1, C2), hand functions (J2), syscalls (E2, J7), the process entry (J3),
+conformer labels and the conformer call to `nb-arena-grow` (J9, J2), and
+foreign callees (J4). The audit added the two kinds the design had left out,
+the conformer-written call site and kernel entry into user code; neither was
+dropped for convenience, and the signal handler entry is unreachable by the
+kernel's own refusal, with the type gap returned to the session (§7). `:782`:
+the level is named chirality lower, and the design now cites `E330`'s
+definition and its identifier renames.
+
+**J4 is honest.** No foreign code is reachable: one `PT_LOAD`, no import
+table, no vDSO use, no signal handler entered. `:776` scopes "every def the
+lowering emits", and a foreign callee is none. `SU2`'s finished shape is
+"nothing". The kind and its record are stated so a later row inherits the
+checks, and that row now has the measured stack residue it needs (§5.3 row 9).
+
+**"conv-own moves no byte"** was a claim with no reading behind it, and its
+gate compared `C1` with the committed binary, which a change adding sources to
+the compiler cannot meet. The audit read the record against every positional
+encoder (§5.3 row 11) and rewrote A1 as `C1 == C2` plus Phase 58's ELF hashes.
+The same reading found `conv-own`'s `align` of 16 false under `arena-grow`
+(§2, the frame), so `conv-own` owes no alignment and `conv-sysv-c` carries the
+residue as an obligation.
+
+**"E301's checker reads the record at each call"** described this element's
+change as if it were `E301`'s. As specced, `E301` checks one fixed convention
+from data in `place.chiral` and takes no table; the design now says the
+element replaces that data with `conv-own` and adds the table, and that C1's
+drop under `conv-own` equals `E301`'s predicted `cal` set.
+
+**FIXes.**
+1. §2, `E301`'s O3: the cited `:388-399` held none of it, and the syscall drop
+   omitted the six argument registers; repointed to `:378-382`, with the
+   SPEC's predicted sets (`E301 SPEC:305-306`).
+2. §2, `E301` as specced: its convention data, its simulated boundary keys,
+   `place-check`'s arguments, and the checker never walking a `ti-sys`.
+3. §2, the frame: the entry residue measured by reading, the `arena-grow`
+   residue of 8 found, citation lines corrected.
+4. §5.0, `conv-own`'s `align` set to none, with the reason.
+5. §5.0, `conv-sysv-c`'s `align` obligation under `arena-grow`.
+6. §5.0, `(cl-stk k)` as `(l-inarg k)` was off by six: `l-inarg` is indexed
+   by argument number; now `(l-inarg (j + 6))`.
+7. §5.0, one statement: `place.chiral`'s copy of the convention replaced.
+8. §5.1, the checker's change stated as this element's, against `E301`'s
+   specced signature.
+9. §5.2, continuations: `E319`'s slot-path jump is a positional statement of
+   `conv-own`; P7; whichever builds second carries it. §5.3 row 10 amended.
+10. §5.2, syscalls: C3 and the syscall drop reach nothing today; E2 added.
+11. §5.2 and §2, the conformer call to `nb-arena-grow` placed by fixed bytes.
+12. §5.2 and §2, kernel entry into user code: fork, and the signal handler
+    never entered (Linux v6.12 `signal_64.c:171-173`, fetched, pin owed).
+13. §5.3 row 3 and §6, the `n-fn` count: 22 in the fixture, 26 lines in all.
+14. §5.3 row 11, byte movement backed by reading each encoder.
+15. §6, A1 rewritten; its mutant named.
+16. §6, catalog, ledger and Order: `LowerSig` after `E330`,
+    `docs/definitions/lower.md`, P7, E2, `place.chiral`'s data replaced.
+17. §5a and §7, argument width repointed to `syscall-custody/SC8`; the
+    signal handler type gap and the `signal_64.c` pin returned as residue.
+
+**Prior art.** §2's pins were opened at their cited lines (LLVMLANGREF
+`:316-317`, `:400-412`, `:13852-13853`; RUSTREFUB `:56`; ZIGLANGREF `:6768`;
+EVALAPPLY04 `:1595`; LLVMIPRAPROP `:13-14`; PSABIKERNEL `:36-37`; PSABILEVELS
+`:462-480`, `:511`, `:523-524`, `:541`, `:740`), and each says what §2 says.
+FD-19, FD-185 and FD-48 hold the three convention pins under other questions,
+as §2 states; the `FD` row for this question stays owed (§7). PSABILEVELS
+`:1200-1202` was added for the process-entry alignment.
+
+**Next step:** `python3 tools/pack/pack.py lowering-and-emit/LE54 --mint`, by
+the session.
