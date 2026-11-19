@@ -70,6 +70,7 @@ exist to prevent, and so is stalling the queue over a rule that was already met.
 | the `FD` rows the stage leans on for prior art, or the `research` run that went out first | `workflow.md` §Every stage looks outward. A prompt with neither sends an agent to choose a shape blind |
 | the exact verification command, and the expected output | the agent proves its own claim before returning |
 | the stop condition, spelled out | end by naming the next element, then stop |
+| the stage's scratch folder, `<scratchpad>/<unit>-<stage>/`, and any worktree under it | live agents share one session scratchpad; two stages writing one `bundle.txt` overwrote a bundle mid-stage (enforcement/N81's audit, `decision-dispatch-cadence.md:51`, one writer per file) |
 
 A prompt that names the skill and the command is short. The length lives in the
 ruled-out attempts, which is the part a fresh agent cannot reconstruct.
