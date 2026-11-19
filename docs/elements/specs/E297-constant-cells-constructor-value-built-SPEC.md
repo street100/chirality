@@ -4,7 +4,7 @@ slug: constant-cells-constructor-value-built
 title: "**Constant cells: a constructor value built of literals, and a nullary constructor of a cell type, is one cell in the image**"
 design: arcs/parts/emitted-speed-X16.md
 status: audited
-updated: 2026-11-08
+updated: 2026-11-18
 ---
 
 # E297 SPEC: **Constant cells: a constructor value built of literals, and a nullary constructor of a cell type, is one cell in the image**
@@ -18,10 +18,10 @@ over the import closures of every compiling `corpus.tsv` root, Phase 61's `Q` su
 Phase 25's fixture (§2, every image), with scripts and blobs in this session's scratchpad
 `spec2/`. No compiler build, suite or census over the compiler ran.
 
-**Order.** Every element this one builds on is unbuilt at `7c42eec5`; step 0 re-reads each
-built file before any edit. `memory-discipline/M16`, minted as `E298` (`docs/elements/ledger.md:551`, its SPEC in
-draft), closes PRB-195, and both elements wait on it (`docs/arcs/parts/emitted-speed-X16.md:402-403`,
-`docs/arcs/parts/memory-discipline-M16.md:240`). The design's order puts this element after
+**Order.** Of the elements this one builds on, `E265` alone is built (`c3c88e3b`) and the rest are unbuilt at `cc876518`; step 0 re-reads each
+built file before any edit. `memory-discipline/M16`, minted as `E298` (`docs/elements/ledger.md:551`, its SPEC
+audited 2026-11-09), closes PRB-195, and both elements wait on it (`docs/arcs/parts/emitted-speed-X16.md:402-403`,
+`docs/arcs/parts/memory-discipline-M16.md:317`). The design's order puts this element after
 `E294`, whose constructor resolution gives the tag, after `E265`, whose classifier says
 which types are cells, and after `E266`, which edits `emit-core.chiral` and both conformers
 (`docs/arcs/parts/emitted-speed-X16.md:393-397`). `E274` and `E280` are the design's
@@ -52,23 +52,23 @@ carrier `BFacts` (the carrier row) and the other reads it.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the erase arm, `lib/lowering/tal/erase.chiral:211-215` | "an `i-con` ... whose operands are literals or constant cells ... becomes a reference" | `erase-instr` sees one instruction and `env` alone (`:198-221`). `erase-block` erases the terminator first and folds the run right to left onto it (`:249-254`, `:284-289`), so no forward fact reaches an arm | constrains: a forward collector `kc-collect` over the TFn's block, run in `erase-fn` before the walk, answers a map register to `KCell` (SSA defines each register once, so one map serves the whole function, as `E265`'s `tp-collect` does, its SPEC `:174`); the map is threaded as one argument through `erase-instr`, `erase-instr-onto`, `erase-instrs`, `erase-term`, `erase-branches`, `erase-dflt` and `erase-block` |
-| what a constant is | literals or constant cells | `i-const` at `tt-i64` erases to an immediate and at `tt-str` or `tt-bytes` to a literal reference (`:202-207`); an `i-const` at `tt-word` is an erased parameter's placeholder (`lib/lowering/upper/lower.chiral:455-456`); after `E265`, `data-class` answers `dc-carrier`, `dc-enum`, `dc-transparent` or `dc-cell` and a transparent `i-con` is renamed to its field (its SPEC `:163-176`) | constrains: `kc-collect` maps `i-const` at `tt-i64` to `kc-int`, at `tt-str` or `tt-bytes` to `kc-lit`; an `i-con` of a `dc-enum` type to `kc-int` of its tag; an `i-con` of a `dc-cell` type outside `lin` whose every source is mapped, or which is nullary, to `kc-cell`. A `tt-word` constant and a branch `dst` are never mapped. It runs after `E265`'s renaming, so a transparent wrapper's register reads its field's entry |
+| the erase arm, `lib/lowering/tal/erase.chiral:311-320` | "an `i-con` ... whose operands are literals or constant cells ... becomes a reference" | `erase-instr` sees one instruction and `env` alone (`:294-326`). `erase-block` erases the terminator first and folds the run right to left onto it (`:409-413`, `:364-369`), so no forward fact reaches an arm | constrains: a forward collector `kc-collect` over the TFn's block, run in `erase-fn-code` (`:502-506`) before the walk, on the block `erase-fn` hands it after `E265`'s renaming (`:509-519`), answers a map register to `KCell` (SSA defines each register once, so one map serves the whole function, as `E265`'s `tp-collect` does, `:475-482`); the map is threaded as one argument through `erase-instr`, `erase-instr-onto`, `erase-instrs`, `erase-term`, `erase-branches`, `erase-dflt` and `erase-block`, and handed down by `erase-fn` and `erase-prog` (`:521-528`) |
+| what a constant is | literals or constant cells | `i-const` at `tt-i64` erases to an immediate and at `tt-str` or `tt-bytes` to a literal reference (`:298-303`); an `i-const` at `tt-word` is an erased parameter's placeholder (`lib/lowering/upper/lower.chiral:455-456`); `E265`'s `data-class` answers `dc-carrier`, `dc-enum`, `dc-transparent` or `dc-cell` (`:93-98`), and a transparent `i-con` is renamed to its field (`rmap-block` over `tp-resolve`'s pairs, `:519`) and erases to no instruction (`:352-358`) | constrains: `kc-collect` maps `i-const` at `tt-i64` to `kc-int`, at `tt-str` or `tt-bytes` to `kc-lit`; an `i-con` of a `dc-enum` type to `kc-int` of its tag; an `i-con` of a `dc-cell` type outside `lin` whose every source is mapped, or which is nullary, to `kc-cell`. A `tt-word` constant and a branch `dst` are never mapped. It runs after `E265`'s renaming, so a transparent wrapper's register reads its field's entry; the transparent `i-con` the renamed block keeps, its `dst` made its source (`lib/lowering/upper/optimize.chiral:212`), adds no entry |
 | the tag | read through the instruction's own type (`E294` lands first) | after `E294` the arm finds the data by `dn` and the tag by `dctor-index` inside it (its SPEC `:196-198`) | agrees: the cell's tag is that index; the key carries `dn` |
-| the reference form | "the erased TAL gains one reference form" | `NInstr` (`lib/typing/erased-nf.chiral:28-40`) is consumed by `reify-instr` alone, 1:1 (`lib/lowering/tal/reify.chiral:24-37`) | constrains: `(n-kref (dst I64) (cell KCell))` in `NInstr`, with `(data KCell () (kc-int (v I64)) (kc-lit (i I64)) (kc-cell (dn Str) (tag I64) (ws (List KCell))))` beside it, one recursive type in the form `ir.chiral`'s comment states for `TCode` |
-| the table | "deduplicated program-wide as `program-lits` is", "beside the literal table" | `program-lits` is computed from `NDef`s before lowering (`lib/lowering/compile-back.chiral:130-131`), and a constant is known only after lowering and erasure; `E264` and `E296` re-erase after the prune. `emit-elf-m` receives the final `NFn`s and `lits` together (`lib/lowering/compile-emit.chiral:376-379`) | constrains: `kc-table : (List NFn) -> (List KCell)` in `compile-emit.chiral` walks every `NCode` (`erased-nf.chiral:44-51`), collects each `kc-cell` and its nested cells, deduplicated by structural equality in first-seen order. Cell `k` is data entry `nlits + k` |
-| the code-side reference | `ti-` form and its emit on both conformers | `ti-lit` is `dst := pointer to literal cell #lit` (`lib/lowering/tal/ir.chiral:26`), emitted as `(mach-lea m) dst (lit-label lit)` (`lib/lowering/mach/emit-core.chiral:166`), and `cenv-step` and `res-def-kill` already handle it (`:53`, `:121`) | constrains: `reify` maps `n-kref` to `ti-lit dst (nlits + k)`, so a constant cell is a data entry referenced as a literal is and `TInstr` gains no arm; `reify-instr`, `reify-code`, `reify-fn` and `reify-all` take `(pair nlits table)` |
-| the data section | cells "laid out `[tag][fields]` at an absolute address beside the literal table" | `emit-data` lays out `(List Bytes)` through `mach-dat` (`emit-core.chiral:551-558`), x64's `x-dat` writing `[len][payload]` (`lib/lowering/x64/mach.chiral:765`), and the three `emit-with` forms place it after the code and before `mach-fin` (`emit-core.chiral:562-579`), whose words begin at `heapptr` (`x64/mach.chiral:585`) | constrains: a data entry is a sum, `(data DEnt () (de-lit (b Bytes)) (de-cell (ws (List DWord))))`, with `(data DWord () (dw-imm (v I64)) (dw-lab (l Str)))`; `emit-data` labels each entry `lit-label i` and hands a `de-cell` to a new `Mach` field `kdat` |
+| the reference form | "the erased TAL gains one reference form" | `NInstr` (`lib/typing/erased-nf.chiral:28-41`) is consumed by `reify-instr` alone, 1:1 (`lib/lowering/tal/reify.chiral:24-38`) | constrains: `(n-kref (dst I64) (cell KCell))` in `NInstr`, with `(data KCell () (kc-int (v I64)) (kc-lit (i I64)) (kc-cell (dn Str) (tag I64) (ws (List KCell))))` beside it, one recursive type in the form `ir.chiral`'s comment states for `TCode` |
+| the table | "deduplicated program-wide as `program-lits` is", "beside the literal table" | `program-lits` is computed from `NDef`s before lowering (`lib/lowering/compile-back.chiral:130-131`), and a constant is known only after lowering and erasure; `E264` and `E296` re-erase after the prune. `emit-elf-m` receives the final `NFn`s and `lits` together (`lib/lowering/compile-emit.chiral:438-439`) | constrains: `kc-table : (List NFn) -> (List KCell)` in `compile-emit.chiral` walks every `NCode` (`erased-nf.chiral:45-51`, `E263`'s `n-retn` at `:48` holding no instruction), collects each `kc-cell` and its nested cells, deduplicated by structural equality in first-seen order. Cell `k` is data entry `nlits + k` |
+| the code-side reference | `ti-` form and its emit on both conformers | `ti-lit` is `dst := pointer to literal cell #lit` (`lib/lowering/tal/ir.chiral:28`), emitted as `(mach-lea m) dst (lit-label lit)` (`lib/lowering/mach/emit-core.chiral:175`), and `cenv-step` and `res-def-kill` already handle it (`:55`, `:129`) | constrains: `reify` maps `n-kref` to `ti-lit dst (nlits + k)`, so a constant cell is a data entry referenced as a literal is and `TInstr` gains no arm; `reify-instr`, `reify-code`, `reify-fn` and `reify-all` take `(pair nlits table)` |
+| the data section | cells "laid out `[tag][fields]` at an absolute address beside the literal table" | `emit-data` lays out `(List Bytes)` through `mach-dat` (`emit-core.chiral:581-587`), x64's `x-dat` writing `[len][payload]` (`lib/lowering/x64/mach.chiral:772`), and the three `emit-with` forms place it after the code and before `mach-fin` (`emit-core.chiral:591-609`), whose words begin at `heapptr` (`x64/mach.chiral:592`) | constrains: a data entry is a sum, `(data DEnt () (de-lit (b Bytes)) (de-cell (ws (List DWord))))`, with `(data DWord () (dw-imm (v I64)) (dw-lab (l Str)))`; `emit-data` labels each entry `lit-label i` and hands a `de-cell` to a new `Mach` field `kdat` |
 | an absolute word | "an absolute address at link time" (`compile-emit.chiral:139-140`) | `Asm` holds bytes, labels, `a-rel` and `a-align` (`lib/lowering/mach/asm-reloc.chiral:25-32`); `a-rel` writes `target - (site + sz)` (`mat-chunks`, `:126`, `:138`). The image base, `load-base + code-off + entry-stub-len`, is known in `compile-emit` alone (`:138-151`), and `E266` moves `entry-stub-len` | constrains: `Asm` gains `(a-abs (base I64) (l Str))`, 8 bytes, materialized as `base + offset(l)` little-endian, the one target's word as `apply-enc` already holds its encodings (`:13-18`, `:105`). The base rides a data-section record `(data DSec () (dsec (base I64) (ents (List DEnt))))` that replaces the `(List Bytes)` argument of `emit-with`, `emit-with-peep`, `emit-with-param` and of `emit`, `emit-truthful`, `emit-param` (`lib/lowering/x64/emit.chiral:8-15`); `compile-emit` passes `(dsec (+ (+ load-base code-off) entry-stub-len) ents)`. `prog/zero-subject.chiral:99` and `prog/e273-i64str-subject.chiral:52` pass `(dsec 0 nil)`; `tools/bench/crypto-kernel.sh:274`'s needle text is unchanged while `lib/lowering/x64/emit.chiral:12` keeps its parameter named `lits` |
-| the conformers | "each Mach conformer its emit" | `Mach` is one positional record (`lib/lowering/mach/mach.chiral:31`), `lea` and `dat` at `:51-52`; the listing instance's `lea` emits `(a-rel 0 e-noenc label)` and a line, its `dat` a line (`lib/lowering/listing/mach.chiral:92-95`) | constrains: `kdat (-> I64 (List DWord) (List Asm))` last, every accessor pattern given the name; x64's writes `a-bytes (b8 v)` per `dw-imm` and `(a-abs base l)` per `dw-lab`; the listing's prints `kcell` and its words, with `(a-rel 0 e-noenc l)` per label so a missing label fails assembly as `lea`'s does |
-| the peephole | none | `x64-peep` rewrites the `Asm` list before assembly (`x64/mach.chiral:1341`) | constrains: step 0 reads its patterns; one that matches across an `a-abs` is a stop |
-| linearity | "an `i-con` of a non-linear data type" | the erase env is `(List DData)` with no linear flag (`lib/lowering/tal/ssa.chiral:51-52`); `E83` adds `(lin I64)`, its reclaimed set, narrower than the registry (its SPEC `:74-75`) | constrains: the linear set comes from `BFacts`'s `lin` (`sig-ldatas`), handed to `erase-fn` with the switch as `(kx (on Bool) (lin (List Str)))`; `erase-fn`'s one `lib/` caller is `filter-erasable` (`compile-back.chiral:191`), plus `E264`'s and `E296`'s re-erasure. `E83`'s flag stays its own |
+| the conformers | "each Mach conformer its emit" | `Mach` is one positional record (`lib/lowering/mach/mach.chiral:31`), `lea` and `dat` at `:51-52`; the listing instance's `lea` emits `(a-rel 0 e-noenc label)` and a line, its `dat` a line (`lib/lowering/listing/mach.chiral:99-102`) | constrains: `kdat (-> I64 (List DWord) (List Asm))` last, every accessor pattern given the name; x64's writes `a-bytes (b8 v)` per `dw-imm` and `(a-abs base l)` per `dw-lab`; the listing's prints `kcell` and its words, with `(a-rel 0 e-noenc l)` per label so a missing label fails assembly as `lea`'s does |
+| the peephole | none | `x64-peep` rewrites the `Asm` list before assembly (`x64/mach.chiral:1348`) | constrains: step 0 reads its patterns; one that matches across an `a-abs` is a stop |
+| linearity | "an `i-con` of a non-linear data type" | the erase env is `(List DData)` with no linear flag (`lib/lowering/tal/ssa.chiral:52-53`); `E83` adds `(lin I64)`, its reclaimed set, narrower than the registry (its SPEC `:74-75`) | constrains: the linear set comes from `BFacts`'s `lin` (`sig-ldatas`), handed to `erase-fn` with the switch as `(kx (on Bool) (lin (List Str)))`; `erase-fn`'s one `lib/` caller is `filter-erasable` (`compile-back.chiral:191`), plus `E264`'s and `E296`'s re-erasure. `E83`'s flag stays its own. `E260`'s linear closure is a kernel mark alone, compared nowhere below closure conversion (`closconv.chiral`'s `core-eq`), and its linear capture is a field no map entry reaches, so no closure over a linear value becomes a cell |
 | the facts carrier | shared with `E296` | `E296`'s SPEC §2 defines `BFacts` in `lib/lowering/lowspec.chiral` and `back-facts` in `compile-front.chiral`, handed by `ca-round` (`lib/lowering/compile-all.chiral:34-39`) | constrains: built here when `E296` has not; `lower-pool`, `lower-defs` and `back-program-x` take it and `back-program` passes `bfacts-none`, under which nothing is linear and so the switch stays off at that entry |
 | the switch | graded alone (design §6) | `Pass` gains a constructor per pass (`E280` SPEC `:134-140`) | constrains: `(p-kcell)` at the next free tag; `lower-pool` builds `kx` from `(pass-on? ps (p-kcell))` |
-| below `heapbase` | "a data-section cell sits below `heapbase`" (design `:298-300`) | the image is one `PT_LOAD` at `load-base` (`lib/lowering/x64/elf.chiral:28`); the arena is the stub's reservation, its base stored at `heapbase` (`compile-emit.chiral:50-51`, `x64/mach.chiral:589`); `E83`'s V2 frees a data-section literal to exit 3 (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:352`) | agrees: a constant cell is a data entry, in the image beside the literals, before `heapptr`'s word |
+| below `heapbase` | "a data-section cell sits below `heapbase`" (design `:298-300`) | the image is one `PT_LOAD` at `load-base` (`lib/lowering/x64/elf.chiral:28`); the arena is the stub's reservation, its base stored at `heapbase` (`compile-emit.chiral:50-51`, `x64/mach.chiral:596`); `E83`'s V2 frees a data-section literal to exit 3 (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:352`) | agrees: a constant cell is a data entry, in the image beside the literals, before `heapptr`'s word |
 | outside every region | `E82`'s reset zeroes its own arena span and its copy leaves an outside pointer in place (`docs/arcs/parts/memory-discipline-M2.md:184-185`) | `E82` is unbuilt | agrees, by placement; row KR reads it once `E82` is built |
-| the value check | `N23` built before either element (design `:404`) | `N23`'s row quantifies over rewrites "in `opt-tfns` or on the typed pool" (`docs/arcs/enforcement-arc.md:577`), and its check runs `tal-eval` over a TFn and its arguments (`lib/lowering/tal/eval.chiral:130`). This element's rewrite is the `i-con` arm of `erase-instr` (`lib/lowering/tal/erase.chiral:211-215`), whose output is an `NInstr` that `tal-eval` does not read | refused for this element: `N23` as rowed never sees this rewrite, so a stop on it guards nothing here. The value check is the gate's own: KO's sum against switch-off, KD's arms, KL's linear values left on the arena and MA's base. A per-rewrite check at erase would widen `N23`'s row, reported to it |
-| the phase number | numbered at SPEC | `run_phase` lines end at 100 (`tools/test/run-tests.sh:424`); 97 to 100 named by `E294`, `E295`, `E278`, `E241`; 101 by `E296`'s SPEC; a grep for 102 over `docs/`, `records/`, `tools/`, `prog/` and `.planning/` returns nothing | constrains: Phase 102, re-checked at step 0 |
+| the value check | `N23` built before either element (design `:404`) | `N23`'s row quantifies over rewrites "in `opt-tfns` or on the typed pool" (`docs/arcs/enforcement-arc.md:577`), and its check runs `tal-eval` over a TFn and its arguments (`lib/lowering/tal/eval.chiral:130`). This element's rewrite is the `i-con` arm of `erase-instr` (`lib/lowering/tal/erase.chiral:311-320`), whose output is an `NInstr` that `tal-eval` does not read | refused for this element: `N23` as rowed never sees this rewrite, so a stop on it guards nothing here. The value check is the gate's own: KO's sum against switch-off, KD's arms, KL's linear values left on the arena and MA's base. A per-rewrite check at erase would widen `N23`'s row, reported to it |
+| the phase number | numbered at SPEC | `run_phase` lines at `HEAD` reach 122 (`tools/test/run-tests.sh:432`), 100 at `:426`; 97 and 98 named by the `E294` and `E295` SPECs, 99 by `E295`'s and `E299`'s (`E278` built at Phase 75), 101 by `E296`'s, 103 and 104 by `E262`'s, `E298`'s and `E299`'s; a grep for `Phase 102` over `docs/`, `records/`, `tools/`, `prog/`, `lib/` and `.planning/` finds this SPEC alone | constrains: Phase 102, re-checked at step 0 |
 
 ### Every image
 
@@ -78,7 +78,7 @@ nullary cell constructor and builds no closed value. Source census at `7c42eec5`
 
 | pin | subject | closed values; nullary cell references | prediction |
 |---|---|---|---|
-| Phase 58's N61, `tools/test/samples/e39/corpus.tsv` (`tools/test/effect-row.sh:23-25`) | 16 compiling roots | `holds` 270 and 541; `prose-lint` 421 and 1,330; the other 14 none | the rows of `holds` and `prose-lint` move, and any root whose closure pass builds a capture-free closure (a nullary constructor of the closure sum), which the source census does not see |
+| Phase 58's N61, `tools/test/samples/e39/corpus.tsv` (`tools/test/effect-row.sh:23-25`) | 16 compiling roots | `holds` 270 and 541; `prose-lint` 421 and 1,330; the other 14 none (at `7c42eec5`; both closures grew by `cc876518`, §7) | the rows of `holds` and `prose-lint` move, and any root whose closure pass builds a capture-free closure (a nullary constructor of the closure sum), which the source census does not see |
 | Phase 61's `Q`, `prog/gate-region-buffer.chiral:309`, want at `:331` | `tools/test/samples/e259/q_no_buffer.prog`, 12 defs | none | unmoved |
 | Phase 25's R6, `tools/test/apply-word.sh:147`, `:206-216` | `tools/test/samples/e185_apply_word.prog`, 16 defs | 1 closed value; `nil` once in `fn` | moves |
 
@@ -133,12 +133,12 @@ it is owed to one. This tree's own precedent is the interned literal
   `lib/lowering/mach/mach.chiral`; `lib/lowering/mach/emit-core.chiral`;
   `lib/lowering/x64/mach.chiral`; `lib/lowering/listing/mach.chiral`;
   `lib/lowering/x64/emit.chiral`; `prog/zero-subject.chiral`;
-  `prog/e273-i64str-subject.chiral`; and, when `E296` has not built it, `lowspec.chiral` and
+  `prog/e273-i64str-subject.chiral`; `prog/e265-transparent.prog`, `prog/e263-n-ary-return.prog` and `prog/e259-region-buffer.prog`; and, when `E296` has not built it, `lowspec.chiral` and
   `compile-front.chiral`.
 - **Change:**
   - `erased-nf.chiral`: `KCell` and `n-kref`; `kc-eq` structural equality.
   - `erase.chiral`: `KX`; `kc-collect`; the map threaded through the seven walkers;
-    `erase-fn (-> KX (List DData) TFn XF)`; the `i-con` arm answers `n-kref dst c` when `kx`
+    `erase-fn (-> KX (List DData) TFn XF)`, with `erase-fn-code` and `erase-prog` taking `kx`; the `i-con` arm answers `n-kref dst c` when `kx`
     is on and the map holds `kc-cell` for `dst`, and today's form otherwise.
   - `compile-back.chiral`: `lower-pool` builds `kx` and passes it to `filter-erasable` and
     `erase-fn`; the re-erasure sites pass the same `kx`.
@@ -151,13 +151,17 @@ it is owed to one. This tree's own precedent is the interned literal
   - `mach.chiral`: `kdat` and its accessor; `emit-core.chiral`: `emit-data` over `DEnt`,
     the three `emit-with` forms over `DSec`; the two instances' `kdat`.
   - `x64/emit.chiral` and the two subjects: `DSec` in place of the literal list.
+  - The three probes, each run by a phase and each with the switch off: `prog/e265-transparent.prog:74`
+    (Phase 90) and `prog/e263-n-ary-return.prog:134`, `:136` (Phase 65) pass `erase-fn` `(kx false nil)`;
+    `prog/e259-region-buffer.prog:114` (Phase 61) passes `reify-fn` `(pair 0 nil)`, since no `n-kref` reaches it.
   - `passes.chiral`: `(p-kcell)` at the next tag; `shipping-passes` unchanged.
-- **Size:** about 420 lines over 15 files: `erase` 110, `compile-emit` 60, `reify` 25,
+- **Size:** about 425 lines over 18 files: `erase` 110, `compile-emit` 60, `reify` 25,
   `erased-nf` 25, `emit-core` 35, `asm-reloc` 10, `mach` 6, the two instances 30,
-  `compile-back` 20, `x64/emit` 6, the subjects 2, `passes` 4, the carrier 35 when built
+  `compile-back` 20, `x64/emit` 6, the subjects 2, the probes 4, `passes` 4, the carrier 35 when built
   here.
 - **Check:** the build rule; the switch is off, so no `de-cell` exists and the first
-  agreement is `C1 == C2`; the suite at baseline.
+  agreement is `C1 == C2`; the suite at baseline. A new `str-sub` or `bslice` call takes its verdict in
+  `tools/bounds-census/` (`E314`), since Phase 116 reads the committed census, which a new call leaves as it was.
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same
@@ -213,8 +217,8 @@ it is owed to one. This tree's own precedent is the interned literal
 | KO | `konst` at N = 1 and 3 | 0 B per iteration; the sum printed as switch-off prints it; one table entry per distinct cell |
 | KN | a loop adding `(len nil)` each iteration | 0 B per iteration |
 | KS | one closed value in two functions | one table entry, two `n-kref` |
-| KD | `(data A () (x) (k (v I64)))` and `(data B () (k (v I64)))`; `(k 5)` at `A`, then at `B`, each cased in one function | each case takes its own type's `k` arm; two table entries, tags 1 and 0 |
-| KL | `(data Sp () (sp (1 v I64)))` and `(data Lt () (lt-a) (lt-b (1 v I64)))`; `(get (sp 20))` and a case on `lt-a` | exit 40 and the `lt-a` arm; both `n-cona`, no `n-kref` |
+| KD | `(data A () (x) (k (v I64)))` and `(data B () (k (v I64)) (y))`; `(k 5)` at `A`, then at `B`, each cased in one function | each case takes its own type's `k` arm; two table entries, tags 1 and 0 |
+| KL | `(data Sp () (sp (1 v I64) (w I64)))` and `(data Lt () (lt-a) (lt-b (1 v I64)))`; `(+ 20 (get (sp 20 0)))`, `get` answering the linear field, and a case on `lt-a` | exit 40 and the `lt-a` arm; both `n-cona`, no `n-kref` |
 | KB | KO's image | every cell label after the last code label and before `heapptr`; with `E83` built, a hand-TAL `ti-free` of a cell's address exits 3 with no head or slot changed (`E83`'s V2 form, its Phase 87 subject generator) |
 | KR | with `E82` built: a scope at `(List I64)` returning `(cons 1 (cons 2 nil))`, then that list summed after the scope, then a second scope referencing it and the sum again | 3 each time; the first block's own allocation 0 B |
 | KF | with `E83` built: KL's `Sp` built and consumed 1,000 times | exit 40, cursor flat |
@@ -243,10 +247,13 @@ it is owed to one. This tree's own precedent is the interned literal
   (`docs/arcs/parts/memory-discipline-M3.md:262-269`).
 - **Reported:** design §6 lists `N23` before either element builds; this element's rewrite
   is at erase, outside `N23`'s row, and its stop is refused (§2, the value-check row). A
-  widening of `N23` to erase is reported to `enforcement/N23`. The raw-address seats open at
-  `E298`'s SPEC §5 write any address a program computes, and a constant cell sits in the
-  same writable image as the literal its probe overwrites; this element builds after
-  `E298`, and that answer reaches it there.
+  widening of `N23` to erase is reported to `enforcement/N23`. A constant cell sits in the
+  same writable image as the literals. `E298`'s SPEC, audited again 2026-11-09 after the
+  `M16` revisit (MD-20), keeps a program integer off every kernel pointer seat by its
+  default-deny reach row, answers `fcntl`'s F_GETOWN_EX at an interned literal's address
+  with -22 and the literal intact (fc2), and refuses `mmap` with MAP_FIXED over the image at
+  load (mm2) (`docs/elements/ledger.md:551`). Those rows reach a constant cell by its
+  placement, and this element builds after `E298`.
 - **Follow-on:** `E296`; `E280`; `E82`; `E83`; `E298`.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/memory-discipline-arc]],
   [[arcs/lowering-and-emit-arc]], `records/findings.md` FD-184.
@@ -291,3 +298,91 @@ SPEC is blocked on its §5 question.
 states. The absolute word as `R_X86_64_64` stays owed to an `FD` row.
 
 **Next step.** Implement, once step 0's preconditions read built.
+
+## 7. Revisit against the promotions since 2026-11-08, 2026-11-18
+
+`revisit` at `HEAD` `cc876518`, binary `9a34400c`, record ES-21
+(`records/emitted-speed-arc.md`). **Verdict: AMEND.** The shape holds; two gate subjects,
+three callers and the citations moved.
+
+- **Trigger.** `git log --since=2026-11-08` over every file this SPEC cites, and the
+  RELEASE lines of `.planning/DISPATCH-QUEUE.md` since the audit (`6a94a155`): `E265`
+  (`c3c88e3b`, `03b22f6a`), `E277` (`b95fdeef`), `E263` (`4b05b72b`), `E278` with `E279`
+  (`38f1263f`), `E261` (`ac52688e`), `E260` (`2409f649`) and `E322` (`6fd43edc`, binary
+  `9a34400c`); unpromoted beside them `E314` (`7ca76a97`), `E315` a5 (`f623649b`) and `E329`
+  (`1a61cabc`). `E272` (`da685004`) is inside `7c42eec5`. `E265` reaches the shape; `E263`
+  and `E261` move lines and add callers; `E260`, `E322`, `E277`, `E278`, `E279` and `E329`
+  touch no line this SPEC reads beyond `corpus.tsv`'s record.
+- ⚑ **KL and KF.** §4 built `Sp` as `(sp (1 v I64))`, one constructor of one field, which
+  `E265`'s `data-class` reads `dc-transparent` (`lib/lowering/tal/erase.chiral:93-98`); its
+  constructor erases to no instruction (`:352-358`), so neither KL's linear cell nor KF's
+  free loop ever met a cell, and ML's KF prediction could not fire. Measured on `9a34400c`
+  under `tools/contain/contain.sh -m 1024 -t 900`: `(sp 20)` allocates 0 B, and 24 B at
+  `(sp (1 v I64) (w I64))`. `Sp` takes the second field (2026-11-18).
+- ⚑ **KD.** §4's `(data B () (k (v I64)))` is transparent by the same rule, so `(k 5)` at
+  `B` is the word 5 and the key without `dn` (MD) never met a second cell of one name and
+  one word list. Measured: 0 B, and 16 B with `(y)` beside `k`. `B` gains `(y)`, `k` keeping
+  tag 0 (2026-11-18). FD-156 (`records/findings.md:5184`) pins the rule: GHC's `newtype`,
+  OCaml's `[@@unboxed]` and MLton's transparent constructors give such a type no block, so
+  no compiler there builds a static cell for one either.
+- ⚑ **Callers.** §3 step 1 re-signs `erase-fn` and `reify-fn` and listed the `lib/` callers
+  and the two emit subjects. `E265` added `prog/e265-transparent.prog:74` (Phase 90) and
+  `E263` `prog/e263-n-ary-return.prog:134`, `:136` (Phase 65), each calling `erase-fn`;
+  `prog/e259-region-buffer.prog:114` (Phase 61) calls `reify-fn` and was already there at
+  `7c42eec5`. Step 1 passes each the switch off and an empty table. `E265` split `erase-fn`:
+  the walk now starts in `erase-fn-code` (`:502-506`) on the renamed block, so `kc-collect`
+  runs there, and `erase-prog` (`:521-528`), `erase-fn`'s caller in the file, takes `kx`.
+- ⚑ **The transparent `i-con`.** The renamed block keeps a transparent `i-con` whose `dst`
+  `rmap-instr` made its source (`lib/lowering/upper/optimize.chiral:212`); §2 now says it
+  adds no map entry, so the source keeps its own.
+- ⚑ **`E298`.** The Order paragraph read its SPEC "in draft" and §5 left its raw-address
+  question open. `E298`'s SPEC was audited again 2026-11-09 (`553595a4`) after MD-20 closed
+  `fcntl`'s commands and cut `mmap` and `mprotect`; §5 now cites the rows that reach a
+  constant cell. §6's FLAG on `E298`'s §5 is answered; step 0 still stops on `E298` unbuilt.
+- ⚑ **Phase 116.** `E314` commits a verdict for every `str-sub` and `bslice` call and its
+  gate reads that census, so step 1's check now names a verdict for any new call.
+- ⚑ **Re-pinned** (`E263` moved most lines, `E265` and `E261` the rest): erase arm
+  `:211-215` to `:311-320`, `erase-instr` `:198-221` to `:294-326`, `i-const` `:202-207` to
+  `:298-303`, `erase-block` and `erase-instrs` `:249-254`, `:284-289` to `:409-413`,
+  `:364-369`; `erased-nf.chiral:28-40` to `:28-41`, `:44-51` to `:45-51`;
+  `reify.chiral:24-37` to `:24-38`; `ir.chiral:26` to `:28`; `compile-emit.chiral:376-379`
+  to `:438-439`; `emit-core.chiral:53`, `:121`, `:166`, `:551-558`, `:562-579` to `:55`,
+  `:129`, `:175`, `:581-587`, `:591-609`; `x64/mach.chiral:585`, `:589`, `:765`, `:1341` to
+  `:592`, `:596`, `:772`, `:1348`; `listing/mach.chiral:92-95` to `:99-102`;
+  `ssa.chiral:51-52` to `:52-53`; `memory-discipline-M16.md:240` to `:317`;
+  `run-tests.sh:424` to `:432` and `:426`. §6's `compile-emit.chiral:394` now reads `:457`.
+  Lines `:118` and `:148-149`, which `E298`'s SPEC, `E310`'s SPEC and `LE44` cite, hold.
+- **Held at `HEAD`:** `lower.chiral:455-456`; `compile-back.chiral:130-131`, `:191`;
+  `compile-emit.chiral:50-51`, `:138-151`; `asm-reloc.chiral` whole (unchanged since
+  `da685004`); `x64/emit.chiral:8-15`; `zero-subject.chiral:99`;
+  `e273-i64str-subject.chiral:52`; `crypto-kernel.sh:274`; `mach.chiral:31`, `:51-52`, the
+  field count unchanged by `E263`; `compile-all.chiral:34-39`; `elf.chiral:28`;
+  `eval.chiral:130`; `enforcement-arc.md:577`; X16 `:216-220`, `:249-260`, `:294-305`,
+  `:393-404`; M2 `:184-185`; M3 `:262-269`; the `E83`, `E294`, `E280` and `E265` SPEC lines
+  cited (none changed since the audit); `effect-row.sh:23-25`; `gate-region-buffer.chiral:309`,
+  `:331`; `apply-word.sh:38-46`, `:147`, `:206-216`; FD-184 `:5737`. `E296`'s SPEC still
+  defines `BFacts` and `bfacts-none` (its §2 carrier row, step 1), and `E266`'s keeps its
+  change of `entry-stub-len` to 231 with no `Mach` field added.
+- **Blocking conditions.** Ledger at `cc876518`: `E265` built; `E298`, `E274`, `E280`,
+  `E294` and `E266` `design`, so step 0 stops. `E296`, `E82` and `E83` `design`. `E296` and
+  `E298`, the catalog row's ties, are both unbuilt and both in session `5ac3cc62`'s lane
+  (the memopts track): `E298` after `E262` (`.planning/DISPATCH-QUEUE.md:1408`; PRB-177
+  `:1535`), `E296` last of the build chain after `E321` (`:1669`, `:1693`), and this element
+  after `E298` (`:1408`).
+- **Phase 102.** Free: no `run_phase 102` at `HEAD` and no other file names it.
+- **Census.** The design's `census.py` and `nullary.py` are no longer on disk. Each subject
+  re-resolved under `lib:prog` at `HEAD` and at `7c42eec5`: Q, R6 and 11 corpus roots are
+  byte-identical; `c09_seal_pure`, `c15_written` and `c22_written` now import their body from
+  `tools/test/samples/e39/mods` (`E315` a5), with ELF unchanged and none of either count;
+  `holds` and `prose-lint` moved, the builds since having edited their closures (`E260`'s
+  checker in both; `E263`'s, `E265`'s and `E322`'s lowering in `prose-lint`). A
+  re-implementation (scratchpad `e297/kcensus.py`) reproduces `holds`'s 541 nullary
+  references and R6's one value and one `nil` at `7c42eec5`, and reads `prose-lint` 1,299
+  against 1,330; its closed-value count does not reproduce the design's method (199 and 280
+  outermost against 270 and 421). Over `7c42eec5` to `cc876518` it reads `holds` +4 closed
+  values and +23 references, `prose-lint` +12 and +107. The prediction column holds.
+- **Probes** on `9a34400c`, `heap-allocated` deltas at N = 1 and 3: `konst` 80 and 240 B,
+  80 B per iteration; `khoist` 80 and 80 B, 0 per iteration; a `nil` loop 8 and 24 B, 8 per
+  iteration. Instruction counts were not re-taken. No compiler build, mutant or gate ran.
+- **Prior art.** FD-184 stands for the static cell and FD-156 for the transparent type;
+  `records/findings.md` holds no row on `R_X86_64_64`, still owed.
