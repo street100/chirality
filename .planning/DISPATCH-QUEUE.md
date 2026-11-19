@@ -1834,3 +1834,4 @@ LOCK bin/chirality-bin: 5ac3cc62 for E310 from `54c9fb01` (binary `68a8914b`, E1
 **5ac3cc62: FD-228** (proof carriage through lowering): E363 holds; owed to E363's SPEC: T8's basing before T5 or a value-used def refused ghost seats, and a monotonicity statement for S1's fixpoint to be maximal (Houdini the precedent).
 NEXT bin/chirality-bin: 5ac3cc62 for E362 (SPEC audited, Phase 163) after its E310 and the lanes already queued (74287982's E339, 294b32ac's E176 steps 1-2).
 NEXT bin/chirality-bin: 5ac3cc62 for E364 (SPEC audited, Phase 165) after its E362.
+**5ac3cc62: `LE69` designed** (Shape A, the route carried from erase to emit). Owed: a research row pinning the ELF PLT stub and LLVM's `call` operand; two bug-classes entries (a call resolved to another routine by an inverted label, CWE-706; a decision taken at one stage and acted on at another); SN42's cites for E70 (`shrednet-SN42.md:80-90`) stale at HEAD, for the shrednet lane. Next: its DESIGN audit.
