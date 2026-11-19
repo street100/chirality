@@ -773,3 +773,5 @@ the same as before it: the image moves in steps of 4,096 B, and
 gate-region-buffer moved by exactly that at `E338`. The source of `sys.chiral`
 and `bytes.chiral` is 4,108 lines and 190,398 B, and with `sys-linkage.chiral`
 4,233 lines.
+
+⚑ *2026-11-19, from `E369`'s SPEC (`lowering-and-emit/LE72`): B1's literal set as designed refuses `E369`'s `tt-rng` seat literals; it must take `refine.chiral`'s `constraint` and `SymOp` constructors and `Bx`. Also unsettled here and needed by `E369`'s S walk and `N8`'s check: where the library's block signatures live, and whether `nb-bslice`'s trap arms pass B5 under the result type this row gives `nb-bounds-fail`. This row's SPEC answers all three.*
