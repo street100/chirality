@@ -14,10 +14,12 @@ updated: 2026-11-19
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
-Measured at HEAD `047cde93`, 2026-11-19. Another lane holds uncommitted edits
+Measured at HEAD `047cde93`, 2026-11-19; the DESIGN audit re-measured every
+count at `eb9e2ab1`, where no cited `lib/` file differs from `047cde93`. Another lane holds uncommitted edits
 in `lib/lowering/tal/sys.chiral`, `crossing-wraps.chiral` and
 `target-linux.manifest`; every `lib/` line below was read with `git show
-HEAD:<path>`, and none of the three files is cited. Paths stand under
+HEAD:<path>`, and of the three only `sys.chiral` is cited, its `nb-wait-end`
+at HEAD (`:3113-3114`), by the DESIGN audit. Paths stand under
 `lib/lowering/tal/`; `E330` moves them to `lib/lowering/lower/` and renames the
 `Tal` stem to `Lower` (`docs/elements/specs/E330-chirality-lower-defined-built-SPEC.md:44-48`).
 `E346` is minted, its SPEC audited and unbuilt
@@ -93,8 +95,9 @@ Counted 2026-11-19 by `git grep` at HEAD over `lib`, `prog` and
   refined (`lib/memory/buf.chiral:42-64`): 104 call occurrences on 90 lines,
   one in `lib/` (`bbuf-fill-from`'s `bbuf-put`, `buf.chiral:87`), none in
   `prog/`, 89 lines in fixtures (`e259`, `e276` to `e279`, `e39`).
-- **Unrefined upper accesses on the shipping path.** `bget` 230 calls, `bslice`
-  133, `str-sub` 311 over `lib` and `prog`. `bget` is `(-> Bytes I64 I64)`
+- **Unrefined upper accesses on the shipping path.** `bget` 268 calls on 226
+  lines (157 in `lib`, 111 in `prog`), `bslice` 132 on 130, `str-sub` 327 on
+  307 over `lib` and `prog`, string contents and trailing comments excluded. `bget` is `(-> Bytes I64 I64)`
   (`lib/prelude/prelude.chiral:97`), so the kernel proves nothing at any of
   them. A refined carrier for them is `enforcement/N18` and `N22`, both unbuilt
   (`docs/arcs/enforcement-arc.md:572`, `:576`). `bslice` and `str-sub` are calls
@@ -103,6 +106,10 @@ Counted 2026-11-19 by `git grep` at HEAD over `lib`, `prog` and
   `buf.chiral`, 5 of `lib/runtime/proc.chiral` (constructor fields, `:59`,
   `:78-79`, `:96`, `:105`), 2 of `lib/crypto/keccak-p.chiral` (`:31`, `:60`,
   parameters, no byte access) and one each in `sock.port` and `mem-linear.chiral`.
+  In `prog/`, outside string literals and comments: `at`'s parameter in
+  `prog/demo/_ref.chiral:1` and `_ref2.chiral:1`, two def parameters in
+  `prog/e197-recording-sweep.prog:97`, `:100`, and two constructor fields in
+  `prog/unit/recording.chiral:50-51`; none at a byte access.
 
 So today the carried proof reaches one shipping access, `bbuf-fill-from`'s
 write, whose capacity `n` is a run-time (`w`) parameter
@@ -241,8 +248,9 @@ question 6).
 - **Costs:** a kernel output form and a second carrier beside the signatures.
 - **Forbids:** nothing B permits, and permits nothing B forbids: `entails` is a
   syntactic subset (`lib/typing/refine.chiral:93-105`), so a witness the lower
-  walk cannot derive it cannot check either. `LE64` rejected the per-access
-  proof object on the same ground (`LE64.md:305-311`).
+  walk cannot derive it cannot check either. `LE64` rejected a per-access
+  proof object for the cost of a second carrier beside a walk that already
+  holds the facts (`LE64.md:305-311`), the cost W pays here.
 
 #### Shape L: local facts only
 - **Form:** nothing crosses; the lowering proposes every access and `ck-fn`'s
@@ -267,9 +275,16 @@ question 6).
   in a body only by `i-const` at `tt-ghost`, readable only as a fact's key, a
   capacity's reference or a ghost argument. `erase` drops ghost parameters,
   ghost arguments and ghost constants. DTAL's index variable
-  (`DTAL:145`, `:173`), erased as DML's and F\*'s are.
+  (`DTAL:145`, `:173`), erased as DML's and F\*'s are. A ghost is numbered
+  outside the SSA registers and never counted in a TFn's `nregs`, and the
+  EN-14 placeholder keeps its register, its `i-const` and its seat in
+  `outline`'s arguments: a register number is a frame slot
+  (`lib/lowering/mach/mach.chiral:33`, `lib/lowering/mach/emit-core.chiral:546-552`), and the placeholder's own definition moved the
+  blob 806,827 to 807,767 bytes (`docs/definitions/status-ledger.md:98`, `40e8726`), so a ghost that
+  took the placeholder's place or a fresh SSA number would move bytes.
 - **Costs:** a `TalTy` arm; ghost seats in `talsig`, `i-call` and the walk; an
-  `erase` rule; the call-site translation of a `q=0` argument (a variable to its
+  `erase` rule; a second register counter; the `i-ghost` arm in every walk
+  over `Instr`; the call-site translation of a `q=0` argument (a variable to its
   register or ghost, a literal to a ghost constant, any other term to a fresh
   ghost with no fact).
 - **Forbids:** a ghost read by emitted code, by construction and by a judge.
@@ -290,12 +305,14 @@ question 6).
 
 #### Shape S1: weaken to what the lower walk proves
 - **Form:** before `ck-fn` admits the image, a settle step walks every lowered
-  function; each refined parameter some call cannot meet, and each refined
-  result some return cannot meet, loses the facts that failed; the walk repeats
+  function; each refined parameter some call cannot meet, each refined
+  result some return cannot meet, and each refined constructor field some
+  construction cannot meet, loses the facts that failed; the walk repeats
   until nothing weakens; then each access keeps `bx-proved` only where the last
   walk accepted it. A parameter of a function with a caller outside the image
-  (the entry, a function used as a value, a dispatcher arm) is weakened to its
-  base first. Only weakening, over a finite set of facts, so it ends.
+  (the entry, a function used as a value, a dispatcher arm, or a function
+  `N8` leaves unchecked) is weakened to its base first. Only weakening, over a
+  finite set of facts, so it ends.
 - **Costs:** a walk per round; the census reports the rounds.
 - **Forbids:** nothing a sound check permits.
 
@@ -315,7 +332,8 @@ question 6).
   runs, so one domain and one entailment serve both levels; W adds a carrier
   that can check nothing B cannot; L and D forbid the row's subject. G1 is the
   only form that holds a bound against an erased index of any shape, and the
-  register already exists as EN-14's placeholder (`lower.chiral:442-452`); G2
+  binder already holds a slot in the env as EN-14's placeholder
+  (`lower.chiral:442-452`), beside which the ghost sits; G2
   holds one pattern of the fixture table and G3 spends run time on a value the
   type erased. S1 keeps every accepted program accepted and moves no byte; S2
   refuses programs the kernel proved, and S3 moves bytes.
@@ -325,18 +343,18 @@ question 6).
 | 1 | What crosses | RESOLVED: Shape B | above; `:775` keeps the checker one walk, and B adds no pass to it; DTAL's declared state at labels (FD-214) |
 | 2 | How an erased index reaches the lower level | RESOLVED: Shape G1 | above; `DTAL:145`, `:173`; erased by `erase` as `DMLPOPL99:1903` and `FSTARGHOST:133-134` erase; quantity erasure holds at run time (`docs/banks/erasure.md:78`) |
 | 3 | A carried claim the walk cannot meet | RESOLVED: Shape S1 | `:762`, nothing refused outright; FD-175 §1, the producer untrusted, so the weakening is the producer's and `ck-fn` re-checks its output |
-| 4 | Which seats carry | RESOLVED: a def's parameters and results; a prim's results, its parameters lowered as their base; a constructor field's interval, its symbolic facts dropped; a carrier's value index at a parameter or result; an `outline`d block's parameters, taken from the binders it receives. A carrier's element type is not carried (question 5). A `lc-ann` is not carried | a prim's parameter requirement guards a `(cat B)` routine the kernel already checked the call against, and dropping a requirement adds no proved mark; a prim's result is the extern's trust root moved down, the trust `load-extern-buf` already holds (`buf.chiral:26-30`); a field's symbolic fact names registers of no scope at a bind; an annotation adds a fact the walk could not check (question 1's Shape W reason); `outline` passes the binder env (`lower.chiral:442-452`), whose registers still hold their entry values at the split, so F7 meets their carried types |
-| 5 | A carrier's element refinement (`t2-gen`, `t1`) | RESOLVED: not carried; an element read takes no fact, and the access it feeds is proved only from facts the walk derives | handles are unrestricted (`buf.chiral:10`) and a generic callee holds the element as `tt-word`, which `tal-ty=?` meets with anything (PRB-74, `check.chiral:68-77`); a write through an alias typed at `tt-word` would break a fact another alias holds, where the kernel's guarantee rests on the element being one type across aliases. Reopened by `enforcement/N15`'s repair; owed row (2) |
+| 4 | Which seats carry | RESOLVED: a def's parameters and results; a prim's results for the names `load-extern-buf` fixes, every other prim's result and every prim's parameters lowered as their base; a constructor field's interval, its symbolic facts dropped, installed at a branch bind only for a data type no prim's result reaches (T3); a carrier's value index at a parameter or result; an `outline`d block's parameters, taken from the binders it receives. A carrier's element type is not carried (question 5). A `lc-ann` is not carried | a prim's parameter requirement guards a `(cat B)` routine the kernel already checked the call against, and dropping a requirement adds no proved mark; a prim's result is the extern's trust root moved down, the trust `load-extern-buf` already holds (`buf.chiral:26-30`) and no other extern's declaration holds; a cell a prim returns was built by hand code no checker reads, and one such cell already breaks its field's refinement (T3), so its field intervals are not trusted; a field's symbolic fact names registers of no scope at a bind; an annotation adds a fact the walk could not check (question 1's Shape W reason); `outline` passes the binder env (`lower.chiral:442-452`), whose registers still hold their entry values at the split, so F7 meets their carried types |
+| 5 | A carrier's element refinement (`t2-gen`, `t1`) | RESOLVED: not carried; an element read takes no fact, and the access it feeds is proved only from facts the walk derives | handles are unrestricted (`buf.chiral:10`) and a generic callee holds the element as `tt-word`, which `tal-ty=?` meets with anything (PRB-74, `check.chiral:68-77`); a write through an alias typed at `tt-word` would break a fact another alias holds, where the kernel's guarantee rests on the element being one type across aliases. Reopened by `enforcement/N15`'s repair; `lowering-and-emit/LE71` |
 | 6 | What an access the walk cannot prove does | RESOLVED: it stays `bx-open`: before `N19` it accesses as today, after `N19` it traps; the census lists it with the reason the walk gave | `E346` question 2 (`LE64.md:375`), `:98` (D), `:762` |
 | 7 | The capacity and the length word | RESOLVED: two ties. `E346`'s `r ~ len(p)` stays the length word; a capacity tie `p ~ cap(g)` is static, set at entry from a carried parameter, at a prim result from its carried type, and never by an instruction reading memory. A4 proves against the capacity by each carrier's extent law | a cell's allocation never changes after its constructor (`buf-grow` returns a new cell, `buf.chiral:44`), so a capacity fact holds for every alias forever; the length word moves only on a `Bbuf` (`buf.chiral:64`); `bbuf-put` is legal below the capacity (`:60`), which E259's types state, so proving against the capacity is proving the access the program is allowed |
-| 8 | The extent law | RESOLVED: `Buf`, `Arr`: a cell of capacity `c` holds `c` slots of 8 bytes past the length word; `Hbuf`, `Harr`: `c` slots of 2; `Bbuf`: `c` bytes. Trusted, with the ten externs whose result is an indexed carrier (`buf-new`, `buf-grow`, `buf-snapshot`, `buf-from-arr`, their four `hbuf-` forms, `bbuf-new`, `bbuf-grow`) and the two seal exits answering an indexed carrier (`seal-arr`, `seal-harr`, through the exit prims of `compile-back.chiral:68-70`) as trust roots until `LE56` types the library | `nb-buf-new` allocates `n` shifted left by 3, `nb-hbuf-new` by 1, `nb-bbuf-new` `n` (`bytes.chiral:900-921`); `load-extern-buf` fixes each extern's type (`buf.chiral:26-30`). Once `LE56` makes the library typed blocks, each producer's result capacity is a carried result its block proves (`E346` step 6) |
+| 8 | The extent law | RESOLVED: `Buf`, `Arr`: a cell of capacity `c` holds `c` slots of 8 bytes past the length word; `Hbuf`, `Harr`: `c` slots of 2; `Bbuf`: `c` bytes. Trusted, with the ten externs whose result is an indexed carrier (`buf-new`, `buf-grow`, `buf-snapshot`, `buf-from-arr`, their four `hbuf-` forms, `bbuf-new`, `bbuf-grow`) and the two seal exits answering an indexed carrier (`seal-arr`, `seal-harr`, through the exit prims of `compile-back.chiral:68-70`) as trust roots until `LE56` types the library | `nb-buf-new` allocates `n` shifted left by 3, `nb-hbuf-new` by 1, `nb-bbuf-new` `n` (`bytes.chiral:900-921`); `load-extern-buf` fixes each extern's type (`buf.chiral:26-30`). Once `LE56` makes the library typed blocks, each producer's result capacity is a carried result its block proves (`E346` step 6), and connector J meets the block's declared result against the lowered upper result by `tal-sub?` where it compares by `tal-ty=?` today (`LE56.md:420-431`): the join `LE64` question 15 handed to this row (`LE64.md:388`). Before `LE56` no J exists |
 | 9 | A symbolic result | RESOLVED: carried; a result fact naming parameter position `k` is met at `t-ret` only where register `k` holds its entry value (no definition since entry, F8 tracking it), and a caller substitutes its argument at `k`, as F7 substitutes parameters | `E346`'s F7 refused it because register `k` may be redefined before the return (`LE59`, legal redefinition, `docs/arcs/lowering-and-emit-arc.md:700`); the entry-value test closes that and nothing else |
 | 10 | Which accesses the lowering proposes | RESOLVED: every access in a lowered function, and `bget` lowered to `i-bget` | the settle step keeps exactly what `ck-fn` proves, so proposing every access proves a superset of proposing the upper-proved ones at the same soundness; `i-bget` and the `bget` prim erase to one node (`erase.chiral:272-274`, `:322`), and `E346` question 3 has a block wanting `bget` proved write `i-bget` (`LE64.md:376`) |
-| 11 | `records/author-calls.md:796`, refuse an unprovable `str-sub`, `bslice` or `bget`, or keep its trap in a census residue | DEFERRED(`records/author-calls.md:796`, unreviewed) | this design reads the same under each option. The settle step never refuses: a demoted access was either proved by the kernel, so its demotion is the lower walk's incompleteness and this element's census residue, or not proved by the kernel, where `:796` decides upstream whether the program compiles at all. Only the owner column of an unproved upper call's census row depends on the answer |
+| 11 | `records/author-calls.md:796`, refuse an unprovable `str-sub`, `bslice` or `bget`, or keep its trap in a census residue | DEFERRED(`records/author-calls.md:796`, unreviewed) | `:796`'s subject is `enforcement/N18`'s cell J, the upper checker's verdict on a call (`docs/arcs/parts/enforcement-N18.md:457`); this element's lower walk is not that checker, and the forms, the walk and S read the same under each option. S never refuses: a demoted access was either proved by the kernel, so its demotion is the lower walk's incompleteness and this element's census residue, or not proved by the kernel. Before `N18` builds no upper check of `bget`, `bslice` or `str-sub` exists and every option leaves such a call compiling, its lowered access open unless the lower walk proves it; after `N18`, `:796` decides upstream whether the call compiles at all. Two things depend on the answer: the owner column of an unproved upper call's census row, and, under (a) or (c), the unguarded-`bget` demoted row of §6, which `N18`'s build turns into its own refusal row |
 | 12 | Where the settle step and the check sit | RESOLVED: after `opt-tfns` over the whole pool, before `filter-erasable` (`compile-back.chiral:260-283`), then `ck-fn` on the shipping path (N8), then erase | `fold` changes instructions, so a mark judged before it would be judged on other code; the fixpoint needs every call site, so it runs over the pool |
 | 13 | E1 | RESOLVED: E1's admitted set grows from `LE56`'s B5 labels to every lowered function `ck-fn` admitted on the shipping path; a function N8 leaves unchecked holds no proved mark | `LE64.md:470-471`; the settle step demotes every mark in a function outside N8's check, among them the outlined blocks PRB-70's comment counts (`compile-back.chiral:239-249`) |
 | 14 | Speculation past a branch a fact rests on | DEFERRED(`records/author-calls.md:656`, unreviewed) | as `E346` question 14 (`LE64.md:387`) |
-| 15 | A proved call into a checking library routine (`str-sub`, `bslice` once `N18` refines them) | DEFERRED(owed row (3)) | no lowered access exists at a call; the shed is a library entry with refined parameters and no internal check, which needs `N18`'s carrier, `LE56`'s typed library and `E176` |
+| 15 | A proved call into a checking library routine (`str-sub`, `bslice` once `N18` refines them) | DEFERRED(`lowering-and-emit/LE72`) | no lowered access exists at a call; the shed is a library entry with refined parameters and no internal check, which needs `N18`'s carrier, `LE56`'s typed library and `E176` |
 | 16 | Order | RESOLVED: after `E330`, `E346` steps 1 to 3 and `enforcement/N8`. Two steps: the carried types, ghosts and the weakening with every access still open; then the proposal, `bget` as `i-bget`, A4, F10's entry-value test and E1's widened set | the blocking condition of the row; carried types put F7 obligations into lowered code, and N8's check would refuse a caller the weakening has not met, so the weakening lands with the types; step 2's marks need E1's set, which is N8's. `tck-fn-acc` is built here where `E346` step 5 has not landed (§5a step S), so `LE56` does not block this element |
 
 No question is the author's.
@@ -345,9 +363,27 @@ No question is the author's.
 
 **Forms**, beside `E346`'s:
 
-- `TalTy` gains `(tt-ghost)`. `tal-sub?` meets `tt-ghost` with `tt-ghost` alone.
+- `TalTy` gains `(tt-ghost)`. `tal-sub?` meets `tt-ghost` with `tt-ghost` alone,
+  in either direction, the wildcard `tt-word` included; `tal-ty=?` gains a
+  `tt-ghost` arm answering false against everything, as `E346` gives its two
+  arms (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:75`).
 - `Instr` gains `(i-ghost (dst I64))`, a ghost with no value and no fact;
-  `erase` drops it with the ghost constants.
+  `erase` drops it with the ghost constants, in `erase-instr-onto` beside
+  `E265`'s transparent drop (`erase.chiral:311-313`).
+- **Ghost registers** are numbered from a counter of their own in `St`, in a
+  range disjoint from the SSA registers (negative ids, the SPEC to confirm),
+  so no ghost enters a TFn's `nregs`, which sizes the frame
+  (`emit-core.chiral:546-552`), and no SSA register is renumbered. A TFn's
+  `params` lists the kept parameters, then its ghost parameters; at entry kept
+  position `k` reads as register `k` (`E346`'s F6) and ghost parameter `j` as
+  that function's `j`-th ghost register. `erase-fn-code` counts only the kept
+  parameters into `nparams` (`erase.chiral:503-506`) and `erase` drops every
+  ghost source from an `i-call`, so `E334`'s records, instantiated at a label's
+  `nparams` (`docs/elements/specs/E334-calling-convention-on-functions-type-SPEC.md:324`),
+  never place a ghost at a register or a stack word, and `E301`'s placement
+  never sees one. The EN-14 placeholder stays as built: its register, its
+  `(i-const d (tt-word) 0)` (`lower.chiral:461`) and its seat in `outline`'s
+  arguments.
 - A carrier's index argument inside `tt-data` becomes `(tt-ix (i TalIx))`,
   `TalIx := (ix-pos (k I64)) | (ix-capof (k I64)) | (ix-const (v I64))`: the
   value at parameter position `k`, the capacity of the carrier at position `k`
@@ -356,12 +392,18 @@ No question is the author's.
   `tt-ix` meets the same carrier with `tt-word` there (the capacity
   forgotten); `tt-word` meets no `tt-ix` (a capacity forged); two `tt-ix` meet
   after the callee's positions are substituted by the caller's registers when
-  they name one register, or a register and a constant the register's facts
-  pin to `[v, v]`. In a body the walk holds a carrier's register at its
+  they name one register, or two references (registers or constants) whose
+  facts each pin the same `[v, v]`. `tal-sub?` decides a carrier's index
+  arguments itself before it delegates, and `tal-ty=?` gains a `tt-ix` arm
+  answering false against everything, so `targs=?` never carries a `tt-ix` to
+  `tal-ty=?`'s `tt-word` left arm, which answers true for any right side
+  (`check.chiral:68-77`). In a body the walk holds a carrier's register at its
   `tt-word` form and keeps the capacity in the tie table (C1, C2), as `E346`
-  keeps `tt-len` there. `E346`'s S4 refusal of a refined type inside `tt-data`
-  stands: `tt-ix` is an index reference, and an element stays unrefined
-  (question 5).
+  keeps `tt-len` there; a call argument and a return meet a `tt-ix` seat
+  through that table (F7c, F10c). `E346`'s S4 refusal of a refined type inside
+  `tt-data` (`E346-checked-proof-each-index-at-SPEC.md:75`) stands for every
+  other argument: `tt-ix` is exempt only because `tal-sub?` decides it first,
+  and an element stays unrefined (question 5).
 
 **The translation** (untrusted; `compile-front.chiral` and
 `compile-back.chiral`):
@@ -369,13 +411,14 @@ No question is the author's.
 | rule | upper | lowered |
 |---|---|---|
 | T1 | `(refine I64 atoms)` at a def's parameter or result | `tt-rng c`, `c` the kernel's `Constraint` for the atoms with each symbolic key re-keyed from its level to the lowered position of that binder; a fact naming a binder with no lowered position or ghost is dropped |
-| T2 | the same at a prim's result; at a prim's parameter | `tt-rng` as T1; the base |
-| T3 | a constructor field `(refine I64 atoms)` | `tt-rng` of its interval, symbolic facts dropped; `i-con` checks the argument by `tal-sub?` and a branch bind installs the interval |
+| T2 | the same at a prim's result; at a prim's parameter | `tt-rng` as T1 for a name `load-extern-buf` fixes (`buf.chiral:26-30`), the base for every other prim until `LE56` types its block; the base |
+| T3 | a constructor field `(refine I64 atoms)` | `tt-rng` of its interval, symbolic facts dropped; `i-con` checks the argument by `tal-sub?` and a branch bind installs the interval, only for a data type no prim's result type reaches (itself or through a field's type); a cell the hand library builds is checked by no one, and `nb-wait-end` builds `signaled` from the status word mod 128 (`sys.chiral:3113-3114` at HEAD) against a field refined `(< 64)` (`lib/runtime/proc.chiral:79`) |
 | T4 | a carrier's `I64` index argument `n` (`kval-index?` true) at a signature seat | `tt-ix (ix-pos k)` where `n` is the binder at lowered or ghost position `k`; `ix-const v` for a literal; `tt-word` for any other term |
 | T5 | an erased `I64` binder that T1, T3 or T4 names | a ghost parameter appended after the kept parameters, in binder order |
 | T6 | a call's argument at a callee's ghost position | a variable's register or ghost; a literal through `(i-const g (tt-ghost) v)`; any other term through `(i-ghost g)` |
 | T7 | `outline`'s block | its parameters take the binders' carried types, ghosts appended; the call passes them |
 | T8 | the entry, a def used as a value, a dispatcher arm | every parameter at its base before the settle step starts |
+| T9 | a function `N8` leaves unchecked | treated as outside the image: each callee parameter it passes, its own results, and each field it constructs fall to their base, and its accesses stay open (step S.4), since no `ck-fn` verdict covers a seat it meets |
 
 **The walk**, extending `E346`'s in `check.chiral`, each name `tck-`-prefixed:
 
@@ -387,6 +430,8 @@ No question is the author's.
 | C2 | an `i-prim` or `i-call` result at a carrier with `tt-ix` gives the destination's capacity, positions substituted by the caller's argument registers, `ix-capof k` copying the capacity tie of argument `k` |
 | C3 | F8 drops every capacity tie naming a redefined register, on either side |
 | A4 | an access marked `bx-proved` into `p ~ cap(c)`, width `w` the form's (1 for `i-bget`, `i-bput`; `sw16` 2; `sw64` 8), is accepted when the index holds `lo >= 0` and either `(s-lt, r)` with `c` the register `r`, or a constant ceiling below a constant floor of `c`; the extent law of the carrier named by `p`'s type supplies the bytes. A4 stands beside A2 and A3, and an access passes when any of them accepts it |
+| F7c | an `i-call` argument at a callee's carrier seat with `tt-ix` is met only where the argument register's capacity tie names the seat's reference, positions substituted by the caller's argument registers (ghosts included), under the pinned equality of `tal-sub?` above; a register with no tie fails the seat |
+| F7k | at F7, F7e and F10, a seat's symbolic fact `(op, k)` whose key substitutes to a register or ghost pinned `[v, v]` is met as the constant atom `(op, v)` against the argument's interval, as the kernel's atom collapses at a concrete index (`docs/banks/erasure.md:127-133`); a ghost from `i-ghost` pins nothing |
 | F10e | a result's symbolic fact naming position `k` is met at `t-ret` only where register `k` is undefined since entry |
 | F10c | a result at a carrier with `tt-ix` is met at `t-ret` only where the returned register's capacity tie names the reference, a position read as its entry register under F10e's test |
 | F7e | a caller substitutes its argument at `k` into a callee's symbolic result fact, as F7 substitutes parameters |
@@ -401,18 +446,26 @@ No question is the author's.
    (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:82`); this
    element reads it before `LE56`, so it builds that entry where step 5 has
    not landed, with the per-seat verdicts at calls and returns beside it.
-3. Weaken each callee parameter a call failed and each result a return failed,
-   dropping the facts that failed; repeat from 2 until a round weakens nothing.
+3. Weaken each callee parameter a call failed, each result a return failed,
+   each constructor field an `i-con` failed, and, once `E319` lands, each
+   continuation entry a jump failed, dropping the facts that failed; a
+   failed `tt-ix` falls to `tt-word`. Repeat from 2 until a round weakens
+   nothing. Each round removes at least one fact or index reference from a
+   finite set, and no step adds one, so S ends; a mark is no fact (no rule
+   F1 to F12 reads an access's verdict), so step 4's demotions change no fact
+   the last walk used.
 4. Rewrite each access the last walk did not accept to `bx-open`, and every
-   access of a function N8 does not check.
+   access of a function N8 does not check (T9).
 5. Record per function the accesses proved, the accesses demoted with the
    failed half, the seats weakened, and the rounds.
 
 `ck-fn` on the shipping path then checks the settled image; a refusal there is
 a defect of S and fails the compile closed. **No emitted byte moves:** ghosts,
-ghost arguments and ghost constants erase to nothing, a capacity is a checker
-fact, both marks emit today's access until `N19`, and `bget` and `i-bget` erase
-to one node.
+ghost arguments and ghost constants erase to nothing, ghost registers sit
+outside `nregs` and the SSA numbering, so every frame and slot is today's, the
+EN-14 placeholder keeps its `i-const` and its `outline` seat, `nparams` counts
+the kept parameters alone, a capacity is a checker fact, both marks emit
+today's access until `N19`, and `bget` and `i-bget` erase to one node.
 
 **Judges at emit:** E1 with its admitted set widened (question 13); G-judge, no
 erased instruction names a register the TFn typed `tt-ghost`.
@@ -435,13 +488,15 @@ class `E346` answers unchanged is cited to its row.
 | an index read under speculation | 1342 (`:922`) | no barrier under `lib/lowering` | limit until `records/author-calls.md:656` (question 14) |
 | a secret index used as an address | 208 (`:182`) | none | limit: `LE64` §5b's row; a carried fact changes no timing |
 | a handle that is an integer at a cell's type | 843 (`:678`) | PRB-74 (`check.chiral:68-77`) | type: `tt-word` meets no `tt-ix`, so no capacity is read off a wildcard; A1 as `E346` |
-| an element fact broken through an alias | 843 (`:678`) | handles unrestricted (`buf.chiral:10`); a generic callee holds an element at `tt-word` | construction: no element refinement is carried (question 5); owed row (2) after `N15` |
+| an element fact broken through an alias | 843 (`:678`) | handles unrestricted (`buf.chiral:10`); a generic callee holds an element at `tt-word` | construction: no element refinement is carried (question 5); `lowering-and-emit/LE71` after `N15` |
 | a capacity claimed for a cell with a smaller allocation | 787 (`:639`), 345 (`:303`) | none | type: a capacity is set only at entry from a carried parameter every caller met (C1, F7), at a trust-root producer (C2, question 8), or copied from one cell to its retyping (`ix-capof`); `tal-sub?` forges none from `tt-word`; never read from memory |
-| a length word written below a legal access | 787 (`:639`) | `bbuf-used` lowers it (`buf.chiral:64`, `lower.chiral:240`) | type: A4 proves against the capacity, which no write moves; the lowering's `bbuf-used` write at `-1` fails A3 and A4 (`lo >= 0`) and stays open; owed note (1) to `N19` for its trap |
-| a fact a callee assumes that some caller never proved | 345 (`:303`), 20 (`:12`) | none | type: F7 at every call, `ck-fn` on the settled image; T8 bases every parameter with a caller outside the image; S weakens what a call fails |
+| a length word written below a legal access | 787 (`:639`) | `bbuf-used` lowers it (`buf.chiral:64`, `lower.chiral:240`) | type: A4 proves against the capacity, which no write moves; the lowering's `bbuf-used` write at `-1` fails A3 and A4 (`lo >= 0`) and stays open; the note on `N19` for its trap (`docs/arcs/enforcement-arc.md:573`) |
+| a fact a callee assumes that some caller never proved | 345 (`:303`), 20 (`:12`) | none | type: F7 at every call, `ck-fn` on the settled image; T8 bases every parameter with a caller outside the image, T9 every seat a function `N8` leaves unchecked meets; S weakens what a call fails |
 | a symbolic result naming a redefined parameter | 367 (`:322`) | none | type: F10e's entry-value test; a mutant dropping it reddens its row |
 | a ghost read by emitted code | 457 (`:392`), 665 (`:566`) | the placeholder holds 0 and travels through `outline` (`lower.chiral:442-452`) | type: G1 refuses a ghost operand; construction: `erase` drops ghosts; gate: the G-judge over the image and the corpus byte comparison |
-| a ghost passed at a value seat, or a value at a ghost seat | 704 (`:598`) | none | type: `tal-sub?` meets `tt-ghost` with `tt-ghost` alone |
+| a ghost passed at a value seat, or a value at a ghost seat | 704 (`:598`) | none | type: `tal-sub?` meets `tt-ghost` with `tt-ghost` alone, `tt-word` included; `tal-ty=?`'s `tt-ghost` arm answers false |
+| a ghost that reaches a register, a frame slot or the calling convention | 665 (`:566`) | the placeholder is an SSA register with a frame slot (`lower.chiral:461`, `emit-core.chiral:546-552`) | construction: ghosts numbered outside `nregs`, dropped before `nparams` and from every call's sources, so `E334`'s records never place one; gate: the corpus byte comparison and a def with an erased capacity and an `outline`d case byte-identical |
+| a field interval a cell's builder never proved | 345 (`:303`) | `nb-wait-end` builds `signaled` from the status word mod 128 against a field refined `(< 64)` (`sys.chiral:3113-3114`, `proc.chiral:79`) | construction: a branch bind installs no interval for a data type a prim's result reaches (T3); T9 for fields an unchecked function builds |
 | a fact outliving its register | 367 (`:322`) | none | type: F8, C3 for capacity ties |
 | a proof mark no checker verified reaching bytes | 345 (`:303`) | PRB-70 | gate: E1 with the widened set; S demotes every mark outside N8's check |
 
@@ -459,9 +514,9 @@ access the type allows, so a check against it refuses a legal access.
   unproved.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **Upper refinements carried into lowered code**: the lowering translates each refinement at a def's parameter or result, a prim's result and a constructor field's interval into E346's tt-rng re-keyed to lowered positions, each carrier's value index into tt-ix, and each erased I64 index a carried fact names into a tt-ghost register that erase drops; ck-fn's walk ties a handle to its capacity and A4 proves an access against it by each carrier's extent law; a symbolic result is met at t-ret where its parameter holds its entry value; a settle step after fold proposes every access proved, weakens each carried seat a call or return cannot meet until nothing weakens, and keeps bx-proved only where the walk accepted it; bget lowers to i-bget; E1 admits every function ck-fn checked on the shipping path; no emitted byte moves | law | DTAL's index variables kept at the assembly level and its Xanadu compiler (DTAL); DML's index erasure (DMLPOPL99); F*'s erased ghost code (FSTARGHOST); type-preserving translation to TAL (TALTR); FD-15, FD-26, FD-64, FD-175, FD-214 | PAPER | records/author-calls.md:98's shed half for lowered code: an index the kernel proved in range reaches chirality lower with the facts that prove it, is re-proved by ck-fn, and sheds N19's check there; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE68 | SH |`
+  `| E<NN> | **Upper refinements carried into lowered code**: the lowering translates each refinement at a def's parameter or result, a loader-fixed prim's result and a constructor field's interval into E346's tt-rng re-keyed to lowered positions, each carrier's value index into tt-ix, and each erased I64 index a carried fact names into a tt-ghost register numbered outside the frame that erase drops before nparams; ck-fn's walk ties a handle to its capacity and A4 proves an access against it by each carrier's extent law; a symbolic result is met at t-ret where its parameter holds its entry value; a settle step after fold proposes every access proved, weakens each carried seat a call, return or construction cannot meet until nothing weakens, bases every seat an unchecked function meets, and keeps bx-proved only where the walk accepted it; bget lowers to i-bget; E1 admits every function ck-fn checked on the shipping path; no emitted byte moves | law | DTAL's index variables kept at the assembly level and its Xanadu compiler (DTAL); DML's index erasure (DMLPOPL99); F*'s erased ghost code (FSTARGHOST); type-preserving translation to TAL (TALTR); FD-15, FD-26, FD-64, FD-175, FD-214 | PAPER | records/author-calls.md:98's shed half for lowered code: an index the kernel proved in range reaches chirality lower with the facts that prove it, is re-proved by ck-fn, and sheds N19's check there; nothing the kernel accepted is refused (:762). Designed by lowering-and-emit/LE68 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Upper refinements carried: T1 to T8 in compile-front.chiral and compile-back.chiral (tt-rng at signature seats, tt-ix for carrier indices, tt-ghost parameters and ghost arguments, constructor-field intervals, outline's carried binders, the entry and escaping defs at base); G1, G2, C1 to C3, A4 with the extent law, F10e, F7e, F3e in check.chiral beside E346's walk; the settle step between opt-tfns and filter-erasable; bget as i-bget in lower.chiral; ghost drop in erase.chiral; E1's admitted set from N8; a G-judge and a per-function census | lowering-and-emit/LE68, records/author-calls.md:98, :762 | SH |`
+  `| E<NN> | lower-level | design | Upper refinements carried: T1 to T9 in compile-front.chiral and compile-back.chiral (tt-rng at signature seats, tt-ix for carrier indices, tt-ghost parameters and ghost arguments in their own register range, constructor-field intervals, outline's carried binders, the entry, escaping defs and unchecked functions' seats at base); G1, G2, C1 to C3, A4 with the extent law, F7c, F7k, F10e, F10c, F7e, F3e in check.chiral beside E346's walk; the settle step between opt-tfns and filter-erasable; bget as i-bget in lower.chiral; ghost drop in erase.chiral; E1's admitted set from N8; a G-judge and a per-function census | lowering-and-emit/LE68, records/author-calls.md:98, :762 | SH |`
 - **The gate**, a new phase numbered at SPEC, every judgment native, every row
   a run mutant:
   - **Proved rows** (settled `bx-proved`, `ck-fn` admits, run exits 42):
@@ -472,15 +527,20 @@ access the type allows, so a check against it refuses a legal access.
     `buf-new`); `t1_table_index.prog`'s `arr-get` at 3 (a seal exit's
     `ix-capof`); a `Bbuf` write at an index past `bbuf-used` and below the
     capacity (A4 against the capacity where A2 against the length word fails);
-    a callee returning an index `(s-lt, 0)` below its argument's `blen`, used
-    by the caller (F10e, F7e); a constructor field at `[0, 255]` indexing a
-    cell made at 256 (F3e).
+    a callee taking `n` at position 0 and returning an index `(s-lt, 0)`,
+    its caller passing `blen` of a cell and indexing that cell with the result
+    (F10e, F7e); a constructor field at `[0, 255]` indexing a cell made at 256
+    (F3e); a recursive call passing a carrier on to its own `tt-ix` seat
+    (F7c); a literal index and a literal capacity passed to `t2-get`'s
+    pattern (F7k).
   - **Demoted rows** (settled `bx-open`, the census naming the half): an
     unguarded `bget`; an index passed through a dispatcher arm (T8); the entry's
     refined parameter (T8); a callee whose one caller passes an unproved index
     (S weakens the parameter, the callee's access demoted); `t2-gen`'s element
     read used as an index (question 5); the lowering's `bbuf-used` write at
-    `-1`.
+    `-1`; a field indexed after a construction S could not meet (the field
+    weakened); a field of a data type a prim returns (T3); a callee whose one
+    caller is a function `N8` leaves unchecked (T9).
   - **Refuse rows**, hand-built TFns through `ck-fn`, each naming its rule: a
     ghost read by an `i-prim` (G1); a ghost at a value seat and a value at a
     ghost seat (`tal-sub?`); `tt-word` at a `tt-ix` seat; `Buf` at `ix-const
@@ -489,10 +549,13 @@ access the type allows, so a check against it refuses a legal access.
     8 over a `Bbuf` capacity (the wrong extent law); a symbolic result naming a
     parameter redefined before `t-ret` (F10e); an `i-con` argument outside a
     field's interval (F3e); a proved access in a function N8 did not admit
-    (E1).
+    (E1); a carrier argument with no capacity tie at a `tt-ix` seat (F7c); a
+    ghost from `i-ghost` met as a constant (F7k).
   - **Image rows:** the G-judge refuses an `NFn` naming a ghost; every corpus
-    ELF of `tools/test/samples/e39/corpus.tsv` byte-identical to step 0; the
-    build rule converges at `C1 == C2`.
+    ELF of `tools/test/samples/e39/corpus.tsv` byte-identical to step 0, and
+    a def with an erased capacity and an `outline`d case byte-identical (the
+    placeholder kept, no ghost in `nregs` or `nparams`); the build rule
+    converges at `C1 == C2`.
   - **Census:** per function proved, demoted with the half, weakened seats and
     rounds, printed for the corpus and the self-compile and pinned; the
     self-compile's settle time measured beside requirement 7's figures, no bar
@@ -504,44 +567,55 @@ access the type allows, so a check against it refuses a legal access.
     binder; G1 admitting a ghost operand; `tal-sub?` meeting `tt-word` to
     `tt-ix`; C3 dropped; A4 reading the length word for a `Bbuf`; A4 taking
     every carrier at width 1; F10e dropped; F3e unchecked at `i-con`; E1's set
-    holding every label; `bget` left as an `i-prim` (its proved row demotes).
-- **Size:** about 820 lines of compiler code: the translation T1 to T8 about
+    holding every label; `bget` left as an `i-prim` (its proved row demotes);
+    ghosts drawn from the SSA counter (corpus moves); the placeholder replaced
+    by the ghost (corpus moves); F7c accepting an untied register; F7k
+    pinning an `i-ghost`; T9 skipped (N8 refuses a callee's caller, or E1).
+- **Size:** about 835 lines of compiler code: the translation T1 to T9 about
   250 (the type peel 120, ghost parameters and call-site ghost arguments 80,
-  prim results, fields and `outline` 50); ghost forms and `erase`'s drop 60;
-  the walk's additions about 250 (G1, G2 50, C1 to C3 and A4 with the extent
-  law 120, F10e, F10c and F7e 50, F3e 30); the settle step 150, with `tck-fn-acc` 40 where `E346` step 5 has not landed; `bget` as `i-bget`
-  10; E1's set 10; the G-judge 30; the census 90 (outside the compiler). The
-  gate about 700 (fixtures 330, judge and script 250, mutants 120). The basis:
+  prim results, fields and `outline` 50); ghost forms, the ghost counter and
+  `erase`'s drop 80; the walk's additions about 285 (G1, G2 50, C1 to C3 and
+  A4 with the extent law 120, F7c and F7k 35, F10e, F10c and F7e 50, F3e 30);
+  the settle step 170, with `tck-fn-acc` 40 where `E346` step 5 has not
+  landed; `bget` as `i-bget` 10; E1's set 10; the G-judge 30; and the census
+  90, outside the compiler and the 835. ⚑ *DESIGN audit 2026-11-19: read
+  "about 820", whose parts summed to 760 without the census.* The gate about
+  740 (fixtures 350, judge and script 260, mutants 130). The basis:
   `E346`'s counts for the walk it extends (`LE64.md:574-582`), `compile-front.chiral`'s
   peel at `:60-130` and `build-binders` at `lower.chiral:454-466`.
-- **The trusted checker's growth:** the walk's additions, about 250 lines, join
+- **The trusted checker's growth:** the walk's additions, about 285 lines, join
   `check.chiral`, and the extent law
-  joins the trust roots `load-extern-buf` already fixes, with the ten producers and two exits of question 8. The translation, the
+  joins the trust roots `load-extern-buf` already fixes, with the ten producers and two exits of question 8. No field interval
+  and no other extern's result joins them (T2, T3). The translation, the
   settle step and the census stay outside: a wrong translation weakens or
   fails a seat, which S absorbs or N8 refuses, and never makes a mark `ck-fn`
   did not accept.
 - **Steps** in order, each touching `lib/` under the BUILD RULE: (1) the
-  carried types, ghosts and `i-ghost` with `erase`'s drop, T8 and the weakening, every access
+  carried types, ghosts in their own range and `i-ghost` with `erase`'s drop, T8, T9 and the weakening, every access
   still open, no byte moved; (2) the proposal of every access, `bget` as
-  `i-bget`, C1 to C3 with A4, F10e, F10c, F7e, F3e, E1's widened set and the G-judge,
+  `i-bget`, C1 to C3 with A4, F7c, F7k, F10e, F10c, F7e, F3e, E1's widened set and the G-judge,
   no byte moved. Both after `E330`, `E346` steps 1 to 3 and `enforcement/N8`.
-- **Owed rows**, for the session to open, since this run writes one file:
-  **(1)** a note on `enforcement/N19`: a `Bbuf`'s length word falls below its
-  capacity at `bbuf-used`, so a trap comparing a `Bbuf` access against the
-  length word traps a write the type allows; the capacity sits in no word, so
-  either `Bbuf` stores it (`memory-discipline`, `E259`'s owner) or the trap
-  reads another bound; and the lowering's own `bbuf-used` write at `-1`,
-  already `E346`'s owed note (4). **(2)** in this arc: a carrier's element
-  refinement carried into lowered code once `enforcement/N15` repairs the
-  wildcard, so `t1`'s and `t2-gen`'s table reads prove their index. **(3)** in
-  this arc: a proved call into a checking library routine, `str-sub` and
-  `bslice` once `enforcement/N18` refines them, lowered to a library entry with
-  refined parameters and no internal check; blocked on `N18`, `LE56` and
-  `E176`. **(4)** research: certificate translation (Barthe, Grégoire, Kunz,
-  Rezk), pinned with an `FD` row, against §5a step S. **(5)** in
-  [[bug-classes]], the four classes of §5b.
+- **Owed rows.** Registered by the session after the design run: **(1)** the
+  note on `enforcement/N19` (`docs/arcs/enforcement-arc.md:573`), a `Bbuf`'s
+  length word below its capacity at `bbuf-used` and the lowering's own write
+  at `-1`; **(2)** `lowering-and-emit/LE71`, a carrier's element refinement
+  carried once `enforcement/N15` repairs the wildcard; **(3)**
+  `lowering-and-emit/LE72`, a proved `str-sub` or `bslice` call lowered to a
+  check-free library entry, blocked on `N18`, `LE56` and `E176`; **(5)** the
+  four classes of §5b in [[bug-classes]] (`docs/definitions/bug-classes.md:718-720`
+  and the wildcard-alias route). Still owed: **(4)** research: certificate
+  translation (Barthe, Grégoire, Kunz, Rezk), pinned with an `FD` row, against
+  §5a step S; **(6)** from the DESIGN audit, for the lane owning
+  `lib/runtime/proc.chiral`: `signaled`'s field is refined `(> 0) (< 64)`
+  (`proc.chiral:79`) while `nb-wait-end` builds it from the status word mod
+  128 (`sys.chiral:3113-3114` at HEAD), and Linux's `SIGRTMAX` is 64, so a
+  child killed by signal 64 makes a cell its upper type says cannot exist;
+  **(7)** in [[bug-classes]], two classes the audit's §5b rows add: a ghost
+  reaching a frame slot or the calling convention, and a field interval a
+  cell's hand-written builder never proved.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE51` (`E330`), `LE52` (`E319`),
-  `LE56`, `LE59`, `LE64` (`E346`); [[arcs/enforcement-arc]] `N8` (`E18`), `N15`
+  `LE56`, `LE59`, `LE64` (`E346`), `LE71`, `LE72`; `E334` and `E301`, whose
+  records and placement see no ghost; [[arcs/enforcement-arc]] `N8` (`E18`), `N15`
   (`E345`), `N18`, `N19`, `N22`; [[arcs/diagnostics-arc]] `L5` (`E176`); `E9`,
   `E10`, `E259`, `E275`, `E279`; `records/findings.md` FD-15, FD-26, FD-64,
   FD-175, FD-214; [[banks/erasure]], [[banks/memory]], [[banks/attack-position]].
