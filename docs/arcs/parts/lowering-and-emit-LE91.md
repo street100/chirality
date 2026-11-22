@@ -29,14 +29,18 @@ means. `c9` (`tools/test/samples/e39/mods/e39-c09.chiral:8`) reaches lowering in
 that shape after `seal-erase` and is refused when reached (`E323` audit probe
 q1, `records/probes/session-5ac3cc62-e323-audit2.tar.xz`). It serves requirement
 8 (`docs/arcs/lowering-and-emit-arc.md:245`) under the direction at the end of
-the arc (`:735`).
+the arc (`:736`).
 
 ## 2. What the tree holds
 
 **Where a bare lambda head comes from.** The kernel cannot infer a lambda
 (`jg-infer-lam`, `lib/typing/kernel.chiral:1065`), so a source program cannot
 write one at a head: probe `r1`, `((lam (x) (+ x 1)) 41)`, is refused at load,
-`cannot infer an un-annotated lambda`. The one producer is `seal-erase`, which
+`cannot infer an un-annotated lambda`. The passes between load and lowering
+make no other: `specialize-singletons` puts a global name, never a term, at a
+head (`lib/lowering/upper/specialize-singleton.chiral:120-130`), and `E323`'s
+`etd-app` and `E387`'s `lam-lift` are unbuilt and leave none by design. The one
+producer is `seal-erase`, which
 replaces `(seal A rho (lam (s u) body))` by `body`
 (`lib/lowering/upper/seal-erase.chiral:4-10`). When the seal call is itself
 applied and `body` is a lambda, the walk leaves `((lam (x) …) n)`: it rewrites
@@ -62,11 +66,21 @@ leaves a literal at a head alone (`lowering-and-emit-LE82.md` §5 step 5).
 | `r1` | a bare lambda head in source | `load: cannot infer an un-annotated lambda` |
 | `r2` | `((the (-> I64 I64) (lam (x) (+ x 1))) 41)` in source | `higher-order application` (`E323`'s R1 site) |
 | `r3` | `c9` written as `(let (x n) (+ x 1))` | exit 42 |
+| `r4` | `r0` with the block's lambda written `(the (=> I64 I64) (lam …))` inside the block | `load: type mismatch` |
 | `r5` | a two-binder block result applied at both, `(… n m)` | `higher-order application` |
 | `r6` | a two-binder block result applied at one, passed on | `higher-order application` |
 | `r7` | a block result at `(=>1 (1 l Lin) I64)`, applied to `(lin n)` | `higher-order application` |
+| `r6s` | `r6` as R1 leaves it: `(ap1 (let (x n) (the (=> I64 I64) (lam (y) (+ x y)))))` (DESIGN audit) | exit 42 |
+| `r7s` | `r7` as R1 leaves it: `(let (1 l (the Lin (lin n))) (case l …))` (DESIGN audit) | exit 42 |
 
 `r3` is the let the redex means. `r2` shows the annotated form is `E323`'s.
+`r4` shows the annotation cannot be written in source inside the block: the
+kernel refuses that spelling, so the shape places the seal call's own `A` term
+after the check, where nothing re-judges `seal-erase`'s output (E323 SPEC
+`:299-303`). `r6s` and `r7s` show R1's output lowers today: a let over an
+annotated literal passed on, and a quantity-1 let of a linear value. The
+audit's probes are in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le89-91-audit/probes/`.
 
 **The census.** The inventory archive's C7 table puts `c9` in no record: it sits
 in a module no root's entry reaches (`e39-c09.chiral:2-4`; Phase 58 compiles it,
@@ -94,8 +108,8 @@ Nothing else: the let lowers (`r3`).
 
 - **Shape R: `seal-erase` keeps `A` and applies R1 where it placed.** A placed
   `body` that is a lambda is placed as `(the A body)`; where that node heads an
-  application, `seal-erase` calls `E323`'s `etd-app` on the spine, so R1 makes
-  the let and R2 pushes further variable arguments. Costs: about 10 lines in
+  application, `seal-erase` calls `E323`'s `etd-app` on it, so R1 makes the let
+  and R2 pushes each further variable argument into it. Costs: about 10 lines in
   `seal-erase.chiral`; waits on `E323`. Forbids nothing.
 - **Shape L: a head-redex arm in the lowering.** `expr-app`'s `_` arm
   (`lower.chiral:336`) lowers an `lc-lam` head as a let. `LCore`'s lambda carries
@@ -110,11 +124,24 @@ R's work with a second walk. The tree settles the shape.
 
 ## 5. The call
 
-**Shape R, `direct`.** In `sle-redex`'s placements (`sle-block`, `sle-exit`), a
-placed body that is a lambda is wrapped `(t-ann body A)`, `A` the seal call's
-type argument. In `sle-rw`'s `t-app` arm, after the children are rewritten, a
-spine whose head is an annotated lambda is handed to `etd-app`. Over a block
-whose body is not a lambda nothing changes. An annotation has no run-time
+**Shape R, `direct`.** In `seal`'s placement, `sle-block`, a placed body that is
+a lambda is wrapped `(t-ann body A)`, `A` the seal call's type argument, which
+`sle-redex` holds as `ty` and now passes to `sle-block`
+(`seal-erase.chiral:104-124`). `sle-exit` is untouched: the three buffer arms
+place a body of buffer type under an exit primitive, so no lambda is placed
+there, and for `seal-bytes` and `seal-harr` the node at `ty`'s position is `n`,
+not a type (`:85-91`). In `sle-rw`'s `t-app` arm, after the children are
+rewritten, an application whose head is an annotated lambda, or a let whose
+body is one under any number of lets, is handed to `etd-app`. The walk rewrites
+children first, so a spine meets the arm one argument at a time: the first
+argument meets the annotated lambda and R1 makes a let, and each further
+argument meets that let and R2 pushes it in, where R1 applies again (`r5`).
+`E323` fires R2 only inside an R1 rewrite (E323 SPEC `:512-513`), so a let over
+an annotated lambda that the source wrote at a head also reaches this arm and is
+normalised the same way; `expr-app` refuses any let head today as
+`higher-order application` (`lower.chiral:214`, `:336`), so no program that
+lowers today moves. Over a block whose body is not
+a lambda nothing changes. An annotation has no run-time
 meaning (`expr`'s `lc-ann` arm, `lower.chiral:305`), and a placed lambda that
 is not at a head, as in `e258/k2_closure_leaves`, now carries its arrow, which
 the closure pass reads as it reads any annotated literal.
@@ -143,12 +170,16 @@ No NEEDS-AUTHOR.
 ## 6. The mint packet
 
 - **Elements:** one.
-- **Mode:** `direct`, no SPEC.
+- **Mode:** `direct`, no SPEC (`docs/definitions/working-discipline.md:168-171`:
+  where §4 finds the shape forced, the row *"mints and goes to implement with no
+  SPEC"*). `PRB-233` (`records/lenses/problems.md:3074`) records two other
+  documents reading `direct` otherwise; `LE74` minted `E375` under this
+  meaning.
 - **Band:** `UNASSIGNED`.
 - **Catalog row:**
-  `| E<NN> | **A head seal-erase exposes lowers as a let**: seal-erase places a block body that is a lambda under its seal's result type, (the A body), and hands a spine headed by it to E323's etd-app, so R1 binds each argument by a let at A's quantity; a non-lambda body is placed as before | law | GHC CorePrep beta-reduces a lambda argument of runRW# (GHCCOREPREP:1101-1113, FD-143) | IMPL | requirement 8 under the 2026-11-22 direction: c9 after seal-erase (E323 audit probe q1). Designed by lowering-and-emit/LE91 | SH |`
+  `| E<NN> | **A head seal-erase exposes lowers as a let**: seal-erase's seal arm places a block body that is a lambda under its seal's result type, (the A body), and hands an application headed by it, or by a let over it, to E323's etd-app, so R1 binds each argument by a let at A's quantity and R2 carries each further variable argument in; a non-lambda body, and the three buffer arms, are placed as before | law | GHC CorePrep beta-reduces a lambda argument of runRW# (GHCCOREPREP:1101-1113, FD-143) | IMPL | requirement 8 under the 2026-11-22 direction: c9 after seal-erase (E323 audit probe q1). Designed by lowering-and-emit/LE91 | SH |`
 - **Ledger row:**
-  `| E<NN> | seal | design | A head seal-erase exposes lowers as a let: sle-block and sle-exit wrap a lambda body in (t-ann body A), sle-rw's t-app arm hands an annotated-lambda head to etd-app. Check: fixtures r0 (c9 reached, exit 42), r5 (two binders applied at both, exit 42), r6 (one of two applied, passed on, exit 42), r7 (a linear binder, exit 42); every Phase 60 root and e258/k2 byte-identical to the base compiler's output, or their bytes read and the move stated; mutant: no annotation leaves r0 refused at higher-order application; the BUILD RULE at C1 == C2. Blocking condition: E323 built; after LE86's build | lowering-and-emit/LE91, E323, E258, LE86 | SH |`
+  `| E<NN> | seal | design | A head seal-erase exposes lowers as a let: sle-block wraps a lambda body in (t-ann body A), A passed from sle-redex; sle-rw's t-app arm hands an annotated-lambda head, or a let over one, to etd-app; sle-exit unchanged. Check: fixtures r0 (c9 reached, exit 42), r5 (two binders applied at both, exit 42), r6 (one of two applied, passed on, exit 42), r7 (a linear binder, exit 42); every Phase 60 root and e258/k2 byte-identical to the base compiler's output, or their bytes read and the move stated; mutants: no annotation leaves r0 refused at higher-order application, a let head not handed on leaves r5 refused; the BUILD RULE at C1 == C2. Blocking condition: E323 built; after LE86's build | lowering-and-emit/LE91, E323, E258, LE86 | SH |`
 - **Size:** about 10 lines in `lib/lowering/upper/seal-erase.chiral` and its
   import of `E323`'s module; gate about 40, four fixtures. Basis:
   `seal-erase.chiral:36-44`, `:92-139`.

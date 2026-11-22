@@ -20,7 +20,8 @@ no file this design cites under `lib/` differs from HEAD. Every probe ran throug
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le89-90/`
 (`probes/` for the programs, `sb/` for the scratch build), archived without
 binaries in `records/probes/session-5ac3cc62-le89-90.tar.xz` (`le89-90/`,
-`le89-90/sb/`). The scaffold was
+`le89-90/sb/`); the archive holds `probes/`' files flat under `le89-90/`, so
+`probes/w1.c1.log` is `le89-90/w1.c1.log` there. The scaffold was
 written by hand: `pack.py --start` moves the roster row's state in the arc file,
 which this run does not edit.
 
@@ -35,7 +36,7 @@ it as `"case on non-data"` (`lib/lowering/upper/lower.chiral:365` in
 It serves requirement 8, *"Every def that loads lowers, or the refusal names
 why"* (`docs/arcs/lowering-and-emit-arc.md:245`), under the direction at the end
 of the arc: *"Make everything lower properly dont leave it for more enforcement
-work"* (`docs/arcs/lowering-and-emit-arc.md:735`). The form has a meaning below
+work"* (`docs/arcs/lowering-and-emit-arc.md:736`). The form has a meaning below
 the check, so a refusal does not answer it. The row comes from `LE87`'s residue 8
 (`docs/arcs/parts/lowering-and-emit-LE87.md:596-597`), and `LE87`'s debt table
 names it as the owner of the no-arm code at those two sites (`:104`).
@@ -47,12 +48,14 @@ word. No bank names the case walkers. The concept is no phantom: the walkers,
 the default lowering and the recovery are built, and the gap is one arm in each
 walker.
 
-**What the kernel accepts.** `infer` of a case requires a data-typed scrutinee,
+**What the kernel accepts.** `check-case` requires a data-typed scrutinee,
 `(v-tcon dname targs)`, or refuses `jg-scrut-nondata`
-(`lib/typing/kernel.chiral:1735-1747`). With a default, `finish-case` runs
-`dflt-walk` and `case-with-default`, which infers or checks the default and joins
-its usage onto the scrutinee's (`:1748-1767`). With no arm and no default, the
-case is `jg-empty-case` (`:1757-1758`, `:1770`). So every case that reaches
+(`lib/typing/kernel.chiral:1734-1747`). With a default, `finish-case` runs
+`dflt-walk` and `case-with-default`, which infers or checks the default, joins
+its usage with the arms' (none here), and `finish-join` adds that to the
+scrutinee's usage, `(uadd us j)` (`:1748-1770`). With no arm and no default, the
+case is `jg-nonexhaustive` over a data type with a constructor (`:1755-1756`)
+and `jg-empty-case` over one with none (`:1757-1758`, `:1770`). So every case that reaches
 lowering with no constructor arm has a default, and its meaning is: evaluate the
 scrutinee, charged as the kernel charged it, then the default. The default binds
 nothing.
@@ -167,8 +170,9 @@ Two other forms were weighed and are not taken:
 constructor arm and a default `d`, lower `d` after the scrutinee's instructions,
 `(expr ce env d instrs2 expected st2)` in `expr-case` and
 `(tail ce env d expected instrs2 st2)` in `tail-case`; otherwise the refusal
-stands. With no arm and no default the kernel has refused (`jg-empty-case`), so
-that refusal is unreachable and is `E388`'s fault code.
+stands. With no arm and no default the kernel has refused
+(`jg-nonexhaustive` or `jg-empty-case`), so that refusal is unreachable and is
+`E388`'s fault code.
 
 **The scratch build** (`sb/build.log`, `probes/*.c1.log`, contained, peak 607
 MB). `C0`, built by `bin/chirality-bin` from HEAD's blob, equals
@@ -176,12 +180,19 @@ MB). `C0`, built by `bin/chirality-bin` from HEAD's blob, equals
 2,183,551 B, the base's size; its bytes differ from the base's, since
 `lower.chiral` is part of the compiler. With `C1` as the compiler, `w1`, `w2`,
 `w5` and `w6` exit 7, and `w7` prints `s` and exits 7. The controls `w8`, `w9`
-and `w10` emit ELFs byte-identical to the base compiler's.
+and `w10` emit ELFs byte-identical to the base compiler's. The archived logs
+carry each probe's size alone, and every ELF here is 74,111 B, so size proves
+nothing; the DESIGN audit rebuilt `C1` from HEAD `ec56be72` with this diff
+(`lib/` unchanged since `d1de68cc`; C1 == C2 at 2,183,551 B, peak 604 MB) and
+ran `cmp`: `w8`, `w9` and `w10` equal the base's bytes, `w7` prints `s` once
+and exits 7. Audit sources and log in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le89-91-audit/`
+(`sb/build.sh`, `sb/build.log`).
 
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | the shape | RESOLVED: the arm, `direct` | `case-sty`'s ground (`lower.chiral:171-174`); `tail-default` (`:428-431`); the kernel's meaning (`kernel.chiral:1748-1767`) |
-| 2 | the scrutinee | RESOLVED: evaluated, its instructions kept | the kernel charges its usage (`:1764-1767`); the data path runs it (`w10`) |
+| 2 | the scrutinee | RESOLVED: evaluated once, its instructions kept ahead of the default's | the kernel adds its usage to the default's (`kernel.chiral:1760-1770`); the data path runs it (`w10`); `w7` prints `s` once under the arm |
 | 3 | a default-only case on data | RESOLVED: unchanged | it lowers today; moving it is a speed change no row asks for |
 | 4 | the result type with no expected type | RESOLVED: the default's own | there is no sibling arm to agree with; `B4`'s word is for an outlined call's single return (`:358-360`) |
 
@@ -205,11 +216,15 @@ No NEEDS-AUTHOR.
 ## 6. The mint packet
 
 - **Elements:** one. The two arms are one rule at the two walkers.
-- **Mode:** `direct`, no SPEC (`docs/definitions/working-discipline.md`'s build
-  rule: the tree settles the shape, §4).
+- **Mode:** `direct`, no SPEC (`docs/definitions/working-discipline.md:168-171`:
+  where §4 finds the shape forced, the row is `direct`, *"it mints and goes to
+  implement with no SPEC"*; the tree settles the shape, §4). `PRB-233`
+  (`records/lenses/problems.md:3074`) records two other documents reading
+  `direct` otherwise; `LE74` minted `E375` under this meaning, and the build
+  rule's own document is the authority this row follows.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **A default-only case lowers to its default**: expr-case and tail-case in lib/lowering/upper/lower.chiral, where case-sty finds no data type for the scrutinee and the case has no constructor arm, lower the default after the scrutinee's instructions instead of refusing case on non-data; the scrutinee still runs; a default-only case on data is unchanged | law | the kernel's own rule: a case with a default and no arm is its scrutinee's usage joined with its default's (kernel.chiral finish-case, case-with-default) | IMPL | requirement 8 under the 2026-11-22 direction: LE87's residue 8, its audit probe b5. Designed by lowering-and-emit/LE89 | SH |`
+  `| E<NN> | **A default-only case lowers to its default**: expr-case and tail-case in lib/lowering/upper/lower.chiral, where case-sty finds no data type for the scrutinee and the case has no constructor arm, lower the default after the scrutinee's instructions instead of refusing case on non-data; the scrutinee still runs; a default-only case on data is unchanged | law | the kernel's own rule: a case with a default and no arm is its scrutinee's usage plus its default's (kernel.chiral finish-case, case-with-default, finish-join) | IMPL | requirement 8 under the 2026-11-22 direction: LE87's residue 8, its audit probe b5. Designed by lowering-and-emit/LE89 | SH |`
 - **Ledger row:**
   `| E<NN> | lowering | design | A default-only case lowers to its default: the _ arm of case-sty's answer in expr-case (lower.chiral:365) and tail-case (:414) lowers the default after the scrutinee's instructions when the case has no constructor arm. Check: fixtures w1 (LE87's b5, a nested case scrutinee, exit 7), w2 (a scrutinee out of a polymorphic field, exit 7), w5 (the scrutinee under the, exit 7), w6 (in expr-case, a let's value, exit 7), w7 (an effectful scrutinee prints s, exit 7); w8, w9 and w10 byte-identical to the base compiler's output; mutant: the scrutinee's instructions dropped reddens w7's stdout; the BUILD RULE at C1 == C2 (the scratch build: 2,183,551 B, the base's size). Order: before E388, or delete E388's no-arm debt arm | lowering-and-emit/LE89, LE87, E388 | SH |`
 - **Size:** 6 lines changed in `lib/lowering/upper/lower.chiral`, measured by
