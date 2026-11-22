@@ -324,7 +324,7 @@ Sketch for the SPEC; spellings beyond decision 20's are the SPEC's.
    `signpost-crypto-form`; the verb, the roles and the floor do not change.
 2. `SN20`: its D1 (`docs/arcs/parts/shrednet-SN20.md:265-270`) lands as the
    `holdings-summary` field; its freshness limit
-   (`docs/banks/attack-position.md:500`) becomes this floor.
+   (`docs/banks/attack-position.md:501`) becomes this floor.
 3. `SN28` (`docs/arcs/shrednet-arc.md:196`) reads "reaches it by seal through
    `SN21`"; it reaches it by party mark.
 4. `SN22`: the standing route the walk's step 1 names
@@ -464,7 +464,7 @@ replay and stale state only.
   2. Stale text outside this file: `.planning/SHREDNET-WALKTHROUGH.md:84`,
      `:89`, `:92` ("seal"); `docs/arcs/shrednet-arc.md:196` (`SN28`, "by
      seal"); `docs/banks/wire.md:618` ("verifies the signature against the
-     seal"); `docs/banks/attack-position.md:500` can cite this element once
+     seal"); `docs/banks/attack-position.md:501` can cite this element once
      minted.
   3. Answered by FD-243 (`records/findings.md:6866`), revisit SN-35 (§8).
   4. For [[bug-classes]]: the fast-forward pin and equivocation at one

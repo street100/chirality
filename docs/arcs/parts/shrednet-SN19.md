@@ -506,7 +506,7 @@ hold. Lines 1 to 464 still number 464, each FIX an in-line edit.
   4 (landed).
 - **The bank.** FIX: the position's preamble and closing line placed this
   row's continuation at the bank's end; a fourth, `SN25`'s, follows it, and
-  the cites read `docs/banks/attack-position.md:503-510`.
+  the cites read `docs/banks/attack-position.md:504-511`.
 - **§7's fixes.** Re-read in place and held: `shrednet-SN17.md:267` for
   `enc-ask`, `E385` SPEC `:154`, decision 9's cites, `author-calls.md:791`,
   the share's `floor(W / 2^k) + 1`, `E379` and `E29` for the ring, Shape B's

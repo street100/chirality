@@ -110,7 +110,7 @@ codec, a run mutant on every row (`records/author-calls.md:549`). A query of
 `records/findings.md` this stage for `length-prefix`, `length prefix` and
 `equivocat` matched nothing on point (one KERI line at `:4099`): the decode
 order of a record with two length fields stays the design's own, held by
-Shard 4's rows (`docs/banks/attack-position.md:559-581`). FD-243's note that
+Shard 4's rows (`docs/banks/attack-position.md:560-582`). FD-243's note that
 IPNS keeps a 5-minute re-check hint apart from validity (`:6874`) bears on
 when a caller re-asks, which this SPEC leaves to the caller (§5).
 
@@ -616,7 +616,7 @@ session with its output, except where the row names the fix inside the shape.
     the same row.
   - The wall instant's read and its `err` and `sync`: `clock/TI1`; until it
     lands every `wall` is the caller's, and a stepped clock revives or kills a
-    signpost (Shard 11's clock row, `docs/banks/attack-position.md:559-581`).
+    signpost (Shard 11's clock row, `docs/banks/attack-position.md:560-582`).
   - The holdings summary's producer: `shrednet/SN20`; the field reads `none`.
   - A document form carrying marks: design residue 1, no owning row; W1's
     index is a fixture.
