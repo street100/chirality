@@ -222,7 +222,7 @@ this node's own ways.
 - **Shape T1, a `HopTable` field.** REACH-MODEL's `Table` lists "tethers it
   holds" (`.planning/REACH-MODEL.md:288`). Cost: a binder at every `hop-table`
   pattern site in three modules (E381 SPEC step 1 measured the same cost for
-  four fields), and the pure module naming a tether-only porttype.
+  four fields), and the pure module naming a tether-only porttype. ⚑ *E381 step 1 states that cost, unmeasured, for seven fields since SN-62 added `failed-links` (six since SN-49), E381 SPEC `:162-174`; said until 2026-11-22: "measured the same cost for four fields". The relink (M2, `:201`, `:287`) rewrites `joined` and `joined-gated` alone and passes the seventh through, a record ending with its link (`E403` SPEC §11).*
 - **Shape T2, the tether module's linear value beside the table.** The table
   already holds the tethers it has, as `nl-tether` links; what is added is
   establishment state (declared rows, connecting sockets, listeners, backoff),

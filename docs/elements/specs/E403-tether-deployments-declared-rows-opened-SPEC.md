@@ -37,7 +37,7 @@ an `E357` follow-on, landed in text by SN-44, that step 0 reads; §6 and §7 car
   listeners below a room of 16, hands every connected or accepted `Sock` to
   `node-link-tether` at the local range, and rewrites the row's previous id to
   the new one in the program's way list and in the first hop of the table's
-  `joined` and `joined-gated` routes. A drop reconnects on a wait from one
+  `joined` and `joined-gated` routes, rewriting no record of a failed give (⚑ §11, SN-62: `E381`'s seventh field, passed through). A drop reconnects on a wait from one
   tether beat doubling to 1024 beats, halved once per 1024 beats a link stayed up before the doubling, each try put off by the row's constant share of its wait, and a connect's deadline the larger of 64 beats and that wait. ⚑ *Said until 2026-11-22: "reset after a link stayed up 64 beats", no share, the deadline 64 beats (SN-59)*
   The wake closes an `nl-tether` silent for 64 tether beats. Neither crossing
   waits: start opens `SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC` and connects
@@ -94,7 +94,7 @@ Bool)` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:191`,
 | the land re-pins, `c0cdbb64` | not in the design | routines joining `sys-lib` moved `prog/gate-region-buffer.chiral`'s `@Q@` pin and `tools/test/samples/e39/corpus.tsv` (E386 SPEC `:75`) | **constrains:** both re-pinned at land with a dated comment |
 | the link maker, E357 SPEC `:193` | `node-link-tether` taking the range from its caller | `(slot Bool)`: at `false` the local range from `next-local`, refused only at `I64`'s largest value, with the `Sock` back on `node-link-refused` | agrees: every tether open passes `false` (question 19). Step 0 re-reads the head after `E357`'s revisit lands |
 | the table's boundary, E357 SPEC `:1094-1097` (C3) | the relink in `hop-table.chiral` | the token `hop-table` as a constructor or case arm occurs only in `hop-table.chiral`, `sock-link.chiral` and `pool-bus.chiral` | agrees: `tether.chiral` reads links through `hop-table-link` (`:198`) and calls the relink def; it never cases the table |
-| the relink over maps, `lib/prelude/map.chiral:19-175` | "one relink over the two maps" | `Map` is `mtip` or `mnode l k v r h`; the module holds `m-fold`, `m-insert`, `m-delete` and no map over values | **constrains:** `hop-table-relink` rewrites both maps structurally, `mnode` to `mnode` with each key and height kept, so no comparator is called and the tree's order is unchanged |
+| the relink over maps, `lib/prelude/map.chiral:19-175` | "one relink over the two maps" | `Map` is `mtip` or `mnode l k v r h`; the module holds `m-fold`, `m-insert`, `m-delete` and no map over values | **constrains:** `hop-table-relink` rewrites both maps structurally, `mnode` to `mnode` with each key and height kept, so no comparator is called and the tree's order is unchanged. ⚑ §11 (SN-62): `failed-links`, the seventh field `E381` adds (E381 SPEC `:171`), is keyed by link id and passed through unread; a record ends with its link and follows no relink, so no third map is rewritten |
 | the routes, `lib/prelude/route.chiral:21-22`, E381 SPEC `:165-171` | the first hop of each joined route | `Route` is `route-of first rest`; `joined` maps to `(Route (Hop r))`, `joined-gated` to `(List (Pair (Grant g) (Route (Hop r))))` | agrees: a first hop `hop-tether old` becomes `hop-tether new`; every other hop is left |
 | the way list, E381 SPEC `:166`, `:212-217` | `w-tether` rewritten in the program's list | `Way` is `w-held`, `w-bus`, `w-peer`, `w-tether (link I64)`; `hop-table-way` serves `w-tether t` when `hop-table-link t` answers the tether arm | agrees: `tether-relink-ways` in `tether.chiral` cases `Way`, a type outside C3 |
 | where the wake lives, E357 SPEC `:206`, `:214` | "`hop-table.chiral` gains … the silence close in the wake" (`:287-289`) | `hop-table-wake` is in `sock-link.chiral`; the pure readers (`node-link-hear`, `node-link-tail`) are in `hop-table.chiral` (`:200`) | **constrains:** the `LinkWire` field and its set by a decoded frame go in `hop-table.chiral`; the first-wake start, the withheld-read set and the close go in `sock-link.chiral` |
@@ -227,7 +227,7 @@ carries R1's and R2's answers (§6) and waits on `E357`'s follow-ons (a) and (b)
   order (`:377-380`); stop on any missing. From each, read by name: the head
   of `node-link-tether` and `node-link-hear`, every `link-wire` pattern and
   constructor site (count them), `NodeLinkPlan`'s beat field, `hop-table-link`
-  and its arms, `hop-table-way`, the `joined` and `joined-gated` fields, the
+  and its arms, `hop-table-way`, the `joined` and `joined-gated` fields, ⚑ `failed-links`, `hop-table-fail` and its three arms (§11), the
   wake's (`hop-table-wake`'s) `(Maybe I64)`, `PollSocks` and `PollLSocks` arguments and the `PollLSocks` with marks its result answers (E357 SPEC `:214`, §16; §7 here; stop on either missing), `E347`'s span accessor, `E356`'s `sock-poll`, `PollLSocks`, `pl-nil` and `pl-cons`, its
   `Sock` link crossings as `:755`'s revisit leaves them, and `N3`'s listen
   extern with its constants (`SOCK_NONBLOCK`, `SO_REUSEADDR`, a backlog, the
@@ -533,7 +533,7 @@ carries R1's and R2's answers (§6) and waits on `E357`'s follow-ons (a) and (b)
   - `hop-table-relink`, generic in `B r v k g`, `(old I64) (new I64)` and the
     table: `joined` and `joined-gated` rewritten structurally, each route
     whose first hop is `hop-tether old` given `hop-tether new` with its rest
-    unchanged; every other field passed through.
+    unchanged; every other field passed through. ⚑ §11 (SN-62): seventeen binders, `E357`'s ten and `E381`'s seven, the seventh `failed-links` (E381 SPEC `:171`), bound and passed through untouched: a record follows no relink, so none is re-keyed, moved or deleted.
 - **Change, `sock-link.chiral`'s `hop-table-wake`:** the first wake sets
   `heard` with `t0`; a link whose read is withheld because its heard share is
   at `heard-room` has `heard` set to `now`; after the reads, each `nl-tether`
@@ -833,14 +833,14 @@ corrected in place; Shape C, the held state and every gate row stand.
 
 | mutant | edit | breaks |
 |---|---|---|
-| MN | the loop hands `none` to `hop-table-wake` in place of `next` | T9 (the wake waits without bound) |
-| ML | the left-over `pl-cons` put onto the answered `lent` in place of `lsock-close` | T10 (the answered `lent` holds the listener) |
+| MQ | the loop hands `none` to `hop-table-wake` in place of `next` | T9 (the wake waits without bound) |
+| MU | the left-over `pl-cons` put onto the answered `lent` in place of `lsock-close` | T10 (the answered `lent` holds the listener) |
 
-MN is one edit in the T9 subject's loop, ML one in `tether.chiral`, each
+MQ is one edit in the T9 subject's loop, MU one in `tether.chiral`, each
 refused unless the needle occurs once. T9's and T10's pins are derived and
-unmeasured; no build ran. **Done when** reads T9, T10, MN and ML beside §4's
+unmeasured; no build ran. **Done when** reads T9, T10, MQ and MU beside §4's
 and §6's rows. ⚑ *Said until 2026-11-22: T9 under the monotonic clock,
-against §2 `:111`; no T10 or ML.*
+against §2 `:111`; no T10 or MU.* ⚑ *Said until 2026-11-22 (§12): MN and ML, the names of §4's `526337` mutant and silence-close mutant (`:691-692`); SN-46's row says MN.*
 
 Prior art: SN-43's nix `PollFd` built from a borrowed handle (NIXPOLL:18-21,
 :38-48, FD-192 at `records/findings.md:5829`); the least-timer survey stays
@@ -868,8 +868,8 @@ step 4, §6 and this section; step 0 then confirms `E356` and `E357` built.
   `lent` to the vector it answered, and neither can be dropped
   (`jg-nonexhaustive`, `docs/definitions/bug-classes.md:443`; a left-over
   `pl-cons` holds a linear `LSock`). Kept, with each handle held or closed
-  once and question 9's bound per handle shown, and gated by T10 and ML.
-  T8, MW, MP and MN each name a red row.
+  once and question 9's bound per handle shown, and gated by T10 and MU.
+  T8, MW, MP and MQ each name a red row. ⚑ *MU and MQ were ML and MN until §12.*
 - **Plan sizing.** Unchanged; step 4 stays L.
 - **Residue.** Every `E#` named is minted.
 
@@ -931,3 +931,114 @@ through `:617` held, so `:564-617` still spans step 4's forms.
   writes the catalog.
 
 Next step: step 0, once `E356`, `E357` and `E385` are built.
+
+## 11. ⚑ Revisit SN-62, 2026-11-22: the record of a failed give, which the relink rewrites nowhere
+
+**AMEND.** Trigger: `SN18`'s revisit SN-62 (`records/shrednet.md` SN-62),
+design §19 item 3 (`docs/arcs/parts/shrednet-SN18.md:1602-1645`) and
+residue 2 (`:1776-1778`), carried by `E381`'s SPEC §15 (residue 1 at
+E381 SPEC `:1280-1283`). `HopTable` gains a seventh `E381` field,
+`(failed-links (Map I64 (HopFailed v)))`, unrestricted, after `own-summary`
+and before `(1 buses B)` (E381 SPEC `:167-171`, `HopFailed` at `:191`,
+`hop-fail-room` 256 at `:193`), written by `hop-table-fail` (`:1172-1196`)
+and read by `hop-route-failed` in all three routers (`:1153-1171`). A record
+ends with its link and follows no relink (design §19 item 3, (b) taken). The
+shape C, M2, T2, L1, steps 0 to 7, rows F1 to T10 and every mutant stand.
+Written in place, lines held at 933: §1 `:40`, §2 `:97`, step 0 `:230`,
+step 3 `:536`.
+
+- **The binder.** `hop-table-relink` cases the table, so it binds every
+  field: `E357`'s ten (E357 SPEC `:191`) and `E381`'s seven, `held`,
+  `peers-heard`, `joined`, `joined-gated`, `summaries`, `own-summary`,
+  `failed-links`. It rewrites `joined` and `joined-gated` and hands
+  `failed-links` back as bound; a dropped binder is a load refusal (E357
+  SPEC Q4b, `:84`). Step 0 reads the landed field list and its order; step 3's
+  size moves by one binder at one site.
+- **Why nothing is rewritten.** The relink's `old` is never a live link when
+  it runs: the first is the row's declared id, which no live tether takes
+  (question 6, every tether id local), and each later one is the id the up
+  arm found gone (`hop-table-link-none`, step 4). A fail reported over a
+  route answered before the relink therefore meets an absent link or another
+  arm and records nothing (`hop-table-fail` arm 2, E381 SPEC `:1176-1179`).
+  The record standing at the dead id serves nothing, since no id is issued
+  twice (`SN18` decision 11), counts against no room, since `hop-table-fail`
+  drops closed links' records before it counts (arms 3 and 6), and goes at
+  the next fail. The relinked route takes the new id unrecorded. Re-keying
+  would carry one forged part into a denial of a declared route for the
+  table's life (design §19 item 3 (a)).
+- **The boundary.** `tether.chiral` never cases the table (§2 `:96`, E357
+  C3), so no def of this element but `hop-table-relink` can reach
+  `failed-links`, and that one passes it through. The rule is held by the
+  module boundary and gated by T11.
+
+### Gate rows added
+
+| row | reads | expected |
+|---|---|---|
+| T11 | a table with no listener: tethers `a` and `b` made by `node-link-tether` at `false` over two socketpairs (as T4's); party Q by `party-of`, joined by `hop-table-read` on `(route-of (hop-tether 7) nil)`, 7 a declared id; marks A and B by `mark-of`. `hop-table-relink 7 a`; `hop-table-route` over `[w-peer Q]` for A; `hop-table-fail` of A over `(route-of (hop-tether a) nil)`; `[w-peer Q]` for B; `hop-table-relink a b`; then `[w-peer Q]` for A and for B, `[w-tether b]` for B, `[w-tether a]` for B | `(route-of (hop-tether a) nil)`; `hop-table-fail-recorded` (a one-step tether route, link-wide); `none`; after the second relink `(route-of (hop-tether b) nil)` twice, `(route-of (hop-tether b) nil)`, and `none` (the record standing at `a`) |
+
+| mutant | edit | breaks |
+|---|---|---|
+| MF | `hop-table-relink` re-keys the `failed-links` entry at `old` to `new` (the record follows) | T11 (Q's route and `[w-tether b]` answer `none`; `[w-tether a]` serves) |
+| MG | `hop-table-relink` answers the table with `failed-links` `mtip` | T11 (`[w-tether a]` for B serves the tether `a`) |
+
+Each pin was traced through every row: no other F or T row records a
+failure, so MF and MG turn T11 alone; MR, MI and the wake's mutants (ML, MH,
+MT) reach no T11 reading, since T11 calls `hop-table-relink` itself, makes
+its tethers by `node-link-tether` and runs no wake. MF and MG are each one
+edit in `hop-table.chiral`, refused unless the needle occurs once in its def.
+T11 needs no `N3`, no instant and no wake; its subject is about 40 lines in
+`tools/test/samples/e403/` and the judge's rows about 10 (step 6 to about 500
+lines). Pins derived and unmeasured; no build ran. **Done when** reads T11,
+MF and MG beside §4's, §6's and §7's rows.
+
+- **Prior art.** Design §19's: libtorrent bans a failing peer's address and
+  keeps the ban across restarts (FD-249's pin, LTTORRENT:4863-4864,
+  :7352-7354, :2216-2219), the departure (b) names, since the `insecure`
+  form binds no party to a tether and `SN33` may let a record follow a
+  key-bound party. This stage's fork, a binder passed through, is the tree's
+  own (§2 `:97`). No query added.
+
+Next: `pipeline-audit` at SPEC level on this section.
+
+## 12. SPEC re-audit, 2026-11-22, after SN-62
+
+**AUDITED**, no FLAG; status `:6` stays `audited`. Text-level: no build, no
+probe, no `contain.sh`. Two FIXes, each in place, so lines 1 to 933 keep
+their count.
+
+- **Citation truth.** §11 read against its sources: `SN18` design §19 item 3
+  `:1602-1645` and residue 2 `:1776-1778`; E381 SPEC `:167-171` (the fields,
+  `failed-links` last), `:191` (`HopFailed`), `:193` (`hop-fail-room`),
+  `:1153-1171` (`hop-route-failed` and the three routers), `:1172-1196`
+  (`hop-table-fail`, arm 2 at `:1176-1179`, the drop before the count at arms
+  3 and 6); E357 SPEC `:84` (Q4b), `:191` (ten fields); FD-249 at
+  `records/findings.md:6945`; LTTORRENT:2216-2219, :4863-4864, :7352-7354
+  each read in the pin. FIX: E381's residue 1 cited `:1281-1284`; it spans
+  `:1280-1283`.
+- **Code-forces honesty.** §11 opens every target it agrees with: the
+  table's field list and order in E381 step 1, the binder rule in E357's Q4b,
+  `hop-table-fail`'s arms, and the C3 boundary (§2 `:96`) that keeps
+  `tether.chiral` off the table. It re-decides nothing: design §19 item 3
+  took (b), and §11 carries it as a pass-through. T11's join on
+  `(route-of (hop-tether 7) nil)` passes `hop-table-read`, whose refusals are
+  a held hop, a bus hop not last and a long route (E381 row J), none of them
+  a one-step tether route at a declared id.
+- **Plan sizing.** Step 3 gains one binder at one def and stays M, one
+  commit. Step 6 gains a subject and stays L, about 500 lines, one commit.
+  Both under the serial lib-build rule (§3).
+- **Gate soundness.** T11 has two mutants, MF (the record follows) and MG
+  (the record dropped), each turning a different T11 reading, and no other
+  row reads a record, so their red set is T11 alone; tracing §4's, §6's and
+  §7's mutants through T11 turns none. FIX: §7 named its mutants MN and ML,
+  the names §4 gives the `526337` and silence-close mutants (`:691-692`), so
+  "every mutant red at exactly its pinned set" named two edits each. §7's
+  are MQ and MU, in its table, its prose and §8 (`:836-843`, `:871-872`),
+  marked `⚑`. `records/shrednet.md`'s SN-46 row keeps its MN, the record
+  of what was written then.
+- **Residue.** Every `E#` named is minted (`E357`, `E381`, `E385`, `E403`);
+  `SN33` is a roster row (`docs/arcs/shrednet-arc.md:201`).
+- **Prior art.** §11's stands: FD-249's libtorrent ban and its persistence,
+  departed from by design §19 item 3. No query added.
+
+Next step: step 0, once `E356`, `E357`, `E381` and `E385` are built.
