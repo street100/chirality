@@ -34,7 +34,7 @@ updated: 2026-11-22
   medium arm or porttype handle (`shrednet/SN7`, `E357`); no census of literal
   pairs (design `:210-220`, refused); no ceremonial row (decision 3,
   `shrednet/SN22`); no route pair or padded frame: a route runs at its narrowest
-  row (decision 11, `E381`'s `hop-route-pair`), padded by `E354` and `E357`; no size classes (decision 12, `shrednet/SN36`); no content
+  row (decision 11, `E381`'s `hop-route-pair`), the frame's pair field and padding `E354`'s, a parcel at its own row on a wider link `E357`'s and `E358`'s; no size classes (decision 12, `shrednet/SN36`); no content
   length inside the payload (decision 7, `shrednet/SN17`, `shrednet/SN47`); no
   kept constructor (decision 10, `enforcement/N54`); no compiler change, so no
   generation and no promotion.
@@ -131,7 +131,7 @@ first finds FD-73, the others nothing new.
   of a `pyf-` or `gpy-` name),
   confirm `lib/protocol/shrednet/payload.chiral`, `tools/test/samples/e351/`,
   `prog/gate-payload.chiral` and `tools/test/payload.sh` absent, and re-grep
-  `Phase 151` and `run_phase 151`. Any hit stops the run.
+  `Phase 151` and `run_phase 151`. A hit stops the run unless it is this file or a SPEC citing this claim (`E354`'s Step 0 and Step 5).
 - **Size:** none.
 
 ### Step 1: the module
@@ -389,7 +389,7 @@ first finds FD-73, the others nothing new.
   fixtures, which build through the constructor as the limit allows, are
   refused then, and `N54`'s build re-pins L5.
 - **Deliberately unbuilt:** the ceremonial row, `shrednet/SN22` (decision 3);
-  the route's pair and its padded frame, `E381`, `E354`, `E357` (decision 11); size
+  the route's pair and its padded frame, `E381`, `E354`, `E357`, `E358` (decision 11); size
   classes, `shrednet/SN36` (decision 12); a content length inside the payload,
   `shrednet/SN17` and `shrednet/SN47` (decision 7); the parcel, frame and
   codec, `E354`, and the medium arms and any porttype handle, `E357`; the
@@ -400,13 +400,13 @@ first finds FD-73, the others nothing new.
      and K6, so no consumer cases the `payload` constructor open and none is
      rewritten when `enforcement/N54` keeps casing to the defining module
      (`docs/arcs/enforcement-arc.md:608`). The one line `E354`'s encode uses,
-     in `enc-parcel` at `(w n I64) (w h I64)` over the parcel's
+     in `enc-parcel` at the link's `(w m I64) (w g I64)` then `(w n I64) (w h I64)`, over the parcel's
      `(Payload parcel-crypto-form n h)` field `body`
      (`docs/arcs/parts/shrednet-SN10.md:264-265`, `:272-273`, `:288`), is
      `(payload-bytes parcel-crypto-form n h body)`; every other read of a
-     payload's bytes in `parcel.chiral` and its fixtures, the length re-check
-     and the round trip's field compare among them, is the same call, and
-     no `(payload ` pattern appears outside `payload.chiral`.
+     payload's bytes in `parcel.chiral` and its fixtures, the length re-check,
+     the round trip's field compare and `E358`'s `onward-make` among them, is the same call, as is `E357`'s put,
+     which retypes a payload at its own row by `payload-make` over it; no `(payload ` pattern appears outside `payload.chiral`.
   2. The ledger row (`docs/elements/ledger.md:604`) reads "load rows L1 to
      L5, maker rows M1 to M5, run mutants K1 to K3" and names no reader. The
      implement run restates it as: *"parcel size and H per medium: Payload
@@ -424,11 +424,11 @@ first finds FD-73, the others nothing new.
      here depends on it.
 - **Owed research:** a mix or mesh network running more than one packet
   geometry (design `:127-131`), and RFC 8201's path MTU (decision 11), unpinned.
-- **Follow-on:** `pipeline-audit` at SPEC level on this file; implement after
-  `E342` and `E341` land; then `E354` and `E357`, which name this element.
+- **Follow-on:** implement after `E342` and `E341` land; then `E354`, `E355`,
+  `E357` and `E358`, which name this element.
 - **Related:** [[arcs/parts/shrednet-SN8]], [[arcs/parts/shrednet-SN10]],
   [[arcs/parts/shrednet-SN41]], [[arcs/shrednet-arc]], [[banks/wire]],
-  `E208`, `E259`, `E271`, `E341`, `E342`, `E350`, `E354`, `E357`,
+  `E208`, `E259`, `E271`, `E341`, `E342`, `E350`, `E354`, `E355`, `E357`, `E358`,
   `checker-core/CK64`, `enforcement/N54`, [[working-discipline]].
 
 ## 6. SPEC audit, 2026-11-19
@@ -490,4 +490,76 @@ checked against the chain there. The frame's field naming the parcel's pair,
 its decode test (`medium-pair?` and the fit inside the link's pair) and the
 padding are `E354`'s, and the outbox and put at a fitting pair `E357`'s; the
 design's ⚑ names both as their revisits' residue. This amendment has not
-been read by a SPEC-level `pipeline-audit`.
+been read by a SPEC-level `pipeline-audit`; §7 reads it.
+
+## 7. SPEC re-audit, 2026-11-22
+
+**PASS** at `be6d79e4` after FIX. No author-tier FLAG. The trigger is SN-13's
+amendment (the ⚑ above) and the four revisits that built on it: SN-16 (`E354`),
+SN-17 (`E357`), SN-18 (`E358`) and SN-19 (`E355`) in `records/shrednet.md`.
+Steps 1 to 5 and §4 did not move, and no line the four SPECs cite here moved:
+`:18-27`, `:25`, `:62` to `:64`, `:71`, `:121-136`, `:150-181`, `:163-167`,
+`:169-176`, `:343`, `:344`. Every fix was made in place at the same line count.
+
+- **Citation truth.** The design's cited ranges hold at 494 lines: §5 at
+  `:230-239`, decisions 1, 2 and 9 to 14 at `:243-256`, the face at
+  `:258-271`, the gate at `:274-294`, §6 at `:354-366`, prior art at
+  `:119-131`. `SN10`'s face at `:264-265`, the parcel's `body` at `:272-273`
+  and `enc-parcel` at `:288` hold after SN-16. The rows at
+  `docs/banks/wire.md:249-253` hold after SN-19. The kernel's literal arm is
+  still at `lib/typing/kernel.chiral:860`, once, and `:785` still holds the
+  stuck global.
+- **Code-forces honesty, against the consumers.** The four SPECs use
+  `Payload`, the `payload-make` arms, `medium-pair?` and `payload-bytes`, and
+  nothing this module does not export. `E354` and `E358` use the `payload`
+  constructor only in fixtures, under decision 10's limit. Every row test in
+  them calls `medium-pair?`. Every read of the bytes goes through
+  `payload-bytes`, at a pair read at run time or at literals. `E357`'s put and
+  `E358`'s `onward-make` retype a payload at its own row by `payload-make`
+  over the reader, and so does `E354`'s decode at the pair the frame names.
+  FIX, §5 item 1: `enc-parcel` now takes the link's pair before the parcel's
+  (`E354` Step 1, `:368-376`), and the item named only the parcel's pair. It
+  now also names `E358`'s and `E357`'s reads. FIX, §1's non-goal and §5's
+  unbuilt line: the padding and the pair field are `E354`'s, and a parcel
+  riding at its own row on a wider link is `E357`'s and `E358`'s. `E357` pads
+  nothing.
+- **The chain.** The three rows of Step 1 are ordered in both indices,
+  256 ≤ 1024 ≤ 2048 and 3 ≤ 8 ≤ 8, the property design decision 11 rests on.
+  `E355` defers the pairs `medium-pair?` admits beyond the bank's rows to this
+  gate (its design's decision 11), and M3, M5 and L5 try such pairs.
+- **Plan sizing.** FIX, Step 0. Its phase re-grep stopped on any hit, and
+  `E354`'s SPEC now spells `run_phase 151` in its Step 0 (`:126`) and Step 5
+  (`:622`) while citing this claim, so the base check would have refused a
+  sound tree. A hit in this file or in a SPEC citing the claim no longer stops
+  the run. The ten names and the `pyf-` and `gpy-` prefixes were re-grepped
+  over `lib/`, `prog/`, `tools/` and `docs/`. Nothing defines them outside
+  this file and the design. `payload-ok` in
+  `prog/prapanca/chatter/divide-test.prog:109` is a different name.
+- **Gate soundness, re-measured where the change reaches.** On
+  `bin/chirality-bin` `7aa1941e` (2,183,551 B), over a scratch overlay holding
+  Step 1's text cut from this file and `E341`'s kind, under
+  `tools/contain/contain.sh` at 1024 MB, peak 21 MB. Probe sources are in the
+  audit's scratchpad, outside the tree. The module loads. M1's three rows read
+  `made 2048`, `made 1024` and `made 256`. A payload made at a pair read at run
+  time (`x` reading 0, plus each row) and retyped at its own row by
+  `payload-make` over `payload-bytes` reads `made` at that row at all three
+  rows. Retyping the `(1024 8)` or `(2048 8)` payload at `(256 3)` answers
+  `wrong-length 1024` and `wrong-length 2048`, so no hop can re-make a payload
+  at a narrower row. With the `(2048, 8)` row's `h` set to 9, M1's first line
+  reads `no-medium`. With the `(1024, 8)` row's `n` set to 1000, the second
+  line reads `no-medium`. Both mutants change the module, and the ⚑'s
+  sentence that altering any row reds M1 now holds measured for all three
+  rows. Each of §4's six module needles occurs once in Step 1's text. Not
+  re-run: the L rows, M2 to M6, K1 to K6, KC1 and KC2. No fixture, kernel line
+  or needle moved.
+- **Residue.** Every `E#` named is minted. FIX: the follow-on and the related
+  list name `E355` and `E358`, which build on this element.
+- **Prior art.** This SPEC's fork under ruling (b) is still IPv6's: a packet
+  sized to the path's smallest link at the source (RFC 8200 §5, RFC 8201).
+  Neither RFC is pinned, so it stays owed. The field naming an inner size inside a
+  fixed cell is `E354`'s fork, and SN-16 found its precedent in Tor's
+  proposal 340 (FD-94, `records/findings.md:3600`). The design's ⚑ still says
+  no such format was found (`docs/arcs/parts/shrednet-SN8.md:490-492`). That
+  sentence is the design's to amend, not this file's. Queries this run:
+  `8201`, `8200` in `records/findings.md` and `.planning/sources/`, none
+  matching.
