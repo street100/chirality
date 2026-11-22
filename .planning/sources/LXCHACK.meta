@@ -1,0 +1,7 @@
+id: LXCHACK
+url: https://github.com/torvalds/linux/commit/75ff39ccc1bd5d3c455b6822ab09e533c551f758.patch
+origin: raw
+pinned: 2026-11-22
+sha256: 4035adeb67a8880b97cec644107f6bcafd992700b5b1c9cce79644c9a2ec472e
+lines: 78
+bytes: 2945

@@ -3085,3 +3085,18 @@
 - checked:  2026-11-19
 - owner:    a `doc-audit` of `docs/decisions/decision-design-before-mint.md` against the other two, settling one meaning
 - from:     none
+
+### PRB-234 a re-key is said to invalidate an attacker's progress, and against tag forgery there is no progress to invalidate
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    design
+- about:    docs/definitions/secure-datum-model.md, records/author-calls.md
+- found:    2026-11-22, by FD-245's research run for the response ladder (session 5ac3cc62)
+- claim:    on detected tamper, re-key; "a detected attack becomes a reset that invalidates the attacker's progress" (`docs/definitions/secure-datum-model.md:114-116`).
+- measured: FD-245 (`records/findings.md:6893`): QUIC counts packets failing authentication across all keys of a connection, so a key update does not reset the count toward its integrity limit; DTLS 1.3 counts per key. Each forged tag is an independent guess whose success chance does not depend on the key, so a forger's cumulative chance grows with attempts, and a re-key that refills the forgery count lets it grow without bound. The claim holds for an attacker accumulating state (a partly learned key, corrupted copies) and fails for tag guessing. `records/author-calls.md:820` makes rotation the canonical refill of a channel's evidence budget.
+- evidence: FD-245; `records/author-calls.md:820`, `:821`
+- checked:  2026-11-22
+- owner:    the response ladder's arc, unopened (`records/author-calls.md:819`); the author on whether `:820`'s rotation refill covers the forgery count
+- from:     none
