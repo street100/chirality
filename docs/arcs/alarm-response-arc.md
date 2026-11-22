@@ -8,17 +8,17 @@ updated: 2026-11-22
 
 # Arc: alarm-response, the bad-input response ladder
 
-- goals: `UNWRITTEN`, the author call at `records/author-calls.md:823`. No goal condition states that a port answers bad input on
-  a ladder scoped to what is proven bad. Three conditions consume this arc's
-  work and none states it: [[goals/own-web]] condition 3 (shrednet, the next
-  consumer, `docs/goals/own-web.md:43`) asks for reach and says nothing of a bad
-  frame; [[goals/key-custody]] condition 9 (`docs/goals/key-custody.md:219-225`)
-  observes one response, alteration refused with an alarm crossing and the
-  compartment quarantined, which `AR1` and `AR12` serve; [[goals/enforcement]]
-  condition 1 (`docs/goals/enforcement.md:27-31`) would hold this arc only
-  through a [[bug-classes]] row whose `owner` names it, and no such row exists
-  (`AR23` registers it). An amendment to a goal or a new goal is an author call,
-  owed and not opened by this run.
+- goals: [[goals/alarm-response]], conditions 1 to 3, the whole goal, opened
+  2026-11-22 on the author's ruling at `records/author-calls.md:823`. Each
+  condition is a part of a parent goal's condition: 1 of [[goals/own-web]]
+  condition 3 (`docs/goals/own-web.md:43`), shrednet's receive path entering
+  the ladder; 2 of [[goals/key-custody]] condition 9
+  (`docs/goals/key-custody.md:219-225`), the response to alteration, which
+  `AR1` and `AR12` serve; 3 of [[goals/enforcement]] condition 1
+  (`docs/goals/enforcement.md:27-31`), through two [[bug-classes]] rows this
+  arc owns, owed through `AR23`: bad input or a detected failure dropped with
+  no alarm event, and a response that leaves partial state. The parents'
+  observations stay theirs; the goal cites them by line.
 - reserved element block: **none**. Rows carry arc-local ids `AR1` and up, per
   [[decisions/decision-work-ids]], and map to an element or to `unminted`. `AR`
   followed by digits occurs nowhere under `docs/`, `records/` or `.planning/`
@@ -206,7 +206,7 @@ and this law turn out to be one statement, which `AR24` asks.
 | `alarm-response/AR20` | **Lane: shrednet.** rotate on a connection: `AR11` over a shrednet connection, the old end revoked through `SN26` and the fresh end minted under `SN48` | G5 | port | connect | 3 | open | `unminted` |
 | `alarm-response/AR21` | **Lane: crypto.** the AEAD open tells a tag failure from malformed input: `OpenR`'s single `op-bad` (`lib/crypto/poly1305.chiral:228`, `:245-258`) split so `AR6` counts tag failures alone, the peer seeing no difference between them | G5 | primitive | bind | 5 | open | `unminted` |
 | `alarm-response/AR22` | **Lane: crypto.** the forgery bound as a value: `crypto-primitives/K58`'s stated failed-verification cap (AEADLIMITS:500) exported per AEAD for `AR6` to read | G5 | port | connect | 5 | open | `unminted` |
-| `alarm-response/AR23` | **Lane: enforcement.** a [[bug-classes]] row for bad input or a detected divergence dropped with no alarm event, the supervisor's two discarded arms its measured instance, `owner` naming this arc | G5 | decision | new | 1, 2 | open | `unminted` |
+| `alarm-response/AR23` | **Lane: enforcement.** two [[bug-classes]] rows, `owner` naming this arc: bad input or a detected divergence dropped with no alarm event, the supervisor's two discarded arms its measured instance; and a response that leaves partial state, `:821`'s reset-to-safe direction stated as a class (`AR16`'s law, `AR17`'s phase). Both serve [[goals/alarm-response]] condition 3 | G5 | decision | new | 1, 2, 6 | open | `unminted` |
 | `alarm-response/AR24` | **Lane: enforcement.** the rung form's soundness checked beside `enforcement/N76`'s guard proof: whether `AR16`'s law and `N76`'s one proof are one statement, and the kernel check either way | G5 | law | connect | 6 | open | `unminted` |
 
 ### Coverage
@@ -216,7 +216,7 @@ Run 2026-11-22.
 - Every requirement is named by a row. 1: `AR1`, `AR3`, `AR4`, `AR19`, `AR23`.
   2: `AR1`, `AR2`, `AR7`, `AR18`, `AR19`, `AR23`. 3: `AR8` to `AR14`, `AR18`,
   `AR20`. 4: `AR3`, `AR5`, `AR11`, `AR15`, `AR18`. 5: `AR6`, `AR11`, `AR18`,
-  `AR21`, `AR22`. 6: `AR2`, `AR4`, `AR14`, `AR16`, `AR17`, `AR24`.
+  `AR21`, `AR22`. 6: `AR2`, `AR4`, `AR14`, `AR16`, `AR17`, `AR23`, `AR24`.
 - Every row names a requirement.
 - Every `origin` is defensible from the table above. The `new` rows (`AR2`,
   `AR5` to `AR9`, `AR11`, `AR15` to `AR18`, `AR23`) are the shards the table
@@ -233,10 +233,8 @@ Run 2026-11-22.
 ## Resume state
 
 Opened 2026-11-22, 24 rows, none started, 6 requirements, every requirement
-covered. The goal field is `UNWRITTEN`, an author call owed and not opened.
-Not added to [[arcs/README]]: that file held another session's uncommitted
-edits when this arc was written, so `ledger-lint` check V reads this arc as
-missing its README row until the row lands. PRB-234's `owner` field still reads
-*"the response ladder's arc, unopened"*; pointing it here is the next clerical
-step. The first design is `AR16`, by the edge G4 -> G3; `AR4` waits on `:816`,
+covered. The goal is [[goals/alarm-response]] (`records/author-calls.md:823`).
+The [[arcs/README]] row landed in `67e25525`. PRB-234's `owner` points here.
+Requirement 6 now also names `AR23`, whose second class is the partial-state
+response. All three edits 2026-11-22, after the run that opened the arc. The first design is `AR16`, by the edge G4 -> G3; `AR4` waits on `:816`,
 `AR1` on `enforcement/N62`, `AR10` and `AR20` on `enforcement/N89`.
