@@ -3,7 +3,7 @@ element: E397
 slug: forwarding-heard-hop-sent-on
 title: "**Forwarding: a heard hop sent on at most once within a window, every refusal discarded and counted per inbound link, and a hop's code …"
 design: arcs/parts/shrednet-SN19.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -43,8 +43,8 @@ updated: 2026-11-22
   SN-23 (`records/shrednet.md`; `E357` SPEC §10, `:908-1021`) puts each
   forward under its inbound link's source `(- 0 inbound)`, so
   `forwarding-heard` passes the hop arm's `link` as `inbound`, and the design's
-  outbound-queue limit (`:259`) and decision 12's sentence on source 0
-  (`:236`) retire when `E357` lands (`E357` SPEC `:1014-1017`). `E381`'s
+  outbound-queue row (`:259`) and decision 12 (`:236`) read that source since
+  the design's re-audit (§9, `:499-503`; `E357` SPEC `:1014-1017`). `E381`'s
   revisit SN-24 makes `hop-table-join-gated` refuse what the read refuses
   (G8), so decision 7's premise holds for gated routes too (§2 row P). SN-27 (`E357` SPEC §11, `:1023-1153`) reads the inbound link's arm and plan through `hop-table-link` and types `HopTable` at `l p B r v k g` (§2 rows C and F, §7).
 - **Non-goals:** the slot read, the re-pad and the onward's encode (`E358`);
@@ -74,12 +74,12 @@ exist; every target below is a SPEC's text (each `E#` named reads `design` in
 | H. the key, decision 1 (`:225`) | FNV-1a-64 chained by `fnv1a-go`'s accumulator; `next` as 2 B little-endian; widths by `parcel-width` | `fnv1a-go bs i acc` folds from `i` and answers `acc` at the end, `fnv1a` starts it at the offset basis (`lib/protocol/apc.chiral:126-130`, lifted unchanged by `E385` Step 1, `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:127-154`); `pack-u16` is little-endian (`E354` SPEC `:69`, `lib/prelude/prelude.chiral:103`); `parcel-width 0 pf-key` 32 and `pf-check` 8 (`E354` SPEC `:198-208`); `enc-onward` answers `ParcelEncoded` (`E358` SPEC `:217`, `E354` SPEC `:192-196`) | agrees. **Constrains:** `forwarding-key` is `fnv1a-go e 0 (fnv1a-go c 0 (fnv1a-go k 0 (fnv1a (pack-u16 next))))`, `e` the bytes of `parcel-encoded`, so the basis is `fnv1a`'s and no literal stands here; every other `ParcelEncoded` arm is the `encode` drop |
 | I. the cache's parts, `lib/prelude/map.chiral:86`, `:99`, `:146`, `:163`; `E347`'s FIFO | an `E27` map from key to arrival, `E347`'s FIFO of `(arrival, (key, link))`, `held` per link | `m-lookup`, `m-insert`, `m-delete`, `m-fold` over a comparator; the FIFO helpers generic in `A` | agrees. **Constrains:** `held` drops a link's entry at 0, so `held` names only links with live entries; a key is inserted only after `m-lookup` answered `none` in the same call, so `m-insert` suffices |
 | J. the clock, decision 10 (`:234`); `E357` SPEC `:214-215` | `now` read *"where `E357`'s wake already reads the monotonic clock"* (`:185-186`) | `hop-table-step` reads the clock inside and hands no `now` out; `hop-table-wake` takes `now` from its caller | **constrains:** a program that forwards drives `hop-table-wake` with its own read through `clock/TI2`'s porttype and passes the same `now` to `forwarding-heard`; R1's programs do so |
-| K. row W1, decision 3 (`:227`) | *"A judge row holds `2W` at or below the ask bound"* | the bound is `asker-bound`, 4000, a def in `lib/protocol/shrednet/asker.chiral` (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:237`, from `docs/arcs/parts/shrednet-SN17.md:242`); `E391`'s SPEC, `draft`, names W1 as reading it (`:537`); `asker.chiral` imports `protocol/shrednet/hop-table` (`:232-235`); the design's build order (`:290-292`) omits `E391` | **constrains:** W1 reads `asker-bound` in its own subject, the one importing `protocol/shrednet/asker`, so the other subjects build without it; W1 waits on `E391`'s build as R1 waits on `E379`'s; the element reads `built` only when both pass |
+| K. row W1, decision 3 (`:227`) | *"A judge row holds `2W` at or below the ask bound"* | the bound is `asker-bound`, 4000, a def in `lib/protocol/shrednet/asker.chiral` (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:237`, from `docs/arcs/parts/shrednet-SN17.md:242`); `asker-bound` is the floor of a bound of 1000 beats of the entry's link (`:301`, design `shrednet-SN17.md` §12); `E391`'s SPEC, `audited`, names W1 as reading it (`:539`); `asker.chiral` imports `protocol/shrednet/hop-table` (`:232-235`); the design's build order (`:290-292`) names `E391` before W1 since its re-audit (§9) | **constrains:** W1 reads `asker-bound` in its own subject, the one importing `protocol/shrednet/asker`, so the other subjects build without it; W1 waits on `E391`'s build as R1 waits on `E379`'s; the element reads `built` only when both pass |
 | L. row R1, decision 14 (`:238`) | three programs over `E379`'s `stream-link-listen`, `stream-link-accept`, `stream-link-connect` | the three are `E379`'s, each answering a link into the table or the `Sock` back (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:186-192`); `E379`'s SPEC is `blocked` at its row C (`:16-23`), every protocol loading the codec whose six `lib/memory/buf.chiral` region externs `E261` charges as crossings; the settled reading builds `E379` after `E261`'s charge reads them as none (`records/shrednet.md:116`, SN-12), which is `syscall-custody/SC10` (`docs/arcs/syscall-custody-arc.md:185`) | **constrains:** R1 waits on `E379` built, behind `SC10`. The ring programs are plain roots with no `(profile …)` clause, so `E379`'s row C refusal does not reach them |
 | M. names, `E342` (`docs/arcs/parts/shrednet-SN41.md:269-270`) | `ReplayCache`, `replay-cache`, `ForwardingDrops`, `forwarding-drops`, `ForwardingR`, `forwarding-sent`, `forwarding-dropped`, `forwarding-mine`, `forwarding-heard` free (`:216-219`) | re-grepped at `8bfda450` with `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.profile`, `.manifest`: those and this SPEC's `forwarding-window`, `forwarding-share`, `forwarding-key`, `forwarding-sweep`, `replay-cache-new`, the stem `gate-forwarding` and `forwarding.sh` have no site; prefixes `fws-` and `gfw-` occur only in a pinned source text. No component is a reserved component word and no whole name a reserved bare word | agrees. The hop helper, the drop helper and each subject's two constants for `r` and `g` (Step 3, `fws-`) are named at implement time against the same check, as `E357`'s walks are (`E357` SPEC `:192`) |
 | N. the phase number | none | `run_phase` lines reach 165 (`tools/test/run-tests.sh:440-441`); SPECs claim through 177, and `E391`'s SPEC, written beside this one, claims 178 (its `:38`, `:93`); `Phase 179` occurs nowhere else under `docs/`, `records/`, `tools/`, `.planning/`, `lib/`, `prog/` | **constrains:** Phase 179, re-grepped at step 0 |
 | O. the bounds census, `records/bounds-census.md:3-8` | none | every `str-sub` and `bslice` carries a verdict | **constrains:** no `bslice` or `str-sub` in the module, the subjects or the judge; `pack-u16 next` is hashed whole |
-| P. `E381` after its revisit SN-24, `docs/arcs/parts/shrednet-SN18.md` decision 7 (`:374`), the ⚑ section (`:638-644`), G8 (`:473`); the design read 2026-11-22, `draft` for re-audit, no SPEC | decision 7 (`:231`): *"No route `E381` reads names a bus hop that is not last"*, so the bus drop removes nothing from an honest route | the read and `hop-table-join-gated` each refuse a bus hop that is not last (G8); *"Forwarding consults no router"*, `forwarding-heard` sending a hop on the link its own slot names; `HopTable` gains four fields, held behind `hop-table-link` (row F) | agrees: F4's drop rests on both refusals. **Constrains:** the module calls no `hop-table-route`, `hop-table-route-gated`, `hop-table-read` or `hop-table-join-gated`, C1 counting each absent (M22). ⚑ *Said until 2026-11-22: steps 2 to 4 build after `E381` lands, the walk naming its fields (§7)* |
+| P. `E381` after its revisit SN-24, `docs/arcs/parts/shrednet-SN18.md` decision 7 (`:374`), the ⚑ section (`:638-644`), G8 (`:473`); the design re-audited PASS after SN-24 (§9, `:664`), its SPEC in draft | decision 7 (`:231`): *"No route `E381` reads names a bus hop that is not last"*, so the bus drop removes nothing from an honest route | the read and `hop-table-join-gated` each refuse a bus hop that is not last (G8); *"Forwarding consults no router"*, `forwarding-heard` sending a hop on the link its own slot names; `HopTable` gains four fields, held behind `hop-table-link` (row F) | agrees: F4's drop rests on both refusals. **Constrains:** the module calls no `hop-table-route`, `hop-table-route-gated`, `hop-table-read` or `hop-table-join-gated`, C1 counting each absent (M22). ⚑ *Said until 2026-11-22: steps 2 to 4 build after `E381` lands, the walk naming its fields (§7)* |
 
 - **Constraints carried into §3:** `ForwardingDrops` and every new data indexed
   by `(l CryptoForm)`; the ten imports; `forwarding-heard` generic in `B r v k g`
@@ -166,7 +166,7 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   imports of §2 row B, then
   `(module protocol/shrednet/forwarding (cat A) (alt upper))`. The forms (`l`
   the link part, `p` the parcel part; every def at `node-link-crypto-form` and
-  `parcel-crypto-form`, generic in `B r v k g`, instantiating none):
+  `parcel-crypto-form`, generic in `B r v k g`, instantiating none, a value binder spelled `r`, `v`, `k` or `g` in such a def renamed, `E357` SPEC `:1063-1065`):
   - `(def forwarding-window I64 2000)`.
   - `ForwardingDrops ((l CryptoForm))`: `(forwarding-drops (replayed I64) (share I64) (bus I64) (width I64) (encode I64) (no-link I64) (pair I64) (full I64))`.
   - `ReplayCache ((l CryptoForm))`: `(replay-cache (seen (Map I64 I64)) (order (Pair (List (Pair I64 (Pair I64 I64))) (List (Pair I64 (Pair I64 I64))))) (held (Map I64 I64)) (dropped (Map I64 (ForwardingDrops l))))`; `replay-cache-new`, every map `mtip` and the FIFO two `nil`s.
@@ -316,7 +316,7 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   - **C1** census over the module source: the form
     `(module protocol/shrednet/forwarding (cat A)`; no `extern`; calls of
     `hop-view-next`, `hop-view-key`, `hop-view-check`, `hop-view-onward`,
-    `enc-onward`, `hop-table-link` and `hop-table-forward` present; no `hop-table` token whole (`E357`'s C3); no `dec-parcel`,
+    `enc-onward`, `hop-table-link` and `hop-table-forward` present; no `hop-table` token whole (`E357`'s C3), the import path `protocol/shrednet/hop-table` read as one token; no `dec-parcel`,
     `parcel-audience`, `enc-parcel`, `parcel-peel`, and no `(parcel `,
     `(onward-parcel ` or `(hop-view ` pattern (design position row CWE 200,
     `:266`); no call of `hop-table-route`, `hop-table-route-gated`,
@@ -382,10 +382,10 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   ruled at `records/author-calls.md:817`, edit `E357`'s three modules alone
   and no file of this element. Row K puts `E391` before W1, an order the
   design's build list omitted. W1's pin and decision 3's 2000 ms rest on
-  `asker-bound` 4000 (`E391` SPEC `:237`); `SN17`'s revisit SN-28, written
-  beside this one and not yet audited, makes 4000 ms the floor of a bound of
+  `asker-bound` 4000 (`E391` SPEC `:237`); `SN17`'s revisit SN-28, audited
+  in its §13, makes 4000 ms the floor of a bound of
   1000 beats of the entry's link, so `2W` stays at or below every link's
-  bound and W1 holds; decision 3's cites into `SN17` §8 move (§7). P4 above its
+  bound and W1 holds; decision 3's cites into `SN17` moved in `SN19` §9. P4 above its
   share, or P7 within the cap, returns to the session.
 - **Owed research:** the design's residue 3 (Katzenpost's and Nym's replay
   filters, a published FNV-1a-64 second-preimage cost) and a memoryless claw
@@ -573,3 +573,72 @@ skew room, the bound less `W`, is 62,000 ms on a tether entry link.
    `docs/elements/ledger.md:650`) name neither the walk nor the table's
    parameters and stand; the ledger's dependency on `E381` stands through
    W1.
+
+## 8. SPEC re-audit of §7, 2026-11-22
+
+Run by `pipeline-audit` at SPEC level against the bundle of
+`tools/pack/pack.py E397 --audit spec`, at `6cbe65ac` and the working tree,
+text only: builds and probes are on hold on this VM, so nothing was built or
+run. Read beside `SN19` §8 and §9 (`docs/arcs/parts/shrednet-SN19.md:423-530`),
+`E357`'s SPEC after SN-23 and SN-27 (§10 to §12, `:908-1234`), `SN17` §12
+and §13, and `E391`'s SPEC as re-audited (its §8). Verdict: **PASS**, audited
+with its measurements owed, no blocking FLAG. Six FIXes, each in place, 575
+lines still numbering 575, so `E391`'s cites (`:25-26`, `:173`, `:180`,
+`:196`, `:77`, `:309-310`) and `SN19`'s (`:77`) hold.
+
+**What held.** `hop-table-link`'s type, its four arms with the plan and the
+table back on every arm (`E357` SPEC `:198`, `:1046-1056`), C3's three
+modules (`:1066-1069`, `:1094-1097`), `E381`'s fields behind the query
+(`:1140-1143`) and `HopTable` at seven parameters (`:191`) read as §2 rows C,
+F and §7 say. Every def over the table at `node-link-crypto-form` and
+`parcel-crypto-form`, generic in `B r v k g` and instantiating none, is
+`E357`'s rule (`:1057-1060`); this module stores no connection, so no
+parameter is pinned, unlike `E391`'s roles. The hop helper's order matches
+`SN19` decisions 4, 7 and 8 as amended (`:228`, `:231`): the query's none is
+the `no-link` drop, the bus arm the `bus` drop, a stream or tether plan the
+share's input, `peer` unread. F6's two `no-link` sources, link 6 by the query
+and id 9 by the forward, keep M15 on F6; M8 and M11 move as §7 says; M23's
+source-only edit reds C1. The share recomputes at 757, 288, 2 and M9's,
+M10's figures; W1's 4000 and 4000 hold under `SN17` §12, `asker-bound` its
+floor (`E391` SPEC `:237`, `:301`). Phase 179 is free beside `E381`'s claim
+of 180. §6's fixes hold at their lines: row A's index, row L's `SC10`, W1's
+own subject, P7's slices, F2's rising `now`, R1's `done`, M1, M2 and M19's
+red sets.
+
+**FIXes.**
+
+1. §1 read the design's outbound-queue row (`:259`) and decision 12 (`:236`)
+   as retiring when `E357` lands; `SN19`'s re-audit rewrote both to the
+   source per inbound link (`:499-503`).
+2. Row K cited `E391` `:537` for W1, which sits at `:539`; read its SPEC as
+   `draft`, now `audited`; read the design's build order as omitting
+   `E391`, which `SN19` §9 added; and now names `asker-bound` the floor of a
+   bound of 1000 beats of the entry's link (`E391` SPEC `:301`).
+3. Row P read `E381`'s design as `draft` with no SPEC (§7 residue 1): it is
+   re-audited PASS after SN-24 (`shrednet-SN18.md:664`), its SPEC in draft.
+4. Step 2 carries `E357`'s binder rule (`:1063-1065`): a value binder
+   spelled `r`, `v`, `k` or `g` in a def generic in them takes another name.
+5. C1 counts the token `hop-table` absent while row B imports
+   `protocol/shrednet/hop-table`; it now reads the import path as one token,
+   so C1 aims at a case of the constructor and not at the import.
+6. §5's session note read `SN17`'s SN-28 as unaudited and decision 3's cites
+   as moving; `SN17` §13 passed and `SN19` §9 moved them.
+
+**Prior art.** No new fork. §7's precedent stands: `E358`'s views read only
+through their module's queries (`shrednet-SN12.md:263`). Parnas's
+information hiding, Katzenpost's and Nym's replay filters, a published
+FNV-1a-64 second-preimage cost and a memoryless claw search for P7 stay
+owed, unpinned.
+
+**Owed.** §3 step 1's P1 to P4 and P7 through `tools/contain/contain.sh`,
+P2 now loading with `hop-table-link` cased on its four arms and no
+`hop-table` named; step 4's cost check; every red set pinned at step 4, M23
+among them. The build waits on `E357` (its Q9 to Q16 and row T), W1 on
+`E391`, R1 on `E379` behind `syscall-custody/SC10`.
+
+**For the session.** `E357`'s C3 reads *"the token `hop-table`, whole"*
+(`:1094-1097`) over every module under `lib/protocol/shrednet/`, and
+`forwarding.chiral`, `asker.chiral` and `holder.chiral` each import
+`protocol/shrednet/hop-table`. C3's tokenizer must read that path as one
+token or Phase 159 reds on every importer; `E357`'s implement run fixes it
+there.

@@ -3,7 +3,7 @@ element: E391
 slug: verbs-destinations-payload-reads-ask
 title: "**The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by …"
 design: arcs/parts/shrednet-SN17.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -57,19 +57,19 @@ other reading stops the build and returns to the session.
 
 ## 2. What the code forces
 
-Read at `3a84b1fa`, re-read at the audit (`35f32344`, working tree). The three modules and the gate files are absent. Five of
+Read at `3a84b1fa`, re-read at the audit (`35f32344`, working tree) and the re-audit (`6cbe65ac`, working tree). The three modules and the gate files are absent. Six of
 the faces this element consumes are audited SPECs and unbuilt (`E351`,
-`E354`, `E358`, `E347`, `E394`); `E385`'s SPEC is in draft under its revisit SN-25 (§7, `mark-digest-cmp`), and `E357`'s under its
-revisit SN-23 (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md`
-§10), each read here and not edited; `E381` is minted, its design
-re-audited PASS after SN-24 (`docs/arcs/parts/shrednet-SN18.md` §9, `:664`), its SPEC scaffolded and unwritten; `E397`'s SPEC, audited
+`E354`, `E358`, `E347`, `E394`, and `E357` re-audited PASS after its revisits SN-23 and SN-27, §12); `E385`'s SPEC is in draft under its revisit SN-25 (§7, `mark-digest-cmp`), read
+here and not edited, as `E357`'s is
+(`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md` §10, §11, `:1155-1234`); `E381` is minted, its design
+re-audited PASS after SN-24 (`docs/arcs/parts/shrednet-SN18.md` §9, `:664`), its SPEC written and in draft; `E397`'s SPEC, revisited by SN-29
 the same day, hands this element destination entries. Every row is a reading of text, none a measurement.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `E385`'s `mark-digest-of`, `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:265-271` | the decoder parses the 24 B digest (decision 2) | it answers `(Maybe (MarkDigest mark-crypto-form))`, exactly 24 B with bytes 8 to 23 zero | agrees: the decoder's `l` is `mark-crypto-form`, the face's codomain (design `:266`). A digest the parse refuses is `reach-digest` |
 | a total order over `MarkDigest`, decision 9 (`:241`) | `mark-digest-cmp` added to `E385` by a revisit before this SPEC | landed in text: revisit SN-25 appends `mark-digest-cmp` at `(-> (0 l CryptoForm) (MarkDigest l) (MarkDigest l) Ord)` after `mark-check`, the shorter digest first, then bytewise from byte 0 as stored (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:610`, its text `:658`, rows O1 to O3), the SPEC back to `draft` for re-audit and unbuilt; `E27`'s maps take `(-> K K Ord)` (`lib/prelude/map.chiral:86`) | **constrains:** Step 0 refuses to start until `E385`'s build lands with SN-25's text, O1 to O3 green; the entries map takes `mark-digest-cmp` applied at `mark-crypto-form` |
-| the hold, decision 8 (`:240`); `docs/arcs/parts/shrednet-SN18.md:309`, `:320`, `:348-349`, its revisit SN-24 at `:607-662` | `held` widened to a map from the digest to the mark and its bytes, by a revisit of `E381`'s design before its SPEC | SN-24 landed and the design re-audited PASS (§9, `:664`): `HopTable ((l) (p) (B) (r) (v) (k) (g))`, `held (Map (MarkDigest v) (Pair (Mark v) Bytes))` under `mark-digest-cmp` (`:308-309`), `v` the mark part and `k` the party part, `hop-table-hold` taking bytes and computing the mark by `mark-of`, so the hold is read on a table at `v` = `mark-crypto-form`; the design names no lookup def over `held`, and `E381`'s SPEC is a scaffold (working tree) | **constrains:** Step 0 refuses to start until `E381`'s SPEC and build have landed. The holder reads `held` through the lookup that SPEC names over the linear table, keyed by the digest and answering the held `(Mark mark-crypto-form)` and its bytes. This SPEC writes it as `hold-lookup` and Step 0 replaces that placeholder with the landed name |
+| the hold, decision 8 (`:240`); `docs/arcs/parts/shrednet-SN18.md:309`, `:320`, `:348-349`, its revisit SN-24 at `:607-662` | `held` widened to a map from the digest to the mark and its bytes, by a revisit of `E381`'s design before its SPEC | SN-24 landed and the design re-audited PASS (§9, `:664`): `HopTable ((l) (p) (B) (r) (v) (k) (g))`, `held (Map (MarkDigest v) (Pair (Mark v) Bytes))` under `mark-digest-cmp` (`:308-309`), `v` the mark part and `k` the party part, `hop-table-hold` taking bytes and computing the mark by `mark-of`, so the hold is read on a table at `v` = `mark-crypto-form`; the design names no lookup def over `held`, and `E381`'s SPEC, in draft, names `hop-table-held`, a `(MarkDigest v)` and the table, answering `hop-table-held-hit (mark) (bytes) (1 t …)` or `hop-table-held-none (1 t …)` (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:80`, `:186`, `:207-208`) | **constrains:** Step 0 refuses to start until `E381`'s SPEC is audited and its build has landed. The holder reads `held` through the lookup that SPEC names over the linear table, keyed by the digest and answering the held `(Mark mark-crypto-form)` and its bytes. This SPEC writes it as `hold-lookup`, `hop-table-held` in that draft, and Step 0 replaces that placeholder with the landed name |
 | `E351`'s `payload-make` and `payload-bytes`, `docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:169-181` | the payload is `n` bytes at one of three rows | `payload-make` tests `medium-pair?` then the length; `payload-bytes` is the one reader | agrees. Every encode ends in `payload-make` and maps `payload-no-medium` and `payload-wrong-length` to `none` |
 | a payload's length at decode; `E358`'s limit, `docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md:617-619` | the payload is `n` bytes by its type (Shard 4, CWE 125, design `:329`) | a delivery whose body is not `n` bytes, built by the open `payload` constructor, reaches `pa-destination` with that body (an 8 B body at `(2048 8)`); `bget` past the end traps | **constrains:** `reach-verb` tests `blen` against `n` and against 33 before any `bget`; a short or long body answers `reach-kind -1`, reachable only by an open constructor (decision 16). Gate row D5 |
 | `bslice` in `lib/`; `records/bounds-census.md:3-11` | the room cut at `[33, n)` (Shard 4, `:329`) | every `bslice` under `lib/` owes a census verdict read by Phase 116; `E354`'s `parcel-copy` (`k b at`) and `parcel-nonzero-at` (`b i end`) copy and test a span with no `bslice` (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:218-253`) | **constrains:** the codec imports `protocol/shrednet/parcel` and calls `parcel-copy` for the digest's 24 B and the room, and `parcel-nonzero-at` for every zero test; no module here adds a `bslice` or a `str-sub`, so Phase 116 gains no row |
@@ -78,13 +78,13 @@ the same day, hands this element destination entries. Every row is a reading of 
 | `unpack-u32`, `pack-u32`, `lib/prelude/prelude.chiral:101-102`; `E385`'s byte order (`:70`) | the offset one 8 B little-endian word (decision 3, `:235`) | `pack-u32` writes the low byte first, as `E385`'s digest word measured against RFC 9923's vectors; `unpack-u32`'s sign is unstated in the tree | **constrains:** the offset reads as `unpack-u32 b 29` (the high word), refused when at or above `2^31`, then `(bor (shl hi 32) (unpack-u32 b 25))`; probe P6 measures `unpack-u32` over `255 255 255 255` as 4294967295 before Step 2 |
 | `%`, `lib/prelude/prelude.chiral:63` | the offset tested a multiple of the room | the remainder is an extern over `I64` | agrees: `(=i (% off room) 0)` after the non-negative test |
 | the offset's refinement `(refine I64 (>= 0))` in `HolderView` and `reach-give` | the decoded offset fills the field | the checker proves a refinement through a guard (`E354`'s `slot-id-of`, `:255-262`) | **constrains:** the decoder guards `(<i off 0)` before building either arm |
-| `E357`'s `connection-open`, `connection-put`, `ConnectionPutR`, the `Heard` arms (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198`, §8 `:731-751`) | one connection per (link, row), opened on first use; a destination heard as its row's `Heard` arm | `connection-open` takes `(0 c) (0 k) (w n) (w h)`, a `(Route I64)`, two `(SkeletonField c (Party k))`, a `(Maybe Bytes)` service and the table, and answers `ConnectionOpenR` with four refusal arms; `connection-put` answers `connection-queued`, `connection-full (body)` or `connection-gone (body)`, each with the connection and the table; `connection-hear` pops one table-wide queue | **constrains:** both roles open with `sf-opaque`, `sf-opaque`, `none` (`E357` Q12 at `:777`; `E394`'s call form), so each stored connection reads `(Connection l party-crypto-form socket-crypto-form n h)` at the table's `l`; the caller pops `connection-hear` (or takes the destination entry `E397`'s `forwarding-heard` answers back untouched as `forwarding-mine`, `docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:22-26`, `:175`), decodes the body once with `reach-verb` at the arm's row, and hands a `reach-give` to `asker-hear` and a `reach-ask`'s view to `holder-hear`. Neither role pops the queue |
+| `E357`'s `connection-open`, `connection-put`, `ConnectionPutR`, the `Heard` arms (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198`, §8 `:731-751`) | one connection per (link, row), opened on first use; a destination heard as its row's `Heard` arm | `connection-open`, generic in the table's `B r v k g`, takes `(0 c) (w n) (w h)`, a `(Route I64)`, two `(SkeletonField c (Party k))` at the table's `k`, a `(Maybe Bytes)` service and the table, and answers `ConnectionOpenR` with four refusal arms; a sum carrying a connection beside the table binds the connection's party part as the table's `k` (`:195`, `:1060-1062`); `connection-put` answers `connection-queued`, `connection-full (body)` or `connection-gone (body)`, each with the connection and the table; `connection-hear` pops one table-wide queue | **constrains:** both roles open with `sf-opaque`, `sf-opaque`, `none` (`E357` Q12 at `:777`; `E394`'s call form), so each stored connection reads `(Connection l party-crypto-form socket-crypto-form n h)` at the table's `l`, and each role's table is at `k` = `party-crypto-form`; the caller pops `connection-hear` (or takes the destination entry `E397`'s `forwarding-heard` answers back untouched as `forwarding-mine`, `docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:25-26`, `:173`, `:180`), decodes the body once with `reach-verb` at the arm's row, and hands a `reach-give` to `asker-hear` and a `reach-ask`'s view to `holder-hear`. Neither role pops the queue |
 | `E357`'s revisit SN-23 (§10, a source per inbound link for forwards) | none named | forwards take source `(- 0 inbound)`, below 0; connections take `next-source` from 1 upward (`:191`) | agrees: each role's connection is its own source; Step 0 re-reads the faces above at their landed text |
 | a connection inside a record; `checker-core/CK35` (`docs/definitions/status-ledger.md:199`, `:210`) | `Asked` and `Giving` hold their connections linear (design `:272-282`) | a type variable carries no linearity, so a `List` of connections is unchecked; `E357` holds its linear links in a monomorphic vector, `NodeLinkVec`, and a connection's `(n h)` differs by row | **constrains:** each role holds a monomorphic linear vector with one arm per row, `AskedVec` and `GivingVec` on `NodeLinkVec`'s pattern, each arm `(link I64)`, the row's connection `(1 c …)` and `(1 tl …)`; a walk threads a one-field result sum per outcome, `E357`'s row O, those sums named at implement time under Phase 139 |
 | the linear records' life | `Asked` and `Giving` (design `:272-282`) | a linear value must be consumed; the face names no introduction and no elimination | **constrains:** `asker-new` and `holder-new` make the empty records, `asker-close` and `holder-close` close every connection by `connection-close` through the table and answer it, the asks still queued discarded; four defs beyond the face |
 | an ask's instant (decision 10, `:242`) | each ask records the instant it was put | `asker-put` and `asker-hear` in the face take no clock; the modules are pure, `E347`'s instant monotonic ms (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:69`); the bound is 1000 beats of the entry's link, never under 4000 ms (design §12) | **constrains:** `asker-put`, `asker-hear` and `asker-expire` each take `now`, an `I64` of monotonic ms, from the caller; `asker-put` reads the link's beat once, by `E357`'s `hop-table-link` (SN-27, `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:198`, `:1046`), whose arm carries the link's `plan`, and `E347`'s `beat-span` (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:154`), and records it in the entry as `span`; under `beat-free` the span is `beat-canon-local`'s |
 | the window shared round robin (decision 10, §8 `:588-590`) | 16 asks out per connection, 16 entries, every live entry holding an ask out | when an entry is put on a connection whose 16 asks are already out, giving it an ask at once exceeds the holder's source depth, which the design forbids (`:582-587`) | **constrains:** a slot freed on a connection goes first to an entry on it with no ask out, the oldest first, then round robin from the connection's `turn`; an entry put on a full window holds its first ask from the next freed slot. The no-progress clock still starts at the entry's put, so an entry starved for its bound ends. Gate row A9 pins the order |
-| the window's value against `E347`'s depth (`:582`; `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) | 16 because the holder's source holds 16 | two literals 16 in two modules may drift | **constrains:** gate row X1 compares `asker-window` with the depth `E357`'s `node-link-plan-local` holds (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:185`), casing the plan record's `depth` field directly; a revisit of `SN7` adding a link plan query was in flight at this audit, and nothing here reads it |
+| the window's value against `E347`'s depth (`:582`; `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) | 16 because the holder's source holds 16 | two literals 16 in two modules may drift | **constrains:** gate row X1 compares `asker-window` with the depth `E357`'s `node-link-plan-local` holds (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:185`), casing the plan record's `depth` field directly; `SN7`'s link query landed as SN-27's `hop-table-link`, which answers a live link's plan from the table (`:198`), and X1 reads the canonical def without a table |
 | the router's faces, `docs/arcs/parts/shrednet-SN18.md:339-359` | `asker-put` refuses a route with onward steps and one whose first hop is `hop-held` (decision 7, `:239`) | `hop-route-links` answers `none` for a `hop-held` first hop; `route-next` (`lib/prelude/route.chiral:28-34`) answers `rn-last` or `rn-step`; `hop-route-pair` answers the narrowest pair, `(2048 8)` or `(1024 8)` for every hop arm | agrees. The asker takes the `(Route (Hop r))` the caller's router answered. A `(256 3)` entry cannot arise until `w-near` (`SN18` `:307`), yet each role is written at all three rows, as `E357`'s put is, since a holder hears an ask at the row its frame's field named |
 | a row chosen at run time | the give at the ask's row by type (decision 6, `:238`) | a type index is static at each call; `E357` chooses a row by comparing `(n, h)` with each row's literals and calls a def per row (`:196`, its row F) | **constrains:** `asker-put` and the vectors' walks dispatch on the pair to three call sites at literal rows |
 | `E342`'s name check, `docs/arcs/parts/shrednet-SN41.md:269-270`; the reserved lists, `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:148-162` | the face's names free (decision 12, `:244`) | `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.profile` and `.manifest` at `3a84b1fa` finds no site of the face's names, nor of `AskedVec`, `GivingVec`, `AskedEntry`, `AskerPutR`, `AskerHeardR`, `AskerExpiredR`, `HolderHeardR`, `asker-new`, `asker-close`, `holder-new`, `holder-close`, `asker-bound`, `asker-window`, `asker-room`, `asker-size-limit`, `reach-header-width`, `reach-room`, `reach-put-from`, the placeholder `hold-lookup`, `rvf-`, `grv-` (re-run at the audit, working tree, none found); no component is reserved and no name a reserved bare word | agrees. Fixtures take `rvf-`, the judge `grv-`; every name is re-grepped at Step 0 and judged by Phase 139 at build. `E397`'s W1 reads the ask bound by the name this SPEC gives (`docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:77`, `:309-310`): `asker-bound`, still 4000, the bound's floor and its figure at the canonical local beat (design §12) |
@@ -232,7 +232,7 @@ inside the chosen shape.
 - **Target:** `lib/protocol/shrednet/asker.chiral`, new. Imports
   `prelude/prelude`, `prelude/list`, `prelude/map`, `prelude/route`,
   `protocol/shrednet/beat`, `protocol/shrednet/mark`, `protocol/shrednet/reach-verb`,
-  `protocol/shrednet/hop-table`; never `protocol/shrednet/holder`.
+  `protocol/shrednet/hop-table`; never `protocol/shrednet/holder`; it names no `hop-table` token whole (`E357`'s C3, its SPEC `:1094-1097`), nor does the holder.
 - **Change:**
   - Constants, each a def with its source in a comment: `asker-bound` 4000
     (NDN's lifetime, FD-241; the bound's floor and its figure at `beat-canon-local`'s 4 ms, design §12), `asker-window` 16 (`E347`'s depth),
@@ -257,7 +257,7 @@ inside the chosen shape.
     `AskerExpiredR` (`asker-expired (ended (List (Mark mark-crypto-form)))`).
   - `asker-new` at an empty vector and map, counters 0; `asker-close` closing
     each connection by `connection-close`, discarding what it hands back.
-  - `asker-put`, generic in the table's `l p B r v k g` (`E381`'s seven, `docs/arcs/parts/shrednet-SN18.md:308`), the route's `r` among them: a
+  - `asker-put`, and every asker def over the table, at `(HopTable node-link-crypto-form parcel-crypto-form B r v party-crypto-form g)`, generic in `B r v g` (`E381`'s seven, `docs/arcs/parts/shrednet-SN18.md:308`; `hop-table-link`'s type and the connection's party part as `k`, `E357` SPEC `:1046`, `:1057-1062`), the route's `r` among them: a
     `(Mark mark-crypto-form)`, its `(Route (Hop r))`, `now`, `Asked`, the
     table. In order: `hop-route-links` `none` answers `asker-put-held`;
     `route-next` of the links answering `rn-step` answers `asker-put-long`;
@@ -319,7 +319,7 @@ inside the chosen shape.
   - `HolderHeardR`, `(holder-heard (1 g …) (1 t …))`; `holder-new`;
     `holder-close`.
   - `holder-hear`, `(w n I64) (w h I64)`, the heard link, a
-    `(HolderView mark-crypto-form p n h)`, `Giving`, the table at mark part `v` = `mark-crypto-form`: `hold-lookup`
+    `(HolderView mark-crypto-form p n h)`, `Giving`, the table at `(HopTable node-link-crypto-form parcel-crypto-form B r mark-crypto-form party-crypto-form g)`, generic in `B r g`: `hold-lookup`
     of the view's digest (Step 0's landed name); a miss answers both records
     unchanged and puts nothing (S1). On a hit, `enc-give` at the row over the
     held mark, its bytes and the view's offset; `none` puts nothing (S1). Else
@@ -535,9 +535,9 @@ inside the chosen shape.
   connection. Step 3 counts a drop in `link`; A10 and K16 hold it.
 - **Follow-on:** Step 0's prerequisites, each owned elsewhere: `E385`'s
   SN-25 text adding `mark-digest-cmp` (design residue 2, in its SPEC, its re-audit and build owed), and `E381`'s design
-  re-audit after SN-24 (design residue 1, PASS), then its SPEC, now a scaffold, and its build.
+  re-audit after SN-24 (design residue 1, PASS), then its SPEC, now a draft, its audit and its build.
   `E397`'s W1 reads `asker-bound`, still 4000, and waits on this build. Revisit SN-28 counted the bound in
-  beats (design §12, this SPEC §7); `SN19` decision 3's cites into design §8 owe a re-read there.
+  beats (design §12, this SPEC §7); `SN19`'s re-audit moved decision 3's cites into design §8 (`shrednet-SN19.md:489-495`).
 - **Related:** [[arcs/shrednet-arc]] `SN17`, `SN12` (`E358`), `SN16`
   (`E385`), `SN18` (`E381`), `SN7` (`E357`), `SN8` (`E351`), `SN9` (`E347`),
   `SN10` (`E354`), `SN40` (`E394`), `SN41` (`E342`), `SN1` (`E341`), `SN19`
@@ -648,3 +648,77 @@ W1 hold. The catalog row's *"older than 4000 ms"*
 (`docs/elements/catalog.md:822`) goes to the session with design §6's copy.
 A retransmission timer from a measured round trip (RFC 6298) is owed
 `research`. Nothing under `lib/` or `prog/` changed.
+
+## 8. SPEC re-audit of §7, 2026-11-22
+
+**PASS, text-level, after seven FIXes**, each an in-line edit, so lines 1 to
+650 keep their numbers and the citations into them hold (`E381` SPEC row Q's
+`:72`, `:137`, `:322`; `E397`'s `:134-136`, `:237`, `:539`; design §12's
+`:85`, `:161`, `:242`, `:267`, `:301`, `:638-639`). No author-tier FLAG.
+Read at `6cbe65ac` and the working tree against the pack bundle for `E391`,
+design §12 and §13 (`docs/arcs/parts/shrednet-SN17.md:883-1099`), `E357`'s
+SPEC after SN-23 and SN-27 (§11, §12), `E347`'s, `E381`'s draft, `E385`'s
+§7 and `E397`'s after SN-29. Nothing was compiled or run: builds and probes
+are on hold on this VM.
+
+- **The bound.** `(* (/ asker-bound s0) (max span s0))` at 4000 and `s0` =
+  `beat-span 2` = 4 (`E347` SPEC `:154`, `:160`) is `1000 · max(2^k, 4)` ms,
+  design §13's reading: 4,000, 64,000 and 256,000 ms at `k` 2, 6 and 8, and
+  4000 ms at `k` 1 and 0. P1's figures recompute (18 · 64 = 1,152; 66 · 64 =
+  4,224; 258 · 64 = 16,512; 16 · 63 + 2 = 1,010 and 1,010 · 64 = 64,640).
+  A7's three cases and K25, K26 move as §7 says: K25 moves the tether case
+  alone at `put + 4001`, K26 the span-1 case alone at `put + 1001`, the
+  stream case unmoved by either. `max` and `/` are prelude defs
+  (`lib/prelude/prelude.chiral:62`, `:179`). The span-1 case is design §13's
+  `k` 0 case, `beat-span 0` = 1; its open plan constructor is `E397`'s link
+  4 form at `:196`, which holds after SN-29.
+- **`hop-table-link`.** `E357` SPEC `:198` and `:1046-1056` give the four
+  arms, each stream, tether or bus arm with its plan, `hop-table-link-none`
+  for an absent or closed id, the table back on every arm; `asker-put` reads
+  it once (`:267`) and records `span` (`:242`, `:272`).
+- **Citation truth.** FIXed: §2's opening, where `E357` read in draft under
+  SN-23 alone (it is audited after SN-23 and SN-27, its §12), `E381`'s SPEC a
+  scaffold (it is written, in draft) and `E397` audited (revisited by SN-29);
+  the hold row, which now cites `E381`'s draft lookup `hop-table-held`
+  (`E381` SPEC `:80`, `:186`, `:207-208`) beside the placeholder Step 0
+  replaces; row `:81`'s cite of `E397`, whose `:175` is now the inbound
+  read and whose destination arm sits at `:173`, `:180`; X1's row, which read
+  `SN7`'s link query as in flight where SN-27 landed it; §5's follow-on,
+  `E381`'s SPEC a draft and `SN19`'s cites into design §8 moved by its
+  re-audit (`shrednet-SN19.md:489-495`).
+- **Code-forces honesty.** FIXed: Step 3 made `asker-put` generic in the
+  table's `l p B r v k g`. `hop-table-link` takes the table at
+  `node-link-crypto-form` and `parcel-crypto-form` (`E357` SPEC `:1046`),
+  and a sum carrying a connection binds its party part as the table's `k`
+  (`:1060-1062`), while `AskedVec` and `GivingVec` store each connection at
+  `party-crypto-form` (`:250`). So the asker's defs over the table take it at
+  those two constants and `k` = `party-crypto-form`, generic in `B r v g`,
+  and the holder's at `v` = `mark-crypto-form` beside them, generic in
+  `B r g` (`:260`, `:322`, row `:81`). `E357` row Q's subjects and `E397`'s
+  instantiate `v` and `k` the same way. FIXed: Step 3's target names no
+  `hop-table` token in the asker or the holder, which Phase 159's C3 counts
+  over every module under `lib/protocol/shrednet/` (`E357` SPEC
+  `:1094-1097`).
+- **Plan sizing.** Unchanged: each step one commit, the build rule's leaf
+  reading at Steps 2, 3, 4 and 6. Phase 178 stays free: `run_phase` ends at
+  165, and only this SPEC and `records/shrednet.md:245` name it.
+- **Gate soundness.** Every row keeps a run mutant: §6's K10 and K17 to K24
+  fixes hold at `:202`, `:493-500`; A7 holds three cases and K8, K14, K25,
+  K26 each move one. No row's reading moves under the FIXes above.
+- **Residue.** Every `E#` named is minted. §7's residue: design §12's
+  re-audit passed (§13); the catalog row's re-spell landed and matches
+  design §6 (`docs/elements/catalog.md:822`); `SN19` decision 3's cites
+  moved in its re-audit. RFC 6298's measured round-trip timer stays owed
+  `research`, with the ARQ precedent and Bitswap's duplicate-block
+  measurement.
+
+**Prior art.** No new fork. FD-241's pins stand as §2 and design §12 read
+them; the table's instantiation follows `E357`'s own parameter rule and is
+no published-practice question.
+
+**Owed before the build lands**, through `tools/contain/contain.sh` when
+builds resume: P1 to P8, P1's ages at design §12's bound among them; the
+golden files and their sha256 (Step 5); N1's refusal line from P7; every red
+set from P8, K25 and K26 among them. The build waits on `E385` (SN-25's text
+re-audited and built, Phase 174) and on `E381` (its SPEC audited and built,
+`hop-table-held` or its landed name recorded at Step 0).
