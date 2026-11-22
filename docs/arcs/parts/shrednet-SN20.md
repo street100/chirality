@@ -30,7 +30,7 @@ updated: 2026-11-22
   the chain (`:51`), and the router that serves requirement 4 reads it.
   Requirement 5, *"Insecure says so in its type, and the upgrade changes only
   the index"* (`docs/arcs/shrednet-arc.md:156-159`): the summary carries the
-  `CryptoForm` index and its index hash is the mark's `alg`, so `SN32`'s
+  marks' and the party's `CryptoForm` indices and its index hash is the mark's `alg`, so `SN32`'s
   secure mark upgrades it with no caller edit.
 - **Goal:** [[goals/own-web]], condition 3.
 
@@ -319,13 +319,13 @@ digests independent (`SQWIKICD:38-41`, FD-242 at `records/findings.md:6852`).
 | 7 | The reader's judgement | RESOLVED: the decoder counts the set bits `X` and refuses unless `X * 65536 <= F[k] * m`, where `F[k] = floor(65536 * 0.01^(1/k))`: 655, 6553, 14119, 20724, 26090, 30419, 33944, 36853, 39287, 41350, 43118, 44649, 45986, 47165, 48211, 49145 for `k = 1` to 16 (computed). The products stay below `2^40` since `m <= 2^24` | §4: the rate given the bits is `(X/m)^k`, so the bound is the row's 1% for marks nobody aimed. At `k = 7` the bound is a fill of 0.518 against the honest 0.503. Squid's reader refuses on fill alone, above 65%, and asks for this test (FD-242 item 2) |
 | 8 | A builder whose filter the judgement refuses | RESOLVED: the builder runs the same judgement on its own output; on a refusal it doubles `m`, capped at the ceiling, and rebuilds; at the ceiling a refusal answers `none` and nothing is published. At most 18 doublings from 64 bits to `2^24` | one judge on both sides; small filters refuse by chance (at `m = 64`, six marks can set up to 42 bits, above `0.518 m = 33`), and doubling lowers the fill. Termination: `m` strictly grows to a cap |
 | 9 | The salt | RESOLVED: in the `insecure` form, the FNV-1a-64 of the hold's digests concatenated in the hold's order, so two summaries over one set are byte-identical and share a mark; no entropy draw | the hold's order is `mark-digest-cmp`'s, DEFERRED(`E385`) per `docs/arcs/parts/shrednet-SN17.md:241`; zero entropy draws for cover, `.planning/REACH-MODEL.md:523`. A salt from entropy or a keyed hash is `SN32`'s, with the secure `alg`; a key there binds aiming only to those who hold the summary, which for a published filter is every reader, since each reader computes the indices, and no pinned source gives a keyed form for a filter shared with its readers (FD-242 item 5) |
-| 10 | The byte form | RESOLVED: byte 0 the `alg`, 1 for `fnv1a-64`, every other value refused; byte 1 `k`, 1 to 16; bytes 2 to 25 the publisher's party digest, accepted only by `mark-digest-of`; bytes 26 to 33 the salt, little-endian; bytes 34 on the filter, `m = 8 * (L - 34)`, refused below 8 bytes or with `L` above 2 MiB. No length or count field: the length is the value's own | little-endian per `E354` decision 2 and `E385`; the reader judges the count from the bits (decision 7), so a declared count would be a field that can disagree. The party digest binds the summary to its publisher (decision 12) |
+| 10 | The byte form | RESOLVED: byte 0 the `alg`, 1 for `fnv1a-64`, every other value refused; byte 1 `k`, 1 to 16; bytes 2 to 25 the publisher's party digest, accepted only when every byte, the tail included, equals `mark-digest-bytes k` of the digest the reader expects, an expected digest of another width refused the same way; the decoder parses no digest, so it is generic in `k`, and the decoded `party` is the expected digest itself ⚑ *Said until 2026-11-22: accepted only by `mark-digest-of`, which answers at `mark-crypto-form` alone (`E385` SPEC `:265`) where the party sits at `k`*; bytes 26 to 33 the salt, little-endian; bytes 34 on the filter, `m = 8 * (L - 34)`, refused below 8 bytes or with `L` above 2 MiB. No length or count field: the length is the value's own | little-endian per `E354` decision 2 and `E385`; the reader judges the count from the bits (decision 7), so a declared count would be a field that can disagree. The party digest binds the summary to its publisher (decision 12). Every reader holds the party it expects (decision 12), so equality is the whole test; the one parse of a party digest is `E391`'s `party-digest-of`, at `party-crypto-form` alone, and none is generic in the index (`E391` SPEC `:789-792`) |
 | 11 | The router check | RESOLVED: R-a. `hop-table-route`'s `w-peer m` arm, before serving, reads `summaries` at `m`; held and not claiming the mark, the arm does not serve and the fold continues. `w-held`, `w-bus` and `w-tether` read no summary: the hold is local, a bus ask reaches every member, and a tether names a link with no party. The gated router reads no open summary, since an open summary never carries a gated mark and would skip a gated holder; per-grant summaries there are DEFERRED(`shrednet/SN22`). With no summary held for the way's party, the arm serves as `E381` decision 8 states today. On the canonical profile no peer publishes (decision 3), so that is every `w-peer` way's path; the check bites only on a summary heard from a peer whose profile turned publishing on. The check is one, in one arm | §4 Fork R; `docs/arcs/parts/shrednet-SN18.md:324-328`, `:371`, `:375`; `.planning/REACH-MODEL.md:378-381` |
-| 12 | Where a reader's summaries live | RESOLVED: `HopTable` gains `summaries`, a map from a party's mark to its decoded summary. `hop-table-hear-summary` (party mark, bytes) decodes with that party's digest expected and inserts, replacing any older one for the party; a summary naming another party is refused. Before the room is checked, an entry whose party is neither in `peers-heard` nor in `joined` is dropped; the room is `peers-heard`'s. Carried out as a revisit of `E381`'s design before its SPEC (residue 1) | `peers-heard`'s drop-then-room rule and its precedent room 256 (`docs/arcs/parts/shrednet-SN18.md:349-353`); one owner per module |
+| 12 | Where a reader's summaries live | RESOLVED: `HopTable` gains `summaries`, a map from a party mark's digest to its decoded summary, `(Map (MarkDigest k) (HoldingsSummary v k))` (`docs/arcs/parts/shrednet-SN18.md` §15). `hop-table-hear-summary` (party mark, bytes) decodes with that party's digest expected and inserts, replacing any older one for the party; a summary naming another party is refused. Before the room is checked, an entry whose party is neither in `peers-heard` nor in `joined` is dropped; the room is `peers-heard`'s. Carried out as a revisit of `E381`'s design before its SPEC (residue 1) | `peers-heard`'s drop-then-room rule and its precedent room 256 (`docs/arcs/parts/shrednet-SN18.md:349-353`); one owner per module |
 | 13 | Publishing | RESOLVED: `hop-table-publish-summary`, its setting on, builds over `held`, encodes, puts the bytes in the hold by `hop-table-hold`, and records the summary's mark in the table for the signpost to name. Earlier summaries stay held and are covered by the next, as any held value is; removal from the hold is R19's (`.planning/REACH-MODEL.md:769`). When to republish is the program's, and the signpost's cadence once `SN21` lands. Whether to publish at all is the node's setting (decision 3): `hop-table-publish-summary` takes it, and on `false` answers the table as it was, nothing held and no mark recorded, so a signpost made from the table names no summary; every caller states the setting, the canonical one by the def, as a link is made from a plan (`docs/arcs/parts/shrednet-SN7.md:391`) | `.planning/REACH-MODEL.md:610`; `docs/arcs/parts/shrednet-SN17.md:303`, item 1 of its "What the call fixes" (`hop-table-hold` takes bytes) |
 | 14 | How a reader learns the current summary's mark | RESOLVED in `E402` (`shrednet/SN21` decision 17, `docs/arcs/parts/shrednet-SN21.md:287`) as D1, this design's input: the signpost names the summary's mark beside `holdings`, its binder for `E342` at that SPEC (`holdings-summary`, after the type), so freshness is R23's one mechanism; D2 would couple cache churn to what a party publishes. ⚑ *Said until 2026-11-22: DEFERRED(`shrednet/SN21`), before `E402` minted with the field.* The field is optional: a signpost of a node whose setting is off (decision 3), the canonical case, names no summary, and a reader holds none for that party, so its `w-peer` way serves unskipped (decision 11) | `.planning/REACH-MODEL.md:363-367`, `:773`; `docs/arcs/parts/shrednet-SN41.md:245-246` |
 | 15 | Freshness until `SN21` | named limit: a held summary is replaced only by a newer one heard for its party, and dropped when the party leaves `peers-heard` and `joined`. A stale "absent" skips a new holder and the router answers from the next way; a stale "present" costs one ask that expires (`E391` decision 10). No security property rides it | `.planning/REACH-MODEL.md:51` (*"a lie costs one retry"*), `:374` |
-| 16 | The index | RESOLVED: `HoldingsSummary` is `CryptoForm`-first; `holdings-summary-crypto-form` is `insecure`, owned by the module; its `alg` is `(MarkAlg l)`, so `SN32`'s secure arm upgrades it | `docs/arcs/parts/shrednet-SN1.md`; `E341`; requirement 5 |
+| 16 | The indices | RESOLVED: `HoldingsSummary` takes two, `(v CryptoForm) (k CryptoForm)`, `CryptoForm`-first: `v` the form of the marks it claims and of its `alg`, a `(MarkAlg v)`, and `k` the form of the publisher's party digest, a `(MarkDigest k)`. The module owns no index constant. Its parts are `E385`'s, the claimed marks at `mark-crypto-form` and the party at `party-crypto-form`, and a holder names those, as `Way` takes `r k` with `k` the party's; `E381`'s table holds the summary as `(HoldingsSummary v k)`. The filter hashes the marks' digests, so its `alg` upgrades with them when `SN32`'s secure arm moves `mark-crypto-form`; a constant of its own would let the `alg` move apart from the digests it hashes, and no seat would read it. Every function is generic in both ⚑ *Said until 2026-11-22: one index `l`, `holdings-summary-crypto-form` `insecure` owned by the module, `alg` a `(MarkAlg l)`; one `l` cannot type a party digest at `party-crypto-form` and marks at `mark-crypto-form`, two constants that are distinct types until `checker-core/CK64` (`records/shrednet.md` SN-51)* | `docs/arcs/parts/shrednet-SN1.md:254` (question 2: each producing module owns one constant per part, holders name it); `E341`; requirement 5; `E385` SPEC `:189-193`; `E394` SPEC `:82` (distinct constants distinct types before `CK64`); `E381` SPEC `:68`, `:273-275` (X2, parties at `k`, marks at `v`); `docs/arcs/parts/shrednet-SN18.md` §15 (3) |
 | 17 | Constructors open until `enforcement/N54` | named limit, as `E385` and `E391` carry it: an importer can build a `HoldingsSummary` by hand that never passed decision 7; after `N54` the decoder and builder are its only introductions | `docs/arcs/parts/shrednet-SN17.md:248`, decision 16 |
 | 18 | Names | RESOLVED for the SPEC's gate: `HoldingsSummary` per `SN41`; functions on the type's prefix, `holdings-summary-build`, `holdings-summary-enc`, `holdings-summary-dec`, `holdings-summary-claims`; the decoder's answer `HoldingsSummaryRead`; table operations on `E381`'s prefix. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port`, 2026-11-22 (`HoldingsSummary` measured; the rest share its prefix); `E342` judges them at the SPEC | `docs/arcs/parts/shrednet-SN41.md:247`, `:359` |
 
@@ -358,28 +358,28 @@ not pick between them, each hardening one party against the other*
 
 ### The face
 
-For the SPEC to fix. `l` is the form.
+For the SPEC to fix. `v` is the marks' form, `k` the party's (decision 16). ⚑ *Said until 2026-11-22: "`l` is the form", one for both*
 
 ```
-; lib/protocol/shrednet/holdings-summary.chiral
-(def holdings-summary-crypto-form CryptoForm insecure)
+; lib/protocol/shrednet/holdings-summary.chiral, generic in (0 v CryptoForm) (0 k CryptoForm) throughout
+; no index constant: a holder names E385's mark-crypto-form at v and party-crypto-form at k
 (def holdings-summary-bits-per-mark I64 10)
 (def holdings-summary-k I64 7)
 (def holdings-summary-publish-canon Bool false)  ; records/author-calls.md:817
-(data HoldingsSummary ((l CryptoForm))
-  (holdings-summary (alg (MarkAlg l)) (k (refine I64 (>= 1) (<= 16)))
-                    (party (MarkDigest l)) (salt I64) (bits Bytes)))
-(data HoldingsSummaryRead ((l CryptoForm))
-  (hsr-ok (summary (HoldingsSummary l)))
-  (hsr-length) (hsr-alg (byte I64)) (hsr-k (k I64)) (hsr-party)
+(data HoldingsSummary ((v CryptoForm) (k CryptoForm))
+  (holdings-summary (alg (MarkAlg v)) (k (refine I64 (>= 1) (<= 16)))
+                    (party (MarkDigest k)) (salt I64) (bits Bytes)))
+(data HoldingsSummaryRead ((v CryptoForm) (k CryptoForm))
+  (hsr-ok (summary (HoldingsSummary v k)))
+  (hsr-length) (hsr-alg (byte I64)) (hsr-k (k I64))
   (hsr-other-party) (hsr-fill (set I64) (m I64)))
-holdings-summary-build  : (MarkDigest l) party, (List (MarkDigest l)) the hold -> (Maybe (HoldingsSummary l))
-holdings-summary-enc    : (HoldingsSummary l) -> Bytes
-holdings-summary-dec    : (MarkDigest l) the party expected, Bytes -> (HoldingsSummaryRead l)
-holdings-summary-claims : (HoldingsSummary l), (MarkDigest l) -> Bool
+holdings-summary-build  : (MarkDigest k) party, (List (MarkDigest v)) the hold -> (Maybe (HoldingsSummary v k))
+holdings-summary-enc    : (HoldingsSummary v k) -> Bytes
+holdings-summary-dec    : (MarkDigest k) the party expected, Bytes -> (HoldingsSummaryRead v k)
+holdings-summary-claims : (HoldingsSummary v k), (MarkDigest v) -> Bool
 
 ; hop-table.chiral, by the revisit of E381 (residue 1)
-;   summaries (Map (Mark k) (HoldingsSummary l))
+;   summaries (Map (MarkDigest k) (HoldingsSummary v k))
 hop-table-hear-summary    : party mark, Bytes, (1 HopTable) -> the table, or the read's refusal
 hop-table-publish-summary : Bool the node's setting, (1 HopTable) -> the table with the summary held and its mark recorded, or none past the ceiling; on false the table as it was
 ; hop-table-route's w-peer m arm: a held summary at m that does not claim the mark does not serve
@@ -432,9 +432,9 @@ absent for every class. CWE lines are `CVCWECSV`'s.
 | class | CWE | held by |
 |---|---|---|
 | input not validated before use | 20 (`:12`) | construction: the decoder is the one way from `Bytes` to a `HoldingsSummary` (after `N54`); length, `alg`, `k`, party and fill are judged before the value exists |
-| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is `alg` 1, `k` in 1 to 16, a parseable party digest, eight salt bytes, and at least 8 filter bytes within 2 MiB; anything else is a named arm |
+| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is `alg` 1, `k` in 1 to 16, the expected party's 24 digest bytes exactly, eight salt bytes, and at least 8 filter bytes within 2 MiB; anything else is a named arm |
 | fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: no count or length field (decision 10); `m` is the length's, and the fill is judged against `k` and `m` (decision 7) |
-| validated before canonicalized | 180 (`:156`) | construction: one encoding per field, the digest by `mark-digest-of`'s zero tail; every bit pattern of the filter is a distinct filter |
+| validated before canonicalized | 180 (`:156`) | construction: one encoding per field, the party field compared whole with the expected digest's bytes, its tail included (decision 10); every bit pattern of the filter is a distinct filter |
 | untrusted data deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | construction: no byte selects a type; `alg` selects among one arm |
 | uncontrolled recursion, amplification, entity expansion | 674 (`:575`), 409 (`:354`), 776 (`:628`) | construction: no nesting, no compression, no references |
 | read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | construction by order: the length is tested against 42 and 2 MiB before any read; every header offset is below 34 |
@@ -509,8 +509,8 @@ The offline membership oracle is not in the register as a class.
   asymmetric salt; C2 every built mark claims (no false negative) at each `n`;
   C3 two builds over one set are byte-identical. D1 lengths 0 to 41 are
   `hsr-length`, as is the ceiling plus one; D2 every `alg` byte 0 to 255
-  lands its arm; D3 `k` 0, 17 and 255 are `hsr-k`; D4 a party digest with a
-  nonzero tail is `hsr-party`, a valid other party `hsr-other-party`; D5 a
+  lands its arm; D3 `k` 0, 17 and 255 are `hsr-k`; D4 the expected party's digest with one tail byte set, and a valid other party, are each `hsr-other-party` (decision 10; ⚑ *said until 2026-11-22: the first `hsr-party`*), the
+  rows instantiating `v` at `mark-crypto-form` and `k` at `party-crypto-form`; D5 a
   filter of all ones and one at `F[k] + 1` set bits per 65536 are `hsr-fill`,
   one at exactly the bound passes. B1 builds at every `n` from 0 to 2,000
   pass the reader's judgement, and the doubling count is recorded; B2 a hold
@@ -636,3 +636,101 @@ The flip minted `E405`.
   class answered. The bank's copy lacks the ruling's third row (residue 7).
 - **Tier.** The design cites `.planning/REACH-MODEL.md` and two pins under
   `.planning/sources/`, as every `shrednet` design and its roster do; no FIX.
+
+## 9. ⚑ Revisit SN-51, 2026-11-22: two indices, the marks' and the party's
+
+**AMEND.** Trigger: `records/shrednet.md` SN-50, the re-audit of `SN18` at
+`697ecda0`, carrying `docs/arcs/parts/shrednet-SN18.md` §15 (3) and §16's
+finding. `E381`'s table holds parties at `k` and marks at `v` and requires
+`HoldingsSummary v k`; this design bound one form `l` to the summary's party
+digest and to the marks it claims (decision 16, the face), and read the party
+by `mark-digest-of`, which answers at `mark-crypto-form` alone (decision 10;
+`E385` SPEC `:265`), where a party sits at `party-crypto-form` (`E391`'s
+`party-digest-of`, E391 SPEC `:789`). Until `checker-core/CK64` two index
+constants are distinct types (`E394` SPEC `:82`), so no one-index summary
+loads at both seats.
+
+The face is two indices. One index with the router adapting was weighed and
+refused: the router would have to carry a `(MarkDigest k)` to a
+`(MarkDigest v)`, or the summary's own constant to both, by re-wrapping the
+bytes, the cast `E385`'s kind refusals and `E381`'s X2 exist to forbid
+(E385 SPEC `:71`, E381 SPEC `:273-275`). A third index of the summary's own was
+refused too: its `alg` is a `(MarkAlg …)` that hashes the marks' digests, so
+it can move only with them, and no seat would read a constant of its own
+(`SN1` question 2, `docs/arcs/parts/shrednet-SN1.md:254`, a constant per
+part, and the summary's parts are `E385`'s). The three questions `SN18` §16 put:
+
+- **The module constant.** `holdings-summary-crypto-form` leaves; the module
+  owns no index constant, and holders name `mark-crypto-form` at `v` and
+  `party-crypto-form` at `k` (decision 16).
+- **The `alg`.** `(MarkAlg v)`: it hashes the claimed marks' digests and
+  upgrades with `mark-crypto-form` under `SN32` (decision 16, item 4 of what
+  the call fixes unchanged).
+- **The decoder generic in `k`.** It parses no digest: bytes 2 to 25 must
+  equal `mark-digest-bytes k` of the expected digest, tail included, and the
+  decoded `party` is that expected digest (decision 10). The one parse of a
+  party digest stays `E391`'s `party-digest-of`, at its constant alone (E391
+  SPEC `:789-792`). `hsr-party` leaves, since a malformed field and another
+  party are one refusal, `hsr-other-party`.
+
+Written in place: decision 10, decision 16, the face (`:361-385`, the
+constant out, `HoldingsSummary` and `HoldingsSummaryRead` over `v k`, the four
+signatures, `summaries` keyed by `(MarkDigest k)` as `SN18` §15 has it), Shard
+4's rows on the language and canonical form, §6's gate row D4. Lines keep
+their numbers. Not changed: §6's catalog and ledger rows, which record the
+mint; the live rows `docs/elements/catalog.md:836` and
+`docs/elements/ledger.md:658` take the two indices and drop the constant.
+Every other decision, the forks, the byte layout and the router check hold.
+
+Prior art: Squid's digest header carries no peer identity, only version,
+capacity, counts, mask size, bits per entry and hash count
+(`SQSTOREDIG:537-544`); items enter as store keys (`SQSTOREDIG:302`) and the
+peer is bound outside the digest, by the host it is fetched from
+(`SQPEERDIG:242`). The two domains are separate there as here; `SN20` binds
+the publisher inside the bytes because a summary is fetched by mark from any
+holder (decision 12). FD-242 pins the files. No further search was run: no
+claim here rests on how another system types the two domains, and no research
+is owed.
+
+Next: `pipeline-audit` re-audits this design at §9; then `SN18` §16's next
+step and `E381` SPEC Step 0 read this revisit as landed, and
+`pack.py E405 --spec --start`.
+
+## 10. DESIGN re-audit, 2026-11-22, after SN-51
+
+**PASS, four fixes, no FLAG.** On the bundle of `pack.py shrednet/SN20 --audit
+design` with the working tree's edits, text-level, no probe. `E405` is
+minted, so nothing mints and the roster row stays `minted`; status stays
+`audited`. Lines 1 to 638 keep their numbers.
+
+- **Citation truth.** Decisions 10 and 16 and §9 read in place: `E385` SPEC
+  `:71` (the kind refusals), `:189-193` (the three constants, `MarkAlg`),
+  `:265` (`mark-digest-of` at `mark-crypto-form`); `E394` SPEC `:82` (distinct
+  constants distinct types before `CK64`); `E381` SPEC `:68`, `:273-275`
+  (X2); `docs/arcs/parts/shrednet-SN1.md:254`; `SQSTOREDIG:302`, `:537-544`;
+  `SQPEERDIG:242`. FIX: `E391`'s `party-digest-of` runs to `:792`, where
+  *"No parse generic in the index"* sits; decision 10 and §9 cite `:789-792`.
+  FIX: §9 named *"§16"* bare; it is `SN18`'s.
+- **Phantom feature.** None. `lib/protocol/shrednet/` does not exist, and
+  `HoldingsSummary` is named in no `.chiral`, `.prog` or `.port`.
+- **Shape honesty.** The forks stand. §9 weighs one index with the router
+  adapting, two, and a third of the summary's own, each refused or taken on a
+  cited ground.
+- **Decision discipline.** Decision 16 rests on settled documents (`SN1`,
+  `E385` and `E394` SPECs, all audited; `SN18` §15, audited); `E381`'s SPEC,
+  `draft`, is cited beside them for X2 alone. FIX: §1's requirement-5 line
+  said the summary carries *"the `CryptoForm` index"*; it carries the two
+  (`:33`). FIX: decision 12 keyed `summaries` by a party's mark where the face
+  and `SN18` §15 key it by the mark's digest (`:324`).
+- **Mint packet.** Nothing mints. §6's catalog and ledger rows record the
+  mint; the live rows (`docs/elements/catalog.md:836`,
+  `docs/elements/ledger.md:658`) carry the two indices and no constant. Gate
+  row D4 names `hsr-other-party` for both its cases; the mutant dropping the
+  party check still reddens D4 and R5.
+- **Position sweep.** Shard 4's language and canonical-form rows name the
+  whole-field compare; no class is added, the compared bytes being the
+  publisher's public digest.
+- **Prior art.** §9's Squid reading, FD-242's pins; nothing owed.
+
+Next: `SN18` §16 and `E381` SPEC Step 0 take this revisit as landed (a
+pointer each); `pack.py E405 --spec --start`.
