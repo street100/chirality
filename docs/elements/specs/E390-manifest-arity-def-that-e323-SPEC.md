@@ -101,7 +101,7 @@ head and a direct call and does not wait on it.
   `run-tests.sh` holds Phase 123, and Phase 57 holds R30 to R35 and R40, R41. Otherwise stop.
 - Phase 182 is free: `git show HEAD:tools/test/run-tests.sh`, every SPEC (committed or not) and
   `git log` name no Phase 182. Phases to 180 are claimed (`E391` 178, `E397` and `E381` 179, `E381`
-  180) and 181 is left for `E387`. If 182 is taken, take the next free number.
+  180) 181 is `E401`'s and 183 `E387`'s. If 182 is taken, take the next free number.
 - The census baseline: the inventory probe of LE-33
   (`records/probes/session-5ac3cc62-lowering-inventory.tar.xz`, `INVENTORY.md`), or `E367`'s
   ledger-1 reader when it exists, run on the promoted binary; the C5 records per def are kept as

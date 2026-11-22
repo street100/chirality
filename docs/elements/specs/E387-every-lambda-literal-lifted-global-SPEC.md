@@ -3,7 +3,7 @@ element: E387
 slug: every-lambda-literal-lifted-global
 title: **Every lambda literal lowers through a lifted global**
 design: arcs/parts/lowering-and-emit-LE82.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -19,8 +19,10 @@ Read at `HEAD` `7d342504`, 2026-11-22. `git status --short lib/` is empty, so ev
 `records/probes/session-5ac3cc62-e387-spec.tar.xz`. The design's own archive,
 `records/probes/session-5ac3cc62-le82.tar.xz`, holds no file (108 B), so `o1` to `o5` and
 `h1` to `h5` were recovered from the design run's scratch directory and archived here
-with the audit's probes. The roster row's move to `specced` was not made by this run
-(`pack.py --no-index`); the orchestrating session owes it.
+with the audit's probes. The SPEC audit re-ran o1 to o5, h1 to h5, a8, a12, o9, prb49,
+cn-field-lam-bare1, hcn1 and hprb49 at the promoted binary under `-m 1280`, peak 55 MB,
+each as §2 states (`records/probes/session-5ac3cc62-e387-audit.tar.xz`). The roster row reads `specced` at `e2b16ed7`
+(`docs/arcs/lowering-and-emit-arc.md:723`).
 
 ## 1. Deliverable
 
@@ -53,11 +55,11 @@ with the audit's probes. The roster row's move to `specced` was not made by this
 | a case arm's field quantity | `sig-datas`, "field quantity included" (§5 step 1) | the ctor map drops `q` (`d-field->core`, `:80`) | constrains: `lam-lift` reads each arm's fields from `sig-datas` itself, `(field q fn fty)`, for the binder's quantity; the types come from the same declaration, instantiated by the scrutinee type's `c-tcon` arguments through `c-inst` |
 | quantity 0 for a capture "that occurs only in a type" (§5 step 4) | readable from the literal | `free-indices` counts type positions and term positions alike (`fi`, `:63-86`) | constrains: a second walk, `fi-rt`, `fi`'s shape that does not descend into a `c-ann`'s type, a `c-pi`, a `c-tcon`, a `c-refine` or a `c-type`; a capture absent from `fi-rt` of the literal takes quantity 0 |
 | a lifted capture's `Pi` | "type `Pi` over the captures at those quantities" | `c-pi` carries `eff` and a mark `m` (`surface.chiral:61`); `build-pis` gives every `Pi` before the last `crow-empty` (`:175`), and `m` 2 is the unmarked arrow | constrains: each capture's `Pi` is `(c-pi q crow-empty "_" ty cod 2)`; the literal's own arrow keeps its `eff` and `m`, so `E260`'s `=>1` survives (a8, h8) |
-| `arity-adapt`'s per-def step | `E390` builds first and exposes one (§5 step 4; `lowering-and-emit-LE81.md:266-267`) | `E390` is minted with no SPEC; its design names steps 1 to 3 per def (`LE81.md:269-285`) | constrains: step 0 reads the per-def function's name off the promoted tree. If `E390` lands with no per-def entry, that is a `revisit` of `LE82`'s decision 2 with this SPEC as trigger, since the design's basis for "after" (`LE81`'s push) is gone (design ⚑ `:598`) |
-| collect at every value position (step 7) | a `c-global` arm in `cwalk-struct` calling `fv-own` | `cwalk-struct` falls through for a global (`closconv.chiral:769`); `cwalk-app` walks the head by `cwalk ... none (app-head t)` (`:787`), which would then register a head. After `E384` the head can be an annotated global, `app-head-x` (E384 SPEC step 2) | constrains: `cwalk-app` skips the head walk when `(app-head-x t)` is a `c-global`. `scan-fvargs` stays: its sites and the new arm's are one key, `(g, 0)`, and `site-setdefault` keeps the first (`:599-600`), so argument and field order is unchanged |
+| `arity-adapt`'s per-def step | `E390` builds first and exposes one (§5 step 4; `lowering-and-emit-LE81.md:266-267`) | `E390`'s SPEC (draft, `abd38a92`) names it: `arity-adapt (-> Sig (Pair Sig (List (Pair Str I64))))` and its per-def step `aa-def (-> Term Term (Pair Term (Maybe I64)))`, which `lam-lift` calls (`E390` SPEC `:150-151`) | constrains: `lam-lift` takes `arity-adapt`'s first component and hands `aa-def` each lifted global as `core->term` of its type and body; step 0 confirms both names on the promoted tree. If `E390` lands with no per-def entry, that is a `revisit` of `LE82`'s decision 2 with this SPEC as trigger, since the design's basis for "after" (`LE81`'s push) is gone (design ⚑ `:598`) |
+| collect at every value position (step 7) | a `c-global` arm in `cwalk-struct` calling `fv-own` | `cwalk-struct` falls through for a global (`closconv.chiral:769`); `cwalk-app` walks the head by `cwalk ... none (app-head t)` (`:787`), which would then register a head. After `E384` the head can be an annotated global, `app-head-x` (E384 SPEC step 2) | constrains: `cwalk-app` skips the head walk when `(app-head-x t)` is a `c-global`. `scan-fvargs` stays: its sites and the new arm's are one key, `(g, 0)`, and `site-setdefault` keeps the first (`:599-600`), so argument and field order is unchanged. The arm also reaches a global at a let value, a case arm or default, an annotation's body and a lambda body, which nothing registers today. A global seen only there refuses today (`reference stays upper`); one seen there before its first argument or field now registers earlier, and `site-setdefault` conses it in front (`:600`, the comment at `:598` notwithstanding: the driver numbers families and sites by list position, `u-gctors` and `gctor-name`, `closconv-driver.chiral:199`, `:235-236`). Such a program lowers today and its `$clo` order can move with no literal in it; §4 measures it |
 | the closure-free arm | (silent) | `closconv-sig-x`'s `nil` arm returns the Sig it was given (`closconv-driver.chiral:324`) | constrains: both arms ship `lam-lift`'s Sig, as both ship `arity-adapt`'s (`LE81.md:265-266`). A literal in a poisoned family then refuses as `#(lam:<n>:<owner>)`'s partial application or reference, a named owner, where today it reads `lambda stays upper` |
 | the unreferenced drop (§5 step 6) | `sp-refd` reached from the driver | `prune-live` and `drop-pruned` (`specialize-singleton.chiral:227-228`) take a name list and a global list; the driver does not import that module; no name in it clashes with `closconv`, `closconv-driver` or `lowspec` (compared this run) | constrains: the driver imports `lowering/upper/specialize-singleton`, and the `cons` arm applies `(drop-pruned (prune-live all lifted) all)` to the rewritten globals and dispatchers. A dead lifted global named by another dead one survives with it; that costs a copy and moves no exit |
-| the retirement set (§5 "read off callers at SPEC time") | `cs-lam`, `ckey-lam`, `reg-lam`, `lam-lit`, `lam-con`, `cwalk-descend`, `lam-subst`, `cap-subst`, `fob`, `captys-ok`, the `cs-lam` arms | callers read over `lib/`, `prog/`, `tools/test/`: `own-subst` and `shift-nonneg` are read by `lam-subst` alone (`:985-986`); `cap-subst`'s other mention (`:1394`) is a comment; `map-ctxget`, `unwrap-somes`, `mk-fields` by `reg-lam`, `lam-con` and `site-dspecs`' `cs-lam` arm alone; `vars-of-kept` by `lam-con` alone (`:1215`); `fob-list`, `fob-arms` by `fob` alone; `is-tykind` also by `field-erased?` (`:693`), kept; two `_wip` samples name `cs-lam` and `lam-lit` in comments only | agrees, with the set widened to those helpers (§3 step 2) |
+| the retirement set (§5 "read off callers at SPEC time") | `cs-lam`, `ckey-lam`, `reg-lam`, `lam-lit`, `lam-con`, `cwalk-descend`, `lam-subst`, `cap-subst`, `fob`, `captys-ok`, the `cs-lam` arms | callers read over `lib/`, `prog/`, `tools/test/`: `own-subst` and `shift-nonneg` are read by `lam-subst` alone (`:985-986`); `cap-subst`'s other mentions (`:1001`, `:1394`) are comments, and `:1001`'s drops it; `map-ctxget`, `unwrap-somes`, `mk-fields` by `reg-lam`, `lam-con` and `site-dspecs`' `cs-lam` arm alone; `vars-of-kept` by `lam-con` alone (`:1215`); `fob-list`, `fob-arms` by `fob` alone; `is-tykind` also by `field-erased?` (`:693`), kept; two `_wip` samples name `cs-lam` and `lam-lit` in comments only | agrees, with the set widened to those helpers (§3 step 2) |
 | `cn-field-lam-bare` at 42 (§6 ledger row) | a fixture that lowers once lifted | refused at load today: *"a closure captures a linear value into an arrow at quantity omega"* (`E260`); its field is `(1 k (=> Cond Step))` | constrains: the fixture is its `E260`-legal twin, the field `(=>1 Cond Step)`: refused today as `compile-main: ... higher-order application`, its hand-lifted form (`hcn1`) exits 42 |
 | PRB-49's fixture at 7 | lowers once lifted | refused today, `lambda stays upper`; its hand-lifted form (`hprb49`) exits 7 | agrees |
 | every other probe | design §2's tables | re-run at `HEAD`: o1, o2, o3, o4r, o5, a6, a7, h9, h9a and `cn-nested-lam-bare` exit 1 (o1 `higher-order application`, the rest `lambda stays upper` or `reference stays upper: inc`); o9 6, o4n 5, a8, a11, a12, h8, h8w 42; h1 to h3 42, h4r 5, h5 7; `e256_lam_names_refused` 3 | agrees |
@@ -69,31 +71,31 @@ with the audit's probes. The roster row's move to `specced` was not made by this
 column follows `E384`'s SPEC step 2 (one line added above `st-add-ho` at `:636`, three for
 `app-head-x` and `head-ty` after `:500`, `u-akey`'s declaration leaving `:1218`) and agrees
 with `E395`'s table (`E395` SPEC `:104-130`); `E395` moves nothing below `:1384` that this
-row cites. `E390` is unspecced and moves `arity`, `def-ctx`, `g-param-specs` and the driver
+row cites. `E390`'s SPEC is draft and moves `arity`, `def-ctx`, `g-param-specs` and the driver
 again; step 0 re-reads every anchor by its text.
 
 | file | cited here | at `HEAD` | after `E384` and `E395` |
 |---|---|---|---|
 | `closconv.chiral` | `rm`'s pass-through, `c-pi` arm | 154-162 | 154-162 |
-| | `fob`, `fob-list`, `fob-arms` with their comment and declares | 369-375, 387-409 | unmoved |
+| | `fob`, `fob-list`, `fob-arms` with their comment and declares | 368-374, 387-409 | unmoved |
 | | `SigV`; `sv-type`, `sv-def`, `sv-ctors` | 418; 433-438 | unmoved (`E327` edits `:418`) |
 | | `ty-of` | 486-500 | unmoved; `app-head-x`, `head-ty` follow it |
 | | `take-doms`, `callee-doms` | 502-516 | 505-519 |
 | | `Csite` comment and data | 560-570 | 563-573 |
-| | `csite-key-eq`'s `cs-lam` arm | 589-590 | 593-594 |
+| | `csite-key-eq`'s `cs-lam` arm | 589-590 | 592-593 |
 | | `map-ctxget` to `mk-fields` | 655-678 | 659-682 |
-| | E100 comment naming `cs-lam`, `lam-con` | 680-690 | 684-694 |
+| | E100 comment naming `cs-lam`, `lam-con` | 679-688 | 683-692 |
 | | `reg-lam`, `lam-lit` | 699-727 | 703-731 |
-| | `cwalk-descend`'s declare; `cwalk`; `cwalk-descend` | 732; 745-752; 754-758 | 736; 749-756; 758-762 |
-| | `cwalk-struct`; `cwalk-app` | 760-769; 780-789 | 764-773; 784-793 |
+| | `cwalk-descend`'s declare; `cwalk`; `cwalk-descend` and its comment | 732; 745-750; 752-758 | 736; 749-754; 756-762 |
+| | `cwalk-struct`; `cwalk-app` | 760-769; 780-787 | 764-773; 784-791 |
 | | `fv-own`, `fv-site`, `scan-fvargs` | 820-844 | 824-848 |
 | | `collect` | 903-905 | 907-909 |
-| | `own-subst` to `lam-subst` | 955-986 | 959-990 |
-| | `arm-body`'s `cs-lam` arm | 1078-1080 | 1082-1084 |
+| | `own-subst` to `lam-subst`, with the comment above | 952-986 | 956-990 |
+| | `arm-body`'s `cs-lam` arm | 1079-1080 | 1083-1084 |
 | | `site-m` | 1106-1107 | 1110-1111 |
 | | `Ckey`, `ckey-eq` | 1123-1135 | 1127-1139 |
-| | `vars-of-kept` and its comment | 1155-1176 | 1159-1180 |
-| | `lam-con` and its comment | 1195-1217 | 1199-1221 |
+| | `vars-of-kept` and its comment | 1156-1174 | 1160-1178 |
+| | `lam-con` and its comment | 1196-1215 | 1200-1219 |
 | | `rw` | 1226-1240 | 1229-1243 |
 | | `rw-global` | 1303-1312 | 1306-1315 |
 | | `site-dspecs` | 1359-1362 | 1362-1365 |
@@ -101,7 +103,7 @@ again; step 0 re-reads every anchor by its text.
 | | `site-fields`, `site-ckey` | 150-153 | unmoved |
 | | `u-site-ok` | 181-184 | unmoved |
 | | the `u-dsk-fam` comment and its `_` arm | 200-202, 210 | unmoved |
-| | `u-ents`' comment naming `lam-con` | 239-241 | 241-243 |
+| | `u-ents`' comment naming `lam-con` | 240-241 | unmoved (`E384`'s `u-maxho` lands below `u-globs`, `E395` SPEC `:118-119`) |
 | | `rewrite-defs`; `closconv-sig-x` | 298-302; 314-331 | 300-304; rewritten by `E384` from `:322`, then by `E390` |
 
 ### Prior art
@@ -129,14 +131,15 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
 - `E384`, `E395` and `E390` built and promoted (`git log -- lib/lowering/upper/`); if one
   is not, stop: this row lands after them (`LE81.md:465-473`). Read whether `E327` and
   `E323` are built; each is optional here and changes only the census (§4).
-- Re-read every anchor in the table above by its text. Read `E390`'s per-def step's
-  name (§2); none is the `revisit` named there.
+- Re-read every anchor in the table above by its text. Confirm `arity-adapt` and `aa-def`
+  at the signatures §2 quotes; a missing per-def entry is the `revisit` named there.
 - Record the promoted binary's hash and size, `prog/compiler.prog`'s ELF size, and the
-  suite's line as the baseline (`tools/test/run-tests.sh`, contained).
+  suite's line as the baseline (`tools/test/run-tests.sh`, contained). Record the ELF of
+  every census program root and every suite fixture that lowers, for §4's byte compare.
 - Re-run the archived probes at the promoted binary; each must match §2's "every other probe"
   row and the two fixture rows above it, `E390`'s flips aside (`LE81.md:476-492`).
 
-### Step 1: the fixtures and Phase 181, at the promoted binary
+### Step 1: the fixtures and Phase 183, at the promoted binary
 
 - **Target:** `tools/test/samples/e387/` (new), `prog/gate-lam-lift.chiral` (new),
   `tools/test/lam-lift.sh` (new), `tools/test/run-tests.sh`.
@@ -145,7 +148,14 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
   `l5_arrow_cap` (o5), `l6_prb49_box` (prb49), `l7_field_lin` (cn-field-lam-bare1),
   `l8_nested_bare` (`_wip/cn-nested-lam-bare.prog`, copied), `l9_let_int` (a6),
   `l10_let_con` (a7), `l11_let_lit` (o9), `l12_let_global` (h9), `l13_let_ann_global`
-  (h9a), `l14_lin_cap` (a8), `l15_poly_let` (a11), `l16_data_arm` (a12).
+  (h9a), `l14_lin_cap` (a8), `l15_poly_let` (a11), `l16_data_arm` (a12); and two written
+  here, each with a hand-lifted twin run at the promoted binary as `hcn1` and `hprb49`
+  were: `l21_ty_cap`, a literal at an `(-> A A)` slot of a polymorphic callee capturing
+  the type binder `A` and an `A`-typed value with a runtime binder between them and the
+  literal, so the lifted type names a capture under the literal's `c-pi`; `l22_type_cap`,
+  a literal whose arrow names a runtime binder of its owner (a refinement or a type
+  index) that its body does not read, so `fi-rt` leaves it at quantity 0. A twin that does
+  not lower stops step 1 and is reported, since the row it carries has no fixture.
 - **The judge**, in the form of `prog/gate-closure-dispatch.chiral` (rows read from
   stdin lines, `gj-run` deadlines, `tools/test/judge.sh`'s `judge_build`):
   - L1 to L16: each fixture compiled by the compiler under test and run; exit 42, 42, 42,
@@ -156,17 +166,20 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
   - L19: `prog/compiler.prog`'s skip list names no `x64`; L20:
     `prog/e259-region-buffer.prog`'s names no `listing`. Read from the compile's skip
     list as Phase 57's admission rows read theirs.
+  - L21: `l21_ty_cap` exits as its twin did; L22: `l22_type_cap`'s ELF size equals the
+    size pinned at the build, as L18.
 - **The driver**, in `closure-dispatch.sh`'s form: fixtures resolved once, the base
   revision's binary as M0 (`git show $E387_BASE_REV:bin/chirality-bin`, defaulting to
   the commit before step 2), and the mutants of §4, each a compiler from
   `prog/compiler.prog` over a scratch `lib/` with one needle edit refused unless it
   matches once and changes the file.
-- **`run-tests.sh`:** `run_phase 181 "every lambda literal lowers through a lifted global (E387)" lam-lift.sh`
-  after Phase 180.
+- **`run-tests.sh`:** `run_phase 183 "every lambda literal lowers through a lifted global (E387)" lam-lift.sh`
+  after Phase 182. Phase 181 is `E401`'s (`16e18d7c`) and 182 is `E390`'s; take the next
+  free number if 183 is taken by then.
 - **Measured here, before step 2:** the promoted binary reds L1 to L10, L12, L13, L17,
-  L19, L20 and holds L11, L14 to L16 (the §2 re-run). The mutants are built only after
+  L19, L20, L22 and holds L11, L14 to L16 (the §2 re-run); L21 as its twin's run says. The mutants are built only after
   step 2, since their needles are in its text.
-- **Size:** M, about 200 lines: sixteen fixtures at 4 to 9 lines, the judge about 90,
+- **Size:** M, about 215 lines: eighteen fixtures at 4 to 9 lines, the judge about 90,
   the driver about 60.
 
 ### Step 2: the compiler change
@@ -194,17 +207,17 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
   - `cwalk-struct` gains `((c-global g) (fv-own sig st ctx g t))`; `cwalk-app` walks the
     head only when `(app-head-x t)` is no `c-global` (§2).
 - **`closconv.chiral`, retired** (lines at `HEAD`): `fob`, `fob-list`, `fob-arms`, their
-  declares and comment (`:369-375`, `:387-409`); `cs-lam` (`:570`) and its comment lines
+  declares and comment (`:368-374`, `:387-409`); `app-head`'s declare at `:375` stays; `cs-lam` (`:570`) and its comment lines
   (`:562-563`); `csite-key-eq`'s `cs-lam` arm (`:589-590`); `map-ctxget`, `captys-ok`,
   `unwrap-somes`, `mk-fields` (`:655-678`); the E100 comment's `cs-lam` and `lam-con`
-  clauses (`:686-689`); `reg-lam`, `lam-lit` (`:699-727`); `cwalk-descend` and its
-  declare (`:732`, `:754-758`), `cwalk` reduced to `(cwalk-struct sig st ctx t)` with
+  clauses (`:686-688`; `is-tykind`'s declare at `:689` stays); `reg-lam`, `lam-lit` (`:699-727`); `cwalk-descend`, its comment and its
+  declare (`:732`, `:752-758`), `cwalk` reduced to `(cwalk-struct sig st ctx t)` with
   its `expected` kept for its callers; `own-subst`, `shift-nonneg`, `cap-subst`,
-  `lam-subst` (`:955-986`); `arm-body`'s `cs-lam` arm (`:1078-1080`); `site-m`'s
+  `lam-subst` and their comment (`:952-986`); `arm-body`'s `cs-lam` arm (`:1079-1080`; `:1078` is the `cs-g` arm's); `site-m`'s
   (`:1107`); `ckey-lam` and `ckey-eq`'s arm (`:1125`, `:1134-1135`); `vars-of-kept` and
-  its comment (`:1155-1176`); `lam-con` and its comment (`:1195-1217`); `rw`'s `lam-con`
+  its comment (`:1156-1174`); `lam-con` and its comment (`:1196-1215`); `rw`'s `lam-con`
   test (`:1228-1230`), `rw` casing on `t` at once; `site-dspecs`' `cs-lam` arm
-  (`:1362`). `field-erased?`, `kept-count`, `is-tykind` and `ctor-of-find` stay.
+  (`:1362`); `cap-subst` out of the comment at `:1001`. `field-erased?`, `kept-count`, `is-tykind` and `ctor-of-find` stay.
 - **`closconv-driver.chiral`:**
   - `(import "lowering/upper/specialize-singleton")` beside `:24`.
   - `build-sigv` fills `dpars` from `sig-datas`, `(pair dn (length ps))` per
@@ -212,7 +225,7 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
   - `site-fields`, `site-ckey` lose their `cs-lam` arms (`:151`, `:153`); `u-site-ok`
     loses `(_ true)` (`:184`); `u-dsk-fam` loses its `_` arm (`:210`), and the comment
     at `:200-202` states that every refused site names its global, a lifted literal by
-    `#(lam:<n>:<owner>)`; `u-ents`' comment drops `lam-con` (`:239-241`).
+    `#(lam:<n>:<owner>)`; `u-ents`' comment drops `lam-con` (`:240-241`).
   - **`lam-lift (-> Sig (Pair Sig (List Str)))`**, between `rewrite-defs` and `app-glob`,
     about 210 lines, returning the lifted Sig and the lifted names:
     1. a context of `(Maybe Core)` types for `ty-of` beside an `I64` quantity list;
@@ -235,11 +248,11 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
     5. the global `(lbl-lam n owner)`: type a `Pi` per capture (§2's form, quantity the
        binder's own, 0 when type-kinded or absent from `fi-rt`) over the arrow,
        re-addressed by `remap`; body a `c-lam` per capture over the literal's chain
-       re-addressed the same way; passed through `E390`'s per-def step;
+       re-addressed the same way; passed through `aa-def` as `core->term` of each;
     6. the literal and the annotations it was peeled through replaced by the global
        applied to the captures as `c-var`s, a bare `c-global` at none.
-  - **`closconv-sig-x`:** after `arity-adapt`, `(lam-lift s')` binds the lifted Sig and
-    names; `build-sigv`, `collect` and both arms read the lifted Sig. The `cons` arm's
+  - **`closconv-sig-x`:** after `arity-adapt`, `lam-lift` of its Sig (the pair's first
+    component) binds the lifted Sig and names; `build-sigv`, `collect` and both arms read the lifted Sig. The `cons` arm's
     globals become `(drop-pruned (prune-live all lifted) all)` over
     `(app-glob (rewrite-defs sv ka g) applies)`.
 - **Size:** L. About +300 and -150 lines under `lib/`: `lam-lift` 210, `c-inst` 30,
@@ -252,9 +265,9 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
   changes emission, so the first agreement is `C2 == C3`; `C1 != C2` alone reports a
   correct build. Every compile through `tools/contain/contain.sh`.
 
-### Step 3: Phase 181's pins, and the phases that move
+### Step 3: Phase 183's pins, and the phases that move
 
-- **Phase 181:** build the mutants (§4), pin L18's size and each mutant's red set in
+- **Phase 183:** build the mutants (§4), pin L18's and L22's sizes and each mutant's red set in
   `gate-lam-lift.chiral`'s pinned table, run the phase green.
 - **Phase 57** (`prog/gate-closure-dispatch.chiral`, `tools/test/closure-dispatch.sh`):
   R22's text (`:196`) becomes "h3c: a lifted literal `#(lam:0:unused)` whose arm calls
@@ -291,10 +304,10 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
 ## 4. Conformance gate
 
 - **Baseline:** the promoted tree after `E390`, its suite line recorded at step 0. At
-  `HEAD`, Phase 181 does not exist; its fixtures' probes give §2's re-run.
+  `HEAD`, Phase 183 does not exist; its fixtures' probes give §2's re-run.
 - **Expected:**
-  - Phase 181 green, 20 rows. The base binary (M0) reds L1 to L10, L12, L13, L17, L19,
-    L20, read from the step 1 run.
+  - Phase 183 green, 22 rows. The base binary (M0) reds L1 to L10, L12, L13, L17, L19,
+    L20, L22, read from the step 1 run.
   - Mutants, each actually built and run, each red on the rows named and green on the
     rest:
 
@@ -303,25 +316,35 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
     | MA | a constructor field handed no expected type | L1, L6, L7 |
     | MB | `take-doms` without `c-inst` | L3 |
     | MC | the body walked after the literal is lifted, so an inner literal stays in the lifted body | L2, L8 |
-    | MD | each domain of the lifted arrow at quantity 2 | L4 |
+    | MD | each domain of the lifted arrow at quantity 2 | L4, predicted |
     | ME | a literal with an arrow-typed capture left in place | L5 |
     | MF | `ty-of`'s literal arms removed | L9 |
     | MG | `ty-of`'s constructor arm removed | L10 |
     | MH | `cwalk-struct`'s `c-global` arm removed | L11, L12, L13 |
     | MI | the unreferenced drop removed | L18 |
-    | MJ | `rm`'s `c-pi` arm passing through again | L16 |
+    | MJ | `rm`'s `c-pi` arm passing through again | L21 |
+    | MK | `fi-rt` read as `free-indices`, so a capture seen only in a type keeps its binder's quantity | L22 |
 
-    MJ's red set is predicted from a12's capture typed by a parametric field, and is
-    pinned from the run: if L16 holds under MJ, the mutant is re-aimed at a fixture whose
-    lifted type names a type capture under an arrow, written then, before step 3 lands.
+    MJ is not aimed at L16: once `c-inst` instantiates `bx`'s field, a12's capture is
+    `I64` and nothing in its lifted type sits under a `c-pi`, so L16 holds under MJ. MK's
+    only effect is a field the closure did not need, so its row is a size. MD's L4 is a
+    guess: o4r's literal captures nothing and `run` never applies `k`, so a runtime `s`
+    may still exit 5. Every red set is pinned from the run, and a mutant that reds none of
+    its rows stops step 3: it is re-aimed at a fixture written then and named in the
+    commit, or reported to the session with the rule it was meant to guard.
   - Phases 57, 60, 123 and 165 green on their re-pins; every other phase's count as at
-    step 0, Phase 181 added.
+    step 0, Phase 183 added.
+  - Literal-free programs keep their bytes: step 0 records, and step 3 compares, the ELF
+    of every census program root and every suite fixture that lowers at M0. Each change is
+    named as a program with a lambda literal (a `cs-lam` site retires, so o9, a8, a11 and
+    a12 move) or as the walk-order move §2's collect row names; any other change stops
+    the build.
   - `C2 == C3` (or `C1 == C2`); `prog/compiler.prog`'s ELF size recorded beside the
     baseline. The audit's hand-lift of `x64` moved it 2,183,551 to 2,187,647 B (design
     §2); the build reports its own figure.
   - The census: C7 in P at `unused` alone until `LE83` (e258's `compile-main` a C10
     cascade on `run`); in M at `ok`'s two until `E327`, then none (design §5).
-- **Done when:** Phase 181 is green with each of MA to MJ and M0 red on its pinned rows,
+- **Done when:** Phase 183 is green with each of MA to MK and M0 red on its pinned rows,
   the re-pinned phases are green, the build reaches its fixed point, and the census
   shows C7 only where the design says it stays.
 
@@ -338,11 +361,12 @@ flight; a build on an older base re-runs on `HEAD` before it lands.
 - **Owed by this run's findings:**
   - the design's archive `records/probes/session-5ac3cc62-le82.tar.xz` is empty; this
     SPEC's archive carries its probes. A `revisit` of `LE82` may repoint its citation;
-  - the design's `cn-field-lam-bare` at 42 is refused at load by `E260`; Phase 181 uses
+  - the design's `cn-field-lam-bare` at 42 is refused at load by `E260`; Phase 183 uses
     its `=>1` twin (§2);
   - the FD row for MLton's identity-keyed, lifted lambdas: a `research` run (design §6);
   - a bank shard for how a literal becomes a site, [[banks/erasure]], after the build;
-  - the roster row's move to `specced`, not made here (`--no-index`).
+  - `E390`'s SPEC still reads "181 is left for `E387`" (`E390` SPEC `:104`); Phase 181 is
+    `E401`'s (`16e18d7c`), and this row takes 183 (§3 step 1).
 - **Links:** [[arcs/parts/lowering-and-emit-LE82]], [[arcs/parts/lowering-and-emit-LE81]],
   [[elements/specs/E384-every-arrow-typed-head-applies-SPEC]],
   [[elements/specs/E395-dispatcher-arm-types-arguments-dispatcher-SPEC]],
