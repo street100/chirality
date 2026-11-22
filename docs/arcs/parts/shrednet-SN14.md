@@ -45,8 +45,8 @@ updated: 2026-11-22
 - **Serves:** requirement 2 of [[arcs/shrednet-arc]], *"A protocol is a
   narrowing. Each kind of sending is a protocol narrowing the base connection,
   and a program reaching an operation outside its protocol is refused at check
-  time by `E261`"* (`docs/arcs/shrednet-arc.md:142-145`). The mutants and the
-  union census are `SN15`'s (`:183`).
+  time by `E261`"* (`docs/arcs/shrednet-arc.md:142-145`). The mutants, the
+  drop-one census and the union census are this element's gate, `SN15`'s row folded into it (`docs/arcs/parts/shrednet-SN15.md` decision 1, §6). ⚑ *Said "the mutants and the union census are `SN15`'s (`:183`)" until 2026-11-22, when `SN15`'s design folded that row into `E379`.*
 - **Goal:** [[goals/own-web]], condition 3; the condition's observation 2 reads
   *"by the same profile gate `canvas/G3` instantiates"*
   (`docs/goals/own-web.md:136-138`), and the author's direction is *"one
@@ -301,19 +301,19 @@ their constructors are spelled in the SPEC under `SN41`'s prefix rule
 | 2 | one target, `base-connection`, named by all four forms; its rows `connection-open`, `connection-put`, `connection-hear`, `connection-close` at the types `E357` lands, written by the SPEC from the landed face | RESOLVED | Shape A; requirement 2 (`docs/arcs/shrednet-arc.md:142-145`) and the author's direction (`docs/goals/own-web.md:117-119`); T1, T2 measure one imported target serving several profiles; `SN13` decision 12 (`:373`) makes `connection-protocol` the base connection, and the target is named for what that widest form declares, as `duo` is the target of the profile `duo` (`prog/demo/profile-duo.chiral:8`, `:13`), the name apart from every profile name per `E342` SPEC `:48`, and `git grep -w` free over `.chiral`, `.prog`, `.port`, `.sh`, `.profile`, `.manifest` at `1c85fcd5`; it carries no reserved component word and equals no reserved bare word (`shrednet-SN41.md:270`) |
 | 3 | until `O17`, nothing checks the rows against their defs; this row's gate binds each row's type to its def in a fixture, so a row that drifts from `E357`'s face goes red now | RESOLVED; the general check DEFERRED(`ownership-and-trust/O17`) | T5; `docs/banks/profile.md:146-157`; `docs/arcs/ownership-and-trust-arc.md:70` |
 | 4 | the files are `.chiral` under `lib/protocol/shrednet/`, each meeting `.profile`'s structural test; moving them to `.profile`, and opting in by the build in place of an import, is `canvas/G3`'s | RESOLVED for the kind; the move DEFERRED(`canvas/G3`) | `MAP.md:12`, `:31`; `bin/chirality-resolve.sh:50-52`; `docs/arcs/shrednet-arc.md:120-121`; `docs/arcs/canvas-arc.md:76` |
-| 5 | each `(ports …)` clause is `SN13`'s column exactly; the crossings `E356` and `clock/TI2` declare are present when this builds, since it builds after `E357` | RESOLVED; the read's name DEFERRED(`clock/TI2`) | `docs/arcs/parts/shrednet-SN13.md:329-337`, decisions 17, 18 (`:378-379`); `E357` SPEC row T (`:94`) |
+| 5 | each `(ports …)` clause is `SN13`'s column exactly; the crossings `E356` and `clock/TI2` declare are present when this builds, since it builds after `E357`. ⚑ *2026-11-22, measured by `E379`'s SPEC (§2 row C, probes R1, R1b, R1c): every protocol loads the parcel codec, whose header build and `onward-make` name six region externs of `lib/memory/buf.chiral` (`seal-arr`, `seal-bytes`, `buf-new`, `buf-put`, `bbuf-new`, `bbuf-put`), and `E261` as built charges each as a crossing, since `ty-crosses` reads any row entry or row variable as one; no form at the column admitted a program. The six are no crossings: they touch a region the program owns, issue no syscall and carry no `crossing-wraps` row, and the clause stays the column with none of them in it. This element builds after `E261`'s charge reads an extern whose row holds only region entries and row variables as no crossing, a change no row holds yet (residue 4)* | RESOLVED; the read's name DEFERRED(`clock/TI2`) | `docs/arcs/parts/shrednet-SN13.md:329-337`, decisions 3, 17, 18 (`:364`, `:378-379`); `E357` SPEC row T (`:94`); the row is the record of the crossings (`docs/decisions/decision-effect-facets.md:34-35`), a region its own kind of effect (`records/author-calls.md:745`, ruled (d)), `ek-region` its own kind in the row (`lib/typing/effect-row.chiral:20`); the six lower with no crossing row (`lib/lowering/tal/erase.chiral:189-200`); `SC6`'s census left these externs unread (`docs/arcs/parts/syscall-custody-SC6.md:128-133`) |
 | 6 | `N3`'s listen-side crossings and `SN43`'s peer-credential read join their columns when they land, `SN43`'s in stream, pool bus and connection; the `Clock`'s acquisition joins every column if `records/author-calls.md:754` rules it a crossing | DEFERRED(`native-protocol/N3`), DEFERRED(`shrednet/SN43`); the acquisition is `records/author-calls.md:754`, unreviewed, already carried by `SN13` decision 17 | `SN13` decisions 15, 17, 18 (`:376`, `:378`, `:379`) |
 | 7 | `tether-protocol` lists `nb-sock-connect-in` from its first build though no module names it until `SN29` lands; `SN29`'s module joins its imports and `connection-protocol`'s then | RESOLVED; the module DEFERRED(`shrednet/SN29`) | establishment belongs to the kind (`SN13` decision 5, `:366`): without the crossing a tether program could not connect; `SN7` decision 23 (`:392`) |
 | 8 | the stream establishment module is `stream-link.chiral`, four defs answering links into the table, generic in `B` | RESOLVED | §4's module paragraph; `SN13`'s split (`:353`); `E357` SPEC row H (`:82`); names `git grep -w` free at `1c85fcd5`, each from words the tree holds (stream, link, listen, accept, connect, listener, close), none a reserved bare word |
 | 9 | a stream link's socket is a pathname `Str`, as `sock-connect` and `sock-listen` take it; the typed socket value, an endpoint's address, replaces it when it lands | DEFERRED(`shrednet/SN40`) | `SN6`'s ruling (`docs/arcs/shrednet-arc.md:174`); `SN40` (`:208`), open, holds the socket as a part |
 | 10 | a program that crosses more than its protocol declares its own form and imports the kind modules, never the protocol file: a second form narrows, so a protocol file beside a wider form refuses the extra crossings | RESOLVED, carried | `SN13` decision 13 (`:374`); T3; `compile-front.chiral:413-420`. Nesting one set in another is `canvas/G3`'s (`docs/arcs/canvas-arc.md:76`) |
 | 11 | the protocol value a connection carries (`SN40`'s field), a rule's protocol (`SN27`) and priority classes (`SN46`) are other rows'; each names one of these four forms | DEFERRED(`shrednet/SN40`), DEFERRED(`shrednet/SN27`), DEFERRED(`shrednet/SN46`) | `docs/arcs/shrednet-arc.md:195`, `:208`, `:214`; `SN13` items 5, 6 |
-| 12 | `SN15`'s census of each form against what its modules name reads the tether column's establishment crossings against `SN29`'s module, and until it lands against the column | DEFERRED(`shrednet/SN15`) | decision 7; `SN13` item 3 (`:397-405`) |
+| 12 | `SN15`'s narrowing gate is this element's: the refusals per protocol beside accept twins, a drop-one census of each form through `E261`, the union census, each list read from its protocol file; the drop-one rows for `nb-sock-connect-in` in `tether-protocol` and `connection-protocol` are pinned admitted until `SN29`'s module lands. ⚑ *Said until 2026-11-22: "`SN15`'s census of each form against what its modules name reads the tether column's establishment crossings against `SN29`'s module, and until it lands against the column", DEFERRED(`shrednet/SN15`); `SN15`'s design folds that row into `E379`* | RESOLVED; the pin's flip DEFERRED(`shrednet/SN29`) | decision 7; `SN15` decisions 1, 2, 3, 6 (`docs/arcs/parts/shrednet-SN15.md`); `SN13` item 3 (`:397-405`) |
 
 ### What the call fixes for other rows
 
-1. **`SN15`:** its fixtures import these files; its mutants are `SN13`'s item 3
-   list; decision 12 above is its census's one exception.
+1. **`SN15`:** folded into this element's gate (decision 12); its fixtures import these files, its refusals are `SN13`'s item 3
+   list and three more (`SN15` decision 4), and decision 12's pin is its census's one exception.
 2. **`SN29`:** its establishment module joins `tether-protocol`'s and
    `connection-protocol`'s imports, an edit to two of this row's files.
 3. **`canvas/G3`:** five `.chiral` files of `.profile` shape wait on its move.
@@ -382,7 +382,7 @@ Shard 7 by this design's audit, 2026-11-22.
   lines of fixtures (the round trip about 70, the two compile fixtures and
   the row-binding fixture about 50); one `run-tests.sh` line.
 - **Build order:** after `E357`, so after everything `E357` waits on (`E357`
-  SPEC row T, `:94`), `clock/TI2` included.
+  SPEC row T, `:94`), `clock/TI2` included. ⚑ *2026-11-22: and after `E261`'s charge stops reading a row of region entries and row variables as a crossing (decision 5).*
 - **Mutants for the SPEC:** `stream-link-accept` dropping the `LSock` on
   `acc-err` (refused at load); the round trip with the accepted `Sock` never
   added to the table (hear answers none, red); a protocol file gaining a
@@ -411,3 +411,12 @@ This run wrote only this file and moved the roster row to `designed` through
 3. **The register:** the class *"a local peer opening links without bound"*
    (CWE 770) was absent from [[banks/attack-position]] Shard 7 and from
    [[bug-classes]]; the audit appended it at the end of Shard 7's table.
+4. **`E261`'s charge** (decision 5's ⚑, 2026-11-22): an extern whose stored
+   row holds only region entries and row variables is no crossing to the gate.
+   No row holds the change. It is `E261`'s lane, `syscall-custody`, beside
+   `SC6`, whose census left these externs unread
+   (`docs/arcs/parts/syscall-custody-SC6.md:128-133`); H6's port check reads
+   the same predicate (`docs/arcs/parts/syscall-custody-SC6.md:67`, `:70`), and the lowering's projection and its
+   family keys stay as they are. `E357`'s X5 fixture, a stream root over the
+   codec under the stream column, meets the same refusal (`E379` SPEC §2 row
+   C). Opening the row is the session's.
