@@ -3,7 +3,7 @@ element: E404
 slug: pairing-plain-code-exchange-one
 title: "**The pairing as a plain code exchange: one short code a person carries, compared once, records each instance's party at the other**"
 design: arcs/parts/shrednet-SN24.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -29,9 +29,9 @@ row is marked measured.
   `pairing-claim` takes the typed code, its own key bytes and the payload's `n`
   and answers the payload (the code, a two-byte key length, the key, zeros to
   `n`) beside a linear `PairingClaim`; A's `pairing-check` consumes the offer
-  on every arm and answers `pairing-expired`, `pairing-short`,
-  `pairing-mismatch`, or `pairing-paired` with A's `Pairing` and its answer
-  payload; B's `pairing-accept` consumes the claim against the answer and
+  on every arm and answers `pairing-key-refused` (A's own key does not fit the
+  answer), `pairing-expired`, `pairing-short`, `pairing-mismatch`, or
+  `pairing-paired` with A's `Pairing` and its answer payload; B's `pairing-accept` consumes the claim against the answer and
   answers B's `Pairing`. Both records hold the peer's `Party`, the same seed
   (the sync code, then the two party digests in `mark-digest-cmp` order) and a
   step floor; `pairing-code-at` turns a seed and a step into six digits, and
@@ -41,18 +41,21 @@ row is marked measured.
   (`tools/test/pairing.sh`, judged by `prog/gate-pairing.chiral`) holds every
   row the ledger row names and fifteen run mutants.
 - **Chosen shape:** Shape A, a carried code with one compare per offer
-  (`docs/arcs/parts/shrednet-SN24.md` §5, `:151-156`; decisions 1 to 12 at
-  `:158-171`). The exchange is the face option (a) of
-  `records/author-calls.md:666` keeps, so `shrednet/SN34` changes the compare,
-  the generator's hash and the index inside this module.
+  (`docs/arcs/parts/shrednet-SN24.md` §5, `:141-144`; decisions 1 to 12 at
+  `:148-159`). `records/author-calls.md:666` is `unreviewed`. The exchange is
+  the face its option (a) would keep, under which `shrednet/SN34` changes the
+  compare, the generator's hash and the index inside this module; options (b)
+  and (c) add a string the person compares, which this face lacks (design
+  decision 10).
 - **Non-goals:** the PAKE, the keyed generator and which construction runs
   (`shrednet/SN34`, `records/author-calls.md:666`); revocation and re-pairing
   (`shrednet/SN26`); the seal over the frame that carries the claim
   (`shrednet/SN30`); binding the pairing to a key (`shrednet/SN33`); the joined
   row a pairing implies, which the subject hands to `E381`'s `hop-table-read`
   (design decision 9); an entropy crossing for the sync code (`E215`); a trusted
-  instant (`clock/TI1`); a drift window for the rotating code (§5, research
-  owed); constant time below the source form (`crypto-primitives/K54`); where
+  instant (`clock/TI1`); a delay step for the rotating code and a cap on
+  failures across offers and steps (§5, `records/findings.md` FD-246 item 5,
+  a `revisit` of the design); constant time below the source form (`crypto-primitives/K54`); where
   `tag-eq` lives (`crypto-primitives/K58`). No printed form (catalog row). No
   edit to `lib/crypto/`, `lib/prelude/`, or any sibling shrednet module. No
   compiler change.
@@ -67,13 +70,13 @@ Read at `c9226234` against the pack bundle for `E404`, with narrow greps.
 | `E385`'s face, `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:195-233` | `Party`, `party-of`, the digest, `mark-digest-cmp` (decision 6) | `(data Party ((l CryptoForm)) (party (pm (Mark l))))` at `:201`; `party-of : Bytes -> (Party party-crypto-form)` at `:224-225`; `party-mark` at `:232-233`, `mark-digest-get` at `:228-229`, `mark-digest-bytes` at `:230-231`; `mark-digest-word`, FNV-1a-64's eight bytes little-endian, at `:209-210`; `mark-digest-cmp (0 l) (MarkDigest l) (MarkDigest l) -> Ord` landed in text by revisit SN-25 (`:610`). `party-digest-of` is `E391`'s later addition (`:40`), not `E385`'s | **constrains:** the module reads a party's digest as `mark-digest-get` of `party-mark` (a helper, `pairing-digest`), and the step's eight bytes by `mark-digest-word`, so no second word encoder exists |
 | `lib/protocol/apc.chiral:124-130`, `fnv1a`; `E385` §2 (`:60`) | the generator hashes by FNV-1a-64 (decision 6) | `fnv1a` answers a two's-complement `I64`; `E385` moves it to `lib/prelude/fnv1a.chiral` and deletes it from `apc.chiral` | **constrains:** the import is `prelude/fnv1a`, which exists once `E385` lands; the sign clear is `band` with `9223372036854775807` before `%` |
 | `lib/crypto/poly1305.chiral:27-31`, `:34-43`, `:232-239` | `pairing-code-same` calls `tag-eq` behind a width guard (decision 3) | `tag-eq` folds 16 index pairs over `pl-at`, which reads 0 past an operand's end; `pl-b1`, `pl-empty` and `pl-zeros` build one byte, the empty bytes and `n` zero bytes | agrees on the compare. **Constrains** the codec: the module builds and copies bytes through `pl-b1`, `pl-at`, `pl-empty` and `pl-zeros` from the import it already takes, so it adds no `bslice` (next row) |
-| `records/bounds-census.md:1-11`; `E385` §2 (`:79`), `E391` §2 (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:76`) | the claim's reader cuts the code and the key (decision 7) | every `bslice` and `str-sub` in `lib/` and `prog/` owes a census verdict read by Phase 116; the sibling modules add none ("the module and the judge do not") | **constrains:** the reader copies by a fold of `pl-b1` over `pl-at` (`pairing-copy`), total past an operand's end; the six digits are padded by `str-cat`, not cut. Phase 116 gains no row |
+| `records/bounds-census.md:1-11`; `E385` §2 (`:79`), `E391` §2 (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:75`) | the claim's reader cuts the code and the key (decision 7) | every `bslice` and `str-sub` in `lib/` and `prog/` owes a census verdict read by Phase 116; the sibling modules add none ("the module and the judge do not") | **constrains:** the reader copies by a fold of `pl-b1` over `pl-at` (`pairing-copy`), total past an operand's end; the six digits are padded by `str-cat`, not cut. Phase 116 gains no row |
 | `lib/lowering/x64/elf.chiral:15`, `:45-46`; `lib/prelude/prelude.chiral:103-104` | a key-length field "whose width the SPEC fixes from `E391`'s payload reads" (decision 7) | `pack-u16` writes 2 B little-endian; `unpack-u16` reads at an offset. The largest payload row is 2048 B (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:22`) | **constrains:** the field is two bytes at offset 6, little-endian; the claim refuses a key of 65536 B or more, unreachable under every row, as the field's own bound |
-| `docs/definitions/status-ledger.md:210` (`E242`); `prog/gate-linear-record.chiral:126` | `PairingOffer` and `PairingClaim` linear (catalog row) | a data with a field at quantity 1 is linear and a binder of it at ω or 0 is refused; the sponge `(sp (1 st I64))` is the tree's form for a linear record over plain values; a q1 field in a second constructor is refused (P17 of Phase 45) | **constrains:** the offer's and the claim's code field is `(1 code Bytes)`; every result sum carrying a linear value carries it in its first constructor alone (`pairing-shown`, `pairing-claimed`) |
+| `docs/definitions/status-ledger.md:210` (`E242`); `prog/gate-linear-record.chiral:126` | `PairingOffer` and `PairingClaim` linear (catalog row) | a data with a field at quantity 1 is linear and a binder of it at ω or 0 is refused; the sponge `(sp (1 st I64))` is the tree's form for a linear record over plain values; a q1 field in any constructor registers the type, so a binder of it at ω is refused (P17 of Phase 45, `prog/gate-linear-record.chiral:136-137`) | **constrains:** the offer's and the claim's code field is `(1 code Bytes)`; `PairingShown` and `PairingClaimed` are linear by their q1 field, wherever it sits, and every caller consumes them once; the field sits in the first constructor (`pairing-shown`, `pairing-claimed`) by choice, not by a refusal |
 | `E385` §2 (`:67`), a constructor bound by `let` | none | `load: cannot infer type parameters` for a constructor bound by `let`; a constructor at a declared result type needs no annotation | **constrains:** every constructor below sits at a declared result type or a field of one; the one `let`-bound record is written under `the` |
-| `lib/prelude/map.chiral:86`, `:99`, `:113-130` | a table over `E27`'s map refusing a held key (decision 8) | `m-insert-new` answers `(Maybe (Map K V))`, `none` at a held key; `m-insert` replaces; `m-lookup` answers `Maybe V`; all take `(-> K K Ord)` | agrees: `pairing-table-add` answers `none` and the caller keeps its table, `E381`'s `hop-table-read-twice` form (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:229-232`); the rotating check replaces a record by `m-insert` (`pairing-table-put`) |
+| `lib/prelude/map.chiral:86`, `:99`, `:113-130` | a table over `E27`'s map refusing a held key (decision 8) | `m-insert-new` answers `(Maybe (Map K V))`, `none` at a held key; `m-insert` replaces; `m-lookup` answers `Maybe V`; all take `(-> K K Ord)` | agrees: `pairing-table-add` answers `none` and the caller keeps its table, `E381`'s `hop-table-read-twice` form (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:229-233`); the rotating check replaces a record by `m-insert` (`pairing-table-put`) |
 | design decision 6, the step floor; the table's quantity | "a step at or below the floor is refused" | `PairingTable`'s map field is unrestricted, so a holder of an older table value can check against a lower floor | **constrains, not refuses:** the function refuses as decided and the gate holds it; a copied older table is a limit named in §5, and making the table linear is a shape change for a `revisit` of the design, not this run |
-| design decision 5, `pairing-offer-window` and `pairing-step` | values pinned from research before Step 0 | `records/findings.md` holds no row for RFC 6238, RFC 4226, TOTP, HOTP or NIST SP 800-63B (grep 2026-11-22, this run) | **constrains:** Step 0 refuses to start until a `research` run's `FD` row pins both; Step 1 writes the values from it. No fixture row reads either value: every instant in a row is written in terms of the defs |
+| design decision 5, `pairing-offer-window` and `pairing-step` | values pinned from research before Step 0 | `records/findings.md` held no row for RFC 6238, RFC 4226, TOTP, HOTP or NIST SP 800-63B when this SPEC was drafted; the SPEC audit's `research` run wrote FD-246, which pins a 30 s step (RFC 6238, its item 5(f)) and a carried code valid at most 600 s (NIST SP 800-63B-4 §3.1.3.2 and §4.1.2.2) | **constrains:** Step 1 writes `pairing-step` 30 and `pairing-offer-window` 600 from FD-246; a profile may lower either under decision 5's override rule. No fixture row reads either value: every instant in a row is written in terms of the defs |
 | the answer's wire form | "A answers with its key bytes" (Shape A form), no layout | decision 7's length rule binds any key read from an `n`-byte payload | **constrains:** the answer uses the claim's layout, its code field the code A matched, read by the same reader; `pairing-accept` reads its key alone, so the code field binds nothing, as the relay row of the position says |
 | `E341`'s census (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-40`) | every data under the directory `CryptoForm`-first (decision 12) | the census counts every data and one `insecure` atom per module | **constrains:** the five result sums and `PairingRead` also take `(l CryptoForm)` first; the module's one `insecure` atom is `pairing-crypto-form`'s body; fixtures and judge spell none |
 | `E342`'s lists (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:148-162`); `lib/evidence/user-refusal.chiral:61-62` | the names free (P1) | `git grep` finds no site of `Pairing`, `pairing-`, `prf-` or `gpr-` under `lib`, `prog` or `tools`; no component is reserved, no name is a reserved bare word (`table` stands only as a component), none carries a word of `ur-words` | agrees; Step 0 re-runs the grep |
@@ -82,7 +85,9 @@ Read at `c9226234` against the pack bundle for `E404`, with narrow greps.
 | `MAP.md`; the compiler closure (`E401` §2, `:73`, `:78`) | one `MAP.md` row (design §6 size) | `MAP.md` lists directories, and `shrednet/` is `E341`'s line; no compiler module imports a `protocol/` module | **constrains:** no `MAP.md` line; the promoted binary compiles the leaves and nothing is promoted |
 
 - **Constraints carried into §3:** Step 0 waits on `E341`, `E342`, `E385` and
-  the owed `FD` row; `prelude/fnv1a`; byte building through poly1305's helpers,
+  the design's `revisit` against FD-246; the window and step from FD-246;
+  A's own key tested as the claim's is before the answer is written;
+  `prelude/fnv1a`; byte building through poly1305's helpers,
   no `bslice`; a two-byte little-endian length at offset 6; `(1 code Bytes)`
   and linear content in first constructors only; constructors at declared
   types; the answer in the claim's layout; result sums `CryptoForm`-first;
@@ -95,19 +100,24 @@ session and the attempt cap outside the PAKE (`records/findings.md:2891`), §4
 the SAS figures and ZRTP's one guess (`:2883`). This stage re-ran the grep of
 `records/findings.md` for `TOTP`, `HOTP`, `RFC 6238`, `RFC 4226`, `800-63`,
 `out-of-band`, `numeric comparison` and `safety number`: no row on any of
-them. One row bears on the generator and was not cited by the design: FD-107
+them when drafted. The SPEC audit's `research` run wrote FD-246 for RFC 6238,
+RFC 4226 and NIST SP 800-63B-4: six digits is the published floor, and every
+source that admits it caps failed attempts across sessions and across fresh
+codes (RFC 4226's lockout across sessions; NIST §3.2.2's 100 consecutive
+failures, 10^-4 against six digits; NIST §3.1.3.2's rule that a new code does
+not reset the count), where this face caps one compare per offer and per step
+and nothing across them (FD-246 item 5, carried to §5). One row bears on the generator and was not cited by the design: FD-107
 (`records/findings.md:3853`), an unkeyed check value stored beside a
 low-entropy factor is an offline guessing oracle. Here one rotating code seen
 on a wire or a screen lets a guesser grind the 10^6 sync codes offline against
 the public party digests and recover the seed, so every later code is known.
 That is the position's "seed captured" class reached by observation rather
 than residency; it stays a limit said in the type, closed by `SN34`'s keyed
-generator, and §5 hands the observation to `SN34`. **Research owed** (a
-`research` run, an `FD` row each): RFC 6238's time step and drift window and
-NIST SP 800-63B's lifetime for an out-of-band code, before Step 0, to set
-`pairing-offer-window` and `pairing-step`; Bluetooth's numeric comparison and
-Signal's safety numbers only if `SN34`'s design cites them. No figure here
-leans on any of them.
+generator, and §5 hands the observation to `SN34`. **Research:** RFC 6238's
+time step and delay and NIST SP 800-63B-4's lifetime for a carried code are
+FD-246, which sets `pairing-step` and `pairing-offer-window`. Still owed:
+Bluetooth's numeric comparison and Signal's safety numbers, only if `SN34`'s
+design cites them.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -124,10 +134,12 @@ session lifts the hold on builds.
   `(data CryptoForm () (insecure))`; `lib/protocol/shrednet/mark.chiral`
   holding `party-of`, `party-mark`, `mark-digest-get`, `mark-digest-bytes`,
   `mark-digest-word` and `mark-digest-cmp` at §2's types;
-  `lib/prelude/fnv1a.chiral` holding `fnv1a`. Confirm an `FD` row in
-  `records/findings.md` pins RFC 6238's step and NIST SP 800-63B's
-  out-of-band lifetime, and take `W` (seconds, the offer's window) and `S`
-  (seconds, the rotating step) from it, each with the row's line. Re-run §2's
+  `lib/prelude/fnv1a.chiral` holding `fnv1a`. Confirm the `revisit` of
+  `docs/arcs/parts/shrednet-SN24.md` decisions 1 and 6 against
+  `records/findings.md` FD-246 (item 5: no cap across offers or steps, no
+  delay step) has returned; on any verdict but HOLDS this SPEC is revisited
+  before Step 1. Confirm FD-246 still reads 30 s (RFC6238:318) and 600 s
+  (SP80063B4:1099, :1819). Re-run §2's
   name grep; confirm the module, `tools/test/samples/e404/`,
   `tools/test/census/pairing-offer-code.chiral`, `prog/gate-pairing.chiral`
   and `tools/test/pairing.sh` absent; re-grep `Phase 188` and
@@ -138,7 +150,7 @@ session lifts the hold on builds.
 ### Step 1: the pairing module
 
 - **Target:** `lib/protocol/shrednet/pairing.chiral`, new.
-- **Change:** this text, `<W>` and `<S>` replaced by Step 0's values. No
+- **Change:** this text. No
   `module` coordinate, as `E341`'s and `E385`'s modules carry none. A leaf.
   Each mutant needle of §4 sits on its own line here.
 
@@ -166,8 +178,8 @@ session lifts the hold on builds.
   (def pairing-crypto-form CryptoForm insecure)
   (def pairing-code-width I64 6)
   (def pairing-claim-head I64 8)        ; the code's 6 B, then the key length's 2 B
-  (def pairing-offer-window I64 <W>)    ; seconds, FD row of Step 0
-  (def pairing-step I64 <S>)            ; seconds, FD row of Step 0
+  (def pairing-offer-window I64 600)    ; seconds: NIST SP 800-63B-4's 10-minute ceiling, FD-246
+  (def pairing-step I64 30)             ; seconds: RFC 6238's default step, FD-246
 
   (data PairingOffer ((l CryptoForm)) (pairing-offer-of (1 code Bytes) (expiry I64)))
   (data PairingClaim ((l CryptoForm)) (pairing-claim-of (1 code Bytes) (key Bytes)))
@@ -182,7 +194,7 @@ session lifts the hold on builds.
   (data PairingRead ((l CryptoForm)) (pairing-read (code Bytes) (key Bytes)) (pairing-unread))
   (data PairingChecked ((l CryptoForm))
     (pairing-paired (p (Pairing l)) (answer Bytes))
-    (pairing-mismatch) (pairing-expired) (pairing-short))
+    (pairing-mismatch) (pairing-expired) (pairing-short) (pairing-key-refused))
   (data PairingAccepted ((l CryptoForm)) (pairing-accepted (p (Pairing l))) (pairing-answer-short))
   (data PairingStepped ((l CryptoForm))
     (pairing-step-ok (t (PairingTable l))) (pairing-step-wrong (t (PairingTable l)))
@@ -219,6 +231,10 @@ session lifts the hold on builds.
             (eq (bcat (bcat code (mark-digest-bytes party-crypto-form da)) (mark-digest-bytes party-crypto-form db))))))))
 
   ; the payload: code, key length (2 B LE), key, zeros to n; read without bslice
+  (def pairing-key-fits (-> Bytes I64 Bool)
+    (lam (key n)
+      (and (<i 0 (blen key))
+           (and (<i (blen key) 65536) (<=i (+ pairing-claim-head (blen key)) n)))))
   (def pairing-copy (-> Bytes I64 I64 Bytes Bytes)
     (lam (b i end acc)
       (case (<i i end)
@@ -257,9 +273,7 @@ session lifts the hold on builds.
     (lam (o) (case o ((pairing-offer-of c e) (pairing-shown c (pairing-offer-of c e))))))
   (def pairing-claim (-> Bytes Bytes I64 (PairingClaimed pairing-crypto-form))
     (lam (code key n)
-      (case (and (=i (blen code) pairing-code-width)
-                 (and (<i 0 (blen key))
-                      (and (<i (blen key) 65536) (<=i (+ pairing-claim-head (blen key)) n))))
+      (case (and (=i (blen code) pairing-code-width) (pairing-key-fits key n))
         (true (pairing-claimed (pairing-payload code key n) (pairing-claim-of code key)))
         (false pairing-claim-refused))))
 
@@ -267,17 +281,20 @@ session lifts the hold on builds.
                          (PairingChecked pairing-crypto-form))
     (lam (o key p n now)
       (case o ((pairing-offer-of code expiry)
-        (case (<i now expiry)
-          (false pairing-expired)
+        (case (pairing-key-fits key n)
+          (false pairing-key-refused)
           (true
-            (case (pairing-payload-read p n)
-              (pairing-unread pairing-short)
-              ((pairing-read c k)
-                (case (pairing-code-same code c)
-                  (false pairing-mismatch)
-                  (true (pairing-paired
-                          (pairing-of (party-of k) (pairing-seed c (party-of k) (party-of key)) -1)
-                          (pairing-payload c key n))))))))))))
+            (case (<i now expiry)
+              (false pairing-expired)
+              (true
+                (case (pairing-payload-read p n)
+                  (pairing-unread pairing-short)
+                  ((pairing-read c k)
+                    (case (pairing-code-same code c)
+                      (false pairing-mismatch)
+                      (true (pairing-paired
+                              (pairing-of (party-of k) (pairing-seed c (party-of k) (party-of key)) -1)
+                              (pairing-payload c key n))))))))))))))
 
   (def pairing-accept (-> (1 c (PairingClaim pairing-crypto-form)) Bytes I64
                           (PairingAccepted pairing-crypto-form))
@@ -330,9 +347,9 @@ session lifts the hold on builds.
   ```
 
   Before the commit: the module compiles inside A1's fixture (Step 3), and
-  Phases 138 and 139 run green over it, their printed counts moved by eleven
+  Phases 138 and 139 run green over it, their printed counts moved by ten
   data, one constant and the module's names.
-- **Size:** M, about 190 lines (the design's estimate of 130 did not count
+- **Size:** M, about 200 lines (the design's estimate of 130 did not count
   the result sums, the copy fold or the table helpers).
 
 ### Step 2: the owed probes, measured
@@ -340,7 +357,7 @@ session lifts the hold on builds.
 - **Target:** none in the tree; sources and readings in the build run's own
   scratch subfolder, appended to this SPEC as a dated section "Build readings"
   by the build run.
-- **Change:** the design's P1 to P4 (`docs/arcs/parts/shrednet-SN24.md:232-244`)
+- **Change:** the design's P1 to P4 (`docs/arcs/parts/shrednet-SN24.md:220-232`)
   and two this SPEC adds, each a measure-first step:
   - **P1** a scratch module importing `prelude/prelude`,
     `protocol/shrednet/crypto-form`, `protocol/shrednet/mark`,
@@ -392,7 +409,8 @@ session lifts the hold on builds.
     `"042917"` and eleven zero bytes, and the empty bytes against the empty
     bytes: each `false`.
   - **C0** a claim with an empty key: `c0 refused`. **CN** a key of 249 B at
-    `n` 256: `cn refused`.
+    `n` 256: `cn refused`. **KA** A's check of B's valid claim with A's own
+    key of 249 B at `n` 256: `ka refused`.
   - **L0** a hand-built payload whose length field reads 0: `l0 short`.
     **LN** one whose field reads 249 at `n` 256: `ln short`. **LT** a valid
     payload with byte 200 set to 1: `lt short`. **LW** a valid payload of 255
@@ -527,8 +545,8 @@ session lifts the hold on builds.
 
 - **Deliberately unbuilt:**
   - The PAKE, the keyed generator and which construction runs:
-    `shrednet/SN34`, under `records/author-calls.md:666` (unreviewed). Only
-    option (a) keeps this face (design decision 10).
+    `shrednet/SN34`, under `records/author-calls.md:666` (`unreviewed`).
+    Only option (a) keeps this face (design decision 10).
   - The seed recoverable from one observed rotating code by grinding 10^6
     sync codes offline against the public digests (FD-107,
     `records/findings.md:3853`): a limit said in the type, for `shrednet/SN34`'s
@@ -540,8 +558,19 @@ session lifts the hold on builds.
     trigger; not blocking.
   - The answer's code field binds nothing; the relay that swaps key bytes is
     the position's limit, closed by `shrednet/SN34`.
-  - A drift window for the rotating code (adjacent steps admitted): research
-    owed with RFC 6238; any window is a design change through `revisit`.
+  - Against FD-246 (RFC 4226, RFC 6238, NIST SP 800-63B-4), item 5, each a
+    trigger for the `revisit` of `docs/arcs/parts/shrednet-SN24.md`
+    decisions 1 and 6 that Step 0 waits on: (b) no count of failures across
+    offers, where NIST §3.1.3.2 forbids a fresh code resetting the count;
+    (c) no cap across rotating steps, so at a 30 s step a stranger holding a
+    paired digest gets 2880 guesses a day, about 65% over a year, against
+    NIST §3.2.2's 100 consecutive failures and RFC 4226's lockout across
+    sessions; (d) the current step alone, where RFC 6238 recommends one step
+    of delay. Each changes the record or the check's arms, so this SPEC adds
+    none of them.
+  - Six digits as a binding of two parties sit below NIST's 40-bit binding
+    code (FD-246 item 5(e)); `shrednet/SN34`'s design should cite it beside
+    FD-107.
   - Revocation and re-pairing: `shrednet/SN26`. The sync code's source:
     `E215` (`crypto-primitives/K18`). A trusted instant: `clock/TI1`.
   - Constant time below source: `crypto-primitives/K54`. Where `tag-eq` lives:
@@ -553,11 +582,66 @@ session lifts the hold on builds.
   - The register's three unnamed classes (the human channel observed, a relay,
     a stranger's lockout), named by the design for `docs/definitions/bug-classes.md`.
 - **Follow-on:** `E381` takes the returned `Party` into `hop-table-read` in the
-  subject; `E357` carries the payloads. Research owed before Step 0: RFC 6238
-  and NIST SP 800-63B, pinned.
+  subject; `E357` carries the payloads. The design's `revisit` against FD-246
+  before Step 0.
 - **Related:** [[arcs/parts/shrednet-SN24]], [[arcs/shrednet-arc]],
   [[elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC]],
   [[elements/specs/E385-insecure-mark-values-address-typed-SPEC]],
   [[elements/specs/E381-router-hop-way-fields-hoptable-SPEC]],
   [[elements/specs/E341-security-index-every-shrednet-values-SPEC]],
   [[banks/attack-position]], [[banks/wire]].
+
+## 6. SPEC audit, 2026-11-22
+
+**PASS** after eight FIXes, text-level. No author-tier FLAG. Read at
+`dd731632` against the pack bundle for `E404` at SPEC level, with narrow
+greps. No compiler and no `tools/contain/contain.sh` ran, so every red set,
+count and probe reading stays **predicted** and owed to the build run.
+
+- **Citation truth.** `E385` `:195-233`, `:40`, `:60`, `:67`, `:79`, `:610`;
+  `apc.chiral:124-130`; `poly1305.chiral:27-43`, `:232-239`; `elf.chiral:15`,
+  `:45-46`; `prelude.chiral:103-104`; `map.chiral:86`, `:99`, `:113`;
+  `maybe.chiral:11`; `status-ledger.md:210`; `gate-linear-record.chiral:126`;
+  `gate-judge.chiral:296-349`; `E401` `:59`, `:73`, `:78`, `:170-176`,
+  `:290-353`, `:355-379`; `E341` `:27-40`; `E342` `:148-162`;
+  `user-refusal.chiral:61-62`; `working-discipline.md:23`, `:72`;
+  `decision-dispatch-cadence.md:56-60`; FD-74 `:2883`, `:2891`; FD-107
+  `:3853` read as used. FIX: the design's anchors were off (§5 `:141-144`,
+  decisions `:148-159`, P1 to P4 `:220-232`). FIX: `E391`'s census row is
+  `:75`, not `:76`. FIX: `hop-table-read-twice` is at `E381` `:233`, so the
+  span is `:229-233`. FIX: P17 of Phase 45 (`gate-linear-record.chiral:136-137`)
+  shows a q1 field in any constructor makes the type linear, not that one in a
+  second constructor is refused; the §2 row now says the first-constructor
+  placement is a choice.
+- **Code-forces honesty.** Shape A holds; no settled shape was re-decided. The
+  reference arithmetic was re-run (Python, FNV-1a-64 over Step 3's bytes):
+  digests' first bytes `0x02` and `0x05`, the 54 B seed, `g0 206616`,
+  `g1 796025`, `g4 788444` (hash -8061047304709987364), `g8 042960`,
+  `g40 260291`, K8's `-987364`, and CP's `256 7 0 98 121 0` all agree. Ord's
+  arms reach the module through `prelude/map`, as imports are transitive
+  (`closconv-driver.chiral` calls `m-lookup` without importing the map).
+- **Plan sizing.** Each step is one commit; Steps 1 and 5 carry the build rule
+  and why nothing is promoted. FIX: the module holds ten data, not eleven.
+- **Gate soundness.** Fifteen mutants, each with a needle that occurs once in
+  Step 1's text (checked by script; the text balances to 43 top-level forms),
+  each red set checked against the rows. FIX: `pairing-check` wrote A's own
+  key into the answer untested, so a key past `n` or over 65535 B gave B an
+  answer it refuses while A had recorded the pairing; decision 7's rule now
+  binds A's key through `pairing-key-fits`, shared with `pairing-claim`, the
+  arm `pairing-key-refused` answers it, and row KA holds it.
+- **Residue.** Every `E#` named is minted.
+- **Prior art.** FIX: the owed research is FD-246 (RFC 6238 and RFC 4226
+  pinned raw this run, NIST SP 800-63B-4 reused and re-fetched identical).
+  `pairing-step` 30 and `pairing-offer-window` 600 come from it, and Step 0
+  waits on a `revisit` of design decisions 1 and 6 against its item 5: no cap
+  across offers or steps, and no delay step, where both sources cap failures
+  across sessions and fresh codes.
+- **`records/author-calls.md:666`.** The row is `unreviewed` at `dd731632`,
+  with no ruling on it in the register or the queue. FIX: §1 read as though
+  option (a) were chosen; it now says the face is the one (a) would keep.
+  Should the author rule (b) or (c), this face gains a compared string, and
+  `SN34`'s design names that exception to requirement 5 (design decision 10).
+
+**Owed at the build:** Step 2's P1 to P6; every row's base reading, KA's
+included; K1 to K15's red sets, pinned in §4 before the phase line lands;
+Phases 138 and 139's moved counts; `CR-pairing-offer-code-1`.
