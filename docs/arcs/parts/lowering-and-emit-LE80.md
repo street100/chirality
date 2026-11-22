@@ -80,10 +80,12 @@ or a token. The representation is whatever the minting routine builds:
 
 The census, by grep of `^(porttype` over `lib`, `prog` and `tools` in `.port`,
 `.chiral` and `.prog` files: `Cap` 12 declarations (fixtures under
-`tools/test/samples/e242`, `e260`, `e265`, `e277`), `Backend` 7, `Fd` 6, `Bld` 2
+`tools/test/samples/e242`, eleven, and `e277`, one), `Backend` 7 (among them
+`tools/test/samples/e260` and `e265`), `Fd` 6, `Bld` 2
 (indexed, `tools/test/samples/e277/mods/e277-a2.chiral:6`), and one each of
-`Clock`, `Env`, `LSock`, `Pool`, `Pty`, `Secret`, `Sock`, `Timer`. Two shell
-gates declare `Cap` inline (`tools/test/linear-mint.sh`, `tools/test/diag.sh`).
+`Clock`, `Env`, `LSock`, `Pool`, `Pty`, `Secret`, `Sock`, `Timer`. Three shell
+gates declare `Cap` inline (`tools/test/linear-mint.sh:135`, `tools/test/diag.sh:144-165`,
+`tools/test/profile-target.sh:64`), and `linear-mint.sh:138` an indexed `ICap`.
 
 ### How a porttype is carried today
 
@@ -176,6 +178,24 @@ carrier"*; `prog/samples/e315/e170-secret-out.chiral:1-5` was moved out of a
 root's extent for that reason. `LE70` (`E367`) is reopened as the shrink-only
 skip ratchet (LE-32).
 
+### A second reader of the two lists: the scope reset
+
+`E82` (`memory-discipline/M2`, SPEC audited, unbuilt) classifies a value that
+survives a scope reset by its type, and reads the porttypes off the two lists:
+*"The word row reads `porttype-word?` and the copy row `porttype-str?`, the
+lowering's own closed sets, so the classifier keeps no third list"*
+(`docs/arcs/parts/memory-discipline-M2.md:711-712`), ruled as question 29,
+*"the lowering's carrier: `porttype-word?` as words, `porttype-str?` and `Pool`
+as byte cells, a porttype with no carrier refused"* (`:752`). Its SPEC moves both
+predicates unchanged into a new leaf `lib/lowering/carrier.chiral` that
+`scope-gen` imports (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:141`,
+`:237-241`), and its classifier calls them: `Fd`, `Sock`, `LSock`, `Clock`, `Timer`,
+`Env` as words, `Backend` as a byte cell copied over its own length (`:274-278`).
+The distinction is a fact about the run-time word that the compiler needs: a
+`Backend` is a `Str` cell that may sit in the region being reset, an `Fd` an
+integer. So the lists carry a representation class a compiler pass consults,
+and this row's deletion of them removes that pass's input.
+
 ### A probe for shape D below
 
 Run 2026-11-22 through `tools/contain/contain.sh -m 1536`: `chirality check` over a
@@ -210,9 +230,13 @@ missing:
    handle answers to every `Str` reading. The capability's no-constructor
    mechanism stops at the surface for them, while `Pool` carries it to erase.
 3. `datas->n` (`compile-front.chiral:398-399`), read by
-   `prog/e256-closure-dispatch.prog:79` and `prog/e186-capture-fields.prog:289`,
-   builds its map from data declarations alone, so those two gate readers would
-   see a different peel from the shipping one once the bridge reads porttypes.
+   `prog/e256-closure-dispatch.prog:79`, `prog/e186-capture-fields.prog:289` and
+   `prog/e258-seal-probe.prog:61`, builds its map from data declarations alone, so
+   those three gate readers would see a different peel from the shipping one once
+   the bridge reads porttypes.
+4. `E82`'s scope classifier reads the two lists as a representation class (§2,
+   the scope reset). Deleting them leaves that classifier without its input; this
+   row does not supply a replacement, and §5 row 9 says who does.
 
 No native routine is in this delta. A def that now lowers and calls `pty-read`,
 `secret-reveal` or a fixture's `burn` meets erase's *"prim not in native subset"*
@@ -262,7 +286,23 @@ constructor; erase sees `E265`'s `dc-carrier`, one word, whatever routine made i
   zero-parameter entry (`:81-86`, `:487`); `datas->n` taking the `Sig` so its two
   gate readers see the shipping map. Seven porttypes change floor type, `Fd`
   and five others from `tt-i64`, `Backend` from `tt-str`. Erase drops annotations,
-  so no emitted byte is expected to move, and the BUILD RULE measures it.
+  and the retyping moves no byte: measured 2026-11-22 at HEAD `ea71eb65` on a
+  scratch export with the arm, the map and the deletion applied (`datas->n` left
+  alone), the committed binary building `C1` and `C1` building `C2`, `C1 == C2`
+  at 2,183,551 B (`C1` differs from the committed binary from char 3047, as any
+  change to the compiler's own source does); 40 files under `prog/` naming a
+  porttype or importing `prapanca/backend`, `capability/secret` or `ports/pty`,
+  compiled by the committed binary and by `C2`: 9 refuse under both with the same
+  text, and of the 31 that compile 30 are byte-identical,
+  among them every `Fd`, `Sock` and `Backend` root (`e123_porttype_carrier`,
+  `e124_adopt_roundtrip`, `e126_socketpair_drain`, `e127`, `e129`, `e130`,
+  `e106_sockvec_accept`, `a5_be_chat`, the prapanca roots). The one that moves is
+  `prog/scriba/samples/t7_pty_cap.prog`: same size, 164,771 bytes differing from
+  char 3047, both images exiting 42. Its closure holds `capability/session`'s
+  `Pty` defs, which peel today and lower under this row, and an image carries
+  every lowered def (requirement 7's last limb, unheld). So a program moves where
+  a def newly lowers, and nowhere the seven change type. Probe in
+  `records/probes/` is owed by the build; the scratch run is not tracked.
 - **Forbids:** at the floor, an `I64` constant in a porttype slot (`:191`,
   `:62-77`); constructing one (`:195-205`, `erase.chiral:316-320`); a byte or slot
   access through one (`:216-242`). So a porttype value enters the floor only as
@@ -271,8 +311,16 @@ constructor; erase sees `E265`'s `dc-carrier`, one word, whatever routine made i
   routines know it.
 - **Limit:** `tt-word` matches every type (`check.chiral:69`), the floor's
   erased-type-variable rule (`ssa.chiral:18-21`). A value laundered through a
-  polymorphic position re-enters typed as `tt-word`. The surface check bars that
-  program; the floor alone does not.
+  polymorphic position re-enters typed as `tt-word`, and at `HEAD` a `tt-word`
+  register passes the slot face (`ck-handle?`'s word arm, `check.chiral:225-228`)
+  and the byte face (`ck-bytes-handle?` through `tal-ty=?`, `:237-240`). The
+  surface check bars that program; the floor alone does not. `E345`
+  (`enforcement/N15`, SPEC audited) moves the path without closing it: the
+  relation becomes a preorder with `tt-word` on top, `ck-handle?`'s word arm goes,
+  and a word reaches a specific position only at an `i-cast` the lowering writes
+  wherever a word meets one (`docs/elements/catalog.md:776`). No source spells an
+  `i-cast`, so the cast is the lowering's, the trusted code the capability model
+  places below the judgment. This row neither waits on `E345` nor changes it.
 
 ### Shape D: load the nullary porttype as the indexed form with zero indices
 
@@ -290,21 +338,31 @@ constructor; erase sees `E265`'s `dc-carrier`, one word, whatever routine made i
 
 ## 5. The call
 
-**Shape C.** RESOLVED, by three settled sources.
+**Shape C.** RESOLVED, by the settled sources below; the third, as first
+written, overreached and is corrected in place.
 
 1. `docs/decisions/decision-capability-model.md:21-24`: a capability is a typed
-   value with no untyped level to forge it at. Shapes A and B carry `Cap`, `Fd`
-   and `Sock` as `tt-i64`, where an `I64` constant inhabits them. Shape C carries
-   [[banks/capability]] Shard B's mechanism 1 (`docs/banks/capability.md:135-140`)
-   from the surface to erase.
+   value with no untyped level to forge it at. The same item places the lowering
+   and the hand library below the judgment as trusted code (`:28-32`), so Shapes
+   A and B, which carry `Cap`, `Fd` and `Sock` as `tt-i64` where an `I64` constant
+   inhabits them, are permitted by it. Shape C goes further than the decision
+   requires: it carries [[banks/capability]] Shard B's mechanism 1
+   (`docs/banks/capability.md:135-140`) from the surface to erase, so the floor
+   checker refuses a forged handle instead of trusting the lowering not to make
+   one.
 2. `lib/lowering/tal/erase.chiral:73-79`: `E265` already classes a porttype as a
    constructor-less carrier whose word is whatever routine made it, and `Pool`
    and the four `E259` buffers are carried so today. Shape C finishes a shape the
    tree holds; Shape B would split it.
 3. `lib/ports/ports.chiral:3-5`: the declaration states existence and linearity
-   and nothing else. Shape C reads exactly that. Shape B adds a clause whose only
-   reader would be the compiler's classification of a word the routines never
-   consult.
+   and nothing else. Shape C reads exactly that at the floor. Shape B's clause
+   has a second reader, which this design first missed: `E82`'s scope classifier
+   needs to know whether a porttype's word is an integer or a cell in the arena
+   (§2, the scope reset). That reader wants a representation class at a reset,
+   not a floor type, and Shape B's mapping to `nt-i64`, `nt-str` or `nt-bytes` is
+   what lets an `I64` constant or an `i-bget` reach the handle (§4). So the
+   reset's need does not reopen the floor's choice; where the class comes from
+   once the lists go is row 9.
 
 Shape D reaches Shape C's floor and moves the kernel to do it, in another arc's
 tier, with nothing gained below the check.
@@ -318,7 +376,8 @@ tier, with nothing gained below the check.
 | 5 | how `Secret` keeps its secrecy below the check | RESOLVED: by the nominal carrier, see below | `secret.chiral:3-7`; `E336` SPEC §1 |
 | 6 | how `Cap` keeps no untyped level | RESOLVED: by the nominal carrier, see below | `decision-capability-model.md:21-32` |
 | 7 | the routines behind the newly lowered externs | DEFERRED(`lowering-and-emit/LE84`) | `LE84` owns every extern without a native routine; the owners it reads are `CU3` to `CU5` for `Secret` and `E107`, `terminal/TM1`, `TM2` for `Pty` (`E332 SPEC:357-360`); a fixture's `burn` is C8x, fixed in its fixture |
-| 8 | order against `E332` and `E367` | RESOLVED: see below | `E332 SPEC:413-414`, `:447-454`; LE-32 |
+| 8 | order against `E332`, `E367`, `E82`, `E336`, `E345` and `E262` | RESOLVED: see below | `E332 SPEC:413-414`, `:447-454`; LE-32; `E82 SPEC:141`, `:274-278`; `E336 SPEC:73`; `docs/elements/catalog.md:693`, `:776` |
+| 9 | where `E82`'s scope classifier reads a porttype's reset class (word, byte cell, or refused) once the two lists are gone | DEFERRED(`E82`, through a revisit of `memory-discipline/M2` question 29 against this design) | M2 ruled the class to be *"the lowering's carrier"* (`docs/arcs/parts/memory-discipline-M2.md:752`), the ground this row removes; the reset is that arc's subject, and this row's floor type does not depend on the answer (basis 3). The revisit settles it before the second of `E82` and this element builds (order, below) |
 
 ### How the carrier keeps Secret secret below the check
 
@@ -327,8 +386,11 @@ plaintext's cell under either route `CU1` rules. The plaintext is in the cell.
 With the carrier `tt-data "Secret" nil`:
 
 - no lowered instruction reads or writes through the handle: `i-bget`, `i-bput`,
-  `i-blen`, `i-sget` and `i-sput` each refuse a handle that is neither `tt-bytes`
-  nor a listed declared carrier (`check.chiral:236-242`, `:262-272`);
+  `i-blen`, `i-sget` and `i-sput` each refuse a handle register typed
+  `tt-data "Secret" nil`, which is neither `tt-bytes` nor a listed declared
+  carrier (`check.chiral:237-242`, `:262-272`). A register typed `tt-word` passes
+  both faces at `HEAD`, §4 Shape C's limit, reachable only by laundering the
+  surface check bars;
 - no lowered instruction builds one: no constructor exists at the floor
   (`:195-205`) or at erase (`erase.chiral:316-320`), and no constant inhabits it
   (`:191`);
@@ -360,8 +422,10 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
 - **In the compiler:** all five silent drops. `adopt-pty`, `pty-read` and
   `pty-close` reach the `NPrim` list and `PtyAcqR` and `PtyReadR` the `NData`
   list, so `prog/compiler.prog` reads 87 of 87 externs and 227 of 227 data at
-  `E332`'s count. No compiler def calls them, so `C1 == C2` and `C1` equal to the
-  committed binary are expected and measured at build.
+  `E332`'s count. No compiler def calls them. Measured on the scratch build (§4
+  Shape C): `C1 == C2`, so the base and the changed code generator emit the
+  compiler alike. `C1` is not equal to the committed binary and cannot be, since
+  the compiler's own source changes.
 - **Across the inventory's program population:** C1's 471 extern drops and 313
   data drops are declarations and clear whole. The four `sk-peel` defs and K1's
   cascade defs peel; each then lowers, or meets `LE84`'s C8 at a call to a
@@ -371,19 +435,35 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   `CU1`'s second fork (closed list or registry) is answered here; `CU1`'s route
   fork stays with it.
 
-### The order against E332 and E367
+### The order against other elements
 
-- **`E332` (`enforcement/N14`):** LE80 builds first. Built first, `E332`'s residue
-  would hold the `Pty` and `Secret` sites this row removes (`E332 SPEC:98-100`),
-  which its gate reads as stale, and its mutants `CM1` and `CM2` would lose their
-  needles with `porttype-word?`; landing LE80 after it puts a rewrite of another
-  lane's gate in this row's commit. Before `E332` builds, its SPEC takes a
-  revisit for those two mutants and those region rows. LE80 waits on nothing
-  there.
+- **`E332` (`enforcement/N14`):** neither waits on the other, and the one that
+  builds second carries the re-aim. `E332`'s residue holds the `Pty` and `Secret`
+  sites this row removes (`E332 SPEC:98-100`) and its mutants `CM1` and `CM2` aim
+  at `porttype-word?` (`:413-414`). Landing first, LE80 leaves `E332`'s SPEC to
+  re-aim them (a revisit, residue). Landing second, LE80's commit re-aims them,
+  since deleting the code under the needle is this row's act. Under the
+  2026-11-22 direction this row places no blocker or note on `E332`.
 - **`E367` (`LE70`):** no dependency. C1 is silent drops plus four `sk-peel`
   records. LE80 landing first lets the reopened ratchet baseline the smaller
   ledger; landing second, LE80's commit shrinks the ledger by its own records,
   the direction the ratchet admits (LE-32).
+- **`E82` (`memory-discipline/M2`, SPEC audited):** its SPEC moves both lists
+  into `lib/lowering/carrier.chiral` and its classifier calls them (`E82 SPEC:141`,
+  `:237-241`, `:274-278`). Built first, `E82` leaves this row deleting predicates
+  `scope-gen` reads; built second, `E82`'s SPEC names predicates that no longer
+  exist. Either way the second to build needs §5 row 9's answer, and neither
+  builds over the other until that revisit has settled it.
+- **`E336` (`LE55`):** no dependency. Its SPEC names no porttype; its label's
+  seat waits on `K68` (`E336 SPEC:73`, `:418-425`), and this row gives the
+  `Secret` handle no label.
+- **`E345` (`enforcement/N15`):** no dependency. Its census over accepted `TFn`s
+  moves where a porttype stops being `tt-i64`, which its own build measures; §4
+  Shape C's limit states what it changes for this row.
+- **`E262` (`enforcement/N70`):** no dependency. Its pins compare surface
+  declarations at load (`docs/elements/catalog.md:693`), which this row leaves
+  alone. Both touch `prog/samples/e123_porttype_carrier.prog`, `E262` its two
+  declarations, this row its header comment.
 - `LE48` and `E315` lose their porttype instances and keep the rest.
 
 ## 6. The mint packet
@@ -392,22 +472,22 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   lists and `datas->n`'s re-pointing constrain each other: deleting the lists
   without the arm drops seven porttypes that lower today, and the arm without
   the map has nothing to consult.
-- **Band:** none. This arc reserves no block (`docs/arcs/lowering-and-emit-arc.md`
-  frontmatter, bundle line 16), so the mint takes the next number free
+- **Band:** `UNASSIGNED`. This arc reserves no block (`docs/arcs/lowering-and-emit-arc.md`,
+  its header's reserved element block), so the mint takes the next number free
   tree-wide (`docs/decisions/decision-lane-split.md:48`, `:60`).
 - **`docs/elements/catalog.md` row:**
 
-  `| E<NN> | **Every porttype is carried as its own name**: a nullary (porttype X) lowers to the nominal floor type nt-data X nil, as an indexed porttype lowers today, read from sig-latoms through the front half's kind map, where a latom is a nominal type of zero parameters; porttype-word? and porttype-str? are deleted and Fd, Sock, LSock, Clock, Timer, Env and Backend move from tt-i64 and tt-str to their own names; datas->n reads the same map. At the floor a porttype value has no constructor, no constant and no byte face, so it enters only as an extern's or a typed callee's result, and erase carries it as E265's constructor-less carrier, one word whatever routine made it. Pty, Secret and every fixture atom lower; prog/compiler.prog's three Pty externs and two Pty data types stop dropping silently | law | none | none | requirement 8 under the 2026-11-22 direction: cause C1, 788 records in 156 roots (records/lowering-and-emit.md LE-33); the capability model's no untyped level to forge at (docs/decisions/decision-capability-model.md:21-24) held at the typed floor; Secret's single exit held below the check. Designed by lowering-and-emit/LE80 | SH |`
+  `| E<NN> | **Every porttype is carried as its own name**: a nullary (porttype X) lowers to the nominal floor type nt-data X nil, as an indexed porttype lowers today, read from sig-latoms through the front half's kind map, where a latom is a nominal type of zero parameters; porttype-word? and porttype-str? are deleted and Fd, Sock, LSock, Clock, Timer, Env and Backend move from tt-i64 and tt-str to their own names; datas->n reads the same map. At the floor a porttype value has no constructor, no constant and no byte face, so it enters only as an extern's or a typed callee's result, and erase carries it as E265's constructor-less carrier, one word whatever routine made it. Pty, Secret and every fixture atom lower; prog/compiler.prog's three Pty externs and two Pty data types stop dropping silently | law | E265's constructor-less carrier and Pool's nominal floor type (lib/lowering/tal/erase.chiral:73-79); production compilers' representation class at a named IR (FD-16); TAL's type translation (FD-15); how a typed IR carries an abstract host-handle type owed research, unpinned | OURS | requirement 8 under the 2026-11-22 direction: cause C1, 788 records in 156 roots (records/lowering-and-emit.md LE-33); the capability model's no untyped level to forge at (docs/decisions/decision-capability-model.md:21-24) held at the typed floor; Secret's single exit held below the check. Designed by lowering-and-emit/LE80 | SH |`
 
 - **`docs/elements/ledger.md` row:**
 
-  `| E<NN> | porttype-carrier | design | Every porttype carried as its own name: compile-front.chiral's t-primty arm answers nt-data for a name in sig-latoms, the kind map gains each latom as a zero-parameter entry, porttype-word? and porttype-str? deleted, datas->n takes the Sig (its readers prog/e256-closure-dispatch.prog and prog/e186-capture-fields.prog re-pointed); fd.port and e123_porttype_carrier.prog comments rewritten. Check: a judge over a fixture declaring its own atom plus Pty, Secret, Fd and Pool reads every def, extern and data lowered; e123_porttype_carrier exits 42; floor rows refuse an I64 constant at a porttype slot, a constructor of one and a byte read through a Secret handle, the slot type taken from term->ntalty over the fixture's extern; mutants: the latom arm reverted to none, and latoms carried as nt-i64; the BUILD RULE at C1 == C2 with C1 cmp-equal to the pre-change compiler; the inventory probe re-run, C1 at zero | lowering-and-emit/LE80, E123, E144, E265 | SH |`
+  `| E<NN> | porttype-carrier | design | Every porttype carried as its own name: compile-front.chiral's t-primty arm answers nt-data for a name in sig-latoms, the kind map gains each latom as a zero-parameter entry, porttype-word? and porttype-str? deleted, datas->n takes the Sig (its readers prog/e256-closure-dispatch.prog, prog/e186-capture-fields.prog and prog/e258-seal-probe.prog re-pointed); fd.port and e123_porttype_carrier.prog comments rewritten. Check: a judge over a fixture declaring its own atom plus Pty, Secret, Fd and Pool reads every def, extern and data lowered; e123_porttype_carrier exits 42; floor rows refuse an I64 constant at a porttype slot, a constructor of one and a byte read through a Secret handle, the slot type taken from term->ntalty over the fixture's extern; mutants: the latom arm reverted to none, and latoms carried as nt-i64; the BUILD RULE at C1 == C2; every compiling root naming a porttype byte-identical to the base compiler's image except where a def newly lowers (t7_pty_cap at design time); the inventory probe re-run, C1 at zero | lowering-and-emit/LE80, E123, E144, E265 | SH |`
 
 - **Size:** about 60 lines of code, net negative. `lib/lowering/compile-front.chiral`
   about 45 changed (27 deleted at `:34-60`, the arm and the map about 10, bridge
-  and comment lines the rest), `lib/ports/fd.port:26` two lines, the two gate
+  and comment lines the rest), `lib/ports/fd.port:26` two lines, the first two gate
   readers one call each, `prog/samples/e123_porttype_carrier.prog`'s header about
-  ten. Gate about 240: the judge about 120 on the pattern of
+  ten, `prog/e258-seal-probe.prog` one call. Gate about 240: the judge about 120 on the pattern of
   `prog/e186-capture-fields.prog`, which already imports the front half; the
   script about 60; the fixture about 30; the floor rows about 30. The phase takes
   the first number colliding with nothing (`records/author-calls.md:73`). Basis:
@@ -424,7 +504,12 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   (`docs/elements/ledger.md:147-148`); a revisit when this element builds.
 - `E332`'s SPEC: `CM1`, `CM2` and the `Pty` and `Secret` region rows, revisited
   before it builds (§5 order).
+- `E82` and `memory-discipline/M2`: question 29 (`docs/arcs/parts/memory-discipline-M2.md:752`)
+  rests on the two lists this element deletes. A revisit of M2 against this
+  design settles where a porttype's reset class comes from (§5 row 9) before the
+  second of `E82` and this element builds.
 - `LE48` §5 row 4's S3 is this row.
 - Research owed, non-blocking: how typed IRs carry an abstract host-handle type
   (§2 Prior art).
-- Author questions: none. Every fork above resolves from a settled source.
+- Author questions: none from this row. §5 row 9 goes to M2's revisit, which may
+  hand one to the author.
