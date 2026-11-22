@@ -3,15 +3,15 @@ element: E367
 slug: lowerings-refusal-profile
 title: **The lowering's refusal profile**
 design: arcs/parts/lowering-and-emit-LE70.md
-status: audited
-updated: 2026-11-19
+status: blocked
+updated: 2026-11-22
 ---
 
 # E367 SPEC: **The lowering's refusal profile**
 
-> The build half, produced by the `design-to-spec` run. The design at
-> `docs/arcs/parts/lowering-and-emit-LE70.md` made the design decisions and an audit gated
-> them before this element minted. An implementation run follows THIS file.
+> ⚑ Reopened 2026-11-22 (`records/lowering-and-emit.md` LE-32): this plan profiles
+> skips as owned refusals that persist; the author's direction makes them lowering debts
+> burned to zero. Do not implement it. §6, at the end, holds what stands and what drops.
 
 Read at `fdb401b0`, 2026-11-19. Every `file:line` below is at that commit
 unless it says otherwise. The working tree holds other lanes' uncommitted files
@@ -427,3 +427,97 @@ One lib-touching build in flight at a time. Measure through
   `docs/elements/specs/E210-gate-census-SPEC.md`;
   `docs/elements/specs/E361-refusal-sums-SPEC.md`;
   `docs/elements/specs/E184-def-fate-sum-SPEC.md`.
+
+## 6. ⚑ Reopened, 2026-11-22
+
+- **Trigger.** The author's direction of 2026-11-22, verbatim: *"Enforcement
+  is half bug fixes half making everything actually lower. Make everything
+  lower properly dont leave it for more enforcement work."* Its tracked home is
+  owed (`records/lowering-and-emit.md` LE-32).
+- **What this SPEC said.** Every skip arm and site is held by a gate that owes
+  it: four Phase 57 refusal lines bound whole, five residue entries, owners
+  `LE43`, `LE7`, `LE34`, `LE74`, and on the enforcement lane `enforcement/N1`
+  (the `:274` site, `attr.sk-extern`, the text sub-causes, non-goal `:70-72`)
+  and `enforcement/N4` (`sk-defunc`, `attr.sk-defunc`) (step 3, `:297-310`).
+  The census reads a skip as a refusal that persists under an owner.
+- **What holds under the direction.** A skip is a def the lowering fails to
+  lower, and the end state is none. Read at `424bfa83`, `lib/` unmodified:
+  - The six `SkReason` sites relay causes built elsewhere: twenty originating
+    sites in `lib/lowering/upper/lower.chiral` (`(er-skip`, `(ea-skip`,
+    `(bo-skip`, `(tr-skip`, `(le-skip` over a literal or `str-cat`, `:290-473`;
+    `"higher-order application"` `:336`, `"body is not a lambda chain"` `:473`,
+    `"reference stays upper: "` `:297`, `:302`), `peel-why`
+    (`lib/lowering/compile-front.chiral:345-357`) and `u-site-why`
+    (`lib/lowering/upper/closconv-driver.chiral:192-193`). This SPEC left them
+    as text under `enforcement/N1`.
+  - A skip is non-fatal and a def nothing reaches is dropped with no message
+    (`lib/lowering/compile-back.chiral:268-272`). A new skipped def reddens
+    nothing today.
+  - The one count of skipped defs over the compiler's own pool,
+    `prog/optimizer-census.prog`'s `skipped=` (`:41`, `:161`), counts
+    `compile-fn`'s refusals alone, pins a bare number, `skipped=10`
+    (`tools/test/opt-census.sh:58`, `:144`), and no phase dispatches it
+    (`git show HEAD:tools/test/run-tests.sh` names no `opt-census.sh`).
+- **The gate's new shape**, the obligation the re-run `element-design` starts
+  from. No skip enters the tree, and every skip present is a debt a
+  `lowering-and-emit` row pays by making its def lower.
+  - *Ledger 1, skipped defs.* Every `SkRec` a root's compile produces, reached
+    or not, keyed by root and def, its arm and originating cause recorded
+    beside. A skip with no entry fails the build. An entry whose skip no longer
+    occurs fails as stale, so the commit that makes a def lower removes its
+    entry and the list only shrinks. That is rustc tidy's exemption list, which
+    errors on an exempted code that now has its test
+    (`.planning/sources/RUSTTIDYEC.txt:258-262`) and whose header says *"This
+    list will eventually be removed"* (`:35`, FD-28 §6). It reads the skip list
+    `lower-defs` already returns (`compile-back.chiral:281`) with the peel and
+    defunctionalization records, and needs nothing of `E210`. The roots it
+    covers and how it reads them, in process or from a compiler output, are
+    the design's, with the cost slice-measured first.
+  - *Ledger 2, skip sites.* Every construction of a skip arm: `SkReason`'s six
+    (`lowering-and-emit-LE70.md:60-72`) and the originating sites above. A new
+    site fails; a deleted site whose entry stays fails as stale.
+  - *Owners, lowering rows only.* Known now: `:195` `LE43` (`E303`); `:368`
+    `LE34` (`E243`); `:653` `LE74` (`E375`); `"body is not a lambda chain"`
+    `LE57` (`E323`). Four sites are cascades with no cause of their own:
+    `sk-callee` at `:215`, `"reference stays upper: "` (`lower.chiral:297`,
+    `:302`) and `"call target not lowered: "` (`:334`). Their entries take the
+    owner of the callee's root skip and burn down with it. Of the four measured
+    Phase 57 lines (`lowering-and-emit-LE70.md:92-97`), `e256_erased_arg` roots
+    in the peel (`LE34`) and `e256_chain_blame` in `"body is not a lambda
+    chain"` (`LE57`); `e256_dispatch_args` and `e256_above_max` root in
+    `"higher-order application"` (`:336`), behind the `:208` site in the first,
+    which has no lowering row. Every cause without a row gets one before the
+    ledger binds. No entry names an enforcement row.
+  - *The end.* With both ledgers empty, one lowering row deletes `SkReason`,
+    `lib/lowering/skip-diag.chiral`, the skip arms of `ExprR`, `LowE` and their
+    relays, and `lower-pool`'s skip branch (`compile-back.chiral:273`).
+    `compile-fn` then has no refusal to return, the invariant sits in its
+    type, and the gate retires with the sum.
+- **What the profile machinery still earns.**
+  - Kept: `E210`'s construction-site walk and its stale-entry rule, for
+    ledger 2, over the four modules here plus `lowering/upper/lower`; an owner
+    map of the `rsk-owners` form; `E361`'s `sum.lowering.skip-diag.SkReason`
+    entry and its owner line leave in the commit that binds ledger 2.
+  - Dropped: the flat `GcShape`, the egress list, the per-arm renderers and
+    their name holes, the `within` fit and the within-collision walk, the
+    whole-line index, X16, X17, MF22 to MF27, MS11, MS12 and the `skip arms
+    with a dispatched refusal fixture` figure. Each exists to confirm a refusal
+    line. The four lines it would bind are Phase 57 refusals of programs the
+    direction makes lower, so each pin would be re-pinned by the row that
+    lowers its program and then deleted.
+- **Order.**
+  - `E375` (`LE74`) is free to land first. It pays one ledger 2 debt, and its
+    SPEC's "leaving `E367`'s profile" becomes leaving the ledger.
+  - Ledger 1 lands before the first lowering row that makes a skipped def
+    lower, so each landing pays a visible entry, and waits on neither `E210`
+    nor `E361`.
+  - Ledger 2 lands after `E210` step 3 and `E361`, since it reads `E210`'s walk
+    and edits `E361`'s census file.
+  - No lowering row waits on either ledger.
+- **Prior art.** Queries over `records/findings.md` for `ratchet`, `only
+  shrink`, `allowlist`, `burn.down`, `baseline file`: FD-93 holds a program to
+  its own performance history and no list. ESLint's bulk suppressions and the
+  type checkers' baseline files are unpinned, owed research; no conclusion
+  rests on them.
+- **Replaced on the re-run.** When the re-run's SPEC exists, this file takes
+  `replaced_by:` and stays as the record.

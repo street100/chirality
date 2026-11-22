@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 1
 status: draft
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # lowering-and-emit/LE70: a refusal profile for `SkReason`
@@ -311,3 +311,17 @@ swept under [[banks/attack-position]] Shard 3's gate log
    alone, so a confirm within the line cannot attribute that segment to an arm.
    Both belong to `lowering-and-emit/LE7`; the SPEC states how the chain
    template reads them.
+
+## ⚑ Reopened, 2026-11-22
+
+`records/lowering-and-emit.md` LE-32 reopens this row to `open` against the
+author's direction of 2026-11-22: *"Make everything lower properly dont leave
+it for more enforcement work."* §1's obligation read every skip as a refusal
+that persists under an owning gate, and Q2, Q5's fallback, Q6 and Q9 put
+lowering gaps on `enforcement/N1` and `enforcement/N4`. The re-run starts from
+a skip as a lowering debt with the end state none: a ledger of skipped defs per
+root and a ledger of skip sites, a new entry failing the build, a paid entry
+left in failing as stale, every owner a `lowering-and-emit` row, and the sum
+deleted once both are empty. `E367`'s SPEC §6 states that shape, what of
+Shape B it keeps, and the order against `E210`, `E361` and `E375`. Shapes A to
+D are re-weighed by the re-run; the element number stays `E367`.
