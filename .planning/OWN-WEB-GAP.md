@@ -158,7 +158,7 @@ model is the second statement that drifts.
 
 | what those lanes asked | where it is worked |
 |---|---|
-| the address, naming without an authority | `REACH-MODEL` §3, and the `Mark` and `Seal` split survives |
+| the address, naming without an authority | `REACH-MODEL` §3, and the `Mark` and `Seal` split survives. ⚑ 2026-11-22: a party's address is now its key's mark, and the seal is sealing only (`records/author-calls.md:793`) |
 | open against gated reachability | `REACH-MODEL` §4, with `Grant` |
 | media, the tether, and what IP costs | `REACH-MODEL` §5 |
 | routes, the ceremony, the splice | `REACH-MODEL` §6 |
@@ -264,7 +264,7 @@ document. They do not share a stylesheet.
 
 | id | decision | why it is a decision |
 |---|---|---|
-| D1 | ~~Endpoint or value~~ | **Answered in `REACH-MODEL` §3.** It was a false fork: a `Mark` addresses a value and a `Seal` addresses a party, they are different types, and a party's answer is a document with a mark, so the mutable layer returns immutable values |
+| D1 | ~~Endpoint or value~~ | **Answered in `REACH-MODEL` §3.** It was a false fork: a `Mark` addresses a value and a `Seal` addresses a party (⚑ 2026-11-22: a party is now addressed by its key's mark, `records/author-calls.md:793`), they are different types, and a party's answer is a document with a mark, so the mutable layer returns immutable values |
 | D2 | **Which file kind a mark is** | M1. `.manifest` fits a static document and refuses a generated one, because a manifest's every `def` body is a literal. Either a mark is a manifest and generation is M2's separate `.prog`, or `MAP.md` grows a sixth kind. `.planning/MANIFEST-DESIGN-MAP.md` and `.planning/FILE-KIND-STRUCTURES.md` are the inputs |
 | D3 | **Where the size bound is enforced** | F2. `pool.port` puts it in the port type and `sock-recv` puts it in a refinement, so the tree has two precedents and they are at different layers. The allocation figure in `records/author-calls.md` makes the choice load-bearing rather than stylistic |
 | D4 | **Does the mark carry any style at all** | M6. The strong form is that it carries a role and nothing else, and the reader owns every visual decision. The weak form lets an author express intent the reader may honor. The strong form is the recommendation and it is the one that makes a reader's theme total |

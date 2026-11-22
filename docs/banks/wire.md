@@ -614,7 +614,7 @@ budget line and the build-state.
 - *State.* `K31` open, E61 docs-only (`docs/elements/catalog.md:203`).
 
 **Case 7 · a publication fetched from a stranger, then re-fetched.**
-- *Position and seals.* The asker asks by seal for the party's signed pointer,
+- *Position and seals.* The asker asks by party mark (its key's mark, `records/author-calls.md:793`) for the party's signed pointer,
   verifies the signature against the seal, then fetches the index and content
   by mark (`.planning/REACH-MODEL.md:685-691`). The signature is checked once
   per fetch and converted to a 16 B tag under the receiver's own key (`K46`,
@@ -627,7 +627,7 @@ budget line and the build-state.
 - *Re-fetch.* Inside the pointer's expiry, zero network; expired and unchanged,
   one ask and one signature check; changed, only the marks that differ
   (`:700-704`).
-- *State.* Designed. No name, commitment or signature is built; ask-by-seal is
+- *State.* Designed. No name, commitment or signature is built; ask-by-party-mark is
   a fourth verb the model does not have, and freshness against rollback is
   unaddressed (`:723-729`).
 
