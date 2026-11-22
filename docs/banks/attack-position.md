@@ -579,3 +579,24 @@ Six classes the signpost floor adds to the position: an asker keeps, per party d
 | two records at one sequence | 345 (`:303`), 436 (`:376`) | equal versions discarded, TUFSPEC:1405-1410 | construction: refused as split; limit in the `insecure` form, where it proves nothing about the party, and a forgery heard first holds the party until its own expiry while the party's record at that sequence is refused |
 | expiry judged by a clock nobody trusted | 298 (`:258`), 324 (`:282`) | `docs/banks/time.md:122-123` | limit until `clock/TI1`: the caller passes the instant |
 | a record served under another party's name | 639 (`:544`), 290 (`:251`) | | construction: a holder serves a record under the mark of the key it carries, and an asker checks that key against the party mark it holds |
+
+### Shard 11, continued: a short code a person carries out of band, compared once against a stranger's claim · **swept by `shrednet/SN24`'s design (2026-11-22), not minted**
+
+Fourteen classes the plain-code pairing of `shrednet/SN24` adds to the position: one instance holds an offer while a person carries its six-digit code to the other, which sends the code and its key bytes back as a claim; the offer is spent by its one compare, and a match records each instance's party at the other with a rotating code's generator seeded from the code. Where Shard 11's grant row compares sixteen chosen bytes, this code is about twenty bits and passes through a person. Held as `docs/arcs/parts/shrednet-SN24.md` §The position states.
+
+| class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|
+| brute force inside the window | 307 (`:267`), 799 (`:651`) | one test per session, the attempt cap outside the PAKE (FD-74 §3, `records/findings.md:2891`) | construction: one compare per offer, the offer linear and spent on every arm, so one guess at 10^-6 per code carried; gate: a run mutant keeping the offer on mismatch |
+| a stranger's wrong guess spending the offer, so a pairing is blocked | 645 (`:550`) | PQPAKECAKE:75 | limit, the price of one guess: the refusal is visible and the person carries a new code |
+| the code read off the wire, then used first | 319 (`:278`), 294 (`:254`) | the `insecure` frame's zero seal slots (`shrednet/SN10`) | limit, said in the type; `shrednet/SN30` seals, `shrednet/SN34` sends no code |
+| a relay between the two instances swapping its own key bytes under the carried code | 300 (`:260`), 290 (`:251`) | FD-74 §2, §4 | limit in the `insecure` form: the code binds nothing about the exchange; closed by `shrednet/SN34`, where the code authenticates the exchange |
+| shoulder-surfing: the code read by a bystander and claimed first | 549 (`:467`) | | construction: the legitimate claim then fails visibly; limit: the race, narrowed by the offer's window |
+| a code predictable to a guesser | 330 (`:288`) | no entropy crossing (`:520`) | limit: the caller chooses the sync code; `shrednet/SN34` draws it through `E215` |
+| compare time revealing the matching prefix | 208 (`:182`) | FD-88's path rule, as the grant row | construction in source: the compare calls `tag-eq` (`lib/crypto/poly1305.chiral:232-239`); gate: a census and an early-exit mutant; below source `crypto-primitives/K54`'s |
+| a short or long operand matching on a zero tail or a prefix | 1023 (`:709`) | `pl-at` reads 0 past the end (`lib/crypto/poly1305.chiral:27-31`) | construction: a width guard on both operands; gate: widths 0, 5, 7 and 17, against a mutant dropping it |
+| a code accepted after its window | 613 (`:525`), 324 (`:282`) | | construction: the expiry tested before the codes; limit until `clock/TI1`: the caller passes the instant |
+| a rotating code replayed | 294 (`:254`) | | construction: the record's step floor refuses a step at or below the last accepted |
+| the generator's seed captured, so every later code is known | 316 (`:275`), 330 (`:288`) | FNV-1a-64 is unkeyed (`lib/protocol/apc.chiral:126-130`) | limit, said in the type; residency `E336`'s (Shard 9); `shrednet/SN34` keys the generator |
+| a second pairing replacing a party's first | 639 (`:544`) | `E381` decision 15 | construction: the table refuses a held digest; re-pairing after revocation is `shrednet/SN26`'s |
+| the paired party taken as proved identity | 287 (`:248`), 1390 (`:929`) | `party-of` hashes bytes the claimant chose (`E385`) | limit, said in the type; `shrednet/SN33` binds the seal to a key |
+| the code or seed written to a log | 532 (`:454`) | | construction: no printer arm, one exit for the code to show; gate: a site census |
