@@ -3,7 +3,7 @@ element: E391
 slug: verbs-destinations-payload-reads-ask
 title: "**The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by …"
 design: arcs/parts/shrednet-SN17.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -23,7 +23,7 @@ other reading stops the build and returns to the session.
 - **After this runs:** `lib/protocol/shrednet/reach-verb.chiral` decodes a
   destination's `(Payload p n h)` into one `(ReachVerb mark-crypto-form p n h)`
   arm, `reach-ask` holding a `HolderView` (the 24 B digest and an offset) or
-  `reach-give` (digest, offset, room), else one of four refusal arms, and
+  `reach-give` (digest, offset, room), or `shrednet/SN21`'s kinds 3 and 4 as `reach-ask-signpost` and `reach-give-signpost`, else one of five refusal arms, `reach-mark` the fifth (§9), and
   encodes an ask and a give part with `enc-ask` and `enc-give`;
   `lib/protocol/shrednet/asker.chiral` puts the asks of one mark on a
   one-step route at that route's row, at most 16 out and 16 entries per
@@ -45,7 +45,7 @@ other reading stops the build and returns to the session.
   roles), B1 (adjacent only), on the two settled answers (the digest alone
   crosses; a give rides the ask's row): `docs/arcs/parts/shrednet-SN17.md` §5
   (`:202-227`), decisions 1 to 16 (`:233-248`), the face (`:252-289`), §8's
-  call and values (`:554-611`), re-audited PASS in §9 (`:662-733`), the link test added by §10 (`:735-822`), the bound counted in the link's beats by §12 (`:883-1036`).
+  call and values (`:554-611`), re-audited PASS in §9 (`:662-733`), the link test added by §10 (`:735-822`), the bound counted in the link's beats by §12 (`:883-1036`), kinds 3 and 4 carried here by §14 from `docs/arcs/parts/shrednet-SN21.md` decision 12 (`:282`), this SPEC's §9.
 - **Non-goals:** a give over more than one node and the reply block
   (`shrednet/SN49`, decision 7); the chunked mark, per-part verification and
   resuming at another holder (`shrednet/SN32`); the sealed payload
@@ -130,7 +130,7 @@ Bitswap's duplicate-block measurement stays unpinned; the spec states none.
 - **Change:** at the build's HEAD confirm, each by its phase line in
   `tools/test/run-tests.sh` and its module tracked: `E342` (Phase 139),
   `E341` (Phase 138), `E351`, `E354`, `E358`, `E347`, `E394`, `E357`
-  (Phase 159) and `E385` (Phase 174) landed, `E385` with its SN-25 text:
+  (Phase 159) and `E385` (Phase 174) landed, `E394`'s exempt literal at 8, `E385`'s SPEC naming §9's Step 2a appends by a revisit, and `E385` with its SN-25 text:
   `mark-digest-cmp` in `lib/protocol/shrednet/mark.chiral`, O1 to O3 green; `E381`'s design
   re-audited after SN-24 (PASS, its §9), its SPEC written and audited and its build landed, the hold
   keyed by the digest under `mark-digest-cmp`. Record the landed name of the hold's lookup and its
@@ -171,7 +171,7 @@ inside the chosen shape.
 
 ### Step 2: the codec
 
-- **Target:** `lib/protocol/shrednet/reach-verb.chiral`, new. No `module`
+- **Target:** `lib/protocol/shrednet/reach-verb.chiral`, new, after §9's Step 2a. No `module`
   coordinate, as `E341`'s and `E385`'s modules carry none. Imports
   `prelude/prelude`, `protocol/shrednet/crypto-form`,
   `protocol/shrednet/payload`, `protocol/shrednet/parcel`,
@@ -186,9 +186,9 @@ inside the chosen shape.
   (data HolderView ((l CryptoForm) (p CryptoForm) (n I64) (h I64))
     (holder-view (digest (MarkDigest l)) (offset (refine I64 (>= 0)))))
   (data ReachVerb ((l CryptoForm) (p CryptoForm) (n I64) (h I64))
-    (reach-ask  (view (HolderView l p n h)))
-    (reach-give (digest (MarkDigest l)) (offset (refine I64 (>= 0))) (room Bytes))
-    (reach-kind (byte I64)) (reach-digest) (reach-offset) (reach-tail))
+    (reach-ask  (view (HolderView l p n h))) (reach-ask-signpost (party (MarkDigest party-crypto-form)))
+    (reach-give (digest (MarkDigest l)) (offset (refine I64 (>= 0))) (room Bytes)) (reach-give-signpost (party (MarkDigest party-crypto-form)) (signpost (Mark mark-crypto-form)))
+    (reach-kind (byte I64)) (reach-digest) (reach-offset) (reach-tail) (reach-mark))
   (def reach-header-width I64 33)
   (def reach-room (-> I64 I64) (lam (n) (- n reach-header-width)))
   ```
@@ -196,7 +196,7 @@ inside the chosen shape.
   - `reach-verb`, `(-> (0 p CryptoForm) (w n I64) (w h I64) (Payload p n h) (ReachVerb mark-crypto-form p n h))`,
     over `b = payload-bytes p n h x`, in this order, each test before any
     read it guards: `blen b` unequal to `n`, or `n` below 34, answers
-    `(reach-kind -1)`; byte 0 neither 1 nor 2 answers `(reach-kind k)`;
+    `(reach-kind -1)`; byte 0 none of 1 to 4 answers `(reach-kind k)`, kinds 3 and 4 then taking §9's path;
     `mark-digest-of (parcel-copy 24 b 1)` `none` answers `reach-digest`;
     `unpack-u32 b 29` at or above 2147483648 answers `reach-offset`; the
     offset `off = (bor (shl hi 32) (unpack-u32 b 25))`, guarded `(<i off 0)` (its true arm, unreachable after the high-bit test and P6, answers `(reach-kind -1)`, so K10 shows),
@@ -225,7 +225,7 @@ inside the chosen shape.
     the two-guard form; both encoders build through it.
 - **Check:** P5 and P6 read as §3 Step 1 predicts; Phases 138 and 139 run by
   hand green with the module counted.
-- **Size:** M, about 110 lines.
+- **Size:** M, about 110 lines, about 155 with §9's kinds 3 and 4.
 
 ### Step 3: the asker
 
@@ -337,7 +337,7 @@ inside the chosen shape.
   `extern`; no `insecure`. Each subject prints one line per reading, then
   `done`, and judges nothing (`E347`'s subject form).
 - **Change:**
-  - `golden/`, nine files written from decision 3's table by a separate
+  - `golden/`, nine files (§9 adds eight) written from decision 3's table by a separate
     script, never by the codec, their sha256 recorded in this step on first
     write: at each row, an ask for `mark-of "foobar"`'s digest at offset 0
     and at the row's asymmetric offset; and a give over the value `R`,
@@ -442,7 +442,7 @@ inside the chosen shape.
   |---|---|---|
   | C1 | `enc-ask` then `reach-verb` at each row, offsets 0 and the asymmetric offset | byte-equal to the golden ask; decodes to `reach-ask` with the same digest and offset |
   | C2 | `enc-give` over `R` at offsets 0, one room, two rooms, at each row | byte-equal to the golden give; decodes to `reach-give`, the room's first `min(room, size - offset)` bytes `R`'s and the rest zero |
-  | D1 | every kind byte 0 to 255 over an otherwise valid ask at each row | 1 `reach-ask`, 2 `reach-give`, every other `reach-kind <k>` |
+  | D1 | every kind byte 0 to 255 over an otherwise valid ask at offset 0 at each row | 1 `reach-ask`, 2 `reach-give`, 3 `reach-ask-signpost`, 4 `reach-mark` (bytes 33 to 66 zero hold no wire mark, §9), every other `reach-kind <k>` |
   | D2 | a digest with byte 8 set to 1 | `reach-digest` in both kinds |
   | D3 | an offset of room + 1, and one with byte 32 at 128 | `reach-offset` in both kinds |
   | D4 | an ask with byte 33, and one with byte `n - 1`, set to 1 | `reach-tail` |
@@ -501,9 +501,9 @@ inside the chosen shape.
 
   Each needle is written once in Steps 2 to 4's text so `edit` applies; a needle matching other than once is fixed in the step before Step 7.
 - **Named phase:** Phase 178, `tools/test/reach-verb.sh`, judged by `prog/gate-reach-verb.chiral`.
-- **Mutant:** K1 to K24 above, K25 and K26 (§7), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
+- **Mutant:** K1 to K24 above, K25 and K26 (§7), K27 to K38 (§9), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 178 reading every row ok and every red set matching the table as P8 measured it,
-  and Phases 116, 138, 139, 159 and 174 unchanged in verdict (138's and 139's counts move by the three modules).
+  and Phases 116, 138, 139, 159 and 174 unchanged in verdict (138's and 139's counts move by the three modules; 174's exempt literal moves to 12 by §9's Step 2a).
 
 ## 5. Residue and links
 
@@ -722,3 +722,187 @@ golden files and their sha256 (Step 5); N1's refusal line from P7; every red
 set from P8, K25 and K26 among them. The build waits on `E385` (SN-25's text
 re-audited and built, Phase 174) and on `E381` (its SPEC audited and built,
 `hop-table-held` or its landed name recorded at Step 0).
+
+## 9. Revisit SN-34, 2026-11-22: kinds 3 and 4 in this codec
+
+⚑ **Said until 2026-11-22 that the codec reads two kinds**, byte 0 neither 1
+nor 2 answering `(reach-kind k)` (`:199`), its data, decoder and gate this
+element's alone. `shrednet/SN21`, minted `E402`
+(`docs/arcs/parts/shrednet-SN21.md`, audited), puts the fourth verb into
+`ReachVerb` and `reach-verb` by its decision 12 (`:282`, Fork C's C1 at
+`:215-220`): kind 3 asks by a party digest, offset and tail zero; kind 4
+answers with the party digest, offset zero, the signpost's 34 B wire mark at
+33 to 66 and zeros; one refusal arm, `reach-mark`. As written there the kinds
+landed at `E402`'s build after this one, editing this element's data and
+decoder and moving D1 in the same commit, which `E394`'s append precedent
+does not cover (its residue 6, `:475-484`). Revisit SN-34 (design §14,
+`docs/arcs/parts/shrednet-SN17.md`) settles it: this element builds kinds 3
+and 4 itself.
+
+**The shape.** (a) `E402` edits `reach-verb.chiral` after this element
+lands: D1 reads 3 and 4 as `reach-kind` at this landing and turns red at
+`E402`'s commit, so this gate holds only until another element rewrites its
+data and its row. (b) This element builds them: each gate holds as it lands,
+and no element edits another's data. (b) is taken. Kind 3's digest test is
+`party-digest-of` and kind 4's mark is `dec-mark` (`SN21` decisions 3 and 4,
+`:273-274`), so both land here, `enc-mark` beside `dec-mark` so one wire
+form's two directions share one gate, all three appended to `E385`'s
+`mark.chiral` on `E394`'s precedent
+(`docs/elements/specs/E394-connection-skeleton-one-unrestricted-record-SPEC.md:167-200`).
+The two encoders kinds 3 and 4 need land here too, so `E402` writes nothing
+into this module and imports it whole. The layouts, names and refusal stay
+`SN21`'s decisions 3, 4, 12 and 20; which build carries them is what moved.
+
+**What moved here,** each edit in place, lines 1 to 724 still numbering 724,
+so every citation into them holds (`:28-32`, `:76`, `:85`, `:185-216`,
+`:237-305`, `:283-302`, `:312-330`, `:445` from `SN21`; `:72`, `:137`, `:322`
+from `E381`; `:134-136`, `:237`, `:539` from `E397`):
+- the status, now `draft` for a re-audit;
+- §1's deliverable (`:26`) and chosen shape (`:48`);
+- Step 0's base (`:133`): `E394`'s exempt literal at 8, and `E385`'s SPEC
+  naming Step 2a's appends;
+- Step 2's target (`:174`), `ReachVerb`'s arms (`:189-191`), the kind test
+  (`:199`), the size (`:228`); Step 5's golden count (`:340`);
+- D1 (`:445`), now at offset 0, kind 3 reading `reach-ask-signpost` and kind
+  4 `reach-mark`; the mutant line (`:504`); done-when (`:506`).
+
+### Step 2a: the wire mark and the party digest (one commit, before Step 2)
+
+- **Target:** `lib/protocol/shrednet/mark.chiral` (`E385`'s), appended after
+  `E394`'s text; `prog/gate-mark.chiral` (`E385`'s), one literal.
+- **Change:** three defs at their fixed forms, `SN21` decisions 3 and 4:
+  - `enc-mark`, `(-> (Mark mark-crypto-form) (Maybe Bytes))`: `none` when
+    the digest's bytes are not 24 long (an open-built digest, never
+    truncated); else 34 B: byte 0 `1` by a case over the algorithm arm,
+    bytes 1 to 24 the digest's as `mark-digest-bytes` gives them, bytes 25 to
+    32 the size by `mark-digest-word`, byte 33 `1` by a case over the
+    chunking arm.
+  - `dec-mark`, `(-> Bytes (Maybe (Mark mark-crypto-form)))`, in this order,
+    each test before the read it guards, each refusal `none`: a length other
+    than 34; byte 0 other than 1; bytes 1 to 24, copied out by a module loop
+    on `parcel-copy-fill`'s pattern (no `bslice`, so Phase 116 gains no
+    row), refused by `mark-digest-of`; the size
+    `(bor (shl (unpack-u32 b 29) 32) (unpack-u32 b 25))` guarded `(<i n 0)`,
+    one guard that refuses a size at or past 2^63 and proves the refinement,
+    `mark-make`'s form; byte 33 other than 1. Else
+    `(some (mark fnv1a-64 d n ch-whole))`.
+  - `party-digest-of`, `(-> Bytes (Maybe (MarkDigest party-crypto-form)))`:
+    `mark-digest-of` of the bytes, its `some` re-wrapped at
+    `party-crypto-form` by `mark-digest-bytes` and the `the`-annotated
+    constructor, its `none` answered. No parse generic in the index.
+  - The copy loop's name is fixed at implement time under Phase 139, as
+    Step 3's result sums are.
+
+  The text repeats no needle of `E385`'s §4 and §7 or `E394`'s M1 to M4: its
+  length test spells 34 and never `(case (=i (blen b) n)`, and it calls
+  `mark-digest-of` and never spells `(case (mark-tail-zero-from b mark-word-width)`.
+  In `prog/gate-mark.chiral` the exempt literal moves from 8 to 12 and its
+  header line says twelve: one pattern atom in each of `enc-mark`'s two
+  cases, and the two atoms of `dec-mark`'s one construction. One commit,
+  both files; before it Phase 174 reads every row ok and each red set as
+  pinned, and Phases 116, 138 and 139 stay green.
+- **Check:** P9 below.
+- **Size:** S, about 45 lines added, 2 changed.
+
+### Step 2, continued: kinds 3 and 4
+
+- `reach-verb`, past the kind test admitting 1 to 4, kinds 3 and 4 in
+  decision 3's order: kind 4 with `n` below 67 answers `(reach-kind -1)`
+  before any read past 33, reachable only by an open constructor at a
+  narrower `n`, as D5's forms are; `party-digest-of (parcel-copy 24 b 1)`
+  `none` answers `reach-digest`; bytes 25 to 32 not all zero
+  (`parcel-nonzero-at b 25 33` other than -1) answer `reach-offset`, the
+  layout's offset being zero; for kind 4, `dec-mark (parcel-copy 34 b 33)`
+  `none` answers `reach-mark`; kind 3 with `parcel-nonzero-at b 33 n`, and
+  kind 4 with `parcel-nonzero-at b 67 n`, other than -1 answers
+  `reach-tail`; else `(reach-ask-signpost d)` or
+  `(reach-give-signpost d m)`. Kinds 1 and 2 read as before.
+- `enc-ask-signpost`,
+  `(-> (0 p CryptoForm) (w n I64) (w h I64) (MarkDigest party-crypto-form) (Maybe (Payload p n h)))`:
+  `none` when `medium-pair? n h` is false or the digest's bytes are not 24
+  long; else `n` fresh zero bytes, byte 0 set to 3, bytes 1 to 24 the
+  digest's, through `reach-put-from`, then `payload-make`, as `enc-ask`.
+- `enc-give-signpost`,
+  `(-> (0 p CryptoForm) (w n I64) (w h I64) (MarkDigest party-crypto-form) (Mark mark-crypto-form) (Maybe (Payload p n h)))`:
+  `none` as `enc-ask-signpost`, or when `enc-mark` answers `none`; else byte
+  0 set to 4, bytes 1 to 24 the party digest's, bytes 33 to 66 `enc-mark`'s,
+  the rest zero, then `payload-make`.
+- Names: the encoders take the arms' words under the codec's `enc-` prefix,
+  every word `SN41`'s or `SN21`'s; both free by `git grep -w` over tracked
+  `.chiral`, `.prog` and `.port` (2026-11-22). `E342`'s gate judges every
+  new name at the build.
+
+### Step 1, Step 5 and Step 6, added
+
+| # | probe | expected |
+|---|---|---|
+| P9 | Step 2a's text in a scratch copy of `mark.chiral` after `E394`'s, a fixture calling each def; Phase 174 over it with the literal at 12, then at 8 | loads; every row ok, N1 printing `exempt lib/protocol/shrednet/mark.chiral 12`; each of `E385`'s and `E394`'s needles matching once; at 8, N1 red |
+| P10 | the eight new golden files from the separate script, written from `SN21` decisions 3 and 12 | each encode byte-equal to its file; each decode the arm with equal fields |
+| P11 | K27 to K38 over the rows | each red set as predicted below; the measured set replaces the prediction before Step 7 |
+
+Step 5's `golden/` gains eight files, their sha256 recorded on first write:
+kinds 3 and 4 at each row over `party-of "key"`'s digest, kind 4 carrying
+`mark-of "foobar"`'s wire mark; and the 34 B wire marks of `mark-of "foobar"`
+and `mark-of ""`. `codec.chiral` gains rows C3, C4, D7, D8, E3 and M1 to
+M3, and the judge reads them as rows of the base set.
+
+### Gate rows added
+
+| row | form | expected |
+|---|---|---|
+| C3 + | `enc-ask-signpost` over `party-of "key"`'s digest (`party-digest-of` of its 24 B), then `reach-verb`, at each row | byte-equal to the golden kind-3 file; decodes to `reach-ask-signpost` with the same digest bytes |
+| C4 + | `enc-give-signpost` over that digest and `mark-of "foobar"`, at each row | byte-equal to the golden kind-4 file; decodes to `reach-give-signpost`, the party digest's bytes, the mark's digest bytes and its size equal |
+| D7 + | at each row, in each of kinds 3 and 4: the party digest's byte 8 at 1; byte 25 at 1; byte 32 at 128; then kind 3's byte 33, then byte `n - 1`, at 1; kind 4's byte 67, then byte `n - 1`, at 1; kind 4's byte 33 at 0 and at 2, byte 66 at 0 and at 2, byte 42 at 1, byte 65 at 128; an open-built kind-4 payload of 40 B at `(40 3)` | `reach-digest` and `reach-offset` twice in each kind; `reach-tail` four times; `reach-mark` six times; `reach-kind -1`, the child exiting 0 |
+| D8 + | kind 4 with a bad party digest and a bad wire mark; with byte 25 at 1 and a bad wire mark; with a bad wire mark and byte 67 at 1 | `reach-digest`; `reach-offset`; `reach-mark`: decision 3's order, the mark before the tail |
+| E3 + | `enc-ask-signpost` and `enc-give-signpost` over a 23 B open-built party digest; `enc-give-signpost` over a mark whose digest is 23 B open-built | `none` three times |
+| M1 + | `enc-mark` of `mark-of "foobar"` and of `mark-of ""`, then `dec-mark` of each; `enc-mark` of a mark over a 23 B open-built digest | byte-equal to the two golden wire marks; each decodes to a mark with equal digest bytes and size; `none` |
+| M2 + | `dec-mark` over 33 B and 35 B; over `foobar`'s wire mark with byte 0 at 0 and at 2, byte 33 at 0 and at 2, byte 9 at 1, byte 32 at 128 | `none` eight times |
+| M3 + | `party-digest-of` over `party-of "key"`'s 24 B digest bytes; the same with byte 8 at 1; 23 B; 25 B | `some` with equal bytes; `none` three times |
+
+The size guard in `dec-mark` is held by type: dropping it leaves the
+refinement unproven and the module refused at load, so it has no run mutant;
+M2's byte-32 case reads it.
+
+| mutant | edit | breaks | red set (predicted) |
+|---|---|---|---|
+| K27 | `reach-verb`: the kind test admits 1 and 2 alone | the fourth verb read as a refusal | C3, C4, D1, D7, D8 |
+| K28 | `reach-verb`: the zero-offset test of kinds 3 and 4 dropped | an offset accepted where the layout holds zero | D7, D8 |
+| K29 | `reach-verb`: kind 3's tail test dropped | trailing data in a kind-3 ask | D7 |
+| K30 | `reach-verb`: kind 4's tail read from 33 | the wire mark read as tail | C4 |
+| K31 | `reach-verb`: kind 4's test of `n` against 67 dropped | a read past a narrow payload | D7 (the 40 B case leaves `reach-kind -1`, trapping or reading `reach-mark`) |
+| K32 | `dec-mark`: the algorithm byte test dropped | a mark of no algorithm read | M2, D7 |
+| K33 | `dec-mark`: the chunking byte test dropped | a mark of no chunking read | M2, D7 |
+| K34 | `dec-mark`: the digest wrapped without `mark-digest-of` | a nonzero digest tail read | M2, D7 |
+| K35 | `party-digest-of`: the bytes wrapped without `mark-digest-of` | a party digest with a nonzero tail | M3, D7, D8 |
+| K36 | `enc-mark`: byte 33 written 0 | the chunking word dropped from the wire | M1, C4 |
+| K37 | `enc-ask-signpost` and `enc-give-signpost`: the 24 B digest test dropped | a short party digest written | E3 |
+| K38 | `enc-mark`: the 24 B digest test dropped | a short digest written | M1, E3 |
+
+D1 under K32 and K33 is unmoved: its kind-4 bytes 33 to 66 are zero, so the
+other byte test still refuses. Each needle is written once in Step 2a's and
+Step 2's text, as §4 requires of the rest.
+
+### What `E402` keeps, and what is owed
+
+- `E402` imports `reach-verb` and `mark` and writes neither. Its gate rows V1
+  and V2 (`SN21` `:425-426`) are this gate's C3, C4, D7 and D8, and its V3
+  holds by this gate's base set. `SN21` owes a revisit against SN-34:
+  decision 12's rationale (`:282`), the sketch's appends and edits
+  (`:315-318`), the elements note (`:398-403`), its catalog and ledger rows
+  (`docs/elements/catalog.md:833`, `docs/elements/ledger.md:655`), V1 to V3,
+  P4 and P5, each reading the kinds and the mark appends as `E402`'s.
+- `E385`'s revisit, owed under `SN21` residue 6, names this element as the
+  appender of `enc-mark`, `dec-mark` and `party-digest-of` and of the
+  literal's move from 8 to 12, as SN-25 named `E394`'s (`E385` SPEC §7).
+  Step 0 waits on it.
+- `asker-hear` counts every arm but `reach-give` in `refused` (`:284-285`),
+  kinds 3 and 4 among them; the caller hands those to `E402`'s roles once
+  they are built, and drops them before.
+- Kept constructors for the new arms: `enforcement/N54`, decision 16's limit.
+
+**Residue.** A `pipeline-audit` SPEC re-audit of this section and the lines
+it moved, with the design's re-audit of §14; the status stays `draft` until
+both pass. P9 to P11 are owed with the other probes through
+`tools/contain/contain.sh` when builds resume. NDN's TLV-TYPE registry and
+protobuf's field evolution, the published practice for one decoder taking
+new kinds, are owed `research`. Nothing under `lib/` or `prog/` changed.
