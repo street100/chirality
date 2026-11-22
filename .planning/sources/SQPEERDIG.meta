@@ -1,0 +1,7 @@
+id: SQPEERDIG
+url: https://raw.githubusercontent.com/squid-cache/squid/76d813169215a82dea60b8a0820d0b100120263e/src/peer_digest.cc
+origin: raw
+pinned: 2026-11-22
+sha256: ab276a27eacd8c595aa47084ebdcbed9cae00ed79a7b7a5f2b999096b2403289
+lines: 895
+bytes: 29272

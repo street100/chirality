@@ -1,0 +1,7 @@
+id: SQCFDATA
+url: https://raw.githubusercontent.com/squid-cache/squid/76d813169215a82dea60b8a0820d0b100120263e/src/cf.data.pre
+origin: raw
+pinned: 2026-11-22
+sha256: f058f0b3ec7906e2b71c783c7203803f33e61658dd7af3d3059796ccf3661d39
+lines: 11054
+bytes: 383812

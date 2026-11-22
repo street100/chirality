@@ -1,0 +1,3865 @@
+=== page 1 ===
+Less Hashing, Same Performance:
+Building a Better Bloom Filter
+Adam Kirsch, * Michael Mitzenmacher †
+Harvard School of Engineering and Applied Sciences, Cambridge, Massachusetts
+02138; e-mails: {kirsch, michaelm}@eecs.harvard.edu
+Received 7 July 2006; accepted 11 July 2007
+Published online 15 May 2008 in Wiley InterScience (www.interscience.wiley.com).
+DOI 10.1002/rsa.20208
+ABSTRACT:
+A standard technique from the hashing literature is to use two hash functions h
+1
+(x)
+and h
+2
+(x) to simulate additional hash functions of the form g
+i
+(x) = h
+1
+(x) + ih
+2
+(x). We demonstrate
+that this technique can be usefully applied to Bloom ﬁlters and related data structures. Speciﬁcally,
+only two hash functions are necessary to effectively implement a Bloom ﬁlter without any loss in
+the asymptotic false positive probability. This leads to less computation and potentially less need for
+randomness in practice.
+© 2008 Wiley Periodicals, Inc. Random Struct. Alg., 33, 187–218, 2008
+Keywords: Bloom ﬁlters; double hashing; Poisson convergence
+1. INTRODUCTION
+A Bloom ﬁlter is a simple space-efﬁcient randomized data structure for representing a set
+in order to support membership queries. Although Bloom ﬁlters allow false positives, the
+space savings often outweigh this drawback. The Bloom ﬁlter and its many variations have
+proven increasingly important for many applications (see, for instance, the survey [4]). As
+just a partial listing of examples, counting Bloom ﬁlters allow deletions as well as insertions
+of items [13], compressed Bloom ﬁlters are optimized to minimize space when transmitted
+[20], retouched Bloom ﬁlters trade off false positives and false negatives [10], Bloomier
+Correspondence to: Adam Kirsch
+Preliminary versions of this work appeared in [17] and [16].
+*Supported in part by an NSF Graduate Research Fellowship, NSF grants CCR-9983832 and CCR-0121154, and
+a grant from Cisco Systems.
+†Supported in part by NSF grants CCR-9983832 and CCR-0121154, and a grant from Cisco Systems.
+© 2008 Wiley Periodicals, Inc.
+187
+=== page 2 ===
+188
+KIRSCH AND MITZENMACHER
+ﬁlters keep function values associated with set elements (thereby offering more than set
+membership) [5], Count-Min sketches [6] and multistage ﬁlters [12] track counts associated
+with items, and approximate concurrent state machines track the dynamically changing state
+of a changing set of items [2]. Although recently more complex but asymptotically better
+alternatives have been proposed (e.g. [3,23]), the Bloom ﬁlter’s simplicity, ease of use, and
+excellent performance make it a standard data structure that is and will continue to be of
+great use in many applications. For those who are not familiar with the Bloom ﬁlter, we
+review it below in Section 2. For now, it sufﬁces to know that Bloom ﬁlters make use of
+multiple hash functions.
+In this paper, we show that applying a standard technique from the hashing literature
+can simplify the implementation of Bloom ﬁlters signiﬁcantly. The idea is the following:
+two hash functions h
+1
+(x) and h
+2
+(x) can simulate more than two hash functions of the form
+g
+i
+(x) = h
+1
+(x) + ih
+2
+(x). (See, for example, Knuth’s discussion of open addressing with
+double hashing [18].) In our context i will range from 0 up to some number k − 1togive
+k hash functions, and the hash values are taken modulo the size of the relevant hash table.
+We demonstrate that this technique can be usefully applied to Bloom ﬁlters and related data
+structures. Speciﬁcally, only two hash functions are necessary to effectively implement a
+Bloom ﬁlter without any increase in the asymptotic false positive probability. This leads
+to less computation and potentially less need for randomness in practice. Speciﬁcally, in
+query-intensive applications where computationally nontrivial hash functions are used (such
+as in [8,9]), hashing can be a potential bottleneck in using Bloom ﬁlters, and reducing the
+number of required hashes can yield an effective speedup. This improvement was found
+empirically in the work of Dillinger and Manolios [8, 9], who suggested using the hash
+functions
+g
+i
+(x) = h
+1
+(x) + ih
+2
+(x) + i
+2
+mod m ,
+where m is the size of the hash table.
+Here we provide a full theoretical analysis that holds for a wide class of variations of
+this technique, justiﬁes and gives insight into the previous empirical observations, and is
+interesting in its own right. In particular, our methodology generalizes the standard asymp-
+totic analysis of a Bloom ﬁlter, exposing a new convergence result that provides a common
+unifying intuition for the asymptotic false positive probabilities of the standard Bloom ﬁlter
+and the generalized class of Bloom ﬁlter variants that we analyze in this paper. We obtain
+this result by a surprisingly simple approach; rather than attempt to directly analyze the
+asymptotic false positive probability, we formulate the initialization of the Bloom ﬁlter as a
+balls-and-bins experiment, prove a convergence result for that experiment, and then obtain
+the asymptotic false positive probability as a corollary.
+We start by analyzing a speciﬁc, somewhat idealized Bloom ﬁlter variation that provides
+the main insights and intuition for deeper results. We then move to a more general setting
+that covers several issues that might arise in practice, such as when the size of the hash table
+is a power of two as opposed to a prime. Finally, we demonstrate the utility of this approach
+beyond the simple Bloom ﬁlter by showing how it can be used to reduce the number of hash
+functions required for Count-Min sketches [6], a variation of the Bloom ﬁlter idea used for
+keeping approximate counts of frequent items in data streams.
+Before beginning, we note that Luecker and Molodowitch [19] and Schmidt and Siegel
+[25] have shown that in the setting of open addressed hash tables, the double hashing
+technique gives the same performance as uniform hashing. These results are similar in
+spirit to ours, but the Bloom ﬁlter setting is sufﬁciently different from that of an open
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 3 ===
+BUILDING A BETTER BLOOM FILTER
+189
+addressed hash table that we do not see a direct connection. We also note that our use
+of hash functions of the form g
+i
+(x) = h
+1
+(x) + ih
+2
+(x) may appear similar to the use of
+pairwise independent hash functions, and that one might wonder whether there is any
+formal connection between the two techniques in the Bloom ﬁlter setting. Unfortunately,
+this is not the case; a straightforward modiﬁcation of the standard Bloom ﬁlter analysis
+yields that if pairwise independent hash functions are used instead of fully random hash
+functions, then the space required to retain the same bound on the false positive probability
+increases by a constant factor. In contrast, we show that using the g
+i
+’s causes no increase in
+the false positive probability, so they can truly be used as a replacement for fully random
+hash functions.
+2. STANDARD BLOOM FILTERS
+We begin by reviewing the fundamentals of Bloom ﬁlters, based on the presentation of
+the survey [4], which we refer to for further details. A Bloom ﬁlter for representing a set
+S ={ x
+1
+,x
+2
+,... ,x
+n
+} of n elements from a large universe U consists of an array of m bits,
+initially all set to 0. The ﬁlter uses k independent hash functions h
+1
+,... ,h
+k
+with range
+{1, ... ,m }, where it assumed that these hash functions map each element in the universe to
+a random number uniformly over the range. Although the randomness of the hash functions
+is clearly an optimistic assumption, it appears to be suitable in practice [13, 24]. For each
+element x ∈ S , the bits h
+i
+(x) are set to 1 for 1 ≤ i ≤ k. (A location can be set to 1 multiple
+times.) To check if an item y is in S , we check whether all h
+i
+(y) are set to 1. If not, then
+clearly y is not a member of S . If all h
+i
+(y) are set to 1, we assume that y is in S , and hence a
+Bloom ﬁlter may yield a false positive .
+The probability of a false positive for an element not in the set, or the false positive
+probability , can be estimated in a straightforward fashion, given our assumption that hash
+functions are perfectly random. After all the elements of S are hashed into the Bloom ﬁlter,
+the probability that a speciﬁc bit is still 0 is
+p
+?
+= (1 − 1/m )
+kn
+≈ e
+− kn /m
+.
+In this section, we generally use the approximation p = e
+− kn /m
+in place of p
+?
+for convenience.
+If ρ is the proportion of 0 bits after all the n elements are inserted in the table, then
+conditioned on ρ the probability of a false positive is
+(1 − ρ)
+k
+≈ (1 − p
+?
+)
+k
+≈ (1 − p)
+k
+= (1 − e
+− kn /m
+)
+k
+.
+These approximations follow since E [ρ ]= p
+?
+, and ρ can be shown to be highly concentrated
+around p
+?
+using standard techniques. It is easy to show that the expression (1 − e
+− kn /m
+)
+k
+is
+minimized when k = ln 2 · (m /n ), giving a false positive probability f of
+f = (1 − e
+− kn /m
+)
+k
+= (1 /2 )
+k
+≈ (0.6185 )
+m /n
+.
+In practice, k must be an integer, and a smaller, suboptimal k might be preferred, since this
+reduces the number of hash functions that have to be computed.
+This analysis provides us (roughly) with the probability that a single item z /∈ S gives
+a false positive. We would like to make a broader statement, that in fact this gives a
+false positive rate . That is, if we choose a large number of distinct elements not in S ,
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 4 ===
+190
+KIRSCH AND MITZENMACHER
+the fraction of them that yield false positives is approximately f. This result follows imme-
+diately from the fact that ρ is highly concentrated around p
+?
+, and for this reason, the false
+positive probability is sometimes called the false positive rate . As we will see, in our varia-
+tions, it is not always as clear that the false positive probability acts like a false positive rate,
+and so we clearly distinguish between the two concepts. (Indeed, we think this clariﬁcation
+is a contribution of this paper.)
+Beforemovingon,wenotethatsometimesBloomﬁltersaredescribedslightlydifferently,
+with each hash function having a disjoint range of m /k consecutive bit locations instead
+of having one shared array of m bits. We refer to this variant as a partitioned Bloom ﬁlter.
+Repeating the analysis above, we ﬁnd that in this case the probability that a speciﬁc bit is 0 is
+?
+1 −
+k
+m
+?
+n
+≈ e
+− kn /m
+,
+and so, asymptotically, the performance is the same as the original scheme. In practice, how-
+ever, the partitioned Bloom ﬁlter tends to perform slightly worse than the nonpartitioned
+Bloom ﬁlter. This is explained by the observation that
+?
+1 −
+1
+m
+?
+kn
+≥
+?
+1 −
+k
+m
+?
+n
+,
+so partitioned ﬁlters tend to have more 1’s than nonpartitioned ﬁlters, resulting in larger
+false positive probabilities.
+3. A SIMPLE CONSTRUCTION USING TWO HASH FUNCTIONS
+As an instructive example case, we consider a speciﬁc application of the general technique
+described in the introduction. We devise a Bloom ﬁlter that uses k fully random hash
+functions on some universe U of items, each with range {0, 1, 2, ... ,p − 1} for a prime p.
+Our hash table consists of m = kp bits; each hash function is assigned a disjoint subarray of p
+bits in the ﬁlter, that we treat as numbered {0, 1, 2, ... ,p − 1}. Our k hash functions will be of
+the form g
+i
+(x) = h
+1
+(x)+ ih
+2
+(x) mod p, where h
+1
+(x) and h
+2
+(x) are two independent, uniform
+random hash functions on the universe with range {0, 1, 2, ... ,p − 1}, and throughout we
+assume that i ranges from 0 to k − 1.
+As with a standard partitioned Bloom ﬁlter, we ﬁx some set S ⊆ U and initialize the
+ﬁlter with S by ﬁrst setting all of the bits to 0 and then, for each x ∈ S and i, setting the
+g
+i
+(x)-th bit of the i-th subarray to 1. For any y ∈ U , we answer a query of the form “Is
+y ∈ S ?” with “Yes” if and only if the g
+i
+(y)-th bit of the i-th subarray is 1 for every i. Thus,
+an item z ?∈ S generates a false positive if and only if each of its hash locations in the array
+is also a hash location for some x ∈ S .
+The advantage of our simpliﬁed setting is that for any two elements x,y ∈ U , exactly
+one of the following three cases occurs:
+• g
+i
+(x) ?= g
+i
+(y) for all i,or
+• g
+i
+(x) = g
+i
+(y) for exactly one i,or
+• g
+i
+(x) = g
+i
+(y) for all i.
+That is, because we have partitioned the bit array into disjoint hash tables, each hash function
+can be considered separately. Moreover, by working modulo p , we have arranged that if
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 5 ===
+BUILDING A BETTER BLOOM FILTER
+191
+g
+i
+(x) = g
+i
+(y) for at least two values of i, then we must have h
+1
+(x) = h
+1
+(y) and h
+2
+(x) = h
+2
+(y),
+so all hash values are the same. This codiﬁes the intuition behind our result: the most likely
+way for a false positive to occur is when each element in the Bloom ﬁlter set S collides
+with at most one array bit corresponding to the element generating the false positive; other
+events that cause an element to generate a false positive occur with vanishing probability.
+It is this intuition that motivates our analysis; in Section 4, we consider more general cases
+where other non-trivial collisions can occur.
+Proceeding formally, we ﬁx a set S ={ x
+1
+,x
+2
+,... ,x
+n
+} of n elements from U and another
+element z /∈ S , and compute the probability that z yields a false positive. A false positive
+corresponds to the event F that for each i there is (at least) one j such that g
+i
+(z) = g
+i
+(x
+j
+).
+Obviously, one way this can occur is if h
+1
+(x
+j
+) = h
+1
+(z) and h
+2
+(x
+j
+) = h
+2
+(z) for some j. The
+probability of this event E is
+Pr (E ) = 1 − (1 − 1/p
+2
+)
+n
+= 1 − (1 − k
+2
+/m
+2
+)
+n
+.
+Notice that when m /n = c is a constant and k is a constant, as is standard for a Bloom ﬁlter,
+we have Pr (E ) = o(1). Now since
+Pr (F ) = Pr (F |E ) Pr (E ) + Pr (F |¬ E ) Pr (¬ E )
+= Pr (E ) + Pr (F |¬ E ) Pr (¬ E )
+= o(1 ) + Pr (F |¬ E )( 1 − o(1 )) ,
+it sufﬁces to consider Pr (F |¬ E ) to obtain the (constant) asymptotic false positive
+probability.
+Conditioned on ¬ E and (h
+1
+(z),h
+2
+(z)) , the pair (h
+1
+(x
+j
+),h
+2
+(x
+j
+)) is uniformly distributed
+over the p
+2
+− 1 values in V ={ 0, ... ,p − 1}
+2
+−{ (h
+1
+(z),h
+2
+(z)) }. Of these, for each i
+∗
+∈
+{0, ... ,k − 1}, the p − 1 pairs in
+V
+i
+∗
+={ (a ,b ) ∈ V : a ≡ i
+∗
+(h
+2
+(z) − b ) + h
+1
+(z) mod p,b ?≡ h
+2
+(z) mod p}
+are the ones such that if (h
+1
+(x
+j
+),h
+2
+(x
+j
+)) ∈ V
+i
+∗
+, then i
+∗
+is the unique value of i such that
+g
+i
+(x
+j
+) = g
+i
+(z). We can therefore view the conditional probability as a variant of a balls-
+and-bins problem. There are n balls (each corresponding to some x
+j
+∈ S ), and k bins (each
+corresponding to some i
+∗
+∈{ 0, ... ,k − 1}). With probability k(p − 1)/( p
+2
+− 1 ) = k/( p + 1 ),
+a ball lands in a bin, and with the remaining probability it is discarded; when a ball lands
+in a bin, the bin it lands in is chosen uniformly at random. What is the probability that all
+of the bins have at least one ball?
+This question is surprisingly easy to answer. By the Poisson approximation and the fact
+that p = m /k = cn /k, the total number of balls that are not discarded has distribution
+Bin (n ,k/( p + 1)) ≈ Po (k
+2
+/c), where Bin (·,·) and Po (·) denote the binomial and Poisson
+distributions, respectively. Since each ball that is not discarded lands in a bin chosen at
+random, the joint distribution of the number of balls in the bins is asymptotically the same
+as the joint distribution of k independent Po (k/c) random variables, by a standard property
+of Poisson random variables. The probability that each bin has a least one ball now clearly
+converges to
+Pr (Po (k/c)> 0 )
+k
+= (1 − e
+− k/c
+)
+k
+= (1 − e
+− kn /m
+)
+k
+,
+which is the asymptotic false positive probability for a standard Bloom ﬁlter.
+We make the above argument much more general and rigorous in Section 4, but for now
+we emphasize that we have actually characterized much more than just the false positive
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 6 ===
+192
+KIRSCH AND MITZENMACHER
+probability of our Bloom ﬁlter variant. In fact, we have characterized the asymptotic joint
+distribution of the number of items in S hashing to the locations used by some z ?∈ S as
+being independent Po (k/c) random variables. Furthermore, from a technical perspective,
+this approach appears fairly robust. In particular, the above analysis uses only the facts
+that the probability that some x ∈ S shares more than one of z’s hash locations is o(1),
+and that if some x ∈ S shares exactly one of z’s hash locations, then that hash location is
+nearly uniformly distributed over z’s hash locations. These observations suggest that the
+techniques used in this section can be generalized to handle a much wider class of Bloom
+ﬁlter variants, and form the intuitive basis for the arguments in Section 4.
+Now, as in Section 2, we must argue that the asymptotic false positive probability also
+acts like a false positive rate . Similar to the case for the standard Bloom ﬁlter, this fact boils
+down to a concentration argument. Once the set S is hashed, there is a set
+B ={ (b
+1
+,b
+2
+) : h
+1
+(z) = b
+1
+and h
+2
+(z) = b
+2
+implies z gives a false positive }.
+Conditioned on |B |, the probability of a false positive for any element in U − S is |B |/p
+2
+,
+and these events are independent. If we show that |B |is concentrated around its expectation,
+it follows easily that the fraction of false positives in a set of distinct elements not in S is
+concentrated around the false positive probability.
+A simple Doob martingale argument sufﬁces (e.g. [21, Section 12.5]). Each hashed
+element of S can change the number of pairs in B by at most kp in either direction. This
+observation follows immediately from the fact that given any element x, its hash values h
+1
+(x)
+and h
+2
+(x), and some i ∈{ 0, ... ,k − 1}, there are exactly p solutions (b
+1
+,b
+2
+) ∈{ 0, ... ,p − 1}
+2
+to the equation
+h
+1
+(x) + ih
+2
+(x) ≡ b
+1
++ ib
+2
+(mod p).
+By [21, Section 12.5], we now have that for any ?> 0,
+Pr (|B − E [B ]| ≥ ?p
+2
+) ≤ 2exp [− 2 ?
+2
+p
+2
+/nk
+2
+].
+It is now easy to derive the desired conclusion. We defer further details until Section 7,
+where we consider a similar but much more general argument.
+As an aside, we remark that unlike the analysis of the standard Bloom ﬁlter in Section 2,
+here the fraction ρ of zeros in the Bloom ﬁlter array is not important for showing that the
+false positive probability acts like a false positive rate. However, it can be easily shown
+that ρ has essentially the same asymptotic expectation in this Bloom ﬁlter variation as
+for a standard Bloom ﬁlter, and that ρ is highly concentrated around its mean. (The same
+observations hold for the speciﬁc schemes in Section 5.)
+4. A GENERAL FRAMEWORK
+In this section, we introduce a general framework for analyzing Bloom ﬁlter variants, such
+as the one examined in Section 3. We start with some new notation. For any integer ?,we
+deﬁne the set [?]={ 0, 1, ... ,? − 1} (note that this deﬁnition is slightly nonstandard). We
+denote the support of a random variable X by Supp (X ). For a multiset M ,weuse |M | to
+denote the number of distinct elements of M , and ?M ? to denote the number of elements
+of M with multiplicity. For two multisets M and M
+?
+, we deﬁne M ∩ M
+?
+and M ∪ M
+?
+to
+be, respectively, the intersection and union of M
+?
+as multisets . Furthermore, in an abuse of
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 7 ===
+BUILDING A BETTER BLOOM FILTER
+193
+standard notation, we deﬁne the statement i,i ∈ M as meaning that i is an element of M of
+multiplicity at least 2.
+We are now ready to deﬁne the framework. As before, U denotes the universe of items
+and S ⊆ U denotes the set of n items for which the Bloom ﬁlter will answer membership
+queries. We deﬁne a scheme to be a method of assigning hash locations to every element
+of U . Formally, a scheme is speciﬁed by a joint distribution of discrete random variables
+{H (u ) : u ∈ U } (implicitly parameterized by n ), where for u ∈ U , H (u ) represents the
+multiset of hash-locations assigned to u by the scheme. We do not require a scheme to be
+deﬁned for every value of n , but we do insist that it be deﬁned for inﬁnitely many values of
+n , so that we may take limits as n →∞ . For example, for the class of schemes discussed in
+Section 3, we think of the constants k and c as being ﬁxed to give a particular scheme that is
+deﬁned for those values of n such that p {defines} m /k is a prime, where m {defines} cn . Since there are
+inﬁnitely many primes, the asymptotic behavior of this scheme as n →∞ is well-deﬁned
+and is the same as in Section 3, where we let m be a free parameter and analyzed the behavior
+as n ,m →∞ subject to m /n and k being ﬁxed constants, and m /k being prime.
+Having deﬁned the notion of a scheme, we may now formalize some important concepts
+with new notation (all of which is implicitly parameterized by n ). We deﬁne H to be the set
+of all hash locations that can be assigned by the scheme (formally, H is the set of elements
+that appear in some multiset in the support of H (u ), for some u ∈ U ). For x ∈ S and
+z ∈ U − S , deﬁne C (x,z) = H (x) ∩ H (z) to be the multiset of hash collisions of x with z.
+We let F (z) denote the false positive event for z ∈ U − S , which occurs when each of z’s
+hash locations is also a hash location for some x ∈ S .
+In the schemes that we consider, {H (u ) : u ∈ U } will always be independent and
+identically distributed. In this case, Pr (F (z)) is the same for all z ∈ U − S , as is the joint
+distribution of {C (x,z) : x ∈ S }. Thus, to simplify the notation, we may ﬁx an arbitrary
+z ∈ U − S and simply use Pr (F ) instead of Pr (F (z)) to denote the false positive probability,
+and we may use {C (x) : x ∈ S } instead of {C (x,z) : x ∈ S } to denote the joint probability
+distribution of the multisets of hash collisions of elements of S with z.
+The main technical result of this section is the following key theorem, which is a for-
+malization and generalization of the analysis of the asymptotic false positive probability in
+Section 3.
+Theorem 4.1. Fix a scheme. Suppose that there are constants λ and k and functions
+γ
+1
+(n ) = o(1 /n ) and γ
+2
+(n ) = o(1 ) such that:
+1. {H (u ) : u ∈ U } are independent and identically distributed.
+2. For u ∈ U, ?H (u )?= k.
+3. For x ∈ S, Pr (?C (x)?= i) =
+
+
+
+1 −
+λ
+n
++ O (γ
+1
+(n )) i = 0
+λ
+n
++ O (γ
+1
+(n )) i = 1
+O (γ
+1
+(n )) i > 1
+.
+4. For x ∈ S, max
+i∈ H
+|Pr (i ∈ C (x)|? C (x)?= 1, i ∈ H (z)) −
+1
+k
+|= O (γ
+2
+(n )) .
+Then lim
+n →∞
+Pr (F ) = (1 − e
+− λ/ k
+)
+k
+.
+Remark 1. It is not difﬁcult to verify that the scheme analyzed in Section 3 satisﬁes the
+conditions of Theorem 4.1 with λ = k
+2
+/c. However, more complicated schemes are not so
+amenable to a direct application of Theorem 4.1. Thus, after proving the theorem, we give
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 8 ===
+194
+KIRSCH AND MITZENMACHER
+a result that identiﬁes another set of conditions that imply the hypotheses of Theorem 4.1
+and are easier to verify.
+Proof. For ease of exposition, we assign every element of H (z) a unique number in [k]
+(treating multiple instances of the same hash location as distinct elements). More formally,
+we deﬁne an arbitrary bijection f
+M
+from M to [k] for every multi-set M ⊆ H with ?M ?= k
+(where f
+M
+treats multiple instances of the same hash location in M as distinct elements),
+and label the elements of H (z) according to f
+H (z)
+. This convention allows us to identify the
+elements of H (z) by numbers i ∈[ k], rather than hash locations i ∈ H .
+For i ∈[ k] and x ∈ S , deﬁne X
+i
+(x) = 1if i ∈ C (x) and 0 otherwise, and deﬁne
+X
+i
+=
+?
+x∈ S
+X
+i
+(x). Note that i ∈ C (x) is an abuse of notation; what we really mean is
+f
+− 1
+H (z)
+(i) ∈ C (x),althoughwewillcontinueusingtheformersinceitismuchlesscumbersome.
+We show that X
+n
+{defines} (X
+0
+,... ,X
+k− 1
+) converges in distribution to a vector P {defines}
+(P
+0
+,... ,P
+k− 1
+) of k independent Poisson random variables with parameter λ/ k,as n →∞ .
+To do this, we make use of moment generating functions. For a random variable R , the
+moment generating function of R is deﬁned by M
+R
+(t) {defines} E [exp (tR )]. We show that for any
+t
+0
+,... ,t
+k
+,
+lim
+n →∞
+M
+?
+k− 1
+i= 0
+t
+i
+X
+i
+(t
+k
+) = M
+?
+k− 1
+i= 0
+t
+i
+P
+i
+(t
+k
+),
+which is sufﬁcient by [1, Theorem 29.4 and p. 390], since
+M
+?
+k− 1
+i= 0
+t
+i
+P
+i
+(t
+k
+) = E
+?
+e
+t
+k
+?
+i∈[ k]
+t
+i
+P
+i
+?
+=
+?
+i∈[ k]
+E
+?
+e
+t
+k
+t
+i
+Po (λ/ k)
+?
+=
+?
+i∈[ k]
+∞
+?
+j= 0
+e
+− λ/ k
+λ
+j
+k
+j
+j!
+e
+t
+k
+t
+i
+j
+=
+?
+i∈[ k]
+e
+λ
+k
+(e
+tk ti
+− 1)
+= e
+λ
+k
+?
+?
+i∈[ k]
+e
+tk ti
+− 1
+?
+< ∞ ,
+where the ﬁrst step is just the deﬁnition of the moment generating function, the second
+step follows from independence of the t
+i
+P
+i
+(λ
+k
+)’s, the third step is just the deﬁnition of the
+Poisson distribution, the fourth step follows from the Taylor series for e
+x
+, and the ﬁfth step
+is obvious.
+Proceeding, we write
+M
+?
+i∈[ k]
+t
+i
+X
+i
+(t
+k
+)
+= M
+?
+i∈[ k]
+t
+i
+?
+x∈ S
+X
+i
+(x)
+(t
+k
+)
+= M
+?
+x∈ S
+?
+i∈[ k]
+t
+i
+X
+i
+(x)
+(t
+k
+)
+=
+?
+M
+?
+i∈[ k]
+t
+i
+X
+i
+(x)
+(t
+k
+)
+?
+n
+=
+
+ Pr (?C (x)?= 0 )
++
+k
+?
+j= 1
+Pr (?C (x)?= j)
+?
+T ⊆[ k]:|T |= j
+Pr (C (x) = f
+− 1
+H (z)
+(T )|? C (x)?= j)e
+t
+k
+?
+i∈ T
+t
+i
+
+
+n
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 9 ===
+BUILDING A BETTER BLOOM FILTER
+195
+=
+?
+1 −
+λ
+n
++
+λ
+n
+?
+i∈[ k]
+Pr (i ∈ C (x)|? C (x)?= 1)e
+t
+k
+t
+i
++ o(1/n )
+?
+n
+=
+?
+1 −
+λ
+n
++
+λ
+n
+?
+i∈[ k]
+?
+1
+k
++ o(1 )
+?
+e
+t
+k
+t
+i
++ o (1/n )
+?
+n
+=
+?
+1 −
+λ
+n
++
+λ
+?
+i∈[ k]
+e
+t
+k
+t
+i
+kn
++ o(1 /n )
+?
+n
+→ e
+− λ +
+λ
+k
+?
+i∈[ k]
+e
+tk ti
+as n →∞
+= e
+λ
+k
+?
+?
+i∈[ k]
+(e
+tk ti
+− 1)
+?
+= M
+?
+i∈[ k]
+t
+i
+Po
+i
+(λ
+k
+)
+(t
+k
+).
+The ﬁrst two steps are obvious. The third step follows from the fact that the H (x)’s are inde-
+pendent and identically distributed (for x ∈ S ) conditioned on H (z), so the
+?
+i∈[ k]
+t
+i
+X
+i
+(x)’s
+are too, since each is a function of the corresponding H (x). The fourth step follows from
+the deﬁnition of the moment generating function. The ﬁfth and sixth steps follow from the
+assumptions on the distribution of C (x) (in the sixth step, the conditioning on i ∈ H (z) is
+implicit in our convention that associates integers in [k] with the elements of H (z)). The
+seventh, eighth, and ninth steps are obvious, and the 10th step follows from a previous
+computation.
+Now ﬁx some bijection g : Z
+k
+≥ 0
+→ Z
+≥ 0
+, and deﬁne h : Z
+≥ 0
+→{ 0, 1 } : h (x) = 1
+if and only if every coordinate of g
+− 1
+(x) is greater than 0. Since {X
+n
+} converges to P in
+distribution, {g (X
+n
+)} converges to g (P ) in distribution, because g is a bijection and X
+n
+and
+P have discrete distributions. Skorohod’s Representation Theorem [1, Theorem 25.6] now
+implies that there is some probability space where one may deﬁne random variables {Y
+n
+}
+and P
+?
+, where Y
+n
+∼ g (X
+n
+) and P
+?
+∼ g (P ), and {Y
+n
+} converges to P
+?
+almost surely. Of course,
+since the Y
+n
+’s only take integer values, whenever {Y
+n
+} converges to P
+?
+, there must be some
+n
+0
+such that Y
+n
+0
+= Y
+n
+1
+= P
+?
+for any n
+1
+> n
+0
+, and so {h (Y
+n
+)} trivially converges to h (P
+?
+).
+Therefore, {h (Y
+n
+)} converges to h (P
+?
+) almost surely, so
+Pr (F ) = Pr (∀ i ∈[ k],X
+i
+> 0 )
+= E [h (g (X
+n
+)) ]
+= E [h (Y
+n
+)]
+→ E [h (P
+?
+)] as n →∞
+= Pr (Po (λ/ k)> 0 )
+k
+= (1 − e
+− λ/ k
+)
+k
+,
+where the fourth step is the only nontrivial one, and it follows from [1, Theorem 5.4].
+It turns out that the conditions of Theorem 4.1 can be veriﬁed very easily in many cases.
+Lemma 4.1. Fix a scheme. Suppose that there are constants λ and k and a function
+γ( n ) = o(1 /n ) such that:
+1. {H (u ) : u ∈ U } are independent and identically distributed.
+2. For u ∈ U, ?H (u )?= k.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 10 ===
+196
+KIRSCH AND MITZENMACHER
+3. For u ∈ U, max
+i∈ H
+|Pr (i ∈ H (u )) −
+λ
+kn
+|= O (γ ( n )) .
+4. For u ∈ U, max
+i
+1
+,i
+2
+∈ H
+Pr (i
+1
+,i
+2
+∈ H (u )) = O (γ ( n )) .
+5. The set of all possible hash locations H satisﬁes |H |= O (n ).
+Then the conditions of Theorem 4.1 hold with γ
+1
+(n ) = γ( n ) and γ
+2
+(n ) = n γ( n ) (and the
+same values for λ and k ).
+Remark 2. Recall that, under our notation, the statement i,i ∈ H (u ) is true if and only if
+i is an element of H (u ) of multiplicity at least 2.
+Proof. The proof is essentially just a number of applications of the ﬁrst two Boole-
+Bonferroni inequalities (e.g. [22, Proposition C.2]). We adopt the convention introduced in
+the proof of Theorem 4.1 where the elements of H (z) are identiﬁed by the integers in [k].For
+i ∈[ k], we continue to abuse notation and write i ∈ H (x) as shorthand for f
+− 1
+H (z)
+(i) ∈ H (x)
+where doing so does not cause confusion.
+The ﬁrst two conditions of Theorem 4.1 are trivially satisﬁed. For the third condition,
+observe that for any j ∈{ 2, ... ,k} and x ∈ S ,
+Pr (?C (x)?= j) ≤ Pr (?C (x)? > 1)
+= Pr
+?
+∃ i
+1
+< i
+2
+∈[ k] : f
+− 1
+H (z)
+(i
+1
+),f
+− 1
+H (z)
+(i
+2
+) ∈ H (x)
+or ∃ i ∈ H : i ∈ H (x),i,i ∈ H (z)
+?
+≤ Pr
+?
+∃ i
+1
+< i
+2
+∈[ k] : f
+− 1
+H (z)
+(i
+1
+),f
+− 1
+H (z)
+(i
+2
+) ∈ H (x)
+?
++ Pr (∃ i ∈ H : i ∈ H (x),i,i ∈ H (z))
+= Pr (∃ i
+1
+< i
+2
+∈[ k] : i
+1
+,i
+2
+∈ H (x)) + Pr (∃ i ∈ H : i ∈ H (x),i,i ∈ H (z))
+≤
+?
+i
+1
+< i
+2
+∈[ k]
+Pr (i
+1
+,i
+2
+∈ H (x)) +
+?
+i∈ H
+Pr (i ∈ H (x)) Pr (i,i ∈ H (z))
+≤
+?
+k
+2
+?
+O (γ ( n )) +| H |
+?
+λ
+kn
++ O (γ ( n ))
+?
+O (γ ( n ))
+= O (γ ( n )) + O (n )O (γ ( n )/ n )
+= O (γ ( n )) ,
+and
+Pr (?C (x)?= 1) ≤ Pr (|C (x)|≥ 1) ≤
+?
+i∈[ k]
+Pr (i ∈ H (x)) ≤ k
+?
+λ
+kn
++ O (γ ( n ))
+?
+=
+λ
+n
++ O (γ ( n )) ,
+and
+Pr (?C (x)?≥ 1 )
+= Pr
+?
+?
+i∈[ k]
+i ∈ H (x)
+?
+≥
+?
+i∈[ k]
+Pr (i ∈ H (x)) −
+?
+i
+1
+< i
+2
+∈[ k]
+Pr (i
+1
+∈ H (x),i
+2
+∈ H (x))
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 11 ===
+BUILDING A BETTER BLOOM FILTER
+197
+≥
+?
+i∈[ k]
+Pr (i ∈ H (x))
+−
+
+
+?
+i
+1
+< i
+2
+∈[ k]
+Pr (i
+1
+,i
+2
+∈ H (x)) +
+?
+i∈ H
+Pr (i ∈ H (x)) Pr (i,i ∈ H (z))
+
+
+≥ k
+?
+λ
+kn
++ O (γ ( n ))
+?
+− O (γ ( n ))
+=
+λ
+n
++ O (γ ( n )) ,
+so
+Pr (?C (x)?= 1) = Pr (?C (x)?≥ 1) − Pr (?C (x)? > 1)
+≥
+λ
+n
++ O (γ ( n )) − O (γ ( n ))
+=
+λ
+n
++ O (γ ( n )) .
+Therefore,
+Pr (?C (x)?= 1) =
+λ
+n
++ O (γ ( n )) ,
+and
+Pr (?C (x)?= 0 ) = 1 −
+k
+?
+j= 1
+Pr (?C (x)?= j) = 1 −
+λ
+n
++ O (γ ( n )) .
+We have now shown that the third condition of Theorem 4.1 is satisﬁed.
+For the fourth condition, we observe that for any i ∈[ k] and x ∈ S ,
+Pr (i ∈ C (x),?C (x)?= 1 ) ≤ Pr (i ∈ H (x)) =
+λ
+kn
++ O (γ ( n )) ,
+and
+Pr (i ∈ C (x),?C (x)?= 1) = Pr (i ∈ H (x)) − Pr (i ∈ H (x),?C (x)? > 1)
+≥ Pr (i ∈ H (x)) − Pr (?C (x)? > 1)
+=
+λ
+kn
++ O (γ ( n )) − O (γ ( n )) ,
+so
+Pr (i ∈ C (x),?C (x)?= 1) =
+λ
+kn
++ O (γ ( n )) ,
+implying that
+Pr (i ∈ C (x)|? C (x)?= 1) =
+Pr (i ∈ C (x),?C (x)?= 1)
+Pr (?C (x)?= 1)
+=
+λ
+kn
++ O (γ ( n ))
+λ
+n
++ O (γ ( n ))
+=
+1
+k
++ O (n γ( n )) ,
+completing the proof (the conditioning on i ∈ H (z) is once again implied by the convention
+that associates elements of [k] with the hash locations in H (z)).
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 12 ===
+198
+KIRSCH AND MITZENMACHER
+5. SOME SPECIFIC SCHEMES
+We are now ready to analyze some speciﬁc schemes. In particular, we examine a natural
+generalization of the scheme described in Section 3, as well as the double hashing and
+enhanced double hashing schemes introduced in [8,9]. In both of these cases, we consider
+a Bloom ﬁlter consisting of an array of m = cn bits and k hash functions, where c > 0
+and k ≥ 1 are ﬁxed constants. The nature of the hash functions depends on the particular
+scheme under consideration.
+5.1. Partition Schemes
+First, we consider the class of partition schemes , where the Bloom ﬁlter is deﬁned by an
+array of m bits that is partitioned into k disjoint arrays of m
+?
+= m /k bits (we require that m
+be divisible by k), and an item u ∈ U is hashed to location
+h
+1
+(u ) + ih
+2
+(u ) mod m
+?
+of array i, for i ∈[ k], where h
+1
+and h
+2
+are independent fully random hash functions with
+codomain [m
+?
+]. Note that the scheme analyzed in Section 3 is a partition scheme where m
+?
+is prime (and so is denoted by p in Section 3).
+Unless otherwise stated, henceforth we do all arithmetic involving h
+1
+and h
+2
+modulo m
+?
+.
+We prove the following theorem concerning partition schemes.
+Theorem 5.1. For a partition scheme, lim
+n →∞
+Pr (F ) = (1 − e
+− k/c
+)
+k
+.
+Proof. We show that the H (u )’s satisfy the conditions of Lemma 4.1 with λ = k
+2
+/c and
+γ( n ) = 1 /n
+2
+.For i ∈[ k] and u ∈ U , deﬁne g
+i
+(u ) = (i,h
+1
+(u ) + ih
+2
+(u )) and H (u ) = (g
+i
+(u ) :
+i ∈[ k]). That is, g
+i
+(u ) is u ’s ith hash location, and H (u ) is the multiset of u ’s hash locations.
+This notation is obviously consistent with the deﬁnitions required by Lemma 4.1.
+Since h
+1
+and h
+2
+are independent and fully random, the ﬁrst two conditions are trivial.
+The last condition is also trivial, since there are m = cn possible hash locations. For the
+remaining two conditions, ﬁx u ∈ U . Observe that for (i,r) ∈[ k]×[ m
+?
+],
+Pr (( i,r) ∈ H (u )) = Pr (h
+1
+(u ) = r − ih
+2
+(u )) = 1/m
+?
+= (k
+2
+/c)/ kn ,
+and that for distinct (i
+1
+,r
+1
+),(i
+2
+,r
+2
+) ∈[ k]×[ m
+?
+],wehave
+Pr (( i
+1
+,r
+1
+),(i
+2
+,r
+2
+) ∈ H (u ))
+= Pr (i
+1
+∈ H (u )) Pr (i
+2
+∈ H (u )|i
+1
+∈ H (u ))
+=
+1
+m
+?
+Pr (h
+1
+(u ) = r
+2
+− i
+2
+h
+2
+(u )|h
+1
+(u ) = r
+1
+− i
+1
+h
+2
+(u ))
+=
+1
+m
+?
+Pr (( i
+1
+− i
+2
+)h
+2
+(u ) = r
+1
+− r
+2
+)
+≤
+1
+m
+?
+·
+gcd (|i
+2
+− i
+1
+|,m
+?
+)
+m
+?
+≤
+k
+(m
+?
+)
+2
+= O (1/n
+2
+),
+where the fourth step is the only nontrivial step, and it follows from the standard fact that
+for any r,s ∈[ m ], there are at most gcd (r,m ) values t ∈[ m ] such that rt ≡ s mod m
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 13 ===
+BUILDING A BETTER BLOOM FILTER
+199
+(see, for example, [15, Proposition 3.3.1]). Finally, since it is clear that from the deﬁnition
+of the scheme that |H (u )|= k for all u ∈ U , we have that for any (i,r) ∈[ k]×[ m
+?
+],
+Pr (( i,r),(i,r) ∈ H (u )) = 0.
+5.2. (Enhanced) Double Hashing Schemes
+Next, we consider the class of double hashing and enhanced double hashing schemes, which
+are analyzed empirically in [8,9]. In these schemes, an item u ∈ U is hashed to location
+h
+1
+(u ) + ih
+2
+(u ) + f(i) mod m
+of the array of m bits, for i ∈[ k], where h
+1
+and h
+2
+are independent fully random hash
+functions with codomain [m ], and f : [k]→[ m ] is an arbitrary function. When f(i) ≡ 0,
+the scheme is called a double hashing scheme . Otherwise, it is called an enhanced double
+hashing scheme (with f ) . We show that the asymptotic false positive probability for an
+(enhanced) double hashing scheme is the same as for a standard Bloom ﬁlter.
+Theorem 5.2. For any (enhanced) double hashing scheme,
+lim
+n →∞
+Pr (F ) = (1 − e
+− k/c
+)
+k
+.
+Remark 3. The result holds for any choice of f. In fact, f can even be drawn from an
+arbitrary probability distribution over [m ]
+[k]
+, as long as it is drawn independently of the two
+random hash functions h
+1
+and h
+2
+.
+Proof. We proceed by showing that this scheme satisﬁes the conditions of Lemma 4.1
+with λ = k
+2
+/c and γ( n ) = 1 /n
+2
+. Since h
+1
+and h
+2
+are independent and fully random, the
+ﬁrst two conditions trivially hold. The last condition is also trivial, since there are m = cn
+possible hash locations.
+Showing that the third and fourth conditions hold requires more effort. First, we need
+some notation. For u ∈ U ,i ∈[ k], deﬁne
+g
+i
+(u ) = h
+1
+(u ) + ih
+2
+(u ) + f(i)
+H (u ) = (g
+i
+(u ) : i ∈[ k]).
+That is, g
+i
+(u ) is u ’s ith hash location, and H (u ) is the multi-set of u ’s hash locations. This
+notation is obviously consistent with the deﬁnitions required by Lemma 4.1. Fix u ∈ U .
+For r ∈[ m ],
+Pr (∃ j ∈[ k] : g
+j
+(u ) = r) ≤
+?
+j∈[ k]
+Pr (h
+1
+(u ) = r − jh
+2
+(u ) − f(j)) =
+k
+m
+.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 14 ===
+200
+KIRSCH AND MITZENMACHER
+Furthermore, for any j
+1
+,j
+2
+∈[ k] and r
+1
+,r
+2
+∈[ m ]
+Pr (g
+j
+1
+(u ) = r
+1
+,g
+j
+2
+(u ) = r
+2
+) = Pr (g
+j
+1
+(u ) = r
+1
+) Pr (g
+j
+2
+(u ) = r
+2
+|g
+j
+1
+(u ) = r
+1
+)
+=
+1
+m
+Pr (g
+j
+2
+(u ) = r
+2
+|g
+j
+1
+(u ) = r
+1
+)
+=
+1
+m
+Pr (( j
+1
+− j
+2
+)h
+2
+(u ) = r
+1
+− r
+2
++ f(j
+2
+) − f(j
+1
+))
+≤
+1
+m
+·
+gcd (|j
+1
+− j
+2
+|,m )
+m
+≤
+1
+m
+·
+k
+m
+=
+k
+m
+2
+= O (1 /n
+2
+),
+where the fourth step is the only nontrivial step, and it follows from the standard fact that
+for any r,s ∈[ m ], there are at most gcd (r,m ) values t ∈[ m ] such that rt ≡ s mod m (see,
+for example, [15, Proposition 3.3.1]). Therefore, for r ∈[ m ],
+Pr (∃ j ∈[ k] : g
+j
+(u ) = r) ≥
+?
+j∈[ k]
+Pr (g
+j
+(u ) = r) −
+?
+j
+1
+< j
+2
+∈[ k]
+Pr (g
+j
+1
+(u ) = r,g
+j
+2
+(u ) = r)
+≥
+k
+m
+− k
+2
+O (1/n
+2
+)
+=
+k
+2
+/c
+n
++ O (1 /n
+2
+),
+implying that
+Pr (r ∈ H (u )) = Pr (∃ j ∈[ k] : g
+j
+(u ) = r) =
+k
+2
+/c
+n
++ O (1/n
+2
+),
+so the third condition of Lemma 4.1 holds. For the fourth condition, ﬁx any r
+1
+,r
+2
+∈[ m ].
+Then
+Pr (r
+1
+,r
+2
+∈ H (u )) ≤
+?
+j
+1
+,j
+2
+∈[ k]
+Pr (g
+j
+1
+(u ) = r
+1
+,g
+j
+2
+(u ) = r
+2
+) ≤ k
+2
+O (1 /n
+2
+) = O (1/n
+2
+),
+completing the proof.
+6. RATE OF CONVERGENCE
+In the previous sections, we identiﬁed a broad class of nonstandard Bloom ﬁlter hashing
+schemes that have the same asymptotic false positive probability as a standard Bloom
+ﬁlter. For many applications, we would also like to know that these asymptotics kick in
+fairly quickly, for reasonable values of n . With these applications in mind, we provide an
+analysis of the rate of convergence in Theorem 4.1, and then apply that analysis to the
+speciﬁc hashing schemes discussed in Section 5. Our results indicate that those hashing
+schemes yield performance almost identical to that of a standard Bloom ﬁlter for a wide
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 15 ===
+BUILDING A BETTER BLOOM FILTER
+201
+range of practical settings. Furthermore, in Section 8, we show the results of some simple
+experiments as further evidence of this fact.
+Therateofconvergenceanalysisproceedsalongthefollowinglines,wheretheunderlying
+intuition is drawn from the analysis of the asymptotic false positive probability in Section
+3, and we assume the hypotheses of Lemma 4.1. First, for each x ∈ S , we couple ?C (x)?
+with a Bern (λ/ n ) random variable B
+x
+(where Bern (·) denotes the Bernoulli distribution).
+(We specify exactly how to do the coupling later.) We then deﬁne a Bin (n ,λ/ n ) random
+variable B =
+?
+x∈ S
+B
+x
+. In the terminology of Section 3, each x ∈ S represents a ball
+which is discarded if and only if B
+x
+= 0, so B is the total number of balls that are not
+discarded. Next, conditioned on T ={ x : B
+x
+= 1}, for each x ∈ T , we couple the smallest
+element C
+x
+of f
+H (z)
+(C (x)) with a random variable T
+x
+selected uniformly from [k] (recall
+from the proof of Theorem 4.1 that f
+H (z)
+deﬁnes a correspondence between H (z) and [k]).
+(In the asymptotically insigniﬁcant case where ?C (x)?= 0, we simply deﬁne C
+x
+=− 1.)
+In the terminology of Section 3, T is the set of balls that are thrown into the bins, and for
+each x ∈ T , the random variable T
+x
+represents the bin where it lands.
+We can now bound the difference between the false positive probability (for a particular
+value of n ) and the probability that every bin in [k] is hit by at least one ball by the probability
+that at least one of the random variables just deﬁned is different than the random variable
+to which it is coupled. Thus, we relate the true false positive probability to the same simple
+balls and bins experiment as in Section 3. Finally, as in Section 3, the asymptotics of the balls
+and bins experiment are easy to analyze; we just couple B with a Po (λ) random variable Y
+and bound Pr (B ?= Y ). (This is because, for both the experiment where B balls are thrown
+(that is, not discarded) and the experiment where Po (λ) balls are thrown, each ball is placed
+in a bin that is chosen randomly from the k bins, so for each ball that is thrown in both
+experiments, the random variables indicating the bins where it lands in the two experiments
+can be trivially coupled.)
+We now formalize the above argument. In particular, we obtain rate of convergence
+results that subsume many of the results in Sections 4 and 5. However, we have chosen to
+keep our earlier results because they demonstrate that the underlying Poisson convergence
+of interest can be cleanly derived using a standard moment generating function approach.
+Before proceeding, we deﬁne the total variation distance between two discrete
+distributions (or random variables) X
+1
+and X
+2
+to be
+dist (X
+1
+,X
+2
+) =
+?
+x∈ Supp (X
+1
+)∪ Supp (X
+2
+)
+|Pr (X
+1
+= x) − Pr (X
+2
+= x)|.
+Also, if X
+1
+and X
+2
+are jointly distributed random variables, then we use the notation X
+1
+| X
+2
+to refer to the conditional distribution of X
+1
+given X
+2
+.
+Theorem 6.1. Consider a hashing scheme that satisﬁes the hypotheses of Lemma 4.1.
+Then
+|Pr (F ) − (1 − e
+− λ/ k
+)
+k
+|= O (n γ( n ) + 1 /n ).
+Proof. With the above outline in mind, deﬁne the events
+E
+1
+={∀ x ∈ S ?C (x)?= B
+x
+}
+E
+2
+={∀ x ∈ TC
+x
+= T
+x
+}.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 16 ===
+202
+KIRSCH AND MITZENMACHER
+Let F
+?
+denote the event that in the experiment where Y balls are thrown randomly into
+k bins, each bin receives at least one ball. Since Y ∼ Po (λ) , a standard fact of Poisson
+random variables tells us that the joint distribution of number of balls in each bin is the
+same as the joint distribution of k independent Po (λ/ k) random variables. Thus, Pr (F
+?
+) =
+(1 − exp [− λ/ k])
+k
+. Letting 1 (·) denote the indicator function, we write
+|Pr (F ) − (1 − exp [− λ/ k])
+k
+|=| Pr (F ) − Pr (F
+?
+)|
+=| E [1 (F ) − 1 (F
+?
+)]|
+≤ E [| 1 (F ) − 1 (F
+?
+)|]
+= Pr (1(F ) ?= 1 (F
+?
+))
+≤ Pr (¬ E
+1
+∪¬ E
+2
+∪ (B ?= Y ))
+≤ Pr (¬ E
+1
+∪¬ E
+2
+) + Pr (B ?= Y )
+= E [Pr (¬ E
+1
+∪¬ E
+2
+|H (z)) ] + Pr (B ?= Y )
+= E [Pr (¬ E
+1
+|H (z)) + Pr (E
+1
+|H (z)) Pr (¬ E
+2
+|E
+1
+,H (z)) ]
++ Pr (B ?= Y )
+where we have used the fact that if 1(F ) ?= 1 (F
+?
+), then some random variable in the
+coupling established above is not equal to the random variable to which it is coupled.
+Before continuing, we must address the issue of actually constructing the couplings
+described above. Of course, our goal is to ﬁnd a coupling so that random variables with
+similar distributions are likely to be equal in the probability space where they are coupled. To
+construct the coupling, we ﬁx some ordering x
+1
+,... ,x
+n
+of the elements in S . We ﬁrst sample
+H (z) and then sample independent Uniform [0, 1 ] random variables U
+1
+,... ,U
+2 n + 1
+.For i =
+1, ... ,n , we use U
+i
+to perform a coupling between B
+x
+i
+and the conditional distribution of
+?C (x
+i
+)? given H (z) (we specify exactly how we do this later). If B
+x
+i
+= 1, then we use U
+i+ n
+to perform a coupling between T
+x
+i
+and the conditional distribution of C
+x
+i
+given ?C (x
+i
+)? and
+H (z). Note that here we are using the fact that all of the C (x)’s are conditionally independent
+given H (z), so these pairwise couplings are consistent with the appropriate joint distribution
+of the random variables. Finally, we use U
+2 n + 1
+and the already sampled value of B to sample
+Y ; this gives the coupling between B and Y . As for how we construct the pairwise couplings,
+it follows from standard facts (see, for example, [14, Exercise 4.12.5]) that we can construct
+a coupling of any pair of distributions X
+1
+and X
+2
+so that Pr (X
+1
+?= X
+2
+) =
+1
+2
+dist (X
+1
+,X
+2
+) by
+representing X
+2
+as function of X
+1
+and a Uniform (0, 1 ) random variable that is independent
+of X
+1
+. We perform all of our pairwise couplings in this way.
+Now we deﬁne
+Z
+1
+= Pr (?C (x)? ?= B
+x
+| H (z))
+Z
+2
+= Pr (C
+x
+?= T
+x
+| x ∈ T ,E
+1
+,H (z))
+for some x ∈ S ; note that the choice of x does not matter. A union bound now gives
+Pr (¬ E
+1
+| H (z)) ≤ nZ
+1
+, and another union bound gives
+Pr (∃ x ∈ T : C
+x
+?= T
+x
+|| T |,E
+1
+,H (z)) ≤| T |Z
+2
+.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 17 ===
+BUILDING A BETTER BLOOM FILTER
+203
+Therefore,
+Pr (¬ E
+2
+| E
+1
+,H (z)) = E
+?
+Pr (∃ x ∈ T : f
+H (z)
+(C
+x
+) ?= T
+x
+|| T |,E
+1
+,H (z)) | E
+1
+,H (z)
+?
+≤ E [| T || E
+1
+,H (z)]Z
+2
+≤
+E [| T || H (z)]Z
+2
+Pr (E
+1
+| H (z))
+.
+Combining these results gives
+E [Pr (¬ E
+1
+| H (z)) + Pr (E
+1
+| H (z)) Pr (¬ E
+2
+| E
+1
+,H (z)) ]
+≤ n E [Z
+1
+]+ E [| T |Z
+2
+]
+= n E [Z
+1
+]+ E [| T |] E [Z
+2
+]
+= n E [Z
+1
+]+ λ E [Z
+2
+],
+where we have used the fact that T and H (z) are independent in our coupling, which implies
+that T and Z
+2
+are independent (since Z
+2
+is a function of H (z)).
+As for the coupling between the Bin (n ,λ/ n ) random variable B and the Po (λ) random
+variable Y ,wehave Pr (B ?= Y ) =
+1
+2
+dist (X ,Y ). A standard result (e.g. [14, Section 4.12])
+tells us dist (X ,Y ) ≤ 2 λ
+2
+/n . Therefore,
+?
+?
+?Pr (F ) −
+?
+1 − e
+− λ/ k
+?
+k
+?
+?
+? = O (n E [Z
+1
+]+ E [Z
+2
+]+ 1/n ).
+It remains to show that E [Z
+1
+]= O (γ ( n )) and E [Z
+2
+]= O (n γ( n )) . The proof technique
+is essentially the same as in Lemma 4.1. First, we write
+E [Z
+1
+]=
+1
+2
+E [dist (Bern (λ/ n ),?C (x)?| H (z)) ]
+=
+1
+2
+?
+E [| Pr (?C (x)?= 0 | H (z)) − 1 + λ/ n |] + E [| Pr (?C (x)?= 1 | H (z)) − λ/ n |]
++ Pr (?C (x)?≥ 2 )
+?
+By Lemma 4.1, we have Pr (?C (x)?≥ 2 ) = O (γ ( n )) . For the other two terms, we write
+Pr (?C (x)?≥ 1 | H (z)) = Pr
+?
+?
+i∈[ k]
+i ∈ H (x)
+?
+?
+? H (z)
+?
+≤
+?
+i∈[ k]
+Pr (i ∈ H (x) | H (z))
+=
+λ
+n
++ O (γ ( n ))
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 18 ===
+204
+KIRSCH AND MITZENMACHER
+and
+Pr (?C (x)?≥ 1 | H (z))
+= Pr
+?
+?
+i∈[ k]
+i ∈ H (x)
+?
+?
+? H (z)
+?
+≥
+?
+i∈[ k]
+Pr (i ∈ H (x) | H (z)) −
+?
+i
+1
+< i
+2
+∈[ k]
+Pr (i
+1
+∈ H (x),i
+2
+∈ H (x))
+≥
+?
+i∈[ k]
+Pr (i ∈ H (x) | H (z))
+−
+
+
+?
+i
+1
+< i
+2
+∈[ k]
+Pr (i
+1
+,i
+2
+∈ H (x)) + 1(?H (z)? < k)
+?
+i∈ H (z)
+Pr (i ∈ H (x))
+
+
+≥
+λ
+n
++ O (γ ( n )) − 1(?H (z)? < k)
+λ
+n
+.
+Therefore,
+Pr (?C (x)?= 1 | H (z)) −
+λ
+n
+≤ Pr (?C (x)?≥ 1 | H (z)) −
+λ
+n
+≤ O (γ ( n ))
+and
+Pr (?C (x)?= 1 | H (z)) −
+λ
+n
+= Pr (?C (x)?≥ 1 | H (z)) − Pr (?C (x)?≥ 2 | H (z)) −
+λ
+n
+≥ Pr (?C (x)?≥ 1 | H (z)) + O (γ ( n )) −
+λ
+n
+≥ O (γ ( n )) − 1(?H (z)? < k)
+λ
+n
+.
+Thus,
+E [| Pr (?C (x)?= 1 | H (z)) − λ/ n |] ≤ O (γ ( n )) +
+λ
+n
+Pr (|H (z)| < k)
+≤ O (γ ( n )) +
+λ
+n
+?
+i∈ H
+Pr (i,i ∈ H (z))
+= O (γ ( n )) .
+Also,
+E [| Pr (?C (x)?= 0 | H (z)) − 1 + λ/ n |] = E [| λ/ n − Pr (?C (x)?≥ 1 | H (z)) |]
+≤ E [O (γ ( n )) + 1(|H (z)| < k)λ/ n ]
+= O (γ ( n )) +
+λ
+n
+Pr (|H (z)| < k)
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 19 ===
+BUILDING A BETTER BLOOM FILTER
+205
+≤ O (γ ( n )) +
+λ
+n
+?
+i∈ H
+Pr (i,i ∈ H (z))
+= O (γ ( n )) .
+We have now shown that E [Z
+1
+]= O (γ ( n )) .
+To complete the proof, we show that E [Z
+2
+]= O (n γ( n )) .Now,
+E [Z
+2
+]=
+1
+2
+E [dist (Uniform ([k]),C
+x
+|? C (x)?= 1, H (z)) ]
+=
+1
+2
+?
+i∈[ k]
+E [| Pr (C
+x
+= i |? C (x)?= 1, H (z)) − 1/k|]
+=
+1
+2
+?
+i∈[ k]
+E [| Pr (i ∈ H (x) |? C (x)?= 1, H (z)) − 1/k|] .
+We show that for i ∈[ k],wehave
+E [| Pr (i ∈ H (x) |? C (x)?= 1, H (z)) − 1/k|] = O (n γ( n )) .
+Indeed,
+Pr (i ∈ H (x),?C (x)?= 1 | H (z)) ≤ Pr (i ∈ H (x) | H (z))
+≤
+λ
+kn
++ O (γ ( n ))
+and
+Pr (i ∈ H (x),?C (x)?= 1 | H (z))
+≥ Pr (i ∈ H (x) | H (z)) − Pr (?C (x)?≥ 2 | H (z))
+≥
+λ
+kn
++ O (γ ( n )) .
+Furthermore, previous calculations give
+|Pr (?C (x)?= 1 | H (z),|H (z)|= k) − λ/ n |= O (γ ( n )) ,
+and so
+E [| Pr (i ∈ H (x) |? C (x)?= 1, H (z)) − 1/k||| H (z)|= k]
+= E
+? ?
+?
+?
+?
+Pr (i ∈ H (x),?C (x)?= 1 | H (z))
+Pr (?C (x)?= 1 | H (z))
+−
+1
+k
+?
+?
+?
+?
+?
+?
+? |H (z)|= k
+?
+= E
+? ?
+?
+?
+?
+?
+λ
+kn
++ O (γ ( n ))
+λ
+n
++ O (γ ( n ))
+−
+1
+k
+?
+?
+?
+?
+?
+?
+?
+?
+? |H (z)|= k
+?
+= O (n γ( n )) .
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 20 ===
+206
+KIRSCH AND MITZENMACHER
+Thus,
+E [| Pr (i ∈ H (x) |? C (x)?= 1, H (z)) − 1/k|]
+≤ Pr (|H (z)| < k) + E [| Pr (i ∈ H (x) |? C (x)?= 1, H (z)) − 1/k||| H (z)|= k]
+≤ Pr (|H (z)| < k) + O (n γ( n ))
+= O (n γ( n )) +
+?
+j∈ H
+Pr (j,j ∈ H (z))
+= O (n γ( n )) ,
+completing the proof.
+We now use Theorem 6.1 to bound the rate of convergence in Theorems 5.1 and 5.2.
+Theorem 6.2. For any partition or (enhanced) double hashing scheme,
+?
+?
+?Pr (F ) −
+?
+1 − e
+− λ/ k
+?
+k
+?
+?
+? = O (1/n ).
+Proof. In the proofs of Theorems 5.1 and 5.2, we show that all of these hashing schemes
+satisfy the conditions of Lemma 4.1 with γ( n ) = 1 /n
+2
+. Theorem 6.1 now gives the desired
+result.
+7. MULTIPLE QUERIES
+In the previous sections, we analyzed the behavior of Pr (F (z)) for some ﬁxed z and mod-
+erately sized n . Unfortunately, this quantity is not directly of interest in most applications.
+Instead, one is usually concerned with certain characteristics of the distribution of the num-
+ber of, say, z
+1
+,... ,z
+?
+∈ U − S for which F (z) occurs. In other words, rather than being
+interested in the probability that a particular false positive occurs, we are concerned with,
+for example, the fraction of distinct queries on elements of U − S posed to the ﬁlter for
+which it returns false positives. Since {F (z) : z ∈ U − S } are not independent, the behav-
+ior of Pr (F ) alone does not directly imply results of this form. This section is devoted to
+overcoming this difﬁculty.
+Now, it is easy to see that in the schemes that we analyze here, once the hash locations for
+every x ∈ S have been determined, the events {F (z) : z ∈ U − S } are independent and occur
+with equal probability. More formally, {1 (F (z)) : z ∈ U − S } are conditionally independent
+and identically distributed given {H (x) : x ∈ S }. Thus, conditioned on {H (x) : x ∈ S },an
+enormous number of classical convergence results (e.g. the law of large numbers and the
+central limit theorem) can be applied to {1(F (z)) : z ∈ U − S }.
+These observations motivate a general technique for deriving the sort of convergence
+results for {1(F (z)) : z ∈ U − S } that one might desire in practice. First, we show that with
+high probability over the set of hash locations used by elements of S (that is, {H (x) : x ∈ S }),
+the random variables {1(F (z)) : z ∈ U − S } are essentially independent Bern (p ) random
+variables, for p {defines} lim
+n →∞
+Pr (F ). From a technical standpoint, this result is the most
+important in this section. Next, we show how to use that result to prove counterparts to the
+classical convergence theorems mentioned above that hold in our setting.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 21 ===
+BUILDING A BETTER BLOOM FILTER
+207
+Proceeding formally, we begin with a critical deﬁnition.
+Deﬁnition 7.1. Consider any scheme where {H (u ) : u ∈ U } are independent and
+identically distributed. Write S ={ x
+1
+,... ,x
+n
+}. The false positive rate is deﬁned to be the
+random variable
+R = Pr (F |H (x
+1
+),... ,H (x
+n
+)) .
+The false positive rate gets its name from the fact that, conditioned on R , the random
+variables {1(F (z)) : z ∈ U − S } are independent Bern (R ) random variables. Thus, the
+fraction of a large number of queries on elements of U − S posed to the ﬁlter for which
+it returns false positives is very likely to be close to R . In this sense, R , while a random
+variable, acts like a rate for {1(F (z)) : z ∈ U − S }.
+It is important to note that in much of literature concerning standard Bloom ﬁlters, the
+false positive rate is not deﬁned as above. Instead the term is often used as a synonym for
+the false positive probability. Indeed, for a standard Bloom ﬁlter, the distinction between
+the two concepts as we have deﬁned them is unimportant in practice, since, as mentioned
+in Section 2, one can easily show that R is very close to Pr (F ) with extremely high proba-
+bility (see, for example, [20]). It turns out that this result generalizes very naturally to the
+framework presented in this paper, and so the practical difference between the two concepts
+is largely unimportant even in our very general setting. However, the proof is more compli-
+cated than in the case of a standard Bloom ﬁlter, and so we will be very careful to use the
+terms as we have deﬁned them.
+Theorem 7.1. Consider a scheme where the conditions of Lemma 4.1 hold. Furthermore,
+assume that there is some function g and independent identically distributed random vari-
+ables {V
+u
+: u ∈ U }, each of which is uniformly distributed over some ﬁnite set V, such that
+for u ∈ U we have H (u ) = g (V
+u
+). Deﬁne
+p = (1 − e
+− λ/ k
+)
+k
+? = max
+i∈ H
+Pr (i ∈ H (u )) −
+λ
+nk
+(= o(1/n ))
+ξ = nk ?( 2 λ + k?) ( = o(1 ))
+Then for any ? = ?( n )> 0 with ? = ω( |Pr (F ) − p|), for n sufﬁciently large so that
+?> |Pr (F ) − p |,
+Pr (|R − p | >?) ≤ 2exp
+?
+− 2 n (? −| Pr (F ) − p|)
+2
+λ
+2
++ ξ
+?
+.
+Furthermore, for any function h (n ) = o (min (1/|Pr (F )− p |,
+√
+n )) , we have that (R − p)h (n )
+converges to 0 in probability as n →∞ .
+Remark 4. Since |Pr (F ) − p|= o(1) by Lemma 4.1, we may take h (n ) = 1 in Theorem
+7.1 to conclude that R converges to p in probability as n →∞ .
+Remark 5. From the proofs of Theorems 5.1 and 5.2, it is easy to see that for both the
+partition and (enhanced) double hashing schemes, ? = 0, so ξ = 0 for both schemes as
+well.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 22 ===
+208
+KIRSCH AND MITZENMACHER
+Remark 6. We have added a new condition on the distribution of H (u ), but it trivially holds
+in all of the schemes that we discuss in this paper (since, for independent fully random hash
+functions h
+1
+and h
+2
+, the random variables {(h
+1
+(u ),h
+2
+(u )) : u ∈ U } are independent and
+identically distributed, and (h
+1
+(u ),h
+2
+(u )) is uniformly distributed over its support, which is
+ﬁnite).
+Proof. The proof is essentially a standard application of Azuma’s inequality to an appro-
+priately deﬁned Doob martingale. Speciﬁcally, we employ the technique discussed in
+[21, Section 12.5].
+For convenience, write S ={ x
+1
+,... ,x
+n
+}.For h
+1
+,... ,h
+n
+∈ Supp (H (u )) , deﬁne
+f(h
+1
+,... ,h
+n
+) = Pr (F |H (x
+1
+) = h
+1
+,... ,H (x
+n
+) = h
+n
+),
+and note that R = f(H (x
+1
+),... ,H (x
+n
+)) . Now consider some d such that for any h
+1
+,... ,h
+j
+,
+h
+?
+j
+,h
+j+ 1
+,... ,h
+n
+∈ Supp (H (u )) ,
+?
+?f(h
+1
+,... ,h
+n
+) − f
+?
+h
+1
+,... ,h
+j− 1
+,h
+?
+j
+,h
+j+ 1
+,... ,h
+n
+??
+? ≤ d .
+Since the H (x
+i
+)’s are independent, we may apply the result of [21, Section 12.5] to obtain
+Pr (|R − E [R ]| ≥ δ) ≤ 2 e
+− 2 δ
+2
+/nd
+2
+,
+for any δ> 0.
+To ﬁnd an appropriate and small choice for d , we write
+?
+?f(h
+1
+,... ,h
+n
+) − f
+?
+h
+1
+,... ,h
+j− 1
+,h
+?
+j
+,h
+j+ 1
+,... ,h
+n
+??
+?
+=| Pr (F |H (x
+1
+) = h
+1
+,... ,H (x
+n
+) = h
+n
+)
+− Pr (F |H (x
+1
+) = h
+1
+,... ,H (x
+j− 1
+) = h
+j− 1
+,H (x
+j
+) = h
+?
+j
+,H (x
+j+ 1
+) = h
+j+ 1
+,... H (x
+n
+) = h
+n
+)|
+=
+?
+?
+?
+?
+?
+?
+?
+v ∈ V : g (v) ⊆
+?
+n
+i= 1
+h
+i
+??
+? −
+?
+?
+?
+?
+?
+v ∈ V : g (v) ⊆
+?
+n
+i= 1
+?
+h
+?
+j
+i = j
+h
+i
+i ?= j
+? ?
+?
+?
+?
+?
+?
+?
+?
+|V |
+≤
+max
+v
+?
+∈ V
+|{ v ∈ V : |g (v) ∩ g (v
+?
+)|≥ 1}|
+|V |
+= max
+M
+?
+∈ Supp (H (u ))
+Pr (|H (u ) ∩ M
+?
+|≥ 1 ),
+where the ﬁrst step is just the deﬁnition of f, the second step follows from the deﬁnitions
+of V
+u
+and g , the third step holds since changing one of the h
+i
+’s to some M
+?
+∈ Supp (H (u ))
+cannot change
+?
+?
+?
+?
+?
+ 
+v ∈ V : g (v) ⊆
+n
+?
+i= 1
+h
+i
+! ?
+?
+?
+?
+?
+by more than
+|{ v ∈ V : |g (v) ∩ M
+?
+|≥ 1}| ,
+and the fourth step follows from the deﬁnitions of V
+u
+and g .
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 23 ===
+BUILDING A BETTER BLOOM FILTER
+209
+Now consider any ﬁxed M
+?
+∈ Supp (H (u )) , and let y
+1
+,... ,y
+|M
+?
+|
+be the distinct elements
+of M
+?
+. Recall that ?M
+?
+?= k,so |M
+?
+|≤ k. Applying a union bound, we have that
+Pr (|H (u ) ∩ M
+?
+|≥ 1) = Pr
+
+
+|M
+?
+|
+?
+i= 1
+y
+i
+∈ H (u )
+
+
+≤
+|M
+?
+|
+?
+i= 1
+Pr (y
+i
+∈ H (u ))
+≤
+|M
+?
+|
+?
+i= 1
+λ
+kn
++ ?
+≤
+λ
+n
++ k? .
+Therefore, we may set d =
+λ
+n
++ k? to obtain
+Pr (|R − E [R ]| >δ) ≤ 2exp
+?
+− 2 n δ
+2
+λ
+2
++ ξ
+?
+,
+for any δ> 0. Since E [R ]= Pr (F ), we write (for sufﬁciently large n so that ?> |Pr (F )−
+p|)
+Pr (|R − p| >?) ≤ Pr (|R − Pr (F )| >? −| Pr (F ) − p |)
+≤ 2exp
+?
+− 2 n (? −| Pr (F ) − p|)
+2
+λ
+2
++ ξ
+?
+.
+To complete the proof, we see that for any constant δ> 0,
+Pr (|R − p|h (n )>δ) = Pr (|R − p| >δ/ h (n )) → 0as n →∞ ,
+where the second step follows from the fact that |Pr (F )− p |= o(1 /h (n )) , so for sufﬁciently
+large n ,
+Pr (|R − p| >δ/ h (n )) ≤ 2exp
+?
+− 2 n (δ/ h (n ) −| Pr (F ) − p|)
+2
+λ
+2
++ ξ
+?
+≤ 2exp
+?
+−
+δ
+2
+λ
+2
++ ξ
+·
+n
+h (n )
+2
+?
+→ 0as n →∞ ,
+and the last step follows from the fact that h (n ) = o (
+√
+n ).
+Since, conditioned on R , the events {F (z) : z ∈ U − S } are independent and each
+occur with probability R , Theorem 7.1 suggests that {1(F (z)) : z ∈ U − S } are essentially
+independent Bern (p) random variables. We formalize this idea in the next result, where we
+use Theorem 7.1 to prove versions of the strong law of large numbers, the weak law of large
+numbers, Hoeffding’s inequality, and the central limit theorem.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 24 ===
+210
+KIRSCH AND MITZENMACHER
+Theorem 7.2. Consider a scheme that satisﬁes the conditions of Theorem 7.1. Let Z ⊆
+U − S be countably inﬁnite, and write Z ={ z
+1
+,z
+2
+,... }. Then we have:
+1.
+Pr
+?
+lim
+?→∞
+1
+?
+?
+?
+i= 1
+1(F
+n
+(z
+i
+)) = R
+n
+?
+= 1.
+2. For any ?> 0 , for n sufﬁciently large so that ?> |Pr (F ) − p|,
+Pr
+? ?
+?
+?
+?
+?
+lim
+?→∞
+1
+?
+?
+?
+i= 1
+1 (F
+n
+(z
+i
+)) − p
+?
+?
+?
+?
+?
+>?
+?
+≤ 2exp
+?
+− 2 n (? −| Pr (F ) − p |)
+2
+λ
+2
++ ξ
+?
+.
+In particular, lim
+?→∞
+1
+?
+?
+?
+i= 1
+1 (F
+n
+(z
+i
+)) converges to p in probability as n →∞ .
+3. For any function Q (n ), ?> 0 , and n sufﬁciently large so that ?/ 2 > |Pr (F ) − p|,
+Pr
+? ?
+?
+?
+?
+?
+1
+Q (n )
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − p
+?
+?
+?
+?
+?
+>?
+?
+≤ 2 e
+− Q (n )?
+2
+/2
++ 2exp
+?
+− 2 n (?/ 2 −| Pr (F ) − p|)
+2
+λ
+2
++ ξ
+?
+.
+4. For any function Q (n ) with lim
+n →∞
+Q (n ) =∞ and Q (n ) = o (min (1/|Pr (F ) −
+p |
+2
+,n )) ,
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − p
+√
+Q (n )p(1 − p)
+→ N (0, 1 ) in distribution as n →∞ .
+Remark 7. By Theorem 6.2, |Pr (F ) − p |= O (1/n ) for both the partition and double
+hashing schemes introduced in Section 5. Thus, for each of the schemes, the condition
+Q (n ) = o (min (1/|Pr (F )− p|
+2
+,n )) in the fourth part of Theorem 7.2 becomes Q (n ) = o (n ).
+Proof. Since, given R
+n
+, the random variables {1(F
+n
+(z)) : z ∈ Z } are conditionally inde-
+pendent Bern (R
+n
+) random variables, a direct application of the strong law of large numbers
+yields the ﬁrst item.
+For the second item, we note that the ﬁrst item implies that
+lim
+?→∞
+1
+?
+?
+?
+i= 1
+1(F
+n
+(z
+i
+)) ∼ R
+n
+.
+A direct application of Theorem 7.1 then gives the result.
+For the third item, we write
+Pr
+? ?
+?
+?
+?
+?
+1
+Q (n )
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − p
+?
+?
+?
+?
+?
+>?
+?
+≤ Pr
+? ?
+?
+?
+?
+?
+1
+Q (n )
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − R
+n
+?
+?
+?
+?
+?
+>?/ 2 || R
+n
+− p|≤ ?/ 2
+?
++ Pr (|R
+n
+− p| >?/ 2 )
+≤ 2 e
+− Q (n )?
+2
+/2
++ 2exp
+?
+− 2 n (?/ 2 −| Pr (F ) − p |)
+2
+λ
+2
++ ξ
+?
+,
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 25 ===
+BUILDING A BETTER BLOOM FILTER
+211
+where the last step follows from Hoeffding’s inequality and Theorem 7.1.
+For the fourth item, we write
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − p
+√
+Q (n )p(1 − p)
+=
+"
+R
+n
+(1 − R
+n
+)
+p (1 − p )
+?
+Q (n )
+?
+i= 1
+1(F
+n
+(z
+i
+)) − R
+n
+√
+Q (n )R
+n
+(1 − R
+n
+)
++ (R
+n
+− p)
+"
+Q (n )
+R
+n
+(1 − R
+n
+)
+?
+.
+By Slutsky’s theorem, it sufﬁces to show the following three items:
+1. R
+n
+→ p in probability as n →∞ ,
+2. (R
+n
+− p)
+√
+Q (n ) → 0 in probability as n →∞ , and
+3.
+Q (n )
+?
+i= 1
+1 (F
+n
+(z
+i
+)) − R
+n
+√
+Q (n )R
+n
+(1 − R
+n
+)
+→ N (0, 1 ) in distribution as n →∞ .
+The ﬁrst item holds by Remark 4, and the second item holds by Theorem 7.1, since
+√
+Q (n ) =
+o(min (1/|Pr (F ) − p |,
+√
+n )) . The third item requires a little more work. First, we need a
+version of the central limit theorem that allows us to bound its rate of convergence.
+Lemma 7.1. [7, Theorem 24] Let X
+1
+,X
+2
+,... be independent random variables with some
+common distribution X, where E [X ]= 0 and Var [X ]= 1 . For n ≥ 1, let Y
+n
+=
+?
+n
+i= 1
+X
+i
+/
+√
+n.
+Then there is some constant a such that for any n ≥ 1 and x ∈ R ,
+|Pr (Y
+n
+≤ x) − Pr (N (0, 1 ) ≤ x)|≤ a E [| X |
+3
+]/
+√
+n .
+Fix some constant ?> 0 so that I {defines} [p − ?,p + ?]⊆ (0, 1 ), and let b =
+min
+x∈ I
+√
+x(1 − x)> 0. With Lemma 7.1 in mind, deﬁne
+X
+i
+(n ) =
+1(F
+n
+(z
+i
+)) − R
+n
+√
+R
+n
+(1 − R
+n
+)
+.
+Since, given R
+n
+, the random variables are independent Bern (R
+n
+) random variables, Lemma
+7.1 tells us that for any x ∈ R ,
+?
+?
+?
+?
+?
+Pr
+?
+Q (n )
+?
+i= 1
+X
+i
+(n )/
+#
+Q (n )
+?
+− Pr (N (0, 1 ) ≤ x)
+?
+?
+?
+?
+?
+≤ Pr (|R
+n
+− p | >?) +
+?
+?
+?
+?
+?
+Pr
+?
+Q (n )
+?
+i= 1
+X
+i
+(n )
+√
+Q (n )
+≤ x
+?
+?
+?
+?
+?
+|R
+n
+− p|≤ ?
+?
+− Pr (N (0, 1 ) ≤ x)
+?
+?
+?
+?
+?
+≤ Pr (|R
+n
+− p | >?) +
+a (1 /b )
+3
+√
+Q (n )
+→ 0as n →∞ ,
+where the last step follows from Remark 4.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 26 ===
+212
+KIRSCH AND MITZENMACHER
+Fig. 1. Estimates of the false positive probability for various schemes and parameters.
+8. EXPERIMENTS
+In this section, we evaluate the theoretical results of the previous sections empirically for
+small values of n . We are interested in the following speciﬁc schemes: the standard Bloom
+ﬁlter scheme, the partition scheme, the double hashing scheme, and the enhanced double
+hashing schemes where f(i) = i
+2
+and f(i) = i
+3
+.
+For c ∈{ 4, 8, 12, 16 }, we do the following. First, compute the value of k ∈
+{? c ln 2 ?,?c ln 2 ?} that minimizes p = (1 − exp [− k/c])
+k
+. Next, for each of the schemes
+under consideration, repeat the following procedure 10, 000 times: instantiate the ﬁlter with
+the speciﬁed values of n ,c, and k, populate the ﬁlter with a set S of n items, and then query
+?10 /p? elements not in S , recording the number Q of those queries for which the ﬁlter
+returns a false positive. We then approximate the false positive probability of the scheme
+by averaging the results over all 10, 000 trials. Furthermore, we bin the results of the trials
+by their values for Q in order to examine the other characteristics of Q ’s distribution.
+The results are shown in Figures 1 and 2. In Figure 1, we see that for small values of c,
+the different schemes are essentially indistinguishable from each other, and simultaneously
+have a false positive probability/rate close to p. This result is particularly signiﬁcant since
+the ﬁlters that we are experimenting with are fairly small, supporting our claim that these
+schemes are useful even in settings with very limited space. However, we also see that for
+the slightly larger values of c ∈{ 12, 16 }, the partition scheme is no longer particularly
+useful for small values of n , while the other schemes are. This result is not particularly
+surprising; for large values of c and small values of n , the probability of a false positive can
+be substantially affected by the asymptotically vanishing probability that one element in the
+set can yield multiple collisions with an element not in the set, and this is somewhat larger
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 27 ===
+BUILDING A BETTER BLOOM FILTER
+213
+Fig. 2. Estimate of distribution of Q (for n = 5000 and c = 8), compared with f.
+in the partition scheme. Nevertheless, the difference is sufﬁciently small that the partition
+scheme might still be worthwhile in practice if parallelism is desired.
+As an aside, Dillinger and Manolios [8, 9] observe that as c grows very large, various
+enhanced double hashing schemes (including triple hashing, where the g
+i
+’s use a third hash
+function with a coefﬁcient that is quadratic in the index i) tend to perform slightly better
+than the regular double hashing scheme. Their results suggest that the difference is most
+likely due to differences in the constants in the rates of convergence of the various schemes.
+For the most part, this effect is not noticeable for the Bloom ﬁlter conﬁgurations that we
+consider, which are chosen to capture the typical Bloom ﬁlter setting where the false positive
+probability is small enough to be tolerable, but still non-negligible.
+In Figure 2, we give histograms of the results from our experiments with n = 5000 and
+c = 8 for the partition and enhanced double hashing schemes. For this value of c, optimizing
+for k yields k = 6, so we have p ≈ 0.021577 and ?10 /p?= 464. In each plot, we compare
+the results to f {defines} 10, 000 φ
+464 p,464 p(1− p)
+, where
+φ
+µ ,σ
+2
+(x) {defines}
+e
+− (x− µ)
+2
+/2 σ
+2
+σ
+√
+2 π
+denotes the density function of N (µ ,σ
+2
+). As one would expect, given the central limit
+theorem result in the fourth part of Theorem 7.2, f provides a reasonable approximation to
+each of the histograms.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 28 ===
+214
+KIRSCH AND MITZENMACHER
+9. A MODIFIED COUNT-MIN SKETCH
+We now present a modiﬁcation to the Count-Min sketch introduced in [6] that uses fewer
+hash functions in a manner similar to our improvement for Bloom ﬁlters, at the cost of a
+small space increase. We begin by reviewing the original data structure.
+9.1. Count-Min Sketch Review
+The following is an abbreviated review of the description given in [6]. A Count-Min sketch
+takes as input a stream of updates (i
+t
+,c
+t
+), starting from t = 1, where each item i
+t
+is a member
+of a universe U ={ 1, ... ,n }, and each count c
+t
+is a positive number. (Extensions to negative
+counts are possible; we do not consider them here for convenience.) The state of the system
+at time T is given by a vector ?a (T ) = (a
+1
+(T ),... ,a
+n
+(T )) , where a
+j
+(T ) is the sum of all c
+t
+for which t ≤ T and i
+t
+= j. We generally drop the T when the meaning is clear.
+The Count-Min sketch consists of an array Count of width w {defines} ?e/? ? and depth d {defines}
+?ln 1 /δ ? : Count [1, 1 ],... , Count [d ,w ]. Every entry of the array is initialized to 0. In
+addition, the Count-Min sketch uses d hash functions chosen independently from a pairwise
+independent family H : {1, ... ,n }→{ 1, ... ,w }.
+The mechanics of the Count-Min sketch are extremely simple. Whenever an update (i,c)
+arrives, we increment Count [j,h
+j
+(i)] by c, for j = 1, ... ,d . Whenever we want an estimate
+of a
+i
+(called a point query ), we compute
+ˆa
+i
+{defines}
+d
+min
+j= 1
+Count [j,h
+j
+(i)].
+The fundamental result of Count-Min sketches is that for every i,
+ˆa
+i
+≥ a
+i
+and Pr (ˆa
+i
+≤ a
+i
++ ???a ?) ≥ 1 − δ,
+where the norm is the L
+1
+norm. Surprisingly, this very simple bound allows for a number
+of sophisticated estimation procedures to be efﬁciently and effectively implemented on
+Count-Min sketches. The reader is once again referred to [6] for details.
+9.2. Using Fewer Hash Functions
+We now show how the improvements to Bloom ﬁlters discussed previously in this paper can
+be usefully applied to Count-Min sketches. Our modiﬁcation maintains all of the essential
+features of Count-Min sketches, but reduces the required number of pairwise independent
+hash functions to 2 ?(ln 1 /δ)/( ln 1 /?) ?. We expect that, in many settings, ? and δ will be
+related, so that only a constant number of hash functions will be required; in fact, in many
+such situations only two hash functions are required.
+We describe a variation of the Count-Min sketch that uses just two pairwise independent
+hash functions and guarantees that
+ˆa
+i
+≥ a
+i
+and Pr (ˆa
+i
+≤ a
+i
++ ???a ?) ≥ 1 − ?.
+Given such a result, it is straightforward to obtain a variation that uses 2 ?(ln 1 /δ)/( ln 1 /?) ?
+pairwise independent hash functions and achieves the desired failure probability δ: simply
+build 2 ?(ln 1 /δ)/( ln 1 /?) ? independent copies of this data structure, and always answer a
+point query with the minimum estimate given by one of those copies.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 29 ===
+BUILDING A BETTER BLOOM FILTER
+215
+Our variation will use d tables numbered {0, 1, ... ,d − 1}, each with exactly w counters
+numbered {0, 1, ... ,w − 1}, where d and w will be speciﬁed later. We insist that w be
+prime. Just as in the original Count-Min sketch, we let Count [j,k] denote the value of the
+kth counter in the jth table. We choose hash functions h
+1
+and h
+2
+independently from a
+pairwise independent family H : {0, ... ,n − 1}→{ 0, 1, ... ,w − 1}, and deﬁne g
+j
+(x) =
+h
+1
+(x) + jh
+2
+(x) mod w for j = 0, ... ,d − 1.
+The mechanics of our data structure are the same as for the original Count-Min sketch.
+Whenever an update (i,c) occurs in the stream, we increment Count [j,g
+j
+(i)] by c, for
+j = 0, ... ,d − 1. Whenever we want an estimate of a
+i
+, we compute
+ˆa
+i
+{defines}
+d − 1
+min
+j= 0
+Count [j,g
+j
+(i)].
+We prove the following result:
+Theorem 9.1. For the Count-Min sketch variation described above,
+ˆa
+i
+≥ a
+i
+and Pr (ˆa
+i
+> a
+i
++ ???a ?) ≤
+2
+?w
+2
++
+?
+2
+?w
+?
+d
+.
+In particular, for w ≥ 2 e/? and δ ≥ ln 1 /?( 1 − 1/2 e
+2
+),
+ˆa
+i
+≥ a
+i
+and Pr (ˆa
+i
+> a
+i
++ ???a ?) ≤ ?.
+Proof. Fix some item i. Let A
+i
+be the total count for all items z (besides i) with h
+1
+(z) = h
+1
+(i)
+and h
+2
+(z) = h
+2
+(i). Let B
+j,i
+be the total count for all items z with g
+j
+(i) = g
+j
+(z), excluding i
+and items z counted in A
+i
+. It follows that
+ˆa
+i
+=
+d − 1
+min
+j= 0
+Count [j,g
+j
+(i)]= a
+i
++ A
+i
++
+d − 1
+min
+j= 0
+B
+j,i
+.
+The lower bound now follows immediately from the fact that all items have nonnegative
+counts, since all updates are positive. Thus, we concentrate on the upper bound, which we
+approach by noticing that
+Pr (ˆa
+i
+≥ a
+i
++ ???a ?) ≤ Pr (A
+i
+≥ ???a ?/2 ) + Pr
+?
+d − 1
+min
+j= 0
+B
+j,i
+≥ ???a ?/2
+?
+.
+We ﬁrst bound A
+i
+. Letting 1(·) denote the indicator function, we have
+E [A
+i
+]=
+?
+z?= i
+a
+z
+E [1 (h
+1
+(z) = h
+1
+(i) ∧ h
+2
+(z) = h
+2
+(i)) ]≤
+?
+z?= i
+a
+z
+/w
+2
+≤?? a ?/w
+2
+,
+where the ﬁrst step follows from linearity of expectation and the second step follows from
+the deﬁnition of the hash functions. Markov’s inequality now implies that
+Pr (A
+i
+≥ ???a ?/2 ) ≤ 2 /? w
+2
+.
+To bound min
+d − 1
+j= 0
+B
+j,i
+, we note that for any j ∈{ 0, ... ,d − 1} and z ?= i,
+Pr (( h
+1
+(z) ?= h
+1
+(i) ∨ h
+2
+(z) ?= h
+2
+(i)) ∧ g
+j
+(z) = g
+j
+(i)) ≤ Pr (g
+j
+(z) = g
+j
+(i))
+= Pr (h
+1
+(z) = h
+1
+(i) + j(h
+2
+(i) − h
+2
+(z)))
+= 1/w ,
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 30 ===
+216
+KIRSCH AND MITZENMACHER
+so
+E [B
+j,i
+]=
+?
+z?= i
+a
+z
+E [1(( h
+1
+(z) ?= h
+1
+(i) ∨ h
+2
+(z) ?= h
+2
+(i)) ∧ g
+j
+(z) = g
+j
+(i)) ]≤?? a ?/w ,
+and so Markov’s inequality implies that
+Pr (B
+j,i
+≥ ???a ?/2 ) ≤ 2 /? w .
+For arbitrary w , this result is not strong enough to bound min
+d − 1
+j= 0
+B
+j,i
+. However, since w is
+prime, each item z can only contribute to one B
+k,i
+(since if g
+j
+(z) = g
+j
+(i) for two values of j,
+we must have h
+1
+(z) = h
+1
+(i) and h
+2
+(z) = h
+2
+(i), and in this case z’s count is not included in
+any B
+j,i
+). In this sense, the B
+j,i
+’s are negatively dependent (speciﬁcally, they are negatively
+right orthant dependent) [11]. It follows that for any value v,
+Pr
+?
+d − 1
+min
+j= 0
+B
+j,i
+≥ v
+?
+≤
+d − 1
+?
+j= 0
+Pr (B
+j,i
+≥ v).
+In particular, we have that
+Pr
+?
+d − 1
+min
+j= 0
+B
+j,i
+≥ ???a ?/2
+?
+≤ (2 /? w )
+d
+,
+so
+Pr (ˆa
+i
+≥ a
+i
++ ???a ?) ≤ Pr (A
+i
+≥ ???a ?/2 ) + Pr
+?
+d − 1
+min
+j= 0
+B
+j
+,i ≥ ???a ?/2
+?
+≤
+2
+?w
+2
++
+?
+2
+?w
+?
+d
+.
+And for w ≥ 2 e/? and δ ≥ ln 1 /?( 1 − 1 /2 e
+2
+),wehave
+2
+?w
+2
++
+?
+2
+?w
+?
+d
+≤ ?/ 2 e
+2
++ ?( 1 − 1/2 e
+2
+) = ?,
+completing the proof.
+10. CONCLUSION
+Bloom ﬁlters are simple randomized data structures that are extremely useful in practice.
+In fact, they are so useful that any signiﬁcant reduction in the time required to perform a
+Bloom ﬁlter operation immediately translates to a substantial speedup for many practical
+applications. Unfortunately, Bloom ﬁlters are so simple that they do not leave much room
+for optimization.
+This paper focuses on modifying Bloom ﬁlters to use less of the only resource that they
+traditionally use liberally: (pseudo)randomness. Since the only nontrivial computations
+performed by a Bloom ﬁlter are the constructions and evaluations of pseudorandom hash
+functions, any reduction in the required number of pseudorandom hash functions yields
+a nearly equivalent reduction in the time required to perform a Bloom ﬁlter operation
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 31 ===
+BUILDING A BETTER BLOOM FILTER
+217
+(assuming, of course, that the Bloom ﬁlter is stored entirely in memory, so that random
+accesses can be performed very quickly).
+We have shown that a Bloom ﬁlter can be implemented with only two random hash
+functions without any increase in the asymptotic false positive probability. We have also
+shown that the asymptotic false positive probability acts, for all practical purposes and
+reasonable settings of a Bloom ﬁlter’s parameters, like a false positive rate. This result has
+enormous practical signiﬁcance, since the analogous result for standard Bloom ﬁlters is
+essentially the theoretical justiﬁcation for their extensive use.
+More generally, we have given a framework for analyzing modiﬁed Bloom ﬁlters, which
+we expect will be used in the future to reﬁne the speciﬁc schemes that we analyzed in this
+paper. We also expect that the techniques used in this paper will be usefully applied to other
+data structures, as demonstrated by our modiﬁcation to the Count-Min sketch.
+ACKNOWLEDGMENTS
+We are very grateful to Peter Dillinger and Panagiotis Manolios for introducing us to
+this problem, providing us with advance copies of their work, and also for many useful
+discussions.
+REFERENCES
+[1] P. Billingsley, Probability and measure, 3rd edition, Wiley, New York, 1995.
+[2] F. Bonomi, M. Mitzenmacher, R. Panigrahy, S. Singh, and G. Varghese, Beyond Bloom ﬁl-
+ters: From approximate membership checks to approximate state machines, Proc 2006 ACM
+SIGCOMM, 2006, pp. 315–326.
+[3] F. Bonomi, M. Mitzenmacher, R. Panigrahy, S. Singh, and G. Varghese, Bloom ﬁlters via d -
+left hashing and dynamic bit reassignment, Proc Allerton Conf Communication, Control and
+Computing, 2006, pp. 877–883.
+[4] A. Broder and M. Mitzenmacher, Network applications of Bloom ﬁlters: A survey, Internet
+Math 1 (2004), 485–509.
+[5] B. Chazelle, J. Kilian, R. Rubinfeld, and A. Tal, The Bloomier ﬁlter: An efﬁcient data structure
+for static support lookup tables, Proc 15th ACM/SIAM Symp Discrete Algorithms (SODA),
+2004, pp. 30–39.
+[6] G. Cormode and S. Muthukrishnan, Improved data stream summaries: The Count-Min sketch
+and its applications, DIMACS Technical Report 2003-20, 2003.
+[7] H. Cramer, Random variables and probability distributions, 3rd edition, Cambridge University
+Press, Cambridge, 1970.
+[8] P. C. Dillinger and P. Manolios, Fast and accurate bitstate veriﬁcation for SPIN, Proc 11th Int
+SPIN Workshop, 2004, pp. 57–75.
+[9] P. C. Dillinger and P. Manolios, Bloom ﬁlters in probabilistic veriﬁcation, Proc 5th Int Conf
+FMCAD, 2004, pp. 367–381.
+[10] B. Donnet, B. Baynat, and T. Friedman, Retouched Bloom ﬁlters: Allowing networked appli-
+cations to ﬂexibly trade off false positives against false negatives, arxiv, cs.NI/0607038,
+2006.
+[11] D. P. Dubhashi and D. Ranjan, Balls and bins: A case study in negative dependence, Random
+Structures Algorithms 13 (1998), 99–124.
+[12] C. Estan and G. Varghese, New directions in trafﬁc measurement and accounting: Focusing on
+the elephants, ignoring the mice, ACM Trans Comput Syst 21 (2003), 270–313.
+Random Structures and Algorithms DOI 10.1002/rsa
+=== page 32 ===
+218
+KIRSCH AND MITZENMACHER
+[13] L. Fan, P. Cao, J. Almeida, and A. Z. Broder, Summary cache: A scalable wide-area Web cache
+sharing protocol, IEEE/ACM Trans Netw 8 (2000), 281–293.
+[14] G.GrimmettandD.Stirzaker,Probabilityandrandomprocesses,3rdedition,OxfordUniversity
+Press, Oxford, UK, 2001.
+[15] K. Ireland and M. Rosen, A classical introduction to modern number theory, 2nd edition,
+Springer-Verlag, New York, NY, 1990.
+[16] A. Kirsch and M. Mitzenmacher, Building a better Bloom ﬁlter, Proc 14th ESA, 2006,
+pp. 456–467.
+[17] A. Kirsch and M. Mitzenmacher, Building a better Bloom ﬁlter, Harvard University Com-
+puter Science Technical Report TR-02-05, 2005, Available at: ftp://ftp.deas.harvard.edu/
+techreports/tr-02-05.pdf.
+[18] D. Knuth, The art of computer programming, vol. 3, sorting and searching, Addison-Wesley,
+Reading, MA, 1973.
+[19] G. Lueker and M. Molodowitch, More analysis of double hashing, Proc 20th ACM STOC,
+1988, pp. 354–359.
+[20] M. Mitzenmacher, Compressed Bloom ﬁlters, IEEE/ACM Trans Netw 10 (2002), 613–620.
+[21] M. Mitzenmacher and E. Upfal, Probability and computing: Randomized algorithms and
+probabilistic analysis, Cambridge University Press, Cambridge, 2005.
+[22] R. Motwani and P. Raghavan, Randomized algorithms, Cambridge University Press, Cam-
+bridge, 1995.
+[23] A. Pagh, R. Pagh, and S. S. Rao, An optimal Bloom ﬁlter replacement, Proc 16th ACM-SIAM
+SODA, 2005, pp. 823–829.
+[24] M. V. Ramakrishna, Practical performance of Bloom ﬁlters and parallel free-text searching,
+Commun ACM 32 (1989), 1237–1239.
+[25] J. P. Schmidt and A. Siegel, The analysis of closed hashing under limited randomness, Proc
+22nd ACM STOC, 1990, pp. 224–234.
+Random Structures and Algorithms DOI 10.1002/rsa

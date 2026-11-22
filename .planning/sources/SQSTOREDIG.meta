@@ -1,0 +1,7 @@
+id: SQSTOREDIG
+url: https://raw.githubusercontent.com/squid-cache/squid/76d813169215a82dea60b8a0820d0b100120263e/src/store_digest.cc
+origin: raw
+pinned: 2026-11-22
+sha256: 960fa31154dd0c061cac85557f858821b73eb2368149ecccb5bc66b3b67d0f57
+lines: 549
+bytes: 18112

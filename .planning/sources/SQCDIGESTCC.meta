@@ -1,0 +1,7 @@
+id: SQCDIGESTCC
+url: https://raw.githubusercontent.com/squid-cache/squid/76d813169215a82dea60b8a0820d0b100120263e/src/CacheDigest.cc
+origin: raw
+pinned: 2026-11-22
+sha256: 453810f84fe8e93c64e37adb960fcba796510529b305d5a223c981460df8cb66
+lines: 338
+bytes: 10845

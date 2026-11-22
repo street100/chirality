@@ -1,0 +1,1472 @@
+=== page 1 ===
+Internet Mathematics Vol. 1, No. 4: 485-509
+Network Applications of
+Bloom Filters: A Survey
+Andrei Broder and Michael Mitzenmacher
+Abstract.
+ABloom ? lter is a simple space-e ﬃ cient randomized data structure for
+representing a set in order to support membership queries. Bloom ? lters allow false
+positives but the space savings often outweigh this drawback when the probability of
+an error is controlled. Bloom ? lters have been used in database applications since the
+1970s, but only in recent years have they become popular in the networking literature.
+The aim of this paper is to survey the ways in which Bloom ? lters have been used
+and modi ? ed in a variety of network problems, with the aim of providing a uni ? ed
+mathematical and practical framework for understanding them and stimulating their
+use in future applications.
+1. Introduction
+ABloom ? lter is a simple space-e ﬃ cient randomized data structure for repre-
+senting a set in order to support membership queries. Bloom ? lters allow false
+positives but the space savings often outweigh this drawback when the probabil-
+ity of an error is made su ﬃ ciently low. Burton Bloom introduced Bloom ? lters
+in the 1970s [Bloom 70], and ever since they have been very popular in database
+applications. Recently they started receiving more widespread attention in the
+networking literature.
+In this paper, we survey the ways in which Bloom ? lters have been used and
+modi ? ed for a variety of network problems, with the aim of providing a uni ? ed
+mathematical and practical framework for them and stimulating their use in
+future applications. We ? rst describe the mathematics behind Bloom ? lters,
+? A K Peters, Ltd.
+1542-7951/04
+$
+0.50 per page
+485
+=== page 2 ===
+486 Internet Mathematics
+their history, and some important variations. We then consider four types of
+network-related applications of Bloom ? lters:
+? Collaborating in overlay and peer-to-peer networks: Bloom ? lters can be
+used for summarizing content to aid collaborations in overlay and peer-to-
+peer networks.
+? Resource routing: Bloom ? lters allow probabilistic algorithms for locating
+resources.
+? Packet routing: Bloom ? lters provide a means to speed up or simplify
+packet routing protocols.
+? Measurement: Bloom ? lters provide a useful tool for measurement in-
+frastructures used to create data summaries in routers or other network
+devices.
+We emphasize that this simple categorization is very loose; some applications ? t
+into more than one of these categories, and these categories are not meant to be
+exhaustive. Indeed, we suspect that new applications of Bloom ? lters and their
+variants will continue to ?bloom? in the network literature. Also, we emphasize
+that we are providing only brief summaries of the work of many others.
+The theme unifying these diverse applications is that a Bloom ? lter o ﬀ ers a
+succinct way to represent a set or a list of items. There are many places in a
+network where one might like to keep or send a list, but a complete list requires
+too much space. A Bloom ? lter o ﬀ ers a representation that can dramatically
+reduce space, at the cost of introducing false positives. If false positives do not
+cause signi ? cant problems, the Bloom ? lter may provide improved performance.
+We call this the Bloom ? lter principle, and we repeat it for emphasis below.
+The Bloom ? lter principle: Wherever a list or set is used, and space is at
+apremium,considerusingaBloom ? lter if the e ﬀ ect of false positives can be
+mitigated.
+2. Bloom Filters: Mathematical Preliminaries
+2.1. Standard Bloom Filters
+We begin by presenting the mathematics behind Bloom ? lters. A Bloom ? lter
+forrepresentingaset S = { x
+1
+,x
+2
+,...,x
+n
+} of n elements is described by an array
+of m bits, initially all set to 0. A Bloom ? lter uses k independent hash functions
+h
+1
+,...,h
+k
+with range { 1,...,m } . For mathematical convenience, we make the
+=== page 3 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 487
+Figure 1 .
+An example of a Bloom ? lter. The ? lter begins as an array of all 0s.
+Each item in the set x
+i
+is hashed k times, with each hash yielding a bit location;
+these bits are set to 1. To check if an element y is in the set, hash it k times
+and check the corresponding bits. The element y
+1
+cannot be in the set, since a
+0 is found at one of the bits. The element y
+2
+is either in the set or the ? lter has
+yielded a false positive.
+natural assumption that these hash functions map each item in the universe to
+a random number uniform over the range {1 ,...,m } . For each element x ∈ S ,
+the bits h
+i
+(x )aresetto1for1 ≤ i ≤ k . A location can be set to 1 multiple
+times, but only the ? rst change has an e ﬀ ect. To check if an item y is in S ,we
+check whether all h
+i
+(y )aresetto1. Ifnot,thenclearly y is not a member of
+S .Ifall h
+i
+(y ) are set to 1, we assume that y is in S , although we are wrong
+with some probability. Hence, a Bloom ? lter may yield a false positive ,where
+it suggests that an element x is in S even though it is not. Figure 1 provides
+an example. For many applications, false positives may be acceptable as long as
+their probability is su ﬃ ciently small. To avoid trivialities we will silently assume
+from now on that kn < m .
+The probability of a false positive for an element not in the set, or the false
+positive rate , can be estimated in a straightforward fashion, given our assumption
+that hash functions are perfectly random.
+1
+After all the elements of S are hashed
+into the Bloom ? lter, the probability that a speci ? c bit is still 0 is
+p
+?
+=
+?w
+1 −
+1
+m
+?W
+kn
+≈ e
+− kn/m
+.
+We let p =e
+− kn/m
+, and note that p is a convenient and very close (within
+O (1 /m )) approximation for p
+?
+.
+Now, let ρ be the proportion of 0 bits after all the n elements are inserted in
+the table. The expected value for ρ is of course E (ρ )= p
+?
+. Conditioned on ρ ,
+1
+Early work considering the performance of Bloom ? lters with practical hash functions was
+done by Ramakrishna [
+Ramakrishna 89
+]. The question of what hash function to use in practice
+remains an interesting open question; currently MD5 is a popular choice [
+Fan et al. 00
+].
+=== page 4 ===
+488 Internet Mathematics
+the probability of a false positive is
+(1 − ρ )
+k
+≈ (1 − p
+?
+)
+k
+≈ (1 − p )
+k
+.
+We already discussed the second approximation; the ? rst one is justi ? ed by the
+fact that with high probability ρ is very close to its mean. We will return to this
+fact at the end of this section.
+We let
+f
+?
+=
+?X
+1 −
+?w
+1 −
+1
+m
+?W
+kn
+?~
+k
+=(1 − p
+?
+)
+k
+and
+f =
+?p
+1 − e
+− kn/m
+?Q
+k
+=(1 − p )
+k
+.
+In general, it is often easier to use the asymptotic approximations p and f in
+analysis, rather than p
+?
+and f
+?
+.
+It is worth noting that sometimes Bloom ? lters are described slightly di ﬀ er-
+ently: instead of having one array of size m shared among all the hash functions,
+each hash function has a range of m/k consecutive bit locations disjoint from all
+the others. The total number of bits is still m , but the bits are divided equally
+among the k hash functions. Repeating the analysis above, we ? nd that in this
+case the probability that a speci ? c bit is 0 is
+?w
+1 −
+k
+m
+?W
+n
+≈ e
+− kn/m
+.
+Asymptotically, then, the performance is the same as the original scheme. How-
+ever, since for k ≥ 1
+?w
+1 −
+k
+m
+?W
+n
+≤
+?w
+1 −
+1
+m
+?W
+kn
+(with equality only when k = 1), the probability of a false positive is actually
+always at least as large with this division. Since the di ﬀ erence is small, this
+approach may still be useful for impleme ntation reasons; for example, dividing
+the bits among the hash functions may make parallelization of array accesses
+easier.
+Suppose that we are given m and n and we wish to optimize for the number of
+hash functions. There are two competing forces: using more hash functions gives
+us more chances to ? nd a 0 bit for an element that is not a member of S , but using
+fewer hash functions increases the fraction of 0 bits in the array. The optimal
+number of hash functions that minimizes f as a function of k is easily found by
+taking the derivative. More conveniently, note that f =exp( k ln(1 − e
+− kn/m
+)).
+=== page 5 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 489
+Let g = k ln(1 − e
+− kn/m
+). Minimizing the false positive rate f is equivalent to
+minimizing g with respect to k .We ? nd that
+∂ g
+∂ k
+=ln
+?p
+1 − e
+−
+kn
+m
+?Q
++
+kn
+m
+e
+−
+kn
+m
+1 − e
+−
+kn
+m
+.
+It is easy to check that the derivative is 0 when k =ln2 ? (m/n ); further e ﬀ orts
+reveal that this is a global minimum. Alternatively, using p =e
+− kn/m
+,we ? nd
+that
+g = −
+m
+n
+ln( p )ln(1 − p ),
+from which symmetry reveals that the minimum value for g occurs when p =1 / 2,
+or equivalently k =ln2 ?(m/n ). In this case the false positive rate f is (1 / 2)
+k
+≈
+(0 .6185)
+m/n
+. In practice, of course, k must be an integer, and a smaller, sub-
+optimal k might be preferred since this reduces the number of hash functions
+that have to be computed.
+The pleasant result that p equals 1 / 2 when the probability of a false positive
+is minimized does not depend on the asymptotic approximation. Repeating the
+argument above, for f
+?
+=exp( k ln(1 − (1 − 1/m )
+kn
+)), g
+?
+= k ln(1 − (1 − 1/m )
+kn
+),
+and p
+?
+=(1 − 1 /m )
+kn
+,wehave
+g
+?
+=
+1
+n ln(1 − 1 /m )
+ln( p
+?
+)ln(1 − p
+?
+),
+and again by symmetry g
+?
+and hence f
+?
+are minimized when p
+?
+=1 /2. (One
+could similarly derive this fact via calculus.)
+Finally, the astute reader may be concerned that the fraction of 0 bits in the
+Bloom ? lter array may not equal p
+?
+(or p ) on any given instantiation; the number
+of 0s and 1s in the Bloom ? lter depends on the results of the hashing. Indeed, p
+?
+simply represents the expected fraction of 0 bits in the array. If the number of 0
+bits in the array is substantially less than expected, then the probability of a false
+positive will be higher than the quantity f that we computed. Mitzenmacher
+shows that, in fact, the fraction of 0 bits is extremely concentrated around its
+expectation, using a simple martingale argument [Mitzenmacher 02]. Speci ? cally,
+if X is a random variable corresponding to the number of 0 bits in a Bloom ? lter,
+then one can show, using the Azuma-Hoe ﬀ ding inequality, that for any ? > 0,
+P (|X − p
+?
+m | ≥ ?m ) ≤ 2e
+− 2 ?6
+2
+m
+2
+/nk
+.
+Similar bounds can be had by making use of negative dependence [Dubhasi and
+Ranjan 98], which corresponds to the intuitive idea that when one bit is set to
+1, it (slightly) lowers the probability that every other bit is set to 1. Negative
+=== page 6 ===
+490 Internet Mathematics
+dependence allows Cherno ﬀ bounds to be applied to bound the fraction of 0 bits,
+giving a similar exponential tail bound. Hence, while on any speci ? cBloom ? lter
+the fraction of 0 bits may not be exactly p
+?
+, with high probability it will be very
+close to p
+?
+for large arrays, which justi ? es the use of p
+?
+(and p )inouranalyses
+above.
+2.2. A Lower Bound
+One means of determining how e ﬃ cient Bloom ? lters are is to consider how
+many bits m are necessary to represent all sets of n elements from a universe in
+a manner that allows false positives for at most a fraction ? of the universe but
+allows no false negatives. We derive a simple lower bound on m for this case.
+Suppose that our universe has size u . Our representation must associate an
+m -bit string with each of the
+?D
+u
+n
+?i
+possible sets. For each set X ,let F (X )be
+the string to which the set is mapped in our representation. We say that an
+m -bit string s accepts an element x of the universe if s = F (X )forsome X
+containing x ;thatis,thereissomesetintheuniversecontaining x for which s
+is the representative string. Otherwise, s rejects x .Intuitively,if s accepts x ,
+then given s we should conclude that the set that generated s contains x ,andif
+s rejects x , we can be sure that the set that generated x does not contain s.
+Consider a speci ? cset X of n elements. Any string s that is used to represent
+X must accept every element x of X (remember, no false negatives!), but it may
+also accept ?(u − n ) other elements of the universe while maintaining a false
+positive rate of at most ?.Eachstring s therefore accepts at most n + ?(u − n )
+elements. A ? xed string s canbeusedtorepresentanyofthe
+?D
+n + ?6(u − n )
+n
+?i
+subsets
+of size n of these elements, but it cannot be used to represent any other sets. If
+we use m bits, then we have 2
+m
+distinct strings that must represent all the
+?D
+u
+n
+?i
+sets. Hence, we must have
+2
+m
+?w
+n + ?(u − n )
+n
+?W
+≥
+?w
+u
+n
+?W
+,
+or
+m ≥ log
+2
+?D
+u
+n
+?i
+?D
+n + ?6(u − n )
+n
+?i ≈ log
+2
+?D
+u
+n
+?i
+?D
+?6u
+n
+?i ≥ log
+2
+?
+− n
+= n log
+2
+(1 / ?).
+The approximation above is suitable when n is small compared to ?u ,whichis
+the practical case of interest. We, therefore, ? nd that m needs to be essentially
+n log
+2
+(1 /?) for any representation scheme with a false positive rate bounded by ?.
+Recall that the (expected) false positive rate f for a Bloom ? lter is
+f =(1 / 2)
+k
+≥ (1 / 2)
+m ln 2 /n
+,
+=== page 7 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 491
+since the optimal value for k is m ln 2 /n . After some algebraic manipulation, we
+? nd that f ≤ ? requires
+m ≥ n
+log
+2
+(1 / ?)
+ln 2
+= n log
+2
+e ?log
+2
+(1 /?).
+Thus, space-wise Bloom ? lters are within a factor of log
+2
+e ≈ 1.44 of the (as-
+ymptotic) lower bound. Alternatively, keeping the space constant, if we use n ?j
+bits for the table, optimal Bloom ? lters will yield a false positive rate of about
+(0 .6185)
+j
+, while the lower bound error rate is only (0 .5)
+j
+.
+There are methods to represent sets that use fewer bits than Bloom ? lters
+while maintaining the same rate of false positives, including the compressed
+Bloom ? lters discussed in Section 2.6 and techniques based on perfect hashing.
+Such schemes, however, appear more complicated, require more computation,
+and o ﬀ er less ? exibility than Bloom ? lters.
+For example, if the set X of n elements is ? xed, one can ? nd a perfect hash
+function for X ,say h
+X
+:[1 ..u ] → [1 ..n ], plus a fully uniform random hash
+function φ :[1 ..u ] → [0 .. 2
+j
+− 1]. Then for each x ∈ X ,westore φ (x )atlocation
+h
+X
+(x )inatablewith n entries of j bits each. Clearly, this scheme matches the
+lower bound since m = n ? j, and the probability of a false positive is exactly
+1 /2
+j
+. On the other hand, any change in the set X would require an expensive
+recomputation of a perfect hash function.
+2.3. Hashing vs. Bloom Filters
+Hashing is among the most common ways to represent sets. Each item of the
+set is hashed into Θ (log n ) bits, and a (sorted) list of hash values then represents
+the set. This approach yields very small error probabilities. For example, using
+2log
+2
+n bits per set element, the probability that two distinct elements yield the
+same hash value is 1 /n
+2
+. Hence, the probability that any element not in the set
+matches some hash value in the set is at most n/n
+2
+=1 /n by the standard union
+bound.
+Bloom ? lters can be interpreted as a natural generalization of hashing that
+allows more interesting tradeo ﬀ s between the number of bits used per set element
+and the probability of false positives. (Indeed, a Bloom ? lter with just one hash
+function is equivalent to ordinary hashing.) Bloom ? lters yield a constant false
+positive probability even for a constant number of bits per set element. For
+example, when m =8 n , the false positive probability is just over 0 .02. For
+most theoretical analyses, this tradeo ﬀ is not useful: typically, one needs an
+asymptotically vanishing probability of error, which is achievable only when we
+use Θ (log n ) bits per element. Hence, Bloom ? lters have received little attention
+in the theory community. In contrast, for practical applications, a constant false
+=== page 8 ===
+492 Internet Mathematics
+positive probability may well be worthwhile in order to keep the number of bits
+per element constant.
+2.4. Standard Bloom Filter Tricks
+ThesimplestructureofBloom ? lters makes certain operations very easy to
+implement. For example, suppose that one has two Bloom ? lters representing
+sets S
+1
+and S
+2
+with the same number of bits and using the same hash functions.
+Then, a Bloom ? lter that represents the union of two sets can be obtained by
+taking the OR of the two bit vectors of the original Bloom ? lters.
+Another nice feature is that Bloom ? lters can easily be halved in size, allowing
+an application to dynamically shrink a Bloom ? lter. Suppose that the size of
+the ? lter is a power of 2. To halve the size of the ? lter, just OR the ? rst and
+second halves together. When hashing to do a lookup, the highest order bit can
+be masked.
+Bloom ? lters can also be used to approximate the intersection between two
+sets. Again, suppose that one has two Bloom ? lters representing sets S
+1
+and S
+2
+with the same number of bits and using the same hash functions. Intuitively,
+the inner product of the two bit vectors is a measure of their similarity. More
+formally, the jth bit will be set in both ? lters if it is set by some element in
+S
+1
+∩ S
+2
+, or if it is set simultaneously by some element in S
+1
+− (S
+1
+∩ S
+2
+)andby
+another element in S
+2
+− (S
+1
+∩ S
+2
+). The probability that the jth bit is set in both
+? lters is therefore
+?X
+1 −
+?w
+1 −
+1
+m
+?W
+k |S
+1
+∩ S
+2
+|
+?~
++
+?w
+1 −
+1
+m
+?W
+k |S
+1
+∩ S
+2
+|
+?X
+1 −
+?w
+1 −
+1
+m
+?W
+k |S
+1
+− (S
+1
+∩ S
+2
+)|
+?~?X
+1 −
+?w
+1 −
+1
+m
+?W
+k |S
+2
+− (S
+1
+∩ S
+2
+)|
+?~
+.
+After some algebraic simpli ? cation, we ? nd that the expected magnitude of the
+inner product of the two Bloom ? lters is therefore
+m
+?X
+1 −
+?w
+1 −
+1
+m
+?W
+k |S
+1
+|
+−
+?w
+1 −
+1
+m
+?W
+k |S
+2
+|
++
+?w
+1 −
+1
+m
+?W
+k (|S
+1
+|+ |S
+2
+|− |S
+1
+∩ S
+2
+|)
+?~
+.
+Hence, given |S
+1
+|, |S
+2
+|, k , m , and the magnitude of the inner product, one can
+calculate an estimate of the intersection |S
+1
+∩ S
+2
+| using the equation above.
+Note that if |S
+1
+| and |S
+2
+| are not given, they can also be estimated by counting
+the number of 0 bits in the Bloom ? lters for S
+1
+and S
+2
+, since as explained in
+Section 2.1, the number of 0 bits for a set S is strongly concentrated around its
+expectation m (1 − 1/m )
+k |S |
+.
+=== page 9 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 493
+Letting Z
+1
+(respectively Z
+2
+) be the number of 0s in the ? lter for S
+1
+(respec-
+tively S
+2
+)and Z
+12
+be the number of 0s in the inner product, we obtain that
+1
+m
+?w
+1 −
+1
+m
+?W
+− k |S
+1
+∩ S
+2
+|
+≈
+Z
+1
++ Z
+2
+− Z
+12
+Z
+1
+Z
+2
+.
+2.5. Counting Bloom Filters
+Suppose that we have a set that is changing over time, with elements being
+inserted and deleted. Inserting elements into a Bloom ? lter is easy; hash the
+element k times and set the bits to 1. Unfortunately, one cannot perform a
+deletion by reversing the process. If we hash the element to be deleted and set
+the corresponding bits to 0, we may be setting a location to 0 that is hashed
+to by some other element in the set. In this case, the Bloom ? lter no longer
+correctly re ? ects all elements in the set.
+Toavoidthisproblem,Fanetal.[Fanetal.00]introducedtheideaofa count-
+ing Bloom ? lter .
+2
+InacountingBloom ? lter, each entry in the Bloom ? lter is
+not a single bit but rather a small counter. When an item is inserted, the corre-
+sponding counters are incremented; when an item is deleted, the corresponding
+counters are decremented. To avoid counter over ? ow,wechoosesu ﬃ ciently large
+counters.
+The analysis from [Fan et al. 00] reveals that 4 bits per counter should su ﬃ ce
+for most applications. To determine a good counter size, consider a counting
+Bloom ? lter for a set with n elements, k hash functions, and m counters. Let
+c(i) be the count associated with the ith counter. The probability that the ith
+counter is incremented j times is a binomial random variable:
+P (c(i)= j)=
+?w
+nk
+j
+?W?w
+1
+m
+?W
+j
+?w
+1 −
+1
+m
+?W
+nk − j
+.
+The probability that any counter is at least j is bounded above by m P (c(i) ≥ j),
+which can be calculated using the above formula.
+A loose but useful bound can also be derived as follows:
+P (c(i) ≥ j) ≤
+?w
+nk
+j
+?W
+1
+m
+j
+≤
+?w
+enk
+jm
+?W
+j
+.
+Suppose that we restrict ourselves to k ≤ (ln 2) m/n , since we have argued that
+we can optimize the false positive rate with k =(ln2) m/n . Then,
+P (max
+i
+c(i) ≥ j) ≤ m
+?w
+eln2
+j
+?W
+j
+.
+2
+The name ?counting Bloom ? lter? for this data structure was introduced in [
+Mitzenmacher
+02
+].
+=== page 10 ===
+494 Internet Mathematics
+If we allow 4 bits per counter, the counter will over ? ow if and only if some
+counter reaches the value 16. From the above we have
+P (max
+i
+c(i) ≥ 16) ≤ 1 .37 ? 10
+− 15
+? m.
+This bound holds for every set of at most n items, so a union bound says that a
+counting Bloom ? lter that represents t di ﬀ erent sets of at most n items during
+its history over ? ows with probability at most 1 .37 ? 10
+− 15
+? mt . This will su ﬃ ce
+for most applications.
+Another way of interpreting this result is to observe that when there are m ln 2
+total counter increments spread over m counters, then with high probability
+the maximum counter value is O (log m ) and hence only O (log log m )bitsare
+necessary for each counter.
+In practice, when a counter does over ? ow, one approach is to leave it at its
+maximum value. This can cause a later false negative only if eventually the
+counter goes down to 0 when it should have remained nonzero. If the deletions
+are random, the expected time to this event is relatively large.
+2.6. Compressed Bloom Filters
+In [Mitzenmacher 02], Mitzenmacher addresses the following question: suppose
+that a server is sending a Bloom ? lter to several other servers over a network.
+Can we gain anything by compressing the resulting Bloom ? lter? If we choose
+the optimal value for k to minimize the false probability as calculated previously,
+then p =1 /2. Under our assumption of good random hash functions, the bit
+array is essentially a random string of m 0s and 1s, with each entry being 0 or
+1 with probability 1/2. It would therefore seem that compression cannot o ﬀ er
+any gain.
+Mitzenmacher demonstrates the ? aw in this reasoning. The problem is that
+we have optimized the false positive rate of the Bloom ? lter under the constraint
+that there are m bits in and n elements represented by the ? lter. Suppose instead
+that we optimize the false positive rate of the Bloom ? lter under the constraint
+that the number of bits to be sent after compression is z , but the size m of the
+array in its uncompressed form can be larger. It turns out that using a larger, but
+sparser, Bloom ? lter can yield the same false positive rate with a smaller number
+of transmitted bits. Alternatively, one can use the same number of transmitted
+bits but improve the false positive rate, or ? nd a more suitable tradeo ﬀ between
+the two.
+An example is given in Table 1, where the goal is to obtain small false positive
+rates while using less than 16 transmitted bits per element. Without compres-
+sion, the optimal number of hash functions is 11, and the false positive probability
+=== page 11 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 495
+Array bits per element
+m/n
+16
+28
+48
+Transmission bits per element
+z/n
+16
+15.846
+15.829
+Hash functions
+k
+11
+4
+3
+False positive probability
+f
+0.000459
+0.000314
+0.000222
+Table 1 .
+Using at most sixteen bits per element after compression, a bigger but
+sparser Bloom ? lter can reduce the false positive probability.
+is 0.000459. By making a sparse Bloom ? lter using 48 bits per element but only
+3 hash functions, one can compress the result down to less than 16 bits per item
+(with high probability) and decrease the false positive probability by roughly a
+factor of 2.
+3. Historical Applications
+3.1. Dictionaries
+Bloom introduced Bloom ? lters in conjunction with an application to hyphen-
+ation programs [Bloom 70]. Most words can be hyphenated appropriately by
+applying a few simple rules. Some words, say around ten percent, require a ta-
+ble lookup. To avoid storing all the words that can be handled via the simple
+rules, Bloom suggests using a Bloom ? lter to keep a dictionary of words that
+require a lookup. False positives here cause words that could be handled via the
+simple rules to require a lookup.
+Bloom ? lters were also used in early UNIX spell-checkers [McIlroy 82, Mullin
+and Margoliash 90]. Rather than store and search a dictionary, a Bloom ? lter
+representation of the dictionary was stored. A false positive could allow a mis-
+spelled word to be ignored. In early systems, where memory was a scarce and
+valuable resource, the space savings of a Bloom ? lter o ﬀ ered signi ? cant perfor-
+mance advantages.
+Bloom ? lters were proposed as a means of succinctly storing a dictionary of
+unsuitable passwords for security purposes by Spa ﬀ ord [Spa ﬀ ord 92]. Manber
+and Wu describe a simple way to extend the technique so that passwords that are
+within edit distance 1 of the dictionary word are also not allowed [Manber and
+Wu 94]. In this setting, a false positive could force a user to avoid a password
+even if does not lie in the set of unsuitable passwords.
+3.2. Databases
+Bloom ? lters also found very early uses in databases. One use is to speed up
+semi-join operations [Bratbergsengen 84, Valdurez and Gardarin 84, Mackett and
+=== page 12 ===
+496 Internet Mathematics
+Lohman 86, Mullin 90]. For example, suppose that one wanted to determine the
+employees of a business that live in cities where the cost of living is greater than
+50,000 dollars. In a distributed database, one host might hold the information
+regarding the cost of living, while another might hold the information regarding
+where employees live. Rather than have the ? rst database send a list of cities
+to the second, the ? rst could send a Bloom ? lter of this list. The second host
+can then send a list of potential employee/city pairs back to the ? rst database,
+where false positives can be removed. This has the potential to reduce overall
+communication between the two hosts. In a related vein, Bloom ? lters can be
+used to estimate the size of semi-join operations, using the fact that Bloom ? lters
+can be used to estimate intersections as described in Section 2.4 [Mullin 93].
+Bloom ? lters can also be used for di ﬀ erential ? les [Gremilion 82, Mullin 83].
+Suppose that all the changes to a database that occur during the day are
+processed as a batch job. A di ﬀ erential ? le then keeps track of changes that
+occur during the day. If one wants to read a record, one has to know if the
+record has been changed by some transaction in the di ﬀ erential ? le (in which
+case the di ﬀ erential ? le must be read) or if it can be read directly from the data-
+base. Instead of keeping a list of all records that have changed, one can keep a
+Bloom ? lter of records that have been changed. Here, a false positive forces one
+to read the di ﬀ erential ? le and the database even when a record has not been
+changed.
+4. A Sample Network Application: Distributed Caching
+To begin our survey of network applications, we present an early and especially
+instructive example of Bloom ? lters in a distributed protocol. Fan, Cao, Almeida,
+and Broder describe Summary Cache, which uses Bloom ? lters for Web cache
+sharing [Fan et al. 00]. In their setup, proxies cooperate in the following way:
+on a cache miss, a proxy attempts to determine if another proxy cache holds the
+desired Web page; if so, a request is ma de to that proxy rather than trying to
+obtain that page from the Web.
+For such a scheme to be e ﬀ ective, proxies must know the contents of other
+proxy caches. In Summary Cache, to reduce message tra ﬃ c, proxies do not
+transfer URL lists corresponding to the ex act contents of their caches, but instead
+periodically broadcast Bloom ? lters that represent the contents of their cache.
+If a proxy wishes to determine if another proxy has a page in its cache, it checks
+the appropriate Bloom ? lter. In the case of a false positive, a proxy may request
+a page from another proxy, only to ? nd that that proxy does not actually have
+that page cached. In that case, some additional delay has been incurred. In
+=== page 13 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 497
+this setting, false positives and false negatives may occur even without a Bloom
+? lter, since the cache contents may change between periodic updates. The small
+additional chance of a false positive introduced by sending a Bloom ? lter is
+greatly outweighed by the signi ? cant reduction in network tra ﬃ cachievedby
+using the succinct Bloom ? lter instead of sending the full list of cache contents.
+This technique is used in the open source Web proxy cache Squid, where the
+Bloom ? lters are referred to as Cache Digests [Rousskov and Wessels 98].
+Since cache contents are changing frequently, [Fan et al. 00] suggests that
+caches use a counting Bloom ? lter to track their own cache contents, and broad-
+cast the corresponding standard 0-1 Bloom ? lter to the other proxies. The
+alternative would be to construct a new Bloom ? lter from scratch whenever an
+update is sent; using the counting Bloom ? lter both reduces and amortizes this
+cost. Using delta compression and compressed Bloom ? lters, as described in
+[Mitzenmacher 02], can yield a further reduction in the number of bits transmit-
+ted.
+5. Applications: P2P/Overlay Networks
+An early peer-to-peer application of Bloom ? lters is due to Marais and Bharat
+[Marais and Bharat 97] in the context of a desktop web browsing assistant called
+Vistabar . Cooperative users of Vistabar store annotations and comments about
+the web pages that they visited in a central repository. Conversely, they see
+these comments whenever they load an annotated page. Rather than make a
+request for each URL encountered, Vistabar downloads periodically a Bloom
+? lter corresponding to all annotated URLs.
+5.1. Moderate-Sized P2P Networks
+Many constructions for peer-to-peer netw orks use distributed hash tables in order
+to locate objects [Druschel and Rowstron 01, Ratnasamy et al. 01, Stoica et al.
+01]. Distributed hash tables are particularly useful for large-scale scalability and
+for coping with peer-to-peer networks where individual nodes may frequently
+enterorleavethesystem.
+For moderate-sized and more robust peer-to-peer systems of hundreds of nodes,
+Bloom ? lters may provide an attractive alternative for locating objects over
+distributed hash tables. While keepin g a list of objects stored at every other
+node in a peer-to-peer system may be prohibitive, keeping a Bloom ? lter for every
+other node may be tractable. For examp le, instead of using a 64-bit identi ? er for
+each object, a Bloom ? lter could use 8 or 16 bits per object. False positives in this
+situation yield extraneous requests fo r objects to nodes that do not have them. A
+prototype P2P system dubbed PlanetP based on this idea is described in [Cuena-
+=== page 14 ===
+498 Internet Mathematics
+Acuna et al. 02]; the ? lters actually store keywords associated with documents
+instead of object IDs. Implementation challenges include how frequently ? lters
+need to be updated.
+In [Ledlie et al. 02], a similar approach that makes additional use of grouping
+and hierarchy is described. There, the idea is to introduce some hierarchy so
+that groups of nodes are governed by a leader. The leaders are meant to be
+more stable, long-lasting nodes that fo rm a peer-to-peer network using Bloom
+? lters in a manner similar to that descr ibed above, except that the Bloom ? lters
+cover objects held by the group. The group leader controls routing within a
+group and other group-speci ? c issues.
+5.2. Approximate Set Reconciliation for Content Delivery
+Byers, Considine, Mitzenmacher, and Rost [Byers et al. 02a] demonstrate an-
+other area where Bloom ? lters can be useful in peer-to-peer applications. They
+suggest that peers may want to solve the following type of approximate set recon-
+ciliation problems. Suppose peer A has a set of items S
+A
+, and peer B has a set of
+items S
+B
+. Peer B would like to send peer A a succinct data structure so that A
+can start sending B items that B does not have, that is, items in S
+A
+− S
+B
+.One
+approach is to have B send A aBloom ? lter; A then runs through its elements,
+checking each one against the Bloom ? lter, and sending any element that does
+not lie in S
+B
+accordingtothe ? lter. Because of false positives, not all elements
+in S
+A
+− S
+B
+will be sent, but most will. The authors also consider an alternative
+data structure that uses Bloom ? lters, but allows for faster determination of
+elements in S
+A
+− S
+B
+when the di ﬀ erence is small [Byers et al. 02b]. This work
+demonstrates that Bloom ? lters can also be useful as subroutines inside of more
+complex data structures.
+The application [Byers et al. 02a] addresses the distribution of large ? les to
+many peers in overlay networks. The authors argue for encoded content. In this
+setting, peers may wish to collaborate during downloads, by receiving encoded
+packets from other peers as well as from the source, thus e ﬀ ectively increasing
+the download rate. If the encoded content is over a large alphabet, the problem
+of determining which encoded packets peer B needs that peer A has is simply
+the problem of determining S
+A
+− S
+B
+. Since the content is redundantly encoded,
+obtaining a large fraction of S
+A
+− S
+B
+rather than the entire set is su ﬃ cient in
+this situation.
+5.3. Set Intersection for Keyword Searches
+Reynolds and Vahdat use Bloom ? lters in a similar fashion as [Byers et al. 02a],
+except that their goal is to ? nd the set intersection instead of the set di ﬀ erence
+=== page 15 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 499
+[Reynolds and Vahdat 03]. Their approach is essentially the same as for database
+joins. Peer B can send a Bloom ? lter representing S
+B
+to A ; peer A then sends the
+elements of S
+A
+that appear to be in S
+B
+according to the ? lter. False positives
+yield elements of S
+A
+that are in fact not in S
+B
+, but, if desired, B can then
+determine these elements to ? nd S
+A
+∩ S
+B
+exactly. The Bloom ? lter approach
+allows S
+A
+∩ S
+B
+to be determined with fewer bits transmitted than A sending the
+entire set S
+A
+. Reynolds and Vahdat describe how using this approach for set
+intersection allows for e ﬃ cient distributed inverted keyword indices for keyword
+search in an overlay network over a peer-to-peer architecture. When a document
+is published, the author also selects a set of keywords for the document. Each
+node in the network is responsible for a set of keywords in the inverted index;
+hashes of the keyword determine the responsible nodes. To handle conjunctive
+queries involving multiple nodes, the set intersection methods above are used
+to reduce the amount of information that needs to be sent to determine the
+appropriate documents.
+6. Applications: Resource Routing
+6.1. A Basic Routing Protocol
+Before describing speci ? c resource routing protocols in the literature, we provide
+a general framework that highlights the main idea of resource routing proto-
+cols. This general framework was described by Czerwinski et al. as part of their
+architecture for a resource discovery service [Czerwinski et al. 99].
+Suppose that we have a network in the form of a rooted tree, with nodes
+holding resources. Resource requests starting inside the tree head toward the
+root. Each node keeps a uni ? ed list of resources that it holds or that are reachable
+through any of its children, as well as individual lists of resources for it and each
+child. When a node receives a request for a resource, it checks its uni ? ed list to
+make sure it has a way of routing that request to the resource. If it does, it then
+checks the individual lists to ? nd whether it holds the resource or how to route
+therequesttowardthepropernodeviaanappropriatechildnode;otherwise,it
+passes the request further up the tree toward the root.
+This rather straightforward routing protocol becomes more interesting if the
+resource lists are represented by Bloom ? lters. The property that a union of
+Bloom ? lters can be obtained by ORing the corresponding individual Bloom
+? lters allows easy creation of uni ? ed resource lists. False positives in this sit-
+uation may cause a routing request to go down an incorrect path. In such a
+case backtracking up the tree may be necessary, or a slower but safer routing
+=== page 16 ===
+500 Internet Mathematics
+mechanism may be used as a back-up. Several recent papers utilize a resource
+routing mechanism of this form.
+6.2. Resource Routing on P2P Networks
+Rhea and Kubiatowicz [Rhea and Kubiatowicz 02] utilize the ideas in the basic
+protocol in Section 6.1 to design a probabilistic routing algorithm for peer-to-peer
+location mechanisms, in conjunction wi th the OceanStore project [Kubiatowicz
+et al. 00]. The goal is to ensure that when a requested ? le has a ? le replica nearby
+in the system, it is found and the request is routed e ﬃ ciently along a shortest
+path. Suchanalgorithmcanbeusedinconjunctionwithamoreexpensive
+routing algorithm such as those suggested for speci ? c P2P networks [Druschel
+and Rowstron 01, Ratnasamy et al. 01, Stoica et al. 01].
+Rhea and Kubiatowicz have each node in the network keep an array of Bloom
+? lters for every adjacent edge in the overlay topology. In the array for each edge,
+there is a Bloom ? lter for each distance d , up to some maximum value, so that
+the d th Bloom ? lter in the array keeps track of ? les reachable via d hops through
+the overlay network along that edge. Rhea and Kubiatowicz call this array of
+Bloom ? lters an attenuated Bloom ? lter . The attenuated Bloom ? lter only ? nds
+? les within d hops, but it is likely to ? nd the shortest path to a ? le replica if
+many such paths exist. A more expensive algorithm can be applied if the ? le
+cannot be found according to the attenuated Bloom ? lter or if more than d hops
+are taken, which suggests that a false positive has occurred. Major challenges
+in this approach involve keeping the Bloom ? lters up-to-date without generating
+too much network tra ﬃ c.
+6.3. Geographic Routing
+Hsiao suggests using this type of routing for a geographic routing system for
+mobile computers [Hsiao 01]. For convenience, suppose that the geographic
+space is a square region that is recursively subdivided into smaller squares, each
+one-fourth the area of the previous level. That is, each parent square is broken
+into four children squares, giving a natural implicit tree hierarchy. If the smallest
+square subregions have side length 1 and the side length of the original square
+is k ,therewillbelog
+2
+k + 1 levels in this recursive structure.
+For the geographic routing scheme, each node contains a Bloom ? lter rep-
+resenting the list of mobile hosts reachable through itself or through its three
+siblings at each level. Using these ? lters, a source ? nds the level corresponding
+to the smallest geographic region that currently contains it and its desired des-
+tination, and then forwards a message to the center of the sibling at that level
+=== page 17 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 501
+that contains the destination node. Intermediate nodes forward the message
+appropriately, recursing down the implicit tree until the destination is reached.
+Distributed hashing has also been proposed as a means of accomplishing ge-
+ographic routing [Li et al. 00]. So for both P2P network and geographic rout-
+ing, Bloom ? lters have been suggested as a possible alternative to distributed
+hashing that may prove better for systems of intermediate size. Exploring and
+understanding the tradeo ﬀ s between these two techniques would certainly be an
+interesting area for future work.
+7. Applications: Packet Routing
+In the area of packet routing, several diverse uses of Bloom ? lters have been
+proposed. We examine how Bloom ? lters can be used to aid early detection of
+forwarding loops, to ? nd heavy ? owsfortheStochasticFairBluequeuemanage-
+ment scheme, and to potentially speed up the forwarding of multicast packets.
+7.1. Detecting Loops in Icarus
+Whitaker and Wetherall suggest using a small Bloom ? lter in order to avoid
+forwarding loops in unicast and multicast protocols [Whitaker and Wetherall
+02]. Normally packets trapped in a forwarding loop are detected and removed
+fromanetworkusingtheIPTime-To-Live ? eld, whereby a counter keeps track
+of the number of hops that the packet has taken and removes it if the number of
+hops grows too large. If loops are small, the Time-To-Live ? eld may not prevent
+substantial unnecessary looping. While such loops are rare in the long-standing
+protocols guiding most Internet tra ﬃ c today, the authors suggest that it could be
+asigni ? cant problem for experimental protocols, such as those being suggested
+for peer-to-peer networks. To avoid this problem, the authors suggest that each
+packet carry a small Bloom ? lter in each header, where the Bloom ? lter is used
+to keep track of the set of nodes visited. Each node has a corresponding mask
+that can be ORed into the Bloom ? lter as it passes; if the ? lter does not change,
+there may be a loop.
+7.2. Queue Management: Stochastic Fair Blue
+Stochastic Fair Blue provides a queue management algorithm that uses a count-
+ing Bloom ? lter to detect overly aggressive or non-responsive ? ows [Feng et al.
+01]. (The idea of using Bloom ? lters to detect ? ow behavior arises again in our
+discussion of applications of Bloom ? lters to measurement tools in Section 8.1.)
+Each packet arrival increments k counters of a counting Bloom ? lter based on,
+for example, hashes of the source-destination pair, so all packets in a ? ow hash
+=== page 18 ===
+502 Internet Mathematics
+to the same counters. When a packet is processed, the corresponding counters
+are decremented. Each Bloom ? lter entry has an associated value p
+i
+,usedto
+represent a marking probability associat ed with that counter. The marking prob-
+ability associated with a counter goes up by some δ if, when a packet arrives, the
+number of packets queued in the system corresponding to that counter lies above
+some threshold; similarly, if, when a pack et arrives, there are no packets queued
+in the system corresponding to that counter, then the marking probability is de-
+creased by δ. The probability that a packet is marked, which denotes congestion
+to the end hosts, is the minimum of the marking probabilities associated with
+the k Bloom ? lter counters after arrival. Flows that are ? lling a bu ﬀ er will there-
+fore have higher probabilities of being marked. Flows that are non-responsive to
+marking will eventually drive the marking probability high; when it is above a
+certain threshold, the router can limit the ? ow to a ? xed amount of bandwidth
+or adopt some other rate-limiting policy.
+A false positive can occur in this situation if a well-behaved ? ow happens to
+hash into k counters that are also hashed into by non-responsive ? ows. In this
+case a ? ow might be punished even though it responds in a proper fashion. One
+way to mitigate this e ﬀ ect, suggested in [Feng et al. 01], is to change the hash
+functions periodically, so that if a responsive ? ow is being punished unfairly the
+resetting of the hash functions makes it extremely unlikely that it continues to
+be punished.
+7.3. Multicast
+When packets are being sent through a multicast tree, the router associates
+multicast addresses with interface lists. One way to think of this is that each
+multicast address corresponds to an associ ated list of interfaces, or connections; if
+a packet associated with a multicast address comes in on one interface of the list
+associated with an address, it should be forwarded through all other interfaces
+on the list.
+Gr? onvall suggests an alternative using Bloom ? lters [Gr? onvall 00]. Instead
+of keeping a list of interfaces for each address, there can be a Bloom ? lter of
+addresses associated with each interface. When a packet with a multicast address
+arrives on one interface, the Bloom ? lters for all the other interfaces are checked
+to see if packets with that address should be forwarded along that interface.
+This avoids the need entirely to store addresses at the router. Parallelization
+can be used to speed the check of each packet against all interfaces. Handling
+the removal of an address from an interface is not discussed, but one could
+imagine using a counting Bloom ? lter to handle deletions from the Bloom ? lter
+accordingly.
+=== page 19 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 503
+8. Applications: Measurement Infrastructure
+A growing problem for networks is how to provide a reasonable measurement
+infrastructure. How many packets from a given ? ow pass through a router? Has
+a packet from this source passed through this router recently? The challenge
+in coping with such questions lies in the tremendous amounts of data being
+processed, making complete measuremen t extremely expensive. Because of their
+succinctness, Bloom ? lters may be useful for many such problems, as the exam-
+ples in this section illustrate.
+8.1. Recording Heavy Flows
+Estan and Varghese present an excellent application of Bloom ? lters to tra ﬃ c
+measurement problems inside of a router, reminiscent of the techniques used in
+the Stochastic Fair Blue algorithm [Estan and Varghese 02]. (While the authors
+do not label their data structure a Bloom ? lter variation, it will be clear that it
+is from the discussion below.)
+The goal is to easily determine heavy ? owsinarouter. Eachpacketenteringis
+hashed k timesintoaBloom ? lter. Associated with each location in the Bloom
+? lter is a counter that records the number of packet bytes that have passed
+through the router associated with that location. The counter is incremented by
+the number of bytes in the packet. If the minimum counter associated with a
+packet is above a certain threshold, the corresponding ? ow is placed on a list of
+heavy ? ows. Heavy ? ows can thereby be detected with a small amount of space
+and a small number of operations per packet.
+A false positive in this situation corresponds to a light ? ow that happens to
+hash into k locations that are also hashed into by heavy ? ows, or to a light ? ow
+that happens to hash into locations hit by several other light ? ows. Estan and
+Varghese introduce the idea of a conservative update , an interesting variation
+that reduces the false positive rate signi ? cantly for real data. When updating a
+counter upon a packet arrival, it is clea r that the number of previous bytes asso-
+ciated with the ? ow of that packet is at most the minimum over its k counters.
+Call this M
+k
+. If the new packet has B bytes, the number of bytes associated
+with this ? ow is at most M
+k
++ B . So the updated value for each of the k counters
+should be the maximum of its current value and M
+k
++ B . Instead of adding B
+to each counter, conservative update only changes the values of the counters to
+re ? ect the most possible bytes associated with the ? ow, as shown in the example
+in Figure 2. This reduces the probability that several light ? ows hashing to the
+same location can raise the counter value at this location over the threshold.
+=== page 20 ===
+504 Internet Mathematics
+Figure 2 .
+An example of conservative update. This ? ow can only have been
+responsible for 2 previous bytes, so when it introduces 4 new bytes, counters
+should increase only to 6.
+8.2. IP Traceback
+If one wanted to trace the route that a packet took in a network, one way of
+doing it would be to have each router in th e network record every packet that it
+forwards. Then each router could be queried to determine whether it forwarded
+the given packet, allowing the route of the packet to be traced backward from
+its destination. Such a scheme would allow malicious packets to be traced back
+along uncorrupted routers in order to ? nd their source.
+Snoeren et al. suggest this approach, with the addition of using Bloom ? lters
+in order to reduce the amount of information that needs to be stored in order to
+summarize the set of packets seen, as part of their Source Path Isolation Engine
+(SPIE) [Snoeren et al. 01]. A false positive in this setting means that a router
+mistakenly identi ? es a packet as having been seen. When attempting to trace
+back the reverse path of a packet, a false positive would lead to a branch, giving
+multiple possible paths. A low false positive rate would keep the branching small
+and hence the number of possible paths small as well. Of course, to make such a
+scheme practical, the authors give careful consideration to how much information
+to store and when to discard stale information.
+9. Recent Work
+Since the initial version of this survey [Broder and Mitzenmacher 02], there has
+been signi ? cant additional work on Bloom ? lters. We brie ? yhighlightsome
+relevant theoretical work that we expect will be useful in future network appli-
+cations.
+Cohen and Matias introduce spectral Bloom ? lters [Cohen and Matias 03],
+which, like the work of Estan and Varghese of Section 8.1, extend the basic Bloom
+? lter construction so that it can handle multi-sets. One of the innovations in their
+work is to use a second ? lter to handle elements that have a unique minimum
+counter in the ? lter to improve the accuracy of the resulting estimates. Cormode
+=== page 21 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 505
+and Muthukrishnan devise the count-min sketch ,avariationontheBloom ? lter
+designed to handle several problems on data streams, again similar to the work of
+Estan and Varghese [Cormode and Muthukrishnan 04]. They are able to provide
+theoretical guarantees while using only pairwise independent hash functions; this
+is a signi ? cant advance, since pairwise indepe ndent hash functions are generally
+easy to implement and quite e ﬃ cient in practice. Another paper that tackles
+similar problems introduces the space-code Bloom ? lter , which utilizes multiple
+Bloom ? lters and maximum likelihood estimation in order to approximate multi-
+sets [Kumar et al. 03]. The goal motivating this variation is to obtain accurate
+estimates of packet counts for all ? ows on a network router, not only the large
+? ows. Chazelle, Kilian, Rubinfeld, and Tal [Chazelle et al. 04] introduce what
+they call a Bloomier ? lter , which extends the Bloom ? lter to handle situations
+where each element of a set S is associated with a function value (from a discrete
+and ? nite set of values); the function value of all other elements of the universe are
+assumed to be unde ? ned. The Bloomier ? lter provides the appropriate function
+value for any element in S and returns a value corresponding to unde ? ned for
+any element not in S , except that for elements not in S , there is some probability
+of a false positive, whereby the Bloomier ? lter may return an incorrect function
+value. This work amply demonstrates that there remain many ways of extending
+Bloom ? lters and interesting corresponding theoretical problems.
+10. Conclusion
+ABloom ? lter is a simple space-e ﬃ cient representation of a set or a list that
+handles membership queries. As we have seen in this survey, there are numerous
+networking problems where such a data structure is required. Especially when
+space is an issue, a Bloom ? lter may be an excellent alternative to keeping
+an explicit list. The drawback of using a Bloom ? lter is that it allows false
+positives. Their e ﬀ ect must be carefully considered for each speci ? c application
+to determine whether the impact of false positives is acceptable. This leads us
+back to:
+The Bloom ? lter principle: Wherever a list or set is used, and space is at
+apremium,considerusingaBloom ? lter if the e ﬀ ect of false positives can be
+mitigated.
+There seems to be plenty of room to develop variants or extensions of Bloom
+? lters for speci ? c applications. For example, we have seen that the counting
+Bloom ? lter allows for approximate representations of multi-sets or dynamic
+sets that change over time through both insertions and deletions. Bloom ? lters
+=== page 22 ===
+506 Internet Mathematics
+are now starting to receive signi ? cant attention from the algorithmic community,
+and while there have been a number of recent results, there may well be further
+improvements to be found.
+We expect that the recent burst of applications is really just the beginning.
+Because of their simplicity and power, we believe that Bloom ? lters will continue
+to be used in modern network systems in new and interesting ways.
+Acknowledgments.
+A preliminary version of this survey appeared at the 2002 Allerton
+Conference [Broder and Mitzenmacher 02]. The authors would like to thank our many
+colleagues and the anonymous referees that pointed us to related work and helped us
+improve the presentation of the material. The second author was supported in part
+by NSF grants CCR-9983832, CCR-0118701, CCR-0121154, and an Alfred P. Sloan
+Research Fellowship.
+References
+[Bloom 70] B. Bloom. ?Space/Time Tradeo ﬀ s in Hash Coding with Allowable Errors.?
+Communications of the ACM 13:7 (1970), 422?426.
+[Broder and Mitzenmacher 02] A. Z. Broder and M. Mitzenmacher. ?Network Applica-
+tions of Bloom Filters: A Survey.? In Proceedings of the Fortieth Annual Allerton
+Conference on Communication, Control, and Computing . CD-ROM. Coordinated
+Science Laboratory and the Department of Electrical and Computer Engineering
+of the University of Illinois at Urbana-Champaign, 2002.
+[Bratbergsengen 84] K. Bratbergsengen. ?Hashing Methods and Relational Algebra
+Operations.? In Proceedings of the Tenth International Conference on Very Large
+Databases , pp. 323?333. San Francisco: Morgan Kaufmann, 1984.
+[Byers et al. 02a] J. Byers, J. Considine, M. Mitzenmacher, and S. Rost. ?Informed
+Content Delivery over Adaptive Overlay Networks.? ACM SIGCOMM Computer
+Communication Review (Proceedings of the 2002 SIGCOMM Conference) 32:4
+(2002), 47?60.
+[Byers et al. 02b] J. Byers, J. Considine, and M. Mitzenmacher. ?Fast Approximate
+Reconciliation of Set Di ﬀ erences.? Boston University Technical Report 2002-019,
+July 2002.
+[Chazelle et al. 04] B. Chazelle, J. Kilian, R. Rubinfeld, and A. Tal. ?The Bloomier
+Filter: An E ﬃ cient Data Structure for Static Support Lookup Tables.? In Pro-
+ceedings of the Fifteenth Annual ACM-SIAM Symposium on Discrete Algorithms ,
+pp. 30?39. Philadelphia: SIAM, 2004.
+[Cohen and Matias 03] S. Cohen and Y. Matias. ?Spectral Bloom Filters.? In Proceed-
+ings of the 2003 ACM SIGMOD International Conference on the Management of
+Data , pp. 241?252. New York: ACM Press, 2003.
+[Cormode and Muthukrishnan 04] G. Cormode and S. Muthukrishnan. ?An Improved
+Data Stream Summary: The Count-Min Sketch and its Applications.? In LATIN
+=== page 23 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 507
+2004: Theoretical Informatics , edited by M. Farach-Colton, pp. 29?38. New York:
+ACM Press, 2004.
+[Cuena-Acuna et al. 02] F. M. Cuena-Acuna, C. Peery, R. P. Martin, and T. D.
+Nguyen. ?PlanetP: Using Gossiping to Build Content Addressable Peer-to-Peer
+Information Sharing Communities.? Rutgers Technical Report DCS-TR-487, 2002.
+[Czerwinski et al. 99] S. Czerwinski, B. Y. Zhao, T. Hodes, A. D. Joseph, and R. Katz.
+?An Architecture for a Secure Service Discovery Service.? In Proceedings of the
+Fifth Annual ACM/IEEE International Conference on Mobile Computing and Net-
+working (MobiCom ?99) , pp. 24?35. New York: ACM Press, 1999.
+[Druschel and Rowstron 01] P. Druschel and A. Rowstron. ?Storage Management and
+Caching in PAST, A Large-Scale, Persistent Peer-to-Peer Storage Utility.? In
+Proceedings of the Eighteenth ACM Symposium on Operations Systems Principles ,
+pp. 188?201. New York: ACM Press, 2001.
+[Dubhasi and Ranjan 98] D. Dubhasi and D. Ranjan. ?Balls and Bins: A Study in
+Negative Dependence.? Random Structures and Algorithms 13:2 (1998), 99?124.
+[Estan and Varghese 02] C. Estan and G. Varghese. ?New Directions in Tra ﬃ cMea-
+surement and Accounting.? ACM SIGCOMM Computer Communication Review
+(Proceedings of the 2002 SIGCOMM Conference) 32:4 (2002), 323?336.
+[Fan et al. 00] L. Fan, P. Cao, J. Almeida, and A. Z. Broder. ?Summary Cache: A
+Scalable Wide-Area Web Cache Sharing Protocol.? IEEE/ACM Transactions on
+Networking 8:3 (2000), 281?293.
+[Feng et al. 01] W.-C. Feng, K. G. Shin, D. Kandlur, and D. Saha. ?Stochastic Fair
+Blue: A Queue Management Algorithm for Enforcing Fairness.? In Proceedings
+of the Twentieth Annual Joint Conference of the IEEE Computer and Communi-
+cations Societies (INFOCOM-01) , Volume 3, pp. 1520?1529. Los Alamitos, CA:
+IEEE Computer Society, 2001.
+[Gremilion 82] L. L. Gremilion. ?Designing a Bloom Filter for Di ﬀ erential File Access.?
+Communications of the ACM 25 (1982), 600?604.
+[Gr? onvall00]B.Gr? onvall. ?Scalable Multicast Forwarding.? Available from World
+Wide Web (www.acm.org/sigcomm/ccr/archive/2002/jan02/CCR-SC01-Posters/
+BjornGronvall.ps), 2002.
+[Hsiao 01] P. Hsiao. ?Geographical Region Summary Service for Geographical Rout-
+ing.? Mobile Computing and Communications Review 5:4 (2001), 25?39.
+[Kumar et al. 03] A. Kumar, J. Xu, L. Li, and J. Wang. ?Space-Code Bloom Filter for
+E ﬃ cient Tra ﬃ c Flow Measurement.? In Proceedings of the 2003 ACM SIGCOMM
+Conference on Internet Measurement , pp. 167?172. New York: ACM Press, 2003.
+[Kubiatowicz et al. 00] J. Kubiatowicz, D. Bindel, P. Eaton, Y. Chen, D. Geels,
+R. Gummadi, S. Rhea, W. Weimer, C. Wells, H. Weatherspoon, and B. Zhao.
+?OceanStore: An Architecture for Global-Scale Persistent Storage.? ACM SIG-
+PLAN Notices 35:11 (2000), 190?201.
+[Ledlie et al. 02] J. Ledlie, J. Taylor, L. Serban, and M. Seltzer. ?Self-Organization
+in Peer-to-Peer Systems.? In Tenth ACM SIGOPS European Workshop .Avail-
+able from World Wide Web (http://www.stanford.edu/ ∼ candea/portals/
+SIGOPS-2002/), 2002.
+=== page 24 ===
+508 Internet Mathematics
+[Li et al. 00] J. Li, J. Jannotti, D. De Couto, D. Karger, and R. Morris. ?A Scalable
+Location Service for Geographic Ad-Hoc Routing.? In Proceedings of the 6th An-
+nual International Conference on Mobile Computing and Networking (MobiCom) ,
+pp. 120?130. New York: ACM Press, 2000.
+[Mackett and Lohman 86] L. F. Mackett and G. M. Lohman. ?R
+∗
+Optimizer Vali-
+dation and Performance Evaluation for Distributed Queries.? In Proceedings of
+the Twelfth International Conference on Very Large Databases , pp. 149?159. San
+Francisco, CA: Morgan Kaufmann, 1986.
+[Manber and Wu 94] U. Manber and S. Wu. ?An Algorithm for Approximate Mem-
+bership Checking with Application to Password Security.? Information Processing
+Letters 50 (1994), 191?197.
+[Marais and Bharat 97] H. Marais and K. Bharat. ?Supporting Cooperative and Per-
+sonal Sur ? ng with a Desktop Assistant.? In Proceedings of the 10th Annual ACM
+Symposium on User Interface Software and Technology , pp. 129?138. New York:
+ACM Press, 1997.
+[McIlroy 82] M. D. McIlroy. ?Development of a Spelling List.? IEEE Transactions on
+Communications 30:1 (1982), 91?99.
+[Mitzenmacher 02] M. Mitzenmacher. ?Compressed Bloom Filters.? IEEE/ACM
+Transactions on Networking 10:5 (2002), 604?612.
+[Mullin 83] J. K. Mullin. ?A Second Look at Bloom Filters.? Communications of the
+ACM 26:8 (1983), 570?571.
+[Mullin and Margoliash 90] J. K. Mullin and D. J. Margoliash. ?A Tale of Three
+Spelling Checkers.? Software ? Practice and Experience 20:6 (1990), 625?630.
+[Mullin 90] J. K. Mullin. ?Optimal Semijoins for Distributed Database Systems.? IEEE
+Transactions on Software Engineering 16:5 (1990), 558.
+[Mullin 93] J. K. Mullin. ?Estimating the Size of a Relational Join.? Information
+Systems 18:3 (1993), 189?196.
+[Ramakrishna 89] M. V. Ramakrishna. ?Practical Performance of Bloom Filters and
+Parallel Free-Text Searching.? Communications of the ACM 32:10 (1989), 1237?
+1239.
+[Ratnasamy et al. 01] S. Ratnasamy, P. Francis, M. Handley, R. Karp, and S. Shenker.
+?A Scalable Content-Addressable Network.? ACM SIGCOMM Computer Com-
+munication Review (Proceedings of the 2001 SIGCOMM Conference) 31:4 (2001),
+161?172.
+[Reynolds and Vahdat 03] P. Reynolds and A. Vahdat. ?E ﬃ cient Peer-to-Peer Key-
+word Searching.? In Middleware 2003: ACM/IFIP/USENIX International Mid-
+dleware Conference, Rio de Janeiro, Brazil, June 16?20, 2003, Proceedings ,Lec-
+ture Notes in Computer Science 2672, pp. 21?40. New York: Springer, 2003.
+[Rhea and Kubiatowicz 02] S. C. Rhea and J. Kubiatowicz. ?Probabilistic Location
+and Routing.? In Proceedings of the 21st Annual Joint Conference of the IEEE
+Computer and Communications Societies (INFOCOM) , Volume 3, pp. 1248?1257.
+Los Alamitos, CA: IEEE Computer Society, 2002.
+=== page 25 ===
+Broder and Mitzenmacher: Network Applications of Bloom Filters: A Survey 509
+[Rousskov and Wessels 98] A. Rousskov and D. Wessels. ?Cache Digests.? Computer
+Networks and ISDN Systems 30:22-23 (1998), 2155?2168.
+[Snoerenetal.01] A.C.Snoeren,C.Partridge,L.A.Sanchez,C.E.Jones,F.Tchak-
+ountio, S. T. Kent, and W. T. Strayer. ?Hash-Based IP Traceback.? ACM SIG-
+COMM Computer Communication Review (Proceedings of the 2001 SIGCOMM
+Conference) 31:4 (2001), 3?14.
+[Spa ﬀ ord 92] E. H. Spa ﬀ ord. ?Opus: Preventing Weak Password Choices.? Computer
+and Security 11 (1992), 273?278.
+[Stoica et al. 01] I. Stoica, R. Morris, D. Karger, M. F. Kaashoek, and H. Balakr-
+ishnan. ?Chord: A Scalable Peer-to-Peer Lookup Service for Internet Applica-
+tions.? ACM SIGCOMM Computer Communication Review (Proceedings of the
+ACM 2001 SIGCOMM Conference) 31:4 (2001), 149?160.
+[Valdurez and Gardarin 84] P. Valdurez and G. Gardarin. ?Join and Semijoin Algo-
+rithms for a Multiprocessor Database Machine.? ACM Transactions on Database
+Systems 9:1 (1984), 133?161.
+[Whitaker and Wetherall 02] A. Whitaker and D. Wetherall. ?Forwarding without
+Loops in Icarus.? In Proceedings of the Fifth IEEE Conference on Open Archi-
+tectures and Network Programming (OPENARCH) , pp. 63?75. Los Alamitos, CA:
+IEEE Computer Society, 2002.
+AndreiBroder,IBMResearchDivision,Hawthorne,NY10532(abroder@us.ibm.com)
+Michael Mitzenmacher, Harvard University, Division of Engineering and Applied
+Sciences, Cambridge, MA 02138 (michaelm@eecs.harvard.edu)
+Received April 13, 2004; accepted May 10, 2004.

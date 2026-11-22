@@ -1,0 +1,1680 @@
+=== page 1 ===
+HAL Id: hal-01082158
+https://inria.hal.science/hal-01082158v2
+Submitted on 24 Feb 2015
+HAL is a multi-disciplinary open access archive
+for the deposit and dissemination of scientific re-
+search documents, whether they are published or not.
+The documents may come from teaching and research
+institutions in France or abroad, or from public or pri-
+vate research centers.
+L’archive ouverte pluridisciplinaire HAL , est des-
+tinée au dépôt et à la diffusion de documents scien-
+tifiques de niveau recherche, publiés ou non, émanant
+des établissements d’enseignement et de recherche
+français ou étrangers, des laboratoires publics ou
+privés.
+HAL Authorization
+The Power of Evil Choices in Bloom Filters
+Thomas Gerbet, Amrit Kumar, Cédric Lauradoux
+To cite this version:
+Thomas Gerbet, Amrit Kumar, Cédric Lauradoux. The Power of Evil Choices in Bloom Filters. [Research
+Report] RR-8627, INRIA Grenoble. 2014. ⟨hal-01082158v2⟩
+=== page 2 ===
+ISSN 0249-6399 ISRN INRIA/RR--8627--FR+ENG
+RESEARCH
+REPORT
+N{degree} 8627
+November 2014
+Project-Team Privatics
+The Power of Evil
+Choices in Bloom Filters
+Thomas Gerbet, Amrit Kumar, Cedric Lauradoux
+=== page 3 ===
+=== page 4 ===
+RESEARCH CENTRE
+GRENOBLE - RH{Ocircumflex}NE-ALPES
+Inovallee
+655 avenue de l'Europe Montbonnot
+38334 Saint Ismier Cedex
+The Power of Evil Choices in Bloom Filters
+Thomas Gerbet, Amrit Kumar, C?edric Lauradoux
+Project-Team Privatics
+Research Report n {degree} 8627 | November 2014 | 24 pages
+Abstract: A Bloom ?lter is a probabilistic hash-based data structure extensively used in
+software products including online security applications. This paper raises the following important
+question: Are Bloom ?lters correctly designed in a security context ? The answer is no and
+the reasons are multiple: bad choices of parameters, lack of adversary models and misused hash
+functions. Indeed, developers truncate cryptographic digests without a second thought on the
+security implications.
+This work constructs adversary models for Bloom ?lters and illustrates attacks on three applica-
+tions, namely Scrapy web spider, Bitly Dablooms spam ?lter and Squid cache proxy. Conse-
+quently, the adversary forces the ?lter to systematically exhibit worst-case behavior. One of the
+reasons being that Bloom ?lter parameters are always computed in the average case. We com-
+pute the worst-case parameters in adversarial settings, and show how to securely and e?ciently
+use cryptographic hash functions. Finally, we propose several countermeasures to mitigate our
+attacks.
+Key-words: Hash functions, Bloom ?lter, Denial-of-Service
+=== page 5 ===
+D?eni de Service contre Filtres de Bloom
+R?esum?e : Pas de r?esum?e
+Mots-cl?es : Pas de motclef
+=== page 6 ===
+The Power of Evil Choices in Bloom Filters 3
+1 Introduction
+Bloom ?lter [1], is a space-time e?cient probabilistic data structure for set-membership query .
+They are very popular among software developers since they often reduce the memory con-
+sumption of applications. While the goal of some of these applications is simply to provide a
+robust end-to-end service, Bloom ?lters also form a backbone of more critical and sensitive in-
+frastructures such as malware/phishing detection tools and spam ?lters among many others. We
+however show that, Bloom ?lters should be judiciously deployed as this seemingly \innocuous"
+data structure can be easily exploited and can be forced to behave as per the terms of an adver-
+sary. Our ?ndings demonstrate that if Bloom ?lter parameters are ill-chosen, they are prone to
+severe algorithmic complexity attacks [2].
+Our attacks on critical infrastructures built on Bloom ?lters rely on the vulnerability of weak
+hash functions or the inordinate use of secure hash functions. In fact, due to the hashing abstrac-
+tions, software developers are often in the dilemma of selecting a \ good hash function ". Consid-
+ering the application distinctions, hash functions can be broadly classi?ed into non-cryptographic
+and cryptographic ones. Clearly, using the latter to perform the task of the former entails an
+e?ciency overhead. However, it is very tempting for developers to use non-cryptographic hash
+functions to boost the performance of their applications. Another temptation for developers
+related to hash function is digest truncation. Hash functions, in general, produce more bits than
+required by an application. Several bits of the digest are thus discarded. There might be several
+motivations to truncate digests: it could be a deliberate and arbitrary choice of the developer or
+it could be required by the underlying algorithm. Unfortunately, either of these temptations is
+a security sin and hence has been exploited in our attacks.
+We de?ne adversary models for our attacks and present our ?ndings on several applications.
+The main result of our adversarial model is the computation of the worst case error probability
+for Bloom ?lters. We show that if Bloom ?lter parameters are not chosen according to the worst
+case error probability, an adversary can pollute a ?lter with well chosen inputs, forcing it to
+deviate from its normal behavior. She can also query the ?lter to make it produce erroneous
+answers (or false positives). Once again, our attacks rely on a kind of forgery similar to ?nding
+pre-images and second pre-images of digests. The forgery is feasible either due to the use of non-
+cryptographic hash functions or due to the truncation of cryptographic digests: the bad habits
+of developers have not changed since [2]. Finally, we also show how to strengthen Bloom ?lters
+against adversaries. We explore the trade-o? between the query time, the memory consumption
+and the security with respect to the proposed countermeasures.
+The contribution of the paper is threefold. First, we describe adversary models for Bloom
+?lter. We show how they can be polluted/saturated using pre-image attacks and how it increases
+the false-positive probability. Then, we show how to forge false-positives to mount attacks. In
+the adversarial settings, we have the liberty to assume that the inputs to the ?lter are non-
+uniformly distributed. This observation leads to our second contribution: we compute the worst
+case false-positive probability and obtain new equations for Bloom ?lter parameters. Finally, we
+provide techniques to save calls to cryptographic hash functions when used with a Bloom ?lter.
+To support our contributions, we provide three attacks on software applications based on Bloom
+?lter: Bloom-enabled Scrapy web spider, Bitly Dablooms spam ?lter, and Squid web cache.
+Our attacks retain some form of DoS and are based on the forgery of Uniform Resource Locators
+(URLs) matching certain pre-image or second pre-image property. The impact of our attack
+ranges from denial-of-service to massively distributed denial-of-service.
+The paper is organized in three parts. In the ?rst part, we succinctly provide essential
+material on hash functions (Section 2) and Bloom ?lters (Section 3). In the second part, we
+start with the description of our adversary model (Section 4) and then proceed with the three
+RR n {degree} 8627
+=== page 7 ===
+4 Gerbet & Kumar & Lauradoux
+illustrations. Section 5 presents Scrapy and our pollution and query attacks against its d?ej?a vu
+URL list. In Section 6, we extend our attack to a variant of Bloom ?lter: Dablooms , a data
+structure proposed by Bitly to ?lter malicious URLs. Section 7 introduces Squid proxy and
+describes an attack against its cache digest mechanism. The third part of the paper describes
+countermeasures (Section 8) and the related work (Section 9).
+2 Hash Functions
+A hash function compresses inputs of arbitrary length to digest/hash of ?xed size. It is a
+very popular primitive used in algorithms [3] and in cryptography/security [4]. The design of
+a \ good hash function " depends on the ?eld of application. Non-cryptographic hash functions
+such as MurmurHash [5] or Jenkins hash [6] are designed to be fast, to uniformly distribute
+their outputs and to satisfy several other criteria such as the avalanche test [5]. The Smhasher
+suite [5] provides a good overview of these functions and the tests they must satisfy.
+The design of a cryptographic hash function is very di?erent. Cryptographic hash functions
+are slower than their non-cryptographic siblings. Furthermore, in order to resist to an adversary,
+a cryptographic hash function h must verify the following properties:
+* Pre-image resistance: Given a digest d , it is computationally infeasible to ?nd an input
+x , such that h ( x ) = d .
+* Second pre-image resistance: Given an input x and the digest h ( x ), it is computation-
+ally infeasible to ?nd another input x
+0
+6= x , such that h ( x ) = h ( x
+0
+) :
+* Collision resistance: It is computationally infeasible to ?nd two inputs x 6= x
+0
+such that
+h ( x ) = h ( x
+0
+).
+Non-cryptographic hash functions are not designed to satisfy these properties [2, 7]. Let us
+consider a hash function h with ` -bit digests. The choice of ` is critical for cryptographic hash
+functions because the basic complexities for ?nding pre-image, second pre-image and collisions
+are 2
+`
+, 2
+`
+and 2
+`= 2
+respectively. A cryptographic hash function is considered secure if there is no
+attack with a lower complexity. The NIST recommendation [8] for cryptographic hash functions
+are SHA-256, SHA-384, SHA-512 [9] and SHA-3 [10].
+We provide in this paragraph two natural extensions of the previous concepts: truncated
+digests and multiple pre-images or multiple second pre-images . In fact, many applications need
+to reduce the size of the full digest. Truncated digests must be carefully used as explained in [8],
+since it is commonly assumed that for a truncated digest of `
+0
+bits the security is reduced at least
+to 2
+`
+0
+(pre-image and second pre-image) and 2
+`
+0
+= 2
+(collision). If `
+0
+is too small, computation of
+pre-image, second pre-image or collisions are feasible. We also de?ne multiple pre-images , where,
+given a digest d , we wish to compute n pre-images x
+i
+such that h ( x
+i
+) = d . Accordingly, we de?ne
+multiple second pre-images , where given x
+0
+and h ( x
+0
+), we wish to compute n second pre-images
+x
+i
+such that h ( x
+i
+) = h ( x
+0
+). In the following, we cover a popular application of hashing: Bloom
+?lters.
+3 Bloom Filters
+Bloom ?lters introduced by Bloom [1] is a space-e?cient probabilistic data structure that provides
+an algorithmic solution to the set-membership query problem, which consists in determining if a
+given item belongs to a prede?ned set. To this end, Bloom ?lter o?ers a succinct representation
+Inria
+=== page 8 ===
+The Power of Evil Choices in Bloom Filters 5
+of a set of items which can dramatically reduce space, at the cost of introducing false positives .
+If false positives do not cause signi?cant problems, then Bloom ?lter may provide improved
+performance of an application.
+Since its conception, Bloom ?lters have been used for various purposes in networking: rout-
+ing [11], caching [12] or ?ltering [13]. They have also been used in cryptography in designing
+e?cient primitives such as searchable encryption [14] and private set intersection [15] among
+others. As a consequence, there is a signi?cant literature on Bloom ?lters. Our contribution to
+Bloom ?lter theory (see Section 8) is the analysis of false positive probability under adversarial
+settings, where an adversary may choose items to be inserted into the ?lter.
+In the following, we recall the Bloom ?lter data structure, and in the next section, we explain
+how an adversary can pollute/saturate a ?lter or how he can generate items leading to false
+positives.
+Description
+Essentially, a Bloom ?lter is represented by a binary vector ~z of size m . In the following, we
+de?ne the support of a vector ~z of size m i.e. ~z = ( z
+0
+; : : : ; z
+m ? 1
+) denoted by supp( ~z ) as the set
+of its non-zero coordinate indices:
+supp( ~z ) = f i 2 [0 ; m ? 1] ; z
+i
+6= 0 g :
+We also denote w
+H
+( ~z ) the Hamming weight of the ?lter ~z , i.e. the number of 1s in the ?lter.
+We use x with eventual subscripts to denote items inserted in the ?lter, while y with eventual
+subscripts to denote items queried to the ?lter.
+In case of a classical Bloom ?lter, the vector ~z is initialized to
+~
+0. The ?lter is then incremen-
+tally built by inserting items of a set S by setting certain bits of the ?lter to 1. By checking if
+these bits are set to 1, one may verify the belonging of an item in the ?lter. A detailed description
+follows:
+Insertion An item x 2 S is inserted into a Bloom ?lter by ?rst feeding it to k independent
+hash functions f h
+1
+; : : : ; h
+k
+g (supposed to be uniform) to retrieve k digests modulo m :
+I
+x
+= f h
+1
+( x ) mod m; : : : ; h
+k
+( x ) mod m g :
+These reduced hashes give k bit positions of ~z . Finally, insertion of x in the ?lter is achieved
+by setting the bits of ~z at these positions to 1. Since all the operations on digests are truncated
+modulo m in Bloom ?lters, for simplicity we omit mod m in the rest of the paper.
+Query To determine if an item y belongs to S , we check if y has been inserted into the Bloom
+?lter ~z . Achieving this requires y to be processed (as in insertion) by the same hash functions
+to obtain k indexes of the ?lter, I
+y
+= f h
+1
+( y ) ; : : : ; h
+k
+( y ) g . If any of the bits at these indexes is
+0, the item is not in the ?lter, otherwise if I
+y
+? supp( ~z ), the item is present (with a small false
+positive probability).
+Bloom ?lters can store items of arbitrary size using only m bits and the insertion/query runs
+in constant time: computation of k hash functions. However, this space and time e?ciency of
+Bloom ?lter, comes at the cost of false positives.
+False positive probability False positives occur because of the collision on the reduced digests
+(see [11] for detailed analysis). Let n be the number of insertions into the ?lter, then the
+RR n {degree} 8627
+=== page 9 ===
+6 Gerbet & Kumar & Lauradoux
+probability of obtaining a false positive is:
+f =
+ 
+1 ?
+?
+1 ?
+1
+m
+?
+kn
+!
+k
+:
+For large m and relatively small k , we have:
+f ?
+?
+1 ? e
+?
+kn
+m
+?
+k
+: (1)
+We note that (1) is not the most accurate approximation of the false positive probability of a
+Bloom ?lter (see [16] for a more accurate result). However, it is often used in software imple-
+mentations and hence we abide by it throughout the paper.
+There are two competing forces behind the false positive probability. On the one hand, using
+more hash functions gives a higher chance to ?nd a bit not set for an item which is not a member
+of the ?lter, while on the other hand, using fewer hash functions increases the fraction of bits
+not set in the ?lter. The optimal number of hash functions that minimizes the false positive
+probability is (see [11]):
+k
+opt
+=
+m
+n
+? ln 2 ; (2)
+and the corresponding false positive probability satis?es:
+ln ( f
+opt
+) = ?
+m
+n
+? (ln 2)
+2
+: (3)
+Another important result is on the expected number of set bits in the ?lter. Let X be the
+random variable representing the number of 0s in the ?lter. Then after the insertion of n random
+elements, it follows that:
+E ( X ) =
+m
+X
+i =0
+i ? P ( X = i )
+=
+m
+X
+i =0
+i ?
+?
+m
+i
+?
+p
+i
+(1 ? p )
+m ? i
+= mp ; (4)
+where, p =
+?
+1 ?
+1
+m
+?
+kn
+? e
+?
+kn
+m
+:
+Hence, in the optimal case, the expected number of 0s in the ?lter is
+m
+2
+. Broder and Mitzen-
+macher [11] further show that the exact fraction of unset bits is extremely concentrated around
+its expectation, using a simple martingale argument. Speci?cally, they prove using the Azuma-
+Hoe?ding inequality, that for any ? > 0,
+P ( j X ? mp j ? ?m ) ? 2 e
+? ?
+2
+m
+2
+=nk
+: (5)
+Example 3.1 (Bloom ?lter) Fig. 1 presents a Bloom ?lter of size m = 12 bits, constructed
+using k = 2 hash functions. The inserted set consists of 3 items, S = f x
+1
+; x
+2
+; x
+3
+g . A collision
+occurs on the ?rst reduced digests of x
+1
+and x
+3
+(colored cell). Items y
+1
+; y
+2
+; y
+3
+are checked for
+belonging. The item y
+3
+=2 S is found to be present in the ?lter and hence is a false positive. Item
+y
+1
+however does not belong to S .
+The previous equations on the false positive rate of Bloom ?lter are well-established. They
+are valid as long as the digests of the inputs are uniformly distributed. We now see how these
+parameters behave under adversarial settings.
+Inria
+=== page 10 ===
+The Power of Evil Choices in Bloom Filters 7
+0
+0
+0
+0
+1
+1
+0
+1
+1
+0
+1
+0
+x
+1
+x
+2
+x
+3
+1
+2
+1
+2
+1
+2
+y
+2
+= x
+2
+y
+1
+=2 S
+y
+3
+(false positive)
+1
+2
+1
+2
+1
+2
+Figure 1: Bloom ?lter with m = 12 and k = 2.
+4 Adversary Models
+As a general principle, developers while designing applications built on a Bloom ?lter decide on
+the maximum number of elements to be inserted, the desired false positive probability and a
+hash function. Once these parameters are chosen, they can compute the optimal ?lter size and
+the required number of hash functions using (2) and (3).
+In this work, we assume that the Bloom ?lters are always deployed and maintained by trusted
+parties. This assumption is necessary, otherwise any bit of the ?lter can be tampered by the
+adversary. The scenario where Bloom ?lter is maintained by possibly untrusted parties is hence
+meaningless and has indeed lead to big failures such as List Of All Friends (LOAF). LOAF (now
+discontinued) was designed to allow a user to send email messages along with his address book
+compressed in a Bloom ?lter. The motivation behind sending address books was that the friends
+of my friends are trusted. Therefore, the Bloom ?lters of a user's friends can be used as a white
+list spam ?lter. When an email is received, the source address is checked against the Bloom
+?lter. If it is present, the email is not marked as spam. Otherwise, it is suspicious and must
+be analyzed using a more complex spam ?lter. The trivial attack here is to send a fake Bloom
+?lter (for instance, ~z where all bits are set to 1) allowing a malicious user to whitelist any email
+address in the world.
+We also assume that the implementation of the Bloom ?lter is public and known to the ad-
+versary. Moreover, we assume that the operations on the ?lter are always predictable. These
+hypotheses are usually veri?ed in open source software. In the following, we de?ne three adver-
+saries for Bloom ?lters: chosen-insertion adversary , query-only adversary and deletion adversary .
+4.1 Chosen-insertion Adversary
+The ?rst adversary can choose the items inserted in the Bloom ?lter. She can either add the
+items to the ?lter by herself or can arrange to make trusted parties do it for her. We consider
+the case in which the adversary controls all the items to be inserted and the case in which some
+items are already in the ?lter. The goal of this adversary is to obtain a false positive rate greater
+than the one expected by the designer. This is achieved by increasing the number of set bits in
+the ?lter, which we refer to as a pollution attack . In the worst case and in case of certain types
+of Bloom ?lters, the adversary can set all the bits of the ?lter to one: this is referred to as a
+saturation attack .
+By carefully choosing the items, it becomes possible to exceed the expected false positive
+probability, which eventually forces the application to deviate from its expected behavior. A
+RR n {degree} 8627
+=== page 11 ===
+8 Gerbet & Kumar & Lauradoux
+chosen item x maximizes the number of bits set to 1:
+8 i 2 [1 ; k ] ; h
+i
+( x ) =2 supp( ~z ) : (6)
+In the above equation, ~z denotes the ?lter after each insertion. After n insertions into
+the ?lter, the number of set bits is kn . An illustrative example is presented in Fig. 2, items
+x
+1
+; x
+2
+; x
+3
+; x
+4
+are so chosen such that all h
+j
+( x
+i
+) are distinct, for j 2 [1 ; 2] and i 2 [1 ; 4]. The
+colored cells are the bits set to 1 by the adversary after crafting the corresponding items.
+0
+0
+0
+1
+0
+1
+1
+1
+1
+1
+1
+1
+x
+1
+x
+2
+x
+3
+x
+4
+1
+2
+1
+2
+1
+2
+1
+2
+Figure 2: Chosen-insertion adversary ( k = 2).
+Hence, with carefully selected items, the number of set bits in the ?lter can be made larger
+than the expected value. In fact, as previously mentioned (see (5)), with the optimal parameters:
+m; n; and k
+opt
+, the expected number of set bits in the ?lter is (refer to (2)):
+m= 2 =
+nk
+opt
+2 ln 2
+? 0 : 72 nk
+opt
+:
+Comparing it to nk
+opt
+bits set to 1 by the adversary, she increases the number of 1s in the ?lter
+by 38%. For a chosen k , the adversary sets nk bits of the m -bit ?lter to 1, hence the false positive
+probability achieved in the attack is:
+f
+adv
+=
+?
+nk
+m
+?
+k
+: (7)
+Fig. 3 shows how the false positive probability behaves under the chosen-insertion attack.
+We choose a Bloom ?lter of size m = 3200 with a maximum of 600 items inserted. Equation 2
+for optimal parameters gives k
+opt
+? 4, and f
+opt
+= 0 : 077. When the number of inserted items is
+low, f
+adv
+and f are superimposed until d
+p
+m
+k
+e are added. This is due to the Birthday paradox:
+the ?rst
+p
+m items' indexes are likely to be all di?erent. It implies that the adversary does
+not need to compute pre-images for the ?rst d
+p
+m
+k
+e items she wants to insert. Let us consider
+the threshold probability of f
+opt
+= 0 : 077. This threshold is reached after 600 insertions if the
+indexes are uniformly distributed. An adversary can obtain this value after only 422 well-chosen
+insertions. After 600 chosen insertions, she obtains a false positive probability of ? 0 : 316. In
+certain scenarios, an adversary may not be able to control all the insertions into the ?lter. To
+this end, let us consider the case of 400 normal insertions followed by insertions chosen by the
+adversary. The threshold of 0.077 is then reached after 510 insertions.
+Now, we consider saturation attacks. The expected number of items to fully saturate a ?lter
+is: b
+m log m
+k
+c . This directly follows from the coupon's collector problem: given m coupons, ?nd
+the expected number of draws with replacement before having drawn each coupon at least once.
+In the case of Bloom ?lter, k coupons are drawn in each draw. In contrast to this result, our
+attack only requires b
+m
+k
+c items, since each item sets k bits to 1. This allows the adversary to
+gain a factor of log m to achieve saturation.
+Inria
+=== page 12 ===
+The Power of Evil Choices in Bloom Filters 9
+0
+100
+200
+300
+400
+500
+600
+Number of inserted items
+False positive probability
+0
+0 : 07
+0 : 14
+0 : 21
+0 : 28
+0 : 35
+f
+adv
+Partial
+f
+f
+opt
+Figure 3: False positive probability as a function of inserted items ( m = 3200, k = 4 and
+f
+opt
+= 0 : 077).
+An important question is the di?culty to forge items to pollute a ?lter. Let us consider an
+item y and assume that the hash functions are uniform. The set of all possible indexes i.e. the
+number of choices for I
+y
+is m
+k
+. The probability to ?nding y
+0
+6= y with the same I
+y
+is therefore
+1
+m
+k
+. It corresponds to a second pre-image for a Bloom ?lter.
+Let us consider a ?lter ~z of Hamming weight w
+H
+( ~z ) = W , for an integer W > 0. We want to
+insert a polluting item x to ~z . There are
+?
+m ? W
+k
+?
+ways to choose such an item. The probability
+to ?nd such an item is then:
+?
+m ? W
+k
+?
+m
+k
+:
+If we insert n polluting items in an empty ?lter, there are
+?
+m ? ( n ? 1) k
+k
+?
+ways to choose the n -th
+element. Finding polluting elements is clearly much simpler than ?nding pre-image or second
+pre-image. We illustrate in Section 5 the practical cost of forging polluting items.
+4.2 Query-only Adversary
+The second adversary cannot insert items into the ?lter. However, she knows the current state
+of the ?lter or a part of it. Like a chosen-insertion adversary, she can either generate queries
+by herself or force the trusted party to generate queries. The query-only adversary can have
+two distinct objectives. She can either craft items that generate false-positive hence force the
+application to err, or that her items' digests are well-distributed in the ?lter leading to latency.
+There could be several motivations for an adversary to make the ?lter generate false positives.
+A typical scenario would be to attack applications incorporating Bloom ?lters, but which do not
+tolerate false positives at all. In such applications, Bloom ?lters conjointly work with a remote
+mechanism (for example a database storing the items) to get rid of false positives. In general,
+when the item is found to be present in the ?lter, the remote mechanism provides a con?rmation
+of a true positive. This ensures that the application does not err. Generation of large number
+RR n {degree} 8627
+=== page 13 ===
+10 Gerbet & Kumar & Lauradoux
+of false positives would lead to false positive ?ooding enabling an adversary to hit the second
+mechanism and attempt to mount a DoS.
+For a given Bloom ?lter ~z , a query-only adversary wants to generate an item y such that:
+8 i 2 [1 ; k ] ; h
+i
+( y ) 2 supp( ~z ) : (8)
+Fig. 4 shows di?erent examples of false positives: the item y
+1
+is detected as being present in
+the ?lter while it was never inserted. Moreover, we have h
+1
+( y
+1
+) = h
+2
+( y
+1
+).
+0
+0
+0
+0
+1
+1
+0
+1
+1
+0
+1
+0
+x
+1
+x
+2
+x
+3
+1
+2
+1
+2
+1
+2
+y
+1
+y
+2
+y
+3
+1
+2
+1
+2
+1
+2
+Figure 4: Crafted false positives: w
+H
+( ~z ) = 5.
+Knowing the positions of the 1s, the adversary has W
+k
+choices to forge a false positive. There
+are 25 choices in Fig. 4. The probability to forge a false positive y is:
+?
+W
+m
+?
+k
+.
+It is also possible to consider a query-only adversary making dummy queries . The adversary
+queries for items which are not in the ?lter. Let y be an item chosen by the adversary, then it
+must satisfy:
+8 i 2 [1 ; k ? 1] ; h
+i
+( y ) 2 supp( ~z ) and h
+k
+( y ) =2 supp( ~z ) :
+The idea of this attack is to make the query as expensive as possible. It targets applications with
+very large Bloom ?lters and forces the party running the Bloom ?lter to make more memory
+accesses and more computations than expected. The goal of the adversary is to reach the worst
+case execution time for each query.
+4.3 Deletion Adversary
+Bloom ?lters basically support queries and insertions. Certain variants of Bloom ?lters also allow
+deletion, a typical example is Counting Bloom ?lter [11], where instead of being a bit vector, the
+?lter is an array of counters, which is incremented/decremented when items are inserted/deleted
+from the ?lter. False negatives are the drawbacks of those variants [17]. An adversary who does
+not control the insertions into the ?lter can forge an item and make it delete in order to remove
+other items of interest.
+The goal of a deletion adversary is to create false negatives: she wants to make an item x
+disappear from the ?lter. We assume that the ?lter is known by the adversary or at least partially.
+The adversary needs to ?nd items x
+0
+in the ?lter such that: 9 h
+i
+( x
+0
+) 2 f h
+1
+( x ) ; : : : ; h
+k
+( x ) g : The
+probability to ?nd such an x
+0
+is de?ned by:
+P
+k
+i =1
+?
+k
+i
+?
+( m ? i )
+k
+m
+k
+:
+We highlight that deletion of an item may require other deletions. These deletions may
+remove several other items from the ?lter as a side e?ect.
+Inria
+=== page 14 ===
+The Power of Evil Choices in Bloom Filters 11
+Table 1: Summary of our attacks for a Bloom ?lter of Hamming weight W .
+Attack
+Probability
+Second pre-image (hash function)
+1
+2
+`
+Second pre-image (Bloom)
+1
+m
+k
+Pollution
+(
+m ? W
+k
+)
+m
+k
+False positive forgery
+?
+k
+m
+?
+k
+?
+?
+W
+m
+?
+k
+?
+?
+1
+2
+?
+k
+Deletion
+P
+k
+i =1
+(
+k
+i
+)
+( m ? i )
+k
+m
+k
+To summarize, our attacks against Bloom ?lter can be classi?ed depending on the bit of the
+?lter targeted by the adversary. The chosen-insertion adversary generates pre-image on the 0
+of a Bloom ?lter. The query-only adversary generates pre-image on the 1 of a Bloom ?lter and
+sends queries for which the bits at the ?rst k ? 1 indexes are set to 1, while the last index could
+be either 0 or 1. The deletion adversary targets certain 1 in the ?lter. In each case, we consider
+brute force search: an item is selected at random and its k indexes are computed. If the bit in
+the ?lter at any of these indexes is already set to 1 or 0 depending on the adversary, the item is
+discarded and a new one is tried.
+Feasibility of our attacks We highlight that our attacks on Bloom ?lter based applications
+are feasible, since either non-cryptographic hash functions are used or cryptographic digests are
+truncated. While non-cryptographic hashes can be easily broken, truncation of cryptographic
+digests drastically reduces their attack complexity. Furthermore, the probability of success of
+our attacks (see Table 1) is higher than the classical pre-image attacks on Bloom ?lter (with
+probability 1 =m
+k
+). Another weakness in Bloom ?lter appears due to the ill-chosen parameters.
+Very often weak parameters are considered for the sake of e?ciency. In the following sections,
+we provide empirical results on our attacks.
+From the probabilities computed previously, it is possible to order each attack in terms of
+their computational feasibility. The pollution attack has the highest success probability. The
+most di?cult attack is the deletion one. Between these two attacks, lies the di?culty of forging
+false positives which depends on the number of items inserted in the ?lter.
+Bloom ?lters are very popular in computer science: they are used in hundreds of papers.
+To put our adversary models to test and measure the impact of our ?ndings, we focus on three
+applications: web spider, spam ?lter and web cache.
+5 Blinding Some Species of (Web)Spiders
+A spider , also known as a robot or a crawler is a mechanism for bulk discovering or downloading
+of publicly available web pages from the world wide web. Recently, crawlers have been appositely
+employed to design automatic tools to track the web for personalized topics and notify clients
+of pages that match these topics [18]. Interested readers may consult the survey by Olston and
+Najork [19] for more applications and further details.
+In this section, we ?rst present Scrapy [20], a high level screen scraping and web crawling
+framework, used to crawl websites and extract structured data from their pages. It has been
+RR n {degree} 8627
+=== page 15 ===
+12 Gerbet & Kumar & Lauradoux
+employed for wide range of applications, varying from data mining, monitoring to information
+processing and automated testing, among others
+1
+. In the sequel, we present attacks against
+Scrapy .
+5.1 Scrapy: simpli?ed architecture
+Scrapy extracts data from HTML and XML sources with the help of XPath and provides built-
+in support for sanitizing the scraped data using a collection of reusable ?lters shared between the
+spiders. Scrapy is capable of performing crawling at di?erent scales and depths. For instance,
+it can crawl speci?c domains or pages related to a given topic of interest.
+Execution of a crawling process recursively performs the following steps. These steps are
+common to any spider and hence are not speci?c to Scrapy .
+1. Select a URL form the list of scheduled ones.
+2. Fetch the URL.
+3. Archive the results.
+4. Select URLs of interest and add to scheduling list.
+5. Mark the current URL as visited.
+Step (5) is crucial to eliminate previously visited URLs. In light of this, di?erent data
+structures have been deployed, varying from a list, to hash table and Bloom ?lters among others.
+In case of Scrapy , the default duplicate ?lter to mark visited URLs uses URL ?ngerprints of
+length 77 bytes in Python 2.7. Hence to scrape a site with 2 million pages, the list of visited
+URLs might grow up to 2M ? 77B = 154 MB. In order to scrape 100 such domains, memory
+of 15GB space would be required. The developers have left the possibility to use alternative
+data structures open. Considering the low memory footprint of Bloom ?lters, developers have
+proposed to employ them in Scrapy
+2
+. Bloom ?lters are indeed used in various other crawlers for
+instance Heritrix [21]. However, we show in the sequel that Bloom ?lters must be judiciously
+used, else it might invite serious attacks.
+5.2 Attacks
+Scrapy provides a possibility to integrate any alternative data structure to mark visited URLs.
+It by default uses hash table but Bloom ?lters are also supported to reduce the memory footprint.
+The implementation is based on the python module pyBloom
+3
+. It is a popular implementation
+of Bloom ?lter in python and can be easily plugged into Scrapy (version 0.24). pyBloom
+proposes the following cryptographic hash functions: SHA-512, SHA-384, SHA-256 and MD5.
+The indexes corresponding to a URL are generated by a hash function with su?ciently large
+digest and seeded using a known deterministic salt. In turn, the choice of the hash function
+depends on the size of the ?lter.
+An adversary may easily mount a chosen-insertion attack to pollute the spider's ?lter. She
+generates or owns an initial web page. She then creates links on it with well-chosen URLs, such
+that each URL upon insertion in the ?lter necessarily sets previously unset bits to 1. Whence,
+the false positive probability of the ?lter increases to (7), if her web page is the starting point of
+the crawling process. Once the initial web page is completely crawled, Scrapy upon starting to
+crawl any other page not owned by the adversary would detect it to have been already visited
+1
+http://scrapy.org/companies/
+2
+http://alexeyvishnevsky.com/?p=26
+3
+https://github.com/jaybaird/python-bloomfilter
+Inria
+=== page 16 ===
+The Power of Evil Choices in Bloom Filters 13
+with probability (7). Hence, it would terminate the crawling process while falsely believing that
+the web page has already been crawled. We have blinded the spider. We note that this attack is
+not speci?c to Scrapy , but extends to any spider employing Bloom ?lter in an insecure manner.
+0
+150
+300
+450
+600
+750
+900
+1 ; 050
+Inserted elements ( ? 10
+3
+)
+Time in s
+0
+100
+200
+300
+400
+500
+600
+f = 2
+? 5
+f = 2
+? 10
+f = 2
+? 15
+f = 2
+? 20
+Figure 5: Cost of creating polluting URLs.
+Fig. 5 describes the time needed to forge 10
+6
+URLs to pollute Scrapy 's ?lter. We choose the
+number of items n = 10
+6
+and the false-positive probability (2
+? 5
+, 2
+? 10
+, 2
+? 15
+and 2
+? 20
+). The size
+m , k and the hash functions are automatically computed by Pybloom . We observe that the
+time needed to ?nd the polluting items grows exponentially. For f = 2
+? 5
+, it takes 38 seconds to
+generate 10
+6
+URLs, while for f = 2
+? 20
+, it takes 2 hours.
+All the experiments in this work were performed on a laptop computer with CPython 2.7.3
+interpreter. Our target platform is a 64-bit processor laptop computer powered by an Intel i7-
+3520M processor, with 4 cores running at 2.90 GHz. The machine has 4MB cache and is running
+3.5.0-35 Ubuntu Linux. Throughout the paper, we have employed fake-factory
+4
+(version 0.2) a
+python package to generate fake but human readable URLs.
+It is also possible to mount query-only attacks. The adversary does not want to have some
+of her pages to be crawled by Scrapy . She does not trust the robots.txt ?le since many
+spiders are impolite, i.e. they do not respect robots.txt policies. To hide her secret pages from
+Scrapy , she publishes a few pages (the decoys) with some links to her secret pages (the ghosts).
+She chooses the URLs of her ghost pages to make Scrapy think that they have already been
+seen (false positive). All her pages are organized in a web tree such that the leaves are the ghosts
+and the root (entry point) and all the nodes are decoys. In the most simple setting, we have one
+ghost and a single decoy. Given a URL, ?nding a decoy (or the ghost) has the probability
+?
+k
+m
+?
+k
+.
+This task is time consuming as shown in Fig. 6. It presents the cost to generate a false positive
+as a function of the ?lter occupation (the ratio between the current number of insertions and the
+capacity of the ?lter 10
+6
+in our case).
+A more simple solution consists in generating from a URL several decoys to hide the ghost.
+4
+https://pypi.python.org/pypi/fake-factory/0.2
+RR n {degree} 8627
+=== page 17 ===
+14 Gerbet & Kumar & Lauradoux
+0
+20
+40
+60
+80
+100
+Bloom ?lter occupation (in %)
+Time in min
+0
+60
+120
+180
+f = 2
+? 5
+f = 2
+? 10
+Figure 6: Cost of creating ghost URLs.
+We need ?( k log k ) random values to hide a URL (coupons collector problem). Fig. 7 illustrates
+an example for k = 3.
+root.com
+~/main
+~/main/tags
+~/main/tags/app
+~/main/tags/app/ghost
+5
+Figure 7: A root domain root.com with the page tree main, main/tags, main/tags/app is
+chosen. Once Scrapy recursively visits the decoys, the ghost page main/tags/app/ghost is
+considered as already visited. The ghost page hence remains hidden.
+6 Bitly Spam ?lter: Dablooms
+URL shortening services such as Bitly are targeted by cybercriminals to lure users into phishing
+or malware traps (see [22]). In order to prevent misuse, these services apply ?lters to detect
+malicious URLs. The current ?ltering policies were studied in [23]. Dablooms is an experimental
+data structure proposed by Bitly to prevent the shortening of malicious URLs.
+6.1 Dablooms in a nutshell
+Classical Bloom ?lters have two limits. They do not support deletion and the number of items
+must be de?ned a priori. Dablooms is the combination of two variants of Bloom ?lters which
+overcome these issues: counting Bloom ?lters [11] and scalable Bloom ?lters [24].
+In a counting Bloom ?lter, the bits used in a classical Bloom ?lter are replaced by small
+counters. These counters are incremented/decremented during insertions/deletions. Dablooms
+uses 4-bit counters. Counting Bloom ?lters o?er the possibility of deletion but they have several
+drawbacks. The size of the ?lter is increased compared to the original design and false negatives
+exist. False negatives can be the results of deletion or insertions (counter over?ow).
+Inria
+=== page 18 ===
+The Power of Evil Choices in Bloom Filters 15
+Scalable Bloom ?lters can work with an arbitrary number of items while keeping the false
+positive probability reasonable at the cost of the memory size. A scalable Bloom ?lter is a
+collection of Bloom ?lters created dynamically. To each ?lter is associated an insertion counter.
+When the counter reaches a certain threshold ? , a new ?lter is created with a counter set to 0.
+Let us denote f
+i
+the false positive probability of the i -th ?lter. In Dablooms and [24], f
+i
+is
+de?ned for a given f
+0
+by:
+f
+i
+= f
+0
+r
+i
+; 0 < r ? 1 :
+In Dablooms , r is equal to 0 : 9. When an item is queried to the ?lter, it is searched in all the
+?lters. The overall false positive F is de?ned in [24] by:
+F = 1 ?
+?
+Y
+i =1
+(1 ? f
+i
+) ;
+where ? is the number of intermediate ?lters.
+The hash function used in Dablooms is MurmurHash [5] combined with a trick from Kirsch
+and Mitzenmacher [25] to reduce the number of calls to MurmurHash.
+6.2 Attacks
+We describe the e?ect of a pollution attack carried out by a chosen-insertion adversary. In the
+sequel, we also present a deletion attack.
+As described earlier, the adversary ?rst generates phishing or malware websites with well-
+chosen URLs. Then, she needs to make bitly include her URLs in Dablooms . The most
+obvious choice to achieve this is to ?ood the web with her malicious URLs and wait until it
+is spotted by bitly . Another option is to register her URLs directly to anti-phishing websites
+such as PhishTank
+5
+to get her URLs recognized as the ones hosting malicious contents and to
+eventually get included in Dablooms .
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+# polluted ?lters
+F
+0
+0 : 1
+0 : 2
+0 : 3
+0 : 4
+0 : 5
+0 : 6
+0 : 7
+Full attack
+Partial attacks
+No attack
+Figure 8: Polluting Dablooms .
+5
+www.phishtank.com
+RR n {degree} 8627
+=== page 19 ===
+16 Gerbet & Kumar & Lauradoux
+Fig. 8 describes the e?ect of pollution on Dablooms . There are ? = 10 ?lters and each ?lter
+can include ? = 10000 items and we have chosen f
+0
+= 0 : 01 and r = 0 : 9. We consider two cases
+for pollution:
+* all the ?lters are polluted (dashed curve).
+* only the last i ?lters are polluted, with i 2 [1 ; 10] (dotted curves).
+Deletion attacks on Dablooms are also feasible due to the presence of counting Bloom
+?lters. The forgery of the required URLs is straightforward since MurmurHash can be inverted
+in constant time (see [7]). Furthermore, by exploiting counter over?ow, an adversary can force
+Dablooms to create an empty ?lter . even after all the n items have been inserted. Let us de?ne
+a = nk mod 16 and b such that nk = a + 16 b . The goal of the adversary is to obtain after
+n insertions a ?lter set to 0 everywhere except one counter set to the value a . All the other
+insertions make over?ow b other counters. The insertion counter of the ?lter may say it is full
+while none of the values inserted will be detected in the future. Such a ?lter is a complete waste
+of memory. Empty ?lters make Dablooms bigger and useless.
+7 Yet Another Attack on Squid Web Proxy
+Web proxies are means to e?ciently handle the daunting task of managing web tra?c and
+alleviating network bottleneck. These proxies essentially reduce the bandwidth consumption
+by relying on caching and reusing frequently requested web pages. Achieving the full bene?ts
+of the proxy mechanism requires them to co-operate and share their caches. Squid [26] is a
+notable example of a caching proxy, relying on cache digest [27], a summary of the contents of
+the Internet Object Caching Server . A Squid server ?rst stores the fetched pages in a hash table
+and then at regular intervals of 1 hour, the hash table is transformed into space-e?cient cache
+digest which could later be shared with the peers. When a request for a URL is received from a
+client, a cache can use digests from its peers to determine if any of them have previously fetched
+the URL. The cache then requests the object from the closest peer.
+Crosby and Wallach [2] have previously attacked the hash table in version 2.5STABLE1. Our
+work extends their attack to cache digests in version 3.4.6.
+Attacking Cache Digests
+Cache digests in Squid are built as a Bloom ?lter. Though the protocol design allows for a
+variable number of hash functions, in practice, Squid employs 4 hash functions for the \sake
+of e?ciency" and dissuades developers from using more digests. Furthermore, rather than com-
+puting 4 independent hash functions over a URL, Squid uses a 128-bit MD5 hash of the key
+(comprising of the URL and the HTTP retrieval method) and then splits it to obtain the indexes
+of the ?lter. For unexplained reasons, the Bloom ?lter parameters are not optimal. In fact to
+insert n items in the ?lter, the size of the ?lter considered is 5 n + 7, instead of the optimal size
+6 n . This choices leads to a higher false positive probability. Indeed, if n = 200, the entailed false
+positive probability is 0 : 09 instead of the optimal value 0 : 03, hence an increase by a factor of 3.
+Attacking Squid 's cache digest requires us to set up a client, two Squid proxies as siblings
+in a LAN and an HTTP server responding to every GET request of the client received via one
+of these proxies. When the proxies are con?gured as siblings, they work together and exchange
+cache digests to avoid unnecessary hits between them. Each unnecessary hit between proxies costs
+bandwidth and adds latency to the client's request. We suppose that the proxies are honest,
+this avoids the trivial attack where a proxy transmits a fake ?lter to its peers. Our attack relies
+Inria
+=== page 20 ===
+The Power of Evil Choices in Bloom Filters 17
+on a malicious client who generates fake URLs and asks one of the proxies to fetch these pages.
+These URLs pollute the cache digest of the concerned proxy. Once the cache digest of the ?rst
+proxy is fully built, we start querying the second proxy and count the cache digest false positive
+(i.e. unnecessary hits to the ?rst proxy). Each false positive adds at least one round-trip time
+(10 ms in our setup) between the two caches to the response delay. With 100 URLs added to
+pollute a clean cache digest (51 URLs are already present when the cache is totally clean), the
+?lter size is 762 bits. We observed that out of 100 queries, cache pollution increases the false
+positives hits to 79% in contrast to 40% when the cache is unpolluted.
+8 Countermeasures
+We explore di?erent solutions to make Bloom ?lters resistant to adversaries. A ?rst and obvious
+solution could be to use an alternative data structure such as hardened hash table. However, we
+loose the bene?t of Bloom ?lters: low memory footprint. Therefore, a ?rst alternative consists in
+recomputing all the parameters of a Bloom ?lter from (7). It gives us the worst case parameters.
+It increases the memory consumption but we can keep using non-cryptographic hash functions.
+It defeats chosen-inputs adversary but not the queries-only ones. Another alternative consists to
+use keyed-hash functions. It defeats all classes of adversaries but increases the query time.
+8.1 Worst-case Parameters for Bloom Filters
+While designing an application based on Bloom ?lter, the developer essentially considers two
+parameters: m , the memory constraint and n , the number of items he anticipates to insert in
+the ?lter. Based on these parameters, he minimizes the false positive probability and obtains
+the optimal number of hash functions to employ (2). The adversary on the other hand tries to
+increase this false positive probability by inserting specially crafted items (7).
+An adaptive approach to the potential pollution attacks could be to choose the parameters
+such that the adversary's advantage could be minimized. In other words, the developer would
+?x m and n as earlier, but now instead of ?nding k that minimizes the false positive probability,
+he chooses k that minimizes the false positive probability envisaged by the adversary i.e. f
+adv
+=
+?
+nk
+m
+?
+k
+. Di?erentiating with respect to k gives:
+@f
+@k
+adv
+= f
+adv
+?
+?
+1 + ln
+?
+nk
+m
+??
+:
+The zero of the derivative is:
+k
+adv
+opt
+=
+m
+en
+; (9)
+and the second derivative test con?rms that k
+Adv
+opt
+is the point of minimum of f
+adv
+. The false
+positive probability achieved by the adversary would be:
+f
+adv
+opt
+= e
+? m=en
+: (10)
+However, given n and m , and assuming the optimal value k = k
+adv
+opt
+is used by the developer, the
+actual false positive probability of the ?lter is obtained by using this k in (1):
+f
+adv
+=
+?
+1 ? e
+? 1 =e
+?
+m
+ne
+(11)
+ln ( f
+adv
+) = ? 0 : 433
+m
+n
+(12)
+RR n {degree} 8627
+=== page 21 ===
+18 Gerbet & Kumar & Lauradoux
+From (2), (3) and the obtained results, we highlight that:
+k
+opt
+k
+adv
+opt
+= e ln 2 = 1 : 88
+f
+adv
+f
+opt
+= (1 : 05)
+m
+n
+Consequently, the adaptive approach requires a considerably lesser number of hash functions
+and hence, the associated Bloom ?lter would be more time e?cient at the cost of a slightly higher
+false positive probability.
+Let us now consider a scenario where the developer for a given m and n chooses k
+adv
+opt
+to
+obtain the false positive probability satisfying (12). However, if the developer wishes to obtain
+the same false positive probability, while only ?xing n and not the size of the ?lter, the new ?lter
+size m
+0
+can be obtained from (3). Comparing these two ?lter sizes for the same false positive
+probability gives:
+m
+0
+m
+= 4 : 8 :
+Hence, we observe that the ?lter size increases almost by a factor of 5 in the latter case. With
+this solution, developers can keep their fast non-cryptographic hash functions but at the cost of
+a larger Bloom ?lter. It defeats chosen-insertion adversaries but not query-only ones.
+8.2 Probabilistic Solutions
+The ?rst countermeasure proposed to defeat algorithmic complexity attack was to use universal
+hash functions [28] or message authentication code (MAC) [4]. Such methods work well for
+problems for which the targeted data structure is at the server side.
+Without loss of generality, let us assume that the server running the Bloom ?lter works with
+a MAC. The server chooses a key for the MAC at the beginning and uses it to insert/check items
+submitted by clients. The key is chosen in a large set so it is not computationally feasible for an
+adversary to either guess the key or compute pre-images for all the possible values. Thus, the
+adversaries de?ned in Section 3 can not make a brute force search to satisfy (6) or (8) because the
+function is not predictable by her (she does not know the key). Hence, attacks against Scrapy ,
+Squid and Dabloom can easily be mitigated because the Bloom ?lter is stored on the server
+side.
+Universal hash functions have also been empirically studied in [2] for hash tables. We focus
+on the benchmark of cryptographic hash functions and MAC for Bloom ?lters. It is commonly
+admitted that those functions are too slow compared to non-cryptographic hash functions. We
+decided to make a fair comparison between the two classes of functions. Indeed, in many imple-
+mentations of Bloom ?lters, there are k calls to the hash functions with di?erent salts. Many
+bits of the digests are unused. One could reuse these bits to reduce the number of calls to the
+expensive hash function. As all cryptographic hash functions pass the NIST test suite to check
+their uniformity, we can assume that all the bits of the digest can be used. The indexes of an
+item requires to have k ? d log
+2
+m e bits of digests. Fig. 9 shows the domain of application of
+the di?erent cryptographic hash functions (and thus their respective HMAC construction) for
+di?erent probabilities of false positive. A single call to SHA-512 or HMAC-SHA-512 is enough to
+compute any Bloom ?lter with optimal parameters for f ? 2
+? 15
+and m smaller than one GByte.
+For f ? 2
+? 20
+, we need to make several calls to the hash function.
+Table 2 presents a comparative summary of the cost of reusing bits of di?erent cryptographic
+hash functions and HMAC-SHA-1. Our implementations are in C and the cryptographic primi-
+tives are taken from the OpenSSL (version 1.0.1) library. The ?lter has a false positive probability
+Inria
+=== page 22 ===
+The Power of Evil Choices in Bloom Filters 19
+0
+128
+256
+384
+512
+640
+768
+896
+1 ; 024
+m in Mbytes
+k ? d log
+2
+m e
+100
+200
+300
+400
+500
+600
+700
+SHA-1
+SHA-256
+SHA-384
+SHA-512
+f = 2
+? 20
+f = 2
+? 5
+f = 2
+? 10
+f = 2
+? 15
+Figure 9: Domain of application of hash functions.
+of 2
+? 10
+and contains 1 million elements, creating a ?lter of size 2 : 48MB. The items inserted in the
+?lter are of 32 bytes long (corresponding to SHA-256 pre?xes). Clearly, recycling bits performs
+signi?cantly better than the naive k = 10 calls to the hash function. HMAC-SHA-1 is costlier
+due to the 2 implicit calls to SHA-1. Compared to the popular choice of MurmurHash, recycling
+is a better and more secure alternative. SipHash [7], a non-cryptographic keyed hash function
+outperforms HMAC-SHA-1 by a factor 7 without recycling. Our technique reduces the gap to
+only a factor 4 making MAC a?ordable for Bloom ?lters.
+Table 2: Time to query a ?lter.
+Timing ( ? s)
+Hash function
+Naive
+Recycling
+Speedup ( ? )
+MurmurHash-32 [5]
+0.7
+-
+-
+MD5
+5.9
+0.28
+21
+SHA-1
+6
+0.29
+20.6
+SHA-256
+51
+0.49
+104
+SHA-384
+53.3
+0.78
+68
+SHA-512
+53.6
+0.8
+67
+HMAC-SHA-1
+11.8
+1.2
+9.83
+SipHash [7]
+1.7
+0.3
+5.66
+MACs have the advantages to defeat all the adversaries and to keep the original parameters
+of Bloom ?lters. The drawback is that the query time is increased compare to non-cryptographic
+hash functions.
+9 Related work
+Our work is related to algorithmic complexity attacks which were ?rst introduced in [29] and for-
+mally described by Crosby and Wallach in [2]. The goal of algorithmic complexity attacks is to
+RR n {degree} 8627
+=== page 23 ===
+20 Gerbet & Kumar & Lauradoux
+force an algorithm to run in the worst case execution time instead of running in average time. For
+a hash table, it means that the search operation runs in linear time instead in constant time. This
+entails signi?cant consumption of computational resources, which eventually leads to DoS. Algo-
+rithmic complexity attacks have successfully been mounted against many data structures: hash
+tables [2,7,30{32], quick-sort [33], skip-lists [34], machine learning [35], regular expressions [36],
+packet analyzers [37] and ?le-systems [38]. In most of these works, weak non-cryptographic hash
+functions were responsible for the attacks. The general impact of these attacks was DoS [39]
+or the creation of covert channels [40]. Our work contributes to algorithmic complexity attacks
+in three aspects. First, it extends algorithmic complexity attacks to data structure having false
+positives. Second, our pollution attacks and false positive ?ooding are simpler and relatively
+much easier to mount compared to the pre-image attacks described by Crosby and Wallach [2].
+They choose a bucket id in the hash table and search for keys x
+1
+; x
+2
+: : : ; x
+n
+which go to this
+bucket, i.e. h ( x
+1
+) = h ( x
+2
+) = ? ? ? = h ( x
+n
+) = id (multiple pre-images). Third, we provide di?erent
+adversary models to analyze Bloom ?lters. This model encompasses previous attacks and hence
+can be re-used to analyze other data structures. For instance, the attacks on hash table and
+skip-lists combine a chosen-insertion and query-only adversary. For attacks against quick-sort
+and regular expressions, it is a chosen-insertion adversary.
+The problem of saturation of Bloom ?lters is well-identi?ed in the community and by software
+developers when the number of insertions is not controlled. We show the best strategy for an
+adversary to pollute and saturate a ?lter in the chosen-insertion model and present the entailed
+complexity. Similarly, the use of Bloom ?lter is often criticized by the web crawler community
+due to the intrinsic false-positives (see [19]). Our paper materializes those criticisms and show
+how fast they may arise.
+Several countermeasures have already been proposed to prevent algorithmic complexity at-
+tacks. Crosby and Wallach [2] suggest universal hash functions [28]. They are used in the Bloom
+?lter included in the Heritrix web spider [21]. Aumasson and Bernstein have applied several
+tools from cryptanalysis in [7] to attack non-cryptographic hash functions. They also propose a
+new function SipHash [7] as an e?cient and secure alternative. It is interesting to notice that
+Venkataraman et al. [41] design probabilistic counting algorithms for fast detection of super-
+spreaders, and pay attention to the implementation: \We use the OPENSSL implementation of
+the SHA-1 hash function, picking a random key during each run, so that the adversary cannot
+predict the hashing values." However, they also suggest to use non-cryptographic hash functions:
+\For a real implementation, one can use a more e?cient hash function." The authors in [42]
+have also used keyed-hash functions to compute packet statistics in the presence of an adversary.
+An abounding literature is devoted on designing secure Bloom ?lters [43] or private Bloom
+?lters [44]. They replace the usual hash functions by group ciphers. Bellovin and Cheswick
+uses Pohlig-Hellman encryption for instance. These cryptographic primitives resist pre-image
+and second pre-image attacks at the cost of a high computational time. Kerschbaum has used
+partially homomorphic encryption to make private queries to a Bloom ?lter in [45]. Unfortu-
+nately, the scheme is computationally intensive. These methods can not be adapted to build
+high performance data structures.
+S?arel?a et al. [46] study the security of multicast protocols based on Bloom ?lters. In these
+protocols, the Bloom ?lter represents the group entities. The authors propose a technique called
+BloomCasting , which enables controlled multicast packet forwarding. The authors suggest to use
+keyed hash functions (among other possible alternatives such as a secret permutation) for Bloom
+?lters, in order to control entities who may send/receive packets to/from a group.
+Our idea of recycling bits of cryptographic digests is inspired by Nyberg accumulator [47].
+Independently from the Bloom's work, Nyberg has proposed a data structure to solve the set-
+membership problem. Without going into the details, the solution relies on \long hash function" :
+Inria
+=== page 24 ===
+The Power of Evil Choices in Bloom Filters 21
+large digests which are afterwards reduced to obtain the accumulator. Our attacks against Bloom
+?lters do not hold against Nyberg accumulator because it would require ?nding pre-images for
+full digests of cryptographic hash function. However, Nyberg's accumulator is larger than Bloom
+?lters (by a factor log n ) which makes it less attractive to developers. We keep the idea of \long
+hash function" by recycling bits of cryptographic digests in Bloom ?lters. To obtain large digests,
+Nyberg suggests to combine cryptographic hash function and pseudo-random generator. We salt
+and recycle bits.
+The recommendations of the NIST [8] on the usage of cryptographic hash functions is a
+reference document for truncated digests. However, developers are still ignoring the threats of
+short truncated digests. RFC 6920 [48] also dedicates a few paragraphs to the threats associated
+with truncated digests, but it gives no speci?c consequences. Our work gives a concrete example
+of these threats.
+10 Conclusion
+Lumetta and Mitzenmacher have explained in [49] how the power of two choices can reduce
+Bloom ?lter false positive probability while keeping the size constant but at the cost of more
+hashing. In our work, we demonstrate the power of evil choices on Bloom ?lters.
+It is surprising that after the attacks of Crosby and Wallach [2] and several booster shots [7,
+31], non-cryptographic hash functions are yet present in sensitive software solutions. If non-
+cryptographic hash functions are still used, cryptographic ones are also not used properly. After
+our work, our wish is that software developers will be more cautious before truncating hashes or
+employing weak hash functions.
+There are three natural extensions to our work: variants of Bloom ?lter, probabilistic count-
+ing algorithms [50] and extensible-output functions. Variants of Bloom ?lters are interesting to
+extend our adversary model. Many of them add new functionalities or improve e?ciency. An-
+other important question related to variants of Bloom ?lters is the existence of other solutions
+having a better worst-case false positive probability than the original ones.
+Probabilistic counting algorithms [50] are very popular to compute statistics on large dataset
+with a reduced memory. Hashing (and the truncation that comes along) is the core mechanism.
+It will be interesting to analyze the existing implementations in an adversarial setting.
+The ideal hash function for Bloom ?lters will be an e?cient secure keyed hash function which
+produces arbitrary length output. Recently, the NIST has released the SHA-3 standard [10]. It
+includes two extensible-output functions SHAKE-128 and SHAKE-256. We will look forward to
+know if they can be keyed and how do they perform with Bloom ?lters.
+Acknowledgment
+This work was partly supported by the LabEx PERSYVAL-Lab (ANR{11{LABX-0025) and the
+project-team SCCyPhy.
+References
+[1] B. H. Bloom, \Space/Time Trade-o?s in Hash Coding with Allowable Errors," Commun.
+ACM , vol. 13, no. 7, pp. 422{426, 1970.
+RR n {degree} 8627
+=== page 25 ===
+22 Gerbet & Kumar & Lauradoux
+[2] S. A. Crosby and D. S. Wallach, \Denial of Service via Algorithmic Complexity Attacks," in
+USENIX Security Symposium . Washington, USA: USENIX Association, December 2003,
+pp. 3{3.
+[3] T. H. Cormen, C. E. Leiserson, R. L. Rivest, and C. Stein, Introduction to Algorithms, Third
+Edition , 3rd ed. The MIT Press, 2009.
+[4] A. J. Menezes, S. A. Vanstone, and P. C. V. Oorschot, Handbook of Applied Cryptography ,
+1st ed. CRC Press, Inc., 1996.
+[5] A. Appleby, \SMHasher - Test your hash functions." 2010, https://code.google.com/p/
+smhasher/.
+[6] R. Jenkins, \A Hash Function for Hash Table Lookup," 1996, http://www.burtleburtle.net/
+bob/hash/doobs.html.
+[7] J.-P. Aumasson and D. J. Bernstein, \SipHash: A Fast Short-Input PRF," in Progress in
+Cryptology - INDOCRYPT 2012 , ser. Lecture Notes in Computer Science 7668. Kolkata,
+India: Springer, December 2012, pp. 489{508.
+[8] Q. Dang, \Recommendation for Applications Using Approved Hash Algorithms," National
+Institute of Standards & Technology, Tech. Rep. SP 800-107 Revision 1, august 2012.
+[9] National institute of standards and technology, \Secure Hash Standard (SHS)," National
+Institute of Standards & Technology, Tech. Rep. FIPS PUB 180-4, march 2012.
+[10] ||, \SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions," Na-
+tional Institute of Standards & Technology, Tech. Rep. FIPS PUB 202, may 2014, draft.
+[11] A. Broder and M. Mitzenmacher, \Network Applications of Bloom Filters: A Survey,"
+Internet Mathematics , vol. 1, no. 4, 2005.
+[12] L. Fan, P. Cao, J. M. Almeida, and A. Z. Broder, \Summary cache: a scalable wide-area
+web cache sharing protocol," IEEE/ACM Trans. Netw. , vol. 8, no. 3, pp. 281{293, 2000.
+[13] J. W. Byers, J. Considine, M. Mitzenmacher, and S. Rost, \Informed content delivery across
+adaptive overlay networks," in Conference on Applications, Technologies, Architectures, and
+Protocols for Computer Communication - ACM SIGCOMM 2002 . Pittsburgh, PA, USA:
+ACM, August 2002, pp. 47{60.
+[14] E.-J. Goh, \Secure Indexes," Cryptology ePrint Archive, Report 2003/216, 2003, http://
+eprint.iacr.org/2003/216/.
+[15] C. Dong, L. Chen, and Z. Wen, \When private set intersection meets big data: an e?-
+cient and scalable protocol," in ACM SIGSAC conference on Computer & communications
+security - CCS '13 . Berlin, Germany: ACM, November 2013.
+[16] P. Bose, H. Guo, E. Kranakis, A. Maheshwari, P. Morin, J. Morrison, M. H. M. Smid, and
+Y. Tang, \On the false-positive rate of Bloom ?lters," Inf. Process. Lett. , vol. 108, no. 4,
+pp. 210{213, 2008.
+[17] D. Guo, Y. Liu, X. Li, and P. Yang, \False negative problem of counting bloom ?lter,"
+Knowledge and Data Engineering, IEEE Transactions on , vol. 22, no. 5, pp. 651{664, May
+2010.
+Inria
+=== page 26 ===
+The Power of Evil Choices in Bloom Filters 23
+[18] \Giga Alert," http://www.gigaalert.com/products.php.
+[19] C. Olston and M. Najork, \Web Crawling," Foundations and Trends in Information Re-
+trieval , vol. 4, no. 3, pp. 175{246, 2010.
+[20] \Scrapy," http://scrapy.org/.
+[21] \Heritrix," https://webarchive.jira.com/wiki/display/Heritrix/Heritrix.
+[22] N. Nikiforakis, F. Maggi, G. Stringhini, M. Z. Ra?que, W. Joosen, C. Kruegel, F. Piessens,
+G. Vigna, and S. Zanero, \Stranger danger: exploring the ecosystem of ad-based URL
+shortening services," in International World Wide Web Conference, WWW '14 . Seoul,
+Republic of Korea: ACM, April 2014, pp. 51{62.
+[23] N. Gupta, A. Aggarwal, and P. Kumaraguru, \bit.ly/can-do-better," IIT Kanpur, February
+2014, poster presented at Security Privacy Symposium - SPS 2014.
+[24] P. S. Almeida, C. Baquero, N. M. Pregui?ca, and D. Hutchison, \Scalable Bloom Filters,"
+Inf. Process. Lett. , vol. 101, no. 6, pp. 255{261, 2007.
+[25] A. Kirsch and M. Mitzenmacher, \Less hashing, same performance: Building a better Bloom
+?lter," Random Struct. Algorithms , vol. 33, no. 2, pp. 187{218, 2008.
+[26] D. Wessels, Squid: The De?nitive Guide . O'Reilly Media, 2004.
+[27] A. Rousskov and D. Wessels, \Cache digests," in Computer Networks and ISDN Systems ,
+1998, pp. 22{23.
+[28] L. Carter and M. N. Wegman, \Universal Classes of Hash Functions (Extended Abstract),"
+in ACM Symposium on Theory of Computing - STOC . Boulder, CO, USA: ACM, May
+1977, pp. 106{112.
+[29] A. Peslyak, \Designing and Attacking Port Scan Detection Tools," Phrack Magazine , vol. 8,
+no. 453, p. 13, 1998, http://phrack.org/issues/53/13.html#article.
+[30] N. Bar-Yosef and A. Wool, \Remote Algorithmic Complexity Attacks against Randomized
+Hash Tables," in International Conference on Security and Cryptography - SECRYPT 2007 .
+Barcelona, Spain: Springer Berlin Heidelberg, July 2007, pp. 117{124.
+[31] A. Klink and J. W?alde, \Multiple implementations denial-of-service via hash algorithm
+collision," Open Source Computer Security Incident Response Team, Tech. Rep. oCERT
+advisory 2011-003, march 2011.
+[32] U. Ben-Porat, A. Bremler-Barr, H. Levy, and B. Plattner, \On the Vulnerability of Hardware
+Hash Tables to Sophisticated Attacks," in Networking (1) , ser. Lecture Notes in Computer
+Science, vol. 7289. Springer, 2012, pp. 135{148.
+[33] M. D. McIlroy, \A killer adversary for quicksort," Softw. Pract. Exper. , vol. 29, no. 4, pp.
+341{344, Apr. 1999.
+[34] D. Bethea and M. K. Reiter, \Data Structures with Unpredictable Timing," in European
+Symposium on Research in Computer Security - ESORICS 2009 , ser. Lecture Notes in
+Computer Science, vol. 5789. Saint-Malo, France: Springer, September 2009, pp. 456{471.
+RR n {degree} 8627
+=== page 27 ===
+24 Gerbet & Kumar & Lauradoux
+[35] L. Huang, A. D. Joseph, B. Nelson, B. I. P. Rubinstein, and J. D. Tygar, \Adversarial
+machine learning," in ACM Workshop on Security and Arti?cial Intelligence, AISec 2011,
+, 21, 2011 . Chicago, IL, USA: ACM, October 2011, pp. 43{58.
+[36] S. A. Crosby, \Denial of Service through Regular Expressions," in USENIX Security Sym-
+posium: Work-In-Progress Reports . Washington, USA: USENIX Association, December
+2003, p. 1.
+[37] A. Papadogiannakis, M. Polychronakis, and E. P. Markatos, \Tolerating Overload Attacks
+Against Packet Capturing Systems," in USENIX Annual Technical Conference . Boston,
+MA, USA: USENIX Association, June 2012, pp. 197{202.
+[38] X. Cai, Y. Gui, and R. Johnson, \Exploiting Unix File-System Races via Algorithmic Com-
+plexity Attacks," in IEEE Symposium on Security and Privacy - S&P 2009 . Oakland,
+California, USA: IEEE Computer Society, 2009, pp. 27{41.
+[39] J. Mirkovic and P. L. Reiher, \A taxonomy of DDoS attack and DDoS defense mechanisms,"
+Computer Communication Review , vol. 34, no. 2, pp. 39{53, 2004.
+[40] X. Sun, L. Cheng, and Y. Zhang, \A Covert Timing Channel via Algorithmic Complexity
+Attacks: Design and Analysis," in IEEE International Conference on Communications, ICC
+2011 . IEEE, June 2011, pp. 1{5.
+[41] S. Venkataraman, D. X. Song, P. B. Gibbons, and A. Blum, \New streaming algorithms for
+fast detection of superspreaders," in Network and Distributed System Security Symposium,
+NDSS 2005 . San Diego, CA, USA: The Internet Society, 2005.
+[42] S. Goldberg, D. Xiao, E. Tromer, B. Barak, and J. Rexford, \Path-quality monitoring in
+the presence of adversaries," in International Conference on Measurement and Modeling
+of Computer Systems, SIGMETRICS 2008 . Annapolis, MD, USA: ACM, June 2008, pp.
+193{204.
+[43] R. Nojima and Y. Kadobayashi, \Cryptographically Secure Bloom-Filters," Transactions
+on Data Privacy , vol. 2, no. 2, pp. 131{139, 2009.
+[44] S. Bellovin and W. R. Cheswick, \Privacy-Enhanced Searches Using Encrypted Bloom Fil-
+ters," in DIMACS/PORTIA Workshop on Privacy-Preserving Data Mining . Piscataway,
+NJ, USA: DIMACS/PORTIA, March 2004, pp. 274{285.
+[45] F. Kerschbaum, \Public-Key Encrypted Bloom Filters with Applications to Supply Chain
+Integrity," in Data and Applications Security and Privacy XXV - 25th Annual IFIP WG
+11.3 Conference, DBSec 2011 , ser. Lecture Notes in Computer Science 6818. Richmond,
+VA, USA: Springer, July 2011, pp. 60{75.
+[46] M. S?arel?a, C. E. Rothenberg, A. Zahemszky, P. Nikander, and J. Ott, \BloomCasting:
+Security in Bloom Filter Based Multicast," in Nordic Conference on Secure IT Systems,
+NordSec 2010 , ser. Lecture Notes in Computer Science, vol. 7127. Espoo, Finland: Springer,
+2010, pp. 1{16.
+[47] K. Nyberg, \Fast Accumulated Hashing," in Fast Software Encryption - FSE 1996 , ser.
+Lecture Notes in Computer Science, vol. 1039. Cambridge, UK: Springer, February 1996.
+[48] S. Farrell, D. Kutscher, C. Dannewitz, B. Ohlman, A. Keranen, and P. Hallam-Baker,
+\Naming Things with Hashes," Internet Requests for Comments, RFC Editor, RFC 6920,
+April 2013, http://tools.ietf.org/html/rfc6920.
+Inria
+=== page 28 ===
+The Power of Evil Choices in Bloom Filters 25
+[49] S. S. Lumetta and M. Mitzenmacher, \Using the Power of Two Choices to Improve Bloom
+Filters," Internet Mathematics , vol. 4, no. 1, pp. 17{33, 2007.
+[50] P. Flajolet, \Theory and practice of probabilistic counting algorithms (abstract of invited
+talk)," in Workshop on Analytic Algorithmics and Combinatorics - ANALC 2004 . New
+Orleans, LA, USA: SIAM, January 2004, p. 152.
+RR n {degree} 8627
+=== page 29 ===
+RESEARCH CENTRE
+GRENOBLE - RH{Ocircumflex}NE-ALPES
+Inovallee
+655 avenue de l'Europe Montbonnot
+38334 Saint Ismier Cedex
+Publisher
+Inria
+Domaine de Voluceau - Rocquencourt
+BP 105 - 78153 Le Chesnay Cedex
+inria.fr
+ISSN 0249-6399
