@@ -488,7 +488,7 @@ row above now ends with the ruling, to be copied there.
 source, and no router fragments it (RFC 8200 §5, RFC 8201): the narrowest
 pair chosen once by the asker, as here, with no padding, since its links
 carry variable lengths. A fixed-length mix format carrying a narrower packet
-padded inside a wider link's cell, with a field naming the inner size, was
-not found: FD-53 and FD-117 hold one geometry per network. Queries over
+padded inside a wider link's cell, with a field naming the inner size, is
+Tor proposal 340's (SN10's prior art, SN-16); FD-53 and FD-117 hold one geometry per network. Queries over
 `records/findings.md` for `8201`, `8200`, `path mtu`, `pmtu`, `geometry`
 matched nothing. RFC 8201 is owed research, unpinned, `SN18`'s residue 7.
