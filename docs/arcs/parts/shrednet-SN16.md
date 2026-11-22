@@ -5,7 +5,7 @@ title: the insecure mark: the record `alg`, `digest`, `size`, `chunk` of `.plann
 kind: primitive
 origin: bind
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -59,12 +59,15 @@ Measured 2026-11-22 at `e9a87790`, reading, with two probes.
 | the service's type and who builds `socket-of`: DEFERRED(`SN40`); the socket's shape fixed as a mark of the party's 24 B name followed by a length-delimited service | `docs/arcs/parts/shrednet-SN39.md:285` | audited | `SN40` |
 | `SN40`, the connection skeleton holding the socket: `open`, no design file under `docs/arcs/parts/`, so the service's type is unsettled | `docs/arcs/shrednet-arc.md:208`; `ls docs/arcs/parts/ \| grep SN40` empty, 2026-11-22 | open | none |
 | `SN39`'s probes Q1 to Q4: the three records generic in the index lower and run; a value's mark at a party seat, a party at a socket seat, and a party built over a mark at the mark's constant are each `load: type mismatch` | `docs/arcs/parts/shrednet-SN39.md:93-106` | probed | this row |
-| `E217` keeps the names, their constructions, the parses at 24 and 16 B, the write bound at `size`, and the check over a name, a size and bytes returning `held`, `short`, `over` or `mismatch` | `docs/arcs/parts/shrednet-SN39.md:276`; `docs/arcs/parts/crypto-primitives-K5.md:219-224`, `:234-239` | DESIGNED, minted, no SPEC | `SN32` |
+| `E217` keeps the names, their constructions, the parses at 24 and 16 B, the write bound at `size`, and the check over a name, a size and bytes returning `held`, `short`, `over` or `mismatch` | `docs/arcs/parts/shrednet-SN39.md:276`; `docs/arcs/parts/crypto-primitives-K5.md:220-224`, `:234-239` | DESIGNED, minted, no SPEC | `SN32` |
 | `K5`'s probes: a refined `size` read out of a mark guards an index (P7); a mark built from an unguarded `I64` size is refused (P9); an end offset refined `(<= n)` under guards lowers (P10) | `docs/arcs/parts/crypto-primitives-K5.md:106`, `:108`, `:109` | probed | `SN17` |
 | `CryptoForm` with one constructor `insecure`; one constant `(def <part>-crypto-form CryptoForm insecure)` per part; every data under `lib/protocol/shrednet/` takes it first; Phase 138's census | `docs/arcs/parts/shrednet-SN1.md:254`, `:257`, `:260`; `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-36`, `:149` | specced, not built; `lib/protocol/shrednet/` absent | every shrednet type |
 | the names: `Mark`, `mark` hold once `scriba/S16` renames the editor's mark, so `SN16` builds after `S16`; `alg`, `digest`, `size`, `chunk` hold as field binders; `fnv1a-64` holds; a type `Chunk` fails and the type is `Chunking`, arms spelled here with its prefix; `party`, `Party` hold; `seal` fails | `docs/arcs/parts/shrednet-SN41.md:236-239`, `:242`, `:244`; the prefix rule at `:215-217`; `docs/arcs/scriba-arc.md:124` (`S16`, open) | specced (`E342`) | this row |
 | FNV-1a-64 over `Bytes` to an `I64`, the offset basis and prime as decimal literals, `*` wrapping mod 2^64 | `lib/protocol/apc.chiral:122-130` | IMPLEMENTED | `block-id` (`:141-148`); importers `lib/protocol/vt-parser.chiral`, `prog/scriba/samples/t6_apc_roundtrip.prog` |
-| `apc.chiral` imports `prelude/prelude` and `protocol/render` (919 lines), and names no crossing (pure `->` throughout, its header) | `lib/protocol/apc.chiral:12-16` | IMPLEMENTED | |
+| `apc.chiral` imports `prelude/prelude` and `protocol/render` (919 lines); its own defs are pure `->`, and its header names the Terminal write as the one `=>` | `lib/protocol/apc.chiral:12-16` | IMPLEMENTED | |
+| `render.chiral` imports `ports/ports`, the façade loading all nine port registries, and calls `put`, a `ports/stdio` crossing, from its defs | `lib/protocol/render.chiral:2`, `:506`; `lib/ports/ports.chiral:10-14`, `:32-40` | IMPLEMENTED | `apc.chiral` |
+| `E261` judges every crossing named by any def the loader stored in the whole composite, before the peel | `lib/typing/port-gate.chiral:1-2`, `:17-20` | IMPLEMENTED | every `(profile …)` |
+| the hash seat keeps its own FNV-1a-64 under its own stem, `kh-fnv-go` and `kh-fnv-str`, since two co-blobbed modules cannot define one emitted label and `apc.chiral` already defines `fnv1a-go`; the bank reads the seat's copy and the mark's as fixed by different things | `docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:105`, `:203-204`; `docs/banks/map-and-hash.md:127` | specced (`E340`, audited SPEC) | `lib/prelude/hash-seat.chiral`, new |
 | the byte floor: `blen`, `bget`, `bcat`, `pack-u32` | `lib/prelude/prelude.chiral:96-101` | IMPLEMENTED | |
 | the wire's byte order: little-endian, `pack-u16` and `unpack-u16` | `docs/arcs/parts/shrednet-SN10.md:242` (decision 2); `docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:69` | specced (`E354`) | `SN10` |
 | the insecure decoder refuses a nonzero byte in a reserved crypto field, so a sealed value never reads as an insecure one | `docs/arcs/parts/shrednet-SN10.md:248` (decision 8), `:250` (decision 10) | specced (`E354`) | `SN10` |
@@ -97,6 +100,19 @@ against `size` before the digest. A Python FNV-1a-64 written for this run gives
 
 `SN39`'s Q2 to Q4 already measure the kind refusals (`docs/arcs/parts/shrednet-SN39.md:95-98`), so they are not repeated.
 
+The audit's probes, 2026-11-22, compiled with `bin/chirality compile` through
+`tools/contain/contain.sh` under a 1536 MB cap, peak 38 MB. Each declares
+`(target Svc (require run (-> I64 I64)))` and a profile over it. M1 and M2
+imported `protocol/apc` and hold for the arithmetic, which the copy of §5
+repeats byte for byte.
+
+| # | form | result |
+|---|---|---|
+| G0 | control: `ports/stdio` imported, profile `(ports print)`, `run` pure | emits, 74,111 B |
+| G1 | G0 plus `(import "protocol/apc")` and `run` calling `fnv1a` | refused: `profile (ports): def render-to-ansi-full-faces names crossing put outside the port set of profile P` |
+| G2 | G1 with the profile widened until it emits | emits at `(ports print put)`, 139,647 B: `put` is the one crossing the import charges |
+| G3 | `prelude/prelude` alone, profile `(ports)`, empty; FNV-1a-64 copied as `mark-fnv-go` and `mark-fnv` with their `declare` lines; `run` answers byte 0 of `pack-u32` of the hash of `a` | emits, 74,111 B, and exits 140, the independent value's low byte |
+
 ### Prior art
 
 FD-52's table of deployed content addresses (`records/findings.md:1277-1287`)
@@ -104,19 +120,23 @@ holds the OCI content descriptor, `<alg>:<hex>` with a digest that names its
 algorithm (`OCIDESC:139`, cited at `:1283`). Its pin also holds the field this
 record carries beside the digest: *"`size` … specifies the size, in bytes, of
 the raw content"*, which *"exists so that a client will have an expected size
-for the content before processing"* (`.planning/sources/OCIDESC.txt:32-35`),
-*"MUST NOT be negative"* (`:37`), and the order this design's check takes:
+for the content before processing"* (`OCIDESC:34-35`),
+*"MUST NOT be negative"* (`OCIDESC:37`), and the order this design's check takes:
 *"Before calculating the digest, the size of the content SHOULD be verified to
-reduce hash collision space"* (`:110`). IPFS's CID carries the algorithm inside
+reduce hash collision space"* (`OCIDESC:110`). IPFS's CID carries the algorithm inside
 the name as a multihash, and its README warns that non-cryptographic hashes do
 not suit content addressing (`records/findings.md:1282`, `MULTIHASH:154`); the
 insecure arm is exactly that case, carried as `insecure` in the type. FD-118
 pins the self-certifying name the party's mark is (`records/findings.md:4091`,
-SFS and IPNS). No pin holds the FNV specification: the draft that defines
-FNV-1a-64, its test vectors and its byte order matched nothing in
-`.planning/sources/` (grep `fnv`, `eastlake`, 2026-11-22). Research pinning it
-is owed for the SPEC's golden values; this design leans on `apc.chiral`'s built
-function and an independent re-computation, not on the draft.
+SFS and IPNS). No pin holds the FNV specification. A grep of
+`.planning/sources/` for `fnv`, `fowler` and `eastlake` (2026-11-22) finds
+passing mentions only (`CLANGUSERS:5767`, `GOTESTING:1490`, `IMGUICPP:2482`)
+and RFCs that carry Eastlake as an author. No `FD` row in
+`records/findings.md` pins it either: the one row naming FNV quotes
+`apc.chiral`'s offset basis as an `I64` bit pattern (`records/findings.md:3073`).
+Research pinning the specification, its test vectors and its byte order is owed
+for the SPEC's golden values. This design leans on `apc.chiral`'s built
+function and an independent re-computation, not on the specification.
 
 ## 3. The delta
 
@@ -177,24 +197,41 @@ arms (§5 questions 1, 5, 9, 15). Three questions take shapes.
 
 #### Shape F1: import `protocol/apc` and call `fnv1a`
 
-- **Costs:** every program holding a mark loads `apc.chiral` and
-  `render.chiral`, about 1,230 lines and no crossing, so `E261` charges nothing
-  (`lib/protocol/apc.chiral:12-13`). Their top-level names enter the composite:
-  none collides with this module's spellings (grep of both files' heads for
-  every name in §5, 2026-11-22). At `SN32` the arm and the import leave
-  together, an edit inside the producing module.
+- **Costs:** every program holding a mark loads `apc.chiral`, `render.chiral`,
+  `protocol/utf8` and the port façade with its nine registries, since
+  `render.chiral` imports `ports/ports` (`lib/protocol/render.chiral:2`).
+  `render.chiral`'s defs call `put` (`:506`), and `E261` charges every crossing
+  any stored def names (`lib/typing/port-gate.chiral:17-20`), so every profile
+  over a program holding a mark must list `put`: probe G1 is refused for it and
+  G2 emits once `put` is listed, at 139,647 B against G0's 74,111 B. That puts
+  a terminal crossing in every protocol that asks or gives, which is the
+  narrowing `shrednet/SN13` measures against (`docs/arcs/shrednet-arc.md:181`)
+  and requirement 2 observes (`:142-145`).
 - **Forbids:** a second FNV in the tree.
 
 #### Shape F2: move `fnv1a` into `lib/prelude/` and repoint `apc.chiral`
 
-- **Costs:** an edit to `apc.chiral` and a new prelude face for a hash that
-  leaves shrednet at `SN32`, kept in the prelude for `block-id` alone.
-- **Forbids:** the same as F1.
+- **Costs:** an edit to `apc.chiral`, a built module outside this element's
+  subject, and a new face in `prelude/prelude` that every program loads, for a
+  hash that leaves shrednet at `SN32` and stays in the prelude for `block-id`
+  alone. `E340`'s seat keeps its own copy whatever this row does (its SPEC
+  `:105`), so F2 does not leave one FNV in the tree either.
+- **Forbids:** a second FNV in `apc.chiral` and the mark module; not the seat's.
 
-#### Shape F3: a local copy in the mark module
+#### Shape F3: a local copy in the mark module, under its own stem
 
-- **Costs:** two homes for one function, which drift.
-- **Forbids:** nothing; it adds the duplicate F1 avoids.
+- **Form:** `mark-fnv1a-go` and `mark-fnv1a`, each with its `declare` line,
+  internal to `mark.chiral`, the arithmetic of
+  `lib/protocol/apc.chiral:126-130` repeated. The stem is forced: two
+  co-blobbed modules cannot define one emitted label, and `apc.chiral` defines
+  `fnv1a-go` (`docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:105`).
+- **Costs:** a third copy of FNV-1a-64 beside `apc.chiral`'s and the seat's
+  planned one, about six lines. The copies do not drift unseen: V1 checks the
+  mark's bytes against `fnv1a` and an independent value inside the judge,
+  which imports `protocol/apc` under no profile. At `SN32` the copy leaves
+  with the arm, inside the producing module.
+- **Forbids:** a crossing in the mark module's composite (probe G3 emits under
+  an empty port set); an edit outside the module at build or at `SN32`.
 
 ### How much of the socket lands here
 
@@ -219,20 +256,25 @@ arms (§5 questions 1, 5, 9, 15). Three questions take shapes.
 
 ## 5. The call
 
-- **Chosen: Shape A, Shape F1, Shape S1.** A is the one carrier whose parse is
+- **Chosen: Shape A, Shape F3, Shape S1.** A is the one carrier whose parse is
   done once: Shape B repeats a width check at every consumer of a received
   name, and Shape C changes the carrier at `SN32`, an edit outside the module
-  that requirement 5 counts (`docs/arcs/shrednet-arc.md:156-159`). F1 composes
-  the built function the row names (`lib/protocol/apc.chiral:126-130`) with no
-  edit outside this module, and its cost leaves with the arm. S1 follows
-  `SN39` question 11 as written; S2 reopens it.
+  that requirement 5 counts (`docs/arcs/shrednet-arc.md:156-159`). F1 charges
+  `put` to every profile over a program holding a mark (probes G1, G2), so it
+  fails requirement 2. Of the two left, F3 is the one with no edit outside the
+  producing module, at the build or at `SN32`, and it is the route `E340`'s
+  audited SPEC takes for the same function for the same reason
+  (`docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:105`;
+  `docs/banks/map-and-hash.md:127`). The row's *"over
+  `lib/protocol/apc.chiral:126-130`"* is kept as the arithmetic, repeated and
+  checked against it by V1. S1 follows `SN39` question 11 as written; S2
+  reopens it.
 
 **The face.** In `lib/protocol/shrednet/mark.chiral`, every data taking
 `CryptoForm` first:
 
 ```
 (import "prelude/prelude")
-(import "protocol/apc")
 (import "protocol/shrednet/crypto-form")
 
 (def mark-crypto-form   CryptoForm insecure)
@@ -263,16 +305,17 @@ socket-mark    : (0 l) (Socket l) -> (Mark l)
 ```
 
 `mark-make`, generic in the index, is the one introduction the three producers
-share and is not called from outside. The spellings are checked by `E342`'s
-name check when the SPEC lands.
+share and is not called from outside. `mark-fnv1a-go` and `mark-fnv1a`
+(Shape F3) are internal to the module, as `mark-make` is. The spellings are
+checked by `E342`'s name check when the SPEC lands.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | The record and the kinds | RESOLVED: `(Mark l)` with four fields; `(Party l)` and `(Socket l)` one field over `(Mark l)`; no kind in the record or the digest | `SN39` Shape D with K1 and questions 8 and 9 (`docs/arcs/parts/shrednet-SN39.md:238-250`, `:282-283`) |
 | 2 | The digest's carrier | RESOLVED: Shape A, `(MarkDigest l)` over 24 B | §4; `SN39` question 5 left the carrier here (`:279`) |
 | 3 | The byte order of the 8 FNV bytes | RESOLVED: little-endian, the low `pack-u32` word first, then 16 zero bytes | the tree's wire order (`docs/arcs/parts/shrednet-SN10.md:242`, decision 2; `E354` SPEC `:69`); `SN39` question 5 left the order here. Limit, named: `block-id` prints the same `I64` most significant nibble first (`lib/protocol/apc.chiral:133-137`), so the digest's bytes in order are not `block-id`'s hex; the mark's printed form is `SN40`'s |
-| 4 | Where FNV comes from | RESOLVED: Shape F1, `(import "protocol/apc")` | §4 |
-| 5 | The check's result and order | RESOLVED: `(MarkChecked l)` with `mc-held` carrying the bytes, `mc-short`, `mc-over` and `mc-mismatch`; the byte count against `size` first, the digest only at equal length | the arms are `E217`'s check (`docs/arcs/parts/crypto-primitives-K5.md:219-224`), so `SN32` replaces the body with a call into `E217` and every caller keeps its arms (requirement 5). The order is `K5`'s exact end and OCI's (`.planning/sources/OCIDESC.txt:110`, FD-52); a stated size above the true one ends `mc-short`, one below it `mc-over`. Arms take the type's prefix (`docs/arcs/parts/shrednet-SN41.md:215-217`) |
+| 4 | Where FNV comes from | RESOLVED: Shape F3, a copy of `lib/protocol/apc.chiral:126-130` as `mark-fnv1a-go` and `mark-fnv1a`, internal | F1 charges `put` to every profile over a mark (`lib/protocol/render.chiral:506`, `lib/typing/port-gate.chiral:17-20`; probes G1, G2), against requirement 2 (`docs/arcs/shrednet-arc.md:142-145`); `E340`'s audited SPEC copies the same function under its own stem for the label rule (`docs/elements/specs/E340-hashed-keyed-map-with-seat-SPEC.md:105`); G3 emits the copy under an empty port set |
+| 5 | The check's result and order | RESOLVED: `(MarkChecked l)` with `mc-held` carrying the bytes, `mc-short`, `mc-over` and `mc-mismatch`; the byte count against `size` first, the digest only at equal length | the arms are `E217`'s check (`docs/arcs/parts/crypto-primitives-K5.md:220-224`), so `SN32` replaces the body with a call into `E217` and every caller keeps its arms (requirement 5). The order is `K5`'s exact end and OCI's (`OCIDESC:110`, FD-52); a stated size above the true one ends `mc-short`, one below it `mc-over`. Arms take the type's prefix (`docs/arcs/parts/shrednet-SN41.md:215-217`) |
 | 6 | The parse of a received digest | RESOLVED: `mark-digest-of` answers `some` only for exactly 24 B whose last 16 are zero | `SN39`'s parse row (`:311`); `K5`'s floor, a parse reading exactly its arm's length (`docs/arcs/parts/crypto-primitives-K5.md:234-239`); the zero tail is `SN10` decision 8's rule (`docs/arcs/parts/shrednet-SN10.md:248`), so a secure name never reads as an insecure one |
 | 7 | `chunk`'s arms | RESOLVED: one arm, `ch-whole`; `chunked n` joins at `SN32` with `K6`'s root | the row (`docs/arcs/shrednet-arc.md:184`) and `SN32`'s cell (`:200`). An arm no producer can build would be reachable through the open constructor until `N54` and verified by nothing, the reason `SN1` gave `secure` no constructor (`docs/arcs/parts/shrednet-SN1.md:257`) |
 | 8 | Who cases over `alg` and `chunk` | RESOLVED: the mark module alone; a census row counts every `fnv1a-64` and `ch-whole` in `lib/` and `prog/` outside `mark.chiral` and the gate's fixtures, zero | `SN39` question 3 (`:277`) and its §6 census row (`:309-310`). A consumer needing what `chunk` decides asks the module for a function whose body `SN32` changes |
@@ -285,7 +328,7 @@ name check when the SPEC lands.
 | 15 | The width | RESOLVED: 24 B in both forms | `SN39` question 5 (`:279`) |
 | 16 | The digest comparison's time | RESOLVED, limit: variable time | the insecure form holds nothing secret (`docs/goals/own-web.md:125`); the secure comparison is `E217`'s at `SN32` |
 | 17 | The printed form of each part | DEFERRED(`shrednet/SN40`) | `SN40` gives each part one printed form through `lib/surface/pretty.chiral` (`docs/arcs/shrednet-arc.md:208`) |
-| 18 | The mark bank | owed, not built here | `SN39` residue 9 (`:352-354`); this run writes one file. The orchestrating session opens it through `doc.py new-bank` |
+| 18 | The mark bank | RESOLVED: residue, outside this row's write scope | `SN39` residue 9 (`:352-354`) and `docs/arcs/parts/crypto-primitives-K5.md:39-44` name it owed; this run writes one file. The orchestrating session opens it through `doc.py new-bank` |
 
 No NEEDS-AUTHOR question opens. `:793` is applied at its subject: the party
 and the socket are marks.
@@ -293,7 +336,7 @@ and the socket are marks.
 ## The position: Shard 4, the parser and decoder, at the mark's parse and check
 
 [[banks/attack-position]] Shard 4 is swept for `dec-parcel`
-(`docs/banks/attack-position.md:322-350`). Its classes read here at two sites:
+(`docs/banks/attack-position.md:326-354`). Its classes read here at two sites:
 `mark-digest-of`, which parses 24 B from a neighbour, and `mark-check`, which
 judges a give's bytes against a mark. CWE line numbers are `CVCWECSV`'s, as in
 that table. `lib/protocol/shrednet/` does not exist, so today's state is
@@ -307,7 +350,8 @@ absent for every class.
 | validated before canonicalized | 180 (`:156`) | construction: one encoding per digest, the zero tail fixed, so two strings never parse to one digest |
 | untrusted data deserialized into arbitrary objects | 502 (`:432`) | construction: no byte selects a type or an arm |
 | uncontrolled recursion, amplification, entity expansion | 674 (`:575`), 409 (`:354`), 776 (`:628`) | construction: no nesting, no compression, no references |
-| read past the input | 125 (`:108`), 126 (`:109`) | gate: the length test precedes every `bget`; `mark-check` reads the bytes only through `fnv1a`, which stops at `blen` (`lib/protocol/apc.chiral:127-129`) |
+| read past the input | 125 (`:108`), 126 (`:109`) | gate: the length test precedes every `bget`, since `bget` reads past its buffer unchecked (`docs/definitions/bug-classes.md:54`); `mark-check` reads the bytes only through `mark-fnv1a`, which stops at `blen` as its original does (`lib/protocol/apc.chiral:127-129`) |
+| wrong byte order | 198 (`:173`) | gate: little-endian by question 3, fixed by V1 against an independent value whose eight bytes differ; mutant K1 |
 | a length inconsistent with the data | 130 (`:113`) | construction: `size` is the mark's, never the sender's; `mc-short` and `mc-over` answer a disagreement; gate C2, C3 |
 | memory consumed by the sender | 400 (`:345`), 770 (`:622`) | construction for one parcel: a give's bytes arrive in fixed parcels (`SN10`); across parcels, `SN17`'s sink bounded at `mark-size` (question 12) |
 | trailing data accepted with the value | 349 (`:307`) | construction: equality with `size`, never a minimum; gate C3 |
@@ -328,13 +372,13 @@ The weak-digest class (CWE 328) is absent from [[bug-classes]] (grep
   next free number ([[decisions/decision-lane-split]]).
 - **Build order:** after `E341`, `E342` and `scriba/S16`.
 - **Catalog row:**
-  `| E<NN> | **The insecure mark: a value's address is a typed record of alg, digest, size and chunk, checked against the bytes it names, and a party and a socket are marks.** lib/protocol/shrednet/mark.chiral, CryptoForm first per E341: (Mark l) with alg a closed sum (MarkAlg l) whose one arm is fnv1a-64 over lib/protocol/apc.chiral's fnv1a, a 24 B (MarkDigest l) holding FNV-1a-64's 8 bytes little-endian then 16 zero bytes, size refined non-negative, chunk a (Chunking l) whose one arm is ch-whole; mark-of over a value's bytes; mark-check comparing the byte count against size before recomputing the digest and answering mc-held with the bytes, mc-short, mc-over or mc-mismatch, the arms of E217's check; mark-digest-of parsing exactly 24 B with a zero tail and answering none otherwise; (Party l) and (Socket l) one field over (Mark l), party-of over the key's self-asserted bytes, socket-of left to shrednet/SN40 with the service; one constant per part, mark-crypto-form, party-crypto-form, socket-crypto-form; no module outside this one names an alg or chunk arm, by census. shrednet/SN32 replaces the arm and the check's body in this module alone | primitive | none pinned; FNV's specification owed research | internal | requirements 4 and 5 of the shrednet arc; shrednet/SN39 fixed the shape (Shape D, K1); OCI's content descriptor carries size beside the digest and checks it first (FD-52); FD-118 pins the self-certifying name the party's mark is | SH |`
+  `| E<NN> | **The insecure mark: a value's address is a typed record of alg, digest, size and chunk, checked against the bytes it names, and a party and a socket are marks.** lib/protocol/shrednet/mark.chiral, CryptoForm first per E341: (Mark l) with alg a closed sum (MarkAlg l) whose one arm is fnv1a-64, computed by a module-internal copy of lib/protocol/apc.chiral's fnv1a so the module names no crossing, a 24 B (MarkDigest l) holding FNV-1a-64's 8 bytes little-endian then 16 zero bytes, size refined non-negative, chunk a (Chunking l) whose one arm is ch-whole; mark-of over a value's bytes; mark-check comparing the byte count against size before recomputing the digest and answering mc-held with the bytes, mc-short, mc-over or mc-mismatch, the arms of E217's check; mark-digest-of parsing exactly 24 B with a zero tail and answering none otherwise; (Party l) and (Socket l) one field over (Mark l), party-of over the key's self-asserted bytes, socket-of left to shrednet/SN40 with the service; one constant per part, mark-crypto-form, party-crypto-form, socket-crypto-form; no module outside this one names an alg or chunk arm, by census. shrednet/SN32 replaces the arm and the check's body in this module alone | primitive | none pinned; FNV's specification owed research | internal | requirements 4 and 5 of the shrednet arc; shrednet/SN39 fixed the shape (Shape D, K1); OCI's content descriptor carries size beside the digest and checks it first (FD-52); FD-118 pins the self-certifying name the party's mark is | SH |`
 - **Ledger row:**
-  `| E<NN> | mark | design | the insecure mark: MarkAlg (fnv1a-64), Chunking (ch-whole), MarkDigest (24 B), Mark, MarkChecked (mc-held, mc-short, mc-over, mc-mismatch), Party, Socket, mark-of, party-of, mark-size, mark-digest-get, mark-digest-bytes, mark-digest-of, mark-digest-same, mark-check, party-mark, socket-mark and three index constants in lib/protocol/shrednet/mark.chiral; the judge prog/gate-mark.chiral and front end tools/test/mark.sh; rows V1 to V3, C1 to C5, P1 to P4, R1 to R3, A1, the arm census N1; run mutants K1 to K5 | shrednet/SN16, E341, E342, scriba/S16, E112, shrednet/SN17, shrednet/SN32, shrednet/SN40, enforcement/N54 | SH |`
-- **The gate's rows**, for the SPEC: V1 `mark-of` over three inputs (empty, one byte, six bytes) gives 24 B whose first 8 equal `fnv1a`'s `I64` little-endian and an independent re-computation, the rest zero; V2 `size` equals the input's length; V3 `party-of k`'s digest equals `mark-of k`'s. C1 the exact bytes are `mc-held`; C2 one byte short is `mc-short`; C3 one byte over is `mc-over`; C4 equal length, one byte changed, is `mc-mismatch`; C5 the party's mark checked against the key's bytes is `mc-held`. P1 a digest's own 24 B parse to a digest `mark-digest-same` to it; P2 every length 0 to 25 but 24 is `none`; P3 24 B with any one tail byte set is `none`; P4 totality over those inputs. R1 a value's mark at a `Party` seat, R2 a party at a `Socket` seat, R3 a party wrapped over a mark made at `mark-crypto-form`, each refused at load (`SN39`'s Q2 to Q4). A1 a def generic in the index reads all three kinds at their constants. N1 the arm census, zero. Mutants: K1 big-endian FNV bytes (V1 red), K2 the tail test dropped (P3 red), K3 the size test dropped (C2, C3 red), K4 the digest test dropped (C4 red), K5 a fixture outside the module casing `fnv1a-64` (N1 red).
+  `| E<NN> | mark | design | the insecure mark: MarkAlg (fnv1a-64), Chunking (ch-whole), MarkDigest (24 B), Mark, MarkChecked (mc-held, mc-short, mc-over, mc-mismatch), Party, Socket, mark-of, party-of, mark-size, mark-digest-get, mark-digest-bytes, mark-digest-of, mark-digest-same, mark-check, party-mark, socket-mark and three index constants in lib/protocol/shrednet/mark.chiral; the judge prog/gate-mark.chiral and front end tools/test/mark.sh; rows V1 to V3, C1 to C5, P1 to P4, R1 to R3, A1, A2, the arm census N1; run mutants K1 to K6 | shrednet/SN16, E341, E342, scriba/S16, E112, shrednet/SN17, shrednet/SN32, shrednet/SN40, enforcement/N54 | SH |`
+- **The gate's rows**, for the SPEC: V1 `mark-of` over three inputs (empty, one byte, six bytes) gives 24 B whose first 8 equal `fnv1a`'s `I64` little-endian and an independent re-computation, the rest zero; V2 `size` equals the input's length; V3 `party-of k`'s digest equals `mark-of k`'s. C1 the exact bytes are `mc-held`; C2 one byte short is `mc-short`; C3 one byte over is `mc-over`; C4 equal length, one byte changed, is `mc-mismatch`; C5 the party's mark checked against the key's bytes is `mc-held`. P1 a digest's own 24 B parse to a digest `mark-digest-same` to it; P2 every length 0 to 25 but 24 is `none`; P3 24 B with any one tail byte set is `none`; P4 totality over those inputs. R1 a value's mark at a `Party` seat, R2 a party at a `Socket` seat, R3 a party wrapped over a mark made at `mark-crypto-form`, each refused at load (`SN39`'s Q2 to Q4). A1 a def generic in the index reads all three kinds at their constants. A2 a program importing the mark module alone and calling `mark-of` and `mark-check` compiles under a profile whose port set is empty (probe G3's form). N1 the arm census, zero. Mutants: K1 big-endian FNV bytes (V1 red), K2 the tail test dropped (P3 red), K3 the size test dropped (C2, C3 red), K4 the digest test dropped (C4 red), K5 a fixture outside the module casing `fnv1a-64` (N1 red), K6 `mark.chiral` importing `protocol/apc` (A2 red, the refusal of probe G1).
 - **Size:** about thirteen files and 550 lines, on `E354`'s gate pattern.
   `lib/protocol/shrednet/mark.chiral`, about 110: seven data, three constants
-  and eleven defs, the probe's face being 90. The judge, about 250; the front
+  and thirteen defs with the FNV copy, the probe's face being 90. The judge, about 250; the front
   end, about 50; about ten fixtures of 10 to 20 lines; one phase line in
   `tools/test/run-tests.sh`. The module uses no `bslice`, so Phase 116 gains no
   verdict (`records/bounds-census.md:3-11`). No compiler generation.
@@ -348,3 +392,60 @@ The weak-digest class (CWE 328) is absent from [[bug-classes]] (grep
   [[arcs/crypto-primitives-arc]] `K5` (`E217`), `K28`; `scriba/S16`; `E112`.
 
 Every `E#` named here is already minted.
+
+## 7. Design audit, 2026-11-22
+
+**PASS** after FIX. No author-tier FLAG. Not minted, by the dispatch; the
+roster row stays `designed` until the session runs the mint.
+
+- **Citation truth.** FIX, the load-bearing one: §2 and Shape F1 read
+  `apc.chiral` as naming no crossing, so that `E261` charges nothing
+  (`lib/protocol/apc.chiral:12-13`). The header's next line names a `=>`, and
+  the import loads `render.chiral`, which imports the port façade and calls
+  `put` (`lib/protocol/render.chiral:2`, `:506`). §2 gains the rows for
+  `render.chiral`, `E261`'s scope and `E340`'s copy. FIX: `K5`'s check arms are
+  `:220-224`, not `:219-224`, in §2 and question 5. FIX: the `dec-parcel`
+  table is `docs/banks/attack-position.md:326-354`. FIX: the OCI pins are cited
+  by pin key, `OCIDESC:34-35`, `:37`, `:110`, as FD rows and this design's
+  other pins are. FIX: the prior-art grep for the FNV specification did match
+  files, all passing mentions or RFCs with Eastlake as author; the paragraph
+  now says so and that no `FD` row pins it. Every other `file:line` in §1,
+  §2 and §5 was opened and holds. Tier, arc-wide and not this design's to
+  close: like `SN12` and `SN42`, it cites `.planning/REACH-MODEL.md` as the
+  reach model's only statement.
+- **Phantom feature.** None. `lib/protocol/shrednet/` does not exist, the only
+  `(data Mark` is scriba's (`prog/scriba/mark-region.chiral:20`), `E217` has no
+  SPEC, and [[banks/wire]] lists `Mark` absent. The bank refraction does show
+  a second FNV-1a-64 planned, `E340`'s `kh-fnv-str` over a `Str`, a seat whose
+  hash may change (`docs/banks/map-and-hash.md:125`, `:127`); it serves no wire
+  form and is not this row's to reuse.
+- **Shape honesty.** FIX, the FNV source and the call. Probes G0 to G3 measure
+  it: importing `protocol/apc` is refused under a profile without `put` (G1)
+  and emits only once `put` is listed (G2), so F1 fails requirement 2. F2's
+  claim of one FNV is false beside `E340`'s copy. F3 gains its forced stem and
+  is chosen: no edit outside the producing module at build or at `SN32`, the
+  route `E340`'s audited SPEC takes, and it emits under an empty port set (G3).
+  The carrier and socket shapes are three and two distinct shapes, each
+  costed.
+- **Decision discipline.** FIX: question 4 cites the probes, `E261` and
+  `E340`; question 18 carried no disposition from the set and reads
+  RESOLVED as residue. Questions 11, 12, 13 and 17 defer to rostered rows
+  (`SN40`, `SN17`), as `SN39` question 11 did. No NEEDS-AUTHOR was open.
+  `SN39` is not reopened: Shape D with K1, the 24 B width, the kinds over one
+  record, the census and question 11's deferral stand as written, and the
+  carrier and byte order are the two things its question 5 left here.
+- **Mint packet.** Band `UNASSIGNED` matches the arc. FIX: the catalog row
+  names the module-internal copy; the ledger row and gate gain A2, an empty
+  port set over the module, and mutant K6, the `protocol/apc` import, so the
+  defect found here has a falsifier. Every `E#` named is minted.
+- **Position sweep.** Shard 4's eight classes are answered. FIX: CWE 198, wrong
+  byte order, joins the table, since question 3 decides it; held by V1 and K1.
+  No row is added to [[banks/attack-position]]: the table lives here.
+- **Prior art and research.** FD-52 (OCI's `size` checked first) and FD-118
+  (the self-certifying name) hold. The FNV specification has no pin and no
+  `FD` row (grep `records/findings.md` and `.planning/sources/` for `fnv`,
+  `fowler`, `eastlake`), so one `research` run is owed before the SPEC fixes
+  V1's golden values.
+
+Next step: the mint, `python3 tools/pack/pack.py shrednet/SN16 --mint`, run by
+the session. The build waits on `E341`, `E342` and `scriba/S16`.
