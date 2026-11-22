@@ -207,11 +207,12 @@ when this table and an arc file disagree.
 | [[arcs/clock-arc]] | [[goals/ambient-primitives]] | 12 rows, none started. Opened 2026-11-08 on condition 1: the crossing record (`TI1`, `TI2`), the fixed-day hinge, Gregorian, Julian and ISO week calendars, `Duration` against `Period`, zones over pinned tzdata, EDTF spans, rendering, the wrapper census and the consumers. `:754` blocks the crossing; the pure groups wait on nothing. | none; arc-local `TI` ids |
 | [[arcs/shrednet-arc]] | [[goals/own-web]] | 49 rows; SN1, SN3 and SN41 minted (E341, E339, E342), the rest open. Opened 2026-11-18 on condition 3 from the author's direction of that day: one connection type for every protocol, each protocol a narrowing of it, frames reserving the seal slot and per-hop envelope, reach by identity under rules, every part built now in an insecure form marked in its type (`SN1`) and each secure upgrade its own row behind a `crypto-primitives` row (`SN30` to `SN36`). `sock-send-fd`, the unix server half and listen-side AF_INET stay with `native-window/W5`, `sys-face/SF5` and `native-protocol/N3`; `SN37` carries the `native-protocol` attribution correction. `SN6` ruled 2026-11-18: a socket is an address | none; arc-local `SN` ids |
 | [[arcs/geometry-arc]] | [[goals/display]] | 12 rows, none started. Opened 2026-11-22 on the author's word after the partition ruling (`records/author-calls.md:518`): region, partition, hit query, the inverse gate, tolerance and capture as profiles above an exact floor, and the grid, scriba and glyph instances | none, arc-local `GE` |
+| [[arcs/alarm-response-arc]] | `UNWRITTEN` (`records/author-calls.md:823`) | 24 rows, none started. Opened 2026-11-22 from the author's rulings of that day (`records/author-calls.md:819` to `:822`): the bad-input response ladder as one primitive set every port uses (drop, record, throttle, challenge, attenuate, rotate, quarantine, restart, halt), evidence budgets with profile refill, the forgery count kept over the connection's life, and every rung resetting to safe. The supervisor is the first consumer, shrednet the next; `AR19` to `AR24` are registered for shrednet, crypto and enforcement | none, arc-local `AR` |
 
-Nine of the forty-two hold a reserved `E` band, [[arcs/scriba-arc]] holds the
+Nine of the forty-three hold a reserved `E` band, [[arcs/scriba-arc]] holds the
 `S` namespace and [[arcs/native-protocol-arc]] holds the `N` namespace.
 [[arcs/unit-lane-arc]] holds a band and still spells its own rows with the
-same `N` letter, arc-local. The other thirty-one cannot mint an element today,
+same `N` letter, arc-local. The other thirty-two cannot mint an element today,
 and
 `docs/decisions/decision-work-ids.md` settles the arc-local row id that lets
 them name their work anyway. Every one of the twenty-seven spells its scheme in its own
