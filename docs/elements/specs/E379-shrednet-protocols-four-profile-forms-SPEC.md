@@ -71,7 +71,7 @@ stand-in holding a close that names `sock-close` alone; and this SPEC's
 | P1 | `base-connection.chiral`: `(target base-connection …)`, four rows at the stand-in's types, generic in `(0 B (type 0))`, `(0 c CryptoForm)`, `(w n I64) (w h I64)`, a `(Route I64)`, the table at `(1 x (HopTable node-link-crypto-form parcel-crypto-form B))` | loads, a root importing it exits 7 |
 | P2 | four defs, each `(def <name> <row's type> <def>)` binding a row's type to its def | loads, exit 42 |
 | P2m | P2 with `connection-hear`'s row gaining an `I64` parameter; P2m2 with `connection-open`'s `(Route I64)` read as `(List I64)` | each `load: type mismatch` |
-| R1 | a root importing `stream-protocol` alone, its clause `SN13`'s stream column as declared today (`sock-close sock-connect sock-listen sock-accept lsock-close`; ⚑ *listed `nb-poll` until 2026-11-22, which no column holds since SN-44*): `stream-link-listen` on `e379.sock`, `stream-link-connect` into a table at `Unit`, `stream-link-accept`, the listener closed, the table closed | `profile (ports): def onward-make names crossing seal-arr outside the port set of profile stream-protocol` |
+| R1 | a root importing `stream-protocol` alone, its clause `SN13`'s stream column as declared today (`sock-close sock-connect sock-listen sock-accept lsock-close`; ⚑ *listed `nb-poll` until 2026-11-22, which no column holds since SN-44; `E356`'s three, `sock-poll` among them, are undeclared until it lands, and the monotonic read is not listed*): `stream-link-listen` on `e379.sock`, `stream-link-connect` into a table at `Unit`, `stream-link-accept`, the listener closed, the table closed | `profile (ports): def onward-make names crossing seal-arr outside the port set of profile stream-protocol` |
 | R1b | R1's clause plus `seal-arr` | `… def onward-make names crossing buf-new …` |
 | R1c | R1's clause plus `seal-arr seal-bytes buf-new buf-put bbuf-new bbuf-put` | runs, exit 12: the connect's link id 1, the accept's id 2, every handle closed |
 | P3 | `stream-link-accept`'s `acc-err` arm answering an arm that holds no `LSock` | `load: field binder usage mismatch` |
@@ -159,7 +159,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `hop-table-wake` and `hop-table-close`, `pool-bus.chiral` holding its four
   defs, `run_phase 159` in `tools/test/run-tests.sh`; in `lib/ports/` every
   member of each settled clause, each lowered (its `crossing-wraps` row);
-  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s three crossings absent from `sock.port` (row H). Copy each
+  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s three crossings absent from `sock.port` (row H); `sock-poll` with `PollSocks` and `PollLSocks` declared in `sock.port` and no `sock-fd-number` (row J, §9). Copy each
   target row's type from the landed head of its def. Re-grep `Phase 173`,
   `run_phase 173`, row K's names, `spt-` and `gsp-`; confirm the six files,
   `tools/test/samples/e379/`, `prog/gate-shrednet-protocol.chiral` and
@@ -570,7 +570,7 @@ NG6's and NG7's twins are F3. `SN15`'s load census is L1, not repeated.
   form imports (`SN13` decision 12, `:373`; §6). At `SN13`'s columns as SN-39
   and SN-47 leave them that is 56 rows (stream 9, tether 5, pool bus 21,
   connection 21), one more per column if `records/author-calls.md:754` rules an
-  acquisition crossing; `sock-poll` stands where `sock-fd-number` stood and no column lists `nb-poll` (§9). ⚑ *Said 60 rows (stream 10, tether 6, pool bus 22, connection 22) until 2026-11-22*
+  acquisition crossing; `sock-poll` stands where `sock-fd-number` stood and no column lists `nb-poll` (§9). ⚑ *Said 60 rows (stream 10, tether 6, pool bus 22, connection 22) until 2026-11-22*.
   `E403`'s, `N3`'s, `SN43`'s and `TI2`'s crossings add rows by editing the
   files alone (`SN15` decision 7).
 - **NC2 union.** The set of the three kind files' lists equals
@@ -628,8 +628,8 @@ reach those pins.
 **Plan.** Step 3 gains NG2 to NG8 and the twins of NG1 to NG5 and NG8, about
 13 files at about 8 lines. Step 4's judge gains the NG rows, NC1's loop over
 each clause, NC2 and NC3; its front end gains M11 to M13's edits and M14's
-`mutant_build`. NC1 costs about 60 `check` runs at about 0.5 s each by
-`SN15`'s timings (`shrednet-SN15.md:90-91`, unpinned), about 30 s on the base
+`mutant_build`. NC1 costs about 56 `check` runs at about 0.5 s each by
+`SN15`'s timings (`shrednet-SN15.md:90-91`, unpinned), about 28 s on the base
 run; M14 re-runs every NC1 row, M11 to M13 their forms' rows, and M14's
 compiler build is unmeasured. Step 4's 300 s stop covers all of it.
 
@@ -786,3 +786,42 @@ re-audit reads R1, P8, row J, NC1 and this section. The catalog row
 (`docs/elements/catalog.md:810`) and the ledger row
 (`docs/elements/ledger.md:632`) name neither `sock-fd-number` nor `nb-poll`,
 unchanged.
+
+## 10. SPEC re-audit, 2026-11-22: SN-47's amendment
+
+`pipeline-audit` at SPEC level, text only, over what §9 moved: R1 (`:74`), P8
+(`:81`), row J (`:95`), NC1 (`:571-573`) and §9, against `E356` SPEC §6
+(`:695`), `E357` SPEC §16 (`:1602-1604`, `:1631-1632`), both re-audited at
+`7f03debc`, and `SN13`'s sets (`docs/arcs/parts/shrednet-SN13.md:331-337`,
+`:344-345`) with `SN14` §8. **PASS, 4 fixes.** The status stays `blocked` on
+`syscall-custody/SC10`. Line counts held, so every `:line` above stands.
+
+**Checked and holding.** `SN13`'s first row lists `sock-poll` where it listed
+`sock-fd-number` (`:331`), its second row no `nb-poll` (`:332`), and `:344-345`
+puts `nb-poll` in no set. NC1's 56 rows recount from those rows: stream 4 + 1
++ 4 = 9, tether 4 + 1 = 5 with `SN29`'s row empty at this build (row H), pool
+bus 9 + 12 = 21, connection 21. `E357` §16 gives `sock-link.chiral` the four
+link crossings with `sock-poll` and the monotonic read, no `LSock` crossing
+and no `runtime/poll`, so P8 has nothing to measure and NC1's "named by a def
+the form imports" holds for `sock-poll` in every column. `lsock-close` stays in
+the stream establishment row (`:333`, SN-44), and P7's refusal naming it under
+`tether-protocol` stands. R1's stand-in names `sock-close` alone and no
+shrednet module exists in `lib/` today, so dropping `nb-poll` from the clause
+leaves the pinned `seal-arr` refusal. FD-192 (`records/findings.md:5829`)
+carries nix's `poll` over `&mut [PollFd]`. The catalog and ledger rows name
+neither crossing.
+
+**Fixes.**
+1. R1 (`:74`): the clause omits `sock-send-some`, `sock-recv-some`,
+   `sock-poll` and the monotonic read, which "as declared today" left unsaid;
+   the note now says `E356`'s three are undeclared until it lands and the
+   monotonic read is not listed.
+2. Step 0 (`:162`): row J and §9 say step 0 confirms `sock-poll` declared and
+   no `sock-fd-number`, and step 0's text did not; it now names `sock-poll`,
+   `PollSocks` and `PollLSocks` in `sock.port` and no `sock-fd-number`.
+3. NC1 (`:573`): the dated note ran into the next sentence; a full stop.
+4. §7's plan (`:631-632`): NC1's cost read about 60 runs and 30 s; now 56 and
+   28 s.
+
+**Prior art.** SN-43's nix `PollFd` from a `BorrowedFd`, FD-192, as §9 cites.
+No new fork, no author call.
