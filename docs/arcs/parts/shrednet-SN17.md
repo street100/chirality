@@ -233,7 +233,7 @@ profile line restores `have`.
 | 1 | R5, whether `have` exists | RESOLVED: no; two verbs, silence on a miss. Kinds 3 and 4 are `SN21`'s signpost ask and answer, not `have`, decoded by this codec (§14) | the four statements above; `.planning/REACH-MODEL.md:51`, `:361`, `:390`, `:396-399`, `:752`; `docs/arcs/parts/shrednet-SN9.md:305` |
 | 2 | What of a mark crosses in an ask (`SN16` question 13) | RESOLVED: the 24 B digest alone | §4 settled; `.planning/REACH-MODEL.md:64-72`, `:626`; `docs/arcs/parts/shrednet-SN16.md:391` |
 | 3 | The payload grammar | RESOLVED: byte 0 the kind, 1 for an ask and 2 for a give, 3 and 4 `SN21`'s signpost ask and answer in its layout (`docs/arcs/parts/shrednet-SN21.md:282`, §14), every other value refused; then the digest's 24 B as `mark-digest-bytes` writes them; then the offset as one 8 B little-endian word, 33 B of header in both kinds. An ask is those 33 B and zeros to `n`. A give part adds `n - 33` bytes of room. Kind 0 is refused so a zero payload never reads as an ask for the all-zero digest, which `mark-digest-of` accepts. ⚑ *Said until 2026-11-22 that an ask is 25 B, the kind and the digest, the offset a give's alone; FD-241 moved it (§8)* ⚑ *Said until 2026-11-22 that 1 and 2 are the only kinds; `SN21`'s kinds 3 and 4 land in this codec at its own build (§14)* | little-endian per `E354`'s decision 2 and `E385`'s byte order; the smallest row's 256 B holds 33 B of header and 223 B of room. The header sits inside the payload's `n` bytes, which `E354`'s frame places between the slots and the 16 B tag (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:151`) and `E355`'s budget holds at `n` per row; the field table's digest row is a `none` row, read by no check (`docs/banks/wire.md:841`, `:863`) |
-| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1, one part per ask (§8). An ask names the offset of the one part it draws; the asker keeps at most 16 asks out per connection from its cursor and puts the next as each part lands. The asker accepts a part only from the link its entry's asks went out on, on a bus the bus link, and only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part from another link, one below the cursor (a duplicate) and one above it (a gap) are each dropped and counted; the asks from the cursor on are put again when the cursor's ask passes the bound (decision 10). ⚑ *Said until 2026-11-22 that one ask draws every part and a lost part fails a whole mark, which re-asks whole; FD-241 found no precedent for one ask drawing a run of parts (§8)* ⚑ *Said until 2026-11-22 that a part at the cursor is accepted from any link (§10)* | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable across holders; per-part verification is `SN32`'s chunked mark); FD-241 (`records/findings.md:6827`) |
+| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1, one part per ask (§8). An ask names the offset of the one part it draws; the asker keeps at most 16 asks out per connection from its cursor and puts the next as each part lands. The asker accepts a part only from the link its entry's asks went out on, on a bus the bus link, and only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part from another link, one below the cursor (a duplicate) and one above it (a gap) are each dropped and counted; the asks from the cursor on are put again when the cursor's ask passes the bound (decision 10). ⚑ *Said until 2026-11-22 that one ask draws every part and a lost part fails a whole mark, which re-asks whole; FD-241 found no precedent for one ask drawing a run of parts (§8)* ⚑ *Said until 2026-11-22 that a part at the cursor is accepted from any link (§10)* | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable across holders; per-part verification is `SN32`'s chunked mark); FD-241 (`records/findings.md:6827`); FD-249 (`records/findings.md:6945`) item 5(a), (b): the link rule is libtorrent's parole mode (LTSETTINGSH:455-456), stricter than its default, which takes an unrequested block from any peer, and than Bitswap's and NFD's, which accept a unit verified alone; drop-and-count, no ban, agrees with all three |
 | 5 | The modules | RESOLVED: L2. `lib/protocol/shrednet/reach-verb.chiral`, the codec; `asker.chiral`; `holder.chiral`. Every data `CryptoForm`-first per `E341`; the codec owns `reach-verb-crypto-form` | `docs/arcs/parts/shrednet-SN13.md:377`; Shard 4's one-decoder row (`docs/banks/attack-position.md:347`) |
 | 6 | The row of a give | RESOLVED: the row the ask was heard at, carried as the type indices of `HolderView` and the give part, so a give is built at the ask's row by type | `records/author-calls.md:814`; `docs/arcs/parts/shrednet-SN18.md:373`; `E357`'s `Heard` arm per row (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189`) |
 | 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's offset (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
@@ -243,7 +243,7 @@ profile line restores `have`.
 | 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`, and `SN21` decision 20's `reach-ask-signpost`, `reach-give-signpost`, `reach-mark` (§14); `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`, and §14's encoders of kinds 3 and 4, `enc-ask-signpost` and `enc-give-signpost`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
 | 13 | Gated holdings | DEFERRED(`shrednet/SN27`, `shrednet/SN22`): the hold serves every value put in it to any adjacent asker, so a value is held only when it is put up open; the rule naming a value's reachability is `SN27`'s, and the gated endpoint never on an open route is `SN22`'s | `.planning/REACH-MODEL.md:111-113` (the gate at route formation); `docs/arcs/shrednet-arc.md:195` |
-| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*) |
+| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. The record that keeps a later fetch off the lying way is DEFERRED(`shrednet/SN18`), the router, which alone chooses ways: the asker keeps nothing past an entry's life, its `AskerView` answers its own mark with the verdict, and the program, holding the way it routed that mark by, hands an `mc-mismatch` to the router's table, whose fold then passes that way by (§16). ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* ⚑ *Said until 2026-11-22 that nothing is kept against the liar beyond the move to the next way, so a router returning to that way meets it again (FD-249 item 5(f), §16)* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*); FD-249 (`records/findings.md:6945`): libtorrent bans the one peer that sent a whole failed piece at the first failure (LTTORRENT:4771-4774, :4850-4851) and a peer of a shared piece by trust points and smart ban (LTTORRENT:4839-4850, LTSMARTBAN:225-248) |
 | 15 | The `insecure` form | named limit, carried in the type: the payload is readable on the wire until `SN30` seals the end-to-end slot; the grammar is inside the payload, so the seal wraps it unchanged. The digest is FNV-1a-64 until `SN32`, both widths 24 B (`docs/arcs/parts/shrednet-SN16.md:57`), so the grammar holds across it; `SN32`'s chunked mark adds the sibling path a give carries (`.planning/REACH-MODEL.md:584`) as its own revisit of this codec | requirement 5 |
 | 16 | Constructors open until `enforcement/N54` | named limit, `E357`'s and `E358`'s: an importer can build a `HolderView` or a give part by hand; after `N54` the codec keeps both constructors | `docs/arcs/parts/shrednet-SN12.md:256` |
 
@@ -334,7 +334,7 @@ today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | wrong byte order | 198 (`:173`) | gate: little-endian; golden rows with an offset whose eight bytes differ |
 | trailing data accepted | 349 (`:307`) | construction: an ask's bytes after the offset and a part's bytes after its count must be zero |
 | two readers of one payload disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder in the codec; the two roles read `ReachVerb` and never the bytes |
-| authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for integrity: a give is judged by `mark-check` against the asker's own mark, the address being the proof (`.planning/REACH-MODEL.md:38-40`); a part is accepted only from its entry's link, so no party on another link places a byte at the cursor; the holder is never authenticated, which an immutable fetch needs none of; the `insecure` mark is the limit, refused where `secure` is named (`SN44`) |
+| authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for integrity: a give is judged by `mark-check` against the asker's own mark, the address being the proof (`.planning/REACH-MODEL.md:38-40`); a part is accepted only from its entry's link, so no party on another link places a byte at the cursor; the holder is never authenticated, which an immutable fetch needs none of; the `insecure` mark is the limit, refused where `secure` is named (`SN44`); limit until `SN18` carries it: a holder whose give failed is asked again on a later fetch, the router's record (decision 14, §16) |
 | a payload read at a weaker form than written | 757 (`:610`) | construction: the form is the type's index; `mark-digest-of` refuses a nonzero tail, so a secure name never parses as an insecure one |
 | a replayed payload accepted | 294 (`:254`) | construction for gives: a replayed part is a duplicate below the cursor, a replayed give for an ended ask matches no entry. Limit for asks: a replayed ask draws its one part again, one parcel for one (question 11, Shard 11 continued) |
 | decode cost driven by the sender | 400 (`:345`) | construction: linear in `n`, at most 2048, with no allocation chosen by content |
@@ -786,15 +786,15 @@ PIT entries by name alone and then deletes the ingress face's out-record
 since a Data is named by the digest of its whole packet (NDNNAME:104) and
 verifies alone. Bitswap sends wants to several peers and takes a block from
 whichever answers (BITSWAP12:86-88, :96-97), the block verified whole by its
-CID. BitTorrent ties a piece to a request on its own connection, *"correlated
-with request messages implicitly"* (BEP3:339). The wider acceptance of
-Bitswap and NDN rests on a unit verified alone; a part here verifies only
-with its whole mark until `SN32`, so BitTorrent's connection-bound reading is
-the one whose unit matches. Queries of `records/findings.md` for
-`unsolicited`, `out-record`, `ingress`, `inface` and `unrequested` matched
-FD-241's summary lines alone. Whether BitTorrent clients drop a block from a
-peer it was never requested from is implementation behaviour, unpinned, and
-owed research: BEP 3 says only that an unexpected piece can arrive (BEP3:339-341).
+CID. BEP 3 ties a piece to a request by position, *"correlated with request
+messages implicitly"* (BEP3:339), but libtorrent writes an unrequested block
+from any peer into its piece (LTPEERCONN:2733, :2749, :3001) and finds the
+faulty peer after the piece fails its hash, by trust points and smart ban
+(FD-249, `records/findings.md:6945`). Every wide acceptance rests on a unit
+verified alone or on blame after a whole check fails. A part here verifies only
+with its whole mark until `SN32`, so the narrow rule's precedent is libtorrent's
+parole mode, a suspect peer held to whole pieces of its own (LTSETTINGSH:455-456).
+⚑ *Said until 2026-11-22 that BitTorrent's connection-bound reading is the one whose unit matches, its clients' handling owed research; FD-249 item 5(a) (§16)*
 
 ### What moved
 
@@ -818,7 +818,7 @@ the `link` counter, row A10, mutant K16.
 1. A design-level `pipeline-audit` of this section and the rows it moved,
    with `E391`'s SPEC audit. The status stays `draft` until it passes.
 2. BitTorrent clients' handling of a block no request asked of that peer:
-   owed `research`.
+   owed `research`. Landed as FD-249 (`records/findings.md:6945`), carried by SN-60 (§16).
 3. Nothing under `lib/` or `prog/` changed.
 
 ## 11. Design re-audit of §10, 2026-11-22
@@ -877,7 +877,7 @@ in-line edit, so the ranges `SN-24`, `SN-25`, `SN-26` and `E391`'s SPEC cite
   which §7's tier note covers.
 
 Residue: the SPEC's A10 fixture line above; residue 2 of §10, BitTorrent
-clients' handling of an unrequested block, stays owed `research`. Nothing
+clients' handling of an unrequested block, stays owed `research` (landed as FD-249, §16). Nothing
 under `lib/` or `prog/` changed.
 
 ## 12. Revisit SN-28, 2026-11-22: the bound in the link's beats
@@ -1260,3 +1260,149 @@ SN-34's, SN-37's and SN-38's citations of `:1101-1207` hold.
 
 Nothing under `lib/` or `prog/` changed. Next: none for this design; `E391`'s
 build waits on its Step 0.
+
+## 16. Revisit SN-60, 2026-11-22: unrequested data and a liar's record, against FD-249
+
+The trigger is FD-249 (`records/findings.md:6945`), the research §10's residue
+2 owed: how libtorrent, Bitswap and NFD treat data no request asked of a peer,
+and what they keep against a peer whose data fails. Every pin line it cites
+for items 5(a) to 5(f) reads as quoted. **AMEND**: the shape holds, and two
+details moved.
+
+### What holds
+
+- **Decision 4's link rule** (item 5(a)). Stricter than libtorrent's default,
+  which writes an unrequested block from any peer into its piece
+  (LTPEERCONN:2749, :3001), and than Bitswap's and NFD's, which take a unit
+  from any peer because it verifies alone (BOXOBSCLIENT:547, :576;
+  NFDFWD:314-315). It equals
+  libtorrent's parole mode, on by default, which holds a peer that shared a
+  failed piece to whole pieces of its own (LTSETTINGSH:455-456, LTSETTINGS:165).
+  A part here verifies only with its whole mark until `SN32`, so the rule
+  matches the practice for that case.
+- **Drop and count** (item 5(b)). Agrees with boxo (BOXOBSCLIENT:593, :550),
+  go-bitswap since 2018 (GOBS24:39) and NFD (NFDFWD:396, NFDUNSOL:148). None
+  of the three bans a peer for unrequested data, and nor does this row.
+- **The ask by offset** (item 5(d)) agrees with BEP 3's request by position
+  (BEP3:321) and libtorrent's block grid (LTPEERCONN:1281), where an off-grid
+  piece disconnects (LTPEERCONN:2715) as a malformed part drops here.
+- **The ask bound** (item 5(e)). 16 asks per connection is below every pinned
+  cap, libtorrent's 2000 at the holder and 500 at the asker (LTSETTINGS:258-259)
+  and boxo's 1024 after CVE-2023-25568 (GHSABOXOBS:7); the holder keeping no
+  give in progress is the property whose absence the CVE describes.
+- **A gap above the cursor** (item 5(c)) is requested data, outside the
+  question; its precedent stays §8's owed ARQ research.
+
+### What moved
+
+- **§10's prior art** (item 5(a)). It read BitTorrent's connection-bound
+  wording as the narrow rule's precedent. BEP 3's text says so (BEP3:339), but
+  libtorrent takes an on-grid block this connection never requested
+  (LTPEERCONN:2733, :2749, :2762) and writes it to disk unless the block is had
+  (LTPEERCONN:2940-2941, :3001), finding fault only after the piece fails. The
+  paragraph now names parole mode as the precedent, with a ⚑.
+- **Decision 14** (item 5(f)). It kept nothing against a holder whose give
+  failed `mark-check`, so a router returning to that way meets the liar again.
+  libtorrent bans the one peer that sent a whole failed piece at the first
+  failure (LTTORRENT:4771-4774, :4850-4851), and a peer of a shared piece by
+  trust points, two lost per failure and banned at -7 (LTTORRENT:4839-4850),
+  or by a smart-ban block CRC that differs between two sends
+  (LTSMARTBAN:225-248). Decision 4 fetches a whole mark over one link, so on a
+  stream or tether a failure names one holder, libtorrent's sole-sender case;
+  on a bus every member shares the link and the asker cannot tell which lied,
+  the shared-piece case.
+
+### Where the record lives
+
+Three places could hold it. The asker could refuse a put on a link it holds a
+strike against; that keeps state past an entry's life in a module whose state
+is bounded by its entries (decision 10), and judges a route after the router
+chose it. The program could skip the way itself; that puts the rule in every
+caller. The router's table could record the way and answer `none` for it in
+its fold; ways are chosen there, first served wins and the caller takes the
+ways after it (`docs/arcs/parts/shrednet-SN18.md:202-203`, `:328-329`), so a
+recorded way is never offered. The record is the router's.
+
+`E391` changes no face. `AskerView` answers the asker's own mark with the
+verdict (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:241`),
+and one entry per digest (`:264-266`) lets the program map that mark to the
+way it routed by. A6 and W3 answered the verdict alone, so nothing held the
+view's mark to the put mark; `E391`'s SPEC §11 makes A6 read it, with a
+mutant building the view over `(mark-of bytes)`.
+
+What `SN18` (`E381`) must carry, through a revisit of `SN18` against SN-60:
+
+1. A record in `HopTable` of ways whose give failed `mark-check`, written by
+   one face the program calls with the mark and the way that served it on an
+   `mc-mismatch`, and read by `hop-table-route`, `hop-table-route-gated` and
+   `hop-table-route-party`, a recorded way answering `none` so the fold goes on.
+2. Its key by the link's arm. On a stream or tether, the link id, for every
+   mark: one holder sent every part, libtorrent's sole-sender ban. On a bus,
+   the bus way for that mark alone: one member's lie then denies that value on
+   that bus and never every value.
+3. Its end. Link ids are never reused (`docs/arcs/parts/shrednet-SN18.md:378`),
+   so a link's record ends with its link. Whether a record follows a party
+   across a relink is `SN18`'s to weigh against its decision 4 (`:371`): a
+   recorded joined route answers `none` and is never replaced, a denial and
+   never a capture.
+4. A bounded room, records naming a closed link dropped first, since a
+   stranger on a bus can fail one fetch per mark (CWE 770).
+5. The canonical value most hardened: one failure records
+   (`records/author-calls.md:605`, `:612`). A threshold, as libtorrent's trust
+   points, or a lapse is a profile's value off the canonical.
+6. The `insecure` limit: until `SN30` seals frames, a forger on a stream can
+   place a wrong part and so a record against an honest neighbour, a denial the
+   forger already holds by dropping.
+
+### Edits
+
+Each in place, lines 1 to 1262 still numbering 1262: the status, `draft` for
+a re-audit; decision 4's rationale (FD-249 items 5(a), 5(b)); decision 14's
+disposition and rationale, with a ⚑; Shard 4's CWE 345 row; §10's prior-art
+paragraph, with a ⚑; §10's residue 2 and §11's residue recording the landing.
+§6 names no liar, so `docs/elements/catalog.md:822` and
+`docs/elements/ledger.md:644` stand. [[banks/attack-position]] gains a
+section at its end. `E391`'s SPEC carries the change in its §11.
+
+### Residue
+
+1. A design-level `pipeline-audit` of this section and the rows it moved,
+   with `E391`'s SPEC re-audit. The status stays `draft` until it passes.
+2. A `revisit` of `shrednet/SN18` against SN-60, carrying items 1 to 6 above,
+   then `E381`'s SPEC.
+3. FD-249's unpinned sources, Gasti et al.'s NDN content poisoning and Dhungel
+   et al.'s fake-block measurement on BitTorrent: owed `research`.
+4. Nothing under `lib/` or `prog/` changed.
+
+## 17. Design re-audit of §16, 2026-11-22
+
+**PASS** after two FIXes, both in §16. No author-tier FLAG. `E391` is already
+minted, so nothing mints; the status moves to `audited`. Text-level, read
+against FD-249, the pins by tag, `SN18` and `E391`'s SPEC, beside that SPEC's
+re-audit of its §11. Lines 1 to 1262 still number 1262.
+
+- **Citation truth.** Every pin line §16, decision 4's and 14's rationale and
+  §10's paragraph cite reads as quoted, LTTORRENT:4771-4774 among them, the
+  sole-sender test FD-249 did not quote (*"did we receive this piece from a
+  single peer?"*). `SN18` `:202-204` (F1, re-routing *"calling again with
+  `rest`"*), `:328-329`, `:371`, `:378`; `E391` SPEC `:241`, `:264-266`;
+  `records/author-calls.md:605`, `:612` read as used. FIX: Bitswap's and NFD's
+  acceptance from any peer cited Bitswap alone; NFDFWD:314-315 added.
+- **Phantom feature.** `SN18` holds no record of a failed way: its fold is
+  stateless across calls (`:202-204`), and its one liar row (`:963`) is link
+  reuse. The record is new work, owed by its revisit.
+- **Shapes.** Three placements, each with its cost; the router's taken by
+  where ways are chosen.
+- **Decision discipline.** Decision 14's DEFERRED names `shrednet/SN18`, a
+  minted row (`E381`). No NEEDS-AUTHOR opens: the canonical value is `:605`'s
+  and `:612`'s most hardened, a threshold a profile's.
+- **Mint packet.** §6 unchanged; `docs/elements/catalog.md:822` names no liar.
+- **Position.** The bank's appended section answers FD-249's four classes, the
+  last a limit until `SN18`; Shard 4's CWE 345 row carries the same limit.
+- **E391 against this design.** FIX: §16 said A6 and W3 already answer the
+  mismatch; they read the verdict alone, and the SPEC's §11 adds the view's
+  mark to A6 with K39.
+- **Tier.** §16 cites no `.planning/` file but the pins by tag.
+
+Nothing under `lib/` or `prog/` changed. Next: a `revisit` of `shrednet/SN18`
+against SN-60.

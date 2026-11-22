@@ -455,7 +455,7 @@ inside the chosen shape.
   | A3 | a give for a digest with no entry | dropped, `unmatched 1` |
   | A4 | an entry at `(2048 8)` handed a give at `(1024 8)` | dropped, `row 1` |
   | A5 | a last part with a nonzero byte past its count | dropped, `tail 1` |
-  | A6 | one content byte changed in one part | `mc-mismatch` |
+  | A6 | one content byte changed in one part | `mc-mismatch`, the view's mark the put mark (§11) |
   | A7 | on the stream link (`span` 4): a cursor's ask at `put + 4000` and `put + 4001` with a part landed at `put + 3000`; an entry with none landed at `put + 4000` and `put + 4001`; the same two on the tether link (`span` 64) at `put + 4001`, `put + 64000` and `put + 64001`, its part landed at `put + 48000` | nothing at 4000; the asks from the cursor put again at 4001; the second entry ended at 4001, its mark in `ended`; on the tether nothing at 4001 or 64000, the re-put and the end at 64001 |
   | A8 | `asker-put` of a two-step route, a `hop-held` route, a mark of 2097153 B, a second put of one digest, a seventeenth entry on one connection | `long`, `held`, `over`, `asked`, `full` in turn; a mark of 2097152 B queued |
   | A9 | a value of 40 parts; then a second entry on the same connection | 16 asks at offsets 0 to 15 rooms, then one per landing; the second entry's put sends nothing, and the next four asks after it are its offset 0, the first's 16 rooms, its one room, the first's 17 rooms |
@@ -501,7 +501,7 @@ inside the chosen shape.
 
   Each needle is written once in Steps 2 to 4's text so `edit` applies; a needle matching other than once is fixed in the step before Step 7.
 - **Named phase:** Phase 178, `tools/test/reach-verb.sh`, judged by `prog/gate-reach-verb.chiral`.
-- **Mutant:** K1 to K24 above, K25 and K26 (§7), K27 to K38 (§9), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
+- **Mutant:** K1 to K24 above, K25 and K26 (§7), K27 to K38 (§9), K39 (§11), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 178 reading every row ok and every red set matching the table as P8 measured it,
   and Phases 116, 138, 139, 159 and 174 unchanged in verdict (138's and 139's counts move by the three modules; 174's exempt literal moves to 12 by §9's Step 2a).
 
@@ -511,7 +511,7 @@ inside the chosen shape.
   - A give over more than one node, the reply block in the ask's tail (2015,
     991 and 223 B), and a forwarder joining duplicate asks: `shrednet/SN49`.
   - The chunked mark, a part verified alone, the sibling path a give carries
-    and resuming at another holder: `shrednet/SN32`, a revisit of this codec.
+    and resuming at another holder: `shrednet/SN32`, a revisit of this codec. A record keeping a later fetch off a way whose give failed `mark-check`: `shrednet/SN18`'s router (`E381`), design decision 14, §11.
   - The sealed payload: `shrednet/SN30`.
   - Gated holdings: `shrednet/SN27`, `shrednet/SN22` (decision 13).
   - Kept constructors for `HolderView`, `ReachVerb` and the give part:
@@ -521,8 +521,8 @@ inside the chosen shape.
     delivery is `E357`'s gate.
   - A connection idle after its last entry stays open until `asker-close`;
     its count is bounded by the table's links.
-  - The in-order window's ARQ precedent, Bitswap's duplicate-block measurement, and BitTorrent clients'
-    handling of a block no request asked of that peer (design §10 residue 2): owed `research`, unpinned.
+  - The in-order window's ARQ precedent and Bitswap's duplicate-block measurement: owed `research`, unpinned. BitTorrent clients'
+    handling of a block no request asked of that peer (design §10 residue 2): FD-249 (`records/findings.md:6945`), §11.
   - A failed allocation in the join traps: `errors-as-values/EV19`. A linear
     connection dropped through a `(_ …)` arm: `checker-core/CK32`.
 - ⚑ **Said until 2026-11-22 that this SPEC adds no link test**, leaving to a
@@ -974,3 +974,77 @@ Step 2a moves it from 11 to 15, and P9 reads 15 and goes red at 11. Step 2a's
 `enc-mark` and `dec-mark` may call `mark-alg-byte` and `mark-alg-of-byte` in
 place of their own byte-0 cases, which moves the literal by less; that is
 this element's to weigh (`E405` SPEC §5, item 2).
+
+## 11. Revisit SN-60, 2026-11-22: the liar's record is the router's
+
+Design §16 (`docs/arcs/parts/shrednet-SN17.md`), against FD-249
+(`records/findings.md:6945`), holds decision 4's link rule, drop-and-count,
+the ask by offset and the ask bound, and moves two details. Design §10's prior art
+now names libtorrent's parole mode as the link rule's precedent, which
+changes nothing here. Design decision 14 now places the record against a way whose
+give failed `mark-check` in `shrednet/SN18`'s router (`E381`), which chooses
+ways, and has the program hand it an `mc-mismatch` with the mark it routed.
+
+This element changes no face and keeps no state past an entry's life. The
+program's key is the view's mark: `AskerView` holds `mark` and `verdict`
+(`:241`), and `asker-put` refuses a second entry at one digest (`:264-266`),
+so one mark names one way at a time. A6 read only the verdict, so nothing
+held the view's mark to the asker's own; a view built over `(mark-of bytes)`
+passes every row on a match and names a mark the program never routed on a
+mismatch.
+
+### Gate row amended
+
+A6 (`:458`) now reads `mc-mismatch` and the view's mark digest equal to the
+put mark's. Step 5's `asker.chiral` prints the view's 24 digest bytes on A6's
+line beside the verdict, and the put mark's digest bytes on the line before,
+which the judge requires equal.
+
+| mutant | edit | breaks | red set (predicted) |
+|---|---|---|---|
+| K39 | `asker-hear`: `(asker-view mark (mark-check` → `(asker-view (mark-of bytes) (mark-check` | the view names a mark the program never routed, so the router's record misses the way | A6 |
+
+A1, A2, A10, W1 and W2 end `mc-held`, where `mark-of` over the value's
+bytes equals the put mark, so K39 leaves them; W3 reads the verdict alone. K22's needle
+`(mark-check mark-crypto-form mark bytes)` and K39's are each written once at
+`:295`; each mutant edits its own scratch `lib/`.
+
+| # | probe | expected |
+|---|---|---|
+| P12 | K39 over the rows | red set A6 as predicted; the measured set replaces the prediction before Step 7 |
+
+### Residue
+
+- A `pipeline-audit` SPEC re-audit of this section and the lines it moved
+  (`:458`, `:504`, `:514`, `:524-525`), with the design's re-audit of §16;
+  the status stays `draft` until both pass.
+- `shrednet/SN18` (`E381`) carries the record, design §16 items 1 to 6, through
+  its own revisit against SN-60, then `E381`'s SPEC.
+- Nothing under `lib/` or `prog/` changed.
+
+## 12. SPEC re-audit of §11, 2026-11-22
+
+**PASS, text-level, after one FIX**, an in-line edit, so lines 1 to 976 still
+number 976 and every citation into them holds. Read beside design §16 and its
+re-audit (§17). Builds are on hold, so no probe ran; P12 is owed with P9 to
+P11.
+
+- **Citation truth.** `:241` (`AskerView`), `:264-266` (`asker-put-asked`),
+  `:295` (the view built over the entry's `mark`, with `bytes` in scope),
+  `:458`, `:504`, `:514` and `:524-525` read as §11 uses them. FIX: §11 named
+  "§10's prior art" and "decision 14", which in this file read as its own
+  §10; both now say design.
+- **Code forces.** No face moves. The view's `mark` is the entry's, and
+  `mark-of` over `bytes` typechecks there, as K22's edit already relies on.
+- **Plan sizing.** A6's extra line sits in Step 5's fixture and Step 6's
+  judge, inside their commits.
+- **Gate soundness.** K39 is listed at `:504`, run by the phase, and its
+  needle is written once at `:295`. Under it only A6 moves: every other row
+  that builds a view ends `mc-held`, where `mark-of` over the bytes is the put
+  mark, and FNV-1a-64 changes its digest under a one-byte change at equal
+  length, each step being invertible. K22 still reds A6 by its verdict.
+- **Residue.** `E381` and `SN18` are minted; FD-249 discharges design §10's
+  residue 2 at `:524-525`.
+
+Nothing under `lib/` or `prog/` changed. Next: implement, once Step 0's base
+has landed; `SN18`'s revisit against SN-60 is its own run.
