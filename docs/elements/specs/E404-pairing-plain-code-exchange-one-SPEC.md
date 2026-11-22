@@ -24,25 +24,35 @@ row is marked measured.
 - **After this runs:** `lib/protocol/shrednet/pairing.chiral` holds the
   pairing's four types, each `CryptoForm`-first at `pairing-crypto-form`
   (`insecure`), and the exchange over them: instance A's `pairing-offer` takes
-  a sync code and an instant and answers a linear `PairingOffer`;
+  a linear `PairingGuard`, a sync code and an instant and answers a linear
+  `PairingOffer` holding the guard, or `pairing-locked` with the guard once
+  its count of consecutive failed checks reaches `pairing-fail-cap`;
+  `pairing-guard-new` and `pairing-guard-reset` make a guard at zero and
+  `pairing-guard-bump` raises one;
   `pairing-offer-code` is the one exit of the code to show; instance B's
   `pairing-claim` takes the typed code, its own key bytes and the payload's `n`
   and answers the payload (the code, a two-byte key length, the key, zeros to
   `n`) beside a linear `PairingClaim`; A's `pairing-check` consumes the offer
   on every arm and answers `pairing-key-refused` (A's own key does not fit the
   answer), `pairing-expired`, `pairing-short`, `pairing-mismatch`, or
-  `pairing-paired` with A's `Pairing` and its answer payload; B's `pairing-accept` consumes the claim against the answer and
+  `pairing-paired` with A's `Pairing` and its answer payload, every arm
+  answering the guard, its count raised on `pairing-short` and
+  `pairing-mismatch`, kept on `pairing-expired` and `pairing-key-refused`,
+  cleared on `pairing-paired`; B's `pairing-accept` consumes the claim against the answer and
   answers B's `Pairing`. Both records hold the peer's `Party`, the same seed
-  (the sync code, then the two party digests in `mark-digest-cmp` order) and a
-  step floor; `pairing-code-at` turns a seed and a step into six digits, and
-  `pairing-rotating-check` over a `PairingTable` admits one compare per step
-  above the floor and raises the floor on every compare. `pairing-table-add`
-  refuses a second pairing for one party's digest. Phase 188
-  (`tools/test/pairing.sh`, judged by `prog/gate-pairing.chiral`) holds every
-  row the ledger row names and fifteen run mutants.
+  (the sync code, then the two party digests in `mark-digest-cmp` order), a
+  step floor and a count of wrong rotating codes; `pairing-code-at` turns a
+  seed and a step into six digits, and `pairing-rotating-check` over a
+  `PairingTable` admits one compare per step above the floor, raises the floor
+  on every compare, raises the count on a wrong code, clears it on a right one,
+  and answers `pairing-step-locked` once it reaches `pairing-fail-cap`.
+  `pairing-table-add` refuses a second pairing for one party's digest. Phase
+  188 (`tools/test/pairing.sh`, judged by `prog/gate-pairing.chiral`) holds
+  every row the ledger row names and twenty-three run mutants.
 - **Chosen shape:** Shape A, a carried code with one compare per offer
-  (`docs/arcs/parts/shrednet-SN24.md` §5, `:141-144`; decisions 1 to 12 at
-  `:148-159`). `records/author-calls.md:666` is `unreviewed`. The exchange is
+  (`docs/arcs/parts/shrednet-SN24.md` §5, `:152-155`; decisions 1 to 13 at
+  `:159-171`), with a count of failures across offers and steps (decisions 1,
+  6, 13). `records/author-calls.md:666` is `unreviewed`. The exchange is
   the face its option (a) would keep, under which `shrednet/SN34` changes the
   compare, the generator's hash and the index inside this module; options (b)
   and (c) add a string the person compares, which this face lacks (design
@@ -53,9 +63,8 @@ row is marked measured.
   (`shrednet/SN30`); binding the pairing to a key (`shrednet/SN33`); the joined
   row a pairing implies, which the subject hands to `E381`'s `hop-table-read`
   (design decision 9); an entropy crossing for the sync code (`E215`); a trusted
-  instant (`clock/TI1`); a delay step for the rotating code and a cap on
-  failures across offers and steps (§5, `records/findings.md` FD-246 item 5,
-  a `revisit` of the design); constant time below the source form (`crypto-primitives/K54`); where
+  instant (`clock/TI1`); a delay step for the rotating code (design decision
+  6); re-pairing a locked pairing (`shrednet/SN26`); constant time below the source form (`crypto-primitives/K54`); where
   `tag-eq` lives (`crypto-primitives/K58`). No printed form (catalog row). No
   edit to `lib/crypto/`, `lib/prelude/`, or any sibling shrednet module. No
   compiler change.
@@ -72,24 +81,29 @@ Read at `c9226234` against the pack bundle for `E404`, with narrow greps.
 | `lib/crypto/poly1305.chiral:27-31`, `:34-43`, `:232-239` | `pairing-code-same` calls `tag-eq` behind a width guard (decision 3) | `tag-eq` folds 16 index pairs over `pl-at`, which reads 0 past an operand's end; `pl-b1`, `pl-empty` and `pl-zeros` build one byte, the empty bytes and `n` zero bytes | agrees on the compare. **Constrains** the codec: the module builds and copies bytes through `pl-b1`, `pl-at`, `pl-empty` and `pl-zeros` from the import it already takes, so it adds no `bslice` (next row) |
 | `records/bounds-census.md:1-11`; `E385` §2 (`:79`), `E391` §2 (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:75`) | the claim's reader cuts the code and the key (decision 7) | every `bslice` and `str-sub` in `lib/` and `prog/` owes a census verdict read by Phase 116; the sibling modules add none ("the module and the judge do not") | **constrains:** the reader copies by a fold of `pl-b1` over `pl-at` (`pairing-copy`), total past an operand's end; the six digits are padded by `str-cat`, not cut. Phase 116 gains no row |
 | `lib/lowering/x64/elf.chiral:15`, `:45-46`; `lib/prelude/prelude.chiral:103-104` | a key-length field "whose width the SPEC fixes from `E391`'s payload reads" (decision 7) | `pack-u16` writes 2 B little-endian; `unpack-u16` reads at an offset. The largest payload row is 2048 B (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:22`) | **constrains:** the field is two bytes at offset 6, little-endian; the claim refuses a key of 65536 B or more, unreachable under every row, as the field's own bound |
-| `docs/definitions/status-ledger.md:210` (`E242`); `prog/gate-linear-record.chiral:126` | `PairingOffer` and `PairingClaim` linear (catalog row) | a data with a field at quantity 1 is linear and a binder of it at ω or 0 is refused; the sponge `(sp (1 st I64))` is the tree's form for a linear record over plain values; a q1 field in any constructor registers the type, so a binder of it at ω is refused (P17 of Phase 45, `prog/gate-linear-record.chiral:136-137`) | **constrains:** the offer's and the claim's code field is `(1 code Bytes)`; `PairingShown` and `PairingClaimed` are linear by their q1 field, wherever it sits, and every caller consumes them once; the field sits in the first constructor (`pairing-shown`, `pairing-claimed`) by choice, not by a refusal |
+| `docs/definitions/status-ledger.md:210` (`E242`); `prog/gate-linear-record.chiral:126` | `PairingOffer`, `PairingClaim` and `PairingGuard` linear (catalog row) | a data with a field at quantity 1 is linear and a binder of it at ω or 0 is refused; the sponge `(sp (1 st I64))` is the tree's form for a linear record over plain values; a q1 field in any constructor registers the type, so a binder of it at ω is refused (P17 of Phase 45, `prog/gate-linear-record.chiral:136-137`); a field of a linear type declared other than 1 is refused (`jg-linear-field-decl`, the same row). And a case binder of a field declared at 1 must be used exactly once on every path: `check-binders` (`lib/typing/kernel.chiral:1543-1551`) tests each binder's usage with `qfits`, exact for 1, and arms join 1 with 0 to ω (`lib/typing/qtt.chiral:32-45`); an argument at an unmarked parameter counts ω (`kernel.chiral:1249`, `uscale q`; an unmarked arrow binder is ω, `lib/surface/parse.chiral:495`), so passing the binder to `+` or `<i` (`lib/prelude/prelude.chiral:59`, `:65`) is already ω | **constrains:** the guard's count is `(1 fails I64)`, the sponge's form, and the offer holds the guard as `(1 g (PairingGuard l))`, which makes the offer linear, so the offer's code is a plain field; the claim's code stays `(1 code Bytes)`. Each q1 binder is read once: the guard's count through `pairing-count-once`, the claim's code through `pairing-bytes-once`, both a q1-parameter identity whose result binds at ω; the offer's guard passes once down every arm of `pairing-check` (kept, `pairing-guard-bump`, `pairing-guard-reset`). `PairingShown` and `PairingClaimed` are linear by their q1 field, the field in the first constructor by choice; `PairingOffered` and `PairingChecked` carry the guard at 1 in every constructor that holds it, as the field rule requires, so both are linear and every caller consumes them once |
 | `E385` §2 (`:67`), a constructor bound by `let` | none | `load: cannot infer type parameters` for a constructor bound by `let`; a constructor at a declared result type needs no annotation | **constrains:** every constructor below sits at a declared result type or a field of one; the one `let`-bound record is written under `the` |
 | `lib/prelude/map.chiral:86`, `:99`, `:113-130` | a table over `E27`'s map refusing a held key (decision 8) | `m-insert-new` answers `(Maybe (Map K V))`, `none` at a held key; `m-insert` replaces; `m-lookup` answers `Maybe V`; all take `(-> K K Ord)` | agrees: `pairing-table-add` answers `none` and the caller keeps its table, `E381`'s `hop-table-read-twice` form (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:229-233`); the rotating check replaces a record by `m-insert` (`pairing-table-put`) |
-| design decision 6, the step floor; the table's quantity | "a step at or below the floor is refused" | `PairingTable`'s map field is unrestricted, so a holder of an older table value can check against a lower floor | **constrains, not refuses:** the function refuses as decided and the gate holds it; a copied older table is a limit named in §5, and making the table linear is a shape change for a `revisit` of the design, not this run |
+| design decision 6, the step floor; the table's quantity | "a step at or below the floor is refused" | `PairingTable`'s map field is unrestricted, so a holder of an older table value can check against a lower floor | **constrains, not refuses:** the function refuses as decided and the gate holds it; a copied older table is a limit named in §5, and making the table linear is a shape change for a `revisit` of the design, not this run. The record's count of wrong codes rides in the same table, so a copied older table refunds it too; the guard, new with this record's count, is linear from the start |
+| design decisions 1, 6 and 13, amended by the `revisit` against FD-246 (`records/shrednet.md` SN-52) | a count of consecutive failed checks across offers, in a linear guard the offer holds; a count of wrong codes across steps, in the record; one cap, `pairing-fail-cap` 10; a locked pairing waits for `SN26`'s re-pairing; the current step alone | `PairingStepped`'s `pairing-step-stale` carries no table, so a check that answers it changes nothing the caller holds; the map replaces a record by `m-insert` (row above) | **constrains:** `pairing-offer` consumes the guard and answers `PairingOffered`, `pairing-check` answers the guard on every arm, the record gains `(wrong I64)` and the rotating check tests it before the floor; `pairing-step-locked` answers no table either, so neither a stale nor a locked check can raise the count, and it rises at most once a step. No fixture golden spells the cap: every count in a row is written in terms of `pairing-fail-cap` |
 | design decision 5, `pairing-offer-window` and `pairing-step` | values pinned from research before Step 0 | `records/findings.md` held no row for RFC 6238, RFC 4226, TOTP, HOTP or NIST SP 800-63B when this SPEC was drafted; the SPEC audit's `research` run wrote FD-246, which pins a 30 s step (RFC 6238, its item 5(f)) and a carried code valid at most 600 s (NIST SP 800-63B-4 §3.1.3.2 and §4.1.2.2) | **constrains:** Step 1 writes `pairing-step` 30 and `pairing-offer-window` 600 from FD-246; a profile may lower either under decision 5's override rule. No fixture row reads either value: every instant in a row is written in terms of the defs |
 | the answer's wire form | "A answers with its key bytes" (Shape A form), no layout | decision 7's length rule binds any key read from an `n`-byte payload | **constrains:** the answer uses the claim's layout, its code field the code A matched, read by the same reader; `pairing-accept` reads its key alone, so the code field binds nothing, as the relay row of the position says |
-| `E341`'s census (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-40`) | every data under the directory `CryptoForm`-first (decision 12) | the census counts every data and one `insecure` atom per module | **constrains:** the five result sums and `PairingRead` also take `(l CryptoForm)` first; the module's one `insecure` atom is `pairing-crypto-form`'s body; fixtures and judge spell none |
+| `E341`'s census (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-40`) | every data under the directory `CryptoForm`-first (decision 12) | the census counts every data and one `insecure` atom per module | **constrains:** the six result sums, `PairingRead` and `PairingGuard` also take `(l CryptoForm)` first; the module's one `insecure` atom is `pairing-crypto-form`'s body; fixtures and judge spell none |
 | `E342`'s lists (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:148-162`); `lib/evidence/user-refusal.chiral:61-62` | the names free (P1) | `git grep` finds no site of `Pairing`, `pairing-`, `prf-` or `gpr-` under `lib`, `prog` or `tools`; no component is reserved, no name is a reserved bare word (`table` stands only as a component), none carries a word of `ur-words` | agrees; Step 0 re-runs the grep |
 | `E401`'s compare and import (`docs/elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC.md:59`, `:170-176`) | the import line follows `tag-eq` wherever `K58` part A3 puts it | `E401` imports `crypto/poly1305`, 456 lines, no crossing | agrees. This module also leans on `pl-b1`, `pl-at`, `pl-empty`, `pl-zeros`, which A3 does not move; §5 names that for `K58` |
 | `tools/test/run-tests.sh`, the phase | one phase line | `run_phase` lines reach 165; SPECs claim through 187 (`E403` 186, `E402` 187); `Phase 188` and `run_phase 188` occur nowhere under `docs/`, `tools/` or `.planning/DISPATCH-QUEUE.md` | **constrains:** Phase 188, re-grepped at Step 0 |
 | `MAP.md`; the compiler closure (`E401` §2, `:73`, `:78`) | one `MAP.md` row (design §6 size) | `MAP.md` lists directories, and `shrednet/` is `E341`'s line; no compiler module imports a `protocol/` module | **constrains:** no `MAP.md` line; the promoted binary compiles the leaves and nothing is promoted |
 
-- **Constraints carried into §3:** Step 0 waits on `E341`, `E342`, `E385` and
-  the design's `revisit` against FD-246; the window and step from FD-246;
+- **Constraints carried into §3:** Step 0 waits on `E341`, `E342` and `E385`;
+  the window and step from FD-246; the guard linear and threaded through every
+  offer and check, the record's count, one cap at 10, from the design's
+  revisit (SN-52);
   A's own key tested as the claim's is before the answer is written;
   `prelude/fnv1a`; byte building through poly1305's helpers,
-  no `bslice`; a two-byte little-endian length at offset 6; `(1 code Bytes)`
-  and linear content in first constructors only; constructors at declared
+  no `bslice`; a two-byte little-endian length at offset 6; the claim's
+  `(1 code Bytes)`, the guard's `(1 fails I64)`, the offer's `(1 g …)`, each
+  q1 binder used once on every path; the guard at 1 in every constructor that
+  holds it; constructors at declared
   types; the answer in the claim's layout; result sums `CryptoForm`-first;
   `prf-` fixtures, `gpr-` judge; Phase 188; no `MAP.md` line.
 - **Refusals:** none. Every target admits Shape A. The older-table limit is a
@@ -105,8 +119,12 @@ RFC 4226 and NIST SP 800-63B-4: six digits is the published floor, and every
 source that admits it caps failed attempts across sessions and across fresh
 codes (RFC 4226's lockout across sessions; NIST §3.2.2's 100 consecutive
 failures, 10^-4 against six digits; NIST §3.1.3.2's rule that a new code does
-not reset the count), where this face caps one compare per offer and per step
-and nothing across them (FD-246 item 5, carried to §5). One row bears on the generator and was not cited by the design: FD-107
+not reset the count), where the face as first written capped one compare per
+offer and per step and nothing across them (FD-246 item 5). The design's
+`revisit` against FD-246 (SN-52) carried both counts into decisions 1, 6 and
+13, and this SPEC builds them: NIST's success that clears the count
+(SP80063B4:1370) and rebind after a lock (SP80063B4:1350), RFC 4226's cap as
+low as usability allows (RFC4226:541-543). One row bears on the generator and was not cited by the design: FD-107
 (`records/findings.md:3853`), an unkeyed check value stored beside a
 low-entropy factor is an offline guessing oracle. Here one rotating code seen
 on a wire or a screen lets a guesser grind the 10^6 sync codes offline against
@@ -134,12 +152,12 @@ session lifts the hold on builds.
   `(data CryptoForm () (insecure))`; `lib/protocol/shrednet/mark.chiral`
   holding `party-of`, `party-mark`, `mark-digest-get`, `mark-digest-bytes`,
   `mark-digest-word` and `mark-digest-cmp` at §2's types;
-  `lib/prelude/fnv1a.chiral` holding `fnv1a`. Confirm the `revisit` of
-  `docs/arcs/parts/shrednet-SN24.md` decisions 1 and 6 against
-  `records/findings.md` FD-246 (item 5: no cap across offers or steps, no
-  delay step) has returned; on any verdict but HOLDS this SPEC is revisited
-  before Step 1. Confirm FD-246 still reads 30 s (RFC6238:318) and 600 s
-  (SP80063B4:1099, :1819). Re-run §2's
+  `lib/prelude/fnv1a.chiral` holding `fnv1a`. The `revisit` of
+  `docs/arcs/parts/shrednet-SN24.md` against FD-246 returned AMEND
+  (`records/shrednet.md` SN-52) and this text carries it; confirm the design's
+  decisions 1, 6 and 13 still read as §2's revisit row cites them. Confirm
+  FD-246 still reads 30 s (RFC6238:318) and 600 s (SP80063B4:1099, :1819).
+  Re-run §2's
   name grep; confirm the module, `tools/test/samples/e404/`,
   `tools/test/census/pairing-offer-code.chiral`, `prog/gate-pairing.chiral`
   and `tools/test/pairing.sh` absent; re-grep `Phase 188` and
@@ -159,10 +177,13 @@ session lifts the hold on builds.
   ; docs/elements/specs/E404-pairing-plain-code-exchange-one-SPEC.md; design
   ; docs/arcs/parts/shrednet-SN24.md). A holds an offer over a sync code a
   ; person carries to B; B claims with the code and its key bytes; A's check
-  ; spends the offer on every arm, so one guess per code. Both records seed a
+  ; spends the offer on every arm, so one guess per code, and a linear guard
+  ; counts failed checks across offers, a fresh code not resetting it, locking
+  ; new offers at pairing-fail-cap. Both records seed a
   ; rotating code from the sync code and the two party digests in
   ; mark-digest-cmp order; the rotating check admits one compare per step and
-  ; raises the floor on each. The code crosses as plain bytes and binds nothing
+  ; raises the floor on each; the record counts wrong codes and locks at the
+  ; cap until re-pairing (shrednet/SN26). The code crosses as plain bytes and binds nothing
   ; about the exchange. No printed form. The PAKE and keyed generator are
   ; shrednet/SN34's, revocation shrednet/SN26's. tag-eq's home is
   ; crypto-primitives/K58's to settle; the import line follows it.
@@ -180,25 +201,30 @@ session lifts the hold on builds.
   (def pairing-claim-head I64 8)        ; the code's 6 B, then the key length's 2 B
   (def pairing-offer-window I64 600)    ; seconds: NIST SP 800-63B-4's 10-minute ceiling, FD-246
   (def pairing-step I64 30)             ; seconds: RFC 6238's default step, FD-246
+  (def pairing-fail-cap I64 10)         ; consecutive failures before a lock: below NIST's 100, design decision 13
 
-  (data PairingOffer ((l CryptoForm)) (pairing-offer-of (1 code Bytes) (expiry I64)))
+  (data PairingGuard ((l CryptoForm)) (pairing-guard-of (1 fails I64)))
+  (data PairingOffer ((l CryptoForm)) (pairing-offer-of (code Bytes) (expiry I64) (1 g (PairingGuard l))))
   (data PairingClaim ((l CryptoForm)) (pairing-claim-of (1 code Bytes) (key Bytes)))
   (data Pairing ((l CryptoForm))
-    (pairing-of (peer (Party party-crypto-form)) (seed Bytes) (floor I64)))
+    (pairing-of (peer (Party party-crypto-form)) (seed Bytes) (floor I64) (wrong I64)))
   (data PairingTable ((l CryptoForm))
     (pairing-table-of (rows (Map (MarkDigest party-crypto-form) (Pairing l)))))
 
+  (data PairingOffered ((l CryptoForm))
+    (pairing-offered (1 o (PairingOffer l))) (pairing-locked (1 g (PairingGuard l))))
   (data PairingShown ((l CryptoForm)) (pairing-shown (code Bytes) (1 o (PairingOffer l))))
   (data PairingClaimed ((l CryptoForm))
     (pairing-claimed (payload Bytes) (1 c (PairingClaim l))) (pairing-claim-refused))
   (data PairingRead ((l CryptoForm)) (pairing-read (code Bytes) (key Bytes)) (pairing-unread))
   (data PairingChecked ((l CryptoForm))
-    (pairing-paired (p (Pairing l)) (answer Bytes))
-    (pairing-mismatch) (pairing-expired) (pairing-short) (pairing-key-refused))
+    (pairing-paired (p (Pairing l)) (answer Bytes) (1 g (PairingGuard l)))
+    (pairing-mismatch (1 g (PairingGuard l))) (pairing-expired (1 g (PairingGuard l)))
+    (pairing-short (1 g (PairingGuard l))) (pairing-key-refused (1 g (PairingGuard l))))
   (data PairingAccepted ((l CryptoForm)) (pairing-accepted (p (Pairing l))) (pairing-answer-short))
   (data PairingStepped ((l CryptoForm))
     (pairing-step-ok (t (PairingTable l))) (pairing-step-wrong (t (PairingTable l)))
-    (pairing-step-stale) (pairing-step-unpaired))
+    (pairing-step-stale) (pairing-step-locked) (pairing-step-unpaired))
 
   ; the compare: false unless both operands are six bytes, then tag-eq
   (def pairing-code-same (-> Bytes Bytes Bool)
@@ -267,10 +293,27 @@ session lifts the hold on builds.
                               (pairing-copy p 0 pairing-code-width pl-empty)
                               (pairing-copy p pairing-claim-head (+ pairing-claim-head k) pl-empty)))))))))))))
 
-  (def pairing-offer (-> Bytes I64 (PairingOffer pairing-crypto-form))
-    (lam (code now) (pairing-offer-of code (+ now pairing-offer-window))))
+  ; a q1 field's binder is used once on every path, and an unmarked parameter
+  ; counts omega, so each q1 field is read once through these
+  (def pairing-bytes-once (-> (1 b Bytes) Bytes) (lam (b) b))
+  (def pairing-count-once (-> (1 n I64) I64) (lam (n) n))
+
+  ; the guard: consecutive failed checks across offers; a fresh code never resets it
+  (def pairing-guard-new (-> Unit (PairingGuard pairing-crypto-form))
+    (lam (u) (pairing-guard-of 0)))
+  (def pairing-guard-bump (-> (1 g (PairingGuard pairing-crypto-form)) (PairingGuard pairing-crypto-form))
+    (lam (g) (case g ((pairing-guard-of n) (pairing-guard-of (+ (pairing-count-once n) 1))))))
+  (def pairing-guard-reset (-> (1 g (PairingGuard pairing-crypto-form)) (PairingGuard pairing-crypto-form))
+    (lam (g) (case g ((pairing-guard-of n) (let (m (pairing-count-once n)) (pairing-guard-of 0))))))
+  (def pairing-offer (-> (1 g (PairingGuard pairing-crypto-form)) Bytes I64 (PairingOffered pairing-crypto-form))
+    (lam (g code now)
+      (case g ((pairing-guard-of n)
+        (let (m (pairing-count-once n))
+          (case (<i m pairing-fail-cap)
+            (true (pairing-offered (pairing-offer-of code (+ now pairing-offer-window) (pairing-guard-of m))))
+            (false (pairing-locked (pairing-guard-of m)))))))))
   (def pairing-offer-code (-> (1 o (PairingOffer pairing-crypto-form)) (PairingShown pairing-crypto-form))
-    (lam (o) (case o ((pairing-offer-of c e) (pairing-shown c (pairing-offer-of c e))))))
+    (lam (o) (case o ((pairing-offer-of c e g) (pairing-shown c (pairing-offer-of c e g))))))
   (def pairing-claim (-> Bytes Bytes I64 (PairingClaimed pairing-crypto-form))
     (lam (code key n)
       (case (and (=i (blen code) pairing-code-width) (pairing-key-fits key n))
@@ -280,34 +323,36 @@ session lifts the hold on builds.
   (def pairing-check (-> (1 o (PairingOffer pairing-crypto-form)) Bytes Bytes I64 I64
                          (PairingChecked pairing-crypto-form))
     (lam (o key p n now)
-      (case o ((pairing-offer-of code expiry)
+      (case o ((pairing-offer-of code expiry g)
         (case (pairing-key-fits key n)
-          (false pairing-key-refused)
+          (false (pairing-key-refused g))
           (true
             (case (<i now expiry)
-              (false pairing-expired)
+              (false (pairing-expired g))
               (true
                 (case (pairing-payload-read p n)
-                  (pairing-unread pairing-short)
+                  (pairing-unread (pairing-short (pairing-guard-bump g)))
                   ((pairing-read c k)
                     (case (pairing-code-same code c)
-                      (false pairing-mismatch)
+                      (false (pairing-mismatch (pairing-guard-bump g)))
                       (true (pairing-paired
-                              (pairing-of (party-of k) (pairing-seed c (party-of k) (party-of key)) -1)
-                              (pairing-payload c key n))))))))))))))
+                              (pairing-of (party-of k) (pairing-seed c (party-of k) (party-of key)) -1 0)
+                              (pairing-payload c key n)
+                              (pairing-guard-reset g))))))))))))))
 
   (def pairing-accept (-> (1 c (PairingClaim pairing-crypto-form)) Bytes I64
                           (PairingAccepted pairing-crypto-form))
     (lam (c a n)
-      (case c ((pairing-claim-of code key)
-        (case (pairing-payload-read a n)
-          (pairing-unread pairing-answer-short)
-          ((pairing-read ac ak)
-            (pairing-accepted
-              (pairing-of (party-of ak) (pairing-seed code (party-of ak) (party-of key)) -1))))))))
+      (case c ((pairing-claim-of typed key)
+        (let (code (pairing-bytes-once typed))
+          (case (pairing-payload-read a n)
+            (pairing-unread pairing-answer-short)
+            ((pairing-read ac ak)
+              (pairing-accepted
+                (pairing-of (party-of ak) (pairing-seed code (party-of ak) (party-of key)) -1 0)))))))))
 
   (def pairing-peer (-> (Pairing pairing-crypto-form) (Party party-crypto-form))
-    (lam (r) (case r ((pairing-of p s f) p))))
+    (lam (r) (case r ((pairing-of p s f w) p))))
   (def pairing-table-empty (PairingTable pairing-crypto-form)
     (pairing-table-of (m-empty (MarkDigest party-crypto-form) (Pairing pairing-crypto-form))))
   (def pairing-table-get (-> (PairingTable pairing-crypto-form) (MarkDigest party-crypto-form)
@@ -329,43 +374,49 @@ session lifts the hold on builds.
       (pairing-table-of (m-insert (MarkDigest party-crypto-form) (Pairing pairing-crypto-form)
                                   (mark-digest-cmp party-crypto-form) d r m))))))
 
-  ; one compare per step above the floor; the floor rises on every compare
+  ; one compare per step above the floor; the floor rises on every compare;
+  ; pairing-fail-cap wrong codes in a row lock the pairing; stale and locked
+  ; answer no table, so neither counts
   (def pairing-rotating-check (-> (PairingTable pairing-crypto-form) (MarkDigest party-crypto-form) I64 Bytes
                                   (PairingStepped pairing-crypto-form))
     (lam (t d now code)
       (case (pairing-table-get t d)
         (none pairing-step-unpaired)
-        ((some r) (case r ((pairing-of p s f)
-          (let (st (/ now pairing-step))
-            (case (or (<i now 0) (<=i st f))
-              (true pairing-step-stale)
-              (false
-                (let (t2 (pairing-table-put t d (the (Pairing pairing-crypto-form) (pairing-of p s st))))
-                  (case (pairing-code-same (pairing-code-at s st) code)
-                    (true (pairing-step-ok t2))
-                    (false (pairing-step-wrong t2)))))))))))))
+        ((some r) (case r ((pairing-of p s f w)
+          (case (<i w pairing-fail-cap)
+            (false pairing-step-locked)
+            (true
+              (let (st (/ now pairing-step))
+                (case (or (<i now 0) (<=i st f))
+                  (true pairing-step-stale)
+                  (false
+                    (case (pairing-code-same (pairing-code-at s st) code)
+                      (true (pairing-step-ok
+                              (pairing-table-put t d (the (Pairing pairing-crypto-form) (pairing-of p s st 0)))))
+                      (false (pairing-step-wrong
+                              (pairing-table-put t d (the (Pairing pairing-crypto-form) (pairing-of p s st (+ w 1))))))))))))))))))
   ```
 
   Before the commit: the module compiles inside A1's fixture (Step 3), and
-  Phases 138 and 139 run green over it, their printed counts moved by ten
+  Phases 138 and 139 run green over it, their printed counts moved by twelve
   data, one constant and the module's names.
-- **Size:** M, about 200 lines (the design's estimate of 130 did not count
-  the result sums, the copy fold or the table helpers).
+- **Size:** M, about 225 lines (the design's estimate of 130 did not count
+  the result sums, the copy fold, the table helpers or the guard).
 
 ### Step 2: the owed probes, measured
 
 - **Target:** none in the tree; sources and readings in the build run's own
   scratch subfolder, appended to this SPEC as a dated section "Build readings"
   by the build run.
-- **Change:** the design's P1 to P4 (`docs/arcs/parts/shrednet-SN24.md:220-232`)
+- **Change:** the design's P1 to P4 (`docs/arcs/parts/shrednet-SN24.md:239-250`)
   and two this SPEC adds, each a measure-first step:
   - **P1** a scratch module importing `prelude/prelude`,
     `protocol/shrednet/crypto-form`, `protocol/shrednet/mark`,
     `crypto/poly1305` and `protocol/shrednet/pairing` compiles natively: exit
     0 and a non-empty ELF. Must show also: Phase 139 green over the tree
     holding the module.
-  - **P2** is rows L1r and L1a. Must show: a fixture checking one offer twice
-    is refused at load, its last non-empty stderr line recorded verbatim and
+  - **P2** is rows L1r and L1a. Must show: a fixture binding one offer at ω
+    and checking it twice is refused at load, its last non-empty stderr line recorded verbatim and
     pinned as L1r's golden; the same fixture checking it once runs to 42.
   - **P3** is rows W7 and W00 with mutant K2. Must show: base `w7 false`,
     `w00 false`; under K2 `w7 true`, `w00 true`.
@@ -381,19 +432,34 @@ session lifts the hold on builds.
   - **P6** (added) each constructor placement of Step 1 loads without `the`
     except the one written under it; any other placement the loader refuses
     is written under `the` and recorded.
+  - **P7** (added) is rows L2r and L2a with mutant K23. Must show: a fixture
+    binding one `PairingGuard` at ω and making two offers from it is refused
+    at load, its last non-empty stderr line recorded verbatim and pinned as
+    L2r's golden; the same fixture binding it at 1 and making one offer runs
+    to 42; under K23 `l2r` compiles.
+  - **P8** (added) each q1 field's binder in Step 1 is used once on every
+    path: the module loads with `pairing-bytes-once` and `pairing-count-once`
+    in place, and a scratch copy of `pairing-guard-reset` that drops the
+    `let` and leaves `n` unused is refused with the field-binder usage
+    message, recorded. The rule is read from source (§2, the linear row) and
+    no compile backs it here.
 - **Size:** none in the tree.
 
 ### Step 3: the fixtures
 
 - **Target:** `tools/test/samples/e404/`, new: `rows.chiral`, `l1r.chiral`,
-  `l1a.chiral`, `r1r.chiral`, `r1a.chiral`, `a1.chiral`, `n1-site.chiral`.
+  `l1a.chiral`, `l2r.chiral`, `l2a.chiral`, `r1r.chiral`, `r1a.chiral`,
+  `a1.chiral`, `n1-site.chiral`.
   Names prefixed `prf-`.
 - **Change:** `rows.chiral` defines `prf-rows`, printing one line per row
   then `end`. Its constants: A's key `"alice-key"`, B's key `"bob-key"`, the
   sync code `"042917"`, `n` 256, A's offer at instant 100. Predicted digests
   (reference arithmetic): FNV-1a-64 of `bob-key` begins byte `0x02`, of
   `alice-key` byte `0x05`, so `bob-key`'s digest is the lesser and the seed is
-  `"042917"`, then its 24 B, then `alice-key`'s 24 B, 54 B in all. Rows:
+  `"042917"`, then its 24 B, then `alice-key`'s 24 B, 54 B in all. Every
+  offer is made from a guard, `(pairing-guard-new unit)` unless the row says
+  otherwise, and every row consumes the guard its check answers. A wrong
+  rotating code is the six bytes `xxxxxx`, which no step's code equals. Rows:
   - **CP** B's claim payload: `cp 256 7 0 98 121 0` (its length, bytes 6, 7,
     8, 14 and 15).
   - **P1** the pairing both ways: `p1 paired a-peer 2 b-peer 5 seed 54 same`
@@ -410,7 +476,7 @@ session lifts the hold on builds.
     bytes: each `false`.
   - **C0** a claim with an empty key: `c0 refused`. **CN** a key of 249 B at
     `n` 256: `cn refused`. **KA** A's check of B's valid claim with A's own
-    key of 249 B at `n` 256: `ka refused`.
+    key of 249 B at `n` 256: `ka refused 0` (the count its guard answers).
   - **L0** a hand-built payload whose length field reads 0: `l0 short`.
     **LN** one whose field reads 249 at `n` 256: `ln short`. **LT** a valid
     payload with byte 200 set to 1: `lt short`. **LW** a valid payload of 255
@@ -425,18 +491,40 @@ session lifts the hold on builds.
     code at step 0 on the table it answered: `rw stale`.
   - **RX** a fresh table, a wrong code at step 3: `rx wrong`.
   - **RN** instant -1: `rn stale`. **RU** an unpaired digest: `ru unpaired`.
+  - **GC** `pairing-fail-cap` offers in turn, each checked with a claim of
+    `"042918"` and the guard each check answers fed to the next offer; then
+    one more `pairing-offer`: `gc locked`.
+  - **GS** an offer checked with LW's 255 B payload: `gs short 1`.
+    **GE** an offer checked with B's valid claim at
+    `(+ 100 pairing-offer-window)`: `ge expired 0`.
+  - **GP** `(- pairing-fail-cap 1)` mismatching offers as in GC, then an
+    offer checked with B's valid claim: `gp 0`, the count the paired arm
+    answers.
+  - **GR** GC's locked guard through `pairing-guard-reset`, then an offer:
+    `gr offered`.
+  - **RL** a fresh table, wrong codes at steps 0 to `(- pairing-fail-cap 1)`,
+    each at `(* k pairing-step)`, then the right code at step
+    `pairing-fail-cap`: `rl locked`.
+  - **RO** a fresh table, wrong codes at steps 0 to `(- pairing-fail-cap 2)`,
+    the right code at step `(- pairing-fail-cap 1)`, a wrong code at step
+    `pairing-fail-cap`, the right code at step `(+ pairing-fail-cap 1)`:
+    `ro ok wrong ok`.
   - **G0**, **G1**, **G4**, **G8**, **G40** the code on A's seed at steps 0,
     1, 4, 8 and 2^40, as Step 2 P4 predicts.
   - **S1** `pairing-offer-code` of A's offer: `s1 042917`, its offer then
     checked to `paired`.
 
-  `l1r.chiral` checks one offer, then checks it again; `l1a.chiral` checks it
-  once and answers 42. `r1r.chiral` names `secure`; `r1a.chiral` the same over
+  `l1r.chiral` binds one offer, built by `pairing-offer-of` over a fresh
+  guard, at ω and checks it twice; `l1a.chiral` binds it at 1, checks it once
+  and answers 42. `l2r.chiral` binds one guard from `pairing-guard-new` at ω
+  and makes two offers from it; `l2a.chiral` binds it at 1, makes one and
+  answers 42. An offer reached through `pairing-offered`'s field is used once
+  by the field rule whatever its type, so L1 binds the offer itself. `r1r.chiral` names `secure`; `r1a.chiral` the same over
   `pairing-crypto-form`, answering 42. `a1.chiral` imports the module and
   calls `pairing-check` under an empty port set. `n1-site.chiral` holds one
   `pairing-offer-code` atom. Fixtures may compare bytes by `str-eq` over
   `bytes->str`; the module and the judge do not.
-- **Size:** M, about 160 lines.
+- **Size:** M, about 200 lines.
 
 ### Step 4: the residue module
 
@@ -454,7 +542,8 @@ session lifts the hold on builds.
   no atom `insecure` or `pairing-offer-code` (needles are `Str` literals).
   Rows over one set, goldens held as literals: every line of Step 3's rows
   child, the child exiting 0 with stderr empty and last line `end`; **L1**
-  `l1r.blob` refused with P2's pinned line, `l1a.blob` to 42; **R1**
+  `l1r.blob` refused with P2's pinned line, `l1a.blob` to 42; **L2**
+  `l2r.blob` refused with P7's pinned line, `l2a.blob` to 42; **R1**
   `r1r.blob` refused with `load: unknown name secure`, `r1a.blob` to 42;
   **A1** `a1.blob` compiles, not run; **C1** the set's `pairing.chiral` read
   by `read-all-forms`: the body of `pairing-code-same` holds exactly one
@@ -468,7 +557,7 @@ session lifts the hold on builds.
   definition site, residue `pairing-offer-code-entries`, the reading
   `CR-pairing-offer-code-<n>`. Under `mode full` each mutant set is checked
   different from the base, then judged, its red set compared with §4's table.
-- **Size:** L, about 260 lines.
+- **Size:** L, about 280 lines.
 
 ### Step 6: the front end
 
@@ -483,7 +572,7 @@ session lifts the hold on builds.
 ### Step 7: the phase line and the first reading
 
 - **Target:** `tools/test/run-tests.sh`; `records/census-readings.md`.
-- **Change:** `run_phase 188 "the pairing: one compare per offer, a width guard before tag-eq, one compare per rotating step (E404)" pairing.sh`
+- **Change:** `run_phase 188 "the pairing: one compare per offer, a width guard before tag-eq, one compare per rotating step, failures capped across offers and steps (E404)" pairing.sh`
   after the last `run_phase` line, cut against the index's copy and staged by
   `git apply --cached`, as `E401` Step 7. Then `tools/test/pairing.sh --record`
   once on the green tree appends `CR-pairing-offer-code-1` at the end of
@@ -513,12 +602,12 @@ session lifts the hold on builds.
 
   | mutant | edit (needle → replacement) | breaks | predicted red set |
   |---|---|---|---|
-  | K1 | `(data PairingOffer ((l CryptoForm)) (pairing-offer-of (1 code Bytes) (expiry I64)))` → the same with `(code Bytes)` | the offer kept: a second compare against one offer can be written | L1 (`l1r.blob` compiles and runs) |
+  | K1 | two pairs: `(data PairingOffer ((l CryptoForm)) (pairing-offer-of (code Bytes) (expiry I64) (1 g (PairingGuard l))))` → the same with `(g (PairingGuard l))`, and K23's pair, since the field rule refuses an ω field of a linear guard | the offer kept: a second compare against one offer can be written | L1, L2 (`l1r.blob` and `l2r.blob` compile and run) |
   | K2 | `(case (and (=i (blen a) pairing-code-width) (=i (blen b) pairing-code-width))` → `(case true` | the width guard | W7, W17, W00, WK |
   | K3 | `(true (tag-eq a b))` → `(true (str-eq (bytes->str a) (bytes->str b)))` | an early-exit compare, same truth table | C1 |
-  | K4 | `(case (<i now expiry)` → `(case true` | the expiry test | X1 |
+  | K4 | `(case (<i now expiry)` → `(case true` | the expiry test | X1, GE |
   | K5 | `(case (or (<i now 0) (<=i st f))` → `(case (<i now 0)` | the step floor | R0, RW |
-  | K6 | `(false (pairing-step-wrong t2)))))))))))))` → `(false (pairing-step-wrong t)))))))))))))` | the floor left on a rotating mismatch | RW |
+  | K6 | `(pairing-table-put t d (the (Pairing pairing-crypto-form) (pairing-of p s st (+ w 1))))` → `t` | the floor and the count left on a rotating mismatch | RW, RL |
   | K7 | `(case (<=i (+ pairing-claim-head k) n)` → `(case true` | the key length tested against `n` | LN (the key read past `n` as zeros through `pl-at`, so the check answers `paired`) |
   | K8 | `(band (fnv1a (bcat seed (mark-digest-word t))) 9223372036854775807)` → `(fnv1a (bcat seed (mark-digest-word t)))` | the sign clear | G4 |
   | K9 | `(case (<i 0 k)` → `(case true` | the zero length refused | L0 |
@@ -527,11 +616,25 @@ session lifts the hold on builds.
   | K12 | `crypto-form.chiral` (scratch copy): `(data CryptoForm () (insecure))` → `(data CryptoForm () (insecure) (secure))` | the kind admits `secure` | R1 |
   | K13 | the walk list gains `tools/test/samples/e404/n1-site.chiral` | a `pairing-offer-code` site outside the module, unlisted | N1 |
   | K14 | `(import "crypto/poly1305")` → `(import "crypto/poly1305") (import "protocol/render")` | the composite's empty crossings | A1 |
-  | K15 | `(case (pairing-code-same (pairing-code-at s st) code)` → `(case true` | the rotating compare dropped | RW, RX |
+  | K15 | `(case (pairing-code-same (pairing-code-at s st) code)` → `(case true` | the rotating compare dropped | RW, RX, RL, RO |
+  | K16 | `(case (<i m pairing-fail-cap)` → `(case true` | the offer cap | GC |
+  | K17 | `(false (pairing-mismatch (pairing-guard-bump g)))` → `(false (pairing-mismatch g))` | a mismatch uncounted | GC |
+  | K18 | `(pairing-guard-reset g)` → `g` | the count kept on a pairing | GP |
+  | K19 | `(case (<i w pairing-fail-cap)` → `(case true` | the rotating cap | RL |
+  | K20 | `(pairing-of p s st (+ w 1))` → `(pairing-of p s st w)` | a wrong rotating code uncounted | RL |
+  | K21 | `(pairing-of p s st 0)` → `(pairing-of p s st w)` | the count kept on a right rotating code | RO (`ro ok wrong locked`) |
+  | K22 | `(pairing-unread (pairing-short (pairing-guard-bump g)))` → `(pairing-unread (pairing-short g))` | an unread claim uncounted | GS |
+  | K23 | `(data PairingGuard ((l CryptoForm)) (pairing-guard-of (1 fails I64)))` → the same with `(fails I64)` | the guard copyable: two offers from one guard can be written; the offer stays linear by its q1 field | L2 (`l2r.blob` compiles and runs) |
+
+  RL, RO and G4 under K8 were checked against the reference arithmetic at
+  the canonical cap: FNV-1a-64 on A's seed is non-negative at steps 9, 10 and
+  11, so the right codes RO and RL use keep six digits under K8 and only G4
+  reds. A profile's other cap moves those steps, and the build pins the red
+  sets at the canonical value.
 
 - **Named phase:** Phase 188, `tools/test/pairing.sh`, judged by
   `prog/gate-pairing.chiral`.
-- **Mutant:** K1 to K15 above, each run by the phase; K13 over the walk, the
+- **Mutant:** K1 to K23 above, each run by the phase; K13 over the walk, the
   rest over a scratch `lib/`. K2 also reads `tag-eq`'s zero read on every run:
   if `tag-eq` gains its own guard in `crypto-primitives/K58`, K2 stops
   reddening W7 and W00 and the phase says so.
@@ -551,26 +654,34 @@ session lifts the hold on builds.
     sync codes offline against the public digests (FD-107,
     `records/findings.md:3853`): a limit said in the type, for `shrednet/SN34`'s
     keyed generator to close; `SN34`'s design should cite FD-107.
-  - A copied older `PairingTable` checks against a lower floor: the floor
-    holds for whoever keeps the latest table. Making the table linear, as
-    `E381`'s hop table is held, is a `revisit` of the design
-    (`docs/arcs/parts/shrednet-SN24.md`, decision 6) with this run as its
-    trigger; not blocking.
+  - A copied older `PairingTable` checks against a lower floor and a lower
+    count of wrong codes: both hold for whoever keeps the latest table.
+    Making the table linear, as `E381`'s hop table is held, is a `revisit` of
+    the design (`docs/arcs/parts/shrednet-SN24.md`, decision 6) with this run
+    as its trigger; not blocking.
+  - The guard's count holds for whoever threads the one guard: it is linear,
+    so no older guard is kept back and no two offers share one, but a module
+    naming `pairing-guard-of` can forge one (GAP-28,
+    `docs/definitions/status-ledger.md:210`) and `pairing-guard-new` makes a
+    second. Who resets a locked guard, the person at the instance, is the
+    subject's to hold.
+  - A stranger holding a paired party's digest locks that pairing with
+    `pairing-fail-cap` wrong codes over as many steps, five minutes at 10 and
+    30 s; it stays locked until `shrednet/SN26`'s re-pairing (NIST's rebind,
+    SP80063B4:1350). NIST's waits rising toward the cap (SP80063B4:1363) are
+    a MAY and unbuilt. The cap's canonical 10 is the design's, below NIST's
+    100 and unpinned in figure (decision 13); a profile override above 100 is
+    not refused here.
+  - No delay step: the check compares the current step alone, inside
+    RFC 6238's ceiling of one (RFC6238:305-306); a profile wanting one is a
+    new row (design decision 6).
   - The answer's code field binds nothing; the relay that swaps key bytes is
     the position's limit, closed by `shrednet/SN34`.
-  - Against FD-246 (RFC 4226, RFC 6238, NIST SP 800-63B-4), item 5, each a
-    trigger for the `revisit` of `docs/arcs/parts/shrednet-SN24.md`
-    decisions 1 and 6 that Step 0 waits on: (b) no count of failures across
-    offers, where NIST §3.1.3.2 forbids a fresh code resetting the count;
-    (c) no cap across rotating steps, so at a 30 s step a stranger holding a
-    paired digest gets 2880 guesses a day, about 65% over a year, against
-    NIST §3.2.2's 100 consecutive failures and RFC 4226's lockout across
-    sessions; (d) the current step alone, where RFC 6238 recommends one step
-    of delay. Each changes the record or the check's arms, so this SPEC adds
-    none of them.
   - Six digits as a binding of two parties sit below NIST's 40-bit binding
-    code (FD-246 item 5(e)); `shrednet/SN34`'s design should cite it beside
-    FD-107.
+    code (FD-246 item 5(e), SP80063B4:1813), a limit the design's position
+    names; how pairing by a human secret runs is
+    `records/author-calls.md:666`, `unreviewed`, and `shrednet/SN34`'s design
+    should cite the floor beside FD-107.
   - Revocation and re-pairing: `shrednet/SN26`. The sync code's source:
     `E215` (`crypto-primitives/K18`). A trusted instant: `clock/TI1`.
   - Constant time below source: `crypto-primitives/K54`. Where `tag-eq` lives:
@@ -582,8 +693,8 @@ session lifts the hold on builds.
   - The register's three unnamed classes (the human channel observed, a relay,
     a stranger's lockout), named by the design for `docs/definitions/bug-classes.md`.
 - **Follow-on:** `E381` takes the returned `Party` into `hop-table-read` in the
-  subject; `E357` carries the payloads. The design's `revisit` against FD-246
-  before Step 0.
+  subject; `E357` carries the payloads; the subject threads one guard per
+  instance.
 - **Related:** [[arcs/parts/shrednet-SN24]], [[arcs/shrednet-arc]],
   [[elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC]],
   [[elements/specs/E385-insecure-mark-values-address-typed-SPEC]],
@@ -645,3 +756,63 @@ count and probe reading stays **predicted** and owed to the build run.
 **Owed at the build:** Step 2's P1 to P6; every row's base reading, KA's
 included; K1 to K15's red sets, pinned in §4 before the phase line lands;
 Phases 138 and 139's moved counts; `CR-pairing-offer-code-1`.
+
+## 7. SPEC re-audit, 2026-11-22, after the design's revisit
+
+**PASS** after the revisit's carry and five FIXes, text-level. No author-tier
+FLAG. The trigger: `records/shrednet.md` SN-52, AMEND of
+`docs/arcs/parts/shrednet-SN24.md` decisions 1, 5, 6 and 13 against FD-246.
+Read against the pack bundle for `E404` at SPEC level and narrow greps of
+`lib/typing/kernel.chiral`, `lib/typing/qtt.chiral`,
+`lib/surface/parse.chiral` and the three pins. No compiler, probe or
+`contain.sh` ran, so every red set and reading stays **predicted**.
+
+- **Carried from the revisit.** §1, §2 (the revisit row), Step 0, Step 1
+  (`pairing-fail-cap`, `PairingGuard`, `PairingOffered`, the guard on every
+  arm of `PairingChecked`, the record's `wrong`, `pairing-step-locked`, the
+  guard functions, the rotating cap), Step 3 rows GC, GS, GE, GP, GR, RL, RO
+  and KA's count, §4 mutants K16 to K22, §5 (the FD-246 bullet replaced by
+  the limits that remain: a refunded count, a stranger's lock until `SN26`,
+  the cap's unpinned figure, no delay step).
+- **Citation truth.** SP80063B4:1101, :1350, :1353, :1363, :1370, :1813;
+  RFC4226:443, :541-543, :552-553; RFC6238:305-306, :318; the design at
+  `:152-155`, `:159-171`, `:239-250`; `status-ledger.md:210` (GAP-28,
+  `jg-linear-field-decl`) read as used. FIX: §1's design anchors had moved
+  with the revisit (`:141-144`, `:148-159`, P1 to P4 `:220-232`). FIX:
+  `<i` is `prelude.chiral:65`, beside `+` at `:59`.
+- **Code-forces honesty.** FIX, the field-binder rule: `check-binders`
+  (`kernel.chiral:1543-1551`) holds a q1 field's binder to exactly one use
+  on every path (`qtt.chiral:32-45`: exact `qfits`, and arms joining 1 with 0
+  to ω), and an unmarked parameter scales its argument to ω
+  (`kernel.chiral:1249`; `parse.chiral:495`). The text audited at
+  `bb034094` broke it three times: `pairing-offer-code` used the offer's
+  `(1 code Bytes)` twice, and `pairing-check` and `pairing-accept` used their
+  code in one arm alone. The offer is now linear by its `(1 g …)` guard and
+  its code plain; the claim's code and the guard's count are read once
+  through `pairing-bytes-once` and `pairing-count-once`; the guard passes once
+  down each arm. The design's settled shape stands: the offer and the claim
+  linear, one compare per offer. P8 measures the rule at the build.
+- **Plan sizing.** Each step one commit; Step 1 about 225 lines, Step 3
+  about 200, Step 5 about 280.
+- **Gate soundness.** Twenty-three mutants, each needle on one line of Step 1
+  (checked by script; the text balances to 51 top-level forms), each red set
+  walked against the rows, K4, K6 and K15's sets widened by GE, RL and RO.
+  FIX: K1 as written could not load once the offer held a linear guard, the
+  field rule refusing an ω field of a linear type; it now pairs with K23's
+  edit, and L1 binds the offer itself, since an offer reached through
+  `pairing-offered`'s q1 field is used once whatever its type. FIX: the
+  guard's linearity had no row; L2 and K23 hold it (P7). K8 checked against
+  the reference arithmetic at steps 9 to 11.
+- **Residue.** Every `E#` named is minted. Not this file's to write:
+  `docs/banks/attack-position.md` Shard 11 continued lacks the design's five
+  new rows and amended lockout row.
+- **Prior art.** FD-246 read as cited; NIST's techniques against a lockout a
+  stranger triggers (SP80063B4:1363) named and unbuilt. Not found: a pinned
+  figure below NIST's 100, so `pairing-fail-cap` 10 is the design's
+  (decision 13). No research owed by this change.
+- **`records/author-calls.md:666`.** Still `unreviewed`; six digits below
+  NIST's 40-bit binding code is named as a limit and takes no option.
+
+**Owed at the build:** Step 2's P1 to P8; every row's base reading; K1 to
+K23's red sets, pinned in §4 before the phase line lands; Phases 138 and
+139's moved counts; `CR-pairing-offer-code-1`.
