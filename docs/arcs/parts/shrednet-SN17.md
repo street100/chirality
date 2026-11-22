@@ -5,7 +5,7 @@ title: the verbs as parcel kinds over a connection: `ask M` out, `give M bytes` 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -64,10 +64,10 @@ an audited SPEC or a minted design, cited below.
 | the payload: `(Payload f n h)` at the three rows `(2048 8)`, `(1024 8)`, `(256 3)`, `payload-make` its one introduction (row first, length second), `payload-bytes` its one reader | `docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:19-24`, `:60`, `:62` | SPEC audited (`E351`), unbuilt | this row |
 | the destination's slice: `pa-destination` holds the `Payload` alone; `HolderView` and `AskerView` are *"the two readings of `pa-destination`'s payload by verb"*, built by this row's decode and never from bytes or a `Parcel`; the holder's view holds what the ask carries of the mark *"and no field naming the asker or its route"*, the asker's *"the bytes and the verdict of the check against the mark it asked"*. A give spans parcels, so each part's reading is the `reach-give` arm and `AskerView` is built when the assembly completes, from decoded parts and never from bytes or a `Parcel` | `docs/arcs/parts/shrednet-SN12.md:248` (decision 2) | SPEC audited (`E358`) | this row |
 | `SN12`'s ordering note: the way a give returns is `SN49`, and *"`SN17`'s holder view needs it to answer, so it is designed before `SN17`"* | `docs/arcs/parts/shrednet-SN12.md:262` (decision 16) | audited | §5 question 7 |
-| the connection: `connection-open` over a `(Route I64)` at a pair no wider than the first link's, `connection-put` of a `(Payload p n h)` answering `connection-queued`, `connection-full` or `connection-gone`, `connection-hear`; a destination is heard as `heard-local-destination`, `heard-tether-destination` or `heard-radio-destination` carrying `(link I64) (peer I64)` and the `Payload` at the row its frame's field named | `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198` | SPEC (`E357`), re-audited, then back to draft by revisit SN-23; unbuilt | this row |
+| the connection: `connection-open` over a `(Route I64)` at a pair no wider than the first link's, `connection-put` of a `(Payload p n h)` answering `connection-queued`, `connection-full` or `connection-gone`, `connection-hear`; a destination is heard as `heard-local-destination`, `heard-tether-destination` or `heard-radio-destination` carrying `(link I64) (peer I64)` and the `Payload` at the row its frame's field named | `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198` | SPEC (`E357`), re-audited after revisits SN-23 and SN-27 (its §12), audited; unbuilt | this row |
 | the outbox: one FIFO per source at depth 16, a room of 256 per link, a round-robin ring of sources; overflow refused at the local put | `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`, `:130`, `:140`; `docs/arcs/parts/shrednet-SN9.md:408` | SPEC audited (`E347`) | this row's puts |
 | the fixed schedule is canonical on every medium: every beat emits one parcel, real or idle, so the wire rate is the schedule's whatever is queued | `docs/arcs/parts/shrednet-SN9.md:305` (decision 2), on `records/author-calls.md:605`, `:612`; one parcel a beat, real or idle, is `E347`'s catalog row (`:408`) | SPEC audited (`E347`) | §5 question 1 |
-| the router: `hop-table-route` over `(Mark k)`, `HopTable` and the ways, answering `HopTableRouted`, its `answer` a `(Maybe (Route (Hop r)))` and `rest` the ways after; `w-held` serves when the mark's digest finds a held entry of its size; `hop-route-pair` the route's narrowest pair; `hop-route-links` to the `(Route I64)` `connection-open` takes. ⚑ Until revisit SN-24 `held` was `(Map (Mark k) Unit)` and `hop-table-hold` took a mark; it is now the hold, `(Map (MarkDigest k) (Pair (Mark k) Bytes))`, and `hop-table-hold` takes bytes (decision 8) | `docs/arcs/parts/shrednet-SN18.md:299-358` (`:309`, `:314-320`, `:348`) | minted (`E381`), design back to draft by SN-24, no SPEC | this row |
+| the router: `hop-table-route` over `(Mark v)`, `HopTable` and the ways, answering `HopTableRouted`, its `answer` a `(Maybe (Route (Hop r)))` and `rest` the ways after; `w-held` serves when the mark's digest finds a held entry of its size; `hop-route-pair` the route's narrowest pair; `hop-route-links` to the `(Route I64)` `connection-open` takes. ⚑ Until revisit SN-24 `held` was `(Map (Mark k) Unit)` and `hop-table-hold` took a mark; it is now the hold, `(Map (MarkDigest v) (Pair (Mark v) Bytes))`, `v` the mark part of `HopTable`'s `r v k g`, and `hop-table-hold` takes bytes (decision 8) | `docs/arcs/parts/shrednet-SN18.md:299-358` (`:309`, `:314-320`, `:348`) | minted (`E381`), design re-audited after SN-24, SPEC drafted (`draft`) | this row |
 | the route-size ruling: *"a route runs at its narrowest medium's parcel size, padded inside wider frames"*, ruled (b) | `records/author-calls.md:814` | ruled | §5 question 6 |
 | narrowing by import is this row's module layout to offer: *"A def a program does not load is an unknown name at load"* | `docs/arcs/parts/shrednet-SN13.md:377` (question 16) | closed | §5 question 5 |
 | the names: `ask`, `give`, `have` hold as words, *"As parcel kinds they are a sum's arms and take its prefix"*; `HolderView`, `AskerView`; a type takes a specific name against a bare generic word (`HopTable`, `ReachRule`); no coined part | `docs/arcs/parts/shrednet-SN41.md:240`, `:241`, `:233`, `:254`; `records/author-calls.md:798` | specced (`E342`), ruled | §5 question 12 |
@@ -291,7 +291,7 @@ the holder is silent on either. Every encode writes its zeros from fresh zero by
 ### What the call fixes for other rows
 
 1. **`SN18` (`E381`):** `held` is the hold, keyed by the digest under
-   `mark-digest-cmp`, each entry `(Mark k)` and its bytes; `hop-table-hold`
+   `mark-digest-cmp`, each entry `(Mark v)` and its bytes; `hop-table-hold`
    takes bytes and computes the mark; `w-held` serves when the request's
    digest finds an entry whose `mark-size` equals the request's. A revisit of
    its design, before the SPEC.
@@ -403,7 +403,7 @@ named for the register.
   counted; A3 a give for a digest with no entry is dropped; A4 a part at
   another row is dropped; A5 a nonzero byte past a part's count is dropped;
   A6 one wrong content byte ends `mc-mismatch`; A7 on a stream at `k` 2 and a tether at `k` 6, a cursor's ask past the bound (4000 ms, 64,000 ms) with a part landed inside it puts the asks from the cursor again,
-  and an entry with none landed within the bound is ended by `asker-expire`, the tether's entry still live at 4001 ms; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
+  and an entry with none landed within the bound is ended by `asker-expire`, the tether's entry still live at 4001 ms, and on a link at `k` 0 the bound still 4000 ms; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
   above 2 MiB, a second ask for one digest, and a seventeenth entry on a connection; A9 a value of 40 parts puts 16 asks, then one per part landed, and two entries on one connection share the 16 with an ask out each; A10 a part at the cursor heard on a link other than its entry's is dropped and counted, before and after a re-put, and the entry completes from its own link. S1 an ask for
   an absent digest, and one at an offset at or past the held size (a value of size 0 answers offset 0), puts nothing; S2 two asks for one part on one link put
   two parts, and an ask heard while the connection's source holds 16 puts nothing, counted; S3 asks at offsets 0 to 39, heard 16 at a time as the source drains, put 40 parts in ask order,
@@ -416,7 +416,7 @@ named for the register.
   an unknown name. Mutants: the kind-0 refusal dropped (D1 red), the ask-tail
   test dropped (D4), the count taken from the room without `size` (A1's
   short-last-part row), the cursor test dropped (A2, W2), the link test dropped (A10), the zero-tail test
-  on parts dropped (A5), the holder answering one ask with every part from its offset (S2, S3), the window test dropped (A9), a `bcat` join in place
+  on parts dropped (A5), the holder answering one ask with every part from its offset (S2, S3), the window test dropped (A9), the bound's span dropped (A7's tether case), its floor dropped (A7's `k` 0 case), a `bcat` join in place
   of the `Bbuf` fill (a census row on the asker).
 - **Size:** about fourteen files and 860 lines. The codec about 110, the asker
   about 210, the holder about 70, on `E385`'s face of 105 for comparison; the
@@ -1016,9 +1016,9 @@ Each edit in place, lines 1 to 881 still numbering 881:
   rewritten with a ⚑ in its 13 lines.
 
 §9's audit bullet on the bound (`:690-695`) and its probe (1) read as they
-did; this section corrects them. §6's catalog row reads *"a cursor older than
-4000 ms"*, word for word with `docs/elements/catalog.md:822`, true now at the
-canonical local beat alone; the re-spell goes to both at once (residue 2).
+did; this section corrects them. §6's catalog row read *"a cursor older than
+4000 ms"*, word for word with `docs/elements/catalog.md:822`, true then at the
+canonical local beat alone; the re-spell went to both at once (residue 2).
 `E391`'s SPEC carries the change: `span` in its entry, `hop-table-link` at
 the put, the bound at `asker-expire`, A7's tether case and a span-1 case for the floor, mutants K25 and K26.
 
@@ -1027,10 +1027,73 @@ the put, the bound at `asker-expire`, A7's tether case and a span-1 case for the
 1. A design-level `pipeline-audit` of this section and the rows it moved,
    with `E391`'s SPEC re-audit. The status stays `draft` until it passes.
 2. §6's catalog row and `docs/elements/catalog.md:822`: *"older than 4000
-   ms"* and *"in that bound"* re-spelled together to the bound in the entry's
-   link's beats, never under 4000 ms, by the session.
+   ms"* re-spelled together to *"older than its link's ask bound (1000 beats of
+   the link, never under 4000 ms"*; landed, the two match word for word (§13).
 3. `SN19` decision 3 and `E397`'s SPEC: `W` and W1 hold; the cites into §8
    and the slow-link clause above, for their next revisit.
 4. A retransmission timer from a measured round trip (RFC 6298): owed
    `research`.
 5. Nothing under `lib/` or `prog/` changed.
+
+## 13. Design re-audit of §12, 2026-11-22
+
+**PASS** after eight FIXes, all in this design. No author-tier FLAG. `E391`
+is already minted, so nothing mints; the status moves to `audited`. Read at
+`489f2c3b` against the pack bundle for `shrednet/SN17`. Text-level: builds
+are on hold, so every check is a citation, a pin line or arithmetic. Lines 1
+to 1036 still number 1036, each FIX an in-line edit, so `E391`'s SPEC
+(`:883-1036`), `E397`'s (`:576`, `:599-611`) and SN-28's evidence hold.
+
+- **The bound against `E347`.** `beat-span` is `shl 1` of `k` clamped 0 to
+  10 (`E347` SPEC `:154`), the beat `2^k` ms fixed for the link's life (`SN9`
+  `:307`), so `asker-bound / s0 · max(span, s0)` at `asker-bound` 4000 and
+  `s0` 4 is `1000 · max(2^k, 4)` ms: 4,000, 64,000 and 256,000 ms at `k` 2, 6
+  and 8, and 4000 ms, 2000 and 4000 beats, at `k` 1 and 0. `beat-canon-local`
+  is `beat-fixed 2` (`:160`), so a free schedule's span is 4. Every figure of
+  T1, T2, T3 and the age-out table recomputes: `16s + 2` first passes 1000 at
+  `s` 63 (1,010), 2000 at 125 and 4000 at 250; T1 at `k` 6 first passes
+  4000 ms at `s` 4 (66 · 64 = 4,224), T2 at 65 · 64 = 4,160 and 17 · 256 =
+  4,352; 18, 258 and 1,010 beats give the table's ms at 4, 64 and 256 ms a
+  beat; 62 other sources under four each is 240 / 62 = 3.87.
+- **The link rows.** Stream and bus at `(2048 8)`, tether at `(1024 8)`
+  (`E357` SPEC `:186`); `k` 2 and 6 canonical, no radio link (`SN9` `:317`).
+  The model's "served within as many beats as there are such sources" is
+  `SN9` decision 7 (`:310`). A link's room of 256 caps the sources holding
+  parcels, so `s` reaches 63 only with most sources nearly empty, as §12
+  says.
+- **The frame-written base.** Rightly refused. It keeps the unit, so it fails
+  the rows T1 fails, by one beat each; the write instant is the driver's,
+  built before its beat (`SN9` decision 12, `:315`), and the asker takes
+  `now` from its caller (`E391` SPEC `:85`), so the base would need a reading
+  carried across that seam.
+- **The face.** `hop-table-link` answers a link's arm with its plan (`E357`
+  SPEC `:198`); `E391` reads it once at `asker-put`, records `span` and
+  computes the bound at `asker-expire` (`:85`, `:242`, `:267`, `:301`), K25
+  and K26 its mutants (`:638-639`). FIX: gate A7 had no case for the floor
+  and the mutants no bound row; A7 now holds a link at `k` 0 at 4000 ms, and
+  the mutants name the span and the floor dropped, as `E391`'s span-1 case
+  and K25, K26 do.
+- **§7 to §11's fixes.** Re-read in place and held: `SN41` `:254`,
+  REACH-MODEL `:76-82`, `SN9` `:305`, `:408`, `SN18` `:327-328`,
+  `:356-359`, `:373`, `:406` (citing `:366` here), `:448`, `E347` SPEC `:67`,
+  `:162`, `E357` SPEC `:186`, `:188`, `:189`, `:190`, BITSWAP12:69-70,
+  NDNINTEREST:104, :108, :109, NFDPITENTRY:40 and BEP3:289 inside FD-241's
+  `:6837`, the size-0 exceptions, A9, A10. FIX, two rungs moved since: `E357`'s
+  SPEC is audited again after SN-23 and SN-27 (its §12), and `E381` has a
+  SPEC, `draft`. FIX, two index spellings: `SN18`'s re-audit binds the table
+  at `r v k g` with `v` the mark part (`shrednet-SN18.md:308-309`, `:317-318`),
+  so §2's router row and item 1 of what the call fixes read `(Mark v)` and
+  `(MarkDigest v)`, where they read `k`, now the party part.
+- **Catalog and ledger.** `docs/elements/catalog.md:822` and
+  `docs/elements/ledger.md:644` match §6 word for word; the catalog re-spell
+  §12 owed landed with SN-28's commit. FIX: §12's "What moved" read the row
+  as still saying 4000 ms, and residue 2 as owed; both now record the landing.
+- **Prior art.** §12's reading of FD-241 holds. RFC 6298's measured-RTT timer
+  stays owed `research`, beside §8's ARQ precedent.
+- **Tier.** §12 cites no `.planning/` file.
+
+Residue: `E391`'s SPEC row at `:90` cites `E397`'s SPEC `:74`, `:298` for
+W1, which sits at `:77`, `:309-310`, for its SPEC re-audit. §12's residue 3
+for `SN19` is taken by that design's re-audit, which follows this one;
+`E397`'s SPEC cites `:576`, `:599-611`, which hold. Nothing under `lib/` or
+`prog/` changed.

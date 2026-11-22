@@ -5,7 +5,7 @@ title: forwarding; whether a heard hop is forwarded, the bounded replay cache wi
 kind: primitive
 origin: new
 req: 4
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -55,7 +55,7 @@ module is built: `lib/protocol/shrednet/` does not exist, and `E354`, `E357`,
 | in the clear today | `parcel-audience` answers `pa-unopened` on any nonzero key or check byte in slot 0 (`E358` SPEC `:62`, row V4), so an `insecure` slot is `next`, 32 zero bytes and 8 zero bytes at `E354`'s widths (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:198-203`) | DESIGNED | nothing; the key below follows from it |
 | re-pad the header to constant length | `parcel-peel` shifts the header one slot and appends `E354`'s `parcel-slot-zero`, the re-pad slot a named argument for `SN31`'s derived pad (`E358` SPEC `:61`, mutant M2 at `:511`); `SN12` decision 5 (`shrednet-SN12.md:251`) | DESIGNED | nothing |
 | the onward's encode | `enc-onward`, `OnwardParcel`'s one eliminator, at the link's pair then the onward's (`E358` SPEC `:217`, `:66`); `onward-make` re-makes the onward at a row (`:250`) | DESIGNED | nothing |
-| send the remainder on the link the slot names | `E357`'s `hop-table-forward`: finds the link `hop-view-next` names, tests the pair, re-makes by `onward-make`, puts it as `ob-onward` under source 0, answering `hop-table-forward-queued`, `-no-link`, `-pair` (counted in that link's `pair-refused`) or `-full`, each refusal with the view (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:199`, result sum `:192`; rows FW1 to FW4 `:349-363`) | DESIGNED (specced, audited 2026-11-22) | what to do with a refused view |
+| send the remainder on the link the slot names | `E357`'s `hop-table-forward`: takes the inbound link's id and finds it live, finds the link `hop-view-next` names, tests the pair, re-makes by `onward-make`, puts it as `ob-onward` under the inbound link's source `(- 0 inbound)` (revisit SN-23, §10 `:908-1021`), answering `hop-table-forward-queued`, `-no-link`, `-pair` (counted in that link's `pair-refused`) or `-full`, each refusal with the view (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:199`, result sum `:192`; rows FW1 to FW4 `:349-365`) | DESIGNED (specced, audited 2026-11-22) | what to do with a refused view |
 | a heard hop and where it came from | `Heard`'s hop arms carry `(link I64) (peer I64)` and the `HopView`, `peer` the bus view's id and 0 on a stream or tether (`E357` SPEC `:189`); `connection-hear` pops the oldest (`:198`) | DESIGNED | the dispatch of a heard entry |
 | a bus hop that is not last | refused at `E381`'s read (`docs/arcs/parts/shrednet-SN18.md:374`, decision 7; catalog `docs/elements/catalog.md:812`); `SN7` constraint 2 offered the read's refusal or a forwarder's drop (`docs/arcs/parts/shrednet-SN7.md:410-415`) | DESIGNED | a crafted `slot-next` frame on a bus still reaches every member |
 | the drop on `outbox-full` | `SN9` decision 6: *"`SN19`, forwarding, discards it, counting the drop per inbound link, and signals nothing upstream"* (`docs/arcs/parts/shrednet-SN9.md:309`) | DESIGNED (`E347`) | the counter and the discard |
@@ -63,7 +63,7 @@ module is built: `lib/protocol/shrednet/` does not exist, and `E354`, `E357`,
 | a keyed lookup | `E27`'s ordered map: `m-lookup`, `m-insert-new`, `m-delete` over a comparator (`lib/prelude/map.chiral:19`, `:86`, `:113`, `:146`) | IMPLEMENTED | nothing |
 | a FIFO in arrival order | `E347`'s two-list FIFO, `outbox-fifo-push`, `-pop`, `-count`, `-list`, generic in `A` (cited by `E357` SPEC `:93`) | DESIGNED | nothing |
 | the beat a link sends at | `beat-canon-local` `k` 2 (4 ms), `beat-canon-tether` `k` 6 (64 ms), depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`, `:160`); `heard-room` 256 per link plan (`E357` SPEC `:185`); a link's arm and plan read outside `E357` only through `hop-table-link`, which answers `hop-table-link-stream`, `-tether`, `-bus` with the plan or `hop-table-link-none`, the table handed back, and no module outside `E357`'s three names the constructor `hop-table` (census C3; `E357` SPEC `:198`, §11 `:1046-1069`, `:1094-1097`) | DESIGNED (specced, re-audited 2026-11-22) | the window and share sizes below read these |
-| an asker's re-put | `E391`'s `asker-expire` puts the cursor's asks again once the cursor's ask is older than 4000 ms (`docs/arcs/parts/shrednet-SN17.md:242`, decision 10; the bound's derivation `:576-611`); `enc-ask` is a function of the digest and the offset alone (`:267`) and the connection keeps its route | DESIGNED (minted) | a re-put ask is byte-identical to its first put, so the cache window must let it through |
+| an asker's re-put | `E391`'s `asker-expire` puts the cursor's asks again once the cursor's ask is older than its bound, 1000 beats of the entry's link and never under 4000 ms (`docs/arcs/parts/shrednet-SN17.md:242`, decision 10; the bound's derivation `:576-611`, §12 `:883-1036`); `enc-ask` is a function of the digest and the offset alone (`:267`) and the connection keeps its route | DESIGNED (minted) | a re-put ask is byte-identical to its first put, so the cache window must let it through |
 
 Every minted element defers the same residue here, in the same words:
 *"whether to forward, the replay cache, a refused view (`shrednet/SN19`)"*
@@ -210,7 +210,7 @@ arm's `link` answers none (`no-link`) or a bus; drop if `key` or `check` is not 
 onward at its own pair, drop on a refusal; compute the key; sweep entries
 older than `now - W` from the FIFO's head, decrementing `held`; drop if the
 key is in `seen`; drop if the inbound link's `held` equals its share; call
-`hop-table-forward` and, on `queued`, record the key and answer
+`hop-table-forward` with the arm's `link` as `inbound` and, on `queued`, record the key and answer
 `forwarding-sent`. Each drop increments one field of that inbound link's
 `ForwardingDrops` and answers `forwarding-dropped` with `next`, so the
 caller's log can print the next link and nothing else. Names are SN41's to
@@ -224,7 +224,7 @@ check (`E342`); a re-grep at `9cfe2db8` finds `ReplayCache`,
 |---|----------|-------------|-------------------|
 | 1 | what the key hashes | RESOLVED: `next` as 2 B little-endian, `key` and `check` each tested equal to `parcel-width` of `pf-key` and `pf-check` before hashing, then `enc-onward n h n h` of `hop-view-onward`; FNV-1a-64 chained across the pieces by `fnv1a-go`'s accumulator, so no concatenation is built | §2's measurement (the slot alone collapses); the row's `E358` clause (*"keys on the decoded slot's widths as `E354` checks them"*); `E358` SPEC `:615-627`; `enc-onward` re-checks every onward field (`:622-623`) |
 | 2 | the hash | RESOLVED: FNV-1a-64 from `prelude/fnv1a`, as the row names; the cache stores the 64-bit key alone, as Sphinx stores a tag | the row; `SPHINXOAK09:771`; `E385` Step 1 |
-| 3 | the window `W` | RESOLVED: a def, `W` = 2000 ms, half `E391`'s 4000 ms ask bound. A re-put ask arrives at a hop at least 4000 ms after its first put, less the difference in upstream queueing; at the canonical beats one source alone on a link waits at most 16 beats (64 ms local, 1024 ms tether), so every all-local route of `h - 1` = 7 steps and a route with one tether step keep that difference under 2000 ms and pass the re-put. A judge row holds `2W` at or below the ask bound, so the two defs cannot drift | `shrednet-SN17.md:242`, `:600-605`; `E347` SPEC `:67`, `:160`. Named limit: past that skew (two or more tether steps, or a round robin shared by many sources) a re-put inside `W` of its forwarded original is dropped; that matters only when the original was itself lost downstream; when the original is still queued, `E391`'s slow-link regime (`:603-608`), the dropped re-put loses nothing |
+| 3 | the window `W` | RESOLVED: a def, `W` = 2000 ms, half `asker-bound`, 4000 ms, the floor of `E391`'s ask bound of 1000 beats of the entry's link. A re-put ask arrives at a hop at least that bound, so at least 4000 ms, after its first put, less the difference in upstream queueing; the room for that difference is the bound less `W`, 2000 ms on a local entry link and 62,000 ms on a tether one. At the canonical beats one source alone on a link waits at most 16 beats (64 ms local, 1024 ms tether), so every all-local route of `h - 1` = 7 steps and a route with one tether step keep that difference under 2000 ms and pass the re-put. A judge row holds `2W` at or below the ask bound's floor, so the two defs cannot drift | `shrednet-SN17.md:242`, `:602-605`, §12 `:897-905`, `:976-992`; `E347` SPEC `:67`, `:160`. Named limit: past that room (on a local entry link, two or more tether steps, or a round robin shared by many sources) a re-put inside `W` of its forwarded original is dropped; that matters only when the original was itself lost downstream; when the original is still queued, `E391`'s slow-link regime (`:608-611`), at 63 sources or more on the entry's link (§12 `:953-958`), the dropped re-put loses nothing |
 | 4 | the share per inbound link | RESOLVED: `floor(W / 2^k) + 1 + heard-room`, `k` the inbound link's beat and `heard-room` its plan's (256), the plan `hop-table-link` answers for the hop arm's `link`; `beat-free` takes `beat-canon-local`'s `k`. At the canonical plans 757 entries on a stream link and 288 on a tether; a bus link's share is never filled, since decision 7 drops every hop heard on a bus | a neighbour at its beat sends at most `floor(W / 2^k) + 1` parcels inside a closed window of `W`, the sweep keeping an entry exactly `W` old (500 + 1 at `k` 2, 31 + 1 at `k` 6), and the heard room covers frames read late after a stall; `E357` SPEC `:185`. The backlog after a stall is measured by probe P4 |
 | 5 | a full share | RESOLVED: drop the new hop and count it in `share`; never evict | `bug-classes.md:508`; `RFC4120:1723` fails closed; §4's weighing |
 | 6 | when the key is recorded | RESOLVED: on `hop-table-forward-queued` alone, so the cache means "forwarded within `W`" and a parcel dropped as `full` does not block its honest re-send | Sphinx stores the tag once the message is accepted (`SPHINXOAK09:771`) |
@@ -233,7 +233,7 @@ check (`E342`); a re-grep at `9cfe2db8` finds `ReplayCache`,
 | 9 | a destination entry | RESOLVED: answered back as `forwarding-mine`, so one dispatch point serves both; its reading is `E391`'s | `SN12` decision 2 (`shrednet-SN12.md:248`); `E391` (`docs/elements/catalog.md:822`) |
 | 10 | the clock | RESOLVED: `now` is an argument; the module names no crossing and joins no protocol's port set | `E357`'s split, `hop-table.chiral` naming no crossing by census (`docs/elements/ledger.md:610`); `SN13` (`docs/arcs/shrednet-arc.md`, the `SN13` row) |
 | 11 | a replay after `W` | DEFERRED(`shrednet/SN31`): accepted in the `insecure` form, as HORNET accepts one inside its session (`HORNET:2808-2809`). `SN31` inherits the obligation that a replay older than `W` fails at the hop, met either by an expiry carried in the authenticated slot and tested against `now` (HORNET's `EXP` in each hop's state, `HORNET:543`) or by a per-hop key rotated within `W` so an older replay fails to open (Sphinx's flush on rotation, `SPHINXOAK09:764-765`); which one is `SN31`'s call | obligation handed to `SN31` in §6's residue |
-| 12 | a collision aimed at a victim's parcel | DEFERRED(`shrednet/SN31`), a named limit in the `insecure` form. A party adjacent to the hop that knows a victim's hashed bytes before the victim arrives sends a different parcel with the same FNV-1a-64; it is forwarded and recorded, and the victim inside `W` is dropped as replayed. FNV-1a-64 resists none of this: each step, a byte xored in and then a multiply by an odd prime mod 2^64 (FD-238, `records/findings.md:6762`), is a bijection of the 64-bit state, so the state runs backward from any target, and a meet in the middle over two 4-byte spans of the payload a sender chooses reaches a chosen value in about 2^33 steps and 2^32 stored states (derived, not measured; probe P7). In the `insecure` form the victim's bytes are known ahead to anyone reading a link it crossed upstream, and to anyone who saw an ask once, a re-put being byte-identical (§2), so one colliding parcel re-sent each `W` keeps a re-put out. While `E357` keeps every onward under source 0, the same adjacent party suppresses more by filling the outbound queue (§The position), and any hop on the route drops outright, so the collision adds a targeted drop and no reach the form lacks. Under `SN31` the hashed `key` and `check` are what the hop reads after opening its layer, which no third party computes, so no target can be aimed at without the hop's key | Shard 11's last row (`attack-position.md:322`) gives a keyed seat to the compiler's map; `records/author-calls.md:791` asks which keyed function fills that seat (`E340`) and does not cover this cache |
+| 12 | a collision aimed at a victim's parcel | DEFERRED(`shrednet/SN31`), a named limit in the `insecure` form. A party adjacent to the hop that knows a victim's hashed bytes before the victim arrives sends a different parcel with the same FNV-1a-64; it is forwarded and recorded, and the victim inside `W` is dropped as replayed. FNV-1a-64 resists none of this: each step, a byte xored in and then a multiply by an odd prime mod 2^64 (FD-238, `records/findings.md:6762`), is a bijection of the 64-bit state, so the state runs backward from any target, and a meet in the middle over two 4-byte spans of the payload a sender chooses reaches a chosen value in about 2^33 steps and 2^32 stored states (derived, not measured; probe P7). In the `insecure` form the victim's bytes are known ahead to anyone reading a link it crossed upstream, and to anyone who saw an ask once, a re-put being byte-identical (§2), so one colliding parcel re-sent each `W` keeps a re-put out. Since `E357`'s revisit SN-23 each inbound link forwards under its own source, so filling the outbound queue suppresses only the filler's own forwards (§The position), and any hop on the route drops outright, so the collision adds a targeted drop and no reach the form lacks. Under `SN31` the hashed `key` and `check` are what the hop reads after opening its layer, which no third party computes, so no target can be aimed at without the hop's key | Shard 11's last row (`attack-position.md:322`) gives a keyed seat to the compiler's map; `records/author-calls.md:791` asks which keyed function fills that seat (`E340`) and does not cover this cache |
 | 13 | a view or `Heard` built by an open constructor | DEFERRED(`enforcement/N54`): decision 1's width test holds the key's widths until then; a forged view naming a link the parcel did not is `SN12` decision 10's limit | `shrednet-SN12.md:256`; `E358` SPEC `:615-627` |
 | 14 | the three-instance gate | RESOLVED as a build dependency: the gate's ring row runs three compiled programs started independently, linked over `E379`'s `stream-link-listen`, `stream-link-accept` and `stream-link-connect` (`docs/elements/catalog.md:810`), which stand on `E29`, built; the element reads `built` only when that row passes. `SN5` is not a prerequisite: its phase is the two-program case with a pool passed by fd (`docs/arcs/shrednet-arc.md:173`), and a ring of streams uses neither the pool nor `E199`, so the front end spawns its three programs itself. Its other rows run in one judge over socketpairs, as `E357`'s FW rows do | `records/author-calls.md:81` ruled `E29` and `E199` onto the build list, both built (`docs/elements/ledger.md:193`, `:218`); working-discipline's build rule |
 
@@ -246,7 +246,7 @@ table, and sends on a link a neighbour's bytes name. That is Shard 11, swept
 (`docs/banks/attack-position.md:311-324`), with the two classes of its
 first continuation (`:481-488`, an answer's presence and amplification), two
 from bug-classes rows the shard lacks, and the two its continuation for this
-row adds (the bank's "Shard 11, continued" at its end). The second
+row adds (the bank's third "Shard 11, continued", `:503-510`). The second
 continuation (`:490-501`) covers a filter a party publishes; the forwarder
 publishes nothing. Every class the sweep reaches is answered.
 
@@ -256,7 +256,7 @@ publishes nothing. Every class the sweep reaches is answered.
 | keys sharing long hash prefixes; an order drawn from hash order | 407 (`:352`); none | no cache exists | construction: `E27`'s map is a balanced tree, not a trie, so its depth is `O(log k)` whatever the prefixes; the module exports no walk of `seen`, and the FIFO's order is arrival (Shard 11 rows 2 and 4) |
 | memory consumed by inserts | 400 (`:345`), 770 (`:622`) | no cache exists | construction: at most one entry per forwarded hop, a share per inbound link, every entry gone after `W`; the share's refusal is decision 5 |
 | one source's inserts filling a table every source shares | 770 (`:622`) | absent | construction: the share is per inbound link, so a flood fills its own share and loses its own hops (`bug-classes.md:508`) |
-| one inbound link's forwards filling the outbound queue every inbound link shares, so a neighbour starves other links' forwards toward a slower link | 770 (`:622`), 400 (`:345`) | `E357` puts every onward under source 0 (`E357` SPEC `:93`, `:199`), against `SN9` decision 6's source per inbound link (`shrednet-SN9.md:309`) | limit until `E357` is revisited: at source 0's depth of 16, a neighbour on a 4 ms stream forwarding toward a 64 ms tether fills that source sixteen times faster than it drains, and every other inbound link's forward toward that tether answers `full`, dropped and counted here (decision 8). A source per inbound link restores `SN9`'s round robin and changes nothing in this face; residue 4, probe P8 |
+| one inbound link's forwards filling the outbound queue every inbound link shares, so a neighbour starves other links' forwards toward a slower link | 770 (`:622`), 400 (`:345`) | `E357`'s SPEC puts each onward under its inbound link's source `(- 0 inbound)` (`E357` SPEC `:199`, revisit SN-23 at `:908-1021`), `SN9` decision 6's source per inbound link (`shrednet-SN9.md:309`) | construction: a neighbour on a 4 ms stream forwarding toward a 64 ms tether fills its own source at depth 16, its own forwards past it answering `full`, dropped and counted here (decision 8), and the round robin serves every other inbound link's source (`SN9` decision 7, `:310`); `E357`'s FW6 (`:963-968`), probe P8, residue 4. ⚑ *Said until 2026-11-22: a limit, every onward under source 0, so that neighbour starved every other inbound link's forward toward the tether* |
 | a replayed parcel accepted | 294 (`:254`) | `SN10`'s named limit, *"until `SN19`'s replay cache"* (`shrednet-SN10.md:386`) | gate: inside `W`, rows F2 and F3; limit after `W`, decision 11 |
 | a collision aimed at a victim's parcel, so its own copy is dropped as a replay | 328 (`:286`), 407 (`:352`) | no cache exists | limit in the `insecure` form, decision 12: FNV-1a-64 is reversible step by step (FD-238), the victim's bytes are readable upstream and a re-put is byte-identical; closed under `SN31`, whose hashed fields no third party computes; probe P7 |
 | the forward or the drop telling whoever watches the outbound link whether a parcel crossed within `W` | 204 (`:178`), 203 (`:177`) | absent | limit: only a party holding the parcel's bytes can ask, by sending them, and it learns only that the same bytes crossed this hop inside `W`; in the `insecure` form the link already shows it; under `SN31` the bytes it replays are its own capture |
@@ -268,7 +268,7 @@ publishes nothing. Every class the sweep reaches is answered.
 Replay is [[bug-classes]] `:496`, the flood and the outbound queue `:508`,
 amplification `:664`. A collision aimed to make a seen-table drop a victim is
 absent from it (residue 6). The two classes this row adds sit in the bank's
-"Shard 11, continued" at its end.
+third "Shard 11, continued" (`:503-510`).
 
 ## 6. The mint packet
 
@@ -288,8 +288,8 @@ absent from it (residue 6). The two classes this row adds sit in the bank's
   SPEC plans (`E358` SPEC `:443`, *"L, about 350 lines"* for its judge); no
   shrednet module exists to measure.
 - **Build order:** after `E385` (`prelude/fnv1a`), `E354`, `E358`, `E347`,
-  `E356`, `E357`; the ring row after `E379`'s stream links (`E29` beneath
-  them is built).
+  `E356`, `E357`; row W1 after `E391`, whose `asker-bound` it reads; the ring
+  row after `E379`'s stream links (`E29` beneath them is built).
 - **Related:** [[arcs/shrednet-arc]], [[arcs/parts/shrednet-SN12]],
   [[arcs/parts/shrednet-SN7]], [[arcs/parts/shrednet-SN9]],
   [[arcs/parts/shrednet-SN18]], [[arcs/parts/shrednet-SN17]],
@@ -302,7 +302,7 @@ Probes are on hold on this VM, so none was run; each is named for the SPEC.
 - **P1** the collapse: two `parcel-make` parcels toward one link with
   different payloads, their slot 0 encoded equal (Shape A's refusal, measured).
 - **P2** the module loads over the face: `forwarding-heard` generic in
-  `(w n) (w h)` and `B`, `hop-table-forward` threaded on every arm,
+  `(w n) (w h)` and `B r v k g`, `hop-table-forward` threaded on every arm,
   `enc-onward n h n h` refused at a wrong width.
 - **P3** chained `fnv1a-go` across the four pieces equals `fnv1a` of their
   concatenation.
@@ -319,8 +319,8 @@ Probes are on hold on this VM, so none was run; each is named for the SPEC.
   through FNV's low bits (the low `j` bits of the state depend only on the
   low `j` bits before it) or records the class as derived only.
 - **P8** the outbound queue: one inbound stream link forwarding toward a
-  tether at its own beat fills source 0, and a second inbound link's forward
-  toward that tether answers `full`, counted under the second link.
+  tether at its own beat fills its own source, and a second inbound link's
+  forward toward that tether is queued: `E357`'s FW6 (`E357` SPEC `:963-968`).
 
 ### Residue for the orchestrating session
 
@@ -336,12 +336,12 @@ Probes are on hold on this VM, so none was run; each is named for the SPEC.
 3. **Owed research:** Katzenpost's and Nym's replay filters (§2 Prior art),
    and published FNV-1a-64 second-preimage costs, which would replace
    decision 12's derived figure.
-4. **A revisit of `E357` against `SN9` decision 6.** `SN9` gives each inbound
-   link forwarding through a link its own source (`shrednet-SN9.md:309`);
-   `E357`'s SPEC puts every `ob-onward` under source 0 (`E357` SPEC `:93`,
-   `:199`), so one neighbour can fill a slower outbound link's forwarding
-   queue for every other (§The position). Taking the inbound link as the
-   source is `E357`'s change; this design's face is unchanged by it.
+4. **A revisit of `E357` against `SN9` decision 6.** Landed as `E357`'s
+   revisit SN-23 (`E357` SPEC §10, `:908-1021`): `hop-table-forward` takes
+   the inbound link's id and puts each onward under that link's source
+   (`:199`), so one neighbour fills only its own (§The position). This face
+   passes the hop arm's `link` as `inbound` and is otherwise unchanged; P8 is
+   `E357`'s FW6.
 5. **The arc's edges table** (`docs/arcs/shrednet-arc.md:133`) still reads the
    fd-passing ownership call as open; `records/author-calls.md:81` is ruled
    and `E29` and `E199` are built. Clerical.
@@ -462,3 +462,59 @@ Residue: a design-level `pipeline-audit` of this section with the SPEC's
 re-audit; the `SN17` cites above. Prior art: `E358`'s views read through their
 module's queries (`docs/arcs/parts/shrednet-SN12.md:263`); Parnas's
 information hiding owed, unpinned. Nothing under `lib/` or `prog/` changed.
+
+## 9. Design re-audit of §8, 2026-11-22
+
+**PASS** after twelve FIXes, all in this design. No author-tier FLAG. `E397`
+is already minted, so nothing mints; the status moves to `audited`. Read at
+`489f2c3b` against the pack bundle for `shrednet/SN19`, after `SN17` §12
+passed its own re-audit (`shrednet-SN17.md` §13). Text-level: builds are on
+hold. Lines 1 to 464 still number 464, each FIX an in-line edit.
+
+- **The link read.** `hop-table-link` answers `hop-table-link-stream`,
+  `-tether` or `-bus` with the link's plan, or `hop-table-link-none`, the
+  table handed back (`E357` SPEC `:198`, `:1046-1056`); census C3 keeps the
+  constructor `hop-table` in `E357`'s three modules (`:1066-1069`,
+  `:1094-1097`). Decisions 4 and 7, the face prose and the census row read
+  through it, and the module names no `hop-table`, which `E397`'s C1 and M23
+  hold. Decision 4's share recomputes: 500 + 1 + 256 = 757 at `k` 2, 31 + 1 +
+  256 = 288 at `k` 6. FIX: P2 still read the module generic in `B` alone; it
+  is generic in `B r v k g`, as the face and `E397`'s P2 have it.
+- **The table's parameters.** `HopTable` is `l p B r v k g` (`E357` SPEC
+  `:191`), and `ForwardingR` carries all seven.
+- **The `E381` order.** The build order names no `E381`: `E381`'s fields join
+  behind the query in `E357`'s three modules (`E357` SPEC `:1140-1143`). FIX:
+  the build order omitted `E391`, whose `asker-bound` row W1 reads, as
+  `E397`'s row K found (`E397` SPEC `:77`); W1 now builds after `E391`.
+- **`SN17`'s bound.** `SN17` §12 passed, so decision 3's residue from §8 is
+  taken here. FIX: decision 3 read `W` as half a 4000 ms ask bound; it is
+  half `asker-bound`, the floor of a bound of 1000 beats of the entry's link,
+  the room for upstream skew the bound less `W`, 2000 ms on a local entry link
+  and 62,000 ms on a tether (`shrednet-SN17.md:976-992`). Its cites into §8
+  move from `:600-605` and `:603-608` to the `16s + 2` model at `:602-605`
+  with §12's model `:897-905`, and the slow-link regime to `:608-611`,
+  arising at 63 sources or more (`:953-958`). `W` = 2000 ms, `2W` at or below
+  4000 and W1's 4000 and 4000 hold. FIX: §2's re-put row read the bound as
+  4000 ms; it now reads 1000 beats of the entry's link, never under 4000 ms.
+- **The source per inbound link.** `E357`'s revisit SN-23 landed after §7:
+  `hop-table-forward` takes `(inbound I64)` and puts each onward under source
+  `(- 0 inbound)` (`E357` SPEC `:199`, §10 `:908-1021`), re-audited in its
+  §12. FIX, six rows read the earlier source 0: §2's forward row (with FW1
+  to FW4 now at `:349-365`), the face prose (the arm's `link` passed as
+  `inbound`), decision 12's sentence, the position's outbound-queue row (a
+  construction now, with a ⚑), P8 (now `E357`'s FW6, `:963-968`) and residue
+  4 (landed).
+- **The bank.** FIX: the position's preamble and closing line placed this
+  row's continuation at the bank's end; a fourth, `SN25`'s, follows it, and
+  the cites read `docs/banks/attack-position.md:503-510`.
+- **§7's fixes.** Re-read in place and held: `shrednet-SN17.md:267` for
+  `enc-ask`, `E385` SPEC `:154`, decision 9's cites, `author-calls.md:791`,
+  the share's `floor(W / 2^k) + 1`, `E379` and `E29` for the ring, Shape B's
+  origin limit, decision 11's two mechanisms.
+- **Catalog and ledger.** `docs/elements/catalog.md:828` and
+  `docs/elements/ledger.md:650` name neither the source nor the bound's
+  count and stand.
+- **Tier.** §8 cites no `.planning/` file.
+
+Residue: [[banks/attack-position]]'s row at `:510` still reads every onward
+under source 0, for the doc tier. Nothing under `lib/` or `prog/` changed.
