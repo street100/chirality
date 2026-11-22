@@ -391,7 +391,7 @@ Named for the session, which writes the bank.
   - **V5** a parcel at `(7 7)` built by the constructor: `pa-unopened`.
   - **V6** per medium row, `hop-view-onward` of one `pa-hop` view taken twice,
     `hop-view-next` read between: both onwards' frames by `enc-onward` equal V2's,
-    and `next` is the same, so the read consumes nothing (Q12). **V8** (the SPEC's numbering, V7 being its own) per medium row, the walk's first onward re-made by `onward-make` at its own pair answers it, its frame by `enc-onward` equal to the source's, and at either other row's pair `none`; a def generic in `(w n) (w h)`, the forward's shape, re-makes a view's onward at `(2048 8)` into a `List` typed at that pair: queued at `(2048 8)`, refused at the other two; an onward at `(2048 3)` and one at `(1024 8)` holding 2048 B, both by the open constructors, re-made at `(2048 8)`: `none` (Q13).
+    and `next` is the same, so the read consumes nothing (Q12). **V8** (the SPEC's numbering, V7 being its own) per medium row, the walk's first onward re-made by `onward-make` at its own pair answers it, its frame by `enc-onward` equal to the source's, and at either other row's pair `none`; a def generic in `(w n) (w h)`, E357's forward at its `(2048 8)` row (the forward's shape before SN-17), re-makes a view's onward at `(2048 8)` into a `List` typed at that pair: queued at `(2048 8)`, refused at the other two; an onward at `(2048 3)` and one at `(1024 8)` holding 2048 B, both by the open constructors, re-made at `(2048 8)`: `none` (Q13).
   - **L1** a hop function returning a view field as the `Payload`, refused
     (Q5, Q5b); **L2** `next` 0 and 65535 refused (Q7); **L3** a `(2048 8)` view
     holding a `(256 3)` onward refused (Q8); **L4** a consumer omitting an arm
