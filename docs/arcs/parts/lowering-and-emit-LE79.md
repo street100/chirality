@@ -475,3 +475,5 @@ holds no shard for it.
   `closconv-driver.chiral:12-17` and held by no row, must admit a case over a
   sum with no constructor, since the kernel refuses an empty case today
   (probe v1).
+
+⚑ *2026-11-22, from `LE81`'s second DESIGN audit: the "no logical dependency" on `LE81` no longer holds; `LE81` builds after this element, since its R4 applies a family-1 closure at an arity only this element's M covers.*

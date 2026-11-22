@@ -24,7 +24,7 @@ Its callers then fail as cascades, and a call of it at its type's arity is an
 over-application that `lower.chiral` refuses.
 
 Serves requirement 8 (`docs/arcs/lowering-and-emit-arc.md:245`), under the
-direction of 2026-11-22 (`docs/arcs/lowering-and-emit-arc.md:731-735`): the
+direction of 2026-11-22 (`docs/arcs/lowering-and-emit-arc.md:732-736`): the
 refusal clause covers only a form with no meaning below the type check. Every
 form here has one. The row takes over `enforcement/N65`
 (`docs/arcs/enforcement-arc.md:619`). N65's probe f5,
@@ -152,7 +152,9 @@ the source computes (SPEC `:277-291`). `E256`'s ledger cell states the refusal
 `tools/contain/contain.sh -m 1536`, peak 21 MB. Sources and outputs archived in
 `records/probes/session-5ac3cc62-le81.tar.xz` under `probes/`. Row a1 is the
 DESIGN audit's, archived in `records/probes/session-5ac3cc62-le81-audit.tar.xz`
-under `le81-audit/pr/` (`E323` SPEC `:150-153`).
+under `le81-audit/pr/` (`E323` SPEC `:150-153`). Rows v1 and v2 are the second
+DESIGN audit's, peak 20 MB, archived in
+`records/probes/session-5ac3cc62-le81-audit2.tar.xz` under `le81-audit2/pr/`.
 
 | probe | the def | result |
 |---|---|---|
@@ -174,6 +176,8 @@ under `le81-audit/pr/` (`E323` SPEC `:150-153`).
 | r3 | `(def mk (=> I64 (=> I64 I64)) (lam (x) (let (z (inc x)) inc)))` | loads; refused: `body is not a lambda chain` |
 | s31, s32 | `p1a-31`, `p1a-32` as committed, `voc-draw` with an annotation between its lambdas | refused: `higher-order application` |
 | a1 | r3 written `(lam (x y) (let (z (inc x)) (inc y)))`, held once as `(let (h (mk 3)) (+ (h 1) (h 2)))` | **loads, exit 5**: the kernel admits the expansion at a `=>` residual, and `(inc 3)` runs at each of the two applications where the source runs it once |
+| v1 | `add1` held in a `let` and applied, `(let (h add1) (+ (h 1) (ap (add2 3) 4)))`, passed as an argument nowhere; `(add2 3)` gives the program a family | refused: `reference stays upper: add1` |
+| v2 | v1 with `(ap add1 5)` added, so `add1` is also an argument | **exit 15** |
 
 What the probes settle: the hand-expanded form lowers for every measured cheap
 shape (p2, p6, q4, q8, q10), and each of those is `E323`'s. An application of a
@@ -182,7 +186,10 @@ effect cannot be expanded: under a pure residual arrow the kernel refuses the
 expanded form (r2), and under an effectful one it accepts it and the effect runs
 once per full application (a1). r1, r3 and q9's `ap2` are declined by `E323`'s
 test (`ap2` applies `pick` at four arguments over `L_pick = 3`) and have no
-lowering today.
+lowering today. An arrow-typed global gets a closure only where `collect`
+registered its nullary site, and `collect` registers one for an argument or a
+constructor field alone (v1, v2): a residual that returns a bare global, `add1`
+in r1 and `eff` in R19, R22 and R23, has no closure to return.
 
 **Prior art.** FD-149 (`records/findings.md:4984`) pins OCaml and GHC: a def
 shallower than its type is a closure of its manifest arity, and over-application
@@ -202,7 +209,9 @@ Over `E323` as audited:
 1. **Manifest arity for every def `E323` leaves with `d < n`.** Closure conversion
    keys a site only by its type's domain count, and the lowering signature reads
    the type. A def at depth 0 (q9's `ap2`, R21's `look`) has no site at all: a
-   reference to it is a call.
+   reference to it is a call. A residual that returns a bare global has no
+   closure to return, since `collect` registers a global's nullary site only as
+   an argument or a field (v1).
 2. **Over-application of a global.** No lowering (p7). The full-arity call of
    every manifest def is one.
 3. **One depth for a def `E323` leaves.** The three readers disagree on an
@@ -244,7 +253,7 @@ calls it and applies the rest. A stored partial application of the wrapper
 holding `j` arguments, `d < j < n`, re-runs the worker's residual at each use,
 which is a1's defect moved into a generated def. Ruled out.
 
-Refusing the def is ruled out by the direction (`docs/arcs/lowering-and-emit-arc.md:735`).
+Refusing the def is ruled out by the direction (`docs/arcs/lowering-and-emit-arc.md:736`).
 The strip of an annotation between leading lambdas has one position and no fork.
 
 ## 5. The call
@@ -264,47 +273,82 @@ def with type telescope `x1..xn` and body:
    at a type it found convertible with the telescope's codomain, so the bare
    lambda checks against the codomain itself. This clears s31 and s32: `voc-draw`
    becomes a plain two-lambda chain, `def-ctx` answers `some`, and `(d y)` is
-   rewritten through `(lbl-applyn 1)`. Call the depth `d`.
+   rewritten through `(lbl-applyn 1)`. Call the depth `d`. It is the depth
+   `E323`'s `etd-peel` reads, one annotation whose term is a lambda looked
+   through at each step (SPEC `:212-213`), and `E323`'s `R1` to `R4` replace an
+   application with a `let` or push into one and add no leading lambda, so the
+   defs with `d < n` here are exactly the shallow defs `E323` left outside `E`.
 2. **`d = n`.** Unchanged, annotations aside. Every def in `E` is here, as
    `etd-def` left it.
 3. **`d < n`.** The def joins the manifest set. It lowers at depth `d` and returns
    a closure word. No test chooses (SPEC `:408-409`).
 
 **Manifest arity in closure conversion (step 3).** For each def in the manifest
-set, every closconv reader of a global's arity or telescope reads the telescope
-cut at `d` with an opaque word codomain: `arity`, `def-ctx`, `g-param-specs`, and
-`ty-of` for the global applied at `k < d` arguments, which is the key `collect`
-(`cwalk-app-head`, `closconv.chiral:803-806`) and `fv-own` (`:822-824`) give a
-`cs-g` site and the remainder `rw-app-disp` looks a constructor up by
-(`:1272-1276`), so the site's family and its `m` are `d - k`. `ty-of` of the
-global applied at `k >= d` arguments reads the full type peeled by `k`: the result
-of a call at `d` is the residual arrow, so a caller holding it in a `let` applies
-it through `(lbl-applyn j)` (`rw` types a `let` binder by `ty-of`, `:1235-1236`,
-and `rw-app-disp`'s variable arm routes only an arrow, `:1255`). At `d = 0` no `k`
-is below `d`, so no site forms; a reference is a call (`lower.chiral:296-301`)
-whose type is the full arrow. The driver states the def's lowering signature, `d`
-parameters and `(some (nt-word))` returned as the dispatchers' is
-(`closconv-driver.chiral:249`), through `stated-sig`, and the statement rides
-`ccout` in both arms: the closure-free arm (`:324`) gains the manifest set's
-statements in its nil slot. A manifest projector's body is a `case` returning a
-field variable and applies nothing, so it lowers in a root with no closure family.
-`rewrite-ty` maps the cut codomain to `lbl-clo` where a sum exists. `E256` then
-carries the rest unchanged: an application at `j > d - k` arguments misses the
-exact arm of `(lbl-applyn j)` (`u-in?` holds only `m = j`) and goes one at a time
-through `(lbl-applyn 1)`; the saturating step runs the body, effects included, and
-returns the residual closure, which the next step applies.
+set, the closconv readers of a global's lowering arity read the telescope cut at
+`d` with an opaque word codomain: `arity`, `def-ctx`, `g-param-specs`, and the
+site key, the remainder after `k < d` arguments that `collect` gives a `cs-g`
+site (`cwalk-app-head`, `closconv.chiral:803-806`; `fv-own`, `:822-824`, at
+`k = 0`) and that `rw-app-disp` (`:1272-1276`) and `gcon-try` look its
+constructor up by, so the site's family and its `m` are `d - k`. `ty-of` is not
+cut: it reads the full type peeled by `k` for every `k`, since it types what
+holds the value, a `let` binder (`:1235-1236`), a callee domain (`callee-doms`,
+`:512-516`) and a variable head (`:1253-1256`), and a holder applies the value
+at up to `n - k` arguments through `(lbl-applyn j)`. Cut there, an application
+of a held partial past `d - k` would fail `rw-app-disp`'s count test (`:1256`)
+and stay unconverted, and `collect` would poison the family (`cwalk-app-head`,
+`:794-798`). At `d = 0` no `k` is below `d`: `fv-own` registers and `gcon-try`
+finds no site for the def, and a reference to it stays a global, which lowers as
+a call (`lower.chiral:296-301`) returning the closure word.
+
+The residual's closure has to exist. `collect` registers a nullary `cs-g` site
+for a global in an argument or a constructor field alone (`scan-fvargs`,
+`fv-site`, `:828-832`); `cwalk-struct`'s default registers nothing (`:769`), and
+`rw-global` converts a global only by that site's key. A residual returning a
+bare global, `add1` in r1 and `eff` in R19, R22 and R23, would stay a reference
+and refuse (v1, against v2). So `collect` registers the nullary site of an
+arrow-typed global at every position `cwalk` reaches but an application's head
+(`cwalk-app` walks the head through `cwalk`, so the head is excluded by name): a
+body's, arm's or default's result, a `let`'s bound value, an annotation's
+term. It keys by the global's site key, as `fv-own` does, registers only where
+that key is an arrow, so a depth-0 manifest def, whose key is the opaque word,
+stays a call, and `rw-global` converts it by the same key. The rule is per position and serves any
+def; v1 lowers under it too.
+
+The driver states the def's lowering signature through `stated-sig`: a word for
+each kept binder among the first `d` and `(some (nt-word))` returned, as the
+dispatchers' statement is (`closconv-driver.chiral:249`), and it installs the
+def's type cut at `d`, its codomain spelled `(t-type 0)` as a dispatcher's word
+position is (`closconv.chiral:1464-1467`, `compile-front.chiral:258-262`).
+`peel-def` takes the erased positions from the installed
+type (`compile-front.chiral:270-272`) and `compile-fn` strips the kept and erased
+binders together (`lower.chiral:470-472`), so the body strips at exactly `d`; `d`
+words over the full type would count every erased binder twice and refuse the
+body. Statement and cut type ride `ccout` in both arms: the closure-free arm
+(`:324`) gains the manifest set's statements in its nil slot and returns the Sig
+with their types cut. A manifest projector's body is a `case` returning a field
+variable and applies nothing, so it lowers in a root with no closure family.
+`E256` then carries the rest unchanged: an application at `j > d - k` arguments
+misses the exact arm of `(lbl-applyn j)` (`u-in?` holds only `m = j`) and goes
+one at a time through `(lbl-applyn 1)`; the saturating step runs the body,
+effects included, and returns the residual closure, which the next step applies.
 
 **Over-application of a global.** In `rw-app-disp`'s global arm, `g` applied to
 `L(g) + j` arguments, `j >= 1`, where `L(g)` is the depth `g` lowers at, becomes
 `(lbl-applyn j)` applied to `(g a1..aL)` and the remaining `j` arguments when
 `j <= M`, and `u-onebyone`'s route through `(lbl-applyn 1)` when `j > M`. Every
-surplus argument that is no variable or literal is bound by a `let` ahead of the
-call, in source order, so every argument is evaluated before any application
-runs, the order `(lbl-applyn j)` gives a variable head (`closconv.chiral:1253-1263`).
-The dispatcher is keyed by count alone, so no type of the intermediate is needed
-(q7's `let` route goes unused). `collect` records `j` as an applied arity, so
-`E384`'s `M` (`lowering-and-emit-LE79.md:451`) covers it; before `E384`, a root
-with no kept family keeps the call's skip, at C6a. This covers a manifest def's
+argument that is no atom in `E323`'s sense (SPEC `:227-228`: a variable, a
+literal, a type term, a global lowering at depth 1 or more, an extern with a Pi
+spine), the first `L` among them, is bound by a `let` ahead of the call, in
+source order, at its domain's quantity read off `g`'s full type, so an erased one
+stays erased. Every argument is then evaluated left to right before any
+application runs, the order `(lbl-applyn j)` gives a variable head
+(`closconv.chiral:1253-1263`) and `expr-args` gives a direct call
+(`lower.chiral:317-326`). Binding the surplus alone would evaluate it ahead of
+`a1..aL`. The dispatcher is keyed by count alone, so no type of the intermediate
+is needed (q7's `let` route goes unused). `collect` records `j` as an applied
+arity, so `E384`'s `M` (`lowering-and-emit-LE79.md:451`) covers it, and in a
+root with no kept family `E384` synthesizes the dispatchers over an empty sum
+(Order, below). This covers a manifest def's
 full-arity call, p7, and user over-application; `E323`'s pushes produce none
 (SPEC `:402-404`). If `LE83` settles a different route for `j > M`, this split
 calls what `LE83` builds.
@@ -320,18 +364,27 @@ last subject (`E323` SPEC `:90`, `:398`). `peel-lams` and `peel-lam-exact` agree
 on every adapted def; their own reconciliation is left alone since no other
 caller depends on the difference after this pass.
 
-**What the build checks.** The strip is the pass's one Term change and it
+**What the build checks.** The strip is the pass's one change to a body and it
 preserves typing (step 1), so no def is re-checked here; `E323`'s re-check covers
-every body it rewrote. A manifest def runs its body at the `d`-th application, as
+every body it rewrote. The cut type is installed for the lowering alone, as a
+dispatcher's word-spelled type is, and the closure pass's output is installed
+structurally, never re-checked (`closconv-driver.chiral:13-17`). A manifest def runs its body at the `d`-th application, as
 written, so its effects, sharing and divergence are the source's by construction,
 and the gate's fixtures carry them: R19 runs `eff 3` once per stored partial
-application, R20 diverges.
+application, R20 diverges. A depth-0 manifest def runs its body at every
+reference, as every parameterless def does today (`lower.chiral:296-301`, `k5` in
+R21): the work repeats per reference and no effect can, since a global's body is
+checked at `seat-none` (`lib/module/loader.chiral:402`, `:441`), where an
+effectful application is refused (r2). A reference evaluates the body once, held
+or applied, which is what unfolding the global gives, divergence included.
 
 **Decisions disposed.**
 
 - D1, the stage: RESOLVED, at `closconv-sig-x`'s entry, every round, after
   `E323`'s pass in `front-load`. The type is known there and both of the
-  driver's arms carry the result.
+  driver's arms carry the result (`closconv-driver.chiral:316-331`, called at
+  `compile-front.chiral:558` with each round's exclusions, `:172-174`; `E323`
+  SPEC `:255-257`).
 - D2, expand or manifest: RESOLVED by `E323`'s test (SPEC `:211-244`). Every def
   it declines is manifest here, and this row holds no test of its own.
 - D3, `j > M` in the split: RESOLVED to `E256`'s own one-at-a-time route
@@ -342,9 +395,10 @@ application, R20 diverges.
   `:323-330`). This row re-pins Phase 123's R4, R7 and R19 to R23 at the values
   `E323` lists (`:289-291`) and re-aims the mutants this build disarms (the gate,
   below).
-- D5, the order of a split's surplus arguments: RESOLVED, a `let` ahead of the
-  call for each one that is no atom, so a global head and a variable head
-  evaluate arguments in the same order.
+- D5, the order of a split's arguments: RESOLVED, a `let` ahead of the call for
+  each one that is no atom, the first `L` included, so a global head, a variable
+  head (`closconv.chiral:1253-1263`) and a direct call (`lower.chiral:317-326`)
+  evaluate arguments in the same order, left to right before any application.
 
 No NEEDS-AUTHOR.
 
@@ -373,8 +427,8 @@ the expected agreement in its step 0.
   five `alo-*` here, each projector's own record in any root, family or not; the
   seven one-push Mach projectors with `E323`; the four non-projector defs by
   `E323`'s test, named by the re-run. A full-arity caller of a manifest projector
-  in a root with no family keeps a skip, moved to C6a, until `E384`; the count of
-  skipped defs does not grow.
+  in a root with no family lowers through the dispatchers `E384` synthesizes over
+  an empty sum, its surplus an applied arity.
 - **`voc-draw`'s two M records from `LE79`**, and the two cascades under them:
   clear by step 1's strip (s31, s32).
 - **C5 cascades:** P 30 and M 31, each with the element that clears its leaf;
@@ -392,10 +446,18 @@ the expected agreement in its step 0.
   The manifest set is what `E323` leaves. Built first, this row would lower every
   shallow def at its depth, the cheap ones included, with closure traffic where
   `E323` gives direct code.
-- **`LE79`** (`E384`): no logical dependency (`lowering-and-emit-LE79.md:405-408`).
-  The split's surplus feeds `E384`'s `M`. With `E384` first, it is one more applied
-  arity in `collect`'s record. With this row first, the split uses the kept
-  family's `M`, and a root with none keeps the call at C6a. The two annotation
+- **After `LE79`** (`E384`), which waits on nothing (`docs/elements/ledger.md:637`).
+  ⚑ *Second DESIGN audit, 2026-11-22: this read "no logical dependency", as
+  `lowering-and-emit-LE79.md:405-408` still does.* The cut key shrinks a manifest
+  def's family below the arity its holders apply: in R4, `get-f`'s closure keys
+  family 1, `pj`'s two-argument fields family 2, so `M` from families is 2, and
+  `use` applies its parameter at three (`(p r 20 2)`), which finds no
+  `(lbl-applyn 3)` and stays unconverted (`closconv.chiral:1256-1260`); the
+  variable-head arm has no one-at-a-time fallback. `E384`'s `M` reads applied
+  arities (`lowering-and-emit-LE79.md:451`), and its synthesis with no kept family
+  gives the dispatchers a full-arity call's split needs in a root whose closures
+  all arrive from outside, the census's M roots. The split's surplus is then one
+  more applied arity in `collect`'s record. The two annotation
   strips are separate code at separate positions: `E384` strips an annotation over
   an applied head, `((the T g) 0)`, in `spine`, `app-head`, `cwalk-app-head` and
   `rw-app-disp` (`lowering-and-emit-LE79.md:280-284`, `:298-300`); step 1 strips one
@@ -414,23 +476,35 @@ the expected agreement in its step 0.
   owns C6b and the dispatcher argument typing, and the split adopts its route if it
   changes one.
 - **`E367`**: independent. Once its ledger exists, this row's commit removes the C5
-  entries it clears and the two skip sites it retires; the records that move to
-  C6a keep the count level, so the ratchet never grows.
+  entries it clears and the two skip sites it retires; no record moves to another
+  cause, so the ratchet never grows.
 
 ### The gate
 
 - **Phase 123 flipped** (SPEC `:277-291`): R4 `pj` and R7 `L3` exit 42, as their
   expansions did on the prototype (SPEC `:305`); R19 prints `eee` and exits 5; R20
-  times out; R21 exits 9; R22 and R23 print `eee` and exit 5.
+  times out; R21 exits 9; R22 and R23 print `eee` and exit 5. R7 and R23 each
+  return a lambda literal from a manifest residual, so each flips at the build
+  whose base admits its literal (Order, `LE82`): `L3`'s is unannotated and
+  `cwalk` reaches it with no expected type, which `lam-lit` declines
+  (`closconv.chiral:724-726`), so R7 waits on `E387`; R23's is annotated
+  (`:721-722`). The SPEC pins each from the run on its base.
 - **Fixtures of this row:** r1 (manifest at a pure residual arrow, exit 42); p7
   (user over-application, the split); q9 (manifest at depth 0, then the split);
   `p1a-31` and `p1a-32` (the strip); a module checked as its own root holding a
   two-argument projector and no record value, the census's M shape (the stated
-  signature in the closure-free arm). Exit values pinned from the run.
+  signature in the closure-free arm); a manifest projector with an erased type
+  binder below its depth, applied at full arity (the cut type's erased count); a
+  split whose first argument and surplus argument each print a distinct byte
+  (the order, read from stdout); a manifest def of depth 2 under three domains
+  held in a `let` after one argument and applied to the other two (the uncut
+  `ty-of`). Exit values pinned from the run.
 - **Mutants of this row:** no manifest keying reddens R4, R7, R19 to R23, r1 and
   q9; no split reddens p7, R4 (`pj` calls `get-f` at three arguments) and r1; no
   strip reddens `p1a-31`; no statement in the closure-free arm reddens the module
-  root.
+  root; no value-position site reddens R19, R22, R23 and r1; the surplus alone
+  let-bound reddens the order fixture; a cut `ty-of` reddens the held-partial
+  fixture.
 - **`E323`'s mutants this build disarms.** Each row M1 reddens (R1 to R3, R15,
   R17) reads a cheap def refused when unexpanded; lowered here at its depth it is
   expected to compute the same value. M5's R21 exits 9 either way. M4's R4 and R7,
@@ -457,23 +531,24 @@ the set is read at. They share one pass and one gate.
 
 **`docs/elements/catalog.md` row:**
 
-`| E<NN> | **Manifest arity: a def that E323 leaves shallower than its type lowers at its own lambda depth, and a global applied past the depth it lowers at applies the rest.** arity-adapt, run on the Sig at closconv-sig-x's entry every round after E323's eta-defs: annotations between a def's leading lambdas dropped; a def still shorter than its type's Pi spine lowers at its lambda depth d, its closconv arity, def-ctx, parameter specs and site key read from the telescope cut at d, its lowering signature (d words in, a word out) stated in both arms of the driver, a reference at d = 0 a call; in rw-app-disp a global applied past its lowering arity is called at that arity and the rest applied through (lbl-applyn j), one at a time past M, each surplus non-atom bound by a let first, the surplus recorded as an applied arity. u-site-ok's refusal, arm-body's shallow path and compile-fn's lambda-chain skip retire | law | OCaml and GHC manifest arity with eval/apply over-application (MPJCURRYJFP:283, :758-759; OCAMLCMMH:1725-1727); FD-149 | published-pattern | requirement 8 under the 2026-11-22 direction: cause C5 of LE-33 for every def E323's cheap test declines (mach-galo, mach-gbnw and the other mach-* projectors taking two or more arguments, the five alo-* projectors, pj's get-f, L3) and voc-draw's annotated chain in p1a-31 and p1a-32; takes over enforcement/N65 | SH |`
+`| E<NN> | **Manifest arity: a def that E323 leaves shallower than its type lowers at its own lambda depth, and a global applied past the depth it lowers at applies the rest.** arity-adapt, run on the Sig at closconv-sig-x's entry every round after E323's eta-defs: annotations between a def's leading lambdas dropped; a def still shorter than its type's Pi spine lowers at its lambda depth d, its closconv arity, def-ctx, parameter specs and site key read from the telescope cut at d while ty-of keeps the full type for what holds the value, its lowering signature (a word per kept binder below d in, a word out) stated and its type installed cut at d in both arms of the driver, a reference at d = 0 a call; collect registers the nullary site of an arrow-typed global at every position but an application's head, so a residual returning a global has its closure; in rw-app-disp a global applied past its lowering arity is called at that arity and the rest applied through (lbl-applyn j), one at a time past M, every non-atom argument bound by a let first in source order, the surplus recorded as an applied arity; built after E323 and E384. u-site-ok's refusal, arm-body's shallow path and compile-fn's lambda-chain skip retire | law | OCaml and GHC manifest arity with eval/apply over-application (MPJCURRYJFP:283, :758-759; OCAMLCMMH:1725-1727); FD-149 | published-pattern | requirement 8 under the 2026-11-22 direction: cause C5 of LE-33 for every def E323's cheap test declines (mach-galo, mach-gbnw and the other mach-* projectors taking two or more arguments, the five alo-* projectors, pj's get-f, L3) and voc-draw's annotated chain in p1a-31 and p1a-32; takes over enforcement/N65 | SH |`
 
 **`docs/elements/ledger.md` row:**
 
-`| E<NN> | closconv | design | Manifest arity: arity-adapt in lib/lowering/upper/closconv-driver.chiral (annotation strip, the manifest set of defs E323 leaves shallow, their stated-sig in both arms of closconv-sig-x) at closconv-sig-x's entry; closconv's arity, def-ctx, g-param-specs and collect's cs-g key reading the cut telescope for a manifest def; rw-app-disp's over-application split and collect's surplus arity in lib/lowering/upper/closconv.chiral; u-site-ok, u-site-why's first arm, arm-body's none path removed, compile-fn's none arm an internal error. Check: Phase 123's R4 (pj) and R7 (L3) exit 42, R19 prints eee and exits 5, R20 times out, R21 exits 9, R22 and R23 print eee and exit 5; fixtures r1 (manifest at a pure residual arrow, 42), p7 (user over-application), q9 (manifest at depth 0 with the split), p1a-31 and p1a-32 (the strip), a module root holding a two-argument projector and no record value; mutants: no manifest keying reddens R4, R7, R19 to R23, r1, q9; no split reddens p7, R4, r1; no strip reddens p1a-31; no statement in the closure-free arm reddens the module root; E323's M1 and M5 re-aimed at observables a manifest def does not share, M4, M6, M7, M8 re-pinned; Phase 27 and Phase 57 hold no short-chain row; the skip census re-run; the compiler blob generated to agreement | lowering-and-emit/LE81, enforcement/N65, E323, E256, FD-149, records/lowering-and-emit.md LE-33, LE-34, LE-35 | SH |`
+`| E<NN> | closconv | design | Manifest arity: arity-adapt in lib/lowering/upper/closconv-driver.chiral (annotation strip, the manifest set of defs E323 leaves shallow, their stated-sig and cut type in both arms of closconv-sig-x) at closconv-sig-x's entry; closconv's arity, def-ctx, g-param-specs and the cs-g site key reading the cut telescope for a manifest def, ty-of uncut; collect's nullary site for an arrow-typed global at every position but an application's head; rw-app-disp's over-application split, every non-atom argument let-bound in source order, and collect's surplus arity in lib/lowering/upper/closconv.chiral; u-site-ok, u-site-why's first arm, arm-body's none path removed, compile-fn's none arm an internal error; after E323 and E384. Check: Phase 123's R4 (pj) exits 42, R7 (L3) exits 42 on a base admitting its unannotated residual literal (after E387), R19 prints eee and exits 5, R20 times out, R21 exits 9, R22 prints eee and exits 5, R23 prints eee and exits 5 on a base admitting its annotated literal; fixtures r1 (manifest at a pure residual arrow, 42), p7 (user over-application), q9 (manifest at depth 0 with the split), p1a-31 and p1a-32 (the strip), a module root holding a two-argument projector and no record value, a manifest projector with an erased binder below its depth, a split printing its argument order, a depth-2 manifest def held after one argument and applied to two; mutants: no manifest keying reddens R4, R7, R19 to R23, r1, q9; no split reddens p7, R4, r1; no strip reddens p1a-31; no statement in the closure-free arm reddens the module root; no value-position site reddens R19, R22, R23, r1; the surplus alone let-bound reddens the order fixture; a cut ty-of reddens the held-partial fixture; E323's M1 and M5 re-aimed at observables a manifest def does not share, M4, M6, M7, M8 re-pinned; Phase 27 and Phase 57 hold no short-chain row; the skip census re-run; the compiler blob generated to agreement | lowering-and-emit/LE81, enforcement/N65, E323, E256, E384, FD-149, records/lowering-and-emit.md LE-33, LE-34, LE-35 | SH |`
 
 The `E256` ledger cell's last sentence (`docs/elements/ledger.md:509`) and its
 catalog cell are rewritten in the same build: a shallow def now lowers.
 
-**Size.** Files: `lib/lowering/upper/closconv-driver.chiral` (the pass, about 45
-lines: depth with annotation strip, the manifest set, its `stated-sig` in both
-arms; minus about 15 for `u-site-ok` and `u-site-why`'s arm),
-`lib/lowering/upper/closconv.chiral` (cut telescope in four readers and the site
-key, about 40; the split with its `let`s, about 25; `collect`'s surplus arity,
-about 5; `arm-body`'s path, minus 10), `lib/lowering/upper/lower.chiral` (one arm
-to an internal error, about 3). Gate: five fixtures under `tools/test/samples/` at
-about 8 lines each, Phase 123's seven rows re-pinned and two mutants re-aimed,
-four mutants of this row, about 110 lines. Total about 200 lines. Basis: the line
+**Size.** Files: `lib/lowering/upper/closconv-driver.chiral` (the pass, about 50
+lines: depth with annotation strip, the manifest set, its `stated-sig` and cut
+type in both arms; minus about 15 for `u-site-ok` and `u-site-why`'s arm),
+`lib/lowering/upper/closconv.chiral` (cut telescope in three readers and the
+site key at its four users, about 40; the value-position site, about 10; the
+split with its `let`s, about 30; `collect`'s surplus arity, about 5; `arm-body`'s
+path, minus 10), `lib/lowering/upper/lower.chiral` (one arm to an internal error,
+about 3). Gate: eight fixtures under `tools/test/samples/` at about 8 lines
+each, Phase 123's seven rows re-pinned and two mutants re-aimed, seven mutants
+of this row, about 140 lines. Total about 245 lines. Basis: the line
 counts of `E256`'s comparable pieces (`u-arm` 15 lines, `u-subst` and helpers 25,
 `rewrite-one` 12) and the probes, which fix every fixture's text.
