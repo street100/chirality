@@ -5,7 +5,7 @@ title: the verbs as parcel kinds over a connection: `ask M` out, `give M bytes` 
 kind: primitive
 origin: new
 req: 4, 5
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -239,7 +239,7 @@ profile line restores `have`.
 | 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's offset (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
 | 8 | Where the hold lives | RESOLVED here: H1; carried out as a revisit of `E381`'s design before its SPEC (residue 1), whose trigger is this design; landed as revisit SN-24 (`docs/arcs/parts/shrednet-SN18.md:309`, `:348`) | one account of what is held; `.planning/REACH-MODEL.md:288`'s `Table` holds *"marks it holds"*, and `:286`'s `Hop` names *"the local hold"* |
 | 9 | A total order over `MarkDigest` | DEFERRED(`E385`), through a revisit adding `mark-digest-cmp` over the 24 B to the mark module, which alone knows the layout; landed as revisit SN-25 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:610`), and SN-24 left `SN18` no comparator over `Mark`, its inputs naming this one (`docs/arcs/parts/shrednet-SN18.md:448`) | residue 2 |
-| 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first; a part lands when it is accepted at the cursor, and a part from another link, a duplicate or a gap dropped lands nothing. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, on the entry's own connection, so its link holds for its life, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`) as a new entry on that way's link. The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 4000 ms, NDN's default Interest lifetime; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69-70), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
+| 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first; a part lands when it is accepted at the cursor, and a part from another link, a duplicate or a gap dropped lands nothing. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, on the entry's own connection, so its link holds for its life, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`) as a new entry on that way's link. The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 1000 beats of the entry's link and never under 4000 ms, NDN's default Interest lifetime, which is 1000 beats at the canonical local beat of 4 ms, the beat read from the link's plan at the put and a free schedule's taken as that local beat; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* ⚑ *Said until 2026-11-22 that the bound is 4000 ms on every link, which a tether's ask passes at 4 sources sharing the holder's outbox (§12)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69-70), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
 | 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`; `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
 | 13 | Gated holdings | DEFERRED(`shrednet/SN27`, `shrednet/SN22`): the hold serves every value put in it to any adjacent asker, so a value is held only when it is put up open; the rule naming a value's reachability is `SN27`'s, and the gated endpoint never on an open route is `SN22`'s | `.planning/REACH-MODEL.md:111-113` (the gate at route formation); `docs/arcs/shrednet-arc.md:195` |
@@ -270,9 +270,9 @@ enc-give   : (0 l) (0 p) (w n) (w h) (Mark l) Bytes (refine I64 (>= 0)) -> (Mayb
 ; asker.chiral
 (data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))
 Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark,
-          ; the link, the row, the cursor, the asks out with their instants, the last landing
+          ; the link, its beat, the row, the cursor, the asks out with their instants, the last landing
           ; and the parts so far; one connection per (link, row), opened on first use;
-          ; 16 asks out and 16 entries per connection, a mark of at most 2 MiB, the 4000 ms bound
+          ; 16 asks out and 16 entries per connection, a mark of at most 2 MiB, the bound of 1000 beats, never under 4000 ms
 asker-put    : a mark, its one-step route, the table, Asked -> queued, its first asks put | refused (with reason)
 asker-hear   : a Heard destination's ReachVerb at its row and link, Asked -> Asked, the entry's next ask put, with an AskerView when a give completes
 asker-expire : now, Asked -> Asked, the asks from a stale cursor put again, with the marks ended
@@ -389,7 +389,7 @@ named for the register.
 - **Build order:** after `E385` (and its comparator revisit), `E357`, `E358`,
   `E351`, and `E381` (after its hold revisit).
 - **Catalog row:**
-  `| E<NN> | **The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by mark-check, and a holder answers from its hold; no third verb.** lib/protocol/shrednet/reach-verb.chiral, CryptoForm first per E341: ReachVerb at the row (n h) with reach-ask (a HolderView holding the 24 B digest alone), reach-give (digest, offset, room) and refusal arms reach-kind, reach-digest, reach-offset, reach-tail, from one decoder reach-verb; enc-ask and enc-give writing kind 1 or 2, the digest, an 8 B little-endian offset, and zero tails. lib/protocol/shrednet/asker.chiral: asker-put on a one-step route at its narrowest row, one entry per digest, one part per ask with at most 16 asks out and 16 entries per connection and a mark of at most 2 MiB, asker-hear accepting a part only at the cursor, its count min(n - 33, size - cursor) from the asker's own mark, joined once into one Bbuf of mark-size and answered as an AskerView (the mark and E385's mark-check verdict), asker-expire putting the asks from a cursor older than 4000 ms again and ending an entry with no part landed in that bound. lib/protocol/shrednet/holder.chiral: holder-hear answering each ask with the one part at its offset from the hold, over the heard link at the ask's row, silent on a miss, keeping no give in progress. Gives over more than one node are shrednet/SN49's; R5 settled, no have | primitive | FD-241: Bitswap 1.2.0, NDN and BitTorrent each draw one unit per request; NDN's 4000 ms Interest lifetime; Bitswap's 2 MiB block | internal | requirements 4 and 5 of the shrednet arc; .planning/REACH-MODEL.md:35, the chain's summary at :51 and :361, the fixed schedule of shrednet/SN9 decision 2; shrednet/SN16 questions 12 and 13, shrednet/SN12 decision 2 | SH |`
+  `| E<NN> | **The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by mark-check, and a holder answers from its hold; no third verb.** lib/protocol/shrednet/reach-verb.chiral, CryptoForm first per E341: ReachVerb at the row (n h) with reach-ask (a HolderView holding the 24 B digest alone), reach-give (digest, offset, room) and refusal arms reach-kind, reach-digest, reach-offset, reach-tail, from one decoder reach-verb; enc-ask and enc-give writing kind 1 or 2, the digest, an 8 B little-endian offset, and zero tails. lib/protocol/shrednet/asker.chiral: asker-put on a one-step route at its narrowest row, one entry per digest, one part per ask with at most 16 asks out and 16 entries per connection and a mark of at most 2 MiB, asker-hear accepting a part only at the cursor, its count min(n - 33, size - cursor) from the asker's own mark, joined once into one Bbuf of mark-size and answered as an AskerView (the mark and E385's mark-check verdict), asker-expire putting the asks from a cursor older than its link's ask bound (1000 beats of the link, never under 4000 ms; records/shrednet.md SN-28) again and ending an entry with no part landed in that bound. lib/protocol/shrednet/holder.chiral: holder-hear answering each ask with the one part at its offset from the hold, over the heard link at the ask's row, silent on a miss, keeping no give in progress. Gives over more than one node are shrednet/SN49's; R5 settled, no have | primitive | FD-241: Bitswap 1.2.0, NDN and BitTorrent each draw one unit per request; NDN's 4000 ms Interest lifetime; Bitswap's 2 MiB block | internal | requirements 4 and 5 of the shrednet arc; .planning/REACH-MODEL.md:35, the chain's summary at :51 and :361, the fixed schedule of shrednet/SN9 decision 2; shrednet/SN16 questions 12 and 13, shrednet/SN12 decision 2 | SH |`
 - **Ledger row:**
   `| E<NN> | reach-verb | design | the verbs: ReachVerb, HolderView, reach-verb, enc-ask, enc-give and reach-verb-crypto-form in lib/protocol/shrednet/reach-verb.chiral; Asked, AskerView, asker-put, asker-hear, asker-expire in asker.chiral; Giving and holder-hear in holder.chiral; the judge prog/gate-reach-verb.chiral and front end tools/test/reach-verb.sh | shrednet/SN17, E385, E357, E358, E351, E381, E347, E341, E342, shrednet/SN49, shrednet/SN32, enforcement/N54 | SH |`
 - **The gate's rows**, for the SPEC: C1 `enc-ask` then `reach-verb` round-trips
@@ -402,8 +402,8 @@ named for the register.
   assemble to `mc-held`; A2 a duplicate part and a gap part are dropped and
   counted; A3 a give for a digest with no entry is dropped; A4 a part at
   another row is dropped; A5 a nonzero byte past a part's count is dropped;
-  A6 one wrong content byte ends `mc-mismatch`; A7 a cursor's ask past 4000 ms with a part landed inside it puts the asks from the cursor again,
-  and an entry with none landed in 4000 ms is ended by `asker-expire`; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
+  A6 one wrong content byte ends `mc-mismatch`; A7 on a stream at `k` 2 and a tether at `k` 6, a cursor's ask past the bound (4000 ms, 64,000 ms) with a part landed inside it puts the asks from the cursor again,
+  and an entry with none landed within the bound is ended by `asker-expire`, the tether's entry still live at 4001 ms; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
   above 2 MiB, a second ask for one digest, and a seventeenth entry on a connection; A9 a value of 40 parts puts 16 asks, then one per part landed, and two entries on one connection share the 16 with an ask out each; A10 a part at the cursor heard on a link other than its entry's is dropped and counted, before and after a re-put, and the entry completes from its own link. S1 an ask for
   an absent digest, and one at an offset at or past the held size (a value of size 0 answers offset 0), puts nothing; S2 two asks for one part on one link put
   two parts, and an ask heard while the connection's source holds 16 puts nothing, counted; S3 asks at offsets 0 to 39, heard 16 at a time as the source drains, put 40 parts in ask order,
@@ -573,7 +573,7 @@ or asked again.
 
 ### The values
 
-- **The bound, 4000 ms per ask:** NDN's default Interest lifetime
+- **The bound, 4000 ms per ask** (⚑ 1000 beats of the entry's link, never under 4000 ms, since §12): NDN's default Interest lifetime
   (NDNINTEREST:109), the only expiry the three state. The tree's instant is
   monotonic ms (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:69`).
   NDN times an Interest at every node (NDNINTEREST:104); here the asker alone
@@ -596,19 +596,19 @@ or asked again.
 On a bus several askers share a holder's source. An ask that finds it full is
 silent and is put again at the bound.
 
-The bound is counted from an ask's put, so it also covers the ask's wait in
-the asker's outbox and its part's wait in the holder's. At the canonical beats
-(`k` 2 on a stream or bus, 4 ms; `k` 6 on a tether, 64 ms; `docs/arcs/parts/shrednet-SN9.md:317`)
-a window of 16 on a link it has alone drains in about 18 beats: 72 ms and
-1,152 ms, under 4000 ms. Named limit: at a beat of `k` 8 or wider (16 × 256 ms
-reaches the bound), or on a tether whose round robin serves the holder's
-source no more than once in about 63 beats (4000 / 64), an ask ages past the bound
-with its part still queued. The cursor's asks are then put again, the extra
-parts dropped below the cursor and counted, and an entry can end on a link
-that is slow, not silent, so its caller tries the next way. Expiry is never
-a loss of accepted bytes. A bound counted in the link's beats would track the
-rate; that is a revisit of this design, owed only if the SPEC's probe finds the
-limit at the canonical beats.
+⚑ The bound is counted from an ask's put, so it covers the ask's wait in the
+asker's outbox and its part's wait in the holder's. Said here until 2026-11-22:
+a tether's ask ages out near 63 sources sharing the holder's outbox (4000 / 64),
+which counts one turn per ask where a full window waits 16. With `s` sources
+sharing the slower outbox an ask's part lands about `16s + 2` beats after its
+put, 18 at one source (72 ms at `k` 2, 1,152 ms at `k` 6; `docs/arcs/parts/shrednet-SN9.md:317`),
+so 4000 ms failed at 4 sources on a tether (4,224 ms) and at one source at `k` 8
+(4,608 ms). Revisit SN-28 (§12) counts the bound in the link's beats, 1000
+beats and never under 4000 ms, so an ask ages out only at 63 sources or more,
+on every link. Named limit, past that: the cursor's asks are put again, the
+extra parts dropped below the cursor and counted, and an entry can end on a
+link that is slow, not silent, so its caller tries the next way. Expiry is
+never a loss of accepted bytes.
 
 ### What moved
 
@@ -879,3 +879,158 @@ in-line edit, so the ranges `SN-24`, `SN-25`, `SN-26` and `E391`'s SPEC cite
 Residue: the SPEC's A10 fixture line above; residue 2 of §10, BitTorrent
 clients' handling of an unrequested block, stays owed `research`. Nothing
 under `lib/` or `prog/` changed.
+
+## 12. Revisit SN-28, 2026-11-22: the bound in the link's beats
+
+⚑ Before this revisit the bound was 4000 ms from an ask's put on every link
+(decision 10, §8). `E391`'s SPEC audit found §8's arithmetic wrong
+(`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:161`,
+`:581-584`): a full window waits 16 turns of the holder's source, so a
+tether's first age-out comes at about 4 sources sharing that outbox, 16 parts
+queued per source landing the last at about 4,224 ms, where §8 read about 63.
+§8 named a bound in the link's beats as the revisit owed if the limit fell at
+the canonical beats. No probe was run, builds being on hold; the arithmetic
+alone places it at the canonical tether beat.
+
+### The model
+
+An entry holds 16 asks out (decision 10). The asker's connection and the
+holder's are one source each in their outboxes, served round robin, and a
+source holding parcels is served within as many beats as there are such
+sources (`docs/arcs/parts/shrednet-SN9.md:310`, decision 7). With `s` sources
+holding parcels at the slower of the two outboxes the entry moves one part
+each `s` beats, and with 16 in flight each ask's part lands about `16s + 2`
+beats after its put, the two its own frame and its part's. The first window
+and the steady state, one ask put per part landed, read alike, since the
+queue stands at the slower outbox.
+
+### The fork: what the bound is counted in
+
+- **T1. Milliseconds from the put** (the design as audited). An ask ages out
+  when `(16s + 2) · 2^k` passes 4000: at `s` 63 at `k` 2, at `s` 4 at `k` 6,
+  at `s` 1 at `k` 8. *Costs:* a tether's asks age out at ordinary load and
+  are put again while their parts wait, and an entry can end on a link that is
+  only shared. *Forbids:* nothing T3 allows.
+- **T2. Milliseconds from the frame written.** *Costs:* it removes the asker's
+  own wait alone, and the queue stands at the holder's outbox when that one is
+  slower: with the asker's source alone each ask waits one beat there, so its
+  age from the write is about `16s + 1` beats, past 4000 ms still at `s` 4 on
+  a tether (4,160 ms) and at one source at `k` 8 (4,352 ms). The write instant
+  is the driver's, the frame built before its beat (`SN9` decision 12,
+  `:315`), and the asker is pure, handed `now` by its caller (`E391` SPEC
+  `:85`), so this base needs a new reading carried from `E357`'s driver into
+  the asker. *Forbids:* nothing T3 allows.
+- **T3. Beats of the entry's link, never under 4000 ms.** The bound is
+  `1000 · 2^k` ms: 4000 ms at the canonical local beat, and 4000 ms on a link
+  faster than it and under a free schedule. An ask ages out when `16s + 2`
+  passes 1000: at `s` 63 for every `k` from 2 to 10; at `k` 1 and `k` 0 the
+  floor holds 2000 and 4000 beats, `s` 125 and 250. *Costs:* a miss, a gone
+  holder or a lost ask costs one bound before the next way or the re-put:
+  4 s on a stream or bus, 64 s on a tether, 256 s at `k` 8. *Forbids:* an
+  age-out the link's own schedule makes below 63 sources.
+
+### The call
+
+T3. Every wait here comes in beats, `16s + 2` of them, and a bound in ms is a
+different count of beats on each link (1000 at `k` 2, 62 at `k` 6, 15 at
+`k` 8), so T1 puts one load past the bound on a slow link and inside it on a
+fast one. T2 moves the base and keeps the unit, and fails the same rows. The
+floor keeps NDN's 4000 ms (FD-241, NDNINTEREST:109) where the design anchors
+to time at all: at the canonical local beat, on a faster link, and under a
+free schedule, which has no beats (`SN9` decision 18, `:321`). It also keeps
+`E397`'s `2W` at or below every link's bound (below).
+
+1000 is 4000 ms over the canonical local beat (`beat-canon-local`, `k` 2,
+`SN9` decision 14, `:317`), so the code keeps one def, `asker-bound` 4000, and
+computes an entry's bound as `asker-bound / s0 · max(span, s0)`, `s0` the
+local beat's span and `span` the entry's link's, read at `asker-put` from the
+link's plan by `E357`'s `hop-table-link` (`E357` SPEC `:198`, SN-27) and
+`E347`'s `beat-span` (`E347` SPEC `:154`). The entry's link holds for its
+life (decision 10, §10), and so does its bound. The beat is fixed for the
+link's life (`SN9` decision 4, `:307`), so the bound reads the schedule and
+adapts to no measurement.
+
+The room bounds the ordinary case. A link's outbox holds 256 parcels (`E347`
+SPEC `:67`), so 16 sources at the full depth of 16 fill it, and an ask then
+waits 16 · 16 + 2 = 258 beats, about a quarter of the bound. Reaching 63
+sources while the entry's own holds 16 needs the other 62 to hold under four
+each on average, refilled every round: a link shared that widely ages asks
+out, the named limit §8 now states.
+
+### The age-out points
+
+| row | beat | bound | one source, last of 16 | the room's full share, `s` 16 | first age-out |
+|---|---|---|---|---|---|
+| stream, bus `(2048 8)` | `k` 2, 4 ms, canonical | 4,000 ms | 18 beats, 72 ms | 258 beats, 1,032 ms | `s` 63: 1,010 beats, 4,040 ms |
+| tether `(1024 8)` | `k` 6, 64 ms, canonical | 64,000 ms | 1,152 ms | 16,512 ms | `s` 63: 64,640 ms |
+| radio `(256 3)` | none canonical | | | | |
+| any row | `k` 8, 256 ms | 256,000 ms | 4,608 ms | 66,048 ms | `s` 63: 258,560 ms |
+
+Under T1 the stream, tether and `k` 8 lines aged out at `s` 63 (4,040 ms),
+`s` 4 (66 beats, 4,224 ms) and `s` 1 (4,608 ms). No radio link exists to set
+(`SN9` decision 14; `w-near` unbuilt, `docs/arcs/shrednet-arc.md:186`), so the
+radio row has no canonical beat and reads the `k` 8 line there. Named limit:
+a radio loses frames, and each loss costs one bound, 256 s at `k` 8; the
+radio's beat and loss are its link's design, with `w-near`.
+
+### What it changes for `E397`
+
+`SN19` decision 3 sets `W` = 2000 ms, half the ask bound, and a judge row
+holds `2W` at or below it (`docs/arcs/parts/shrednet-SN19.md:227`); `E397`'s
+SPEC reads that bound as `asker-bound` in row W1
+(`docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:77`,
+`:309-310`). `asker-bound` stays 4000, now the floor, and every link's bound
+is at least it, so a re-put still reaches a hop no sooner than 4000 ms after
+its first put, less the upstream skew, and W1 reads 4000 and 4000 as written.
+`W` and W1 hold. Two readings move, named for `SN19`'s and `E397`'s next
+revisit and not edited here: decision 3's cites into §8 (`:600-605`,
+`:603-608`) now land on the `16s + 2` model, and the slow-link regime it
+cites sits at `:608-611`; and that regime, an ask aging out with its part
+still queued, now arises only at 63 sources or more on the entry's link, so a
+re-put dropped inside `W` with its original still queued is that rarer case.
+The skew room, the bound less `W`, grows to 62,000 ms on a tether entry link
+and stays 2000 ms on a local one, where decision 3 makes its argument.
+
+### Prior art
+
+FD-241 (`records/findings.md:6827`, `:6837`). NDN's lifetime is the
+application's to set (NDNINTEREST:108), 4000 ms the default absent the field
+(:109), timed afresh at each node (:104), and NFD clamps it at ten days
+(NFDPITENTRY:40): the figure carries no link rate. BEP 3 says timeouts *"can
+be done much more quickly when data is"* expected (BEP3:289) and fixes none;
+Bitswap sets no expiry. None of the three ties a request's life to a link's
+rate. Queries of `records/findings.md` for `6298`, `retransmission timeout`,
+`RTO`, `RTT` and `round-trip` matched nothing on point: a retransmission
+timer set from a measured round trip (TCP's, RFC 6298) is the published
+practice nearest T3 and stays unpinned, owed `research` beside §8's ARQ
+precedent.
+
+### What moved
+
+Each edit in place, lines 1 to 881 still numbering 881:
+- the status, now `draft` for a re-audit;
+- decision 10's bound, with a ⚑;
+- the face's `Asked` comment: the link's beat, the bound;
+- the gate's A7, a tether case beside the stream's;
+- §8's bound value with a ⚑, and its named-limit paragraph (`:599-611`),
+  rewritten with a ⚑ in its 13 lines.
+
+§9's audit bullet on the bound (`:690-695`) and its probe (1) read as they
+did; this section corrects them. §6's catalog row reads *"a cursor older than
+4000 ms"*, word for word with `docs/elements/catalog.md:822`, true now at the
+canonical local beat alone; the re-spell goes to both at once (residue 2).
+`E391`'s SPEC carries the change: `span` in its entry, `hop-table-link` at
+the put, the bound at `asker-expire`, A7's tether case and a span-1 case for the floor, mutants K25 and K26.
+
+### Residue
+
+1. A design-level `pipeline-audit` of this section and the rows it moved,
+   with `E391`'s SPEC re-audit. The status stays `draft` until it passes.
+2. §6's catalog row and `docs/elements/catalog.md:822`: *"older than 4000
+   ms"* and *"in that bound"* re-spelled together to the bound in the entry's
+   link's beats, never under 4000 ms, by the session.
+3. `SN19` decision 3 and `E397`'s SPEC: `W` and W1 hold; the cites into §8
+   and the slow-link clause above, for their next revisit.
+4. A retransmission timer from a measured round trip (RFC 6298): owed
+   `research`.
+5. Nothing under `lib/` or `prog/` changed.
