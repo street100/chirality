@@ -1,0 +1,7 @@
+id: LXSOCKCOREC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/core/sock.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: e8e947e3e3e9722817a8eb69ac49a5a6746ff54c916e9e02cea30143f83e385d
+lines: 4429
+bytes: 111153

@@ -1,0 +1,7 @@
+id: LXGENKBUILD
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/uapi/asm-generic/Kbuild?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: 7f798a9dee418ae8169e28cfcfd4646cfdbf265e74907ce99191c1029a5cc1c0
+lines: 36
+bytes: 928

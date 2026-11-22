@@ -1,0 +1,7 @@
+id: LXAFINETC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/ipv4/af_inet.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: a03e0d0ad662b80134ee589abc7ad8495780c211d5c6124d3e4433fa966b4912
+lines: 2077
+bytes: 51929

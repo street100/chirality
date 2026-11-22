@@ -1,0 +1,7 @@
+id: LXASMSOCKETH
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/include/uapi/asm-generic/socket.h?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: 4bc992a69d9fd537d955b1bf8fb91f2140667afb3fc84930af5205e54835b615
+lines: 169
+bytes: 3988
