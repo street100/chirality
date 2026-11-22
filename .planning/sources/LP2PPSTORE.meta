@@ -1,0 +1,7 @@
+id: LP2PPSTORE
+url: https://raw.githubusercontent.com/libp2p/go-libp2p/8582b880e88ed4969b80d000f99adbc052be7fe1/core/peerstore/peerstore.go
+origin: raw
+pinned: 2026-11-22
+sha256: 0c8b7a0c5debac655d8f11b5bdd3ef0456768d9ac6054b5ad5abf6ebe731af5d
+lines: 234
+bytes: 8840
