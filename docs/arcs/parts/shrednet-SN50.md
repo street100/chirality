@@ -79,7 +79,15 @@ one it reached before is SSH's trust on first use and libp2p's dial verifying
 the remote peer's key; neither is pinned. A grep of `records/findings.md` for
 "trust on first use", "TOFU", "known_hosts", "redial" and "unix ... reconnect"
 found no row (2026-11-22). That survey is owed `research`; decision 10 leans
-on `E386`'s reading and the canonical ruling, never on it.
+on `E386`'s reading and the canonical ruling, never on it. ⚑ *Audit
+2026-11-22, unpinned:* OpenSSH's `ssh_config(5)` (man.openbsd.org, read
+2026-11-22) gives `StrictHostKeyChecking` four settings that map onto Fork P:
+`yes` never adds a key and refuses a changed one, *"maximum protection
+against man-in-the-middle (MITM) attacks"*, forcing *"the user to manually
+add all new hosts"* (P3); `accept-new` adds a new key and refuses a changed
+one (P2); `no` adds and lets a changed key proceed (P1); `ask`, the default,
+asks before adding and refuses a changed one. Every setting but `no` refuses
+a changed peer. The pin is owed with the survey.
 
 ## 3. The delta
 
@@ -150,7 +158,9 @@ Five forks, each decided against the tree.
   test as written. Costs: each reconnect spends one of 65534 ids for the
   table's life; a peer at the path that accepts and drops each link ends the
   slot range, and with it every later dialed stream and bus, in about 75
-  hours at the fastest connect question 7 allows (65534 × 1025 beats × 4 ms).
+  hours at the fastest connect question 7 allows (65534 × 1025 beats × 4 ms
+  = 268,689 s, 74.6 hours; recomputed by the audit), for one row; `N` rows
+  at hostile paths end it `N` times sooner.
   `SN29` question 19 refused the same for a dialed tether at about 50 days
   (`docs/arcs/parts/shrednet-SN29.md:311`). The new id buys no onward step:
   no declared route can name an id fixed by drop timing.
@@ -159,8 +169,15 @@ Five forks, each decided against the tree.
   node's declared route may name, and a relinked id is named by none, since a
   declared route names this node's ids by open order and a relinked id
   depends on when the peer dropped (`docs/arcs/parts/shrednet-SN18.md:378`).
-  The first open stays nameable, as `stream-link-connect` is. Costs: §3 item
-  4, the hear's dialed test refusing a relinked stream.
+  The first open stays nameable, as `stream-link-connect` is, under decision
+  11's own condition that ids are stable across runs only when links open in
+  the same order: a row whose peer is down at start opens later, at whatever
+  slot id is next. Costs: §3 item 4, the hear's dialed test refusing a
+  relinked stream. ⚑ *Audit 2026-11-22:* this is `SN29` Shape M4's stream
+  analogue, which `SN29` question 6 declined for tethers
+  (`docs/arcs/parts/shrednet-SN29.md:298`) because under M2 no other node's
+  route names a tether at all (question 16, `:308`); decision 11 gives a
+  dialed stream the slot range so that one may, which is the difference.
 
 ### Fork A: the heard adjacency on a relinked stream
 
@@ -193,14 +210,20 @@ Five forks, each decided against the tree.
   `sock-peer-cred` in the stream column. Forbids a reconnect reaching a peer
   of another uid. A same-uid process passes, and on Linux a same-uid process
   can already read and trace the peer, so the check stops at the trust
-  domain's edge.
+  domain's edge. ⚑ *Audit 2026-11-22:* a squatter already at the path at the
+  row's first connect is the uid recorded, and the honest peer is refused
+  after it until the dialer restarts.
 - **Shape P3, a uid declared in the row.** Checks the first dial too. Costs:
-  the deployment writes a number it may not know before the peer runs, and
-  the first dial's trust is `E379`'s, outside the reconnect this row adds.
+  the deployment writes a number it may not know before the peer runs, and a
+  peer reinstalled under a new uid is refused until the row changes. ⚑
+  *Audit 2026-11-22: said until now, "the first dial's trust is `E379`'s,
+  outside the reconnect this row adds"; this module makes its own first
+  dial (`stream-dial-step`'s down arm at the declared id), so that cost does
+  not hold.*
 
 ## 5. The call
 
-**Chosen:** H3, C2, R-local, A2, P2. Each is the one the tree's settled
+**Chosen:** H3, C2, R-local, A2, and P2 pending the author (question 10). Each is the one the tree's settled
 decisions leave standing: `SN13`'s narrowing keeps stream establishment out of
 the tether module; the wake never waits (`SN9`; E357 SPEC `:214`); decision
 11's own test places a relinked id in the local range; §17's reason for the
@@ -212,7 +235,8 @@ The module, `lib/protocol/shrednet/stream-dial.chiral`, holds this sketch, for
 the SPEC to fix with `E342`'s names:
 
 - `StreamDial ((t CryptoForm))`: `(stream-dial (path Str) (declared (refine
-  I64 (<= -1))))`, `stream-dial-crypto-form` `insecure` per `E341`. A
+  I64 (<= 0))))` (⚑ *audit 2026-11-22: said `(<= -1)`, against question 4's
+  and §6's "below 1"; no link takes 0, since `next-link` starts at 1*), `stream-dial-crypto-form` `insecure` per `E341`. A
   deployment declares its dials as a `(List (StreamDial t))` of literals; a
   `Str` is a manifest literal (`lib/surface/syntax.chiral:34`).
 - the dials held, a linear vector, one entry per row, each holding its path,
@@ -254,17 +278,18 @@ and its sum; `sys.chiral` its body.
 | 4 | Joined routes before the first open | RESOLVED: each row declares an id below 1, distinct across rows, which no link ever takes; the program builds the joined route's first hop as `hop-peer` at it, and the first open relinks it | `SN29` Shape M2 (`shrednet-SN29.md:191-202`) with its declared ids moved below the slot range: a tether's declared id may equal a live stream's, harmless because `w-tether` serves only the tether arm (E381 SPEC `:212-215`), while a stream's would share the `hop-peer` arm with a live dialed stream and route to it. The router answers `none` for an absent first link (`docs/arcs/parts/shrednet-SN18.md:324-326`), so a row not yet up denies and never misroutes. `hop-table-read` checks no first link's presence (`:331-339`) |
 | 5 | The relink | RESOLVED: keyed by arm and id: `hop-peer old` to `hop-peer new` for a stream, `hop-tether old` to `hop-tether new` for a tether, every other hop and field passed through | ids are table-wide and never reused, but a tether's declared id (1 to 65534) may equal a live stream's slot id, so a relink matching the id alone would rewrite a tether route at a stream's relink. `E403`'s def (E403 SPEC `:533-536`) gains the arm; owed by `E403`'s SPEC revisit, since nothing is built |
 | 6 | The heard adjacency on a relinked stream | RESOLVED: A2. `nl-stream` records whether this node dialed it; `node-link-stream` takes an origin of three arms (dial: slot range, dialed; redial: local range, dialed; accept: local range, not dialed); the hear's dialed test reads the record and the arm, the slot-range test retired | §17's reason, the node chose the peer and the dial completed (`docs/arcs/parts/shrednet-SN18.md:1417-1422`), holds of a redial; A1 would refuse a stream this node chose. Owed: revisits of `E357`'s SPEC (the field and the origin, E357 SPEC `:193`), of `SN18` §17 and decision 11's wording, and of `E381`'s SPEC (the test at `:239-240`, §13 `:973-977`, G9's readings) |
-| 7 | Pacing | RESOLVED: question 7's rule as written, at the local plan's beat: one beat (4 ms) doubling to 1024 beats (4,096 ms), halved once per whole cap span up, the share `(d + 37 · \|declared\|) mod 256`; one cap def for both media | `docs/arcs/parts/shrednet-SN29.md:299`, §12; FD-248, FD-250. The helpers and `tether-backoff-cap` move to `hop-table.chiral` under link names, the reason question 12 moved the bound there (E403 SPEC `:103`); owed by `E403`'s SPEC revisit. A local peer draws at most one connect per 1025 local beats, about 4.1 s |
+| 7 | Pacing | RESOLVED: question 7's rule at the local plan's beat, its share taken over `\|declared\|` since a stream row's id is below 1 (`tether-share-of` multiplies the signed id, E403 SPEC `:578`): one beat (4 ms) doubling to 1024 beats (4,096 ms), halved once per whole cap span up, the share `(d + 37 · \|declared\|) mod 256`; one cap def for both media | `docs/arcs/parts/shrednet-SN29.md:299`, §12; FD-248, FD-250. The helpers and `tether-backoff-cap` move to `hop-table.chiral` under link names, the reason question 12 moved the bound there (E403 SPEC `:103`); owed by `E403`'s SPEC revisit. A local peer draws at most one connect per 1025 local beats, about 4.1 s |
 | 8 | A connect deadline | RESOLVED: none | a unix connect has no pending state (question 2); `SN29` question 8's deadline exists for a TCP handshake |
 | 9 | When a stream counts as dropped | RESOLVED: when the wake has closed it, on `rs-closed`, `ss-closed` or an error (E357 SPEC `:214`); the step reads the link's absence through `hop-table-link` | the tether's up arm (E403 SPEC `:601-603`) |
-| 10 | What a redial checks of its peer | RESOLVED: P2, the peer's uid through `sock-peer-cred` equal to the uid the row's first connect recorded; `pcr-r` or `pcr-gone` carries it, every other arm refused; a refusal closes the `Sock` and counts a failure | the canonical profile (`records/author-calls.md:605`, `:612`); a client's credential is the listener's at connect (`LXAFUNIXC:1694`; `docs/banks/attack-position.md:261`). `E386`'s non-goal (no carrier into a connection, E386 SPEC `:40-41`) holds: the uid stays in the dial entry. P3 is weighed and declined: the first dial's trust is `E379`'s and outside the reconnect |
+| 10 | What a redial checks of its peer | NEEDS-AUTHOR (`records/author-calls.md:827`): P2, the uid the row's first connect recorded, or P3, a uid the row declares, checked through `sock-peer-cred` at every connect. Common to both: `pcr-r` or `pcr-gone` carries the uid, every other arm refused; a refusal closes the `Sock` and counts a failure. ⚑ *Said until the audit of 2026-11-22: "RESOLVED: P2 … P3 is weighed and declined: the first dial's trust is `E379`'s and outside the reconnect"* | refusing a changed uid is settled by the canonical profile (`records/author-calls.md:605`, `:612`), and every `StrictHostKeyChecking` setting but `no` agrees (§2 prior art, unpinned). Between P2 and P3 the cited rulings point at the more hardened P3, the decline's one ground is false (this module dials its own first connect), and P3 costs the deployment a number, so the choice is the author's. A client's credential is the listener's at connect (`LXAFUNIXC:1694`; `docs/banks/attack-position.md:261`). `E386`'s non-goal (no carrier into a connection, E386 SPEC `:40-41`) holds under either: the uid stays in the dial entry or its row |
 | 11 | A stream whose peer stops sending without closing | DEFERRED(`E357`) | not a drop, so no relink; `SN29` question 8 keeps the silence bound on `nl-tether` and leaves a stalled local stream to `E357` and the socket file (`shrednet-SN29.md:300`); the asker's retry moves to the next way (`docs/arcs/parts/shrednet-SN18.md:369`, F1) |
 | 12 | Other nodes' onward steps through a relinked stream | RESOLVED as decision 11's named limit | a declared onward id names the first open's slot id, which never returns (`docs/arcs/parts/shrednet-SN18.md:378`); a step learned at run time would be `shrednet/SN22`'s introduction, which revisits this question if it needs one |
 | 13 | The wake's timeout beside a tether module | RESOLVED: the program hands the wake the least of `stream-dial-step`'s and `tether-step`'s instants | the wake takes one `(Maybe I64)` (E357 SPEC `:214`; E403 SPEC §7) |
 | 14 | `E127`'s and `E379`'s own exposure | DEFERRED(`E379`, `sys-face/SF17`), reported to each | `stream-link-connect` blocks at a full queue (`LXAFUNIXC:1620-1626`) wherever a program calls it in its loop: `E379`'s revisit names it or routes its connect through question 2's crossing. `E127` opens without `SOCK_CLOEXEC` and drops the errno (`sys.chiral:1410`), `sys-face/SF17`'s (`docs/arcs/sys-face-arc.md:194`), the classes `SN29` question 14 reported for `E129` |
 | 15 | The stream column | DEFERRED(`E379`) | `stream-protocol` and `connection-protocol` gain `sock-connect-now` and `sock-peer-cred`, and `stream-dial.chiral` joins their imports, as `SN29` question 13 did for the tether column; `E379`'s revisit of its stream clause |
 
-No question needs the author.
+One question needs the author: question 10, `records/author-calls.md:827`.
+⚑ *Said until the audit of 2026-11-22: "No question needs the author."*
 
 ## The position: Shard 7, a reconnect to a path whoever holds it answers
 
@@ -280,7 +305,7 @@ apply. Each is cited into `CVCWECSV`.
 | a flapping peer drawing a connect per beat | 799 (`:651`), 406 (`:351`) | no stream redial | construction: question 7's rule at the local beat, so no hold-and-drop pattern beats one connect per 1025 beats (`shrednet-SN29.md` §12), and rows dropped together dispersed by the per-row share; gate: the backoff rows against mutants dropping the halving and the share |
 | a peer dropping each link to spend the slot range, until no stream or bus can be dialed | 770 (`:622`), 410 (`:355`) | the slot range holds 65534 ids for the table's life (`docs/arcs/parts/shrednet-SN18.md:378`) | construction: every relink takes the local range, so a row spends one slot id at its first open alone (question 3); gate: a relinked id at or above 65535 and `next-link` unmoved, against a mutant passing origin dial |
 | a blocking connect stalling every link's schedule | 1088 (`:761`) | `E127` waits while the queue is full (`LXAFUNIXC:1620-1626`) | construction: one nonblocking call, `-EAGAIN` a failure (question 2); gate: a stream link's missed beats unchanged while a row dials a listener whose queue is full, against a mutant without `SOCK_NONBLOCK` |
-| a squatter binding the path while the honest listener is down, taking the joined route's traffic | 923 (`:695`), 290 (`:251`) | nothing checks a reconnect's peer | construction: the peer's uid equal to the first connect's (question 10); limit: a same-uid process passes, at the trust domain's edge; the `insecure` party is self-asserted until `shrednet/SN33`, and the first dial trusts the path's permission as `E379` does |
+| a squatter binding the path while the honest listener is down, taking the joined route's traffic | 923 (`:695`), 290 (`:251`) | nothing checks a reconnect's peer | construction: the peer's uid equal to the first connect's (question 10, NEEDS-AUTHOR at `records/author-calls.md:827`; P3 would check a declared uid at every connect); limit: a same-uid process passes, at the trust domain's edge; the `insecure` party is self-asserted until `shrednet/SN33`; under P2 the first dial trusts the path's permission as `E379` does, and a squatter present at it is the uid recorded, the honest peer refused after |
 | a joined party captured through `peers-heard` while its stream is down | 346 (`:304`), 290 (`:251`) | held by `SN-55` | construction, unchanged: a joined party is never served from `peers-heard` (`docs/arcs/parts/shrednet-SN18.md:371`); the denial now ends at the relink, bounded by the row's wait; limit: whoever holds the path can keep it down, a denial and never a capture |
 | the heard room filled through relinks | 770 (`:622`), 410 (`:355`) | the hear admits one party per dialed link (`:348`) | construction: a relink replaces a closed link, whose entry the hear's drop removes first (`:351-355`), and the dialed record is set only by this module's and `E379`'s dials (question 6), so the room fills only as far as this node's own live dials; gate: an accepted stream still refused, a relinked one admitted |
 | a dialer's descriptor inherited across `exec` | 403 (`:348`) | `E127` opens without `SOCK_CLOEXEC` (`sys.chiral:1410`) | construction: question 2's socket passes `SOCK_CLOEXEC`; `E127`'s own is `sys-face/SF17` |
