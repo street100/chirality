@@ -370,13 +370,14 @@ tier, with nothing gained below the check.
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | what a porttype's carrier is | RESOLVED: its own name, constructor-less, `nt-data X args` | the three sources above |
-| 2 | how the bridge learns the latoms | RESOLVED: the kind map's reading widens to every nominal type the floor carries, with each parameter's index flag; a latom enters with zero parameters | `kernel.chiral:390-391` reads latoms and ldatas as one concept; a latom and a data cannot share a name (`loader.chiral:667-675`, redeclaration), and `t-primty` never names a data, so membership is unambiguous |
+| 2 | how the bridge learns the latoms | RESOLVED: the kind map's reading widens to every nominal type the floor carries, with each parameter's index flag; a latom enters with zero parameters | `kernel.chiral:390-391` reads latoms and ldatas as one concept; a latom and a data cannot share a name once row 10's check lands, and `t-primty` never names a data, so membership is unambiguous. ⚑ 2026-11-22: this read *"a latom and a data cannot share a name (`loader.chiral:667-675`, redeclaration)"*. `E383`'s SPEC probes P1 and P2 measured that they can: `atom-taken?` tests the core atoms and `sig-latoms` (`lib/module/loader.chiral:666-670`) and `load-data` and `grp-add` test `sig-data` alone (`:750-751`, `:772-773`), so `(porttype X)` with `(data X () (mk))` checks OK in either order (`records/lowering-and-emit.md` LE-37) |
 | 3 | `Region` and `Row`, the other non-ground `t-primty` names | DEFERRED(`lowering-and-emit/LE85`) | neither is in `sig-latoms`; both are core atoms (`loader.chiral:668`), so the arm leaves them `(none)`; C2 is `LE85`'s |
-| 4 | an `NData` entry per latom | RESOLVED: none written | every reader already reads an absent name as constructor-less: erase's default class (`erase.chiral:316`), the seam walk (`:223-226`), `ck-con` (`check.chiral:201`), `ck-empty-data?` answering false so no byte face opens (`:216-224`); `E332`'s F2 identities count `sig-datas` and stay exact |
+| 4 | an `NData` entry per latom | RESOLVED: none written | every reader already reads an absent name as constructor-less: erase's default class (`erase.chiral:316`), the seam walk (`:223-226`), `ck-con` (`check.chiral:201`), `ck-empty-data?` answering false so no byte face opens (`:216-224`); `E332`'s F2 identities count `sig-datas` and stay exact. An absent name reads as constructor-less only while no data holds a latom's name, which row 10 makes a load refusal |
 | 5 | how `Secret` keeps its secrecy below the check | RESOLVED: by the nominal carrier, see below | `secret.chiral:3-7`; `E336` SPEC §1 |
 | 6 | how `Cap` keeps no untyped level | RESOLVED: by the nominal carrier, see below | `decision-capability-model.md:21-32` |
 | 7 | the routines behind the newly lowered externs | DEFERRED(`lowering-and-emit/LE84`) | `LE84` owns every extern without a native routine; the owners it reads are `CU3` to `CU5` for `Secret` and `E107`, `terminal/TM1`, `TM2` for `Pty` (`E332 SPEC:357-360`); a fixture's `burn` is C8x, fixed in its fixture |
 | 8 | order against `E332`, `E367`, `E82`, `E336`, `E345` and `E262` | RESOLVED: see below | `E332 SPEC:413-414`, `:447-454`; LE-32; `E82 SPEC:141`, `:274-278`; `E336 SPEC:73`; `docs/elements/catalog.md:693`, `:776` |
+| 10 | a name declared both as a porttype and as a data type | RESOLVED: refused at load, by the loader, in every order and across modules. A type name installs once over the core atoms, `sig-latoms` and `sig-datas`: `load-atom` refuses a name `sig-data` holds, and `load-data` and `grp-add` refuse a name `atom-taken?` holds, each as `r-redeclared` with the incumbent's `Decl`. One commit with rows 1, 2 and 4 | the floor reads both as `tt-data "X"`, so a shared name lets the data's constructor inhabit the porttype's slot under `ck-con` (`check.chiral:195-205`), the forgery path rows 4 and 6 rule out. The kernel keeps the two apart (`load: mk checked against a non-data type`), so the defect is the loader's, and every consumer of a `Sig` (the floor, erase, `E262`'s pins, `E332`'s census) reads one nominal namespace. A front refusal at lowering would close it for the lowering alone and leave a `Sig` the kernel accepted carrying two meanings for one name. The loader already refuses a second porttype and a second data type (`loader.chiral:671-675`, `:750-751`); this widens the two existing checks into one. Measured: LE-37 |
 | 9 | where `E82`'s scope classifier reads a porttype's reset class (word, byte cell, or refused) once the two lists are gone | DEFERRED(`E82`, through a revisit of `memory-discipline/M2` question 29 against this design) | M2 ruled the class to be *"the lowering's carrier"* (`docs/arcs/parts/memory-discipline-M2.md:752`), the ground this row removes; the reset is that arc's subject, and this row's floor type does not depend on the answer (basis 3). The revisit settles it before the second of `E82` and this element builds (order, below) |
 
 ### How the carrier keeps Secret secret below the check
@@ -409,7 +410,8 @@ plaintext.
 ### How the carrier keeps Cap unforgeable
 
 At the floor a `Cap` value has three possible sources and the carrier closes two:
-a constant (refused, `check.chiral:191`), a constructor (none exists, `:195-205`),
+a constant (refused, `check.chiral:191`), a constructor (none exists, `:195-205`,
+since no data may take a porttype's name, row 10),
 and an `i-prim` or `i-call` whose signature returns `Cap`. An extern returning a
 linear porttype is a `=>` crossing at the surface (`lib/ports/fd.port:28-32`,
 `E159`), so the third source is the mint the capability model names, owned by
@@ -464,6 +466,11 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   declarations at load (`docs/elements/catalog.md:693`), which this row leaves
   alone. Both touch `prog/samples/e123_porttype_carrier.prog`, `E262` its two
   declarations, this row its header comment.
+- **`E245` step 3b and `E328` (`checker-core/CK28`):** no dependency. Both edit
+  `lib/module/loader.chiral`: `E245` puts a `Bits`-operation test first in
+  `load-atom`, `load-data` and `grp-add`, the three defs row 10 touches, and
+  `E328` touches `load-def`, `load-declare` and `load-finish`. The tests are
+  disjoint; the second to build re-reads the first's lines by symbol.
 - `LE48` and `E315` lose their porttype instances and keep the rest.
 
 ## 6. The mint packet
@@ -492,6 +499,12 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   script about 60; the fixture about 30; the floor rows about 30. The phase takes
   the first number colliding with nothing (`records/author-calls.md:73`). Basis:
   the line spans cited in §4 Shape C and the two cited gate programs' sizes.
+- ⚑ 2026-11-22: the packet above was minted without §5 row 10. The element also
+  carries the loader's type-name check (`lib/module/loader.chiral`, about 10
+  lines in `load-atom`, `load-data` and `grp-add`), its eight refusal rows and
+  three mutants (`E383` SPEC §4). The catalog and ledger cells owe the clause
+  *"a name declared both as a porttype and as a data type is refused at load"*
+  (LE-37).
 - **Follow-ons named:** `lowering-and-emit/LE84` (the routines), `LE85` (`Region`
   and `Row`), `custody-executes/CU1`, `CU3` to `CU5`. Each exists.
 
@@ -509,6 +522,20 @@ The `tt-word` wildcard is §4 Shape C's stated limit.
   design settles where a porttype's reset class comes from (§5 row 9) before the
   second of `E82` and this element builds.
 - `LE48` §5 row 4's S3 is this row.
+- `E383`'s catalog and ledger cells: the loader clause §6's ⚑ names.
+- The general redeclaration gap, wider than row 10: the surface `resolve` reads
+  one namespace, atoms then constructors then data then globals then externs
+  (`lib/surface/surface.chiral:207-221`), and the loader installs each kind
+  against its own kind only. Measured loading (LE-37): a def and an extern of
+  one name in either order, a def over a constructor, two data types sharing a
+  constructor name, a data and a def of one name, a porttype and a def or an
+  extern of one name, and a porttype named as a constructor. Two `declare`s of
+  one name also load and a second def is refused only at emit (`duplicate label`);
+  `E328` closes both once built.
+  `checker-core/CK28`'s residue names the first three and suggests a home beside
+  it (`docs/arcs/parts/checker-core-CK28.md:364`); no roster row holds it, and
+  `E328` declines it (its SPEC §1). Owed: a `checker-core` row, the install
+  discipline across every kind `resolve` reads.
 - Research owed, non-blocking: how typed IRs carry an abstract host-handle type
   (§2 Prior art).
 - Author questions: none from this row. §5 row 9 goes to M2's revisit, which may
