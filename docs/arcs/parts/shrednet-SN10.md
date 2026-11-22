@@ -1,12 +1,12 @@
 ---
 row: shrednet/SN10
 arc: shrednet
-title: "the parcel codec: `Parcel` at `CryptoForm` then the pair `(n I64) (h I64)`, its header an `(Arr (ParcelSlot f) h)` of 42 B slots (a 2 B little-endian link id, 32 B of per-hop key material, an 8 B per-hop check), its body `E351`'s `(Payload f n h)`, a 16 B end-to-end tag; 2400, 1376 and 398 B at the three rows; `enc-parcel` and `dec-parcel` at `parcel-crypto-form`, the insecure form's key, check and tag zero on both sides; idle and pad id 0, delivery 65535"
+title: "the parcel codec: `Parcel` at `CryptoForm` then the pair `(n I64) (h I64)`, its header an `(Arr (ParcelSlot f) h)` of 42 B slots (a 2 B little-endian link id, 32 B of per-hop key material, an 8 B per-hop check), its body `E351`'s `(Payload f n h)`, a 16 B end-to-end tag; a frame at its link's pair holds a 4 B field naming the parcel's pair, the parcel and zero padding, 2404, 1380 and 402 B at the three rows; `enc-parcel` and `dec-parcel` at `parcel-crypto-form`, the insecure form's key, check, tag and padding zero on both sides; idle and pad id 0, delivery 65535"
 kind: primitive
 origin: new
 req: 3
 status: audited
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # shrednet/SN10: the parcel codec
@@ -65,7 +65,7 @@ creating: the parcel is a shard of the wire bank.
 | a derived key at 256 bits, goal condition 4's post-quantum key | `docs/goals/own-web.md:46`; the site table of `docs/arcs/parts/crypto-primitives-K27.md:152` (draft) | goal; design |
 | the canonical profile goes most hardened | `records/author-calls.md:605` | ruled |
 | the payload: `(Payload f n h)`, `payload-make` its one introduction, `medium-pair?` over `(2048 8)`, `(1024 8)`, `(256 3)` | `docs/arcs/parts/shrednet-SN8.md:258-269`; `E351` | minted, unbuilt |
-| what `SN8` fixes here: the parcel carries `CryptoForm` then the pair; encode re-checks length and pair and never truncates; decode takes the pair at `w` from the link and makes its payload through `payload-make`; a slot index `(refine I64 (>= 0) (< h))`; the idle frame full length; Shard 4 owed | `shrednet-SN8.md:298-320` | audited |
+| what `SN8` fixes here: the parcel carries `CryptoForm` then the pair; encode re-checks length and pair and never truncates; decode takes the link's pair at `w` from the link and the parcel's pair from the frame's field, a row fitting inside the link's, and makes its payload through `payload-make` at the parcel's pair; a slot index `(refine I64 (>= 0) (< h))`; the idle frame full length; Shard 4 owed. ⚑ *Read until SN-16 as decode taking the pair from the link alone, `SN8`'s text before SN-13* | `shrednet-SN8.md:298-320` | audited |
 | what `SN9` fixes here: one reserved id in the first slot meaning idle, distinct from every link id and the delivery value; the rest zero filler in the insecure form; after `SN30` the idle frame carries a valid check | `shrednet-SN9.md:312`, `:365-370`; `E347` | SPEC |
 | every data under `lib/protocol/shrednet/` takes `CryptoForm` first; a producer returns its constant, spelled `<part>-crypto-form`; `SN1`'s own sketch names `parcel-crypto-form` | `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:28-40`, `:37-40`; `docs/arcs/parts/shrednet-SN1.md:177-179` | SPEC audited, unbuilt |
 | an index constant converts only with itself until `checker-core/CK64` | `shrednet-SN1.md:88` (V3) | open |
@@ -244,16 +244,16 @@ requirement 5 puts the upgrade.
 | 4 | per-hop key material: 32 B | RESOLVED | the range at `:621`; goal condition 4's post-quantum key (`docs/goals/own-web.md:46`) and the canonical profile most hardened (`records/author-calls.md:605`): a 16 B seed caps the hop key's entropy at 128 bits, which Grover's search halves; `K27`'s draft site table reads a derived key at 256 (`crypto-primitives-K27.md:152`). The 16 B lever's saving is `K47`'s by erasure, `SN36`'s revisit (`docs/arcs/shrednet-arc.md:204`) |
 | 5 | the per-hop check: 8 B | RESOLVED | `records/author-calls.md:696` (the duplex at every 8-byte site), `:637`'s application (the per-hop check on a packet), `.planning/REACH-MODEL.md:622`'s 8 B line |
 | 6 | the end-to-end tag: 16 B | RESOLVED | `records/author-calls.md:637` and `:696` (the pair at a parcel's payload end to end), `.planning/REACH-MODEL.md:519` |
-| 7 | the order: a slot is id, key, check; the parcel is header, payload, tag. Slot `i` at `42 i`, the payload at `42 h`, the tag at `42 h + n`, length `42 h + n + 16`: **2400 B** at `(2048 8)`, **1376 B** at `(1024 8)`, **398 B** at `(256 3)`, under radio's 500 B MTU | RESOLVED | the row's order (`docs/arcs/shrednet-arc.md:178`); HORNET's basic block, an FS then its MAC (`HORNET15:681-683`) |
-| 8 | the insecure form: the maker writes key, check and tag as zeros; decode refuses any nonzero byte in them with its offset; encode refuses one too, so a value built by the open constructor never round-trips differently | RESOLVED | the row; requirement 5 (`:156`); `SN8` item 3, never a silent rewrite (`shrednet-SN8.md:304-306`); WireGuard's reserved zeros (`WGWHITEPAPER:742-743`) |
-| 9 | nothing else on the wire: no length field, no form byte, no version, no count | RESOLVED | `SN11` fails a field with no line (`docs/arcs/shrednet-arc.md:179`); the pair is the link's (`shrednet-SN8.md:307-310`) and the form is the link's type; WireGuard stores no length (`WGWHITEPAPER:734-735`) |
-| 10 | `dec-parcel` takes `(w n) (w h)` from the link and judges in order: the pair a row, else `parcel-dec-no-medium`; the input exactly `parcel-length n h` bytes, else `parcel-dec-length`; every key, check and tag byte zero, else `parcel-dec-form` at the first offset; then the slots, and the payload through `payload-make` at the pair, its two refusals mapped to the first two arms. No byte is read before the length test passes | RESOLVED | `shrednet-SN8.md:307-310`; LangSec's full recognition before acting (`LSCHAMPRIMER:18-21`); the order closes the arithmetic and overread classes (§The position) |
-| 11 | `enc-parcel` re-checks the pair, the payload's length against `n`, each key, check and tag width, and the zeros, answering `parcel-encoded` with exactly `parcel-length n h` bytes or a refusal naming the field, never truncating; the slot count needs no check (decision 1) | RESOLVED | `shrednet-SN8.md:252`, `:304-306`; the constructors open until `N54` |
+| 7 | the order: a slot is id, key, check; the parcel is header, payload, tag; a frame is the parcel's pair (decision 9), the parcel, then zero padding. In a frame at its link's pair `(m g)` carrying a parcel at `(n h)`: slot `i` at `4 + 42 i`, the payload at `4 + 42 h`, the tag at `4 + 42 h + n`, the padding from `4 + 42 h + n + 16` to the frame's length `4 + 42 g + m + 16`: **2404 B** at `(2048 8)`, **1380 B** at `(1024 8)`, **402 B** at `(256 3)`, under radio's 500 B MTU. ⚑ *Until SN-16 the frame was the parcel alone, slot `i` at `42 i`, 2400, 1376 and 398 B* | RESOLVED | the row's order (`docs/arcs/shrednet-arc.md:178`); HORNET's basic block, an FS then its MAC (`HORNET15:681-683`); `SN8` decision 11 (`docs/arcs/parts/shrednet-SN8.md:253`) |
+| 8 | the insecure form: the maker writes key, check and tag as zeros; decode refuses any nonzero byte in them with its offset, and any nonzero padding byte, by its own arm, since the padding stays zero after `SN30`; encode refuses one too, so a value built by the open constructor never round-trips differently | RESOLVED | the row; requirement 5 (`:156`); `SN8` item 3, never a silent rewrite (`shrednet-SN8.md:304-306`); WireGuard's reserved zeros (`WGWHITEPAPER:742-743`) |
+| 9 | one field beside the slots, payload and tag: the parcel's pair, `n` then `h`, each a 2 B little-endian word by `pack-u16`, at offset 0, `pf-pair` at 4 B; the same value at every hop of a route, the route's narrowest row; no length, no form byte, no version, no count. Two words and not a row number, so decode tests the field by `medium-pair?` and the table stays in one place; 2 B each, decision 2's encoding, covering any `n` to 65535. ⚑ *Until SN-16 this read "nothing else on the wire: no length field, no form byte, no version, no count", the pair being the link's alone* | RESOLVED | the author's ruling, `records/author-calls.md:814`, option (b), as `SN8` decision 11 settles it (`shrednet-SN8.md:253`, its ⚑ at `:419-494`); `SN11` fails a field with no line (`docs/arcs/shrednet-arc.md:179`), so the field's line is owed (§⚑ residue); the form is the link's type; WireGuard stores no length (`WGWHITEPAPER:734-735`); Tor's proposal 340 a `length u16` inside a fixed cell (`WPDTORP340:82`, `:86`; FD-94) |
+| 10 | `dec-parcel` takes `(w m) (w g)`, the link's pair, and `(w n) (w h)`, the pair it is asked to decode at, and judges in order: the link's pair a row, else `parcel-dec-no-medium`; the input exactly `parcel-length m g` bytes, else `parcel-dec-length`; the field a row, else `parcel-dec-no-medium`, no wider than the link's in either index, else `parcel-dec-wide`, equal to `(n h)`, else `parcel-dec-pair` naming it, so the caller decodes again at that pair; every key, check and tag byte zero, else `parcel-dec-form` at the first offset; the padding zero, else `parcel-dec-pad`; then the slots, and the payload through `payload-make` at `(n h)`, its two refusals mapped to the no-medium and length arms. No byte is read before the length test passes. ⚑ *Until SN-16 it took one pair, the link's, and read no field* | RESOLVED | `shrednet-SN8.md:307-310`; LangSec's full recognition before acting (`LSCHAMPRIMER:18-21`); the order closes the arithmetic and overread classes (§The position) |
+| 11 | `enc-parcel` takes the link's pair `(w m) (w g)` and the parcel's `(w n) (w h)`: both rows, else `parcel-enc-no-medium`; `n <= m` and `h <= g`, else `parcel-enc-wide`; then it re-checks the payload's length against `n`, each key, check and tag width, and the zeros, answering `parcel-encoded` with exactly `parcel-length m g` bytes, the field, the parcel and the padding, or a refusal naming the field, never truncating; the slot count needs no check (decision 1) | RESOLVED | `shrednet-SN8.md:252`, `:304-306`, decision 11 (`:253`); the constructors open until `N54` |
 | 12 | `parcel-make` takes the route's link ids, `(List (refine I64 (>= 1) (<= 65534)))`, at most `h - 1` of them, appends `slot-deliver`, pads with zero slots to `h`, and writes zero key, check and tag; a longer route is `parcel-route-long`, and a pair outside the rows `parcel-no-medium`, which is why it takes `n` and `h` at `w`. A parcel names at most `h` nodes after its sender, the last the destination; the sender's own first link is its outbox's (`E347`) | RESOLVED | the row's *"padded to constant length"*; HORNET's constant FS payload (`HORNET15:664-668`); R6 measures the refined list; Sphinx's `r + 1` (`SPHINXOAK09:924-929`) is the bound a convention leaves open, and the array holds it |
-| 13 | `parcel-idle` at `(w n) (w h)`: the all-zero parcel of the pair's length, its payload `n` zero bytes through `payload-make` | RESOLVED | `SN9` decision 9 (`shrednet-SN9.md:312`); `SN8` item 6 |
+| 13 | `parcel-idle` at `(w n) (w h)`: the all-zero parcel at the pair, its payload `n` zero bytes through `payload-make`; the idle frame on a link is `enc-parcel` of it at the link's pair, so its field names that pair and the rest is zero | RESOLVED | `SN9` decision 9 (`shrednet-SN9.md:312`); `SN8` item 6 |
 | 14 | the blinding element is no field of this frame | DEFERRED(`shrednet/SN31`) | the row lists none and requirement 3 names the seal slot and the per-hop envelope (`docs/arcs/shrednet-arc.md:146-149`); at 32 B classical it contradicts goal condition 4, at ~1.1 KB it takes radio out of one frame (`.planning/REACH-MODEL.md:638-640`), and the ceremonial row carries none (`:633`). `SN31` owns *"the header's asymmetric element where a route needs one"* (`docs/arcs/shrednet-arc.md:199`), and `K32`, which sets the element, is live only if open stranger relays hold against paired relays' *"symmetric hop keys and no KEM on any route"* (`docs/arcs/crypto-primitives-arc.md:233`, `K43`, research `KS1`; `records/author-calls.md:627` reads toward the paired side). Every stranger-admitting design pays the element and the paired ones set hop keys out of band (FD-117). **A true dependency, not a stand-in:** whether any route carries the element, and at what width, is `K32`'s and open; the frame built here is complete for a route with symmetric hop keys, the only kind whose header fits radio under goal condition 4, and nothing is built in the element's place. **The cost, named:** a route kind that carries one has a longer header, so one medium would carry two lengths unless both pad to the longer; that is `SN31`'s and `SN36`'s to settle, and this element builds nothing in the element's place |
 | 15 | the codec is typed at `parcel-crypto-form`, never generic in the form: its bodies are the form's (zeros now, seals after `SN30`) and an erased index cannot be cased | RESOLVED | `E341`'s producer constant (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:37-40`; `shrednet-SN1.md:177-179`); a holder names the constant (V3, `shrednet-SN1.md:88`) |
-| 16 | the widths are stated once: `ParcelField`, a closed sum `pf-link-id`, `pf-key`, `pf-check`, `pf-payload`, `pf-tag`, and `parcel-field-width` total over it, the payload arm answering `n`; `enc-parcel`, `dec-parcel` and `parcel-length` read it, and `SN11` compares each arm with its line | RESOLVED for the declaration; the comparison DEFERRED(`shrednet/SN11`) | requirement 3 (`:146-149`); a new field is one arm the compiler makes every reader face |
+| 16 | the widths are stated once: `ParcelField`, a closed sum `pf-link-id`, `pf-key`, `pf-check`, `pf-payload`, `pf-tag`, `pf-pair` (decision 9), and `parcel-field-width` total over it, the payload arm answering `n`; `enc-parcel`, `dec-parcel` and `parcel-length` read it, and `SN11` compares each arm with its line | RESOLVED for the declaration; the comparison DEFERRED(`shrednet/SN11`) | requirement 3 (`:146-149`); a new field is one arm the compiler makes every reader face |
 | 17 | the end-to-end tag's budget line: `.planning/REACH-MODEL.md:625` carries it at 16 B, added 2026-11-19 on the payload's line so no cited line moved, so `SN11` compares `pf-tag` against a line and does not fail it as a field with none | RESOLVED | `records/author-calls.md:637` (decision 6); `docs/arcs/shrednet-arc.md:179` |
 | 18 | reading the first slot, the audience views, forwarding and re-padding | DEFERRED(`shrednet/SN12`), DEFERRED(`shrednet/SN19`) | `docs/arcs/shrednet-arc.md:180`, `:187`; each reads slot 0 by the two-guard form (R4b), or by a refinement `h ≥ 1` if its own design measures one. Once `N54` keeps the constructors in this module, a reader elsewhere cannot case a `ParcelSlot` open, so the slot's id reaches it through a def this module exports, which that design names |
 | 19 | the replay cache | DEFERRED(`shrednet/SN19`) | `:187` |
@@ -271,37 +271,37 @@ requirement 5 puts the upgrade.
 (data ParcelSlot ((f CryptoForm)) (parcel-slot (id (SlotId f)) (key Bytes) (check Bytes)))
 (data Parcel ((f CryptoForm) (n I64) (h I64))
   (parcel (slots (Arr (ParcelSlot f) h)) (body (Payload f n h)) (tag Bytes)))
-(data ParcelField ((f CryptoForm)) (pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))
+(data ParcelField ((f CryptoForm)) (pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair))
 (data ParcelMade ((f CryptoForm) (n I64) (h I64))
   (parcel-made (p (Parcel f n h))) (parcel-route-long (len I64)) (parcel-no-medium))
 (data ParcelDecoded ((f CryptoForm) (n I64) (h I64))
-  (parcel-decoded (p (Parcel f n h)))
+  (parcel-decoded (p (Parcel f n h))) (parcel-dec-wide) (parcel-dec-pair (n I64) (h I64)) (parcel-dec-pad (at I64))
   (parcel-dec-no-medium) (parcel-dec-length (len I64)) (parcel-dec-form (at I64)))
 (data ParcelEncoded ((f CryptoForm))
   (parcel-encoded (bytes Bytes))
-  (parcel-enc-no-medium) (parcel-enc-width (field (ParcelField f)) (len I64)) (parcel-enc-form (at I64)))
-(def parcel-field-width (-> (0 f CryptoForm) I64 (ParcelField f) I64) …)  ; 2, 32, 8, n, 16
-(def parcel-length (-> I64 I64 I64) …)                                       ; 42 h + n + 16
+  (parcel-enc-no-medium) (parcel-enc-wide) (parcel-enc-width (field (ParcelField f)) (len I64)) (parcel-enc-form (at I64)))
+(def parcel-field-width (-> (0 f CryptoForm) I64 (ParcelField f) I64) …)  ; 2, 32, 8, n, 16, 4
+(def parcel-length (-> I64 I64 I64) …)                                       ; 4 + 42 h + n + 16, a frame at (n h)
 (def parcel-make (-> (w n I64) (w h I64) (List (refine I64 (>= 1) (<= 65534)))
                      (Payload parcel-crypto-form n h) (ParcelMade parcel-crypto-form n h)) …)
 (def parcel-idle (-> (w n I64) (w h I64) (ParcelMade parcel-crypto-form n h)) …)
-(def enc-parcel (-> (w n I64) (w h I64) (Parcel parcel-crypto-form n h) (ParcelEncoded parcel-crypto-form)) …)
-(def dec-parcel (-> (w n I64) (w h I64) Bytes (ParcelDecoded parcel-crypto-form n h)) …)
+(def enc-parcel (-> (w m I64) (w g I64) (w n I64) (w h I64) (Parcel parcel-crypto-form n h) (ParcelEncoded parcel-crypto-form)) …)
+(def dec-parcel (-> (w m I64) (w g I64) (w n I64) (w h I64) Bytes (ParcelDecoded parcel-crypto-form n h)) …)
 ```
 
-**Round trip, stated.** RT1: for every parcel `enc-parcel` accepts, `dec-parcel`
-at its pair answers `parcel-decoded` of a parcel equal to it field by field.
-RT2: for every input `dec-parcel` accepts, `enc-parcel` of its parcel answers
+**Round trip, stated.** RT1: for every parcel `enc-parcel` accepts at `(m g n h)`,
+`dec-parcel` at `(m g n h)` answers `parcel-decoded` of a parcel equal to it field by field.
+RT2: for every input `dec-parcel` accepts, `enc-parcel` of its parcel at the same pairs answers
 exactly those bytes. Totality: `dec-parcel` answers one arm for every input of
 every length, at every pair, and reads no byte at or past the input's length.
 
-**Golden bytes.** Six committed files under the element's sample directory, two
+**Golden bytes.** Nine committed files under the element's sample directory, three
 per row, written from decision 7's offset table and not by the codec under
-test: the idle parcel, `parcel-length` zero bytes; and a routed parcel over the
-link ids `[1, 258]`: slot 0 `01 00` then 40 zero bytes, slot 1 `02 01` then 40
+test: the idle frame, the field then zero bytes; a routed parcel over the link ids `[1, 258]`
+in a frame at its own pair: the field, slot 0 `01 00` then 40 zero bytes, slot 1 `02 01` then 40
 zero bytes, slot 2 `FF FF` then 40 zero bytes, every further slot zero, the
-payload byte `i` equal to `i mod 251`, the tag 16 zero bytes. 258 is chosen so
-a byte-order swap changes the file.
+payload byte `i` equal to `i mod 251`, the tag 16 zero bytes; and the routed parcels at `(1024 8)` and `(256 3)` inside `(2048 8)`,
+and at `(256 3)` inside `(1024 8)`, padded. 258 is chosen so a byte-order swap changes the file.
 
 **The gate**, native: the judge `prog/gate-parcel.chiral`, entry
 `gate-parcel-main`, built by `tools/test/judge.sh`'s `judge_build` and run by the
@@ -310,7 +310,7 @@ front end `tools/test/parcel.sh`, on `E351`'s pattern
 
 - **G1 to G3** per row, `enc-parcel` of `parcel-idle` and of the routed parcel
   equals its golden file byte for byte; **G4** each golden file decoded and
-  re-encoded is byte-equal (RT2).
+  re-encoded is byte-equal (RT2). The narrower frames, the field's and padding's rows and their mutants are E354's SPEC §7.
 - **T1** RT1 at each row over the idle parcel, the routed parcel, an empty
   route (delivery in slot 0) and a route of `h - 1` links.
 - **D1** inputs of `L - 1`, `L + 1` and 0 bytes: `parcel-dec-length`.
@@ -332,16 +332,16 @@ front end `tools/test/parcel.sh`, on `E351`'s pattern
   `(slot-next 65535)`, refused (R5); L4 `arr-get` at an unproved slot index,
   refused (R3).
 - **Run mutants:** K1 decode without the length test (D1's 0-byte row decodes
-  as an idle parcel, since an overread answers zero, B2); K2 the zero test
+  as no length refusal, the field read past the input, B2); K2 the zero test
   removed (D3 red); K3 the id's bytes swapped (G1 to G3's routed rows red); K4
   idle moved to 1 (G1's idle row and D4 red); K5 the length test as `>=` (D1's
   `L + 1` red); K6 encode without the width re-check (E1 red).
 
 ### What the call fixes for `SN7`, `SN11`, `SN12`, `SN19` and `SN30`
 
-1. `SN7`: the bus's `(Pool n)` holds frames of 2400 B at `(2048 8)`, and a
-   tether link reads and writes 1376 B frames. The medium arm decodes with its
-   own pair at `w` and never a pair read from the bytes.
+1. `SN7`: the bus's `(Pool n)` holds frames of 2404 B at `(2048 8)`, and a
+   tether link reads and writes 1380 B frames. The medium arm decodes at its
+   own pair as the link's, and at the pair the field names on `parcel-dec-pair`.
 2. `SN11`: the widths are `parcel-field-width`'s arms; the tag's line is
    `.planning/REACH-MODEL.md:625` (decision 17).
 3. `SN12` and `SN19`: the first slot is read through `arr-get` by the two-guard
@@ -365,27 +365,27 @@ the column is omitted.
 
 | class | CWE (`CVCWECSV`) | held by, in this design |
 |---|---|---|
-| input not validated before use | 20 (`:12`) | construction: `dec-parcel` is the one way from `Bytes` to a `Parcel`, and every byte is judged before the value exists (decision 10); gate D1 to D4 |
+| input not validated before use | 20 (`:12`) | construction: `dec-parcel` is the one way from `Bytes` to a `Parcel`, and every byte, the field and padding included, is judged before the value exists (decision 10); gate D1 to D6 |
 | syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is every string of exactly `L` bytes with zero crypto fields, no delimiters, no optional parts; anything else is a named refusal arm, never a trap (errors as values); gate D1, D3 |
-| fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: no byte depends on another (no length, count or kind field, decision 9). Route consistency, a delivery followed by links, is no judgment the secure decoder could make over later slots, so it stays a reader's: a pad at slot 0 reads idle and drops (decision 3, `SN19`) |
-| validated before canonicalized | 180 (`:156`) | construction: no canonicalization step exists. Each field has one encoding (decision 3's bijection, decision 8's zeros), so RT2 holds and two byte strings never decode to one parcel; gate G4, D4, mutant K2 |
+| fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: one field, the parcel's pair, on which only the parcel's end and the padding's start depend; it is admitted only as a row no wider than the link's (decision 10, gate D5). Route consistency, a delivery followed by links, is no judgment the secure decoder could make over later slots, so it stays a reader's: a pad at slot 0 reads idle and drops (decision 3, `SN19`) |
+| validated before canonicalized | 180 (`:156`) | construction: no canonicalization step exists. Each field has one encoding (decision 3's bijection, decision 8's zeros, decision 9's two words) and the padding is zero, so RT2 holds and two byte strings never decode to one parcel on one link; gate G4, D4, D6, mutants K2, K14 |
 | untrusted data deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | construction: no byte selects a type or a constructor beyond `SlotId`'s three arms; the parcel's type is fixed by the link's pair and the module's form |
 | uncontrolled recursion | 674 (`:575`) | construction: no nesting; the slot walk is bounded by `h`, which is 8 or 3 after the row test |
 | data amplification | 409 (`:354`) | construction: no compression and no expansion; the value holds the input's bytes and nothing more. Compression is `K48`'s, inside the seal (`SN36`) |
 | recursive entity expansion | 776 (`:628`) | construction: no references or entities in the format |
-| read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | gate: `bget` and `unpack-u16` answer past the end with no trap (B2; `docs/definitions/bug-classes.md:54`), so the order in decision 10 carries it: the exact length is tested before any read and every offset is below `parcel-length n h`. Rows D1, mutant K1 (an unchecked 0-byte input decodes as an idle parcel). The trap that would make the order a second line is `bug-classes.md:54`'s owner's |
-| a length field inconsistent with the data | 130 (`:113`) | construction: no length field; the content length inside the payload is `SN17`'s and `SN47`'s, which inherit this row |
-| a quantity or count read from the input | 1284 (`:872`) | construction: `h` and `n` come from the link at `w` (decision 10) |
-| an index or offset read from the input | 1285 (`:873`) | type: the slot-0 id indexes the hop's links and is refined to 1 to 65534 (R5); the lookup and an unknown id are `SN19`'s. A slot index in code is `arr-get`'s refinement (R3) |
-| offset arithmetic overflow | 190 (`:165`) | construction by order: the pair is tested a row before `parcel-length` is computed, so no offset exceeds 2400; gate D2 at `(2^40, 8)` |
+| read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | gate: `bget` and `unpack-u16` answer past the end with no trap (B2; `docs/definitions/bug-classes.md:54`), so the order in decision 10 carries it: the exact length is tested before any read, the field included, and every offset is below `parcel-length m g`. Rows D1, mutant K1 (an unchecked short input reads its field past the end). The trap that would make the order a second line is `bug-classes.md:54`'s owner's |
+| a length field inconsistent with the data | 130 (`:113`) | construction: the one field names a pair, never a length, admitted only as a row fitting inside the link's pair; the frame's length is the link's and the rest must be zero (decisions 9, 10; gate D5, D6). The content length inside the payload is `SN17`'s and `SN47`'s, which inherit this row |
+| a quantity or count read from the input | 1284 (`:872`) | construction: the link's `m` and `g` come from the link at `w`; the parcel's `n` and `h` are read from the field and size nothing until they are a row no wider than the link's (decision 10, gate D5) |
+| an index or offset read from the input | 1285 (`:873`) | type: the slot-0 id indexes the hop's links and is refined to 1 to 65534 (R5); the lookup and an unknown id are `SN19`'s. A slot index in code is `arr-get`'s refinement (R3). The field sets where the padding starts, among at most three offsets (gate D6) |
+| offset arithmetic overflow | 190 (`:165`) | construction by order: the link's pair and then the field are tested rows before `parcel-length` is computed, so no offset exceeds 2404; gate D2 at `(2^40, 8)`, D5 |
 | wrong byte order | 198 (`:173`) | gate: little-endian by decision 2, fixed by the golden files with the asymmetric id 258; mutant K3 |
-| trailing data accepted with the frame | 349 (`:307`) | construction: length equality, never a minimum; gate D1 at `L + 1`, mutant K5 |
-| two readers of one frame disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder; the views, forwarding and the outbox read the decoded `Parcel` and never the bytes (decision 18). The accepted set is finite, so the agreement LangSec asks of two parsers (`LSCALI23:11`) is decidable by enumeration had a second existed |
+| trailing data accepted with the frame | 349 (`:307`) | construction: length equality, never a minimum, and the padding inside the frame zero; gate D1 at `L + 1`, D6, mutants K5, K14 |
+| two readers of one frame disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder; the narrower pair reaches a caller as its `parcel-dec-pair` arm, never from a second reader of the field; the views, forwarding and the outbox read the decoded `Parcel` and never the bytes (decision 18). The accepted set is finite, so the agreement LangSec asks of two parsers (`LSCALI23:11`) is decidable by enumeration had a second existed |
 | authenticity not verified | 345 (`:303`), 347 (`:305`) | limit, carried in the type: the `insecure` form verifies nothing, and requirement 5's seat fixture refuses an insecure parcel where `secure` is named (`shrednet/SN44`, `docs/arcs/shrednet-arc.md:212`); `SN30` fills the checks |
 | a frame read at a weaker form than written | 757 (`:610`) | construction: the form is the link's type and never a byte (decision 9); the insecure decoder refuses a nonzero check or tag (decision 8), so a sealed frame never reads as an insecure one, and `SN30`'s decoder fails a zero tag; gate D3 |
 | a replayed frame accepted | 294 (`:254`) | limit until `SN19`'s replay cache (decision 19); in the insecure form the cache keys a readable slot |
-| decode cost driven by the sender | 400 (`:345`) | construction: decode is linear in a length fixed by the pair, at most 2400 B, with no allocation chosen by content; the rate of frames is `SN7`'s read budget per link per wake (`shrednet-SN9.md` §What the call fixes for `SN7`, item 5) |
-| an idle, pad or delivery slot read as a link | 843 (`:678`) | type: `SlotId`'s three arms; a parcel at one pair cannot sit at another's seat (L1, R2) |
+| decode cost driven by the sender | 400 (`:345`) | construction: decode is linear in a length fixed by the link's pair, at most 2404 B, with no allocation chosen by content beyond a row the field names, and a narrower frame costs one more call; the rate of frames is `SN7`'s read budget per link per wake (`shrednet-SN9.md` §What the call fixes for `SN7`, item 5) |
+| an idle, pad or delivery slot read as a link | 843 (`:678`) | type: `SlotId`'s three arms; a parcel at one pair cannot sit at another's seat (L1, R2), and the decoder refuses to read one at a pair other than its field's (gate D5, mutant K13) |
 | a decode branch timed to reveal content | 208 (`:182`) | limit: the insecure decode exits at the first nonzero byte, and the insecure form holds no secret; the secure tag comparison in constant time is `SN30`'s, inside `K58`'s `aead-open` |
 | a malformed frame crashing the reader | 617 (`:529`), 248 (`:216`) | construction: `dec-parcel` is total, an arm per refusal; the totality row of the gate feeds every length from 0 to `L + 1` |
 
@@ -488,3 +488,101 @@ bank is the orchestrating session's to write.
 - **Prior art.** FD-53, FD-67 and FD-117 as cited. Strict reserved-zero
   checking in a deployed receiver stays owed, and `WGWHITEPAPER` has no `FD`
   row.
+
+## ⚑ Ruling (b), 2026-11-22: the frame's pair field
+
+⚑ Decision 9 read *"nothing else on the wire: no length field, no form byte,
+no version, no count"*, so a frame was the parcel alone at its link's pair,
+2400, 1376 and 398 B, and decode took its pair from the link. The author ruled
+(b) at `records/author-calls.md:814`: a route runs at its narrowest medium's
+parcel size, padded inside wider frames. `SN8`'s revisit settled the shape
+(`records/shrednet.md` SN-13; `docs/arcs/parts/shrednet-SN8.md` decision 11 at
+`:253`, its residue for this row at `:419-494`): no hop re-makes the payload;
+a wider link carries the parcel padded inside a frame of its own length; the
+frame holds a field naming the parcel's pair, the same value at every hop,
+which decode admits only as a row fitting inside the link's pair. Decisions
+7 to 11, 13 and 16, the title, §2's `SN8` row, the face, the round trip, the
+golden bytes, gate row G4's note and mutant K1's reading, item 1 for `SN7`
+and twelve rows of §The position follow, each in place with line counts held;
+this section is appended (`records/shrednet.md` SN-16). Shape A, the widths of
+a slot and the tag, the id space, `parcel-make` and `parcel-idle` hold.
+
+**The field.** At offset 0, `n` then `h`, two 2 B little-endian words by
+`pack-u16`, decision 2's encoding: 4 B, `pf-pair` in `ParcelField`. Both
+indices, so decode tests the field by `medium-pair?` and makes its payload
+through `payload-make`, the table staying in one place, as `SN8` asked. 2 B for
+`h` where 1 B would hold it: one encoding for every integer on the wire, no
+second writer, and any later row with `n` up to 65535 fits. A 1-byte row
+number was refused with `SN8`'s reason, and a 3 B field for one byte's saving.
+A frame at its link's pair `(m g)` is `parcel-length m g`, `4 + 42 g + m + 16`
+bytes: 2404, 1380 and 402 B, radio still under its 500 B MTU. The parcel sits
+at `[4, parcel-length n h)` and the padding after it is zero; on a route of
+one width the padding is empty.
+
+**Decode, one reader.** `dec-parcel` takes the link's pair and the pair it is
+asked for, and answers `parcel-dec-pair` naming the field when the two differ;
+the caller decodes again at that pair, passed at `w`, and holds a parcel typed
+at it. Measured: the second call loads and runs with the pair read at run
+time (E354 SPEC §7, probe `pcf-redo`), and every golden frame decodes and
+re-encodes byte-equal. A separate reader of the field was refused: it would be
+a second parser of the frame (CWE 436), where the arm keeps one. A result
+holding a parcel at a pair it carries in a field would need a constructor
+whose field types name an earlier field, and the loader refuses one (probe
+Q1, `(any-pl (n I64) (p (Payload f n 8)))`: `load: data-group: unknown name n`). A forged field costs the reader at most one more call, each linear
+in the link's frame.
+
+**What the measurement fixed.** On `bin/chirality-bin` `7aa1941e` at
+`5075377b`, over a scratch overlay, every text row and all nine golden files,
+under the base text and seventeen module mutants: the readings and red sets
+are E354 SPEC §4 and §7. The amended module keeps Step 1's 270 lines and every
+line other files cite in it.
+
+**The position, re-swept for the field.** Twelve rows of §The position now
+carry it (20, 1288, 180, 125, 130, 1284, 1285, 190, 349, 436, 400, 843). Two
+classes are new to this decoder, added to the bank's table at its end
+(`docs/banks/attack-position.md`, "Shard 4, the parcel decoder, continued"):
+
+| class | CWE (`CVCWECSV`) | held by, in this design |
+|---|---|---|
+| padding filled from memory not cleared, leaking it onto the link | 212 (`:186`), 226 (`:196`) | construction: encode writes the padding from `parcel-zeros`, fresh zero bytes, and the golden files fix it; decode refuses nonzero padding from a peer (gate G5, D6; mutants K17, K14). FD-78's stale-data class (`records/findings.md:3223`) |
+| the padding or the field used as a storage channel along a route | 515 (`:441`) | construction: the padding must be zero and the field a row no wider than the link's, at most three values; each hop writes the field from the parcel's type, so it is the same at every hop (gate D5, D6; mutants K11, K12, K14, K15). Limit, ruled: the field tells every hop the route's narrowest row (`records/author-calls.md:814`, `SN18` §The position) |
+
+Authenticity (345) gains a case the limit already names: in the insecure
+form a link can rewrite the field to a narrower row and zero what follows,
+cutting the parcel. `SN30`'s per-hop check must cover the field, and its tag
+the payload's bytes at the parcel's pair.
+
+**Prior art.** Tor's proposal 340 puts a `length u16` before
+`data u8[length]` inside a cell whose body is exactly 493 bytes, and
+receivers destroy the circuit on an invalid length (`WPDTORP340:71`, `:82`,
+`:86`, `:120-122`; FD-94, `records/findings.md:3600`): a fixed cell carrying
+shorter content with a field naming it. Tor's cell is one size network-wide
+and its field a free length; here the frame is the link's and the field one of
+the rows. Queries of `records/findings.md` for `etherleak`, `RELAY_EARLY` and
+`8201` matched nothing; RFC 8201 stays owed, `SN18`'s residue 7.
+
+**Residue for `SN7` (`E357`).** Every `enc-parcel` and `dec-parcel` call takes
+the link's pair first; the stored idle frame names the arm's pair;
+`node-link-hear` decodes at the arm's pair and again at the pair
+`parcel-dec-pair` names, and then holds a parcel at a pair read at run time,
+which `Heard`'s arms at literal pairs cannot hold without a re-make: how the
+heard queue and the outbox hold every fitting row is that revisit's, beside
+`SN8`'s residue. `node-link-tail` cuts frames of 2404 and 1380 B. The bus's
+`(Pool 79200)`, 33 slots of 2400 B (`docs/arcs/parts/shrednet-SN7.md:381`),
+becomes 33 slots of 2404 B, 79,332 B, wherever it is named.
+
+**Residue for `SN12` (`E358`).** `enc-onward` takes the link's pair and
+frames the onward as `enc-parcel` does; its mutant M6's needle, its
+fixtures' calls and lengths, and its needle count over `parcel.chiral`
+(eighteen now) move with it. Whether `onward-make` stays once no hop re-makes
+is that revisit's, with `SN7`'s.
+
+**Residue for the session.** `SN11` (`E355`) meets `pf-pair` and the new
+lengths (`docs/arcs/parts/shrednet-SN11.md:53`, `:214`, `:320-322`;
+`docs/banks/wire.md:845-847`), and fails a field with no budget line, so
+`.planning/REACH-MODEL.md` takes the pair field's line at 4 B, appended as the
+tag's was (decision 17). The catalog row (`docs/elements/catalog.md:785`) and
+the ledger row (`docs/elements/ledger.md:607`) carry 2400, 1376 and 398 B and
+six golden files. `SN9` decision 9 (`docs/arcs/parts/shrednet-SN9.md:312`)
+reads the idle frame as a reserved id and zero filler; the field now precedes
+them. Neither amendment has been read by a `pipeline-audit`.
