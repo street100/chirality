@@ -35,7 +35,7 @@ applied to fewer arguments than its type takes, and a def that is `seal` eta-red
 Requirement 8 (`docs/arcs/lowering-and-emit-arc.md:245`): *"Every def that loads
 lowers, or the refusal names why"*. Its 2026-11-22 flag keeps the refusal clause only
 for *"a form with no meaning below the type check"*. The direction at the end of the
-arc (`:732-736`) puts every def that fails to lower on this arc. So this row either
+arc (`:732-737`) puts every def that fails to lower on this arc. So this row either
 lowers the form or argues that it has no meaning below the check. §5 finds that it has
 one, and lowers it.
 
@@ -52,9 +52,9 @@ with.
 
 **The primitive.** `seal` is a known-key extern with no code
 (`lib/memory/seal.chiral:6-10`, type `:18`). The three freeze arms are externs too
-(`lib/memory/buf.chiral:67-69`). The loader fixes all four types
-(`lib/module/loader.chiral:601-607`, `seal` by `jg-seal-type`, the `Unit` by
-`jg-seal-unit`, `lib/memory/seal.chiral:12-14`).
+(`lib/memory/buf.chiral:67-69`). The loader fixes all four types: the
+three arms at `lib/module/loader.chiral:601-607`, and `seal` at `:631-640`, its type by
+`jg-seal-type` and the `Unit` by `jg-seal-unit` (`lib/memory/seal.chiral:12-14`).
 
 **The pass.** `seal-erase` (`lib/lowering/upper/seal-erase.chiral`) runs last in
 `front-load`, after `specialize-singletons` and before the closure pass
@@ -121,32 +121,37 @@ reached by any primitive used as a value, not by `seal` alone. The census found 
 `seal` there because nothing in the tree writes a primitive as a value.
 
 **The dependencies, by ledger state.** `E325` (`LE60`, specced) blanks *"an argument at
-a `q0` domain of a local head"* (`docs/elements/specs/E325-lowering-erases-every-position-kernel-SPEC.md:29-34`),
-which is D4. `E387` (`LE82`, minted) lifts a literal at an argument position and forms
+a `q0` domain of a local head"* (`docs/elements/specs/E325-lowering-erases-every-position-kernel-SPEC.md:10`,
+the rule at `:35-36`), which is D4. `E387` (`LE82`, minted) lifts a literal at an argument position and forms
 a nullary site for a function-value global at every value position
 (`docs/elements/ledger.md:640`). `E389` (`LE85`, minted) lowers a `Region`-kinded type
 through `erased-kind-name` (`lib/typing/kernel.chiral:384-387`, `docs/elements/ledger.md:642`).
-`E323` (`LE57`, SPEC audited) runs `eta-defs` on `seal-erase`'s result and then
-re-checks every def it changed with the loader's `check`
-(`docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md:255-256`).
+`E323` (`LE57`, SPEC audited) runs `eta-defs` on `specialize-singletons`' result,
+re-checks every def it changed with the loader's `check`, and only then runs
+`seal-erase` on the re-checked `Sig`, so nothing re-judges `seal-erase`'s output
+(`docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md:299-303`; moved there from
+after `seal-erase` by `records/lowering-and-emit.md` LE-36).
 
 **Prior art.** GHC's `runRW#` is the same primitive: a known key handled by the
 compiler (FD-143, which pins `GHCCOREPREP`). CorePrep's `cpe_app` arm takes a saturated
 `runRW#`. With a lambda argument it beta-reduces, which is `E258`'s redex rule. With any
-other argument it emits `arg realWorld#` (`.planning/sources/GHCCOREPREP.txt:1101-1113`).
+other argument it emits `arg realWorld#` (`GHCCOREPREP:1101-1113`).
 For the curried case, *"'runRW' is known-key with a NOINLINE definition in GHC.Magic.
 This definition is used in cases where runRW is curried"* (`:1310-1311`). GHC therefore
 lowers every occurrence and refuses none. Queried `records/findings.md` for
 `runRW`, `NOINLINE`, `curried` and `primop wrapper`: FD-143 holds the pin, and no row
-treats the curried case. GHC's general primop wrappers, which would serve the owed row
-in the residue, are unpinned. That research is owed and blocks nothing here.
+treats the curried case. GHC's general primop wrappers, which would serve `LE90`,
+are unpinned. That research is owed and blocks nothing here.
 
 ## 3. The delta
 
 1. **A meaning for every non-redex occurrence.** The pass has one rule, the literal
    redex, and leaves every other occurrence as a `t-prim` that nothing lowers.
 2. **A rule for a saturated call with a non-literal block**: `g1`, `v1`'s `run`, `l1`.
-3. **A rule for an unsaturated `seal`**: `n1`, and `e1` before `E323` expands it.
+3. **A rule for an unsaturated `seal`**: `n1`. `e1`'s `s3` is not one once `E323` is
+   built: its residual `seal` is an extern at no arguments, so cheap (E323 SPEC
+   `:266-272`), and `eta-defs` expands it to `(lam (A e k) (seal A e k))` before
+   `seal-erase` runs, a saturated call with a variable block under item 2.
 4. **The same two rules for the three freeze arms**, which share the refusal
    (`seal-erase.chiral:17-19` covers all four keys).
 5. **A literal under `the`**, which the SPEC routes to the variable-block refusal
@@ -170,12 +175,14 @@ type-checked, and §5 shows that the redex shape carries none of it.
 - **Form:** the literal redex as today. Any other saturated block `k` becomes
   `(k Unit (unit))` in place, with the exit prim wrapped for the arms. An unsaturated
   `seal` becomes a wrapper global (`GHCCOREPREP:1101-1113`, `:1310-1311`).
-- **Costs:** the inline application sits in the user's def, outside the kernel's typing,
+- **Costs:** two rules where W has one, since the unsaturated case still needs W's
+  wrapper. The inline application sits in the user's def, outside the kernel's typing,
   since `Unit` is no `Region` and the kernel refuses `(k Unit (unit))`
-  (`memory-discipline-M9.md:86`). `E323`'s `etd-recheck` re-judges every def it changes
-  after `seal-erase` (`E323` SPEC `:255-256`), so a short def holding such a call would
-  fail the compile. A non-atom block also needs a `let` whose type is rebuilt from the
-  instantiated domain, so that `E325`'s blank can read the head's type.
+  (`memory-discipline-M9.md:86`). No pass re-judges it today, since `E323`'s re-check
+  runs before `seal-erase` (`E323` SPEC `:299-303`), but every user def holding a
+  non-literal block then carries a term the kernel refuses, where W confines that term to
+  four compiler-made bodies. A non-atom block also needs a `let` whose type is rebuilt
+  from the instantiated domain, so that `E325`'s blank can read the head's type.
 - **Forbids:** nothing more than W. It saves one call per variable block.
 
 ### Shape X: eta-expand in place to an annotated lambda
@@ -183,7 +190,7 @@ type-checked, and §5 shows that the redex shape carries none of it.
   at each occurrence.
 - **Costs:** `E387` lifts each such literal into its own global, so this is Shape W
   with one copy per occurrence. The body lands in the user's def, which brings back
-  I's re-check problem.
+  I's refused term in user code.
 - **Forbids:** nothing more than W.
 
 ### Shape D: a native routine for `seal`
@@ -206,11 +213,13 @@ type-checked, and §5 shows that the redex shape carries none of it.
 - **Costs:** a variable block costs one call into `#(seal)` and one dispatch. A global
   block becomes a closure value, a nullary site under `E387`. The one application
   outside the kernel's typing sits in `#(seal)`'s body. Nothing re-judges that body:
-  it is not a changed def under `E323`, whose lambda depth equals its Pi count, and it
-  holds no lambda-headed application. Every rewritten call site is `#(k)` at `k`'s own
-  type, so a def that `E323` re-checks still type-checks.
+  `seal-erase` makes it after `E323`'s re-check has run (`E323` SPEC `:299-303`), and
+  `ck-fn` is outside the compiler (`lib/lowering/compile-back.chiral:239-245`) and
+  judges TAL, where `E325` has made the region the constant 0. Even were it re-checked
+  by `E323`'s rule, its lambda depth equals its Pi count and it holds no lambda-headed
+  application, so it would not be in the change set.
 - **Forbids:** nothing a program can write. It does not lower a non-seal primitive used
-  as a value (`p1`, `p2`); see the residue.
+  as a value (`p1`, `p2`), which is `LE90`'s.
 
 ## 5. The call
 
@@ -256,14 +265,14 @@ A non-redex `seal` has one, and the redex rule is an instance of it:
 | # | Question | Disposition | Rationale |
 |---|---|---|---|
 | 1 | Does a non-redex `seal` have a meaning below the check? | RESOLVED: yes, application at an erased region and `(unit)` | the argument above; `M9.md:170`, `:200`; SPEC `:34` |
-| 2 | Shape | RESOLVED: W | I and X put `(k Unit (unit))` in user defs, which `E323`'s re-check judges (`E323` SPEC `:255-256`); D was rejected in `M9` (`:178-183`); R's premise is false |
+| 2 | Shape | RESOLVED: W | I needs W's wrapper for the unsaturated case and adds a second rule to save one call; I and X put `(k Unit (unit))`, a term the kernel refuses (`M9.md:86`), in user defs, where W keeps it in four compiler-made bodies; D was rejected in `M9` (`:178-183`); R's premise is false |
 | 3 | A literal block under `the` | RESOLVED: placed, R1 through `t-ann` | an annotation is checked and has no run-time meaning; placing keeps `E258`'s "no closure-sum member for a literal block" property |
 | 4 | The wrapper's name | RESOLVED: `#(seal)`, `#(seal-arr)`, `#(seal-bytes)`, `#(seal-harr)` | the `#(…)` spelling `LE82` reserves for compiler-made globals (`#(lift:<i>:<g>)` at `lowering-and-emit-LE82.md:227`, `#(lam:<n>:<owner>)` in its packet); no source name can spell it |
 | 5 | Where the redex matcher looks | RESOLVED: the walk renames `t-prim k` to `t-global "#(k)"` at the `t-prim` arm, and `sle-redex` matches the wrapper names | the walk works children first (`seal-erase.chiral:123-139`), so the head is renamed before the spine is matched; one walk does both |
 | 6 | Unreferenced wrappers | RESOLVED: dropped by `sp-refd` over the rewritten bodies | `E387`'s drop (`lowering-and-emit-LE82.md:438-442`, `specialize-singleton.chiral:211-226`); a program with only literal seals emits the same bytes |
 | 7 | Over-application, `((seal A ρ k) x)` | RESOLVED: the three-argument node is rewritten first, then the surplus is `E390`'s split | children first, as in row 5 |
-| 8 | A non-seal primitive used as a value (`p1`, `p2`) | not this row; an owed row, residue item 1 | its wrapper calls a real routine, so crossing and port attribution are its own obligations |
-| 9 | `E323`'s re-check over a placed literal block that names `s` | not this row; residue item 2 | a hazard in `E323`'s SPEC that this shape does not widen |
+| 8 | A non-seal primitive used as a value (`p1`, `p2`) | not this row; `LE90` | its wrapper calls a real routine, so crossing and port attribution are its own obligations |
+| 9 | `E323`'s re-check over a placed literal block that names `s` | closed by `E323`'s revisit, `records/lowering-and-emit.md` LE-36 | the re-check now runs before `seal-erase` (`E323` SPEC `:299-303`), so it reads no placed block, the ones the `t-ann` look-through now places included |
 
 **No author question.** Every row above derives from `E258`'s own design, `E323`'s
 SPEC, or `LE82`'s precedent.
@@ -274,15 +283,22 @@ The build lands after `E325` (the blank inside `#(seal)`'s body), `E387` (`v1`'s
 literal block, and the nullary site for `n1`'s `(#(seal) I64 (row))` and `g1`'s `blk`)
 and `E389` (`run`'s `Region` domain). The gate's row E reads `E323` built, and row O
 reads `E390` built. Each of those two rows is pinned at the refusal it meets if the
-build lands first. The build edits `seal-erase.chiral` and the Phase 60 gate only, so
-it is not serial with the `closconv.chiral` builds.
+build lands first. In `lib/` the build edits `seal-erase.chiral` and the comment at
+`lib/memory/seal.chiral:9-10`, and it promotes a compiler on the tree those three
+builds promoted. `E323`'s seat is no dependency: `seal-erase` runs on the re-checked
+`Sig` whether or not `E323` has landed (`compile-front.chiral:529`, E323 SPEC
+`:299-303`).
 
 ### Position sweep
 
 This row designs no new primitive. The one attack class at the seal is the retype
 (`docs/banks/attack-position.md:75`). It keeps one route, the exit prim, now reached
 from three wrappers as well as the placed body, and the type of the block's result is
-unchanged.
+unchanged. Inside a wrapper the exit is invisible to a run and to `ck-fn`: it erases to
+`nb-id`, and the block's answer arrives through a dispatcher, whose return is the word
+(`lib/lowering/upper/closconv.chiral:339-343`), which meets every seat
+(`prog/gate-region-buffer.chiral:450-453`, where `E259`'s MB13 reddens no run row). So
+the gate reads the exit from the lowering (row W1, mutant MS8).
 
 ### What `E258`'s gate rows become
 
@@ -303,7 +319,7 @@ unchanged.
 
 No standing refusal comes from this row. C10's ledger-1 entries clear: `compile-main`
 in `n_unsaturated` and `run` in `v_variable_block`. `lower.chiral:303` stays a live skip
-site, because `p1` and `p2` reach it, until the owed row in residue item 1 lands.
+site, because `p1` and `p2` reach it, until `LE90` lands.
 `erase.chiral:282` stays for C8 (`LE84`). `LE88`'s refusal clause receives nothing from
 `LE86`.
 
@@ -319,7 +335,7 @@ site, because `p1` and `p2` reach it, until the owed row in residue item 1 lands
 
 - **`docs/elements/ledger.md` row:**
 
-  `| E<NN> | seal | design | Every seal lowers: lib/lowering/upper/seal-erase.chiral renames t-prim seal, seal-arr, seal-bytes and seal-harr to t-global #(k) at the walk's t-prim arm, sle-redex matches the wrapper names and looks through t-ann on the block and between its lambdas, seal-erase appends one wrapper per key declared in the Sig's prims (type from the prim, body one lambda per binder around (k Unit (unit)) with the arm's exit prim) and drops each one sp-refd finds unreferenced. Check: Phase 60's judge with rows V and N re-pinned to exit 7; new rows G (a global block, exit 7), A (a literal under the, exit 7, and no closure-sum member, read from the lowering), L (a let-bound literal block, exit 7), E (a def that is seal eta-reduced, exit 7 once E323 is built), O (a variable block returning an arrow, applied at one more argument, exit 7 once E390 is built), W1 (seal-arr over a block in a variable, reading back the slot written, exit 7), W2 (seal-bytes unsaturated and let-bound, the Bytes length), T (one def sealing two variable blocks of equal length that write 3 and 4, exit 7), B (k0 and every Phase 60 root holding only literal blocks byte-identical to the base image); mutants MS6 the wrapper not appended (N, G, L, E, O, W2 refuse), MS7 the t-ann look-through removed (A's no-closure row red), MS8 the exit prim dropped from #(seal-arr) (W1 red), MS9 unreferenced wrappers kept (B red); the BUILD RULE at C1 == C2. Blocking condition: E325, E387 and E389 built | lowering-and-emit/LE86, E258, E259, E325, E387, E389 | SH |`
+  `| E<NN> | seal | design | Every seal lowers: lib/lowering/upper/seal-erase.chiral renames t-prim seal, seal-arr, seal-bytes and seal-harr to t-global #(k) at the walk's t-prim arm, sle-redex matches the wrapper names and looks through t-ann on the block and between its lambdas, seal-erase appends one wrapper per key declared in the Sig's prims (type from the prim, body one lambda per binder around (k Unit (unit)) with the arm's exit prim) and drops each one sp-refd finds unreferenced. Check: Phase 60's judge with rows V and N re-pinned to exit 7; new rows G (a global block, exit 7), A (a literal under the, exit 7, and no closure-sum member, read from the lowering), L (a let-bound literal block, exit 7), E (a def that is seal eta-reduced, exit 7 once E323 is built), O (a variable block returning an arrow, applied at one more argument, exit 7 once E390 is built), W1 (seal-arr over a block in a variable, reading back the slot written, exit 7, and #(seal-arr)'s lowered body calling nb-id once, read from the lowering), W2 (seal-bytes unsaturated and let-bound, the Bytes length), T (one def sealing two variable blocks of equal length that write 3 and 4, exit 7), B (k0 and every Phase 60 root holding only literal blocks byte-identical to the base image); mutants MS6 no wrapper appended (V, N, G, L, E, O, W1, W2, T refuse), MS7 the t-ann look-through removed (A's no-closure row red), MS8 the exit prim dropped from #(seal-arr) (W1's lowering read red; its run stays 7, since the exit erases to nb-id and the dispatcher answers the word, as E259's MB13 reddens no run row), MS9 unreferenced wrappers kept (B red); the BUILD RULE at C1 == C2. Blocking condition: E325, E387 and E389 built | lowering-and-emit/LE86, E258, E259, E325, E387, E389 | SH |`
 
 - **Size:** about 45 lines changed in `lib/lowering/upper/seal-erase.chiral`: the
   rename at the `t-prim` arm about 6, the matcher reading the wrapper names about 6,
@@ -335,23 +351,20 @@ site, because `p1` and `p2` reach it, until the owed row in residue item 1 lands
 
 ## Residue for the orchestrating session
 
-1. **An owed row: a primitive used as a value lowers.** `p1` (`(ap +)`) and `p2`
-   (`(let (f +) (f 3 4))`) are refused at `lower.chiral:303`, `prim stays upper`. No row
-   owns this, and the census shows no record because nothing in the tree writes the
-   form. Shape W's wrapper scheme extends to it, with `#(p)` = one lambda per binder
-   around the saturated call. Its own obligations are crossing and port attribution,
-   since the call would move into a compiler-made global. Until it lands, `:303` is a
-   live skip site and not a fault. This run did not open the row because the arc file
-   is held.
-2. **A hazard in `E323`'s SPEC, independent of this row.** `etd-recheck` re-judges
-   every def `eta-defs` changes, on `seal-erase`'s output (`E323` SPEC `:255-256`). A
-   changed def that holds a placed literal block naming `s` at a kept or type position
-   (`(buf-new Unit 5)`, for one) is then refused, because the kernel refuses `Unit` at a
-   `Region` (`memory-discipline-M9.md:83`, `:86`). Shape W adds no such def. The fix
-   belongs to a `revisit` of `E323`'s SPEC with this paragraph as its trigger:
-   re-check before `seal-erase`, or exempt placed bodies.
+1. **A primitive used as a value lowers: `LE90`.** `p1` (`(ap +)`) and `p2`
+   (`(let (f +) (f 3 4))`) are refused at `lower.chiral:303`, `prim stays upper`. The
+   census shows no record because nothing in the tree writes the form. Shape W's wrapper
+   scheme extends to it, with `#(p)` = one lambda per binder around the saturated call.
+   Its own obligations are crossing and port attribution, since the call would move into
+   a compiler-made global. Until it lands, `:303` is a live skip site and not a fault.
+   The session opened `LE90` from this item (`docs/arcs/lowering-and-emit-arc.md:731`).
+2. **`E323`'s re-check over a placed block: closed.** The re-check read
+   `seal-erase`'s output, where a changed def holding a placed block that names `s` is
+   refused (`memory-discipline-M9.md:83`, `:86`). `E323`'s revisit moved the pass and its
+   re-check before `seal-erase` (`records/lowering-and-emit.md` LE-36, `E323` SPEC
+   `:299-303`).
 3. **`LE87`'s table** files `:303` as *"debt C10, `LE86`"*
    (`docs/arcs/parts/lowering-and-emit-LE87.md:110`). After this row, `:303` is owed to
-   item 1's row.
-4. The roster row's `state` goes to `designed` (this run did not write the arc file).
-5. Research owed, non-blocking: GHC's primop wrappers, for item 1's row.
+   `LE90`.
+4. The roster row reads `designed` (`docs/arcs/lowering-and-emit-arc.md:727`).
+5. Research owed, non-blocking: GHC's primop wrappers, for `LE90`.
