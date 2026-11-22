@@ -19,8 +19,8 @@ updated: 2026-11-22
 > crossings. A form whose `(ports …)` clause is `SN13`'s column exactly, design
 > decision 5, is refused at check. Revisit SN-12 settled it: the six are no crossings, and
 > `E261`'s charge stops reading them as one under `SC10` (`docs/arcs/syscall-custody-arc.md:185`, open, unminted).
-> The rest of the SPEC is current through revisit SN-40 (§7, `SN15`'s gate, whose design is unaudited); after `SC10` lands
-> step 0 confirms it, and after `SN15`'s DESIGN audit the SPEC goes to its audit.
+> The rest of the SPEC is current through revisit SN-40 (§7, `SN15`'s gate, its design audited PASS) and audited at SPEC level (§8); after `SC10` lands
+> step 0 confirms it and the status leaves `blocked`.
 
 ## 1. Deliverable
 
@@ -84,20 +84,20 @@ stand-in holding a close that names `sock-close` alone; and this SPEC's
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | A. the target's rows, decisions 2 and 3 (`:301-302`) | rows at `E357`'s landed types, written from the landed face; a fixture binding each row to its def | a row's type is elaborated in the empty scope and must be a type (`lib/surface/parse.chiral:883-918`); rows generic in `B`, erased in `c` and at `w` in `n` and `h` elaborate (P1); a def annotated at a row's type over the def's name loads, and a drifted row is refused (P2, P2m, P2m2) | agrees. **Constrains:** the rows are copied verbatim from the landed heads of `hop-table.chiral` at step 0, since `E357` is unbuilt and its SPEC spells the result sums' parameters but not every head; the binding fixture is the guard that keeps them equal (decision 3). ⚑ *2026-11-22, SN-39: the table now types `((l) (p) (B) (r) (v) (k) (g))` and every def over it is generic in `r v k g` (`E357` SPEC §11, SN-27), and `connection-open` takes the client and the destination as `(SkeletonField c (Party k))` and the service as `(Maybe Bytes)` (§8, SN-22); P1 measured the table at three parameters, so each row is generic in the four more erased binders as in `B`, unmeasured, and still copied from the landed head* |
-| B. the target file's imports, the design's file table (`:263`) | `protocol/shrednet/hop-table` alone | names are reached through transitive imports (P9); `connection-open` takes a `(Route I64)` (`docs/arcs/parts/shrednet-SN7.md:337`), and `E357` SPEC step 1's import list names no `prelude/route` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:176-178`) | agrees, with one condition: `base-connection.chiral` adds `(import "prelude/route")` only if the landed `hop-table.chiral` does not reach it. Reported to the session for `E357`'s audit (§5) |
+| B. the target file's imports, the design's file table (`:263`) | `protocol/shrednet/hop-table` alone | names are reached through transitive imports (P9); `connection-open` takes a `(Route I64)` (`docs/arcs/parts/shrednet-SN7.md:337`), and `E357` SPEC step 1's import list names no `prelude/route` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:176-178`) | agrees, with one condition: `base-connection.chiral` adds `(import "prelude/route")` only if the landed `hop-table.chiral` does not reach it. Reported to the session for `E357`'s audit (§5). ⚑ *Since taken: `E357` SPEC step 1 imports `prelude/route` (`:176`), so the condition adds no import (§5)* |
 | **C. the clauses, decision 5 (`:304`), `SN13` decisions 3 and 18 (`docs/arcs/parts/shrednet-SN13.md:364`, `:379`)** | each `(ports …)` clause is `SN13`'s column exactly (`:329-337`); parcel and ask-and-give name no crossing, so they collapse into every protocol | `port-gate` judges the body of every global the composite loads (`lib/typing/port-gate.chiral:104-117`, over `sig-globals`), and a prim is named as a crossing when `sig-prim-crosses` holds (`:57`; `lib/typing/kernel.chiral:414-415`), which is `ty-crosses` of its type (`:332-336`): an arrow whose row has any entry or any variable crosses (`lib/typing/effect-row.chiral:76-82`). The region externs `buf-new`, `buf-put` (`(row (st s))`), `bbuf-new`, `bbuf-put` and the seals `seal-arr`, `seal-bytes` (`(row e)`) are such arrows (`lib/memory/buf.chiral:41-42`, `:59-60`, `:67-68`). The codec names all six: `E354`'s header build inside `seal-arr` (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:65`, `:287`, `:293`, `:314`) and `E358`'s `onward-make` (`docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md:176`, `:262`). Every protocol file imports `base-connection`, which imports `hop-table`, which imports `parcel` | **refuses.** R1 is refused under the stream column; R1c runs with the six added. No form at `SN13`'s column admits a program that loads the parcel codec, so no protocol admits any program. See Refusals. ⚑ *Settled 2026-11-22 by revisit SN-12 (`records/shrednet.md`), reading 2: the six are no crossings and no column gains them; each clause stays `SN13`'s column (`docs/arcs/parts/shrednet-SN14.md:304`, `docs/arcs/parts/shrednet-SN13.md:364`), and this element builds after `E261`'s charge reads an extern whose row holds only region entries and row variables as no crossing, a change in `E261`'s lane that no row holds yet (`docs/arcs/parts/shrednet-SN14.md` residue 4). The re-run adds it to step 0 and row O* |
 | D. the establishment module, decision 8 (`:307`), the module table (`:280-285`) | four defs answering links into the table, generic in `B`, the `LSock` and the table on every arm of the accept; *"if `node-link-stream` gains a refusal arm … these defs hand the `Sock` back on it"* (`:293-294`) | `E357` row H gives `node-link-stream` the refusal `node-link-refused (1 back H) (1 t …)` with `H` the `Sock` (`E357` SPEC `:97`); the crossings answer `LisR`, `ConnR`, `AccR` (`lib/ports/sock.port:31-48`, `:63`, `:73-75`); R1c runs the four defs at `Unit`; P3 refuses an accept that loses the `LSock` | agrees. **Constrains:** each result sum gains a refused arm handing the `Sock` back: `StreamLinkAcceptR ((l CryptoForm) (p CryptoForm) (B (type 0)))` with `stream-link-accepted (id I64) (1 ls LSock) (1 t …)`, `stream-link-accept-err (msg Str) (1 ls LSock) (1 t …)`, `stream-link-accept-refused (1 s Sock) (1 ls LSock) (1 t …)`; `StreamLinkConnectR` with `stream-link-connected (id I64) (1 t …)`, `stream-link-connect-err (msg Str) (1 t …)`, `stream-link-connect-refused (1 s Sock) (1 t …)`. `stream-link-listen` answers `sock-listen`'s `LisR` as it is, and `stream-listener-close` is `lsock-close`. The module crosses, so it carries no `(module …)` form (`E357` row C). ⚑ *2026-11-22, SN-39: `node-link-stream` takes a `(slot Bool)` first (`E357` SPEC §15, SN-33): `stream-link-connect` dials, so it calls at `true`, the slot range 1 to 65534; `stream-link-accept` takes a stranger's link, so it calls at `false`, the local range from 65535, refused only at `I64`'s largest value (`docs/arcs/parts/shrednet-SN18.md:378`, residue 5 at `:1038-1039`). Each sum takes `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))` (SN-27). The module names no `hop-table` constructor or arm, `E357`'s C3 (§11)* |
 | E. the linear forms in `stream-link.chiral` | none | a linear field binder consumed under a `do` or inside an ω constructor field fails `load: field binder usage mismatch`, measured on this run's close stand-in (the `E357` SPEC's row O); a `case` on `B` is refused, `B` being no data | **constrains:** a `Unit` result is sequenced by `(case … ((unit) …))`; no def here cases `buses`; the defs thread the table through every arm |
 | F. the heads, the file table (`:261-268`), decision 4 (`:303`) | protocol files `import` and one `profile`; the target file `import` and one `target`; `.profile`'s structural test (`MAP.md:12`) | R1c, P5 and P9 load files of exactly those heads; a protocol file whose target is imported from another module is admitted (the design's T1, T2) | agrees |
-| G. opting in, decisions 10 and 11 (`:309`; `SN13` `:372`, `:374`) | a program opts in by importing the file; a second form narrows | P6 refuses a reach outside the imported form; P7 refuses a root importing two protocol files, the intersection (`lib/lowering/compile-front.chiral:413-420`) | agrees: decision 10 as measured |
-| H. `nb-sock-connect-in` in the tether column, decision 7 (`:306`) | listed with no module naming it until `SN29` | a clause names declared crossings (`lib/surface/parse.chiral:1011-1026`); `port-gate` reads only what defs name, so an unnamed member admits (P5) | agrees. **Constrains:** `tether-protocol.chiral` imports `ports/sock` for the name. ⚑ *2026-11-22, SN-39 against `SN29` decision 13 (`docs/arcs/parts/shrednet-SN29.md:305`, minted `E403`): `nb-sock-connect-in` leaves every column, `E129` staying the blocking HTTP client (`:306`); the tether column is `SN29`'s two-crossing connect (start, finish, over a connecting porttype in `sock.port`, spelled by `E403`'s SPEC), `N3`'s listen, `sock-accept` and `lsock-close`. `E403` builds after this element (`:377-379`) and its catalog row edits both protocol files (`:365`), so `tether-protocol` lists only the crossings its imports' defs name and no establishment crossing at this build; P5's admission is no longer leaned on* |
+| G. opting in, decision 10 (`:309`; `SN13` decisions 11 and 13, `:372`, `:374`) | a program opts in by importing the file; a second form narrows | P6 refuses a reach outside the imported form; P7 refuses a root importing two protocol files, the intersection (`lib/lowering/compile-front.chiral:413-420`) | agrees: decision 10 as measured |
+| H. `nb-sock-connect-in` in the tether column, decision 7 (`:306`) | listed with no module naming it until `SN29` | a clause names declared crossings (`lib/surface/parse.chiral:1011-1026`); `port-gate` reads only what defs name, so an unnamed member admits (P5) | agrees. **Constrains:** `tether-protocol.chiral` imports `ports/sock` for the name. ⚑ *2026-11-22, SN-39 against `SN29` decision 13 (`docs/arcs/parts/shrednet-SN29.md:305`, minted `E403`): `nb-sock-connect-in` leaves every column, `E129` staying the blocking HTTP client (`:306`); the tether column is `SN29`'s connect crossings (start, finish and `csock-close`, over a connecting porttype in `sock.port`, spelled by `E403`'s SPEC), `N3`'s listen, `sock-accept` and `lsock-close`. `E403` builds after this element (`:377-379`) and its catalog row edits both protocol files (`:365`), so `tether-protocol` lists only the crossings its imports' defs name and no establishment crossing at this build; P5's admission is no longer leaned on* |
 | I. the round trip, the catalog row's gate | listen, connect, accept, put, step, hear, byte-equal under `stream-protocol` | `write-fd`, `put` and `exit` are in no column (`SN13` `:344-345`), so a root under the form prints nothing; the entry's `I64` is the exit status (`lib/lowering/compile-front.chiral:531-545`, `E270`); `hop-table-step` takes the clock porttype `clock/TI2` lands (`E357` row J), and how a `Clock` is obtained is `records/author-calls.md:754`, unreviewed, carried by `SN13` decision 17 and design decision 6 | **constrains:** the round trip's subject judges in-process and answers one exit code per outcome; the front end compares it. Its clock comes by whatever `:754` rules: under its (a) or (c) the acquisition crossing is in every column (decision 6), under (b) the entry receives it. Step 0 reads which |
 | J. the column's other crossings, decision 5 | `E356`'s three and `TI2`'s read present when this builds | `records/author-calls.md:755`, ruled 2026-11-22 (b): *"the table holds the handles and no descriptor integer leaves the TAL floor"*; `sock-fd-number` is in every `SN13` column and in `E357` row I | **constrains:** each clause takes its spellings from the `.port` files `E356` and `TI2` land. A column member they do not land (as `:755` may do to `sock-fd-number`) is input to the same revisit as row C, and step 0 stops on it |
 | K. names, `E342` (`docs/arcs/parts/shrednet-SN41.md:269-270`) | the design's names free (decision 8, `:307`); `base-connection` free (decision 2) | re-grepped at `47d7d13a` with `git grep -w` over `.chiral`, `.prog`, `.port`, `.sh`, `.profile`, `.manifest`: the module, target and profile names, the four defs, and this SPEC's `StreamLinkAcceptR`, `stream-link-accepted`, `stream-link-accept-err`, `stream-link-accept-refused`, `StreamLinkConnectR`, `stream-link-connected`, `stream-link-connect-err`, `stream-link-connect-refused` have no site; no component is a reserved component word and no name a reserved bare word | agrees. The arms take their type's prefix as `E357`'s do (`connection-opened`, `node-link-refused`). Subject prefix `spt-`, judge prefix `gsp-`, both free; the profile and target names are subject names under `SN41` decision 5, so every fixture's own profile and target take `spt-` |
 | L. `E341`'s walk and the bounds census | none | a constant naming `insecure` outside `lib/protocol/shrednet/` is a site (`E347` SPEC `:72`); every `bslice` and `str-sub` carries a verdict (`records/bounds-census.md:3-8`) | **constrains:** fixtures name indices through `node-link-crypto-form` and `parcel-crypto-form`; no `bslice` or `str-sub` in the files, subjects or judge. ⚑ *2026-11-22, SN-39: the table's `v` and `k` at `E385`'s `mark-crypto-form` and `party-crypto-form`; `r` and `g` at `E381`'s `hop-crypto-form` and `E401`'s `grant-crypto-form` if step 0 finds both landed, else each root's own `(def spt-… CryptoForm insecure)`, its one `insecure` each, under `tools/test/samples/e379/`, which neither walk reads (`E357` row Q, SPEC `:106`; `E347` SPEC `:72`). Said "no `insecure`" until then* |
 | M. the gate's form, design size (`:377-383`) | a shell script on Phase 4's `check` form (`tools/test/profile-target.sh:48-60`) | the shrednet gates are a native judge on `lib/evidence/gate-judge.chiral` built by `judge_build` (`tools/test/judge.sh:1-20`; `E357` SPEC step 5) | **constrains:** a judge `prog/gate-shrednet-protocol.chiral` and a front end `tools/test/shrednet-protocol.sh` on `E357` step 5's pattern; the front end builds and runs, the judge holds every verdict |
 | N. the phase number | none | `tools/test/run-tests.sh` runs phases to 165 (`:440-441`); `Phase 1[5-9][0-9]` across `docs/elements/specs/` claims 150 to 172; `Phase 173` occurs nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/`, `prog/` | **constrains:** Phase 173, re-grepped at step 0 |
-| O. the build order, design `:384-385` | after `E357` and all it waits on, `clock/TI2` included | `E357` specced, under SPEC audit, unbuilt; its row T orders `E342`, `E341`, `E351`, `E354`, `E358`, `E347`, `E339`, `E349`, `E356`, `clock/TI2` before it (`E357` SPEC `:109`) | **constrains:** this element after `E357`; step 0 checks each. ⚑ *2026-11-22, SN-39: and after `syscall-custody/SC10` (row C's ⚑), `E394` before `E357` (`E357` SPEC §8); `E403` after this element (`docs/arcs/parts/shrednet-SN29.md:377-379`)* |
+| O. the build order, design `:384-385` | after `E357` and all it waits on, `clock/TI2` included | `E357` specced, under SPEC audit, unbuilt; its row T orders `E342`, `E341`, `E351`, `E354`, `E358`, `E347`, `E339`, `E349`, `E356`, `clock/TI2` before it (`E357` SPEC `:109`) | **constrains:** this element after `E357`; step 0 checks each. ⚑ *2026-11-22, SN-39: and after `syscall-custody/SC10` (row C's ⚑), `E385` and `E394` before `E357` (`E357` SPEC §8, row T `:109`); `E403` after this element (`docs/arcs/parts/shrednet-SN29.md:377-379`)* |
 
 - **Constraints carried into §3:** rows copied from the landed heads, the
   binding fixture beside them; `prelude/route` in the target file only if the
@@ -159,7 +159,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `hop-table-wake` and `hop-table-close`, `pool-bus.chiral` holding its four
   defs, `run_phase 159` in `tools/test/run-tests.sh`; in `lib/ports/` every
   member of each settled clause, each lowered (its `crossing-wraps` row);
-  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s two crossings absent from `sock.port` (row H). Copy each
+  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s three crossings absent from `sock.port` (row H). Copy each
   target row's type from the landed head of its def. Re-grep `Phase 173`,
   `run_phase 173`, row K's names, `spt-` and `gsp-`; confirm the six files,
   `tools/test/samples/e379/`, `prog/gate-shrednet-protocol.chiral` and
@@ -211,8 +211,8 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `protocol/shrednet/sock-link`, then `stream-link` for stream, pool bus and
   connection, `pool-bus` for pool bus and connection; then one
   `(profile <kind>-protocol (ports <the settled clause>) (target base-connection))`.
-  No other head. `tether-protocol` lists no establishment crossing and no file lists `nb-sock-connect-in`; `E403`'s build adds `SN29`'s two crossings, `N3`'s listen, `sock-accept` and `lsock-close`
-  to `tether-protocol`, the two crossings and `N3`'s listen to `connection-protocol`, and `tether.chiral` to both files' imports (decision 7 as SN-39 amends it).
+  No other head. `tether-protocol` lists no establishment crossing and no file lists `nb-sock-connect-in`; `E403`'s build adds `SN29`'s three crossings (start, finish, `csock-close`), `N3`'s listen, `sock-accept` and `lsock-close`
+  to `tether-protocol`, the three and `N3`'s listen to `connection-protocol`, and `tether.chiral` to both files' imports (decision 7 as SN-39 amends it).
 - **Check:** a root importing each file alone loads.
 - **Size:** S, four files of about 12 lines.
 
@@ -316,8 +316,8 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
     order; no file of the six but `stream-link.chiral` holds a `def`.
   - **C2** crossing census of `stream-link.chiral`: its defs name exactly
     `sock-listen`, `sock-accept`, `sock-connect`, `lsock-close`.
-  - **C3** clause census: each profile's `(ports …)` equals the clause the
-    revisit settles for its kind, as a set: `SN13`'s column with `SN29` decision 13's tether row, no establishment crossing in `tether-protocol` and `nb-sock-connect-in` in no clause until `E403` re-pins C3 (SN-39, §6).
+  - **C3** import census: each protocol file's imports under `lib/protocol/shrednet/` are exactly `base-connection` and its kind's modules in
+    `SN13`'s split (`docs/arcs/parts/shrednet-SN13.md:347-356`), as Step 2 lists them; no clause is restated in the judge (`SN15` decision 3), `E403` adding `tether` to two files' rows (§8). ⚑ *Said until the SPEC audit: each profile's `(ports …)` equals the settled clause, as a set*
   - **S1** `stream-link.chiral` carries no `(module …)` form. **NG1** to **NG8**, **NC1** to **NC3**: `SN15`'s narrowing gate, §7.
 - **Named phase:** Phase 173, `tools/test/shrednet-protocol.sh`, judge
   `prog/gate-shrednet-protocol.chiral`, subjects under
@@ -326,13 +326,13 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
 
   | # | edit | breaks | red set |
   |---|---|---|---|
-  | M1 | `stream-link-accept`'s `acc-err` arm drops the `LSock` | the listener lost on one failed accept | L1, RT1, E1, F2, F3 (refused at load, P3) |
+  | M1 | `stream-link-accept`'s `acc-err` arm drops the `LSock` | the listener lost on one failed accept | L1, RT1, E1, E2, F2, F3, X1 (refused at load, P3); §7's rows |
   | M2 | the accepted `Sock` closed and never handed to `node-link-stream`, `stream-link-accepted` answering the table's `next-local` | the peer's parcel has no link to arrive on | RT1 |
   | M3 | a protocol file gains a `def` | a protocol file carrying code | C1 |
   | M4 | a target row at a type its def lacks | the target drifts from `E357`'s face | B1 |
   | M5 | `stream-link-connect` closes the `Sock` on `node-link-stream`'s refusal | a handle closed unasked | E2 |
-  | M6 | `stream-protocol` drops `sock-listen` | no stream program can listen | RT1, E1, C3 |
-  | M7 | `stream-link.chiral` names `nb-sock-connect-in` in a def | a crossing outside the stream column in the stream module | C2, RT1 |
+  | M6 | `stream-protocol` drops `sock-listen` | no stream program can listen | L1, RT1, E1, E2, X1; §7's rows |
+  | M7 | `stream-link.chiral` names `nb-sock-connect-in` in a def | a crossing outside the stream column in the stream module | C2, L1, RT1, E1, E2, F2, F3, X1; §7's rows |
   | M8 | `tether-protocol` names a target other than `base-connection` | one target across four sets broken | C1 |
 
   A red outside a pin is a finding, never a re-pin without a reason written
@@ -362,7 +362,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   (`sys-face/SF19`, `E149`); the open `hop-table` constructor E2 uses
   (`enforcement/N54`).
 - **Owed research:** `pledge(2)`, `SN13`'s; nothing new pinned here.
-- **Follow-on:** `pipeline-audit` at DESIGN level on `shrednet/SN15` (§7), then at SPEC level on SN-39's amendment (§6) and §7; after `SC10` lands, step 0 reads it, no clause patched since none
+- **Follow-on:** ⚑ *`SN15`'s DESIGN audit (PASS) and this SPEC's audit over §6 and §7 are done (§8)*; after `SC10` lands, step 0 reads it, no clause patched since none
   gains row C's six; the status leaves `blocked`; then
   implement after `E357`.
 - **Related:** [[arcs/parts/shrednet-SN14]], [[arcs/parts/shrednet-SN13]],
@@ -499,7 +499,7 @@ rule applied at its two call sites, and the second is the order `SN29` fixed.
    tether clause and the drop-one census. The ledger row (`docs/elements/ledger.md:632`)
    names neither and stands.
 7. A `pipeline-audit` SPEC re-audit of this amendment. The status stays
-   `blocked` on `SC10`.
+   `blocked` on `SC10`. ⚑ *Done, §8.*
 
 ## 7. Revisit SN-40, 2026-11-22: `SN15`'s narrowing gate in §4
 
@@ -523,7 +523,7 @@ until `SN29` (`:227-230`, `:261`), and its NG1 and NG4 twins call
 `nb-sock-connect-in` under `connection-protocol` (`:217-218`). After SN-39 no
 clause lists it and no drop-one row is pinned (`SN14` decision 12, `:311`;
 §6). The rows below follow SN-39, and the design's text is the audit's to
-bring level.
+bring level. ⚑ *Since run: `SN15` §7, PASS, its text levelled with SN-39; this SPEC's audit is §8.*
 
 **Verdict: AMEND.** Shape A, the six files, row C's block on
 `syscall-custody/SC10` and every row and mutant of §4 and §6 hold. The gate
@@ -553,7 +553,7 @@ a kind module's, since `E261` names the first def in stored order
 | NG5 | under `connection-protocol`, `compile-main` calls `socketpair` (`SN13` decision 6) | 1, at `socketpair`, `connection-protocol` | no form, `ports/sock` alone |
 | NG6 | `stream-protocol` beside an import of `pool-bus.chiral` | 1, `outside the port set of profile stream-protocol` | F3 |
 | NG7 | `tether-protocol` beside an import of `stream-link.chiral` | 1, `outside the port set of profile tether-protocol` | F3 |
-| NG8 | a stream root applying `node-link-bus` to its table at `Unit` | 1, `load:` | the maker applied to a table at `(BusHandlesVec node-link-crypto-form)` with `pool-create`'s `PoolR` (`E357` SPEC `:194`); its form is open, item 1 below |
+| NG8 | a stream root applying `node-link-bus` to its table at `Unit` | 1, `load:` | the maker applied to a table at `(BusHandlesVec node-link-crypto-form)` with `pool-create`'s `PoolR` (`E357` SPEC `:194`) under `pool-bus-protocol` (`SN15` §5, its audit's item 1) |
 
 `SN15`'s NW1, a program under `connection-protocol` calling one def of each
 kind module, is F3 as Step 3 writes `spt-connection`, so it adds no fixture;
@@ -584,9 +584,9 @@ NG6's and NG7's twins are F3. `SN15`'s load census is L1, not repeated.
 
 | # | edit | breaks | red set |
 |---|---|---|---|
-| M11 | a `lib` copy whose `stream-protocol.chiral` lists `pool-create` too, importing `ports/pool` if its imports do not already declare it | a form granting a crossing its modules never name (`SN15` §The position, CWE 250's neighbourhood) | NG3, NC1's row for `pool-create` under `stream-protocol`, C3; NC2 green, `pool-create` being in `connection-protocol`'s list |
-| M12 | a `lib` copy whose `pool-bus-protocol.chiral` drops `fd-dup` | a kind module naming a crossing its form omits | L1, F2, NG4, C3, NC2, and each NC1 row of `pool-bus-protocol` whose refusal `E261`'s stored order turns to `fd-dup` |
-| M13 | a `lib` copy whose `connection-protocol.chiral` drops its `pool-bus` import | the base form no longer reaching every kind | NC1's twelve `connection-protocol` rows for `SN13`'s pool and descriptor crossings (`docs/arcs/parts/shrednet-SN13.md:335-337`), F3 and so NG6's and NG7's twins |
+| M11 | a `lib` copy whose `stream-protocol.chiral` lists `pool-create` too, importing `ports/pool` if its imports do not already declare it | a form granting a crossing its modules never name (`SN15` §The position, CWE 250's neighbourhood) | NG3, NC1's row for `pool-create` under `stream-protocol`; C3 green, `ports/` lying outside its walk, and NC2 green, `pool-create` being in `connection-protocol`'s list |
+| M12 | a `lib` copy whose `pool-bus-protocol.chiral` drops `fd-dup` | a kind module naming a crossing its form omits | L1, F2, NG4, NG8's twin, NC2, and each NC1 row of `pool-bus-protocol` whose refusal `E261`'s stored order turns to `fd-dup` |
+| M13 | a `lib` copy whose `connection-protocol.chiral` drops its `pool-bus` import | the base form no longer reaching every kind | NC1's twelve `connection-protocol` rows for `SN13`'s pool and descriptor crossings (`docs/arcs/parts/shrednet-SN13.md:335-337`), F3 and so NG6's and NG7's twins, C3 |
 | M14 | Phase 4's `port-gate-off` edit (`tools/test/profile-target.sh:344-346`), one compiler built by `mutant_build` (`tools/test/mutant.sh:130`) | `E261` judging nothing | NG1 (with X1) to NG7, every NC1 row; NG8, every twin and every other row green |
 
 M11 to M13 run as `crypto.sh` runs its library copy
@@ -600,7 +600,7 @@ set, Phase 4's rule.
 NG1, NG3, NG4, NG5, NG6, NG7, NG2's and NG3's twins, NG8's twin, and NC1's
 stream, pool bus and connection rows; NG8 stays green, its `load:` matching
 P3's text. M6 adds NG1, NG3 and the NC1 stream rows whose refusal turns to
-`sock-listen`; NG6 and NG8 stay green. M7 adds NG1, NG3, NG4, NG5, NG2's and
+`sock-listen`; NG6 and NG8 stay green. M7 adds NG1, NG3, NG4, NG5, NG8's twin, NG2's and
 NG3's twins, and NC1's stream, pool bus and connection rows; NG6, NG7 and
 NG8 stay green, each grepping a profile's name or `load:`. M2 to M5 and M8 to
 M10 add none, M8 on the condition C1's pin already makes, that the other
@@ -609,10 +609,10 @@ names (`port-gate.chiral:22-25`), Step 4's first full run measures it and the
 pin is written with that reason beside it (§4's rule at `:338-339`).
 Deriving these showed M1's, M6's and M7's own pins (`:329`, `:334`, `:335`)
 leaving out rows that load the mutated file: E2 and X1 under all three, L1
-under M6 and M7, and E1, F2 and F3 under M7. That is for the SPEC audit; this trigger does not
+under M6 and M7, and E1, F2 and F3 under M7. ⚑ *Taken by the SPEC audit, §8, into `:329`, `:334`, `:335`;* this trigger does not
 reach those pins.
 
-**Open for `SN15`'s DESIGN audit.**
+**Open for `SN15`'s DESIGN audit.** ⚑ *All three settled by it (`SN15` §7) and carried by §8.*
 
 1. NG8's twin: `node-link-bus` takes `pool-create`'s `(PoolR 79332)`
    (`E357` SPEC `:194`), and `pool-create` is in no stream clause, so the twin
@@ -648,8 +648,102 @@ fold is `SN15` decision 1, which `SN14` decision 12 took.
 
 **Residue.**
 
-1. `SN15`'s DESIGN audit, before this SPEC's audit, carrying items 1 to 3.
+1. `SN15`'s DESIGN audit, before this SPEC's audit, carrying items 1 to 3. ⚑ *Done, PASS (`SN15` §7).*
 2. `SN15`'s roster row (`docs/arcs/shrednet-arc.md:183`): after that audit,
    element `E379` and state following `E379`'s (`SN15` residue 3), clerical.
 3. The SPEC audit then covers §6 and §7 together, with the three pins named
-   above. The status stays `blocked` on `SC10`.
+   above. The status stays `blocked` on `SC10`. ⚑ *Done, §8.*
+
+## 8. SPEC audit, 2026-11-22
+
+**PASS** at text level, no author-tier FLAG. The status stays `blocked` on
+`syscall-custody/SC10` (row C), so `--mark audited` was not run: it would
+overwrite the block. The text holds as audited; after `SC10` lands, step 0
+reads it and the status moves to `audited` with no further audit owed for
+the text through SN-40. Audited against `SN14` (§5, its §7 SN-39), `SN13`'s
+sets and split (`:329-356`) and decisions 3, 6, 11 to 13 and 18, `SN15` §5
+and its §7 audit, `E357`'s SPEC (row T `:109`, step 1 `:176-198`,
+`hop-table-link` `:198`, `next-local` `:1468`, C3 `:1094-1097`) and `E261`
+(`lib/typing/port-gate.chiral:17-25`, `:57`, `:104-117`;
+`lib/typing/kernel.chiral:332-336`, `:414-415`;
+`lib/typing/effect-row.chiral:76-82`; `lib/memory/buf.chiral:41-42`,
+`:59-60`, `:67-68`). No probe run, no compiler run.
+
+**Fixes, each inside its own line so every citation into this file still
+lands (lines 1 to 655 held).**
+
+1. C3 (`:319-320`) narrowed to an import census, `SN15` decision 3 as its
+   audit settled it: each protocol file's imports under
+   `lib/protocol/shrednet/` are `base-connection` and its kind's modules in
+   `SN13`'s split, no clause restated in the judge. L1, NC1 and NC2 already
+   fix each list to its imports' defs and to the union; a judge-side copy
+   would make every joiner, `E403` first, edit the judge. Pins moved with it:
+   C3 leaves M6 (`:334`), M11 and M12 (`:587-588`), none of which edits an
+   import under `lib/protocol/shrednet/`; C3 joins M13 (`:589`), which drops
+   `connection-protocol`'s `pool-bus` import, so the census has a mutant.
+   `E403` adds `tether` to the import rows of `tether-protocol` and
+   `connection-protocol` with the files it already edits.
+2. NG8's twin (`:556`) sits under `pool-bus-protocol` at `(BusHandlesVec
+   node-link-crypto-form)`: a `PoolR` comes only from `pool-create` (`SN13`
+   decision 9), which no stream clause lists. NG1's and NG4's twins already
+   declare no form and import `ports/sock` alone (`:549`, `:552`). M12 gains
+   NG8's twin (`SN15` M2 as audited); M7's derived list gains it too, since
+   the twin loads `stream-link.chiral` through `pool-bus.chiral` (`:603`).
+3. M1, M6 and M7 (`:329`, `:334`, `:335`) now pin every §4 row whose root
+   loads the mutated file: E2 and X1 under all three (`spt-establish` and both
+   X1 roots import `stream-protocol`), L1 under M6 and M7, and E1, F2 and F3
+   under M7 (`pool-bus` imports `stream-link`). B1 and F1 load no
+   `stream-link.chiral` and stay green. Each also points to §7's derived rows.
+4. Row H (`:93`), Step 0 (`:162`), Step 2 (`:214-215`): `SN29` decision 13
+   now names three connect crossings, start, finish and `csock-close`
+   (`docs/arcs/parts/shrednet-SN29.md:305`, `E403`'s catalog row
+   `docs/elements/catalog.md:834`); the SPEC said two.
+5. Row G (`:92`): decision 11 is `:310` and names no opting in; the row rests
+   on `SN14` decision 10 (`:309`) and `SN13` decisions 11 and 13 (`:372`,
+   `:374`).
+6. Row O (`:100`): `E357` row T (`:109`) also orders `E385` before it.
+7. Row B (`:87`): `E357` step 1 now imports `prelude/route` (`:176`), so the
+   condition adds no import; §5 already said so.
+8. Clerical: the blocked note (`:22-23`), §5's follow-on (`:365`), §6
+   residue 7, §7's audit-state paragraph, its derived paragraph (`:612`), its
+   open items (`:615`) and residue 1 and 3 marked done.
+
+**Held on reading.** Every other `file:line` in §2 to §7 opened and holds,
+among them `SN14` `:179-200`, `:243-249`, `:251-311`, `:377-390`; `SN13`
+`:353`, `:364`, `:367`, `:372-374`, `:379`; `E357` SPEC `:97`, `:106`,
+`:194`, `:404-406`; `lib/lowering/compile-front.chiral:413-420`, `:531-545`;
+`tools/test/profile-target.sh:47-60`, `:344-346`; `tools/test/mutant.sh:130`;
+`tools/test/crypto.sh:225-228`; `records/author-calls.md:745`, `:754`,
+`:755`; `docs/arcs/syscall-custody-arc.md:185`; `docs/arcs/shrednet-arc.md:183`;
+`docs/elements/catalog.md:810`; `docs/elements/ledger.md:514`, `:632`;
+`docs/arcs/parts/shrednet-SN18.md:378`; `docs/arcs/parts/shrednet-SN40.md:314`.
+NC1's 60 rows agree with `SN13`'s columns (stream 10, tether 6, pool bus 22,
+connection 22). Phase 173 is claimed by no other SPEC (`E397` `:133` and
+`E403` `:627` cite this element's), and `run-tests.sh` still runs to 165.
+Six files, the C3 token rule of `E357` and the subjects outside its walk
+agree: no file of the six holds the `hop-table` constructor or arm.
+
+**Charter.** Citation truth: fixes 4 to 7. Code-forces honesty: rows A to O
+each name what was opened or measured; P1 to P9 and R1 to R1c stay
+measured, unpinned, on the `E357` overlay. Plan sizing: steps 0 to 5 each one
+commit; steps 1, 2 and 4 carry the build rule as leaves, M14 built in scratch
+and never promoted. Gate soundness: every mutant edits a named file and pins a
+red set a run reads; fixes 1 to 3. Residue: every `E#` named is minted
+(`E403` at `catalog.md:834`), every roster row named exists.
+
+**Measurements owed** (text level; builds on hold): step 0's anchors, `SC10`
+first; R1c at step 1 with the slot arguments and the table at seven
+parameters, reading ids 1 and 65535, its exit code pinned then; E2's two
+tables; NC1's 60 rows, `SN15`'s D1, D2, X0, X1 and R1 so far on a stand-in
+overlay only; every mutant's red set, §7's derived rows and the stored-order
+rows among them, at Step 4's first full run; M14's compiler build and the
+whole run's wall clock against Step 4's 300 s stop.
+
+**Prior art.** No new fork. FD-65 (`records/findings.md:2114`) for the
+narrowing direction; Felt and others' over-privilege analysis (CCS 2011)
+stays unpinned and owed, with `pledge(2)` (`SN13`'s).
+
+**Residue for the session.** `SN14` decision 7 (`:306`) and its §7 still
+name `SN29`'s start and finish without `csock-close`; a clerical re-spelling
+for `SN14`'s revisit. `SN15`'s roster row closes into `E379` (`SN15` §7).
+
