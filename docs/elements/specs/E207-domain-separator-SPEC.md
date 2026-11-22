@@ -3,8 +3,8 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: audited
-updated: 2026-10-15
+status: draft
+updated: 2026-11-22
 ---
 
 # E207 SPEC: **The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**
@@ -19,10 +19,10 @@ updated: 2026-10-15
   entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, and an encoder and a
   length function for each, so every label the tree uses has one byte string,
   `T || left_encode(L) || F`, that no other label's string equals or begins, and
-  a gate at phase 40 prints all fourteen and checks them (⚑ CP-72 below).
+  a gate at phase 40 prints all sixteen and checks them (⚑ CP-72, CP-83 below).
 - **Chosen shape:** Shape B, three sums over one tag byte split by quarter
   (`docs/arcs/parts/crypto-primitives-K23.md:107-117`, the call at `:142-149`),
-  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`.
+  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`, with `x-seal` taking `TagLen` and `d-commit` joining `DeriveUse` by `K19` (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`; ⚑ CP-83 below).
 - **Builds on today's tree.** Both steps of §3 wait on nothing. The encoder
   emits `Bytes` through the prelude's byte layer and needs no `Bits n`, measured
   in §2.
@@ -94,25 +94,25 @@ no contiguity (`tools/test/run-tests.sh:125-137`).
     `(data TagLen () (t64) (t128))`, with `aud-ix` giving 0, 1, 2 and
     `tag-bits` giving 64, 128.
   - The three sums: `DigestUse` with `g-commit`, `g-seam-name`; `DeriveUse` with
-    `d-link`, `d-route`, `d-slice (aud Aud)`, `d-epoch`; `DuplexUse` with `x-seal`,
-    `x-tag (tlen TagLen)`, `x-keystream`, `x-wrap`, `x-name`.
+    `d-link`, `d-route`, `d-slice (aud Aud)`, `d-epoch`, `d-commit`; `DuplexUse` with `x-seal (tlen TagLen)`,
+    `x-tag (tlen TagLen)`, `x-keystream`, `x-wrap`, `x-name` (⚑ CP-83 below).
   - `left-encode (-> I64 Bytes)`, AUSP800185:458-466 for any non-negative
     `I64`, over `dm-b1`, the one-byte helper, and a width loop that stops at 8
     bytes: a loop with no stop never returned at 2^56 (§2).
   - `digest-bits`, `derive-bits`, `duplex-bits`, each `(-> <Sum> I64)` by a
-    total `case`, carrying the table's `L`: 512, 192; 256, 256, 256, 256; 128,
+    total `case`, carrying the table's `L`: 512, 192; 256, 256, 256, 256, 256; `tag-bits t`,
     `tag-bits t`, 0, 128, 128.
   - `enc-digest`, `enc-derive`, `enc-duplex`, each `(-> <Sum> Bytes)` by a total
     `case`: the arm's tag through `dm-b1`, then `left-encode` of the sum's length
     function, then for `d-slice` one byte of `aud-ix`. Tags in decimal with hex
-    comments, 0, 1; 64, 65, 66, 68; 128, 129, 130, 131, 132. 67 (`0x43`) stays unwritten, `d-stage s`'s.
+    comments, 0, 1; 64, 65, 66, 68, 69; 128, 129, 130, 131, 132. 67 (`0x43`) stays unwritten, `d-stage s`'s.
   - The fixture, inline in the gate as `tools/test/crypto.sh:92-140` does,
     prints each label's bytes in one `==BEGIN label==` block per arm and field
-    value, fourteen blocks, and `left-encode` at 0, 64, 128, 192, 255, 256, 512,
+    value, sixteen blocks, and `left-encode` at 0, 64, 128, 192, 255, 256, 512,
     65535, 65536, 2^56 − 1, 2^56 and 2^63 − 1, the last three spelled in
     decimal. The fixture runs under `timeout`, so a width loop that never
     returns reads red instead of holding the suite.
-- **Gate rows:** P1, C1, G1 to G5 of §4, mutants M1 to M6, M9 and M10.
+- **Gate rows:** P1, C1, G1 to G5 of §4, mutants M1 to M6 and M9 to M12.
 - **Size:** M. The module about 60 lines, measured from the 45-line probe plus
   comments; the gate about 220 lines on `tools/test/keccak-p.sh`'s layout; one
   phase line.
@@ -122,13 +122,13 @@ no contiguity (`tools/test/run-tests.sh:125-137`).
 - **Target:** `tools/test/domain.sh` only.
 - **Change:**
   - N1: three scratch programs that must fail to load, each handing one sum's
-    function an arm of another: `(enc-digest d-link)`, `(enc-derive x-seal)`,
+    function an arm of another: `(enc-digest d-link)`, `(enc-derive (x-seal t128))`,
     `(enc-duplex g-commit)`. Each row reads the diagnostic, `<arm> checked
     against a different data type`, and each has a positive twin that compiles.
   - N2: a second fixture holds `cov-digest`, `cov-derive`, `cov-duplex`, each a
     total `case` over its sum returning the arm's block count, and prints their
     sum over one value of each arm. The row asserts the fixture compiled and the
-    printed count is 14, equal to G1's block count. It stands apart from step
+    printed count is 16, equal to G1's block count. It stands apart from step
     1's fixture, which holds no `case` over a sum, so an arm added to a sum
     reddens N2 and leaves G1 to G5 scored.
 - **Gate rows:** N1, N2 of §4, mutants M7, M8.
@@ -147,13 +147,13 @@ asserts.
 |---|---|---|
 | P1 | AUSP800185's sha256 equals its `.meta`, and `:469` reads `yield 10000000 00000000` | none; a pin row |
 | C1 | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 | none; a measurement |
-| G1 | each of the fourteen blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), with its own `left_encode` | M1 to M6, M9, M10 |
+| G1 | each of the sixteen blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), for `d-commit` and `x-seal t` `K19`'s (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`, `:564-565`), with its own `left_encode` | M1 to M6, M9 to M12 |
 | G2 | `left-encode 0` equals P1's line read bit 0 first (AUSP800185:408-409), `01 00`; 256, 65536, 2^56 and 2^63 − 1 equal the literals `2 1 0`, `3 1 0 0`, `8 1 0 0 0 0 0 0 0` and `8 127 255 255 255 255 255 255 255`, read from the definition at AUSP800185:461-466, which fix the digit order and the top width apart from bash's own `left_encode`; all twelve values equal bash's `left_encode` | M3 |
-| G3 | fourteen blocks, and no block equals or begins another, over all 182 ordered pairs | M1, M2, M9 |
+| G3 | sixteen blocks, and no block equals or begins another, over all 240 ordered pairs | M1, M2, M9, M11, M12 |
 | G4 | `DigestUse` tags in 0 to 63, `DeriveUse` in 64 to 127, `DuplexUse` in 128 to 191, none in 192 to 255 | M4 |
 | G5 | every block is 3 to 5 B, so `103 − max` is at least 98 | M3, M6 |
 | N1 | the three cross-sum programs fail with the `checked against a different data type` diagnostic naming the arm; their twins compile | M7 |
-| N2 | the second fixture compiles with its three total `case`s and prints 14 | M8 |
+| N2 | the second fixture compiles with its three total `case`s and prints 16 | M8 |
 
 Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 
@@ -162,7 +162,7 @@ Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 - **M2** `d-slice`'s field byte dropped: three `d-slice` blocks print one
   string. G3 and G1 go red.
 - **M3** `left-encode`'s length byte `O0` omitted. G2 goes red, and G1, and
-  G5: `g-seam-name` prints `1 192` and `x-seal` `128 128`, two bytes each. The
+  G5: `g-seam-name` prints `1 192` and `x-seal t128` `128 128`, two bytes each. The
   tags still differ, so G3 and G4 hold.
 - **M4** `x-wrap`'s tag 131 made 63, into the digest quarter. G4 goes red, and
   G1.
@@ -178,16 +178,16 @@ Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 - **M8** a third arm added to `DigestUse` with its length and its encoder case,
   so the module still loads. The second fixture's `cov-digest` is refused,
   `load: non-exhaustive case`, as probe N2 measured, and N2 goes red on that
-  diagnostic. Step 1's fixture still loads and prints its fourteen blocks, so G1
+  diagnostic. Step 1's fixture still loads and prints its sixteen blocks, so G1
   to G5 hold: the new arm is unprinted, which is the hole N2 closes.
 
 - **Baseline:** no `lib/crypto/domain.chiral`, no `tools/test/domain.sh`, no
   phase 40.
 - **Expected:** after step 1, phase 40 prints P1, C1 and G1 to G5 `ok` and M1 to
-  M6, M9 and M10 each red where the table says; after step 2, N1 and N2 `ok` and M7, M8 red.
+  M6 and M9 to M12 each red where the table says; after step 2, N1 and N2 `ok` and M7, M8 red.
   `registration.sh` stays green.
 - **Named phase:** "the use label (E207)", `domain.sh`, phase 40.
-- **Done when:** `tools/test/domain.sh` prints every row `ok` with all ten
+- **Done when:** `tools/test/domain.sh` prints every row `ok` with all twelve
   mutants run and each reddening its rows, and `run-tests.sh` dispatches it as
   phase 40.
 
@@ -287,7 +287,7 @@ pairs, N2 at 12 and eight mutants, and named none of `x-name`, `d-epoch` or
   session taking a fresh epoch per open, R2, so the arm is written and keeps
   `0x44`. Under `docs/arcs/parts/crypto-primitives-K19.md:564-565` that puts
   `d-commit` at `0x45`; `d-commit` is `E244`'s owed revisit of this SPEC and
-  is not written here.
+  is not written here (⚑ written since 2026-11-22, CP-83).
 - `d-stage s` is held. Its field is a closed sum over the boot chain's stages,
   and that set has no owner: `docs/arcs/parts/crypto-primitives-K35.md:270`
   carries it as "owed, unrostered". The encoder cases over the field, so the
@@ -316,3 +316,71 @@ nothing. The two mutants step 1 gains:
   holds 67, so G3, G4 and G5 hold and G1 alone goes red. This is the mutant
   that shows G1 reads `d-epoch`'s tag from the design and not from uniqueness
   alone.
+
+⚑ **AMENDED 2026-11-22 against `crypto-primitives/K19` Q9
+(`docs/arcs/parts/crypto-primitives-K19.md:253`) and K-com
+(`:204-206`), recorded as CP-83.** §1, §3 and §4 wrote `x-seal` field-free at
+128 (`:97-98`, `:103-104`), named no `d-commit`, and held eleven arms, fourteen
+strings, G3 over 182 ordered pairs, N2 at 14 and mutants M1 to M10. `K19` Q9
+puts `x-seal` on `TagLen`, run as Motorist's τ ∈ {64, 128} (KEYAKV2:659), so a
+64-bit seal is an independent output and no prefix of the 128-bit one, by
+`K23`'s configuration rule (`docs/arcs/parts/crypto-primitives-K23.md:196-202`).
+K-com, ruled at `records/author-calls.md:701`, gives the lock and compartment
+seals a 32 B block from `E206`'s `derive` under a `DeriveUse` arm of its own,
+`d-commit`, `L` = 256; with `d-epoch` written its tag is `0x45`
+(`docs/arcs/parts/crypto-primitives-K19.md:564-565`). The amended
+`docs/arcs/parts/crypto-primitives-K27.md:142`, `:145`, `:147` and `:152` read
+the same two changes, and `E212`'s sixteen values (its §2 `:55`) are this
+SPEC's sixteen strings.
+
+| sum | arm | T | L | F | bytes, decimal | owner | consumer |
+|---|---|---|---|---|---|---|---|
+| `DuplexUse` | `x-seal t` | 128 (`0x80`) | `tag-bits t`: 64 or 128 | none, `t` read by `L`, as `x-tag` | `128 1 64`, `128 1 128` | `E244`, `docs/arcs/parts/crypto-primitives-K19.md:253` | `E244` step 4's `seal` and `open`; `E212`'s step 4 rows |
+| `DeriveUse` | `d-commit` | 69 (`0x45`) | 256 | none | `69 2 1 0` | `E244`, `docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:564-565` | `E244`'s `seal-committed` and `open-committed`, through `E206`'s `derive` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:213`) |
+
+`x-seal t128` keeps the string the field-free arm printed, `128 1 128`, so
+every 128-bit seal's bytes are unchanged. The two `x-seal` strings share their
+tag and length and differ at byte 3, as `x-tag`'s pair does (§2 `:57`); tag 69
+is held by one string. Twelve arms and sixteen strings: G1 at 16 blocks, G3
+over 240 ordered pairs, N2 at 16. The longest block is still `d-slice` at 5 B,
+`d-commit` 4 B and `x-seal t` 3 B, so G5 and the 98 B context hold; 69 sits in
+`DeriveUse`'s quarter, so G4 holds. The bytes are read from the definition:
+E1 printed `left_encode(256)` as `2 1 0` and `left_encode(64)` and `(128)` as
+`1 64` and `1 128` (§2 `:56`). N1's second program hands `enc-derive` the
+applied arm, `(enc-derive (x-seal t128))`: a probe of 2026-11-22 over these
+sums refused it `load: x-seal checked against a different data type`, the
+diagnostic N1 reads, and its twin compiled and read `x-seal t64`'s length as
+64 through the field. M3's `x-seal t64` prints `128 64` under the omitted `O0`,
+still apart from `x-seal t128`'s `128 128`. Step 1 still waits on nothing. The
+two mutants step 1 gains:
+
+- **M11** `duplex-bits`'s `x-seal` case returns 128 whatever `t`: `x-seal t64`
+  prints `128 1 128`, `x-seal t128`'s string, so a 64-bit seal is the prefix
+  of the 128-bit one again, the relation `K23`'s configuration rule puts the
+  tag length in the label to break. G3 and G1 go red; G4 and G5 hold.
+- **M12** `d-commit`'s tag 69 made 68: `d-commit` prints `68 2 1 0`,
+  `d-epoch`'s string, so the key-committing block and an epoch key over one key
+  and context are one output. G3 and G1 go red; G4 and G5 hold.
+
+The arms owed to this SPEC, read 2026-11-22:
+
+- `x-name` 132 (`0x84`): present in step 1 since CP-72 (`:98`, `:278`).
+- `d-epoch` 68 (`0x44`): present in step 1 since CP-72 (`:97`, `:279`).
+- `x-seal t` and `d-commit`: added by this amendment.
+- `K6`'s six arms, `DigestUse` `g-leaf`, `g-node`, `g-root` and `DuplexUse`
+  `x-leaf`, `x-node`, `x-root b` with `Band` as `x-root`'s field: still owed to
+  `K6`'s mint, as `:230-268` state. `crypto-primitives/K6` reads `designed`,
+  `unminted`, and `records/author-calls.md:693`, which fixes `g-leaf`'s and
+  `g-node`'s `L`, reads `unreviewed`.
+- `d-stage s` 67 (`0x43`): still held. The boot chain's stage set is "owed,
+  unrostered" (`docs/arcs/parts/crypto-primitives-K35.md:270`) and no roster
+  row holds it, so the arm has no field sum to case over.
+
+Neither step waits on `E206`. The encoders return `Bytes` and name no sponge
+state (§2 `:66`); `d-commit`'s bytes need no `derive`, and what waits on
+`E206` is its consumer, `E244`'s committing pair. `E206` is `blocked` on
+`enforcement/N53` (`E331`, specced) and `enforcement/N54` (`open`, no design).
+Steps 1 and 2 still wait on the order that holds the crypto lane until the
+memopts track finishes, and the gate's file kind is
+`records/author-calls.md:698`'s, a trigger of its own
+(`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:65`).
