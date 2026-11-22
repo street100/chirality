@@ -1,0 +1,455 @@
+---
+row: lowering-and-emit/LE94
+arc: lowering-and-emit
+title: the one-byte-cell primitive, pack-u8, with every one-byte slice site rewritten onto it so no slice remains
+kind: form
+origin: new
+req: 4
+status: draft
+updated: 2026-11-22
+---
+
+# lowering-and-emit/LE94: the one-byte-cell primitive
+
+> One roster row worked up, produced by the `element-design` run. It runs BEFORE
+> the row has an element number. §6 is the packet the mint executes.
+
+Measured at HEAD `f3030610`, 2026-11-22, by `git grep` over `lib` and `prog`, by reading,
+and by nineteen kernel probes (`records/probes/session-5ac3cc62-le94.tar.xz`, sources and
+`results.log`, each a `bin/chirality check` contained by the CLI at 1024 MB, peaks 7 to 20
+MB, `bin/chirality-bin` sha256 `91c41919609a6e01`). This run did not use `pack.py --start`:
+that write moves the arc's state cell and the orchestrating session holds the arc file. The
+six sections were written by hand; the roster change is residue R1.
+
+## 1. The obligation
+
+- **The row** (`docs/arcs/lowering-and-emit-arc.md:746`): a one-byte-cell extern in the
+  prelude beside `pack-u16`, its library block on `nb-pack16`'s pattern and its table row;
+  every one-byte slice site rewritten onto it so no slice remains; the empty sites to
+  `(str->bytes "")`, `b2` to `pack-u16`; the helper names folded; Phase 116's census
+  re-taken.
+- **Authority:** `records/author-calls.md:813`, ruled (a) 2026-11-22: Shape D of
+  `docs/arcs/parts/lowering-and-emit-LE77.md` §4, 73 sites with the three census strays.
+- **What must become true.** `git grep '(bslice (pack-u'` over `lib` and `prog` returns no
+  code line; the two `e200-quad` slices and `gsh-nib`'s slice are gone; each one-byte cell
+  the tree builds is built by one primitive whose argument the kernel proves a byte, so no
+  value is narrowed into the cell unless the site writes the narrowing; the compiler that
+  results reproduces itself.
+- **Serves:** requirement 4 (`docs/arcs/lowering-and-emit-arc.md:204`), as the roster cell
+  reads. Each removed slice is a bounds claim, `0 <= 0 <= 1 <= len`, that no checker proves:
+  `LE72`'s census demotes all 70 with `no tie` (`LE77.md:28-30`, `:195`). After this row no such
+  claim stands, and the byte range at each site is a claim the kernel checks.
+
+## 2. What the tree holds
+
+### The banks
+
+- [[banks/bounds]] names the idiom as a misconception: "Slicing a packed integer is how you
+  get one byte", 66 of 70 sites (`docs/banks/bounds.md:187-189`).
+- [[banks/attack-position]] Shard 1, the byte builder, swept for `E84`
+  (`docs/banks/attack-position.md:60-89`). Its row "a value truncated or sign-extended into
+  a byte", CWE-197, 194, 195, 191, is held in `E84` by "the value proven in 0 to 255"
+  (`:73`). §5b copies the rows this primitive reaches.
+- [[banks/memory]] Shard 6, byte cells `[len][payload]` (`docs/banks/memory.md:173-180`).
+- No bank names the primitive. The bank line LE77 R6 owed is `bounds.md:187-189`, which
+  goes stale at the build (residue R6).
+
+### The externs, the block, the table, the link
+
+| piece | where | what it is |
+|---|---|---|
+| the byte externs | `lib/prelude/prelude.chiral:96-104` | `blen`, `bget`, `bslice`, `bcat`, `brepeat`, `pack-u32`, `unpack-u32`, `pack-u16`, `unpack-u16`; every seat a bare `I64` |
+| the block to copy | `lib/lowering/tal/bytes.chiral:211-221` | `nb-pack16`: `ti-const 1 2`, `ti-bnew 2 1`, two `ti-bput` of `x mod 256` and `(x div 256) mod 256`, `ti-ret 2`. The value is reduced inside, so `pack-u16` and `pack-u32` narrow silently above their width |
+| the table rows | `lib/lowering/tal/erase.chiral:183-184` | `"pack-u32"` to `"nb-pack32"`, `"pack-u16"` to `"nb-pack16"`; the same list is `prim2lib-table` |
+| the link | `lib/lowering/tal/bytes.chiral:804-816`; `lib/lowering/compile-emit.chiral:418-422`, `:443-446`, `:453-455` | `native-lib` is linked whole into every image, ahead of `link-lib` and the object. `E259`'s `buf-lib` is appended after the object only when the object calls one of its routines, because "a routine appended to [native-lib] would move every program's code" (`:418-419`). `pure-lib-offender` reads `native-lib` and `buf-lib` against `prim2lib-table` (`:455`) |
+| the refinement below | `lib/lowering/compile-front.chiral:99` | a `t-refine` lowers to its base: a refined extern seat is a `tt-i64` below |
+| no other table | `git grep '"pack-u16"\|nb-pack16'` | the prelude, the erase row, the block, `native-lib` and `tools/bounds-census/census.py:145` are every mention; the kernel, the loader and the evaluators hold no list of the byte externs |
+
+### The name
+
+The tree already calls the missing thing `pack-u8` four times: `lib/lowering/compile-emit.chiral:31`
+("No pack-u8 exists in the pure bytes fragment"), `:63`, `docs/examples/E150-argv.md:279`,
+`docs/arcs/parts/display-calculus-R3.md:56` ("no `pack-u8` ... holds"). No code defines it
+(`git grep pack-u8` over `lib` and `prog`: comments only). A bare `byte` is taken:
+`lib/protocol/inet.chiral:33` defines `(def byte (-> I64 Bytes) ...)`, and E84's SPEC uses
+`Byte` for the type `(refine I64 (>= 0) (< 256))`
+(`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:77`).
+
+### The byte type the tree has settled
+
+- `E84`'s SPEC, `audited`, narrows the two other byte seats to `(refine I64 (>= 0) (< 256))`:
+  `bbuf-put`'s value and `bld-put`'s (`E84 SPEC:32`, `:287`, `:412`), and `bget`'s result
+  (`:285`). Where a site's value is unproven it writes the mask: `w3_bbuf_rmw.prog:18`
+  becomes `(bbuf-put s n b i (band x 255))` (`:300`); emit's displacement bytes are
+  `(band (shr d 8) 255)` (`:655`).
+- A mask inside the routine is a registered defect: PRB-142, `bbuf-put` "stores an `I64`
+  into a byte slot by masking it, so a value outside 0 to 255 is truncated with no refusal",
+  claim "A value is stored at its type or refused" (`records/lenses/problems.md:1989-1996`),
+  CWE-197 under FD-159 (`records/findings.md:5247`). [[bug-classes]] names refinement types
+  as how out-of-range values get said (`docs/definitions/bug-classes.md:84`).
+- What the kernel proves at a refined seat today, probed: a literal in range (p1), refused
+  at 256 (p10); `band` with a literal, `bor`, `bxor` and `shr` over such operands under
+  `E275` (p3, p8, p11; `lib/typing/refine.chiral:169-203`); a variable narrowed by nested
+  direct comparisons, a lambda parameter or a constructor field (p5, q4;
+  `lib/typing/kernel.chiral:1987-1999`); a parameter or constant declared at the byte type
+  (p9, q3); a let bound to an extern whose result is the byte type (r1). Refused: a bare
+  `I64` parameter (p2), a guard written with `and` (p4, since `narrow-branch` reads only a
+  direct comparison), any `+` (p6; `E275` adds no rule, `refine.chiral:170-173`), a case
+  term as the argument (q2), a let-bound `band` (q7), `bget` at HEAD (p7), and a value
+  through a def declared to return `I64` (r3).
+
+### The sites, counted
+
+`git grep -n -o -E '\(bslice \(pack-u(32|16) ...\) [0-9]+ [0-9]+\)'` over `lib` and `prog`:
+72 matches, two of them comment lines (`prog/scriba/file-io.chiral:31`,
+`prog/shilpa/tools-fs.chiral:25`): **70 code sites**, as `LE77` counted at `d08a3e1b`. By
+shape: 60 `(pack-u32 x) 0 1`, 6 `(pack-u16 x) 0 1`, 3 `(pack-u32 0) 0 0`, 1
+`(pack-u32 v) 0 2`. With the three strays, **73**. By argument: 35 one-byte sites pass a
+literal, 31 pass a parameter or a computed value. Untracked files at HEAD
+(`prog/demo/passman-min`, `prog/gate-peel-index.chiral`) hold none.
+
+The strays, read at HEAD:
+
+- `prog/samples/e200-coverage-composite.prog:99`, `:106`: `(cover (bslice (e200-quad 0 0 0 0) 0 1))`
+  and `(e200-quad 255 0 0 0)`, one coverage byte cut from a four-byte quad; census class C1,
+  hand verdicts at `tools/bounds-census/verdicts.tsv:52-53`.
+- `prog/gate-shamir.chiral:141`: `gsh-nib`, `(str-sub "0123456789abcdef" (band v 15) (+ (band v 15) 1))`,
+  census C1 by the tool. It is not the pack idiom: no wider cell is packed and cut. It reads
+  one character of a sixteen-character table at an index `E275` proves in `[0, 16)`. Its
+  result is a one-character `Str`, and the slice is the read. Three twins hold the identical
+  text and were not counted, being census C2 or newer: `prog/samples/e200-coverage-composite.prog:32`
+  (`e200-nib`, C2, verdict "every caller passes a band at 15"), `prog/e189-widening-multiply.prog:48`
+  (`e189-nib`), `prog/e266-tail-stack.prog:183` (`ts-hexd`). `lib/protocol/apc.chiral:132`
+  (`hex-digit`) computes the same digit through `(byte->str (+ 48 v))`.
+
+The 73, by lane, each with its def and the form §5 gives it (key below the table):
+
+| # | lane | site | def | argument | form |
+|---|---|---|---|---|---|
+| 1 | lowering | `lib/lowering/compile-emit.chiral:35` | `byte1` | `b` (pack-u16) | fold: 11 callers, all literal, L |
+| 2 | lowering | `lib/lowering/mach/asm-reloc.chiral:47` | `zeros` | 0 | kept, L |
+| 3 | lowering | `lib/lowering/mach/asm-reloc.chiral:100` | `eb1` | `v` | fold: 11 callers L, `(eb1 cc)` at `:121` M |
+| 4 | lowering | `lib/lowering/tal/bytes.chiral:612` | `bput-u8` | `val` | Ma: its header says "val & 0xFF" (`:602`) |
+| 5 | lowering | `lib/lowering/tal/eval.chiral:68` | `onezero` | 0 (pack-u16) | fold: `ev-zeros` `:69`, L |
+| 6 | lowering | `lib/lowering/tal/eval.chiral:70` | `byte-of` | `v` (pack-u16) | fold: `bput-bytes` `:72`, Ma: its header says "bput writes the low byte of v" (`:67`) |
+| 7 | lowering | `lib/lowering/x64/mach.chiral:27` | `b1` | `v` | kept, Ma: 350 callers unchanged (333 literal, 17 computed) |
+| 8 | lowering | `lib/lowering/x64/mach.chiral:29` | `b2` | `v`, `0 2` | kept, `(pack-u16 v)`: same two bytes, `nb-pack16` computes them as `nb-pack32` does |
+| 9 | lowering | `lib/lowering/x64/mach.chiral:777` | `one-zero` | 0 | fold: `:785`, L |
+| 10 | surface | `lib/surface/sexp.chiral:48` | `u8` | `c` | fold: 7 callers; `:294` R (`CH-RPAREN` declared at the byte type), `:200`, `:206`, `:304`, `:306`, `:311`, `:312` M |
+| 11 | module | `lib/module/resolve.chiral:59` | `res-nul-byte` | 0 | fold: `:206`, L; the comment `:54-58` goes |
+| 12 | crypto | `lib/crypto/chacha.chiral:53` | `cc-empty` | `0 0` | kept, `(str->bytes "")` |
+| 13 | crypto | `lib/crypto/chacha.chiral:160` | `cc-b1` | `b` | fold: `:174`, M (`E84` step 7 deletes both) |
+| 14 | crypto | `lib/crypto/poly1305.chiral:34` | `pl-b1` | `b` | fold: `:42`, `:147`, L |
+| 15 | crypto | `lib/crypto/poly1305.chiral:36` | `pl-empty` | `0 0` | kept, `(str->bytes "")` |
+| 16 | crypto | `lib/crypto/prim.chiral:36` | `pm-b1` | `b` | fold: `lib/crypto/shamir.chiral:70`, `:176`, `lib/crypto/shamir-refresh.chiral:119`, M |
+| 17 | crypto | `lib/crypto/prim.chiral:39` | `pm-empty` | `0 0` | kept, `(str->bytes "")` |
+| 18 | evidence | `lib/evidence/pin-text.chiral:97` | `pt-byte` | `v` | fold: `:154`, `:240`, `:382`, M |
+| 19 | protocol | `lib/protocol/apc.chiral:66` | `byte->str` | `n` (pack-u16) | kept, R; callers `:67-68` literal; `hex-digit` `:132` rewritten H |
+| 20 | protocol | `lib/protocol/inet.chiral:34` | `byte` | `n` (pack-u16) | kept, Ma: its header says "low 8 bits of n" (`:33`) |
+| 21 | protocol | `lib/protocol/json.chiral:25` | `byte->str` | `c` | fold: its one caller `:61`, `(str-cat (byte->str c-bslash) "r")`, becomes the literal `"\\r"` |
+| 22 | protocol | `lib/protocol/json.chiral:26` | `u8` | `c` | fold: 10 callers `:163-173`, `:226`, `:239`, M |
+| 23 | protocol | `lib/protocol/render.chiral:272` | `ansi-esc` | 27 | kept, L |
+| 24 | protocol | `lib/protocol/term.chiral:141` | `nul-byte` | 0 | fold: term `:199`, `:209`, `:292`; `lib/capability/session.chiral:33`, `:43`, L |
+| 25 | protocol | `lib/protocol/vt-parser.chiral:87` | `apc-cp->str` | `c` (pack-u16) | fold: `:89`, M |
+| 26 | protocol | `lib/protocol/wire.chiral:10` | `zb` | 0 | fold: `:26`, L |
+| 27 | runtime | `lib/runtime/proc.chiral:175` | `nul-byte` | 0 | fold: proc `:183`; `lib/evidence/gate-judge.chiral:90`, `:419`; `lib/evidence/test-floor.chiral:313`, `:566`; `prog/samples/t1_child_ctty.prog:18`; `prog/samples/t1_child_wiring.prog:22`, L |
+| 28 | tools | `prog/paren-audit.prog:38` | `nul-byte` | 0 | fold: `:213`, L |
+| 29 | tools | `prog/prose-lint.prog:47` | `nul-byte` | 0 | fold: `:233`, L |
+| 30 | tools | `prog/shape-census.prog:60` | `nul-byte` | 0 | fold: `:596`, L |
+| 31 | tools | `prog/wield.prog:17` | `nul-byte` | 0 | fold: `:37`, L |
+| 32 | element roots | `prog/e263-n-ary-return.prog:36` | `na-write` | 0 | L |
+| 33 | element roots | `prog/e266-tail-stack.prog:35` | (inline) | 0 | L |
+| 34 | gates | `prog/gate-shamir-refresh.chiral:135` | `gsr-b1` | `v` | fold: `:163` B (`band` already); `:176` the pack pushed into the case's two arms, 0 L and the `bget` M |
+| 35 | gates | `prog/gate-shamir.chiral:207` | `gsh-b1` | `v` | fold: `:214`, `:252`, B (`band` already) |
+| 36 | gates | `prog/gate-shamir.chiral:141` | `gsh-nib` | stray | H |
+| 37 | scriba | `prog/scriba/chiral-mode.chiral:439` | `cm-spaces` | 32 | L |
+| 38 | scriba | `prog/scriba/command-loop.chiral:220` | `bel-byte` | 7 | kept, L |
+| 39 | scriba | `prog/scriba/command-loop.chiral:1712` | `self-insert-recurse` | `code` | R: the parameter at the byte type; caller `:2712` G, `:2714` literal 10 |
+| 40 | scriba | `prog/scriba/command-loop.chiral:1803` | `vim-line-read` | `code` | G |
+| 41 | scriba | `prog/scriba/command-loop.chiral:3030` | `kh-type-key` | `code` | G |
+| 42 | scriba | `prog/scriba/command-loop.chiral:3162` | `qr-read` | `code` | G |
+| 43 | scriba | `prog/scriba/command-loop.chiral:3220` | `isearch-loop` | `code` | G |
+| 44 | scriba | `prog/scriba/file-io.chiral:34` | `path-bytes` | 0 | kept, L; the comment `:31-33` goes |
+| 45 | scriba | `prog/scriba/keymap.chiral:217` | `km-code->char` | `code` | G |
+| 46 | scriba | `prog/scriba/keymap.chiral:224` | `km-ctrl->char` | `(+ code 96)` | G and B: `(bor 96 code)` under code in `[1, 26]` |
+| 47 | scriba | `prog/scriba/keymap.chiral:280` | `km-cr` | 13 | kept, L |
+| 48 | scriba | `prog/scriba/manas-mode.chiral:882` | `one-byte` | `n` | kept, R; six literal callers `:883-884` |
+| 49 | scriba | `prog/scriba/minipuffer.chiral:96` | `minipuffer-insert` | `code` | G |
+| 50 | scriba | `prog/scriba/minipuffer.chiral:169` | `mp-esc` | 27 | kept, L |
+| 51 | scriba | `prog/scriba/str-edit.chiral:979` | `flat-toggle-case` | `c2` | G and B: each letter arm `(pack-u8 (bxor c 32))`, the third arm answers `s`, the string the code rebuilt unchanged |
+| 52 | scriba | `prog/scriba/str-edit.chiral:1108` | `flat-replace-char` | `code` | M |
+| 53 | scriba | `prog/scriba/vim-mode.chiral:100` | `key-motion-char` | `code` | G |
+| 54 | shilpa | `prog/shilpa/tools-fs.chiral:27` | `fs-path-bytes` | 0 | kept, L; comments `:15-17`, `:24-25` go |
+| 55 | shilpa | `prog/shilpa/turn.chiral:67` | `ag-nul` | 0 | fold: `:74`, L; comment `:25` goes |
+| 56 | samples | `prog/samples/e103_pty_roundtrip.prog:16` | `test-byte` | 65 | kept, L |
+| 57 | samples | `prog/samples/e106_drain_control.prog:21` | `devnull` | 0 | kept, L |
+| 58 | samples | `prog/samples/e123_porttype_carrier.prog:32` | `devnull` | 0 | kept, L |
+| 59 | samples | `prog/samples/e124_adopt_roundtrip.prog:27` | `devnull` | 0 | kept, L |
+| 60 | samples | `prog/samples/e124_reject_double_close.prog:13` | `devnull` | 0 | kept, L |
+| 61 | samples | `prog/samples/e124_reject_drop.prog:14` | `devnull` | 0 | kept, L |
+| 62 | samples | `prog/samples/e124_reject_use_after_move.prog:14` | `devnull` | 0 | kept, L |
+| 63 | samples | `prog/samples/prapanca-flow-conform.prog:44` | `mr-path-bytes` | 0 | kept, L |
+| 64 | samples | `prog/samples/prapanca-run-conform.prog:41` | `mr-path-bytes` | 0 | kept, L |
+| 65 | samples | `prog/samples/slices4_open_create.prog:8` | `oc-nul-byte` | 0 | deleted: no caller |
+| 66 | samples | `prog/samples/slices4_open_create.prog:10` | `oc-create-new` | 0 | L |
+| 67 | samples | `prog/samples/slices4_open_create.prog:12` | `oc-truncate-existing` | 0 | L |
+| 68 | samples | `prog/samples/t1_child_ctty.prog:16` | `marker-ok` | 90 | kept, L |
+| 69 | samples | `prog/samples/t1_child_ctty.prog:17` | `marker-no` | 88 | kept, L |
+| 70 | samples | `prog/scriba/samples/t5_utf8.prog:10` | `mkbyte` | `n` | fold: `:11`, M |
+| 71 | samples | `prog/scriba/samples/t5_vt_parser.prog:18` | `mkbyte` | `n` | fold: `:19`, M |
+| 72 | samples | `prog/samples/e200-coverage-composite.prog:99` | `compile-main` | stray | `(cover (pack-u8 0))`, L |
+| 73 | samples | `prog/samples/e200-coverage-composite.prog:106` | `compile-main` | stray | `(cover (pack-u8 255))`, L |
+
+Key. **L** a literal argument. **R** a parameter or constant declared at the byte type, its
+callers proving. **G** a guard written with `and` respelled as nested direct comparisons,
+the false arm repeated (q4). **B** a bitwise form `E275` reads. **Ma** a mask written where
+the def's own header states that it takes the low byte. **M** a mask written where the
+value is a byte by construction the kernel cannot follow today. **H** the hex-digit form
+of §5 decision 7. **fold** the helper's def deleted, its callers calling `pack-u8`.
+
+By lane: lowering 9, surface 1, module 1, crypto 6, evidence 1, protocol 8, runtime 1,
+tools 4, element roots 2, gates 3, scriba 17, shilpa 2, samples 18.
+
+### The compiler closure
+
+`chirality_blob_file lib:prog prog/compiler.prog` (`bin/chirality-resolve.sh`) resolves 76
+modules at HEAD. Of the 73 sites, 8 sit inside: rows 1, 2, 3, 4, 7, 8, 9 and 10
+(`compile-emit`, `asm-reloc` twice, `tal/bytes`, `x64/mach` three times, `surface/sexp`),
+the census's `compiler` reach agreeing. The prelude, `erase.chiral` and `compile-emit.chiral`
+carry the primitive itself. So the promotion is `C1 != C2`, then `C2 == C3`.
+
+### The census
+
+`records/bounds-census.md:20`: `census counts: C1 80 C2 327 C3 26`, 433 sites, over `lib`
+`09ec89e4`, `prog` `ccdd4152`. 69 of those rows are direct pack slices, all C1 (reach:
+compiler 8, gate 2, program 32, sample 20, unreached 7); the two `e200-quad` rows and
+`gsh-nib` are C1. `prog/e266-tail-stack.prog:35` is newer than that tree. The `brepeat` row
+at `lib/lowering/tal/bytes.chiral:581` is C2 and stays: it fills `4(q + 1)` zero bytes.
+
+### Prior art
+
+- **A one-element sequence made directly**: F\*, `FSTARSEQ:34 "val create: #a:Type -> nat -> a -> Tot (seq a)"`,
+  with `cons` building the one-element case as `create 1 x` (`FSTARSEQ:58`), under FD-26
+  (`records/findings.md:367`), as `LE77` §2 pinned. No surveyed source cuts a wider packing
+  to get one element.
+- **A narrowing at a byte seat is CWE-197**, FD-159 §4-5 (`records/findings.md:5247-5259`).
+- **Not found**: `records/findings.md` for `pack-u8`, `one-byte`, `Bytes.make`, `Char.chr`,
+  `uint8` matches nothing on this subject. How published languages type a single byte
+  handed to a byte-cell constructor (OCaml's `Bytes.make` over `char`, Rust's `u8`, Go's
+  `byte`) is unpinned: owed research, residue R5.
+
+## 3. The delta
+
+Nothing of the primitive exists: no extern, no block, no table row. Every one of the 73
+sites is live. The delta is:
+
+| step | what is missing |
+|---|---|
+| D1 | `(extern pack-u8 (-> (refine I64 (>= 0) (< 256)) Bytes))` in the prelude |
+| D2 | `nb-pack8`, its block, linked only into an image that calls it |
+| D3 | the `prim2lib-table` row `"pack-u8"` to `"nb-pack8"` |
+| D4 | the 73 rewrites, the 27 helper defs deleted and their 79 callers rewritten, 3 callers of kept helpers rewritten, and the comments that explain the workaround (§6) |
+| D5 | the census re-taken and Phase 116's line moved; the two hand verdicts the `e200` rows used deleted |
+| D6 | a gate for the primitive itself: admit rows, refusal rows, a mutant on the seat and one on the block |
+
+It is not empty, and it is not the row's text alone: the row did not say what the argument
+must be, and that decision (§5 decision 2) sets the form of 31 of the 73 sites.
+
+## 4. The shapes
+
+Three decisions the tree does not settle by itself: what the argument's range is, where the
+routine is linked, and what each helper becomes.
+
+### The argument's range
+
+**Shape R: a refined seat.** `(refine I64 (>= 0) (< 256))`, the type `E84` gives its byte
+seats. The kernel proves every call at load; the block reduces nothing and checks nothing.
+- *Costs:* a site the kernel cannot prove is rewritten into a form it can: a respelled
+  guard, a bitwise form, a parameter declared at the byte type, or a written `band`. 37 of
+  the 69 one-byte sites (the 66, the two `e200` strays, `gsh-nib`) pass a literal and
+  prove as written; the rest are the
+  forms in §2's table, 35 written masks among them (§5 decision 3).
+- *Forbids:* `(pack-u8 256)` and `(pack-u8 x)` over an unproven `x` load nowhere; a value
+  cannot be narrowed into the cell unless the site writes the narrowing.
+
+**Shape M: a bare seat, the block masks.** The block does `ti-bput 2 3 0` over whatever
+the register holds, as `nb-pack16` does.
+- *Costs:* nothing at any site; every rewrite is textual.
+- *Forbids:* nothing. It is PRB-142's defect, CWE-197, in a new primitive: a value outside
+  0 to 255 stored as its low byte with no refusal.
+
+**Shape T: a bare seat, the block traps.** The block compares the value against `[0, 256)`
+and leaves through `E176`'s fail routine, as `records/author-calls.md:762` patterns a check
+the compiler cannot prove.
+- *Costs:* a compare and branch per call, a fail path in the block, and a shed route owed
+  for proven sites (an `nb-pack8-in` entry and a settle rewrite on `E369`'s model,
+  `LE77.md:210-224`), which is the checker machinery `:813` declined for the slices.
+  `(pack-u8 256)` loads and traps when run.
+- *Forbids:* a silent narrowing, at run time.
+
+### The link
+
+**Shape N: append `nb-pack8` to `native-lib`.** One line. Every image in the tree moves:
+`native-lib` precedes `link-lib` and the object (`compile-emit.chiral:453`).
+**Shape U: link it on use, `E259`'s mechanism.** `with-buf-lib` (`:443-446`) generalised to
+any list linked on use; `nb-pack8` in a list of its own; `pure-lib-offender` reads it
+(`:455`). About ten lines; an image that never calls `pack-u8` keeps its bytes.
+**Shape I: lower it inline** in `lib/lowering/upper/lower.chiral`, as `E259` lowers a
+buffer read to one slot instruction. No call, three instructions per site; a new arm in the
+upper lowering for a pure prim that the `prim2lib-table` route already serves.
+
+### The helpers
+
+**Shape F: fold.** A helper whose body is the idiom and nothing else is deleted and its
+callers call `pack-u8`. **Shape K: keep, body rewritten.** The name survives with
+`(pack-u8 ...)` inside. Decided per helper by what the name says (§5 decision 5).
+
+## 5. The call
+
+**Shape R, Shape U, and per helper F or K by its name.** `pack-u8` is
+`(extern pack-u8 (-> (refine I64 (>= 0) (< 256)) Bytes))`, after `unpack-u16` at
+`prelude.chiral:104`.
+
+| # | Decision | Disposition | Basis |
+|---|---|---|---|
+| 1 | The name | RESOLVED: `pack-u8` | design-principles' regularity test, "can a reader generalize it from one example" (`docs/definitions/design-principles.md:115-116`): `pack-u32` 4 bytes, `pack-u16` 2, `pack-u8` 1. The tree's own word for the missing thing four times (§2). A bare `byte` is a program-level def at `inet.chiral:33` and the type's name in `E84`; short bare words are kept for important primitives (`records/author-calls.md:786`) |
+| 2 | The argument's range | RESOLVED: Shape R | `E84`'s audited SPEC types every byte seat the same way and writes the mask at an unproven site (`E84 SPEC:32`, `:287`, `:300`); a mask inside is PRB-142's defect (`problems.md:1989-1996`); [[bug-classes]] says out-of-range values through refinement types (`bug-classes.md:84`). Shape T answers "cannot be proved" where `:762` applies, a check the compiler cannot decide; here every in-tree site is made to prove at the rewrite. The adjacent open call, `:796`, is about `str-sub`, `bslice` and `bget` calls the checker cannot prove in range; it governs no value seat |
+| 3 | A site the kernel cannot prove | RESOLVED: G, B or R where the code already holds the fact; a written `(band x 255)` otherwise | the forms are the probes of §2. G respells a guard that exists (rows 40-46, 49, 51, 53, and `command-loop:2712`); B is exact where the literal's set bits clear the operand's range (`(bor 96 code)` for code in `[1, 26]`, `(bxor c 32)` for an ASCII letter); R where every caller proves (rows 19, 39, 48, `CH-RPAREN`). Ma, 4 masks: `b1`, `inet`'s `byte`, `bput-u8`, `eval`'s `bput-bytes`, each a def whose header states it takes the low byte, which is the operation (an x86 displacement byte of a negative offset is its two's-complement low byte). M, 31 masks: `E84`'s written form (`E84 SPEC:300`) over values that are bytes by construction the kernel cannot follow (a `bget` at HEAD, a sum, a value through a def returning `I64`, a list element). Each is written at its site, so the narrowing is visible and counted; §6 lists which later work retires which |
+| 4 | The link | RESOLVED: Shape U | `compile-emit.chiral:418-422` settles it for a routine added after `native-lib` froze: "a routine appended to it would move every program's code". Shape I adds an upper lowering arm for a prim the table route serves (`erase.chiral:183-184`, `E200`'s `bover` at `:188`) |
+| 5 | Each helper | RESOLVED: fold a name that restates the byte's value or is an alias of the primitive (27 defs, 20 names: `byte1`, `eb1`, `onezero`, `byte-of`, `one-zero`, `u8` twice, `res-nul-byte`, `cc-b1`, `pl-b1`, `pm-b1`, `pt-byte`, `json`'s `byte->str`, `apc-cp->str`, `nul-byte` six times, `zb`, `gsr-b1`, `gsh-b1`, `mkbyte` twice, `ag-nul`, `oc-nul-byte`); keep a name that states a role or a different operation (`b1` and `b2`, the encoder's width family beside `b4` and `b8`; `zeros`; the three empties, `cc-empty` the documented refusal; `apc`'s `byte->str` and `one-byte`, a byte to a `Str`; `inet`'s `byte` and `bput-u8`, the low byte; `ansi-esc`, `bel-byte`, `km-cr`, `mp-esc`, `marker-ok`, `marker-no`, `test-byte`, `devnull` six times, the four path helpers, `gsh-nib`) | `:813`'s own reason, "about 30 names for one operation is a missing primitive". `nul-byte`'s six copies are the flat label space's collision, worked around in four comments (`prog/scriba/file-io.chiral:31-33`, `prog/shilpa/tools-fs.chiral:15-17`, `prog/shilpa/turn.chiral:25`, `lib/module/resolve.chiral:54-58`); folding removes the collision for this name. `b1` keeps 350 callers unchanged, where folding would write 17 masks into the encoder for no reader's gain |
+| 6 | The empties and `b2` | RESOLVED as the row reads | `(str->bytes "")` is a zero-length cell; `pack-u16 v`'s two bytes are `nb-pack32`'s first two, the same `mod` and `div` chain (`bytes.chiral:189-221`) |
+| 7 | `gsh-nib` | RESOLVED: the digit code computed and packed, the table read removed | it is a table read, not the pack idiom (§2), and `:813` names it. A `bget` of the table would keep an access the lower checker cannot prove (the literal's length reaches no lower fact, `LE77.md:195`). The form, q1: `(bytes->str (case (<i (band v 15) 10) (true (pack-u8 (bor 48 (band v 15)))) (false (pack-u8 (band (+ 87 (band v 15)) 255)))))`; the letter arm's mask is M, an addition the kernel has no rule for. `apc`'s `hex-digit` takes the same arms through its kept `byte->str` |
+| 8 | `gsh-nib`'s three twins | RESOLVED: outside this row | `:813` counts 73 "with the three census strays", the C1 one-byte slices outside the pack idiom; `e200-nib` is C2 and the other two are newer than the census. Whether they take decision 7's form is an extension of a ruling, residue R2 |
+| 9 | `census.py`'s const rule | RESOLVED: no `pack-u8` rule | no `(bslice (pack-u8 ...))` site exists to class; `:144-145` stay for the `brepeat` row |
+| 10 | The order against `E84` | RESOLVED: no blocking edge; serialized at promotion | `E84` waits on `E286` (`E84 SPEC:1041`; `docs/elements/ledger.md:539`, `design`). It rewrites four files this row edits (`json`, `sexp`, `chacha`, `asm-reloc`; steps 5 to 8) and narrows `bget` (step 1). Whichever builds second re-counts at its HEAD: built after `E84`, this row writes fewer M masks; built first, `E84`'s SPEC takes a revisit for the lines it quotes (residue R4) |
+
+### 5a. What the lower checker proves of the result
+
+`nb-pack8` under `E346` (`E346` SPEC audited, unbuilt): F1 gives `r1 : [1, 1]` and F3 the
+tie `r1 ~ len(r2)` (`docs/arcs/parts/lowering-and-emit-LE64.md:423`, `:425`); the one
+`ti-bput 2 3 0` at `r3 : [0, 0]` meets A2, a constant ceiling below a constant floor of a
+register tied to the length (`LE64.md:458`), so the block's only access is proved inside
+it. The result is a plain `tt-bytes`: `E346` refuses a `tt-len` result and keeps every
+result fact closed (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:210-213`),
+and Q15 puts no refined type on a block `LE56`'s J binds to an upper name (`LE64.md:388`).
+The parameter is `tt-i64` for the same reason: the byte range is the upper kernel's proof
+and the lower checker states nothing of it. Nothing below needs it: `x-bpt` stores the
+register's low eight bits (`x-store-byte`, `lib/lowering/x64/mach.chiral:727-733`), which are the value when it is in `[0, 256)`, and `E346`'s F12
+gives any later `bget` of the cell `[0, 255]` whatever was stored. A caller's cell gets no
+length fact, which no site needs, since no slice of it remains.
+
+### 5b. Position sweep
+
+`pack-u8` builds a cell: [[banks/attack-position]] Shard 1, the byte builder
+(`docs/banks/attack-position.md:60-89`, swept for `E84`). The rows it reaches:
+
+| class | CWE (`CVCWECSV`) | today at the 73 sites | how this row holds it |
+|---|---|---|---|
+| a value truncated or sign-extended into a byte | 197 (`:172`), 194, 195, 191 | every one-byte site keeps the low byte of any `I64` silently, the slice dropping the rest | type: the seat is the byte; a narrowing exists only where a site writes `band`, 35 of them, each listed in the SPEC's census |
+| write or read past either end, off by one | 787 (`:639`), 125 (`:108`) | a one-byte slice of a 4-byte cell, trapped by `E176` and never proved (`LE77.md:195`) | construction: no slice remains; the block's one write is at index 0 of a 1-byte cell, proved by `E346`'s A2 (§5a) and checked by the instruction under `records/author-calls.md:98` |
+| size computed by wrapping arithmetic, a length trusted from input | 680, 190, 131, 130 | none: the lengths are literals | construction: the length is the constant 1 in the block |
+| a byte nobody wrote | 908 (`:681`) | none | construction: the cell's one byte is the block's one write |
+| unbounded growth, quadratic building | 407, 789 | the per-byte `bcat` accumulators (`json.chiral:239`, `sexp.chiral:200`) stay quadratic | a limit of this row, which changes how a byte is built and not how bytes accumulate; owned by `E84` |
+| a failed allocation | 789 (`:641`) | `ti-bnew` past the arena traps | unchanged; `errors-as-values/EV19`, as Shard 1 reads |
+| the output's length or a write's timing reveals a secret | 203, 208 | the crypto sites build one-byte cells of share and keystream bytes (`shamir.chiral:70`, `chacha.chiral:174`) | construction: the block has no branch on the value and each M is a branch-free `band`; the G respellings branch on key codes, which are not secret |
+| secret bytes left in released memory | 226, 244 | unchanged | a limit until `E82`, as Shard 1 reads |
+| a NUL or a multi-byte unit split at a crossing | 170, 158 | the path helpers append a NUL for `openat`; an interior NUL in the path cuts it there | unchanged by this row; the crossing's row, Shard 7 (`attack-position.md:136`) |
+| a speculated write past the check | 1342 | no barrier | a limit until `records/author-calls.md:656` is ruled |
+
+No class here is missing from [[bug-classes]].
+
+## 6. The mint packet
+
+- **Elements:** one. The primitive, its seat and the rewrite constrain each other: the seat
+  decides each site's form, and the ruling's "no slice remains" needs every site rewritten
+  in the commit series that lands the primitive.
+- **Band:** `UNASSIGNED`. The arc holds no reserved block; the mint takes the next number
+  free tree-wide (`docs/decisions/decision-lane-split.md`).
+- **Catalog row:**
+  `| E<NN> | **The one-byte cell, pack-u8**: (extern pack-u8 (-> (refine I64 (>= 0) (< 256)) Bytes)) in the prelude, the nb-pack8 block (ti-const 1, ti-bnew, one ti-bput at 0, ti-ret) linked on use by E259's mechanism, and the prim2lib-table row; every one-byte slice of a pack-u32 or pack-u16 cell (66), the two e200-quad slices and gsh-nib's digit-table slice rewritten onto it, the three empty slices to (str->bytes ""), b2 to pack-u16; 27 helper defs under 20 names folded; a site the kernel cannot prove a byte takes a respelled guard, a bitwise form, a byte-typed parameter or a written band; Phase 116's census re-taken | primitive | F*'s create 1 x for a one-element sequence (FSTARSEQ:34, :58), FD-26; CWE-197 at a byte seat, FD-159 | IMPL | records/author-calls.md:813, Shape D of lowering-and-emit/LE77: about 30 names for one operation is a missing primitive, and removing the slice removes its unproved bounds claim. Designed by lowering-and-emit/LE94 | SH |`
+- **Ledger row:**
+  `| E<NN> | bytes | design | The one-byte cell: pack-u8 at the byte type in prelude.chiral, nb-pack8 in tal/bytes.chiral linked on use, its erase.chiral row; the 73 sites of lowering-and-emit/LE94 §2 rewritten and no (bslice (pack-u ...)) code line left; the census re-taken. Check: a phase admitting pack-u8 at 0, 255, a band and a guarded variable with the bytes printed, refusing 256 and an unproven I64 at load; mutants on the seat and the block; C1 != C2, C2 == C3 | lowering-and-emit/LE94, LE77, records/author-calls.md:813, E84 | SH |`
+- **The gate**, a phase of its own numbered at SPEC, every row a run:
+  - *Admit:* `(pack-u8 0)`, `(pack-u8 255)`, `(pack-u8 (band v 255))`, a variable under
+    nested direct guards; each prints its byte and `blen` 1. Mutant: the block's
+    `ti-const 1 1` changed to 2, `blen` reads 2.
+  - *Refuse at load*, `cannot prove refinement`: `(pack-u8 256)`, `(pack-u8 -1)`, an `I64`
+    parameter, a guard written with `and`. Mutant: the seat widened to `I64`, every refuse
+    row loads.
+  - *Link:* a root that never calls `pack-u8` emits the bytes it emitted before; one that
+    calls it carries `nb-pack8` once. Mutant: `nb-pack8` appended to `native-lib`, the
+    first root's bytes move.
+  - *No slice:* `git grep -c '(bslice (pack-u'` over `lib` and `prog` counts comments
+    only, and none of the 73 sites' slice text survives.
+  - *The suite:* every phase that dispatches a root among §2's 63 files green, Phase 31
+    (crypto), Phase 33 (`e200`), the scriba and shamir gates, Phase 116 with the new
+    counts.
+  - *Image:* `C1 != C2` (8 sites and the prim inside the closure), `C2 == C3`.
+- **Census (D5):** over the census tree, C1 falls by 72 (69 pack rows, 2 `e200`, `gsh-nib`),
+  80 to 8, C2 and C3 unchanged, sites 433 to 361, before whatever else the re-take's tree
+  holds. `tools/bounds-census/verdicts.tsv:52-53` deleted in the same commit, else the tool
+  exits 1 on a verdict no site used. `census mutant A` names `lib/protocol/wire.chiral:103`,
+  which moves to `:102` when `zb` goes; the re-take re-pins both mutant lines.
+- **What retires the masks:** of the 31 M masks, the `bget`-derived ones (`json.chiral:239`,
+  `sexp.chiral:200`, `:304-312`, `gate-shamir-refresh.chiral:176`) prove once `E84` step 1
+  narrows `bget`; the `utf8` and `esc-char` ones go with `E84` steps 5 and 6 over `E286`;
+  `cc-b1`'s with `E84` step 7; the two hex-letter arms with an interval addition rule in the
+  refinement domain, which no row owns (residue R3); the rest (`pm-b1`'s, `pt-byte`'s,
+  `mkbyte`'s, `eb1 cc`, `apc-payload->str`, `flat-replace-char`) with a byte-typed result on
+  the def or field that produces them.
+- **Size:** about 260 changed lines in 63 files: the prelude 2, `erase.chiral` 1,
+  `bytes.chiral` 12 (the block, the on-use list, `bput-u8`), `compile-emit.chiral` 25 (the
+  on-use generalisation, `byte1` and its 11 callers, two comments); 73 site lines, 79 caller
+  lines of folded helpers, 3 callers of kept helpers, 27 def lines deleted, about 30 lines
+  of respelled guards, about 15 comment lines; the gate's root and refuse fixtures about 60.
+  Inside the closure about 65. Basis: the counts of §2, line for line.
+- **Files:** the 51 files holding a site (§2's table), and `lib/capability/session.chiral`,
+  `lib/evidence/gate-judge.chiral`, `lib/evidence/test-floor.chiral`,
+  `prog/samples/t1_child_wiring.prog`, `lib/crypto/shamir.chiral`,
+  `lib/crypto/shamir-refresh.chiral`, `prog/scriba/help.chiral` (comment `:20`),
+  `lib/prelude/prelude.chiral`, `lib/lowering/tal/erase.chiral`,
+  `tools/bounds-census/verdicts.tsv`, `tools/bounds-census/census.tsv`,
+  `records/bounds-census.md`, and the gate's phase script and root.
+- **Blocking condition:** none for the mint. For the build, none beyond the promotion rule:
+  one lib-touching build at a time, a build on an older base re-run on HEAD.
+- **Kind of run:** a SPEC is owed (`design-to-spec`): the forms are settled here, and the
+  SPEC re-counts at its HEAD, measures each G site's repeated false arm, and cuts the commit
+  series by lane.
+
+## Residue for the orchestrating session
+
+- **R1.** The roster cell at `docs/arcs/lowering-and-emit-arc.md:746` moves `open` to
+  `designed`; its "the 30 or so helper names folded" reads "27 helper defs under 20 names
+  folded; every other named helper kept with its body rewritten (§5 decision 5)"; its argument range
+  is the byte type (§5 decision 2).
+- **R2.** A question for the author, an extension of `:813`: `gsh-nib`'s three identical
+  twins, `prog/samples/e200-coverage-composite.prog:32` (`e200-nib`),
+  `prog/e189-widening-multiply.prog:48` (`e189-nib`), `prog/e266-tail-stack.prog:183`
+  (`ts-hexd`), each `(str-sub "0123456789abcdef" d (+ d 1))`. Rewrite them with decision 7's
+  form too, 76 sites, or leave them? This row's count stays 73 until asked. Four copies of
+  one hex digit, and `apc`'s fifth, also read as a hex-format primitive the tree lacks.
+- **R3.** No row owns an interval addition rule in the kernel's refinement domain. `E275`
+  declined it on purpose, "no rule adds, subtracts or calls c-atom, so none wraps"
+  (`lib/typing/refine.chiral:170-173`); `E346`'s F11 has one with an overflow test at the
+  lower level. It would let `(+ 48 v)`, `(+ 87 v)` and the `utf8` sums prove with no mask.
+  A `checker-core` row, the home the session's to pick.
+- **R4.** If this row builds before `E84`: `E84`'s SPEC quotes lines this row rewrites
+  (`chacha.chiral:160`, `:174`; `json.chiral:26`, `:163-173`, `:226`, `:239`;
+  `sexp.chiral:48`, `:200`, `:206`; `asm-reloc.chiral:100-121`), so it takes a `revisit`
+  with this element's build as trigger. Built after, this row's SPEC re-counts.
+- **R5.** Research: how OCaml (`Bytes.make` over `char`, `Char.chr`'s refusal), Rust (`u8`,
+  `as u8`), Go (`byte`) and F\* type the single byte handed to a byte-cell constructor, and
+  whether each narrows, refuses or traps; one `FD` row.
+- **R6.** Stale at the build, each a doc line, not this row's file: `docs/banks/bounds.md:187-189`
+  (the misconception, then answered by `pack-u8`), `docs/arcs/parts/display-calculus-R3.md:56`
+  ("no `pack-u8` ... holds"), `docs/examples/E150-argv.md:279`, and the bank line LE77 R6
+  owed, which is the first of these.
+- **R7.** `crypto-primitives/K78` (`chacha-block`'s refusal as an empty `Bytes`) and row 12
+  touch `cc-empty`; this row changes only its body to `(str->bytes "")`, the same value.
+- **R8.** `pack-u16` and `pack-u32` keep bare seats and narrow silently above their width,
+  the class PRB-142 names for `Bbuf`. The x86 encoder relies on `pack-u32`'s two's-complement
+  low word for negative displacements (`asm-reloc.chiral:109-121`), so the honest form is a
+  low-word operation beside a refined pack, not a refusal. No PRB names it; one for the
+  register.
+
+⚑ *2026-11-22, orchestrating session, residue R2 settled by the ruling's own words, not a new author ruling: `records/author-calls.md:813` rules "every one-byte slice site rewritten onto it so no slice remains", and the 73 was the count the session had found, not a bound. The three further `gsh-nib` copies (`prog/samples/e200-coverage-composite.prog:32`, `prog/e189-widening-multiply.prog:48`, `prog/e266-tail-stack.prog:183`) are rewritten as `prog/gate-shamir.chiral:141` is, for 76 sites. A written `(band x 255)` keeps the low-byte truncation the old `(bslice (pack-u32 x) 0 1)` already performed, now visible at the site; the DESIGN audit checks each such site for a value that was meant to be a byte and is not proved one.*
