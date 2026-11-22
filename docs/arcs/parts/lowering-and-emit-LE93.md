@@ -30,6 +30,12 @@ The revisit of 2026-11-22 built `sbH`, `sbF` with decision 4's head binding (`sr
 4 lines changed and 2 added), by the same `bin/chirality-bin` C1 build under
 `tools/contain/contain.sh -m 1280`, peak 608 MB, every probe peak under 21 MB. Its sources and logs are
 archived in `records/probes/session-5ac3cc62-le93-rev.tar.xz` (`le93-rev/`).
+The second DESIGN audit of 2026-11-22 rebuilt `sbH` from HEAD's `lib/` (unmoved since `489f2c3b`) with
+the archived `eta-def.H.chiral` and `compile-front.diff`, C1 2,208,127 B as before, peak 611 MB, and ran
+the nested, mixed, order and linear probes of §2 (Binding the head, second audit), each under 10 MB.
+Sources and logs are in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le93-audit2/`, for
+`records/probes/session-5ac3cc62-le93-audit2.tar.xz`. The compiled probes take `n` as 0.
 
 ## 1. The obligation
 
@@ -197,7 +203,7 @@ The `A` probes put an annotation over each case head and keep the arms' lambdas.
 | ln1L | ln1A with lifted arms, `lk : (-> I64 (1 a I64) I64)` | exit 7 | exit 7 |
 | mc2 | an annotated case head over two-binder lambdas at `4 (+ 2 1)` | | exit 7 |
 | k1, k2, ku, kv, kn, m1, g2, c1, cv, ln2 | as above | exit 7 | exit 7 |
-| hb, hbA, lc | a lambda under a let in an arm | exit 7 or 3 | `lambda stays upper` |
+| hb, hbA, lc | a lambda literal that captures a let's binder: under a let in an arm (hb, hbA), or in an arm of a case under a let head (lc) | exit 7 or 3 | `lambda stays upper` |
 | cu, cb, e2, x2, ln1, hbB, xB2 | a bare case head at a non-variable argument | exit 7, 3 or 254 | `higher-order application` |
 | g1 | `(let (f (case (=i n 0) (true inc) (false dec))) (f 6))`, bare globals in the arms (HEAD) | | `reference stays upper: inc` |
 
@@ -215,20 +221,53 @@ What this measures:
 - **The let head needs no binding.** R2 writes the body once, so it never copies, and el exits 3. k1,
   k2, ku, kv, kn and m1 lower on `sbH` as on `sbF`, with no closure.
 - **What HEAD's closure pass already carries.** The bound application lowers when the head is annotated
-  and every arm's value is a lambda in arm position or a partial application of a global (c1, xA*d*,
+  and every arm's value is a closed, annotated lambda in arm position or a partial application of a global (c1, xA*d*,
   mc2, hbL, ln1A).
 - **Three refusals stand, each owned elsewhere.**
-  - A lambda under a let in an arm is cause C7, `lambda stays upper` (`lower.chiral:304`), which
-    `E387` (`LE82`) retires by lifting it to a global.
+  - A lambda literal that captures a let's binder, under a let in an arm or in an arm under a let head,
+    is cause C7, `lambda stays upper` (`lower.chiral:304`), which `E387` (`LE82`) retires by lifting it
+    to a global.
   - A bare global as an arm's value is a reference with no closure site (g1), which `E390` (`LE81`)
     retires: it registers *"the nullary site of an arrow-typed global at every position `cwalk` reaches
     but an application's head"* (`lowering-and-emit-LE81.md:308-309`).
   - A bare case head leaves `f` with no type: `cwalk` records `(ty-of sig ctx v)` for a let's binder
     (`closconv.chiral:765`), and `ty-of` has no `c-case` or `c-let` arm, so `f`'s application falls
     to `higher-order application`. `E327` (`LE62`) adds those arms (`ledger.md:580`).
+  - Three probes carry two of these causes and lower only once both siblings build: hb, lc and cb are
+    bare case heads whose arm lambdas capture a binder (`k`, `k`, `v`). lc shows the order: with its arms
+    lifted as `E387` would leave them (lcL) it still stops at `higher-order application`, and with the
+    head annotated as well (lcLA) it exits 7 on `sbH`.
 - **`E384` (`LE79`) is not reached by these probes.** The arms build a closure at the applied arity in
   every probe, so a dispatcher exists on HEAD (mc2 at two arguments). `E384` is needed when the applied
   arity has no family, which an arm that is a bare global after `E390` can leave.
+
+**Binding the head, second audit.** On the rebuilt `sbH`:
+
+| probe | the form | `sbH` |
+|---|---|---|
+| yL*d* | *d* let heads `((let (k 1) (the (-> I64 I64) (lam (x) (+ x k)))) …)` nested in argument position over `n` | exit *d*; non-zero bytes 59,211, 59,231, 59,272, 59,332, 59,393 at *d* = 1, 2, 4, 7, 10 |
+| zM*d* | *d* heads nested in argument position, an annotated case head at odd levels and yL's let head at even | exit 255, 0, 0, 255, 0; non-zero bytes 59,281, 59,392, 59,732, 60,201, 60,656 at *d* = 1, 2, 4, 7, 10 |
+| yN | two let heads nested in head position, `((let (a 1) (let (b 2) (the … (lam (x) (+ x (+ a b)))))) (- n 2))` | exit 1 |
+| lC | an annotated case head inside a let head, at `(+ n 1)` | exit 3 |
+| eM | a let head whose value runs `(exit I64 3)` over an annotated case head whose scrutinee runs `(exit Bool 5)`, at `(exit I64 4)` | **exit 3** |
+| eM2 | eM with the let's value pure | **exit 5** |
+| cv, cvs | cv, and cv as R3 and R1 leave it written by hand | exit 7; cv's ELF equals cvs's, and cvs's equals HEAD's |
+| lcL, lcLA | lc with the arms lifted, the head bare, then annotated | `higher-order application`; exit 7 |
+| lnC, lnS | an annotated case head whose arms capture the linear `x` (lnC), or whose scrutinee reads it (lnS) | `load: linear binder usage mismatch`, on HEAD as on `sbH` |
+
+- **Size stays linear for let heads and for a mix.** A let head adds about 20 non-zero bytes a level,
+  and the mix 110 to 170, at every depth to 10. R2 writes the argument once, and a case head between
+  let heads is bound, so neither copies.
+- **The order holds across a let head over a case head.** eM runs the let's value first, eM2 the
+  scrutinee before the argument, as the source does.
+- **R3's copy at variables is the direct call.** cv's code is the copied form's, byte for byte, with no
+  closure.
+- **The quantity of `f`.** `f` occurs once in the output, by construction, and quantity 1 admits any
+  head checked once. A linear binder cannot reach the head in a source the checker admits today:
+  capturing one in an arm's closure (lnC) and reading one in the scrutinee (lnS) are refused at load,
+  before the pass runs. So no probe tells `f` at 1 from `f` at ω, and the gate carries no mutant on the
+  quantity. A head that holds a linear binder, once the checker admits one, is checked at 1 because `f`
+  is bound at 1.
 
 **The ledger rung.** `E323` design (`ledger.md:576`), blocked on `E328` and `E316`; `E400` design
 (`:653`), blocked on `E323`.
@@ -335,7 +374,7 @@ Shape P's R2, R4 let arm, `etd-rw-spine` and `etd-head-lam?` edits, and at a cas
   case head over arms that are not yet closure values waits on the sibling that makes them one (§3,
   item 5). `etd-arms-ann` is not written.
 - **Covers.** Every form Shape P covers, once `E327`, `E387` and `E390` are built; on HEAD's closure pass,
-  an annotated case head whose arms are lambdas or partial applications.
+  an annotated case head whose arms are closed, annotated lambdas or partial applications of a global.
 - **Forbids.** Nothing written.
 
 ### Shape L: a lowering rule in `expr-app`
@@ -370,7 +409,10 @@ reorders an arm's effect (hb).*
 **Fold, not a new element, and into `E323`, not `E400`.**
 
 - **Why `E323`.** The edits are five, all inside the `eta-def.chiral` that E323's SPEC step 1 carries,
-  to rules E323 names. `E323` is unbuilt.
+  to rules E323 names. `E323` is unbuilt. The bound head reaches the closure dispatch HEAD already
+  carries, and the forms that need more of it (§2, Binding the head) are rows of `E327`, `E387` and
+  `E390`, pinned at their refusals, so the fold changes no line outside the module and waits on none of
+  them. A separate element would hold five lines of one rule set apart from the rules they edit.
 - **Why not `E400`.** `E400` is `seal-erase`'s seat and only calls `etd-app`, so it gains the widened
   rules with no line of its own.
 - **How it lands.** As with `LE92`, the fold runs as a `revisit` of E323's SPEC against this row
@@ -382,7 +424,7 @@ reorders an arm's effect (hb).*
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | the seat | RESOLVED: `E323`'s `etd-app`, R2, R3 and R4, reached from every let or case head | §4; `LE57.md:185-190`; `sbF`, `sbH` |
-| 2 | new element or fold | RESOLVED: fold into `E323` by `revisit` AMEND, on the SPEC as `8fc79ee7` left it | four edits inside E323 SPEC step 1's module; `E400` calls the same normaliser |
+| 2 | new element or fold | RESOLVED: fold into `E323` by `revisit` AMEND, on the SPEC as `8fc79ee7` left it | five edits inside E323 SPEC step 1's module; the head binding uses HEAD's closure dispatch with no line in it; `E400` calls the same normaliser |
 | 3 | the source's evaluation order | RESOLVED: the head before the argument, a let's value before its body | `interp.chiral:82-86`; o1, o2 on HEAD; e1, e2 under `sbF` |
 | 4 | a non-variable argument at a case head | RESOLVED: the head is let-bound at 1 and applied, `(let 1 H (f as↑1))`; at variables R3 copies as specced. Not copied into the arms (Shape P), not bound before the case (Shape B), not bound after the scrutinee (Shape D) | the source's order and linear size: xA1 to xA10 grow 192 to 360 non-zero bytes a level on `sbH` where `sbF` doubles; hbL and e2A exit 3; ln1A, ln1L exit 7; Shape B exits 4 (e2c), Shape D would run the argument before hb's arm. ⚑ *2026-11-22: was NEEDS-AUTHOR between Shape P alone and Shape P with Shape D* |
 | 5 | an annotation over a let or case at a non-variable spine | RESOLVED: over a let, moved into the body, shifted, not dropped; over a case, kept on the bound head | k2 lowers; dropping is refused by the re-check (`sbMb`); c1, xA*d*, mc2 lower with the annotation on the bound head (`sbH`) |
@@ -400,8 +442,9 @@ measured gain.
 
 - **`E384` (`LE79`)**: its strips read an annotated atom head, never a let or a case. The bound
   application reaches its dispatcher only where the applied arity has no family (§2, Binding the head).
-- **`E387` (`LE82`)**: a case head whose arm holds a lambda under a let (hb, lc) lowers once `E387` lifts
-  it.
+- **`E387` (`LE82`)**: an annotated case head whose arm holds a capturing or bare lambda literal (hbA,
+  c2, cb2) lowers once `E387` lifts it. A bare one (hb, lc, cb) also waits on `E327` and lowers at the
+  later of the two builds (lcL, lcLA).
 - **`E327` (`LE62`)**: a bare case head at a non-variable argument (cu, cb, e2, x*d*, ln1) lowers once
   `ty-of` answers a case's and a let's type.
 - **`E400` (`LE91`)**: gains the widened R2 and R3 through `etd-app` with no change. Its r5, a further
@@ -433,20 +476,27 @@ measured gain.
   - Step 2, Phase 123:
     - R32 `ann-let` (k1) and R33 `ann-let-bare` (k2) flip from refused to exit 7. k1's ELF is equal to
       the control s1's.
-    - Rows that lower on HEAD's closure pass: ku, kv, kn, m1, c1, cv, mc2, ln1A and ln1L, each exit 7;
-      e1, el, e2A and hbL exit 3, the order rows; xA8 and xA10, the size rows, at 78,207 B each.
+    - Rows that lower on HEAD's closure pass: ku, kv, kn, m1, yN, yL10, c1, lC, mc2, ln1A and ln1L,
+      each at its value; cv at exit 7 with its ELF equal to the hand-written cvs's; e1, el, e2A, hbL
+      and eM exit 3 and eM2 exits 5, the order rows; xA10 and zM10, the size rows, each within 8,192 B
+      of its *d* = 1 form (xA1, zM1), so that a change elsewhere in the compiler moves both sides. yL10
+      is a fixture and not a size row: R2 has no copying arm, so no mutant of this fold grows it.
     - Rows that lower once a sibling builds, pinned at today's refusal in whichever gate builds later,
-      as `E384`'s R40 and R41 are (LE-38): hb, hbA, lc, c2 and cb2 at `lambda stays upper` (`E387`);
-      cu, cb, cd, e2, ln1 and x*d* at `higher-order application` (`E327`); g1's arm-global form at
-      `reference stays upper` (`E390`).
-    - Mutants: Mh, the case head's arms receiving a compound argument (`sbF`), moves xA10 to 299,391 B.
+      as `E384`'s R40 and R41 are (LE-38): hbA, c2 and cb2 at `lambda stays upper` (`E387`); cu, cd,
+      e2, ln1 and x*d* at `higher-order application` (`E327`); g1's arm-global form at `reference stays
+      upper` (`E390`). hb, lc and cb need both `E387` and `E327`: each is pinned at today's refusal, the
+      first of the two builds re-pins it at the other's cause, and the later one flips it.
+    - Mutants: Mh, the case head's arms receiving a compound argument (`sbF`), moves xA10 to 299,391 B, past its row's bound; zM10, with five case heads nested, is expected past its own.
       Mb, the annotation over a let dropped rather than moved, reddens R33 by the re-check, `cannot
       infer an un-annotated lambda`; this is today's M14, re-read. Ma, the head binding removed, leaves
       c1, mc2, e2A and hbL at `higher-order application`. Mc, `etd-rw-spine` not handing a bare let or
       case head, reddens ku, kv and kn. Md, `etd-head-lam?` lambda-only beside Mb's edit, leaves k2
-      refused at lowering and not by the re-check, the falsifier of decision 7.
-    - Mh and Mb are measured here (`sbF`, `sbMb`). Ma, Mc and Md are expected and pinned from the built
-      mutant, as every pin in that SPEC is.
+      refused at lowering and not by the re-check, the falsifier of decision 7. Mv, R3 binding the head
+      at variables too, moves cv off the direct call: its ELF no longer equals cvs's, and while `E327`
+      is unbuilt cv is refused at `higher-order application`, its bare head leaving `f` untyped.
+    - Mh and Mb are measured here (`sbF`, `sbMb`). Ma, Mc, Md and Mv are expected and pinned from the
+      built mutant, as every pin in that SPEC is. The quantity of `f` carries no mutant: no source the
+      checker admits tells 1 from ω (§2, Binding the head, second audit, lnC and lnS).
   - Step 3: decision 6's re-pointing of Phase 27 R1 to R5 with mutants M2 and M5, and Phase 57 R17,
     R24, R28. `g2`, `g1` and `g3`
     stay as admission rows at their values. `g2` exits 7 here, and `g1` and `g3` are re-measured.
@@ -455,8 +505,9 @@ measured gain.
     let-bound and applied, the head first"* in place of *"when every argument is a variable"*.
 - **Size:** in `lib/`, about 10 lines in the new `eta-def.chiral`: R2 loses 2 lines, R4's let arm gains
   2, R4's case arm and R3's fallback 4, `etd-rw-spine` 2 and `etd-head-lam?` 2 (`sbH` against `sbE`,
-  less `etd-arms-ann`). Gate about 100 lines: nine fixtures, four order rows, two size rows, two
-  controls and fourteen sibling-pinned rows of 3 to 5 lines with their rows, and five mutants. Step 3's re-pointing is sized by the revisit. Basis: the scratch modules and the
+  less `etd-arms-ann`). Gate about 120 lines: twelve fixtures, six order rows, two size rows, the cv
+  equality, two controls and the sibling-pinned rows, of 3 to 5 lines each with their rows, and six
+  mutants. Step 3's re-pointing is sized by the revisit. Basis: the scratch modules and the
   probes, which fix every fixture's text and value.
 - **Blocking condition:** `E323`'s own (`E328`, then `E316`). The fold does not wait on `E327`, `E387` or
   `E390`; their rows flip in whichever gate builds later.
