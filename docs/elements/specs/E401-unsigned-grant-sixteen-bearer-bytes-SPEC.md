@@ -3,7 +3,7 @@ element: E401
 slug: unsigned-grant-sixteen-bearer-bytes
 title: "**The unsigned grant: sixteen bearer bytes the endpoint chose, naming no holder, compared in constant form**"
 design: arcs/parts/shrednet-SN25.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -37,8 +37,8 @@ the step that names it. No row here is marked measured.
   census of `grant-bytes` sites. Fourteen mutants are run on pinned red sets.
 - **Chosen shape:** Shape A with sub-fork A1, sixteen bearer bytes,
   unrestricted, compared by `tag-eq` behind a width guard
-  (`docs/arcs/parts/shrednet-SN25.md` §5, `:202-205`, questions 1 to 12 at
-  `:209-220`; the face at `:134-143`).
+  (`docs/arcs/parts/shrednet-SN25.md` §5, `:188-193`, questions 1 to 12 at
+  `:197-208`; the face at `:121-131`).
 - **Non-goals:** where the endpoint holds the grants it accepts
   (`shrednet/SN27`); the introduction that carries a grant and dropping on a
   false verdict (`shrednet/SN22`); revocation (`shrednet/SN26`); the secure
@@ -56,17 +56,17 @@ Read at `309fac10` against the pack bundle for `E401`, with narrow greps.
 |---|---|---|---|
 | `lib/crypto/poly1305.chiral:232-239`, `te-fold` and `tag-eq` | `grant-same` calls `tag-eq` over the two unwrapped byte strings (question 3) | `tag-eq` is `(-> Bytes Bytes Bool)`, pure, no index, `(te-fold a b 0 0)`; `te-fold` folds `bor` of `bxor` of `pl-at` pairs while `i < 16` and tests `(=i acc 0)` once (`:234-236`) | agrees |
 | `lib/crypto/poly1305.chiral:27-31`, `pl-at`; `:234` | a short operand reads zeros past its end; a long one is read to index 15 alone | as cited: `pl-at` answers 0 at an index at or past `blen`, and the loop stops at 16. `aead-open` passes two 16 B operands by construction (`:248-253`) | agrees: the width guard is the shape that closes both |
-| `lib/crypto/poly1305.chiral:16-22`, `lib/crypto/chacha.chiral:15-19` | importing `crypto/poly1305` charges no crossing (Shape A costs) | each imports `prelude/prelude` alone beside chacha and binds no extern | agrees; row A1 holds it under an empty port set, mutant K12 reds it |
+| `lib/crypto/poly1305.chiral:16-22`, `lib/crypto/chacha.chiral:15-19` | importing `crypto/poly1305` charges no crossing (Shape A costs) | each imports `prelude/prelude` alone beside chacha and binds no extern; 259 and 197 lines (`wc -l`), so every blob importing the grant carries 456 lines of ChaCha20 and Poly1305 until `shrednet/SN30` brings the module in for the seal (`docs/arcs/shrednet-arc.md:198`) | agrees; row A1 holds it under an empty port set, mutant K12 reds it; Step 2's size cost reads the bytes it adds |
 | the composite's names: poly1305's and chacha's 49 top-level names and five arms | `E342`'s check passes over a composite holding them (probe P1) | `E342` judges names defined under `lib/protocol/shrednet/` against every other site (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-26`), so poly1305's names are no subject of it. Two of them have a second top-level site elsewhere: `OpenR` at `lib/module/resolve.chiral:217`, `St` at `lib/lowering/upper/lower.chiral:124` and `prog/demo/tomodachi.chiral:47` (grep of `def`, `declare`, `data`, `extern`, `porttype` heads and arm heads over `lib/` and `prog/`). No shrednet module and no fixture here imports those three | **constrains:** none of this element's fixtures imports a compiler or demo module; whether one composite may hold both `St`s is unmeasured, and is a consumer's question, named in §5 |
 | `lib/protocol/shrednet/crypto-form.chiral` (`E341` Step 2, `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:138-154`) | built before this element (design §6 "Depends on") | absent at `309fac10`; `E341`'s SPEC is audited and unbuilt; `run_phase 138` is absent from `tools/test/run-tests.sh` | **constrains:** Step 0 refuses to start until `E341` has landed |
 | `E342`'s name check, Phase 139; reserved lists `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:148-162` | the module's names are free | `git grep` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest` finds no site of `Grant`, the arm `grant`, `grant-crypto-form`, `grant-width`, `grant-of`, `grant-bytes`, `grant-same`, `gate-grant`, `grant.sh`, `grf-` or `ggr-`. The `grant-` names in `prog/prapanca/` are other spellings (`grant-for` at `prog/prapanca/chatter/turn.chiral:634`, `grant-get`, `grant-has`, `grant-ok`, `grant-len`, `grant-has-key`). No component is reserved and no whole name a reserved bare word. `run_phase 139` is absent | **constrains:** Step 0 refuses to start until `E342` has landed, and re-runs this grep |
-| `E385`'s `mark` module, probe P1's third import | P1 loads a module importing `crypto-form`, `crypto/poly1305` and `mark` | `E385` is SPEC draft and unbuilt (`run_phase 174` absent); this module imports no `mark`. `E381`'s step 0 already requires both `E385` and this element landed (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:120-127`) | **constrains:** P1 runs its full form in Step 2 when `E385` has landed at the build's HEAD; otherwise its `mark` half is a row of `E381`'s step 0, recorded in §5. This element does not wait on `E385` |
-| `E381`'s face, `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:171`, `:219-221`, row N `:77` | `(Grant g)` unrestricted, compared by an equality taking the index erased and first | `joined-gated` holds `(List (Pair (Grant g) (Route (Hop r))))` inside an `E27` map; `hop-table-way-gated` takes the first pair "whose grant is equal by `SN25`'s equality"; row N takes the spelling from here | agrees. The spelling `E381` records is `(grant-same g x y)` |
-| `lib/evidence/user-refusal.chiral:45-49`, `:57-58`, `:61-62`; `tools/test/user-refusal.sh:62` | a shrednet module naming `tag-eq` draws no `E219` refusal | the refusal reads crypto extents alone (`ur-crypto?`), their references and their declared names; a shrednet key is no crypto extent, and poly1305's own references are unchanged. Phase 44's live set is `prog/*.prog`, `prog/samples/*.prog`, `tools/test/samples/*.prog`, `tools/test/samples/*.chiral` and `lib/crypto/*.chiral`: the judge here is a `prog/*.chiral` and the fixtures sit one directory down | agrees |
+| `E385`'s `mark` module, probe P1's third import | P1 loads a module importing `crypto-form`, `crypto/poly1305` and `mark` | `E385` is SPEC draft and unbuilt (`run_phase 174` absent); this module imports no `mark`. `E381`'s step 0 already requires both `E385` and this element landed (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:118-128`) | **constrains:** P1 runs its full form in Step 2 when `E385` has landed at the build's HEAD; otherwise its `mark` half is a row of `E381`'s step 0, recorded in §5. This element does not wait on `E385` |
+| `E381`'s face, `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:171`, `:219-221`, row N `:77` | `(Grant g)` unrestricted, compared by an equality taking the index erased and first | `joined-gated` holds `(List (Pair (Grant g) (Route (Hop r))))` inside an `E27` map; `hop-table-way-gated` takes the first pair "whose grant is equal by `SN25`'s equality"; row N takes the spelling from here, and step 0 confirms it (`:125-128`) | agrees. Step 0 confirms `(grant-same g x y)`, `Grant` and `grant-crypto-form` in `lib/protocol/shrednet/grant.chiral`, and `run_phase 181`, as this SPEC builds them |
+| `lib/evidence/user-refusal.chiral:45-49`, `:57-58`, `:61-62`; `tools/test/user-refusal.sh:62` | a shrednet module naming `tag-eq` draws no `E219` refusal | the reference refusal reads crypto extents alone (`ur-crypto?`) and their references; a shrednet key is no crypto extent, and poly1305's own references are unchanged. The word refusal reads every declared name's segments against `ur-words` (`:61-62`: user, principal, identity, permission, holder, acl), and no name this element defines (the module's seven, `grf-`, `ggr-`, `grant-bytes-entries`) carries one. Phase 44's live set is `prog/*.prog`, `prog/samples/*.prog`, `tools/test/samples/*.prog`, `tools/test/samples/*.chiral` and `lib/crypto/*.chiral`: the judge here is a `prog/*.chiral` and the fixtures sit one directory down | agrees |
 | `tools/test/crypto.sh` (Phase 31) | untouched | it imports `crypto/poly1305` in its own heredoc'd roots (`:150-153`) and censuses no importer of it; no gate under `tools/test/` or `prog/gate-*` names `tag-eq` or `crypto/poly1305` | agrees. Mutants K6 and K7 edit a scratch copy of `poly1305.chiral` only: the needle `(case (<i i 16)` occurs once in it, and `(te-fold a b 0 0)` once |
 | `E341`'s census, Phase 138 (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-36`) | `Grant` takes `CryptoForm` first; one four-item constant | the one data takes `(g CryptoForm)` first; the module's one `insecure` atom is the body of `(def grant-crypto-form CryptoForm insecure)`; the header spells no `insecure` | agrees. Fixtures and judge spell no `insecure` |
 | a constructor bound by `let`; `E385`'s measurement (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:67`, the face row) | none | a constructor bound by `let` has no expected type to take its index from (`load: cannot infer type parameters`); a constructor under `some` at a declared result type needs no annotation | **constrains:** every hand-built grant in a fixture is written `(the (Grant grant-crypto-form) (grant b))`; `grant-of`'s `(some (grant b))` stands bare |
-| linearity, `docs/definitions/status-ledger.md:210` (`E242`) | an ω `Bytes` field makes `Grant` unrestricted (question 4) | a data is linear when a field carries quantity 1; an unannotated field is ω, as `E385`'s `mark-digest` field is | agrees; row U1 holds it, mutant K11 reds it. The rows fixture binds each grant value once and uses it once, so K11's red set stays U1 alone (predicted) |
+| linearity, `docs/definitions/status-ledger.md:210` (`E242`) | an ω `Bytes` field makes `Grant` unrestricted (question 4) | a data is linear when a field carries quantity 1; an unannotated field is ω, as `E385`'s `mark-digest` field is | agrees; row U1 holds it, mutant K11 reds it. Under K11 the module's own face refuses: `grant-same` and `grant-bytes` bind `(Grant g)` at an unannotated domain, and `E242` refuses a binder of a linear type at ω or 0. So K11 reds every row whose child compiles the module, not U1 alone (predicted; if an unannotated domain is read at 1 and the module loads, the set is U1 alone, and the build records which) |
 | `lib/prelude/map.chiral:19`, `:23`, `:86`, `:99`; `lib/prelude/ord.chiral` | P2's `E27` map | `Map K V` over `(type 0)`, `m-empty`, `m-lookup` and `m-insert` taking a `(-> K K Ord)` comparator | agrees: U1 keys an `I64` by `i64-cmp` |
 | totality; `E381` row M (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:76`) | none | `te-fold` counts an index up to 16; whether the totality check reads that as a measure is unmeasured. `E381` already refuses `(total)` for every blob holding its module | **constrains:** no fixture here carries `(total)`; §5 names the limit |
 | the port gate; `E385`'s K6 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md` §4, K6 row) | the grant composite compiles under an empty port set | `E385` measured that importing `protocol/render` alone charges `put`: `profile (ports): def render-to-ansi-full-faces names crossing put outside the port set of profile mkf-p` | **constrains:** A1 judges the compile alone; K12 adds the `protocol/render` import |
@@ -76,7 +76,7 @@ Read at `309fac10` against the pack bundle for `E401`, with narrow greps.
 | the census form; `lib/evidence/gate-judge.chiral:296-300`; `lib/surface/sexp.chiral:12-16` | a census of `grant-bytes` sites against a residue naming `SN22`'s encoder (position row 6) | `E341`'s audited form and `E385`'s N1 (`GjEntry`, `gj-residue`, keys `<path>:<head>:<name>:<i>` repo-relative, a `CR-<name>-<n>` row under `--record`). The reader returns a string literal as `s-str` and an atom as `s-sym`, so a needle held as a `Str` literal is no site | **constrains:** N1 on that form, residue `tools/test/census/grant-bytes.chiral`, list `grant-bytes-entries`, empty; the judge, a file under `prog/` and so in the walk, spells `grant-bytes` only as a `Str` literal |
 | the registration witness, `prog/gate-registration.chiral:31-38` | none | every judge is named by a `judge_build` call or the one assignment it reads | **constrains:** one `JUDGE=` line, as `tools/test/route.sh:39` |
 | the compiler closure | no generation | the module, its fixtures and the judge are leaves: no module under `lib/lowering/`, `lib/typing/`, `lib/surface/`, `lib/module/`, `lib/prelude/` or `lib/evidence/` imports a `protocol/` module (`E385` §2 closure row) | agrees: the promoted binary compiles them and nothing is promoted |
-| `tools/test/run-tests.sh`, the phase | one phase line | `run_phase` lines reach 165; SPECs claim up to 180 (`E381`). `Phase 181` and `run_phase 181` occur nowhere in `.md`, `.sh` or `.chiral` files of the tree | **constrains:** Phase 181, re-grepped at Step 0; the line cut against the index's copy |
+| `tools/test/run-tests.sh`, the phase | one phase line | `run_phase` lines reach 165; SPECs claim up to 182: `E381` 180, `E390` 182, and 181 twice: this SPEC at `16e18d7c` (10:13:15) and `E387` (`docs/elements/specs/E387-every-lambda-literal-lifted-global-SPEC.md:164`) at `e2b16ed7` (10:13:45), thirty seconds later. `E381`'s step 0 already checks for this element's `run_phase 181` (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:126`, `:371`, `:403`) | **constrains:** Phase 181 by the earlier claim; `E387` moves (the session's, outside this file). Step 0 re-greps `Phase 181` and `run_phase 181` and stops while a SPEC other than this one and `E381` claims it; the line cut against the index's copy |
 
 - **Constraints carried into §3:** the order `E342`, `E341`, then this
   element; P1's `mark` half conditional on `E385`; hand-built grants under
@@ -122,7 +122,8 @@ and starts only when the session lifts the hold on builds.
   Re-run §2's name grep (the face, `grf-`, `ggr-`, `gate-grant`, `grant.sh`);
   confirm `lib/protocol/shrednet/grant.chiral`, `tools/test/samples/e401/`,
   `tools/test/census/grant-bytes.chiral`, `prog/gate-grant.chiral` and
-  `tools/test/grant.sh` absent; re-grep `Phase 181` and `run_phase 181`;
+  `tools/test/grant.sh` absent; re-grep `Phase 181` and `run_phase 181`, stopping while a SPEC other than
+  this one and `E381` claims it (`E387` does at this writing, §2);
   re-read `lib/crypto/poly1305.chiral:27-31` and `:232-239` as §2 cites them,
   and confirm the needles of K6 and K7 each occur once. Any miss stops the run
   and returns to the session.
@@ -185,17 +186,36 @@ and starts only when the session lifts the hold on builds.
 - **Target:** none in the tree; sources and readings in the build run's own
   scratch subfolder, the readings appended to this SPEC as a dated section
   "Build readings" by the build run.
-- **Change:** the design's P1 to P7 (`docs/arcs/parts/shrednet-SN25.md:264-278`),
+- **Change:** the design's P1 to P7 (`docs/arcs/parts/shrednet-SN25.md:252-266`),
   each placed:
   - **P1** a scratch module importing `prelude/prelude`,
     `protocol/shrednet/crypto-form`, `crypto/poly1305` and
-    `protocol/shrednet/grant` loads and compiles natively; with `E385` landed,
-    the same with `protocol/shrednet/mark` added, and Phase 139 green over the
-    tree. Without `E385`, the `mark` half goes to `E381`'s step 0 (§5).
-  - **P2** is row U1, **P3** is rows S0, S15 and S17 with mutant K1 (under K1
-    `grant-same` is `tag-eq`, so K1's red set is P3's `tag-eq` half, read on
-    every run), **P5** is rows W0 to W17, **P6** is row S5, **P7** is Phase
-    138 green with the module and row R1.
+    `protocol/shrednet/grant` loads and compiles natively: exit 0 and a
+    non-empty ELF. With `E385` landed, the same with `protocol/shrednet/mark`
+    added. Must show also: Phase 139 green over the tree holding the grant
+    module, which is the form `E342`'s check takes, since it judges names
+    defined under `lib/protocol/shrednet/` against every other site and not a
+    composite (§2). Without `E385`, the `mark` half goes to `E381`'s step 0
+    (§5).
+  - **P2** is row U1. Must show: one issued grant used twice by `grant-same`
+    and copied twice into the list an `E27` map holds loads, compiles and runs
+    to 42, so `(Grant g)` is unrestricted.
+  - **P3** is rows S0, S15 and S17 with mutant K1. Must show: on the base set
+    `s0 false`, `s15 false` and `s17 false`, the 17 B row a hand-built
+    `"0123456789abcdef!"` against the issued `k16`; and under K1, where
+    `grant-same` is bare `tag-eq`, the same rows print `s0 true`, `s15 true`
+    and `s17 true`: `tag-eq` matches a 15 B operand against 16 B whose last
+    byte is 0 and a 17 B operand equal in its first sixteen bytes. The judge
+    reads those exact lines under K1 on every run (Step 5).
+  - **P5** is rows W0, W15, W16 and W17. Must show: `none`, `none`, `some`,
+    `none`.
+  - **P6** is row S5. Must show: a hand-built `"short"` against an issued
+    grant of `"short"` and eleven zero bytes prints `s5 false`, and
+    `s5 true` under K1.
+  - **P7** is Phase 138 and row R1. Must show: Phase 138 green with the
+    module under its subject root, its counts moved by one `CryptoForm`-first
+    data and one constant; `r1r.blob` refused `load: unknown name secure`, and
+    `r1a.blob` running to 42.
   - **P4** compile a scratch blob calling `grant-same`, disassemble the ELF
     with `objdump -d`, and record every conditional branch in `te-fold`,
     `pl-at` and `grant-same` with what its condition reads. Expected: the loop
@@ -272,8 +292,11 @@ and starts only when the session lifts the hold on builds.
 - **Target:** `prog/gate-grant.chiral`, new.
 - **Change:** a raw entry module, entry `gate-grant-main`, importing
   `prelude/prelude`, `prelude/list`, `prelude/string`, `ports/ports`,
-  `runtime/proc`, `evidence/expect`, `evidence/gate-judge`, `surface/sexp`; no
-  `protocol/` or `crypto/` module, no `extern` or `porttype`, and no atom
+  `runtime/proc`, `evidence/expect`, `evidence/gate-judge`, `surface/sexp`, and
+  the residue key `grant-bytes` (Step 4's module, found under the
+  `tools/test/census` root `judge_build` adds, `tools/test/judge.sh:47`, as
+  `prog/gate-registration.chiral:75` imports `gate-reach`; the key is a `Str`
+  literal and no site); no `protocol/` or `crypto/` module, no `extern` or `porttype`, and no atom
   `insecure` or `grant-bytes`: N1's needle and C1's needles are `Str`
   literals. Names prefixed `ggr-`. Its header lists inputs, rows and mutants,
   as `prog/gate-refine-empty.chiral:1-35` does. Inputs on stdin: `cc <path>`;
@@ -322,8 +345,10 @@ and starts only when the session lifts the hold on builds.
   The base set must read every row ok. Under `mode full`, each `mut` set is
   first checked to hold a source different from the base set's (equal reads
   that mutant red as unapplied), then judged by the same row functions, its
-  whole red set compared with §4's table. K13 runs N1 over the `walk K13`
-  list. The judge prints one line per row and per mutant and exits 0 only when
+  whole red set compared with §4's table. Under K1 the judge also requires
+  the six S lines to read `s0 true`, `s5 true`, `s15 true`, `s17 true`,
+  `s1515 true` and `s1717 true` exactly, P3's and P6's `tag-eq` half; any
+  other reading reds K1. K13 runs N1 over the `walk K13` list. The judge prints one line per row and per mutant and exits 0 only when
   every row is ok and every red set matches.
 - **Size:** L, about 260 lines.
 
@@ -346,7 +371,8 @@ and starts only when the session lifts the hold on builds.
   `.port`, plus `lib/protocol/shrednet/grant.chiral` when that list lacks it
   (before Step 1's commit), made absolute; K13's is that list plus
   `tools/test/samples/e401/n1-bytes.chiral`. The judge is built with
-  `judge_build "$JUDGE" gate-grant-main` (`tools/test/judge.sh:51`) and run
+  `judge_build "$JUDGE" gate-grant-main "$S/judge"` (`tools/test/judge.sh:16`,
+  `:51`; three arguments, as `tools/test/route.sh:110`) and run
   last, its lines on stdin. `--record` passes through to the judge. No
   `timeout` and no stderr file: every deadline is the judge's
   (`records/author-calls.md:546`, `:547`).
@@ -398,10 +424,10 @@ and starts only when the session lifts the hold on builds.
   | K5 | `grant.chiral`: `(def grant-width I64 16)` → `(def grant-width I64 16) (def grf-peek (-> Bytes I64) (lam (b) (bget b 0)))` | a byte read in the module | C1 |
   | K6 | `poly1305.chiral` (scratch copy): `(case (<i i 16)` → `(case (<i i 15)` | byte 15 unread | D15 |
   | K7 | `poly1305.chiral` (scratch copy): `(te-fold a b 0 0)` → `(te-fold a b 1 0)` | byte 0 unread | D0 |
-  | K8 | `grant.chiral`: `(true (tag-eq a b))` → `(true false)` | no grant matches | E1 |
-  | K9 | `grant.chiral`: `(true (some (grant b)))` → `(true none)` | no grant issues | W16, E1, D0, D15, B1, S0, S5, S15, S17 |
+  | K8 | `grant.chiral`: `(true (tag-eq a b))` → `(true false)` | no grant matches | E1, U1, C1 |
+  | K9 | `grant.chiral`: `(true (some (grant b)))` → `(true none)` | no grant issues | W16, E1, D0, D15, B1, S0, S5, S15, S17, U1 |
   | K10 | `grant.chiral`: `(lam (g x) (case x ((grant b) b))))` → `(lam (g x) (case x ((grant b) (bslice b 0 15)))))` | the exit drops a byte | B1, C1 |
-  | K11 | `grant.chiral`: `(grant (bs Bytes))` → `(grant (1 bs Bytes))` | the grant made linear | U1 |
+  | K11 | `grant.chiral`: `(grant (bs Bytes))` → `(grant (1 bs Bytes))` | the grant made linear | E1, D0, D15, W0, W15, W16, W17, B1, S0, S5, S15, S17, S1515, S1717, U1, R1, A1: the module's own ω binders of `(Grant g)` refuse (§2 linearity row) |
   | K12 | `grant.chiral`: `(import "crypto/poly1305")` → `(import "crypto/poly1305") (import "protocol/render")` | the composite's empty crossings | A1 |
   | K13 | the walk list gains `tools/test/samples/e401/n1-bytes.chiral` | a `grant-bytes` site outside the module, unlisted | N1 |
   | K14 | `crypto-form.chiral` (scratch copy): `(data CryptoForm () (insecure))` → `(data CryptoForm () (insecure) (secure))` | the kind admits `secure` | R1 |
@@ -453,8 +479,8 @@ and starts only when the session lifts the hold on builds.
   `lib/module/resolve.chiral`, `lib/lowering/upper/lower.chiral` or
   `prog/demo/tomodachi.chiral` meets poly1305's `OpenR` or chacha's `St`
   beside a second definition (§2); no shrednet composite does today.
-  `canvas/G7`'s row text narrowed to consume this `Grant` is the canvas
-  arc's.
+  `canvas/G7`'s row already consumes this `Grant` and builds no second one
+  (`docs/arcs/canvas-arc.md:80`).
 - **For the session:** the ledger row names three mutants and no `MAP.md`
   change is needed against the design's size of one row; this SPEC runs
   fourteen mutants and writes no `MAP.md` line (§2).
@@ -463,3 +489,63 @@ and starts only when the session lifts the hold on builds.
   [[arcs/crypto-primitives-arc]] `K54`, `K58`; [[arcs/parts/shrednet-SN25]];
   [[banks/attack-position]] Shard 11; [[banks/wire]]; [[banks/capability]];
   [[decisions/decision-census-gates]]; FD-46, FD-71, FD-88, FD-92, FD-133.
+
+## 6. SPEC audit, 2026-11-22
+
+**PASS** after ten FIXes, text-level. No author-tier FLAG. Read at `1af09f8f`
+against the pack bundle for `E401` at SPEC level, with narrow greps. No
+compiler and no `tools/contain/contain.sh` ran: builds are on hold, so every
+red set, count and probe reading here stays **predicted** and owed to the
+build run, as §3 Step 2 and §4 place them.
+
+- **Citation truth.** `lib/crypto/poly1305.chiral:16-22`, `:27-31`,
+  `:232-239`, `:248-253`, `:253`; `chacha.chiral:15-19`; `E341` `:27-40`,
+  `:138-154`; `E342` `:18-26`, `:148-162`; `E385` `:67`; `user-refusal.chiral`
+  and `.sh:62`; `crypto.sh:150-153`; `status-ledger.md:210`; `map.chiral`;
+  `arity.sh:39-44`; `gate-judge.chiral:296-300`; `sexp.chiral:12-16`;
+  `gate-registration.chiral:31-38`, `:1191`; `route.sh:39`, `:46-54`;
+  `author-calls.md:546-549`, `:620`; FD-46, FD-71, FD-88, FD-92 `:3574`,
+  FD-133 `:4401` read as used. The two needles of K6 and K7 each occur once.
+  FIX: the design's anchors were twelve lines off (§5 `:188-193`, questions
+  `:197-208`, the face `:121-131`, P1 to P7 `:252-266`). FIX: `E381`'s step 0
+  is `:118-128`, and it confirms the spelling at step 0, which the §2 row now
+  says in place of a recorded spelling. FIX: the `E219` row separated the
+  reference refusal from the word refusal (`:61-62`), which reads every
+  declared name, and checked this element's names against it.
+- **Code-forces honesty.** The design's shape holds unchanged: any width but
+  16 refused before `tag-eq`, since `te-fold` stops at index 16; the index
+  erased and first; `tag-eq` imported with no crossing and no `E219` refusal.
+  FIX: the import row states the 456 lines of ChaCha20 and Poly1305 every
+  grant-importing blob carries until `shrednet/SN30` (arc `:198`).
+- **Consumers.** `E381` (under re-audit, read only) holds `(Grant g)` in
+  `joined-gated` (`:171`), compares by this equality (`:219-221`), and its
+  step 0 checks for `grant-same` and `run_phase 181` (`:125-128`, also
+  `:371`, `:403`). `canvas/G7` already consumes this `Grant`
+  (`docs/arcs/canvas-arc.md:80`). FIX: §5 said `G7`'s narrowing was still owed.
+- **Plan sizing.** Each step is one commit; Steps 1 and 5 state the build rule
+  and why nothing is promoted. FIX: `judge_build` takes three arguments
+  (`judge.sh:16`), and the judge imports its residue key `grant-bytes` under
+  the census root (`judge.sh:47`), as `gate-registration.chiral:75` does.
+- **Gate soundness.** Fourteen mutants, each with a needle and a run. The red
+  sets were checked against the rows one by one. FIX: K8 also reds U1
+  (`grant-same x x` false answers 1) and C1 (the body names no `tag-eq`). FIX:
+  K9 also reds U1 (no grant issues). FIX: K11 makes the module's own ω binders
+  of `(Grant g)` refuse under `E242`, so it reds every row whose child compiles
+  the module, not U1 alone; the §2 row names the alternative reading and asks
+  the build to record which holds. K1, K2 to K7, K10 and K12 to K14 hold as
+  written. FIX: P1 to P7 each state what they must show; P3 carries the 17 B
+  row S17 and, under K1, the judge reads the six S lines as `true` exactly, so
+  `tag-eq`'s match on short and long operands is shown and not inferred from a
+  red.
+- **Phase.** Phase 181 was claimed twice: this SPEC at `16e18d7c` and `E387`
+  at `e2b16ed7`, thirty seconds later. The earlier claim keeps it, `E381`
+  already names it, and Step 0 stops while `E387` still claims 181. Moving
+  `E387` is the session's.
+- **Residue.** Every `E#` named is minted. Owed research, non-blocking: the
+  published constant-time compare idioms and their treatment of length.
+
+**Owed measurements, all at the build:** Step 2's P1 (and its `mark` half,
+with `E385` landed or handed to `E381`'s step 0), P4's disassembly, the size
+cost in ELF bytes; every row's base reading; each of K1 to K14's red set,
+pinned in §4 before the phase line lands, with K11's reading recorded;
+Phases 138 and 139's moved counts; `CR-grant-bytes-1`.
