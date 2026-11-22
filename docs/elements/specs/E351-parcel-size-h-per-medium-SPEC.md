@@ -4,7 +4,7 @@ slug: parcel-size-h-per-medium
 title: "**Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a …"
 design: arcs/parts/shrednet-SN8.md
 status: audited
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # E351 SPEC: **Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a …
@@ -33,8 +33,8 @@ updated: 2026-11-19
 - **Non-goals:** no parcel, frame or codec (`shrednet/SN10`, `E354`); no
   medium arm or porttype handle (`shrednet/SN7`, `E357`); no census of literal
   pairs (design `:210-220`, refused); no ceremonial row (decision 3,
-  `shrednet/SN22`); no crossing between two pairs on a route (decision 11,
-  `shrednet/SN18`); no size classes (decision 12, `shrednet/SN36`); no content
+  `shrednet/SN22`); no route pair or padded frame: a route runs at its narrowest
+  row (decision 11, `E381`'s `hop-route-pair`), padded by `E354` and `E357`; no size classes (decision 12, `shrednet/SN36`); no content
   length inside the payload (decision 7, `shrednet/SN17`, `shrednet/SN47`); no
   kept constructor (decision 10, `enforcement/N54`); no compiler change, so no
   generation and no promotion.
@@ -105,8 +105,8 @@ audit's re-run read 26 MB.
 
 **Prior art.** The design's rows stand: Sphinx, HORNET and Loopix each hold one
 packet geometry per network, the length a constant of the format (FD-53,
-FD-117; design `:119-131`), and a network running two geometries with a
-crossing rule stays owed research. This SPEC's own fork, gating a module by
+FD-117; design `:119-131`); under ruling (b) a route runs at its narrowest
+row, IPv6's path MTU shape (RFC 8201), owed research (design decision 11). This SPEC's own fork, gating a module by
 refusal fixtures each beside an accept twin, with a rule-disable mutant per
 refusal site, is FD-73's method (`records/findings.md:2818`): one negative
 fixture per premise and one mutant that disables the rule the fixture leans
@@ -389,7 +389,7 @@ first finds FD-73, the others nothing new.
   fixtures, which build through the constructor as the limit allows, are
   refused then, and `N54`'s build re-pins L5.
 - **Deliberately unbuilt:** the ceremonial row, `shrednet/SN22` (decision 3);
-  a crossing between two pairs on a route, `shrednet/SN18` (decision 11); size
+  the route's pair and its padded frame, `E381`, `E354`, `E357` (decision 11); size
   classes, `shrednet/SN36` (decision 12); a content length inside the payload,
   `shrednet/SN17` and `shrednet/SN47` (decision 7); the parcel, frame and
   codec, `E354`, and the medium arms and any porttype handle, `E357`; the
@@ -423,7 +423,7 @@ first finds FD-73, the others nothing new.
      `payload-bytes` (§2). Whether `SN8` records it is the session's; nothing
      here depends on it.
 - **Owed research:** a mix or mesh network running more than one packet
-  geometry, and its crossing rule (design `:127-131`), unpinned.
+  geometry (design `:127-131`), and RFC 8201's path MTU (decision 11), unpinned.
 - **Follow-on:** `pipeline-audit` at SPEC level on this file; implement after
   `E342` and `E341` land; then `E354` and `E357`, which name this element.
 - **Related:** [[arcs/parts/shrednet-SN8]], [[arcs/parts/shrednet-SN10]],
@@ -469,3 +469,25 @@ Step 1's text and `E341`'s kind, under `tools/contain/contain.sh` at the
   catalog row's reader clause (§5 item 2).
 - **Prior art.** As §2 states, FD-73's rule-disable mutant per refusal site;
   KC2 is that rule applied to L3's site.
+
+## ⚑ Ruling (b), 2026-11-22
+
+⚑ §1's non-goals, §2's prior art and §5 named *"a crossing between two pairs
+on a route"* as `shrednet/SN18`'s, deferred by the design's decision 11. The
+author ruled (b) at `records/author-calls.md:814`, a route at its narrowest
+medium's parcel size padded inside wider frames, and the design's decision 11
+now reads RESOLVED (`docs/arcs/parts/shrednet-SN8.md:253`, its ⚑ at the end;
+`records/shrednet.md` SN-13). Those three places now name the route's pair
+as `E381`'s `hop-route-pair` and the padded frame as `E354`'s and `E357`'s.
+
+Nothing in Steps 0 to 5 or §4 moves. The asker makes its payload at the
+route's pair, a row, so `payload-make`, `medium-pair?` and `payload-bytes`
+serve it unchanged, and no rule here reads a link's pair. The three rows
+Step 1 writes form a chain in both indices, which is what makes the
+narrowest pair of a route a row; altering any of them reds M1 (K5's red set
+shows it for radio), and adding a fourth is a change to design decision 2,
+checked against the chain there. The frame's field naming the parcel's pair,
+its decode test (`medium-pair?` and the fit inside the link's pair) and the
+padding are `E354`'s, and the outbox and put at a fitting pair `E357`'s; the
+design's ⚑ names both as their revisits' residue. This amendment has not
+been read by a SPEC-level `pipeline-audit`.

@@ -1,12 +1,12 @@
 ---
 row: shrednet/SN8
 arc: shrednet
-title: "parcel size and `H` per medium: two erased `I64` indices `(n I64) (h I64)` after `CryptoForm` on every sized shrednet type, a payload of exactly `n` bytes made only at one of the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, closed by that maker as its one introduction and by every sized type holding its payload at its pair"
+title: "parcel size and `H` per medium: two erased `I64` indices `(n I64) (h I64)` after `CryptoForm` on every sized shrednet type, a payload of exactly `n` bytes made only at one of the three rows `(2048, 8)`, `(1024, 8)`, `(256, 3)`, closed by that maker as its one introduction and by every sized type holding its payload at its pair; a route runs at its narrowest row, carried padded inside wider frames"
 kind: law
 origin: new
 req: 3
 status: audited
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # shrednet/SN8: parcel size and `H` per medium
@@ -248,9 +248,9 @@ and triples the code; D forbids nothing at check.
 | 6 | R18: `H` is per medium, the second index | RESOLVED | `.planning/REACH-MODEL.md:635-636`, `:768` |
 | 7 | a payload is exactly `n` bytes; a shorter content is padded by whoever fills it | RESOLVED | `:625`, *"a fixed size"*; requirement 3 (`docs/arcs/shrednet-arc.md:146`). How a content length is carried inside the payload is DEFERRED(`shrednet/SN17`) for the verbs and DEFERRED(`shrednet/SN47`) for the packer |
 | 8 | a fixed pair is spelled as literals; a generic def binds both as variables | RESOLVED | P8; an index constant converts only with itself (`docs/arcs/parts/shrednet-SN1.md:88`, V3) until `checker-core/CK64` |
-| 9 | the pair set is closed by construction, not by a census: `payload-make` is `Payload`'s one introduction and answers `payload-made` only at a row; every sized shrednet type holds its `Payload` at its own pair or is made only from one, so a type at an outside pair is uninhabited, and a sized porttype moves only frames at its pair (decision 13, `SN7`'s item 3); no census of literal pairs runs | RESOLVED | Q1 to Q6 build an outside pair with no literal pair in a type, so a census misses positions, as `SN1`'s did (`records/shrednet.md` SN-03, fixed there by making the forbidden value unconstructible); a refinement admits a convex set (`lib/surface/parse.chiral:389-417`); the `w` binder is the index, so testing `n` and `h` tests the type's pair (P10) |
+| 9 | the pair set is closed by construction, not by a census: `payload-make` is `Payload`'s one introduction and answers `payload-made` only at a row; every sized shrednet type holds its `Payload` at its own pair or is made only from one, a link's frame carrying a parcel at a row that fits inside the link's pair (decision 11) and encode refusing a link pair that is no row, so a type at an outside pair is uninhabited, and a sized porttype moves only frames at its pair (decision 13, `SN7`'s item 3); no census of literal pairs runs | RESOLVED | Q1 to Q6 build an outside pair with no literal pair in a type, so a census misses positions, as `SN1`'s did (`records/shrednet.md` SN-03, fixed there by making the forbidden value unconstructible); a refinement admits a convex set (`lib/surface/parse.chiral:389-417`); the `w` binder is the index, so testing `n` and `h` tests the type's pair (P10) |
 | 10 | the constructor called directly, at any length and any pair (P3, Q1 to Q6) | DEFERRED(`enforcement/N54`) | the hold `E341` waits on for `secure` (`docs/arcs/parts/shrednet-SN1.md:257`); until then the maker is the module's one introduction by convention, `SN10`'s encode re-checks length and pair, and a value at an outside pair converts with no row seat (P4), so no medium carries one |
-| 11 | a route's links carry one pair: a link's `put` takes its own pair, so a hop between two pairs re-makes the payload through `payload-make` at the outgoing pair, which refuses a length change. Whether a narrower pair rides a wider link padded, telling each hop the route's narrowest capacity, or the asker splits a value per route as a chunked mark does (`.planning/REACH-MODEL.md:314-316`) | DEFERRED(`shrednet/SN18`), which forms routes | not a stand-in: this element builds nothing in the crossing's place and forecloses neither option, and `SN18`'s `Way` already mixes `w-bus` and `w-tether` (`docs/arcs/shrednet-arc.md:186`), so the crossing is inside that row's subject; Sphinx and HORNET hold one length along a route (§2 prior art) |
+| 11 | a route runs at its narrowest pair. The three rows are a chain, `(256, 3)` below `(1024, 8)` below `(2048, 8)` in both `n` and `h`, so the narrowest pair along any route is a row no wider than any of its links in either index. The asker makes its payload there through `payload-make` (`SN18`'s `hop-route-pair`, `E381`); no hop re-makes it; a link at a wider pair carries the parcel padded inside its own frame, whose length stays a function of the link's pair alone. The frame names the parcel's pair in a field, the same value at every hop of the route, and decode admits it only as a row fitting inside the link's pair. A fourth row keeps the chain or revisits this decision | RESOLVED | the author's ruling, `records/author-calls.md:814`, option (b); `docs/arcs/parts/shrednet-SN18.md:340-347` and its decision 6 (`:373`); the rows `docs/banks/wire.md:249-253`; IPv6 sizes a packet to the path's smallest link at the source and no router re-fragments (RFC 8200, RFC 8201), unpinned; Sphinx and HORNET hold one length along a route (§2 prior art), which the parcel keeps end to end. The ⚑ at this file's end records the deferral this replaces |
 | 12 | size classes inside one medium | DEFERRED(`shrednet/SN36`) | `.planning/REACH-MODEL.md:648`, `crypto-primitives/K70` |
 | 13 | a sized porttype takes the pair first and no `CryptoForm` | RESOLVED | P9; a data kind at a porttype does not load (P6; `shrednet-SN4.md:861-862`) |
 | 14 | names: `Payload`, constructor `payload`, `PayloadMade` with `payload-made`, `payload-wrong-length`, `payload-no-medium`, `payload-make`, `payload-crypto-form`, `medium-pair?` | RESOLVED | §2's grep, `E342`'s rule (`docs/arcs/parts/shrednet-SN41.md:269-270`) |
@@ -298,23 +298,23 @@ Fixtures under `tools/test/samples/e<NN>/`. Rows:
 1. The parcel and the frame `SN10` defines carry `CryptoForm` then `(n I64)
    (h I64)`, and the parcel's payload slot holds `(Payload f n h)` at the same
    pair.
-2. The frame's length is a total function of the pair: `h` header slots of
-   link id, key material and check, then `n` payload bytes, then the 16 B tag,
-   padded. Golden bytes for each of the three rows.
-3. Encode re-checks the payload's length against `n` and the pair against
-   `medium-pair?`, answering a refusal arm and never truncating, since the
-   constructor is open until `N54` (decision 10, P3).
-4. Decode takes the pair at `w` from the link it reads, never from the bytes,
-   and is total: input of the pair's frame length or a refusal arm. It makes
-   its payload through `payload-make` at that pair, never the constructor, so
-   decoding is no second introduction.
+2. The frame's length is a total function of its link's pair: a parcel of `h`
+   header slots, `n` payload bytes and the 16 B tag, at a row fitting inside
+   that pair, then padding (decision 11). Golden bytes per row, and a narrower parcel in each.
+3. Encode re-checks the payload's length against `n`, and the parcel's pair and
+   its link's against `medium-pair?` and the fit, answering a refusal arm and
+   never truncating, since the constructor is open until `N54` (decision 10, P3).
+4. Decode takes the link's pair at `w` from the link and the parcel's pair from
+   the frame's field, a row fitting inside the link's or a refusal arm, and is
+   total over input of the link's frame length. It makes its payload through
+   `payload-make` at the parcel's pair, so decoding is no second introduction.
 5. A header slot index is `(refine I64 (>= 0) (< h))` (P7).
 6. The idle frame of `SN9`'s decision 9 is a full frame at its link's pair
    (`docs/arcs/parts/shrednet-SN9.md:312`, `:365-370`).
 7. Every sized type `SN10` defines holds its payload at its pair, the parcel a
-   `(Payload f n h)` and the frame its parcel, or is made only from one, so a
-   parcel or frame at an outside pair is uninhabited (decision 9). A fixed pair
-   is spelled as literals.
+   `(Payload f n h)`, or is made only from one; a frame carries a parcel at a
+   row fitting inside its link's pair, so a parcel or frame at an outside pair
+   is uninhabited (decisions 9, 11). A fixed pair is spelled as literals.
 8. Decoding is [[banks/attack-position]] Shard 4, unswept
    (`docs/banks/attack-position.md:105-109`); `SN10`'s design stops for the
    sweep.
@@ -326,8 +326,8 @@ Fixtures under `tools/test/samples/e<NN>/`. Rows:
 1. Each medium arm fixes its pair as literals in its field types: the local
    stream and the bus `(2048 8)`, the tether `(1024 8)` (P5); a radio arm,
    when one exists, `(256 3)`.
-2. `connection-put` on an arm takes the parcel at the arm's pair, and
-   `connection-hear` yields at it.
+2. `connection-put` on an arm takes a parcel at any row fitting inside the
+   arm's pair (decision 11), and `connection-hear` yields at the pair its frame's field names.
 3. A porttype handle, if `SN7` adds one, carries the pair first and no
    `CryptoForm` (decision 13), and its put and hear move only frames at its
    pair, never raw bytes, so a handle opened at an outside pair carries nothing.
@@ -354,7 +354,7 @@ reaches it that the type does not.
 - **Build order:** after `E341` (the directory and the kind) and `E342` (the
   name check reads the new names).
 - **Catalog row:**
-  `| E<NN> | **Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a payload is made only at one of three pairs.** lib/protocol/shrednet/payload.chiral, CryptoForm first per E341: Payload, exactly n bytes at the pair (n I64) (h I64); payload-make over (w n I64) (w h I64), the type's one introduction, answering payload-made, payload-wrong-length or payload-no-medium; medium-pair?, the rows of docs/banks/wire.md:249-253 (2048 and 8 for a bus or a local stream, 1024 and 8 for a tether, 256 and 3 for radio); the payload-crypto-form constant. The law: every data under lib/protocol/shrednet/ sized by a medium takes (n I64) (h I64) after its CryptoForm and holds its payload at that pair or is made only from one, and a sized porttype takes the pair first, so a type at a pair outside the rows is uninhabited once enforcement/N54 keeps the constructor. No census: a value reaches an outside pair through a term argument, an erased argument, a def, arithmetic, a function argument or the expected type with no literal pair in any type. A Medium kind was refused: a data field cannot fix a constructor index and a porttype cannot take a data kind. Settles R4 and R18 | law | FD-53, FD-117: Sphinx's maximum path length r a parameter of the format, the length invariant at each hop (SPHINXOAK09:189-191, :248-250); HORNET's r = 7, header and payload padded to a fixed length (HORNET15:438-440, :1617-1619); Loopix's equal-length messages (LOOPIX:431-433); a network running two packet geometries, owed research | PAPER | requirement 3 of the shrednet arc and its edge making the medium arms sized by the frame's payload and H; the probes of shrednet/SN8 measure the I64 pair loading in signatures, arm fields and porttypes and refusing a departing pair, a Medium constructor refused in a data field and a data kind at a porttype, H bounding a slot index, and an outside pair built at six positions no census reads (records/shrednet.md SN-03, the same rule); a route keeps one pair, its crossing shrednet/SN18's | SH |`
+  `| E<NN> | **Parcel size and H per medium: every sized shrednet type carries its medium's payload bytes and hop count as two erased I64 indices, and a payload is made only at one of three pairs.** lib/protocol/shrednet/payload.chiral, CryptoForm first per E341: Payload, exactly n bytes at the pair (n I64) (h I64); payload-make over (w n I64) (w h I64), the type's one introduction, answering payload-made, payload-wrong-length or payload-no-medium; medium-pair?, the rows of docs/banks/wire.md:249-253 (2048 and 8 for a bus or a local stream, 1024 and 8 for a tether, 256 and 3 for radio); the payload-crypto-form constant. The law: every data under lib/protocol/shrednet/ sized by a medium takes (n I64) (h I64) after its CryptoForm and holds its payload at that pair or is made only from one, and a sized porttype takes the pair first, so a type at a pair outside the rows is uninhabited once enforcement/N54 keeps the constructor. No census: a value reaches an outside pair through a term argument, an erased argument, a def, arithmetic, a function argument or the expected type with no literal pair in any type. A Medium kind was refused: a data field cannot fix a constructor index and a porttype cannot take a data kind. Settles R4 and R18 | law | FD-53, FD-117: Sphinx's maximum path length r a parameter of the format, the length invariant at each hop (SPHINXOAK09:189-191, :248-250); HORNET's r = 7, header and payload padded to a fixed length (HORNET15:438-440, :1617-1619); Loopix's equal-length messages (LOOPIX:431-433); a network running two packet geometries, owed research | PAPER | requirement 3 of the shrednet arc and its edge making the medium arms sized by the frame's payload and H; the probes of shrednet/SN8 measure the I64 pair loading in signatures, arm fields and porttypes and refusing a departing pair, a Medium constructor refused in a data field and a data kind at a porttype, H bounding a slot index, and an outside pair built at six positions no census reads (records/shrednet.md SN-03, the same rule); a route runs at its narrowest row, a chain over the three, carried padded inside wider frames (records/author-calls.md:814, ruled (b)) | SH |`
 - **Ledger row:**
   `| E<NN> | payload | design | parcel size and H per medium: Payload with (n I64) (h I64) after CryptoForm, payload-make as its one introduction, medium-pair? and payload-crypto-form in lib/protocol/shrednet/payload.chiral; the judge prog/gate-payload.chiral and front end tools/test/payload.sh; load rows L1 to L5, maker rows M1 to M5, run mutants K1 to K3 | shrednet/SN8, E341, E342, enforcement/N54, shrednet/SN7, shrednet/SN10 | SH |`
 - **Size:** about eight files and 400 lines.
@@ -415,3 +415,80 @@ reaches it that the type does not.
   maker's one read of wire bytes sits in `SN10`'s Shard 4 sweep.
 - **Prior art.** FD-53 and FD-117 as cited. A network with two packet
   geometries and its crossing rule remains owed research, unpinned.
+
+## ⚑ Ruling (b), 2026-11-22
+
+⚑ Decision 11 read *"a route's links carry one pair: a link's `put` takes its
+own pair, so a hop between two pairs re-makes the payload through
+`payload-make` at the outgoing pair, which refuses a length change"*, the
+crossing DEFERRED(`shrednet/SN18`). The author ruled (b) at
+`records/author-calls.md:814`: a route runs at its narrowest medium's parcel
+size, padded inside wider frames. `SN18` applied it as `hop-route-pair`
+(`docs/arcs/parts/shrednet-SN18.md:340-347`, decision 6 at `:373`). Decision
+11 now reads RESOLVED; decision 9, the title, inheritances 2, 3, 4 and 7 for
+`SN10`, item 2 for `SN7` and the catalog row's last clause follow it, each in
+place (`records/shrednet.md` SN-13).
+
+**What the payload law keeps.** Shape B, the face, the maker, the table and
+the gate are unchanged. A payload is still made only at a row and holds
+exactly `n` bytes at its own pair: under (b) the asker makes it at the
+route's pair, which is a row, and nothing re-makes it on the way. The rows
+form a chain in both indices, so the narrowest pair of a route is a row and
+no wider than any link it rides, in payload bytes and in header slots alike;
+`hop-route-pair`'s least payload length is that pair. The chain is a
+property of decision 2's three literals, each pinned by the maker's rows; a
+fourth row is a change to decision 2 and is checked against the chain there.
+
+**What the frame says.** A link's frame stays its link's length, so an
+observer of the link alone learns nothing new (`SN18` §The position). Inside
+it sit a field naming the carried parcel's pair, the parcel at that pair,
+and padding. The field states the route's pair: the asker's encode writes
+it, and each hop, re-framing the parcel for its next link, writes the same
+value, so every hop of a route reads one pair, the route's narrowest,
+and never which link is narrow or how many are. It names both indices so that
+decode tests it by `medium-pair?` and a payload is made through
+`payload-make` at it, the table staying in one place. On a route of one width
+it names the link's own pair and the padding is empty. Trial decoding at each
+narrower row, with no field, was refused: the insecure form's zero key, check
+and tag make every narrower reading of a padded frame equally valid.
+
+**Residue for `SN10` (`E354`), the codec's revisit.** Its decision 9, *"no
+length field"*, meets the field above; the field's width and offset, the
+frame length at each row with it, and the golden bytes for a narrower parcel
+inside each wider frame are that revisit's. Decode reads the field before
+any parcel byte and refuses a pair that is no row or wider than the link's,
+then judges the parcel at that pair by decision 10's order and requires the
+padding zero; Shard 4's rows for a length field and for trailing data
+(`docs/arcs/parts/shrednet-SN10.md:377`, `:382`) are reached again and re-swept.
+`parcel-idle` at a link's pair names that pair. `parcel-make` already makes
+at the pair it is handed, the route's.
+
+**Residue for `SN7` (`E357`).** `connection-open` refuses an arm whose pair
+the route's pair does not fit, in place of one not equal to it
+(`docs/arcs/parts/shrednet-SN7.md:337-341`; E357 SPEC `:195`).
+`connection-put` takes the parcel at the route's pair and does not re-make it
+at the arm's literal pair (decision 4 at `:373`; E357 SPEC `:196`). A link's
+outbox holds parcels at every row fitting inside its arm's pair, so
+`OutboxParcel` and `LinkWire` stop sharing the arm's literal pair (E357 SPEC
+`:184`); how the outbox holds several pairs is that revisit's.
+`hop-table-forward` re-makes nothing: the onward keeps the pair its frame
+named and is framed into the next link if it fits, and `pair-refused` counts
+only an onward wider than that link, which a route read at its narrowest
+never makes and a forged frame can (E357 SPEC `:199`); `SN12` (`E358`) joins
+if `onward-make` changes. `connection-hear` yields at the pair the field
+names. `SN9`'s beat (`E347`) keeps byte-fair rounds over frames, every frame
+on a link being its full length, though a frame's useful bytes now vary with
+the route's pair (`docs/arcs/parts/shrednet-SN9.md:399-400`).
+
+**Residue for the session.** The catalog row (`docs/elements/catalog.md:782`)
+ends *"a route keeps one pair, its crossing shrednet/SN18's"*; the packet's
+row above now ends with the ruling, to be copied there.
+
+**Prior art.** IPv6 sizes a packet to the smallest link MTU on its path at the
+source, and no router fragments it (RFC 8200 §5, RFC 8201): the narrowest
+pair chosen once by the asker, as here, with no padding, since its links
+carry variable lengths. A fixed-length mix format carrying a narrower packet
+padded inside a wider link's cell, with a field naming the inner size, was
+not found: FD-53 and FD-117 hold one geometry per network. Queries over
+`records/findings.md` for `8201`, `8200`, `path mtu`, `pmtu`, `geometry`
+matched nothing. RFC 8201 is owed research, unpinned, `SN18`'s residue 7.
