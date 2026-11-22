@@ -5,7 +5,7 @@ title: the router over `SN42`'s route primitive; `Hop`, `Way`, the fields `HopTa
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -14,7 +14,7 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 > `pack.py --start` scaffolded it and moved the roster row to `designed`
-> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit.
+> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it.
 
 ## 1. The obligation
 
@@ -61,7 +61,7 @@ correct key match"*, naming no holder.
 |---|---|---|---|
 | the route: `Route S`, `route-of (first S) (rest (List S))`, `RouteNext` with `rn-last` and `rn-step`, and `route-next` | `lib/prelude/route.chiral:20-34`; E350, built (`docs/elements/ledger.md:603`) | IMPLEMENTED | its gate; no router yet |
 | the call that types this row's router, `(-> Mark HopTable (List Way) (Maybe (Route Hop)))` open and the same with `Grant` gated, with the fold over ways deferred here | `docs/arcs/parts/shrednet-SN42.md:285`, `:301-308` | DESIGNED | |
-| `HopTable`, generic in its `buses` type `B`, holding the link vector, the heard queue, unsent parcels and the id counters. Its comment reads *"SN18 adds its other fields"* | `docs/arcs/parts/shrednet-SN7.md:331-334`; `B` from `docs/arcs/parts/shrednet-SN13.md:369` (decision 8) | DESIGNED; E357's SPEC is `draft` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:6`), returned by SN-22 and SN-23 (`records/shrednet.md:206`, `:215`) | |
+| `HopTable`, generic in its `buses` type `B`, holding the link vector, the heard queue, unsent parcels and the id counters, and binding `r v k g` after `B`. Its comment reads *"r v k g the parts of the fields SN18 adds (decision 31)"* | `docs/arcs/parts/shrednet-SN7.md:331-334`, decision 31 at `:958`; `B` from `docs/arcs/parts/shrednet-SN13.md:369` (decision 8) | DESIGNED; E357's SPEC is `audited` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:6`) after SN-27, which declared `r v k g` (`:191`; `records/shrednet.md:251`) | |
 | what SN7 fixes for this row: `SN18` adds *"the peers heard, the marks held, the routes joined and the read from its `.manifest`"* to the same data in the same module, and the router is generic in `B` | `docs/arcs/parts/shrednet-SN7.md:370`, `:401-408` | DESIGNED | |
 | the table is linear: `links` and `buses` are `1` fields, and every def over it threads the table on every arm | `docs/arcs/parts/shrednet-SN7.md:331-334`; `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:191-192` | DESIGNED | |
 | the three link arms, each fixing its pair: `nl-stream (2048 8)`, `nl-bus (2048 8)`, `nl-tether (1024 8)` | `docs/arcs/parts/shrednet-SN7.md:320-323`; `:371` (decision 2) | DESIGNED | |
@@ -71,8 +71,8 @@ correct key match"*, naming no holder.
 | a route runs at its narrowest pair: the asker makes the payload there through `payload-make`, no hop re-makes it, and a wider link carries it padded. The crossing was deferred to this row, and SN-13 settled it under ruling (b) (`records/shrednet.md:125`) | `docs/arcs/parts/shrednet-SN8.md:253` (decision 11) | DESIGNED | |
 | the router holds a `Mark`, a `HopTable` and the ways, with no payload field. The sender alone holds the `Route` | `docs/arcs/parts/shrednet-SN12.md:324-326` | DESIGNED | |
 | the mark record, insecure, `fnv1a-64`, carrying the party mark since `SN23` merged into it: `(Party l)` one field over `(Mark l)`, `mark-of` answering at `mark-crypto-form` and `party-of` at `party-crypto-form` | `docs/arcs/shrednet-arc.md:184` (`SN16`), `specced`, `E385`, its SPEC `draft` after SN-25 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:6`, `:189-191`, `:201`, `:221-224`); `:191` (`SN23`), closed; FNV-1a-64 at `lib/protocol/apc.chiral:126-130` | none; the hash IMPLEMENTED | |
-| the unsigned grant, bearer bytes the endpoint issued, checked at route formation | `docs/arcs/shrednet-arc.md:193` (`SN25`), open | none | |
-| the holdings summary, which `route` reads out of `Table` | `docs/arcs/shrednet-arc.md:188` (`SN20`), open | none | |
+| the unsigned grant, bearer bytes the endpoint issued, checked at route formation | `docs/arcs/shrednet-arc.md:193` (`SN25`), `specced`, `E401`, its design audited and its SPEC `draft` (`docs/elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC.md:6`) | none | |
+| the holdings summary, which `route` reads out of `Table` | `docs/arcs/shrednet-arc.md:188` (`SN20`), `designed`, blocked on `records/author-calls.md:817` | none | |
 | the gated path: ceremonial route, introduction and splice | `docs/arcs/shrednet-arc.md:190` (`SN22`), open | none | |
 | the ordered map: AVL, keyed by a supplied total comparator, with lookups at `O(log n)` and ascending iteration | `lib/prelude/map.chiral:1-8`, `:19-21`, `m-lookup` `:86`, `m-insert` `:99`; E27 built (`docs/elements/ledger.md:170`) | IMPLEMENTED | throughout `lib/` |
 | a `.manifest` is an importable module of declared data (`lib/module/resolve.chiral:14-15`, `:230-250`). Two instances exist: `prog/climb.manifest` and `lib/lowering/tal/target-linux.manifest` | the resolver | IMPLEMENTED: the loader type-checks it | importers |
@@ -374,12 +374,12 @@ to fix:
 | 7 | A bus hop that is not last | RESOLVED: refused at the read and at `hop-table-join-gated`, and the one-step bus route is always last, so no route either router answers names a bus hop that is not last. Forwarding consults no router: `E397`'s `forwarding-heard` answers a destination entry back for `E391`, sends a hop on the link its own slot names through `E357`'s `hop-table-forward`, and drops every `slot-next` heard on a bus, a drop that removes nothing from an honest route only because of this refusal (`shrednet-SN19.md:207-215`, decision 7 at `:231`). The router is called where a route is formed, by the program that puts an ask (`shrednet-SN17.md:276`). ⚑ *Said until 2026-11-22: refused at the read alone; `hop-table-join-gated` inserted a gated route unchecked* | `SN7` constraint 2 offers this refusal or a forwarder drop; `E397` takes both, the drop holding a crafted frame. Refusing at formation leaves downstream nothing to decide and stops every member of the bus forwarding (W7, `docs/banks/wire.md:761`) |
 | 8 | Holdings: which holder serves | RESOLVED for now: a medium or peer way serves whenever its link or route exists. The summary filter is DEFERRED(`shrednet/SN20`), whose row places it in `route`. `SN20`'s design takes the check as a skip of a `w-peer` way whose held summary denies the mark (`shrednet-SN20.md:311`, `:312`), blocked on `records/author-calls.md:817`, so this design takes none of it (§8) | a wasted ask costs one retry (`.planning/REACH-MODEL.md:51`, `:374`), and F1's `rest` makes the retry mechanical. This is not a stand-in: nothing is built in the summary's place, and SN20 adds one check per arm |
 | 9 | Where gated routes come from | RESOLVED: at run time only, through `hop-table-join-gated`. A manifest declares the way list, and open routes once `E163` admits a `Bytes` literal (decision 10), never a grant | a bearer grant is a credential, and a manifest is a module a program imports (`lib/module/resolve.chiral:14-15`; `MAP.md:13`), so it is source compiled into the blob, so a grant in it would be a credential stored in source. The grant's issue is DEFERRED(`shrednet/SN25`) |
-| 10 | The manifest's literal-only check, and what a manifest can spell | DEFERRED(`E163`), the check and the `Bytes` literal a declared party needs. Until it lands a manifest declares the way list alone, and the program builds every `w-peer` way and every joined row by `party-of` and hands the rows to `hop-table-read`. ⚑ *Said until 2026-11-22: the check alone, with the joined rows declared in the manifest* | today the loader type-checks a manifest and does not check its kind (§2). `MAP.md:40-43` holds a manifest's bodies to constructor applications and literals; the literals are `I64` and `Str` (`lib/surface/syntax.chiral:34`); a `Party` holds a `Mark` whose digest is over `Bytes` (E385 SPEC `:196-201`), and only `party-of`, a call that hashes, ties it to a key (`:223-224`). So the dependency for declaring joined routes later is a `Bytes` literal in `E163`: a row then names the party's key bytes and the party is made by `party-of` on the read's side, never in the manifest. `hop-table-read` validates every route row whatever produced it |
+| 10 | The manifest's literal-only check, and what a manifest can spell | DEFERRED(`E163`), the check and the `Bytes` literal a declared party needs. Until it lands a manifest declares the way list alone, and the program builds every `w-peer` way and every joined row by `party-of` and hands the rows to `hop-table-read`. ⚑ *Said until 2026-11-22: the check alone, with the joined rows declared in the manifest* | today the loader type-checks a manifest and does not check its kind (§2). `MAP.md:40-43` holds a manifest's bodies to constructor applications and literals; the literals are `I64` and `Str` (`lib/surface/syntax.chiral:34`); a `Party` holds a `Mark` whose digest is over `Bytes` (E385 SPEC `:195-201`), and only `party-of`, a call that hashes, ties it to a key (`:223-224`). So the dependency for declaring joined routes later is a `Bytes` literal in `E163`: a row then names the party's key bytes and the party is made by `party-of` on the read's side, never in the manifest. `hop-table-read` validates every route row whatever produced it |
 | 11 | Link ids in declared routes, and their reuse | RESOLVED as a named limit: a declared route names its first link by the id `E357`'s counter gives it (`next-link`, E357 SPEC `:191`, `:193`), and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`). The router checks the first link's presence and arm at each call. **No id is reused.** A closed link's id is never issued again, so a joined route or a heard entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s, deferred above. A table that has made 65534 links makes no more for its life, `E357`'s limit, which this row keeps | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it |
 | 12 | The index | RESOLVED: `Hop`, `Way` and the result data are `CryptoForm`-first; one constant for the route part, owned by this module; `HopTable` takes four parameters beside `l p B`: `r`, `v` the mark part, `k` the party part and `g` the grant part, two for marks because `mark-of` and `party-of` answer at two constants (§The face, the hold); consumers stay polymorphic | `docs/arcs/parts/shrednet-SN1.md:258`, decision 3 at `:255`; `shrednet-SN40.md:336`; `SN31`'s per-hop keys on joined routes are the route part's upgrade (`docs/arcs/shrednet-arc.md:199`) |
 | 13 | Names | RESOLVED: `Hop`, `Way` and the four `w-` arms HOLD (`docs/arcs/parts/shrednet-SN41.md:232`); `HopTable` per `:233`. The routers take `E357`'s prefix, `hop-table-route` and `hop-table-route-gated`, so the bare `route` stays the primitive's (`records/author-calls.md:786`; `docs/arcs/parts/shrednet-SN42.md:297`). The hop arms take `hop-`. The field for the peers heard is `peers-heard`, REACH-MODEL's *"peers it has heard"* (`.planning/REACH-MODEL.md:288`), since `heard` is already `E357`'s queue field in the same data (E357 SPEC `:191`). Every other name is grepped against `E342`'s rules at SPEC time | |
 | 14 | Purity and totality | RESOLVED: every def here is `->`, and each recurses on a list or walks a route by `route-next`. The gate holds no `(total)` profile: `fnv1a-go` is refused under one (`shrednet-SN16.md:134`, probe F1t), and this module imports `mark`, which imports the hash, so G11 is the census alone and the module's totality is a named limit homed at `checker-core/CK22`, as `E350` homed its router's (E350 SPEC `:335`). A `route-next` walk recurses on the onward `route-next` rebuilds (`lib/prelude/route.chiral:30-34`), no case-bound field, and E381 SPEC P8 is the measure that settles it, on a root without the hash: proven, the walk is total as written and only the hash holds the module from `(total)`; refused, the walk joins `CK22`'s limit, whose named promotion is `CK29`'s sized types. ⚑ *Said until 2026-11-22: "Totality is held by `E11`'s classifier under a `(total)` profile in the gate"; `E381`'s SPEC audit found no blob importing `mark` passes one (E381 SPEC row M)* | `SN42` decision 6 leaves a router's arrow to its own declaration; termination checking and sized types, FD-80 (`records/findings.md:3271`) |
-| 15 | A second row for a party already joined | RESOLVED: refused. A read row whose party's digest is already in `joined`, put there by an earlier row of the same read or by an earlier read, refuses the whole read by a refusal of its own naming its row, and nothing is joined; the first declaration stands for the table's life. `joined-gated` keeps a list per party, one pair per grant, and is untouched. ⚑ *Said until 2026-11-22: nothing; `m-insert` left the last row joined (E381 SPEC §5 item 5)* | the hardened default, as the hold keeps the first value at a digest (§9, For the author): a later row silently replacing a declared route overrides a declaration by its place in a list, and two rows for one party in one declaration is a defect the read can name. RFC 8259 leaves duplicate names a `SHOULD` and reports that many implementations keep the last (FD-67, `records/findings.md:2330`), the differential this refuses. Changing a party's joined route takes a new table, the default's cost |
+| 15 | A second row for a party already joined | RESOLVED: refused. A read row whose party's digest is already in `joined`, put there by an earlier row of the same read or by an earlier read, refuses the whole read by a refusal of its own naming its row, and nothing is joined; the first declaration stands for the table's life. `joined-gated` is untouched: it keeps a list per party, each `hop-table-join-gated` consing its pair at the head, so the gated router tries the latest join under an equal grant first and an earlier one when the latest's first link is gone. ⚑ *Said until 2026-11-22: nothing; `m-insert` left the last row joined (E381 SPEC §5 item 5)* | the hardened default, as the hold keeps the first value at a digest (§9, For the author): a later row silently replacing a declared route overrides a declaration by its place in a list, and two rows for one party in one declaration is a defect the read can name. RFC 8259 leaves duplicate names a `SHOULD` and reports that many implementations keep the last (FD-67, `records/findings.md:2330`), the differential this refuses. Changing a party's joined route takes a new table, the default's cost |
 ### The author's ruling, N1
 
 **N1, the pair along a route**, registered at `records/author-calls.md:814`
@@ -443,9 +443,9 @@ question (`docs/elements/catalog.md:479`).
   each arm reads, and the two routers share one fold.
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
-- **Depends on:** `E350` (built); `E357` (its module and `HopTable`, SPEC
-  `draft`); `shrednet/SN16` (`E385`), which carries `SN23`'s party mark by the ruling
-  (`Mark`, `Party`, `mark-of`, `party-mark`, the constants, and `mark-digest-cmp` by `E385`'s revisit); `shrednet/SN25` (`Grant` and its equality);
+- **Depends on:** `E350` (built); `E357` (its module and `HopTable` binding `r v k g`, SPEC
+  `audited`); `shrednet/SN16` (`E385`), which carries `SN23`'s party mark by the ruling
+  (`Mark`, `Party`, `mark-of`, `party-mark`, the constants, and `mark-digest-cmp` by `E385`'s revisit); `shrednet/SN25` (`E401`: `Grant`, `grant-crypto-form` and its equality `grant-same`);
   `E341`; `E27` (built). It builds after all of them. `SN20`, `SN22`, `SN29`
   and `E163` are consumers or follow-ons, not build dependencies; `E163`'s `Bytes` literal is what a manifest needs to declare a joined route (decision 10). `E351`,
   `E354` and `E357`'s revisits under ruling (b) are what a mixed route needs to
@@ -492,13 +492,13 @@ question (`docs/elements/catalog.md:479`).
   (G12 red); the read refusing a mixed route (G8 red); the drop of closed
   links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red); the read's joined test dropped, so the last row for a party stands (G8 red).
 - **Size:** about eight files and 750 lines. In `hop-table.chiral`, about 325:
-  two data and the result data (~45), four fields and four parameters (~10), two routers and the
+  two data and the result data (~45), four fields at the parameters `E357` declares (~10), two routers and the
   per-way arms (~100), the read (~65), three inserts with the drop and the hold's and join's refusals (~65),
   `hop-route-links` (~20) and `hop-route-pair` (~20). The judge is about 250
   lines and its shell about 110, against `E350`'s 150 and 90 for seven rows
   (`docs/arcs/parts/shrednet-SN42.md:352-358`), scaled to thirteen. Add a sample
   manifest (~30), two refusal fixtures (~15 each), one phase line, and the
-  names in `E342`'s file. It is a leaf, with no compiler generation. Unless `E357`'s SPEC declares `HopTable`'s four new parameters first, this build also re-types every def naming the table (§9).
+  names in `E342`'s file. It is a leaf, with no compiler generation. `E357`'s SPEC declares `HopTable`'s four parameters (`:191`, SN-27), so this build adds fields and re-types no def naming the table (§11).
 - **Related:** [[arcs/shrednet-arc]], [[banks/wire]],
   [[banks/attack-position]], [[banks/capability]], `E27`, `E163`, `E341`,
   `E342`, `E350`, `E351`, `E354`, `E357`, `shrednet/SN7`, `shrednet/SN8`,
@@ -824,3 +824,88 @@ both `draft`; P1 to P8.
 so a party's first declared route stands for the table's life and changing it
 takes a new table. Letting the last row win would let a later row override a
 declaration by its place in a list. This is a default, not a ruling.
+
+## 11. Design re-audit, 2026-11-22, after SN-30
+
+**PASS.** No author-tier FLAG. `E381` is minted, so nothing is minted and the
+roster row stays `specced`. Text-level: no probe, no compiler. Nine FIXes,
+each in place, so lines 1 to 826 keep their numbers and every citation into
+them holds its line.
+
+- **SN-30's amendments.** They read in place and hold: `MAP.md:40-43` holds a
+  manifest to constructor applications and literals; the literals are
+  `t-lit-i` and `t-lit-s` (`lib/surface/syntax.chiral:34`); `party-of` is the
+  one maker tying a party to a key (E385 SPEC `:223-224`); `m-insert` is last
+  write wins (`lib/prelude/map.chiral:97`) and `m-insert-new` answers `none` at
+  a present key (`:113`); `fnv1a-go` is refused under `(total)`
+  (`shrednet-SN16.md:134`, F1t); `E350` homed its router's totality at `CK22`
+  (E350 SPEC `:335`); a `route-next` walk recurses on the onward it rebuilds
+  (`lib/prelude/route.chiral:30-34`); `CK22` and `CK29` are
+  `checker-core-arc.md:222`, `:229`; FD-67's lines `records/findings.md:2330`
+  and `:2379` sit in that row; FD-80 is `:3271`; `E381`'s SPEC rows K and M,
+  §5 items 1 to 5 and its audit notes are `:74`, `:76`, `:416-432`,
+  `:481-496`. The packet's catalog row equals `docs/elements/catalog.md:812`.
+- **Citation truth.** FIX: `E357`'s SPEC reads `audited` after SN-27, which
+  declared `r v k g` (`:191`), and `SN7`'s comment now reads *"r v k g the
+  parts of the fields SN18 adds (decision 31)"*; §2's row said `draft` and
+  quoted the retired comment (`:64`). FIX: `SN25` stands `specced`, `E401`,
+  its design audited (`:74`); `SN20` stands `designed`, blocked on
+  `records/author-calls.md:817` (`:75`). FIX: a `MarkDigest`'s `Bytes` field is
+  E385 SPEC `:195`, so decision 10 cites `:195-201` (`:377`).
+- **The earlier audits' fixes (§7, §9).** Hold: `E357` SPEC `:79`, `:185`,
+  `:191-195`, §5 `:470-474`; `SN7` `:320-323`, `:337-341`, `:370-371`,
+  `:401-415`; Shard 11 `attack-position.md:311-324`, Shard 6 `:131-134`; the
+  arc's `:184`, `:186`, `:191`, `:193`, `:199`, `:200`, `:201`;
+  `records/author-calls.md:620`, `:786`, `:793`, `:798`, `:814`, `:817`;
+  `records/shrednet.md:107`, `:125`, `:152`, `:161`, `:170`; `SN17` `:121`,
+  `:167`, `:240-241`, `:272`, `:276`, `:293-296`, `:366`, `:431-434`,
+  `:467-469`; `SN19` `:207-215`, `:231`; `SN40` `:326-329`, `:336-337`; `SN1`
+  `:255`, `:258`; `SN41` `:232-233`, `:242-243`; `SN42` `:285-286`, `:297`,
+  `:301-308`; `SN16` `:379`; `SN8` `:253`; `SN10` `:249`; `SN12` `:324-326`;
+  `SN13` `:257`, `:369`; FD-46, FD-53, FD-238, FD-241 at their lines; ledger
+  `:170`, `:311`, `:594`, `:603`, `:634`; `kernel.chiral:785`.
+- **Phantom feature.** None. No `Hop`, `Way`, router, hold or read exists in
+  `lib/`, and `lib/protocol/shrednet/` does not exist yet.
+- **Shape honesty.** The forks and the call stand. FIX, a claim the face does
+  not make: decision 15 said `joined-gated` keeps *"one pair per grant"*;
+  `hop-table-join-gated` conses its pair at the head and nothing refuses a
+  second pair under an equal grant (E381 SPEC `:235-238`), so the gated router
+  tries the latest join first and an earlier one when the latest's first link
+  is gone. Decision 15 now says so (`:382`). No refusal is added: a gated
+  route's first link can close, and with no removal a refused re-join would
+  leave the dead route standing.
+- **Decision discipline.** Decisions 10, 14 and 15 cite settled docs; the
+  DEFERREDs (`SN20`, `SN22`, `SN25`, `SN29`, `E163`) are roster rows or minted.
+  `SN20`'s router change stays pending on `:817` (§8).
+- **Mint packet.** Band `UNASSIGNED`, correct; every `E#` named is minted.
+  FIX: the dependencies name `E357`'s SPEC `audited` with `HopTable` binding
+  `r v k g` (`:446-447`) and `SN25` as `E401` with `grant-crypto-form` and
+  `grant-same` (`:448`; `shrednet-SN25.md:122-128`). FIX: the size no longer
+  counts the four parameters or the re-typing ripple, which `E357` carries
+  (`:495`, `:501`; §9 residue 1 discharged). The ledger row at
+  `docs/elements/ledger.md:634` adds a parenthesis to `hop-table-hold` and
+  omits §6's *"a digest held under other bytes refused at the hold"*; both are
+  true, and the ledger is the session's.
+- **Position sweep.** Shard 11's six rows and the three outside it hold.
+  `joined` is bounded one row per party (decision 15). The grant compare the
+  gated router calls is `E401`'s `grant-same` over `tag-eq`, constant in form
+  (`shrednet-SN25.md:199`), and runs in the asker's own process as the
+  timing row says.
+- **Prior art.** SN-30's stand. For decision 15's refusal of a second
+  declaration, FD-163 (`records/findings.md:5315`) pins GNU `as` and LLVM's
+  MC refusing a label defined twice in one file, the same refusal over
+  declared names. For the gated list's latest-first order no row was found:
+  `grep` of `records/findings.md` headings for `shadow`, `most recent`,
+  `newest`, `fallback` and `duplicate` matched FD-163 alone. Owed beside
+  residue 7.
+
+**Residue for the session, new.** (1) Phase 181 is claimed twice: `E387`'s
+SPEC (`docs/elements/specs/E387-every-lambda-literal-lifted-global-SPEC.md:164`)
+and `E401`'s SPEC (`:79`) each take `run_phase 181`. (2) The ledger row
+`:634`, above. (3) Tier: REACH-MODEL and the walkthrough stay cited from
+`.planning/`, as §9 named.
+
+**For the author.** A second gated join for one party under an equal grant
+shadows the first: the gated router tries the latest, and the earlier one
+serves only once the latest's first link is gone. The open read refuses a
+second row instead (decision 15). This is a default, not a ruling.
