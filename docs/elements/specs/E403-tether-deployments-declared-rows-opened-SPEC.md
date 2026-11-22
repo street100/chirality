@@ -3,7 +3,7 @@ element: E403
 slug: tether-deployments-declared-rows-opened
 title: "**The tether: a deployment's declared rows opened, kept open and counted, over a nonblocking AF_INET client**"
 design: arcs/parts/shrednet-SN29.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -774,8 +774,8 @@ takes `next` as its `(Maybe I64)`, `ps-nil`, `lent` and the table and answers `l
 
 Both mutants are one edit in `tether.chiral`, refused unless the needle
 occurs once in its def. **Done when** reads T8, MW and MP beside §4's rows.
-The wake's half of R2, its timeout from `next`, is gated by `E357`'s
-follow-on (b) at its own phase; T8 reads the instant this element computes.
+The wake's half of R2, its timeout from `next`, is gated by `E357`'s W6 and
+M55 at its own phase (E357 SPEC `:1623`, `:1636`); T8 reads the instant this element computes.
 
 ## 7. ⚑ Revisit SN-46, 2026-11-22: `lent` is `PollLSocks`, `next` is the wake's `(Maybe I64)`
 
@@ -787,7 +787,7 @@ PollLSocks)`). SN-44 gave `hop-table-wake` the face `… I64 (Maybe I64) (1 j
 PollSocks) (1 c PollLSocks) (1 t (HopTable …)) …`, lending its links' `Sock`s
 onto the front of `j`, calling `sock-poll` once with `c`, restoring the
 `Sock`s last lent first, and answering `j` and `c` with their marks and the
-table on its one arm (E357 SPEC `:214`, §16 `:1565-1593`). This SPEC's
+table on its one arm (E357 SPEC `:214`, §16 `:1566-1593`). This SPEC's
 hand-built `lent` and `marks` (step 4) and its references to
 `sock-fd-number` (§2 `:107`, R1 `:141`, §5 `:722-724`, §6 `:741-762`) are
 corrected in place; Shape C, the held state and every gate row stand.
@@ -803,29 +803,72 @@ corrected in place; Shape C, the held state and every gate row stand.
   `j` handed back is `ps-nil` for this caller, and its `ps-cons` arm, which
   `sock-poll` never answers here, closes each `Sock` by `sock-close`, as
   `hop-table-step` does (`:1595-1602`).
-- **Arms the contract makes unreachable, typed.** `sock-poll` hands back
-  every handle in order (E356 row POLL), so the vector `tether-step` reads
-  holds one `pl-cons` per lent listener in row order. The walk still types
-  the rest: a `tether-listening` entry meeting `pl-nil` stays
-  `tether-listening` with no accept and no lend, and a `pl-cons` left after
-  the last entry is closed by `lsock-close`. The re-audit checks both against
-  the design's question 9.
+- **Two arms, kept and gated.** `sock-poll` hands back every handle in order
+  on both its arms (E356 SPEC `:1059-1063`, row POLL `:832`) and the wake
+  touches `c` only through it (E357 SPEC §16 `:1573-1589`), so in the
+  program's loop the vector `tether-step` reads holds one `pl-cons` per lent
+  listener in row order. `tether-step`'s type does not bind `lent` to the
+  vector it answered, though: any other caller, T10's subject among them,
+  hands it a shorter or a longer one, so both arms are reachable, and neither
+  can be dropped, since `jg-nonexhaustive` refuses a missing arm
+  (`docs/definitions/bug-classes.md:443`) and a left-over `pl-cons` holds a
+  linear `LSock`. A `tether-listening` entry meeting `pl-nil` stays
+  `tether-listening` with no accept and no lend; a `pl-cons` left after the
+  last entry is closed by `lsock-close`. Every handle stays held or closed
+  once. Where a later step re-lends a `tether-listening-full` entry's
+  `LSock` behind such an entry, the handle-less entry takes it from the head
+  and counts its accepts against its own `accepted`, never more than
+  `tether-room` links per handle, so question 9's bound holds and only the
+  row the ids are counted under moves. ⚑ *Said until 2026-11-22: both arms
+  unreachable under the contract, for the re-audit to settle.*
 
 ### Gate rows added
 
 | row | reads | expected |
 |---|---|---|
-| T9 | the program's loop over a table holding no link, one connect row down with its next try `n` beats on and its port closed, under the monotonic clock | the wake returns within one span of `n`, and `tether-step` attempts the connect |
+| T9 | the program's loop over a table holding no link, one connect row down with its next try `n` beats on and its port closed, at synthetic instants (§2 `:111`): the wake at `now` 0 with `next`, then `tether-step` at `now` the wake's `next` | the wake returns within one span of `n` beats by the phase script's wall clock, and `tether-step` attempts the connect |
+| T10 (`N3`) | `tether-step` over one listen row below its room, handed `pl-nil`; then over no listen row, handed one listener from `N3`'s listen | the entry stays `tether-listening`, no accept, the answered `lent` `pl-nil`; the listener closed, its port refusing a connect, the answered `lent` `pl-nil` |
 
 | mutant | edit | breaks |
 |---|---|---|
 | MN | the loop hands `none` to `hop-table-wake` in place of `next` | T9 (the wake waits without bound) |
+| ML | the left-over `pl-cons` put onto the answered `lent` in place of `lsock-close` | T10 (the answered `lent` holds the listener) |
 
-MN is one edit in the T9 subject's loop, refused unless the needle occurs
-once. T9's pin is derived and unmeasured; no build ran. **Done when** reads
-T9 and MN beside §4's and §6's rows.
+MN is one edit in the T9 subject's loop, ML one in `tether.chiral`, each
+refused unless the needle occurs once. T9's and T10's pins are derived and
+unmeasured; no build ran. **Done when** reads T9, T10, MN and ML beside §4's
+and §6's rows. ⚑ *Said until 2026-11-22: T9 under the monotonic clock,
+against §2 `:111`; no T10 or ML.*
 
 Prior art: SN-43's nix `PollFd` built from a borrowed handle (NIXPOLL:18-21,
 :38-48, FD-192 at `records/findings.md:5829`); the least-timer survey stays
 owed (§5). Status `draft` for a SPEC-level `pipeline-audit` of §2's two rows,
 step 4, §6 and this section; step 0 then confirms `E356` and `E357` built.
+
+## 8. SPEC re-audit, 2026-11-22, after SN-41 and SN-46
+
+**AUDITED**, no FLAG. Text-level: no build, no probe. Four FIXes.
+
+- **Citation truth.** §6 and §7 were read against the design's §9 and §10
+  (re-audited the same day, its §11) and `E357`'s §16. `PollLSocks` at E356
+  SPEC `:1068-1070`, the face, `:1595` and `:1595-1602` hold. FIX: §16's face
+  opens at `:1566`, not `:1565`.
+- **Code-forces honesty.** Step 4 matches the design: listeners lent as
+  `pl-cons` marked `false` in row order, a `tether-listening-full` entry at
+  its room kept out, `next` the least of down entries' `next-try` and
+  connecting entries' `deadline` or `now + s`, none from up or listening.
+- **Gate soundness.** FIX: T9 read the monotonic clock, which §2 `:111`
+  refuses to every subject while `records/author-calls.md:754` stands
+  unreviewed; T9 now runs at synthetic instants with the wake's return timed
+  by the phase script. FIX: §6 left the wake's half of R2 to `E357`'s
+  follow-on; it is W6 and M55 (E357 SPEC `:1623`, `:1636`). FIX, the two
+  flagged arms: they are reachable, since `tether-step`'s type does not bind
+  `lent` to the vector it answered, and neither can be dropped
+  (`jg-nonexhaustive`, `docs/definitions/bug-classes.md:443`; a left-over
+  `pl-cons` holds a linear `LSock`). Kept, with each handle held or closed
+  once and question 9's bound per handle shown, and gated by T10 and ML.
+  T8, MW, MP and MN each name a red row.
+- **Plan sizing.** Unchanged; step 4 stays L.
+- **Residue.** Every `E#` named is minted.
+
+Next step: step 0, once `E356` and `E357` are built.

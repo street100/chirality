@@ -5,7 +5,7 @@ title: the tether medium in the `insecure` form: the `w-tether` arm over the bui
 kind: port
 origin: connect
 req: 1, 4
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -68,7 +68,7 @@ names `sock-connect`; `E129`'s row is `:53`.
 | `Way`'s `w-tether (link I64)`, `Hop`'s `hop-tether (link I64)`, `hop-table-way` serving `w-tether t` as a one-step route when `hop-table-link t` answers the tether arm; the heard fallback answers only a link on the stream arm | `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:165-166`, `:212-217` | DESIGNED (`E381`, SPEC audited) | |
 | `E381` leaves "the program that opens a deployment's tethers from its rows" to this row | E381 SPEC `:53`, `:411-412` | DESIGNED | |
 | the beat: `beat-canon-tether` is `beat-fixed 6`, 64 ms | `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:160`; `records/shrednet.md` SN-28 (`:264`, "4000 / 64") | DESIGNED | |
-| the link crossings that never wait: `sock-send-some` under `MSG_DONTWAIT \| MSG_NOSIGNAL`, `sock-recv-some` under `MSG_DONTWAIT`; the wake's one wait is `sock-poll` over `PollSocks` and `PollLSocks`, each entry a handle and its ready mark (E356 SPEC `:695`, `:1068-1070`) ⚑ *said until 2026-11-22: `sock-fd-number`* | `docs/elements/specs/E356-hop-tables-crossings-send-receive-SPEC.md:19-23` | DESIGNED (`E356`) | |
+| the link crossings that never wait: `sock-send-some` under `MSG_DONTWAIT \| MSG_NOSIGNAL`, `sock-recv-some` under `MSG_DONTWAIT`; the wake's one wait is `sock-poll` over `PollSocks` and `PollLSocks`, each entry a handle and its ready mark (E356 SPEC `:695`, `:1065-1070`) ⚑ *said until 2026-11-22: `sock-fd-number`* | `docs/elements/specs/E356-hop-tables-crossings-send-receive-SPEC.md:19-26` | DESIGNED (`E356`) | |
 | the tether column: `nb-sock-connect-in` and `N3`'s listen-side crossings; if `N3` yields an `LSock`, `sock-accept` and `lsock-close` join it | `docs/arcs/parts/shrednet-SN13.md:334`, `:338-342`; the establishment module is this row's (`:354`) | DESIGNED, `SN13` closed | |
 | `tether-protocol.chiral` lists `nb-sock-connect-in` with no def naming it, "`SN29`'s module joins its imports" | `docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:93`, `:214` | DESIGNED (`E379`, blocked on `syscall-custody/SC10`) | |
 | the stream establishment module this row mirrors: `stream-link-listen`, `-accept`, `-connect`, `stream-listener-close`, a refused arm handing the `Sock` back | E379 SPEC `:89`, `:170-196` | DESIGNED | |
@@ -658,12 +658,12 @@ level (status `draft`); the session dispatches `E357`'s revisit for (a) and (b).
 ⚑ §9's follow-ons are taken in text. SN-43 removed `sock-fd-number` and built
 `sock-poll (=> (1 v PollSocks) (1 w PollLSocks) I64 SockPollR)`, each vector
 entry a handle and its `ready` mark, the pollfd cell built at the TAL floor
-on `poll2`'s model (E356 SPEC `:695`, `:1068-1070`). SN-44 gave
+on `poll2`'s model (E356 SPEC `:695`, `:1065-1070`). SN-44 gave
 `hop-table-wake` the caller's next instant `(Maybe I64)` and `(1 j PollSocks)
 (1 c PollLSocks)` beside `now` and the table; the wake lends its links'
 `Sock`s onto the front of `j`, calls `sock-poll` once with `c`, restores the
 `Sock`s last lent first, and answers `j` and `c` with their marks (E357 SPEC
-`:214`, §16 `:1565-1593`). §3's row of link crossings (`:71`) read
+`:214`, §16 `:1566-1593`). §2's row of link crossings (`:71`) read
 `sock-fd-number`; §9 read the wake as it stood before SN-44 (`:549`,
 `:561-563`, `:612-614`). Those lines are corrected in place; §5's module and
 §9's calls stand.
@@ -695,3 +695,43 @@ stays owed as §9 records. No new source leans here.
 
 Next step: `pipeline-audit` re-audits §9 and this section at DESIGN level
 (status `draft`), beside `E403`'s SPEC-level re-audit of its §7.
+
+## 11. Design re-audit, 2026-11-22, after SN-41 and SN-46
+
+**AUDITED**, no FLAG. `E403` is minted; nothing minted here. Text-level: no
+probe, no compiler. Four FIXes, line counts held.
+
+- **Citation truth.** §9 and §10 were read against `E356`'s SPEC after SN-43
+  and `E357`'s §16 after SN-44. The face `(Maybe I64) (1 j PollSocks) (1 c
+  PollLSocks)`, the lending onto the front of `j` restored last lent first,
+  the timeout (least of the links' next beats and `next` when `some`, 0 when
+  late or past, -1 with neither, E357 SPEC `:1590-1593`), `hop-table-step`
+  passing `none` (`:1595`) and the `ps-cons` arm closed by `sock-close`
+  (`:1595-1602`) all hold as §10 states them. FIX: `PollSocks` opens at E356
+  SPEC `:1065`, so the vectors are `:1065-1070` (§2 and §10, which read
+  `:1068-1070`, `PollLSocks` alone); FIX: `sock-poll`'s face in E356's §1 runs
+  to `:26`, so §2's row cites `:19-26`; FIX: §16 opens its face at `:1566`;
+  FIX: §10 called §2's link-crossing row §3's.
+- **Phantom feature.** None. §9 and §10 move the module's interface to the
+  wake; the vectors and the timeout are `E356`'s and `E357`'s, cited as
+  theirs, and the module builds neither.
+- **Shape honesty.** §9's refused shape (accept per wake with no poll entry)
+  and its kept one (handles lent, marks handed back) are two shapes, the
+  refusal cited to `sock.port:31-35` and question 11.
+- **Decision discipline.** §9's two follow-ons are taken in text by SN-44
+  and marked so. The id ranges stand on SN-32: every tether link, accepted
+  or dialled, from the local range, `SN18`'s second counter
+  (`docs/arcs/parts/shrednet-SN18.md:935`), question 19 and §6 agreeing.
+- **Mint packet.** Every `E#` named is minted. Residue for the catalog's
+  minted row: it still reads "hop-table.chiral: … the wake closing an
+  nl-tether silent", where §5 now puts the close in `sock-link.chiral`'s wake
+  and the bound's def in `hop-table.chiral`; this run does not write the
+  catalog.
+- **Position sweep.** Unchanged by §9 and §10: a listener at its room stays
+  out of the vector (question 9), and no descriptor integer leaves the floor
+  (`records/author-calls.md:755`).
+- **Prior art.** As §9 and §10: nix's `PollFd` from a borrowed handle and
+  CPython's recomputed deadline (FD-192, FD-114); the least-timer survey
+  stays owed and no decision leans on it.
+
+Next step: `E403`'s SPEC-level re-audit of its §6 and §7.
