@@ -5,7 +5,7 @@ title: the router over `SN42`'s route primitive; `Hop`, `Way`, the fields `HopTa
 kind: primitive
 origin: new
 req: 4, 5
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -14,7 +14,7 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 > `pack.py --start` scaffolded it and moved the roster row to `designed`
-> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it.
+> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it, §12 the revisit after `SN29`'s design audit.
 
 ## 1. The obligation
 
@@ -375,7 +375,7 @@ to fix:
 | 8 | Holdings: which holder serves | RESOLVED for now: a medium or peer way serves whenever its link or route exists. The summary filter is DEFERRED(`shrednet/SN20`), whose row places it in `route`. `SN20`'s design takes the check as a skip of a `w-peer` way whose held summary denies the mark (`shrednet-SN20.md:311`, `:312`), blocked on `records/author-calls.md:817`, so this design takes none of it (§8) | a wasted ask costs one retry (`.planning/REACH-MODEL.md:51`, `:374`), and F1's `rest` makes the retry mechanical. This is not a stand-in: nothing is built in the summary's place, and SN20 adds one check per arm |
 | 9 | Where gated routes come from | RESOLVED: at run time only, through `hop-table-join-gated`. A manifest declares the way list, and open routes once `E163` admits a `Bytes` literal (decision 10), never a grant | a bearer grant is a credential, and a manifest is a module a program imports (`lib/module/resolve.chiral:14-15`; `MAP.md:13`), so it is source compiled into the blob, so a grant in it would be a credential stored in source. The grant's issue is DEFERRED(`shrednet/SN25`) |
 | 10 | The manifest's literal-only check, and what a manifest can spell | DEFERRED(`E163`), the check and the `Bytes` literal a declared party needs. Until it lands a manifest declares the way list alone, and the program builds every `w-peer` way and every joined row by `party-of` and hands the rows to `hop-table-read`. ⚑ *Said until 2026-11-22: the check alone, with the joined rows declared in the manifest* | today the loader type-checks a manifest and does not check its kind (§2). `MAP.md:40-43` holds a manifest's bodies to constructor applications and literals; the literals are `I64` and `Str` (`lib/surface/syntax.chiral:34`); a `Party` holds a `Mark` whose digest is over `Bytes` (E385 SPEC `:195-201`), and only `party-of`, a call that hashes, ties it to a key (`:223-224`). So the dependency for declaring joined routes later is a `Bytes` literal in `E163`: a row then names the party's key bytes and the party is made by `party-of` on the read's side, never in the manifest. `hop-table-read` validates every route row whatever produced it |
-| 11 | Link ids in declared routes, and their reuse | RESOLVED as a named limit: a declared route names its first link by the id `E357`'s counter gives it (`next-link`, E357 SPEC `:191`, `:193`), and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`). The router checks the first link's presence and arm at each call. **No id is reused.** A closed link's id is never issued again, so a joined route or a heard entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s, deferred above. A table that has made 65534 links makes no more for its life, `E357`'s limit, which this row keeps | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it |
+| 11 | Link ids in declared routes, and their reuse | RESOLVED: **no id is reused**, and ids come from two ranges. An id another node's declared route may name as an onward step comes from the slot range, `next-link`, 1 to 65534, the frame slot's range (E357 SPEC `:191`, `:193`): a stream this node dials and a bus it opens. Every other link takes its id from the local range, a second counter in the table starting at 65535 and only rising, and a link a listener accepts is always in it. No slot carries an id that large, so neither an onward id (`connection-open` refuses one outside 1 to 65534) nor `hop-view-next` (refined to 1 to 65534, `E358` SPEC `:205`) can name a local link. The maker takes the range from its caller. A declared route names its first link by the id its counter gives it, and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`), which applies this rule to its tether opens (§12 residue 6). The router checks the first link's presence and arm at each call. A closed link's id is never issued again in either range, so a joined route, a heard entry, a connection or an asker's entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s. The slot range is spent by this node's own opens alone, 65534 for the table's life; the local range refuses only past `I64`'s largest value, about 1.17 billion years at one accept per 4 ms wake (§12). ⚑ *Said until 2026-11-22: one counter for every link, so a table that had made 65534 links of any origin made no more for its life; `SN29`'s audit found a stranger connecting and closing on a tether listener drains it in about 70 minutes (`shrednet-SN29.md:311`, question 19)* | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it. Recycling the accepted links' ids alone is refused too: a closed link's id stays held by values the table cannot reach, a `Connection`'s `link` (`shrednet-SN7.md:329`), on which `connection-put` answers the link gone (`:345-346`), and `E391`'s asker entry (`shrednet-SN17.md:236`, `:854`), so a recycled id would put a local connection's parcels on a stranger's link (§12). An accepted link's id is fixed by the order peers and strangers connect, which no deployment controls, so no declaration could rely on one; the cost is that no route takes an onward step onto a link this node accepted, and a node a route passes through dials its next step, as `E397`'s ring does (E397 SPEC `:215-220`) |
 | 12 | The index | RESOLVED: `Hop`, `Way` and the result data are `CryptoForm`-first; one constant for the route part, owned by this module; `HopTable` takes four parameters beside `l p B`: `r`, `v` the mark part, `k` the party part and `g` the grant part, two for marks because `mark-of` and `party-of` answer at two constants (§The face, the hold); consumers stay polymorphic | `docs/arcs/parts/shrednet-SN1.md:258`, decision 3 at `:255`; `shrednet-SN40.md:336`; `SN31`'s per-hop keys on joined routes are the route part's upgrade (`docs/arcs/shrednet-arc.md:199`) |
 | 13 | Names | RESOLVED: `Hop`, `Way` and the four `w-` arms HOLD (`docs/arcs/parts/shrednet-SN41.md:232`); `HopTable` per `:233`. The routers take `E357`'s prefix, `hop-table-route` and `hop-table-route-gated`, so the bare `route` stays the primitive's (`records/author-calls.md:786`; `docs/arcs/parts/shrednet-SN42.md:297`). The hop arms take `hop-`. The field for the peers heard is `peers-heard`, REACH-MODEL's *"peers it has heard"* (`.planning/REACH-MODEL.md:288`), since `heard` is already `E357`'s queue field in the same data (E357 SPEC `:191`). Every other name is grepped against `E342`'s rules at SPEC time | |
 | 14 | Purity and totality | RESOLVED: every def here is `->`, and each recurses on a list or walks a route by `route-next`. The gate holds no `(total)` profile: `fnv1a-go` is refused under one (`shrednet-SN16.md:134`, probe F1t), and this module imports `mark`, which imports the hash, so G11 is the census alone and the module's totality is a named limit homed at `checker-core/CK22`, as `E350` homed its router's (E350 SPEC `:335`). A `route-next` walk recurses on the onward `route-next` rebuilds (`lib/prelude/route.chiral:30-34`), no case-bound field, and E381 SPEC P8 is the measure that settles it, on a root without the hash: proven, the walk is total as written and only the hash holds the module from `(total)`; refused, the walk joins `CK22`'s limit, whose named promotion is `CK29`'s sized types. ⚑ *Said until 2026-11-22: "Totality is held by `E11`'s classifier under a `(total)` profile in the gate"; `E381`'s SPEC audit found no blob importing `mark` passes one (E381 SPEC row M)* | `SN42` decision 6 leaves a router's arrow to its own declaration; termination checking and sized types, FD-80 (`records/findings.md:3271`) |
@@ -909,3 +909,146 @@ and `E401`'s SPEC (`:79`) each take `run_phase 181`. (2) The ledger row
 shadows the first: the gated router tries the latest, and the earlier one
 serves only once the latest's first link is gone. The open read refuses a
 second row instead (decision 15). This is a default, not a ruling.
+
+## 12. ⚑ Revisit SN-32, 2026-11-22: link ids against a network listener (`SN29` question 19)
+
+⚑ Decision 11 gave the table one counter, `next-link`, for every link, so a
+table that had made 65534 links made no more for its life. `SN29`'s design
+audit found that limit reachable from outside once a tether listener faces
+the network (`docs/arcs/parts/shrednet-SN29.md:311`, its FLAG at `:470-481`):
+a stranger connecting and closing spends one id per accept, one accept per
+wake, so the ids run out in about 70 minutes at the 64 ms tether beat
+(65534 × 64 ms) and about 4.4 minutes at a 4 ms wake. After that the table
+makes no link, declared tethers included, until the instance restarts. The
+class is the flood (`docs/definitions/bug-classes.md:508`). Decision 11 was
+settled by this row's design and audit and quotes no author, so it is open to
+revisit by principle. Its rule, no id reused, holds; the single counter is
+what moves (`records/shrednet.md` SN-32).
+
+### The call
+
+Two ranges, neither reused, and the frame's 16-bit slot unchanged.
+
+| range | ids | taken by | named by another node |
+|---|---|---|---|
+| slot | 1 to 65534, `next-link` | a link another node's declared route may name as an onward step: a stream this node dials, a bus it opens | yes, as an onward step in a frame's slot (E357 SPEC §5 `:471-474`) |
+| local | 65535 up to `I64`'s largest value, a second counter | every other link; a link a listener accepts, stream or tether, is always here | never: `connection-open` refuses an onward id outside 1 to 65534 (`shrednet-SN7.md:337-341`) and `hop-view-next` answers that range alone (`E358` SPEC `:205`) |
+
+The local range holds 9,223,372,036,854,710,273 ids, about 1.17 billion years
+at one accept per 4 ms wake, and its counter refuses past the top, so the
+table stays total. A stranger cycling a listener spends the local range alone.
+The slot range is spent by this node's own opens. A first link's id still
+crosses no wire, so a local id serves every local use: a connection's first
+link, a joined route's first hop, a `peers-heard` entry, a `Heard` arrival
+and a forward's source `(- 0 inbound)`.
+
+An accepted link's id is fixed by the order peers and strangers connect, and
+no deployment controls that order, so no declaration could rely on one under
+the single counter either. The cost is that no route takes an onward step
+onto a link this node accepted. A node a route passes through dials its next
+step, which `E397`'s ring already does: each role accepts from one neighbour
+and dials the other, and every onward step of A's route is a dialled link
+(E397 SPEC `:215-220`).
+
+### The recycled range, weighed and refused
+
+The shape first weighed kept the slot range never reused and recycled the
+accepted links' ids, since no declared route names a stranger's link. Each
+path that holds a link id, against it:
+
+| path | what holds the id | a recycled accepted range | the local range |
+|---|---|---|---|
+| `SN19`'s forwarding (`E397`) | a frame's `slot-next`, read by `hop-view-next` and looked up by `hop-table-link` (`shrednet-SN7.md:354`) | holds only with a forwarder check refusing the recycled ids, since they sit inside the slot's range | holds by type: no slot value reaches 65535 |
+| `E381`'s heard peers | `peers-heard`, a party's digest to a stream link (`:310`), whose entries of absent links drop at the next insert (`:351-356`) | fails: a stale entry serves the next link given the id until an insert drops it, so a party heard on one stranger's link routes to another's | holds: an entry naming a closed link never serves |
+| `SN17`'s asker's link test (`E391`) | the entry's link, fixed for its life (`shrednet-SN17.md:236`, `:750-754`, `:854`) | fails: a part from the link that takes the id passes the test and ends the fetch `mc-mismatch`, decision 14's liar widened to any stranger | holds |
+| a connection | `Connection`'s `link` (`shrednet-SN7.md:329`), held by the program past its link's close; `connection-put` then answers the link gone (`:345-346`) | fails open: a put after the id is issued again queues the connection's parcel on the new link, a stranger's | holds: the put answers the link gone |
+| heard entries and forward sources | `Heard`'s `link` in the table's FIFO (`shrednet-SN7.md:353`); a closed link's sources `(- 0 id)` drained at its close (`:892-897`) | fails without a purge of the FIFO at the close: a forward from an entry heard on the closed link takes the new link's source past item 2's live test (`:878-882`) | holds: item 2 answers no such link |
+| `E397`'s replay cache | `held` and `dropped`, maps keyed by inbound link (`shrednet-SN19.md:189-193`; E397 SPEC `:172`) | merges two links' counts under one key | holds for naming; the maps' bound moves (residue 4) |
+
+The table could purge the entries it owns at a close. A connection and an
+asker's entry are linear values the program holds, which no close reaches, so
+a recycled id needs a generation beside it to stay safe, and an id with a
+generation no slot carries is an id in the local range.
+
+### Against the three options of question 19
+
+- **(a) Keep the limit, restart to recover.** Leaves a stranger a permanent
+  denial in about 70 minutes, and a restart drops every link.
+  The hardened default refuses it.
+- **(b) Pace accepts per listener.** Slows the drain and does not stop it, and
+  a paced listener delays a declared peer's connect as much as a stranger's,
+  since an accept tells the two apart by nothing (`shrednet-SN29.md:346`).
+- **(c) A wider slot or a reuse rule.** A wider slot changes the frame
+  (`E354`'s codec, `E358`'s refinement) and every other node's onward ids to
+  close a drain that only accepted links cause, and no accepted link is ever
+  named. A reuse rule is the recycled range above. The local range takes
+  (c)'s inexhaustible count for the one class that drains, and the wire is
+  unchanged.
+
+**Written in place,** line counts held: the status (`:8`), the section list
+(`:17`) and decision 11 (`:378`).
+
+**Prior art.** Tor splits a channel's circuit ids by who opened the channel,
+`TORCREATE:77 "whichever node initiated the connection MUST set its MSB to 1,"`
+and the other side clears it, so the two ends never pick one id; it reuses
+ids, chosen `TORCREATE:84 "from among the available unused values."`, which
+is safe there because a CircID is `TORCELLFMT:67 "a channel-local identifier."`
+and a circuit is torn down at both of its ends together. No teardown reaches
+another node's declared route here, which is why the slot range is never
+reused. QUIC numbers a connection's ids in one rising sequence,
+`RFC9000:1345 "each newly issued connection ID MUST increase by 1."`, the
+never-reused wide counter the local range is. All three pins are FD-53's
+(`records/findings.md:1403`). The recycled range's failure is the class
+FD-237 found in `SO_PEERCRED`: a number held past its object's end names
+another process once the number is reused, and `SO_PEERPIDFD` closes the
+window by holding the object (`records/findings.md:6755`). TCP's TIME-WAIT
+quarantine before a connection's tuple is reused (RFC 9293) and POSIX's
+lowest-numbered descriptor reuse are unpinned and owed. Queries of
+`records/findings.md` for `TIME_WAIT` (a kernel pin list alone, `:6798`),
+`TIME-WAIT`, `fd reuse`, `descriptor reuse`, `use after close`, `stale handle`
+and `incarnation` matched nothing on the question.
+
+**Residue, for each element's revisit.**
+
+1. `E357`'s SPEC: the table gains the local range's counter beside `next-link`
+   (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:191`),
+   starting at 65535; the stream and tether makers (`:193`) take the range
+   from their caller, the slot range refusing outside 1 to 65534 as now and
+   the local range only past the top; §5's named limit (`:466-474`) and the
+   sources sentence (`:937`) re-read against it. Gate rows: links accepted
+   past 65534 while `next-link` stays where it was and a dialled link is still
+   made; a closed local id never issued again. Mutants: an accepted link
+   taking `next-link`; a closed local id issued again. `SN7`'s decision 33's
+   accepted stream link, in the bus pair, takes a local id.
+2. `E381`'s SPEC: no type moves. `Hop`'s and `Way`'s `link` fields are `I64`
+   and hold a local id; the `peers-heard` drop stands on decision 11 as
+   amended. A grep of the SPEC for `65534`, `next-link` and `reused` finds
+   nothing to re-point.
+3. `E391`'s SPEC: none. The asker's link test compares ids, and never-reuse
+   holds in both ranges.
+4. `E397`'s SPEC: `ReplayCache`'s `held` and `dropped` (`:172`) were bounded
+   at *"one entry per link id ever made, 65534"* (`:378-379`); a stranger
+   cycling accepts and sending one hop that drops on each link now adds a key
+   per accept, so the cache removes or folds the entries of links the table
+   no longer holds, as `peers-heard` drops entries of absent links
+   (`shrednet-SN18.md:351-356`), with a gate row and a mutant. R1's ids
+   (`:215-220`, `:324-325`): at A, link 1 to B and 65535 from C; at B, 65535
+   from A and 1 to C; at C, 1 to A and 65535 from B, so A's route is
+   `(1 1 1)` and B logs `sent 1`.
+5. `E379`'s SPEC: `stream-link-accept` takes the local range
+   (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:186-192`).
+6. `SN29`: question 19 is answered by decision 11 as amended, and its
+   `pipeline-audit` re-runs. It applies the rule to its tether opens: under
+   M2 no other node names a tether's id at any open (question 16,
+   `shrednet-SN29.md:308`), so a tether open takes a local id, which takes
+   the reconnect drain off the slot range. That drain is about 45 days at one
+   drop a minute (`:477-478`) and about 76 hours for a peer that drops each
+   link just past the 64-beat silence bound, after which question 7's backoff
+   resets (`:299-300`), one id per about 4.2 s. M2's declared band and
+   `next-link` starting at `D + 1` (`:191-193`) are its fork's to re-read;
+   Fork 2's `:201-202` and the position row `:347` re-point.
+7. The session: `E357`'s and `E381`'s catalog and ledger rows carry no 65534
+   life (grep of both files), so none moves.
+
+Next step: `pipeline-audit` re-audits this design at DESIGN level, then
+`SN7`'s, `E357`'s and `E397`'s revisits take residue 1 and 4.

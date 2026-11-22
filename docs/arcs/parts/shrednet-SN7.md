@@ -1062,3 +1062,39 @@ directions (`:3606`), off the question.
 3. The session: `E357`'s catalog and ledger rows (`docs/elements/catalog.md:788`,
    `docs/elements/ledger.md:610`) read the bus as *"frames heard by a second
    member"*; a re-spell naming both ways and the stream link is theirs.
+
+## ⚑ Revisit SN-32, 2026-11-22: link ids in two ranges (`SN29` question 19, `SN18` decision 11)
+
+⚑ Decision 29 gave the table one counter for every link, so 65534 links of
+any origin ended its links for its life, and `SN29`'s design audit found a
+stranger connecting and closing on a tether listener drains it in about 70
+minutes (`docs/arcs/parts/shrednet-SN29.md:311`). `SN18`'s decision 11,
+which decision 29 follows, now gives ids two ranges, neither reused
+(`docs/arcs/parts/shrednet-SN18.md:378`); its §12 (`:913-1054`) weighs the
+recycled range and question 19's three options. Shape B, the face's types
+apart from the counter, and every other decision hold (`records/shrednet.md`
+SN-32).
+
+**What moves here.** The table holds a second counter beside `next-link`,
+starting at 65535, for the local range; the stream and tether makers take the
+range from their caller; `next-link` stays 1 to 65534 for a link another
+node's declared route may name as an onward step. Nothing else in the face
+reads the range. `Connection`'s `link`, `Heard`'s `link` and a forward's
+source `(- 0 inbound)` are `I64` and hold a local id; the onward ids stay
+refined to 1 to 65534 (`:329`), so a local id, fitting no slot, is no onward
+step.
+
+**For the SPEC.** The rows and mutants are `SN18` §12's residue 1
+(`docs/arcs/parts/shrednet-SN18.md:1013-1022`). Probes owed, none run (builds
+and probes are on hold on this VM): a table at `next-link` 65534 making a
+stream link, then refusing a dialled one while an accepted link is made at
+65535.
+
+**Written in place,** line counts held: the face's `HopTable` sketch comment
+(`:334`), decision 29 (`:662`) and SN-23's item 1 (`:870-871`).
+
+**Prior art.** `SN18` §12's: Tor's circuit ids split by who opened the
+channel, QUIC's rising connection-id sequence, and the reused pid FD-237
+found (`records/findings.md:1403`, `:6755`).
+
+**Residue.** `E357`'s SPEC takes `SN18` §12's residue 1 in its revisit.
