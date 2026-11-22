@@ -526,3 +526,30 @@ Eleven classes the unsigned grant of `shrednet/SN25` adds to the position: an en
 | the response telling a stranger whether the endpoint exists | 204 (`:178`), 203 (`:177`) | `.planning/REACH-MODEL.md:111-113` | construction by the reach model, no refusal reaches an unauthorised party; the silent drop is `shrednet/SN22`'s |
 | a grant for one endpoint accepted by another | 639 (`:544`), 863 (`:680`) | | construction: an endpoint compares only against grants it chose |
 | the grant left in memory after use | 316 (`:275`), 226 (`:196`) | the arena never frees (`records/author-calls.md:749`) | limit in the `insecure` form: residency is `E336`'s (Shard 9) |
+
+### Shard 7, continued: a socket any host on the network reaches, and the tether that rides it · **swept by `shrednet/SN29`'s design (2026-11-22), not minted**
+
+Twenty classes the tether of `shrednet/SN29` adds to the position: an AF_INET listener any host can connect to, and a client whose peer is whoever answers at an address. Shard 7's socket rows assume a socket file's permission gates who connects (`:241`, `:259`); here nothing does. Shard 7's table sits mid-file, so they land here by the bank's convention for a mid-file shard. Held as `docs/arcs/parts/shrednet-SN29.md` §The position states; the kernel lines are pins at `v6.12.109`.
+
+| class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|
+| strangers opening connections without bound, each holding a descriptor and an outbox | 770 (`:622`), 400 (`:345`) | | construction: a room of accepted links per listener, the listener left out of the poll at its room, and the kernel dropping SYNs past the full accept queue (`LXTCPINPUTC:7272-7275`) |
+| a SYN flood below accept | 400 (`:345`), 410 (`:355`) | | limit: no tree code runs before accept; cookies or a drop are the host's (`LXTCPINPUTC:7264-7268`) |
+| a peer that connects and sends nothing, or stops mid-frame, holding a link | 400 (`:345`), 770 (`:622`) | the wake closes a link only on a reset or an error (`E357` SPEC `:214`) | gate: a silence bound in tether beats closes the link, the fixed schedule (`shrednet/SN9`) making silence evidence |
+| a dead peer behind a partition, its link kept with frames waiting | 404 (`:349`), 772 (`:624`) | | the same bound; the outbox keeps its room and `ss-again` keeps the frame (`E347`, `E356`) |
+| a blocking connect stalling every link's schedule | 1088 (`:761`) | `E129` waits in `inet_wait_for_connect` (`lib/lowering/tal/sys.chiral:1244`, `LXAFINETC:694-704`) | construction: a nonblocking start and a finish that connects again (`LXAFINETC:659-663`, `:719-737`), called once per wake |
+| a listener bound to every interface by default | 1327 (`:909`) | | construction: the declared row writes the address, no default |
+| a second socket binding the port to take its connections | 605 (`:517`) | | construction: no `SO_REUSEPORT`; `SO_REUSEADDR` admits no bind beside a listener (`LXINETCSKC:169-170`) |
+| a restarted listener refused its port while the old connections hold it | 400 (`:345`) | `LXINETCSKC:169-175`, relaxed from bind at `:567` | `native-protocol/N3`: `SO_REUSEADDR` set as a constant, no option argument |
+| the peer's IP address taken as identity | 291 (`:252`), 290 (`:251`) | | construction: `accept4` reads no address (`sys.chiral:1388-1390`) and no type carries one; a party is the mark of its key (`records/author-calls.md:793`) |
+| a party mark announced on a tether capturing traffic declared for that party | 346 (`:304`), 290 (`:251`) | | construction: a joined route wins (`docs/arcs/parts/shrednet-SN18.md:371`) and the heard fallback answers a stream link alone (`E381` SPEC `:217`); limit: the `insecure` mark is self-asserted until `shrednet/SN33` |
+| the frame read or altered on the path | 319 (`:278`), 300 (`:260`), 924 (`:696`) | the `insecure` frame's zero seal slots (`shrednet/SN10`) | limit, said in the type; `shrednet/SN30` |
+| a destination chosen by bytes a peer sent | 941 (`:702`) | | construction: a tether comes from declared rows and routes carry link ids alone (`.planning/REACH-MODEL.md:155-156`); gate: a census of the tether crossings and `Quad`; limit: the constructor stays open until `enforcement/N54` |
+| an octet or port out of range packed into another address | 1284 (`:872`), 941 (`:702`) | `byte` keeps the low 8 bits (`lib/protocol/inet.chiral:33-34`) | type for the port (refined 1 to 65535); the module checks octets before packing |
+| an address of the wrong length or family handed to connect: a short cell read past its end, or `AF_UNSPEC` disconnecting a pending connect | 130 (`:113`), 125 (`:108`) | `addrlen` 16 whatever the cell (`sys.chiral:1243`); `LXAFINETC:640-649` | construction: each body checks 16 bytes and family 2 before the call |
+| a loopback tether connecting to itself, then holding the port a restarting listener needs | 940 (`:701`), 941 (`:702`) | FD-239 (`records/findings.md:6783`) | gate: the finish reads `getsockname` and refuses a local address and port equal to the remote |
+| a flapping peer drawing a connect per beat | 799 (`:651`), 406 (`:351`) | | construction: doubling backoff, reset only after the link stays up the silence bound; limit: no jitter while the tree has no entropy crossing (`:520`) |
+| a connection's descriptor inherited across `exec` | 403 (`:348`) | `E129` opens without `SOCK_CLOEXEC` (`sys.chiral:1230`) | construction: the start passes `SOCK_CLOEXEC`; `E129`'s own is `sys-face/SF18` |
+| a connecting socket's descriptor leaked when abandoned or refused | 775 (`:627`) | the kernel resets a failed socket and leaves it open (`LXAFINETC:732-737`) | construction: closed at the deadline and on every error arm of the finish |
+| a refused and an unreachable peer read alike | 252 (`:218`) | `E129` drops the errno (`sys.chiral:1238`, `:1251`) | construction: the errno on every error arm; `E129`'s own is `sys-face/SF18` |
+| a stranger's connection drawing a frame every beat | 406 (`:351`) | | construction: TCP's handshake refuses a spoofed source, the room bounds the count, and a peer that does not read stops its own frames through `ss-again` |
