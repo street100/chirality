@@ -1,13 +1,13 @@
 ---
 element: E356
 slug: hop-tables-crossings-send-receive
-title: "**The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a Sock's descriptor number, one aligned …"
+title: "**The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a poll built at the floor from handles, one aligned …"
 design: arcs/parts/shrednet-SN7.md
-status: audited
-updated: 2026-11-19
+status: draft
+updated: 2026-11-22
 ---
 
-# E356 SPEC: **The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a Sock's descriptor number, one aligned …
+# E356 SPEC: **The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a poll built at the floor from handles, one aligned …
 
 > The build half, produced by the `design-to-spec` run. The design at
 > `docs/arcs/parts/shrednet-SN7.md` made the design decisions and an audit gated
@@ -23,14 +23,14 @@ updated: 2026-11-19
   `sock-recv-some` is one `recvfrom` (45) under `MSG_DONTWAIT` into a fresh
   cell of at most the asked count, answering `RecvSomeR` (`rs-bytes`,
   `rs-again`, `rs-closed` on end of stream or `ECONNRESET`, `rs-err`).
-  `sock-fd-number` answers `SockNumberR`, the number beside the `Sock`.
+  `sock-poll` builds its pollfd cell from handles at the floor and answers `SockPollR`, every handle back with its ready mark (§6). ⚑ *Said until 2026-11-22: `sock-fd-number` answers `SockNumberR`, the number beside the `Sock`; `records/author-calls.md:755` refuses that projection.*
   `pool-write-word` on `(Pool n)` and `pool-view-read-word` on `(PoolView n)`
   (`PoolViewWordR`) are one aligned 8-byte store or load each, a `ti-sput` or
   `ti-sget` at `sw64`, at an offset checked `0 <= off`, `off + 8 <= n`,
   `off mod 8 = 0`. `fd-dup` is `fcntl(fd, F_DUPFD_CLOEXEC, 0)` in its own body,
   answering `FdDupR` (both `Fd`s, or the errno and the original). Every
   descriptor is bounded to `[0, 2^31 - 1]` before its syscall. A native judge
-  in Phase 160 runs 22 rows, one staged compiler and 31 mutants.
+  in Phase 160 runs 23 rows, one staged compiler and 35 mutants (§6).
 - **Chosen shape:** the design's element 1 (`docs/arcs/parts/shrednet-SN7.md`
   §6, `:506-516`), its crossings fixed by decisions 5, 7, 9, 14 and 19
   (`:374`, `:376`, `:378`, `:383`, `:388`), decision 14 as amended by revisit
@@ -39,8 +39,8 @@ updated: 2026-11-19
   (`records/shrednet.md:53-60`) moves `E357` alone and changes nothing here.
   Names are the catalog row's (`docs/elements/catalog.md`, `E356`), none coined.
 - **Non-goals:** the hop table, its link sum, the bus ring and its protocol
-  (`E357`); a readiness wait or a typed poll (the hop table packs the numbers
-  into `nb-poll`'s cell, design decision 9); `SOCK_NONBLOCK` or `O_NONBLOCK`
+  (`E357`); the wake's use of the poll (`E357`); `nb-poll` and `runtime/poll` (the hop table no
+  longer calls them, design decision 9 as amended, §6); `SOCK_NONBLOCK` or `O_NONBLOCK`
   (decision 5's refusals); any change to `sock-send`, `sock-recv`, `RecvR`'s
   `recv-err` or `SendR`'s `send-err` (PRB-228 and PRB-229 stay
   `sys-face/SF15`'s, design constraint 8); a fence in the word bodies for a
@@ -113,7 +113,7 @@ fit before a send comes back short (P5's count); the closed peer `-32` on send,
 | `sys-lib`, `sys.chiral:3063-3104` | eight entries | `E199` inserts after `(cons nb-sock-recv-t` (`:3092`), `E339` after `(cons nb-sock-send-fd-t`, `E349` after `(cons nb-pool-close-t` | agrees: eight entries after `E339`'s `(cons nb-rfd-drop-t`, the closing run gaining eight `)` |
 | the E76 permits, `lib/lowering/tal/target-linux.manifest:20-75` | three rows | numbers recur by name already (0 at `:22`, `:48`; 1 at `:23`, `:47`; 257 at `:36`, `:37`, `:46`); `row-find` looks rows up by name (`lib/lowering/tal/sys-check.chiral:22-27`); `E199` adds `nb-sock-send-rest 44`, `E349` two rows at 72 | agrees: 44 and 72 beside theirs are sound, since no name repeats. `E338`'s rule 2 sentence that no two units add the same number described its three units; the lookup is by name |
 | the table, `lib/lowering/tal/crossing-wraps.chiral:22-70` | six rows | `E339`'s `"sock-recv-fd"` row lands after `E199`'s `"sock-send-fd"` | agrees: six rows after `"sock-recv-fd"`, the closing run gaining six `)` |
-| the entry stub (`lib/lowering/compile-emit.chiral:238-251`, `cw-entry-fn` at `lib/lowering/tal/sys-linkage.chiral:105`) | not in the design | `cw-entry-fn` forwards `k` parameters, `k` the first call's argument count (`compile-emit.chiral:251`); an erased `(0 n I64)` is no argument, as `pool-write`'s three show | agrees: `sock-send-some` 2, `sock-recv-some` 2, `sock-fd-number` 1, `pool-write-word` 3, `pool-view-read-word` 2, `fd-dup` 1 |
+| the entry stub (`lib/lowering/compile-emit.chiral:238-251`, `cw-entry-fn` at `lib/lowering/tal/sys-linkage.chiral:105`) | not in the design | `cw-entry-fn` forwards `k` parameters, `k` the first call's argument count (`compile-emit.chiral:251`); an erased `(0 n I64)` is no argument, as `pool-write`'s three show | agrees: `sock-send-some` 2, `sock-recv-some` 2, `sock-poll` 3 (§6), `pool-write-word` 3, `pool-view-read-word` 2, `fd-dup` 1 |
 | extern honesty, `lib/module/loader.chiral:472-474` | not in the design | a routed name with a `->` spine is refused; `pool-write`'s `(-> (0 n I64) (=> …))` is admitted | agrees: every face's routed arrow is `=>` |
 | `E277`'s dependent-seat walk (`prog/gate-dep-seat.chiral:471`) | not in the design | the walk counts `(w …)` seats (`:351-386`); `pool-write`'s `(0 n I64)` is none | agrees: the six faces add no seat, the census string unchanged |
 | image bytes | not in the design | `sys-lib` is linked into every image (`E349` SPEC §2, the image row) | **constrains:** the first agreement is `C2 == C3`; step 2 re-pins Phase 58's corpus and Phase 61's `Q`; Phase 25's R6 base (`tools/test/apply-word.sh:147`, `df30ae8b`) moves in a commit of its own after step 2, as `7a115d08` did for `E266` |
@@ -123,7 +123,7 @@ fit before a send comes back short (P5's count); the closed peer `-32` on send,
 | the gate's form | native (dispatch; `E199` SPEC §2, the gate's form) | since 2026-10-03 every gate is chirality with a run mutant per row (`records/author-calls.md:545`, `:546`, `:549`); a judge is a raw `.chiral` module with no `extern` or `porttype` (`:698`), built by `tools/test/judge.sh:51-58` on `lib/evidence/gate-judge.chiral`; a judge reads a source file by `gj-read-path` and `read-all-str` (`prog/gate-dep-seat.chiral:117`, `:427`) | agrees: judge `prog/gate-hop-crossings.chiral`, front end `tools/test/hop-crossings.sh`, fixtures under `tools/test/samples/e356/` (Phase 7 does not sweep them). The body check reads `sys.chiral` with `surface/sexp` |
 | `E298`, `E262`, `E267`, `E342` landing on either side | not in the design | each unbuilt (`docs/elements/ledger.md`); `E298`'s reach rule counts every argument of a syscall number absent from its position table as a pointer and admits the `Pool`'s own mapping by key (its SPEC `:388-402`); `E262`'s leaf carries a row and pins per routed extern (its SPEC `:61`, `:68`); `E267` rewrites `nb-pool-read` alone (its SPEC `:230-231`); `E342` seeds `E339`'s twelve and leaves each row's names to that row (its SPEC `:55`) | **constrains:** rule 6 of §3 and step 4 |
 
-- **Constraints carried into §3:** eight defs, two of them floor helpers; the
+- **Constraints carried into §3:** eleven defs (§6), two of them floor helpers owning a syscall; the
   errno classes for both sums; the count refined `(> 0)`; the witness read by
   `ti-sget`; the overflow-free offset test; `E349` before this element; each
   insertion after an `E339` or `E349` anchor and each closing run counted on
@@ -159,10 +159,10 @@ is needed: the crossing is one `mov` and a call boundary is a compiler barrier
 
 | file | E356 | E199 | E339 | E349 |
 |---|---|---|---|---|
-| `lib/lowering/tal/sys.chiral` | eight defs after `nb-sock-recv-fd-t`; eight entries after `(cons nb-rfd-drop-t` | `nb-sys-send-fd-t`'s head; two defs after `nb-sock-recv-t`; two entries after `(cons nb-sock-recv-t` | five defs after `nb-sock-send-fd-t`; five entries after `(cons nb-sock-send-fd-t` | the pool block; six defs after `nb-pool-close-t`; eight entries after `(cons nb-pool-close-t` |
+| `lib/lowering/tal/sys.chiral` | eleven defs after `nb-sock-recv-fd-t` (§6); eleven entries after `(cons nb-rfd-drop-t` | `nb-sys-send-fd-t`'s head; two defs after `nb-sock-recv-t`; two entries after `(cons nb-sock-recv-t` | five defs after `nb-sock-send-fd-t`; five entries after `(cons nb-sock-send-fd-t` | the pool block; six defs after `nb-pool-close-t`; eight entries after `(cons nb-pool-close-t` |
 | `lib/lowering/tal/target-linux.manifest` | three rows after the `nb-sys-recvmsg` row | `nb-sock-send-rest` after the `nb-sock-recv` row | `nb-sys-recvmsg` after `nb-sock-send-rest` | four rows after `nb-sys-fstatfs-type` |
 | `lib/lowering/tal/crossing-wraps.chiral` | six rows after `"sock-recv-fd"` | one row after `"sock-recv"`; the header | one row after `"sock-send-fd"` | seven rows after `"pool-close"` |
-| `lib/ports/sock.port` | three sums after `RecvFdR`; three externs after `sock-recv-fd` | `SendFdR` | `RecvFdR`, its extern, the note | none |
+| `lib/ports/sock.port` | five data after `RecvFdR` (§6); three externs after `sock-recv-fd` | `SendFdR` | `RecvFdR`, its extern, the note | none |
 | `lib/ports/pool.port` | one block after `pool-view-close` | none | none | the header, two blocks, the façade line |
 | `lib/ports/fd.port` | one block after `fcntl` | none | none | none |
 | `tools/syscall-map/syscall-map.py` | one line after the `"spawn":` line | the `"sock-send-fd":` line | one line after it | the `"pool-create":` line, one after it |
@@ -176,7 +176,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
    or extern `E339` or `E349` adds, so E356 lands after both by construction
    and inserts directly after them. A line number here is HEAD's at
    `300baad5`; step 0 re-reads each anchor and moves numbers only.
-2. **Closing runs are counted on HEAD.** `sys-lib` gains eight `)`, the
+2. **Closing runs are counted on HEAD.** `sys-lib` gains eleven `)`, the
    manifest list three, the table six, over whatever HEAD's runs hold, matched
    `(cons` for `)` against the reader. Rows are found by name; no other unit
    adds these names.
@@ -189,8 +189,8 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
    reads red at R6, so no other image-moving unit lands in that window.
 5. **The gate reads its own crossings and the floor beneath.** E356's fixtures
    call `socketpair`, `sock-close`, `open-ro`, `adopt-fd`, `fd-close`, `fcntl`
-   at `F_GETFD`, `read`, `pool-create`, `pool-write`, `pool-read`,
-   `pool-close`, `pool-map`, `pool-view-close`, `print` and the six new
+   at `F_GETFD`, `read`, `pool-create`, `pool-write`, `pool-read`, `pool-close`, `pool-map`,
+   `pool-view-close`, `print`, `sock-listen`, `sock-connect`, `sock-accept`, `lsock-close` (§6) and the six new
    crossings. No predecessor's mutant or fixture calls a new crossing, so
    E356's landing moves no pinned red set of theirs; every E356 mutant anchors
    on an E356 def span or `.port` line.
@@ -200,11 +200,11 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
    gains the key `pool-write-word` for the `Pool`'s own mapping (`ti-sput`)
    beside `pool-write` and `pool-close`; `sendto` 44 argument 1 for the key
    `sock-send-some` sits beside `write` 1 argument 1, as `E199`'s worker needs
-   it for `sock-send-fd`; row R's key count rises by six. With `E262`: the six
+   it for `sock-send-fd`; the key `sock-poll` at `poll` 7 argument 0, beside `nb-poll`'s (§6); row R's key count rises by six. With `E262`: the six
    keys go into the leaf as `kx-typed` rows at `kf-cross`, each text the
-   extern's face text from step 2, with pins for `SendSomeR`, `RecvSomeR`,
-   `SockNumberR`, `PoolViewWordR` and `FdDupR`; B0's row and pin counts rise
-   by six and five. With `E267`: none, since `nb-pool-view-read-word` builds
+   extern's face text from step 2 and §6, with pins for `SendSomeR`, `RecvSomeR`,
+   `SockPollR`, `PollSocks`, `PollLSocks`, `PoolViewWordR` and `FdDupR`; B0's row and pin counts rise
+   by six and seven. With `E267`: none, since `nb-pool-view-read-word` builds
    its own `pvw-r` and `E267` rewrites `nb-pool-read` alone. Where E356 lands
    first, each of those SPECs owes the text, and §5 states it. `E342`'s file is
    step 4's.
@@ -222,9 +222,9 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   else.
 - **States:** record whether `E298`, `E262`, `E267` and `E342` have landed, and
   take rule 6's branch for each and step 4's for `E342`.
-- **Names:** the 31 names of §5 and the labels `nb-sys-send-some`,
-  `nb-sock-send-some`, `nb-sys-recv-some`, `nb-sock-recv-some`,
-  `nb-sock-fd-number`, `nb-pool-write-word`, `nb-pool-view-read-word`,
+- **Names:** the 41 names of §5 and the labels `nb-sys-send-some`,
+  `nb-sock-send-some`, `nb-sys-recv-some`, `nb-sock-recv-some`, `nb-sock-poll`, `nb-sock-poll-n`,
+  `nb-sock-poll-put`, `nb-sock-poll-back`, `nb-pool-write-word`, `nb-pool-view-read-word`,
   `nb-fd-dup` occur nowhere under `lib/`, `prog/` or `tools/` (`grep -rlw`).
 - **Phase number:** grep `tools/test/run-tests.sh` (HEAD and working copy),
   `docs/`, `records/`, `.planning/`, `prog/` and `tools/test/*.sh` for
@@ -237,7 +237,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - **Size:** S.
 
 ### Step 1: the fixtures
-- **Target:** `tools/test/samples/e356/`, twenty roots, each
+- **Target:** `tools/test/samples/e356/`, twenty-one roots (§6), each
   `(import "prelude/prelude") (import "ports/ports")` and a
   `(def compile-main (=> I64 I64) …)`, every arm of every case present and
   every live handle discharged; a value of a non-sum type such as `(Pool n)` is
@@ -252,23 +252,23 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   code names the first thing that failed. Each header states its rows, codes
   and why each discriminates, as `prog/samples/e127_sock_connect_err.prog:1-14`
   does.
-  - `send-some.prog`, row SEND: `socketpair` → `a b`; `na` the number of `a`;
+  - `send-some.prog`, row SEND: `socketpair` → `a b`;
     `sock-send-some a (brepeat (str->bytes "x") 1048576)` → `ss-sent k a2`
-    with `0 < k < 1048576`; the number of `a2` is `na`; `sock-send-some a2
-    (str->bytes "y")` → `ss-again a3`; the number of `a3` is `na`; a drain of
+    with `0 < k < 1048576`; `sock-send-some a2
+    (str->bytes "y")` → `ss-again a3`; a drain of
     `b` by `sock-recv-some b 65536` until `rs-again`, through a local `(data
     DrainR () (drain-r (n I64) (1 s Sock)) (drain-bad (code I64) (1 s Sock)))`,
-    sums exactly `k`; then `sock-recv-some b 16` → `rs-again`. Codes: 1
+    sums exactly `k`; then `sock-send-some a3 (str->bytes "z")` → `ss-sent 1`; then `sock-recv-some b 16` → `rs-bytes "z"`. Codes: 1
     `sp-err`; 2, 3, 4 the first send's `ss-again`, `ss-closed`, `ss-err`; 5
-    `k` out of range; 6 the number after `ss-sent`; 10, 11, 12 the second
-    send's `ss-sent`, `ss-closed`, `ss-err`; 13 the number after `ss-again`;
+    `k` out of range; 10, 11, 12 the second
+    send's `ss-sent`, `ss-closed`, `ss-err`; 13 `a3`'s send not `ss-sent 1`;
     14 the drained sum not `k`; 15 the drain met `rs-closed`, 16 `rs-err`; 17,
-    18, 19 the last read's `rs-bytes`, `rs-closed`, `rs-err`.
-  - `send-closed.prog`, row CLOSED: `socketpair`; `na`; `sock-close b`;
-    `sock-send-some a (str->bytes "q")` → `ss-closed a2`; the number of `a2` is
-    `na`; `sock-recv-some a2 16` → `rs-closed`. Codes: 1 `sp-err`; 2, 3, 4
-    `ss-sent`, `ss-again`, `ss-err`; 5 the number; 10, 11, 12 `rs-bytes`,
-    `rs-again`, `rs-err`. A `SIGPIPE` ends the run by signal, which the judge
+    18, 19 the last read's `rs-again`, `rs-closed`, `rs-err`, 20 its bytes not `"z"` (§6).
+  - `send-closed.prog`, row CLOSED: `socketpair`; `sock-close b`;
+    `sock-send-some a (str->bytes "q")` → `ss-closed a2`;
+    `sock-recv-some a2 16` → `rs-closed`. Codes: 1 `sp-err`; 2, 3, 4
+    `ss-sent`, `ss-again`, `ss-err`; 10, 11, 12 `rs-bytes`,
+    `rs-again`, `rs-err` (code 5 unused, §6). A `SIGPIPE` ends the run by signal, which the judge
     reads as `gj-signaled`.
   - `recv-reset.prog`, row RESET: `socketpair`; `sock-send-some a (str->bytes
     "unread")` → `ss-sent 6 a2`; `sock-close b`; `sock-recv-some a2 16` →
@@ -280,20 +280,20 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
     `sock-recv-some a2 100` → `rs-bytes "456789"` of length 6. Codes: 1
     `sp-err`; 2 the send not `ss-sent 10`; 10 to 13 the first read's other arms
     and its bytes; 20 to 23 the second's.
-  - `sock-ebadf.prog`, row EBADF: probe `p`; `socketpair`; `na`; `(fd-close
-    (adopt-fd na))`; `sock-send-some a1 (str->bytes "x")` → `ss-err 9 a2`;
+  - `sock-ebadf.prog`, row EBADF: probe `p`; `socketpair`, `a` at slot `p`, the lowest free (`E349` SPEC §2, the slot probe row); `(fd-close
+    (adopt-fd p))`; `sock-send-some a1 (str->bytes "x")` → `ss-err 9 a2`;
     `sock-recv-some a2 4` → `rs-err 9 a3`; `sock-close a3` (its close answers
     `-9`, discarded by `Unit`), `sock-close b`. Codes: 1 `sp-err`; 2, 3, 4
     `ss-sent`, `ss-again`, `ss-closed`; 5 the errno not 9; 10, 11, 12
     `rs-bytes`, `rs-again`, `rs-closed`; 13 the errno not 9.
-  - `sock-number.prog`, row NUMBER: probe `p`; `socketpair` → `a b`; the
-    numbers read `p` and `p + 1`; `(fcntl p 1 0)` and `(fcntl (+ p 1) 1 0)`
-    each `>= 0`. Codes: 1 `sp-err`; 2 `a`'s number; 3 `b`'s; 4 a slot closed.
-  - `sock-bound.prog`, row BOUND, built by SB alone: `socketpair`; `na`;
-    `sock-send-some a (str->bytes "x")` → `ss-err 9 a2`, the number of `a2`
-    `na`; `sock-recv-some b 4` → `rs-err 9`. Codes: 1 `sp-err`; 2, 3, 4
-    `ss-sent`, `ss-again`, `ss-closed`; 5 the errno; 6 the number; 10, 11, 12
-    `rs-bytes`, `rs-again`, `rs-closed`; 13 the errno.
+  - `sock-poll.prog`, row POLL, and `poll-bound.prog`, row POLL-BOUND (built by SB
+    alone): §6. ⚑ *Said until 2026-11-22: `sock-number.prog`, row NUMBER, the numbers
+    of a socketpair read `p` and `p + 1`; retired with `sock-fd-number`.*
+  - `sock-bound.prog`, row BOUND, built by SB alone: `socketpair`;
+    `sock-send-some a (str->bytes "x")` → `ss-err 9 a2`;
+    `sock-recv-some b 4` → `rs-err 9`. Codes: 1 `sp-err`; 2, 3, 4
+    `ss-sent`, `ss-again`, `ss-closed`; 5 the errno; 10, 11, 12
+    `rs-bytes`, `rs-again`, `rs-closed`; 13 the errno (code 6 unused, §6).
   - `pool-word.prog`, row WORD: `pool-create 4096` → `pl fd`; `pool-map 4096
     fd` → `pm-r s v f` (`pm-kind`, `pm-unsealed`, `pm-size`, `pm-err` codes 2
     to 5); `pool-write-word pl 0 7237970108939055973` (`"e356word"`
@@ -332,7 +332,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   - `recv-zero.chiral`, row ZERO: `(def z (=> (1 s Sock) RecvSomeR) (lam (s)
     (sock-recv-some s 0)))` and a `compile-main` answering 0. Refused at check
     (D13).
-- **Size:** M, about 380 lines.
+- **Size:** M, about 430 lines (§6).
 
 ### Step 2: the helpers, the bodies, the rows, the sums (compiler source, one commit)
 - **Target:** `lib/lowering/tal/sys.chiral`,
@@ -353,7 +353,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   ; Two floor helpers, nb-sys-send-some and nb-sys-recv-some, and nb-fd-dup each
   ; own one ti-sys and one E76 row, and answer -9 (nb-fd-dup: fd-dup-err 9) with
   ; no syscall for an fd outside [0, 2147483647], since the kernel takes the fd as
-  ; 32 bits. nb-sock-send-some, nb-sock-recv-some, nb-sock-fd-number and the two
+  ; 32 bits. nb-sock-send-some, nb-sock-recv-some, the four poll defs and the two
   ; pool word bodies issue no ti-sys (the E127 rule at nb-sock-connect-t's
   ; comment). The pool word bodies are one aligned 8-byte access each, a ti-sput
   ; or ti-sget at sw64 (one mov, x-sstore-word / x-sload-word), never nb-put-u64,
@@ -506,13 +506,13 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
           nil))
           none))))))))
 
-  ; nb-sock-fd-number(sock) -> SockNumberR: the descriptor number beside the Sock,
-  ; an identity body. (sock-number-r number sock), tag 0.
+  ; ⚑ nb-sock-fd-number-t, an identity body answering (sock-number-r number
+  ; sock), stood here until 2026-11-22; records/author-calls.md:755 refuses a
+  ; descriptor integer leaving the TAL floor, so it is removed (revisit SN-43).
+  ; The poll over handles goes here: nb-sock-poll-n-t, nb-sock-poll-put-t,
+  ; nb-sock-poll-back-t and nb-sock-poll-t, §6's contract, written at implement
+  ; time against it; none issues a ti-sys, nb-sys-poll owning poll's one row.
 
-  (def nb-sock-fd-number-t TIFn
-    (ti-fn "nb-sock-fd-number" 1 2
-      (t-seq (ti-cona 1 0 (cons 0 (cons 0 nil)))
-        (ti-ret 1))))
 
   ; nb-pool-write-word(pool, off, word) -> (Pool n): [base + off] := word, one
   ; ti-sput at sw64. The witness [base|size] is read by ti-sget at sw64, slots 0
@@ -633,12 +633,12 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
           none)))))
   ```
 
-- **Change, `sys-lib`:** after `(cons nb-rfd-drop-t`, eight lines `(cons
+- **Change, `sys-lib`:** after `(cons nb-rfd-drop-t`, eleven lines `(cons
   nb-sys-send-some-t`, `(cons nb-sock-send-some-t`, `(cons
-  nb-sys-recv-some-t`, `(cons nb-sock-recv-some-t`, `(cons
-  nb-sock-fd-number-t`, `(cons nb-pool-write-word-t`, `(cons
-  nb-pool-view-read-word-t`, `(cons nb-fd-dup-t`; the closing run gains eight
-  `)`.
+  nb-sys-recv-some-t`, `(cons nb-sock-recv-some-t`, `(cons nb-sock-poll-n-t`, `(cons nb-sock-poll-put-t`, `(cons
+  nb-sock-poll-back-t`, `(cons nb-sock-poll-t`, `(cons nb-pool-write-word-t`, `(cons
+  nb-pool-view-read-word-t`, `(cons nb-fd-dup-t`; the closing run gains eleven
+  `)` (§6).
 - **Change, the manifest:** after the `nb-sys-recvmsg` row,
 
   ```
@@ -653,7 +653,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   ```
     (cons (pair "sock-send-some"      "nb-sock-send-some")      ; E356  one send, never waits, 4-way
     (cons (pair "sock-recv-some"      "nb-sock-recv-some")      ; E356  one recv, never waits, 4-way
-    (cons (pair "sock-fd-number"      "nb-sock-fd-number")      ; E356  the number beside the Sock
+    (cons (pair "sock-poll"           "nb-sock-poll")           ; E356  poll over handles, cell at the floor (§6)
     (cons (pair "pool-write-word"     "nb-pool-write-word")     ; E356  one aligned word store, ti-sput sw64
     (cons (pair "pool-view-read-word" "nb-pool-view-read-word") ; E356  one aligned word load, ti-sget sw64
     (cons (pair "fd-dup"              "nb-fd-dup")              ; E356  F_DUPFD_CLOEXEC, both Fds back
@@ -670,9 +670,9 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   ; ECONNRESET, with no SIGPIPE; ss-err is any other errno, positive. rs-bytes
   ; holds 1 to n bytes; rs-again found none; rs-closed is end of stream or
   ; ECONNRESET; rs-err is any other errno. No control buffer rides the
-  ; receive, so nothing a peer attaches is installed. sock-fd-number answers
-  ; the descriptor number beside the Sock; the number is no authority, and
-  ; adopt-fd is the mint over it. Tags in declaration order: ss-sent 0 to
+  ; receive, so nothing a peer attaches is installed. The poll over handles,
+  ; its two vectors and its sum are §6's block, after RecvSomeR; no
+  ; descriptor number leaves the floor. Tags in declaration order: ss-sent 0 to
   ; ss-err 3, rs-bytes 0 to rs-err 3.
   (data SendSomeR ()
     (ss-sent   (count I64) (1 s Sock))
@@ -684,7 +684,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
     (rs-again  (1 s Sock))
     (rs-closed (1 s Sock))
     (rs-err    (errno I64) (1 s Sock)))
-  (data SockNumberR () (sock-number-r (number I64) (1 s Sock)))
+  ; PollSocks, PollLSocks and SockPollR here, §6's block
   ```
 
   and after `(extern sock-recv-fd …)`,
@@ -692,7 +692,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   ```
   (extern sock-send-some (=> (1 s Sock) Bytes SendSomeR))
   (extern sock-recv-some (=> (1 s Sock) (refine I64 (> 0)) RecvSomeR))
-  (extern sock-fd-number (=> (1 s Sock) SockNumberR))
+  (extern sock-poll (=> (1 v PollSocks) (1 w PollLSocks) I64 SockPollR))
   ```
 
 - **Change, `pool.port`:** after `(extern pool-view-close …)`,
@@ -723,7 +723,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 
 - **Change, `syscall-map.py`:** a new line after the line holding
   `"spawn":`, `    "sock-send-some": ["sendto"], "sock-recv-some":
-  ["recvfrom"], "sock-fd-number": [], "pool-write-word": [],
+  ["recvfrom"], "sock-poll": ["poll"], "pool-write-word": [],
   "pool-view-read-word": [], "fd-dup": ["fcntl"],`; `syscall-map.md`
   regenerated with `--md` on the base it lands on, never hand-merged.
 - **Build rule:** every file above but the hand map is in
@@ -740,13 +740,13 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   over that `lib/` each refuse, since the shipped binary carries none of the
   six rows; record the binary's size and the refusal text (it may name a
   different extern, PRB-88).
-- **Land checks, same commit:** SEND, CLOSED, RESET, BYTES, EBADF, NUMBER,
+- **Land checks, same commit:** SEND, CLOSED, RESET, BYTES, EBADF, POLL,
   WORD, the six OOB rows, DUP, FORGED-HI, FORGED-LO and FULL built by `C(n)`
   and run by hand at their expected readings; SB built from the landed `lib/`
-  with §4's stage edits and BOUND built by it and run, `ss-err 9` and
+  with §4's stage edits and BOUND and POLL-BOUND built by it and run, `ss-err 9` and
   `rs-err 9`. Phase 5 (`syscall-manifest.sh`) and Phase 37
   (`extern-honesty.sh`) green.
-- **Size:** M, about 330 lines of `lib/`, 1 of `tools/`, the regenerated doc,
+- **Size:** M, about 410 lines of `lib/` (§6), 1 of `tools/`, the regenerated doc,
   the fixpoint and two re-pins.
 
 ### Step 3: the gate, Phase 160 (a later commit)
@@ -754,7 +754,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   `gate-hop-crossings-main`), `tools/test/hop-crossings.sh` (the front end),
   one `run_phase 160 "the hop table's crossings lower and run (E356)"
   hop-crossings.sh` line in `tools/test/run-tests.sh`.
-- **The staged compiler SB**, a scratch `lib/` with six `edit_def` calls on
+- **The staged compiler SB**, a scratch `lib/` with nine `edit_def` calls (§6 adds three) on
   `lib/lowering/tal/sys.chiral`, each refused unless its needle occurs once in
   the def's span and one line changed (D11 ran them):
   - in `nb-sock-send-some-t`: `(ti-fn "nb-sock-send-some" 2 15` to `(ti-fn
@@ -768,11 +768,11 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
     nil)))`; the last line gains `))`.
   - The send reaches its helper at `fd + 2^32` and the receive at
     `fd - 2^32`, so BOUND exercises the send's upper bound and the receive's
-    lower one.
+    lower one; §6's three edits move the poll's word by `+ 2^32` for POLL-BOUND.
 - **Change:** the front end copies `open-ro.sh`'s shape
   (`tools/test/open-ro.sh:33-148`) and `E339`'s staged builds: resolve each
   fixture under `lib:prog`; build the runnable fixtures with `$CC`; build SB as
-  a compiler from `prog/compiler.prog` over its scratch `lib/`, then BOUND with
+  a compiler from `prog/compiler.prog` over its scratch `lib/`, then BOUND and POLL-BOUND with
   it; for each compiler mutant, apply its `edit_def` calls over a fresh copy of
   `lib/` (or of SB's `lib/` for MB1 and MB2), build the compiler, and rebuild
   the rows §4 names for it; for ML1 and ML2, resolve the type rows over a
@@ -792,12 +792,12 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - `tools/test/run-tests.sh` carries another lane's uncommitted hunks today.
   The `run_phase` line lands on HEAD's copy (a worktree, or `git apply
   --cached` of the one hunk), never by sweeping theirs.
-- **Size:** M, about 420 lines of judge, 300 of front end, 1 suite line.
+- **Size:** M, about 480 lines of judge (§6), 300 of front end, 1 suite line.
 
 ### Step 4: the outside names (its own commit, in either order against `E342`)
 - **Target:** `tools/test/census/name-outside.chiral`, `name-outside-entries`
   (`E342` SPEC Step 3, `docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:162-166`).
-- **Change:** append §5's 31 entries at the end of the list, each
+- **Change:** append §5's 41 entries at the end of the list, each
   `(no-name <name> "shrednet/SN7" "")`, so no other row's entry moves. Phase
   139 then reads its live row with these as subjects and no finding.
 - **Order** (`E349` SPEC Step 4's form): the step needs step 2's sites at HEAD
@@ -806,7 +806,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   this step stays open until `E342` is committed. It never runs while another
   unit's append to the same file is live
   (`docs/decisions/decision-dispatch-cadence.md:51`).
-- **Size:** S, 31 lines.
+- **Size:** S, 41 lines.
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same
@@ -817,20 +817,20 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 ## 4. Conformance gate
 
 - **Baseline:** no crossing sends or receives without waiting, none keeps the
-  `Sock` on a receive error, none yields a `Sock`'s number, none stores or
+  `Sock` on a receive error, none polls handles with the cell built at the floor, none stores or
   loads a pool word in one access, and none duplicates an `Fd`. The shipped
   compiler refuses every fixture (step 0 records the text).
 - **Expected:** every row holds.
 
 | row | fixture, compiler | observes | expected |
 |---|---|---|---|
-| SEND | `send-some`, `$CC` | a 1 MiB send to an unread peer, a second send, the peer drained, one more read | `ss-sent k`, `0 < k < 1048576` (219264 here, D1); `ss-again`; the number unchanged on both returned `Sock`s; the drain sums `k`; `rs-again` |
-| CLOSED | `send-closed`, `$CC` | the peer closed | `ss-closed`, no signal, the number unchanged; `rs-closed` |
+| SEND | `send-some`, `$CC` | a 1 MiB send to an unread peer, a second send, the peer drained, one more read | `ss-sent k`, `0 < k < 1048576` (219264 here, D1); `ss-again`; the drain sums `k`; `a3`'s one-byte send read at `b` as `"z"` (§6) |
+| CLOSED | `send-closed`, `$CC` | the peer closed | `ss-closed`, no signal; `rs-closed` |
 | RESET | `recv-reset`, `$CC` | the peer closed with 6 bytes unread | `rs-closed` (`-104`), then `rs-closed` (0) |
 | BYTES | `recv-bytes`, `$CC` | 10 bytes, reads of 4 and 100 | `ss-sent 10`; `"0123"`; `"456789"`, length 6 |
 | EBADF | `sock-ebadf`, `$CC` | the descriptor closed under the `Sock` | `ss-err 9`, `rs-err 9`, the `Sock` back on both |
-| NUMBER | `sock-number`, `$CC` | a socketpair after probe `p` | numbers `p` and `p + 1`, both open |
-| BOUND | `sock-bound`, SB | the descriptor handed over at `fd ± 2^32` | `ss-err 9`, the number unchanged; `rs-err 9` |
+| POLL | `sock-poll`, `$CC` | two socketpairs and a listener polled as handles (§6) | each mark as §6's row reads it, every handle back in order |
+| BOUND | `sock-bound`, SB | the descriptor handed over at `fd ± 2^32` | `ss-err 9`; `rs-err 9`; POLL-BOUND is §6's |
 | WORD | `pool-word`, `$CC` | words stored through the pool, loaded through its view | `7237970108939055973` at 0, its bytes `e356word` from `base + 0`, `-1` at 4088, `0` at 8 |
 | W-NEG, W-HIGH, W-ODD | `pool-word-oob-w*`, `$CC` | `pool-write-word` at `-8`, `4096`, `4` | exit 234 each |
 | R-NEG, R-HIGH, R-ODD | `pool-word-oob-r*`, `$CC` | `pool-view-read-word` at `-8`, `4096`, `12` | exit 234 each |
@@ -841,12 +841,12 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 | FULL | `fd-dup-full`, `$CC`, `ulimit -n 16` | `fd-dup` with the table full | the fill ends at `-24`; `fd-dup-err 24` |
 | VIEW-WRITE | `view-write`, `$CC` | a word written through a view | refused, `load: type mismatch` |
 | ZERO | `recv-zero`, `$CC` | a receive of 0 bytes | refused, `load: cannot prove refinement` (D13) |
-| M0 | | each mutant below handed in once | 31 `mut` lines |
+| M0 | | each mutant below handed in once | 35 `mut` lines |
 
 - **Mutants, each run** (`records/author-calls.md:549`). Each names the rows
   it rebuilds; its pinned red set is the rows among those that turn red, and
-  every other rebuilt row stays green. MS, MR, MN, MW, MRW, MD and MC are
-  compiler builds over `lib/`; MB1 and MB2 are compiler builds over SB's
+  every other rebuilt row stays green. MS, MR, MP, MW, MRW, MD and MC are
+  compiler builds over `lib/`; MB1, MB2 and MPB are compiler builds over SB's
   `lib/`; ML1 and ML2 are `.port` edits whose type rows `$CC` rebuilds. Every
   edit is an `edit_def` in the named def's span unless it names a `.port`
   line (`swap_line`).
@@ -859,7 +859,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 | MS4 | `nb-sock-send-some-t`: `(t-seq (ti-const 8 11)` → `(t-seq (ti-const 8 35)` | SEND | [SEND]: the second send reads `ss-err 11`, exit 12 (A) |
 | MS5 | `nb-sock-send-some-t`: `(t-seq (ti-const 10 32)` → `(t-seq (ti-const 10 33)` | CLOSED | [CLOSED]: `ss-err 32`, exit 4 (A) |
 | MS6 | `nb-sock-send-some-t`: `(t-seq (ti-cona 14 3 (cons 7 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))`, the raw return as the errno | EBADF | [EBADF]: `-9`, exit 5 (A) |
-| MS7 | `nb-sock-send-some-t`: `(t-seq (ti-cona 10 1 (cons 0 nil))` → `(cons 7 nil))`, the errno in the `Sock`'s seat | SEND | [SEND]: the number after `ss-again` reads 11, exit 13 (A) |
+| MS7 | `nb-sock-send-some-t`: `(t-seq (ti-cona 10 1 (cons 0 nil))` → `(cons 7 nil))`, the errno in the `Sock`'s seat | SEND | [SEND]: `a3`'s one-byte send reads `ss-err 9`, exit 13 (derived; A read 13 on the retired number check, §6) |
 | MR1 | `nb-sys-recv-some-t`: `(t-seq (ti-const 5 64)` → `(t-seq (ti-const 5 0)` | SEND | [SEND]: `gj-timed-out`, the drain's last read waits (A: killed at 10 s) |
 | MR2 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 9 0 (cons 8 (cons 0 nil)))` → `(cons 2 (cons 0 nil)))`, the untruncated cell | BYTES | [BYTES]: the second read is 100 bytes, exit 23 (A) |
 | MR3 | `nb-sock-recv-some-t`: `(t-seq (ti-const 9 11)` → `(t-seq (ti-const 9 35)` | SEND | [SEND]: the drain meets `rs-err 11`, exit 16 (A) |
@@ -868,7 +868,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 | MR6 | `nb-sock-recv-some-t`: `(t-seq (ti-cona 13 3 (cons 8 (cons 0 nil)))` → `(cons 4 (cons 0 nil)))` | EBADF | [EBADF]: `rs-err -9`, exit 13 (A) |
 | MB1 | over SB, `nb-sys-send-some-t`: `(t-seq (ti-prim 7 (op-lti) 6 0)` → `(op-lti) 6 6)`, the upper bound dropped | BOUND | [BOUND]: `ss-sent`, exit 2 (A) |
 | MB2 | over SB, `nb-sys-recv-some-t`: `(t-seq (ti-prim 4 (op-lti) 0 3)` → `(op-lti) 3 3)`, the lower bound dropped | BOUND | [BOUND]: `rs-again`, exit 11 (A) |
-| MN1 | `nb-sock-fd-number-t`: `(ti-fn "nb-sock-fd-number" 1 2` → `(ti-fn "nb-sock-fd-number" 1 3`; `(t-seq (ti-cona 1 0 (cons 0 (cons 0 nil)))` → `(t-seq (ti-const 2 -1) (t-seq (ti-cona 1 0 (cons 2 (cons 0 nil)))`; `(ti-ret 1))))` → `(ti-ret 1)))))` | NUMBER EBADF | [NUMBER EBADF]: the number reads `-1`, exit 2; EBADF closes nothing and the send succeeds, exit 2 (A) |
+| MN1 | retired with `sock-fd-number` (§6): no def, no row | none | none |
 | MW1 | `nb-pool-write-word-t`: `(t-seq (ti-prim 13 (op-eqi) 12 3)` → `(op-eqi) 3 3)`, alignment unchecked | W-ODD WORD | [W-ODD]: exit 42; WORD green (A) |
 | MW2 | `nb-pool-write-word-t`: `(t-seq (ti-prim 7 (op-lti) 1 3)` → `(op-lti) 3 3)` and `(t-seq (ti-prim 10 (op-lti) 9 1)` → `(op-lti) 1 1)` | W-NEG W-HIGH WORD | [W-NEG W-HIGH]: any reading other than exit 234; measured `gj-signaled 11` on both, the store at `base - 8` and at `base + 4096` off the mapping; WORD green (A) |
 | MW3 | `nb-pool-write-word-t`: `(t-seq (ti-prim 15 (op-div) 1 8)` → `(t-seq (ti-prim 15 (op-add) 1 3)`, the slot taken as the offset | WORD | [WORD]: any reading other than exit 42; measured `gj-signaled 11`, the word at 4088 stored at `base + 32704` (A) |
@@ -932,21 +932,21 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - **Every arm is reached:** `ss-sent` (SEND, BYTES, RESET), `ss-again`
   (SEND), `ss-closed` (CLOSED), `ss-err` (EBADF, BOUND); `rs-bytes` (SEND,
   BYTES), `rs-again` (SEND), `rs-closed` (CLOSED, RESET), `rs-err` (EBADF,
-  BOUND); `sock-number-r` (NUMBER, SEND, CLOSED, EBADF, BOUND); `pvw-r`
+  BOUND); `sock-poll-r` (POLL, POLL-BOUND), `sock-poll-err` no row (§6); `pvw-r`
   (WORD); `fd-dup-r` (DUP); `fd-dup-err` (FORGED-HI, FORGED-LO, FULL), each
   with a mutant above. A tag written wrong in a `ti-cona` reads as another arm
   in the row that reaches it (`E300`, `lowering-and-emit/LE41`).
 - **Census rule:** CW and CR read two named defs and count accesses within
   each; they hold no tree-wide count, so
   `docs/decisions/decision-census-gates.md` does not reach them.
-- **Named phase:** Phase 160, `hop-crossings.sh`. 30 compiler builds (SB and
-  29 mutants) at about 10 s and 700 MB each, one at a time; run standalone
+- **Named phase:** Phase 160, `hop-crossings.sh`. 34 compiler builds (SB and
+  33 mutants) at about 10 s and 700 MB each, one at a time; run standalone
   through `tools/contain/contain.sh -- bash tools/test/hop-crossings.sh`.
 - **Stated bound:** the gate shows the six crossings lower and run; a send
   queues what the kernel takes and never waits, never raises `SIGPIPE`, and
   each errno class lands on its arm; a receive never waits, truncates to what
   arrived and reads end of stream and reset as closed; every arm hands back
-  its handle; the number is the descriptor's slot; a word stored through a
+  its handle; a poll over handles marks each entry ready in order, a descriptor outside 32 bits read ready, and hands every handle back (§6); a word stored through a
   pool is the word loaded through its view at the same offset, and every
   out-of-range offset ends the run; each word body is one access by the body
   check; `fd-dup` answers a close-on-exec copy at the lowest slot, refuses a
@@ -958,7 +958,7 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   single-threaded root.
 - **Done when:** this SPEC passes SPEC audit, step 2 lands at a named fixpoint
   with its land checks green, the Phase 25 pin follows, step 3 lands Phase 160
-  with every row green and each of the 31 mutants run on its pinned red set,
+  with every row green and each of the 35 mutants run on its pinned red set,
   and step 4 lands once `E342` is committed.
 
 ## 5. Residue and links
@@ -983,19 +983,19 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
 - **Rule 6's text, owed by whichever lands second:** to `E298`, `recvfrom` 45
   in the position table (pointer arguments 1, 4, 5), the key `pool-write-word`
   admitted for the `Pool`'s own mapping, the key `sock-send-some` at `sendto`
-  44 argument 1, row R's count up six; to `E262`, six `kx-typed` rows and five
-  pins (`SendSomeR`, `RecvSomeR`, `SockNumberR`, `PoolViewWordR`, `FdDupR`),
-  B0 up six and five; to `E267`, none.
+  44 argument 1, row R's count up six; to `E262`, six `kx-typed` rows and seven
+  pins (`SendSomeR`, `RecvSomeR`, `SockPollR`, `PollSocks`, `PollLSocks`, `PoolViewWordR`, `FdDupR`; §6),
+  B0 up six and seven; to `E267`, none.
 - **The outside entries** (`SN41` question 5; design decision 27, `:396`),
-  each `(no-name <name> "shrednet/SN7" "")`, step 4's 31: `sock-send-some`,
-  `sock-recv-some`, `sock-fd-number`, `pool-write-word`,
+  each `(no-name <name> "shrednet/SN7" "")`, step 4's 41: `sock-send-some`,
+  `sock-recv-some`, `sock-poll`, `pool-write-word`,
   `pool-view-read-word`, `fd-dup`; `SendSomeR`, `ss-sent`, `ss-again`,
   `ss-closed`, `ss-err`; `RecvSomeR`, `rs-bytes`, `rs-again`, `rs-closed`,
-  `rs-err`; `SockNumberR`, `sock-number-r`; `PoolViewWordR`, `pvw-r`;
+  `rs-err`; `PollSocks`, `ps-nil`, `ps-cons`; `PollLSocks`, `pl-nil`, `pl-cons`; `SockPollR`, `sock-poll-r`, `sock-poll-err`; `PoolViewWordR`, `pvw-r`;
   `FdDupR`, `fd-dup-r`, `fd-dup-err`; `nb-sys-send-some-t`,
   `nb-sock-send-some-t`, `nb-sys-recv-some-t`, `nb-sock-recv-some-t`,
-  `nb-sock-fd-number-t`, `nb-pool-write-word-t`, `nb-pool-view-read-word-t`,
-  `nb-fd-dup-t`.
+  `nb-sock-poll-n-t`, `nb-sock-poll-put-t`, `nb-sock-poll-back-t`, `nb-sock-poll-t`, `nb-pool-write-word-t`, `nb-pool-view-read-word-t`,
+  `nb-fd-dup-t` (§6).
 - **Owed, the orchestrator's:** an `FD` row quoting the `fcntl` and flag lines
   §2's prior art reads from the pins (clerical); the design's residues 1 and 2
   (the AMD manual, x86-TSO and Aeron unread; three classes for
@@ -1014,3 +1014,203 @@ closing runs, the regenerated doc and line numbers. The rules, `E338`'s and
   (the view, the bound helpers, the image pins),
   `docs/elements/specs/E338-socket-server-half-lowers-SPEC.md` (the build-order
   rules), [[banks/port]], [[banks/attack-position]] Shards 6 and 7.
+
+## 6. ⚑ Revisit SN-43, 2026-11-22: the poll built from handles at the floor (`records/author-calls.md:755`)
+
+⚑ The SPEC built `sock-fd-number`, `(=> (1 s Sock) SockNumberR)`, an identity
+body handing a `Sock`'s descriptor number beside the handle (`:695`, the body
+at `:509-515`, row NUMBER, mutant MN1), for `E357`'s wake to pack into
+`nb-poll`'s cell (design decision 9). `records/author-calls.md:755`, ruled (b)
+on 2026-11-22: *"the table holds the handles and no descriptor integer leaves
+the TAL floor"*. The integer `sock-fd-number` answers is that projection, so
+it leaves. In its place the poll takes the handles, builds its cell at the
+floor where each handle's word is its descriptor, and hands every handle back
+with a ready mark, the form of `poll2` (`lib/ports/sock.port:80`) and its
+fill, `nb-pollfd-fill-t` (`lib/lowering/tal/sys.chiral:313-317`), widened
+from two `Sock`s to two linear vectors. `poll2`'s own routine is unbuilt
+(`lowering-and-emit/LE84`'s `nb-poll2`, `E392`; LE84 `:360` reads its
+`revents`), so the precedent is its shape and the fill's layout, not a landed
+body. The send, the receive, the two word crossings and `fd-dup` stand
+unchanged with every row and mutant on them.
+
+**What moved, in place with line counts held:** the frontmatter title, status
+(`draft`) and date; the heading `:10`; §1 `:26`, `:33`, `:42-43`; §2's entry
+stub row `:116`; the constraints `:126`; the build-order table `:162`, `:165`;
+rule 2 `:179`; rule 5 `:190-196`; rule 6 `:203-207`; Step 0's names
+`:225-228`; Step 1 `:240`, SEND `:255-266`, CLOSED `:267-272`, EBADF
+`:283-288`, NUMBER's place `:289-291`, BOUND `:292-296`, the size `:335`; the
+TAL comment `:356` and the removed body `:509-515`; `sys-lib` `:636-641`; the
+table row `:656`; `sock.port`'s comment `:673-676`, its data line `:687` and
+extern `:695`; the hand map `:726`; the land checks `:743`, `:746`, `:749`;
+SB `:757`, `:769-771`, `:775`; the judge's size `:795`; Step 4 `:800`,
+`:809`; §4's baseline `:820`, rows `:827`, `:828`, `:832`, `:833`, M0 `:844`,
+the mutant intro `:848-849`, MS7 `:862`, MN1 `:871`, the arms `:935`, the
+phase `:942-943`, the stated bound `:945-953`, done `:961`; §5's rule 6 text
+`:986-988` and the outside entries `:990-998`. §2's measured rows D5 and
+`:121` and A's paragraph (`:888-905`) are readings of their date and stand.
+
+**The face, `sock.port`**, after `RecvSomeR`'s last constructor (the line at
+`:687`), with `:695`'s extern after `sock-recv-some`'s:
+
+```
+; the poll over handles (E356): a linear vector of Socks and one of LSocks,
+; each entry with its ready mark. sock-poll builds the pollfd cell at the
+; floor from each handle's word, POLLIN on every entry, Socks first then
+; LSocks, calls poll(2) once, and hands both vectors back in order, each mark
+; true when the entry's revents is nonzero (POLLHUP and POLLERR count as
+; ready) or its descriptor lies outside [0, 2^31 - 1], which the cell holds
+; as -1. The marks handed in are not read. sock-poll-err is poll's errno,
+; positive, both vectors back as handed in. No descriptor number leaves the
+; floor (records/author-calls.md:755). Tags in declaration order.
+(data PollSocks ()
+  (ps-nil)
+  (ps-cons  (1 s Sock) (ready Bool) (1 tl PollSocks)))
+(data PollLSocks ()
+  (pl-nil)
+  (pl-cons  (1 l LSock) (ready Bool) (1 tl PollLSocks)))
+(data SockPollR ()
+  (sock-poll-r   (1 v PollSocks) (1 w PollLSocks))
+  (sock-poll-err (errno I64) (1 v PollSocks) (1 w PollLSocks)))
+(extern sock-poll (=> (1 v PollSocks) (1 w PollLSocks) I64 SockPollR))
+```
+
+Both vectors are linear by their `1` fields, as `lib/capability/lincoll.chiral:25-27`'s
+`SockVec` is; they are declared here because `lincoll`'s module names
+`sock-recv`, `sock-send` and `sock-close` in its defs, which `E261` would
+charge to every shrednet protocol importing it (design decision 10's reason
+for not importing the supervisor). `SockVec`'s name is `lincoll`'s, so these
+take their own. Every name above was free by `git grep -w` over `.chiral`,
+`.prog`, `.port`, `.sh` and `.md` at this revisit.
+
+**The contract, `sys.chiral`**, four defs where `:509-515` stood. None issues
+a `ti-sys`: `nb-sys-poll` (`sys.chiral:305-311`) owns nr 7 and its manifest
+row, so the manifest gains nothing here (the one-syscall rule's wrapper case,
+`:975-977`). The TAL text is written at implement time against this contract
+and the reader, and run in the land checks; no build ran it at this revisit.
+
+- `nb-sock-poll-n(vec, k)`: `k` plus the entries of a vector, by
+  `ti-tcase` with fields (`true`, `nb-run-cmd-t`'s form) on tag 0 `nil` and
+  tag 1 `cons`, calling itself on the tail (`nb-argv-fill-t`'s form). Both
+  vectors share the layout: tag, handle, mark, tail.
+- `nb-sock-poll-put(cell, vec, i)`: for each entry from index `i`, the
+  handle's word `h`; `0 <= h <= 2147483647` writes `h`, otherwise `-1`, as
+  `nb-pollfd3-fill-t` writes an fd (`sys.chiral:364-373`): biased by `2^32`
+  and stored by `nb-put-u32` at `8i`, then `POLLIN` 1 by `ti-bput` at
+  `8i + 4`; bytes `8i + 5` to `8i + 7` stay the fresh cell's zeroes. Answers
+  the cell.
+- `nb-sock-poll-back(cell, vec, i)`: rebuilds the vector from index `i` by
+  `ti-cona` at the entry's tag with the same handle, its mark and the rebuilt
+  tail: the mark is the Bool `op-lti` answers for `0 < h` false or `h` past
+  `2147483647` (the out-of-range entry, true), else for `0 < b6 + b7`, `b6`
+  and `b7` the `revents` bytes at `8i + 6` and `8i + 7` by `ti-bget`; `nil`
+  answers itself.
+- `nb-sock-poll(v, w, t)`: `nv` the Sock count, `n` the total; a fresh
+  `8n`-byte cell; the Socks put from index 0, the LSocks from `nv`; the
+  timeout clamped, below 0 to `-1` and above `2147483647` to `2147483647`,
+  since the kernel takes it as `int` (LXSELECT:1069) and a negative waits
+  without bound (`:1074`); `r = nb-sys-poll(cell, n, t')`; `r < 0` answers
+  `(sock-poll-err (0 - r) v w)`, tag 1, the vectors as handed in; otherwise
+  `(sock-poll-r (back cell v 0) (back cell w nv))`, tag 0. The cell never
+  leaves the body.
+
+`poll`'s `int fd` (LXPOLL:97) is why the word is bounded: `fd + 2^32` stored
+as 32 bits reaches `fd`, the class the send and receive helpers bound. A
+negative `fd` is skipped by the kernel with `revents` 0 (LXSELECT:862-863),
+so the out-of-range entry's mark is the body's, read true so the caller's
+next call on that handle meets its own bound (`rs-err 9`, BOUND's path) and
+the wake closes the link. A closed descriptor reads `POLLNVAL` (`:864`),
+nonzero, so ready.
+
+**The rest of step 2:** the table row at `:656`; `sys-lib`'s eleven entries
+at `:636-641`; the hand map's `"sock-poll": ["poll"]` at `:726`; the entry
+stub forwards three arguments (`:116`); the face's arrow is `=>` (extern
+honesty, `:117`) and holds no `(w …)` seat (`:118`).
+
+**Step 1's fixtures**, two added, twenty-one roots:
+
+- `sock-poll.prog`, row POLL: `socketpair` → `a b`; `socketpair` → `c d`;
+  `sock-listen` of a pathname under the run's scratch directory → `l`
+  (`E338`); `sock-send-some b (str->bytes "p")` → `ss-sent 1`; `sock-poll
+  (ps-cons a false (ps-cons c false ps-nil)) (pl-cons l false pl-nil) 0` →
+  marks `true false` and `false`; `sock-connect` to the path → `e`;
+  `sock-poll … -1` over the handed-back vectors → the listener's mark `true`,
+  `a` still `true`; `sock-close d`; `sock-poll … 0` → `c` `true`; then the
+  handles read back in order: `sock-recv-some a 16` → `rs-bytes "p"`,
+  `sock-recv-some c 16` → `rs-closed`, `sock-accept l` → `acc-r`; finally
+  `sock-poll ps-nil pl-nil 0` → `sock-poll-r` with both empty; every handle
+  closed. Codes: 1, 2 the pairs; 3 the listen; 4 the send; 10 to 13 the first
+  poll's arm and three marks; 20 to 22 the second's arm, `a`'s and `l`'s
+  marks; 30, 31 the third's arm and `c`'s mark; 40 to 42 the three reads;
+  50 the empty poll.
+- `poll-bound.prog`, row POLL-BOUND, built by SB alone: `socketpair` → `a b`,
+  nothing written; `sock-poll (ps-cons b false ps-nil) pl-nil 0` → `b`'s mark
+  `true` (the word moved past 32 bits, written `-1`, read ready);
+  `sock-recv-some b 4` → `rs-err 9` (the receive's own bound under SB). Codes:
+  2 the arm, 3 the mark, 10 to 12 the read's other arms.
+
+**SB**, three more `edit_def` calls, in `nb-sock-poll-put-t`: the frame widened,
+the handle's word moved by `+ 2^32` (an `op-add` of a `ti-const 4294967296`)
+before the bound test, the last line gaining `))`; needles fixed with the TAL
+text and each checked once in its span.
+
+**§4's rows**, POLL at `:832`, and:
+
+| row | fixture, compiler | observes | expected |
+|---|---|---|---|
+| POLL-BOUND | `poll-bound`, SB | a handle whose word lies past 32 bits | its mark `true`; `rs-err 9` |
+
+**Mutants, each run**, needles fixed with the TAL text; pinned red sets
+derived here, unmeasured, and read at the land:
+
+| mutant | edit, in a scratch `lib/` | rebuilds | pinned red set |
+|---|---|---|---|
+| MP1 | `nb-sock-poll-put-t`: `POLLIN` written 0 | POLL | [POLL]: the first poll's `a` mark `false`, exit 11 |
+| MP2 | `nb-sock-poll-back-t`: the mark read from byte `8i + 7` alone | POLL | [POLL]: `a` `false` (`POLLIN` sits in byte 6), exit 11 |
+| MP3 | `nb-sock-poll-back-t`: entry `i` marked from entry `i + 1`'s bytes | POLL | [POLL]: `a` read off `c`'s entry, `false`, exit 11 |
+| MP4 | `nb-sock-poll-t`: the LSocks put and read back from index 0 | POLL | [POLL]: `l` written over `a`'s entry, so `a` reads `false`, exit 11 |
+| MPB | over SB, `nb-sock-poll-put-t`: the upper bound dropped | POLL-BOUND | [POLL-BOUND]: the word stored as 32 bits reaches `b`, mark `false`, exit 3 |
+
+MN1 retires with its def, so 31 less one plus five: 35 `mut` lines, 33
+compiler builds over `lib/` and SB's.
+
+**No row, by impossibility on this gate's floor:** `sock-poll-err`. `poll`
+fails with `EINVAL` past `RLIMIT_NOFILE` entries (LXSELECT:987-988), which a
+linear vector of distinct open handles cannot pass; `EFAULT` needs a bad cell,
+which the body allocates; `EINTR` needs a caught signal, and no crossing
+installs a handler; `ENOMEM` is not provoked by a fixture. The arm is the
+`SendFdR` and `AccR` precedent, the handles back with the errno (LE84 decision
+4's P1 for `poll2`). The timeout clamp has none either: below `-1` and at
+`-1` the kernel waits without bound alike, and a timeout past `2^31 - 1`
+differs from the clamp only after 24 days.
+
+**Prior art.** nix builds each `PollFd` from a `BorrowedFd`, never from an
+integer the caller holds, and its comment names the class `:755`'s option (a)
+carries, a structure "referencing a closed file descriptor"
+(NIXPOLL:18-21, :38-48), FD-192 (`records/findings.md:5829`); the kernel's
+`int fd`, the skip of a negative one and the `int` timeout (LXPOLL:97,
+LXSELECT:862-863, :1069, :1074) are pinned. Go's netpoller and tokio's
+registration, which keep a descriptor inside a runtime object, are unpinned; a
+grep of `records/findings.md` for `netpoll`, `pollDesc`, `mio` and `Registry`
+found none, owed `research`. No decision leans on them.
+
+**Probes owed**, none run (builds and probes are on hold on this VM): the four
+defs' TAL text compiled with step 2 in a scratch build and POLL and
+POLL-BOUND run at their codes; a fresh `0`-byte cell handed to `nb-sys-poll`
+with `n` 0 (the empty poll); the Bool the prims answer stored as a `ti-cona`
+field and read by a `case` in the fixture. Any other reading stops the run.
+
+**Residue.**
+
+1. `E357` calls `sock-poll` in its wake and lends the join `Sock`s and its
+   caller's `LSock`s; its revisit is SN-44.
+2. `E379`'s row J and `:573` name `sock-fd-number` in the column's crossings
+   (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:95`,
+   `:573`); `SN13`'s sets table and its rows (`docs/arcs/parts/shrednet-SN13.md:135`,
+   `:331`, `:352`) and `SN14` (`docs/arcs/parts/shrednet-SN14.md:140`) list
+   it; `SN29` (`:71`) and `E403` (`:141`, `:722`, `:741-745`) cite it. Each
+   reads `sock-poll` at its own revisit; outside this run's write set.
+3. `E392`'s `nb-poll2` and this element's `nb-sock-poll` fill the same entry
+   layout; whichever lands second may share the put helper, a refactor no row
+   needs.
+4. A `pipeline-audit` SPEC re-audit of this section and the lines it lists,
+   and a DESIGN re-audit of `SN7` decision 9 (status `draft`).
