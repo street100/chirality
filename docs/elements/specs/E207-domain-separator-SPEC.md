@@ -3,7 +3,7 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -22,8 +22,8 @@ updated: 2026-11-22
   a gate at phase 40 prints all sixteen and checks them (⚑ CP-72, CP-83 below).
 - **Chosen shape:** Shape B, three sums over one tag byte split by quarter
   (`docs/arcs/parts/crypto-primitives-K23.md:107-117`, the call at `:142-149`),
-  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`, with `x-seal` taking `TagLen` and `d-commit` joining `DeriveUse` by `K19` (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`; ⚑ CP-83 below).
-- **Builds on today's tree.** Both steps of §3 wait on nothing. The encoder
+  encoded as `:151-175` states, with the nine arms of the table at `:177-192` and two of the three its note at `:192` adds, `d-epoch` and `x-name`, with `x-seal` taking `TagLen` and `d-commit` joining `DeriveUse` by `K19` (`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`), ahead of the design's table at `docs/arcs/parts/crypto-primitives-K23.md:186`, whose revisit is owed (⚑ CP-83 below).
+- **Builds on today's tree.** Both steps of §3 wait on no element; their one wait is the order holding the crypto lane until memopts finishes (⚑ CP-83). The encoder
   emits `Bytes` through the prelude's byte layer and needs no `Bits n`, measured
   in §2.
 - **Non-goals:** wiring a label into any entry point. `start`, `digest` and
@@ -116,7 +116,7 @@ no contiguity (`tools/test/run-tests.sh:125-137`).
 - **Size:** M. The module about 60 lines, measured from the 45-line probe plus
   comments; the gate about 220 lines on `tools/test/keccak-p.sh`'s layout; one
   phase line.
-- **Waits on:** nothing.
+- **Waits on:** no element; the order holding the crypto lane until memopts finishes (⚑ CP-83).
 
 ### Step 2: the compile rows. Builds on today's tree; waits on step 1
 - **Target:** `tools/test/domain.sh` only.
@@ -297,7 +297,7 @@ pairs, N2 at 12 and eight mutants, and named none of `x-name`, `d-epoch` or
   unopened. Tag 67 stays unwritten for it, as the design assigns and as
   `K19`'s byte for `d-commit` assumes. It lands by a revisit of this SPEC once
   a roster row owns the set: one `F` byte, at most 256 values, `d-stage`'s
-  length case and encoder case, and G1, G3 and N2 rerun at 14 + n strings.
+  length case and encoder case, and G1, G3 and N2 rerun at 16 + n strings (14 + n before CP-83).
 
 The bytes are read from the definition, not probed: E1 printed
 `left_encode(256)` as `2 1 0` and `left_encode(128)` as `1 128` inside
@@ -348,7 +348,7 @@ over 240 ordered pairs, N2 at 16. The longest block is still `d-slice` at 5 B,
 E1 printed `left_encode(256)` as `2 1 0` and `left_encode(64)` and `(128)` as
 `1 64` and `1 128` (§2 `:56`). N1's second program hands `enc-derive` the
 applied arm, `(enc-derive (x-seal t128))`: a probe of 2026-11-22 over these
-sums refused it `load: x-seal checked against a different data type`, the
+sums refused `(derive-bits (x-seal t128))`, a function over `DeriveUse` as `enc-derive` is, `load: x-seal checked against a different data type`, the
 diagnostic N1 reads, and its twin compiled and read `x-seal t64`'s length as
 64 through the field. M3's `x-seal t64` prints `128 64` under the omitted `O0`,
 still apart from `x-seal t128`'s `128 128`. Step 1 still waits on nothing. The
@@ -384,3 +384,62 @@ Steps 1 and 2 still wait on the order that holds the crypto lane until the
 memopts track finishes, and the gate's file kind is
 `records/author-calls.md:698`'s, a trigger of its own
 (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:65`).
+
+This SPEC is ahead of its design on two arms. The `K23` design's table still
+writes `x-seal` field-free at 128 (`docs/arcs/parts/crypto-primitives-K23.md:186`)
+and holds no `d-commit` (`:177-192`). Both changes rest on `K19`
+(`docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:253`, `:564-565`), which
+names the `E207` revisit as owed, and the design's own configuration rule
+(`docs/arcs/parts/crypto-primitives-K23.md:196-202`) is what puts `TagLen` in
+the label. A `revisit` of the `K23` design's table is owed, and it moves no byte
+written here. Also owed and not this SPEC's to settle: the gate's file kind
+under `records/author-calls.md:698`, whose revisit may move step 1's and step
+2's gate from `tools/test/domain.sh` to the ruled form.
+
+⚑ **AUDITED 2026-11-22, SPEC level, bounded re-audit after CP-83. PASS after 5
+fixes.** Region: `:97-98`, `:103-108`, N1, G1, G3, N2, M11, M12, `:319-386`, and
+the earlier lines they made false.
+
+- **Citation truth.** Re-read at source: `records/author-calls.md:701` `ruled`,
+  a 32 B commitment through `E206`'s `derive` under a `DeriveUse` arm of its own;
+  `:670` (`g-commit`, 64 B) and `:673` (the suffix as published) `ruled`; `:637`
+  `ruled`, the tag rule `TagLen` carries; `:693` `unreviewed`.
+  `docs/arcs/parts/crypto-primitives-K19.md:253` is Q9, `x-seal` on `TagLen`;
+  `:204-206` names `d-commit` at `L` = 256; `:564-565` puts it at `0x45` with
+  `d-epoch` written. `docs/arcs/parts/crypto-primitives-K27.md:142`, `:145`,
+  `:147`, `:152` read the two changes; `E212`'s `:55` reads sixteen values.
+  `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:213` is
+  `seal-committed` over `derive(d-commit, …)`. `enforcement/N53` reads
+  `specced`, `E331`, and `N54` `open`, `unminted`
+  (`docs/arcs/enforcement-arc.md:607-608`); `E206` reads `blocked`. FIX: `:351`
+  said a probe refused `(enc-derive (x-seal t128))`; the revisit's probe ran
+  `(derive-bits (x-seal t128))`, the same refusal over a `DeriveUse` function,
+  and the line now says so. A rerun with `enc-derive` queued behind the
+  containment cap and was dropped.
+- **Arithmetic.** Counted from `:96-108`: `DigestUse` 2 arms, 2 strings;
+  `DeriveUse` 5 arms, 7 strings; `DuplexUse` 5 arms, 7 strings; twelve arms,
+  sixteen strings, 16 × 15 = 240 ordered pairs. Every string recomputed from
+  AUSP800185:458-466 matches `:338-339` and `:56`; no string equals or begins
+  another; lengths 3 to 5 B; each tag in its quarter. The twelve `left-encode`
+  values of G2 recompute to `:54`'s and `:151`'s literals. M3, M11 and M12
+  redden the rows `:164-166` and `:357-363` name and hold the rest.
+- **Code-forces honesty.** No new target is asserted; the field arm reuses
+  `x-tag`'s measured form (`:57`). The SPEC ahead of its design was unstated:
+  FIX at `:25` and the paragraph above.
+- **Plan sizing.** Step 1 gains two arms and two mutants, still one commit;
+  no step touches the compiler's closure. FIX: `:26` and `:119` read "wait on
+  nothing" against `:383-384`; both now state the crypto lane's hold as the
+  wait.
+- **Gate soundness.** M11 and M12 each change one token and each redden G3
+  and G1; N2's total, 2 + 7 + 7, is 16. FIX: `:300` read `14 + n`, now `16 + n`.
+- **Residue.** Every `E#` named is minted. `K6`'s six arms and `Band` are owed
+  to `K6`'s mint (`:370-374`), `d-stage s` held for an unrostered stage set
+  (`:375-377`), each with its reason.
+- **Tripped over, outside the region.** `:66` (§2, measured 2026-10-03) reads
+  `records/author-calls.md:675` `unreviewed`; it is `ruled` since 2026-10-06.
+  The row's verdict, no step waits on `E206` or `:675`, stands.
+- **Prior art.** Unchanged from CP-83: KMAC's `right_encode(L)` (AUSP800185:755,
+  `:788`) puts the output length in the input; FD-95 and FD-101. No query run.
+
+Lines 1 to 318 keep their numbers. Lines edited in place: `:25`, `:26`, `:119`,
+`:300`, `:351`.
