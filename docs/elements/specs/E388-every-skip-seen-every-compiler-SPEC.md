@@ -3,7 +3,7 @@ element: E388
 slug: every-skip-seen-every-compiler
 title: **Every skip is seen and every compiler fault is an error**
 design: arcs/parts/lowering-and-emit-LE87.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -12,6 +12,11 @@ updated: 2026-11-22
 > The build half, produced by the `design-to-spec` run. The design at
 > `docs/arcs/parts/lowering-and-emit-LE87.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
+
+SPEC audit at HEAD `004ec82a`, 2026-11-22: `git log 19d64393..HEAD -- lib prog/compiler.prog
+bin/` is empty; its probes (`n2`, `n3`, the design audit's unlogged ones, the census script and
+logs) are `records/probes/session-5ac3cc62-e388-audit.tar.xz`, run on the base binary under
+`tools/contain/contain.sh -m 1280`, peak 26 MB.
 
 Read at HEAD `19d64393`, 2026-11-22. `git log ba2ebe84..HEAD -- lib prog/compiler.prog bin/`
 is empty, so every `file:line` the design and its audit read stands unchanged, and `lib/`,
@@ -55,7 +60,8 @@ alone (owed: `lowering-and-emit/LE87` to `specced`).
 | `lib/lowering/skip-diag.chiral:8`, `:15` | `SkReason` gains a typed record arm carrying `LWhy` | `skip-diag` imports only `prelude/prelude`; `lower.chiral` does not import `skip-diag` (`:17`, `:21`) | constrains: `LWhy` cannot live in `lower.chiral` if `SkReason` carries it, and `LE88` deletes `skip-diag` while `LWhy`'s fault arm outlives it (design §5 Order). `LWhy` gets its own module, `lib/lowering/lwhy.chiral`, imported by both |
 | `skip-diag.chiral:25-29`, `blame-chain`, `any-disp-skip`, `skip-nodefunc` | `format-blame` renders every record that exists today to the same bytes | `blame-chain` and the dispatch readers key on `skwhy-tag`'s strings, and `sk-extern` is a leaf | constrains: `sk-lower` answers tag `extern` and detail `lwhy-text`, so every renderer and tag reader sees today's record; the report's kind word comes from a separate `skwhy-kind` |
 | `lib/lowering/compile-front.chiral:85-98`, `term->ntalty` | the `t-tcon` arm refuses a dropped name | `kmap-get` answers `nil` for an absent name and `term->ntalty-targs` then answers `(some nil)`, so an absent nullary name passes today | constrains: dropping a name from the kind map refuses nothing. The arm tests membership first (`kmap-has`) and the kind map handed to the peel is the kept one |
-| `compile-front.chiral:286-290`, `why-ty` | answers `<T> is dropped: <why>` | takes the kind map only | constrains: `why-ty` and `peel-why` (`:346`) take the drop list beside `km` |
+| `compile-front.chiral:101`, `term->ntalty`'s `t-pi` arm | item 1's `t-tcon` refusal peels every def whose signature names a dropped type, which closes `:420`'s and `:290`'s route (design §2.3, decision 2) | the `t-pi` arm answers `nt-word` without reading the arrow, so a dropped type under an arrow escapes the `t-tcon` arm twice: in a kept parameter, and in a kept data type's field. The SPEC audit's probes `n2` (`f` takes `(-> I64 DD)`) and `n3` (`f` takes a `KK` whose field is `(-> I64 DD)`), `DD` dropped for a `Cap` field and its first constructor shared with a kept `AA`, both reach `LOWER f \| branch not a ctor` on the base binary, and nothing in item 1 as written peels `f` or drops `KK` (`records/probes/session-5ac3cc62-e388-audit.tar.xz`) | constrains: the `t-pi` arm walks its domains and codomain and answers `none` on a `t-tcon` absent from the kept kind map, `nt-word` otherwise; `field-tys->n` reuses `term->ntalty`, so the walk also drops `KK` in the closure. Without it `wf-branch` fails a program the kernel accepts as an internal error. This keeps the design's call and makes its stated ground hold; it re-decides nothing |
+| `compile-front.chiral:286-290`, `why-ty` | answers `<T> is dropped: <why>` | takes the kind map only | constrains: `why-ty` and `peel-why` (`:346`) take the drop list beside `km`, and `why-ty` gains a `t-pi` arm naming the first dropped type the arrow holds, since `_` would answer *"has no runtime carrier"* |
 | `compile-front.chiral:391-397`, `:473-476` | `datas->n-k` and `prims->n` answer drops | each returns the kept list and drops by recursion | agrees; each becomes a pair, iterated in `bridge-sig` until no new drop |
 | `compile-front.chiral:457`, `:482-491`, `FR` | `bridge-sig` appends drop records to the records it passes on; `fr-err` carries records | `fr-ok`'s last field `dsk` already carries `lapp-skip dsk peel-recs`; `fr-err` is `(fr-err (msg Str))` with readers in ten files (`grep -rln '(fr-err\|fr-ok ' lib prog tools`) | agrees for `fr-ok`, no new field; `fr-err` gains `(recs (List SkRec))` and each reader one pattern |
 | `lib/lowering/upper/closconv-driver.chiral:99-108`, `:204-208`, `:316-321` | one `sk-defunc` per poisoned family's site global, at `keep-fams`' call | `keep-fams` filters by `key-in? pois key`; `u-dsk-fam`'s form builds `mk-skrec g (sk-defunc g why)` deduplicated by `find-skip` | agrees |
@@ -69,7 +75,8 @@ alone (owed: `lowering-and-emit/LE87` to `specced`).
 | `lib/prelude/string.chiral`, `str-shown` | built first by `E295` | `grep -rn '(def str-shown' lib` is empty; `E295` is `design` (`docs/elements/ledger.md:548`) | **blocking condition, not a refusal**: step 0 stops until `E295` is built |
 
 - **Constraints carried into §3:** `LWhy` in its own module; `sk-lower` renders under tag
-  `extern`; `kmap-has` before `kmap-get` in `term->ntalty`; `why-ty` takes the drop list; `LP`,
+  `extern`; `kmap-has` before `kmap-get` in `term->ntalty`, and its `t-pi` arm walking for a
+  dropped name; `why-ty` takes the drop list and gains a `t-pi` arm; `LP`,
   `PX` and `PrR`'s `flt` as the fault route; `fr-err` gains records; `case-why` beside `case-sty`.
 - **Refusals:** none.
 
@@ -87,8 +94,18 @@ goes through `tools/contain/contain.sh -m 1280`.
   moves a code in step 2, as §3 step 2's table says. (c) Re-run the inventory's probe
   (`records/lowering-and-emit.md` LE-33's archive) over population P on the base binary,
   per-root output kept, to name the two cascade records that resolve to no leaf (design
-  residue 4). (d) Hash every P root's ELF under the base binary, the U1 baseline. (e) Save the
-  suite baseline the way `gate-check` does. Logs and sources only go to
+  residue 4). (d) Hash every P root's ELF under the base binary, the U1 baseline, and list the
+  roots holding a kept def or kept data type that names, under an arrow or not, a type step 3
+  drops. (e) Save the suite baseline the way `gate-check` does. (f) List every gate that reads
+  the compiler's whole stderr by equality or emptiness, since step 6 adds record lines to it.
+  Read at `004ec82a`: `tools/test/face.sh:652` asserts the stderr of a successful compile of
+  `protocol/render` is empty, and step 9 re-pins it; `tools/test/diag.sh:128-131`, `:192-193`,
+  `tools/test/arity.sh:320-321` and `tools/test/doc.sh:353-354` compare refusal text whole, and
+  each stays only if its source refuses at load, before any record exists (confirm it on the
+  base binary). Every other reader found (`build_err`, `refuse_msg`, `blame_of`, `refusal_of`,
+  the `$(... compile ... 2>&1)` captures in `extern-honesty.sh`, `linear-mint.sh`,
+  `membrane.sh`, `syscall-manifest.sh`, `row.sh:346`) matches a substring or a first marker,
+  and the message still prints first. Logs and sources only go to
   `records/probes/session-<id>-e388-build.tar.xz`.
 - **Size:** S (no source).
 
@@ -165,15 +182,22 @@ goes through `tools/contain/contain.sh -m 1280`.
   the dropped names from the kind map handed to the next, until a round adds no drop; a field
   or domain naming a dropped type then refuses, and `why-ty`'s new arm answers
   `<T> is dropped: <why>`. `term->ntalty`'s `t-tcon` arm tests a new `kmap-has km dn` (beside
-  `kmap-get`, `:85`; no `kmap-has` exists in `lib/`) first and answers `none` when absent. `peel-globals` runs on the final kind map with the drop list, so
-  a def whose kept signature names a dropped type files `sk-peel` with that text. `fr-ok`'s
+  `kmap-get`, `:85`; no `kmap-has` exists in `lib/`) first and answers `none` when absent. Its
+  `t-pi` arm (`:101`) walks the arrow's domains and codomain, type arguments included, and
+  answers `none` when a `t-tcon` it holds is absent from the kind map, `nt-word` otherwise
+  (§2, probes `n2`, `n3`); `why-ty`'s matching `t-pi` arm names that type as
+  `<T> is dropped: <why>`. Because `field-tys->n` and `prim->n` call `term->ntalty`, the walk
+  drops a data type or extern whose arrow-typed field or domain names a dropped type in the
+  same iteration. `peel-globals` runs on the final kind map with the drop list, so
+  a def whose kept signature names a dropped type, under an arrow or not, files `sk-peel` with
+  that text. `fr-ok`'s
   `dsk` becomes `(lapp-skip dsk (lapp-skip drop-recs peel-recs))`; `fr-err` at `:489` becomes
   `(fr-err <msg> (lapp-skip dsk (lapp-skip drop-recs peel-recs)))`, its text unchanged, and
   `:486`'s `no such def` carries `nil`. If `E294` is built first, its `datas-drops` is deleted
   here and its reader takes this walk's list (`LE48` question 2); if `E383` is built first, the
   walk takes the `Sig` its `datas->n` takes and the rebase is the second build's. Every
   `fr-err` reader in the ten files takes one pattern.
-- **Size:** M (about 55 lines, ten one-line readers).
+- **Size:** M (about 65 lines, ten one-line readers).
 
 ### Step 4: the poison records
 - **Target:** `lib/lowering/upper/closconv-driver.chiral`, `closconv-sig-x` (`:316-321`).
@@ -194,7 +218,11 @@ goes through `tools/contain/contain.sh -m 1280`.
   `px-fault "internal error: lowering: <def>: a callee is missing and none is named"`.
   `probe-arms` on a fault sets `flt` once; on a debt or cascade keeps `its arm does not lower:
   <lwhy-text>`. `lower-defs` and `back-program-x` map `lp-fault`, `px-fault` and a `some` `flt`
-  to `br-err`. If `E303` is built first, these reuse its route and its message form; if after,
+  to `br-err`; `back-program-x` reads `prune-fix` twice (`:443`, and `:449` over the probe
+  pool), and both map `px-fault`. `compile-fn` stops at the first skip in traversal order, so a
+  fault behind an earlier debt or cascade in one def is filed as that debt until its row is
+  paid; `probe-arms` is the one place a dispatcher's later arm is compiled alone, which is why
+  R9 builds that masking case. If `E303` is built first, these reuse its route and its message form; if after,
   `E303` reuses these.
 - **Size:** M (about 35 lines).
 
@@ -242,10 +270,14 @@ goes through `tools/contain/contain.sh -m 1280`.
 - **Change:** the rows and mutants of §4. Phase 184 is free: `git show
   HEAD:tools/test/run-tests.sh`, every SPEC committed or not, and `git log --since=2026-11-19`
   claim to 182 (`E390`), and `E387`'s uncommitted SPEC claims 183
-  (`docs/elements/specs/E387-every-lambda-literal-lifted-global-SPEC.md:140`). Re-check at
+  (`docs/elements/specs/E387-every-lambda-literal-lifted-global-SPEC.md:142`). Re-check at
   build and take the next free number if 184 has gone. Re-pin, if built second, `E283`'s R3 and
-  R5 (`E283 SPEC:379-380`) from `skip unbound var` to the internal error.
-- **Size:** L (about 160 lines).
+  R5 (`E283 SPEC:379-380`) from `skip unbound var` to the internal error. Re-pin every gate step
+  0 (f) lists whose read takes in record lines: `face.sh:652`'s G8 control asserts emptiness
+  over the compiler's stderr with `skip<TAB>` and `skip-count<TAB>` lines removed, and a
+  whole-text golden whose source refuses after the peel compares the stderr's first line. Each
+  re-pin is one line in its own script, landed in this commit, so U3 holds at it.
+- **Size:** L (about 170 lines).
 
 ### Step 10: landing records
 - **Target:** what the build rule and [[working-discipline]] require at landing: the ledger row
@@ -258,8 +290,10 @@ goes through `tools/contain/contain.sh -m 1280`.
 - **Baseline:** no phase prints a record; Phase 184 does not exist; the compiler's own compile
   prints 0 bytes over 11 records (design §2.6); step 0's ELF hashes and suite baseline.
 - **Expected:** Phase 184 green, each mutant red on its rows:
-  - **R1** `prog/compiler.prog`'s compile exits 0 and prints its records and a count, the two
-    `PtyReadR`/`PtyAcqR` data drops and three extern drops among them while `LE80` is unbuilt.
+  - **R1** `prog/compiler.prog`'s compile through `bin/chirality compile`, with
+    `CHIRALITY_COMPILE` naming the binary under test, exits 0 and prints its records and a
+    count to stderr, the two `PtyReadR`/`PtyAcqR` data drops and three extern drops among them
+    while `LE80` is unbuilt. It runs through the front end because MW mutates the front end.
   - **R2** `prog/scriba/samples/t7_pty_cap.prog` prints `PtyReadR`'s drop with its reason, and
     `sk-peel` lines naming it on `one-vec`, `acquire-then-read` and `open-pty-cap`.
   - **R3** a fixture extern whose signature names a dropped type prints `extern` with
@@ -272,10 +306,17 @@ goes through `tools/contain/contain.sh -m 1280`.
   - **R7** `skip-ledger.sh` over three roots, byte-identical across two runs.
   - **R8** the audit's `b5`, a default-only case over a word scrutinee, prints a `debt` line and
     never an internal error (while `E398` is unbuilt; flipped by `E398`, step 2).
-  - **R9** a dispatcher arm over a fault code fails the compile through `probe-arms`.
+  - **R9** in process, over a hand pool: a `disp?`-named def whose first arm carries a debt and
+    whose second carries a fault code, so `lower-pool` files the debt and `probe-arms` alone
+    compiles the faulting arm; the compile fails with `internal error: lowering:` through
+    `probe-arms`' `flt`. No source reaches a fault, so no source fixture can.
   - **R10** an entry the front refuses prints its peel records as lines after the message.
-  - **U1** every P root's ELF byte-identical to step 0's hash, except the roots step 0 lists
-    as holding a kept def that names a type step 3 drops.
+  - **R11** the audit's `n2` and `n3` with an entry that does not call `f`: `f` prints a `peel`
+    line naming `DD`'s drop, `n3`'s `KK` prints a `data` line, the compile emits, and no
+    internal error is printed.
+  - **U1** every P root's ELF byte-identical to step 0's hash, except the roots step 0 (d)
+    lists as holding a kept def or data type that names a type step 3 drops, under an arrow or
+    not.
   - **U2** every refusal text a gate pins unchanged, the message first on a refused compile
     (the nine files of design §2.6 among them).
   - **U3** every phase's verdict unchanged against step 0's saved baseline.
@@ -284,7 +325,12 @@ goes through `tools/contain/contain.sh -m 1280`.
 - **Mutants, each built and run:** MS a drop with no record (R1, R2 red); MF a fault filed as a
   debt (R5, R9 red); MD `case on non-data` typed a fault (R8 red); MP `ca-ok`'s records dropped
   (R1, R4 red); MC no closure under reference (R3 red); ME no `str-shown` (R6 red); MW
-  `bin/chirality` deleting stderr on success (R1 red).
+  `bin/chirality` deleting stderr on success (R1 red), run as a scratch copy of
+  `bin/chirality` in place of the tree's, since `tools/test/mutant.sh` mutates `lib/` only; MR
+  `probe-arms` filing a fault as `its arm does not lower` (R9 red; MF reddens R9 through the
+  same arm, MR proves the route is `probe-arms`' own); MA the `t-pi` arm answering `nt-word`
+  without its walk (R11 red: the base binary already reaches `branch not a ctor` on `n2` and
+  `n3`, and under E388 that is `internal error`).
 - **Done when:** Phase 184 is green on the promoted binary with every mutant red on its rows,
   U1 to U3 hold, and the build rule agreed at `C1 == C2` or, as step 7 states, `C2 == C3`.
 
@@ -297,6 +343,11 @@ goes through `tools/contain/contain.sh -m 1280`.
   the record channel, the printer and `tools/skip-ledger/`, `LE88`; a default-only case over a
   word scrutinee lowering, `E398`; `LE48`'s S2 and S5 drops lowering, a row owed in this arc
   (design residue 9); S3, `E383`.
+- **Limit, named:** a fault behind an earlier debt or cascade in the same def is filed as that
+  debt (step 5), and surfaces as an internal error when the debt's row is paid.
+- **For the orchestrating session:** the design's §2.3 says item 1's `t-tcon` refusal closes
+  `:420`'s route; the SPEC audit's probes `n2` and `n3` show it does not without the `t-pi`
+  walk this SPEC adds (§2). The design text is the session's to amend.
 - **Stale on build** (the landing names them): `docs/banks/erasure.md:92-94` *"dropped
   silently"*; `LE48`'s and `E303`'s *"discarded on success"*; `E367` SPEC §6's in-process
   reader left open (`E367-lowerings-refusal-profile-SPEC.md:474-475`); `E184`'s

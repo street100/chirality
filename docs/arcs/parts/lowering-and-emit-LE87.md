@@ -603,3 +603,5 @@ program compiled is never run, so the one writer to the compiler's stderr is the
    them.
 
 ⚑ *2026-11-22, from `LE86`'s design: the debt line naming C10 and `LE86` at `lower.chiral:303` is wrong; that site also refuses any primitive used as a value, owned by `LE90`, and `LE86` clears only `seal`'s case.*
+
+⚑ *2026-11-22, from `E388`'s SPEC audit: §2.3's claim that the `t-tcon` refusal closes the route to `:420` is incomplete; a dropped type under an arrow (a parameter, or a kept data type's field) still reaches it (probes n2, n3 in `records/probes/session-5ac3cc62-e388-audit.tar.xz`). `E388` also refuses an arrow naming a dropped type in `term->ntalty`'s `t-pi` arm (`compile-front.chiral:101`), row R11, mutant MA.*
