@@ -485,9 +485,9 @@ ends *"a route keeps one pair, its crossing shrednet/SN18's"*; the packet's
 row above now ends with the ruling, to be copied there.
 
 **Prior art.** IPv6 sizes a packet to the smallest link MTU on its path at the
-source, and no router fragments it (RFC 8200 §5, RFC 8201): the narrowest
-pair chosen once by the asker, as here, with no padding, since its links
-carry variable lengths. A fixed-length mix format carrying a narrower packet
+source, and no router fragments it (RFC 8200 §4.5, RFC 8201; FD-240): the narrowest size at the
+source, as here, though IPv6 learns it over rounds of Packet Too Big and re-probes where the asker
+here reads it from the route once; the RFCs say nothing of padding, whose links carry variable lengths. A fixed-length mix format carrying a narrower packet
 padded inside a wider link's cell, with a field naming the inner size, is
 Tor proposal 340's (SN10's prior art, SN-16); FD-53 and FD-117 hold one geometry per network. Queries over
 `records/findings.md` for `8201`, `8200`, `path mtu`, `pmtu`, `geometry`
