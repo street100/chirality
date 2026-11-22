@@ -256,6 +256,7 @@ The position `memory-discipline/M16` designs first: a cell passed to a system ca
 | a peer adding a seal after the hand-off to refuse a third party's map | 400 | | `shrednet/SN4`: the creator seals `F_SEAL_SEAL` at birth |
 | a pool's memfd inherited across `exec` | 403 | PRB-230: both memfd callers pass flags 0 | `shrednet/SN4` for `pool-create`; the exec path `sys-face/SF12` |
 | a peer-written offset driving a fatal bounds check, so any peer can end the receiver | 617, 400 | | open: `memory-discipline/M15`; the raw arms exit by design today |
+| a local peer opening stream links without bound, each accept adding a descriptor and a table entry until the process's descriptor limit, where every other open fails too | 770 | | `shrednet/SN14`: who connects is gated by the socket file's permission (`sys-face/SF5`'s path guard); at the limit `accept4` fails `EMFILE` (`LXACCEPT2:215-216`, pinned under `records/findings.md` FD-206), which `E338` answers as `acc-err` with the `LSock` back; the accept takes one connection per call, so the program bounds the count. Named limit: no cap on the table's links |
 
 ### Shard 9: a secret value's placement in registers, memory and across calls · **swept by `lowering-and-emit/LE55`'s design (2026-11-18), minted `E336`, not built**
 

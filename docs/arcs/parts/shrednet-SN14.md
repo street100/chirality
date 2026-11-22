@@ -16,7 +16,8 @@ updated: 2026-11-22
 >
 > Scaffolded by `pack.py shrednet/SN14 --start` on 2026-11-22; the roster row
 > reads `designed` at `docs/arcs/shrednet-arc.md:182`. Citations are to the
-> working tree at `1c85fcd5`.
+> working tree at `1c85fcd5`, re-read at `99ec39f4` by the DESIGN audit of
+> 2026-11-22.
 
 ## 1. The obligation
 
@@ -157,7 +158,8 @@ of `records/findings.md` for `pledge`, `conformance`, `session type`,
 `SOMAXCONN`, `EMFILE`: `pledge` matches only an unrelated line (`:4196`), and
 `conformance` matches nothing on a shared requirement. FD-206
 (`records/findings.md:6049`) pins the pathname bind's `EADDRINUSE` and
-`accept`'s behaviour on `AF_UNIX`.
+`accept`'s behaviour on `AF_UNIX`; its pin of `accept(2)` carries the
+descriptor limit's error, `EMFILE` (`LXACCEPT2:215`), LXACCEPT2:216 "The per-process limit on the number of open file descriptors has been reached."
 
 ## 3. The delta
 
@@ -296,7 +298,7 @@ their constructors are spelled in the SPEC under `SN41`'s prefix rule
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | the declaring form keeps `(profile …)`; protocol names the referent, profile the form | RESOLVED | §4's first settled item: `parse.chiral:822`, `kernel.chiral:69-70`, `MAP.md:12`; `SN40`'s exception (`docs/arcs/shrednet-arc.md:208`), `SN41` (`shrednet-SN41.md:217-218`, `:229`), `SN13` (`:50-52`); the goal calls the gate *"the same profile gate"* (`docs/goals/own-web.md:136-138`) |
-| 2 | one target, `base-connection`, named by all four forms; its rows `connection-open`, `connection-put`, `connection-hear`, `connection-close` at the types `E357` lands, written by the SPEC from the landed face | RESOLVED | Shape A; requirement 2 (`docs/arcs/shrednet-arc.md:142-145`) and the author's direction (`docs/goals/own-web.md:117-119`); T1, T2 measure one imported target serving several profiles; the name apart from every profile name per `E342` SPEC `:48`, and `git grep -w` free over `.chiral`, `.prog`, `.port`, `.sh`, `.profile`, `.manifest` at `1c85fcd5`; it carries no reserved component word and equals no reserved bare word (`shrednet-SN41.md:270`) |
+| 2 | one target, `base-connection`, named by all four forms; its rows `connection-open`, `connection-put`, `connection-hear`, `connection-close` at the types `E357` lands, written by the SPEC from the landed face | RESOLVED | Shape A; requirement 2 (`docs/arcs/shrednet-arc.md:142-145`) and the author's direction (`docs/goals/own-web.md:117-119`); T1, T2 measure one imported target serving several profiles; `SN13` decision 12 (`:373`) makes `connection-protocol` the base connection, and the target is named for what that widest form declares, as `duo` is the target of the profile `duo` (`prog/demo/profile-duo.chiral:8`, `:13`), the name apart from every profile name per `E342` SPEC `:48`, and `git grep -w` free over `.chiral`, `.prog`, `.port`, `.sh`, `.profile`, `.manifest` at `1c85fcd5`; it carries no reserved component word and equals no reserved bare word (`shrednet-SN41.md:270`) |
 | 3 | until `O17`, nothing checks the rows against their defs; this row's gate binds each row's type to its def in a fixture, so a row that drifts from `E357`'s face goes red now | RESOLVED; the general check DEFERRED(`ownership-and-trust/O17`) | T5; `docs/banks/profile.md:146-157`; `docs/arcs/ownership-and-trust-arc.md:70` |
 | 4 | the files are `.chiral` under `lib/protocol/shrednet/`, each meeting `.profile`'s structural test; moving them to `.profile`, and opting in by the build in place of an import, is `canvas/G3`'s | RESOLVED for the kind; the move DEFERRED(`canvas/G3`) | `MAP.md:12`, `:31`; `bin/chirality-resolve.sh:50-52`; `docs/arcs/shrednet-arc.md:120-121`; `docs/arcs/canvas-arc.md:76` |
 | 5 | each `(ports …)` clause is `SN13`'s column exactly; the crossings `E356` and `clock/TI2` declare are present when this builds, since it builds after `E357` | RESOLVED; the read's name DEFERRED(`clock/TI2`) | `docs/arcs/parts/shrednet-SN13.md:329-337`, decisions 17, 18 (`:378-379`); `E357` SPEC row T (`:94`) |
@@ -306,7 +308,7 @@ their constructors are spelled in the SPEC under `SN41`'s prefix rule
 | 9 | a stream link's socket is a pathname `Str`, as `sock-connect` and `sock-listen` take it; the typed socket value, an endpoint's address, replaces it when it lands | DEFERRED(`shrednet/SN40`) | `SN6`'s ruling (`docs/arcs/shrednet-arc.md:174`); `SN40` (`:208`), open, holds the socket as a part |
 | 10 | a program that crosses more than its protocol declares its own form and imports the kind modules, never the protocol file: a second form narrows, so a protocol file beside a wider form refuses the extra crossings | RESOLVED, carried | `SN13` decision 13 (`:374`); T3; `compile-front.chiral:413-420`. Nesting one set in another is `canvas/G3`'s (`docs/arcs/canvas-arc.md:76`) |
 | 11 | the protocol value a connection carries (`SN40`'s field), a rule's protocol (`SN27`) and priority classes (`SN46`) are other rows'; each names one of these four forms | DEFERRED(`shrednet/SN40`), DEFERRED(`shrednet/SN27`), DEFERRED(`shrednet/SN46`) | `docs/arcs/shrednet-arc.md:195`, `:208`, `:214`; `SN13` items 5, 6 |
-| 12 | `SN15`'s census of each form against what its modules name reads the tether column's establishment crossings against `SN29`'s module, and until it lands against the column | handed to `shrednet/SN15` | decision 7; `SN13` item 3 (`:397-405`) |
+| 12 | `SN15`'s census of each form against what its modules name reads the tether column's establishment crossings against `SN29`'s module, and until it lands against the column | DEFERRED(`shrednet/SN15`) | decision 7; `SN13` item 3 (`:397-405`) |
 
 ### What the call fixes for other rows
 
@@ -332,7 +334,7 @@ with today's state and how this design holds it.
 | the kernel writes past its cell | 787, 120 | not reached: `stream-link` passes no out-buffer; `M16` |
 | the kernel writes a cell held immutable | 471 | not reached, the same |
 | an extern declared at a type the routine does not have | 686, 843 | not reached: no extern added; `E262`, `N70` for the four used |
-| a handle forged from an integer | 822, 843 | type: `Sock` and `LSock` are linear porttypes (`sock.port:19-20`), made only by the crossings |
+| a handle forged from an integer | 822, 843 | type: `Sock` and `LSock` are linear porttypes (`sock.port:19-20`), made only by the crossings under `E262`'s atom pin |
 | an argument truncated at the crossing | 197, 681 | not reached: the one operand is a path |
 | a string without its terminator, or with an interior NUL | 170, 158 | `E338`'s guard on both `sock-connect` and `sock-listen`: 1 to 107 bytes, no NUL, refused before a socket opens (`sys.chiral:1166-1173`) |
 | an error code read as a value | 393, 252 | type: `ConnR`, `LisR` and `AccR` carry errors as arms (`sock.port:31-48`); each def answers the arm as a result, never a sentinel |
@@ -352,11 +354,14 @@ with today's state and how this design holds it.
 each accept adding a link to the table (CWE 770). Held: who can connect is
 gated by the socket file's permission (the abstract-namespace row above);
 each accepted link holds one descriptor, so the process's descriptor limit
-bounds the count; `accept4` past that limit returns an error that `E338`
-answers as `acc-err` with the listener intact; and `stream-link-accept` takes
-one connection per call, so the program sets the pace. The limit's error,
-`EMFILE` from `accept(2)`, is unpinned and owed research. This class is named
-for the register.
+bounds the count; `accept4` at that limit fails `EMFILE` (`LXACCEPT2:215-216`,
+pinned under FD-206), and `E338` answers every negative return as `acc-err`
+with the listener intact (`lib/lowering/tal/sys.chiral:1384-1397`); and
+`stream-link-accept` takes one connection per call, so the program sets the
+pace. Named limit: no cap on the table's links exists, so a peer allowed to
+connect can bring the process to its descriptor limit, where every other open
+fails too, until the program stops accepting or closes links. Appended to
+Shard 7 by this design's audit, 2026-11-22.
 
 ## 6. The mint packet
 
@@ -399,9 +404,10 @@ This run wrote only this file and moved the roster row to `designed` through
 `pack.py --start`.
 
 1. **The arc's row text** at `docs/arcs/shrednet-arc.md:182`, against `SN13`'s
-   split (item 4 above), clerical.
-2. **Owed research, unpinned:** `accept(2)`'s `EMFILE` at the descriptor limit
-   (the position's added class); `pledge(2)` stays `SN13`'s.
-3. **For the register:** the class *"a local peer opening links without
-   bound"* (CWE 770) is absent from [[banks/attack-position]] Shard 7 and
-   from [[bug-classes]] as far as this run read.
+   split (item 4 above), clerical; the audit returned the exact text to the
+   session.
+2. **Owed research:** `pledge(2)` stays `SN13`'s. `accept(2)`'s `EMFILE` was
+   found pinned at the audit (`LXACCEPT2:215-216`, FD-206's pins).
+3. **The register:** the class *"a local peer opening links without bound"*
+   (CWE 770) was absent from [[banks/attack-position]] Shard 7 and from
+   [[bug-classes]]; the audit appended it at the end of Shard 7's table.
