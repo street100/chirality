@@ -596,3 +596,5 @@ program can spell. [[banks/attack-position]] holds no shard for it.
     after the build.
 
 ⚑ *2026-11-22: this design's cite of `LE81.md:403-405` (a residual returning a literal rides `cs-lam`) predates `LE81`'s rescope (LE-35); `LE81` no longer eta-expands, so that note no longer exists there.*
+
+⚑ *2026-11-22: `c9`'s home here (`E323` through an R1 after `seal-erase`) is gone, since `E323` now runs before `seal-erase` (LE-36); `c9` is `LE91`'s.*
