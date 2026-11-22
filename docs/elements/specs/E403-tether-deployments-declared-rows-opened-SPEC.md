@@ -630,7 +630,7 @@ carries R1's and R2's answers (§6) and waits on `E357`'s follow-ons (a) and (b)
 ### Step 6: the gate
 - **Target:** `tools/test/samples/e403/` (the T-row subjects),
   `prog/gate-tether.chiral`, `tools/test/tether.sh`,
-  `tools/test/run-tests.sh`.
+  `tools/test/run-tests.sh`; ⚑ `tools/test/tether-far.sh` and `tools/contain/remote.sh`'s `-x` mode for T12 (§13).
 - **Change:** the subjects of §4's T rows, each importing `hop-table`,
   `sock-link`, `tether` and `protocol/inet` with no protocol form, driving
   `tether-step` and `hop-table-wake` with synthetic instants and printing its
@@ -1042,3 +1042,176 @@ their count.
   departed from by design §19 item 3. No query added.
 
 Next step: step 0, once `E356`, `E357`, `E381` and `E385` are built.
+
+## 13. ⚑ Revisit SN-70, 2026-11-22: T12, the two-device step
+
+**AMEND.** Trigger: `records/author-calls.md:818`, ruled (b): *"a recurring
+step of `SN29`'s phase that starts the far end on shredtower over SSH and
+exchanges a value with it from this machine, deferring when shredtower does
+not answer."* The design carries it as question 20 and its §14
+(`docs/arcs/parts/shrednet-SN29.md`, re-audited in its §15). Shape C, M2, T2,
+L1, steps 0 to 5 and every row and mutant above stand; step 6 gains a script
+and a `remote.sh` mode (its target line, `:633`, marked ⚑), and the gate gains
+T12 and T12g. Lines 1 to 1044 hold their count.
+
+### T1's pair, the bytes T12 ships
+
+T12 runs T1's two subjects unchanged, so each reads its address from its run
+directory rather than holding `127.0.0.1`:
+
+- each reads `./row`, one line `a.b.c.d P`, and builds its `Tether` row from
+  it: the listen subject a `tether-listen` at that quad and port, the connect
+  subject a `tether-connect` to them with declared id 1. T1's front end
+  writes `127.0.0.1 P` for both; T12 writes the far quad.
+- the listen subject prints `T1 listening` once `tether-open` answers
+  `tether-opened`, or `T1 listen-refused <index>`; T1's FIFO sequencing (§2
+  `:116`) waits on that line too.
+- each prints `T1 sent <hex>` and `T1 got <hex>`, the connect subject sending
+  T1's value V1 and the listen subject answering V2, and exits once its
+  exchange is done.
+
+The tree's binaries carry one `PT_LOAD` and no `PT_INTERP` (`bin/chirality-bin`,
+read 2026-11-22), so a subject built here runs on an x86_64 Linux host with no
+loader; shredtower is x86_64 (`tools/contain/remote.sh:8`). K17 reads it there.
+
+### The step, `tools/test/tether-far.sh`
+
+One function, `t12_two_device`, sourced by `tether.sh` and called after T1 on
+the base tree, never in a mutant run (design §14). The setting is
+`CHIRALITY_TETHER_FAR`, `user@a.b.c.d`. In order, stopping at the first that
+holds:
+
+| # | reads | answers |
+|---|---|---|
+| 1 | the setting unset or empty | `DEFER T12 unset: CHIRALITY_TETHER_FAR names no far host` |
+| 2 | the setting not `[^@ ]+@` and four dot-separated octets, each 0 to 255 | `FAIL T12 setting: <value>` |
+| 3 | the quad `0.0.0.0`, in `127.0.0.0/8`, or a `/32 host LOCAL` entry of `/proc/net/fib_trie` | `DEFER T12 same machine: <quad> is an address of this host` |
+| 4 | `ssh -o BatchMode=yes -o ConnectTimeout=15 "$CHIRALITY_TETHER_FAR" 'cat /etc/machine-id 2>/dev/null; echo .'` failing | `DEFER T12 silent: <setting> did not answer over SSH (exit <n>: <last stderr line>)` |
+| 5 | the far `machine-id` non-empty and equal to this host's `/etc/machine-id` | `DEFER T12 same machine: machine-id <id>` |
+
+Checks 1 to 3 issue no `ssh`. Past check 5:
+
+1. `P` is `20000 + RANDOM % 10000`; a port the far host already holds reads
+   `T1 listen-refused` and draws another (step 3). `row` holds `<quad> P`.
+2. `CHIRALITY_REMOTE_HOST` (`remote.sh:52`) set to the setting,
+   `CHIRALITY_REMOTE_HOST="$CHIRALITY_TETHER_FAR" tools/contain/remote.sh -x
+   <listen subject> -x row -n tether-far-$$ -m 512 -t 60 -- ./<listen subject>`
+   starts in the background, its stdout into a FIFO, its stderr into a file.
+3. The FIFO is read for up to 30 s. `T1 listening` goes on. `T1
+   listen-refused` draws a new `P` and a new run, up to five, then `FAIL T12
+   listen`. `remote.sh` ending first: a `remote.sh: cannot reach` line
+   (`remote.sh:76`) is `DEFER T12 silent`; any other end is `FAIL T12 far not
+   contained (remote.sh exit <n>: <stderr line>)`. No bare run is tried.
+4. The connect subject runs here with `row` the same, under `timeout 60`.
+5. `ok T12 two devices: <quad>` when the near printed `T1 got V2`, the far
+   printed `T1 got V1` on the FIFO, and the far's `contain.sh` line, which
+   it writes to stderr (`tools/contain/contain.sh:153`), reads `rc=0` in the
+   stderr file; else `FAIL T12` naming the reading missing.
+6. The step waits on `remote.sh` under `timeout 90`. The far run has ended by
+   then at its exit or its 60 s deadline, `contain.sh` killing and removing
+   its group (`tools/contain/contain.sh:17-22`, `:131`), and `-x` removes its
+   directory. Past 90 s the step kills its own `ssh`, which leaves the far
+   run to its deadline, and reads `FAIL T12 far run outlived its wait`.
+
+`tether.sh` counts `deferred` beside `passed` and `failed`, as
+`tools/test/transport.sh:203-204` does, and exits 0 when nothing failed.
+
+### `remote.sh -x FILE`
+
+`getopts` gains `x:` (`remote.sh:54`); `-x` repeats, and with `-c`, `-w` or
+`-o` it is refused with exit 2. With `-x`: no push, no clone, the bare
+repository untouched; `~/chirality-builds/NAME` removed and made fresh; each
+FILE sent by `ssh … 'cat > chirality-builds/NAME/<basename>'` and made
+executable when the local file is; `contain.sh` shipped as today (`:80-81`);
+COMMAND run from that directory under the same entry (`:93-100`), with the
+remote shell running the entry without `exec` so that it removes the
+directory after COMMAND ends, whatever its exit, and exits with COMMAND's
+code. About 25 lines, the header gaining a paragraph. Every other mode is
+unchanged.
+
+### Gate rows added
+
+| row | reads | expected |
+|---|---|---|
+| T12 (`N3`) | `t12_two_device` under the session's `CHIRALITY_TETHER_FAR` | `ok T12 two devices` when the setting names another host that answers; `DEFER T12 unset`, `same machine` or `silent` otherwise, never `ok`; any `FAIL` red |
+| T12g | `t12_two_device` five times with a shim directory leading `PATH` whose `ssh` prints `T12g ssh-called` and exits 255: the setting unset; `u@127.0.0.1`; `u@shredtower`; `u@192.0.2.1` (TEST-NET-1); `u@` and the first non-loopback `/32 host LOCAL` address of `/proc/net/fib_trie` | `DEFER T12 unset`; `DEFER T12 same machine`; `FAIL T12 setting`; `DEFER T12 silent`; `DEFER T12 same machine`; `T12g ssh-called` printed once, by the fourth. A host with no such address prints `T12g no-local-address` for the fifth |
+
+| mutant | edit | breaks |
+|---|---|---|
+| MX | check 3's `/proc/net/fib_trie` read removed, `127.0.0.0/8` and `0.0.0.0` kept | T12g (the fifth reads `DEFER T12 silent`, `ssh-called` twice) |
+| MZ | check 4's failing arm answering `ok T12` | T12g (the fourth reads `ok`) |
+| MV | check 2 removed | T12g (the third reads `DEFER T12 silent`, `ssh-called` twice) |
+
+T12g needs no network, no `N3` and no far host, and runs in the base run and
+in the three mutant runs above, which edit a scratch copy of
+`tether-far.sh`, one needle each, refused unless it occurs once in the file.
+No other mutant reaches T12g, which loads no `lib/` code. T12 runs only in the
+base run.
+
+### Probes added
+
+| probe | reads | expected | feeds |
+|---|---|---|---|
+| K16 | a listener on shredtower at its tailnet quad and a port in 20000 to 29999, connected from the VM and from the laptop | the connect completes; no host firewall drops the range | T12: a dropped port reads `FAIL T12` on every run with the setting named |
+| K17 | a subject built on the VM, shipped by `-x`, run on shredtower | it runs and prints its rows | T12 |
+
+Both run by hand before T12 is wired into `tether.sh`, recorded in §2's
+measure-first block.
+
+**Done when** reads T12g, MX, MZ and MV beside §4's, §6's, §7's and §11's
+rows, and T12 at `ok` on one run whose near host is not the far host,
+recorded with both hosts named; a deferred T12 is reported as deferred and
+never counted toward it. Size: step 6 gains about 95 lines (`tether-far.sh`
+about 70, `remote.sh` about 25) and stays L.
+
+Prior art: Phase 20 (`tools/test/transport.sh:176-199`), followed for the
+setting, the check before the run and the deferral's count. The two-host
+survey (Go's `testenv`, kselftest's `net/` scripts) is owed research, the
+queries named in design §14; nothing here leans on it.
+
+## 14. SPEC re-audit, 2026-11-22, after SN-70
+
+**AUDITED**, no FLAG; status `:6` stays `audited`. Text-level: no build, no
+probe, no `ssh`, no `contain.sh`. Four FIXes, each in §13; lines 1 to 1044
+keep their count, `:633` edited in place.
+
+- **Citation truth.** Read in place: `records/author-calls.md:818`;
+  `tools/contain/remote.sh:8` (x86_64), `:52` (`CHIRALITY_REMOTE_HOST`),
+  `:54` (`getopts "m:t:n:c:wo:"`), `:76` (the `cannot reach` refusal),
+  `:80-81` (`contain.sh` shipped), `:93-100` (the entry);
+  `tools/contain/contain.sh:17-22`, `:131`, `:148`, `:153`;
+  `tools/test/transport.sh:176-199`; §2 `:116`; design §14 and §15.
+  `bin/chirality-bin`'s program headers were read: `ET_EXEC`, one
+  `PT_LOAD`, no `PT_INTERP`. FIX: the far's exit was read from the FIFO, but
+  `contain.sh` writes its `rc=` line to stderr (`:153`); step 5 reads it in
+  the stderr file. FIX: the tally cited `transport.sh:199-203`; the count and
+  the exit test are `:203-204`. FIX: step 1 placed `P` under the kernel's
+  default ephemeral range, an outside fact pinned nowhere; it now rests on
+  the retry alone. FIX: step 2 named `CHIRALITY_REMOTE_HOST` without its
+  line, `:52`.
+- **Code-forces honesty.** §13 opens what it rests on: `remote.sh` has no
+  file-shipping mode (`:54`), so `-x` is specified as a change with its
+  refusals (`-c`, `-w`, `-o`) and its cleanup; T1's subjects had no address
+  contract in §3, so §13 states one that T1 and T12 share; `contain.sh`
+  makes no network namespace (`:148`), so the far listener binds the host's
+  quad.
+- **Plan sizing.** Step 6 gains about 95 lines over two files and stays L,
+  one commit; `remote.sh` is outside `lib/`, so the serial lib-build rule
+  (§3) does not reach it.
+- **Gate soundness.** T12 can answer `ok` only past checks 1 to 5, and only
+  on both ends' readings and the far's `rc=0`; a stranger at the far
+  listener can turn it red and not green (design §14). T12g's five readings
+  each differ under one mutant: MX the fifth, MZ the fourth, MV the third,
+  each traced through the five calls with the shim; the base prints
+  `ssh-called` once, so a guard that reached `ssh` early reads red too. No
+  `lib/` mutant reaches T12g, which loads no `lib/` code, and T12 runs in no
+  mutant run, so every earlier red set stands. Done-when counts T12 only at
+  `ok` with both hosts named.
+- **Residue.** Every `E#` named is minted (`E403`). K16 and K17 are owed by
+  hand before T12 is wired. The two-host prior-art survey is owed (design
+  §14). The catalog's minted row names the loopback pair alone, and
+  `docs/arcs/parts/shrednet-SN5.md:197` still reads that no suite phase
+  starts a program on a second device; neither is written by this run.
+
+Next step: step 0, once `E356`, `E357`, `E381` and `E385` are built; K16
+and K17 before T12 is wired.

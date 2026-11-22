@@ -835,3 +835,154 @@ probe, no compiler. One FIX, line counts through `:737` held.
 
 Next step: `E403`'s SPEC carries questions 7 and 8 and is re-audited at
 SPEC level.
+
+## 14. ⚑ Revisit SN-70, 2026-11-22: the two-device half, observed by a step that starts the far end
+
+Trigger: `records/author-calls.md:818`, ruled (b) 2026-11-22: *"a recurring
+step of `SN29`'s phase that starts the far end on shredtower over SSH and
+exchanges a value with it from this machine, deferring when shredtower does
+not answer."* Its subject is how requirement 1's two-device half is observed,
+and nothing else. Shape C, M2, T2, L1, questions 1 to 19 and every gate row
+stand; the gate gains one step. `SN5`'s question 9
+(`docs/arcs/parts/shrednet-SN5.md:197`) said this design's gate is loopback
+alone, which was true when written and is the gap the ruling closes.
+
+**This machine is often shredtower.** Builds and suites run on shredtower
+through `tools/contain/remote.sh` (its header, `:6-9`), so the near end of a
+suite run is often the host the ruling names as the far one. A step that took
+shredtower as given would exchange over loopback on those runs and call it two
+devices. So the far host is a setting, never a default, and the step checks it
+names another machine before it counts anything.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 20 | How the gate observes two devices over IP | RESOLVED by the author's ruling (`records/author-calls.md:818`): a step of this row's phase, row T12 of `E403`'s gate, under the setting `CHIRALITY_TETHER_FAR` | follows Phase 20, the tree's one run that reaches another device: a named setting (`CHIRALITY_TRANSPORT_HOST`, `tools/test/transport.sh:70`), a reachability check before anything runs (`:176-177`), and a deferral that counts as neither pass nor failure and says so (`:188-199`, ruling `prog/samples/e130_http_get.prog:8-9`). It departs from Phase 20 twice: no default host, since a default of shredtower reads as this machine on every remote run; and the far program is started by the step, as the ruling's (b) asks, where Phase 20 calls a server it did not start |
+
+- **The setting.** `CHIRALITY_TETHER_FAR` holds an SSH destination
+  `user@a.b.c.d`, for shredtower `shea@100.64.0.5`. The address is a dotted
+  quad: it is both the SSH address and the far listen row's `Quad`, the tree
+  has no resolver, and `shredtower.shrednet` is in no `known_hosts`. SSH runs
+  with `BatchMode=yes` and `ConnectTimeout=15`, as `remote.sh` does
+  (`tools/contain/remote.sh:73`), so an unknown host key refuses and is never
+  accepted on first use.
+- **When it defers, and which it says.** The step reads, in order, and stops
+  at the first that holds:
+  1. the setting unset or empty: `DEFER T12 unset`;
+  2. the setting not `user@` and four octets each 0 to 255: `FAIL T12
+     setting`, since a far host named wrong is a configuration fault and not
+     a silent one;
+  3. the quad in `127.0.0.0/8`, `0.0.0.0`, or among this host's own
+     addresses (the `/32 host LOCAL` entries of `/proc/net/fib_trie`, which
+     the kernel writes and no tool is needed to read): `DEFER T12 same
+     machine`, naming the address;
+  4. `ssh` to the setting running `cat /etc/machine-id` failing: `DEFER T12
+     silent`, with ssh's exit and its last stderr line, so a refused host key
+     reads apart from a timeout;
+  5. the far `machine-id` read and equal to this host's, both non-empty:
+     `DEFER T12 same machine`, naming the id.
+  Checks 1 to 3 run before any `ssh`, so an unset or local setting never
+  leaves the host. A DEFER is never a pass. Past check 5 the far host has
+  answered, and every later failure is `FAIL`, the reason printed, since a
+  deferral there would let a broken tether read as merely unobserved; the
+  one exception is `remote.sh`'s own `cannot reach` refusal
+  (`tools/contain/remote.sh:76`), a far host gone silent between the check
+  and the start, which reads `DEFER T12 silent` as check 4 does.
+- **What the far end runs.** The listen half of T1's pair, the same program
+  bytes T1 runs, compiled on this machine by the compiler under test and
+  shipped: a `tether-listen` row at the far quad and a port `P`, never
+  `0.0.0.0` (question 18), so the listener is reachable only on the
+  interface the setting names. The near end runs T1's connect half with a
+  `tether-connect` row to that quad and `P`. The value crosses `E403`'s
+  tether: `sock-connect-start` and `sock-connect-finish` over `AF_INET`,
+  `N3`'s listen, `node-link-tether`, never an `AF_UNIX` socket and never an
+  SSH channel. SSH carries the program, its row file and its printed lines.
+- **How it is started and stopped.** `remote.sh` gains a mode that ships named
+  files and no tree (`E403` SPEC §13): the far program runs in a fresh
+  directory under the same cgroup leaf, user namespace and `contain.sh` a
+  remote build gets (`tools/contain/remote.sh:93-100`), under a memory cap
+  and a deadline. `contain.sh` makes pid and mount namespaces and no network
+  namespace (`tools/contain/contain.sh:148`), and `unshare -Ur` a user
+  namespace alone, so the far program binds the host's own quad. The run ends when the far program exits after its exchange,
+  or at the deadline, when `contain.sh` kills and removes its group
+  (`tools/contain/contain.sh:17-22`, `:131`); either way the directory is
+  removed and `contain.sh`'s line comes back on the step's output. A near end
+  killed mid-run leaves the far run to its deadline, so nothing outlives it.
+  The far host must admit a contained run as shredtower does
+  (`tools/contain/shredtower-cgroup.sh`); a reachable far host that does not
+  is `FAIL T12 far not contained`, never a bare run.
+- **Exposure.** For its deadline the far listener is reachable by any host
+  routed to the quad, the tailnet for shredtower. A stranger connecting
+  first is a tether peer like any other (§The position, "strangers holding
+  the room"): it can turn T12 red by taking the far program's exchange, and
+  cannot turn it green, since T12 passes only when the near received the far
+  program's value and the far program received the near's, and only the far
+  host can listen at the far quad. A listener at `0.0.0.0` is refused by
+  check: the far row writes the quad.
+- **Mutant runs.** T12 runs once per phase run on the base tree and in no
+  mutant run: it observes devices and discriminates nothing T1 does not. Its
+  guards are gated every run without a network (`E403` SPEC §13, row T12g).
+
+Prior art: Phase 20 (`tools/test/transport.sh:176-199`) is the in-tree
+precedent and is followed. How published suites run a network test across two
+hosts, and skip it when the second is absent (Go's `testenv`, Linux
+kselftest's `net/` scripts, which put two network namespaces on one kernel and
+so one machine), is pinned nowhere: a grep of `records/findings.md` for
+`MustHaveExternalNetwork`, `testenv`, `multi-host`, `two hosts`, `two
+machines` and `t.Skip(` found none (2026-11-22). That survey is owed research;
+no decision here leans on it.
+
+Size: the step adds about 90 lines over two files to §6's estimate (the step's
+script about 70, `remote.sh`'s mode about 20). The catalog's minted row
+(`:365`) names the loopback pair alone; this run does not write the catalog.
+
+Next step: `pipeline-audit` re-audits question 20 and this section at DESIGN
+level, then `E403`'s SPEC carries T12 and is re-audited at SPEC level.
+
+## 15. Design re-audit, 2026-11-22, after SN-70
+
+**AUDITED**, no FLAG. `E403` is minted; nothing minted here. Text-level: no
+probe, no compiler, no `ssh`. Two FIXes, line counts through `:837` held.
+
+- **Citation truth.** Read in place: `records/author-calls.md:818`, the
+  ruling quoted whole and scoped to how requirement 1's two-device half is
+  observed; `tools/test/transport.sh:70` (`CHIRALITY_TRANSPORT_HOST`, a
+  default of `100.64.0.5`), `:176-177` (the `/dev/tcp` probe), `:189-199`
+  (the DEFER block and its count); `prog/samples/e130_http_get.prog:8-9`;
+  `tools/contain/remote.sh:6-9` (builds on shredtower, reached as `shea`),
+  `:73` (`BatchMode=yes`, `ConnectTimeout=15`), `:93-100` (the cgroup entry,
+  `unshare -Ur`, `contain.sh`); `tools/contain/contain.sh:17-22` (the group
+  killed and removed at exit) and `:131` (`cgroup.kill`);
+  `docs/arcs/parts/shrednet-SN5.md:197` (question 9). FIX: question 20 cited
+  the DEFER block as `:189-199`; its banner opens at `:188`. FIX: §14 read
+  every failure past check 5 as `FAIL`, but `remote.sh` exits 125 both when
+  it cannot reach the host (`:76`) and when the far host has no leaf
+  (`:96`), so a far host gone silent between the check and the start read as
+  uncontained; its `cannot reach` line now reads `DEFER T12 silent`. Added
+  on reading `contain.sh:148`: it makes no network namespace, so the far
+  listener binds the host's quad, which §14 now says.
+- **Phantom feature.** None. No `remote.sh` mode ships files without a tree
+  (its `getopts` is `m:t:n:c:wo:`, `:54`), no phase reads
+  `CHIRALITY_TETHER_FAR` (grep of every `.sh` and `.md`, 2026-11-22), and T1's pair is
+  unbuilt; §14 says each is `E403`'s to add.
+- **Shape honesty.** The ruling chose (b) over a recorded run (a); §14
+  re-decides neither. Inside (b), Phase 20's default host is weighed and
+  declined for a stated reason (this machine is often shredtower), and
+  building on the far host is declined by shipping T1's bytes, so both ends
+  run the compiler under test.
+- **Decision discipline.** Question 20 is RESOLVED by the ruling, cited. The
+  deferral covers silence and sameness, which the ruling and the brief name;
+  a malformed setting and a far host without containment are FAILs with
+  reasons, never deferrals, so no fault hides as unobserved. No NEEDS-AUTHOR
+  opened.
+- **Mint packet.** Every `E#` named is minted (`E403`). Residue for the
+  catalog's minted row: it names the loopback pair alone and not T12; this
+  run does not write the catalog. `SN5`'s question 9 still reads that no
+  suite phase starts a program on a second device; `SN5` is reported, not
+  edited here.
+- **Position sweep.** The far listener is the network listener §The position
+  sweeps, at the far quad for a deadline; its one new reading, that a
+  stranger can turn T12 red and not green, is in §14. No class added.
+- **Prior art.** Phase 20 followed; the two-host survey is owed, queries
+  named, nothing leans on it.
+
+Next step: `E403`'s SPEC carries T12 and is re-audited at SPEC level.
