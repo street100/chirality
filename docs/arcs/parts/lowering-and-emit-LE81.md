@@ -36,17 +36,32 @@ must exit 11 (`docs/arcs/enforcement-arc.md:619`).
 `TalTy` drop and does not reach Core's `c-ann`. A bank shard for arity and closure
 dispatch is owed. This design rests on the live code and the measurements below.
 
-**The inventory.** `records/lowering-and-emit.md` LE-33 (`:304-313`), archive
+**The eta pass already minted.** `E323` (`docs/elements/catalog.md:754`,
+`docs/elements/ledger.md:576`, rung design) is `lowering-and-emit/LE57`'s element
+(`docs/arcs/lowering-and-emit-arc.md:698`, roster `specced`), its SPEC audited
+(`docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md`, status `audited`)
+and unbuilt, waiting on `E316`. It is a Term pass, `lowering/upper/eta-def`, after
+`specialize-singletons` and `seal-erase`: every def short of its type's Pi spine,
+depth read through annotations, gains the missing lambdas; an application moves
+through a `let` or into `case` arms when every argument is a variable; an
+annotated lambda at a call's head becomes a `let` (`LE61`, folded,
+`docs/arcs/lowering-and-emit-arc.md:702`); every expanded global is re-checked by
+the loader's `check`. Its gate pins `e256_short_chain` at 11 and `e256_chain_blame`
+at 9, with `mach-galo` and `mach-gbnw` expanded (SPEC §1). Its expansion is
+unconditional. LE-33 (`records/lowering-and-emit.md:310`) and this row's roster
+entry name `enforcement/N65` as C5's owner and do not name `E323`.
+
+**The inventory.** `records/lowering-and-emit.md` LE-33 (`:304-312`), archive
 `records/probes/session-5ac3cc62-lowering-inventory.tar.xz`, `INVENTORY.md` table
 rows C5 and C9:
 
 | cause | sites | P / M records | defs |
 |---|---|---|---|
 | C5 | `closconv-driver.chiral:183-193`, recorded at `:208`; `lower.chiral:473`, `strip-lams` `:218` | 95 / 241 direct, leaf of 30 / 31 cascade | P: `mach-galo`, `mach-gbnw`, `voc-draw`, `sh`, `pick` in 28 roots. M: 46, all 37 `mach-*` and 5 `alo-*` projectors among them, in 25 roots |
-| C9 | `lower.chiral:315`; `:317` over-application measured 0 | 1 / 0 | `compile-main` of `e256_short_chain.prog` |
+| C9 | `lower.chiral:319` (the inventory read it at `:315`); `:321` over-application measured 0 | 1 / 0 | `compile-main` of `e256_short_chain.prog` |
 
-`LE79`'s design (`docs/arcs/parts/lowering-and-emit-LE79.md:153`, `:164-166`,
-`:343-346`, `:359-361`) hands two more M records here: `voc-draw` in the two `_wip`
+`LE79`'s design, minted `E384` (`docs/arcs/parts/lowering-and-emit-LE79.md:166`,
+`:177-179`, `:405-408`, `:422`, `:425`), hands two more M records here: `voc-draw` in the two `_wip`
 roots `p1a-31` and `p1a-32`, plus the two cascades under it.
 
 **Three readers of lambda depth, and they disagree.**
@@ -89,7 +104,8 @@ when a site exists (`:1264-1283`), and above its arity it passes through unchang
 `closconv-driver.chiral:48`.
 
 **Order of passes.** `specialize-singletons` runs before closure conversion
-(`lib/lowering/compile-front.chiral:20`, `:529`) and recognises a projector only in
+(`lib/lowering/compile-front.chiral:20`, `:529`), `seal-erase` runs on its result
+before closure conversion (`:529`), and `specialize-singletons` recognises a projector only in
 its shallow form `(t-lam (t-case (t-var 0) [(c n (t-var k))]))`
 (`lib/lowering/upper/specialize-singleton.chiral:96-112`). `closconv-sig-x`
 (`closconv-driver.chiral:316-331`, called at `compile-front.chiral:558`) returns the
@@ -108,8 +124,10 @@ edit `u-site-why`'s text (`:332`, `:359`). Phase 57, `tools/test/closure-dispatc
 refusal (`docs/elements/ledger.md:509`).
 
 **Probes, 2026-11-22**, `bin/chirality run` on the committed binary, all through
-`tools/contain/contain.sh -m 1536`, peak 21 MB. Sources and outputs in
-`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le81/probes/`.
+`tools/contain/contain.sh -m 1536`, peak 21 MB. Sources and outputs archived in
+`records/probes/session-5ac3cc62-le81.tar.xz` under `probes/`. Row a1 is the
+DESIGN audit's, source given in the row, file under the audit's scratchpad
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le81-audit/pr/`, owed archiving.
 
 | probe | the def | result |
 |---|---|---|
@@ -130,11 +148,14 @@ refusal (`docs/elements/ledger.md:509`).
 | r2 | r1 written `(lam (x y) (let (z (inc x)) (add1 y)))` | **refused at load**: `effectful application at a pure seat` |
 | r3 | `(def mk (=> I64 (=> I64 I64)) (lam (x) (let (z (inc x)) inc)))` | loads; refused: `body is not a lambda chain` |
 | s31, s32 | `p1a-31`, `p1a-32` as committed, `voc-draw` with an annotation between its lambdas | refused: `higher-order application` |
+| a1 | r3 written `(lam (x y) (let (z (inc x)) (inc y)))`, held once as `(let (h (mk 3)) (+ (h 1) (h 2)))` | **loads, exit 5**: the kernel admits the expansion at a `=>` residual, and `(inc 3)` runs at each of the two applications where the source runs it once |
 
 What the probes settle: the hand-expanded form lowers today for every measured
 shape (p2, p6, q4, q8, q10). An application of a global past its arity has no
 lowering (p7). A def whose rest of body performs an effect exists, loads, and
-cannot be expanded: the kernel refuses the expanded form (r2).
+cannot be expanded: under a pure residual arrow the kernel refuses the expanded
+form (r2), and under an effectful one it accepts it and the effect runs once per
+full application (a1).
 
 **Prior art.** FD-149 (`records/findings.md:4984`) pins OCaml and GHC: a def
 shallower than its type is a closure of its manifest arity, and over-application
@@ -163,6 +184,12 @@ FD-149 is the only row that treats the fork.
    shallow path, `compile-fn`'s `body is not a lambda chain` arm, and the Phase 27
    and Phase 57 rows built on them.
 
+⚑ *DESIGN audit, 2026-11-22: items 1 and 3, and the retirements in item 6, are
+`E323`'s minted and audited work (§2, the eta pass). This row's own delta over
+`E323` is the cheap test that gates its expansion, manifest arity for the defs the
+test declines (item 4), and the over-application split (item 5). How the gate
+reaches `E323` is open, and the mint waits on it.*
+
 Not in the delta: C9 as a cause of its own. Its one record is `pick`'s site kept
 out of the sum (`closconv.chiral:1276-1278` finds no constructor), so it clears
 with (3). After this row, `lower.chiral:319` is reached only by a site `ex` took
@@ -171,10 +198,12 @@ against that arm (`closconv-driver.chiral:204-210`).
 
 ## 4. The shapes
 
-**A. Eta-expand every shallow def to its type's arity.** One Core pass on the
-checked Sig before `collect`. Downstream nothing changes: every invariant keyed on
-type arity becomes true. Cost: small, one pass. Forbids: r1 and r3 stay refused,
-since their expansion is ill-typed (r2); a def that computes before returning a
+**A. Eta-expand every shallow def to its type's arity.** One Term pass on the
+checked Sig before `collect`; `E323` as specced is this shape. Downstream nothing
+changes: every invariant keyed on type arity becomes true. Cost: small, one pass.
+Forbids: r1 stays refused, since its expansion is ill-typed (r2). r3's expansion
+loads and runs its effect once per full application (a1), a program the source
+did not write, with no refusal. A def that computes before returning a
 function, `(lam (c) (let (t (build c)) (lam (x) (look t x))))`, recomputes `build`
 on every application of a stored partial application, a cost change the source
 did not write.
@@ -199,7 +228,8 @@ lowers every form the kernel accepts.
 
 ## 5. The call
 
-**Shape C.** A alone leaves r1 and r3 refused, which the direction rules out, and
+**Shape C.** A alone leaves r1 refused, which the direction rules out, runs r3's
+effect at every application (a1), and
 B alone puts closures where the source wrote direct calls. C keeps the source's
 sharing and effect timing exactly and keeps the back half's invariant for every
 def where it can hold.
@@ -210,8 +240,8 @@ its output, and after `specialize-singletons`, so singleton projectors are still
 seen in the shallow form `proj-idx` matches. For each def with type telescope
 `x1..xn` and body:
 
-1. **Depth.** Strip the leading lambdas, dropping every `c-ann` between them and
-   above the first. The telescope already carries each dropped type, and the
+1. **Depth.** Strip the leading lambdas, dropping every `t-ann` between them and
+   above the first (the pass runs on the Term Sig, before `build-sigv`). The telescope already carries each dropped type, and the
    kernel checked the def against it. This clears s31 and s32: `voc-draw`
    becomes a plain two-lambda chain, `def-ctx` answers `some`, and `(d y)` is
    rewritten through `(lbl-applyn 1)`. Call the depth `d` and the rest of the body
@@ -227,25 +257,52 @@ seen in the shallow form `proj-idx` matches. For each def with type telescope
 4. **`d < n` and `R` not cheap.** The def's lowering arity is `d`. It lowers at
    its own depth and returns a closure word.
 
-**Cheap** is syntactic and conservative: a variable, a global, a literal, a type
-term, a lambda, an annotation over a cheap term, a `case` whose scrutinee is a
-variable and whose arms and default are cheap, a `let` whose bound value is a
-variable or literal and whose body is cheap, or a global applied to variables,
-globals, literals and type terms at fewer arguments than its lowering arity, which
-builds a partial application and does no work. Every other application is not
-cheap, so an effectful `R` is never cheap and the purity condition needs no test
-of its own. A cheap `R` performs no call, so delaying it from the `d`-th
-application to the `n`-th moves no effect, no divergence and no work. The
-arguments pushed are variables, so no argument's evaluation moves. Every measured
-def is cheap: projectors (a case on a variable whose arm is a variable), `sh` (a
-global), `pick` (a variable), q9's `ap2` (a partial application with atomic
-arguments).
+**Cheap** is syntactic and conservative: a variable, a literal, a type term, a
+lambda, an annotation over a cheap term, a `case` whose scrutinee is a variable
+and whose arms and default are cheap, a `let` whose bound value is a variable or
+literal and whose body is cheap, or a global `g` applied to `k >= 0` cheap atoms
+(variables, literals, type terms, cheap global references), where `d_g` is `g`'s
+own lambda depth after step 1:
+
+- `k < d_g`: a partial application of `g`'s source lambdas, which runs nothing.
+- `k = d_g`, when `g` is itself expanded under this test: the source runs `g`'s
+  cheap residual and nothing after it.
+- anything else is not cheap. At `k > d_g` the source applies `g`'s residual to
+  the surplus arguments, which runs whatever that residual is (`f` applied, in a
+  `pick`-shaped `g`). At `k = d_g` with `g` not expanded the call runs `g`'s body.
+  A reference to a global with `d_g = 0` that is not expanded is a call
+  (`lower.chiral:296-301` lowers a reference to a parameterless def as
+  `i-call`), so it is not an atom of a cheap term.
+
+The set of expanded defs is the least fixed point: start with none, and expand a
+def once its residual is cheap against the defs already expanded. A def that is
+cheap only by assuming itself, `(def f (-> I64 I64 I64) (lam (x) (f x)))`, is
+never expanded, so a stored `(f 1)` still diverges where the source diverges.
+Every other application is not cheap, so an effectful `R` is never cheap and the
+purity condition needs no test of its own. A `case` on a variable cannot trap:
+the kernel refuses a non-exhaustive case (`kernel.chiral:1756`), and in this
+strict language a variable is a value, so its scrutiny cannot diverge. A cheap `R`
+performs no call, so delaying it from the `d`-th application to the `n`-th moves
+no effect, no divergence and no work. The arguments pushed are variables, so no
+argument's evaluation moves, and the scrutinee and bound value, which push leaves
+in place, are evaluated before the application in both forms. Every measured def
+is cheap: projectors (a case on a variable whose arm is a variable), `sh`
+(`add2`, `d = 2`), `pick` (a variable), q9's `ap2` (`pick` at 2 of its 3
+lambdas).
 
 **Manifest arity in closure conversion (step 4).** `arity-adapt` returns the set of
 defs it left at depth `d < n`. For each, every closconv reader of a global's arity
 or telescope reads the telescope cut at `d` with an opaque word codomain: `arity`,
-`def-ctx`, `g-param-specs`, and the site key `collect` gives a `cs-g` site
-(`g`'s cut type after `k`), so the site's family and its `m` are `d - k`. The driver
+`def-ctx`, `g-param-specs`, and `ty-of` for the global applied at `k < d`
+arguments, `k = 0` included, which is the key `collect` (`cwalk-app-head`,
+`closconv.chiral:803-806`) and `fv-own` (`:822-824`) give a `cs-g` site and the
+remainder `rw-app-disp` looks a constructor up by (`:1272-1276`), so the site's
+family and its `m` are `d - k`. `ty-of` of the global applied at `k >= d`
+arguments reads the full type peeled by `k`: the result of a call at `d` is the
+residual arrow, so a caller holding it in a `let` applies it through
+`(lbl-applyn j)` (`rw` types a `let` binder by `ty-of`, `:1235-1236`, and
+`rw-app-disp`'s variable arm routes only an arrow, `:1255`). An opaque type
+there would leave `(h 41)` unrouted. The driver
 states the def's lowering signature, `d` parameters and a word return, through
 `stated-sig`, as it does for the dispatchers (`closconv-driver.chiral:249`).
 `rewrite-ty` maps the cut codomain to `lbl-clo`. `E256` then carries the rest
@@ -274,9 +331,11 @@ alone since no other caller depends on the difference after this pass.
 
 **A conformance check the build carries.** Every def `arity-adapt` expands is
 re-checked by the kernel against its own type. The expansion is typing-preserving
-by construction (eta at `kernel.chiral:836-840`, variable arguments only), and r2
-shows the kernel refuses an expansion that moves an effect, so this check is the
-instrument that the cheap test held.
+by construction (eta at `kernel.chiral:836-840`, variable arguments only), so the
+check catches a faulty push and an effect moved under a pure residual arrow (r2).
+It does not see an effect moved under an effectful residual (a1 loads), work
+repeated, or divergence moved. Those rest on the cheap test's syntax alone, and
+the gate's fixtures carry them.
 
 **Decisions disposed.**
 
@@ -287,8 +346,8 @@ instrument that the cheap test held.
   timing are kept (requirement 8 asks that the def lower, and neither choice
   changes a value).
 - D3, `j > M` in the split: RESOLVED to `E256`'s own one-at-a-time route
-  (`closconv.chiral:1459-1461`); DEFERRED in its routing to `lowering-and-emit/LE83`
-  if that row changes it.
+  (`closconv.chiral:1459-1461`), built (`docs/elements/ledger.md:509`). A route
+  `LE83` changes later is a trigger for a revisit of this element.
 - D4, the retired refusal fixtures: RESOLVED by the direction. `e256_short_chain`
   flips from refusal to exit 11 (N65's f5). `e256_chain_blame` keeps its blame
   chain only with a leaf that still refuses; the SPEC picks one from the causes
@@ -309,7 +368,8 @@ are `LE82`'s C7; the build's census re-run states which of the 30 cascades clear
 - **C5 direct, M:** the four non-projector defs, and every projector in a root
   that builds a value of its record type. A projector in a root that builds none
   expands to a field application with no closure family; `LE79` builds the sum
-  and `(lbl-applyn 1..M)` for every applied arity (`lowering-and-emit-LE79.md:385`),
+  and `(lbl-applyn 1..M)` for every applied arity (`E384`, catalog row at
+  `lowering-and-emit-LE79.md:451`),
   so with `LE79` built all 241 clear. With `LE81` built first, those records move
   from C5 to C6a and clear with `LE79`; the count of skipped defs does not grow.
 - **`voc-draw`'s two M records from `LE79`**, and the two cascades under them:
@@ -322,9 +382,18 @@ are `LE82`'s C7; the build's census re-run states which of the 30 cascades clear
 ### Order
 
 - **After `E256`**, built (`docs/elements/ledger.md:509`): N65's own order holds.
-- **`LE79`**: no logical dependency in either direction
-  (`lowering-and-emit-LE79.md:343-346`). `LE79` first lets the M projectors clear
+- **`LE79`** (`E384`): no logical dependency in either direction
+  (`lowering-and-emit-LE79.md:405-408`). `LE79` first lets the M projectors clear
   in the same build. The builds share `closconv.chiral` and land one at a time.
+  The two annotation strips are separate code at separate positions: `E384`
+  strips an annotation over an applied head, `((the T g) 0)`, in `spine`,
+  `app-head`, `cwalk-app-head` and `rw-app-disp` (`lowering-and-emit-LE79.md:280-284`,
+  `:298-300`); step 1 strips one between a def's leading lambdas, before closure
+  conversion reads the def. Neither position reaches the other. `E323`'s depth
+  read through annotations is step 1's position.
+- **`E323`**: the eta pass (§2). This row's expansion, step 1 and the retirements
+  are its work; the order, and which element carries the cheap test, wait on the
+  audit's open routing (§3).
 - **`LE83`**: independent. This row's split for `j > M` uses `E256`'s route; `LE83`
   owns C6b and the dispatcher argument typing, and the split adopts its route if it
   changes one.
@@ -337,6 +406,10 @@ are `LE82`'s C7; the build's census re-run states which of the 30 cascades clear
 
 ## 6. The mint packet
 
+⚑ *DESIGN audit, 2026-11-22: held. The rows below name the whole pass, and §3's
+note gives `E323` items 1, 3 and 6. They are rewritten once the routing in §3 is
+settled.*
+
 **One element.** The cheap test, the expansion, the manifest keying and the
 over-application split constrain each other: the split's threshold is the
 lowering arity the test chooses, and the manifest keying exists for the defs the
@@ -347,11 +420,11 @@ test declines. They share one pass and one gate.
 
 **`docs/elements/catalog.md` row:**
 
-`| E<NN> | **Arity adaptation: a def shallower than its type lowers, and a global applied past its arity applies the rest.** arity-adapt, run on the checked Sig at closconv-sig-x's entry after specialize-singletons: annotations between a def's leading lambdas dropped; a def whose rest of body is cheap (variable, global, literal, type, lambda, case on a variable, let of an atom, a partial application of a global over atoms) eta-expanded to its type's arity with the arguments pushed through lambda, case, let and annotation; any other shallow def lowered at its own depth, its closconv arity, def-ctx, parameter specs and site key read from the telescope cut there and its lowering signature stated; in rw-app-disp a global applied to more arguments than its lowering arity applies the rest through (lbl-applyn j), or one at a time past M. u-site-ok's refusal, arm-body's shallow path and compile-fn's lambda-chain skip retire | law | OCaml and GHC manifest arity with eval/apply over-application (MPJCURRYJFP:283, :758-759; OCAMLCMMH:1725-1727); the kernel's own eta conversion (lib/typing/kernel.chiral:836-840); FD-149 | published-pattern | requirement 8 under the 2026-11-22 direction: causes C5 and C9 of LE-33, 95 of 241 direct records plus 30 of 31 cascade, and enforcement/N65's f5 refused today; takes over enforcement/N65 | SH |`
+`| E<NN> | **Arity adaptation: a def shallower than its type lowers, and a global applied past its arity applies the rest.** arity-adapt, run on the checked Sig at closconv-sig-x's entry after specialize-singletons: annotations between a def's leading lambdas dropped; a def whose rest of body is cheap (variable, literal, type, lambda, case on a variable, let of an atom, a global applied to cheap atoms short of its own lambda depth or at it when that global is expanded, the expanded set a least fixed point) eta-expanded to its type's arity with the arguments pushed through lambda, case, let and annotation; any other shallow def lowered at its own depth, its closconv arity, def-ctx, parameter specs and site key read from the telescope cut there and its lowering signature stated; in rw-app-disp a global applied to more arguments than its lowering arity applies the rest through (lbl-applyn j), or one at a time past M. u-site-ok's refusal, arm-body's shallow path and compile-fn's lambda-chain skip retire | law | OCaml and GHC manifest arity with eval/apply over-application (MPJCURRYJFP:283, :758-759; OCAMLCMMH:1725-1727); the kernel's own eta conversion (lib/typing/kernel.chiral:836-840); FD-149 | published-pattern | requirement 8 under the 2026-11-22 direction: causes C5 and C9 of LE-33, 95 of 241 direct records plus 30 of 31 cascade, and enforcement/N65's f5 refused today; takes over enforcement/N65 | SH |`
 
 **`docs/elements/ledger.md` row:**
 
-`| E<NN> | closconv | design | Arity adaptation: arity-adapt in lib/lowering/upper/closconv-driver.chiral (annotation strip, cheap test, eta-expansion with push, manifest set) at closconv-sig-x's entry; closconv's arity, def-ctx, g-param-specs and collect's cs-g key reading the cut telescope for a manifest def, its stated-sig; rw-app-disp's over-application split in lib/lowering/upper/closconv.chiral; u-site-ok, u-site-why's first arm, arm-body's none path removed, compile-fn's none arm an internal error. Check: e256_short_chain exits 11; fixtures for an alias, a projector called and stored, an effectful-field projector, an annotated projector (p1a-31), an alias of a partial application (over-application), r1 and r3 (manifest, the effect run once per partial application), an expensive residual applied twice through a stored partial application (its work run once); every expanded def re-checked by the kernel; Phase 27 and Phase 57 rows on the retired refusal re-pinned; mutants: no cheap test (every shallow def expanded) reddens r1 at load, no manifest keying reddens r1 and r3, no split reddens the over-application fixture, no annotation strip reddens p1a-31; the skip census re-run | lowering-and-emit/LE81, enforcement/N65, E256, FD-149, records/lowering-and-emit.md LE-33 | SH |`
+`| E<NN> | closconv | design | Arity adaptation: arity-adapt in lib/lowering/upper/closconv-driver.chiral (annotation strip, cheap test, eta-expansion with push, manifest set) at closconv-sig-x's entry; closconv's arity, def-ctx, g-param-specs and collect's cs-g key reading the cut telescope for a manifest def, its stated-sig; rw-app-disp's over-application split in lib/lowering/upper/closconv.chiral; u-site-ok, u-site-why's first arm, arm-body's none path removed, compile-fn's none arm an internal error. Check: e256_short_chain exits 11; fixtures for an alias, a projector called and stored, an effectful-field projector, an annotated projector (p1a-31), an alias of a partial application (over-application), r1 and r3 (manifest, the effect run once per partial application, r3's effect observable since its expansion loads and returns the same value), an expensive residual applied twice through a stored partial application (its work run once), a self-recursive shallow def held as a stored partial application (never expanded, its divergence kept), a parameterless global as an atom (not cheap); every expanded def re-checked by the kernel; Phase 27 and Phase 57 rows on the retired refusal re-pinned; mutants: no cheap test (every shallow def expanded) reddens r1 at load and r3's effect count, no fixed point (the test assumes every def expanded) reddens the recursive fixture, no manifest keying reddens r1 and r3, no split reddens the over-application fixture, no annotation strip reddens p1a-31; the skip census re-run | lowering-and-emit/LE81, enforcement/N65, E256, FD-149, records/lowering-and-emit.md LE-33 | SH |`
 
 The `E256` ledger cell's last sentence (`docs/elements/ledger.md:509`) and its
 catalog cell are rewritten in the same build: a shallow def now lowers.
