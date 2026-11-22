@@ -22,6 +22,10 @@ a time. Sources and logs are in
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le93/`, archived in
 `records/probes/session-5ac3cc62-le93.tar.xz` (`le93/`). The scaffold was written by hand:
 `pack.py --start` moves the roster row's state in the arc file, which this run does not edit.
+The DESIGN audit of 2026-11-22 added probes x1 to x10, hb and el on the same `sbF` C1, under
+`tools/contain/contain.sh -m 1280`, peak 83 MB. Their sources and logs are in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le93-audit/probes/`,
+archived for `records/probes/session-5ac3cc62-le93-audit.tar.xz`.
 
 ## 1. The obligation
 
@@ -42,8 +46,8 @@ nested one inside the other.
 
 ## 2. What the tree holds
 
-**The bank.** [[banks/erasure]] holds no shard on an application's head, as `LE92` found
-(`lowering-and-emit-LE92.md:47`). No phantom: the rule exists in an unbuilt element, restricted,
+**The bank.** [[banks/erasure]] holds no shard on an application's head: `LE92` found none on an
+annotation at a head (`lowering-and-emit-LE92.md:47`), and none names a let or a case at one. No phantom: the rule exists in an unbuilt element, restricted,
 measured below.
 
 **`E323`'s R2 and R3, and their restriction.** `E323` (`LE57`, ledger `docs/elements/ledger.md:576`,
@@ -64,7 +68,7 @@ In the prototype the SPEC's step 1 ships (`le57a/libPW/lowering/upper/eta-def.ch
 - `etd-rw-spine` hands a spine to `etd-app` only under an annotated lambda head (`:114-120`); `LE92`'s
   fold widens that to every annotated head. A bare let or case head written in source never reaches R2
   or R3: the SPEC audit records that they *"fire only inside an R1 rewrite or `etd-def`'s output"* (E323
-  SPEC `:675`; `lowering-and-emit-LE91.md:139` cites it).
+  SPEC `:675`; `lowering-and-emit-LE91.md:139` states it, citing the SPEC's older `:512-513`).
 - R4 at a non-variable spine drops an annotation only over an application, a global or a variable
   (`:80-84`), and `LE92` adds a primitive and a nested annotation. A let or case under the annotation
   keeps it (E323 SPEC `:452-454`, Phase 123 R32 `ann-let`, R33 `ann-let-bare`).
@@ -121,6 +125,13 @@ SPEC fixes (LE-36):
 | e2c | e2 with the argument let-bound before the case, the form Shape B writes | the same | the same | **exit 4** |
 | ln1 | a case head at `(lid x)`, `x` a linear binder, the arms linear in their domain | the same | | exit 7, bytes equal ln2's |
 | s1, s2, ln2 | k1, c1 and ln1 as the rules leave them, written by hand | exit 7 | exit 7 | exit 7, bytes equal HEAD's |
+| hb | a case head whose arms are lets running `(exit I64 3)` before an annotated lambda, at `(exit I64 4)` (audit) | | | **exit 3** |
+| el | `((let (k (+ 1 (exit I64 3))) (the … (lam (x) (+ x k)))) (+ 1 (exit I64 4)))`, a let head at a compound argument (audit) | | | **exit 3** |
+| x*d* | *d* two-arm case heads, annotated lambda arms, nested in argument position: x1 is `((case (=i n 1) …) n)`, x*d* is `((case (=i n d) …) x(d-1))` (audit) | | | compiles, see below |
+
+The x*d* ELF sizes under `sbF`, in bytes: x1 to x3 74,111 (one page); x4 78,207; x5 82,303; x6 86,399;
+x7 102,783; x8 131,455; x9 188,799; x10 299,391. From x7 the step doubles at each level, 28,672, 57,344,
+110,592, while the source grows by one case per level. Each compile took under 200 ms.
 
 The mutants, one edit each:
 
@@ -143,6 +154,18 @@ What this measures:
   fire inside and the re-check accept.
 - **Copying the argument into every arm is checkable at its quantities.** ln1 copies `(lid x)`, with
   `x` linear, into two arms; the re-check accepts it, since each arm uses `x` once.
+- **Copying grows the code exponentially in nesting depth.** The argument is copied once per arm of
+  the head it meets, and an argument that is itself a case-headed application is copied before it is
+  pushed, so each copy pushes its own argument again. x*d* writes 2^*d* copies of the innermost
+  argument: the code doubles per level (x7 to x10) while the source grows linearly. The bound is the
+  product, over the case heads nested in argument position, of their arm counts.
+- **Binding the argument once after the scrutinee keeps the order only when every arm is a value.**
+  The source runs the scrutinee, then the chosen arm, then the argument. hb's arms run an effect
+  before they yield a lambda, and it exits 3 under `sbF`; a form that binds the argument between the
+  scrutinee and the case (Shape D) would run the argument before the arm and exit 4. Where every arm
+  is a lambda, a variable, a global or a primitive, an arm runs nothing, and Shape D keeps the order.
+- **A let head keeps its order at a compound argument.** el exits 3: R2's `(let k e (f a))` runs `e`
+  before `a`, as the source does.
 - **The compiler's own code does not move.** The `sbF` blob was compiled by `sbE`'s C1 and by `sbF`'s
   C1, with `E323`'s two prototype measurement devices (the projector hold-out and `etd-keep`, neither
   shipped, E323 SPEC non-goals) in both. C2 under `sbE` equals C2 under `sbF`, and both equal `sbF`'s C1
@@ -165,7 +188,7 @@ What this measures:
   does not run it first. Here the binding is strict and runs it before the scrutinee (e2c), so Shape B's
   binding, GHC's form, is not available.
 - **The query.** `records/findings.md` for *let-float*, *float in*, *commuting conversion*,
-  *case-of-case*, *join point* and *evaluation order*, re-run 2026-11-22: `FD-200` (`:5929`) holds the
+  *case-of-case*, *join point* and *evaluation order*, re-run 2026-11-22: `FD-200` (`:5925`) holds the
   Linear Core figure, and the join-point row (`:5718-5732`) concerns branches rejoining, not an
   application's head. No row covers a strict language's case-app commuting conversion. The claim that
   OCaml's Flambda or MLton's simplifier copies the argument into the arms is unpinned and owed to a
@@ -206,9 +229,10 @@ Four edits to the module `E323`'s SPEC ships, `eta-def.chiral`, on top of `LE92`
   (e1, e2). The argument is copied into each arm, and only one arm runs, so it runs once.
 - **Costs.** About 10 lines in a module not yet built, inside a SPEC under revisit, so it lands as a
   further `revisit` AMEND and the SPEC re-audit. An argument at a case head of `k` arms is written `k`
-  times: the code grows by the argument's size per extra arm, and the run time does not. The compiler's
-  own code holds no such site (its C2 is unchanged). A global holding a let or case head is re-checked
-  once more at load.
+  times, and the copies compound: case heads nested in argument position multiply their arm counts,
+  so the code grows exponentially in that depth (x*d*, 2^*d* copies), while the run time does not. The
+  compiler's own code holds no such site (its C2 is unchanged). A global holding a let or case head is
+  re-checked once more at load.
 - **Covers.** Every probe above, every head nesting of let, case and annotation, and `E400`'s seat with
   no line there.
 - **Forbids.** Nothing written. It retires the surviving refusal E323's moved rows read (§5,
@@ -229,8 +253,11 @@ Four edits to the module `E323`'s SPEC ships, `eta-def.chiral`, on top of `LE92`
 primitive. Shape P is the fallback for any other arm.
 
 - **Costs.** Two bindings that each need a quantity, a syntactic-value test, and two forms for one rule.
-  The fallback is still Shape P.
-- **Forbids.** Nothing in order, but it buys only code size, and the tree measures no site that needs it.
+  The fallback is still Shape P. Neither binding's quantity is measured: a bare case head states none
+  for `y` (`etd-qs`, `eta-def.chiral:61-65`), and `z`'s must admit what the arms do with the fields.
+- **Forbids.** Nothing in order where every arm is a value. Used at a non-value arm it runs the
+  argument before the arm (hb), so the restriction is load-bearing. It writes the argument once, so
+  x*d* stays linear in *d*; the copies Shape P writes compound only through non-value arms.
 
 ### Shape L: a lowering rule in `expr-app`
 
@@ -253,14 +280,17 @@ against Shape B.
 - **Why Shape P.** It is `E323`'s own R2 and R3 with the restriction lifted. The restriction guards
   nothing: the shift is total, the order is kept, and the re-check judges the output. It runs at the
   seat that already holds the normaliser, before every pass that reads a head.
-- **Against the others.** Shape B reverses the source's order (e2c). Shape D adds a second form to save
-  code size the tree does not spend. Shape L splits one law across two unchecked seats.
+- **Against the others.** Shape B reverses the source's order (e2c). Shape L splits one law across two
+  unchecked seats. Shape D bounds the code size Shape P compounds (x*d*), at value arms only (hb), with
+  two quantities nobody has measured; whether Shape P alone ships with its exponential bound stated,
+  or with Shape D at value arms, is decision 4, open.
 - **Linear Core.** It validates the same let-app conversion by the same re-typing stance (`FD-200`).
 
 **Fold, not a new element, and into `E323`, not `E400`.**
 
 - **Why `E323`.** The edits are four, all inside the `eta-def.chiral` that E323's SPEC step 1 carries,
-  to rules E323 names. `E323` is unbuilt, and no shape choice is left once the order is read.
+  to rules E323 names. `E323` is unbuilt. The order settles every shape choice but decision 4's, which
+picks between two forms inside the same rules and leaves the seat where it is.
 - **Why not `E400`.** `E400` is `seal-erase`'s seat and only calls `etd-app`, so it gains the widened
   rules with no line of its own.
 - **How it lands.** As with `LE92`, the fold runs as a `revisit` of E323's SPEC against this row
@@ -274,14 +304,21 @@ against Shape B.
 | 1 | the seat | RESOLVED: `E323`'s `etd-app`, R2, R3 and R4, reached from every let or case head | §4; `LE57.md:185-190`; `sbF` |
 | 2 | new element or fold | RESOLVED: fold into `E323` by `revisit` AMEND, on the SPEC as `8fc79ee7` left it | four edits inside E323 SPEC step 1's module; `E400` calls the same normaliser |
 | 3 | the source's evaluation order | RESOLVED: the head before the argument, a let's value before its body | `interp.chiral:82-86`; o1, o2 on HEAD; e1, e2 under `sbF` |
-| 4 | a non-variable argument at a case head | RESOLVED: copied into every arm and bound there by R1, not bound before the case | decision 3: binding first runs it before the scrutinee (e2c); only one arm runs, so it runs once |
+| 4 | a non-variable argument at a case head | NEEDS-AUTHOR, below. Settled: not bound before the case (Shape B), since that runs it before the scrutinee (e2c) | Shape P copies it into every arm, where R1 binds it, so it runs once and in order (e1, e2, hb), and the code doubles per case head nested in argument position (x*d*). Binding it once after the scrutinee keeps the order only at value arms (hb) |
 | 5 | an annotation over a let or case at a non-variable spine | RESOLVED: moved into the let body or each arm, shifted, not dropped | k2, c2, cb2 lower; dropping is refused by the re-check (`sbMb`) |
-| 6 | E323's rows that read the let-headed refusal | DEFERRED to `E323`'s revisit that carries this fold | Phase 27's breaker `e323_arm_refused` (`g2`), Phase 57's R17, R24, R28 on `e323_arm_refused`, `e323_callee_fails`, `e323_chain_blame` (E323 SPEC `:501-520`) lower under this fold (g2 exits 7), so a row asserting their refusal could not fail (`working-discipline.md:97-101`). The revisit re-points each at a cause that still stands after `E323`'s whole amended build, chosen from LE-33's census (`records/lowering-and-emit.md:304`) and naming the row that retires it, or retires the row with its reason, as `E395`'s ledger row does for its own (`ledger.md:648`) |
+| 6 | E323's rows that read the let-headed refusal | DEFERRED to `E323`'s revisit that carries this fold | Phase 27's breaker `e323_arm_refused` (`g2`) with the rows that read it, R1 to R5 (E323 SPEC `:112`), and its mutants M2 and M5, re-aimed at the arm cause (`:509-516`); Phase 57's R17, R24, R28 on `e323_arm_refused`, `e323_callee_fails`, `e323_chain_blame` (E323 SPEC `:501-520`) lower under this fold (g2 exits 7), so a row asserting their refusal could not fail (`working-discipline.md:97-101`). The revisit re-points each at a cause that still stands after `E323`'s whole amended build, chosen from LE-33's census (`records/lowering-and-emit.md:304`) and naming the row that retires it, or retires the row with its reason, as `E395`'s ledger row does for its own (`ledger.md:648`) |
 | 7 | the re-check set | RESOLVED: every global holding a let- or case-headed application joins `etd-changed` | E323 SPEC `:675-677`: every global the pass changes is re-checked |
 | 8 | the evaluation order stated nowhere in doctrine | DEFERRED to the orchestrating session as residue | §2: only the interpreter and the compiled code carry it |
 
-No NEEDS-AUTHOR. Decision 4's cost is code size and not meaning, and the tree measures no site that
-pays it.
+**Decision 4, NEEDS-AUTHOR.** Copying the argument into every case arm keeps the source's order, and
+the code doubles for each case head nested in argument position (x1 to x10, 2^*d* copies). The
+compiler's own code holds no such site. Binding the argument once after the scrutinee (Shape D) writes
+it once, but keeps the order only when every arm is a lambda, a variable, a global or a primitive (hb),
+and its two quantities are unmeasured. The question: *does `E323` ship Shape P alone, its code size
+bounded by the product of the arm counts of the case heads nested in argument position and stated as a
+named limit, or Shape P with Shape D at value arms, which keeps the copies only where an arm runs
+something, once Shape D's quantities are measured?* The audit's lean is the second, since the first
+leaves an exponential reachable from ordinary nested calls.
 
 ### Order against the siblings
 
@@ -303,15 +340,16 @@ pays it.
 - **Band:** none drawn.
 - **What the amendment writes into `E323`'s SPEC.**
   - The header: R2 and R3 at any argument, the head evaluated first; an annotation over a let or case
-    moved inward; R2 and R3 reached from every let or case head. The non-goal at `:72-74` and the
-    residue at `:637-639` are removed.
+    moved inward; R2 and R3 reached from every let or case head. The non-goal at `:72-74`, the
+    surviving-refusals account at `:118-121` and the residue at `:637-639` are removed or re-read.
   - Step 1: the four edits of Shape P (`src/eta-def.F.chiral` against `src/eta-def.E.chiral` in the
     archive).
   - Step 2, Phase 123:
     - R32 `ann-let` (k1) and R33 `ann-let-bare` (k2) flip from refused to exit 7. k1's ELF is equal to
       the control s1's.
     - New rows: ku, kv, kn, m1, c1 (ELF equal to s2's), c2, cu, cv, cd, cb, cb2, lc and ln1 (ELF equal to
-      ln2's), each exit 7. e1 and e2 exit 3, the order rows.
+      ln2's), each exit 7. e1, e2, el and hb exit 3, the order rows. x8 and x10, the size rows,
+      pinned at the bound decision 4 settles.
     - Mutants: Ma, R3 left variable-only, reddens cu and cb. Mb, the annotation over a let dropped
       rather than moved, reddens R33 by the re-check, `cannot infer an un-annotated lambda`; this is
       today's M14, re-read. Mc, `etd-rw-spine` not handing a bare let or case head, reddens ku, kv, kn,
@@ -319,20 +357,24 @@ pays it.
       lowering and not by the re-check, the falsifier of decision 7.
     - Ma and Mb are measured here. Mc and Md are expected and pinned from the built mutant, as every
       pin in that SPEC is.
-  - Step 3: decision 6's re-pointing of Phase 27 R1 to R5 and Phase 57 R17, R24, R28. `g2`, `g1` and `g3`
+  - Step 3: decision 6's re-pointing of Phase 27 R1 to R5 with mutants M2 and M5, and Phase 57 R17,
+    R24, R28. `g2`, `g1` and `g3`
     stay as admission rows at their values. `g2` exits 7 here, and `g1` and `g3` are re-measured.
   - The catalog and ledger rows of `E323` (`LE57.md:425`, `ledger.md:576`) read *"an application moves
     through a let or into case arms at any argument, the head first, an annotation over either moved
     inward"* in place of *"when every argument is a variable"*.
 - **Size:** in `lib/`, about 10 lines in the new `eta-def.chiral`: R2 and R3 lose 4 lines, R4 gains 2,
   `etd-arms-ann` 3, `etd-rw-spine` 2 and `etd-head-lam?` 2 (the archive's `sbF` against `sbE`). Gate
-  about 70 lines: thirteen fixtures, two order rows and two controls of 3 to 5 lines with their rows,
-  and four mutants. Step 3's re-pointing is sized by the revisit. Basis: the scratch modules and the
+  about 80 lines: thirteen fixtures, four order rows, two size rows and two controls of 3 to 5 lines
+  with their rows, and four mutants. Shape D at value arms, if decision 4 takes it, adds its own lines
+  and rows, unmeasured here. Step 3's re-pointing is sized by the revisit. Basis: the scratch modules and the
   probes, which fix every fixture's text and value.
 - **Blocking condition:** `E323`'s own (`E328`, then `E316`).
 - **Related:** [[arcs/parts/lowering-and-emit-LE57]], [[arcs/parts/lowering-and-emit-LE91]],
   [[arcs/parts/lowering-and-emit-LE92]], [[banks/erasure]], `FD-200`.
 - **Residue for the orchestrating session.**
+  - Decision 4 is open (§5): the fold's revisit of `E323` waits on it, and Shape D's two quantities are
+    measured before it if the answer takes Shape D.
   - The source's evaluation order is carried by `lib/evidence/interp.chiral:82-86`, an instrument with
     zero importers, and by the compiled code. No definition or decision states it. A shard in
     [[banks/erasure]] or a line in a definition is owed, since this fold rests on it.
