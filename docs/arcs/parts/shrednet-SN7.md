@@ -840,8 +840,8 @@ importing `mark` and `skeleton` under `SN13`'s stream column.
    `:239`, the holder over `(route-of link nil)`) passes the same three.
 2. `E394`'s SPEC: `SN40`'s gate row K2, *"a `Connection`'s parts at another
    index refused"*, names `E357`'s data, which lands after `E394`
-   (`SN40` decision 14); its connection form is this element's, the SPEC's
-   load fixture above.
+   (`SN40` decision 14); this element's load fixture X6 is K1's connection form, not K2's,
+   so K2 has no connection home here and its refusal holds only until `checker-core/CK64` lands.
 3. Owed research, unchanged from `SN40`: RFC 9293's socket pair, the
    conventional record a TCP connection holds its ends in.
 

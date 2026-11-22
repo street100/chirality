@@ -3,7 +3,7 @@ element: E357
 slug: connection-type-over-hop-table
 title: "**The connection type over the hop table: one linear connection naming its first link, REACH-MODEL's Table as HopTable owning every link's …"
 design: arcs/parts/shrednet-SN7.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -151,7 +151,7 @@ and owed, as SN-09 and SN-10 state.
   `onward-make`, and `beat.chiral` with `outbox-fifo-push`, `outbox-fifo-pop`,
   `outbox-fifo-count`, `outbox-fifo-list`, `outbox-drain`, `beat-due`,
   `beat-span`, `beat-canon-local`, `beat-canon-tether`, `outbox-canon`; `mark.chiral` with `Party`, `Socket`, `socket-crypto-form` and `socket-of`, and `skeleton.chiral` with `Protocol`, `SkeletonField` and `ConnectionSkeleton` (`E385`, `E394`);
-  `run_phase 138`, `139`, `144`, `151`, `152`, `154`, `160` in
+  `run_phase 138`, `139`, `144`, `151`, `152`, `154`, `160`, `174` (`E385`) and `E394`'s in
   `tools/test/run-tests.sh`; in `lib/ports/`: `sock-send-some`,
   `sock-recv-some`, `sock-fd-number`, `sock-send-fd`, `sock-recv-fd`,
   `pool-map`, `pool-view-read`, `pool-view-close`, `pool-write-word`,
@@ -481,7 +481,7 @@ and owed, as SN-09 and SN-10 state.
   `pledge(2)` for the table generic in its buses type (SN-10); the design's
   residue 1 (the AMD manual, x86-TSO, Aeron) unchanged; RFC 8201 beside RFC 8200 (SN-17). The first run's owed
   Idris question is met by FD-26 §4 and FD-235.
-- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit.
+- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit; §9 re-audited it, Q9 to Q12 owed.
 - **Related:** [[arcs/parts/shrednet-SN7]], [[arcs/parts/shrednet-SN9]],
   [[arcs/parts/shrednet-SN12]], [[arcs/parts/shrednet-SN13]],
   [[arcs/shrednet-arc]], `E199`, `E261`, `E298`, `E338`, `E339`, `E341`,
@@ -770,11 +770,11 @@ the run and returns to the session.
 
 | # | form | expected |
 |---|---|---|
-| Q9 | `SN40`'s P2 at the `SkeletonField` form: the four fields in `Connection`, a connection opened, read by `connection-skeleton-of`, then put and closed | loads and runs; the route reads link and onward |
-| Q9b | Q9 with the destination party placed at the connection's socket field | `load: type mismatch` (`SN40` P2b) |
-| Q10 | `connection-open` over a table holding a stream, a tether and a bus link, at each combination of a held or opaque destination and a present or absent service | the socket held in the one combination, its mark equal to `socket-of` computed directly and differing from the client's; each protocol its arm's |
-| Q11 | `l5-stream`'s accepted form with `hop-table.chiral` importing `mark` and `skeleton`, under `SN13`'s stream column; its refused twin | compiles (P4 measured the modules alone under an empty port set); the twin refused naming a pool crossing |
-| Q12 | the form `E379` and `E391` call: `sf-opaque`, `sf-opaque`, `none` | opens; the skeleton holds the ends and the socket opaque, the route and the protocol held |
+| Q9 | `SN40`'s P2 at the `SkeletonField` form: the four fields in `Connection`, a connection opened, read by `connection-skeleton-of`, then put and closed | loads and runs: the refined onward `(5 7)` passes into `(Route I64)`'s rest as P2 read it, the route reads `(route-of <link> (cons 5 (cons 7 nil)))`, and the connection handed back puts and closes (SK1); a linear-binder refusal at the rebuild stops the run |
+| Q9b | Q9 with the destination party placed at the connection's socket field | `load: type mismatch` (`SN40` P2b), its twin exiting 42 (X6) |
+| Q10 | `connection-open` over a table holding a stream, a tether and a bus link, at each combination of a held or opaque destination and a present or absent service | the socket held in the one combination, its mark equal to `socket-of` computed directly and differing from the client's; each protocol its arm's; the opened arm loads at `s` = `socket-crypto-form` (SK2, SK3) |
+| Q11 | `l5-stream`'s accepted form with `hop-table.chiral` importing `mark` and `skeleton`, under `SN13`'s stream column; its refused twin | until `syscall-custody/SC10` lands, refused naming a codec region extern alone, as `E379`'s R1 (`seal-arr`), never a def of `mark` or `skeleton`; with R1c's six added to the column it compiles and runs, so the two modules add no crossing (P4 measured them alone under an empty port set); after `SC10`, the column as declared compiles (X5); the twin refused naming a pool crossing |
+| Q12 | the form `E379` and `E391` call: `sf-opaque`, `sf-opaque`, `none` | opens; the skeleton holds the ends and the socket opaque, the route and the protocol held (SK4) |
 
 **Names.** `connection-skeleton-of`, `ConnectionSkeletonR`,
 `connection-skeleton-read` and the fixture stem `l6-parts`: `git grep -w`
@@ -790,8 +790,8 @@ files at `bfe1ff2c` finds no site. The field binders `client`,
   connection handed back puts and closes as P2 and P3 read.
 - **SK2** the protocol: connections on a stream, a tether and a bus link read
   `(sf-held pr-stream)`, `(sf-held pr-tether)`, `(sf-held pr-pool-bus)`, the
-  bus link in the pure subject's `(BusHandlesVec node-link-crypto-form)`
-  table (P6's).
+  bus link made by `node-link-bus` in a pure-subject table at P6's type
+  started at 1, its `PoolR` from `pool-create 79332` (P6's table refuses it).
 - **SK3** the socket: a held destination and service `canvas` read
   `(sf-held …)` whose mark equals `socket-of` of the two computed directly
   and differs from `socket-of` of the client over `canvas`; a held
@@ -800,9 +800,9 @@ files at `bfe1ff2c` finds no site. The field binders `client`,
 - **SK4** the ends: a held client with an opaque destination, and the
   reverse, read back as passed; Q12's form reads both ends and the socket
   opaque, the route and the protocol held.
-- **X6** `l6-parts`, Q9b's form, refused `load: type mismatch`; its twin
-  exits 42. `SN40`'s K2, a connection's parts at another index, is this
-  fixture's family at the connection.
+- **X6** `l6-parts`, Q9b's form, `SN40`'s K1 (P2b) at the connection, refused
+  `load: type mismatch`; its twin exits 42; it rests on the kernel and carries
+  no mutant. `SN40`'s K2, a part at another index, is not this fixture's (residue 2).
 
 Every subject that opens a connection passes the three new arguments
 (`sf-opaque`, `sf-opaque`, `none` where its row names no party), and
@@ -835,10 +835,72 @@ matched nothing.
 
 1. `SN40`'s residue 6, the new arguments at `E379`'s and `E391`'s call sites,
    is theirs; the design's ⚑ section at its end lists each site.
-2. `E394`'s SPEC: `SN40`'s K2 names `E357`'s `Connection`, which lands after
-   `E394` (`SN40` decision 14); X6 holds it here.
+2. `E394`'s SPEC: `SN40`'s K2 names `E357`'s `Connection`, which lands after `E394` (`SN40` decision 14). X6 is K1's form, a kind at the wrong field;
+   K2, a part at another index, is refused only until `checker-core/CK64` unfolds an index constant (E341 SPEC `:42`, `:384-385`), and its home is the session's to place.
 3. The session: `E357`'s catalog row names the connection's fields as
    amended; its ledger row (`docs/elements/ledger.md:610`) names no field and
    was left. The catalog row's `connection-put` still reads *"re-make at the
    arm's pair"*, SN-17's residue 2, not this trigger's.
-4. A `pipeline-audit` SPEC re-audit of this amendment.
+4. A `pipeline-audit` SPEC re-audit of this amendment: §9.
+
+## 9. SPEC re-audit, 2026-11-22: SN-22's amendment
+
+Read at `9cfe2db8` against the `pack.py E357 --audit spec` bundle, text only:
+builds and probes are on hold, so nothing was run and no row moved to measured.
+`SN40`'s cited lines (`:304-320`, `:326`, `:329-330`, `:334`, `:336`,
+`:410-419`) and `SN7`'s (`:328-330`, `:337-342`, `:395`, `:421-422`) say what
+§8 says; `SN7`'s ⚑ section settles `ConnectionCloseR` taking neither `k` nor
+`s`, so §8 follows its design there and re-decides nothing. `E385`'s SPEC is
+`audited` and defines `socket-crypto-form` in `mark.chiral` (its `:191`), with
+no `extern` (`:143`); `E394` has no SPEC yet, as row T says.
+`route-of` is `prelude/route`'s constructor, `(first S) (rest (List S))`
+(`lib/prelude/route.chiral:21-22`). The names of §8 have no site in tracked
+`.chiral`, `.prog`, `.port`, `.sh`, `.profile` or `.manifest` files at
+`9cfe2db8`. §6 and §7's fixes hold: the `prelude/route` import, `SC10` in
+row T, step 0, X5 and §5, M22 to M24 on FW3 with M37 on FW2, P3's arm of the
+connection's row, Step 1's check and Step 4's Q5r, the wire bank's `radio`
+(`docs/banks/wire.md:253`), and the lines `SN40` cites into this SPEC
+(`:190`, `:195`, `:196`, `:471`, `:474`) still carry their claims.
+
+**Fixes**, each in place with every line number held:
+
+1. Q11's expected reading. The stream column loads the codec, so until
+   `syscall-custody/SC10` lands it refuses naming a codec region extern, as
+   `E379`'s R1; what Q11 shows today is that refusal naming nothing of `mark`
+   or `skeleton`, and the form compiling with R1c's six added.
+2. Q9, Q9b, Q10 and Q12 name the row each one's reading feeds and, for Q9,
+   the reading that stops the run.
+3. SK2's bus link: P6's table, started at 65534, refuses `node-link-bus`; the
+   row makes its bus link in a table at P6's type started at 1.
+4. X6 is `SN40`'s K1 (P2b) at the connection, a kind at the wrong field, and
+   rests on the kernel with no mutant, as X1 to X4.
+5. Residue 2: X6 does not hold `SN40`'s K2, a part at another index. While
+   `checker-core/CK64` is unbuilt two distinct index constants are distinct
+   types, so K2 refuses today and loads once `CK64` unfolds them (E341 SPEC
+   `:42`, `:384-385`).
+6. Step 0 confirms `E385`'s Phase 174 and `E394`'s phase line beside their
+   modules.
+7. §8 residue 4 and §5's follow-on name this re-audit.
+
+**Probes owed**, run at the measure-first step through
+`tools/contain/contain.sh` before Step 1's other checks. Each stops the run on
+any other reading:
+
+| # | must show | gates |
+|---|---|---|
+| Q9 | the `SkeletonField` connection loads; `connection-skeleton-of` rebuilds it with `live` linear and every field named; a refined onward enters `(Route I64)` | SK1, `connection-skeleton-of`'s form |
+| Q9b | a destination party at the socket field is `load: type mismatch`, its twin 42 | X6 |
+| Q10 | the socket held only for a held destination with `(some v)`, equal to `socket-of k d v` and differing from the client's; the protocol each arm's; the opened arm at `socket-crypto-form` | SK2, SK3, M38, M39, M41 |
+| Q11 | `mark` and `skeleton` add no crossing to the stream column; the pool twin refused | X5's accepted form, C2 |
+| Q12 | `sf-opaque`, `sf-opaque`, `none` opens and reads both ends and the socket opaque | SK4, `E379`'s and `E391`'s call form |
+
+**Prior art.** §8's: FD-118 (`records/findings.md:4087`, `:4091`) for the
+socket as a mark of (party, service). RFC 9293's socket pair stays owed. No
+new fork arose here.
+
+**For the session.** `SN7`'s ⚑ residue 2 reads X6 as K2's connection form;
+it is K1's. K2 at the connection has no home: `E394`'s SPEC lands before
+`E357`, and its refusal holds only until `CK64`.
+
+**Verdict.** PASS, audited with Q9 to Q12 owed, no author-tier flag. The build
+waits on row T and on those probes.
