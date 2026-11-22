@@ -10,6 +10,10 @@
 ; MSG_CMSG_CLOEXEC as a truncation, exit 12. Close-on-exec is read in OK
 ; alone, so M2's red set is one row.
 ;
+; The sending half stays open until the receive returns: closed
+; before it, its slot is the lowest free and the descriptor installs there,
+; not at the probed slot (measured 2026-11-22, the first run of this gate).
+;
 ; Exit 42 is green. 1 sp-err, 2 send-err, 3 sfd-err, 4 sfd-cut, 5 slot p not
 ; free before the receive; 10 rfd-bare, 11 rfd-closed, 12 rfd-refused, 13
 ; rfd-err; 14 bytes not "abcdf", 15 slot p empty after rfd-r.
@@ -24,20 +28,20 @@
 (def mg-drop (=> I64 Unit)
   (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
 
-(def mg-recv (=> I64 (1 b Sock) I64)
-  (lam (p b)
+(def mg-recv (=> I64 (1 a Sock) (1 b Sock) I64)
+  (lam (p a b)
     (case (sock-recv-fd b 16)
       ((rfd-r bs f b2)
-        (case (str-eq (bytes->str bs) "abcdf")
+        (do (sock-close a) (case (str-eq (bytes->str bs) "abcdf")
           (false (do (fd-close f) (do (sock-close b2) 14)))
           (true
             (case (<i (fcntl p 1 0) 0)
               (true (do (fd-close f) (do (sock-close b2) 15)))
-              (false (do (fd-close f) (do (sock-close b2) 42)))))))
-      ((rfd-bare bs b2) (do (sock-close b2) 10))
-      ((rfd-closed b2) (do (sock-close b2) 11))
-      ((rfd-refused bs b2) (do (sock-close b2) 12))
-      ((rfd-err e b2) (do (sock-close b2) 13)))))
+              (false (do (fd-close f) (do (sock-close b2) 42))))))))
+      ((rfd-bare bs b2) (do (sock-close a) (do (sock-close b2) 10)))
+      ((rfd-closed b2) (do (sock-close a) (do (sock-close b2) 11)))
+      ((rfd-refused bs b2) (do (sock-close a) (do (sock-close b2) 12)))
+      ((rfd-err e b2) (do (sock-close a) (do (sock-close b2) 13))))))
 
 (def mg-sent (=> I64 (1 a Sock) (1 b Sock) (1 fd Fd) I64)
   (lam (p a b fd)
@@ -50,7 +54,7 @@
           ((sfd-ok a3)
             (case (=i (fcntl p 1 0) (- 0 9))
               (false (do (sock-close a3) (do (sock-close b) 5)))
-              (true (do (sock-close a3) (mg-recv p b))))))))))
+              (true (mg-recv p a3 b)))))))))
 
 (def compile-main (=> I64 I64)
   (lam (k)

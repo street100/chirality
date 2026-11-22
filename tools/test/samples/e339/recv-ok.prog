@@ -14,6 +14,10 @@
 ; rfd-refused, exit 22; one that compares msg_flags whole (M3) reads the
 ; echoed MSG_CMSG_CLOEXEC as a truncation, exit 12.
 ;
+; The sending half stays open until the first receive returns: closed
+; before it, its slot is the lowest free and the descriptor installs there,
+; not at the probed slot (measured 2026-11-22, the first run of this gate).
+;
 ; Exit 42 is green. 1 sp-err, 2 sfd-err, 3 sfd-cut, 4 slot p not free before
 ; the receive. The first receive: 10 rfd-bare, 11 rfd-closed, 12 rfd-refused,
 ; 13 rfd-err, 14 bytes not "f", 15 F_GETFD not 1, 16 read not the pool's
@@ -46,11 +50,11 @@
 
 ; the first receive: "f" and the descriptor at p. The pool closes on every
 ; arm, after the read: pool-close zeroizes before it unmaps.
-(def ok-first (=> I64 (1 b Sock) (1 pl (Pool 4096)) I64)
-  (lam (p b pl)
+(def ok-first (=> I64 (1 a Sock) (1 b Sock) (1 pl (Pool 4096)) I64)
+  (lam (p a b pl)
     (case (sock-recv-fd b 16)
       ((rfd-r bs f b2)
-        (case (str-eq (bytes->str bs) "f")
+        (do (sock-close a) (case (str-eq (bytes->str bs) "f")
           (false (do (pool-close 4096 pl) (do (fd-close f) (do (sock-close b2) 14))))
           (true
             (case (=i (fcntl p 1 0) 1)
@@ -58,11 +62,11 @@
               (true
                 (case (str-eq (bytes->str (read p 16)) ok-pool)
                   (false (do (pool-close 4096 pl) (do (fd-close f) (do (sock-close b2) 16))))
-                  (true (do (pool-close 4096 pl) (do (fd-close f) (ok-second b2))))))))))
-      ((rfd-bare bs b2) (do (pool-close 4096 pl) (do (sock-close b2) 10)))
-      ((rfd-closed b2) (do (pool-close 4096 pl) (do (sock-close b2) 11)))
-      ((rfd-refused bs b2) (do (pool-close 4096 pl) (do (sock-close b2) 12)))
-      ((rfd-err e b2) (do (pool-close 4096 pl) (do (sock-close b2) 13))))))
+                  (true (do (pool-close 4096 pl) (do (fd-close f) (ok-second b2)))))))))))
+      ((rfd-bare bs b2) (do (sock-close a) (do (pool-close 4096 pl) (do (sock-close b2) 10))))
+      ((rfd-closed b2) (do (sock-close a) (do (pool-close 4096 pl) (do (sock-close b2) 11))))
+      ((rfd-refused bs b2) (do (sock-close a) (do (pool-close 4096 pl) (do (sock-close b2) 12))))
+      ((rfd-err e b2) (do (sock-close a) (do (pool-close 4096 pl) (do (sock-close b2) 13)))))))
 
 (def ok-sent (=> I64 (1 a Sock) (1 b Sock) (1 pl (Pool 4096)) (1 fd Fd) I64)
   (lam (p a b pl fd)
@@ -72,7 +76,7 @@
       ((sfd-ok a2)
         (case (=i (fcntl p 1 0) (- 0 9))
           (false (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b) 4))))
-          (true (do (sock-close a2) (ok-first p b pl))))))))
+          (true (ok-first p a2 b pl)))))))
 
 (def compile-main (=> I64 I64)
   (lam (k)

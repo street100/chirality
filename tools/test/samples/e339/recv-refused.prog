@@ -14,6 +14,10 @@
 ; one that closes nothing (M8) leaves p1 open, exit 15. Under THREE a wrapper
 ; that drops the second close (M9) leaves p2 open, exit 16.
 ;
+; The sending half stays open until the receive returns: closed
+; before it, its slot is the lowest free and the descriptor installs there,
+; not at the probed slot (measured 2026-11-22, the first run of this gate).
+;
 ; Exit 42 is green. 1 sp-err, 2 sfd-err, 3 sfd-cut, 4 a slot not free before
 ; the receive; 10 rfd-r (its Fd closed), 11 rfd-bare, 12 rfd-closed, 13
 ; rfd-err; 14 bytes not "f"; 15 p1 open after; 16 p2 open after.
@@ -32,21 +36,21 @@
 (def rf-free (=> I64 Bool)
   (lam (d) (=i (fcntl d 1 0) (- 0 9))))
 
-(def rf-recv (=> I64 I64 (1 b Sock) I64)
-  (lam (p1 p2 b)
+(def rf-recv (=> I64 I64 (1 a Sock) (1 b Sock) I64)
+  (lam (p1 p2 a b)
     (case (sock-recv-fd b 16)
-      ((rfd-r bs f b2) (do (fd-close f) (do (sock-close b2) 10)))
-      ((rfd-bare bs b2) (do (sock-close b2) 11))
-      ((rfd-closed b2) (do (sock-close b2) 12))
-      ((rfd-err e b2) (do (sock-close b2) 13))
+      ((rfd-r bs f b2) (do (sock-close a) (do (fd-close f) (do (sock-close b2) 10))))
+      ((rfd-bare bs b2) (do (sock-close a) (do (sock-close b2) 11)))
+      ((rfd-closed b2) (do (sock-close a) (do (sock-close b2) 12)))
+      ((rfd-err e b2) (do (sock-close a) (do (sock-close b2) 13)))
       ((rfd-refused bs b2)
-        (do (sock-close b2)
+        (do (sock-close a) (do (sock-close b2)
           (case (str-eq (bytes->str bs) "f")
             (false 14)
             (true
               (case (rf-free p1)
                 (false 15)
-                (true (case (rf-free p2) (false 16) (true 42)))))))))))
+                (true (case (rf-free p2) (false 16) (true 42))))))))))))
 
 (def rf-sent (=> I64 I64 (1 a Sock) (1 b Sock) (1 fd Fd) I64)
   (lam (p1 p2 a b fd)
@@ -56,7 +60,7 @@
       ((sfd-ok a2)
         (case (and (rf-free p1) (rf-free p2))
           (false (do (sock-close a2) (do (sock-close b) 4)))
-          (true (do (sock-close a2) (rf-recv p1 p2 b))))))))
+          (true (rf-recv p1 p2 a2 b)))))))
 
 (def compile-main (=> I64 I64)
   (lam (k)

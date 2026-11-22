@@ -675,8 +675,12 @@ five carried:
   One process holds both ends; two processes meet in `E357`'s bus pair (rows B1 to B5).
   Close-on-exec is read with `F_GETFD`, and no `exec` runs. The slot checks
   assume nothing opens a descriptor between a probe and the receive, which
-  holds for a single-threaded root whose runtime maps memory anonymously; each
-  predicted slot is checked free first, so a wrong prediction reads red. FULL
+  holds for a single-threaded root whose runtime maps memory anonymously, and
+  that nothing below a predicted slot closes before the receive, so each
+  fixture keeps the sending half open until the receive returns (closed
+  first, its lower slot takes the descriptor: the first run, 2026-11-22, read
+  OK and MERGED exit 15 and FULL two installed). Each predicted slot is
+  checked free first, so a wrong prediction reads red. FULL
   assumes the judge leaves the child three descriptors, which P checks.
 - **Done when:** this SPEC passes SPEC audit, step 2 lands at a named fixpoint
   with its land checks green, and step 3 lands Phase 136 with every row green
