@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 2, 7; reads 9
 status: draft
-updated: 2026-10-04
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K27: the output length as a security parameter
@@ -120,7 +120,7 @@ Five things, once §2 is subtracted.
 3. **Two drifts in `E207`'s table.** `x-seal` is fixed at 128 with no
    `TagLen` field, while `:637`'s application puts the per-hop check on a packet
    at 8 B and `K47`'s frame opens a per-packet duplex session that wraps the
-   header. And no arm carries the 16 B keyed name of `:638`.
+   header. And no arm carries the 16 B keyed name of `:638`. ⚑ **2026-11-22, CP-81:** the second drift is closed, `x-name` at 128 in `E207`'s SPEC (`docs/elements/specs/E207-domain-separator-SPEC.md:278`); the first is settled in design by `K19` Q9 (`docs/arcs/parts/crypto-primitives-K19.md:253`) and still open in `E207`'s SPEC, which writes `x-seal` field-free (`:97-98`).
 4. **The type carrier is half built.** The check holds (P2, P4); a strict
    site cannot be lowered (P1, P2), a wire record cannot name its minimum on a
    field (P6, P7), and a witness can be forged by construction (P5).
@@ -139,23 +139,23 @@ row restates it and decides none of it.
 | kind of site | label | `L`, bits | basis |
 |---|---|---|---|
 | an answer between two pieces bound to its run | `x-tag t64` | 64 | `:637` application |
-| the per-hop check on a packet, `K47`'s frame | `x-seal` at 64, see drift 1 below | 64 | `:637` application; `docs/arcs/parts/crypto-primitives-K47.md:233` |
+| the per-hop check on a packet, `K47`'s frame | `x-seal t64` | 64 | `:637` application; `docs/arcs/parts/crypto-primitives-K47.md:233`; `docs/arcs/parts/crypto-primitives-K19.md:253` ⚑ **AMENDED 2026-11-22 against `E212`'s SPEC §2, recorded as CP-81.** The label read "`x-seal` at 64, see drift 1 below", with `x-seal` fixed at 128 and no field. `K19` Q9 put `x-seal` on `TagLen`, run as Motorist's τ ∈ {64, 128}, so this row is `x-seal t64` and the two 128-bit seal rows below are `x-seal t128` |
 | a datum in memory bound to its address and version | `x-tag t64` | 64 | `:637` application |
 | a datum in memory with no version | `x-tag t128` | 128 | `:637` application |
-| a compartment; a disk block; the record | `x-seal` | 128 | `:637` application |
+| a compartment; a disk block; the record | `x-seal t128` | 128 | `:637` application |
 | a cached verdict, `K45`; a converted signature, `K46` | `x-tag t128` | 128 | `:637` application; arc rows `K45`, `K46` |
-| a parcel's payload end to end | `x-seal` | 128 | `:637` application; `docs/arcs/parts/crypto-primitives-K47.md:219` |
+| a parcel's payload end to end | `x-seal t128` | 128 | `:637` application; `docs/arcs/parts/crypto-primitives-K47.md:219` |
 | a wrapped key | `x-wrap` | 128 | `:637`'s rule: a key opens everything it wraps, so gathered wraps are never meaningless |
-| a keyed name inside a domain | none in `E207`, see drift 2 | 128 | `:638` |
+| a keyed name inside a domain | `x-name` | 128 | `:638`; `docs/elements/specs/E207-domain-separator-SPEC.md:278`, tag 132, from `E217` ⚑ **AMENDED 2026-11-22, CP-81.** The label read "none in `E207`, see drift 2"; `E207`'s SPEC has held `x-name` at 128 since 2026-10-15 (CP-72) |
 | the seam name | `g-seam-name` | 192 | `:638` |
 | the commitment | `g-commit` | 512 | `:638`, `:670`; `K50` |
-| a derived key | `d-link`, `d-route`, `d-slice a` | 256 | goal condition 4's post-quantum key; `K4`'s 32 B out |
+| a derived key; the key-committing block | `d-link`, `d-route`, `d-slice a`, `d-epoch`, `d-commit` | 256 | goal condition 4's post-quantum key; `K4`'s 32 B out; `d-epoch` at `docs/elements/specs/E207-domain-separator-SPEC.md:279`; `d-commit`, the 32 B block at the lock and compartment seals, at `docs/arcs/parts/crypto-primitives-K19.md:204-206` ⚑ **AMENDED 2026-11-22, CP-81.** The row held three labels and predated `d-epoch` and `d-commit`. `d-stage s`, at 256, is held in `E207`'s SPEC (`:280`) and joins this row when it lands |
 | a keystream | `x-keystream` | 0 | a stream; `docs/arcs/parts/crypto-primitives-K23.md:198-199` |
 | `K47`'s window identifier | its own label, `L = m` | 16, `K47`'s working value | an identifier that authenticates nothing; the frame tag decides (`docs/arcs/parts/crypto-primitives-K47.md:194-195`) |
 
 **The floor.** No authenticator runs below 64 bits. `TagLen` has two arms
-(`E207`, SPEC `:57`), so a shorter `x-tag` has no spelling, and an arm added below
-64 turns check 2 of §6 red. `x-seal` and `x-wrap` carry no `TagLen`: their 128 is a constant of `duplex-bits`, so their floor is check 1's table value, as the keyed name's will be once `K5` gives it a label. The published floors sit
+(`E207`, SPEC `:57`), so a shorter `x-tag` or `x-seal` has no spelling, and an arm added below
+64 turns check 2 of §6 red. `x-wrap` and `x-name` carry no `TagLen`: their 128 is a constant of `duplex-bits`, so their floor is check 1's table value. ⚑ **AMENDED 2026-11-22, CP-81:** this read "`x-seal` and `x-wrap` carry no `TagLen`", with the keyed name's label still to come; `K19` Q9 (`docs/arcs/parts/crypto-primitives-K19.md:253`) moved `x-seal` onto `TagLen` and `E207`'s SPEC gave the name `x-name` (`:278`). The published floors sit
 under it: KMAC asks a risk analysis below 64 (AUSP800185:1227-1229) and
 forbids below 32, as SP800107:675 forbids for HMAC.
 
@@ -170,7 +170,7 @@ limits stay open. A forged cryptogram yields its keystream
 (KEYAKV2:1300-1302), so an 8 B seal is admissible only where one session
 covers one piece, which `K47`'s session per packet does. And no published
 analysis of the duplex at `τ = 64` was searched for in this run: that is a
-`research` row owed before `K19` is gated at 64.
+`research` row owed before `K19` is gated at 64. ⚑ **2026-11-22, CP-81:** that row is FD-95 (`records/findings.md:3629`, `OPEN`): the mode theorems carry the tag only as `S/2^τ` with τ free, and no source analyses a Keccak-p duplex at τ = 64; its two unpinned proofs stay `K19`'s before its gate reads 64.
 
 **The identifier.** `K47`'s 16-bit identifier is drawn under its own label at
 `L = m` and typed apart from a tag, so it is never a prefix of a tag on the
@@ -243,12 +243,12 @@ dropped.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Each label's `L` | RESOLVED | the site table in §3, from `:637`, `:638`, `:670`; drifts in rows 2 and 3 |
-| 2 | `x-seal` at a fixed 128 against an 8 B sealed hop frame | DEFERRED(`K19`) | either `x-seal` takes `TagLen` as `x-tag` does, an amendment to `E207` by `revisit`, or `K47`'s frame is keystream plus `x-tag t64`; the session construction is `K19`'s (`docs/arcs/parts/crypto-primitives-K47.md:278-280`) |
-| 3 | The keyed name's label at 128 | DEFERRED(`K5`) | `E207`'s table holds none; which name a sealed value carries waits on `R24` at `K22` |
-| 4 | The floor | RESOLVED | 64 bits, `:637`'s 8 B; `TagLen`'s two arms (`E207` SPEC `:57`) for `x-tag`, and check 1's table value for `x-seal`, `x-wrap` and the keyed name's arm once `K5` adds it |
-| 5 | Evidence for `τ = 64` under `:621` | RESOLVED, with research owed | KEYAKV2:559, :659, :1300; a published analysis at `τ = 64` is a `research` row owed before `K19` gates at 64 |
+| 2 | `x-seal` at a fixed 128 against an 8 B sealed hop frame | RESOLVED by `K19` Q9 | `x-seal` takes `TagLen` as `x-tag` does (`docs/arcs/parts/crypto-primitives-K19.md:253`), the first branch below; the frame is `x-seal t64`. The amendment to `E207`'s SPEC is owed by `revisit` ⚑ **AMENDED 2026-11-22, CP-81:** read DEFERRED(`K19`), with the two branches: either `x-seal` takes `TagLen` as `x-tag` does, an amendment to `E207` by `revisit`, or `K47`'s frame is keystream plus `x-tag t64`; the session construction is `K19`'s (`docs/arcs/parts/crypto-primitives-K47.md:278-280`) |
+| 3 | The keyed name's label at 128 | RESOLVED | `x-name`, tag 132, `L` 128, in `E207`'s SPEC (`docs/elements/specs/E207-domain-separator-SPEC.md:278`), owned by `E217` (`K5`) ⚑ **AMENDED 2026-11-22, CP-81:** read DEFERRED(`K5`), "`E207`'s table holds none; which name a sealed value carries waits on `R24` at `K22`" |
+| 4 | The floor | RESOLVED | 64 bits, `:637`'s 8 B; `TagLen`'s two arms (`E207` SPEC `:57`) for `x-tag` and `x-seal`, and check 1's table value for `x-wrap` and `x-name` ⚑ **AMENDED 2026-11-22, CP-81:** read `TagLen` for `x-tag` alone and the table value for `x-seal`, `x-wrap` and the keyed name's arm once `K5` adds it |
+| 5 | Evidence for `τ = 64` under `:621` | RESOLVED, with research owed | KEYAKV2:559, :659, :1300; a published analysis at `τ = 64` is a `research` row owed before `K19` gates at 64 ⚑ **2026-11-22, CP-81:** answered by FD-95 (`records/findings.md:3629`, `OPEN`), τ-generic support and no Keccak-p duplex analysed at 64 |
 | 6 | The type carrier | DEFERRED(`K36`) | Shape B; the label as an erased index on keyed output. A condition on `K36`'s design: its domain term is the use label, which `docs/arcs/parts/crypto-primitives-K4.md:283` lists as a type index beside `K36`'s key and context |
-| 7 | Lowering a concrete index in a signature, a concrete term index in a record field, and a constructor over an erased variable as an index, `(Tag (x-tag t))` | owed, unrostered | P1, P2, P6, P7, and the audit's probe at §4, Shape B; `docs/arcs/parts/display-calculus-R10.md:353` already owes the literal case; a row in [[arcs/lowering-and-emit-arc]] is owed and this run may not open it |
+| 7 | Lowering a concrete index in a signature, a concrete term index in a record field, and a constructor over an erased variable as an index, `(Tag (x-tag t))` | rostered: `lowering-and-emit/LE34`, minted `E243`, for the signature forms; the record field is not its | P1, P2, P6, P7, and the audit's probe at §4, Shape B. `docs/arcs/lowering-and-emit-arc.md:311` names `E212`'s strict sites as consumers; `E243` steps 1 and 2 are committed (`aff047bc`, `e81a2950`) and its gate is `run_phase 46` (`tools/test/run-tests.sh:410`), its front end and judge untracked, its ledger row `design` (`docs/elements/ledger.md:496`). The record field at a concrete term index (P6) is out of `E243`'s scope (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:38-40`), homed as a [[arcs/checker-core-arc]] row beside `CK16`; the nearest open row, `checker-core/CK60` (`docs/arcs/checker-core-arc.md:678`), names a global and not a constructor ⚑ **AMENDED 2026-11-22, CP-81:** read "owed, unrostered", with `display-calculus-R10.md:353` owing the literal case and a row in [[arcs/lowering-and-emit-arc]] owed |
 | 8 | A forged witness | limit, GAP-28 | P5; the refusal holds for every value made through the module's check, and an importer that calls the constructor bypasses it, the limit `E207` already carries (SPEC `:59`) |
 | 9 | `E206` step 2's "`K27`'s length index" | RESOLVED | it is `digest-bits` of the label, `E207` SPEC `:102`, at the values in §3; this row adds no index and leans on no answer to `:675` |
 | 10 | §12's 24 B digest | RESOLVED | the seam name at 192, a collision on the name alone at 2^96 (SP800107:497-498); collision is `K50`'s (`:638`) |
@@ -286,9 +286,9 @@ No NEEDS-AUTHOR question opens here.
   `lib/` module, since the label values are `E207`'s.
 - **Rows this run would add, and did not:**
   - [[arcs/lowering-and-emit-arc]]: a concrete value or data-term index in a
-    signature and in a record field, P1, P2, P6, P7, and a constructor over an erased variable as an index, §4's Shape B probe;
-  - a `revisit` of `E207` for `x-seal`'s length and the keyed name's arm;
-  - a `research` row: the published record on the keyed duplex at `τ = 64`;
+    signature and in a record field, P1, P2, P6, P7, and a constructor over an erased variable as an index, §4's Shape B probe; ⚑ 2026-11-22, CP-81: the signature forms are `LE34` (`E243`), and the record field stays owed in [[arcs/checker-core-arc]] (§5 question 7);
+  - a `revisit` of `E207` for `x-seal`'s length and the keyed name's arm; ⚑ 2026-11-22, CP-81: the name's arm landed (CP-72), and `x-seal`'s `TagLen` stays owed, as `K19` also owes it (`docs/arcs/parts/crypto-primitives-K19.md:366-367`);
+  - a `research` row: the published record on the keyed duplex at `τ = 64`; ⚑ 2026-11-22, CP-81: FD-95;
   - a bank for the output length as a security parameter.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K5`, `K19`, `K22`, `K23`
   (`E207`), `K36`, `K45`, `K46`, `K47`, `K50`; `E206`.
