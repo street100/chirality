@@ -9,14 +9,17 @@
 # over tailnet SSH as the unprivileged user shea (/kb/systems/jump-host.md).
 #
 # What runs: the tree at REF (default HEAD), pushed to a bare repository on
-# shredtower and checked out fresh under ~/chirality-builds/NAME. With -w,
+# shredtower and cloned fresh under ~/chirality-builds/NAME, history and all,
+# since gates that compare against a pre-change binary read it from git. With -w,
 # the working tree of the current directory's checkout travels instead,
 # tracked and untracked files (ignored ones excluded) as they are on disk:
 # it is written to a commit object through a scratch index, so no branch,
 # index or stash of the checkout moves. COMMAND runs from the checkout's root.
 #
-# How it is contained: by contain.sh itself, the copy in this tree (shipped
-# beside the checkout, so a run on an older REF still gets today's wrapper),
+# How it is contained: by contain.sh itself, the copy in this tree, shipped
+# beside the checkout and copied over the checkout's own (the suite calls
+# tools/contain/contain.sh from inside, and an older REF's copy knows nothing
+# of the delegated subtree), so a run on any REF gets today's wrapper,
 # under the subtree tools/contain/shredtower-cgroup.sh delegates to shea.
 # The run enters /sys/fs/cgroup/chirality through the root wrapper
 # chirality-cgroup-enter (it moves only itself, into the landing leaf
@@ -83,8 +86,9 @@ CMD=$(printf '%q ' "$@")
 set -u
 name=\$1 sha=\$2 mem=\$3 tmo=\${4:-}
 top=\$HOME/chirality-builds dir=\$HOME/chirality-builds/\$name
-rm -rf "\$dir" && mkdir -p "\$dir" || exit 125
-git -C "\$top/repo.git" archive "\$sha" | tar -xf - -C "\$dir" || exit 125
+rm -rf "\$dir" || exit 125
+git clone -q --shared --no-checkout "\$top/repo.git" "\$dir" && git -C "\$dir" checkout -q --detach "\$sha" || exit 125
+cp "\$top/contain.sh" "\$dir/tools/contain/contain.sh" || exit 125
 cd "\$dir"
 exec sudo -n /usr/local/sbin/chirality-cgroup-enter -- bash -c '
   B=/sys/fs/cgroup/chirality
