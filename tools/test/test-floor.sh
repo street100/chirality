@@ -93,7 +93,7 @@ cp "$CONTAIN" "$S/contain-nest.sh" && chmod +x "$S/contain-nest.sh" \
   && MNEST="$S/contain-nest.sh"
 MALL=""
 cp "$CONTAIN" "$S/contain-all.sh" && chmod +x "$S/contain-all.sh" \
-  && edit M-ALL "$S/contain-all.sh" 'in /chirality-contain-*)' 'in *)' \
+  && edit M-ALL "$S/contain-all.sh" 'in */chirality-contain-*)' 'in *)' \
   && MALL="$S/contain-all.sh"
 
 {
