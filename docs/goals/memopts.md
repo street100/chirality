@@ -12,10 +12,15 @@ updated: 2026-11-22
 
 Opened 2026-11-22 at the author's request, in session, verbatim: *"create goal
 memopts and list its reqs as these parts of those goals?"*. The goal is a
-derivation. Each condition below is a part of a condition a standing goal
-already states, so it claims nothing [[goals/self-hosting]],
+derivation. Conditions 1 to 9 are each a part of a condition a standing goal
+already states, so they claim nothing [[goals/self-hosting]],
 [[goals/emitted-speed]], [[goals/local-ai]] and [[goals/enforcement]] do not
-claim, and it carries no observation of its own.
+claim, and carry no observation of their own. Conditions 10 to 12 are the
+goal's own, ruled (a) by the author at `records/author-calls.md:824` on
+2026-11-22: each scopes one arc requirement no parent condition carries to the
+track's rows at it, and its observation is that requirement's own.
+⚑ *This read "Each condition below is a part of a condition a standing goal
+already states ... and it carries no observation of its own" until `:824`.*
 
 - `.planning/DISPATCH-QUEUE.md:260`, the order within phase 1, refined by the
   author 2026-10-03, verbatim: *"also the order to clarify is gates assurance
@@ -40,16 +45,29 @@ claim, and it carries no observation of its own.
 ## The shape condition
 
 The author's request fixes the shape: the conditions are parts of other goals'
-conditions. Three consequences, each checkable.
+conditions, save the memopts-only conditions the author's ruling at
+`records/author-calls.md:824` admits for track work no parent condition
+carries. Three consequences, each checkable.
 
 1. **Every condition cites one parent condition at file and line, and the arc
-   whose goals line carries it.** Observed by opening both citations.
-2. **A condition's observation is its parent's, scoped to the rows it names.**
-   No condition states a test in its own words. An amendment to a parent
-   condition moves the condition here with it, and is a `revisit` trigger for
-   this file.
-3. **A track row whose requirement no parent condition carries is counted under
-   §Honest limits.** It enters no condition.
+   whose goals line carries it, or says it is memopts's own, ruled at `:824`,
+   and cites the arc requirement it scopes at file and line.** Conditions 1 to
+   9 take the first form and 10 to 12 the second. Observed by opening the
+   citations.
+2. **A condition's observation is its parent's, or for a memopts-only
+   condition its arc requirement's own, scoped to the rows it names.** No
+   condition states a test in its own words. An amendment to a parent condition
+   or to a cited requirement moves the condition here with it, and is a
+   `revisit` trigger for this file.
+3. **A track row whose requirement neither a parent condition nor a
+   memopts-only condition carries is counted under §Honest limits.** It enters
+   no condition until a ruling places it. `:824` placed checker-core
+   requirement 3, lowering-and-emit requirement 4 and emitted-speed
+   requirements 2, 4 and 7, and no other.
+
+⚑ *Consequence 3 read "A track row whose requirement no parent condition
+carries is counted under §Honest limits. It enters no condition." until `:824`
+ruled (a) on 2026-11-22.*
 
 ## What done means
 
@@ -119,14 +137,51 @@ inventory under the direction at the end of [[arcs/lowering-and-emit-arc]]),
    `docs/arcs/lowering-and-emit-arc.md:37-41` takes. Observed by the parent's
    cell J over the refusals these rows' elements carry.
    [[arcs/lowering-and-emit-arc]].
+10. **Every rule the track's checker-core rows at requirement 3 record as
+    refusing refuses every case it claims to refuse.** Memopts's own, ruled at
+    `records/author-calls.md:824`. It scopes checker-core requirement 3
+    (`docs/arcs/checker-core-arc.md:155-159`) to 21 rows: `CK36` to `CK40`,
+    `CK42` to `CK49` and `CK53` to `CK60`. `CK41` sits at the same requirement
+    and is left to condition 8 through `docs/definitions/bug-classes.md:449`.
+    Observed by the requirement's own observable, "running the case against
+    `bin/chirality check`" (`:156`), over each case these rows' elements
+    claim. [[arcs/checker-core-arc]].
+11. **Every state claim over an element on the track's lowering rows at
+    requirement 4 names code that says what the claim says.** Memopts's own,
+    ruled at `records/author-calls.md:824`. It scopes lowering-and-emit
+    requirement 4 (`docs/arcs/lowering-and-emit-arc.md:204-212`) to 17 rows,
+    the placement and bounds work: `LE51`, `LE52`, `LE54` to `LE56`, `LE58`,
+    `LE59`, `LE64` to `LE66`, `LE68`, `LE71`, `LE72` and `LE75` to `LE78`.
+    Observed by the requirement's own observable, "opening each cited span and
+    reading it" (`:205`), over the claims these rows' elements make.
+    [[arcs/lowering-and-emit-arc]].
+12. **Every track row on emitted-speed at requirements 2, 4 and 7 alone meets
+    them: its transformation graded alone, what the work bought measured on
+    this tree's terms, and what it did read out of the emitted code.**
+    Memopts's own, ruled at
+    `records/author-calls.md:824`. It scopes three requirements of
+    [[arcs/emitted-speed-arc]] to 11 rows that carry no other requirement:
+    requirement 2 (`docs/arcs/emitted-speed-arc.md:261-266`) over `X4`, `X10`,
+    `X11`, `X16`, `X21` and `X22`; requirement 4 (`:274-280`) over `X6`; and
+    requirement 7 (`:304-321`) over `X10`, `X11`, `X12`, `X15` to `X18` and
+    `X22`. Observed by each requirement's own observable over its rows:
+    requirement 2's grade, green suite, re-pinned census and fixpoint
+    (`:262-266`); requirement 4's dated baseline and re-run (`:274-280`);
+    requirement 7's two halves (`:306-312`), a measurement that "cannot say
+    whether it passed" (`:321`). [[arcs/emitted-speed-arc]].
 
 ## Arcs
 
 [[arcs/memory-discipline-arc]], [[arcs/emitted-speed-arc]],
 [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]]. Each serves this
 goal through the parent conditions its own goals line names, cited per condition
-above. None of the four names this goal, and the anchor each one holds is the
-parent condition.
+above, and three of them through a requirement no parent condition carries:
+[[arcs/checker-core-arc]] requirement 3 for condition 10,
+[[arcs/lowering-and-emit-arc]] requirement 4 for condition 11 and
+[[arcs/emitted-speed-arc]] requirements 2, 4 and 7 for condition 12. None of
+the four names this goal. The anchor each holds for conditions 1 to 9 is the
+parent condition, and for 10 to 12 the requirement itself, by
+`records/author-calls.md:824`.
 
 This section carries no element rows and no roster.
 
@@ -148,35 +203,21 @@ lowering-and-emit 4 of 28.
 | 7 | `E81`, `E255`, `E258`, `E259` | no phase runs the pipeline: `prapanca`, `orchestr` and `RunManifest` occur in `tools/test/run-tests.sh` only in the comment at `:177-178`, so the half has nothing to read |
 | 8 | `E277` for `:449` | `:53` is ENFORCED for binders and IMPLEMENTED for fields; `:54`, `:56` and `:115` read rung none; `:74` reads DESIGNED; `:473`'s unrostered owner is a hole by the parent's own rule |
 | 9 | `E364` | `E283`, `E316`, `E323`, `E325`, `E327` specced; `LE38`, `LE39` open |
+| 10 | `E275`, `E276`, `E278`, `E279` of 14 elements; `CK45`, `CK59`, `CK60` open, `CK55` to `CK57` designed, `CK58` closed | not re-run in this pass. The requirement's two failing probes date from 2026-09-18 (`docs/arcs/checker-core-arc.md:157-159`) |
+| 11 | none of 11 elements; `LE56`, `LE65` designed, `LE75` open, `LE59`, `LE66` and `LE77` closed | no element is built, so no span these rows' claims cite names code yet |
+| 12 | `E282` of 9 elements, `E306` superseded | requirement 2: no row under it is built, so no grade exists. Requirement 4: the baseline is `docs/benchmarks/crypto-kernel-allocation.md` §4 (`E282`, 2026-11-08); the re-run is owed while `E264` is unbuilt. Requirement 7: `lib/lowering/compile-back.chiral:254` still runs `fold` alone |
 
 ## Honest limits
 
-- **Track rows that no parent condition carries.** Checker-core requirement 3
-  holds 22 track rows (`CK36` to `CK49`, `CK53` to `CK60`), and the arc names
-  condition 4 for requirements 1, 2 and 6 alone
-  (`docs/arcs/checker-core-arc.md:11-14`). `CK41` reaches a parent through
-  `docs/definitions/bug-classes.md:449`. The other 21, four of them built
-  (`E275`, `E276`, `E278`, `E279`), each claim that a rule refuses every case it
-  claims, and no parent condition carries that claim. Queue line MO51
-  (`.planning/DISPATCH-QUEUE.md:1053`) recorded the mismatch.
-- **Lowering requirement 4 holds 17 track rows** (`LE51`, `LE52`, `LE54` to
-  `LE56`, `LE58`, `LE59`, `LE64` to `LE66`, `LE68`, `LE71`, `LE72`, `LE75` to
-  `LE78`): the placement and bounds work. The arc's goals lines name no
-  condition for requirement 4 (`docs/arcs/lowering-and-emit-arc.md:11-41`).
-- **Emitted-speed requirements 2, 4 and 7 hold 11 track rows with no other
-  requirement** (`X4`, `X6`, `X10`, `X11`, `X12`, `X15` to `X18`, `X21`,
-  `X22`): pass grading, the residual tracer, inlining, sharing, join points and
-  contification. Neither the arc's goals line nor the parent's conditions
-  assign those requirements to a condition. The nearest parent is
-  [[goals/emitted-speed]] condition 3, the nine enablers, unopened
-  (`docs/goals/emitted-speed.md:79-91`).
 - **Track rows outside the four arcs sit outside this goal.**
   `enforcement/N30` (`E38`), `N56`, `N68` (`E257`, built), `N72` (`E285`),
   `errors-as-values/EV19`, and `text-tools/P2` to `P8` with `A2` from `:653`'s
   items (`.planning/DISPATCH-QUEUE.md:1191`).
 - **No ratio and no budget exist to reach.** Condition 3's parent owes its
   ratio (`docs/goals/emitted-speed.md:61-63`) and condition 5's owes its budget
-  (`:99-102`), so the 69.7x is a measurement against nothing.
+  (`:99-102`), so the 69.7x is a measurement against nothing. Condition 12's
+  requirement 7 half states no ratio either, so it reads a measurement that
+  cannot pass or fail (`docs/arcs/emitted-speed-arc.md:313-321`).
 - **Summaries that disagree with the tree.** Roster cells `CK42` and `CK43`
   read `specced` (`docs/arcs/checker-core-arc.md:660-661`) while `E278` and
   `E279` read `built` (`docs/elements/ledger.md:531-532`).
