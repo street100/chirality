@@ -1092,7 +1092,7 @@ SPEC's next free labels. No part is coined.
   toward link 2 answers `hop-table-forward-queued`. On P8's table, in the subject running P8's wake, after the
   wake closes link 1, `hop-table-link` of 1 answers `hop-table-link-none`.
 - **C3** census over every `.chiral` under `lib/protocol/shrednet/`, each
-  passed as a `source` line by the front end: the token `hop-table`, whole,
+  passed as a `source` line by the front end: the token `hop-table`, whole, as a constructor or a case arm (an import path such as `protocol/shrednet/hop-table` is one token and never counts),
   occurs in `hop-table.chiral`, `sock-link.chiral` and `pool-bus.chiral` and
   in no other file.
 
