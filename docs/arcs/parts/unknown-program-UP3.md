@@ -14,12 +14,12 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
-Measured 2026-11-22 at `HEAD` `47d7d13a`. The working tree carries other
-lanes' uncommitted edits; none sits under a file cited below except
-`docs/elements/specs/E378-program-nobody-trusted-whose-build-SPEC.md`, a
-scaffold another stage is writing, which this design does not cite. The arc
-file's roster state for this row is the orchestrating session's to set; the
-scaffold was written by hand and the row's state cell left as it stood.
+Measured 2026-11-22 at `HEAD` `47d7d13a`; audited the same day at `a4af78fb`,
+where `E378`'s SPEC is committed (`4aa4b294`) and cited from §7. The working
+tree carries other lanes' uncommitted edits; of the files cited below only
+`E359`'s SPEC is touched (its lines 526, 554-555 and 619, none cited here). The
+arc file's roster state for this row is the orchestrating session's to set;
+the scaffold was written by hand and the row's state cell left as it stood.
 
 ## 1. The obligation
 
@@ -34,7 +34,7 @@ scaffold was written by hand and the row's state cell left as it stood.
   `Judg`/`Reason` vocabulary with its inputs, fuel and trace digest, marked
   proof, gate or evidence. Observed: a statistical pass or a scanner's silence
   carries kind evidence, and no evidence verdict admits a program alone."
-  Requirement 2 (`:122-130`) counts verdicts per class, and requirement 5
+  Requirement 2 (`:122-126`) counts verdicts per class, and requirement 5
   (`:135-150`) admits on a record that "covers every class with no failing
   verdict"; both read this row's value.
 - **Goal:** [[goals/enforcement]] condition 6 (`docs/goals/enforcement.md:243-262`),
@@ -59,9 +59,9 @@ decides (`:173`), so 25 classes carry verdicts, matching requirement 2's count
 (`docs/arcs/unknown-program-arc.md:122`). Two of its rows already say which
 outcomes are evidence: dudect's pass "is recorded as evidence only" (`:154`)
 and a pattern scanner is imprecise (`:168`). "Shard 8, the act of admitting"
-(`:414-430`) holds the admission's own classes, replay of an admission among
-them (`:421`), and "Shard 3, the gate log" (`:351-365`) holds a forged result
-line read out of a log (`:357`). **No shard sweeps the verdict record as a
+(`:415-431`) holds the admission's own classes, replay of an admission among
+them (`:422`), and "Shard 3, the gate log" (`:352-366`) holds a forged result
+line read out of a log (`:358`). **No shard sweeps the verdict record as a
 position**: a value one party builds and another reads to decide admission.
 §5b carries that sweep for this design, and the shard is residue (§7 item 1).
 
@@ -83,19 +83,25 @@ which is requirement 4's third kind.
 | a capability that buys detection of a forged producer and no prevention: `Builder`, "a `->` def can construct a `(builder …)` and call the cap-taking observer anyway" | `lib/evidence/test-floor.chiral:66-80` | built | the floor |
 | "verdicts are values" and "A verdict nothing consults is not a gate" | `lib/evidence/ddc.chiral:36-40`, `:199-200` | unreached since the C leg's removal (`:195-197`) | `bytes=?` only |
 | the host's third ending, which judges nothing about the subject: exit 99 with one reserved line, read by code and line together | `lib/evidence/host-stop.chiral:1-11`, `:18`, `:20` | built (`E257`) | `evidence/gate-judge`, `evidence/test-floor` |
-| the judge floor's closure rule: no module under `typing/` in a judge's imports | `lib/evidence/gate-judge.chiral:6-11`, ruled at `records/author-calls.md:545` | built (`E208`) | 15 `prog/gate-*.chiral` judges |
+| the judge floor's closure rule: no module under `typing/` in a judge's imports | `lib/evidence/gate-judge.chiral:6-11`, ruled at `records/author-calls.md:545` | built (`E208`) | 39 tracked `prog/gate-*.chiral` judges at `47d7d13a` |
 | fuel out as a value in the reference evaluator, `r-oot` | `lib/lowering/tal/eval.chiral:34` | SEEDED, nothing imports it (`docs/definitions/status-ledger.md:240`) | nothing |
-| the checker's fuel verdict reserved, `v-fuel` | `lib/typing/kernel-core.chiral:20`, `:43` | DESIGNED | nothing |
+| the checker's own verdict as a value, `Verdict`: `v-accepted`, `v-rejected`, `v-wrong-carrier`, and `v-fuel` reserved | `lib/typing/kernel-core.chiral:38-43`, the reservation at `:20` | `v-accepted` built, named by no module outside `kernel-core` (grep, 2026-11-22); `v-fuel` DESIGNED | nothing outside the kernel; the proof kind's observation wraps it |
 | kept constructors: `enforcement/N54`, "only the defining module builds a value of it or cases one open", per type | `docs/arcs/enforcement-arc.md:608`; blocked on `N53` (`:607`), specced as `E331` | DESIGNED | nothing; `E359` waits on it |
 | SHA-256 | `E248`, ledger `design`; its hash step unbuilt | `docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md:75` (the measurement) | nothing |
-| the append-only record, a holder distinct from the cell | `key-custody/KC74`, open (`docs/arcs/key-custody-arc.md:498`) | none | nothing |
+| the append-only record: only the row's holder appends, append-only by type, an anchor outside it answering alteration and truncation | `key-custody/KC74`, open (`docs/arcs/key-custody-arc.md:498`) | none | nothing |
 | refusal-sum discovery: a sum with an arm in the failing vocabulary (rule D), or carried only by failing arms (rule C), is found and must be profiled or declared | `docs/elements/specs/E361-refusal-sums-SPEC.md:33-41`; rules at `docs/arcs/parts/enforcement-N90.md:128-133` | specced, audited | Phase 161, unbuilt |
 | the kernel's refusal census, `judg arms with a dispatched refusal fixture: <n> of 52` | `docs/elements/specs/E210-gate-census-SPEC.md:31-42` | specced, audited | Phase 161, unbuilt |
 
 `E210` and `E361` census refusal sites and refusal sums of the checked tree.
 Neither holds a record of a run, a fuel figure, a trace or a kind. A grep for a
 `data` type whose name ends in `Verdict` or `Evid` over `lib/` and `prog/`
-found none on 2026-11-22.
+on 2026-11-22 found three, each named `Verdict`: the totality checker's
+(`lib/typing/totality.chiral:50`), the kernel's (`lib/typing/kernel-core.chiral:39`,
+the row above) and the tal executor conformance verdict
+(`lib/lowering/tal/spec.chiral:50`). Each is one checker's or executor's answer
+and carries no subject digest, fuel, trace or kind, so none is this row's
+record. The name is taken three times, and a blob shares one namespace
+(`docs/arcs/enforcement-arc.md:607`), so the record here is `BvVerdict`.
 
 ### What the consumers expect
 
@@ -191,7 +197,7 @@ sums contradicts the row and requirement 4's text.
 
 ### Shape A: an asserted record
 
-- **Form:** `Verdict` in its own module, its constructor kept under `N54`,
+- **Form:** `BvVerdict` in its own module, its constructor kept under `N54`,
   minted by `vd-make` taking every field from the gate: subject, inputs, fuel,
   trace digest, outcome and kind.
 - **Costs:** the least code, about one module and the arm.
@@ -209,36 +215,75 @@ sums contradicts the row and requirement 4's text.
     proof, gate, evidence; `BvGate`, one arm per battery gate, with total
     functions giving each gate's classes, its pass kind and its run mutant's
     label.
-  - The record module holds `Verdict`, its constructor kept under `N54`, and a
-    finding sum, one arm per evidence shape a failing verdict carries.
-  - The one mint, `vd-mint`, takes a gate, the gate's outcome, and an
-    observation whose constructor the producing module keeps: a run's
-    observation from the run cell and metered evaluator (`UP2`, `UP1`), a scan
-    of stored bytes from the cell's store, or the checker's acceptance. Subject
-    digest, admission run id, producer digest, inputs digest and count, fuel
-    given and spent, the end and the trace digest are read off the
-    observation through its module's accessors. Class and kind are computed
-    from the gate's registration and the outcome. No caller passes any of
-    them.
-  - The record's digest is SHA-256 over its canonical bytes. The record is
-    written once to the cell's store under that digest, before any guard reads
-    it.
+  - The record module holds `BvVerdict`, its constructor kept under `N54`, a
+    finding sum, one arm per evidence shape a failing verdict carries, and
+    `BvObs`, a closed sum with one arm per producer, each arm wrapping that
+    producer's observation type whose constructor the producer keeps: a run
+    from the run cell and metered evaluator (`UP2`, `UP1`), a scan of stored
+    bytes from the cell's store, the checker's acceptance. A gate is no
+    producer: adding a producer is an edit to this sum, and no gate module
+    defines a type the mint accepts.
+  - A producer makes an observation from a request naming only the gate and
+    the admission. It runs the gate's registered inputs at the gate's
+    registered fuel (`UP23`'s corpus, fixed in the cell build), computes the
+    subject digest over the bytes it ran, takes the run id from the admission
+    value, reads its own image digest, and writes the gate into the
+    observation. No caller supplies any of these.
+  - The one mint, `vd-mint`, takes a gate and the observations of that gate's
+    session over one subject, one or more (`E378`'s verdict folds several
+    runs). It refuses a list whose observations disagree on subject digest,
+    run id or producer digest, or name a gate other than the one given. It
+    applies the gate's registered judge to the observations; the judge is a
+    pure function in the gate's own module, reached through a total case on
+    `BvGate` in the record module. The judge answers pass, fail with its
+    finding, or no verdict (an envelope alarm, a gate not applicable), and on
+    no verdict the mint builds nothing and hands the cause back for the
+    cell's record. Subject digest, admission run id, producer digest, inputs
+    digest and count, fuel given and spent, each run's end and trace digest
+    are read off the observations through their modules' accessors. Outcome,
+    class and kind are computed: the outcome by the judge, class and kind from
+    the gate's registration and the outcome. No caller passes any of them.
+  - The record's digest is SHA-256 over its canonical bytes. The mint alone
+    writes the store's verdict records: it refuses a second record for the
+    same gate, run id and producer digest, writes the record once under its
+    digest, and appends the digest to a `KC74` entry for the run id, before
+    returning and before any guard reads it. A reader takes a run id's verdict
+    digests from `KC74` alone and reads each from the store against its
+    digest; a stored record no `KC74` entry names is never read. The read-back
+    takes a digest and the store, never caller bytes.
   - `vd-binds?` answers whether a record counts for an admission: its subject
     digest, run id and producer digest equal the admission's and the running
     cell's.
 - **Costs:** two modules and the arm; an observation type with a kept
   constructor owed by each producer (`UP1`, `UP2`, and the checker under
-  `N54`); every later gate element adds one `BvGate` arm and its three lines;
-  every cell rebuild re-runs every battery, since records from another producer
-  digest do not count.
+  `N54`); every later gate element adds one `BvGate` arm, its three lines and
+  one judge case, so the record module imports each gate's pure judge; a
+  `KC74` entry per record; every cell rebuild re-runs every battery, since
+  records from another producer digest do not count.
 - **Forbids:** a pass with no run or check behind it, since no observation
-  exists to mint from; a caller stating a kind or a class; a genuine verdict
-  counting for other bytes, another admission or another cell build; a host
-  stop or an envelope alarm built as a verdict, since no observation and no
-  outcome arm says either. It leaves to the battery's run mutants (`UP23`,
+  exists to mint from; a caller stating an outcome, a kind or a class, so a
+  genuine failing run cannot be minted a pass; an observation made for one
+  gate minted for another, or a gate run over inputs or fuel its caller
+  chose; a gate re-run until it passes, since the second record at the same
+  key is refused and the first stays in `KC74`; a genuine verdict counting
+  for other bytes, another admission or another cell build; a host stop or
+  an envelope alarm built as a verdict, since the judge's no-verdict answer
+  builds nothing. It leaves to the battery's run mutants (`UP23`,
   `records/author-calls.md:549`) a gate's judge answering pass on an
   observation that should fail, which is the gate's correctness and outside
   any record.
+- **Until `N54` lands.** `N54` is unbuilt and blocked on `N53`
+  (`docs/arcs/enforcement-arc.md:607-608`), so every constructor in the tree
+  leaves its module today. The record module, `BvObs`, the producers'
+  observation types and the mint build after `N54` (§6 Builds after), as
+  `E359` step 4, which takes them, does (`E359 SPEC:390`); before it no
+  verdict exists to forge. The leaf vocabulary and the `Reason` arm mint
+  nothing and may land first. A session that lands the record module before
+  `N54` lands it with row V12, a census naming every module other than the
+  record module that writes `BvVerdict`'s or `BvObs`'s constructors, and other
+  than each producer that writes its observation's constructor: a grep, so
+  detection, the standing `test-floor.chiral:66-80` states for `Builder`, and
+  a named limit until `N54`.
 
 ### Shape C: a signed record
 
@@ -280,13 +325,15 @@ decides only what a pass counts for, which `E359` reads (`:692`).
 | 1 | Is the record a `Reason` arm, `Judg` arms, or a type of its own? | RESOLVED | a type of its own joined by one `Reason` arm carrying class, kind and digest: `diag.chiral:12-18`, `r-skipped` at `:147`, `r-port` at `:154-156` (§4) |
 | 2 | Who supplies the kind? | RESOLVED | the gate's registration and the outcome, computed in the mint; requirement 4 (`docs/arcs/unknown-program-arc.md:131-134`) and the scanner's two answers at `:179` |
 | 3 | What is a pass from a detector with no run mutant? | RESOLVED: evidence | `records/author-calls.md:549`, "Gates without mutants are the first basic layer … but none are a trust sign"; `BvGate`'s mutant label is checked by `UP23`'s phase |
-| 4 | What does the mint take, so a kept constructor is enough? | RESOLVED: an observation whose constructor the producer keeps | `E359 SPEC:108` names the forged guard; `test-floor.chiral:66-80` names why a cap alone detects and does not prevent |
+| 4 | What does the mint take, so a kept constructor is enough? | RESOLVED: a gate and the observations of its session, whose constructors their producers keep, and nothing a caller states; the outcome is the gate's registered judge applied inside the mint | `E359 SPEC:108` names the forged guard, and an outcome passed beside a genuine observation lets its holder mint a pass for a run that failed, the same invented verdict; `test-floor.chiral:66-80` names why a cap alone detects and does not prevent |
 | 5 | Does a record survive a rebuild of the cell? | RESOLVED: no | FD-121: every pinned checker cache invalidates on upgrade, none keeps a lower tier; the canonical profile is the most hardened (`docs/decisions/decision-ceremony.md:64-66`) |
 | 6 | Does a record from another instance count? | RESOLVED: not in this element, on any profile | the run id is bound to this instance's `KC74` head (`docs/arcs/parts/key-custody-KC82.md:204`), so a foreign record binds no local admission; the canonical profile refuses unvetted foreign input (`UP25.md:291`). A profile that would import records needs Shape C and a row of its own (§7 item 3) |
-| 7 | Is fuel-out a verdict, and a host stop? | RESOLVED: fuel-out is an observation a gate judges; a host stop and an envelope alarm are neither observation nor verdict | requirement 1 (`docs/arcs/unknown-program-arc.md:116-121`) makes running out a value; `host-stop.chiral:1-6`; `UP24.md:360-364` |
+| 7 | Is fuel-out a verdict, and a host stop? | RESOLVED: fuel-out is an observation a gate judges; a host stop and an envelope alarm are neither observation nor verdict | requirement 1 (`docs/arcs/unknown-program-arc.md:117-121`) makes running out a value; `host-stop.chiral:1-6`; `UP24.md:360-364` |
 | 8 | Which classes does a program's record have to cover? | DEFERRED(`E359`) | the required set and the counting are `E359` step 7's (`UP22` folded); `UP24.md:383` and its residue item 2 owe the sealed class's words to step 7 and requirement 2 |
 | 9 | Does a proof verdict admit while a soundness hole is open? | DEFERRED(`E359`, `unknown-program/UP11`) | the checker's acceptance is false under an open hole (`docs/goals/enforcement.md:274-276`); stage 1 runs `UP11`'s detectors before any proof verdict is read (`E359 SPEC:667-675`) |
 | 10 | What bytes does a trace digest cover? | DEFERRED(`unknown-program/UP1`, `unknown-program/UP2`) | the trace is the evaluator's and the cell's; this row fixes that its digest is SHA-256 and that the per-run detail sits in the store under it |
+| 11 | May a gate be re-run under one admission until it passes? | RESOLVED: no; one record per gate, run id and producer digest, its digest logged in `KC74` at mint | any failing verdict refuses (`E359 SPEC:689`), which a re-run that hides the first answer would defeat; Shard 3 refuses a second line per (gate, mutant) for the same reason (`docs/banks/attack-position.md:362`) |
+| 12 | Where does a reader find a run id's records? | RESOLVED: in `KC74`'s entries, never a store listing | `KC74` is append-only by type with an outside anchor (`docs/arcs/key-custody-arc.md:498`); a content digest proves a named record unaltered and says nothing of a record added beside it |
 
 No NEEDS-AUTHOR. `records/author-calls.md:802`, who besides the cell may bar a
 digest, stays open and does not reach this row: under every option a bar is
@@ -305,15 +352,21 @@ row are the session's (§7 item 1).
 | class | CWE (`CVCWECSV`) | today | held by |
 |---|---|---|---|
 | the program under test spells a verdict on its output, or writes one where the cell reads | 117 (`:100`), 345 (`:303`) | no verdict exists | construction: the cell builds the record from its own reads; the program's output is never parsed (`UP24.md:437`); the store is the cell's (`E359` step 4) |
-| in-tree code mints a pass with no run behind it | 345 (`:303`), 807 (`:655`) | `Builder` detects and does not prevent (`test-floor.chiral:66-80`) | type: the constructor kept under `N54`; the mint takes an observation the producer keeps. Until `N54` builds, detection, and the gate's fixture that builds a `Verdict` outside its module refused at load is the row that turns red |
+| in-tree code mints a pass with no run behind it | 345 (`:303`), 807 (`:655`) | `Builder` detects and does not prevent (`test-floor.chiral:66-80`) | type: the constructor kept under `N54`; the mint takes observations the producers keep (V6). The record module builds after `N54`; one landed earlier carries V12's census, detection and a named limit (§4, Until `N54` lands) |
+| in-tree code holding a genuine failing observation mints a pass | 807 (`:655`), 345 (`:303`) | none | construction: the mint takes no outcome; the gate's registered judge computes it inside the mint (V8) |
+| an observation made for one gate minted under another, or a gate run over inputs or fuel its caller chose to pass | 1023 (`:709`), 807 (`:655`) | none | construction: the producer runs the gate's registered inputs at its registered fuel and writes the gate into the observation; the mint refuses an observation naming another gate (V10) |
+| a gate forging its own observation | 345 (`:303`) | none | type: a gate is no producer; `BvObs` is closed over the producers in the record module, and each producer keeps its observation's constructor |
+| a gate re-run until it passes, its failing records left unread | 294 (`:254`), 636 (`:541`) | none | construction: a second record at the same gate, run id and producer digest is refused (V9), and every record's digest is in `KC74` at mint |
 | a statistical pass or a scanner's silence counted as a gate pass | 1023 (`:709`) | no kind exists | construction: the kind is computed from `BvGate`'s pass kind and the outcome; the mint has no kind parameter. A mutant setting every pass kind to gate fails the evidence row |
 | a pass from a detector with no run mutant counted as a gate pass | 1023 (`:709`) | none | construction: a `BvGate` whose mutant label is absent passes at evidence (`records/author-calls.md:549`); `UP23` checks each label runs and reddens |
 | a genuine verdict replayed for other bytes | 294 (`:254`) | none | gate: `vd-binds?` compares the subject digest the observation carried with the admission's digest |
 | a genuine verdict replayed into a later admission of the same bytes, past a bar or a refusal | 294 (`:254`) | none | gate: the admission run id from `KC74`'s head (`KC82.md:204`) is bound in the record and compared |
 | a verdict made by a cell build since changed, or by a detector since found unsound | 299 (`:259`), 370 (`:325`) | none | gate: the producer digest is bound and compared, so a rebuilt cell counts none (FD-121's default). A gate overturned by revisit changes the cell, so every record it made stops counting; `UP25` question 8's re-admission follows from that |
 | a record whose fields disagree with the runs it names: inputs, fuel or trace swapped | 354 (`:312`) | none | construction: those fields come from the observation's accessors. A reader re-derives a gate verdict by re-running the stored inputs at the stored fuel and comparing the trace digest; that re-run is owed (§7 item 4) |
-| a stored record altered or replaced at rest | 353 (`:311`), 642 (`:547`), 471 (`:403`) | none | construction: the record is stored once under its SHA-256 digest and read back against it; `KC74` holds the digest, appended by a holder distinct from the cell (`docs/arcs/key-custody-arc.md:498`) |
-| a failing verdict dropped, so its absence reads as a pass | 636 (`:541`), 390 (`:337`) | none | construction: coverage counts present passes, so an absent verdict leaves its class uncovered; a failing verdict refuses where it is produced (`E359 SPEC:689`), so no later step can drop it |
+| a stored record altered or replaced at rest | 353 (`:311`), 642 (`:547`), 471 (`:403`) | none | construction: the record is stored once under its SHA-256 digest and read back against it (V5); `KC74` holds the digest, appended only by its holder, append-only by type (`docs/arcs/key-custody-arc.md:498`) |
+| a forged record added to the store beside the genuine ones | 345 (`:303`), 642 (`:547`) | none | construction: a reader takes digests from `KC74` alone, so a record no entry names is never read (V11); only the mint writes the store's verdict records |
+| caller bytes read back as a record | 502 (`:432`) | none | construction: the read-back takes a digest and the store, never bytes (V7) |
+| a failing verdict dropped, so its absence reads as a pass | 636 (`:541`), 390 (`:337`) | none | construction: the mint logs every record's digest in `KC74` before it returns, and coverage reads the run id's records from `KC74`, so a failing record minted cannot be left out; any failing verdict refuses (`E359 SPEC:689`). An absent record leaves its gate's classes uncovered |
 | a host stop, a cap kill or an envelope alarm read as a verdict on the program | 754 (`:607`) | the suite's host stop is a third ending (`host-stop.chiral:1-6`) | type: no observation or outcome arm says a host cause; `E378`'s envelope alarm writes no record (`UP24.md:360-364`). A cap kill is an end in the run's observation, judged by its gate |
 | a rendering read back as the verdict | 117 (`:100`) | condition 2 refuses a gated refusal whose verdict is text (`docs/goals/enforcement.md:40-43`; `docs/definitions/bug-classes.md:27`) | construction: rendering is a total function from the record; no function builds a record from text; `E359`'s `ev-fail (cause Str)` carries the record's digest after its revisit (§7 item 5) |
 | two subjects under one digest | 328 (`:286`) | none | SHA-256 (`E248`), FD-112's measured choice; a collision is a named limit, as SLSA names it there |
@@ -334,19 +387,21 @@ notes for the rest. Residue (§7 item 1).
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/unknown-program-arc.md:25`).
 - **Catalog row:**
-  `| E<NN> | **A battery verdict is a record built from the run or check it judged: subject, inputs, fuel, trace digest, outcome and a kind the gate's registration fixes.** A leaf vocabulary closes the 25 Shard 8 classes, the sealed-observation class, the three kinds (proof, gate, evidence) and one arm per battery gate with its classes, pass kind and run mutant. The record's constructor is kept under enforcement/N54 and its one mint takes an observation the producer keeps (the run cell, the metered evaluator, the cell's store, the checker), so no caller states a kind, a class, a fuel or a trace. The record binds the subject digest, the admission run id and the cell's own digest, is stored once under its SHA-256, and counts only for the admission and cell build it names. A pass from a detector with no run mutant is evidence. A host stop or envelope alarm is never a verdict. typing/diag gains r-verdict carrying class, kind and the record's digest. | law | dudect's pass as evidence (FD-175 §4); checker-keyed verdict caches invalidated on upgrade (FD-121); signed digests and recomputed agreement (FD-112); the consumer validates (FD-175 §1) | published | docs/arcs/unknown-program-arc.md requirement 4 and docs/goals/enforcement.md condition 6 admit on a record with no failing verdict and no evidence verdict alone; E359's transitions take this record as evidence and need its constructor kept; records/author-calls.md:549 sets what a gate without a run mutant is worth | SH |`
+  `| E<NN> | **A battery verdict is a record built from the run or check it judged: subject, inputs, fuel, trace digest, outcome and a kind the gate's registration fixes.** A leaf vocabulary closes the 25 Shard 8 classes, the sealed-observation class, the three kinds (proof, gate, evidence) and one arm per battery gate with its classes, pass kind and run mutant. The record (BvVerdict) has its constructor kept under enforcement/N54, and its one mint takes a gate and the observations of that gate's session, each kept by its producer (the run cell, the metered evaluator, the cell's store, the checker) and naming the gate it was made for; the gate's registered judge computes the outcome inside the mint, so no caller states an outcome, a kind, a class, inputs, a fuel or a trace. The record binds the subject digest, the admission run id and the cell's own digest, is one per gate, run id and cell build, is stored once under its SHA-256 with that digest logged in KC74, is read only through KC74's entries, and counts only for the admission and cell build it names. A pass from a detector with no run mutant is evidence. A host stop or envelope alarm is never a verdict. typing/diag gains r-verdict carrying class, kind and the record's digest. | law | dudect's pass as evidence (FD-175 §4); checker-keyed verdict caches invalidated on upgrade (FD-121); signed digests and recomputed agreement (FD-112); the consumer validates (FD-175 §1) | published | docs/arcs/unknown-program-arc.md requirement 4 and docs/goals/enforcement.md condition 6 admit on a record with no failing verdict and no evidence verdict alone; E359's transitions take this record as evidence and need its constructor kept; records/author-calls.md:549 sets what a gate without a run mutant is worth | SH |`
 - **Ledger row,** under `## TR · Trust, custody & security`:
-  `| E<NN> | verdict | design | The battery's verdict record: leaf vocabulary of classes, kinds and gates; a kept record minted only from a producer-kept observation, kind computed from the gate's registration and outcome; subject digest, admission run id and cell digest bound; stored once under SHA-256; r-verdict in typing/diag | SH |`
+  `| E<NN> | verdict | design | The battery's verdict record: leaf vocabulary of classes, kinds and gates; a kept record minted only from producer-kept observations naming their gate, outcome computed by the gate's judge, kind from the gate's registration and outcome; subject digest, admission run id and cell digest bound; one per gate, run id and cell build; stored once under SHA-256, its digest logged in KC74; r-verdict in typing/diag | SH |`
 - **Arc edits the mint makes:** `UP3`'s element cell to the `E#`.
-- **Size:** five to seven files, 450 to 650 lines, by analogue:
+- **Size:** five to seven files, 500 to 720 lines, by analogue:
   - the leaf vocabulary, 90 to 130 (26 class arms, 3 kinds, a gate sum that
     starts with the gates already minted, `E378`'s, and grows one arm per
     later gate, three total functions; `diag.chiral`'s `Judg` with its
     accessors is the measure);
-  - the record module, 150 to 220 (the record, the finding sum, the mint, the
-    kind rule, `vd-binds?`, the canonical bytes and digest, the store write and
-    read-back, the rendering; `test-floor.chiral:622-760` is the measure for a
-    verdict fold with its sums);
+  - the record module, 200 to 290 (the record, the finding sum, `BvObs`, the
+    mint with its agreement checks and judge case, the kind rule, `vd-binds?`,
+    the canonical bytes and digest, the store write with its second-record
+    refusal and `KC74` append, the read-back from `KC74`'s digests, the
+    rendering; `test-floor.chiral:622-760` is the measure for a verdict fold
+    with its sums);
   - `diag.chiral`, 25 to 35 (one arm, 8 accessor cases, its sentence, on
     `r-port`'s count);
   - a judge `prog/gate-verdict.chiral` with its front end and one `run_phase`
@@ -359,16 +414,30 @@ notes for the rest. Residue (§7 item 1).
   digest differs does not bind; V4 an evidence-kind gate's pass and a
   mutant-less gate's pass read kind evidence, a gate's hit reads kind gate; V5
   a stored record whose bytes do not hash to its name is refused at read; V6 a
-  fixture building `Verdict` outside its module is refused at load (after
-  `N54`); V7 no def in the tree returns `Verdict` from `Str` or `Bytes` other
-  than the store's read-back. Mutants, each run: M-KIND (every pass at gate:
-  V4), M-RUNID (run id not compared: V2), M-PRODUCER (producer digest not
-  compared: V3), M-DIGEST (the trace digest left out of the record's canonical
-  bytes: V5), M-NOMUTANT (an absent mutant label read as present: V4).
+  fixture building `BvVerdict` outside its module is refused at load (after
+  `N54`); V7 no def in the tree returns `BvVerdict` from `Str` or `Bytes`, the
+  read-back taking a digest and the store; V8 `vd-mint` has no outcome, kind
+  or class parameter, and a failing observation mints a failing record
+  whatever its caller; V9 a second mint at the same gate, run id and producer
+  digest is refused; V10 an observation naming gate X is refused by a mint
+  for gate Y; V11 a well-formed record in the store under its own digest,
+  named by no `KC74` entry, is not read by coverage; V12, only while `N54` is
+  unbuilt, the census of §4 names no module but the owners writing
+  `BvVerdict`'s, `BvObs`'s or a producer observation's constructor. Mutants,
+  each run: M-KIND (every pass at gate: V4), M-RUNID (run id not compared:
+  V2), M-PRODUCER (producer digest not compared: V3), M-DIGEST (the trace
+  digest left out of the record's canonical bytes: V5), M-NOMUTANT (an absent
+  mutant label read as present: V4), M-SECOND (the second-record refusal
+  dropped: V9), M-GATE (the observation's gate not compared: V10),
+  M-LISTING (coverage reads the store's listing: V11), M-CENSUS (a fixture
+  module writing `BvVerdict`'s constructor, V12 must redden).
 - **Builds after:** `enforcement/N54` (`E331` beneath it) for the kept
   constructor; `E248`'s SHA-256; `unknown-program/UP1` and `UP2` for the run
-  observation; `key-custody/KC74` for the digest's entry; `E359` step 4 for the
-  store. The leaf vocabulary and the `Reason` arm depend on none of them.
+  observation and the cell's store; `unknown-program/UP23` for each gate's
+  registered inputs and fuel; `key-custody/KC74` for the digest's entry;
+  `E359` step 4, which copies the admitted bytes into the store
+  (`E359 SPEC:402`). The leaf vocabulary and the `Reason` arm depend on none
+  of them.
 - **Related:** [[arcs/unknown-program-arc]], [[banks/attack-position]],
   [[banks/evidence-and-split]], [[goals/enforcement]].
 
@@ -397,14 +466,30 @@ Five items, none written by this run.
 5. **Owed to other rows' text:**
    - `E359` step 1: `ev-fail (cause Str)` (`E359 SPEC:249-251`) is a text cause on
      a gated refusal; a revisit carries the failing record's digest in it.
-     Step 7's coverage reads `vd-binds?` before it counts a record.
+     Step 7's coverage takes the run id's record digests from `KC74`, reads
+     `vd-binds?` before it counts a record, and counts a class covered by a
+     gate's record, not by any record naming the class. Step 3's entry kinds
+     (`E359 SPEC:336-338`) gain one entry per minted record carrying its
+     digest, which the mint appends.
    - `unknown-program/UP1`, `UP2`: each owes an observation type whose
-     constructor its module keeps, with accessors for subject digest,
-     admission run id, cell digest, inputs digest and count, fuel given and
-     spent, the end and the trace digest; `UP2` owes the cell's reading of its
-     own image digest at start.
-   - `enforcement/N54`: this element is a consumer, `Verdict` and each
+     constructor its module keeps, with accessors for the gate it was made
+     for, subject digest, admission run id, cell digest, inputs digest and
+     count, fuel given and spent, the end and the trace digest. Each takes a
+     request naming only the gate and the admission: it runs the gate's
+     registered inputs at its registered fuel, digests the bytes it ran
+     itself, and takes the run id from the admission value. `UP2` owes the
+     cell's reading of its own image digest at start.
+   - `unknown-program/UP23`: each gate's inputs and fuel, registered in the
+     cell build, which the producers read.
+   - `enforcement/N54`: this element is a consumer, `BvVerdict`, `BvObs` and each
      producer's observation type.
    - `E378` (`UP24`): its verdict is one `BvGate` arm, classes the
      sealed-observation class, pass kind gate; its failing U-rows map to the
-     finding sum's state-read and attempt arms.
+     finding sum's state-read and attempt arms. Its `sg-verdict` is that
+     gate's registered judge, `sg-alarm` and `sg-na` its no-verdict answers,
+     and its sealed flag an observation field. Two of its lines read against
+     this design: step 5's "the judge reads each run's `UP3` record"
+     (`E378 SPEC:349`) against step 4's one record over the runs (`:317`), and
+     §1's "the cell's record for the alarm" in `UP3`'s module (`:42`) against
+     step 4's target (`:316`) and this design, where an alarm is no record of
+     this module.
