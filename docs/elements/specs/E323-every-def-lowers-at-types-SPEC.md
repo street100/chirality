@@ -3,7 +3,7 @@ element: E323
 slug: every-def-lowers-at-types
 title: "**Every def lowers at its type's arity and no call has a lambda at its head: eta-expansion at the def, a let at the redex, re-checked by …"
 design: arcs/parts/lowering-and-emit-LE57.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -491,7 +491,7 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
   - **`E384`'s strips are not retired.** `seal-erase` places an annotated head after the pass
     (§2, annotated heads, se4 and se6) and `E384`'s strips lower it. `app-head-x`, `head-ty`,
     the two closure-pass sites and `expr-app`'s `(case (strip-ann head)` stay as `E384` builds
-    them. Step 3 gives M18 and M19 their new subjects.
+    them. Step 3 gives Phase 57's M18 and M19, `E384`'s, their new subjects.
   - `front-load`: `spr-ok s2` becomes `(let (e (etd-fix s2)) (let (s3 (eta-defs e s2)) (case (etd-recheck s3
     (etd-changed e (sig-globals s2))) ((some w) (fl-err (str-cat "eta-expansion broke a checked
     def: " w))) ((none) (fl-ok (seal-erase s3))))))`, inside `E261`'s `port-ok` arm; `E` is read once off `s2` and handed to both, since the extern clause reads `sig-prims` (`kernel.chiral:253`), which the entry list does not carry. Every input
@@ -593,7 +593,8 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
     `size-case-10` exits 246 and R55 `size-mix-10` exits 0, each ELF within 8,192 B of its
     *d* = 1 form compiled by the candidate (`size-case-1` exit 255, `size-mix-1` exit 255), a
     non-empty check before each size is read, so a change elsewhere in the compiler moves both
-    sides. Pinned at today's refusal, `compile-main: extern does not lower: <cause>`, each
+    sides. Pinned at the candidate's refusal, `compile-main: extern does not lower: <cause>` (on
+    `HEAD` R56 to R63 and R65 to R67 read `higher-order application`, §4's baseline), each
     flipped to its source's value by the build named: R56 `sib-arm-let`, R57 `sib-arm-bare`, R58
     `sib-arm-bind` at `lambda stays upper` (`E387`); R59 `sib-case-bare`, R60
     `sib-case-default`, R61 `sib-case-order`, R62 `sib-case-lin`, R63 `sib-case-nest` at
@@ -604,7 +605,11 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
     built before this element leaves its rows at their source's values when this build pins
     them, as `E384`'s R40 and R41 are carried (LE-38). The admission rows: R68 `let-head-sh`
     exits 12, R69 `let-head-chain` 10, R70 `let-head-callee` 3, the let-headed `sh` that
-    Phase 27 and Phase 57 read before `LE93` (§2, decision 6).
+    Phase 27 and Phase 57 read before `LE93` (§2, decision 6). R64 and R70 read the same on
+    `HEAD` as on the candidate and no mutant below reddens them: R64 is kept so that `E390`'s
+    build moves a row, R70 so that a change to the pass which breaks a let-headed `sh` lowered
+    from another module shows; each fails only under such a regression, stated here rather than
+    hidden (`records/gate-audit.md` GA-22).
   - Mutants, each a compiler built from the candidate's `lib/` with one edit, under the 1,024 MB
     cap, one at a time: **M1** `etd-def` answers `none`: R1 to R3, R15, R17 refused with
     today's messages, R11 and R12 still exit 7. **M2** every redex let at ω: R8 (`L4`) refused
@@ -655,6 +660,9 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
     **M18** `etd-head-lam?` lambda-only beside M14's edit (`LE93`'s Md): R33 refused at
     lowering and not by the re-check, the falsifier of the widened re-check set (`LE93` decision
     7), as M2's `L4` pin is of the set's first widening; the message pinned from the run.
+    Lambda-only drops `LE92`'s `t-ann` arm with `LE93`'s `t-let` and `t-case` arms, and R33's head
+    is annotated, so M18 falsifies the three arms together; no row reddens under the `t-let` and
+    `t-case` arms dropped alone, since a correct R2 or R3 rewrite left unchecked lowers the same.
     **M19** R3 binding the head at variables too (`LE93`'s Mv): R47 refused, `higher-order
     application`, its bare head leaving `f` untyped while `E327` is unbuilt, so its ELF no
     longer equals `case-ctl-var`'s; expected besides R54 and R55, whose innermost case head
@@ -702,11 +710,13 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
     field reads `its_arm_does_not_lower_lambda_stays_upper` on `HEAD` and on the candidate. M5 re-aimed: the
     refused arm admitted to the sum. M1, M3, M4 keep their edits. Every expected line re-pinned
     from the run; the header's account of which rows nothing reddens (`:96-108`) re-measured.
+    M2 and M5 each redden R4 and their `cause=` values differ (`:64-68`), or one of them falsifies
+    nothing on the new breaker and the step stops.
   - Phase 57: R17 reads `e323_arm_refused`, status 1, needle `sh: its arm does not lower:
     lambda stays upper`; R24 reads `e323_callee_fails`, `exit 3`; R28 reads
     `e323_chain_blame`, status 1, `hh: its arm calls mid <- sh: extern does not lower:
     lambda stays upper`. Each row's note names `E387` as the build that moves it. The three fixtures appended to `closure-dispatch.sh:97-102`.
-    The red sets of M6, M7, M9, M10, M12 and M14 re-pinned from the run, with one condition: a
+    The red sets of Phase 57's M6, M7, M9, M10, M12 and M14 re-pinned from the run, with one condition: a
     mutant that reddened R17, R24 or R28 before reddens its re-pointed row, or the row has lost
     its falsifier and the step stops.
   - Phase 57, `E384`'s strips (§2, annotated heads). Two fixtures, each declaring `seal` as
@@ -715,7 +725,7 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
     R40 and R41 after `E395`'s R36 to R39 (E395 SPEC §2): `e323_seal_ann_global`, kind 0,
     `exit 7`, a global head under an annotation `seal-erase` places, lowered by `expr-app`'s
     strip; `e323_seal_ann_var`, kind 0, `exit 42`, the same over a variable, lowered by
-    `rw-app-disp`'s. M18 and M19 keep their edits; M18's red set becomes the variable row alone
+    `rw-app-disp`'s. Phase 57's M18 and M19 keep their edits; M18's red set becomes the variable row alone
     and M19's the global row alone (§2's M18 and M19 columns), re-pinned from the run. R32 to
     R35 keep their values, reached through R4; the header's account of which strip each row
     measures (E384 SPEC `:334-345`) is re-written to say so. If M18 or M19 reddens no row,
@@ -765,11 +775,12 @@ Sources, logs, the build scripts and the three diffs (`e384c`, M18, M19) are in
   read, on `HEAD` as after the build. No Phase 123.
 - **Expected:** Phase 123 green with M1 to M19 red at exactly their pins; Phase 27 green on
   the new breaker with R6 on its control blob; Phase 57 green with R17, R24, R28 on the `e323_`
-  fixtures, R40 and R41 green, R32 to R35 at their values, M18 red at R41 alone and M19 at R40
+  fixtures, R40 and R41 green, R32 to R35 at their values, Phase 57's M18 red at R41 alone and its M19 at R40
   alone; Phase 117 green with R14 at exit 42; every other phase equal to the step 0 baseline
   row for row.
 - **Named phase:** Phase 123, `tools/test/eta-def.sh`, judged by `prog/gate-eta-def.chiral`.
-- **Mutant:** M1 (no eta) reddens R1 to R3, R15, R17; M2 (redex let at ω) reddens R8 by the
+- **Mutant:** Phase 123's own, numbered within the phase as every gate here numbers them, so a
+  mutant of Phase 27 or Phase 57 is named with its phase. M1 (no eta) reddens R1 to R3, R15, R17; M2 (redex let at ω) reddens R8 by the
   re-check and R11 by the run; M3 (no shift) reddens R15 by the re-check; M4 (cheap always)
   reddens R4, R7, R19 (an effect run twice), R20, R21, R22 and R23; M5 (parameterless global an atom)
   reddens R21; M6 (no fixed point) reddens R20 and R22; M7 (a variable head takes any count)
@@ -1056,3 +1067,48 @@ Probes peak 9 to 20 MB. Sources and logs in `records/probes/session-5ac3cc62-e32
 - **Prior art.** No new fork; FD-228 item 3 stands as `LE-38` cited it.
 - **Owed outside this SPEC**, written nowhere here: `LE93`'s design reads the non-variable spine
   only, which R35's reach leaves it.
+
+## 10. SPEC audit, 2026-11-22, a let or case head at any argument
+
+Verdict PASS, scoped to `LE-40`'s revisit: `LE93`'s five edits in step 1, Phase 123's R32 and
+R33 at exit 7, R36 to R70, M14 read as `LE93`'s Mb and M15 to M19, Phase 27's breaker with R1
+to R5, M2 and M5, and Phase 57's R17, R24 and R28 re-pointed at C7. Read against `HEAD`
+`d86212b1`, `lib/` unchanged since `489f2c3b`. `LE-40`'s `sbH` compiler re-used as built
+(2,208,127 B). Probes re-run under `tools/contain/contain.sh -m 1280` on `sbH` and on
+`bin/chirality-bin`: on `sbH` R36 (ku) 7, R41 (yL10) 10, R53 (eM2) 5, R46 (ln1L) 7, R54 (xA10)
+246 at 78,207 B against `size-case-1` (xA1) 255 at 74,111 B, R56 (hbA) `lambda stays upper`,
+R64 (`LE93`'s g1) `reference stays upper`, R68 (g2) 12, R32 (k1) 7 with its ELF `cmp`-equal
+to `ann-ctl-let`'s (s1), R33 (k2) 7; on `bin/chirality-bin` all of those but R64 read
+`higher-order application`, and R68 is refused at its let head. av3 refuses with `sh: its arm
+does not lower: lambda stays upper` and fv3 exits 3 on both. Sources and logs in
+`records/probes/session-5ac3cc62-e323-audit4.tar.xz`.
+
+- **C7 outlasts the build.** `E390`'s step 0 stops unless `E323` is built (E390 SPEC `:100`),
+  and `E387`'s stops unless `E390` is (E387 SPEC `:131-132`), so the cause the three re-pointed
+  rows read stands until `E387`. The breaker's `cause=` value, cut and normalised as
+  `defunc-blame.sh:61-63` writes, is `its_arm_does_not_lower_lambda_stays_upper`, and its
+  symptom line is av3's.
+- **Fixed, four.** Phase 27 had no stop condition for M2 and M5, which redden the same six
+  cells and differ only in `cause=` (`defunc-blame.sh:64-68`), so a re-pin could have graded
+  one of them green; step 3 now stops unless both redden R4 with distinct values. The sibling
+  rows were pinned at "today's refusal", which on `HEAD` is `higher-order application` for
+  R56 to R63 and R65 to R67 (hbA above); they are pinned at the candidate's. R64 and R70 read
+  the same on `HEAD` as after the build and no mutant reddens them; step 2 now says so. M18's
+  lambda-only edit drops `LE92`'s `t-ann` arm with `LE93`'s two, and R33's head is annotated
+  (`eta-def.H.chiral:179`), so it falsifies the three arms together; step 2 now says that no row
+  isolates the `t-let` and `t-case` arms.
+- **Mutant names.** Not renamed. Mutants are numbered per phase: Phase 57 holds M1 to M20
+  (`E395`'s M20, §9), and Phase 123's M1 to M17 collide with it as M18 and M19 do, so renaming
+  two would leave a gap and the collision. Every Phase 57 mutant this SPEC names now carries its
+  phase (step 1, step 3, §4), and §4's list says its mutants are Phase 123's.
+- **Plan sizing.** Step 1 is about 254 lines in one new module and 8 in `compile-front`; step 2
+  is seventy-three fixtures (thirty-four, `LE93`'s thirty-six, decision 6's three), one module,
+  shell and judge, one commit with nineteen mutant runs that commit nothing; step 3 five fixtures
+  and about 45 lines. Each is one commit.
+- **Citations.** The prototype's `libPW/…/eta-def.chiral:88-90` and `:91-93`, `sbH`'s module,
+  `interp.chiral:82-86`, `closure-dispatch.sh:97-102`, `defunc-blame.sh:96-108` and `:132`, and
+  `gate-closure-dispatch.chiral:190`, `:200`, `:208` hold at `HEAD`.
+- **Prior art.** No new fork; FD-200 and FD-32 stand as `LE-40` cited them.
+- **Owed outside this SPEC**, written nowhere here: `LE93` decision 7 has no falsifier that
+  separates its two arms from `LE92`'s; a mutant pairing those arms' removal with a breaking R2
+  edit on a bare let head is a `revisit` of `LE93`'s §6 if one is wanted.
