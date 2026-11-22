@@ -3,7 +3,7 @@ element: E381
 slug: router-hop-way-fields-hoptable
 title: "**The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or …"
 design: arcs/parts/shrednet-SN18.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -16,10 +16,10 @@ updated: 2026-11-22
 > **Text-level, 2026-11-22.** Written while builds and probes are on hold on
 > this VM: no compiler run, no `contain.sh`. Every probe and cost below is a
 > measure-first step for the implement run, and no row here is measured. The
-> design was read at `96fb855b` after its re-audit (§9); `E357`'s SPEC was read
-> as it stands while a revisit adds `hop-table-link` and the parameters
-> `r v k g`, which `shrednet/SN7`'s working tree already carries (decisions 30
-> and 31, `docs/arcs/parts/shrednet-SN7.md:957-958`).
+> design was read at `96fb855b` after its re-audit (§9); `E357`'s SPEC carries
+> `hop-table-link` and the parameters `r v k g` by its revisit SN-27 (§11) and
+> reads `audited` after its re-audit (§12, `:6`), its seven-parameter form unmeasured
+> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`).
 
 ## 1. Deliverable
 
@@ -28,8 +28,8 @@ updated: 2026-11-22
   `peers-heard`, `joined` and `joined-gated`, and the defs that read and fill
   them: `hop-table-route` and `hop-table-route-gated` answer
   `HopTableRouted`, a `(Maybe (Route (Hop r)))` with the ways after the one
-  that served and the table handed back; `hop-table-read` puts a manifest's
-  declared open routes into `joined` or refuses the whole read naming the
+  that served and the table handed back; `hop-table-read` puts declared open
+  routes (no manifest spells one yet, §2 row K) into `joined` or refuses the whole read naming the
   first refused row; `hop-table-join-gated`, `hop-table-hear-peer` and
   `hop-table-hold` fill the other three; `hop-table-held` reads one held
   entry for `E391`'s holder; `hop-route-links` and `hop-route-pair` map a route
@@ -49,7 +49,7 @@ updated: 2026-11-22
   `records/author-calls.md:817` (`unreviewed`) and left out (design §8,
   `:651-656`); the grant's issue and the endpoint's check (`shrednet/SN25`,
   `SN27`); the introduction and the splice (`shrednet/SN22`); `w-near`
-  (`.planning/REACH-MODEL.md:311-313`); the manifest's literal-only check
+  (unbuilt, design `:307`); the manifest's literal-only check
   (`E163`); the program that opens a deployment's tethers from its rows
   (`shrednet/SN29`); forwarding (`E397`, which calls no router); the asker and
   the holder (`E391`). No `lib/typing/` change, no compiler generation.
@@ -61,22 +61,22 @@ ran (§3 step 1 owes P1 to P7).
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| A. `HopTable`, `E357` SPEC `:191`; `docs/arcs/parts/shrednet-SN7.md:331`, decision 31 (`:958`), working tree | the table binds `r v k g` after `l p B` before `E381` builds, so this element adds fields and no parameters (design §9 residue 1, `:738-745`) | the SPEC at `:191` still reads `HopTable ((l CryptoForm) (p CryptoForm) (B (type 0)))`; SN7's working tree declares the seven, and `E357`'s revisit in flight carries it into the SPEC | **constrains:** step 0 stops unless the landed `HopTable` binds all seven in that order. Every sum this element adds that carries the table takes the seven |
-| B. a field added to the table, decision 30 (`docs/arcs/parts/shrednet-SN7.md:957`) | the four fields join `E357`'s data in the same module (`:409`) | a case binds every field: dropping a binder is `load: field binder usage mismatch` (E357 SPEC Q4b, `:84`), and decision 30 states a field added to the table breaks each case of it. `E357`'s three modules case `hop-table` (`sock-link.chiral` and `pool-bus.chiral` too, decision 30), and its subjects and fixtures under `tools/test/samples/e357/` build it with the constructor | **constrains:** step 1 adds the four binders to every `hop-table` pattern and constructor in `hop-table.chiral`, `sock-link.chiral`, `pool-bus.chiral` and `E357`'s samples, each passed through untouched, and an empty table's four fields are `mtip`. Phase 159 runs green after it, its mutant needles re-checked to occur once. The site count is measured at step 0 |
-| C. reading a link, decision 30; `hop-table-link`, SN7 `:354`, `:957` | the router checks a link's presence and arm (`:321-326`) | `hop-table-link` answers `hop-table-link-stream`, `-tether`, `-bus` with the plan, or `hop-table-link-none`, the table handed back; it walks `links` as the forward does | agrees: every presence-and-arm check here is one `hop-table-link` call, `hop-peer` against the stream arm, `hop-tether` the tether arm, `hop-bus` the bus arm. No def here walks `links` |
+| A. `HopTable`, `E357` SPEC `:191`; `docs/arcs/parts/shrednet-SN7.md:331`, decision 31 (`:958`), working tree | the table binds `r v k g` after `l p B` before `E381` builds, so this element adds fields and no parameters (design §9 residue 1, `:738-745`) | the SPEC at `:191` declares the seven in that order (SN-27, §11), every sum carrying the table takes `r v k g` after `B` (`:192`), and the SPEC reads `audited` (`:6`); the seven-parameter form is unmeasured, its Q16 owed (`:110`) | **constrains:** step 0 stops unless the landed `HopTable` binds all seven in that order. Every sum this element adds that carries the table takes the seven |
+| B. a field added to the table, decision 30 (`docs/arcs/parts/shrednet-SN7.md:957`) | the four fields join `E357`'s data in the same module (SN7 `:409`) | a case binds every field: dropping a binder is `load: field binder usage mismatch` (E357 SPEC Q4b, `:84`), and decision 30 states a field added to the table breaks each case of it. `E357`'s three modules case `hop-table` (`sock-link.chiral` and `pool-bus.chiral` too, decision 30), and its subjects and fixtures under `tools/test/samples/e357/` build it with the constructor | **constrains:** step 1 adds the four binders to every `hop-table` pattern and constructor in `hop-table.chiral`, `sock-link.chiral`, `pool-bus.chiral` and `E357`'s samples, each passed through untouched, and an empty table's four fields are `mtip`. Phase 159 runs green after it, its mutant needles re-checked to occur once. The site count is measured at step 0 |
+| C. reading a link, decision 30; `hop-table-link`, SN7 `:957`, the forward's walk `:354`; E357 SPEC `:198`, §11 | the router checks a link's presence and arm (`:321-326`) | `hop-table-link` answers `hop-table-link-stream`, `-tether`, `-bus` with the plan, or `hop-table-link-none`, the table handed back; it walks `links` as the forward does | agrees: every presence-and-arm check here is one `hop-table-link` call, `hop-peer` against the stream arm, `hop-tether` the tether arm, `hop-bus` the bus arm. No def here walks `links` |
 | D. the maps, `lib/prelude/map.chiral:19-21`, `m-lookup` `:86`, `m-insert` `:99`, `m-insert-new` `:113`, `m-fold` `:163` | four `E27` maps keyed under `E385`'s `mark-digest-cmp` | `Map K V` with `mtip`; the comparator is `(-> K K Ord)`; `mark-digest-cmp` is `(-> (0 l CryptoForm) (MarkDigest l) (MarkDigest l) Ord)` (E385 SPEC `:658`); no size reader; `m-insert` is last write wins (`:97`) | **constrains:** each map takes `(mark-digest-cmp v)` or `(mark-digest-cmp k)`, applied at the def's erased binder (P2); `peers-heard`'s live count is an `m-fold`; the hold tests with `m-lookup` before it inserts |
 | E. the mark face, E385 SPEC `:189-191`, `:196-201`, `:221-233` | `mark-of` makes the held mark; the party maps key by the digest of `party-mark` | `mark-of : (-> Bytes (Mark mark-crypto-form))`, `party-of` at `party-crypto-form`; `mark-digest-get`, `mark-size`, `party-mark` generic in `l` | **constrains:** `hop-table-hold` is typed at `v` = `mark-crypto-form` and generic in the other six (P3); a table at another `v` cannot be handed to it (fixture X2). The router, the read and the inserts stay generic in `v` and `k` |
-| F. the same-bytes test in the hold, design `:348` | bytes whose digest is held under other bytes are refused; the same bytes leave the table as it is | the mark module's `mark-bytes-same-from` is internal (E385 SPEC `:68`); `lib/prelude/string.chiral:76-89` holds `su-cmp-bytes`, a total byte order in a `(cat A)` module; `lib/evidence/ddc.chiral:54`'s `bytes=?` sits under `evidence/` | **constrains:** the hold compares by `su-cmp-bytes a b 0` answering `eq`, and `hop-table.chiral` imports `prelude/string`. No new helper |
+| F. the same-bytes test in the hold, design `:348` | bytes whose digest is held under other bytes are refused; the same bytes leave the table as it is | the mark module's `mark-bytes-same-from` is internal (E385 SPEC `:68`); `lib/prelude/string.chiral:76-89` holds `su-cmp-bytes`, a total byte order in a `(cat A)` module; `lib/evidence/ddc.chiral:54`'s `bytes=?` sits under `evidence/`. `E385` reads `su-cmp-bytes` as the string module's private helper and carries its own loop (E385 SPEC `:635-636`); the loader charges every top-level `def` as an export (`lib/module/loader.chiral:201-215`), so the privacy is the `su-` prefix's convention and the call loads | **constrains:** the hold compares by `su-cmp-bytes a b 0` answering `eq`, and `hop-table.chiral` imports `prelude/string`, a cross-module call on a helper `E385` declined to take, named here. No new helper |
 | G. the per-way answer over the linear table, decision 1; E357 row O (`:104`) | one result data, `HopTableRouted` | a value computed from a linear field binder cannot pass an ω seat, and every walk threads a result sum (row O) | **constrains:** each way is one call of `hop-table-way` (open) or `hop-table-way-gated`, each answering `HopTableRouted` with `rest` `nil`; the fold over the ways sets `rest`. No second per-way sum |
 | H. dropping closed links from `peers-heard`, design `:350-355` | entries whose link is absent are dropped before the room is checked | `m-fold`'s step is an unrestricted `(-> B K V B)` (`map.chiral:163-164`), so it cannot thread the table through `hop-table-link` | **constrains:** the entries are first listed by `m-fold` into a `(List (Pair (MarkDigest k) I64))`, a pure value, then a recursion over that list threads the table through `hop-table-link`, deleting each entry answering `hop-table-link-none` by `m-delete`, the map an accumulator argument (Q6, `:86`) |
 | I. a route with `hop-held` not first | `hop-route-links` and `hop-route-pair` answer `none` for a route whose first hop is `hop-held` (`:340-347`, `:356-359`) | the read and the join refuse `hop-held` anywhere, and `w-held` makes a one-step route; `route-of` is open to importers until `enforcement/N54` (`lib/prelude/route.chiral:11-12`), so a later `hop-held` is buildable, and it maps to no link id and no pair | **constrains:** both answer `none` for `hop-held` at any position |
 | J. the shared refusals, decision 7 (`:374`) | the read and `hop-table-join-gated` refuse a held hop, a bus hop that is not last, and more than `h - 1` onward steps at the route's pair | one condition set at two call sites | **constrains:** one pure check, `hop-route-check`, answers `(Maybe (HopRouteRefused r))`, and both call it; mutant M6 reddens both rows through it, M11 the join's call alone |
-| K. the manifest, decision 9, decision 10 (`:376-377`); `MAP.md:40-43`; `lib/surface/syntax.chiral:34` | a manifest declares `(List (Way r k))` and `(List (Pair (Party k) (Route (Hop r))))` (`:360-362`) | a manifest's body is constructor applications and literals; the literals are `t-lit-i` and `t-lit-s` alone, no `Bytes` literal, and a `Party` is made only by `party-of` over bytes, a call. The loader does not check the kind today (`E163`, `design`), and `hop-table-read` validates whatever produced its rows | **constrains, with a limit:** the sample manifest spells each party as `(party-of (str->bytes "<key>"))`, which loads today and breaks `MAP.md`'s rule; once `E163` checks the kind, no manifest can declare a party or a `w-peer` way until a literal form reaches a `Bytes`-carrying value. Named for `E163` in §5 |
-| L. resolving a manifest from a subject, `tools/test/judge.sh:44-47`; `tools/test/user-refusal.sh:14-15`, `:42` | none | `judge_build` resolves under `lib:prog:tools/test/census`, and a manifest must sit under a root; `user-refusal.sh` resolves its fixtures under `tools/test/samples/e219:lib:prog` | **constrains:** the manifest is `tools/test/samples/e381/e381fx/deploy.manifest`, key `e381fx/deploy`, and the front end resolves the subject under `tools/test/samples/e381:lib:prog:tools/test/census`, as `user-refusal.sh` does |
-| M. totality, decision 14 (`:381`), G11 (`:479`); `lib/typing/totality-check.chiral:15-20`, `:152-156` | the module compiles under a `(total)` profile in the gate | `tot-gate` scans the whole composite; a `(total)` profile over any `fnv1a` importer is refused at `fnv1a-go` (`docs/arcs/parts/shrednet-SN16.md:134`, probe F1t; E385 SPEC `:506-508`), and `hop-table.chiral` imports `mark`, which imports `prelude/fnv1a` | **refuses G11's totality half:** no blob holding this module passes `(total)`. The router's shape is untouched, so the SPEC stays `draft`; G11 keeps its census half, totality is a named limit homed at `checker-core/CK22` (as `E350` homed a router's totality, E350 SPEC `:335`), and decision 14's gate clause is returned to the session as a revisit of the design with this run as trigger (§5) |
-| N. the grant, design §6 (`:446-449`); `docs/arcs/shrednet-arc.md:193` | `SN25`'s `Grant` and its equality, built before this element | `SN25` is `open` and `unminted`; no `Grant` exists, and `joined-gated`'s type names it | **constrains:** step 0 stops unless `SN25`'s `Grant` and its equality have landed; the equality's spelling is taken there. Every def here stays generic in `g` |
+| K. the manifest, decision 9, decision 10 (`:376-377`); `MAP.md:40-43`; `lib/surface/syntax.chiral:34` | a manifest declares `(List (Way r k))` and `(List (Pair (Party k) (Route (Hop r))))` (`:360-362`) | `MAP.md:40-43` holds every `def` body of a manifest to constructor applications and literals, no computation. The literals are `t-lit-i` and `t-lit-s` alone (`syntax.chiral:34`), so no `Bytes` value has a literal spelling. A `Party` holds a `Mark` whose `MarkDigest` holds `Bytes` (E385 SPEC `:196-201`), and the one maker tying the digest to a key is `party-of`, a call that hashes (`:223-224`). So the second list and every `w-peer` way have no manifest spelling: a `party-of` call breaks the rule, and a `party` over an open-built `mark` needs a `Bytes` literal and writes a digest no key is checked against. The loader does not check the kind today (`E163`, `design`), so a call would load now and be refused once `E163` builds; `hop-table-read` validates whatever produced its rows (decision 10) | **refuses the joined half of `:360-362`:** the sample manifest declares only `hrs-ways`, every body a constructor application or literal, no `w-peer`; the subject builds the joined rows and the `w-peer` ways by `party-of` and hands the rows to `hop-table-read`. Returned to the session in §5 item 2 as a revisit of the design's manifest clause, with `E163` |
+| L. resolving a manifest from a subject, `tools/test/judge.sh:45-48`, `:51-54`; `tools/test/user-refusal.sh:14-15`, `:42` | none | `judge_build` builds from `judge_blob`, which resolves under `${JB_LIB:-lib}:prog:tools/test/census` (`:47`), and a manifest must sit under a root; `user-refusal.sh` resolves its fixtures under `tools/test/samples/e219:lib:prog` | **constrains:** the manifest is `tools/test/samples/e381/e381fx/deploy.manifest`, key `e381fx/deploy`, and the front end resolves the subject under `tools/test/samples/e381:lib:prog:tools/test/census`, as `user-refusal.sh` does, by `JB_LIB` set to the samples root then the base or mutant `lib/` |
+| M. totality, decision 14 (`:381`), G11 (`:479`); `lib/typing/totality-check.chiral:15-20`, `:152-156` | the module compiles under a `(total)` profile in the gate | `tot-gate` scans the whole composite; a `(total)` profile over any `fnv1a` importer is refused at `fnv1a-go` (`docs/arcs/parts/shrednet-SN16.md:134`, probe F1t; E385 SPEC `:506-508`), and `hop-table.chiral` imports `mark`, which imports `prelude/fnv1a`. Decision 14 also has the defs recurse on a route: a walk by `route-next` recurses on the onward that `route-next` rebuilds (`lib/prelude/route.chiral:30-34`), no case-bound field of the parameter, and whether `E11`'s classifier reads that as decreasing is unmeasured (P8) | **refuses G11's totality half:** no blob holding this module passes `(total)`. The router's shape is untouched, so the SPEC stays `draft`; G11 keeps its census half, totality is a named limit homed at `checker-core/CK22` (as `E350` homed a router's totality, E350 SPEC `:335`), and decision 14's gate clause is returned to the session as a revisit of the design with this run as trigger (§5) |
+| N. the grant, design §6 (`:446-449`); `docs/arcs/shrednet-arc.md:193` | `SN25`'s `Grant` and its equality, built before this element | `SN25`'s design is in progress (`docs/arcs/parts/shrednet-SN25.md`, `draft`; its roster row `designed`, `unminted`); no `Grant` exists, and `joined-gated`'s type names it. The draft proposes `(Grant g)` unrestricted, `grant-crypto-form` and `grant-same` answering a `Bool`, in `lib/protocol/shrednet/grant.chiral`, none settled | **constrains:** step 0 stops unless `SN25`'s `Grant` and its equality have landed; the equality's spelling is taken there. Every def here stays generic in `g` |
 | O. the route part's constant, decision 12; E341 SPEC `:147-149` | the module owns one constant for the route part | a constant is the four-item `(def <part>-crypto-form CryptoForm insecure)`, `<part>` as `SN41` spells the type (`docs/arcs/parts/shrednet-SN41.md:232`: `Hop`) | **constrains:** `(def hop-crypto-form CryptoForm insecure)`, the module's second `insecure` beside `node-link-crypto-form` |
-| P. names, `E342` (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, reserved lists `:148-162`) | the design's names free (decision 13, `:380`) | `git grep -lw` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`: `Hop`, `Way`, the four `hop-` and four `w-` arms, `peers-heard`, `joined-gated`, `hop-crypto-form`, `HopTableRouted`, `hop-table-routed`, `hop-table-route`, `hop-table-route-gated`, `hop-table-read`, `hop-table-hold`, `hop-table-hear-peer`, `hop-table-join-gated`, `hop-route-links`, `hop-route-pair`, and this SPEC's `hop-table-held`, `HopTableHeldR`, `hop-table-held-hit`, `hop-table-held-none`, `HopTableReadR`, `hop-table-read-ok`, `hop-table-read-refused`, `HopTableJoinR`, `hop-table-joined`, `hop-table-join-refused`, `HopTableHearR`, `hop-table-heard`, `hop-table-hear-full`, `HopTableHoldR`, `hop-table-hold-ok`, `hop-table-hold-refused`, `HopRouteRefused`, `hop-route-held`, `hop-route-bus`, `hop-route-long`, `hop-route-check`, `hop-table-way`, `hop-table-way-gated`, `peers-heard-room`, `router.sh`, `gate-router`, `e381fx`, prefixes `hrs-` and `grt-`: no site. `held` and `joined` occur as words and as other data's fields (`lib/typing/kernel.chiral:442`); a field is no top-level site. No component is reserved and no whole name a reserved bare word | agrees. Re-grepped at step 0 |
+| P. names, `E342` (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, reserved lists `:148-162`) | the design's names free (decision 13, `:380`) | `git grep -lw` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`: `Hop`, `Way`, the four `hop-` and four `w-` arms, `peers-heard`, `joined-gated`, `hop-crypto-form`, `HopTableRouted`, `hop-table-routed`, `hop-table-route`, `hop-table-route-gated`, `hop-table-read`, `hop-table-hold`, `hop-table-hear-peer`, `hop-table-join-gated`, `hop-route-links`, `hop-route-pair`, and this SPEC's `hop-table-held`, `HopTableHeldR`, `hop-table-held-hit`, `hop-table-held-none`, `HopTableReadR`, `hop-table-read-ok`, `hop-table-read-refused`, `HopTableJoinR`, `hop-table-joined`, `hop-table-join-refused`, `HopTableHearR`, `hop-table-heard`, `hop-table-hear-full`, `HopTableHoldR`, `hop-table-hold-ok`, `hop-table-hold-refused`, `HopRouteRefused`, `hop-route-held`, `hop-route-bus`, `hop-route-long`, `hop-route-check`, `hop-table-way`, `hop-table-way-gated`, `peers-heard-room`, `router.sh`, `gate-router`, `e381fx`, prefixes `hrs-` and `grr-`: no site (re-grepped at the audit; `grt-` is `E350`'s judge prefix, 146 sites in `prog/gate-route.chiral`). `held` and `joined` occur as words and as other data's fields (`lib/typing/kernel.chiral:442`); a field is no top-level site. No component is reserved and no whole name a reserved bare word | agrees. Re-grepped at step 0 |
 | Q. `E391`'s holder, its SPEC `:72`, `:137`, `:322` | the design names no read of `held` from outside the module | no module outside the element cases `hop-table` (decision 30), and `E391`'s holder needs the held mark and bytes at a digest; its SPEC writes the lookup as `hold-lookup` for this SPEC to name | **constrains:** `hop-table-held`, generic in the seven, a `(MarkDigest v)` and the table, answers `HopTableHeldR`, decision 30's form for one query. `w-held` serves through it, so the hold has one lookup site. The one def this SPEC adds beyond the design's list; named for the audit in §5 |
 | R. `E341`'s census (Phase 138; E357 row Q, `:106`) | every data `CryptoForm`-first | every data under `lib/protocol/shrednet/` takes `CryptoForm` first; a constant spelled `insecure` outside the directory is a site | **constrains:** `Hop ((r CryptoForm))`, `Way ((r CryptoForm) (k CryptoForm))`, `HopRouteRefused ((r CryptoForm))`, and every sum carrying the table `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))`; subjects name `hop-crypto-form`, `mark-crypto-form`, `party-crypto-form` and `SN25`'s constant, never `insecure` |
 | S. the phase number | none | `run_phase` lines reach 165 (`tools/test/run-tests.sh:440-441`); `Phase 150` to `Phase 179` are each claimed under `docs/`, `records/`, `tools/`, `.planning/`, `lib/`, `prog/` (`E397` 179, `E391` 178); `Phase 18[0-9]` and `run_phase 18[0-9]` occur nowhere but Phase 18's own lines | **constrains:** Phase 180, re-grepped at step 0 |
@@ -89,12 +89,12 @@ ran (§3 step 1 owes P1 to P7).
   `mark-crypto-form`; `su-cmp-bytes` for the same-bytes test; the per-way
   helpers answering `HopTableRouted`; entries listed then threaded for the
   drop; `none` for `hop-held` anywhere in the two maps; one `hop-route-check`;
-  party values in the manifest by `party-of`; the samples root on the resolve
+  a literal-only manifest of ways, the joined rows built in the subject; the samples root on the resolve
   path; G11 to its census half; `SN25` landed first; `hop-crypto-form`;
-  `hrs-` and `grt-`; `hop-table-held`; Phase 180; the order of row T.
+  `hrs-` and `grr-`; `hop-table-held`; Phase 180; the order of row T.
 - **Refusals:** row M refuses G11's totality half, a gate clause of decision
-  14, and leaves the chosen shape whole. Named for a revisit of
-  `docs/arcs/parts/shrednet-SN18.md` decision 14 in §5.
+  14, and row K the manifest's joined rows (`:360-362`); each leaves the chosen shape whole. Named for a revisit of
+  `docs/arcs/parts/shrednet-SN18.md` decision 14 and its manifest clause in §5.
 
 **Prior art.** The design's pins stand: `FD-53` for per-hop state
 (`records/findings.md:1323`), `FD-46` for the gate at formation (`:852`),
@@ -129,7 +129,7 @@ stay owed (design residue 7, §9).
   `hop-table` pattern and constructor in `E357`'s three modules and under
   `tools/test/samples/e357/`, and every mutant needle in
   `tools/test/hop-table.sh` that contains one: that is step 1's size. Re-grep
-  row P's names, `Phase 180`, `run_phase 180`, `hrs-`, `grt-`; confirm
+  row P's names, `Phase 180`, `run_phase 180`, `hrs-`, `grr-`; confirm
   `tools/test/samples/e381/`, `prog/gate-router.chiral` and
   `tools/test/router.sh` absent. Any miss stops the run and returns to the
   session.
@@ -152,9 +152,9 @@ stay owed (design residue 7, §9).
     with `rest` `nil`, the fold rebuilding it with `rest`, loads.
   - **P5** row H's drop, the list by `m-fold` then the recursion threading
     the table through `hop-table-link`, loads.
-  - **P6** `e381fx/deploy.manifest`, its party values by `party-of`, resolves
-    under row L's rootspec and loads.
-  - **P7** X1, `(w-peer (mark-of …))`, is refused `load: type mismatch`.
+  - **P6** `e381fx/deploy.manifest`, `hrs-ways` alone, every body a constructor
+    application or literal (row K), resolves under row L's rootspec and loads.
+  - **P7** X1, `(w-peer (mark-of …))`, is refused `load: type mismatch`. **P8** a scratch root importing `prelude/prelude` and `prelude/route` alone under `(total)`, holding `hop-route-links`' walk by `route-next`: proven or refused, recorded beside row M; a refusal joins §5 item 1 and stops nothing.
   A refusal in P1 to P6 stops the run: it is new information against the
   design, a `revisit` with this SPEC as trigger.
 - **Target:** `lib/protocol/shrednet/hop-table.chiral`, then
@@ -177,7 +177,7 @@ stay owed (design residue 7, §9).
 - **Size:** M, about 25 lines in `hop-table.chiral` plus four binders per
   site counted at step 0. A leaf; no generation.
 
-### Step 2: the router, the read and the inserts
+### Step 2: the router, the read and the inserts (one commit)
 
 - **Target:** `lib/protocol/shrednet/hop-table.chiral`.
 - **Change:** every def `->`, generic in `(0 l CryptoForm) (0 p CryptoForm) (0 B (type 0)) (0 r CryptoForm) (0 v CryptoForm) (0 k CryptoForm) (0 g CryptoForm)` unless named, the table `(1 t (HopTable l p B r v k g))`:
@@ -250,7 +250,7 @@ stay owed (design residue 7, §9).
   at `Unit` and prints its arm; Phases 138, 139 and 159 green.
 - **Size:** L, about 320 lines. A leaf; no generation.
 
-### Step 3: the subject, the manifest and the fixtures
+### Step 3: the subject, the manifest and the fixtures (one commit)
 
 - **Target:** `tools/test/samples/e381/`, new: `hrs-subject.chiral`,
   `e381fx/deploy.manifest`, and load fixtures with accept twins `x1-way-mark`
@@ -268,9 +268,9 @@ stay owed (design residue 7, §9).
   subject computes no natural FNV-1a-64 collision, and the lookup and compare
   are the path a real one takes (as `E357`'s FW3 uses an open-built onward
   until `enforcement/N54`). The manifest imports the hop-table and mark
-  modules and declares `hrs-ways`, a `(List (Way hop-crypto-form party-crypto-form))`,
-  and `hrs-routes`, the joined rows of G3 and G8's mixed route, each party
-  by `party-of` (row K). `x1-way-mark` puts a `(Mark mark-crypto-form)` at
+  modules and declares `hrs-ways`, G4's way list, a `(List (Way hop-crypto-form party-crypto-form))`,
+  every body a constructor application or literal and no `w-peer` (row K); the joined rows of G3 and G8 and
+  every `w-peer` way are built in the subject by `party-of`. `x1-way-mark` puts a `(Mark mark-crypto-form)` at
   `w-peer`; `x2-hold-kind` calls `hop-table-hold` on a table at
   `v` = `party-crypto-form`. Each twin runs to exit 42.
 - **Size:** L, about 330 lines.
@@ -282,7 +282,7 @@ stay owed (design residue 7, §9).
 - **Judge:** `E347`'s form as `E357`'s Step 5 takes it: a raw entry module
   importing the preludes, `surface/sexp`, `evidence/expect`,
   `evidence/gate-judge`; no `extern`, no `bslice`, no `str-sub`; names
-  `grt-`. Inputs on stdin: `cc`, `scratch`, `source` per module, `subject`,
+  `grr-`. Inputs on stdin: `cc`, `scratch`, `source` per module, `subject`,
   `fx` per fixture, `mut <M> <src> <elf|->` per mutant, `mode full`. The
   subject runs through `gj-run-argv` at a 20 s deadline. Under `mode full`
   each mutant's source is first checked to differ from the base, then its
@@ -324,15 +324,15 @@ stay owed (design residue 7, §9).
   implement time from the subject's run:
   - **L1** the subject ran, exit 0, last line `done`.
   - **G1** `hop-table-hold` of bytes A answers ok with `mark-of A`; `[w-held]`
-    for that mark serves `hop-held`; for `mark-of B`, not held, `none`; for
+    for that mark serves `hop-held`; for `mark-of B`, B of A's length, not held, `none`; for
     a mark at A's digest with size plus one, open-built, `none`; A held again
     answers ok and `hop-table-held` of the digest answers A's mark and bytes;
     the open-built colliding entry: bytes Y refused, the entry still X.
   - **G2** `w-bus` serves the bus link; `w-bus` of the stream id and of an
     absent id `none`; `w-tether` serves the tether link and refuses the
     stream id.
-  - **G3** party P joined by the manifest and heard on link 1: `[w-peer P]`
-    answers the joined route; party Q heard alone: `(route-of (hop-peer 1) nil)`;
+  - **G3** party P joined by `hop-table-read` on `[hop-peer 1, hop-tether 4]` and heard on link 1: `[w-peer P]`
+    answers that two-hop route, never the adjacency; party Q heard alone: `(route-of (hop-peer 1) nil)`;
     party R joined on an absent first link and heard on link 1: the
     adjacency; party S: `none`.
   - **G4** `[w-tether absent, w-held, w-bus]` answers `hop-held` with
@@ -364,7 +364,7 @@ stay owed (design residue 7, §9).
     absent one `hop-table-held-none`; a route call after it answers as before.
   - **G15** for a one-step route on a stream link and on a tether link, and a
     stream then a tether, `connection-open` at the pair `hop-route-pair`
-    answers over `hop-route-links`' first link answers `connection-opened`
+    answers, over the `(Route I64)` `hop-route-links` answers, answers `connection-opened`
     (E357 SPEC §6 residue 3).
   - **X1**, **X2** `x1-way-mark` and `x2-hold-kind` refused
     `load: type mismatch`; each twin exit 42.
@@ -408,7 +408,7 @@ stay owed (design residue 7, §9).
 - **Deliberately unbuilt:** `SN20`'s summaries and the `w-peer` skip, on
   `records/author-calls.md:817` (`shrednet/SN20`); the grant's issue and the
   endpoint's honouring (`shrednet/SN25`, `shrednet/SN27`); the introduction
-  (`shrednet/SN22`); `w-near` (REACH-MODEL `:311-313`, no row); tethers opened
+  (`shrednet/SN22`); `w-near` (design `:307`, no row); tethers opened
   from a deployment's rows (`shrednet/SN29`); the manifest's literal-only
   check (`E163`); `route-of` kept in its module (`enforcement/N54`); the
   router's totality under a classifier that reaches it (`checker-core/CK22`).
@@ -416,17 +416,17 @@ stay owed (design residue 7, §9).
   1. **Revisit, decision 14 (row M).** `docs/arcs/parts/shrednet-SN18.md`
      decision 14 and G11 hold totality under a `(total)` profile; no blob
      importing `mark.chiral` passes one (SN16 F1t, `:134`). The SPEC keeps
-     G11's census half and homes totality at `CK22`. A revisit with this run
-     as trigger brings the decision's gate clause in line.
-  2. **`E163` (row K).** A manifest cannot spell a `Party` or a `w-peer` way
-     from literals: there is no `Bytes` literal (`syntax.chiral:34`) and
-     `party-of` is a call. `E163`'s design owes a form for it, or SN18's
-     manifest names parties another way.
+     G11's census half and homes totality at `CK22`, as `E350` homed a router's (E350 SPEC `:335`). A revisit with this run
+     as trigger brings the decision's gate clause in line, and its *"recurses only on a list or a route"* with P8's reading of a `route-next` walk.
+  2. **Revisit, the manifest clause (row K), with `E163`.** `MAP.md:40-43` admits constructor applications and literals; the literals are `I64` and `Str` (`syntax.chiral:34`); a `Party` carries a digest over `Bytes` and only `party-of`, a call, ties it to a key. So design `:360-362`'s
+     `(List (Pair (Party k) (Route (Hop r))))` and every `w-peer` way are unwritable in a manifest; a `party-of` call loads today only because `E163` is unbuilt.
+     The SPEC builds the read and feeds it from the subject, and the manifest holds the ways alone. The design's revisit picks the form: a `Bytes`
+     literal owed by `E163` with the party computed at the read (`hop-table-read` then at `k` = `party-crypto-form`), or the key declared as a `Str` and converted at the read. The author's call if neither settles by principle.
   3. **`hop-table-held` (row Q)** is the one def beyond the design's list:
      `E391` Step 0 replaces its `hold-lookup` placeholder with it, at
-     `v` = `mark-crypto-form`. For the audit.
-  4. **`SN25` holds this build.** It is `open` and `unminted`, and
-     `joined-gated`'s type names its `Grant`.
+     `v` = `mark-crypto-form`. Audited: decision 30's query form, gated by G14 and M17 (§6).
+  4. **`SN25` holds this build.** Its design is in progress and `unminted`, and
+     `joined-gated`'s type names its `Grant`; step 0 takes its landed names, not the draft's.
   5. **Two rows for one party** in a read: the last replaces the first
      (`m-insert`, `map.chiral:97`). The design names no refusal; for the
      audit.
@@ -434,7 +434,7 @@ stay owed (design residue 7, §9).
 - **Owed research:** Reticulum's path table, and how a content-addressed
   store treats a put at a key it holds (design residue 7, §9). RFC 8200 and
   RFC 8201 are met by `FD-240`.
-- **Follow-on:** `pipeline-audit` at SPEC level; then implement after row T,
+- **Follow-on:** audited (§6), P1 to P8 owed; implement after row T,
   `E385`'s revisit and `SN25` among it. `E391` and `E397` build after this
   element.
 - **Related:** [[arcs/parts/shrednet-SN18]], [[arcs/parts/shrednet-SN7]],
@@ -443,3 +443,83 @@ stay owed (design residue 7, §9).
   `E163`, `E341`, `E342`, `E350`, `E357`, `E385`, `E391`, `E397`,
   `shrednet/SN20`, `shrednet/SN22`, `shrednet/SN25`, `shrednet/SN29`,
   `checker-core/CK22`, `enforcement/N54`.
+
+## 6. SPEC audit, 2026-11-22
+
+**PASS, text-level.** No author-tier FLAG blocks the build. Read at
+`489f2c3b` with the working tree; no probe, no compiler, no `contain.sh`.
+Fifteen FIXes, each in place, so lines 1 to 445 keep their numbers and the
+citations `shrednet/SN25`'s design makes into this file (`:77`, `:125-128`,
+`:171`, `:219-221`, `:341-343`, `:380`) hold. Owed before any edit lands: P1
+to P8 (§3 step 1), `E357`'s Q16, and step 4's measured cost.
+
+- **Citation truth.** FIX: `E357`'s SPEC declares the seven at `:191` and
+  reads `audited` (SN-27, §11, §12); the note and row A said it did not
+  (`:19-22`, `:64`). FIX: row B's `:409` is SN7's, row C's `hop-table-link` is
+  SN7 `:957`, `:354` being the forward (`:65-66`). FIX: row L's lines are
+  `judge_blob` `:45-48` and `judge_build` `:51-54` (`:75`). FIX: row N read
+  `SN25` `open`; its design is in progress, roster row `designed` (`:77`,
+  `:428-429`). FIX, tier: `w-near` cited `.planning/REACH-MODEL.md`; it now
+  cites design `:307` (`:52`, `:411`). Every other citation was read in place
+  and holds: SN18 `:285-287`, `:298-362`, `:368-381`, `:446-452`, `:488-493`,
+  `:535-548`, `:651-656`, `:664-749`; E357 SPEC `:79`, `:84`, `:86`, `:104`,
+  `:106`, `:185`, `:186`, `:191`; E385 SPEC `:68`, `:71`, `:189-201`,
+  `:221-233`, `:506-508`, `:658`; E391 SPEC `:72`, `:137`, `:322`; `map.chiral`
+  `:19-21`, `:86`, `:97`, `:99`, `:113`, `:163`; `route.chiral:11-12`;
+  `string.chiral:76-89`; `totality-check.chiral:15-20`, `:152-156`; SN16
+  `:134`; E350 SPEC `:335`; E341 SPEC `:147-149`; SN41 `:232`; E342 SPEC
+  `:18-25`, `:148-162`; `run-tests.sh:440-441`; ledger `:634`; `FD-46`,
+  `FD-53`, `FD-238`, `FD-240`, `FD-241` at their lines.
+- **Code-forces honesty.** The design re-audit's face holds in §3: two indices
+  `v` and `k`, `w-peer` at `(Party k)`, the hold refusing other bytes at a
+  held digest (M12) and leaving the same bytes as they are (M16), `w-held`'s
+  size test (M10), G8 on `hop-table-join-gated` (M11), `hop-table-link` for
+  every link check, `mark-digest-cmp` at each erased binder. FIX, row F:
+  `E385` reads `su-cmp-bytes` as the string module's private helper and keeps
+  its own loop (`:635-636`); every top-level def is charged as an export
+  (`loader.chiral:201-215`), so the call loads, and the row now names the
+  convention it crosses. FIX, row K, the `E163` note: the draft spelled each
+  party `(party-of (str->bytes …))` in the sample manifest, a call `MAP.md:40-43`
+  forbids, loading only because `E163` is unbuilt. The precise conflict: the
+  literals are `I64` and `Str` (`syntax.chiral:34`), a `Party` carries a
+  digest over `Bytes`, and `party-of` alone ties it to a key, so design
+  `:360-362`'s joined rows and every `w-peer` way have no manifest spelling.
+  The smallest honest resolution: the manifest declares the ways alone,
+  literal-only; the subject builds the joined rows by `party-of` and feeds
+  `hop-table-read`, which validates any producer (decision 10); the manifest
+  clause goes to a design revisit with `E163` (§5 item 2). Row K now refuses,
+  as row M does, and the shape stays whole. FIX, row M: decision 14's
+  *"recurses on a route"* meets a `route-next` walk, whose recursion is on a
+  rebuilt onward, no case-bound field; P8 reads it under `(total)` without
+  `fnv1a`, and §5 item 1 carries it. The totality move holds: `fnv1a-go`
+  refuses any `(total)` composite holding `mark` (SN16 F1t), G11 keeps its
+  census half, and `CK22` is the home `E350` used for a router's totality.
+  `hop-table-held` holds: one read query in decision 30's form, generic in the
+  seven, answering the held `(Mark v)` and bytes that `E391`'s holder needs at
+  `v` = `mark-crypto-form` (E391 SPEC `:72`, `:322`); `w-held` reads through
+  it, so the hold has one lookup site.
+- **Plan sizing.** FIX: steps 2 and 3 now say one commit each (`:180`,
+  `:253`). Each `lib/` and `prog/` step states the leaf rule
+  (`working-discipline.md:23`, `:72`). Step 0 holds the build on `SN25`'s
+  landed `Grant`, constant and equality, and on `E357` and `E385` landed.
+- **Gate soundness.** Every mutant names a row that runs. FIX, M17: with only
+  A held, the map's least entry is A, and a `mark-of B` of another length is
+  refused by the size test, so G1 read nothing of M17; B is now A's length
+  (`:327`). FIX, M5: a joined route equal to the adjacency answers alike
+  either way; P's joined route is now `[hop-peer 1, hop-tether 4]` (`:334-335`).
+  FIX: G15's wording names the `(Route I64)` `connection-open` takes (`:366-367`).
+  FIX, row P: `grt-` is `E350`'s judge prefix (146 sites in
+  `prog/gate-route.chiral`); the judge takes `grr-`, free (`:79`, `:94`, `:132`,
+  `:285`). Phase 180 is claimed nowhere else and `run_phase` reaches 165.
+- **Residue.** Every `E#` named is minted; every roster row named exists.
+  `SN20`'s router change stays out on `records/author-calls.md:817`.
+- **Prior art.** The SPEC's pins stand. For row K, how a data-only config
+  language spells a byte string (a bytes literal or a string converted by the
+  reader) is unpinned; `grep -i` of `records/findings.md` for `dhall`,
+  `bytes literal` and `literal-only` matched nothing. Owed with §5 item 2's
+  revisit.
+
+**For the author.** A deployment's manifest cannot declare a joined route or
+a `w-peer` way until the design's revisit picks a form for a party (§5 item
+2). Until then the read is built and gated, and nothing declares its rows
+from a manifest.
