@@ -5,7 +5,7 @@ title: the peer-credential crossing: `getsockopt(SO_PEERCRED)` on any connected 
 kind: port
 origin: new
 req: 4
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -61,7 +61,7 @@ read in place, or is named as owed research.
 | the reuse-proof name of a process: a pidfd's inode, one boot-wide id per `struct pid` from Linux 6.9 | `lib/lowering/tal/target-linux.manifest:73-75` (E257); `records/findings.md` FD-150 | IMPLEMENTED (E257) | the bounded run |
 | no extern acts on a process by number: `lib/ports/*.port` holds no `kill`, `wait` or `pidfd` extern; `spawn-in-pty` returns a pid and nothing takes one | `lib/ports/pty.port:47`; `lib/ports/process.port:18` (`signal` sets the caller's own handler) | | |
 | the protocol columns: this crossing joins `stream-protocol`, `pool-bus-protocol` and `connection-protocol`, never `tether-protocol` | `docs/arcs/parts/shrednet-SN13.md:376` (q15); `docs/arcs/parts/shrednet-SN14.md:305` (q6, `DEFERRED(shrednet/SN43)`); `docs/arcs/parts/shrednet-SN15.md:141` | DESIGNED (E379 specced) | |
-| the identity: a party is the mark of its self-asserted key; `SN23` merged into `SN16` | `records/author-calls.md:793`; `docs/arcs/parts/shrednet-SN16.md:270` (q10) | DESIGNED | |
+| the identity: a party is the mark of its self-asserted key; `SN23` merged into `SN16` | `records/author-calls.md:793`; `docs/arcs/parts/shrednet-SN16.md:4`, `:388` (q10) | DESIGNED (E385) | |
 | the ruling that set this row apart: a separate crossing on `Sock`, folded into no acquisition | `docs/arcs/parts/sys-face-SF5.md:318` (q13), `:164` | RESOLVED there | |
 
 **The kernel, from FD-206's pins, read in place 2026-11-22.**
@@ -137,7 +137,7 @@ kernel-cell law and the protocol columns that will list the crossing. Missing:
 The fork the tree does not settle: `Sock` is one porttype for unix and IP
 sockets (§2 row 1), and `SO_PEERCRED` answers an IP socket with success,
 pid 0 and uid and gid 0xffffffff (FD-237, LXSOCKCOREC:1848-1861). Something must stop a tether's `Sock` from yielding
-a credential.
+a credential. The second fork is the pid: the number is freed for reuse once the peer is reaped while the socket still reports it (FD-237), and Shapes A to C carry it as a number; Shape D is that fork's alternative, and it combines with any of them.
 
 ### Shape A: family-blind read
 - **Form:** `getsockopt(SO_PEERCRED)` alone; whatever the kernel answers on any
@@ -219,7 +219,7 @@ The extern and its sum, on `lib/ports/sock.port` (spellings follow the file's
 ```
 
 What each arm means, for the extern's comment: `pcr-r` is the peer whose
-process was live when the crossing read it; `ino` is its pidfs inode, the
+process was not yet reaped when the crossing read it, a zombie included, since it keeps its number (measured by this design's audit, §7); `ino` is its pidfs inode, the
 name that holds for the rest of the boot, and `pid` the number it had in the
 reader's pid namespace at that read, 0 when it has none there. `pcr-gone` is
 a peer whose process had no task left: the effective ids it connected with,
@@ -227,7 +227,7 @@ and no pid, since the number may already name another process. `pcr-no-peer`
 is the kernel's answer for a socket with no stored peer. `uid` and `gid` are
 effective ids in the reader's user namespace; an id with no mapping there
 reads as the overflow id (65534 by default) and cannot be told from a real
-one.
+one. The crossing names no peer below Linux 6.9: before 6.5 the kernel has no `SO_PEERPIDFD` (FD-237) and step 2 is `pcr-err`, and from 6.5 to 6.8 step 3 is `pcr-err` 95, as `E257` runs nothing without pidfs.
 
 The body, in order:
 
@@ -238,7 +238,7 @@ The body, in order:
    `getsockopt(fd, SOL_SOCKET, SO_PEERPIDFD, cell, lencell)`; `-ENODATA` (61)
    is `pcr-no-peer`; `-EINVAL` (22) goes to step 4 with no inode; any other
    negative return is `pcr-err`; a returned length other than 4 is `pcr-len`
-   after the descriptor is closed;
+   after the descriptor is closed, a guard only a mutant reaches, since the kernel writes back the smaller of its four bytes and the body's four (LXSOCKCOREC:1869-1870, `:1885`);
 3. on the pidfd: `nb-sys-fstatfs-type`, and anything but `PID_FS_MAGIC`
    0x50494446 is `pcr-err` 95, `E257`'s answer for a kernel without pidfs
    (`lib/lowering/tal/sys.chiral:2009-2012`); `nb-sys-fstat-ino` gives the
@@ -275,7 +275,7 @@ The constants: `SOL_SOCKET` 1, `SO_PEERCRED` 17, `SO_PEERPIDFD` 77
 No NEEDS-AUTHOR.
 
 **Owed research, before the SPEC.** Each is a question about the outside world
-for a `research` run; none changes the shape.
+for a `research` run; none changes the shape, and none blocks the SPEC (§7).
 
 - **R1.** `net/core/sock.c` at `v6.12.109`, `sk_getsockopt`'s `SO_PEERCRED` arm:
   which ids it reports, how a uid or gid with no mapping in the reader's user
@@ -303,15 +303,15 @@ for a `research` run; none changes the shape.
   `PidRef`.
 - **R5.** `kernel/exit.c` at `v6.12.109`: whether `SO_PEERPIDFD` succeeds on a
   peer that has exited and is not yet reaped (FD-237 leaves it unsettled).
-  Either answer is a correct arm, since a zombie keeps its number; the SPEC's
-  `pcr-gone` gate row needs it to say when the peer is reaped.
+  Either answer is a correct arm, since a zombie keeps its number. Measured by this design's audit on the sandbox's 6.12.115 (§7): it succeeds, with the inode it answered while the peer ran, and fails `EINVAL` once the peer is reaped; the source reading in `kernel/exit.c` stays owed as an `FD` row.
+  G1 reaps its peer before the read, so it answers `pcr-gone` under either reading; the SPEC may add an unreaped row answering `pcr-r`.
 
 ## The position sweep: Shard 7, the crossing
 
 Every class of `docs/banks/attack-position.md:228-259`, as it reaches this
 crossing. The four classes this crossing adds are appended to the shard's
-table at `:260-263`. The sentinel-id class this revisit adds is not in the bank yet: the shard sits mid-file and the bank is cited by line below it (the ⚑ at this file's end). Two of them have no row in [[bug-classes]]: the reused
-pid (CWE-386) and a credential from a medium that has none (CWE-290); CWE-346
+table at `:260-263`. Two classes the revisit adds are not in the bank yet, the sentinel id (CWE-289) and the descriptor a read installs (775, 403): the shard sits mid-file, and the bank's convention for a mid-file shard puts new classes in a "continued" section at its end (§7). Three have no row in [[bug-classes]]: the reused
+pid (CWE-386), a credential from a medium that has none (CWE-290) and the sentinel id (CWE-289); CWE-346
 is there (`docs/definitions/bug-classes.md:495`).
 
 | class | CWE | today | how this shape holds it |
@@ -332,14 +332,14 @@ is there (`docs/definitions/bug-classes.md:495`).
 | a control of another type carrying a descriptor (`SCM_PIDFD`) | 775 | named limit in `shrednet/SN3` | unchanged: this row adds `getsockopt` alone, so the tree still has no `setsockopt` |
 | **added:** a pid read after the process it named has exited, so the number names another process | 386, 367 | | construction: `pcr-r` carries the pidfd's pidfs inode, one per `struct pid` per boot (FD-150), read from a pidfd bound to the connect-time object (FD-237); `pcr-gone` carries no pid; `pcr-r`'s pid is a report of the number at the read |
 | **added:** an id the kernel translates to one placeholder for every principal it cannot name (the overflow id for an unmapped uid or gid, pid 0 for a process outside the reader's pid namespace), read as one party | 289 | | named limit: each id is carried as delivered and the extern's comment states that the overflow id cannot be told from a real one; a pid of 0 still has its inode |
-| a descriptor the kernel installs as a side effect of a read (`SO_PEERPIDFD` installs the pidfd whatever length it copies) | 775, 403 | | construction: the body passes a length of 4, the kernel installs it close-on-exec (LXFORKC109:2048), and the body closes it on every path; a full descriptor table is `pcr-err` with the `Sock` |
-| **added:** a credential taken as the current holder's, when it names who connected: a socket passed by descriptor or across `fork` keeps the connector's, and a socketpair's names its creator on both ends | 367, 346 | WLSERVERC:646-655 | named limit, stated in the extern's comment and gated by the socketpair row: the value is the connect-time fact (LXUNIX7:325, LXAFUNIXC:1663, `:1694`, `:1736-1737`) |
+| **added:** a descriptor the kernel installs as a side effect of a read (`SO_PEERPIDFD` installs the pidfd whatever length it copies) | 775, 403 | | construction: the body passes a length of 4, the kernel installs it close-on-exec (LXFORKC109:2048), and the body closes it on every path; a full descriptor table is `pcr-err` with the `Sock` |
+| **added:** a credential taken as the current holder's, when it names who connected: a socket passed by descriptor or across `fork` keeps the connector's, and a socketpair's names its creator on both ends | 367, 346 | WLSERVERC:646-655 | named limit, stated in the extern's comment and gated by the socketpair row: the value is the connect-time fact (LXUNIX7:325, LXAFUNIXC:1663, `:1694`, `:1736-1737`), and a client's names whoever called `listen`, as of that call (LXAFUNIXC:812, `:1694`) |
 | **added:** a credential read from a socket that has none (an IP socket) and taken as identity | 290, 1390 | | construction: `pcr-not-unix` before any credential read; per protocol, `tether-protocol` never lists the crossing (SN13 q15); the party's mark stays the identity (`records/author-calls.md:793`) |
 | **added:** an option that autobinds an unbound unix socket to an abstract name (`SO_PASSCRED`) | 284 | | construction: one option constant, no option argument, no `setsockopt` crossing; a row adding one reopens this class |
 | a credential refused or rewritten by a hook above the process (an LSM, a cgroup getsockopt program) | | LXSOCKETC:2355-2357, `:2376-2379` | named limit: the host kernel and its administrator are trusted at rung 1 (`docs/definitions/trust-boundary.md:122-128`); a refusal arrives as `pcr-err`; what a program may rewrite is R3, and on `AF_UNIX` it is bypassed for `SO_PEERPIDFD` (LXAFUNIXC:983-987), so it reaches the pid, uid and gid and not the inode |
 
 The last row names a trust rung and no CWE, so it stays in this design and out
-of the bank.
+of the bank. The shard's rows at `:244-248` and `:250-258` (`SN3`'s received controls and descriptors, `SN4`'s pool) and `:259` (links opened without bound) do not reach: this crossing receives no control, maps no memory and accepts nothing; the one descriptor it gets is the row above, close-on-exec, which answers `:247`.
 
 ## 6. The mint packet
 
@@ -350,7 +350,7 @@ of the bank.
 - **Band:** `UNASSIGNED` (the arc holds no reserved block, `docs/arcs/shrednet-arc.md:16`;
   E338 and E339 drew the same).
 - **Catalog row:**
-  `| E<NN> | **The peer-credential crossing: sock-peer-cred reads the family through getsockname, then SO_PEERPIDFD and SO_PEERCRED, on any Sock.** lib/ports/sock.port gains PeerCredR (pcr-r pid ino uid gid, pcr-gone uid gid, pcr-no-peer, pcr-not-unix family, pcr-len len, pcr-err errno, the Sock on every arm) and the extern; nb-sock-peer-cred-t in lib/lowering/tal/sys.chiral builds a fresh 4-byte family cell with a requested length of 2, a fresh 4-byte pidfd cell with 4 and a fresh 12-byte ucred cell with 12, each zeroed, over nb-sys-getsockname (51) and nb-sys-getsockopt (55), reads the pidfd's pidfs inode through E257's nb-sys-fstatfs-type and nb-sys-fstat-ino and closes it on every path; manifest rows 51 and 55, one crossing-wraps row; no setsockopt row. The value is the connect-time credential: a passed or inherited socket keeps the connector's, a socketpair names its creator, the inode names the peer's process for the boot, and nothing returned grants authority over it | DESIGN | Linux unix(7) SO_PEERCRED, struct ucred, getsockname, SO_PEERPIDFD, pidfs (SPEC); pinned under records/findings.md FD-206, FD-237, FD-150; numbers at .planning/sources/LXSYSTBL64.txt:63, :67 | SH |`
+  `| E<NN> | **The peer-credential crossing: sock-peer-cred reads the family through getsockname, then SO_PEERPIDFD and SO_PEERCRED, on any Sock.** lib/ports/sock.port gains PeerCredR (pcr-r pid ino uid gid, pcr-gone uid gid, pcr-no-peer, pcr-not-unix family, pcr-len len, pcr-err errno, the Sock on every arm) and the extern; nb-sock-peer-cred-t in lib/lowering/tal/sys.chiral builds a fresh 4-byte family cell with a requested length of 2, a fresh 4-byte pidfd cell with 4 and a fresh 12-byte ucred cell with 12, each zeroed, over nb-sys-getsockname (51) and nb-sys-getsockopt (55), reads the pidfd's pidfs inode through E257's nb-sys-fstatfs-type and nb-sys-fstat-ino and closes it on every path; manifest rows 51 and 55, one crossing-wraps row; no setsockopt row. The value is the connect-time credential: a passed or inherited socket keeps the connector's, a client's names who called listen, a socketpair names its creator, the inode names the peer's process for the boot, and nothing returned grants authority over it | DESIGN | Linux unix(7) SO_PEERCRED, struct ucred, getsockname, SO_PEERPIDFD, pidfs (SPEC); pinned under records/findings.md FD-206, FD-237, FD-150; numbers at .planning/sources/LXSYSTBL64.txt:63, :67 | SH |`
 - **Ledger row:**
   `| E<NN> | sys-net | design | sock-peer-cred lowers: getsockname into a fresh cell, any family but AF_UNIX pcr-not-unix; getsockopt(SOL_SOCKET, SO_PEERPIDFD) into a fresh 4-byte cell, ENODATA pcr-no-peer, EINVAL pcr-gone, the pidfd's inode read under PID_FS_MAGIC and the pidfd closed on every path; getsockopt(SOL_SOCKET, SO_PEERCRED) into a fresh 12-byte cell, a returned length other than 12 pcr-len, a uid or gid of 0xffffffff pcr-no-peer, an error pcr-err, the Sock on every arm. Gate: S1 a socketpair answering the program's own pid, uid and gid and the same inode on both ends; S2 a pathname connect and accept between two processes, each side naming the other's pid and the inode of the other's own pidfd; G1 a peer that has exited and been reaped before the read answering pcr-gone with its uid and gid; F1 a full descriptor table answering pcr-err 24 with the Sock; R1 a tether Sock to the harness's loopback listener answering pcr-not-unix 2; R2 a mutant requesting 8 bytes answering pcr-len 8; a census that the getsockopt row is reached from nb-sock-peer-cred alone, no setsockopt row exists, and the program's descriptor count is unchanged across every arm; mutants: the family read removed (R1 answers pcr-no-peer), the length check removed (R2 red), the uid and gid offsets swapped (S1 red under a uid unequal to its gid), the EINVAL decode removed (G1 red), the pidfd close removed (the census red) | →shrednet/SN43 | SH |`
 - **Size:** about 12 files and 850 lines, most of it gate; the pidfd read adds about 40 lines of body and 60 of gate to the figures below. Basis: E338's build
@@ -361,8 +361,8 @@ of the bank.
   `sock.port` about 14, manifest 2, `crossing-wraps` 1, a judge about 250, a front
   end about 120, three samples about 240, `run-tests.sh` 1, the E39 corpus row,
   and three protocol columns 3 lines if `E379` has landed.
-- **Build notes for the SPEC.** R1 is answered (FD-237); R5 before the SPEC
-  fixes when G1 reaps its peer. S1's mutant row needs a run whose uid differs from
+- **Build notes for the SPEC.** R1 is answered (FD-237); G1 reaps its peer before the read, which R5's
+  measurement (§7) shows answers `pcr-gone`, and an unreaped peer answers `pcr-r`. S1's mutant row needs a run whose uid differs from
   its gid; the sandbox runs as uid 0 and gid 0, so the SPEC names how the gate
   gets one. One lib-touching build at a time.
 - **Doc residue:** `docs/arcs/parts/sys-face-SF5.md:164` reads "owed a row,
@@ -406,11 +406,102 @@ stays a named limit in the sweep and the extern's comment.
 
 **Residue, for the audit and the owners.**
 
-1. `docs/banks/attack-position.md:260` reads *"`SO_PEERPIDFD` is owed
-   research"* and names the pid as unclosed; it now reads as this design's
-   inode. The sentinel-id class (CWE-289) belongs after `:263`, and an
-   insertion there moves lines the tree cites below it (`:286` to `:357`
-   among them). Both are a `doc-audit` of the bank.
-2. R3, R4 and R5 stay owed; R5 before the SPEC.
+1. `docs/banks/attack-position.md:260` read *"`SO_PEERPIDFD` is owed
+   research"* and named the pid as unclosed; the audit rewrote it in place to this design's
+   inode, and `:261`'s dropped passed-socket row with it (§7). The sentinel-id class (CWE-289) and the installed-descriptor class (775, 403) go in a
+   "Shard 7, continued" section at the bank's end, with a pointer in Shard 7's head at `:136`, as Shards 4, 8 and 10 carry theirs;
+   appending moves no cited line. That is a `doc-audit` of the bank.
+2. R3, R4 and R5 stay owed as `FD` rows; none blocks the SPEC (§7).
 3. This crossing now needs one free descriptor slot for the length of the
    call; at the limit it answers `pcr-err` 24 (gate F1).
+
+## 7. Design audit, 2026-11-22
+
+**PASS** after twelve FIXes, ten here and two in [[banks/attack-position]].
+No author-tier FLAG. Not minted, by the dispatch. Read at `0bdeff1c` against
+`records/findings.md` FD-237's pins, the built crossings `E338` and `E199`,
+and the pack bundle for `shrednet/SN43`.
+
+- **Citation truth.** The revisit's kernel lines hold in their pins:
+  LXSOCKCOREC:1665-1671 (effective ids, -1 with no `cred`), `:1848-1861` (no
+  family or state test), `:1863-1893` (`ENODATA` with no peer, the install
+  after the copy-out); LXFORKC109:2048 (close-on-exec), `:2097-2098`
+  (`EINVAL` with no thread-group task); LXASMSOCKETH:9, `:30`, `:136`;
+  LXAFUNIXC:762-763, `:811-812`, `:983-993`, `:1663`, `:1694`, `:1736-1737`;
+  LXSOCKETC:2355-2357, `:2363-2364`, `:2376-2379`; WLSERVERC:646-655;
+  SSHAGENTC:1995-2004; SDPIDFDUTIL:288-300. The tree's lines hold:
+  `sock.port:5-11`, `:19-20`, `:33-45`, `:63`, `:69`, `:72`, `:74`;
+  `fd.port:33`; `sys.chiral:206`, `:713`, `:727`, `:1289-1293`,
+  `:1386-1392`, `:2009-2012`; manifest `:53-55`, `:73-75`; `crossing-wraps`
+  `:49-53`; `bytes.chiral:225`, `:534`, `:772`. FIX: §2's identity row cited
+  `shrednet-SN16.md:270`, which holds neither the merge nor question 10; the merge is the
+  title at `:4` and question 10 is `:388`, now minted as `E385`.
+- **Phantom feature.** None. No `getsockopt`, `getsockname`, `setsockopt` or
+  peer-credential name is in `lib/` or `prog/`; `tools/syscall-map` names
+  them only in a classifying pattern.
+- **Shape honesty.** A to C answer the tether fork and D the pid fork; §4
+  named one fork. FIX: its head now names both, and that D combines with
+  any of A to C.
+- **The revisit's shape.** `SO_PEERPIDFD` before `SO_PEERCRED` holds: the
+  pid `SO_PEERCRED` reports is `pid_vnr` of the same held `struct pid` whose
+  inode step 3 read, so a peer that exits between the two reads still pairs
+  the two values. The pidfd is closed on every path out of step 3, and the
+  only paths that hold none are the kernel's (`ENODATA`, `EINVAL`, a failed
+  install or copy-out, which releases it, LXSOCKCOREC:1884-1890). FIX: a
+  short returned length cannot occur while the body passes 4, now said at
+  step 2. "Connected" held by the porttype holds against the built code:
+  `Sock` is minted only by `conn-r`, `acc-r` and `sp-ok`; `E338`'s accept
+  returns an `LSock` on `acc-err` and a fresh `Sock` on `acc-r`; `E199`
+  sends an `Fd`, never a `Sock`; `adopt-fd` mints an `Fd`; every other
+  `Sock` in `lib/` is threaded, none built from an integer. FIX: the
+  connect-time limit missed that a client reads the listener's `listen`-time
+  credentials (LXAFUNIXC:812, `:1694`); the sweep row and the catalog row
+  now say so. FIX: the arms' comment now states the kernel floor, 6.9, and
+  `pcr-r` covers an unreaped zombie (below).
+- **Probe, one run through `tools/contain/contain.sh`** (cap 256 MB, peak
+  10 MB, exit 0), Python over raw `getsockopt` on the sandbox's 6.12.115, a
+  later stable than FD-237's `v6.12.109`. A live connected peer: the
+  `SO_PEERPIDFD` pidfd is on pidfs (`0x50494446`) and its inode equals that
+  of `pidfd_open` on the peer's pid, as gate S2 assumes. The same peer exited
+  and unreaped (state `Z`): `SO_PEERPIDFD` succeeds with the same inode.
+  Reaped: `EINVAL`, while `SO_PEERCRED` still reports the old pid. A
+  socketpair: both ends the creator's inode. `AF_INET` both ends and an
+  unconnected unix socket: `SO_PEERPIDFD` `ENODATA`, `SO_PEERCRED` pid 0 and
+  uid and gid `0xffffffff`. A listener answers its own. A request of 8 bytes
+  returns 8. These measure FD-237's four readings it marked "read from the
+  code and not measured", on a nearby kernel; FD-237 is not edited.
+- **Owed research, which blocks the SPEC.** None. R5 is answered by the
+  probe for the shape and the gate: a zombie answers `pcr-r` with an inode
+  that cannot be reused while it is unreaped, and G1 reaps first; the
+  `kernel/exit.c` reading is owed as an `FD` row and changes no arm. R3
+  touches no arm: on `AF_UNIX` a cgroup program is bypassed for
+  `SO_PEERPIDFD` by the unix protocol's own hook (LXAFUNIXC:983-993), and
+  what it may write over `SO_PEERCRED` sits under the rung-1 trust in the
+  host kernel and its administrator; how the macro honours the bypass is
+  the unread `bpf-cgroup.h`. R4 is prior art for the inode-beside-pid
+  choice; question 13 rests on the tree's own authority argument.
+- **Decision discipline.** Every RESOLVED cites a settled doc or a pin;
+  question 11's DEFERRED names a roster row. No NEEDS-AUTHOR was answered.
+- **Mint packet.** Band `UNASSIGNED` (`docs/arcs/shrednet-arc.md:16`);
+  every `E#` named is minted (`E257`, `E199`, `E338`, `E339`, `E379`,
+  `E385`, `E261`, `E262`, `E298`, `E341`); the roster row reads
+  `designed`. The catalog row matches its sibling `E339`'s columns. One
+  element holds: the arms constrain each other as §6 says.
+- **Position sweep.** FIX: the shard's rows the table did not list
+  (`:244-248`, `:250-258`, `:259`) are now answered as unreached. FIX: the
+  installed-descriptor row is marked added, and the intro names the two
+  classes not yet in the bank. FIX in the bank: `:260` rewritten in place to
+  the inode and `pcr-gone`, `:261`'s passed-socket gate row dropped as S3
+  was, with the client clause; the line count holds at 471. The bank's
+  convention for a mid-file shard is a "continued" section at its end
+  (Shards 4, 8, 10), and the last table is Shard 4's, so the two new classes
+  are listed for its `doc-audit` (§6 residue 1) and not written:
+  the sentinel id, CWE-289 (`CVCWECSV:250`), and a descriptor a read
+  installs as a side effect, 775 (`:627`) and 403.
+- **Prior art.** `SO_PEERCRED` readers pinned: libwayland (FD-206) and
+  `ssh-agent` (FD-208) gate on the uid and report the pid; systemd names a
+  process by its pidfd's inode (FD-150). The peer-pidfd readers, systemd's
+  `socket-util.c` and the D-Bus `ProcessFD` key, are R4, unpinned.
+
+Next: mint (`python3 tools/pack/pack.py shrednet/SN43 --mint`), then
+`design-to-spec`.
