@@ -3,8 +3,8 @@ element: E323
 slug: every-def-lowers-at-types
 title: "**Every def lowers at its type's arity and no call has a lambda at its head: eta-expansion at the def, a let at the redex, re-checked by …"
 design: arcs/parts/lowering-and-emit-LE57.md
-status: audited
-updated: 2026-11-18
+status: draft
+updated: 2026-11-22
 ---
 
 # E323 SPEC: **Every def lowers at its type's arity and no call has a lambda at its head: eta-expansion at the def, a let at the redex, re-checked by …
@@ -15,28 +15,41 @@ updated: 2026-11-18
 
 ## 1. Deliverable
 
-- **After this runs:** `front-load` hands the closure pass a `Sig` in which every def's body is
-  at least as many lambdas deep, through annotations, as its type has Pi binders, and no
+- **After this runs:** `front-load` hands the closure pass a `Sig` in which every def whose
+  residual is cheap (step 1) has a body at least as many lambdas deep, through annotations, as
+  its type has Pi binders, every other def is as the pass found it but for its redexes, and no
   application has an annotated lambda at its head; each global the pass expanded or whose body
   held a lambda-headed application has been re-checked by the loader's own `check` against the
-  rewritten `Sig`, and a refusal fails the compile naming the def. `fx7`, `fx20`, `fx20b`, `pj`
-  and `L1` to `L6` exit 42, `f8` and `f8c` exit 7, `e256_short_chain` exits 11,
-  `e256_chain_blame` exits 9, and `e256_callee_fails` exits 3 with `hh`'s arm admitted. The
-  compiler blob compiles in one `ca-round` with `mach-galo` and `mach-gbnw` expanded and lowered.
+  rewritten `Sig`, and a refusal fails the compile naming the def. `fx7`, `fx20`, `fx20b`, `L1`,
+  `L2`, `L4`, `L5` and `L6` exit 42, `f8` and `f8c` exit 7, `e256_short_chain` exits 11,
+  `e256_chain_blame` exits 9, and `e256_callee_fails` exits 3 with `hh`'s arm admitted. `pj`, `L3`
+  and the four `e323/` fixtures of step 2 are left unexpanded and refused as today. The
+  compiler blob compiles in one `ca-round`; `mach-galo` and `mach-gbnw` are left unexpanded.
+
+  ⚑ *Revisit, 2026-11-22, trigger `LE81`'s DESIGN audit (`docs/arcs/parts/lowering-and-emit-LE81.md`
+  §3, §6, probe a1): this said every def short of its type is expanded. Expanding a residual that
+  runs code changes the program: a1's expansion loads and runs `inc` at each application of a
+  stored partial application (§2, the cheap test). The pass now expands only a def whose residual
+  is cheap (step 1), and every other shallow def is `LE81`'s, lowered at its own depth. Read
+  under the test, `pj`, `mach-galo` and `mach-gbnw` push two or more arguments into a field
+  variable and are not cheap, and `L3` scrutinises an application; each was expanded here before.*
 - **Chosen shape:** Shape A, eta at the def and a let at the redex as one Term pass after
   `specialize-singletons` and `seal-erase`, with `LE61` folded (design §5, `:358-386`), the
-  change set widened as the DESIGN audit found (design `:199-204`, question 4 `:381`).
+  change set widened as the DESIGN audit found (design `:199-204`, question 4 `:381`), and eta
+  gated by the cheap test (step 1).
 - **Non-goals:**
   - The prototype's measurement devices: `libPX/`'s hold-out of the two Mach projectors by name
     (`le57a/libPW/lowering/upper/eta-def.chiral:157`) and `libPN/`'s skip of a global whose
     input already refuses (`etd-ok?`, `etd-keep`, `:202-208`). Neither ships (design question 5
     `:382`, question 6 `:383`).
   - A def whose computed prefix is shared across calls (`LE29`).
+  - A shallow def whose residual is not cheap. The pass leaves it as it found it, and `LE81`
+    lowers it at its own lambda depth (`lowering-and-emit-LE81.md` §5, step 4).
   - An application whose head is a let or a case over a non-variable argument: it keeps today's
     `higher-order application` refusal (design Shape A, Forbids, `:328-332`). §4 makes it the
     surviving refusal the re-pointed gate rows read.
   - Removing the closure pass's short-chain cause (`closconv-driver.chiral:192`); §2 records
-    that no program reaches it after this build, and §5 names its home.
+    which programs still reach it after this build, and §5 names its home.
   - A per-pass value check (`enforcement/N23`, cited by question 4).
 
 ## 2. What the code forces
@@ -67,14 +80,14 @@ check `load: linear binder usage mismatch` and `fx7` still refuses `body is not 
 | the import, `compile-front.chiral:20-22` | a new module beside `seal-erase` | `seal-erase` is imported at `:22`; `compile-front` cannot import `lower` (`:11-12`), and the prototype imports only `module/loader` | agrees: one import after `:22` |
 | the arity, `compile-front.chiral:199-210`, `closconv.chiral:445` | the pass counts Pi binders the way the lowering and the closure pass do | `ty-kept-doms`, `ty-erased` and `arity` (`peel-pi-doms`) each walk the syntactic `t-pi` spine, kept and erased binders together; the prototype's `etd-pis` (`eta-def.chiral:127`) walks the same constructor | agrees |
 | the lambda count, `closconv.chiral:360-364`, `lower.chiral:217-218` | through annotations | `peel-lams` skips annotations (`skip-ann`), as does `strip-lams`; `etd-peel` counts through `t-ann` | agrees |
-| the short-chain cause, `closconv-driver.chiral:181-192` | `u-site-ok` stops refusing the five defs | after eta every body meets `peel-lams` at `arity`, so `u-site-why` never answers `lambda chain shorter than its type`; the line stays reachable by Phase 123's M1 alone | constrains: no gate row may assert that cause after this build (`working-discipline.md:98`), so Phase 27 R4 and Phase 57 R17 lose it (§3 step 3) |
+| the short-chain cause, `closconv-driver.chiral:181-192` | `u-site-ok` stops refusing the five defs | after eta every expanded body meets `peel-lams` at `arity`. ⚑ *2026-11-22: this read "the line stays reachable by Phase 123's M1 alone". Every shallow def the cheap test declines still reaches it (`pj`'s `get-f`, `mach-galo`, `mach-gbnw`, step 2's R19, R20 and R22), until `LE81` retires it* | constrains: no gate row may assert that cause of a def the pass expands (`working-discipline.md:98`), so Phase 27 R4 and Phase 57 R17, whose `pick` is cheap, lose it (§3 step 3); Phase 123's rows on declined defs assert it, and `LE81`'s build re-pins them |
 | the loader's check, `lib/module/loader.chiral:402` | one call over a global, by its type | `(check s2 (ctx-nil) seat-none bodyt (eval-term nil tyt))`; the prototype's `etd-recheck` makes the same call over the rewritten `Sig` (`eta-def.chiral:195-201`). `E328` rewrites `load-def` around it, and its completion branch makes the same call over `s` against the declared type (E328 SPEC `:58`) | agrees |
 | names | `etd-*`, `eta-defs`, `EtdArg` free | no match in `lib/` or `prog/` | agrees |
 | the refusal string | "naming the def" | the prototype prints `LE57 eta-defs broke a checked def: <def>: <msg>`; `E316` sets the house form `specialize-singletons broke a checked def:\n<msg>` | constrains: the message is `eta-expansion broke a checked def: <def>: <msg>` |
 | Phase 27, `tools/test/defunc-blame.sh` | R1 to R5 need a new breaker; R6 does not move (design `:112-119`) | one breaker, `BREAKER` at `:132`, judged once in `measure` (`:199-238`); R6 runs `BASE_CC` (pinned `1a1734eb`, `:152`) over the same blob and expects `D_BASE`, `add2: family arity disagrees with the global's` (`:148`), which only `e256_short_chain` produces on that binary. M2 and M5 (`:330-360`) edit the short-chain path, which the new breaker never reaches | constrains: R1 to R5 read the new breaker; R6 keeps `e256_short_chain` as its own blob, judged as today; M2 and M5 are re-aimed at the arm cause; R5's `SYMPTOM` (`:146`) and R4's discriminant (`:147`) move with the breaker |
 | Phase 57, `prog/gate-closure-dispatch.chiral:190`, `:200`, `:208`, fixtures `tools/test/closure-dispatch.sh:97-102` | R17, R24, R28 re-pointed at refusals that survive | each row is `(gcd-row id fixture status needle note)`; fixtures resolve from `tools/test/samples/<name>.prog` by the loop at `:97-102`; the mutant red sets naming R17, R24, R28 are `M6`, `M7`, `M9`, `M10`, `M12`, `M14` (`:370-378`; `M9` at `:373` names R24) | constrains: three new fixtures appended to the loop, three rows rewritten, those six red sets re-pinned from the run |
 | R24's subject, `prog/samples/e315/e256-callee-sh.chiral` | an arm calling a def that does not lower | `E315` step a4 moved `sh` there so the root's own extent holds no unlowerable def; `E315`'s refusal (step c, E315 SPEC `:200-245`) refuses a root def at `higher-order application` when the closure pass declined a form in its body | constrains: the re-pointed R24 fixture keeps its non-lowering def in a module under `prog/samples/e323/`, on `E315`'s precedent; `e256_callee_fails` and its module stay as they are and become an admission row |
-| `E315` step c, item 6 (E315 SPEC `:235-236`) | not named by the design | `body is not a lambda chain` refuses a non-projector root def; after this build no def reaches `lower.chiral:473` short | constrains: whichever of `E315` c and this element lands second states item 6 as having no reachable subject; no Phase 114 row (E315 SPEC `:330-348`) names it, so no row moves |
+| `E315` step c, item 6 (E315 SPEC `:235-236`) | not named by the design | `body is not a lambda chain` refuses a non-projector root def. ⚑ *2026-11-22: this read "after this build no def reaches `lower.chiral:473` short". A def the cheap test declines still does (`L3`, step 2's R21)* | constrains: item 6 keeps a reachable subject after this build, and `LE81`'s build is the one that leaves it none; no Phase 114 row (E315 SPEC `:330-348`) names it, so no row moves |
 | `E316` Phase 117 R14 | moves to exit 42 here (design question 9 `:386`) | Phase 117 is unbuilt at `HEAD`; its R14 reads `fx7` refused by the lowerer (`docs/elements/ledger.md:569`) | constrains: step 3 flips R14 in `E316`'s judge once it exists |
 
 **The surviving refusals, measured this run.** Three fixtures, each a let-headed call over a
@@ -90,10 +103,60 @@ non-variable argument at the bottom of the shape a moved row read, compiled unde
 The symptom clause of `g2` reads `skip chain for compile-main: compile-main: extern does not
 lower: reference stays upper: sh` under both.
 
+**The cheap test, measured 2026-11-22** at `23fa0738`, `lib/` clean, on `bin/chirality-bin`
+(sha256 prefix `7aa1941e622d7ab194d0beb8`), each `bin/chirality run` under
+`tools/contain/contain.sh -m 1536`, peak 18 to 29 MB. `eff` is `(lam (x) (let (w (write-fd 1
+(str->bytes "e"))) (+ x 1)))` at `(=> I64 I64)`, so stdout counts its runs. The `_eta` column is
+the pass's output as this SPEC specified it before the test, written by hand.
+
+| probe | the def, and the use | source as written | its expansion |
+|---|---|---|---|
+| a1 (`LE81` §2) | `mk : (=> I64 (=> I64 I64))`, `(lam (x) (let (z (eff x)) eff))`, held once as `(let (h (mk 3)) (+ (h 1) (h 2)))` | refused, `defunctionalization refused: mk: lambda chain shorter than its type` | **loads, prints `eeee`, exit 5** |
+| a1's source trace | the same evaluation inlined: `(let (z (eff 3)) (+ (eff 1) (eff 2)))` | prints `eee`, exit 5 | |
+| rec | `f : (-> I64 I64 I64)`, `(lam (x) (f x))`, held as `(let (h (f 1)) 7)` | refused, `f: lambda chain shorter than its type` | exit 7, where the source diverges at `(f 1)` |
+| nul | `look : (-> I64 I64)`, `(add2 k5)`, `k5 : I64` a parameterless def, `(look 4)` | refused, `compile-main <- look: extern does not lower: body is not a lambda chain` | exit 9, `k5` now run at each application of a stored `look` |
+| ovr | `g : (=> I64 I64 (=> I64 I64))`, `(lam (a b) (let (z (eff a)) eff))`, and `f` at the same type, `(lam (x) (g x))`, held as `(let (h (f 3 4)) (+ (h 1) (h 2)))` | refused, `f: lambda chain shorter than its type` | refused, `f: its arm calls g: extern does not lower: body is not a lambda chain` |
+| `e256_chain_blame` | `sh` written `(lam (x y) (add2 x y))` | (refused today) | exit 9 |
+
+a1 is the trigger: the expansion is accepted by the kernel at a `=>` residual and runs `eff 3` at
+each of two applications where the source runs it once. `rec` and `nul` are the two cheapness
+errors `LE81`'s audit found: a self-recursive residual that assumes its own expansion, and a
+parameterless global taken as an atom where a reference to it is a call
+(`lower.chiral:296-301`, `i-call` with no arguments). `ovr` and the field case below are
+two more, found by this revisit, which `LE81`'s rule as written (`lowering-and-emit-LE81.md:260-280`)
+admits:
+
+- **A global head applied past its own depth.** `f`'s residual `(g x)` applies `g` to one
+  argument, below `g`'s two lambdas, and `LE81`'s rule calls that cheap. The expansion pushes
+  two more and calls `g` at three; the source runs `g`'s `let` at `f`'s second application
+  and the expansion at its third, so each use of the stored `(f 3 4)` runs `eff 3` again once
+  `LE81` lowers `g` at its depth. Today `g` does not lower, so the run shows only that the
+  expanded `f` reaches `g` where the source refuses at `f`.
+- **A variable head given two or more pushed arguments.** `pj`'s `get-f`, `mach-galo` and
+  `mach-gbnw` return a field variable and receive two, three and two pushed arguments. A stored
+  `(get-f r 20)` holds one of them: the source applies the field's closure to 20 once, and the
+  expansion applies it again at each use. A field closure whose first application runs code is a
+  lambda literal with a `let` between its lambdas, or a def `LE81` lowers at its own depth;
+  neither lowers as a value today (the probe built one as a record field and the compile refused
+  `lambda stays upper`), so this one is shown by the evaluation order alone, as a1's is.
+
+Under the test of step 1 the measured defs fall as follows. Cheap and expanded: `pick`
+(`e256_short_chain`, a variable given one argument), `sh` (`add2` at no arguments, two
+pushed, `add2` at its full depth), `drv2` (`fx7`), `drv` (`fx20`, `fx20b`: the singleton pass
+rewrites `(ops-f o)` to `inc`, `specialize-singleton.chiral:117`), `ops-f` and `voc-draw` (one
+pushed into a field variable), `close2` (`L1`, the extern `backend-close` at no arguments),
+`tag2` (`L2`), `g` (`L5`, lambdas in both arms), `k2` (`L6`). Not cheap and left: `get-f`
+(`pj`), `mach-galo`, `mach-gbnw`, `f` (`L3`, its case scrutinises `(be-peek b)`), and the four
+probes above. The probes' sources and outputs are in this run's scratchpad,
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e323-rev/pr/`,
+owed archiving with a1's, whose archive `records/probes/session-5ac3cc62-le81-audit.tar.xz`
+holds no file.
+
 - **Constraints carried into §3:** the build starts on `E316`'s promoted tree, after `E328`, and
   edits its `spr-ok` arm; `E328`'s entry and reader arms; `E260`'s fifth Pi slot; the refusal string above; the two measurement devices dropped; R6 split from
   the breaker; the re-pointed R24 def in a module; six Phase 57 red sets re-pinned; `E316`'s R14
-  flipped; Phase 123.
+  flipped; Phase 123; the cheap test and its least fixed point, with `pj`, `L3` and the two Mach
+  projectors left unexpanded.
 - **Refusals:** none. The code admits Shape A as designed.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -103,9 +166,9 @@ lower: reference stays upper: sh` under both.
   read `built`, and Phases 127 and 117 are in `tools/test/run-tests.sh`. Otherwise stop; the row
   waits (design §6, blocking condition; the order E315 b to d, `E328`, `E316`, this element,
   `.planning/DISPATCH-QUEUE.md:1729`).
-- **Question 6, the build condition.** On `E316`'s promoted tree, copy `lib/` to scratch, add
-  `libPW/`'s `eta-def.chiral` **without** the hold-out (`etd-def ty b1` at `:157`, as `libPNt/`
-  has it) and the `front-load` call in `E316`'s `spr-ok` arm as step 1 writes it, with no
+- **The build condition.** On `E316`'s promoted tree, copy `lib/` to scratch, add
+  `libPW/`'s `eta-def.chiral` **without** the hold-out by name (`:157`) and with step 1's cheap
+  test and expanded set in its place, and the `front-load` call in `E316`'s `spr-ok` arm as step 1 writes it, with no
   `etd-keep` (a kept skip would pass a global the build refuses), plus `libPNt/`'s stage marks in
   `compile-all.chiral` (`LE57-FRONTLOAD-DONE`, `LE57-ROUND`, `LE57-EXCL`). Build C1 with the
   promoted binary, then run C1 over the compiler blob with `le57a/trace.sh`, one compile, under
@@ -113,15 +176,19 @@ lower: reference stays upper: sh` under both.
   `le57a/` (`trace.sh`, `libPNt/`, `libPW/`). The trace's ELF is C2 of the marked tree: its
   size and a `cmp` against C1 are recorded, and they set where step 1 expects its first
   agreement.
-  - **Build:** exactly one `LE57-ROUND`, no `LE57-EXCL` line, rc 0, and the trace's `pj`-shaped
-    reading holds for the projectors: no dispatcher arm of `mach-galo` or `mach-gbnw` refuses.
-  - **Stop:** anything short of the build line: a second `LE57-ROUND`, any `LE57-EXCL` naming a dispatcher arm built for
-    `mach-galo` or `mach-gbnw` (today `$p1_5_3`, `$p0_10_2`, `branch not a ctor` at
-    `lower.chiral:420`; the names follow `E310`'s labels after it lands), or the 1,024 MB cap.
-    Then this SPEC goes to `status: blocked` and the row to `revisit` against the design, the
-    trigger this measurement, naming the owner of the arm refusal: the closure pass's arm
-    builder (`closconv.chiral`) or the lowering's `tail-branches` (`lower.chiral:420`). Nothing
-    is built.
+  - **Build:** exactly one `LE57-ROUND`, no `LE57-EXCL` line, rc 0, `mach-galo` and `mach-gbnw`
+    outside the expanded set, and the trace's ELF equal to C1, as `libPW/` converged at
+    C1 == C2 == C3 with the two projectors held out (design `:212-213`).
+  - **Stop:** anything short of the build line: a second `LE57-ROUND`, any `LE57-EXCL`, either
+    Mach projector expanded, or the 1,024 MB cap. Then this SPEC goes to `status: blocked` and
+    the row to `revisit` against the design, the trigger this measurement. Nothing is built.
+
+  ⚑ *2026-11-22: the build line read "the trace's `pj`-shaped reading holds for the projectors: no
+  dispatcher arm of `mach-galo` or `mach-gbnw` refuses", and the stop named their arms `$p1_5_3`
+  and `$p0_10_2` (`branch not a ctor`, `lower.chiral:420`). Under the cheap test neither projector
+  is expanded (§2), so the pass leaves the compiler's two shallow defs as they are and design
+  question 6 no longer reaches this element; the arms are `LE81`'s if they refuse there. The
+  build still starts from `E316`'s promoted tree, since step 1 edits `E316`'s `spr-ok` arm.*
 - `run-tests.sh` holds no `run_phase 123`, and no SPEC or part names Phase 123 besides this one.
   117 to 121 are claimed by `E316` to `E321`; 122 is `E322`'s, dispatched at `HEAD`
   (`run-tests.sh:431`); `E325` takes 124 (E325 SPEC `:73`), `E326` 125, `E327` 126, `E328` 127.
@@ -136,11 +203,45 @@ lower: reference stays upper: sh` under both.
     list, entry, atom, arm and `Maybe` walkers, exhaustive over `Term` with no default arm and
     `seal-erase`'s cutoffs; the normaliser `etd-app` with R1, R1', R2, R3, R4 and `etd-arms`;
     `etd-rw`, R1 in every body; `etd-pis`, `etd-peel`, `etd-lams`, `etd-vars`, `etd-def`;
-    `etd-globals` calling `etd-def ty b1` with no name test; `eta-defs`; the change set
+    `etd-globals` calling `etd-def ty b1` for each name in `E` and by no name test; `eta-defs`; the change set
     `etd-changed` as `libPW/` widened it (`etd-redex?`, `etd-head-lam?`, every global expanded
     or holding a lambda-headed application); `etd-recheck` over that set against the rewritten
     `Sig`. `etd-ok?` and `etd-keep` are not carried. A header in `seal-erase`'s form states the
     four rules, the seat, the cutoffs and the change set, citing the design.
+  - **The cheap test and the expanded set `E`** (new, about 60 lines, `etd-cheap`, `etd-atom?`,
+    `etd-fix`). Read off the pass's input: for each global `g`, `d_g` is its body's leading
+    lambdas through annotations (`etd-peel`) and `n_g` its Pi spine (`etd-pis`); for each extern
+    `p`, `n_p` is the Pi spine of its type in `sig-prims` (`kernel.chiral:253`). `L_g`, the depth
+    `g` lowers at after the pass, is `n_g` when `g` is in `E` or `d_g = n_g`, and `d_g`
+    otherwise. A def with `d < n` enters `E` when its residual `R`, the term under its `d`
+    lambdas after `etd-rw`, satisfies `cheap(n - d, R)`:
+    - `(the T e)`: `cheap(m, e)`.
+    - a lambda: true at `m = 1`; above it, `cheap(m - 1, body)`.
+    - a case whose scrutinee is a variable: every arm and the default cheap at `m`.
+    - a let whose bound value is an atom: its body cheap at `m`.
+    - a head applied to `k >= 0` atoms, the spine read through annotations: a variable when
+      `k = 0` and `m = 1`; a global `g` when `k + m <= L_g` and either `k < d_g`, or `k = d_g`
+      with `g` in `E`; an extern `p` when `k + m <= n_p` and `k < n_p`.
+    - anything else is not cheap.
+
+    An **atom** is a variable, a literal, a type term, a global with `d_g >= 1` or in `E`, or an
+    extern with `n_p >= 1`. A global with `d_g = 0` outside `E` is a call (`lower.chiral:296-301`),
+    so it is no atom. **`E` is the least fixed point:** start empty, add every shallow def whose
+    residual is cheap against the set so far, stop when a round adds none. Every clause reads
+    `E` positively, so the rounds only grow and end within the count of shallow defs. A def
+    cheap only by assuming itself, `(lam (x) (f x))` under `(-> I64 I64 I64)`, never enters.
+
+    Why: a cheap residual runs no call and no code that a later application would run again, so
+    delaying it from the `d`-th application to the `n`-th moves no effect, no divergence and no
+    work, and a stored partial application holding `j` arguments, `d < j < n`, did nothing in the
+    source that the expanded form repeats. A variable head takes one pushed argument at most,
+    since the closure it holds may run code at a partial application. A global head lands at no
+    more than `L_g` arguments, since past `d_g` with `g` outside `E` the source runs `g`'s body
+    at an earlier application than the pushed call. An extern runs only saturated. The pushed
+    arguments are variables and the scrutinee and bound value stay in place, so no argument's
+    evaluation moves (`LE81` §5). `etd-globals` calls `etd-def` only for a name in `E`, and
+    `etd-changed` lists a name in `E` or a body holding a lambda-headed application. A shallow
+    def outside `E` is passed through with `etd-rw` alone.
   - **The entry, as `E328` spells it.** `etd-globals`, `etd-changed` and `etd-lookup` take
     `(Pair Str (Pair Term GBody))`, `etd-lookup` answering `(Maybe (Pair Term GBody))`. Each body
     site takes `E328`'s arm by its kind (E328 SPEC `:84-89`): `etd-globals` rewrites entries, so
@@ -157,10 +258,11 @@ lower: reference stays upper: sh` under both.
     comment above `FL` (`:510-515`) gains one line naming the pass.
 - **Build rule:** build-new from the promoted binary, test, promote. Generations from the same
   blob until two consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. The
-  two Mach projectors now expand, so the compiler's own emission moves (design `:250-260`,
-  4,096 B on today's singleton pass) and the first agreement is expected at `C2 == C3`, or at
-  `C1 == C2` where step 0's `cmp` found the trace's ELF equal to C1.
-- **Size:** M, about 180 lines new, about 8 in `compile-front`.
+  pass expands no def of the compiler, so the first agreement is expected at `C1 == C2`, the
+  agreement step 0's `cmp` found. ⚑ *2026-11-22: this expected the two Mach projectors to expand
+  and the compiler's emission to move by 4,096 B (design `:250-260`), first agreement at
+  `C2 == C3`.*
+- **Size:** M, about 240 lines new, about 8 in `compile-front`.
 
 ### Step 2: Phase 123 and its fixtures
 - **Target:** `tools/test/samples/e323/` (new); `tools/test/eta-def.sh` (new);
@@ -168,25 +270,46 @@ lower: reference stays upper: sh` under both.
 - **Change:**
   - Fixtures from the archive, each with a header naming its row: `fx7`, `fx20`, `fx20b`, `pj`,
     `f8`, `f8c` (`le57/`), `L1` to `L8` (`le57a/`, importing `prog/prapanca/backend`), each with
-    a `compile-main`, so under `tools/test/samples/` (`e256_short_chain.prog:17-19`).
-  - Rows: R1 to R4 `fx7`, `fx20`, `fx20b`, `pj` exit 42; R5 to R10 `L1` to `L6` exit 42; R11,
+    a `compile-main`, so under `tools/test/samples/` (`e256_short_chain.prog:17-19`). Four more
+    from §2's cheap-test table, each importing `prelude/prelude` and `ports/ports` with `eff` as
+    §2 gives it: `e323/a1-effect-once.prog` (a1 as written, `mk` shallow), `e323/rec-stored.prog`,
+    `e323/nullary-atom.prog` (with `add2`), `e323/over-depth.prog`.
+  - Rows: R1 to R3 `fx7`, `fx20`, `fx20b` exit 42; R4 `pj` refused, `get-f: lambda chain
+    shorter than its type`; R5, R6 `L1`, `L2` exit 42; R7 `L3` refused at lowering, `body is not
+    a lambda chain`; R8 to R10 `L4` to `L6` exit 42; R11,
     R12 `f8`, `f8c` exit 7 under a 5 s timeout; R13, R14 `L7`, `L8` refused at load, `linear
     binder usage mismatch`; R15 `e256_short_chain` exit 11; R16 `e256_callee_fails` exit 3;
     R17 `e256_chain_blame` exit 9; R18 the compiler blob compiled by the candidate in one round,
     ELF non-empty, the trace's single `ca-round` read from a marked mutant-style build of the
-    candidate (step 0's marks), with `mach-galo` and `mach-gbnw` absent from every exclusion.
+    candidate (step 0's marks), with `mach-galo` and `mach-gbnw` outside the expanded set and
+    no exclusion line. R19 `a1-effect-once` refused, `defunctionalization refused: mk: lambda
+    chain shorter than its type`, stdout empty; R20 `rec-stored` refused, `f: lambda chain
+    shorter than its type`; R21 `nullary-atom` refused, `compile-main <- look: extern does not
+    lower: body is not a lambda chain`; R22 `over-depth` refused, `f: lambda chain shorter than
+    its type`. R4, R7 and R19 to R22 read a def the pass leaves; `LE81`'s build flips each to
+    what the source computes (R19 prints `eee` and exits 5, R20 times out, R21 exits 9, R22
+    prints `eee` and exits 5).
   - Mutants, each a compiler built from the candidate's `lib/` with one edit, under the 1,024 MB
-    cap, one at a time: **M1** `etd-def` answers `none`: R1 to R4, R15, R17 refused with
+    cap, one at a time: **M1** `etd-def` answers `none`: R1 to R3, R15, R17 refused with
     today's messages, R11 and R12 still exit 7. **M2** every redex let at ω: R8 (`L4`) refused
     by the re-check naming `compile-main`, `let binds a linear value at quantity omega`; R11
-    (`f8`) exit 124. **M3** the inner term unshifted: R4 (`pj`) and R15 refused by the re-check
-    naming `get-f` and `pick`. M2's `L4` pin is the falsifier of the widened change set: on the
-    prototype's narrower set `L4` compiled under M2 (design `:234-238`).
+    (`f8`) exit 124. **M3** the inner term unshifted: R15 refused by the re-check naming
+    `pick`; the rows it reddens besides are pinned from the run. M2's `L4` pin is the falsifier of
+    the widened change set: on the prototype's narrower set `L4` compiled under M2 (design
+    `:234-238`). **M4** `etd-cheap` answers true: R19 prints `eeee` and exits 5, R7 exits 42, R4
+    exits 42, R20 exits 7, R21 exits 9. **M5** a parameterless global taken as an atom: R21 exits
+    9. **M6** no fixed point, every shallow def taken as in `E` when the test asks: R20 exits 7, R22 as under M8.
+    **M7** a variable head takes any count of pushed arguments: R4 exits 42, and R18 finds both
+    Mach projectors expanded. **M8** a global head
+    cheap at any `k < d_g`, `L_g` unread: R22 refused naming `f: its arm calls g`. Each pin is
+    §2's hand-expanded run or the prototype's (`pj`, `L3`, design `:213`, `:225`) and is re-taken
+    from the built mutant.
   - `run-tests.sh`: `run_phase 123 "every def lowers at its type's arity, re-checked (E323)"
     eta-def.sh`.
 - **Build rule:** `prog/gate-eta-def.chiral` is outside `prog/compiler.prog`'s import closure;
   the compiler blob's sha256 before and after the step is the check that it is byte-identical.
-- **Size:** M, fourteen fixtures of 3 to 10 lines, about 100 lines of shell, about 120 of judge.
+- **Size:** M, eighteen fixtures of 3 to 10 lines, about 110 lines of shell, about 150 of judge,
+  eight mutant builds.
 
 ### Step 3: the moved rows
 - **Target:** `tools/test/defunc-blame.sh`; `prog/gate-closure-dispatch.chiral`;
@@ -225,6 +348,8 @@ lower: reference stays upper: sh` under both.
   `LE57` roster row; `docs/definitions/status-ledger.md`.
 - **Change:** `E323` to `built` with the commit, the counts and Phase 123; the catalog row's
   `PAPER` advanced by the status ledger's rule; `LE57` to `built`. `LE61` stays `closed`, folded.
+  Both cells state the cheap test, and the catalog cell's sentence on expanding the two Mach
+  projectors is replaced by their being left for `LE81`.
   The `[[banks/erasure]]` shard is owed to a `doc-audit` and is not written here.
 - **Size:** S.
 
@@ -233,19 +358,21 @@ lower: reference stays upper: sh` under both.
 - **Baseline:** on `bin/chirality-bin` at `HEAD`, `fx7`, `fx20b`, `L1`, `L2`, `L3`, `L5`, `L6`
   refused at lowering `body is not a lambda chain`; `fx20` and `pj` `lambda chain shorter than
   its type`; `f8`, `f8c`, `L4` `higher-order application`; `e256_short_chain` and
-  `e256_chain_blame` refused; Phase 27 and Phase 57 green on the refusals they assert. No Phase
-  123.
-- **Expected:** Phase 123 green with M1, M2 and M3 red at exactly their pins; Phase 27 green on
+  `e256_chain_blame` refused; the four `e323/` fixtures refused as R19 to R22 read; Phase 27 and
+  Phase 57 green on the refusals they assert. No Phase 123.
+- **Expected:** Phase 123 green with M1 to M8 red at exactly their pins; Phase 27 green on
   the new breaker with R6 on its control blob; Phase 57 green with R17, R24, R28 on the `e323_`
   fixtures; Phase 117 green with R14 at exit 42; every other phase equal to the step 0 baseline
   row for row.
 - **Named phase:** Phase 123, `tools/test/eta-def.sh`, judged by `prog/gate-eta-def.chiral`.
-- **Mutant:** M1 (no eta) reddens R1 to R4, R15, R17; M2 (redex let at ω) reddens R8 by the
-  re-check and R11 by the run; M3 (no shift) reddens R4 and R15 by the re-check. Each is built
-  and run, never inferred.
+- **Mutant:** M1 (no eta) reddens R1 to R3, R15, R17; M2 (redex let at ω) reddens R8 by the
+  re-check and R11 by the run; M3 (no shift) reddens R15 by the re-check; M4 (cheap always)
+  reddens R4, R7, R19 (an effect run twice), R20 and R21; M5 (parameterless global an atom)
+  reddens R21; M6 (no fixed point) reddens R20 and R22; M7 (a variable head takes any count)
+  reddens R4 and R18; M8 (`L_g` unread) reddens R22. Each is built and run, never inferred.
 - **Done when:** the promoted binary passes Phases 123, 117, 57 and 27 with each mutant red at
-  its pinned rows, the compiler blob compiles in one round with both Mach projectors lowered, and
-  the suite equals the baseline elsewhere.
+  its pinned rows, the compiler blob compiles in one round with neither Mach projector expanded,
+  and the suite equals the baseline elsewhere.
 
 ## 5. Residue and links
 
@@ -255,18 +382,37 @@ lower: reference stays upper: sh` under both.
   `records/findings.md` for `CorePrep` and `cheap`: no row. GHC's eta-expansion to manifest
   arity in CorePrep and its cheapness rule stay unpinned, owed to a `research` run; question 3
   rests on the tree's own semantics for a global and does not wait on it.
+  ⚑ *2026-11-22, the cheap test:* GHC's CorePrep, pinned as `NMGHCPREP` under FD-236, expands a
+  binding to the arity the simplifier recorded for its binder, not to its type
+  (`NMGHCPREP:716-718`), and its argument note expands `case z of __DEFAULT -> g x` to
+  `\y -> case z of __DEFAULT -> g x y` for a `g` of known arity two (`:1660`, `:1684-1689`): a push into
+  a head of known arity, the global clause of step 1. The arity analysis that decides it,
+  `GHC.Core.Opt.Arity`, is not pinned, so how GHC treats a lambda-bound variable's arity is not
+  claimed here and stays owed research. OCaml expands nothing and calls at manifest arity
+  (FD-149), the shape `LE81` takes for every def this test declines. Queried
+  `records/findings.md` for `cheap`, `exprArity`, `etaExpand`: none treats the fork.
 - **Deliberately unbuilt:**
-  - The short-chain cause at `closconv-driver.chiral:181-192`, reachable after this build only
-    by Phase 123's M1: kept as the closure pass's own guard. Whether to remove it is a `revisit`
-    on `E256` with this build as trigger, opened by the session holding the queue.
-  - `E315` step c's item 6, `body is not a lambda chain`, left with no reachable subject; stated
-    by whichever of `E315` c and this element lands second.
+  - The short-chain cause at `closconv-driver.chiral:181-192` and `compile-fn`'s `body is not a
+    lambda chain` arm (`lower.chiral:473`): reached after this build by every shallow def the
+    cheap test declines, and retired by `LE81` (`lowering-and-emit-LE81.md` §5, what retires).
+  - `E315` step c's item 6, `body is not a lambda chain`: keeps a subject until `LE81` lands.
+  - **Handed to `LE81`:** every def with `d < n` outside `E`, left by this pass with only `R1`
+    to `R4` applied inside it, to be lowered at its own depth `d`: in the tree `pj`'s `get-f`,
+    `mach-galo` and `mach-gbnw`, and each projector of LE-33's M records that receives two or
+    more pushed arguments; in the gate `L3` and R19 to R22's defs. The pass produces no
+    over-application of a global, since every pushed call lands at no more than its head's
+    `L_g`, so `LE81`'s over-application split serves only a user's over-application and the
+    full-arity call of a def lowered at its depth. The annotation strip between leading lambdas
+    of a def this pass leaves: `etd-def` rebuilds the chain only of a def in `E`, so `voc-draw`
+    in `p1a-31` and `p1a-32`, two lambdas around an annotation under a two-domain type, is not
+    touched here. A shallow def outside `E` is `LE81`'s by definition, so `LE81` needs no
+    cheap test of its own.
   - Sharing a def's computed prefix: `LE29`.
   - A let- or case-headed application over a non-variable argument: today's refusal, the
     subject of the re-pointed rows.
   - The `[[banks/erasure]]` shard on the lowering's arity reader: a `doc-audit`.
-- **Follow-on:** `E328` and `E316` (block this build, in that order); `E315`; `E310` (labels in
-  step 0's arm names); `E322` (Phase 122, built `6fd43edc`).
+- **Follow-on:** `E328` and `E316` (block this build, in that order); `E315`; `E322` (Phase
+  122, built `6fd43edc`); `LE81`, built after this element.
 - **Related:** [[arcs/parts/lowering-and-emit-LE57]], [[arcs/lowering-and-emit-arc]],
   [[goals/enforcement]], [[banks/erasure]], `E256`, `E187`, `E188`, `E260`, `E261`, `E328`,
   `LE61`, `LE60`.

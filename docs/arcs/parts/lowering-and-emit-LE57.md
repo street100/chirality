@@ -385,6 +385,17 @@ Missing:
 | 8 | Is the application pushed into case arms (R3) sound without Linear Core's warrant? | RESOLVED | It applies only when every argument is a variable, so no argument is computed twice or out of order, and each arm is re-checked by question 4's check. The tree's three projectors need it. |
 | 9 | Order against `E316`, `LE60` and `E316`'s `fx7` row R14 | RESOLVED | One library-touching build at a time. This row lands after `E316`; `E316`'s R14, which reads `fx7` refused at lowering, moves to exit 42 in this row's build. `LE60` touches the closure pass and the lowering, a disjoint seat. |
 
+⚑ *Revisit of `E323`'s SPEC, 2026-11-22, trigger `LE81`'s DESIGN audit (probe a1,
+`docs/arcs/parts/lowering-and-emit-LE81.md` §2): questions 2 and 3 said every body short of its
+type is expanded and that the moved prefix is a global's ordinary recomputation. a1's expansion
+loads under a `=>` residual and runs its effect at each application of a stored partial
+application, where the source ran it once. Eta now expands only a residual that is cheap, the
+test in `docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md` §3 step 1, and a shallow def
+it declines is `LE81`'s, lowered at its own depth. Under it `mach-galo`, `mach-gbnw` and `pj`'s
+`get-f` are declined, since each pushes two or more arguments into a field variable, so
+questions 5 and 6 no longer reach this row's output; the order after `E316` stands for the
+seat.*
+
 **What moves.** On the compiler's own code, nothing, measured on `libPX/`; the
 compiler holds no short chain besides the two Mach projectors, which question
 6 holds, and `libPW/`'s wider re-check set refuses nothing in it and
@@ -407,7 +418,9 @@ changes what a translation emits. No sweep.
   (`docs/arcs/lowering-and-emit-arc.md`, reserved element block: none).
 - **Blocking condition:** `E316`, questions 5 and 6; question 6 also holds the
   build to one compile round with both Mach projectors lowered on `E316`'s
-  output.
+  output. ⚑ *2026-11-22: with eta gated by the cheap test (§5's ⚑), `E316`
+  blocks for the seat alone, and the build is held to one round with both Mach
+  projectors left unexpanded.*
 - **Catalog row:**
   `| E<NN> | **Every def lowers at its type's arity and no call has a lambda at its head: eta-expansion at the def, a let at the redex, re-checked by the kernel.** A Term pass on front-load's result, after specialize-singletons and seal-erase: a body short of its type's Pi spine gains the missing lambdas over the inner term applied to the new variables at their binders' quantities; an annotated lambda at a call's head becomes a let per argument at its domain's quantity; an application moves through a let or into case arms when every argument is a variable; the loader's check re-runs over every global the pass expands or that holds a lambda-headed call, and refuses the compile naming it. Takes LE61. | law | Linear Core validates eta, beta and let-app by re-typing the output (FD-200); OCaml and GHC dispatch an unknown call through a generic apply (FD-149), declined here for a lambda head | PAPER | requirement 8 of the lowering-and-emit arc. Measured at 003d7a27: five defs refused today across 570 roots (mach-galo, mach-gbnw, voc-draw, sh, pick); on the prototype fx7, fx20, fx20b and pj exit 42, f8 and f8c exit 7, the compiler converges at C1 == C2 with the two Mach projectors held out; 556 of the 570 roots compile byte-identical and the five that move are the roots of those defs; linear probes L1 to L5 exit 42 and a linear redex let at omega is refused by the re-check. Expanding the two Mach projectors on today's singleton pass costs a second compile round from two dispatcher arms refusing; waits on E316 and on one round with both lowered. | SH |`
 - **Ledger row:**
