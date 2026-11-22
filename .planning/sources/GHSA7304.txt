@@ -1,0 +1,67 @@
+[
+  {
+    "ghsa_id": "GHSA-jvm5-cj73-m9qg",
+    "cve_id": "CVE-2019-7304",
+    "url": "https://api.github.com/advisories/GHSA-jvm5-cj73-m9qg",
+    "html_url": "https://github.com/advisories/GHSA-jvm5-cj73-m9qg",
+    "summary": "Canonical snapd before version 2.37.1 incorrectly performed socket owner validation, allowing an...",
+    "description": "Canonical snapd before version 2.37.1 incorrectly performed socket owner validation, allowing an attacker to run arbitrary commands as root. This issue affects: Canonical snapd versions prior to 2.37.1.",
+    "type": "unreviewed",
+    "severity": "critical",
+    "repository_advisory_url": null,
+    "source_code_location": "",
+    "identifiers": [
+      {
+        "value": "GHSA-jvm5-cj73-m9qg",
+        "type": "GHSA"
+      },
+      {
+        "value": "CVE-2019-7304",
+        "type": "CVE"
+      }
+    ],
+    "references": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2019-7304",
+      "https://usn.ubuntu.com/3887-1/",
+      "https://www.exploit-db.com/exploits/46361",
+      "https://www.exploit-db.com/exploits/46362",
+      "https://github.com/advisories/GHSA-jvm5-cj73-m9qg"
+    ],
+    "published_at": "2022-05-24T16:44:30Z",
+    "updated_at": "2023-02-02T05:07:54Z",
+    "github_reviewed_at": null,
+    "nvd_published_at": "2019-04-23T16:29:00Z",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "score": 9.8
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": 0.0
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-863",
+        "name": "Incorrect Authorization"
+      }
+    ],
+    "credits": [
+
+    ],
+    "comments": 0,
+    "cvss": {
+      "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "score": 9.8
+    },
+    "epss": {
+      "percentage": 0.61075,
+      "percentile": 0.99161
+    }
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "ghsa_id": "GHSA-rw5r-82jx-qr25",
+    "cve_id": "CVE-2016-10369",
+    "url": "https://api.github.com/advisories/GHSA-rw5r-82jx-qr25",
+    "html_url": "https://github.com/advisories/GHSA-rw5r-82jx-qr25",
+    "summary": "unixsocket.c in lxterminal through 0.3.0 insecurely uses /tmp for a socket file, allowing a local...",
+    "description": "unixsocket.c in lxterminal through 0.3.0 insecurely uses /tmp for a socket file, allowing a local user to cause a denial of service (preventing terminal launch), or possibly have other impact (bypassing terminal access control).",
+    "type": "unreviewed",
+    "severity": "high",
+    "repository_advisory_url": null,
+    "source_code_location": "",
+    "identifiers": [
+      {
+        "value": "GHSA-rw5r-82jx-qr25",
+        "type": "GHSA"
+      },
+      {
+        "value": "CVE-2016-10369",
+        "type": "CVE"
+      }
+    ],
+    "references": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2016-10369",
+      "https://bugs.debian.org/862098",
+      "https://git.lxde.org/gitweb/?p=lxde/lxterminal.git;a=commit;h=f99163c6ff8b2f57c5f37b1ce5d62cf7450d4648",
+      "https://unix.stackexchange.com/questions/333539/lxterminal-in-the-netstat-output/333578",
+      "https://git.lxde.org/gitweb/?p=lxde/lxterminal.git%3Ba=commit%3Bh=f99163c6ff8b2f57c5f37b1ce5d62cf7450d4648",
+      "https://github.com/advisories/GHSA-rw5r-82jx-qr25"
+    ],
+    "published_at": "2022-05-17T02:45:38Z",
+    "updated_at": "2025-04-20T03:38:26Z",
+    "github_reviewed_at": null,
+    "nvd_published_at": "2017-05-08T18:29:00Z",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": "CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        "score": 7.8
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": 0.0
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-284",
+        "name": "Improper Access Control"
+      }
+    ],
+    "credits": [
+
+    ],
+    "comments": 0,
+    "cvss": {
+      "vector_string": "CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "score": 7.8
+    },
+    "epss": {
+      "percentage": 0.00319,
+      "percentile": 0.2532
+    }
+  }
+]

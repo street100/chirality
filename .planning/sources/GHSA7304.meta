@@ -1,0 +1,7 @@
+id: GHSA7304
+url: https://api.github.com/advisories?cve_id=CVE-2019-7304
+origin: raw
+pinned: 2026-11-22
+sha256: dccd2ace4e055f73685bd228831ea24aeb9814979f71d1fe2fd99faff0ffe312
+lines: 67
+bytes: 1945

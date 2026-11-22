@@ -1,0 +1,7 @@
+id: RSP2PERR
+url: https://raw.githubusercontent.com/libp2p/rust-libp2p/78f6c206c25f924f129c6347aca52f72340fdd27/swarm/src/connection/error.rs
+origin: raw
+pinned: 2026-11-22
+sha256: 4a1ac961a3db6634d36dc3c1766781d736a2c871edc9ab95c8a81ce9459e5a8d
+lines: 105
+bytes: 3938

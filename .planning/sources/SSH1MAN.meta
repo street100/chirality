@@ -1,0 +1,7 @@
+id: SSH1MAN
+url: https://raw.githubusercontent.com/openssh/openssh-portable/V_10_6_P2/ssh.1
+origin: raw
+pinned: 2026-11-22
+sha256: 9888d7d55bb576620139d9ca598edf71e85ae34d9a246e4263f566ff81c03bec
+lines: 1714
+bytes: 46019

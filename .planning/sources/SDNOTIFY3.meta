@@ -1,0 +1,7 @@
+id: SDNOTIFY3
+url: https://raw.githubusercontent.com/systemd/systemd/504919176d9812ad870d8b6873833d7b0e653c06/man/sd_notify.xml
+origin: raw
+pinned: 2026-11-22
+sha256: ab04e71495cdd50085284f0d9264b1282701148f41cf479e4a79bb1008ab58b5
+lines: 716
+bytes: 38311

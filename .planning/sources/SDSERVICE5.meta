@@ -1,0 +1,7 @@
+id: SDSERVICE5
+url: https://raw.githubusercontent.com/systemd/systemd/504919176d9812ad870d8b6873833d7b0e653c06/man/systemd.service.xml
+origin: raw
+pinned: 2026-11-22
+sha256: 3348285f27d07469499cd28875e2897c903acfab5a2ad8e498573ddb9df93dd7
+lines: 2016
+bytes: 123896

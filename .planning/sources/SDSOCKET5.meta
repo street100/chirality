@@ -1,0 +1,7 @@
+id: SDSOCKET5
+url: https://raw.githubusercontent.com/systemd/systemd/504919176d9812ad870d8b6873833d7b0e653c06/man/systemd.socket.xml
+origin: raw
+pinned: 2026-11-22
+sha256: 08cc3c6d6afc4085c740690a374358159f117d8ae480af2390758f7a3e07f312
+lines: 1076
+bytes: 61887

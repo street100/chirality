@@ -1,0 +1,7 @@
+id: PGRUNTIME
+url: https://raw.githubusercontent.com/postgres/postgres/9b5d4e3331753b3399e84965093109cac8f364bf/doc/src/sgml/runtime.sgml
+origin: raw
+pinned: 2026-11-22
+sha256: 09b602481fd7eea2ec27f123042b0af6b3edbaa744df55484b75716c16c0488a
+lines: 2923
+bytes: 120920

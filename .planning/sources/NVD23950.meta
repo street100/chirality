@@ -1,0 +1,7 @@
+id: NVD23950
+url: https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2022-23950
+origin: raw
+pinned: 2026-11-22
+sha256: e8ca249183dac9476d3f2e910348460b36330354af01925c67c178ee910b71b2
+lines: 1
+bytes: 3570

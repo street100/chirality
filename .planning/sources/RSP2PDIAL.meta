@@ -1,0 +1,7 @@
+id: RSP2PDIAL
+url: https://raw.githubusercontent.com/libp2p/rust-libp2p/78f6c206c25f924f129c6347aca52f72340fdd27/swarm/src/dial_opts.rs
+origin: raw
+pinned: 2026-11-22
+sha256: 7208fd906a2011ae0938c0502f28c48b5d77812c0f990c4dab2b257179bd0536
+lines: 348
+bytes: 11337

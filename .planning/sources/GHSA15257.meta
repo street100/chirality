@@ -1,0 +1,7 @@
+id: GHSA15257
+url: https://api.github.com/advisories?cve_id=CVE-2020-15257
+origin: raw
+pinned: 2026-11-22
+sha256: 8f1078eb0fa1082cb8db0b772dd4b271de99e4186d20f8ee648118730997f55c
+lines: 115
+bytes: 6358

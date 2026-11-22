@@ -1,0 +1,7 @@
+id: GHSA10369
+url: https://api.github.com/advisories?cve_id=CVE-2016-10369
+origin: raw
+pinned: 2026-11-22
+sha256: d43281dcbd2944a4a5542f6a7405198377d17235e31e217a8bfb290f042ed0f3
+lines: 68
+bytes: 2193

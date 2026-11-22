@@ -1,0 +1,7 @@
+id: WLCLIENTC
+url: https://gitlab.freedesktop.org/wayland/wayland/-/raw/f2ecaa61a3a82944ae069de5413104ab7ba2109f/src/wayland-client.c
+origin: raw
+pinned: 2026-11-22
+sha256: b1d739ad819b9c306ef88f3076f3bc15604e18d55c9184c6b19fc9bcbc0bb980
+lines: 2871
+bytes: 81110
