@@ -944,7 +944,7 @@ field, and `E381`'s four fields (`docs/arcs/parts/shrednet-SN18.md:308-312`)
 and `SN20`'s pending `summaries` (`shrednet-SN18.md:652`, waiting on
 `records/author-calls.md:817`) would each force an edit of that element's file
 after it lands. ⚑ The table took `((l) (p) (B))`, and `SN18`'s re-audit gives
-its added fields four parts, `r`, `v`, `k` and `g` (`shrednet-SN18.md:307`,
+its added fields four parts, `r`, `v`, `k` and `g` (`shrednet-SN18.md:308`,
 `:313-318`; its §9 residue 1), so `E381`'s build would re-type every def naming
 the table, in this element's three modules, `E391`'s asker and `E397`'s
 forwarding. Shape B, the table's fields, the walks' form (decision 24) and every
