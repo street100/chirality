@@ -3,7 +3,7 @@ element: E405
 slug: holdings-summary-bloom-filter-over
 title: "**The holdings summary: a Bloom filter over a node's open hold, bytes with their own mark that any adjacent asker fetches, judged by its …"
 design: arcs/parts/shrednet-SN20.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -37,7 +37,7 @@ updated: 2026-11-22
   count at `n = 10^4` over `10^5` outsiders, every decoder refusal, all
   sixteen fill bounds at the bound and one past it, the doubling count over
   `n` = 0 to 2,000, the ceiling refusal and the canonical setting, with
-  fourteen mutants run on pinned red sets.
+  sixteen mutants run on pinned red sets.
 - **Chosen shape:** S1 (one Bloom filter), K2 (one FNV-1a-64 per index over
   salt, `i` and the digest), C1 (holdings), G1 (partitioned), D1 (the
   signpost names it, taken by `E402`), P2 by the author's ruling, and the
@@ -78,7 +78,7 @@ its revisits (SN-25's `mark-digest-cmp` at its `:658`, SN-38's appenders at
 | FNV-1a-64's home: design decision 5 cites `lib/protocol/apc.chiral:126-130` | the hash `fnv1a` | `E385` Step 1 lifts `fnv1a` and `fnv1a-go` unchanged into `lib/prelude/fnv1a.chiral` (`prelude/fnv1a`) and repoints `apc` (`E385` SPEC `:145-154`) | **constrains:** the module imports `prelude/fnv1a`, never `protocol/apc`; Step 0 waits on `E385` |
 | decision 5's input, `salt LE8 ++ [i] ++ digest24`, 33 B per index | one hash of 33 B per index, `k` per insert and per test | building 33 B per mark and index takes `bcat` or a sized fill per call; `bslice` in `lib/` owes a bounds-census verdict (`records/bounds-census.md:3-11`). `fnv1a-go bs i acc` folds byte by byte from `acc` (`apc.chiral:126-129`), so FNV-1a-64 of `P ++ D` is `fnv1a-go D 0 (fnv1a P)` | **constrains:** per summary the module builds, for each `i` below `k`, the 9 B prefix (the salt little-endian, then byte `i`) in one sized fill and keeps `fnv1a` of it; index `i` of a digest is `(% (shr (fnv1a-go d 0 p_i) 1) m)`. The same hash as decision 5, with `k` allocations of 9 B per build and per test call, none per mark. Gate row I1 holds it against `fnv1a` of the 33 B built by `bcat` in a fixture |
 | `bbuf-new`, `bbuf-put`, `bbuf-get`, `seal-bytes`, `lib/memory/buf.chiral:59-61`, `:68`; `E391` SPEC `:76` (`E354`'s refinement row) | the builder fills one `Bbuf` of `m/8` bytes by `bbuf-get`, `bor` and `bbuf-put` and snapshots it once; the encoder writes one sized fill (design `:388-390`) | the length is `(w n (refine I64 (>= 0) (< 576460752303423488)))` and every index `(refine I64 (>= 0) (< n))`; a helper taking its length at a plain `(w h I64)` fails `load: cannot prove refinement` (`E354`'s measurement, as `E391` cites it); `seal-bytes` closes a region over a `Bbuf` and answers `Bytes`, as `parcel-zeros` uses it (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:217-223`) | **constrains:** every length guarded `(<i n 0)` and `(<i n 576460752303423488)` before `seal-bytes`, every write and read through a helper guarding `(<i j 0)` and `(<i j n)`, `E354`'s two-guard form; the false arm of a guard the arithmetic makes unreachable answers `unit` in a fill and `true` in the test (§3 Step 2). `seal-bytes` in place of `bbuf-snapshot`, as every `Bytes` maker in the tree's SPECs is written |
-| the filter out of the decoder's input | `bits` the filter, bytes 34 on (decision 10) | `bslice` owes a census verdict (above); `bbuf-fill-from` copies with no source offset (`buf.chiral:76-88`); `E354`'s `parcel-copy` copies at an offset (`E354` SPEC `:225-243`), in the parcel module, which `E381` does not import (its Step 0, `:118-127`) | **constrains:** a module loop on `parcel-copy-fill`'s pattern, as `E391`'s Step 2a writes its own (`E391` SPEC `:784-786`); no import of the parcel module, so `E354` is no prerequisite |
+| the filter out of the decoder's input | `bits` the filter, bytes 34 on (decision 10) | `bslice` owes a census verdict (above); `bbuf-fill-from` copies with no source offset (`buf.chiral:76-88`); `E354`'s `parcel-copy` copies at an offset (`E354` SPEC `:225-243`), in the parcel module, which `E381` does not import (its Step 0, `:118-127`) | **constrains:** a module loop on `parcel-copy-fill`'s pattern, as `E391`'s Step 2a writes its own (`E391` SPEC `:782-783`); no import of the parcel module, so `E354` is no prerequisite |
 | the hold's walks: `length`, `lib/prelude/list.chiral:15-19` | the builder reads `n` and the salt from the hold | `length` is not tail recursive (`(+ 1 (length A t))`); the hold reaches 1,748,866 marks at the ceiling (*computed*, decision 7's bound at `k = 7`) | **constrains:** one tail-recursive walk answers the count and the salt together, and the fill walk is tail recursive; probe Q2 runs a build at the ceiling |
 | the refined field `(k (refine I64 (>= 1) (<= 16)))`, design `:370` | the decoder's `k` and the builder's 7 fill it | the checker proves a refinement through `case` guards on a variable: `E354`'s `slot-next (id (refine I64 (>= 1) (<= 65534)))` built after `(<i v 1)` and `(<i 65534 v)` (`E354` SPEC `:167-170`, `slot-id-of` `:254-261`, measured at its `:68`). No def under `lib/` or `prog/` is typed at a refinement (grep `^\(def [a-z0-9-]+ \(refine`), so `holdings-summary-k`, an `I64`, carries no bound | **constrains:** the decoder guards `(<i kb 1)` and `(<i 16 kb)` by `case`, each true arm `hsr-k`; the builder guards the def the same way, each true arm `none`. Probe Q3 loads both |
 | a field named `k` beside the parameter `k` | the face as written (design `:369-375`) | `build-fields` elaborates every field type in the parameter context alone (`lib/surface/parse.chiral:606-619`), so the field name shadows nothing in a later field's type; inside a def generic in `(0 k CryptoForm)` a pattern variable named `k` would shadow the index | **constrains:** the field and `hsr-k`'s field keep the name `k`; every pattern binds the count as `nk` |
@@ -93,7 +93,7 @@ its revisits (SN-25's `mark-digest-cmp` at its `:658`, SN-38's appenders at
 | `E342`'s name check over the module's names | the face's names free (design decision 18, `:330`) | `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.manifest` and `.profile` at `82b10673` finds no site of `HoldingsSummary`, `HoldingsSummaryRead`, the six `hsr-` arms, the three canonical defs, `holdings-summary-header-width`, `holdings-summary-ceiling-bits`, `holdings-summary-fill-bound`, `holdings-summary-judge`, `holdings-summary-popcount`, `holdings-summary-count-set`, `holdings-summary-put-at`, `holdings-summary-put-word`, `holdings-summary-put-from`, `holdings-summary-copy-fill`, `holdings-summary-copy`, `holdings-summary-prefix`, `holdings-summary-prefixes`, `holdings-summary-index`, `holdings-summary-set`, `holdings-summary-insert`, `holdings-summary-fill`, `holdings-summary-filter`, `holdings-summary-salt`, `holdings-summary-m0`, `holdings-summary-try`, `holdings-summary-build-under`, `holdings-summary-party-same`, `holdings-summary-salt-at`, `holdings-summary-all-set`, `mark-alg-canon`, `mark-alg-byte`, `mark-alg-of-byte`, `hsf-` or `ghs-`; no component is reserved and no whole name a reserved bare word | agrees. Fixtures take `hsf-`, the judge `ghs-`; Step 0 re-greps every name of Step 2 and Phase 139 judges them at build |
 | `E341`'s census (Phase 138, `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-36`) | both data `CryptoForm`-first; no constant (decision 16) | every data under the directory takes `CryptoForm` first, and every `insecure` atom outside a four-item `(def <part>-crypto-form CryptoForm insecure)` is a site | agrees: `HoldingsSummary` and `HoldingsSummaryRead` take `(v CryptoForm) (k CryptoForm)`; the module, its fixtures and its judge spell no `insecure` |
 | the compiler closure | no generation (design `:536-542`) | no module under `lib/lowering/`, `lib/typing/`, `lib/surface/`, `lib/module/`, `lib/prelude/` or `lib/evidence/` imports a `protocol/` module (`E385` SPEC `:65`) | agrees: the summary module and `mark.chiral` are leaves |
-| `tools/test/run-tests.sh`, the phase | one phase line (design `:536-542`) | `run_phase` lines reach 165 (`:433-441`); SPECs claim through 188 (`E389` 185, `E403` 186, `E402` 187, `E404` 188); `Phase 189`, `phase 189` and `run_phase 189` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/` or `prog/`, working tree included | **constrains:** Phase 189, re-grepped at Step 0 |
+| `tools/test/run-tests.sh`, the phase | one phase line (design `:536-542`) | `run_phase` lines reach 165 (`:433-442`); SPECs claim through 188 (`E389` 185, `E403` 186, `E402` 187, `E404` 188); `Phase 189`, `phase 189` and `run_phase 189` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/` or `prog/`, working tree included | **constrains:** Phase 189, re-grepped at Step 0 |
 | the registration witness, `prog/gate-registration.chiral:31-38` | none | every judge is named by a `judge_build` call or the one `JUDGE=` assignment it reads | **constrains:** one `JUDGE=` line, as `tools/test/route.sh:39` |
 
 - **Constraints carried into §3:** Step 0 waits on `E341`, `E342` and
@@ -120,7 +120,8 @@ states it). Queries of `records/findings.md` this stage for `lsb`,
 `least significant`, `bit order` and `CBIT` found no row on a filter's bit
 order within a byte; the order is this tree's alone, read by no other
 system, and no research is owed. The gate's form is golden values from a
-reference with a run mutant on every row (`records/author-calls.md:549`);
+reference with a run mutant on every row (`records/author-calls.md:549`),
+a row no edit can reach declared with its reason (`:550`);
 the reference here is the mirror, since no published object fixes this
 layout, and Q1 holds the compiled module to it before any golden is written.
 
@@ -136,8 +137,8 @@ layout, and Q1 holds the compiled module to it before any golden is written.
   `MarkDigest`, `mark-digest-bytes`, `mark-digest-get`, `party-mark`,
   `mark-of`, `party-of`, `mark-digest-cmp`, `mark-crypto-form`,
   `party-crypto-form`; `run_phase 174`). Read the exempt literal `N` in
-  `prog/gate-mark.chiral` (6, 8 or 12 by which of `E394` and `E391` have
-  landed) and the needles of `tools/test/mark.sh`. Re-run §2's name grep
+  `prog/gate-mark.chiral` (6 or 8 by whether `E394` has landed; `E391`
+  builds after `E381`, which builds after this element) and the needles of `tools/test/mark.sh`. Re-run §2's name grep
   (every name of Steps 1 and 2, `hsf-`, `ghs-`) and the phase grep for 189;
   confirm `lib/protocol/shrednet/holdings-summary.chiral`,
   `tools/test/samples/e405/`, `prog/gate-holdings-summary.chiral` and
@@ -158,7 +159,10 @@ layout, and Q1 holds the compiled module to it before any golden is written.
     returns the text and the line; the shape stands, a refusal there is a
     revisit of this SPEC.
   - **Q1**, the compiled module against the mirror: the rows child prints
-    `q1 811`, `g1` and `g2` as §4 holds them, and `b1 none 0 d0 1989 d1 12`.
+    every line §4 takes from the mirror as §4 holds it: `q1 811`, `g1`,
+    `g2`, `b1 none 0 d0 1989 d1 12`, the five `c1` lines (their lengths
+    rest on no doubling at `n` = 100 and 10,000) and the seven `b2` lines
+    (`b2 10 64 none` and `b2 3 64 some` rest on the hash).
     A difference stops the run: the compiled module and the mirror disagree
     with one of decisions 5, 7, 8, 9, 10 or §2's bit order, and the run
     returns which line differs without writing either side's number into a
@@ -174,7 +178,7 @@ layout, and Q1 holds the compiled module to it before any golden is written.
 ### Step 1: the arm's three uses, in `E385`'s module (one commit)
 
 - **Target:** `lib/protocol/shrednet/mark.chiral`, appended after the last
-  landed text (`E385`'s §7, or `E394`'s or `E391`'s if landed);
+  landed text (`E385`'s §7, or `E394`'s if landed; `E391`'s lands after);
   `prog/gate-mark.chiral`, one literal and its header line.
 - **Change:**
 
@@ -196,12 +200,12 @@ layout, and Q1 holds the compiled module to it before any golden is written.
 
   In `prog/gate-mark.chiral` the exempt literal moves from `N` to `N + 3`
   and its header line names the three. The text repeats no needle of
-  `E385`'s §4 and §7, `E394`'s M1 to M4 or `E391`'s Step 2a: it holds no
+  `E385`'s §4 and §7, `E394`'s M1 to M9 or `E391`'s Step 2a: it holds no
   length test, no tail test, no import, no digest recompute and no order.
   Before the commit Phase 174 reads every row ok, each red set as pinned and
   N1 `exempt lib/protocol/shrednet/mark.chiral <N+3>`; Phases 138 and 139
   stay green.
-- **Size:** S, 14 lines added, 2 changed.
+- **Size:** S, 13 lines added, 2 changed.
 
 ### Step 2: the module (one commit)
 
@@ -417,10 +421,12 @@ layout, and Q1 holds the compiled module to it before any golden is written.
     - `b1 none <a> d0 <b> d1 <c> …`: for `n` from 0 to 2,000 over `D(0)` to
       `D(n-1)`, the count of `none` and of builds by doublings, read by
       decoding each build and comparing its `m` with `holdings-summary-m0`
-      at the ceiling;
+      at the ceiling; `none` always printed, each `d<j>` in rising `j` only
+      when its count is not zero;
     - `b2 <n> <ceil> <none|some>` for `holdings-summary-build-under` over
-      `D(0)` to `D(n-1)`: `10 64 none`, `3 64 some`, `3 60 none`,
-      `3 72 some`, `3 16776952 none`;
+      `D(0)` to `D(n-1)`: `10 64 none`, `3 64 some`, `3 56 none` (below 64),
+      `3 68 none` (not a multiple of 8), `3 72 some`, `3 16776952 none`
+      (above the def), each refusal guard read alone;
     - `p1 <true|false>`: `holdings-summary-publish-canon`.
   - `b3.chiral`, entry `hsf-b3`, compiled only when Q2 admitted B3: the
     build over 1,760,000 marks `D(j)`, printing `b3 none` or `b3 some`.
@@ -519,7 +525,7 @@ figures:
 | G1 | `g1 1 7 236 16 91 54 25 74 201 61` then sixteen ` 0`, then `37 35 34 132 228 156 242 203` and eight ` 0` | the empty hold: `alg` 1, `k` 7, `P`'s digest with its zero tail, the salt the offset basis little-endian (FD-238's `""` vector), 64 zero bits |
 | G2 | `g2 1 7 236 16 91 54 25 74 201 61` then sixteen ` 0`, then `190 68 92 231 139 109 134 64 0 34 0 15 1 84 129 128` | the marks of `a` then `b`: the salt 4649524112956081342, asymmetric under byte reversal; 14 indices setting 13 bits, bit `x & 7` of byte `x >> 3` |
 | C2 | `c2 <n> 0` for each `n` of C1 | no false negative |
-| C3 | `c3 same` | decision 9: no draw, one set one encoding |
+| C3 | `c3 same` | decision 9: no draw, one set one encoding. No mutant (`records/author-calls.md:550`): the module reads no entropy, clock or address, so no edit of its text makes two builds over one hold differ; G1 and G2 pin the bytes a draw would move |
 | I1 | `i1 0` | the prefix state equals decision 5's 33 B hash, 288 cases |
 | Q1 | `q1 811` | 0.811% over `10^5` outsiders at `n = 10^4`, `b = 10`, `k = 7`, against the derived 0.82% and its standard deviation 0.029% (design `:527-532`): within 0.4 deviations. The probe Q1 the design owed, held as a row |
 | D1 | `d1 42`, `d1c length` | length refused below 42 and above 2 MiB, before any read |
@@ -528,7 +534,7 @@ figures:
 | D4 | `d4 tail other-party`, `d4 other other-party`, `d4 short other-party` | the party compared whole with the expected digest's bytes, the tail included; another width refused the same way |
 | D5 | `d5 <k> <F[k]> ok` and `d5 <k> <F[k]+1> fill` for `k` 1 to 16 (`F` as decision 7 lists it), `d5 ones fill` | every bound of the table, at the bound and one past |
 | B1 | `b1 none 0 d0 1989 d1 12` | every build from 0 to 2,000 marks passes its own judgement; 12 needed one doubling (the first at `n = 21`) |
-| B2 | `b2 10 64 none`, `b2 3 64 some`, `b2 3 60 none`, `b2 3 72 some`, `b2 3 16776952 none` | at the ceiling a refusal answers `none`; a ceiling below 64, not a multiple of 8, or above the def is refused |
+| B2 | `b2 10 64 none`, `b2 3 64 some`, `b2 3 56 none`, `b2 3 68 none`, `b2 3 72 some`, `b2 3 16776952 none` | at the ceiling a refusal answers `none`; a ceiling below 64, not a multiple of 8, or above the def is refused, each guard by its own line |
 | B3 | `b3 none`, only when Q2 admitted it | the full ceiling: 1,760,000 marks pass 1,748,866 |
 | P1 | `p1 false` | the canonical setting, `records/author-calls.md:817` |
 
@@ -552,14 +558,19 @@ edit; the others are derived from the code path.
 | H12 | summary: `((=i nk 16) 49145)` → `((=i nk 16) 49146)` | one table entry | D5 (`d5 16 49146` reads `ok`) |
 | H13 | summary: in `holdings-summary-salt`, `(fnv1a-go (mark-digest-bytes v d) 0 acc)` → `acc` | the salt ignores the hold | G2, Q1 (`q1 806`), B1 (`d0 1986 d1 15`); G1 green, its salt already the basis; C3 green |
 | H14 | summary: in `holdings-summary-claims`, `(<i m 64)` → `true` | a test that reads nothing | Q1 (`q1 100000`); C2 green |
+| H15 | summary: in `holdings-summary-build-under`, `(<i holdings-summary-ceiling-bits ceil)` → `false` | the def's cap on the ceiling | B2 (`b2 3 16776952 some`) |
+| H16 | summary: in `holdings-summary-try`, the `none` answered when `m` is not below `ceil` → `(some (holdings-summary a nk p salt bits))` | the ceiling refusal: a refused filter published | B2 (`b2 10 64 some`), B3 (`b3 some`) when Q2 admitted it |
 
 H4's mutant edits the one writer both the prefix and the encoder share, so
 the indices and the header move together; the decoder reads little-endian,
 so C1's re-encoding differs from the first. A mutant that moved the encoder
 alone would leave I1 green and redden G1, G2 and C1.
 
-- **Mutant:** H1 to H14, each run by the front end and judged by its pinned
-  red set. The design's list maps as: fill bound dropped H1; party check
+- **Mutant:** H1 to H16, each run by the front end and judged by its pinned
+  red set; every row but C3 (declared above) is reddened by a mutant aimed
+  at it, D3 by H11's load refusal. H15 and H16 are derived from the code path and read on an
+  independent mirror of decisions 4 to 10 at this SPEC's audit. The design's
+  list maps as: fill bound dropped H1; party check
   dropped H2 (its R5 half is `E381`'s M29 and G19); index number left out
   H3; doubling dropped H6; canonical setting flipped H7; reorder in place of
   skip, the gated router reading open summaries and the setting ignored by
@@ -608,3 +619,43 @@ alone would leave I1 green and redden G1, G2 and C1.
   [[records/author-calls]] `:817`, FD-242, FD-238, FD-96 §5.
 
 Every `E#` named here is already minted.
+
+## 6. SPEC audit, 2026-11-22
+
+**PASS, text-level.** No FLAG. Read with the working tree; no build, probe
+or suite run. The stage's mirror was read and run, and its rules checked
+against the design: index `(fnv1a(salt LE8 ++ [i] ++ digest24) >> 1) mod m`
+(decision 5), `m0` and the ceiling (4, 6), the judgement and `F` (7; the
+sixteen values equal both the float formula and the exact integer bound
+`100 f^k <= 65536^k`), doubling capped and `none` at the ceiling (8), the
+salt folded over the digests in the order given (9), the byte form with the
+salt little-endian and bit `x & 7` of byte `x >> 3` (10), and the digest as
+`E385`'s `mark-make` writes it. An independent re-implementation of those
+rules reproduces G1, G2, `q1 811`, B1 with its first doubling at 21, every
+C1 length and the B2 lines; the four mirror red sets (H3, H4, H5, H13) model
+their edits faithfully. Ten FIXes:
+
+1. Q1 held only `q1`, `g1`, `g2` and `b1`; the `c1` lengths and two `b2`
+   lines are mirror readings too, so Q1 now holds every line §4 takes from
+   the mirror before any golden is written.
+2. B2's `3 60` read two guards at once (below 64 and not a multiple of 8);
+   now `3 56` and `3 68`, each guard by its own line.
+3. B2, B3 and C3 had no aimed mutant, against `records/author-calls.md:549`,
+   which §2 cites: H15 (the def's cap, red B2) and H16 (a refused filter
+   published at the ceiling, red B2 and B3) added; C3 declared per `:550`.
+   §1 and §4 count sixteen.
+4. B1's line form now says each `d<j>` prints only when not zero, as H3's
+   and H6's red readings already assumed.
+5. Step 0 read `N` as 6, 8 or 12; `E391` builds after `E381`, which builds
+   after this element, so `N` is 6 or 8. Step 1's append point likewise.
+6. Step 1 named `E394`'s M1 to M4; its mutants are M1 to M9.
+7. Step 1's size: 13 lines added, not 14.
+8. §2's `run-tests.sh` span: the 165 line is at `:442`.
+9. §2's copy-loop citation into `E391`: `:782-783`, not `:784-786`.
+10. §2's prior-art sentence names `:550` beside `:549`.
+
+Residue settled as pointers, appended so no cited line moves: `E381` SPEC's
+end (its §11 calls pass `v k`), `E394` SPEC's end and `E391` SPEC's end (the
+exempt literal 3 higher once this element lands). Prior art: §2's stands
+(FD-242, FD-238); no outside claim was added. Next: implement, after
+`E341`, `E342` and `E385` land.

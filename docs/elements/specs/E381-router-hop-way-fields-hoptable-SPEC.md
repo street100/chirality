@@ -927,3 +927,13 @@ the hold, covered by the next, until removal from the hold lands (`E405`
 decision 13); G20 now reads that.
 
 Next: P1 to P9 at implement, after row T, `E405`'s SPEC and build among it.
+
+⚑ *Pointer, 2026-11-22, from `E405`'s SPEC audit.* Every function of
+`E405`'s face takes `(0 v CryptoForm) (0 k CryptoForm)` first, `E385`'s form,
+and is called with both
+(`docs/elements/specs/E405-holdings-summary-bloom-filter-over-SPEC.md` §2, its
+first row; §3 Step 2). §11's calls to `holdings-summary-claims` (`:762`),
+`holdings-summary-dec` (`:776-777`), `holdings-summary-build` and
+`holdings-summary-enc` (`:787-790`, `:815`) are written without them; at the
+build each passes the marks' form and then the party's form first, `v` and `k`,
+with `v` = `mark-crypto-form` in the publish. No change to §11's shape.

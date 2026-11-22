@@ -962,3 +962,15 @@ Builds are on hold, so no probe ran; P9 to P11 stay owed.
 For the session: `docs/elements/ledger.md:644` names no encoder of kinds 3
 and 4, beside `E402`'s row naming "their encoders". Nothing under `lib/` or
 `prog/` changed. Next: implement, once Step 0's base has landed.
+
+⚑ *Pointer, 2026-11-22, from `E405`'s SPEC audit.* `E405` Step 1 appends three
+defs to `mark.chiral` (`mark-alg-canon`, `mark-alg-byte`, `mark-alg-of-byte`,
+one arm atom each) and moves `prog/gate-mark.chiral`'s exempt literal by 3 in
+the same commit
+(`docs/elements/specs/E405-holdings-summary-bloom-filter-over-SPEC.md` §3
+Step 1). If `E405` builds first, as it does when it lands before `E381`,
+which Step 0 requires, Step 0 here reads `E394`'s literal at 11, not 8,
+Step 2a moves it from 11 to 15, and P9 reads 15 and goes red at 11. Step 2a's
+`enc-mark` and `dec-mark` may call `mark-alg-byte` and `mark-alg-of-byte` in
+place of their own byte-0 cases, which moves the literal by less; that is
+this element's to weigh (`E405` SPEC §5, item 2).

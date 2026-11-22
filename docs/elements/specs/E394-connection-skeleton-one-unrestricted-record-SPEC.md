@@ -666,3 +666,12 @@ Phases 138 and 139 over the new names (MF3), K1 and K2 at the skeleton (MF4,
 MF5), the derived goldens on the tree (MF6), each mutant's red set (MF7), and
 Phase 174 at eight (MF8). A reading other than §3's predicted one stops the
 run and returns to the session.
+
+⚑ *Pointer, 2026-11-22, from `E405`'s SPEC audit.* `E405` Step 1 appends three
+defs to `mark.chiral` (`mark-alg-canon`, `mark-alg-byte`, `mark-alg-of-byte`,
+one arm atom each) and moves `prog/gate-mark.chiral`'s exempt literal by 3 in
+the same commit
+(`docs/elements/specs/E405-holdings-summary-bloom-filter-over-SPEC.md` §3
+Step 1). If `E405` builds first, Step 0 here reads the literal at 9, not 6,
+Step 2 moves it from 9 to 11, and MF8 reads 11; Step 2's text is appended
+after `E405`'s.
