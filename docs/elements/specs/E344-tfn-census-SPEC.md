@@ -543,3 +543,5 @@ prog/compiler.prog | sha256sum` equals step 0's, after a non-empty check.
 ⚑ 2026-11-18, step 3: `tools/test/tal-check.sh:74` already cites `diag.sh:267-270` for a count at `:281-284`, and `:395-396` say `ck-prog` has no call site; both are repointed at their line counts. §2's `ck-prog` row names `ship` as the TFn halves. Step 2's check carries the full run's size, one child at a time and its stop rule.
 ⚑ 2026-11-18, absorption: PRB-226's pins and dispatch close by deletion and Phase 141 (step 4); `opt-census.sh`'s M4 is CM1 and M6 is CM5; M3 (the checker's call lookup read from `prims`) would refuse every inter-function call and redden G1 as sites, not trialled; M5 and R3 judge the `def-sigs` class that `ck-prog`'s `CEnv` does not produce (design Readings 2, 6), and go with it.
 
+
+⚑ *2026-11-22, from `E395`'s SPEC: `e256_exact_out`, this SPEC's round-two root, compiles in round one once `E395` builds; a `revisit` of this SPEC re-chooses the root before whichever of the two builds second.*

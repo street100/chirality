@@ -521,3 +521,5 @@ One lib-touching build in flight at a time. Measure through
   rests on them.
 - **Replaced on the re-run.** When the re-run's SPEC exists, this file takes
   `replaced_by:` and stays as the record.
+
+⚑ *2026-11-22: `e256_dispatch_args`'s ledger entry is owned by `E395` (`lowering-and-emit/LE83`).*
