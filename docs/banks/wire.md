@@ -615,7 +615,7 @@ budget line and the build-state.
 
 **Case 7 · a publication fetched from a stranger, then re-fetched.**
 - *Position and seals.* The asker asks by party mark (its key's mark, `records/author-calls.md:793`) for the party's signed pointer,
-  verifies the signature against the seal, then fetches the index and content
+  checks the key's mark against the party mark and the signature against that key (SN-11), then fetches the index and content
   by mark (`.planning/REACH-MODEL.md:685-691`). The signature is checked once
   per fetch and converted to a 16 B tag under the receiver's own key (`K46`,
   `docs/arcs/crypto-primitives-arc.md:702`). The 64 B commitment is touched at

@@ -5,7 +5,7 @@ title: the fourth verb and the pointer: ask by party mark for a party's pointer 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -51,7 +51,8 @@ and none is built.
   (`:631-633`); residue 16 holds R23 (`:792-793`). The bank names no shard
   that builds any of it. [[banks/attack-position]] holds the parser position
   swept for `dec-parcel` (`docs/banks/attack-position.md:326-354`, `:463-470`)
-  and four Shard 11 continuations from this arc (`:481-528`); its summary row
+  and four Shard 11 continuations from other rows of this arc (`:481-528`),
+  this row's own two sections following at `:559-581`; its summary row
   *"an old summary taken as current"* reads *"limit until `shrednet/SN21`
   ... then the signpost's sequence and expiry"* (`:500`). [[banks/time]]
   Shard 1 holds no wall read: `clock.port`'s header refuses one
@@ -61,7 +62,7 @@ and none is built.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the walk, the pointer `{key, index mark, sequence, expiry, signature}`, step 3 as the key's mark against the party mark then the signature against the key | `.planning/REACH-MODEL.md:682-691`, revised by SN-11 (`records/shrednet.md:107-114`) | DESIGNED | this row |
+| the walk, the pointer `{key, index mark, sequence, expiry, signature}`, REACH-MODEL's step 3 as the key's mark against the party mark then the signature against the key | `.planning/REACH-MODEL.md:682-691`, revised by SN-11 (`records/shrednet.md:107-114`) | DESIGNED | this row |
 | a signed pointer is a value anyone caches and serves | `.planning/REACH-MODEL.md:693-695` | DESIGNED | this row |
 | re-fetch: inside expiry zero network; expired, one ask; changed, only the differing marks | `.planning/REACH-MODEL.md:700-704` | DESIGNED | this row |
 | the signature's size, ~3.3 KB, on the pointer layer alone | `.planning/REACH-MODEL.md:522`, `:612`; `crypto-primitives/K9` (`docs/arcs/crypto-primitives-arc.md:210`) | DESIGNED | `SN33` |
@@ -89,19 +90,26 @@ it as the party mark, and SN-11 did not list the file (`records/shrednet.md:111`
   is *"a hash of the public key used to sign the record"* (IPNSREC:286); the
   record carries a validity (an end of life), a sequence and a TTL
   (IPNSREC:144-166); a reader confirms the record is at most 10 KiB before
-  parsing it (IPNSREC:255, :410), takes the key from the record or the name
+  parsing it (IPNSREC:254-255, :410), takes the key from the record or the name
   (:412-418), compares occurrences by sequence (:296) and requires the
   validity *"bigger than the current time"* (:426-430); an update increases
   sequence and validity both (:389). The fetch is direct by name, one round
-  trip.
-- **TUF**, pinned by FD-72 (`records/findings.md:2754`, `TUFSPEC`): rollback,
-  freeze and fast-forward as named attacks (TUFSPEC:168-177, :179-180,
-  :189-191); *"Clients MUST NOT replace a metadata file with a version number
-  less than the one currently trusted"* (:726-727) and *"MUST NOT trust an
-  expired file"* (:732-734); at an equal version the new file is discarded,
-  since its content cannot differ (:1406-1410); a fast-forward is recovered
-  only by rotating the keys (:1368-1374). The timestamp file is fetched *"up
-  to X number of bytes (because the size is unknown)"* (:1384-1388) and lists
+  trip. IPNS keeps the TTL, a re-check hint (:165), apart from the validity;
+  this design keeps REACH-MODEL's single expiry, inside which a re-fetch costs
+  nothing (`.planning/REACH-MODEL.md:702`). The 10 KiB figure is read from the
+  pin at `:254-255`; FD-118 registers the pin and its row does not state the
+  limit. The one published lifetime the pin carries is IPNS's DHT window,
+  *"expiration time set to within 48 hours after publication"*, since DHT
+  peers keep records no longer (IPNSREC:154).
+- **TUF**, pinned by FD-72 (`records/findings.md:2742`, its freshness surface
+  at `:2754`, `TUFSPEC`): fast-forward, freeze and rollback as named attacks
+  (TUFSPEC:168-177, :179-180, :189-191); *"Clients MUST NOT replace a metadata
+  file with a version number less than the one currently trusted"*
+  (:726-727) and *"MUST NOT trust an expired file"* (:732-734); at an equal
+  version the new file is discarded, since its content should not differ
+  (:1405-1410); a fast-forward is recovered only by rotating the keys
+  (:1368-1374). The timestamp file is fetched *"up to X number of bytes
+  (because the size is unknown)"* (:1382-1385) and lists
   the snapshot's hashes, size and version (:466-468); the snapshot is then
   fetched up to that size and checked against that hash (:1428-1439). That
   split, a small record naming a larger one by hash and size, is Shape S3's
@@ -112,10 +120,11 @@ it as the party mark, and SN-11 did not list the file (`records/shrednet.md:111`
 - Queries of `records/findings.md` this stage for `TUF`, `freeze`,
   `rollback attack`, `IPNS` and `sequence number` matched FD-72 (`:2754`,
   `:2766-2775`) and FD-118 (`:4087-4097`) and nothing else on point.
-- **Owed research, unpinned:** a published default lifetime for a signed
-  name record (IPNS's default validity and TTL in an implementation, TUF's
-  timestamp expiry in a deployment). `signpost-life-limit` below rests on no
-  pin.
+- **Owed research, unpinned:** the default lifetime an implementation sets
+  for a signed name record (IPNS's default validity and TTL in Kubo or boxo,
+  TUF's timestamp expiry in a deployment). `signpost-life-limit` below sits
+  inside IPNS's pinned 48-hour window and is not derived from it or from any
+  other pin; it is a provisional figure until that research runs.
 
 ## 3. The delta
 
@@ -124,7 +133,7 @@ Nothing of the signpost exists in text or code. Subtracting §2:
 1. **The signpost value.** No record, layout, encoder or decoder. Its
    `holdings` field is a whole `Mark` (step 3 asks by it, and `E391`'s asker
    needs its size), and no wire form of a whole `Mark` exists.
-2. **The check of step 3.** `mark-check` (`E385`) compares a key with a party
+2. **The check of REACH-MODEL's step 3.** `mark-check` (`E385`) compares a key with a party
    mark; nothing composes it with a decode, an empty signature slot, an
    expiry and a sequence.
 3. **The freshness floor.** No per-party record of the highest sequence
@@ -204,8 +213,11 @@ signpost fits one part at no row.
 ### Fork C: where kinds 3 and 4 are decoded
 
 - **C1. Two arms in `E391`'s `ReachVerb`, decoded by `reach-verb`.** *Costs:*
-  an append to an audited element's module and its kind rows. *Forbids:* a
-  second reader of one payload.
+  an edit of an audited element's face, not an append: `ReachVerb`'s data
+  gains three arms, `reach-verb`'s kind test admits 3 and 4 (E391 SPEC
+  `:191`, `:199`), every `case` over `ReachVerb` in `E391`'s caller paths and
+  judge reads the new arms, and gate row D1 (`:445`) moves for bytes 3 and 4.
+  *Forbids:* a second reader of one payload.
 - **C2. A decoder of its own, run when `reach-verb` answers `reach-kind 3` or
   `4`.** *Costs:* two readers of one payload, which Shard 4 holds to one by
   construction (*"one decoder"*, `docs/banks/attack-position.md:347`), and a
@@ -223,7 +235,7 @@ signpost fits one part at no row.
 
 ### Fork D: the holdings summary's mark (`SN20`'s D1)
 
-- **D-in.** A field `holdings-summary (Maybe (Mark l))`, `none` until a party
+- **D-in.** A field `holdings-summary (Maybe (Mark mark-crypto-form))`, `none` until a party
   publishes one. *Costs:* 35 B fixed in the layout. *Forbids:* nothing. The
   field exists under either answer to `records/author-calls.md:817`, which
   asks whether a node publishes by default and leaves publishing configurable
@@ -256,23 +268,23 @@ signpost fits one part at no row.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | What the fourth verb answers | RESOLVED: S3, the mark of the signpost the holder serves; the bytes come by `E391`'s ask on the link that answered | §4 Fork A's figure; requirement 5 (`docs/arcs/shrednet-arc.md:156-159`); TUFSPEC:466-468, :1428-1439. REACH-MODEL's step 2 (`:688`) becomes two asks |
+| 1 | What the fourth verb answers | RESOLVED: S3, the mark of the signpost the holder serves; the bytes come by `E391`'s ask on the link that answered | §4 Fork A's figure; requirement 5 (`docs/arcs/shrednet-arc.md:156-159`); TUFSPEC:466-468, :1428-1439. REACH-MODEL's steps 1 and 2 (`.planning/REACH-MODEL.md:687-688`) become two asks, kind 3 for the mark and then `E391`'s ask for the bytes; step 3 (`:689`) is unchanged, and the re-fetch of an expired signpost (`:703`, *"one ask"*) costs the same two whenever the mark changed |
 | 2 | The signpost's layout | RESOLVED: little-endian; `sequence` 8 B below 2^63; `expiry` 8 B signed seconds on the instant's scale; `holdings` a 34 B wire mark; a tag byte (0 or 1) and 34 B, the summary's wire mark or zeros; a 2 B key length, at least 1, and the key; a 2 B signature length and the signature. Length exactly `89 + kl + sl`, at most `signpost-size-limit`. Fixed fields first, the two variable ones last | E354's rule that every field has one encoding and padding is zero (`docs/banks/attack-position.md:335`); the party digest is not carried, since the key determines it (`records/author-calls.md:793`) |
 | 3 | The wire mark | RESOLVED: 34 B, byte 0 the algorithm (1, FNV-1a-64), bytes 1 to 24 the digest under `mark-digest-of`'s rule, 25 to 32 the size below 2^63, byte 33 the chunking (1, whole); `enc-mark` and `dec-mark` at `mark-crypto-form`, appended to `mark.chiral` | only `mark.chiral` cases an algorithm or chunking arm (E385 SPEC `:182-183`); E394's append is the precedent (`E394` SPEC `:167-200`) |
-| 4 | A digest at the party part | RESOLVED: `party-digest-of`, `mark-digest-of`'s body at `party-crypto-form`, appended to `mark.chiral`. No parse generic in the index, which would let a caller read an insecure digest at any index | E385 SPEC `:265`; `CK64` (`docs/arcs/checker-core-arc.md:682`) |
-| 5 | The size ceiling | RESOLVED: `signpost-size-limit` 10240, IPNS's record limit, checked on the answered mark's size before any fetch and on the bytes before the decode; `SN33` may raise it in the producer | IPNSREC:255, :410 |
-| 6 | The check, step 3 | RESOLVED, in order: decode; `mark-check` of the asker's party mark against the key, any verdict but `mc-held` refused; the signature length 0 at `insecure`, a non-empty one refused, so a signed signpost never reads as an insecure one; `expiry` at or below `now` refused; `expiry - now` above `signpost-life-limit` refused; then the floor (decision 7) | `.planning/REACH-MODEL.md:689`; Shard 4's weaker-form row (`docs/banks/attack-position.md:349`) |
-| 7 | The floor | RESOLVED: F2 and E1. Per party digest, the current signpost and its mark; an entry whose expiry is at or below `now` is dropped first. Lower sequence refused (older, naming the floor's); equal sequence with another mark refused (split); equal and same mark answered current; higher replaces. Room `signpost-seen-room` 256; when full, the entry expiring soonest is evicted | TUFSPEC:726-727, :732-734, :1406-1410; `peers-heard-room` 256 is the precedent (E381 SPEC `:192`) |
-| 8 | `signpost-life-limit` | RESOLVED: 86400 s, a def. The standing rule takes the shorter bound as canonical (`records/author-calls.md:605`, `:612`); a profile's override is a def change, as `E347`'s beat values (`docs/arcs/shrednet-arc.md:175`). The value rests on no pin (§2, owed research) | sizing, not a call |
-| 9 | The clock | DEFERRED(`clock/TI1`): every def that compares an expiry takes `now`, signed seconds from 0001-01-01 UTC, from the caller, and the gate passes chosen instants. The read and its trust state are `TI1`'s (`docs/arcs/clock-arc.md:146`; `docs/banks/time.md:122-123`) | the modules stay pure, as `E391`'s take `now` (E391 SPEC §2 row, `:85`) |
+| 4 | A digest at the party part | RESOLVED: `party-digest-of`, `mark-digest-of`'s test answered at `party-crypto-form`, appended to `mark.chiral`. No parse generic in the index, which would let a caller read an insecure digest at any index. The appended text repeats no needle of `E385`'s mutants (K2's `(case (mark-tail-zero-from b mark-word-width)` among them), as `E394`'s append carries none (`E394` SPEC `:171-172`); calling `mark-digest-of` and re-wrapping its bytes is one spelling that keeps the test in one place | E385 SPEC `:265`, `:269`, its K2 (`:467`); `E394` SPEC `:68`, the needle count `tools/test/route.sh:46-54`; `CK64` (`docs/arcs/checker-core-arc.md:682`) |
+| 5 | The size ceiling | RESOLVED: `signpost-size-limit` 10240, IPNS's record limit, checked on the answered mark's size before any fetch and on the bytes before the decode; `SN33` may raise it in the producer, and must at SLH-DSA's shape, tens of kilobytes (`docs/arcs/crypto-primitives-arc.md:210`) | IPNSREC:254-255, :410, a size IPNS implementations MUST support, records over it MAY be ignored (:257) |
+| 6 | The check, REACH-MODEL's step 3 | RESOLVED, in order: decode; `mark-check` of the asker's party mark against the key, any verdict but `mc-held` refused; the signature length 0 at `insecure`, a non-empty one refused, so a signed signpost never reads as an insecure one; `expiry` at or below `now` refused; `expiry - now` above `signpost-life-limit` refused; then the floor (decision 7) | `.planning/REACH-MODEL.md:689`; Shard 4's weaker-form row (`docs/banks/attack-position.md:349`) |
+| 7 | The floor | RESOLVED: F2 and E1. Per party digest, the current signpost and its mark; an entry whose expiry is at or below `now` is dropped first. Lower sequence refused (older, naming the floor's); equal sequence with another mark refused (split); equal and same mark answered current; higher replaces. Room `signpost-seen-room` 256; when full, the entry expiring soonest is evicted, a tie to the lower party digest under `mark-digest-cmp` | TUFSPEC:726-727, :732-734, :1405-1410; `peers-heard-room` 256 is the precedent (E381 SPEC `:192`) |
+| 8 | `signpost-life-limit` | RESOLVED: 86400 s, a def, provisional. The standing rule makes the canonical value the most hardened (`records/author-calls.md:605`, `:612`), which here is the shorter cap, since the cap bounds the freeze and fast-forward windows (§The position); a profile's override is a def change, as `E347`'s beat values (`docs/arcs/shrednet-arc.md:175`). The figure sits inside IPNS's pinned 48-hour DHT window (IPNSREC:154) and is derived from no pin; implementation defaults are owed research (§2) | sizing, not a call |
+| 9 | The clock | DEFERRED(`clock/TI1`): every def that compares an expiry takes `now`, signed seconds from 0001-01-01 UTC, from the caller, and the gate passes chosen instants. That wall instant is a separate argument from the monotonic milliseconds `E391`'s asker takes for its own bound (E391 SPEC `:85`): the signpost asker's re-ask and expiry of its kind-3 entries read the monotonic one, and only the expiry tests read the wall one. Until `TI1` no program can read a wall instant (`lib/ports/clock.port:8`), so the walk runs on the gate's instants. The read and its trust state are `TI1`'s (`docs/arcs/clock-arc.md:146`; `docs/banks/time.md:122-123`) | the modules stay pure, as `E391`'s take `now` (E391 SPEC §2 row, `:85`) |
 | 10 | Who may serve | RESOLVED: `signpost-serve` alone puts a signpost in a node's served floor and its bytes in `held` (`hop-table-hold`); checking one as an asker serves nothing. The party served is `party-of` the signpost's own key, so nothing is served under another party's mark. A party publishes by `signpost-enc` then `signpost-serve` | holding is the program's act, as `hop-table-hold` is (E381 SPEC `:243-248`) |
 | 11 | Asking several holders | RESOLVED: the asker keys its entries by party digest and link, so one party may be asked on several routes at once; answers land independently and the floor keeps the highest. This is REACH-MODEL's *"asking several peers bounds it better"* (`:727-729`) as the caller's choice | |
-| 12 | The fourth verb's codec | RESOLVED: C1. Kind 3: the party digest, offset and tail zero; `reach-ask-signpost (party (MarkDigest party-crypto-form))`. Kind 4: the party digest, offset zero, the signpost's wire mark at 33 to 66, the rest zero; `reach-give-signpost (party …) (signpost (Mark mark-crypto-form))`. One refusal arm added, `reach-mark`, for a wire mark `dec-mark` refuses. 67 B, inside the radio row's 256 | E391 SPEC `:185-216`, appended at this element's build after `E391` lands, its kind rows for bytes 3 and 4 moved in the same commit, `E394`'s precedent |
-| 13 | The asker's accept rules | RESOLVED, `E391`'s: an answer only from the entry's link at its row (counted otherwise); the bound `E391`'s formula over the link's span (E391 SPEC `:300-302`); at most `asker-room` entries per connection. An answered mark whose size is below 90 or above `signpost-size-limit` is refused; one equal to the floor's current mark for that party needs no fetch | E391 SPEC `:283-299` |
+| 12 | The fourth verb's codec | RESOLVED: C1. Kind 3: the party digest, offset and tail zero; `reach-ask-signpost (party (MarkDigest party-crypto-form))`. Kind 4: the party digest, offset zero, the signpost's wire mark at 33 to 66, the rest zero; `reach-give-signpost (party …) (signpost (Mark mark-crypto-form))`. One refusal arm added, `reach-mark`, for a wire mark `dec-mark` refuses. 67 B, inside the radio row's 256 | E391 SPEC `:185-216`, landed at this element's build after `E391` lands, its gate row D1 (`:445`) moved for bytes 3 and 4 in the same commit. `E394`'s precedent covers the two appended encoders; the three arms and the widened kind test edit `E391`'s data and `reach-verb` in place (§4 C1), which `E394` never did, so `E391`'s SPEC owes a revisit naming them (residue 6) |
+| 13 | The asker's accept rules | RESOLVED, `E391`'s: an answer only from the entry's link at its row (counted otherwise); the bound `E391`'s formula over the link's span (E391 SPEC `:300-302`); at most `asker-room` entries per connection. An answered mark whose size is below 90 or above `signpost-size-limit` is refused, both bounds read from `signpost.chiral`'s defs and never written as literals in the asker, so a layout change under `SN33` stays in the producing module (requirement 5); one equal to the floor's current mark for that party needs no fetch | E391 SPEC `:283-299` |
 | 14 | Joining the two asks | RESOLVED: the asker records each answered mark against its party; `signpost-landed` takes `E391`'s `AskerView`, finds the party by the view's digest, and runs the check; an `asker-expired` mark drops its record. The caller puts the fetch with `E391`'s `asker-put` on the answering link | the caller composes roles, as for `E391` (E391 SPEC `:81`) |
 | 15 | The holder | RESOLVED: answers kind 3 from its served floor on the heard link at the ask's row; silent on a miss and on an entry at or past its expiry; never answers from what it checked as an asker | E391 SPEC `:321-330` |
 | 16 | Step 0 | RESOLVED: R1, `hop-table-route-party` appended to `hop-table.chiral` after `E381` lands | E381 SPEC `:209-228` |
-| 17 | The summary's mark | RESOLVED: D-in, `holdings-summary (Maybe (Mark l))`, the binder `SN20` named (`docs/arcs/parts/shrednet-SN20.md:314`). `SN20` is no dependency: the field reads `none` until it builds | `records/author-calls.md:817` asks a default, not the field |
+| 17 | The summary's mark | RESOLVED: D-in, `holdings-summary (Maybe (Mark mark-crypto-form))`, the binder `SN20` named (`docs/arcs/parts/shrednet-SN20.md:314`). `SN20` is no dependency: the field reads `none` until it builds | `records/author-calls.md:817` asks a default, not the field |
 | 18 | Step 3 of the walkthrough, the index | RESOLVED: the walk asks `holdings` with `E391` and then each mark the fetched index carries. A document carrying marks needs no new mechanism (`.planning/REACH-MODEL.md:363-367`); the gate writes its index as wire marks end to end, a fixture, and claims no document format | residue 1 |
 | 19 | Key change | DEFERRED(`shrednet/SN33`): the party is the mark of its key, so a new key is a new party; succession is signed in every pinned scheme (FD-118 §5, `records/findings.md:4095`), `crypto-primitives/K42`'s and `SN33`'s | |
 | 20 | Names | RESOLVED: `Signpost`, `holdings` (`docs/arcs/parts/shrednet-SN41.md:245-246`), `holdings-summary` (`docs/arcs/parts/shrednet-SN20.md:314`); `signpost-` for every def, `enc-mark`, `dec-mark`, `party-digest-of`, `hop-table-route-party`, the three verb arms. `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh` and `.manifest` finds no `signpost` or `Signpost` token; `E342` re-judges at build | `E342` |
@@ -300,9 +312,10 @@ Sketch for the SPEC; spellings beyond decision 20's are the SPEC's.
 - `lib/protocol/shrednet/signpost-holder.chiral`: the served floor and a
   `GivingVec`-pattern vector; `signpost-holder-new`, `-close`,
   `signpost-serve`, `signpost-holder-hear`. Never imports the asker.
-- Appends: `enc-mark`, `dec-mark`, `party-digest-of` to `mark.chiral`; the
-  two arms, `reach-mark` and two encoders to `reach-verb.chiral`;
-  `hop-table-route-party` to `hop-table.chiral`.
+- Appends: `enc-mark`, `dec-mark`, `party-digest-of` to `mark.chiral`; two
+  encoders to `reach-verb.chiral`; `hop-table-route-party` to
+  `hop-table.chiral`. Edits: the two arms and `reach-mark` in `ReachVerb`,
+  and `reach-verb`'s kind test (decision 12).
 
 ### What the call fixes for other rows
 
@@ -353,6 +366,11 @@ class. CWE lines are `CVCWECSV`'s.
 | read at a weaker form than written | 757 (`:610`) | construction: a non-empty signature is refused at `insecure`, so a signed signpost never reads as an unsigned one (decision 6); `SN33`'s decoder refuses an empty one |
 | a malformed record crashing the reader | 617 (`:529`), 248 (`:216`) | construction: every decode total, an arm per refusal |
 | wrong byte order | 198 (`:173`) | gate: golden files with asymmetric values in every multi-byte field |
+| an index or offset read from the input | 1285 (`:873`) | construction: no signpost field indexes anything; kinds 3 and 4 carry `E391`'s offset bytes and refuse any but zero (decision 12); the two lengths are judged as the length row says |
+| a replayed record accepted | 294 (`:254`) | construction while the floor holds the party, limit after: Shard 11's rollback row below |
+| decode cost driven by the sender | 400 (`:345`) | construction: decode is linear in at most `signpost-size-limit` bytes, the size refused before the fetch and the bytes before the decode, with no allocation chosen by content; the rate of answers is bounded by the asks the asker chose to put |
+| a value read as another kind | 843 (`:678`) | construction: kinds 3 and 4 are their own `ReachVerb` arms; the summary tag selects `none` or `some` of one type, and the signpost's type is fixed by its module, never by a byte |
+| a decode branch timed to reveal content | 208 (`:182`) | limit: in the `insecure` form every field is public, the key included, and the digest compared is public; a branch on a secret arrives with `SN33`'s signature check, inside `K9`'s verifier |
 
 ### Shard 11, at the asker's floor, the holder's served floor, and the answered-mark record
 
@@ -363,9 +381,11 @@ class. CWE lines are `CVCWECSV`'s.
 | a rollback to an older, unexpired signpost | 294 (`:254`), 672 (`:573`) | construction while the floor holds the party: refused as older (decision 7); limit after the floor drops the entry, after eviction or after a restart, bounded by `signpost-life-limit`; closed inside the floor's life when a publisher's expiries never decrease (IPNSREC:389) |
 | a freeze: a holder serving an old signpost while a newer exists | 672 (`:573`), 613 (`:525`) | limit: undetectable until the old one's expiry, at most `signpost-life-limit` (TUFSPEC:179-180); narrowed by asking several holders (decision 11) |
 | a fast-forward: a forged high sequence pinning the party | 1284 (`:872`), 400 (`:345`) | construction: the floor drops at its signpost's expiry and the expiry is capped, so a pin lasts at most `signpost-life-limit`; limit in the `insecure` form, where anyone can forge one; under `SN33` it needs the party's key |
-| two signposts at one sequence | 345 (`:303`), 436 (`:376`) | construction: refused as split (decision 7); limit in the `insecure` form, where it proves nothing about the party; under `SN33` it is evidence the key signed both |
-| expiry judged by an untrusted clock | 298 (`:258`), 324 (`:282`) | limit until `clock/TI1`: `now` is the caller's; a stepped wall clock revives or kills a signpost (`docs/banks/time.md:122-123`) |
-| the floor's room exhausted | 770 (`:622`) | construction: 256 entries, the soonest expiry evicted; an asker fills it only with parties it chose to ask |
+| two signposts at one sequence | 345 (`:303`), 436 (`:376`) | construction: refused as split (decision 7); limit in the `insecure` form, where it proves nothing about the party, and a forgery heard first holds the party until its own expiry while the party's signpost at that sequence is refused as split; under `SN33` it is evidence the key signed both |
+| expiry judged by an untrusted clock | 298 (`:258`), 324 (`:282`) | limit until `clock/TI1`: `now` is the caller's, and a stepped wall clock revives or kills a signpost; the read will carry `err` and `sync` for the consumer that needs trust to match on (`docs/banks/time.md:122-123`) |
+| the floor's room exhausted | 770 (`:622`) | construction: 256 entries, the soonest expiry evicted; an asker fills it only with parties it chose to ask; a forged entry at the cap outlasts honest ones in that order, its pin still capped |
+| lookup time revealing a key or its presence | 208 (`:182`) | limit: the keys are party digests, public, and `E27`'s map is not constant time; nothing secret keys a floor |
+| an order drawn from hash order | none, the determinism debt Shard 11 names (`:320`) | construction: `E27`'s order is `mark-digest-cmp`'s, and eviction's tie goes to the lower digest (decision 7) |
 | one answer drawing a fetch many times its size | 406 (`:351`), 405 (`:350`) | construction: the answered size capped at 10240 before the fetch (decision 13); the fetch is `E391`'s, one part per ask |
 | a signpost served under another party's mark | 639 (`:544`), 290 (`:251`) | construction: the served party is `party-of` the signpost's key (decision 10), and the asker checks the key against its own party mark (decision 6) |
 
@@ -378,17 +398,18 @@ replay and stale state only.
 - **Elements:** one. The holder's `signpost-serve` runs the asker's check
   against its served floor, and the walk that gates requirement 4 needs the
   value, the verb and both roles; splitting them would put the check's rules
-  under two gates. The three appends land in their owners' modules at this
-  element's build, `E394`'s precedent.
+  under two gates. The appends land in their owners' modules at this
+  element's build, `E394`'s precedent; the edit to `E391`'s data and decoder
+  goes beyond it and is residue 6's revisit.
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
 - **Build order:** after `E385` and `E394` (both edit `mark.chiral` first),
   `E341`, `E342`, `E357`, `E381` and `E391`. `E397` is not needed: the walk is
   adjacent hops only.
 - **Catalog row:**
-  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, a 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; appends enc-mark, dec-mark, party-digest-of (mark.chiral), kinds 3 and 4 and reach-mark (reach-verb.chiral), hop-table-route-party (hop-table.chiral) | primitive | IPNS record (IPNSREC); TUF timestamp and snapshot (TUFSPEC) | FD-118, FD-72 | requirement 4's public walk and R23, the pointer layer SN33 signs in place | shrednet |`
+  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, an 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; appends enc-mark, dec-mark, party-digest-of (mark.chiral) and hop-table-route-party (hop-table.chiral); kinds 3 and 4 and reach-mark edited into E391's ReachVerb and reach-verb (reach-verb.chiral) | primitive | FD-118: IPNS's record, named by its key's hash, a 10 KiB limit checked before the parse, sequence and validity (IPNSREC); FD-72: TUF's timestamp naming the snapshot by hash and size, and its rollback, freeze and fast-forward attacks (TUFSPEC); the 86400 s cap unpinned, implementation lifetimes owed research | internal | requirements 4 and 5 of the shrednet arc: the public walk of .planning/SHREDNET-WALKTHROUGH.md:84-95, R23 (.planning/REACH-MODEL.md:773), and the pointer layer shrednet/SN33 signs in place | SH |`
 - **Ledger row:**
-  `| E<NN> | primitive | lib/protocol/shrednet/signpost | design | shrednet |`
+  `| E<NN> | signpost | design | the signpost and the fourth verb: Signpost, signpost-enc, signpost-dec, SignpostSeen, signpost-check, signpost-current and signpost-crypto-form in lib/protocol/shrednet/signpost.chiral; the signpost asker in signpost-asker.chiral and the served floor and signpost-serve in signpost-holder.chiral; enc-mark, dec-mark, party-digest-of appended to mark.chiral, hop-table-route-party to hop-table.chiral, and reach-ask-signpost, reach-give-signpost, reach-mark in reach-verb.chiral | shrednet/SN21, E385, E394, E391, E381, E357, E354, E347, E341, E342, shrednet/SN20, shrednet/SN22, shrednet/SN33, clock/TI1, enforcement/N54 | SH |`
 - **The gate's rows**, for the SPEC: G1 `signpost-enc` golden bytes, with and
   without a summary, asymmetric values in every field; G2 enc then dec
   round-trips; D1 every length 0 to 91 and the ceiling plus one; D2 each
@@ -401,7 +422,7 @@ replay and stale state only.
   refused; F1 a lower sequence refused naming the floor's; F2 equal and same
   accepted, equal and other bytes refused; F3 higher replaces; F4 the floor
   dropped at its expiry, then the lower accepted; F5 the 257th party evicts
-  the soonest; V1 kinds 3 and 4 golden at the three rows; V2 each kind's
+  the soonest, a tie to the lower digest; V1 kinds 3 and 4 golden at the three rows; V2 each kind's
   refusals; V3 `E391`'s rows for kinds 1 and 2 unchanged; A1 an answer from
   another link or row counted and not taken; A2 an answered mark above the
   ceiling refused; A3 a mark equal to the current needs no fetch; H1 the
@@ -423,10 +444,12 @@ replay and stale state only.
   two-guard form, E391 SPEC `:76`); P2 the golden bytes from a script written
   from the layout, never from the codec; P3 W1's timing inside `E391`'s bound
   at the stream and tether spans; P4 `E391`'s mutants re-run after the
-  append, each red set unchanged; P5 `E381`'s Phase 180 and `E385`'s Phase 174
-  after their appends, the exempt literal of `E385`'s N1 moved by the arm atoms
-  `enc-mark` and `dec-mark` add (`E385` SPEC `:381-382`); P6 Phases 138 and
-  139 with the new data and names counted.
+  edit, each needle still matching once (`tools/test/route.sh:46-54`) and each
+  red set unchanged; P5 `E381`'s Phase 180 and `E385`'s Phase 174
+  after their appends, each owner's needles matching once, and the exempt
+  literal of `E385`'s N1, 6 in its SPEC (`:381-382`) and 8 after `E394`'s
+  append (`E394` SPEC `:195`), moved from 8 by the arm atoms `enc-mark` and
+  `dec-mark` add; P6 Phases 138 and 139 with the new data and names counted.
 - **Size:** about 16 files and 1,000 lines. `signpost.chiral` about 190 (the
   layout's codec 100, the check and floor 90); the asker about 150 and the
   holder about 90 on `E391`'s 220 and 80; the appends about 45, 45 and 25;
@@ -440,6 +463,7 @@ replay and stale state only.
      index is a fixture until one exists.
   2. Stale text outside this file: `.planning/SHREDNET-WALKTHROUGH.md:84`,
      `:89`, `:92` ("seal"); `docs/arcs/shrednet-arc.md:196` (`SN28`, "by
+     seal"); `docs/banks/wire.md:618` ("verifies the signature against the
      seal"); `docs/banks/attack-position.md:500` can cite this element once
      minted.
   3. One `research` run for the owed lifetime defaults (§2 Prior art).
@@ -448,8 +472,96 @@ replay and stale state only.
   5. The bank sections "Shard 4, continued: a length-prefixed record a
      stranger served" and "Shard 11, continued: a freshness floor per party"
      are appended by this run.
+  6. Owner SPECs this element writes into, each owed a `revisit` before this
+     element's SPEC, as `E385`'s revisit SN-25 named `E394`'s appends in its
+     §7 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:599`,
+     `:708-719`): `E385` (three appended defs, the exempt literal moved past
+     8, no needle repeated); `E391` (three arms in `ReachVerb`, the kind test
+     widened, every `case` over `ReachVerb` and gate row D1, an edit and not an
+     append, so its SPEC returns to draft for a re-audit); `E381`
+     (`hop-table-route-party` appended, its Phase 180 rows). `E391` is not
+     built, so its revisit may instead carry kinds 3 and 4 into `E391`'s own
+     build; which of the two is the session's to settle at that revisit.
 - **Related:** [[arcs/shrednet-arc]] `SN16` (`E385`), `SN17` (`E391`), `SN18`
   (`E381`), `SN40` (`E394`), `SN1` (`E341`), `SN41` (`E342`), `SN20`, `SN22`,
   `SN28`, `SN33`, `SN44`; [[arcs/clock-arc]] `TI1`.
 
 Every `E#` named here is already minted.
+
+## 7. The DESIGN audit, 2026-11-22
+
+**PASS, 22 fixes, no FLAG.** Run at `f557d0b0` on the bundle of
+`pack.py shrednet/SN21 --audit design`, text-level, no compiler and no
+`contain.sh`. Not minted here: the session runs the flip.
+
+- **Citation truth.** Every `file:line` in §2 and §5 was read in place, every
+  CWE line against `CVCWECSV`, every IPNSREC and TUFSPEC line against its pin.
+  FIX: FD-72 opens at `records/findings.md:2742`, `:2754` being its freshness
+  row. FIX: TUF's three attacks listed in their lines' order; the
+  timestamp fetch at TUFSPEC:1382-1385, the equal-version discard at
+  :1405-1410 (in §2, decision 7 and the bank). FIX: the 10 KiB limit at
+  IPNSREC:254-255. FIX: §2's bank bullet counts the four Shard 11
+  continuations as other rows', this row's own two at `:559-581`. FIX: "step
+  3" named as REACH-MODEL's where it means the check, the walkthrough's step
+  3 being the index (§2, §3 item 2, decision 6). FIX: the clock row's
+  citation, `docs/banks/time.md:122-123`, carries `err` and `sync`, not the
+  stepped clock, and now reads so.
+- **The two outside figures.** 10240 is read from the IPNSREC pin, which
+  FD-118 registers, and no FD row states it; the citation resolves. 86400 is
+  pinned nowhere. FIX: the pin does carry one lifetime, IPNS's DHT window of
+  48 hours (IPNSREC:154), which §2 said was absent; §2, decision 8 and the
+  catalog row now call 86400 provisional, inside that window and derived
+  from no pin, implementation defaults owed research (residue 3).
+- **Phantom feature.** None. No text under `docs/` or `records/` designs a
+  signpost, a fourth verb or a floor; `SN16`, `SN39` and `SN41` name it as
+  this row's, and `lib/protocol/shrednet/` does not exist.
+- **Shape honesty.** Fork A's S3 checked against SN-11's walk
+  (`.planning/REACH-MODEL.md:682-691`): REACH-MODEL's steps 1 and 2 become
+  two asks and step 3 stands; `E391`'s asker fetches any size up to its
+  2 MiB limit by parts bounded by the asker's own mark (E391 SPEC `:28-32`),
+  so `SN33`'s larger signpost changes no verb. FIX: decision 1 states the
+  cost against `:703`'s *"one ask"*. FIX: C1 is an edit of `E391`'s
+  `ReachVerb` and `reach-verb`, not an append, with every `case` over the data
+  and gate row D1 moving. FIX: D-in and decision 17 typed the summary
+  `(Mark l)` against the face's `(Mark mark-crypto-form)`; both read the
+  face's now.
+- **Decision discipline.** Every DEFERRED names an existing roster row
+  (`clock/TI1`, `shrednet/SN33`). FIX: decision 8 quoted the `:605`, `:612`
+  ruling as "the shorter bound"; it reads "canonical most hardened", which
+  the cap's bound on freeze and fast-forward makes the shorter one. FIX:
+  decision 9 separates the wall instant from `E391`'s monotonic milliseconds
+  and says no program reads a wall instant until `TI1`. FIX: decision 13 reads
+  the size bounds from `signpost.chiral`, so a layout change under `SN33`
+  stays in the producer (requirement 5). FIX: decision 5 says `SN33` must raise
+  the ceiling at SLH-DSA's shape. FIX: decision 7's eviction breaks ties by
+  `mark-digest-cmp`, with gate row F5.
+- **The appends and `E394`'s precedent.** `E394` appends new defs to
+  `mark.chiral` after `E385` lands, moves `E385`'s exempt literal in the same
+  commit and repeats none of its mutants' needles; `E385`'s revisit SN-25
+  then named those appends in its §7. That covers this row's appends to
+  `mark.chiral` and `hop-table.chiral` and the two encoders, and does not cover
+  the edit to `E391`'s data and decoder. FIX: decision 4 forbids a repeated
+  needle, which `tools/test/route.sh:46-54` refuses, `party-digest-of`
+  as drafted copying K2's. FIX: P5's exempt literal starts from `E394`'s 8, not
+  `E385`'s 6. FIX: residue 6 names the three owner revisits owed before this
+  element's SPEC, `E391`'s returning its SPEC to draft.
+- **Mint packet.** Band UNASSIGNED. FIX: the catalog and ledger rows had the
+  wrong columns; both now follow `E391`'s and `E394`'s rows (prior art with
+  its FD rows, `internal`, the serves column, track `SH`; module key
+  `signpost`, title, cites). FIX: the elements note and the face say which
+  writes are appends and which an edit.
+- **Position sweep.** Shards 4 and 11 checked class by class against the
+  bank. FIX: Shard 4 lacked five of the parcel table's classes (1285, 294,
+  400, 843, 208), now answered. FIX: Shard 11 gains lookup time and order,
+  and two named limits: a forgery at the floor's sequence heard first holds
+  the party until its expiry, and a forged entry at the cap outlasts honest
+  ones in eviction order. FIX, in the bank's SN21 sections only: Shard 4's
+  intro claimed the parcel table answers every other class by the same
+  constructions, which three rows do not; the FD-72 line; the split row's
+  limit.
+- **Prior art.** IPNS and TUF pinned (FD-118, FD-72); implementation
+  lifetimes owed and unpinned, moving no call.
+- **Tier.** The design cites `.planning/REACH-MODEL.md` and
+  `.planning/SHREDNET-WALKTHROUGH.md` as requirement 4 itself does
+  (`docs/arcs/shrednet-arc.md:153`); `docs/banks/wire.md` Case 7 and
+  `records/shrednet.md` SN-11 stand beside them in §2. Left as found.
