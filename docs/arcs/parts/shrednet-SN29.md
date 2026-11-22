@@ -112,7 +112,7 @@ complete a nonblocking connect and pace reconnects (libuv, Go's poller,
 WireGuard's handshake retry) is pinned nowhere: a grep of `records/findings.md`
 for nonblocking connect, backoff, reconnect, keepalive, `SO_REUSEADDR`, SYN
 flood and slowloris found no row (2026-11-22). That survey is owed research, a
-`research` run before the SPEC, and no decision below leans on it.
+`research` run before the SPEC, and no decision below leans on it. ⚑ *Its pacing half is FD-248 (`records/findings.md:6932`: gRPC, Kubernetes, go-libp2p, WireGuard, AWS), which questions 7 and 8 now lean on (§12); how event loops complete a nonblocking connect stays owed. Said until 2026-11-22: the whole survey owed*
 
 ## 3. The delta
 
@@ -267,10 +267,10 @@ establishment module", `docs/arcs/parts/shrednet-SN13.md:354`), holds:
   `tether-crypto-form` `insecure`, per `E341`. A manifest declares a
   deployment's tethers as a `(List (Tether t))` of literals.
 - the tethers held, a linear vector, one entry per row, each down (its
-  previous id, the instant of its next try, its failure count), connecting
-  (the connecting socket, its previous id, its deadline, its failure count), up (its link id, the instant it came
-  up, its failure count) or listening (the ids it accepted, and the `LSock` itself only while the listener is at its room); beside the vector, the listeners below their room as `LSock` handles in a linear vector in row order, lent to the wake (§9).
-- `tether-open`, the rows to the vector, each row's octets checked to 0..255
+  previous id, the instant of its next try, its wait), connecting
+  (the connecting socket, its previous id, its deadline, its wait), up (its link id, the instant it came
+  up, its wait) or listening (the ids it accepted, and the `LSock` itself only while the listener is at its room); beside the vector, the listeners below their room as `LSock` handles in a linear vector in row order, lent to the wake (§9). Each entry holds its row's share (question 7). ⚑ *Said until 2026-11-22: a failure count where each state now holds its wait, and no share*
+- `tether-open`, the node's own `(Party party-crypto-form)` and the rows to the vector, each row's octets checked to 0..255
   before `pack-sa-in` and a connect row at `0.0.0.0` refused (question 10), a
   row out of range, repeating a declared id, or whose listen fails refused by index, every listener opened before it closed first; `tether-step`,
   at `now` and with the program's way list, the table, and the lent listeners the last wake handed back with a ready mark each: `finish` on each
@@ -296,8 +296,8 @@ build, as `E381` step 1 extends `E357`'s module. ⚑ *Said until 2026-11-22: the
 | 4 | Whether `start` has a connected arm | RESOLVED: none | a nonblocking TCP connect returns `-EINPROGRESS` after queuing the SYN (`LXAFINETC:681-690`, `:703-704`), the socket lock held across the call (`:747-749`); probe K1 confirms, and a measured `0` adds the arm at the SPEC |
 | 5 | The listen side | DEFERRED(`native-protocol/N3`) | the arc's ownership call (`docs/arcs/shrednet-arc.md:110-117`) keeps it there. What this row needs of it: an extern answering `LisR` over a 16-byte `sockaddr_in` guarded as in Fork 1; `SOCK_STREAM \| SOCK_NONBLOCK \| SOCK_CLOEXEC`, so an accept after a ready poll never waits; `SO_REUSEADDR` set as a constant inside the body, no option argument and no `SO_REUSEPORT` (`LXINETCSKC:169-175`); the address the caller's, with no default; a backlog constant. Accept and close are `E338`'s. `SN5`'s second run and this row's gate wait on it: every gate row with a listener in it. `native-protocol` is another lane's arc; this row neither designs nor dispatches `N3`, whose row (open, "not started", `docs/arcs/native-protocol-arc.md:62`) names none of these needs today, so they are reported for that lane |
 | 6 | A declared row's link id | RESOLVED: M2 | `docs/arcs/parts/shrednet-SN18.md:378` places the mapping here and refuses reuse; M1's second type buys nothing M2 lacks; M4 holds never-twice for the band in the tether module's state where M2 holds it in the ranges (a declared id in the slot range, every live tether id in the local range), and what M2 costs other nodes is question 16. Which range a tether open takes is question 19. ⚑ *Said until 2026-11-22: a declared band `1..D` with `next-link` starting at `D + 1`, every open spending one of the table's 65534 ids* |
-| 7 | Reconnect pacing | RESOLVED: one tether beat, doubling per consecutive failure, capped at 1024 beats (65,536 ms at `k` 6); the count resets after a link has stayed up the silence bound | a peer that accepts and drops at once would otherwise draw a connect per beat. No jitter: the tree has no entropy crossing (`docs/banks/attack-position.md:521`), a named limit until `E215` |
-| 8 | Liveness | RESOLVED: L1, bound 64 tether beats (4,096 ms at `k` 6), the same bound as a connect's deadline | a few TCP retransmits fit inside it; the SPEC measures it on a loaded loopback (K11). The instant starts at the link's first wake and a wake withholding the read at the heard room sets it (Fork 4). L1 applies to `nl-tether`; a stalled local stream peer is gated by the socket file (`docs/banks/attack-position.md:259`) and stays `E357`'s |
+| 7 | Reconnect pacing | RESOLVED: a row's wait starts at one tether beat and doubles per consecutive failure, capped at 1024 beats (65,536 ms at `k` 6); a drop after the link was up first halves the wait once per whole cap span the link stayed up, then doubles it, so eleven cap spans up forgive every failure; each try is put off by a constant share of its wait, 0 to 255/1024, the share `(d + 37 · declared) mod 256` from byte 0 `d` of the node's own party digest (`E385`'s `party-mark`, `mark-digest-get`, `mark-digest-bytes`) and the row's declared id | a peer that accepts and drops at once would otherwise draw a connect per beat. The halving is keyed to the cap, so no pattern of holds and drops draws more than one connect per 1025 beats, the cap's own rate (§12); a reset after the 64-beat bound let a peer draw one per about 20 beats by holding a link 64 beats and then dropping each of the next four as soon as it opens, and Kubernetes, the one source that forgives on uptime, waits twice its cap (K8SPODLC:388, FD-248). The share disperses backoffs started together, as gRPC requires (GRPCCONNBACKOFF:45), by a per-host constant, as Amazon jitters scheduled work (AWSBLTIMEOUTS:133), so it needs no entropy crossing and waits for no `E215`; it only lengthens a wait, and it is predictable, which costs nothing when the aim is load. ⚑ *Said until 2026-11-22: "the count resets after a link has stayed up the silence bound", and "No jitter: the tree has no entropy crossing (`docs/banks/attack-position.md:521`), a named limit until `E215`"* |
+| 8 | Liveness | RESOLVED: L1, bound 64 tether beats (4,096 ms at `k` 6); a connect's deadline is the larger of the bound and the row's wait before that try, so it grows with the backoff to 65,536 ms | a few TCP retransmits fit inside the bound; the SPEC measures it on a loaded loopback (K11). The deadline grows as gRPC's does (a 20 s floor, GRPCCONNBACKOFF:35; the dial given the backoff, GRPCGOCC:1372-1373; FD-248), so a lossy path whose connect needs a later SYN retransmit is reached once the wait has grown, at the cost of one connecting socket per row held longer while that row tries less often. ⚑ *Said until 2026-11-22: "the same bound as a connect's deadline"* The instant starts at the link's first wake and a wake withholding the read at the heard room sets it (Fork 4). L1 applies to `nl-tether`; a stalled local stream peer is gated by the socket file (`docs/banks/attack-position.md:259`) and stays `E357`'s |
 | 9 | Links strangers open on a listener | RESOLVED: 16 accepted links per listener, the listener left out of the poll at its room: below the room its `LSock` is lent to the wake, at the room the entry keeps it (§9) | the kernel then drops SYNs past the full accept queue (`LXTCPINPUTC:7272-7275`); one accept per listener per wake, as `E338` takes one per call. The SPEC measures peak memory at the room |
 | 10 | A self-connect | RESOLVED: `finish` reads the local address through `getsockname` and refuses equality with the row's address and port, closing the socket | FD-239; the helper is `E386`'s (E386 SPEC `:58`), added by whichever element builds first. The compare is against the row, so `tether-open` refuses a connect row at `0.0.0.0`, which Linux routes to the loopback with a local address unequal to the row's (`net/ipv4/route.c`, unpinned, owed with the errno pins) |
 | 11 | Where tether state lives | RESOLVED: T2 | `docs/arcs/parts/shrednet-SN7.md:392`; E379 SPEC `:170-196` |
@@ -308,7 +308,7 @@ build, as `E381` step 1 extends `E357`'s module. ⚑ *Said until 2026-11-22: the
 | 16 | Other nodes' onward ids through this node's tethers | RESOLVED as `SN18`'s named limit | the frame's slot carries the id alone and no local check reaches another node (`docs/arcs/parts/shrednet-SN18.md:378`). Under M2 no live tether id is a declared one, so another node cannot declare an onward step through this node's tether at any open, the first included, where decision 11's limit begins at a drop (M4 would keep it there). Every tether id is local (question 19) and fits no slot, so no route learned at run time names one either: a tether is a route's first edge from this node. If `shrednet/SN22`'s introduction needs an onward step onto a tether, its design revisits question 19. ⚑ *Said until 2026-11-22: "their learning is `shrednet/SN22`'s introduction"* |
 | 17 | What a tether's peer is | RESOLVED | no credential: `SN43` never in the tether column (`docs/banks/attack-position.md:262`); no address: `accept4` reads none (`sys.chiral:1388-1390`) and no type carries one; identity is the party mark (`records/author-calls.md:793`) |
 | 18 | A wildcard bind | RESOLVED: no default | the row writes its address; `0.0.0.0` is a literal a deployment chooses and the census lists |
-| 19 | The link-id range a tether takes, against a network listener and reconnects | RESOLVED: every tether link, accepted or dialled, takes the local range | `SN18` decision 11 as amended (`docs/arcs/parts/shrednet-SN18.md:378`, §12 at `:913-1054`; `docs/arcs/parts/shrednet-SN7.md:662`) gives the slot range, 1 to 65534, only to a link another node's declared route may name as an onward step, and the local range, from 65535 and refused only past `I64`'s largest value (9,223,372,036,854,710,273 ids, `shrednet-SN18.md:937-939`), to every other link, an accepted one always. An accepted tether is local by that rule, and a dialled tether by the same test: under M2 no other node's declared route names a tether id (question 16). So a stranger cycling a listener, one id per accept, and a peer dropping each link spend the local range alone, and the slot range stays this node's dialled streams and opened buses. Weighed: a dialled tether in the slot range would let whoever answers at its address end the slot range, and with it every dialled stream and bus, in about 76 hours by dropping each link just past the silence bound, the backoff then resetting (question 7; 65534 × 65 beats × 64 ms); M4, the declared id a slot id live at the first open and local ids after, spends one slot id per row and keeps the tether nameable until its first drop, which question 6 declines. Cost: no route takes an onward step onto a tether at this node (question 16). The flood (`docs/definitions/bug-classes.md:508`) is held by construction. ⚑ *Said until 2026-11-22: NEEDS-AUTHOR, one counter of 65534 ids for every link, a stranger draining it in about 70 minutes; answered by `SN18`'s revisit SN-32 (`records/shrednet.md:296`)* |
+| 19 | The link-id range a tether takes, against a network listener and reconnects | RESOLVED: every tether link, accepted or dialled, takes the local range | `SN18` decision 11 as amended (`docs/arcs/parts/shrednet-SN18.md:378`, §12 at `:913-1054`; `docs/arcs/parts/shrednet-SN7.md:662`) gives the slot range, 1 to 65534, only to a link another node's declared route may name as an onward step, and the local range, from 65535 and refused only past `I64`'s largest value (9,223,372,036,854,710,273 ids, `shrednet-SN18.md:937-939`), to every other link, an accepted one always. An accepted tether is local by that rule, and a dialled tether by the same test: under M2 no other node's declared route names a tether id (question 16). So a stranger cycling a listener, one id per accept, and a peer dropping each link spend the local range alone, and the slot range stays this node's dialled streams and opened buses. Weighed: a dialled tether in the slot range would let whoever answers at its address end the slot range, and with it every dialled stream and bus, in about 50 days at the fastest connect question 7 allows (65534 × 1025 beats × 64 ms) ⚑ *said until 2026-11-22: "about 76 hours by dropping each link just past the silence bound, the backoff then resetting (question 7; 65534 × 65 beats × 64 ms)", where that reset in fact allowed about 23 hours, one connect per about 20 beats (§12)*; M4, the declared id a slot id live at the first open and local ids after, spends one slot id per row and keeps the tether nameable until its first drop, which question 6 declines. Cost: no route takes an onward step onto a tether at this node (question 16). The flood (`docs/definitions/bug-classes.md:508`) is held by construction. ⚑ *Said until 2026-11-22: NEEDS-AUTHOR, one counter of 65534 ids for every link, a stranger draining it in about 70 minutes; answered by `SN18`'s revisit SN-32 (`records/shrednet.md:296`)* |
 
 No question needs the author.
 
@@ -338,7 +338,7 @@ the network reaches", each cited into `CVCWECSV`.
 | an octet or port out of range packed into another address (1284, 941) | `byte` wraps silently (`inet.chiral:33-34`) | type for the port (refined 1..65535); the module checks octets before packing, refusing the row |
 | an address of the wrong length or family handed to connect: a short cell read past its end, `AF_UNSPEC` disconnecting a pending connect (130, 125) | `addrlen` 16 whatever the cell (`sys.chiral:1243`) | construction: each body checks 16 bytes and family 2 first (`LXAFINETC:640-649`); gate: a mutant without the check |
 | a loopback tether connecting to itself, then holding the port a restarting listener needs (940, 941) | none | gate: `finish` refuses local equal to remote (question 10), against FD-239's script |
-| a flapping peer drawing a connect per beat (799, 406) | none | construction: doubling backoff reset only after a link stays up (question 7); limit: no jitter until `E215` |
+| a flapping peer drawing a connect per beat (799, 406) | none | construction: doubling backoff, halved once per cap span a link stays up, so no hold-and-drop pattern beats one connect per 1025 beats, and a per-row constant share disperses rows dropped together (question 7); gate: T3, against mutants MB and MJ. ⚑ *Said until 2026-11-22: "reset only after a link stays up (question 7); limit: no jitter until `E215`"* |
 | a connection's descriptor inherited across `exec` (403) | `E129` opens without `SOCK_CLOEXEC` (`sys.chiral:1230`) | construction: `start` passes `SOCK_CLOEXEC`; `E129`'s own is `sys-face/SF18` |
 | a connecting socket's descriptor leaked when abandoned or refused (775) | none | construction: the module closes it at the deadline, `finish` closes it on every error; the failed socket stays open after the kernel resets it (`LXAFINETC:732-737`), so the close is the tree's |
 | a refused and an unreachable peer read alike (252) | `E129` drops the errno (`sys.chiral:1238`, `:1251`) | construction: the errno on every error arm; `E129`'s is `sys-face/SF18` |
@@ -735,3 +735,100 @@ probe, no compiler. Four FIXes, line counts held.
   stays owed and no decision leans on it.
 
 Next step: `E403`'s SPEC-level re-audit of its §6 and §7.
+
+## 12. ⚑ Revisit SN-59, 2026-11-22: reconnect pacing against FD-248
+
+Trigger: FD-248 (`records/findings.md:6932`), items 5(b), 5(c) and 5(d) of
+its `measured` field, read before this design. Every pin it cites was read
+at the line it names. Questions 7 and 8 are corrected in place; the shape
+stands: doubling to a cap, retried without limit, an early drop counted as a
+failure, all of which FD-248 finds agreeing (item 5(a)).
+
+- **What forgives a failure.** The reset after 64 beats up was looser than
+  FD-248 measured. Its one connect per 65 beats is the plainest pattern; a
+  peer that holds a link 64 beats, then drops each of the next four as soon
+  as it opens, draws five connects in 99 beats, one per about 20, fifty times the
+  cap's rate. Moving the reset out does not close it, because every reset
+  buys back the whole ramp, eleven connects in 2,047 beats: a reset after
+  one cap span still allows one connect per about 161 beats, after two (the
+  Kubernetes proportion, K8SPODLC:387-388) one per about 285, and only after
+  about nine does it reach the cap's rate. Halving the wait once per whole
+  cap span of uptime holds every pattern at one connect per 1025 beats, the
+  cap's own: each halving costs a cap span up and saves less than a cap span
+  of later waiting.
+  These are minimum mean cycles over the twelve waits (0, 1, 2 … 1024) and
+  holds of 0 to 12 cap spans, computed by
+  `records/probes/session-74287982-sn29-rate.py`.
+  The halving is keyed to the cap's def, so a value that moves the cap moves
+  the forgiveness with it, and a long-lived link (eleven cap spans, about 12
+  minutes at `k` 6) is forgiven entirely, as Kubernetes forgives after ten
+  minutes. Held as a wait in beats, not a count, so no second def bounds it.
+- **The spread.** FD-248's item 5(c) holds: dispersal needs no entropy.
+  The per-host bytes the tree already gives a node are its own party mark,
+  `E385`'s `(Party party-crypto-form)` (E385 SPEC `:201`, `:232`), which a
+  node's program already hands `hop-table-publish-summary`
+  (`docs/arcs/parts/shrednet-SN18.md:1238-1239`); byte 0 of its digest is
+  FNV-1a-64's low byte (E385 SPEC `:177`). The declared id, times 37, odd,
+  separates one node's rows dropped together by one hub, 256 consecutive ids
+  taking 256 shares. The share only lengthens a wait, by under a quarter, so
+  it never tries sooner than the unspread schedule, which is gRPC's second
+  requirement (GRPCCONNBACKOFF:45-46). The `insecure` party is self-asserted
+  (`shrednet/SN33`), so a node may pick its share, which picks only its own
+  delay. `E403` now builds after `E385` (`shrednet/SN16`, `specced`).
+  FD-248's unsourced reading that each node's beat grid already spreads
+  attempts by up to a beat is not leaned on.
+- **The connect deadline.** FD-248 item 5(d): the deadline is the larger of
+  the bound and the row's wait before the try, as grpc-go gives the dial
+  the backoff (GRPCGOCC:1372-1373). A row holds at most one connecting
+  socket, so the cost is bounded by the rows.
+- **Where else it was said.** Question 19's weighed figure rested on the
+  old reset and is corrected in place; §8 (`:504-505`) keeps the figure as
+  that audit read it. The bank's row (`docs/banks/attack-position.md:552`)
+  now matches the position row.
+
+Prior art: FD-248's ten pins (gRPC, grpc-go, go-libp2p, WireGuard,
+Kubernetes, AWS). A decaying count is in none of them (FD-248, "No source
+publishes a decaying backoff count"); route flap damping, which decays a
+flap penalty by a half-life (RFC 2439), is the nearest published rule known
+to this run, unpinned and owed research, and no decision leans on it beyond
+the computed bound above.
+
+Next step: `pipeline-audit` re-audits questions 7 and 8 and this section at
+DESIGN level, then `E403`'s SPEC carries them and is re-audited.
+
+## 13. Design re-audit, 2026-11-22, after SN-59
+
+**AUDITED**, no FLAG. `E403` is minted; nothing minted here. Text-level: no
+probe, no compiler. One FIX, line counts through `:737` held.
+
+- **Citation truth.** Each pin line §12 and questions 7 and 8 cite was read
+  in `.planning/sources/`: GRPCCONNBACKOFF:35, :45-46; GRPCGOCC:1372-1373;
+  K8SPODLC:387-388; AWSBLTIMEOUTS:133, which Amazon says of scheduled work,
+  as question 7 states. E385 SPEC `:177`, `:201`, `:228-232` carry the byte
+  order, `Party` and the three readers; `docs/arcs/parts/shrednet-SN18.md:1238-1239`
+  hands the node's own `(Party k)` to the publish. FIX: question 7 and §12
+  said a peer dropped four links "at once"; the pattern drops each of the
+  next four as it opens, which is what the computation models.
+- **Phantom feature.** None. No backoff, spread or connect deadline is built
+  (`lib/` holds no shrednet module), and `E215` is unbuilt.
+- **Shape honesty.** Three forgiveness rules are weighed by their computed
+  worst case (a reset after 64 beats, after 1 to 10 cap spans, a halving
+  per cap span), each a different rule; the spread's source is the one
+  per-node value the tree designs, the party mark.
+- **Decision discipline.** Questions 7 and 8 RESOLVED on FD-248's pins, the
+  computed bound and `E385`'s minted SPEC. The `E215` deferral is withdrawn,
+  since the spread needs no entropy; no NEEDS-AUTHOR opened or answered.
+  The canonical values stay defs (question 12) and the forgiveness is keyed
+  to the cap's def, so no value can loosen it apart from the cap.
+- **Mint packet.** Every `E#` named is minted (`E385`, `E403`). Residue
+  for the catalog's minted row, which this run does not write: its gate
+  names "the backoff reset" among the mutants, now the halving (MB), and
+  says nothing of the spread (MJ) or the grown deadline (MD).
+- **Position sweep.** The flapping-peer row (`:341`) is held by
+  construction with its gate, and the bank row (`docs/banks/attack-position.md:552`)
+  agrees. The self-asserted party lets a node pick only its own share.
+- **Prior art.** FD-248; the decay rule's nearest published kin, route flap
+  damping, stays owed as §12 says.
+
+Next step: `E403`'s SPEC carries questions 7 and 8 and is re-audited at
+SPEC level.
