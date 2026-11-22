@@ -3,7 +3,7 @@ element: E357
 slug: connection-type-over-hop-table
 title: "**The connection type over the hop table: one linear connection naming its first link, REACH-MODEL's Table as HopTable owning every link's …"
 design: arcs/parts/shrednet-SN7.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -49,7 +49,7 @@ updated: 2026-11-22
   field, and a linear connection naming its first link. The face is the
   design's sketch (`:312-335`) and prose (`:337-364`), as revised by SN-04,
   SN-05, SN-09, SN-10, SN-17, SN-22, SN-23, SN-27 and SN-31 (`records/shrednet.md`), with the constraints of §2 and §6.
-  The decisions are the design's table (`:370-396`) and its decisions 28 to 31 at its end.
+  The decisions are the design's table (`:370-396`) and its decisions 28 to 33 at its end.
 - **Non-goals:** the six crossings (`E356`); the codec and the audience views
   (`E354`, `E358`); the beat and the outbox (`E347`); the router, its `Way` and
   the fields `SN18` adds to `HopTable`; whether to forward a heard hop and its
@@ -252,7 +252,7 @@ and owed, as SN-09 and SN-10 state.
   `hop-table-step`'s refusal of an open-built `nl-bus`; the wire
   subject drives `hop-table-wake` at chosen `now` values over socketpairs,
   with a forwarding middle node; the bus pair runs as two processes joined
-  over a pathname unix socket (`sock-listen`, `sock-accept`, `E338`), each member joining the other's pool (§13), started
+  over a pathname unix socket (the writer by `sock-listen` and `sock-accept`, `E338`, the reader by `sock-connect`), each member joining the other's pool (§13), started
   together by the front end under one deadline; the clock subject drives
   `hop-table-step` over the real clock. The load fixtures are `E354`'s
   accept-twin pattern: `l1-pair` hands a `(Payload parcel-crypto-form 1024 8)`
@@ -296,7 +296,7 @@ and owed, as SN-09 and SN-10 state.
   bus pair under the base and under M4, which must keep a torn frame within
   the deadline before M4's pin is written, under M51, whose writer must hear no reply in B6's window before M51's pin is written (§13), and under M28, whose writer call
   count must pass W5's bound before M28's pin is written. Stop and report if
-  the full mutant set would pass 300 s, if M4 keeps no torn frame in 20 s, or
+  the full mutant set would pass 300 s, if M4 keeps no torn frame in 20 s, if M51's writer hears the reply in B6's window, or
   if M28 stays within W5's bound.
 - **Size:** L. Judge about 520 lines, front end about 150, one line.
 
@@ -479,9 +479,9 @@ and owed, as SN-09 and SN-10 state.
 - **Owed research:** RFC 8200 §5 and RFC 4443 §3.2 for the pair refusal's
   precedent (SN-09); Rust's `HashSet` over `HashMap<T, ()>` and OpenBSD's
   `pledge(2)` for the table generic in its buses type (SN-10); the design's
-  residue 1 (the AMD manual, x86-TSO, Aeron) unchanged; RFC 8201 beside RFC 8200 (SN-17). The first run's owed
+  residue 1 (the AMD manual, x86-TSO, Aeron) unchanged; RFC 8201 beside RFC 8200 (SN-17); virtio's split virtqueue beside io_uring's ring pair (SN-31). The first run's owed
   Idris question is met by FD-26 §4 and FD-235.
-- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit; §9 re-audited it, Q9 to Q12 owed; §10's revisit SN-23 returns it to draft for a re-audit, Q13 and Q14 owed. §11's revisit SN-27 adds `hop-table-link` and the table's four parameters and keeps it at draft for a re-audit, Q15 and Q16 owed; §12 re-audited §10 and §11, Q13 to Q16 owed. §13's revisit SN-31 adds B6, B7 and M51 to the bus pair, no def of the three modules moving, and returns it to draft for a re-audit.
+- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit; §9 re-audited it, Q9 to Q12 owed; §10's revisit SN-23 returns it to draft for a re-audit, Q13 and Q14 owed. §11's revisit SN-27 adds `hop-table-link` and the table's four parameters and keeps it at draft for a re-audit, Q15 and Q16 owed; §12 re-audited §10 and §11, Q13 to Q16 owed. §13's revisit SN-31 adds B6, B7 and M51 to the bus pair, no def of the three modules moving, and returns it to draft for a re-audit; §14 re-audited it.
 - **Related:** [[arcs/parts/shrednet-SN7]], [[arcs/parts/shrednet-SN9]],
   [[arcs/parts/shrednet-SN12]], [[arcs/parts/shrednet-SN13]],
   [[arcs/shrednet-arc]], `E199`, `E261`, `E298`, `E338`, `E339`, `E341`,
@@ -1270,8 +1270,8 @@ frames at the writer. No crossing, def, field or name is added.
   alone and puts a `(2048 8)` payload whose pattern differs from every frame
   the writer puts; its `pool-bus-step` writes the parcel into the reader's own
   pool at a due beat. The writer keeps its own bus link's outbox holding a
-  parcel through the window, so every frame it writes there is not idle, and
-  hears the reader's parcel within 64 of its own beats in its `pool-bus-step`,
+  parcel from the beat that writes B1's frame through the window, so every frame it writes there is not idle, and
+  hears the reader's parcel within 64 of its own beats after that beat, in its `pool-bus-step`,
   as `heard-local-destination` with `link` its bus link's id and `peer` its
   view of the reader's pool, the payload's bytes printed whole and equal to
   the reader's pattern. With B1's line at the reader, one run carries a frame
@@ -1279,18 +1279,18 @@ frames at the writer. No crossing, def, field or name is added.
   hash (`SN5` question 7's point, `shrednet-SN5.md:195`).
 - **B7** a stream link between the same two programs, made after W5's count is
   read, since W5 holds the bus link alone, and after B2 and B3, before B4's
-  close: once the reader's view of the writer's pool is live, the reader opens
-  a second connection to the writer's listening address by `sock-connect`,
+  close: once the reader's view of the writer's pool is live and before B1, the reader opens
+  a second connection to the writer's listening address by `sock-connect` and holds it unread, the connection waiting in the listener's backlog of 128 (`lib/lowering/tal/sys.chiral:1328`),
   and the writer, its first `sock-accept` already returned for the join, takes
-  it by a second `sock-accept` (`E338`); each side hands its `Sock` to
+  it after B3 by a second `sock-accept` (`E338`), which returns at once, where an accept before the connect would stall the writer's loop, `accept4` running with `SOCK_CLOEXEC` alone, so blocking (E338 SPEC `:22`); each side hands its `Sock` to
   `node-link-stream` in its own table at `(BusHandlesVec node-link-crypto-form)`
   beside its bus link, the form Q4 loads (`:83`). The reader puts a
   `(2048 8)` payload on a connection over that stream link; the writer hears it
   through `pool-bus-step`'s call into `hop-table-wake` as
   `heard-local-destination` with `link` its stream link's id and `peer` 0,
   the bytes equal; the writer then puts one back on its own stream link and the
-  reader hears it the same way. `pool-bus-close`'s `hop-table-close` closes
-  both stream `Sock`s. The join `Sock` carries no stream: bytes after the join
+  reader hears it the same way. The writer's `pool-bus-close` at B4 closes its stream `Sock` by `hop-table-close`;
+  the reader's next wake reads `rs-closed` and closes its stream link inside the wake (W4's path), after the scan B4 reads. The join `Sock` carries no stream: bytes after the join
   close the view (decision 17), so the stream link takes its own connection.
 
 | # | edit | breaks | red set |
@@ -1298,11 +1298,11 @@ frames at the writer. No crossing, def, field or name is added.
 | M51 | `pool-bus-step` skips the view scan on a wake whose bus beat wrote a frame that is not idle | a member hears nothing while it sends, the bus half duplex | B6 |
 
 M51 is a mutant of `pool-bus.chiral`, its needle fixed at implement time and
-checked once by the front end, as §3 step 5 requires. B1 to B5 stay green
+checked once by the front end, as §3 step 5 requires. Every other row stays green
 under it: the reader puts nothing before B1's frame is heard, and after its one
-put its frames are idle, so its scans run on every wake that reads B1 to B5.
+put its frames are idle, so its scans run on every wake that reads B1 to B5 or W5; no other row reads a frame through the writer's scan, and B7's frames are heard by the wake.
 B7 carries no mutant of its own: the makers and the wake are generic in `B`
-and read only a `Sock` (design decision 23), so no def of the three modules
+and read only a `Sock` (design decisions 23 and 24), so no def of the three modules
 tells a `Sock` from `sock-accept` apart from a socketpair's, and the wire under
 it is W1 to W4's, which M1, M2, M9 and M14 redden. B7 adds the process
 boundary and a stream link in a table at a bus vector.
@@ -1333,7 +1333,7 @@ pin).
 **Prior art.** io_uring's *"submission and completion ring pairs"*
 (`LXIOURINGC:3-4`, pinned by FD-219 at `records/findings.md:6393`): a ring per
 direction, each with one producer, the application storing the SQ tail and the
-kernel the CQ tail (`LXIOURINGC:9-10`, `:18-19`). The bus takes the same split,
+kernel the CQ tail (`LXIOURINGC:9-11`, `:18-19`). The bus takes the same split,
 a pool per writer, with no reader writing back: io_uring's application stores
 the CQ head (`:12-13`), where a view here is read-only and the writer laps
 (design decision 13). Virtio's split virtqueue stays unpinned and owed.
@@ -1343,12 +1343,99 @@ Queries of `records/findings.md` for `half duplex`, `half-duplex`,
 
 **Residue.**
 
-1. The arc: requirement 1's one-way limit (`docs/arcs/shrednet-arc.md:141`)
-   retires with these rows, and `:140`'s *"rows B1 to B5"* reads B1 to B7; the
-   replacement text is in `records/shrednet.md` SN-31, for the session.
+1. The arc: met. Requirement 1's one-way limit (`docs/arcs/shrednet-arc.md:141`)
+   is retired and `:140` reads *"rows B1 to B7"*, SN-31's
+   replacement text applied in `c88673d3`.
 2. `E397`: requirement 1's stream half no longer waits on its R1, whose
    three-program ring stays its own row.
-3. The session: the catalog and ledger rows (`docs/elements/catalog.md:788`,
-   `docs/elements/ledger.md:610`) read the bus as *"frames heard by a second
-   member"*; a re-spell naming both ways and the stream link is theirs.
-4. A `pipeline-audit` SPEC re-audit of this amendment.
+3. The session: the ledger row (`docs/elements/ledger.md:610`) reads the bus as *"frames heard by a second
+   member"*; the catalog row (`docs/elements/catalog.md:788`) names no gate reading;
+   a re-spell of the ledger row naming both ways and the stream link is the session's.
+4. A `pipeline-audit` SPEC re-audit of this amendment: §14.
+
+## 14. SPEC re-audit, 2026-11-22: SN-31's amendment
+
+Read at `c88673d3` against the `pack.py E357 --audit spec` bundle, text only:
+builds and probes are on hold, so nothing was run and no row moved to
+measured. `SN7`'s decisions 32 and 33 and its ⚑ SN-31 section
+(`docs/arcs/parts/shrednet-SN7.md:1001-1064`) say what §13 says: B6 is
+decision 32's frame each way, the writer's frames not idle through the window,
+the payload compared byte for byte by no hash, one wake writing and scanning;
+B7 is decision 33's second connection to the same listening address, a stream
+link made by `node-link-stream` in each member's table at a bus vector, the
+join `Sock` carrying no stream, decision 23 standing; M51 is the mutant the
+design's *"For the SPEC"* names. `SN5`'s questions 5 to 7
+(`docs/arcs/parts/shrednet-SN5.md:193-195`) and its audit (`:224-333`), the arc's
+requirement 1 (`docs/arcs/shrednet-arc.md:138-141`), `E349`'s single writer and
+read-only view (its SPEC `:20-21`, `:24`), `E199`'s close of the sent copy (`:31`),
+`RecvFdR` (`E339` SPEC `:514-523`), `E379`'s establishment defs over the same
+crossings (its SPEC `:74`), and this SPEC's `:83`, `:187`, `:231`, `:232`,
+`:240`, `:254-256` and `:381-390` carry what §13 cites them for. The join is
+mutual as text: `bus-offer` sends the member's own copy and adds `pv-pending`
+(`:232`), and `pool-bus-step` maps the peer's copy when that `Sock` reads ready
+(`:231`). FD-219 (`records/findings.md:6393`) pins `LXIOURINGC`, whose `:3-4`,
+`:12-13` and `:18-19` say what §13 quotes. §6 to §12's fixes hold at their lines:
+the `prelude/route` import, `SC10` in row T, step 0 and X5, M22 to M24 on FW3
+with M37 on FW2, P3's arm of the connection's row, Step 4's Q5r, Q11's
+reading, SK2's table started at 1, X6 as K1, Step 0's Phase 174, the seven
+parameters on every signature of Steps 1 to 3, `(- 0 inbound)` and
+`hop-table-link` in the constraints paragraph, and C3's import-path token.
+
+**B7 and a mutant.** B7 needs none of its own. `pool-bus-step`'s wake is
+`hop-table-wake`, one def generic in `B` that W1 to W4 drive at `Unit`; the
+wake takes every `Sock` link's number itself (Step 2), so `pool-bus-step`
+hands nothing per stream link, and the makers read a `Sock` and nothing of its
+origin. A defect reddening B7 alone would sit in a subject, not in the three
+modules; M27 and M28 already hold `pool-bus-step`'s call into the wake. B7 is
+requirement 1's observation across two processes, a row that compares real
+bytes each way, as L1 and X1 to X4 carry no mutant.
+
+**Fixes**, each in place with every line number held:
+
+1. §1 names the design's decisions 28 to 33.
+2. Step 4 names the roles at the join: the writer listens by `sock-listen` and
+   `sock-accept`, the reader connects by `sock-connect`, so B7's *"the
+   writer's listening address"* has a referent.
+3. B6's window has a start: the writer's outbox is held from the beat that
+   writes B1's frame, and the 64 beats count from that beat.
+4. B7's order: the reader connects before B1 and holds the `Sock` unread in
+   the listener's backlog of 128 (`lib/lowering/tal/sys.chiral:1328`); the
+   writer's second `sock-accept`, blocking under `SOCK_CLOEXEC` alone (E338
+   SPEC `:22`), runs after B3 and returns at once. Placed before the connect,
+   it would stall the writer's loop on the reader's progress.
+5. B7's close: the writer's `pool-bus-close` at B4 closes its own stream
+   `Sock`; the reader's stream link is closed by its next wake on that hang-up
+   (W4's path), after the scan B4 reads, and not by the reader's own close.
+6. M51's green claim covers every other row: W5 at the reader, no row reading
+   a frame through the writer's scan, and B7's frames heard by the wake.
+7. B7's no-mutant reason cites decision 24 for the defs generic in `B`, beside
+   decision 23 for the arm reading only a `Sock`.
+8. io_uring's kernel store of the CQ tail is `LXIOURINGC:9-11`; the
+   `smp_wmb()` before that store is on `:10-11`.
+9. Step 5's check stops the run if M51's writer hears the reply in B6's window.
+10. §5's owed research names virtio's split virtqueue (SN-31).
+11. §13 residue 1 is met: the arc's `:140-141` carry SN-31's text since
+    `c88673d3`.
+12. §13 residue 3: the ledger row alone reads the bus one way; the catalog row
+    names no gate reading.
+13. §5's follow-on and §13 residue 4 name this re-audit.
+
+**Probes owed.** No new form. B6, B7 and M51 run in the bus pair at Step 5's
+measure-first check, as §13 states, beside Q9 to Q16 at Step 1.
+
+**Prior art.** §13's: io_uring's ring pair, one producer per direction
+(`LXIOURINGC:3-4`, FD-219). Virtio's split virtqueue stays owed. No new fork
+arose here.
+
+**For the session.**
+
+1. The design's ⚑ SN-31 section cites `LXIOURINGC:9-10` for the kernel's CQ
+   tail store; it is `:9-11`.
+2. The link-id revisit in flight (`SN18` decision 11 in the working tree, not
+   committed) gives an accepted link an id from a second range starting at
+   65535. If it lands, B7's writer-side stream link is an accepted link and
+   takes that range; B7 names no id, so its text holds, and row H, P6, P8,
+   M29, M35 and §5's limit paragraph move with that revisit, not this audit.
+
+**Verdict.** PASS, audited with Q9 to Q16 owed and B6, B7 and M51 measured at
+Step 5, no author-tier flag. The build waits on row T and on those probes.

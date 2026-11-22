@@ -1039,7 +1039,7 @@ and constraint 5 (`:420`).
 **Prior art.** io_uring's *"submission and completion ring pairs"*
 (`LXIOURINGC:3-4`, pinned by FD-219 at `records/findings.md:6393`): an exchange
 over shared rings is a ring per direction, each with one producer, the
-application storing the SQ tail and the kernel the CQ tail (`LXIOURINGC:9-10`,
+application storing the SQ tail and the kernel the CQ tail (`LXIOURINGC:9-11`,
 `:18-19`). The bus takes the same split, a pool per writer, and differs in that
 no reader writes back: io_uring's application stores the CQ head (`:12-13`),
 where a view here is read-only and the writer laps (decision 13). Virtio's
