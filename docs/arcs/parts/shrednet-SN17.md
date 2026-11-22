@@ -5,7 +5,7 @@ title: the verbs as parcel kinds over a connection: `ask M` out, `give M bytes` 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -58,16 +58,16 @@ an audited SPEC or a minted design, cited below.
 | a hop never reads an ask to decide whether it could serve it; R2 narrowed: *"§8's summary replaces gossip"*; R16 unruled | `.planning/REACH-MODEL.md:42-44`, `:752`, `:766` | DESIGNED | |
 | the receiver's cost: *"answer an ask … 1 lookup, 1 read … one give"*; the sender's: *"verify a parcel … the sibling path rides the give"* under a chunk tree | `.planning/REACH-MODEL.md:609`, `:584` | DESIGNED | |
 | a whole mark is not resumable; the chunked case *"makes a fetch resumable, splittable across peers and verifiable one parcel at a time"* | `.planning/REACH-MODEL.md:76-82` | DESIGNED | `SN32` (`docs/arcs/shrednet-arc.md:200`), open |
-| the mark: `(Mark l)`, `mark-of`, `mark-size`, `mark-digest-get`, `mark-digest-bytes` (24 B), `mark-digest-of` (parses exactly 24 B with a zero tail, else `none`), `mark-digest-same`, and `mark-check` answering `mc-held` with the bytes, `mc-short`, `mc-over` or `mc-mismatch`, size tested first | `docs/arcs/parts/shrednet-SN16.md:354-369`; `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md` | SPEC audited (`E385`), unbuilt | this row |
+| the mark: `(Mark l)`, `mark-of`, `mark-size`, `mark-digest-get`, `mark-digest-bytes` (24 B), `mark-digest-of` (parses exactly 24 B with a zero tail, else `none`), `mark-digest-same`, and `mark-check` answering `mc-held` with the bytes, `mc-short`, `mc-over` or `mc-mismatch`, size tested first | `docs/arcs/parts/shrednet-SN16.md:354-369`; `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md` | SPEC (`E385`), audited, then back to draft by revisit SN-25; unbuilt | this row |
 | two questions `SN16` handed here: the write bound across parcels, *"Its sink reads `mark-size` before accepting and bounds every write at it"*, and what of a mark crosses the wire; `SN16` supplies the 24 B form, its parse *"and the comparison a holder needs (`mark-digest-same`)"* | `docs/arcs/parts/shrednet-SN16.md:390`, `:391` | audited | this row |
-| no total order over `MarkDigest` or `Mark`: `E385`'s face has equality alone, while `SN18` lists *"`Mark` and its comparator"* among its inputs | `E385` SPEC (grep `cmp`, `compar`, `Ord`: no face entry); `docs/arcs/parts/shrednet-SN18.md:448` | absent | `SN18`, this row |
+| no total order over `MarkDigest` or `Mark`: `E385`'s face as audited had equality alone, while `SN18` listed *"`Mark` and its comparator"* among its inputs. ⚑ Revisit SN-25 added `mark-digest-cmp` to `E385`'s SPEC (decision 9), and SN-24 left `SN18` no comparator over `Mark`, its inputs naming `mark-digest-cmp` | `E385` SPEC §7 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:610`); `docs/arcs/parts/shrednet-SN18.md:448` | SPEC (`E385`, draft), unbuilt | `SN18`, this row |
 | the payload: `(Payload f n h)` at the three rows `(2048 8)`, `(1024 8)`, `(256 3)`, `payload-make` its one introduction (row first, length second), `payload-bytes` its one reader | `docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:19-24`, `:60`, `:62` | SPEC audited (`E351`), unbuilt | this row |
 | the destination's slice: `pa-destination` holds the `Payload` alone; `HolderView` and `AskerView` are *"the two readings of `pa-destination`'s payload by verb"*, built by this row's decode and never from bytes or a `Parcel`; the holder's view holds what the ask carries of the mark *"and no field naming the asker or its route"*, the asker's *"the bytes and the verdict of the check against the mark it asked"*. A give spans parcels, so each part's reading is the `reach-give` arm and `AskerView` is built when the assembly completes, from decoded parts and never from bytes or a `Parcel` | `docs/arcs/parts/shrednet-SN12.md:248` (decision 2) | SPEC audited (`E358`) | this row |
 | `SN12`'s ordering note: the way a give returns is `SN49`, and *"`SN17`'s holder view needs it to answer, so it is designed before `SN17`"* | `docs/arcs/parts/shrednet-SN12.md:262` (decision 16) | audited | §5 question 7 |
-| the connection: `connection-open` over a `(Route I64)` at a pair no wider than the first link's, `connection-put` of a `(Payload p n h)` answering `connection-queued`, `connection-full` or `connection-gone`, `connection-hear`; a destination is heard as `heard-local-destination`, `heard-tether-destination` or `heard-radio-destination` carrying `(link I64) (peer I64)` and the `Payload` at the row its frame's field named | `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198` | SPEC re-audited (`E357`), unbuilt | this row |
+| the connection: `connection-open` over a `(Route I64)` at a pair no wider than the first link's, `connection-put` of a `(Payload p n h)` answering `connection-queued`, `connection-full` or `connection-gone`, `connection-hear`; a destination is heard as `heard-local-destination`, `heard-tether-destination` or `heard-radio-destination` carrying `(link I64) (peer I64)` and the `Payload` at the row its frame's field named | `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198` | SPEC (`E357`), re-audited, then back to draft by revisit SN-23; unbuilt | this row |
 | the outbox: one FIFO per source at depth 16, a room of 256 per link, a round-robin ring of sources; overflow refused at the local put | `docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`, `:130`, `:140`; `docs/arcs/parts/shrednet-SN9.md:408` | SPEC audited (`E347`) | this row's puts |
 | the fixed schedule is canonical on every medium: every beat emits one parcel, real or idle, so the wire rate is the schedule's whatever is queued | `docs/arcs/parts/shrednet-SN9.md:305` (decision 2), on `records/author-calls.md:605`, `:612`; one parcel a beat, real or idle, is `E347`'s catalog row (`:408`) | SPEC audited (`E347`) | §5 question 1 |
-| the router: `hop-table-route` over `(Mark k)`, `HopTable` and the ways, answering `(Maybe (Route (Hop r)))`; `w-held` serves when the mark is in `held (Map (Mark k) Unit)`; `hop-table-hold (mark)`; `hop-route-pair` the route's narrowest pair; `hop-route-links` to the `(Route I64)` `connection-open` takes | `docs/arcs/parts/shrednet-SN18.md:299-358` | minted (`E381`), no SPEC | this row |
+| the router: `hop-table-route` over `(Mark k)`, `HopTable` and the ways, answering `HopTableRouted`, its `answer` a `(Maybe (Route (Hop r)))` and `rest` the ways after; `w-held` serves when the mark's digest finds a held entry of its size; `hop-route-pair` the route's narrowest pair; `hop-route-links` to the `(Route I64)` `connection-open` takes. ⚑ Until revisit SN-24 `held` was `(Map (Mark k) Unit)` and `hop-table-hold` took a mark; it is now the hold, `(Map (MarkDigest k) (Pair (Mark k) Bytes))`, and `hop-table-hold` takes bytes (decision 8) | `docs/arcs/parts/shrednet-SN18.md:299-358` (`:309`, `:314-320`, `:348`) | minted (`E381`), design back to draft by SN-24, no SPEC | this row |
 | the route-size ruling: *"a route runs at its narrowest medium's parcel size, padded inside wider frames"*, ruled (b) | `records/author-calls.md:814` | ruled | §5 question 6 |
 | narrowing by import is this row's module layout to offer: *"A def a program does not load is an unknown name at load"* | `docs/arcs/parts/shrednet-SN13.md:377` (question 16) | closed | §5 question 5 |
 | the names: `ask`, `give`, `have` hold as words, *"As parcel kinds they are a sum's arms and take its prefix"*; `HolderView`, `AskerView`; a type takes a specific name against a bare generic word (`HopTable`, `ReachRule`); no coined part | `docs/arcs/parts/shrednet-SN41.md:240`, `:241`, `:233`, `:254`; `records/author-calls.md:798` | specced (`E342`), ruled | §5 question 12 |
@@ -102,8 +102,8 @@ on the tree's own statements (§5); the three bear on decisions 1, 2, 4, 10 and
    assembly at `mark-size`, or ends an ask that draws no answer.
 3. **No holder.** Nothing answers an ask from a held value, sizes a give into
    parts at the ask's row, or paces the parts against `E347`'s depth.
-4. **The hold has no bytes.** `SN18`'s `held` is a set of marks
-   (`docs/arcs/parts/shrednet-SN18.md:309`); the bytes a holder serves live
+4. **The hold has no bytes.** `SN18`'s `held` was a set of marks
+   (`docs/arcs/parts/shrednet-SN18.md:309` before revisit SN-24); the bytes a holder serves live
    nowhere, and a second structure holding them would be a second account of
    what is held.
 5. **No order over a digest**, which both lookups need (`E27`'s map takes a
@@ -237,8 +237,8 @@ profile line restores `have`.
 | 5 | The modules | RESOLVED: L2. `lib/protocol/shrednet/reach-verb.chiral`, the codec; `asker.chiral`; `holder.chiral`. Every data `CryptoForm`-first per `E341`; the codec owns `reach-verb-crypto-form` | `docs/arcs/parts/shrednet-SN13.md:377`; Shard 4's one-decoder row (`docs/banks/attack-position.md:347`) |
 | 6 | The row of a give | RESOLVED: the row the ask was heard at, carried as the type indices of `HolderView` and the give part, so a give is built at the ask's row by type | `records/author-calls.md:814`; `docs/arcs/parts/shrednet-SN18.md:373`; `E357`'s `Heard` arm per row (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189`) |
 | 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's offset (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
-| 8 | Where the hold lives | RESOLVED here: H1; carried out as a revisit of `E381`'s design before its SPEC (residue 1), whose trigger is this design | one account of what is held; `.planning/REACH-MODEL.md:288`'s `Table` holds *"marks it holds"*, and `:286`'s `Hop` names *"the local hold"* |
-| 9 | A total order over `MarkDigest` | DEFERRED(`E385`), through a revisit adding `mark-digest-cmp` over the 24 B to the mark module, which alone knows the layout; `SN18` names a comparator over `Mark` (`docs/arcs/parts/shrednet-SN18.md:448`), which the same revisit states over this one | residue 2 |
+| 8 | Where the hold lives | RESOLVED here: H1; carried out as a revisit of `E381`'s design before its SPEC (residue 1), whose trigger is this design; landed as revisit SN-24 (`docs/arcs/parts/shrednet-SN18.md:309`, `:348`) | one account of what is held; `.planning/REACH-MODEL.md:288`'s `Table` holds *"marks it holds"*, and `:286`'s `Hop` names *"the local hold"* |
+| 9 | A total order over `MarkDigest` | DEFERRED(`E385`), through a revisit adding `mark-digest-cmp` over the 24 B to the mark module, which alone knows the layout; landed as revisit SN-25 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:610`), and SN-24 left `SN18` no comparator over `Mark`, its inputs naming this one (`docs/arcs/parts/shrednet-SN18.md:448`) | residue 2 |
 | 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first; a part lands when it is accepted at the cursor, and a part from another link, a duplicate or a gap dropped lands nothing. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, on the entry's own connection, so its link holds for its life, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`) as a new entry on that way's link. The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 4000 ms, NDN's default Interest lifetime; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69-70), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
 | 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`; `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
@@ -270,7 +270,7 @@ enc-give   : (0 l) (0 p) (w n) (w h) (Mark l) Bytes (refine I64 (>= 0)) -> (Mayb
 ; asker.chiral
 (data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))
 Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark,
-          ; the row, the cursor, the asks out with their instants, the last landing
+          ; the link, the row, the cursor, the asks out with their instants, the last landing
           ; and the parts so far; one connection per (link, row), opened on first use;
           ; 16 asks out and 16 entries per connection, a mark of at most 2 MiB, the 4000 ms bound
 asker-put    : a mark, its one-step route, the table, Asked -> queued, its first asks put | refused (with reason)
@@ -427,11 +427,11 @@ named for the register.
 - **Residue for the orchestrating session:**
   1. A `revisit` of `E381`'s design (`shrednet/SN18`) with this design as
      trigger: `held` becomes the hold (§5 "What the call fixes", item 1),
-     before its SPEC.
+     before its SPEC. Landed as SN-24 (`records/shrednet.md`).
   2. A `revisit` of `E385`'s SPEC adding `mark-digest-cmp`, a total order over
-     the 24 B, which this row needs for both lookups. `SN18` names a
+     the 24 B, which this row needs for both lookups. `SN18` named a
      comparator over `Mark` as an input (`docs/arcs/parts/shrednet-SN18.md:448`);
-     the same revisit states it over `mark-digest-cmp`.
+     the same revisit states it over `mark-digest-cmp`. Landed as SN-25, and SN-24 re-spelled `SN18`'s input as `mark-digest-cmp`.
   3. `SN12` decision 16's ordering note (`docs/arcs/parts/shrednet-SN12.md:262`)
      is answered by question 7: `SN49` follows this row.
   4. Landed as FD-241 (`records/findings.md:6827`), taken by §8. Owed from it:
@@ -758,18 +758,18 @@ entry's link: the one holder on a stream or tether, any member on a bus.
 
 - **A re-put after the bound.** `asker-expire` puts the asks from the cursor
   again on the entry's own connection (decision 10), and a connection is one
-  (link, row) (`E357`), so a re-put never leaves the link. The entry's link
+  (link, row) (`E357` SPEC `:190`), so a re-put never leaves the link. The entry's link
   is fixed at `asker-put` and holds for the entry's life; nothing moves it.
 - **The router's next way.** It starts after the entry ends, by a new
   `asker-put`, since a second put of one digest is refused while an entry
   lives (A8). The new entry records its own link. A part from the old link
   arriving late is dropped and counted, where without the test a part at the
-  cursor would have joined the new entry.
+  cursor would have joined the new entry. A next way on the old link is the same link, and a late part there is judged as any part on it.
 - **The give's way back.** The holder answers on the link it heard the ask
   on (decision 7). Every link in `E357` carries both directions under one id,
   a stream and a tether one `Sock` each and a bus one pool, and `Heard` names
   the arriving link (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:186`,
-  `:189`). An honest part arrives on its entry's link in every case B1 admits.
+  `:188`, `:189`). An honest part arrives on its entry's link in every case B1 admits.
 - **Several holders.** On a bus they share the link and stay admitted. A
   holder on a second point-to-point link is never asked for the same entry,
   since one link serves an entry (§8); parts from two links at once are
@@ -785,7 +785,7 @@ PIT entries by name alone and then deletes the ingress face's out-record
 (NFDFWD:314-315, :345), testing no out-record before it accepts; NDN can,
 since a Data is named by the digest of its whole packet (NDNNAME:104) and
 verifies alone. Bitswap sends wants to several peers and takes a block from
-whichever answers (BITSWAP12:86-87, :96-97), the block verified whole by its
+whichever answers (BITSWAP12:86-88, :96-97), the block verified whole by its
 CID. BitTorrent ties a piece to a request on its own connection, *"correlated
 with request messages implicitly"* (BEP3:339). The wider acceptance of
 Bitswap and NDN rests on a unit verified alone; a part here verifies only
@@ -794,7 +794,7 @@ the one whose unit matches. Queries of `records/findings.md` for
 `unsolicited`, `out-record`, `ingress`, `inface` and `unrequested` matched
 FD-241's summary lines alone. Whether BitTorrent clients drop a block from a
 peer it was never requested from is implementation behaviour, unpinned, and
-owed research.
+owed research: BEP 3 says only that an unexpected piece can arrive (BEP3:339-341).
 
 ### What moved
 
@@ -820,3 +820,62 @@ the `link` counter, row A10, mutant K16.
 2. BitTorrent clients' handling of a block no request asked of that peer:
    owed `research`.
 3. Nothing under `lib/` or `prog/` changed.
+
+## 11. Design re-audit of §10, 2026-11-22
+
+**PASS** after fifteen FIXes, all in this design. No author-tier FLAG. `E391`
+is already minted, so nothing mints; the status moves to `audited`. Read at
+`bcc9521c` against the pack bundle for `shrednet/SN17`. Text-level: builds are
+on hold on this VM, so every check is a citation, a pin line or a reading of
+`E357`'s and `E391`'s faces. Lines 1 to 822 still number 822, each FIX an
+in-line edit, so the ranges `SN-24`, `SN-25`, `SN-26` and `E391`'s SPEC cite
+(`:735-822` among them) hold.
+
+- **The four cases.** Each holds against `E357`'s SPEC and `E391`'s.
+  (1) A re-put stays on the entry's connection: a `Connection` carries one
+  `link` at one row (`E357` SPEC `:190`), and `E391`'s `asker-expire` puts
+  again *"on the entry's own connection, its `link` unchanged"*. FIX: the cite
+  `:190` added. (2) The router's next way is a new `asker-put`, refused while
+  the entry lives (A8), and records its own `link`. FIX: a next way on the old
+  link is that link, where a late part is judged as any part on it; the case
+  had named only a different link. (3) The holder answers on the heard link:
+  a stream and a tether hold one `Sock` (`:186`), a bus one pool keyed by its
+  link's id (`:188`), and `Heard` carries the arriving `link` (`:189`). FIX:
+  the cite `:188` added, since `:186`'s `nl-bus` holds no pool. (4) W2 on a
+  bus: both holders' parts arrive on the bus link, which `E391`'s relay
+  fixture models by handing every holder's frames to the asker's one link;
+  the link test drops none of them, and in-order answers per holder leave
+  every part past the value's count a duplicate and none a gap.
+- **Prior art.** NFDFWD:314-315 and :345, NDNNAME:104 and BEP3:339 read as
+  §10 states. FIX: Bitswap's cancel sentence runs to BITSWAP12:88. FIX: BEP 3
+  says an unexpected piece can arrive (BEP3:339-341) and states no handling,
+  which residue 2's owed research now names.
+- **The face.** FIX: `Asked`'s comment listed no link for an entry, which the
+  link test reads; it now lists it, as `E391`'s `AskedEntry` holds `link`.
+- **§7 to §9's fixes.** Re-read in place and held, `SN41` `:254`, REACH-MODEL
+  `:76-82`, `SN9` `:305`, `:317`, `:408`, `SN18` `:327-328`, `:356-359`,
+  BITSWAP12:69-70, `E347` SPEC `:67`, `:162`, the size-0 exceptions, A9, S3's
+  draining, the bound's named limit, save the comparator: revisits SN-24 and
+  SN-25 landed residues 1 and 2 after §9. FIX, seven in-line edits: §2's
+  comparator row now records `mark-digest-cmp` in `E385`'s SPEC (`:610`) and
+  `SN18`'s inputs naming it at `:448`, where *"`Mark` and its comparator"* no
+  longer stands; §2's router row records the hold and `HopTableRouted`;
+  §3 item 4 reads in the past; decisions 8 and 9 and residues 1 and 2 record
+  the landing. FIX: §2's rungs for `E385` and `E357`, each SPEC back to draft
+  by SN-25 and SN-23.
+- **Catalog and ledger.** `docs/elements/catalog.md:822` and
+  `docs/elements/ledger.md:644` match §6 word for word.
+- **`E391`'s SPEC against this design.** It agrees: `AskedEntry` holds
+  `link`, set to the route's link at `asker-put`; `asker-hear` tests the row,
+  then the link into the `link` counter, then the cursor; the re-put keeps
+  the link; the holder answers at (heard link, row); A10 and K16 hold the
+  test. One defect for its SPEC audit: Step 5's `asker.chiral` fixture lists
+  rows A1 to A9 and X1 and omits A10, so as written nothing runs A10 or K16's
+  catch. A10's link 2 needs no second link in the table, since `asker-hear`
+  takes the heard link as an `I64`.
+- **Tier.** §10 cites no `.planning/` file beyond REACH-MODEL's arc-wide use,
+  which §7's tier note covers.
+
+Residue: the SPEC's A10 fixture line above; residue 2 of §10, BitTorrent
+clients' handling of an unrequested block, stays owed `research`. Nothing
+under `lib/` or `prog/` changed.
