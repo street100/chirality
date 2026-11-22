@@ -47,7 +47,7 @@ application unrewritten."*
 The row serves requirement 8: *"Every def that loads lowers, or the refusal names
 why"* (`docs/arcs/lowering-and-emit-arc.md:245`). It does so under the direction
 at the end of the arc: *"Make everything lower properly dont leave it for more
-enforcement work"* (`docs/arcs/lowering-and-emit-arc.md:732-736`). The form has a
+enforcement work"* (`docs/arcs/lowering-and-emit-arc.md:733-737`). The form has a
 meaning below the type check, so a refusal does not answer it.
 
 ## 2. What the tree holds
@@ -141,7 +141,7 @@ census was built over HEAD's `lib/` and named H here:
 supplied, so `f` and `g` are untyped. No program reaches that dispatcher, so the
 program emits with it dropped.
 
-The fifth `unused` is the record `LE82`'s design classes as C7 shape S4 and says
+h3c's `unused` is the record `LE82`'s design classes as C7 shape S4 and says
 *"clears when `use41`'s arm lowers"* (`docs/arcs/parts/lowering-and-emit-LE82.md:126`,
 `:144-148`, `:503`). Its leaf is C6b.
 
@@ -156,8 +156,8 @@ The fifth `unused` is the record `LE82`'s design classes as C7 shape S4 and says
   in the sum, 25"* (`:206`). The exact arm is `compose`'s, out for the same
   cause.
 
-Mutants M2, M3, M4, M6, M7, M10, M12 and M13 name one or more of these rows in
-their pinned red sets (`:366-377`).
+Mutants M2, M3, M4, M6, M7, M9, M10, M11, M12 and M13 name one or more of these
+rows in their pinned red sets (`:366-377`). M9 names all but R16, M11 names R25.
 
 **The probe.** A copy of `lib/` at HEAD was changed in one expression: `u-tl`
 types a supplied argument at the site's domain, as it types a stored one
@@ -181,6 +181,24 @@ dispatcher body after `closconv-sig-x` over the compiler's blob under H and
 under T. The diff is empty, across 346 lines. C1 differs from the committed
 binary only because `closconv.chiral` is part of the compiler's own source: the
 compiler's own dispatchers do not move.
+
+**The audit's re-run.** The DESIGN audit rebuilt C1 and C2 from HEAD's `lib/`
+with the same patch, under `tools/contain/contain.sh -m 1024`, peak 609 MB.
+C1 == C2 at 2,183,551 B. All twelve rows above reproduced, sha for sha, and the
+census over the six roots printed the same H records and no T record. It added
+probes, archived as `records/probes/session-5ac3cc62-le83-audit.tar.xz`:
+
+| probe | what it holds | B | C1 |
+|---|---|---|---|
+| `p4_self1` | `ap1`'s arm (`m = 1`, `f` supplied) applies a closure of `ap1`'s own site, at depth two and three | refused, `ap1: its arm does not lower` | **exit 13**, the source's 6 + 7 |
+| `p1_church`, `p1b_church3` | `twice`'s exact arm in `$applyn2` applies `twice`'s own closure, supplied (Church two two, and two two two) | 4, 16 | 4, 16 |
+| `p2_family` | three sites of `$applyn2` whose position 0 is an arrow, `I64` and `(Maybe I64)` | 19 | 19 |
+| `p3_lit` | an arm applies a supplied arrow to a lambda literal | refused, `useL` and `use41` | **exit 42** |
+
+B runs the `m >= 2` probes through the default, because the exact arm alone is
+excluded and `$applyn1`'s arm at `t = m - 1` holds the arrow stored (R27's
+route). C1 runs the exact arm. Each arm reads its own site's domains, so sites
+that differ at one position share a dispatcher without a shared type.
 
 **Prior art.**
 
@@ -225,7 +243,9 @@ Not in the delta:
 - A domain whose arrow `ty-of` cannot read, such as a type computed or named
   behind a global. That is `LE62` (`E327`), the untyped head.
 - An arrow capture of a supplied argument inside the arm. `captys-ok` refuses it
-  as an `E256` non-goal (SPEC `:96`), and no census record reaches it.
+  as an `E256` non-goal (SPEC `:96`), and no census record reaches it. `E387`
+  lifts a literal that captures an arrow (its fixture o5), so the owner is in
+  this arc.
 
 ## 4. The shapes
 
@@ -241,8 +261,12 @@ def gets the same rewrite today.
 - **Costs:** one expression and its comment. `t` stays a parameter only if the
   stored and supplied cases are kept apart in the comment. In the code they
   merge.
-- **Forbids:** nothing a program could write. A domain is read as an arrow only
-  where the kernel accepted an application of it in the site's body. Index
+- **Forbids:** nothing a program could write. A domain reads as an arrow only
+  when it is a `c-pi` term (`is-arrow`, `closconv.chiral:336-337`), and the
+  rewrite fires only at an application the kernel accepted in the site's body,
+  so the value there is a closure word. A domain that is a type variable or a
+  global name reads as no arrow and its application stays as today, which is
+  `LE62`'s untyped head and never a word read as a closure. Index
   misalignment in a dependent domain is the exposure the stored positions
   already carry: `ty-of` peels without substituting, and `rw-app-disp` reads only
   arrow-ness and the domain count, which re-indexing does not change
@@ -345,8 +369,8 @@ that chose the representation.
 |---|---|---|---|
 | 1 | the arm's type for a supplied argument | RESOLVED: the site's domain at that position, as for a stored one (Shape A) | `E256` SPEC `:647-649`; `closconv.chiral:1385-1387`; probe: d4 exits 45, no record on the six roots |
 | 2 | the representation of the argument | RESOLVED: unchanged, the word | `docs/banks/erasure.md:82`; `compile-front.chiral:101`; R14 |
-| 3 | recursion and its termination | RESOLVED: as built for the defaults and stored arrows; bounded as stated above | `closconv.chiral:1440-1441`, `:1459-1460`; `compile-back.chiral:84-87`; REYNOLDS:638-639 |
-| 4 | the admission rows R15, R22, R25, R26, R27 losing their subject | RESOLVED: each is re-pointed at an arm that fails on a cause still standing when this row builds, chosen and measured by the SPEC. When no such cause stands, the rows retire with the admission machinery under `LE88` | the direction (`lowering-and-emit-arc.md:732-736`): an admission refusal is a debt, not an end; `records/lowering-and-emit.md` LE-32 |
+| 3 | recursion and its termination | RESOLVED: as built for the defaults and stored arrows; bounded as stated above | `closconv.chiral:1440-1441`, `:1459-1460`; `compile-back.chiral:84-87`; REYNOLDS:638-639; audit probe `p4_self1`, an arm applying its own site's closure three deep, exit 13 |
+| 4 | the admission rows R15, R22, R25, R26, R27 losing their subject | RESOLVED: each is re-pointed at an arm that fails on a cause still standing when this row builds, measured again by the SPEC on its base. When no such cause stands, the row retires with the admission machinery under `LE88`. Named and measured by the audit: R15, R22, R25 and R26 keep their fixtures with `use41`'s body calling `sh` (R24's callee, `prog/samples/e315/e256-callee-sh.chiral`, *"body is not a lambda chain"*); on C1 they exit 3, 3, 4 and 45 and the census reads `REC defunc use41 \| its arm calls sh`. That cause is `E323`'s and `E390`'s, so a base where either is built re-points again or retires. R27 needs an exact arm out while the site's `$applyn1` arms lower; `sh` takes the whole site out, and the audit found no cause that separates the two arms once both are typed alike, so R27 retires unless the SPEC finds one | the direction (`lowering-and-emit-arc.md:733-737`): an admission refusal is a debt, not an end; `records/lowering-and-emit.md` LE-32; audit probes `r15b`, `r22b`, `r25b`, `r26b` |
 | 5 | Shape C's code-size gain | not this row's: a size question, not a lowering one, and no row is owed for it by this design | §4 |
 
 No NEEDS-AUTHOR.
@@ -360,12 +384,16 @@ No NEEDS-AUTHOR.
   Phase 57 (`E384` R18, this row R16, R15, R22, R25, R26, R27). Build `E384`
   first, since it is minted, then this row on the promoted tree, so the mutant
   pins are measured once over both.
-- **`LE81`** (rescoped, under audit): independent. `LE81`'s over-application
-  split for `j > M` follows `E256`'s route and adopts this row's route only if
-  this row changes one (`lowering-and-emit-LE81.md:350-351`, `:470-472`). This
-  row changes no route for `j > M`, so the split stands. `LE81` retires
-  `arm-body`'s `none` path (`:359-360`). `u-tl` feeds both paths through
-  `arm-ctx-tl`, so neither change touches the other.
+- **`E390`** (`LE81`, minted after its second DESIGN audit): independent.
+  `E390`'s over-application split for `j > M` follows `E256`'s route and adopts
+  this row's route only if this row changes one
+  (`lowering-and-emit-LE81.md:353-354`, `:475-477`). This row changes no route
+  for `j > M`, so the split stands. `E390` retires `arm-body`'s `none` path
+  (`:359-360`). `u-tl` feeds both paths through `arm-ctx-tl`, so neither change
+  touches the other. `E390` also gives `g-param-specs` the cut telescope of a
+  manifest def. A site of such a def has `m = d - k`, and `site-dspecs` reads
+  the first `k + m = d` domains, which the cut keeps, so `u-tl` reads the same
+  domains on either side of `E390`.
 - **`E387`** (`LE82`): independent. A cs-lam site's domains come from the
   literal's arrow (`site-dspecs`, `closconv.chiral:1361`), so Shape A covers
   literal sites before `E387` lifts them. Measured: h3c's literal arm, which
@@ -380,7 +408,7 @@ No NEEDS-AUTHOR.
   (`lowering-and-emit-LE79.md:409-416`). The `sk-defunc` site at
   `closconv-driver.chiral:208` keeps other causes (`LE81`'s), so it does not
   retire here.
-- `E384`, `LE81`, `E387` and this row all touch `closconv.chiral`. The builds
+- `E384`, `E390`, `E387` and this row all touch `closconv.chiral`. The builds
   land one at a time, each re-run on the promoted tree before landing.
 
 ### Which records clear
@@ -412,15 +440,16 @@ holds no shard for it.
   decision 4's re-pointing needs a fixture per admission row and a re-measured
   mutant table, and a SPEC is the stage that chooses and measures those.
 - **Catalog row:**
-  `| E<NN> | **A dispatcher arm types the arguments its dispatcher supplies**: u-tl gives every binder of an arm the site's own domain, supplied as well as stored, so an arrow a closure received through $applyn and applies in its own body is rewritten to $applyn<n> as the same application in its def is; the argument stays the erased word, and only the rewrite reads its type | law | Reynolds's defunctionalization, every application of a FUNVAL member, including those in apply's own branches, replaced by apply (REYNOLDS:638-639, FD-18); OCaml's caml_applyN, the callee's body compiled under its own parameter types (OCAMLCMMH:1724-1731, FD-149) | IMPL | E256's residue route, an arm reading its dispatcher arguments at the site's domains (E256 SPEC :647-649); requirement 8: a def that loads lowers. Takes over enforcement/N64. Designed by lowering-and-emit/LE83 | SH |`
+  `| E<NN> | **A dispatcher arm types the arguments its dispatcher supplies**: u-tl gives every binder of an arm the site's own domain, supplied as well as stored, so an arrow a closure received through $applyn and applies in its own body is rewritten to $applyn<n> as the same application in its def is; the argument stays the erased word, and only the rewrite reads its type | law | Reynolds's defunctionalization, every application of a FUNVAL member replaced by apply (REYNOLDS:638-639, FD-18), which reaches the applications in apply's own branches; OCaml's caml_applyN, the callee's body compiled under its own parameter types (OCAMLCMMH:1724-1731, FD-149) | IMPL | E256's residue route, an arm reading its dispatcher arguments at the site's domains (E256 SPEC :647-649); requirement 8: a def that loads lowers. Takes over enforcement/N64. Designed by lowering-and-emit/LE83 | SH |`
 - **Ledger row:**
-  `| E<NN> | closconv | design | A dispatcher arm types the arguments its dispatcher supplies at the site's domains: u-tl (closconv.chiral:1385-1387) returns the domain for every position. Check: Phase 57 R16 (e256_dispatch_args) re-pinned from refused to exit 45; R15, R22, R25, R26 and R27 re-pointed at an arm failing on a cause still standing at build, or retired with a stated reason where none stands; a new row with a supplied arrow applied at two inside an arm, and one with a supplied data argument scrutinized in an arm (value unchanged); a mutant with u-tl's supplied positions back to none reddens R16 and the arity-two row; mutant pins M2, M3, M4, M6, M7, M10, M12, M13 re-measured; the skip census over the six C6b roots reads no record; e256_stored_fields, e256_curried, e256_map_fns, e256_order and the compiler's own dispatchers byte-identical (measured in design); the BUILD RULE at C1 == C2 (measured in design). After E384. | lowering-and-emit/LE83 | SH |`
+  `| E<NN> | closconv | design | A dispatcher arm types the arguments its dispatcher supplies at the site's domains: u-tl (closconv.chiral:1385-1387) returns the domain for every position. Check: Phase 57 R16 (e256_dispatch_args) re-pinned from refused to exit 45; R15, R22, R25, R26 and R27 re-pointed at an arm failing on a cause still standing at build, or retired with a stated reason where none stands (on today's base R15, R22, R25, R26 with use41 calling sh exit 3, 3, 4, 45, measured in audit; R27 retires unless a cause takes an exact arm out alone); a new row with a supplied arrow applied at two inside an arm, one with a supplied data argument scrutinized in an arm (value unchanged), and one with an arm applying a closure of its own site through a supplied argument (the audit's p4_self1, exit 13, refused on base); a mutant with u-tl's supplied positions back to none reddens R16, the arity-two row and the own-site row; mutant pins M2, M3, M4, M6, M7, M9, M10, M11, M12, M13 re-measured; the skip census over the six C6b roots reads no record; e256_stored_fields, e256_curried, e256_map_fns, e256_order and the compiler's own dispatchers byte-identical (measured in design); the BUILD RULE at C1 == C2 (measured in design). After E384. | lowering-and-emit/LE83 | SH |`
 - **Size:** in `lib/`, one file, `closconv.chiral`. The `u-tl` body becomes one
   expression and its comment is rewritten, about 5 lines. If the unused `t` is
   dropped, its one call site at `:1439` changes too. Basis: the probe's patch,
   which built and ran. The gate: about 40 to 70 lines in
-  `prog/gate-closure-dispatch.chiral` (one flipped row, five re-pointed rows, two
-  new rows, one mutant, the pin table), plus two to five fixtures under
+  `prog/gate-closure-dispatch.chiral` (one flipped row, four re-pointed rows and
+  R27 re-pointed or retired, three new rows, one mutant, the pin table), plus
+  three to six fixtures under
   `tools/test/samples/`. Comment and prose: `E256`'s SPEC non-goal and §2 row
   (`:90-91`, `:127`) earn a ⚑ pointing here, and so does `u-tl`'s own comment.
 - **Blocking condition:** none. Order after `E384` (§5).
@@ -429,6 +458,9 @@ holds no shard for it.
   [[banks/erasure]].
 - **Residue for the orchestrating session:**
   - The roster row's state moves from `open` to `designed` by hand.
+  - The DESIGN audit's probes and logs are archived in its scratch folder as
+    `session-5ac3cc62-le83-audit.tar.xz`; it goes to `records/probes/` under
+    the name §2 cites.
   - `enforcement/N64` is taken over by name. No note was written on it here.
   - `E367`'s §6 owner text names `e256_dispatch_args` under `:336` with *"no
     lowering row"* (`E367` SPEC `:484-489`). This row is now that owner.
