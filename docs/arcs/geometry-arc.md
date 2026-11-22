@@ -111,7 +111,7 @@ two-dimensional geometry.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `geometry/GE1` | the region value `(Region d)` over `display-calculus/R10`'s `(Fix d)`: an origin and an extent per axis, the extent non-negative by construction, covering `[x, x+w)` by `[y, y+h)` | region | primitive | new | 1 | open | `unminted` |
+| `geometry/GE1` | the region value `(Box d)` (the condition's own word: `Region` is the kernel's memory-region kind, `lib/typing/kernel.chiral:1084`, and a data of that name fails to load) over `display-calculus/R10`'s `(Fix d)`: an origin and an extent per axis, the extent non-negative by construction, covering `[x, x+w)` by `[y, y+h)` | region | primitive | new | 1 | open | `unminted` |
 | `geometry/GE2` | the containment predicate, half-open on the far edges, total over every point and region at one denominator | region | law | new | 1 | open | `unminted` |
 | `geometry/GE3` | the partitioned child list: a layout node's children are a list whose members are leaves, subtrees or gap members (the CSS Grid empty track of `FD-45`), and the list tiles the parent region exactly | partition | primitive | new | 2 | open | `unminted` |
 | `geometry/GE4` | the exact splits: n-way along one axis by fixed extents and by weights, answering `(Maybe …)`, the remainder distributed by one stated rounding pass over absolute coordinates, and `none` where no exact tiling exists | partition | law | new | 2 | open | `unminted` |
