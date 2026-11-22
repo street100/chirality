@@ -36,11 +36,11 @@ updated: 2026-11-22
   and reader here, `socket-of` with `SN40`), `docs/arcs/parts/shrednet-SN16.md`
   §5 (`:308-335`), the face at `:337-375`, questions 1 to 18 at `:379-396`.
 - **Non-goals:** `socket-of`, the service's type and the arm spellings, which
-  `E394` (`SN40`) appends after this lands (§7). The write bound across parcels
-  and what of a mark crosses the wire (`shrednet/SN17`, questions 12, 13). The
-  secure arm, `chunked n` and the call into `E217`'s check (`shrednet/SN32`).
-  The typed key and its binding (`shrednet/SN33`). A printed form (`SN40`,
-  question 17). `E340`'s switch to the import (§5). No compiler change.
+  `E394` (`SN40`) appends after this lands (§7); `enc-mark`, `dec-mark` and
+  `party-digest-of`, which `E391` (`SN17`) appends after `E394` (§8). The write
+  bound across parcels and what of a mark crosses the wire (`shrednet/SN17`,
+  questions 12, 13). The secure arm, `chunked n` and the call into `E217`'s check
+  (`shrednet/SN32`). The typed key and its binding (`shrednet/SN33`). A printed form (`SN40`, question 17). `E340`'s switch to the import (§5). No compiler change.
 
 ## 2. What the code forces
 
@@ -488,7 +488,7 @@ with a run mutant on every row, as the author ruled for every gate row
 - **Deliberately unbuilt:**
   - `socket-of`, `mark-alg-word`, `mark-chunk-word`: `E394` (`SN40`, question
     11) appends them after this element lands and moves N1's exempt count to
-    8 in that commit (§7); each part's printed form, `SN40` (question 17).
+    8 in that commit (§7); `enc-mark`, `dec-mark`, `party-digest-of`: `E391` (`SN17`, its Step 2a) appends them after `E394` and moves the count to 12 in that commit (§8); each part's printed form, `SN40` (question 17).
   - The write bound across parcels and the ask's grammar: `shrednet/SN17`
     (questions 12, 13).
   - The secure arm, `chunked n` and `mark-check`'s body calling `E217`'s check:
@@ -727,3 +727,49 @@ the module with this text compiles, O1 to O3 read as derived, K9 and K10 red
 on their sets and no other mutant's set moves, and A2b still compiles under
 `(ports)` with `prelude/ord` imported, which binds no extern
 (`lib/prelude/ord.chiral:9-12`). Status `draft`, for a SPEC re-audit.
+
+## 8. ⚑ Revisit SN-38, 2026-11-22: what `E391` appends
+
+⚑ §5 named `E394` as the one later writer of this module, and `SN21`
+residue 6 (`docs/arcs/parts/shrednet-SN21.md:475-484`) left its three mark
+defs to `E402`'s build or `E391`'s. Revisit SN-34 (`records/shrednet.md`;
+`docs/arcs/parts/shrednet-SN17.md` §14 at `:1101-1207`) settled it on
+`E391`, whose SPEC §9 carries the text
+(`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:726-908`).
+`E402` appends nothing to this module.
+
+**The appenders, in build order.** This element writes the module and holds
+N1's exempt literal at 6: the two data and `mark-make`'s four (Step 5,
+`:381-382`). `E394` (`SN40`) appends `socket-of`, `mark-alg-word` and
+`mark-chunk-word` and moves the literal from 6 to 8 in its own commit, one arm
+atom in each spelling's pattern (§7; its Step 2,
+`docs/elements/specs/E394-connection-skeleton-one-unrestricted-record-SPEC.md:167-200`).
+`E391` (`SN17`) appends `SN21`'s `enc-mark`, `dec-mark` and `party-digest-of`
+(`docs/arcs/parts/shrednet-SN21.md:273-274`) after `E394`'s text and moves the
+literal from 8 to 12 in its own commit, its Step 2a: one pattern atom in each
+of `enc-mark`'s two cases and the two atoms of `dec-mark`'s one construction
+(`E391` SPEC `:769-805`). Its Step 0 reads the literal at 8 (`:133`). This
+SPEC builds none of the six defs, and its Step 5 holds the 6 as one literal.
+
+**What holds.** The appended text, as `E391` describes it, repeats no needle
+of §4 or §7: its length test spells 34 and not K3's `(case (=i (blen b) n)`;
+`dec-mark` and `party-digest-of` call `mark-digest-of` and never spell K2's
+`(case (mark-tail-zero-from b mark-word-width)`; `enc-mark` calls
+`mark-digest-word` for the size, so K1's body stays the one copy; nothing
+recomputes a digest (K4), imports a module (K7) or orders digests (K9, K10).
+N1's census outside this module is unmoved: the only arm atoms `E391` writes
+are the four above, inside this module (`E391` SPEC `:788` and the two cases),
+and its fixtures, the 23 B open-built marks of E3 and M1 among them, sit under
+`tools/test/samples/e391/`, outside the `lib/` and `prog/` walk. No data is
+added, so `E341`'s census reads as before. No row or mutant of this SPEC moves.
+
+**Prior art.** The tree's own: `E394`'s append and literal move in one commit,
+named here by SN-25. Published practice for one decoder taking new kinds,
+Bitswap 1.2.0 (FD-241 at `records/findings.md:6827`), is SN-34's and bears on
+`E391`'s codec, not on this module.
+
+Lines 1 to 729 still number 729, each edit in place: §1's non-goals
+(`:38-43`) and §5's first unbuilt item (`:489-491`). Status stays `draft`, the
+SPEC re-audit SN-25 owes reading this section with §7. Not measured: the
+compiler is on hold; `E391`'s P9 owes Phase 174 over the appended text with
+the literal at 12 and at 8.

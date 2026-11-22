@@ -386,9 +386,9 @@ checked by `E342`'s name check when the SPEC lands.
 | 8 | Who cases over `alg` and `chunk` | RESOLVED: the mark module alone; a census row counts every `fnv1a-64` and `ch-whole` in `lib/` and `prog/` outside `mark.chiral` and the gate's fixtures, zero | `SN39` question 3 (`:277`) and its §6 census row (`:309-310`). A consumer needing what `chunk` decides asks the module for a function whose body `SN32` changes |
 | 9 | The index on each part | RESOLVED: `mark-crypto-form`, `party-crypto-form`, `socket-crypto-form`, each `insecure`; `MarkAlg`, `Chunking`, `MarkDigest` and `MarkChecked` ride their record's index | `SN1` question 2 (`docs/arcs/parts/shrednet-SN1.md:254`), `SN39` question 10 (`:284`), `E341`'s census (every data takes `CryptoForm` first) |
 | 10 | `party-of`'s key | RESOLVED: the key's bytes as `Bytes`, chosen by the party, self-asserted; the party's mark is `mark-make` over them, so asking for that mark by the value verb returns the key, checked as any value | the row (`docs/arcs/shrednet-arc.md:184`); the identity row (`docs/goals/own-web.md:162`); `SN39`'s self-certifying reading (`:252-262`). The typed key and its binding are `SN33`'s (`:201`) |
-| 11 | `socket-of` and the service | DEFERRED(`shrednet/SN40`): Shape S1 | `SN39` question 11 (`:285`). `socket-of` lands in this module, since `N54` keeps constructors in the producing module: `SN40`'s element `E394` appends it, with the arm spellings `mark-alg-word` and `mark-chunk-word`, after `E385` lands (§8) |
+| 11 | `socket-of` and the service | DEFERRED(`shrednet/SN40`): Shape S1 | `SN39` question 11 (`:285`). `socket-of` lands in this module, since `N54` keeps constructors in the producing module: `SN40`'s element `E394` appends it, with the arm spellings `mark-alg-word` and `mark-chunk-word`, after `E385` lands (§8); `E391` appends `SN21`'s three mark defs after `E394` (§9) |
 | 12 | The write bound across parcels | DEFERRED(`shrednet/SN17`) | a give longer than one payload is assembled by `SN17`'s verbs (`docs/arcs/shrednet-arc.md:185`). Its sink reads `mark-size` before accepting and bounds every write at it in `K5`'s measured form (P7, P10, `docs/arcs/parts/crypto-primitives-K5.md:106`, `:109`). The bound is the same in both forms, so `SN32` changes nothing there. `mark-check` judges bytes in hand |
-| 13 | What of a mark crosses the wire | DEFERRED(`shrednet/SN17`) | the ask's grammar is `SN17`'s (`docs/arcs/parts/shrednet-SN12.md:248`). This row supplies the 24 B form (`mark-digest-bytes`), its parse (question 6) the comparison a holder needs (`mark-digest-same`), and the one order its maps key by (`mark-digest-cmp`, §8). Which arm a bare name is read under while two arms of one carrier live is `records/author-calls.md:716` (`K28` Q8), not reached while one arm lives (`SN39` question 4, `:278`) |
+| 13 | What of a mark crosses the wire | DEFERRED(`shrednet/SN17`) | the ask's grammar is `SN17`'s (`docs/arcs/parts/shrednet-SN12.md:248`). This row supplies the 24 B form (`mark-digest-bytes`), its parse (question 6) the comparison a holder needs (`mark-digest-same`), and the one order its maps key by (`mark-digest-cmp`, §8). `SN21`'s 34 B wire mark, `enc-mark` and `dec-mark`, and its party parse `party-digest-of` (`docs/arcs/parts/shrednet-SN21.md:273-274`) land in this module by `E391`'s append, after `E394`'s (§9). Which arm a bare name is read under while two arms of one carrier live is `records/author-calls.md:716` (`K28` Q8), not reached while one arm lives (`SN39` question 4, `:278`) |
 | 14 | Build order | RESOLVED: after `E341` (the directory and the kind), `E342` (the name check) and `scriba/S16` (the editor's `Mark` renamed) | `docs/arcs/parts/shrednet-SN41.md:236`; `SN39` question 12 (`:286`) |
 | 15 | The width | RESOLVED: 24 B in both forms | `SN39` question 5 (`:279`) |
 | 16 | The digest comparison's time | RESOLVED, limit: variable time | the insecure form holds nothing secret (`docs/goals/own-web.md:125`); the secure comparison is `E217`'s at `SN32` |
@@ -627,3 +627,23 @@ SPEC names them as a follow-on and builds none.
 Lines 1 to 597 still number 597, each edit in place. Inside the face, the
 signatures before `mark-digest-cmp` sit one line higher (`:359-365`), within
 the range cited as `:354-369`; every other line holds.
+
+## 9. ⚑ Revisit SN-38, 2026-11-22: `E391` appends `SN21`'s three mark defs
+
+⚑ §8 named `E394` as the one element appending to this module. `SN21`
+(`E402`) decisions 3 and 4 (`docs/arcs/parts/shrednet-SN21.md:273-274`) put the
+34 B wire mark, `enc-mark` and `dec-mark`, and the parse at the party part,
+`party-digest-of`, in this module; revisit SN-34 (`records/shrednet.md`;
+`docs/arcs/parts/shrednet-SN17.md` §14 at `:1101-1207`) gives their build to
+`E391`, whose Step 2a appends them after `E394`'s text and moves Phase 174's
+exempt count from 8 to 12 in that commit
+(`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:769-805`).
+The count moves 6 to 8 at `E394`'s commit and 8 to 12 at `E391`'s; `E385`
+builds none of the six appended defs and `E402` none of them. Question 8
+holds: the four arm atoms `enc-mark` and `dec-mark` add sit inside this module. Question 13
+(`:392`) and question 11 (`:389`) name the append; `E385`'s SPEC §8 carries
+the needle and census readings. Prior art: `E394`'s paired append, the tree's
+precedent; FD-241's Bitswap reading is SN-34's and bears on `E391`'s codec.
+
+Lines 1 to 629 still number 629, each edit in place. Status stays `audited`,
+as SN-25 left it: no shape, question disposition or face line moves.
