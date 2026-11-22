@@ -61,7 +61,7 @@ and hold no arc file, so nothing schedules them yet.
 3. **Geometry.** A box and a glyph have positions, and hit testing inverts them.
    **Unopened, and it holds no arc file.** Behind
    [[decisions/decision-display-numerics]] and the resolution-staging question
-   the calculus arc names.
+   the calculus arc names. Its partition fork is ruled: child regions tile their parent exactly (`records/author-calls.md:518`, (a), 2026-11-22).
 4. **The pixel.** A pixel has a correct value by type. **Unopened, and it holds
    no arc file.** Behind the span-primitive question, which is
    [[arcs/native-protocol-arc]] row N6's question about word ops asked over
