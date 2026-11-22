@@ -3,7 +3,7 @@ element: E385
 slug: insecure-mark-values-address-typed
 title: "**The insecure mark: a value's address is a typed record of alg, digest, size and chunk, checked against the bytes it names, and a party …"
 design: arcs/parts/shrednet-SN16.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -21,26 +21,26 @@ updated: 2026-11-22
   `lib/protocol/shrednet/mark.chiral` holds `(Mark l)` over `(MarkAlg l)`
   (`fnv1a-64`), a 24 B `(MarkDigest l)`, a size refined `(>= 0)` and
   `(Chunking l)` (`ch-whole`); `mark-of`, `party-of`, the readers, the parse
-  `mark-digest-of` and the check `mark-check` answering `mc-held`, `mc-short`,
-  `mc-over` or `mc-mismatch`; `(Party l)` and `(Socket l)` over `(Mark l)`;
-  and the three constants `mark-crypto-form`, `party-crypto-form`,
-  `socket-crypto-form`. Phase 174 (`tools/test/mark.sh`, judged by
-  `prog/gate-mark.chiral`) holds the digest to RFC 9923's vectors little-endian
-  (FD-238), the check's four arms, the parse's one accepted length, the three
-  kind refusals, a mark composite under an empty port set, `block-id` through
-  the repoint, and the census that no module under `lib/` or `prog/` but this
-  one names `fnv1a-64` or `ch-whole`. Seven module mutants are run on pinned
-  red sets and one census mutant on its own.
+  `mark-digest-of`, the order `mark-digest-cmp` (§7), the check `mark-check`
+  answering `mc-held`, `mc-short`, `mc-over` or `mc-mismatch`; `(Party l)` and
+  `(Socket l)` over `(Mark l)`; the constants `mark-crypto-form`,
+  `party-crypto-form`, `socket-crypto-form`. Phase 174 (`tools/test/mark.sh`,
+  judged by `prog/gate-mark.chiral`) holds the digest to RFC 9923's vectors
+  little-endian (FD-238), the check's four arms, the parse's one accepted
+  length, the order, the three kind refusals, a mark composite under an empty
+  port set, `block-id` through the repoint, and the census that no module
+  under `lib/` or `prog/` but this one names `fnv1a-64` or `ch-whole`. Nine
+  module mutants are run on pinned red sets and one census mutant on its own.
 - **Chosen shape:** Shape A (the digest a one-field data over 24 B), Shape F2
   (`fnv1a` lifted into `prelude/fnv1a`) and Shape S1 (the socket's type, constant
   and reader here, `socket-of` with `SN40`), `docs/arcs/parts/shrednet-SN16.md`
   §5 (`:308-335`), the face at `:337-375`, questions 1 to 18 at `:379-396`.
-- **Non-goals:** `socket-of` and the service's type (`shrednet/SN40`, question
-  11). The write bound across parcels and what of a mark crosses the wire
-  (`shrednet/SN17`, questions 12, 13). The secure arm, `chunked n` and the
-  call into `E217`'s check (`shrednet/SN32`). The typed key and its binding
-  (`shrednet/SN33`). A printed form (`SN40`, question 17). `E340`'s switch to
-  the import (§5). No compiler change.
+- **Non-goals:** `socket-of`, the service's type and the arm spellings, which
+  `E394` (`SN40`) appends after this lands (§7). The write bound across parcels
+  and what of a mark crosses the wire (`shrednet/SN17`, questions 12, 13). The
+  secure arm, `chunked n` and the call into `E217`'s check (`shrednet/SN32`).
+  The typed key and its binding (`shrednet/SN33`). A printed form (`SN40`,
+  question 17). `E340`'s switch to the import (§5). No compiler change.
 
 ## 2. What the code forces
 
@@ -165,9 +165,9 @@ with a run mutant on every row, as the author ruled for every gate row
 ### Step 2: the mark module
 
 - **Target:** `lib/protocol/shrednet/mark.chiral`, new.
-- **Change:** this text, measured in §2. No `module` coordinate, as `E341`'s
-  and `E354`'s modules carry none. The header spells no `insecure` and no
-  needle of §4. A leaf: nothing in the compiler closure imports it.
+- **Change:** this text, measured in §2, and §7's after `mark-check`. No
+  `module` coordinate, as `E341`'s and `E354`'s modules carry none. The
+  header spells no `insecure` and no needle of §4 or §7. A leaf, as §2 finds.
 
   ```
   ; mark.chiral -- the mark (E385, docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md;
@@ -185,7 +185,7 @@ with a run mutant on every row, as the author ruled for every gate row
   (import "prelude/prelude")
   (import "prelude/fnv1a")
   (import "protocol/shrednet/crypto-form")
-
+  (import "prelude/ord")
   (def mark-crypto-form   CryptoForm insecure)
   (def party-crypto-form  CryptoForm insecure)
   (def socket-crypto-form CryptoForm insecure)
@@ -282,13 +282,13 @@ with a run mutant on every row, as the author ruled for every gate row
               (true mc-short)
               (false mc-over))))))))
   ```
-- **Size:** M, 111 lines.
+- **Size:** M, 111 lines with `prelude/ord`'s import; §7 appends 24.
 
 ### Step 3: the fixtures
 
 - **Target:** `tools/test/samples/e385/`, new. Each file opens with a one-line
   header naming its rows; none spells `insecure`; names take `mkf-`.
-  - `rows.chiral`, no `compile-main`; imports `prelude/prelude`,
+  - `rows.chiral`, no `compile-main`; imports `prelude/prelude`, `prelude/ord`,
     `ports/stdio`, `prelude/fnv1a`, `protocol/shrednet/crypto-form`,
     `protocol/shrednet/mark`. Entry `mkf-rows` at `(=> I64 I64)` prints, in
     order, then `end`, and answers 0, asserting nothing. Bytes print as
@@ -310,7 +310,7 @@ with a run mutant on every row, as the author ruled for every gate row
     - `a1 <a> <b> <c>`: one def generic in the index, `(-> (0 l CryptoForm) (Mark l) I64)`
       reading `mark-size`, applied to the `foobar` mark, the party of `key`'s
       mark and the mark of a socket built over `mark-make` at
-      `socket-crypto-form` from `sock`.
+      `socket-crypto-form` from `sock`; then §7's `o1` to `o3`, before `end`.
   - `r1r`, `r1a`, `r2r`, `r2a`, `r3r`, `r3a`: one top-level def each, as §2's
     kind row measured. The front end appends
     `(def compile-main (-> I64 I64) (lam (n) 42))`.
@@ -347,7 +347,7 @@ with a run mutant on every row, as the author ruled for every gate row
   site (§2). Names prefixed `gmk-`. Its
   header lists inputs, rows and mutants, as `prog/gate-refine-empty.chiral:1-35`
   does. Inputs on stdin: `cc <path>`; `scratch <dir>`; `set base <dir>` and
-  `mut <K> <dir>` for K1 to K4 and K6 to K8 (a set holds `rows.blob`, the six
+  `mut <K> <dir>` for K1 to K4 and K6 to K10 (a set holds `rows.blob`, the six
   R blobs, `a2a.blob`, `a2b.blob`, `b1.blob` and the two module sources it was
   resolved over); `walk base <path>` per tracked file and `walk K5 <path>` per
   file of the K5 list; `readings <path>`; `mode full`.
@@ -369,7 +369,7 @@ with a run mutant on every row, as the author ruled for every gate row
   - **R1 to R3**: each refused file exits non-zero with no non-empty ELF and its
     last non-empty stderr line exactly `load: type mismatch`; each twin
     compiles and runs to 42.
-  - **A1** `a1 6 3 4`.
+  - **A1** `a1 6 3 4`. **O1** to **O3**, the order: §7.
   - **A2a, A2b**: each compiles, exit 0 and a non-empty ELF. The ELF is not run.
   - **B1**: compiles and runs to exit 1.
   - **N1**, over the `walk base` list alone: `read-all-forms` over each file
@@ -412,7 +412,7 @@ with a run mutant on every row, as the author ruled for every gate row
   the edit with `route.sh`'s `edit` (`tools/test/route.sh:46-54`; refused
   unless the needle matches once and the file changed; a refused edit hands in
   the base sources, which the judge reads red), and resolves its set; §4's
-  seven module mutants are its calls. The walk lists are
+  seven module mutants and §7's two are its calls. The walk lists are
   `git ls-files lib prog` filtered to `.chiral`, `.prog` and `.port`, plus
   `lib/protocol/shrednet/mark.chiral` when that list lacks it (before Step 2's
   commit), made absolute; K5's is that list plus
@@ -475,10 +475,10 @@ with a run mutant on every row, as the author ruled for every gate row
 - **Named phase:** Phase 174, `tools/test/mark.sh`, judged by
   `prog/gate-mark.chiral`. The existing `protocol/apc` rows run as before in
   Phases 15 (`tools/test/row.sh`), 44 and 116.
-- **Mutant:** K1 to K8 above, each run by the phase; K5 over the walk, the
+- **Mutant:** K1 to K8 above, K9 and K10 in §7, each run by the phase; K5 over the walk, the
   rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 174 reading every row ok,
-  every red set matching the table, `CR-mark-arm-1` recorded, Phases 15, 44
+  every red set matching §4's table and §7's, `CR-mark-arm-1` recorded, Phases 15, 44
   and 116 unchanged from the baseline, and Phases 138 and 139 green with this
   module under their subject root (their printed counts move; no row's
   verdict does).
@@ -486,9 +486,9 @@ with a run mutant on every row, as the author ruled for every gate row
 ## 5. Residue and links
 
 - **Deliberately unbuilt:**
-  - `socket-of` and the service's type: `shrednet/SN40` (question 11), which
-    adds `socket-of` to this module; the printed form of each part, also
-    `SN40` (question 17).
+  - `socket-of`, `mark-alg-word`, `mark-chunk-word`: `E394` (`SN40`, question
+    11) appends them after this element lands and moves N1's exempt count to
+    8 in that commit (§7); each part's printed form, `SN40` (question 17).
   - The write bound across parcels and the ask's grammar: `shrednet/SN17`
     (questions 12, 13).
   - The secure arm, `chunked n` and `mark-check`'s body calling `E217`'s check:
@@ -515,7 +515,7 @@ with a run mutant on every row, as the author ruled for every gate row
   `docs/arcs/parts/lowering-and-emit-LE53.md:334` and
   `docs/banks/map-and-hash.md:127`, `:238`. If `E340` builds first it keeps
   its copy until Step 1 lands. `shrednet/SN17`, `SN20`, `SN21` read marks
-  through this face.
+  through this face; `E391` and `E381` key maps by `mark-digest-cmp` (§7).
 - **Related:** [[arcs/shrednet-arc]] `SN1` (`E341`), `SN10` (`E354`), `SN16`,
   `SN17`, `SN32`, `SN33`, `SN39`, `SN40`, `SN41` (`E342`), `SN44`;
   [[arcs/crypto-primitives-arc]] `K5` (`E217`); `scriba/S16`; `E112`;
@@ -595,3 +595,135 @@ walk under K5, through `tools/contain/contain.sh` (cap 1024 MB, peak 87 MB).
 **For the session.** The ledger row reads mutants K1 to K7 and V1 over three
 inputs; this SPEC runs K8 and a fourth vector. `scriba/S16` is `open` and
 unminted in another lane, and this build waits on it.
+
+## 7. ⚑ Revisit SN-25, 2026-11-22: the digest order, and what `E394` appends
+
+⚑ The face had equality alone, `mark-digest-same` (Step 2, `:247-253`).
+`shrednet/SN17` (`E391`) decision 9 asks this module, which alone knows the
+layout, for a total order over `MarkDigest` (`docs/arcs/parts/shrednet-SN17.md:241`,
+residue 2 at `:431-434`), and keys its asker's `Asked` by it (`:272`).
+`shrednet/SN18` (`E381`) keys its four maps by a digest under it, the hold
+`held` among them, and asks for no comparator over `Mark`
+(`docs/arcs/parts/shrednet-SN18.md:308-312`, §8 at `:623-634`; records SN-21,
+SN-24). One order serves both.
+
+**The order.** `mark-digest-cmp : (0 l) (MarkDigest l) (MarkDigest l) -> Ord`,
+the comparator `E27`'s maps take (`lib/prelude/map.chiral:1-3`), over `Ord` and
+`i64-cmp` from `lib/prelude/ord.chiral:14-20`; Step 2 imports `prelude/ord` at
+`:188`. Two digests compare by byte count first, the shorter before; at equal
+counts byte by byte from byte 0, the first differing byte deciding, each byte
+unsigned as `bget` reads it (§2, `:70`). Every digest the module makes or
+parses is 24 B, so over those the order is bytewise over the 24 B as stored.
+Byte 0 is the FNV word's low byte (question 3, little-endian), so the order is
+not the word's numeric order, signed or unsigned. No consumer reads a numeric
+order: `E27` asks a total comparator, and `SN20`'s salt hashes the hold in the
+order its map iterates, whatever that order is
+(`docs/arcs/parts/shrednet-SN20.md:309`). The count decides only between
+digests of different widths, which the open constructor builds until
+`enforcement/N54` (§5); with it the order is total over every `MarkDigest` and
+answers `eq` exactly where `mark-digest-same` answers true. Every byte is read,
+so `SN32`'s secure arm, whose tail bytes carry digest, keeps the order as it is.
+
+**Prior art.** NDN's canonical order of a name component, the implicit SHA-256
+digest component among them (NDNNAME:133): NDNNAME:137 "If *a* is shorter than
+*b* (i.e., has fewer bytes), then *a* comes before *b*." and NDNNAME:138 "If *a*
+and *b* have the same length, then they are compared in lexicographic order
+based on absolute value of octet values (e.g., ordering based on memcmp()
+operation.)", pinned with FD-241's set (`.planning/sources/NDNNAME.txt`,
+`records/findings.md:6827`). The tree's `str-cmp` sets a prefix before its
+extension instead (`lib/prelude/string.chiral:72-75`); at equal counts the two
+agree. Its loop `su-cmp-bytes` is the string module's private helper, so the
+mark module carries its own. Queries of `records/findings.md` this stage for
+`canonical order`, `memcmp` and `lexicograph` found no row on a digest order.
+
+**The text**, appended to Step 2's module after `mark-check`, 24 lines:
+
+```
+
+  ; the one total order over digests, which every E27 map keyed by a digest
+  ; takes (E381, E391): the shorter first, then byte by byte from byte 0 as
+  ; stored, each unsigned. Every digest made or parsed here is 24 B, so on
+  ; those it is bytewise. The loop reads while i < blen a = blen b.
+  (declare mark-bytes-cmp-from (-> Bytes Bytes I64 Ord))
+  (def mark-bytes-cmp-from
+    (lam (a b i)
+      (case (<i i (blen a))
+        (false (eq))
+        (true (case (<i (bget a i) (bget b i))
+          (true (lt))
+          (false (case (<i (bget b i) (bget a i))
+            (true (gt))
+            (false (mark-bytes-cmp-from a b (+ i 1))))))))))
+
+  (def mark-digest-cmp (-> (0 l CryptoForm) (MarkDigest l) (MarkDigest l) Ord)
+    (lam (l x y)
+      (case x ((mark-digest a)
+        (case y ((mark-digest b)
+          (case (i64-cmp (blen a) (blen b))
+            ((lt) (lt))
+            ((gt) (gt))
+            ((eq) (mark-bytes-cmp-from a b 0)))))))))
+```
+
+`Ord`'s arms are cased as `lib/typing/ty-cmp.chiral:27-31` cases them.
+`mark-bytes-cmp-from` reads `bget` only while `i < blen a`, and
+`mark-digest-cmp` calls it only once `blen a = blen b`: §2's `bget` row
+(`:69`) holds for this loop as for `mark-bytes-same-from`. It is a fifth
+module-internal helper beside §2's four (`:68`), and its count up to `blen` is
+the measure the checker does not read, as `fnv1a-go`'s is (§5). Neither name
+has a site under `lib`, `prog` or `tools` (`git grep -w`, `ae9c3229`);
+`E342`'s check runs over both with the face. No data is added, so `E341`'s
+census reads as before; no arm atom is added, so N1's exempt count stays 6.
+
+**The rows.** `rows.chiral` builds five digests at `mark-crypto-form` by the
+open constructor under `the` (§2, `:67`), their bytes sliced as the `hello`
+input's are (§2, `:79`): `dX` byte 1, six zero bytes, byte 127 and sixteen zero
+bytes; `dY` byte 2 and 23 zero bytes; `dZ1` 24 zero bytes; `dZ2` 23 zero bytes
+and byte 1; `dS` byte 255 and 22 zero bytes, 23 B. After `a1` it prints, each
+verdict `lt`, `eq` or `gt`: `o1` `mark-digest-cmp` of (`dX`, `dX`), (`dX`,
+`dY`), (`dY`, `dX`); `o2` of (`dZ1`, `dZ2`), (`dZ2`, `dZ1`); `o3` of (`dS`,
+`dY`), (`dY`, `dS`). The judge's rows, goldens held as literals:
+
+- **O1** `o1 eq lt gt`: the three verdicts, byte 0 deciding where byte 7, the
+  word's high byte, decides the other way.
+- **O2** `o2 lt gt`: the 24th byte read.
+- **O3** `o3 lt gt`: the shorter first, though its byte 0 is the larger.
+
+P4 covers them: the rows child exits 0 with its last line `end`. The goldens
+and the red sets below come from a Python mirror of the text above, not from a
+compile.
+
+| mutant | edit (needle → replacement) | breaks | derived | red set |
+|---|---|---|---|---|
+| K9 | `mark.chiral`: `((eq) (mark-bytes-cmp-from a b 0))` → `((eq) (i64-cmp (bget a 7) (bget b 7)))` | byte 0 first: the order read from the word's high byte | `o1 eq gt lt`, `o2 eq eq` | O1, O2 |
+| K10 | `mark.chiral`: `(case (i64-cmp (blen a) (blen b))` → `(case (i64-cmp 0 0)` | the count first | `o3 gt lt`; the loop stops at byte 0, so no `bget` reads past `dS` | O3 |
+
+Each needle occurs once in Step 2's module with this text, and nowhere in
+`E394`'s appended text
+(`docs/elements/specs/E394-connection-skeleton-one-unrestricted-record-SPEC.md:171-192`).
+No mutant of §4 reaches O1 to O3: the five digests are built from bytes, not by
+`mark-make`, so K1 and K8 keep their red sets; K2 to K4 edit lines the order
+never calls; K7 replaces `(import "prelude/fnv1a")` and leaves `prelude/ord`'s.
+
+**What `E394` appends.** `shrednet/SN40`'s element `E394`, SPEC audited at
+`cbb9cdb1`, appends `socket-of` (the party's 24 B name, the service's byte
+count as 8 B little-endian by `mark-digest-word`, then the service's bytes) and
+the two arm spellings `mark-alg-word` and `mark-chunk-word` to this module, and
+in the same commit moves the judge's exempt literal from 6 to 8, one arm atom
+in each spelling's pattern (its Step 2, `:167-200`; its §2, `:67`). It builds
+after this element (its Step 0, `:124-130`). This SPEC builds none of the
+three: N1 reads `exempt lib/protocol/shrednet/mark.chiral 6`, and Step 5 holds
+the 6 as one literal, the one `E394`'s Step 0 reads. `E394`'s text lands at
+the module's end, after this section's, and none of its readings moves: its
+count is of arm atoms, of which this text has none, and its needles occur
+nowhere above.
+
+**Size.** Step 2's module 111 lines and this text 24, 135 in all; the fixture
+about 15 lines more and the judge about 10.
+
+**Not measured.** The compiler is on hold on this VM, so nothing here was
+compiled. Owed before the build lands, through `tools/contain/contain.sh`:
+the module with this text compiles, O1 to O3 read as derived, K9 and K10 red
+on their sets and no other mutant's set moves, and A2b still compiles under
+`(ports)` with `prelude/ord` imported, which binds no extern
+(`lib/prelude/ord.chiral:9-12`). Status `draft`, for a SPEC re-audit.
