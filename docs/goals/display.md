@@ -59,7 +59,7 @@ and hold no arc file, so nothing schedules them yet.
    counts, and it is the one this tree already draws on. Six of that arc's nine
    rows are outside what this condition says, and the section below names them.
 3. **Geometry.** A box and a glyph have positions, and hit testing inverts them.
-   **Unopened, and it holds no arc file.** Behind
+   [[arcs/geometry-arc]], opened 2026-11-22. Checkable form: for every leaf and every point of its region the hit query returns that leaf's root-to-leaf path, and every point of the root returns exactly one path. Behind
    [[decisions/decision-display-numerics]] and the resolution-staging question
    the calculus arc names. Its partition fork is ruled: child regions tile their parent exactly (`records/author-calls.md:518`, (a), 2026-11-22).
 4. **The pixel.** A pixel has a correct value by type. **Unopened, and it holds

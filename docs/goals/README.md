@@ -55,7 +55,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/module-split]] | in flight, one measured miss | [[arcs/module-split-arc]], [[arcs/part-split-arc]] |
 | [[goals/local-ai]] | stated 2026-09-01, unbuilt in this tree | [[arcs/transport-arc]], [[arcs/scriba-arc]], [[arcs/tuning-arc]], [[arcs/unit-lane-arc]], [[arcs/orchestration-engine-arc]], [[arcs/memory-discipline-arc]], [[arcs/runtime-loading-arc]] |
 | [[goals/native-stack]] | in flight: all four conditions hold an arc | [[arcs/native-protocol-arc]], [[arcs/native-window-arc]], [[arcs/native-document-arc]] |
-| [[goals/display]] | stated 2026-09-04, unbuilt: two arcs opened, three conditions unopened | [[arcs/display-calculus-arc]], [[arcs/terminal-arc]] |
+| [[goals/display]] | stated 2026-09-04, unbuilt: three arcs opened, two conditions unopened | [[arcs/display-calculus-arc]], [[arcs/terminal-arc]], [[arcs/geometry-arc]] |
 | [[goals/own-web]] | stated 2026-09-05, unbuilt: four arcs opened, one condition unopened; condition 3 named shrednet 2026-11-18 | [[arcs/vocabulary-arc]], [[arcs/canvas-arc]], [[arcs/shrednet-arc]], [[arcs/crypto-primitives-arc]] |
 | [[goals/emitted-speed]] | stated 2026-09-08, unbuilt: one arc opened, four conditions unopened | [[arcs/emitted-speed-arc]] |
 | [[goals/coding-agent]] | stated 2026-09-08, half built: two arcs opened, three conditions unopened | [[arcs/coding-turn-arc]], [[arcs/tool-authority-arc]] |
