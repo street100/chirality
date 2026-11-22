@@ -243,7 +243,7 @@ profile line restores `have`.
 | 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`, and `SN21` decision 20's `reach-ask-signpost`, `reach-give-signpost`, `reach-mark` (§14); `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`, and §14's encoders of kinds 3 and 4, `enc-ask-signpost` and `enc-give-signpost`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
 | 13 | Gated holdings | DEFERRED(`shrednet/SN27`, `shrednet/SN22`): the hold serves every value put in it to any adjacent asker, so a value is held only when it is put up open; the rule naming a value's reachability is `SN27`'s, and the gated endpoint never on an open route is `SN22`'s | `.planning/REACH-MODEL.md:111-113` (the gate at route formation); `docs/arcs/shrednet-arc.md:195` |
-| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. The record that keeps a later fetch off the lying way is DEFERRED(`shrednet/SN18`), the router, which alone chooses ways: the asker keeps nothing past an entry's life, its `AskerView` answers its own mark with the verdict, and the program, holding the route `HopTableRouted` answered for that mark, the route it put by, hands that mark and that route to the router's `hop-table-fail` on an `mc-mismatch`, after which the three routers answer `none` for a way whose route the record covers and the fold goes on (§16; `docs/arcs/parts/shrednet-SN18.md` §19). ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* ⚑ *Said until 2026-11-22 that nothing is kept against the liar beyond the move to the next way, so a router returning to that way meets it again (FD-249 item 5(f), §16)* ⚑ *Said until 2026-11-22 that the program hands the router the way it routed that mark by; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*); FD-249 (`records/findings.md:6945`): libtorrent bans the one peer that sent a whole failed piece at the first failure (LTTORRENT:4771-4774, :4850-4851) and a peer of a shared piece by trust points and smart ban (LTTORRENT:4839-4850, LTSMARTBAN:225-248) |
+| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. The record that keeps a later fetch off the lying way is DEFERRED(`shrednet/SN18`), the router, which alone chooses ways: the asker keeps nothing past an entry's life, its `AskerView` answers its own mark with the verdict, and the asker, at the join, hands the entry's mark and the route `HopTableRouted` answered for it, the route the entry was put by and keeps beside its link, to the router's `hop-table-fail` over the table it already takes, on an `mc-mismatch` alone, counting a `none` or `full` answer in one counter, after which the three routers answer `none` for a way whose route the record covers and the fold goes on (§16; `docs/arcs/parts/shrednet-SN18.md` §19). ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* ⚑ *Said until 2026-11-22 that nothing is kept against the liar beyond the move to the next way, so a router returning to that way meets it again (FD-249 item 5(f), §16)* ⚑ *Said until 2026-11-22 that the program hands the router the way it routed that mark by; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18* ⚑ *Said until 2026-11-22 that the program, holding the route it put by in a map of its own, makes the call; `docs/arcs/parts/shrednet-SN51.md` Shape B seats it in the asker, whose entry keeps the route (SN-66, SN-67), §19* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*); FD-249 (`records/findings.md:6945`): libtorrent bans the one peer that sent a whole failed piece at the first failure (LTTORRENT:4771-4774, :4850-4851) and a peer of a shared piece by trust points and smart ban (LTTORRENT:4839-4850, LTSMARTBAN:225-248) |
 | 15 | The `insecure` form | named limit, carried in the type: the payload is readable on the wire until `SN30` seals the end-to-end slot; the grammar is inside the payload, so the seal wraps it unchanged. The digest is FNV-1a-64 until `SN32`, both widths 24 B (`docs/arcs/parts/shrednet-SN16.md:57`), so the grammar holds across it; `SN32`'s chunked mark adds the sibling path a give carries (`.planning/REACH-MODEL.md:584`) as its own revisit of this codec | requirement 5 |
 | 16 | Constructors open until `enforcement/N54` | named limit, `E357`'s and `E358`'s: an importer can build a `HolderView` or a give part by hand; after `N54` the codec keeps both constructors | `docs/arcs/parts/shrednet-SN12.md:256` |
 
@@ -269,12 +269,12 @@ enc-give   : (0 l) (0 p) (w n) (w h) (Mark l) Bytes (refine I64 (>= 0)) -> (Mayb
 
 ; asker.chiral
 (data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))
-Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark,
+Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark, the route it was put by (§19),
           ; the link, its beat, the row, the cursor, the asks out with their instants, the last landing
           ; and the parts so far; one connection per (link, row), opened on first use;
           ; 16 asks out and 16 entries per connection, a mark of at most 2 MiB, the bound of 1000 beats, never under 4000 ms
 asker-put    : a mark, its one-step route, the table, Asked -> queued, its first asks put | refused (with reason)
-asker-hear   : a Heard destination's ReachVerb at its row and link, Asked -> Asked, the entry's next ask put, with an AskerView when a give completes
+asker-hear   : a Heard destination's ReachVerb at its row and link, Asked, the table -> Asked, the entry's next ask put, with an AskerView when a give completes; on mc-mismatch alone, hop-table-fail of the entry's mark and route (§19)
 asker-expire : now, Asked -> Asked, the asks from a stale cursor put again, with the marks ended
 
 ; holder.chiral
@@ -1323,19 +1323,19 @@ its fold; ways are chosen there, first served wins and the caller takes the
 ways after it (`docs/arcs/parts/shrednet-SN18.md:202-203`, `:328-329`), so a
 recorded way is never offered. The record is the router's.
 
-`E391` changes no face. `AskerView` answers the asker's own mark with the
+`E391`'s view changes no face. `AskerView` answers the asker's own mark with the
 verdict (`docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:241`),
-and one entry per digest (`:264-266`) lets the program map that mark to the
-route it put by, the one `HopTableRouted` answered (⚑ *said until 2026-11-22: the way it routed by; SN-62, §18*). A6 and W3 answered the verdict alone, so nothing held the
+and one entry per digest (`:264-266`) holds that mark to the
+route it was put by in the entry itself, the one `HopTableRouted` answered (⚑ *said until 2026-11-22: the way it routed by; SN-62, §18*) (⚑ *said until 2026-11-22 that `E391` changes no face and the program maps the mark to its route; the entry keeps the route since SN51, §19*). A6 and W3 answered the verdict alone, so nothing held the
 view's mark to the put mark; `E391`'s SPEC §11 makes A6 read it, with a
 mutant building the view over `(mark-of bytes)`.
 
 What `SN18` (`E381`) must carry, through a revisit of `SN18` against SN-60:
 
 1. A record in `HopTable` of ways whose give failed `mark-check`, written by
-   one face, `hop-table-fail`, the program calls with the mark and the route `HopTableRouted` answered for it, the route it put by, on an
+   one face, `hop-table-fail`, the asker calls with the entry's mark and the route `HopTableRouted` answered for it, the route the entry was put by, on an
    `mc-mismatch`, and read by `hop-table-route`, `hop-table-route-gated` and
-   `hop-table-route-party` (link-wide records alone, as it asks for no value), a recorded way answering `none` so the fold goes on. ⚑ *Said until 2026-11-22 that the face takes the mark and the way that served it; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18*
+   `hop-table-route-party` (link-wide records alone, as it asks for no value), a recorded way answering `none` so the fold goes on. ⚑ *Said until 2026-11-22 that the face takes the mark and the way that served it; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18* ⚑ *Said until 2026-11-22 that the program calls it; SN51, §19*
 2. Its key by the route's kind, at the route's first link id. A one-step stream or tether route, for every
    mark: one holder sent every part, libtorrent's sole-sender ban. A bus route, always one step, and a route of more than one hop,
    for the asked mark alone: one member's lie, or one relay's, then denies that value on
@@ -1449,7 +1449,7 @@ asker keeps nothing past an entry's life. The words moved.
   `:264-266`) makes that key name one route at a time. Carrying the route in
   the entry and the view was weighed and not taken: the entry keeps the
   route's link alone, which decision 4's link rule needs, and a route in the
-  view hands back what its caller already holds.
+  view hands back what its caller already holds. ⚑ *Said until 2026-11-22 that the program keeps the route and the entry its link alone; SN51 gives the entry a second reader of the route, the asker's own call, so the entry keeps it beside the link; the view's half holds, §19*
 - **The link.** Decision 4 accepts a part only from the entry's link, the
   route's first link, and that link is the record's key, so the record falls
   on the link the failed give came over.
@@ -1468,7 +1468,7 @@ reads right. K39's needle and red set hold; its *breaks* cell said the
 router's record *"misses the way"* and now says the caller's map finds no
 route, so nothing records. P12 reads right. No row is added: the map and the
 call are the caller's, and `E381`'s G21 to G25 gate the record. `E391`'s SPEC
-carries the change in its §13, re-audited in its §14.
+carries the change in its §13, re-audited in its §14. ⚑ *Said until 2026-11-22 that no row is added and the call is the caller's; SN51 adds R1 to R3 and four mutants, and K39 no longer reaches the record, §19*
 
 ### Edits
 
@@ -1490,5 +1490,153 @@ a fetching caller and its router; no query was run.
 
 1. The caller's map from a view's mark to the route it put by, and its call of
    `hop-table-fail` on `mc-mismatch`, are named by no row; owed homing, with a
-   composition row over `E391`'s view and `E381`'s face.
+   composition row over `E391`'s view and `E381`'s face. ⚑ *Homed 2026-11-22 as `shrednet/SN51`, whose Shape B removes the map and folds the call into `E391`'s asker, §19*
 2. Nothing under `lib/` or `prog/` changed.
+
+## 19. Revisit SN-68, 2026-11-22: the asker reports its own lie (`SN51`)
+
+**AMEND.** Trigger: `docs/arcs/parts/shrednet-SN51.md`, designed as SN-66
+(`records/shrednet.md:602`) and audited PASS as SN-67 (`:611`), its §7. It
+chose Shape B for the seat of the report: the asker entry keeps the route it
+was put by, and on `mc-mismatch` alone `asker-hear` calls `E381`'s
+`hop-table-fail` with the entry's mark and that route through the table it
+already takes, counting the `none` and `full` outcomes in one new counter,
+`unrecorded`. Decision 14 and §16 put the call in "the program" (`:246`,
+`:1336`), and §18 weighed the route in the entry and did not take it
+(`:1450-1452`). The record stays the router's, and the asker still keeps nothing
+past an entry's life. Who calls moved, and so did where the route lives. The
+fold lands in `E391`, already minted.
+
+### What the trigger reaches
+
+| claim | where | now |
+|---|---|---|
+| the program, holding the route it put by, calls `hop-table-fail` | decision 14 (`:246`) | the asker calls it at the join, from the entry's mark and route, on `mc-mismatch` alone; ⚑ |
+| the face: `Asked`'s entry holds the mark and the link; `asker-hear` answers a view | `:272`, `:277` | the entry holds the route beside the link; `asker-hear` takes the table and makes the call |
+| `E391` changes no face; the program maps the view's mark to its route | §16 (`:1326-1329`) | the view changes no face; the entry holds mark and route together; ⚑ |
+| the program calls `hop-table-fail` | §16 list item 1 (`:1336`) | the asker calls it; ⚑ at `:1338` |
+| the route in the entry weighed and not taken | §18 (`:1444-1452`) | taken for the entry, since the asker's call reads the route as well as decision 4's link test; the view half holds, since the view still hands back nothing its caller holds; ⚑ |
+| no row added, the call the caller's | §18 (`:1466-1471`) | `E391` gains R1 to R3 and four mutants; ⚑ |
+| the caller's map and call homed by no row | §18 residue 1 (`:1491-1493`) | homed by `SN51`, folded here; ⚑ |
+
+Each of these claims was checked against SN51 and against the SPECs as they
+stand. Nothing else moves.
+
+- **Decision 14's "the asker keeps nothing past an entry's life"** holds. The
+  route is a field of the entry and leaves with it at the join or the expiry.
+  The record lives in `E381`'s table (§16, `:1317-1324`).
+- **§16's placement argument** holds and gets stronger. The program skipping
+  a way itself *"puts the rule in every caller"* (`:1320-1321`). A report
+  that each caller had to remember was that rule's other half, and Shape B
+  removes it.
+- **Decision 4's link rule** is unchanged. The route's first link is the
+  entry's `link`, set at the put (E391 SPEC `:272`), so the record falls on
+  the only link the parts were accepted from (`:287`).
+- **Decision 7's B1** still restricts what reaches the call. It refuses
+  `hop-held` routes and routes with onward steps (E391 SPEC `:262-263`), so
+  the stored route is a one-step `hop-peer`, `hop-tether` or `hop-bus` route.
+  `hop-table-fail` records link-wide for the first two and per mark for the
+  bus (E381 SPEC `:1184-1186`). A route of several hops reaches it once
+  `SN49` lifts `asker-put-long`, and the entry already holds the whole route
+  then (SN51 question 8).
+- **Which verdicts report.** Only `mc-mismatch`. The join writes exactly
+  `size` bytes, so `mc-over` cannot arise. `mc-short` comes only from the
+  asker's own size guard, which is unreachable after `asker-put`'s ceiling
+  (E391 SPEC `:296-298`). An expiry failed no check (decision 10, `:1461-1462`).
+- **`v` at `asker-hear`** is fixed at `mark-crypto-form`. That is already the
+  form of every caller's router request and of `asker-put` (`:1439-1443`), so
+  the entry's `(Mark mark-crypto-form)` passes as `hop-table-fail`'s
+  `(Mark v)`. The asker's other defs stay generic in `v`.
+- **`r`.** The entry's route is `(Route (Hop r))` at the table's `r`.
+  `asker-put` already takes it at that `r` (E391 SPEC `:260`), so `Asked`
+  takes `r` as a parameter, in the same form as `E402`'s `SignpostAsked`
+  (E402 SPEC `:285-289`). `Route` and `Hop` hold no linear field
+  (`lib/prelude/route.chiral:21-22`, E381 SPEC `:165`), so the entry keeps
+  the route as an unrestricted field.
+- **`none` and `full`.** `hop-table-fail-none` means a first link closed or
+  relinked since the put, or one of another arm (E381 SPEC `:1174-1179`), and
+  a record on such a link would serve nothing. `hop-table-fail-full` means
+  the room is spent (`:1189-1194`) and costs one retry. Both add to
+  `unrecorded` and leave the view unchanged.
+- **The position.** SN51's eight classes at the call site
+  (`shrednet-SN51.md:202-211`) answer it. Each holds by construction, by a
+  gate row, or by the `SN30` limit carried from the bank's `:641`. This
+  design's Shard 11 rows are not re-derived here.
+
+### What `E391` must carry
+
+Its SPEC carries this through its own revisit, filed as the same record row
+(SN-68): the route field, `r` on `AskedEntry` and `Asked`, `unrecorded`, the
+mismatch arm in `asker-hear` at `v` = `mark-crypto-form`, gate rows R1 to R3,
+and SN51's mutants U1 to U4, numbered K40 to K43 there. §11's and §13's
+sentences about the program, and K39's *breaks* cell, each get a ⚑.
+
+### Prior art
+
+The fork is who makes the report, the component that judges the hash or the
+application above it. In libtorrent, `torrent::on_piece_verified` hears the
+hash verdict (LTTORRENT:4195-4197) and calls `piece_failed` itself on a
+failure (:4287-4290). `piece_failed` penalizes the peers that sent the piece
+(:4755-4774), and the application hears of it afterward through
+`hash_failed_alert` (:4913-4914). These are FD-249's pin
+(`records/findings.md:6945`), read at those lines by SN51 and re-read here.
+Shape B follows that seam. No query was run for Bitswap's or NFD's seam, and
+no claim here leans on either.
+
+### Edits
+
+All in place, and lines 1 to 1494 still number 1494: `:246` (the disposition
+and a ⚑), `:272` and `:277` (the face), `:1326` and `:1328-1329` (a ⚑),
+`:1336` and `:1338` (a ⚑), `:1452` (a ⚑), `:1471` (a ⚑), and `:1493` (a ⚑).
+No disposition changes kind and no shape is chosen anew. Decision 14 stays a
+named limit until `SN32`, and its record stays DEFERRED to `SN18`. §6 is
+unchanged: `docs/elements/catalog.md:822` and `docs/elements/ledger.md:644`
+name no report and stand. The status stays `audited`, pending §20.
+
+### Residue
+
+1. `E381`'s SPEC residue 3 (`:1286-1290`) and `SN18` §19 residue 1
+   (`:1771-1775`) name *"the asker's caller"*, which is now the asker. That
+   is words only, owed at each one's next revisit (SN51 owed item 4).
+2. The bank's Shard 11 gains SN51's position rows once its fold lands (SN51
+   residue 2). That is owed to [[banks/attack-position]].
+3. Nothing under `lib/` or `prog/` changed.
+
+## 20. Design re-audit of §19, 2026-11-22
+
+**PASS**, no FIX, no author-tier FLAG. `E391` is already minted, so nothing
+mints and `pack.py --mint` is not run. The status stays `audited`. The audit
+read §19 and the lines it moved, text-level, beside `SN51` §5 to §7,
+`E391`'s SPEC §15 and its re-audit §16, and `E381`'s SPEC §15. Lines 1 to
+1494 still number 1494.
+
+- **Citation truth.** These read as §19 uses them: `records/shrednet.md:602`
+  and `:611`; this file's `:246`, `:272`, `:277`, `:1317-1324`,
+  `:1320-1321`, `:1326-1329`, `:1336`, `:1338`, `:1439-1443`, `:1444-1452`,
+  `:1461-1462`, `:1466-1471` and `:1491-1493`; E391 SPEC `:260`, `:262-263`,
+  `:272`, `:287` and `:296-298`; E381 SPEC `:165`, `:1174-1179`,
+  `:1184-1186`, `:1189-1194` and `:1286-1290`; E402 SPEC `:285-289`;
+  `lib/prelude/route.chiral:21-22`; `shrednet-SN51.md:202-211`; `SN18`
+  `:1771-1775`; LTTORRENT:4195-4197, :4287-4290 and :4913-4914 under FD-249
+  (`records/findings.md:6945`); catalog `:822` and ledger `:644`.
+- **Phantom feature.** `lib/protocol/` holds no `shrednet/` directory. Of the
+  files that name `hop-table-fail`, only `E381`'s G21 to G25 and `E403`'s
+  T11 call it, and they call it by hand. No def calls it on a verdict before
+  §19, so the asker's call is new work, which `E391`'s SPEC §15 carries.
+- **Shape honesty.** No shape moves in this design. The seat was weighed in
+  `SN51` §4 across four shapes, and its audit passed it. §19 carries the
+  result and re-derives none of it.
+- **Decision discipline.** Decision 14 stays a named limit until `SN32`, and
+  its record stays DEFERRED to `shrednet/SN18`, minted as `E381`. §18's
+  weighing of the route in the entry was a session's and quotes no author,
+  so turning it moves no ruling. No NEEDS-AUTHOR opens.
+- **Mint packet.** §6 is unchanged. `docs/elements/catalog.md:822` and
+  `docs/elements/ledger.md:644` name no report, and both stand.
+- **Position.** `SN51`'s eight classes at the call site cover the report.
+  Each is answered by construction, by `E391`'s rows R1 to R3 and K40 to
+  K43, or by the `SN30` limit at the bank's `:641`. The Shard 11 rows in
+  this design hold as written.
+- **Tier.** §19 cites pins by tag only, and no `.planning/` path.
+
+Nothing under `lib/` or `prog/` changed. Next: `E391`'s implementation, once
+its Step 0 base has landed.
