@@ -3,8 +3,8 @@ element: E355
 slug: parcel-budget-check-every-parcel
 title: "**The parcel budget check: every parcel field's width is held to its line in the wire budget, every field has a line, and every parcel fits …"
 design: arcs/parts/shrednet-SN11.md
-status: audited
-updated: 2026-11-19
+status: draft
+updated: 2026-11-22
 ---
 
 # E355 SPEC: **The parcel budget check: every parcel field's width is held to its line in the wire budget, every field has a line, and every parcel fits …
@@ -56,19 +56,19 @@ lines (`E354`'s Step 1 at `482743c9`, its audit, differs from the text first pro
 into it Step 1's two witnesses, Step 2's judge and Step 3's front end exactly
 as they stand below. `judge_build` built the judge (62 MB peak) and the front
 end ran whole: B1 to B8 and MX ok, all seventeen mutants at their pinned sets,
-`parcel-budget: 26 passed, 0 failed`, peak 64 MB, 9.6 s wall. Re-run over `E354`'s audited module text: the same 26 and 0, peak 63 MB. `lib/`, `prog/`, `bin/`, `tools/` and the bank are unchanged from `7bf1f7ab` to `25d486c6`.
+`parcel-budget: 26 passed, 0 failed`, peak 64 MB, 9.6 s wall. Re-run over `E354`'s audited module text: the same 26 and 0, peak 63 MB. `lib/`, `prog/`, `bin/`, `tools/` and the bank are unchanged from `7bf1f7ab` to `25d486c6`. Re-measured at `9b71e67c` over `E354`'s Step 1 as revisit SN-16 amends it, with the text below as revisit SN-19 amends it: 26 passed, 0 failed, peak 61 MB (§6).
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the subject, `lib/protocol/shrednet/parcel.chiral` (`E354` Step 1, `E354-…-SPEC.md:178-215`) | `ParcelField` with five arms, `parcel-field-width` total over it, `parcel-length` reading it (design decisions 1 and 8, `:206`, `:213`; `shrednet-SN10.md:256`) | unbuilt at `21a9dcb4`; nothing exists under `lib/protocol/shrednet/`. `E354`'s text: the form spans two lines (`:178-179`); `parcel-field-width` cases with bare arm patterns, `(pf-key 32)` (`:198-205`); `parcel-length` is `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))` over `(n h)` (`:213-215`), `parcel-slot-length` summing three arms (`:210-211`); no other `case` over `ParcelField` in the module | **constrains:** the build order is `E342`, `E341`, `E351`, `E354`, then E355; Step 0 stops unless `E354` has landed with each of §4's MS needles occurring once in its committed module |
+| the subject, `lib/protocol/shrednet/parcel.chiral` (`E354` Step 1, `E354-…-SPEC.md:178-215`) | `ParcelField` with six arms, `pf-pair` the sixth, `parcel-field-width` total over it, `parcel-length` reading it (design decisions 1 and 8, `:206`, `:213`; `shrednet-SN10.md:256`) | unbuilt at `21a9dcb4`; nothing exists under `lib/protocol/shrednet/`. `E354`'s text: the form spans two lines (`:178-179`); `parcel-field-width` cases with bare arm patterns, `(pf-key 32)` (`:198-205`); `parcel-length` is `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))` over `(n h)` (`:213-215`), `parcel-slot-length` summing three arms (`:210-211`); no other `case` over `ParcelField` in the module | **constrains:** the build order is `E342`, `E341`, `E351`, `E354`, then E355; Step 0 stops unless `E354` has landed with each of §4's MS needles occurring once in its committed module |
 | the arm reader over the source text | the `(data ParcelField …)` form read from source (decision 1, B1) | the form spans lines and the arms sit on a line of their own, so no one-line match reads them | **constrains:** the judge strips each line at `;`, pads every paren with spaces, splits on whitespace, finds the token run `(`, `data`, `ParcelField` exactly once, skips the first group at depth 1 (the parameter list) and takes the head token of every later group at depth 1 until depth 0. Only `str-split`, `str-replace` and `str-trim` (`lib/prelude/string.chiral:47`, `:186`, `:163`): no `str-sub`, no `bslice`, so `records/bounds-census.md:3-6` gains no row |
-| the witness, design decision 6 and B4 (`:211`, `:248-251`) | a `case` over `ParcelField` with no `_` arm, refusing a new arm | probe: the witness loads and prints at `(2048 8)`, `(1024 8)`, `(256 3)` and `(1000 8)` the widths 2, 32, 8, n, 16, `medium yes` on the three rows and `no` on `(1000 8)`, and lengths 2400, 1376, 398, 1352. With `pf-extra` added to the module's form and to `parcel-field-width`, the committed witness is refused `load: non-exhaustive case` (`lib/typing/diag.chiral:487`), 10 MB peak | agrees |
+| the witness, design decision 6 and B4 (`:211`, `:248-251`) | a `case` over `ParcelField` with no `_` arm, refusing a new arm | probe: the witness loads and prints at `(2048 8)`, `(1024 8)`, `(256 3)` and `(1000 8)` the widths 2, 32, 8, n, 16, 4, `medium yes` on the three rows and `no` on `(1000 8)`, and lengths 2404, 1380, 402, 1356. With `pf-extra` added to the module's form and to `parcel-field-width`, the committed witness is refused `load: non-exhaustive case` (`lib/typing/diag.chiral:487`), 10 MB peak | agrees |
 | how the witness takes its pairs | "at each pair it is handed" (`:199-200`) | a judge's child inherits a stdin already read to EOF and has no argv (`lib/evidence/gate-judge.chiral:137-138`; `tools/test/samples/e248_text_probe.chiral:9-11`). `gj-run-argv` runs `/bin/sh -c` with arguments, and `prog/gate-region-buffer.chiral:98-101` already redirects a child's stdin from a file that way | **constrains:** the judge writes the profile rows' pairs to `<scratch>/<label>.pairs`, one `<n> <h>` per line, through `gj-write-path` (`lib/evidence/gate-judge.chiral:417`), and runs the ELF as `/bin/sh -c 'exec "$0" <"$1"' <elf> <pairs>`. The probe read its pairs this way |
 | the witness's imports | `parcel` and `payload` (`:198`) | an import of `evidence/gate-judge` for `gj-stdin-lines` makes the file a judge to the registration witness, which reads every `.chiral` under `tools/test/samples/` carrying that import (`prog/gate-registration.chiral:414-429`, inputs `tools/test/registration.sh:77`) and reds G7 on one no `judge_build` names | **constrains:** the witness reads fd 0 through `ports/ports`' `read` in a loop of its own and imports `prelude/prelude`, `prelude/string`, `ports/ports`, `protocol/shrednet/crypto-form`, `protocol/shrednet/payload`, `protocol/shrednet/parcel`; the probe loaded at a 26 MB peak |
 | MS5's witness | "the witness given its case" (`:269-270`) | the committed witness's case and arm list name five arms | **constrains:** a second tracked file `tools/test/samples/e355/pb-widths-extra.chiral`, the witness with `pf-extra` in `pbw-arms` and in `pbw-name`'s case; nothing else differs. The probe compiled it under MS5's module and it printed `pf-extra 4` at each pair |
-| the design's mutants on the module (`:266-274`) | each reds its pinned rows | probe readings, the witness at the three bank pairs: MS1 key 33, lengths 2408, 1384, 401; MS2 check 12, lengths 2432, 1408, 410; MS3 tag 8, lengths 2392, 1368, 390; MS4 link id 3, lengths 2408, 1384, 401; MS5 the five widths unchanged plus `pf-extra 4`, lengths 2400, 1376, 398; MS6 refused at load; MS7 key 16, lengths 2400, 1376, 398 (the literal); MS8 payload widths 2049, 1025, 257, lengths 2401, 1377, 399 | agrees. The audit's run of the judge measured every red set of §4, and each red row's observation is the reading here (below) |
-| the judge and front end, Steps 2 and 3 | none; the SPEC run worked §4's sets from the readings above with the judge unwritten | written by the audit into the overlay. With every pin set wrong, each mutant printed its red rows' causes: MS1 `at (2048 8) pf-key width 33 outside its row`, `header 336 B, the slots take 344`; MS2 check 12, slots 368; MS3 tag 8, `total 2400 B, length 2392`; MS4 link id 3, slots 344; MS5 `pf-extra named by 0 field rows`; MS6 that and `the witness did not compile: ran exit 1, load: non-exhaustive case`; MS7 `length 2400, the widths sum to 2272`, slots 208; MS8 `pf-payload width 2049, payload 2048`, `total 2400 B, length 2401`; MS9 `(data ParcelField found 0 times in the source`; MT1 `pf-tag named by 0 field rows`; MT2 `pf-key width 32 outside its row`; MT3 `at (256 3) length 398 over the ceiling 390`; MT4 `header 304 B, the slots take 336`; MT5 `header line found 0 times`; MT6 `pf-gone has a field row and is not a source arm`; MT7 `at (1000 8) medium-pair? answers no`; MT8 `at (1024 8) H 9`. Negative probes over the built judge: a set equal to the base reads `unapplied`; `1 to 2 b`, a pair cell `none (a route kind` left open, and a blank line under the profile header each red B1 alone; an inverted range `32 to 16 B` reds B4 alone; five mutant lines read MX red | agrees: Steps 2 and 3 carry the measured text, and §4's sets are measured on it |
-| the bank, `docs/banks/wire.md:828-867` | the tables and the grammar of design §6 item 1 (`:293-349`) | present as written: field table header `:832`, separator `:833`, eight rows `:834-841`; profile table header `:843`, separator `:844`, four rows `:845-848`; grammar `:859-867`. Both headers sit at column 0. Shard 6's What line keeps an older profile table (`:249-254`, header `` | profile | `H` | payload | header | total | ``, indented two spaces) whose three pair rows read `at the parcel budget tables` in the header and total cells (`:251-253`) since `7bf1f7ab`; its ceremonial row keeps the reach model's estimates, as the gated table's does. The tables state admitted sets and derived header and total figures, never a width: the one statement of each width is `parcel-field-width` in the module, read through the witness, and the tables are its checked mirror (B4 against the field rows' sets, B8 against header and total). Two prose sentences under the tables restate widths no row reads, `42 B a slot` (`:851`) and `the 16 B tag` (`:852`), reported in §5 | **constrains:** a table is found by an exact whole-line match of its header, unindented, exactly once; the older table differs in header and indent and is not read. The judge and witness hold no width literal |
+| the design's mutants on the module (`:266-274`) | each reds its pinned rows | probe readings, the witness at the three bank pairs: MS1 key 33, lengths 2412, 1388, 405; MS2 check 12, lengths 2436, 1412, 414; MS3 tag 8, lengths 2396, 1372, 394; MS4 link id 3, lengths 2412, 1388, 405; MS5 the six widths unchanged plus `pf-extra 4`, lengths 2404, 1380, 402; MS6 refused at load; MS7 key 16, lengths 2404, 1380, 402 (the literal); MS8 payload widths 2049, 1025, 257, lengths 2405, 1381, 403 | agrees. The audit's run of the judge measured every red set of §4, and each red row's observation is the reading here (below) |
+| the judge and front end, Steps 2 and 3 | none; the SPEC run worked §4's sets from the readings above with the judge unwritten | written by the audit into the overlay. With every pin set wrong, each mutant printed its red rows' causes: MS1 `at (2048 8) pf-key width 33 outside its row`, `header 336 B, the slots take 344`; MS2 check 12, slots 368; MS3 tag 8, `total 2404 B, length 2396`; MS4 link id 3, slots 344; MS5 `pf-extra named by 0 field rows`; MS6 that and `the witness did not compile: ran exit 1, load: non-exhaustive case`; MS7 `length 2404, the widths sum to 2276`, slots 208; MS8 `pf-payload width 2049, payload 2048`, `total 2404 B, length 2405`; MS9 `(data ParcelField found 0 times in the source`; MT1 `pf-tag named by 0 field rows`; MT2 `pf-key width 32 outside its row`; MT3 `at (256 3) length 402 over the ceiling 390`; MT4 `header 304 B, the slots take 336`; MT5 `header line found 0 times`; MT6 `pf-gone has a field row and is not a source arm`; MT7 `at (1000 8) medium-pair? answers no`; MT8 `at (1024 8) H 9`. Negative probes over the built judge: a set equal to the base reads `unapplied`; `1 to 2 b`, a pair cell `none (a route kind` left open, and a blank line under the profile header each red B1 alone; an inverted range `32 to 16 B` reds B4 alone; five mutant lines read MX red | agrees: Steps 2 and 3 carry the measured text, and §4's sets are measured on it |
+| the bank, `docs/banks/wire.md:828-867` | the tables and the grammar of design §6 item 1 (`:293-349`) | present as written: field table header `:831`, separator `:832`, nine rows `:833-841`; profile table header `:843`, separator `:844`, four rows `:845-848`; grammar `:859-867`. Both headers sit at column 0. Shard 6's What line keeps an older profile table (`:249-254`, header `` | profile | `H` | payload | header | total | ``, indented two spaces) whose three pair rows read `at the parcel budget tables` in the header and total cells (`:251-253`) since `7bf1f7ab`; its ceremonial row keeps the reach model's estimates, as the gated table's does. The tables state admitted sets and derived header and total figures, never a width: the one statement of each width is `parcel-field-width` in the module, read through the witness, and the tables are its checked mirror (B4 against the field rows' sets, B8 against header and total). Two prose sentences under the tables restate widths no row reads, `42 B a slot` (`:851`) and `the 16 B tag` (`:852`), reported in §5 | **constrains:** a table is found by an exact whole-line match of its header, unindented, exactly once; the older table differs in header and indent and is not read. The judge and witness hold no width literal |
 | the grammar the judge parses, against the bank's text (`:859-867`) | decision 16 (`:221`) | the judge accepts the bank's grammar as written: a `parcel field` cell one backticked arm or `none (<owner>)`, opening `none (` and closing `)`; `admits` one of `<a> B`, `<a> to <b> B`, `<a> or <b> B`, `medium`, with no order asked of `a` and `b` (an inverted range admits no width, so B4 reds it); `line` and a `none` row's `admits` unread; `pair` a backticked `(<n> <h>)`, the cell equal to its re-rendering, or `none (<reason>)`; `ceiling` `<n> B` or `none`; header and total `<k> B` on a pair row, unread on a `none` row. It also reads four things the paragraph leaves unstated and the tables as printed meet: each header once, the separator `|---` per column then `|` on the next line, `H` a numeral, `payload` `<k> B` | agrees. The four unstated readings are reported in §5 for the doc tier |
 | the bank mutants' needles | MT1 to MT8 (`:275-280`) | at `21a9dcb4` each needle of §4 occurs once in `docs/banks/wire.md` (`grep -cF`) | agrees. MT1 deletes a line and MT6 inserts one, so the front end carries a `drop` beside `route.sh`'s `edit` (`tools/test/route.sh:46-56`), and an edit whose replacement holds a newline, as `route.sh`'s M6 does |
 | reading the bank | a markdown row splitter over `pin-text`'s line index (design §6 size, `:378-379`) | `pin-lines` (`lib/evidence/pin-text.chiral:67`) indexes the file's lines in one pass; a 55,034 B bank through `str-split "\n"` would re-copy the remaining text once per line | **constrains:** the judge imports `evidence/pin-text` and reads both files through `gj-read-path` then `pin-lines` |
@@ -116,8 +116,8 @@ match nothing.
   `lib/protocol/shrednet/parcel.chiral` tracked and `run_phase 152` in
   `tools/test/run-tests.sh`, which puts `E342`, `E341` and `E351` before it.
   In the committed module, each of these occurs exactly once (`grep -cF`):
-  `(pf-key 32)`, `(pf-check 8)`, `(pf-tag 16))))`, `(pf-link-id 2)`,
-  `(pf-payload n)`, `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))`,
+  `(pf-key 32)`, `(pf-check 8)`, `(pf-tag 16) (pf-pair 4))))`, `(pf-link-id 2)`,
+  `(pf-payload n)`, `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair))`,
   `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))`,
   `(data ParcelField ((f CryptoForm))`. In `docs/banks/wire.md`, each bank
   needle of §4 occurs exactly once, and the two header lines stand at column 0.
@@ -148,7 +148,7 @@ match nothing.
   (import "protocol/shrednet/parcel")
 
   (def pbw-arms (List (ParcelField parcel-crypto-form))
-    (cons pf-link-id (cons pf-key (cons pf-check (cons pf-payload (cons pf-tag nil))))))
+    (cons pf-link-id (cons pf-key (cons pf-check (cons pf-payload (cons pf-tag (cons pf-pair nil)))))))
 
   (def pbw-name (-> (ParcelField parcel-crypto-form) Str)
     (lam (a)
@@ -157,7 +157,7 @@ match nothing.
         (pf-key "pf-key")
         (pf-check "pf-check")
         (pf-payload "pf-payload")
-        (pf-tag "pf-tag"))))
+        (pf-tag "pf-tag") (pf-pair "pf-pair"))))
 
   (def pbw-yes (-> Bool Str) (lam (b) (case b (true "yes") (false "no"))))
 
@@ -219,7 +219,7 @@ match nothing.
   Output, for each `<n> <h>` line on stdin in order: `pair <n> <h> medium
   <yes|no> length <L>`, then `width <n> <h> <arm> <w>` for each arm; then
   `end`. `pb-widths-extra.chiral` is the same text with
-  `(cons pf-tag (cons pf-extra nil))` in `pbw-arms` (one more closing paren)
+  `(cons pf-pair (cons pf-extra nil))` in `pbw-arms` (one more closing paren)
   and `(pf-extra "pf-extra")` as `pbw-name`'s last arm, under a header naming
   it MS5's witness, compiled only over MS5's module.
 - **Size:** S, about 160 lines over two files.
@@ -281,7 +281,7 @@ match nothing.
       `payload` equals `n`; and every arm whose row admits `medium` has width
       `n` at the pair.
     - **B6** at each pair, `length` equals
-      `h × (w pf-link-id + w pf-key + w pf-check) + w pf-payload + w pf-tag`,
+      `w pf-pair + h × (w pf-link-id + w pf-key + w pf-check) + w pf-payload + w pf-tag`,
       each term the witness's width at that pair; a term with no width line
       reds B6 naming it.
     - **B7** at each row stating a ceiling, `length` at most it.
@@ -330,7 +330,7 @@ match nothing.
   ;       width of an arm whose row admits a fixed set inside it. A red report
   ;       skips B5-B8; a red width does not.
   ;   B5  each pair row: medium yes, H = h, payload = n, every `medium` arm n wide
-  ;   B6  length = h x (link id + key + check) + payload + tag, the witness's widths
+  ;   B6  length = pair + h x (link id + key + check) + payload + tag, the witness's widths
   ;   B7  length at most a stated ceiling
   ;   B8  header = h x (link id + key + check), total = length
   ;   MX  the seventeen mutant labels handed in once each, in order
@@ -972,14 +972,14 @@ match nothing.
             ((<i (gpb-wof "pf-key" ws) 0) "pf-key")
             ((<i (gpb-wof "pf-check" ws) 0) "pf-check")
             ((<i (gpb-wof "pf-payload" ws) 0) "pf-payload")
-            ((<i (gpb-wof "pf-tag" ws) 0) "pf-tag")
+            ((<i (gpb-wof "pf-tag" ws) 0) "pf-tag") ((<i (gpb-wof "pf-pair" ws) 0) "pf-pair")
             (else ""))))
 
   (def gpb-header (-> I64 (List GpbW) I64)
     (lam (h ws) (* h (+ (gpb-wof "pf-link-id" ws) (+ (gpb-wof "pf-key" ws) (gpb-wof "pf-check" ws))))))
 
   (def gpb-sum (-> I64 (List GpbW) I64)
-    (lam (h ws) (+ (gpb-header h ws) (+ (gpb-wof "pf-payload" ws) (gpb-wof "pf-tag" ws)))))
+    (lam (h ws) (+ (gpb-wof "pf-pair" ws) (+ (gpb-header h ws) (+ (gpb-wof "pf-payload" ws) (gpb-wof "pf-tag" ws))))))
 
   ; B6: length = the sum of the witness's widths
   (declare gpb-b6 (-> (List GpbPL) Str))
@@ -1153,7 +1153,7 @@ match nothing.
             ((=i k 3) "B3 every arm a field row names is a source arm")
             ((=i k 4) "B4 the witness reports every source arm at every pair, each fixed-set width inside its row")
             ((=i k 5) "B5 each pair row: medium-pair? yes, H = h, payload = n, every medium arm n wide")
-            ((=i k 6) "B6 length = h x (link id + key + check) + payload + tag, at every pair")
+            ((=i k 6) "B6 length = pair + h x (link id + key + check) + payload + tag, at every pair")
             ((=i k 7) "B7 length at most the ceiling a row states")
             (else "B8 header = h x (link id + key + check), total = length"))))
 
@@ -1222,7 +1222,7 @@ match nothing.
             ((str-eq label "MS4") "pf-link-id answers 3")
             ((str-eq label "MS5") "an arm pf-extra of width 4, outside parcel-length, the MS5 witness")
             ((str-eq label "MS6") "the same arm, the committed witness")
-            ((str-eq label "MS7") "pf-key 16 and parcel-length the literal 42 h + n + 16")
+            ((str-eq label "MS7") "pf-key 16 and parcel-length the pair plus the literal 42 h + n + 16")
             ((str-eq label "MS8") "pf-payload answers n + 1")
             ((str-eq label "MS9") "the source copy's form renamed ParcelFields")
             ((str-eq label "MT1") "the pf-tag row dropped")
@@ -1231,7 +1231,7 @@ match nothing.
             ((str-eq label "MT4") "the pool row's header 304 B")
             ((str-eq label "MT5") "the field table's header renamed")
             ((str-eq label "MT6") "a row naming pf-gone")
-            ((str-eq label "MT7") "the tether row at (1000 8), payload 1000 B, total 1352 B")
+            ((str-eq label "MT7") "the tether row at (1000 8), payload 1000 B, total 1356 B")
             ((str-eq label "MT8") "the tether row's H written 9")
             (else "an unknown mutant"))))
 
@@ -1445,14 +1445,14 @@ match nothing.
 
   mutant_m MS1 pb-widths.chiral '(pf-key 32)' '(pf-key 33)'
   mutant_m MS2 pb-widths.chiral '(pf-check 8)' '(pf-check 12)'
-  mutant_m MS3 pb-widths.chiral '(pf-tag 16))))' '(pf-tag 8))))'
+  mutant_m MS3 pb-widths.chiral '(pf-tag 16) (pf-pair 4))))' '(pf-tag 8) (pf-pair 4))))'
   mutant_m MS4 pb-widths.chiral '(pf-link-id 2)' '(pf-link-id 3)'
   mutant_m MS5 pb-widths-extra.chiral \
-    '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))' '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-extra))' \
-    '(pf-tag 16))))' '(pf-tag 16) (pf-extra 4))))'
+    '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair))' '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair) (pf-extra))' \
+    '(pf-tag 16) (pf-pair 4))))' '(pf-tag 16) (pf-pair 4) (pf-extra 4))))'
   mutant_m MS6 pb-widths.chiral \
-    '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))' '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-extra))' \
-    '(pf-tag 16))))' '(pf-tag 16) (pf-extra 4))))'
+    '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair))' '(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair) (pf-extra))' \
+    '(pf-tag 16) (pf-pair 4))))' '(pf-tag 16) (pf-pair 4) (pf-extra 4))))'
   mutant_m MS7 pb-widths.chiral '(pf-key 32)' '(pf-key 16)' \
     '(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))' '(+ (* h 42) (+ n 16))'
   mutant_m MS8 pb-widths.chiral '(pf-payload n)' '(pf-payload (+ n 1))'
@@ -1460,10 +1460,10 @@ match nothing.
   mutant_b MT1 drop '| the end-to-end tag | `pf-tag` |'
   mutant_b MT2 edit '| 16 to 32 B |' '| 16 B |'
   mutant_b MT3 edit '| 256 B | 500 B |' '| 256 B | 390 B |'
-  mutant_b MT4 edit '| 2048 B | none | 336 B | 2400 B |' '| 2048 B | none | 304 B | 2400 B |'
+  mutant_b MT4 edit '| 2048 B | none | 336 B | 2404 B |' '| 2048 B | none | 304 B | 2404 B |'
   mutant_b MT5 edit '| field | parcel field | admits | line |' '| field | parcel arm | admits | line |'
   mutant_b MT6 edit '| the end-to-end tag | `pf-tag` |' $'| gone | `pf-gone` | 4 B | none |\n| the end-to-end tag | `pf-tag` |'
-  mutant_b MT7 edit '| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1376 B |' '| tether | `(1000 8)` | 8 | 1000 B | none | 336 B | 1352 B |'
+  mutant_b MT7 edit '| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1380 B |' '| tether | `(1000 8)` | 8 | 1000 B | none | 336 B | 1356 B |'
   mutant_b MT8 edit '| tether | `(1024 8)` | 8 |' '| tether | `(1024 8)` | 9 |'
 
   # the judge, last
@@ -1503,29 +1503,29 @@ match nothing.
   says the check is designed (`docs/banks/wire.md:268`).
 - **Expected:** Phase 153 prints B1 to B8 and MX ok on the base set and each
   mutant's red set as pinned. Every set below is measured: the SPEC audit ran
-  Steps 1 to 3's text over the overlay at `7bf1f7ab` (§2), 26 passed and
-  0 failed, and each red row's observation is the arithmetic in the third
+  Steps 1 to 3's text over the overlay at `7bf1f7ab` (§2), and revisit SN-19 re-ran
+  them at `9b71e67c` (§6), 26 passed and 0 failed each time; each red row's observation is the arithmetic in the third
   column. A first run on the built tree that differs returns the difference
   to the session.
 
   | mutant | edit (needle → replacement) | breaks, and why the set is what it is | red set |
   |---|---|---|---|
-  | MS1 | `(pf-key 32)` → `(pf-key 33)` | 33 outside 16 to 32; header 8 × 43 = 344 ≠ 336, total 2408 ≠ 2400; radio 401 ≤ 500 | B4, B8 |
-  | MS2 | `(pf-check 8)` → `(pf-check 12)` | 12 not 8 or 16; header 368, total 2432; radio 410 | B4, B8 |
-  | MS3 | `(pf-tag 16))))` → `(pf-tag 8))))` | 8 not 16; total 2392 ≠ 2400 | B4, B8 |
+  | MS1 | `(pf-key 32)` → `(pf-key 33)` | 33 outside 16 to 32; header 8 × 43 = 344 ≠ 336, total 2412 ≠ 2404; radio 405 ≤ 500 | B4, B8 |
+  | MS2 | `(pf-check 8)` → `(pf-check 12)` | 12 not 8 or 16; header 368, total 2436; radio 414 | B4, B8 |
+  | MS3 | `(pf-tag 16) (pf-pair 4))))` → `(pf-tag 8) (pf-pair 4))))` | 8 not 16; total 2396 ≠ 2404 | B4, B8 |
   | MS4 | `(pf-link-id 2)` → `(pf-link-id 3)` | 3 outside 1 to 2; header 344 | B4, B8 |
-  | MS5 | `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))` → `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-extra))`; `(pf-tag 16))))` → `(pf-tag 16) (pf-extra 4))))`; witness `pb-widths-extra.chiral` | `pf-extra` has no row; it is reported at every pair, has no set to sit in, and is outside `parcel-length` and B6's sum | B2 |
+  | MS5 | `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair))` → `(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag) (pf-pair) (pf-extra))`; `(pf-tag 16) (pf-pair 4))))` → `(pf-tag 16) (pf-pair 4) (pf-extra 4))))`; witness `pb-widths-extra.chiral` | `pf-extra` has no row; it is reported at every pair, has no set to sit in, and is outside `parcel-length` and B6's sum | B2 |
   | MS6 | MS5's two edits; committed witness | `pf-extra` has no row; the witness is refused `load: non-exhaustive case`, so B5 to B8 skip | B2, B4 |
-  | MS7 | `(pf-key 32)` → `(pf-key 16)`; `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))` → `(+ (* h 42) (+ n 16))` | 16 inside its range; `length` 2400 ≠ 8 × 26 + 2048 + 16 = 2272; header 208 ≠ 336, total 2400 equal | B6, B8 |
-  | MS8 | `(pf-payload n)` → `(pf-payload (+ n 1))` | payload width 2049 ≠ 2048 (B4 skips a `medium` row); `length` 2401 still the sum; total 2401 ≠ 2400; radio 399 | B5, B8 |
+  | MS7 | `(pf-key 32)` → `(pf-key 16)`; `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))` → `(+ (* h 42) (+ n 16))` | 16 inside its range; `length` 2404 ≠ 4 + 8 × 26 + 2048 + 16 = 2276; header 208 ≠ 336, total 2404 equal | B6, B8 |
+  | MS8 | `(pf-payload n)` → `(pf-payload (+ n 1))` | payload width 2049 ≠ 2048 (B4 skips a `medium` row); `length` 2405 still the sum; total 2405 ≠ 2404; radio 403 | B5, B8 |
   | MS9 | in the source copy only, `(data ParcelField ((f CryptoForm))` → `(data ParcelFields ((f CryptoForm))` | no `ParcelField` form; B2 to B8 skip | B1 |
   | MT1 | drop the line holding ``| the end-to-end tag | `pf-tag` |`` | `pf-tag` has no row; its width has no set | B2 |
   | MT2 | `| 16 to 32 B |` → `| 16 B |` | key 32 not 16 | B4 |
-  | MT3 | `| 256 B | 500 B |` → `| 256 B | 390 B |` | radio 398 > 390 | B7 |
-  | MT4 | `| 2048 B | none | 336 B | 2400 B |` → `| 2048 B | none | 304 B | 2400 B |` | pool header 304 ≠ 336 | B8 |
+  | MT3 | `| 256 B | 500 B |` → `| 256 B | 390 B |` | radio 402 > 390 | B7 |
+  | MT4 | `| 2048 B | none | 336 B | 2404 B |` → `| 2048 B | none | 304 B | 2404 B |` | pool header 304 ≠ 336 | B8 |
   | MT5 | `| field | parcel field | admits | line |` → `| field | parcel arm | admits | line |` | field table not found; B2 to B8 skip | B1 |
   | MT6 | ``| the end-to-end tag | `pf-tag` |`` → a line ``| gone | `pf-gone` | 4 B | none |``, a newline, then the needle | a row names an arm the source lacks | B3 |
-  | MT7 | ``| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1376 B |`` → ``| tether | `(1000 8)` | 8 | 1000 B | none | 336 B | 1352 B |`` | `medium-pair?` false at `(1000 8)` (measured `medium no length 1352`); H, payload, the payload width, the sum, header and total all agree | B5 |
+  | MT7 | ``| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1380 B |`` → ``| tether | `(1000 8)` | 8 | 1000 B | none | 336 B | 1356 B |`` | `medium-pair?` false at `(1000 8)` (measured `medium no length 1356`); H, payload, the payload width, the sum, header and total all agree | B5 |
   | MT8 | ``| tether | `(1024 8)` | 8 |`` → ``| tether | `(1024 8)` | 9 |`` | H 9 ≠ 8; B8 computes at the pair's `h` | B5 |
 
   MS1 to MS8 edit `lib/protocol/shrednet/parcel.chiral` in a scratch `lib/`
@@ -1559,7 +1559,7 @@ match nothing.
   admits beyond the bank's rows, `E351`'s gate (decision 11); ceilings for
   pool and tether, stated as `none` until the bank states one.
 - **Owed research:** which radio the radio medium names and its largest
-  frame; a frame under 398 B is a revisit of `E351`'s radio pair, never of
+  frame; a frame under 402 B is a revisit of `E351`'s radio pair, never of
   this row (design decision 7, §2). How deployed codecs hold a declared width
   to a stated budget (design §2). Both unpinned.
 - **For the session, from this run:**
@@ -1592,3 +1592,67 @@ match nothing.
   [[arcs/shrednet-arc]], [[banks/wire]], `E208`, `E341`, `E342`, `E351`,
   `E354`, `crypto-primitives/K77`, `shrednet/SN31`, `shrednet/SN36`,
   [[working-discipline]].
+
+## 6. Revisit SN-19, 2026-11-22: the frame's pair field
+
+⚑ This SPEC read `ParcelField` as five arms and `parcel-length` as
+`42 h + n + 16`, so the frames were 2400, 1376 and 398 B, and it pinned MS3 on
+`(pf-tag 16))))` and MS5 on
+`(pf-link-id) (pf-key) (pf-check) (pf-payload) (pf-tag))`. The author ruled at
+`records/author-calls.md:814`, option (b), that a route runs at its narrowest
+pair padded inside wider frames, and `SN10`'s revisit gave the frame a 4 B
+field naming the parcel's pair: `pf-pair`, the sixth arm of `ParcelField`,
+counted once per frame by `parcel-length` (`records/shrednet.md` SN-16; E354
+SPEC §7 and its Step 1 at `:178-179`, `:198-215`). The frames are now 2404,
+1380 and 402 B, and over that module neither old needle occurs
+(`records/shrednet.md` SN-18). Shape B, the three homes, rows B1 to B8, the
+grammar, and the seventeen mutants with their red sets are unchanged. What
+moved, each in place with its line count held so that `:18` and `:1513-1521`
+stand: the status and date; in §2, the re-measure sentence, the subject's arm
+count, the witness's widths and lengths, the mutant lengths, the judge's
+observations and the bank's line numbers; Step 0's two needles; in Step 1,
+`pbw-arms` and `pbw-name`, each gaining `pf-pair`, and the MS5 witness's arm
+list; in Step 2, B6's term, the header comment, `gpb-missing`, `gpb-sum`, B6's
+title and MS7's label; in Step 3, the MS3, MS5, MS6, MT4 and MT7 needles and
+MT7's label; in §4, rows MS1 to MS3, MS5, MS7, MS8, MT3, MT4 and MT7, and the
+expected line; in §5, the radio floor, now 402 B.
+
+**The arm and its budget line.** `pf-pair` has a row in the bank's field
+table admitting `4 B` (`docs/banks/wire.md:833`). Its line is
+`.planning/REACH-MODEL.md:860`, which sits at that file's end as the last row
+of §12's table so that no line cited into §12 moves. B6 reads
+`length = w pf-pair + h × (w pf-link-id + w pf-key + w pf-check) + w pf-payload + w pf-tag`.
+The header is still the slots alone, 336, 336 and 126 B. The total is
+`parcel-length`, 2404, 1380 and 402 B (`docs/banks/wire.md:845-847`). The
+field table made room for its new row by dropping the blank line under Shard
+6's heading. Its header now sits at `:831`, and every bank line cited from
+outside this SPEC still holds what it held: the mark's digest row at `:841`
+(`docs/arcs/parts/shrednet-SN39.md:77`) and the profile rows at `:845-847`
+(E354 SPEC `:1005`). No mutant is added. B4 holds the pair row on every base
+run, and every row keeps a mutant (§4).
+
+**Measured.** Every run used the promoted `bin/chirality-bin` `7aa1941e` at
+`9b71e67c`, over a scratch overlay built from `git archive` of `lib/`,
+`prog/`, `bin/` and `tools/`. The overlay held the amended `docs/banks/wire.md`,
+`E341`'s kind, `E351`'s Step 1, `E354`'s Step 1 as SN-16 amends it, and
+Steps 1 to 3 here as amended. Each run went through `tools/contain/contain.sh`
+under a 1024 MB cap.
+- The front end ran whole: B1 to B8 and MX ok, all seventeen mutants at their
+  pinned sets, `parcel-budget: 26 passed, 0 failed`, peak 61 MB.
+- With every pin set to an impossible value, each mutant printed the
+  observations in §2's judge row.
+- The witness at `(2048 8)`, `(1024 8)`, `(256 3)` and `(1000 8)` printed the
+  widths 2, 32, 8, n, 16, 4 and the lengths 2404, 1380, 402, 1356. Under the
+  eight module mutants it printed §2's mutant row, with MS6 refused
+  `load: non-exhaustive case`. Peak 36 MB.
+- The same front end over the module with `E358`'s Step 1 appended below the
+  anchor (E358 SPEC `:136-219`): 26 passed, 0 failed, peak 61 MB.
+- Step 0's eight module needles each occur once over both texts. The old MS3
+  and MS5 needles occur in neither.
+
+**Residue.** The design's ⚑ (`docs/arcs/parts/shrednet-SN11.md` §8) records
+the same change. A SPEC-level `pipeline-audit` reads this section before the
+build. One stale quote lies outside this trigger and is left alone: §5 item
+2 quotes `42 B a slot` and `the 16 B tag` at `docs/banks/wire.md:851-852`,
+and the sentence it quoted now reads "at the slot widths `parcel-field-width`
+states" and "the tag" (`:850-851`).

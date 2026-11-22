@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 3
 status: audited
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # shrednet/SN11: the parcel budget check
@@ -46,12 +46,12 @@ rows (`:249-254`); its home line names `.planning/REACH-MODEL.md` §12
 
 | what exists | where | rung |
 |---|---|---|
-| the field table: link id `1 to 2 B`, key material `16 to 32 B`, per-hop MAC `16 B` with `8 B truncated` in the shrink column, the blinding element `32 B classical`, the payload *"a fixed size, then 16 B"* with a parenthetical on the same line, a mark's digest `32 B`, and the `×H` row | `.planning/REACH-MODEL.md:618-626` | DESIGNED, prose |
+| the field table: link id `1 to 2 B`, key material `16 to 32 B`, per-hop MAC `16 B` with `8 B truncated` in the shrink column, the blinding element `32 B classical`, the payload *"a fixed size, then 16 B"* with a parenthetical on the same line, a mark's digest `32 B`, and the `×H` row; the frame's pair field `4 B`, §12's last row, appended at the file's end | `.planning/REACH-MODEL.md:618-626`, `:860` | DESIGNED, prose |
 | the profile rows: `H`, payload, a `~` header and total per row; the radio row named *"500 B MTU"* in its label | `.planning/REACH-MODEL.md:628-633`; `docs/banks/wire.md:249-254` | DESIGNED |
 | *"The radio row binds"*: `H` is per medium because a 500 B MTU cannot carry the LAN profile | `.planning/REACH-MODEL.md:635-636` | DESIGNED |
 | the tag's line added on the payload's line *"so the lines cited below do not move"* | `.planning/REACH-MODEL.md:625` | DESIGNED |
-| the widths chosen: link id 2 B, key 32 B, check 8 B, tag 16 B; slot 42 B; 2400, 1376 and 398 B at the three pairs | `docs/arcs/parts/shrednet-SN10.md:242-247` | audited, `E354` minted |
-| the one statement of the widths: `ParcelField`, arms `pf-link-id`, `pf-key`, `pf-check`, `pf-payload`, `pf-tag`, and `parcel-field-width` total over it, the payload arm answering `n`; `enc-parcel`, `dec-parcel` and `parcel-length` read it, *"and `SN11` compares each arm with its line"* | `shrednet-SN10.md:256`, the face `:274`, `:283-284`, what it fixes for `SN11` `:345-346` | audited |
+| the widths chosen: link id 2 B, key 32 B, check 8 B, tag 16 B, the pair field 4 B; slot 42 B; frames of 2404, 1380 and 402 B at the three pairs | `docs/arcs/parts/shrednet-SN10.md:242-249` | audited, `E354` minted |
+| the one statement of the widths: `ParcelField`, arms `pf-link-id`, `pf-key`, `pf-check`, `pf-payload`, `pf-tag`, `pf-pair`, and `parcel-field-width` total over it, the payload arm answering `n`; `enc-parcel`, `dec-parcel` and `parcel-length` read it, *"and `SN11` compares each arm with its line"* | `shrednet-SN10.md:256`, the face `:274`, `:283-284`, what it fixes for `SN11` `:345-346` | audited |
 | no length, form, version or count field on the wire, held by this check failing a field with no line | `shrednet-SN10.md:249` | audited |
 | the blinding element no field of the frame, `SN31`'s | `shrednet-SN10.md:254` | audited |
 | the pairs held once in code as `medium-pair?`, its authority the bank's rows | `docs/arcs/parts/shrednet-SN8.md:244` | audited, `E351` minted |
@@ -72,7 +72,7 @@ rows (`:249-254`); its home line names `.planning/REACH-MODEL.md` §12
 16 B key, a 16 B MAC and a 32 B blinding element (`shrednet-SN10.md:62`). At
 `E354`'s 42 B slot and no element, the header is 336 B at `H` 8 and 126 B at
 `H` 3, against the bank's `~304 B` and `~134 B` (`docs/banks/wire.md:251-253`);
-the radio total is 398 B against `~390 B`. Each sits under the 500 B ceiling,
+the radio total, with the 4 B pair field, is 402 B against `~390 B`. Each sits under 500 B,
 and each figure the bank prints is now stale.
 
 ### Prior art
@@ -205,13 +205,13 @@ no second list exists.
 |---|---|---|---|
 | 1 | the widths are `parcel-field-width`'s, read through a witness compiled as the judge's child; the judge imports no shrednet module | RESOLVED | `shrednet-SN10.md:256`, `:345-346`; `records/author-calls.md:545`; `prog/gate-region-buffer.chiral:51-57` |
 | 2 | the budget's home is a field table in [[banks/wire]] Shard 6, each row citing its `.planning/REACH-MODEL.md` line and any ruling; the reach model keeps the pricing | RESOLVED | `docs/decisions/decision-ai-tier.md:19-26`; the bank already the human-tier home of the rows (`shrednet-SN8.md:244`, `shrednet-SN10.md:438-440`); `:628`'s author words name no file, and its subject, wire space, is what the table carries |
-| 3 | the admitted widths: link id 1 to 2 B (`:620`); key material 16 to 32 B (`:621`); per-hop check 8 or 16 B (`:622`, admitted at 8 by `records/author-calls.md:637`, `:696`); end-to-end tag 16 B (`:625`, `:637`); payload the medium row's payload (`:625` *"a fixed size"*, `:628-633`). A departure is a width outside its row's set. `medium` is judged by B5 alone (decision 10), so one fault reddens one row | RESOLVED | the lines and rulings cited; a range is the line's own statement, so a width inside it is no departure, and narrowing a range is a bank edit with its reason |
+| 3 | the admitted widths: link id 1 to 2 B (`:620`); key material 16 to 32 B (`:621`); per-hop check 8 or 16 B (`:622`, admitted at 8 by `records/author-calls.md:637`, `:696`); end-to-end tag 16 B (`:625`, `:637`); the pair field 4 B (`:860`, `records/author-calls.md:814`); payload the medium row's payload (`:625` *"a fixed size"*, `:628-633`). A departure is a width outside its row's set. `medium` is judged by B5 alone (decision 10), so one fault reddens one row | RESOLVED | the lines and rulings cited; a range is the line's own statement, so a width inside it is no departure, and narrowing a range is a bank edit with its reason |
 | 4 | a field with no line: every arm in the source's `ParcelField` form must be named by exactly one field row, else red; two rows naming one arm is red too | RESOLVED | the row; `shrednet-SN10.md:249` puts every new field through this |
 | 5 | a line with no field: the blinding element (`:624`), `SN31`'s; the `×H` row (`:623`), arithmetic; a mark's digest (`:626`), inside the payload, `SN16`'s. Each is a row marked `none` with its owner, and is no failure. A row naming an arm the source no longer declares is red, a stale line | RESOLVED | `shrednet-SN10.md:254`; `docs/arcs/shrednet-arc.md:184` (`SN16`) |
 | 6 | the witness must report every arm at every pair; a witness that does not compile against the subject is red, since its `case` over `ParcelField` has no `_` arm and a new arm is refused there (`non-exhaustive case`) | RESOLVED | `lib/typing/diag.chiral:487` |
-| 7 | the ceiling: a parcel's `parcel-length` at most its medium's stated ceiling. Radio's is 500 B; pool and tether state none, and their rows carry `none`. The check holds `parcel-length` to whatever ceiling the bank states; which radio the medium names and its frame are owed research (§2), and a frame under 398 B reopens `E351`'s radio pair, never this row | RESOLVED for the check | `:632`, `:635-636`, the figure's only statement, unpinned (§2). Every field inside its range sums to at most 422 B at radio, so today the ceiling binds only once a field is added; `SN31` and `SN36` add or widen fields, and this is the row that catches the sum |
-| 8 | the sum: at each pair, `parcel-length` equals `h` times the three slot widths, plus the payload, plus the tag | RESOLVED | `shrednet-SN10.md:256`: `parcel-length` reads the widths; a literal `42` there passes `E354`'s golden files until a width moves |
-| 9 | the profile table's header and total are exact figures the judge checks (336 and 2400, 336 and 1376, 126 and 398); the reach model's `~` estimates stay in the reach model as pricing | RESOLVED | §2's measurement; a figure printed beside a gate-read row and left unchecked is the drift the brief names |
+| 7 | the ceiling: a parcel's `parcel-length` at most its medium's stated ceiling. Radio's is 500 B; pool and tether state none, and their rows carry `none`. The check holds `parcel-length` to whatever ceiling the bank states; which radio the medium names and its frame are owed research (§2), and a frame under 402 B reopens `E351`'s radio pair, never this row | RESOLVED for the check | `:632`, `:635-636`, the figure's only statement, unpinned (§2). Every field inside its range sums to at most 426 B at radio, so today the ceiling binds only once a field is added; `SN31` and `SN36` add or widen fields, and this is the row that catches the sum |
+| 8 | the sum: at each pair, `parcel-length` equals the pair field, plus `h` times the three slot widths, plus the payload, plus the tag | RESOLVED | `shrednet-SN10.md:256`: `parcel-length` reads the widths; a literal `42` there passes `E354`'s golden files until a width moves |
+| 9 | the profile table's header and total are exact figures the judge checks (336 and 2404, 336 and 1380, 126 and 402); the reach model's `~` estimates stay in the reach model as pricing | RESOLVED | §2's measurement; a figure printed beside a gate-read row and left unchecked is the drift the brief names |
 | 10 | each profile row names its pair, its `H` equal to the pair's `h` and its payload to the pair's `n`, and the witness answers `medium-pair?` true for it and a `pf-payload` width equal to its payload; header and total are computed at the pair. The ceremonial row is a route kind with no pair of its own, marked `none (<reason>)` in the pair column and skipped by that mark | RESOLVED | `shrednet-SN8.md:244`; `:633` |
 | 11 | a pair `medium-pair?` admits beyond the bank's rows | DEFERRED(`E351`) | a predicate cannot be enumerated; `E351`'s gate tries outside pairs (`shrednet-SN8.md` gate rows, the `(7 7)` and `(2048 3)` refusals that `E354` repeats at `shrednet-SN10.md:317-318`) |
 | 12 | no vacuous pass: a table not found, zero field rows, zero profile rows with a pair, or no `ParcelField` form with an arm in the source, is red. B2 to B8 are not judged under a red B1, and B5 to B8 not on a witness that did not compile or run, so one red names its cause and no row passes over nothing | RESOLVED | *"A check aimed at a guess passes by looking at nothing"* (`docs/decisions/decision-census-gates.md:58`) |
@@ -252,8 +252,8 @@ mutant lines. Rows:
 - **B5** each profile row's pair admitted by `medium-pair?`, its `H` and
   payload equal to the pair's `h` and `n`, and `pf-payload`'s width at the pair
   equal to its payload (decision 10).
-- **B6** `parcel-length` equal to `h × (link + key + check) + payload + tag` at
-  each pair, every term the witness's width (decision 8).
+- **B6** `parcel-length` equal to `pair + h × (link + key + check) + payload + tag`
+  at each pair, every term the witness's width (decision 8).
 - **B7** `parcel-length` at most the ceiling where one is stated (decision 7).
 - **B8** the profile row's header and total equal to `h × (link + key + check)`
   and to `parcel-length` (decision 9).
@@ -268,8 +268,8 @@ moves:
   (B4, B8); **MS5** an arm `pf-extra` with width 4, added to
   `parcel-field-width` and not to `parcel-length`, the witness given its case
   (B2); **MS6** the same arm with the committed witness, refused at its `case`
-  (B2, B4); **MS7** `pf-key` 16, inside its range, with `parcel-length` written
-  as the literal `42 h + n + 16` (B6, B8); **MS8** `pf-payload` answering
+  (B2, B4); **MS7** `pf-key` 16, inside its range, with `parcel-length` past the
+  pair field written as the literal `42 h + n + 16` (B6, B8); **MS8** `pf-payload` answering
   `n + 1` (B5, B8); **MS9** the `ParcelField` form renamed in the source copy
   the judge reads (B1).
 - on the bank: **MT1** `pf-tag`'s row removed (B2); **MT2** the key row
@@ -299,13 +299,13 @@ moves:
      ```markdown
      - **What.** The budget table prices each field and who reads it
        (`.planning/REACH-MODEL.md:618-626`), then four profiles (`:628-633`).
-       The field table is what a parcel admits, one row per budget line, each
-       citing the line and ruling it takes its widths from; the reach model
-       keeps the pricing. The parcel budget check, E<NN>, reads both tables on
-       every run, against the widths `parcel-field-width` states.
+       The field table is what a parcel admits, one row per budget line, each citing
+       the line and ruling it takes its widths from; the reach model keeps the pricing.
+       The parcel budget check, E<NN>, reads both tables on every run against `parcel-field-width`.
 
        | field | parcel field | admits | line |
        |---|---|---|---|
+       | the parcel's pair | `pf-pair` | 4 B | `.planning/REACH-MODEL.md:860`; `records/author-calls.md:814`, option (b) |
        | per-hop link id | `pf-link-id` | 1 to 2 B | `.planning/REACH-MODEL.md:620` |
        | per-hop key material | `pf-key` | 16 to 32 B | `.planning/REACH-MODEL.md:621` |
        | per-hop check | `pf-check` | 8 or 16 B | `.planning/REACH-MODEL.md:622`; 8 B by `records/author-calls.md:637`, `:696` |
@@ -317,13 +317,13 @@ moves:
 
        | profile | pair | H | payload | ceiling | header | total |
        |---|---|---|---|---|---|---|
-       | pool, LAN segment | `(2048 8)` | 8 | 2048 B | none | 336 B | 2400 B |
-       | tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1376 B |
-       | radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 398 B |
+       | pool, LAN segment | `(2048 8)` | 8 | 2048 B | none | 336 B | 2404 B |
+       | tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1380 B |
+       | radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 402 B |
        | ceremonial, rotating tag | none (a route kind, no pair of its own) | 8 | 2048 B | none | ~384 B, no blinding element | ~2.4 KB |
 
        The header is H slots of link id, key and check, 42 B a slot at E354's
-       widths; the total is header, payload and the 16 B tag, which is
+       widths; the total is the 4 B pair field, header, payload and the 16 B tag, which is
        `parcel-length`. The reach model's `~304 B` and `~134 B` take a 16 B key,
        a 16 B MAC and a 32 B blinding element and leave the tag out
        (`docs/arcs/parts/shrednet-SN10.md:62`). The ceremonial row's figures are
@@ -349,8 +349,8 @@ moves:
      ```
 
      The three header figures and three totals are §2's measurement: 8 × 42 =
-     336, 336 + 2048 + 16 = 2400, 336 + 1024 + 16 = 1376, 3 × 42 = 126,
-     126 + 256 + 16 = 398. They agree with `shrednet-SN10.md:247`.
+     336, 4 + 336 + 2048 + 16 = 2404, 4 + 336 + 1024 + 16 = 1380, 3 × 42 = 126,
+     4 + 126 + 256 + 16 = 402. They agree with `shrednet-SN10.md:247`.
   2. A revisit of the arc: requirement 3's observation and row `SN11`'s text
      re-pointed from `.planning/REACH-MODEL.md:618-626` to the bank's field
      table (`docs/arcs/shrednet-arc.md:149-150`, `:179`), edited in place.
@@ -367,7 +367,7 @@ moves:
      table. The author's words at `:628` name no file, so the move changes
      where the budget is written, not what was ruled.
   6. Reported as owed research (§2): which radio the radio medium names and
-     its largest frame. A frame under 398 B is a revisit of `E351`'s radio
+     its largest frame. A frame under 402 B is a revisit of `E351`'s radio
      pair.
 - **Catalog row:**
   `| E<NN> | **The parcel budget check: every parcel field's width is held to its line in the wire budget, every field has a line, and every parcel fits its medium.** A native judge, prog/gate-parcel-budget.chiral on E208's floor, joins three homes each read once: the arms of ParcelField read from lib/protocol/shrednet/parcel.chiral's source, each arm's width and parcel-length from parcel-field-width through a witness compiled by the compiler under test as the judge's child, and the admitted widths from the field table in the wire bank's Shard 6, each row citing its reach-model line and ruling; red on a width outside its row, an arm with no row, a row whose arm is gone, a witness that does not compile against the subject, a parcel over its medium's ceiling (radio 500 B), a parcel-length that is not the sum of its widths, a profile row whose pair is no medium or whose H or payload is not its pair's, a stale header or total in the bank, and on reading no rows | tool | none pinned; compile-time layout assertions (C11 _Static_assert over sizeof, Linux BUILD_BUG_ON, Rust const asserts over size_of) and width-once format languages (Kaitai Struct, ASN.1 PER), owed research | internal | requirement 3 of the shrednet arc: the budget check fails a field whose width departs from its line; the widths stated once by E354 (shrednet/SN10 decision 16), the budget tracked in the human tier by decisions/decision-ai-tier, the gate native by records/author-calls.md:546 and its judge importing nothing it judges by :545; shrednet/SN36 widens no field without it | SH |`
@@ -461,3 +461,59 @@ moves:
   output, nothing exposed.
 - **Prior art.** Stated, unpinned, and owed: compile-time layout assertions and
   width-once format languages (§2), and now the radio frame.
+
+## 8. Revisit SN-19, 2026-11-22: the frame's pair field
+
+⚑ Before this revisit the design read `ParcelField` as five arms and
+`parcel-length` as the slots, the payload and the tag, which made the frames
+2400, 1376 and 398 B, with 422 B the largest in-range sum at radio. The author
+ruled at `records/author-calls.md:814`, option (b), that a route runs at its
+narrowest pair padded inside wider frames. `SN10`'s revisit then gave every
+frame a field naming its parcel's pair: `pf-pair`, 4 B, two 2 B little-endian
+words at offset 0, the sixth arm of `ParcelField`, counted once per frame by
+`parcel-length` (`docs/arcs/parts/shrednet-SN10.md:249`, `:256`;
+`records/shrednet.md` SN-16). The frames are now 2404, 1380 and 402 B. The
+largest in-range sum at radio is 426 B, still under the 500 B figure. Shape
+B, the three homes, decisions 1, 2, 4 to 6 and 10 to 16, rows B1 to B5, B7
+and B8, and the seventeen mutants with their red sets are unchanged.
+
+What moved, each in place with its line count held through every cited range:
+- the date;
+- §2's field-table row, which gains `:860`, and its rows `:53` and `:54`;
+- the measurement paragraph;
+- decision 3, which admits the pair field at 4 B from its new line;
+- decisions 7, 8 and 9;
+- B6, now `pair + h × (link + key + check) + payload + tag`;
+- MS7's wording;
+- §6 item 1's text, which gains the pair row (one line of its prose folded),
+  the totals and the arithmetic;
+- item 6's radio floor, now 402 B.
+
+§7's audit reads as it did on 2026-11-19.
+
+**The budget line.** `SN11` fails a field with no line, so the pair field
+needed one. `.planning/REACH-MODEL.md:860` states it at 4 B, the last row of
+§12's wire budget table. It sits at the file's end, and the §12 heading
+(`:616`) points to it, so that no line cited into §12 moves. The tag's line was
+instead put on the payload's line, which this design's §3 item 2 counts as two
+fields on one line. The wire bank's field table carries the row
+``| the parcel's pair | `pf-pair` | 4 B | … |`` at `docs/banks/wire.md:833`, and
+the profile totals read 2404, 1380 and 402 B at `:845-847`. The header column
+stays the slots alone (336, 336, 126 B), so B8 reads it as before.
+
+**Measured.** The run is in E355 SPEC §6. Steps 1 to 3 as amended, over
+`E354`'s Step 1 as SN-16 amends it, read 26 passed and 0 failed at
+`9b71e67c`. They read the same with `E358`'s Step 1 appended.
+
+**Prior art.** No new fork. The field's precedent is Tor's proposal 340, a
+`length u16` inside a fixed cell (FD-94, `records/findings.md:3600`), which
+`SN10` already cites. The width-to-budget question stays owed research, as §2
+states. Queries of `records/findings.md` for `pair field`, `field width`,
+`budget line`, `BUILD_BUG_ON` and `Kaitai` matched nothing.
+`static_assert` matched only the font-layout prose (`:527`, `:619`).
+
+**Residue.** None owed by this row. `SN9` decision 9
+(`docs/arcs/parts/shrednet-SN9.md:312`) states no frame length. Its decisions
+3 and 14 carry the reach model's estimates (about 390 B radio, about 1.3 KB
+tether, 2.4 KB pool), and those are the session's to weigh. Nothing here has
+been read by a `pipeline-audit`.

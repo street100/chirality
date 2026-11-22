@@ -244,7 +244,7 @@ data layer to a compositor.
 
 ### Shard 6 · the wire budget per medium, and `H` · **DECISION**
 - **What.** The budget table prices each field and who reads it
-  (`.planning/REACH-MODEL.md:618-626`), then four profiles (`:628-633`), re-measured at `E354`'s widths below; the field table and the grammar `E355` reads are at "Shard 6, the parcel budget tables" at the end:
+  (`.planning/REACH-MODEL.md:618-626`, `:860`), then four profiles (`:628-633`), re-measured at `E354`'s widths below; the field table and the grammar `E355` reads are at "Shard 6, the parcel budget tables" at the end:
 
   | profile | `H` | payload | header | total |
   |---|---|---|---|---|
@@ -826,11 +826,11 @@ Open items, each left open.
   [[banks/erasure]]: §3.
 
 ### Shard 6, the parcel budget tables · **`E355`'s authority, 2026-11-19**
-
 The field table is what a parcel admits, one row per budget line, each citing the line and ruling it takes its widths from; the reach model keeps the pricing. `E355` reads both tables on every run against the widths `parcel-field-width` states (`docs/arcs/parts/shrednet-SN11.md`).
 
 | field | parcel field | admits | line |
 |---|---|---|---|
+| the parcel's pair | `pf-pair` | 4 B | `.planning/REACH-MODEL.md:860`; `records/author-calls.md:814`, option (b) |
 | per-hop link id | `pf-link-id` | 1 to 2 B | `.planning/REACH-MODEL.md:620` |
 | per-hop key material | `pf-key` | 16 to 32 B | `.planning/REACH-MODEL.md:621` |
 | per-hop check | `pf-check` | 8 or 16 B | `.planning/REACH-MODEL.md:622`; 8 B by `records/author-calls.md:637`, `:696` |
@@ -842,13 +842,13 @@ The field table is what a parcel admits, one row per budget line, each citing th
 
 | profile | pair | H | payload | ceiling | header | total |
 |---|---|---|---|---|---|---|
-| pool, LAN segment | `(2048 8)` | 8 | 2048 B | none | 336 B | 2400 B |
-| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1376 B |
-| radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 398 B |
+| pool, LAN segment | `(2048 8)` | 8 | 2048 B | none | 336 B | 2404 B |
+| tether | `(1024 8)` | 8 | 1024 B | none | 336 B | 1380 B |
+| radio | `(256 3)` | 3 | 256 B | 500 B | 126 B | 402 B |
 | ceremonial, rotating tag | none (a route kind, no pair of its own) | 8 | 2048 B | none | ~384 B, no blinding element | ~2.4 KB |
 
 The header is H slots of link id, key and check, at the slot widths
-`parcel-field-width` states; the total is header, payload and the tag, which is
+`parcel-field-width` states; the total is the pair field, header, payload and tag, which is
 `parcel-length`. The reach model's `~304 B` and `~134 B` take a 16 B key,
 a 16 B MAC and a 32 B blinding element and leave the tag out
 (`docs/arcs/parts/shrednet-SN10.md:62`). The ceremonial row's figures are

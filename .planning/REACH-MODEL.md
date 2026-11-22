@@ -613,7 +613,7 @@ column writes is the replay cache.
 | open its own slice | per packet | 1 symmetric | none | nothing added |
 | reply through a SURB | per reply | n symmetric on a route it did not build | none | one packet. **It never learns whom it answers** |
 
-### The wire budget
+### The wire budget · the frame's pair field, the table's last row, is at the file's end (`:860`)
 
 | field | size | who reads it | can it shrink |
 |---|---|---|---|
@@ -850,3 +850,11 @@ verbs have moved it.
 - DHT anonymity failure modes: <https://www.freehaven.net/anonbib/cache/wpes09-dht-attack.pdf>
 - NDN stateful forwarding and Interest Flooding: <https://arxiv.org/pdf/1902.09033>
 - QUIC connection ID rotation: <https://quicwg.org/load-balancers/draft-ietf-quic-load-balancers.html>
+
+## §12, continued · the frame's pair field
+
+The last row of §12's wire budget table (`:618-626`). It stands here, at the file's end, so the lines cited into §12 hold.
+
+| field | size | who reads it | can it shrink |
+|---|---|---|---|
+| the parcel's pair, once per frame | 4 B: `n` then `h`, a 2 B little-endian word each (`docs/arcs/parts/shrednet-SN10.md:249`) | every hop, which learns the route's narrowest row from it (`records/author-calls.md:814`, option (b)) | to 1 B as a row number, at the cost of a second statement of the rows beside `medium-pair?`, which `docs/arcs/parts/shrednet-SN10.md:249` declines |
