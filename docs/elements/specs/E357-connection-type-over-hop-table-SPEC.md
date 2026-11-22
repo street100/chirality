@@ -48,7 +48,7 @@ updated: 2026-11-22
   link in one monomorphic linear vector and each bus's handles in its `buses`
   field, and a linear connection naming its first link. The face is the
   design's sketch (`:312-335`) and prose (`:337-364`), as revised by SN-04,
-  SN-05, SN-09, SN-10, SN-17, SN-22 and SN-23 (`records/shrednet.md`), with the constraints of §2 and §6.
+  SN-05, SN-09, SN-10, SN-17, SN-22, SN-23 and SN-27 (`records/shrednet.md`), with the constraints of §2 and §6.
   The decisions are the design's table (`:370-396`) and its decisions 28 and 29 at its end.
 - **Non-goals:** the six crossings (`E356`); the codec and the audience views
   (`E354`, `E358`); the beat and the outbox (`E347`); the router, its `Way` and
@@ -102,12 +102,12 @@ forward, the three makers and a frame reader). **Measured, unpinned.**
 | M. the cursor's two loads, decision 13 (`:382`) | `optimize` moves no load or store across one on an effectful def | `optimize` is `dead` after `fold` (`lib/lowering/upper/optimize.chiral:273`); `droppable?` drops a const, a prim, a `blen`, a `bget` and a nullary constructor whose result is unused (`:174-181`), never an `i-call`; no pass reorders instructions (`:1-9`) | agrees: each `pool-view-read-word` is a call kept in program order |
 | N. the frame lengths, `E354` SPEC `:213-215` and §7, decision 12 | 2404 B local, 1380 B tether, 33 slots of 2404 B in `(Pool 79332)` (SN-17; 2400 B, 1376 B and `(Pool 79200)` before SN-16) | `parcel-length n h` is `4 + h · parcel-slot-length + n + 16` under SN-16; Q3's frame was 2400 B before it, Q7's are 2404 and 1380 B | agrees: every length from `parcel-length` at the link's pair; the ring's slot count spelled once |
 | O. the linear forms, P1b, P3c (design `:151`, `:155`) | `NodeLinkVec`, `PeerViewVec` and `BusHandlesVec` closed by threading result sums | a linear parameter must be declared `(1 x T)`; a `let` binding an expression that consumes a linear field binder fails, and so does a value computed from one passed at an ω seat, `+`'s operand or an ω constructor field (Q6); a constructor takes its indices from an expected type | **constrains:** every walk threads a result sum carrying the vector; every count is an accumulator argument; a close answers its count inside the sum that carries `buses`; constructors are written under an expected type |
-| P. names, `E342` (`docs/arcs/parts/shrednet-SN41.md:269-270`) | the design's names free (decision 27, `:396`) | re-grepped at `ebada698` with `git grep -w` over `.chiral`, `.prog`, `.port`, `.sh`: the design's names (with SN-09's `pair-refused` and SN-10's `BusHandles`, `bus-handles`, `BusHandlesVec`, `bus-handles-nil`, `bus-handles-cons`, `buses`, `hop-table-wake`, `pool-bus-open`, `pool-bus-step`, `pool-bus-close`, `sock-link`, `pool-bus`) and this SPEC's (`node-link-crypto-form`, `node-link-stream`, `node-link-tether`, `NodeLinkMade`, `node-link-made`, `node-link-refused`, `HopTableForwardR`, `hop-table-forward-queued`, `hop-table-forward-no-link`, `hop-table-forward-pair`, `hop-table-forward-full`, `BuiltFrame`, `built-none`, `built-frame`, `PeerViewVec`, `peer-view-nil`, `peer-view-cons`, `node-link-nil`, `node-link-cons`) have no site; SN-22's `connection-skeleton-of`, `ConnectionSkeletonR` and `connection-skeleton-read` have none at `bfe1ff2c` (§8). No whole name is a reserved bare word and no component a reserved component word | agrees. Subject prefix `hts-`, judge prefix `ght-`, both free. The forward's arms follow `connection-open-no-link` and `connection-open-pair` (`:337-341`), the makers' refusal the wire's `refused` |
+| P. names, `E342` (`docs/arcs/parts/shrednet-SN41.md:269-270`) | the design's names free (decision 27, `:396`) | re-grepped at `ebada698` with `git grep -w` over `.chiral`, `.prog`, `.port`, `.sh`: the design's names (with SN-09's `pair-refused` and SN-10's `BusHandles`, `bus-handles`, `BusHandlesVec`, `bus-handles-nil`, `bus-handles-cons`, `buses`, `hop-table-wake`, `pool-bus-open`, `pool-bus-step`, `pool-bus-close`, `sock-link`, `pool-bus`) and this SPEC's (`node-link-crypto-form`, `node-link-stream`, `node-link-tether`, `NodeLinkMade`, `node-link-made`, `node-link-refused`, `HopTableForwardR`, `hop-table-forward-queued`, `hop-table-forward-no-link`, `hop-table-forward-pair`, `hop-table-forward-full`, `BuiltFrame`, `built-none`, `built-frame`, `PeerViewVec`, `peer-view-nil`, `peer-view-cons`, `node-link-nil`, `node-link-cons`) have no site; SN-22's `connection-skeleton-of`, `ConnectionSkeletonR` and `connection-skeleton-read` have none at `bfe1ff2c` (§8). No whole name is a reserved bare word and no component a reserved component word | agrees. Subject prefix `hts-`, judge prefix `ght-`, both free. The forward's arms follow `connection-open-no-link` and `connection-open-pair` (`:337-341`), the makers' refusal the wire's `refused`. SN-27's `hop-table-link`, `HopTableLinkR`, `hop-table-link-stream`, `hop-table-link-tether`, `hop-table-link-bus`, `hop-table-link-none` and the mutant file stem `hts-case` have no site at `bcc9521c` (§11) |
 | Q. `E341`'s live walk (its C9) and Phase 138's census | none | a constant naming `insecure` outside `lib/protocol/shrednet/` is a site (`E347` SPEC `:72`); every data under `lib/protocol/shrednet/` takes `CryptoForm` as its first parameter (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:30-31`), and the probe's close sum `HopTableClosed ((B (type 0)))` would fail it | **constrains:** subjects and fixtures under `tools/test/samples/e357/` name their indices through the modules' constants; none spells `insecure`. Every data in the three modules, the sums named at implement time among them, takes `(l CryptoForm)` first |
 | R. the bounds census, `records/bounds-census.md:3-8` | none | every `str-sub` and `bslice` carries a verdict | **constrains:** the stream tail is cut by `parcel-copy` (`E354`); no new `bslice` in the three modules, the subjects or the judge |
 | S. the phase number | none | `tools/test/run-tests.sh` runs phases to 165 (`:440-441`); claims re-grepped at `ebada698` over `docs/`, `records/`, `tools/`, `.planning/`: `E356` now claims 160 and `E358` 154, so the collision of the first run is gone; `Phase 159` occurs only in this SPEC | **constrains:** Phase 159, re-grepped at step 0 |
 | T. the build order, design `:500-504` | after the crossings, `E341`, `E342`, `E347`, `E350`, `E351`, `E354`, `E358`, `E349`, `E199`, `E339`, `clock/TI2` | `E350` and `E199` built (`docs/elements/ledger.md:603`, `:218`); `E339`, `E341`, `E342`, `E347`, `E349`, `E351`, `E354`, `E356`, `E358`, `E385` SPECs audited, unbuilt; `E394` minted, its SPEC unwritten (§8); `clock/TI2` open and unminted; `syscall-custody/SC10` open and unminted, its row naming X5 among what it blocks (`docs/arcs/syscall-custody-arc.md:185`; `records/shrednet.md` SN-12) | **constrains:** `E342`, `E341`, `E351`, `E354`, `E358`; `E385`, `E394`; `E347`; `E339`, `E349`, `E356`; `clock/TI2`; `syscall-custody/SC10`; then this element. Step 0 checks each |
-| U. the table's parameters, decision 24 (`:393`), *"a table indexed by two `CryptoForm`s first and `B` after is the SPEC's to probe"* | `(data HopTable ((l CryptoForm) (p CryptoForm) (B (type 0))) … (1 buses B))`, every pure def generic in `B` and handing `buses` through | Q3 runs it at `Unit`, Q4 at `(BusHandlesVec node-link-crypto-form)` with a live pool, the forward generic in `B` at both; a close dropping `buses` is refused (Q4b) | agrees. Every result sum carrying the table takes `B` |
+| U. the table's parameters, decision 24 (`:393`), *"a table indexed by two `CryptoForm`s first and `B` after is the SPEC's to probe"* | `(data HopTable ((l CryptoForm) (p CryptoForm) (B (type 0))) … (1 buses B))`, every pure def generic in `B` and handing `buses` through | Q3 runs it at `Unit`, Q4 at `(BusHandlesVec node-link-crypto-form)` with a live pool, the forward generic in `B` at both; a close dropping `buses` is refused (Q4b) | agrees. Every result sum carrying the table takes `B`, and after it `r v k g`, declared by SN-27 for `E381`'s fields and named by no field here (§11) |
 | V. the split's service, decisions 10 and 24 (`:379`, `:393`) | `hop-table-wake` generic in `B` over the `Sock` links; `hop-table-step` at `Unit` refusing a table holding an `nl-bus` arm; `pool-bus-step` writing the bus arms' beats and scanning their views before it calls the wake | `SN13`'s F2 (`docs/arcs/parts/shrednet-SN13.md:109`) compiles a bus step calling the generic step at its own type; F3 (`:110`) refuses a stream root importing the bus module under its profile | agrees. **Constrains:** `pool-bus-step` reads the join `Sock`s' numbers by `sock-fd-number` and hands them to `hop-table-wake` as a `(List I64)`, then runs the joins and departures the wake answers ready |
 
 - **Constraints carried into §3:** per-part indices on every data; the one
@@ -188,14 +188,14 @@ and owed, as SN-09 and SN-10 state.
   - `BusHandles ((l CryptoForm))`: `(bus-handles (id I64) (1 own (Pool 79332)) (1 fd Fd) (1 peers (PeerViewVec l)))`, keyed by its bus link's id; `BusHandlesVec ((l CryptoForm))`: `bus-handles-nil`, `(bus-handles-cons (1 hd (BusHandles l)) (1 tl (BusHandlesVec l)))`. Types alone here; no def in this module cases them but `node-link-bus`'s cons.
   - `Heard ((l CryptoForm) (p CryptoForm))`: `heard-local-hop`, `heard-local-destination`, `heard-tether-hop`, `heard-tether-destination`, `heard-radio-hop`, `heard-radio-destination`, each `(link I64) (peer I64)` then `(view (HopView p 2048 8))`, `(body (Payload p 2048 8))`, and the same at `1024 8` and at `256 3` (design `:353`), the arm the row its frame's field named, whatever the arriving link; `peer` the bus view's id, 0 on a stream or tether.
   - `Connection ((l CryptoForm) (k CryptoForm) (s CryptoForm) (n I64) (h I64))`, `k` the party part and `s` the socket part (§8): `(connection (link I64) (source I64) (onward (List (refine I64 (>= 1) (<= 65534)))) (client (SkeletonField l (Party k))) (destination (SkeletonField l (Party k))) (socket (SkeletonField l (Socket s))) (protocol (Protocol l)) (1 live Unit))`.
-  - `HopTable ((l CryptoForm) (p CryptoForm) (B (type 0)))`: `(hop-table (1 links (NodeLinkVec l p)) (heard (Pair (List (Heard l p)) (List (Heard l p)))) (unsent-local (List (Pair I64 (Parcel p 2048 8)))) (unsent-tether (List (Pair I64 (Parcel p 1024 8)))) (unsent-radio (List (Pair I64 (Parcel p 256 3)))) (dropped I64) (next-link I64) (next-source I64) (1 buses B))`; `next-link` and `next-source` start at 1, so no connection's source is 0 or below, and a forward's, `(- 0 inbound)`, is below 0 (§10).
-  - Result sums, each carrying the table at `B` on every arm and every linear value given: `NodeLinkMade ((l) (p) (B) (H (type 0)))` (`node-link-made (id I64) (1 t …)`, `node-link-refused (1 back H) (1 t …)`); `ConnectionOpenR ((l) (p) (B) (c CryptoForm) (k CryptoForm) (s CryptoForm) (n) (h))` (`connection-opened (1 c …) (1 t …)`, `connection-open-no-link`, `connection-open-pair (n I64) (h I64)` (no row, or not fitting the first link's arm), `connection-open-onward (id I64)`, `connection-open-long (len I64)`, each refusal with the table); `ConnectionPutR`, taking the connection's `k` and `s` (§8) (`connection-queued`, `connection-full (body (Payload p n h))`, `connection-gone (body …)`, each with the connection and the table); `ConnectionCloseR ((l) (p) (B))` (`connection-closed-local (parcels (List (Parcel p 2048 8))) (1 t …)`, `connection-closed-tether (parcels (List (Parcel p 1024 8))) (1 t …)`, `connection-closed-radio (parcels (List (Parcel p 256 3))) (1 t …)`); `ConnectionHearR ((l) (p) (B))` (`connection-heard (entry (Heard l p)) (1 t …)`, `connection-heard-none (1 t …)`); `HopTableForwardR ((l) (p) (B) (n I64) (h I64))` (`hop-table-forward-queued (1 t …)`, `hop-table-forward-no-link (view (HopView p n h)) (1 t …)`, `hop-table-forward-pair (view …) (1 t …)`, `hop-table-forward-full (view …) (1 t …)`); `ConnectionSkeletonR ((l) (k) (s) (n) (h))` (`connection-skeleton-read (skeleton (ConnectionSkeleton l k s)) (1 c …)`, §8). The walks' one-field sums over the vector are named at implement time against row P, each taking `(l CryptoForm)` first (row Q).
+  - `HopTable ((l CryptoForm) (p CryptoForm) (B (type 0)))`: `(hop-table (1 links (NodeLinkVec l p)) (heard (Pair (List (Heard l p)) (List (Heard l p)))) (unsent-local (List (Pair I64 (Parcel p 2048 8)))) (unsent-tether (List (Pair I64 (Parcel p 1024 8)))) (unsent-radio (List (Pair I64 (Parcel p 256 3)))) (dropped I64) (next-link I64) (next-source I64) (1 buses B))`, the table's parameters `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))` by SN-27 (§11): `r v k g` the route, mark, party and grant parts `E381`'s fields take, named by no field here, every def in the three modules generic in them and every type naming the table in this SPEC carrying them after `B`; `next-link` and `next-source` start at 1, so no connection's source is 0 or below, and a forward's, `(- 0 inbound)`, is below 0 (§10).
+  - Result sums, each carrying the table at `B` on every arm and every linear value given: `NodeLinkMade ((l) (p) (B) (H (type 0)))` (`node-link-made (id I64) (1 t …)`, `node-link-refused (1 back H) (1 t …)`); `ConnectionOpenR ((l) (p) (B) (c CryptoForm) (k CryptoForm) (s CryptoForm) (n) (h))` (`connection-opened (1 c …) (1 t …)`, `connection-open-no-link`, `connection-open-pair (n I64) (h I64)` (no row, or not fitting the first link's arm), `connection-open-onward (id I64)`, `connection-open-long (len I64)`, each refusal with the table); `ConnectionPutR`, taking the connection's `k` and `s` (§8) (`connection-queued`, `connection-full (body (Payload p n h))`, `connection-gone (body …)`, each with the connection and the table); `ConnectionCloseR ((l) (p) (B))` (`connection-closed-local (parcels (List (Parcel p 2048 8))) (1 t …)`, `connection-closed-tether (parcels (List (Parcel p 1024 8))) (1 t …)`, `connection-closed-radio (parcels (List (Parcel p 256 3))) (1 t …)`); `ConnectionHearR ((l) (p) (B))` (`connection-heard (entry (Heard l p)) (1 t …)`, `connection-heard-none (1 t …)`); `HopTableForwardR ((l) (p) (B) (n I64) (h I64))` (`hop-table-forward-queued (1 t …)`, `hop-table-forward-no-link (view (HopView p n h)) (1 t …)`, `hop-table-forward-pair (view …) (1 t …)`, `hop-table-forward-full (view …) (1 t …)`); `ConnectionSkeletonR ((l) (k) (s) (n) (h))` (`connection-skeleton-read (skeleton (ConnectionSkeleton l k s)) (1 c …)`, §8). The walks' one-field sums over the vector are named at implement time against row P, each taking `(l CryptoForm)` first (row Q). `HopTableLinkR ((l) (p) (B) (r) (v) (k) (g))` (`hop-table-link-stream (plan (NodeLinkPlan l)) (1 t …)`, `hop-table-link-tether (plan …) (1 t …)`, `hop-table-link-bus (plan …) (1 t …)`, `hop-table-link-none (1 t …)`, §11). Every sum carrying the table takes `r v k g` after `B`; one carrying a connection beside it binds the connection's party part as that `k`.
   - `node-link-stream`, `node-link-tether`, generic in `B`: a `(1 s Sock)`, a plan, the table; refused with the `Sock` when `next-link` is outside 1 to 65534; else the link at `next-link`, its wire empty (`outbox-new` at the plan's depth and room, `built-none`, `idle` from `parcel-idle` and `enc-parcel` at the arm's pair as link and parcel pair both, `last` -1, `t0` 0 until the first wake sets it), consed onto the vector, `next-link + 1`.
-  - `node-link-bus`, at `(HopTable node-link-crypto-form parcel-crypto-form (BusHandlesVec node-link-crypto-form))`: a `(1 r (PoolR 79332))`, a plan, the table; refused with the `PoolR` under the same rule; else `nl-bus` at `next-link` with `cursor` 0 and an empty wire, and `(bus-handles id own fd peer-view-nil)` consed onto `buses` (Q4, Q5). The cursor word's store of 0 is `pool-bus-open`'s, before this call.
+  - `node-link-bus`, at `(HopTable node-link-crypto-form parcel-crypto-form (BusHandlesVec node-link-crypto-form))`: a `(1 q (PoolR 79332))`, a plan, the table; refused with the `PoolR` under the same rule; else `nl-bus` at `next-link` with `cursor` 0 and an empty wire, and `(bus-handles id own fd peer-view-nil)` consed onto `buses` (Q4, Q5). The cursor word's store of 0 is `pool-bus-open`'s, before this call.
   - `connection-open` generic in `B`, `(0 c CryptoForm) (0 k CryptoForm) (w n) (w h)`, a `(Route I64)`, the client and the destination each a `(SkeletonField c (Party k))`, the service a `(Maybe Bytes)`, and the table (`:337-341`; §8): `route-next` gives the first link and the onward ids; refuses an absent link, `(n, h)` no row by `medium-pair?` or not fitting inside the arm's pair (`n <= m`, `h <= g`), an onward id outside 1 to 65534 (each id passed through the refinement only behind its two guards), more than `h - 1` onward steps; else `connection-opened` with source `next-source`, the ends as passed, the socket and the protocol by §8, the result's `s` at `socket-crypto-form`, and `next-source + 1`.
   - `connection-put` (`:342-346`, decision 4): finds the link; tests that `(n, h)` fits its arm's pair; retypes the payload at its own row, the row chosen by comparing `(n, h)` with each row's literals, by `payload-make` over `payload-bytes`, never at the arm's pair; `parcel-make` at that row with the stored onward ids; `outbox-put` under the source as that row's `ob-parcel` arm; a refused fit test, retype or `parcel-make` answers `connection-gone`, `outbox-full` answers `connection-full`, an absent link `connection-gone`.
   - `connection-close` (`:347-353`): cases `live`; `outbox-drain` of its source on its link, dropping and counting in the link's `dropped` any `ob-onward` met; the built frame when its entry is this source's `ob-parcel` and `sent` is 0 (`built-none` left behind); the source's entries in the `unsent` field of its row; the arm per row G.
-  - `connection-hear`: `outbox-fifo-pop` of `heard`. `connection-skeleton-of`, generic in `l k s` with `(w n) (w h)`, cases the connection with every field named and answers `ConnectionSkeletonR` (§8).
+  - `connection-hear`: `outbox-fifo-pop` of `heard`. `connection-skeleton-of`, generic in `l k s` with `(w n) (w h)`, cases the connection with every field named and answers `ConnectionSkeletonR` (§8). `hop-table-link`, generic in `B r v k g`, a link id and the table: the vector's walk, a one-field result sum per step (row O), answering the live link of that id as its arm's `HopTableLinkR` arm with its plan, or `hop-table-link-none`, the table rebuilt on every arm; the one reader of a link for a module outside the three (§11).
   - `hop-table-forward` (`:354`, decision 21), generic in `B`, `(w n I64) (w h I64)`, `(inbound I64)` the id of the link the view was heard on, a `(HopView parcel-crypto-form n h)` and the table: `inbound` found live by the vector's walk, else `hop-table-forward-no-link` with the view; the link `hop-view-next` names found by the same walk; `(n, h)` tested to fit its arm's pair, `(2048 8)` on `nl-stream` and `nl-bus` and `(1024 8)` on `nl-tether`; the onward from `hop-view-onward` retyped at its own row by `onward-make n h 2048 8`, `onward-make n h 1024 8` or `onward-make n h 256 3`, the row chosen by comparing `(n, h)` with each row's literals; `some` put by `outbox-put` under source `(- 0 inbound)` as that row's `ob-onward` arm, answering `hop-table-forward-queued`, or `hop-table-forward-full` with the view when `outbox-full`, that source at the plan's depth or the link at its room; an onward wider than the link, `(n, h)` no row, or `none` answers `hop-table-forward-pair` with the view and that link's `pair-refused` plus one, its outbox unchanged; no link of that id answers `hop-table-forward-no-link` with the view. Never a throw; never a `none` uncounted. The put is three defs, one per row (row F); the forward cases neither `HopView` nor `OnwardParcel`.
   - the pure parts of the wake, written here so the gate reads them without a socket, each generic in `B`: `hop-table-due` (for each `Sock` link and bus link, whether a beat is due at `now`, the beats missed, the next instant), `node-link-frame` (the next frame from `beat-fill`: an `ob-parcel` arm by `enc-parcel`, an `ob-onward` arm by `enc-onward`, each at the link's pair then the arm's row, idle by the stored `idle`, `fill-none` nothing; an encode refusal, reachable only by an open-built entry, drops the entry, counts it in `refused` and writes the idle frame), `node-link-hear` (a frame decoded by `dec-parcel` at the arm's pair as link and parcel pair, and on `parcel-dec-pair pn ph` again at the row `(pn ph)` names, chosen by comparing it with each row fitting the arm and called at that row's literals; the decoded parcel read once by `parcel-audience` at its row into the heard queue as that row's arm: `pa-idle` dropped, `pa-unopened` dropped and counted in `unopened`, a hop or a destination queued as its `Heard` arm when the link's share is under `heard-room`, else dropped and counted in `dropped`; every other `dec-parcel` refusal, `parcel-dec-wide` and `parcel-dec-pad` among them, counted in `refused`), and `node-link-tail` (bytes joined to the tail, whole frames of `parcel-length` at the arm's pair, 2404 or 1380 B, cut by `parcel-copy`, at most `budget`). Each name is grepped at implement time against row P.
 - **Check:** §8's Q9 to Q12 first; then a scratch root importing the module over the base `lib/`
@@ -481,7 +481,7 @@ and owed, as SN-09 and SN-10 state.
   `pledge(2)` for the table generic in its buses type (SN-10); the design's
   residue 1 (the AMD manual, x86-TSO, Aeron) unchanged; RFC 8201 beside RFC 8200 (SN-17). The first run's owed
   Idris question is met by FD-26 §4 and FD-235.
-- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit; §9 re-audited it, Q9 to Q12 owed; §10's revisit SN-23 returns it to draft for a re-audit, Q13 and Q14 owed.
+- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment; §8's revisit SN-22 returns the SPEC to draft for a re-audit; §9 re-audited it, Q9 to Q12 owed; §10's revisit SN-23 returns it to draft for a re-audit, Q13 and Q14 owed. §11's revisit SN-27 adds `hop-table-link` and the table's four parameters and keeps it at draft for a re-audit, Q15 and Q16 owed.
 - **Related:** [[arcs/parts/shrednet-SN7]], [[arcs/parts/shrednet-SN9]],
   [[arcs/parts/shrednet-SN12]], [[arcs/parts/shrednet-SN13]],
   [[arcs/shrednet-arc]], `E199`, `E261`, `E298`, `E338`, `E339`, `E341`,
@@ -1019,3 +1019,135 @@ channel stays owed, unpinned; queries of `records/findings.md` for
    ledger row (`docs/elements/ledger.md:610`) still read *"the forwarder
    source"*; the design's `:521` and `:523` carry the amended wording.
 3. A `pipeline-audit` SPEC re-audit of this amendment, Q13 and Q14 owed.
+
+## 11. Revisit SN-27, 2026-11-22: a link read through one query, and the table's parameters (`E397`, `SN18`)
+
+⚑ This SPEC exported no query of a link: `hop-table.chiral`'s faces were the
+makers, the connection's five defs, `hop-table-forward` and the wake's pure
+parts (Step 1, `:193-200`), so a module outside the three that needed a link's
+arm or plan cased `hop-table`. `E397`'s SPEC audit
+(`docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:72`,
+`:429-437`, `:478-481`) found `forwarding.chiral`'s one walk naming every
+`HopTable` field for the share's inputs and the bus test, so `E381`'s four
+fields and `SN20`'s pending `summaries` would each edit that element's file
+after it lands. ⚑ This SPEC typed the table `((l) (p) (B))` (`:191`), and
+`SN18`'s re-audit binds `r`, `v`, `k` and `g` on it for `E381`'s fields
+(`docs/arcs/parts/shrednet-SN18.md:307`, `:313-318`, §9 residue 1), so
+`E381`'s build would re-type every def naming the table. The design's revisit
+SN-27 adds decisions 30 and 31 in its ⚑ section at its end. Shape B, the
+fields, row O's walks, every refusal and every earlier row hold. What moved
+here, in place with line counts held: §1 `:51`; §2 rows P and U (`:105`,
+`:110`); Step 1's `HopTable` (`:191`), result sums (`:192`), `node-link-bus`'s
+`PoolR` binder, now `q` (`:194`), and `hop-table-link` (`:198`); §5's
+follow-on (`:484`).
+
+**The forms.**
+
+- `hop-table-link`, `(-> (0 B (type 0)) (0 r CryptoForm) (0 v CryptoForm) (0 k CryptoForm) (0 g CryptoForm) (id I64) (1 t (HopTable node-link-crypto-form parcel-crypto-form B r v k g)) (HopTableLinkR node-link-crypto-form parcel-crypto-form B r v k g))`:
+  the vector's walk finds the link whose `id` is the argument; `nl-stream`
+  answers `hop-table-link-stream`, `nl-tether` `hop-table-link-tether`,
+  `nl-bus` `hop-table-link-bus`, each with that link's `plan` as stored; no
+  such link, `id` 0 or below or one the wake closed, answers
+  `hop-table-link-none`. The table is rebuilt under its expected type on every
+  arm, `links` in its order, every other field as it was. It reads no wire
+  state and no count.
+- `HopTableLinkR`'s fields are fixed: a case binds every field, so an added
+  field breaks every consumer as a table field would. A consumer needing more
+  of a link takes a new query in `hop-table.chiral`.
+- The parameters: every def over the table in the three modules is generic in
+  `(0 r CryptoForm) (0 v CryptoForm) (0 k CryptoForm) (0 g CryptoForm)` beside
+  `B`, `node-link-bus`, the step at `Unit` and the bus defs included, and
+  instantiates none. A sum carrying a connection beside the table
+  (`ConnectionOpenR`, `ConnectionPutR`) binds the connection's party part as
+  the table's `k`, giving `((l) (p) (B) (r) (v) (k) (g) (c) (s) (n) (h))` for
+  `ConnectionOpenR`. A value binder spelled `r`, `v`, `k` or `g` in a def
+  generic in them, `connection-open`'s service `v` among them, takes another
+  name at implement time.
+- The boundary: no module under `lib/protocol/shrednet/` outside
+  `hop-table.chiral`, `sock-link.chiral` and `pool-bus.chiral` names the
+  constructor `hop-table`. The two crossing modules case the table for the
+  wake, the step, the close and the bus step (Steps 2 and 3).
+
+**Names.** `hop-table-link`, `HopTableLinkR`, `hop-table-link-stream`,
+`hop-table-link-tether`, `hop-table-link-bus`, `hop-table-link-none` and the
+stem `hts-case`: `git grep -w` over tracked `.chiral`, `.prog`, `.port`,
+`.sh`, `.profile` and `.manifest` files at `bcc9521c` finds no site, and
+`grep -rw` of the untracked tree under `lib/`, `prog/`, `tools/`, `docs/`,
+`records/`, `.planning/` none. No component is a reserved component word and
+no whole name a reserved bare word (`docs/arcs/parts/shrednet-SN41.md:270`);
+`link` is a component here, failing only as a whole name. The arm words are
+`NodeLink`'s, the stem `HopTable`'s. P9, C3, M48 to M50, Q15 and Q16 are this
+SPEC's next free labels. No part is coined.
+
+**Rows SN-27 adds** to §4, each pinned whole at implement time:
+
+- **P9** the query, in the pure subject, from a table at
+  `(BusHandlesVec node-link-crypto-form)` started at 1, as SK2's: stream link 1
+  under `node-link-plan-local`, tether link 2 under `node-link-plan-tether`,
+  bus link 3 under `(node-link-plan (beat-fixed 10) 16 256 8 0)`, its `PoolR`
+  from `pool-create 79332`. `hop-table-link` of 1, 2 and 3 answers the stream,
+  tether and bus arm, each plan's five fields equal to the plan its link was
+  made with; of 4 and of 0, `hop-table-link-none`. The table handed back:
+  `node-link-stream` next answers id 4, and a `(1024 8)` view with `inbound` 1
+  toward link 2 answers `hop-table-forward-queued`. On P8's table, after the
+  wake closes link 1, `hop-table-link` of 1 answers `hop-table-link-none`.
+- **C3** census over every `.chiral` under `lib/protocol/shrednet/`, each
+  passed as a `source` line by the front end: the token `hop-table`, whole,
+  occurs in `hop-table.chiral`, `sock-link.chiral` and `pool-bus.chiral` and
+  in no other file.
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M48 | `hop-table-link` answers an `nl-bus` arm as `hop-table-link-stream` | a forwarder's bus test misses its bus link | P9 |
+| M49 | `hop-table-link` answers the vector's first link whatever its id | link 1 reads bus link 3's plan | P9 |
+| M50 | a scratch `lib/protocol/shrednet/hts-case.chiral` casing `hop-table` added to the mutant's `lib/` (source only) | a fourth module couples to the table's fields | C3 |
+
+M48 and M49 are mutants of `hop-table.chiral`, each needle fixed at implement
+time and checked once by the front end, as §3 step 5 requires; M50 adds a file,
+and the front end checks it absent from the base and present in the mutant's
+`lib/`.
+
+**Probes owed, the measure-first step.** Not run: builds and probes are on
+hold on this VM. Each runs through `tools/contain/contain.sh` over the overlay
+§8 names. Any other reading stops the run.
+
+| # | form | expected |
+|---|---|---|
+| Q15 | `hop-table-link` at `B` = `Unit` and at `(BusHandlesVec node-link-crypto-form)`, its walk a one-field result sum per step; a def in a second module casing each of the four arms, reading the plan, handing the table on | loads; P9's readings; the second module names no `hop-table` (P9, C3, M48, M49) |
+| Q16 | Q3's module with `HopTable` at seven parameters, `r v k g` named by no field, every def generic in them, the forward and a close at `Unit` | loads and runs as Q3, exit 5; a constructor of the table built under its expected type at each of the seven (row O) |
+
+**Size.** Step 1 grows by about 30 lines (the sum, the query and its walk, the
+four parameters on each signature), Step 4 by about 25 (P9, the C3 source
+list), the judge by about 30.
+
+**Prior art.** `E358`'s views, read only through their own module's queries,
+are the tree's precedent (design decision 21's basis;
+`docs/arcs/parts/shrednet-SN12.md:263`). Parnas's information hiding and an
+abstract type whose constructors a module does not export stay unpinned and
+owed; queries of `records/findings.md` for `abstract data`,
+`smart constructor`, `information hiding`, `Parnas`, `accessor` and
+`opaque type` matched nothing.
+
+**Residue.**
+
+1. `E397`: §2 row F's walk is replaced by `hop-table-link` of the hop arm's
+   `link`, `hop-table-link-none` the `no-link` drop, `hop-table-link-bus` the
+   bus drop, a stream or tether arm `forwarding-share` of its plan; P2's
+   field-binder form and row F's and row P's reason to build steps 2 to 4
+   after `E381` retire, W1 still after `E391`; every type naming the table
+   gains `r v k g`. Under C3 its module as audited reds Phase 159. Its SPEC's
+   revisit, not this run's.
+2. `E381`: its fields join `HopTable` at the parameters declared here;
+   `hop-table-link`'s walk and every case in the three modules gain their
+   binders in its build, and no other element's file moves. `SN20`'s
+   `summaries`, once ruled, the same.
+3. `E379` and `E391`: every type naming the table, `E379`'s rows at
+   `(HopTable node-link-crypto-form parcel-crypto-form B)` among them
+   (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:71`),
+   gains `r v k g` in their SPECs' text before their builds.
+4. The session: the direction read literally, every case of the table in
+   `hop-table.chiral` alone, reaches this element's two crossing modules; held
+   there it moves the wake's and the bus step's handling of the table into the
+   `(cat A)` module, a change to design decision 24 beyond this trigger.
+5. The catalog and ledger rows name `hop-table-link` and the parameters.
+6. A `pipeline-audit` SPEC re-audit of this amendment, Q15 and Q16 owed.
