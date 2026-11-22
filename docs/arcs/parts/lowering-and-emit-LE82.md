@@ -598,3 +598,5 @@ program can spell. [[banks/attack-position]] holds no shard for it.
 ⚑ *2026-11-22: this design's cite of `LE81.md:403-405` (a residual returning a literal rides `cs-lam`) predates `LE81`'s rescope (LE-35); `LE81` no longer eta-expands, so that note no longer exists there.*
 
 ⚑ *2026-11-22: `c9`'s home here (`E323` through an R1 after `seal-erase`) is gone, since `E323` now runs before `seal-erase` (LE-36); `c9` is `LE91`'s.*
+
+⚑ *2026-11-22: `records/probes/session-5ac3cc62-le82.tar.xz` was archived empty by the session's file filter; the probes o1-o5 and h1-h5 were recovered, re-run at HEAD and archived in `records/probes/session-5ac3cc62-e387-spec.tar.xz`.*
