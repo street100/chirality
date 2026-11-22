@@ -508,3 +508,12 @@ change to the files it cites is unverified.
 - evidence: docs/arcs/parts/shrednet-SN18.md:17, :325-326, :348, :371, :375, :406, :420-423, :486, :493, :501, §17 (:1368-1499), §18 (:1501-1546); docs/banks/attack-position.md:546, :612-621; records/findings.md:6920; docs/arcs/parts/shrednet-SN29.md:191-201, :298, :307; docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:193, :1536; docs/arcs/parts/shrednet-SN14.md:283, :360; docs/arcs/parts/shrednet-SN20.md:198-205, :323, :486, :517-522; docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:214, :218, :239-242, :760-764; records/author-calls.md:605, :612, :822
 - checked:  2026-11-22
 - element:  E381
+
+### SN-56 E339 built: `sock-recv-fd` lowers, promoted on shredtower; its gate's slot predictions held only once the fixtures kept the sending half open
+
+- state:    FIXED
+- claim:    `docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md` §4 read OK's exit 15 as close-on-exec unset and pinned red sets for M2 and M4 to M7 against a receive that lands at the probed slot.
+- measured: first run on shredtower (kernel 7.3.5) 10/7: four fixtures closed the sending half before the receive, freeing slot 3, so the descriptor installed there; OK and MERGED read an empty slot p (exit 15), FULL had two free slots (M7 survived). Kept open until the receive returns: 17/0, every mutant on its pinned set. The image grew a page (five `sys-lib` routines; a compiler without them emits the e39 roots byte-identical to base), so Q, the e39 corpus and R6 were re-pinned. Binary `91c41919`, C2 == C3. Suite at HEAD 1,473/20; base `9b71e67c` 1,455/21; the 20 are Phase 46 and registration, present at the base.
+- evidence: `3e3f3f2c`, `1b33f16d`, `9af8b779`, apply-word R6 at its landing commit; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §3 step 2 re-pins
+- checked:  2026-11-22
+- element:  E339
