@@ -7,7 +7,7 @@ origin: new
 req: 4, 8
 status: draft
 needs-author: []
-updated: 2026-10-14
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K55: the one-time key
@@ -70,7 +70,7 @@ Measured 2026-10-04.
 | PRB-113 | a record with a quantity-1 field is not linear; a caller binding it at ω cases it twice (`records/lenses/problems.md:1588-1602`) | a record key copies at any caller that binds it at ω ⚑ **FIXED 2026-10-10 by E242** (`checker-core/CK31`, phase 45, `tools/test/run-tests.sh:400`): a data type with a quantity-1 field is linear at load. A record whose one field is `Bytes` at ω stays copyable (O11), so the key's record carries a quantity-1 field (O12 to O14) |
 | GAP-28 | a module exports every constructor (`records/lenses/gaps.md:383-395`) | any importer builds a key from chosen bytes, and any importer can case one open. ⚑ 2026-10-14: rostered as `enforcement/N54`, `open` (`docs/arcs/enforcement-arc.md:608`). Its open question (2), a kept def, reaches this row too: `poly1305-mac` and `pl-otk` take and make `Bytes` keys for any importer (O1) |
 | PRB-112 | names leak by blob order (`records/lenses/problems.md:1574-1586`) | hiding the constructor still leaves it reachable from later modules. ⚑ 2026-10-14: rostered as `enforcement/N53`, `designed` (`docs/arcs/enforcement-arc.md:607`); its blocking call `records/author-calls.md:732` was ruled (C) on 2026-10-14 |
-| GAP-29 | a def whose signature names a concrete index does not lower (`records/lenses/gaps.md:397-410`) | a consumer fixed at 32 bytes does not run. ⚑ 2026-10-14: `lowering-and-emit/LE34`, `specced` as E243 and being built (`docs/arcs/lowering-and-emit-arc.md:310`), whose rows include two concrete indices on one type (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:302`) |
+| GAP-29 | a def whose signature names a concrete index does not lower (`records/lenses/gaps.md:397-410`) | a consumer fixed at 32 bytes does not run. ⚑ 2026-10-14: `lowering-and-emit/LE34`, `specced` as E243 and being built (`docs/arcs/lowering-and-emit-arc.md:310`), whose rows include two concrete indices on one type (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:302`). ⚑ 2026-11-22, CP-85: E243's steps 1 and 2 are committed (`aff047bc`, `e81a2950`) and its SPEC is `audited`; O9's strict consumer runs across a module boundary on the released binary, so the wait is E243's gate landing (§8, point 5) |
 | GAP-31 | custody's `Secret` does not lower (`records/lenses/gaps.md:425-436`) | a drawn key in custody's carrier does not run. Owner `key-custody/KC17`, `open` (`docs/arcs/key-custody-arc.md:298`) |
 | GAP-32 | a callback generic in `(type 0)` does not lower (`records/lenses/gaps.md:439-450`) | a key type held abstract by a callback does not run |
 
@@ -122,7 +122,7 @@ Probes are numbered `O1` to `O17`, because ledger-lint check B reads `P6` and `P
    `chacha-block key nonce 0` (`lib/crypto/poly1305.chiral:210`). Two keys built
    from one `(key, nonce)` are two linear values that hold the same bytes. So
    linearity alone gives one use per value, and one use per byte string needs the
-   input to be used once too.
+   input to be used once too. ⚑ 2026-11-22, CP-85: the input is the triple of session key, nonce and counter 0. `K30`'s token makes the nonce unrepeatable at the seal, and `chacha-block` and `chacha-xor` (`lib/crypto/chacha.chiral:150-155`, `:195-197`) still compute the same block for any holder of the session key and the nonce. One use per byte string holds only while that key reaches counter 0 through `otk-chacha0` and `otk-chacha0-open` alone (§8, point 7).
 
 ## 3. The delta
 
@@ -135,7 +135,7 @@ What is missing once §2 is subtracted:
    unrepeatable:
    - ChaCha20's counter-0 block takes `K30`'s token, not a nonce named by the
      caller;
-   - a draw takes E215's cap;
+   - a draw takes E215's cap; ⚑ 2026-11-22, CP-85: the caller's draw spends the cap and the generator takes the draw's result in custody's carrier, since E215's law 2 keeps the cap out of every crypto module (§8, point 8);
    - a derivation takes E216's unique context. ⚑ 2026-10-14: a fourth bullet read "a squeeze, if `records/author-calls.md:697` admits one, advances a linear duplex state"; `:697` dissolved with no squeeze (`docs/decisions/decision-poly1305-key-generator.md:32-36`).
 
    Without this rule the type makes values linear and leaves the bytes
@@ -181,7 +181,7 @@ stated after the shapes.
   `lib/crypto/` module. `Src` is the source class, and the record carries
   E214's key term as a further parameter (E214's Q12 form). The quantity-1 field makes `Otk` linear (O12 to O14), and the kernel reads the inner `Bytes` at ω (O2). The generators and
   the consumers are the module's only defs that name `otk` or `kbytes`, and the `Bytes`-keyed kernels they open into, `poly1305-mac` and `pl-otk` today, are kept to the module that holds the record; which file that is belongs to the SPEC, since `K58` moves `aead-seal` and `aead-open` onto the record (`records/author-calls.md:714`). Each consumer takes
-  `(1 k (Otk s n))` and returns its output inside a result record (O6). ⚑ 2026-10-14: the form read `(otk (kb Bytes))`, which copies under E242 (O11), and kept no kernel, which leaves O1 open. ⚑ 2026-10-14, DESIGN audit: the kernel is kept by a kept def if `enforcement/N54`'s question (2) gives one, and otherwise by typing its key at `Kb`, whose constructor N54's core control keeps, with `pl-otk` returning a `Kb`; either closes O1, and the SPEC picks by N54's answer (§7).
+  `(1 k (Otk s n))` and returns its output inside a result record (O6). ⚑ 2026-10-14: the form read `(otk (kb Bytes))`, which copies under E242 (O11), and kept no kernel, which leaves O1 open. ⚑ 2026-10-14, DESIGN audit: the kernel is kept by a kept def if `enforcement/N54`'s question (2) gives one, and otherwise by typing its key at `Kb`, whose constructor N54's core control keeps, with `pl-otk` returning a `Kb`; either closes O1, and the SPEC picks by N54's answer (§7). ⚑ 2026-11-22, CP-85: the `Kb` route keeps the kernel only with the record, its four generators and the kernel in one module, since the kernel cases a `Kb` only where its constructor lives; "either closes O1" read past that. The record sits in `crypto/otk`, and the kernel is kept to named importers, by `enforcement/N91` on `crypto/poly1305` or by N54's question (2) with that reach (§8, point 4).
 - **Costs:** waits on PRB-112's import scope, `enforcement/N53`, and on GAP-28's
   export control, `enforcement/N54`, including its open question (2), a kept def. These are the
   pieces `records/author-calls.md:704` names with `:675` and `:687`, and the third, PRB-113, is built as E242. Direct style at every call site, each key a `case`
@@ -230,9 +230,9 @@ Shape D.
 ### The rule under every shape
 
 1. **Generators**, closed in the module. Each one consumes an unrepeatable input:
-   - `otk-chacha0`: `K30`'s token for the key's nonce;
+   - `otk-chacha0`: `K30`'s token for the key's nonce; ⚑ 2026-11-22, CP-85: and a session key that reaches ChaCha20's counter 0 through this generator and `otk-chacha0-open` alone, which no row holds today and `K58` with `K57` owe (§8, point 7);
    - `otk-draw`: E215's cap, the secret draw going into custody's carrier
-     (E215 law 4);
+     (E215 law 4); ⚑ 2026-11-22, CP-85: the generator spends no cap. The caller's draw spends E215's cap and the generator takes the result in custody's linear carrier, as law 2's "arrives as an argument or through custody" admits, and that carrier owes a closure free of ports (`key-custody/KC17`, GAP-31; §8, point 8);
    - `otk-derive`: E216's `derive-key`, under its unique label and context;
    - `otk-pwd`: `K34`'s derivation, for a password factor answer (the CP-33 ⚑);
    - no squeeze generator. A generator joins this set only by naming its unrepeatable input and its `Src` class, and the MAC's domain does not move when one joins (rule 3). ⚑ 2026-10-14: this line read "`otk-squeeze`: present only if `records/author-calls.md:697` rules (b)". `:697` dissolved: no squeeze keys a Poly1305 tag (`docs/decisions/decision-poly1305-key-generator.md:32-36`). The one pad consumer a squeeze could feed is `records/author-calls.md:639`'s masked window, `key-custody/KC89`, `open` and awaiting `records/author-calls.md:662` (`docs/arcs/crypto-primitives-arc.md:905-907`); whether its mask is this row's pad or the duplex's own keystream is KC89's design, and a squeeze generator joins here if that design takes the pad.
@@ -251,7 +251,7 @@ Shape D.
    by the consumer (O8). The XOR also checks the message's length at run time
    against `n`, because the message is plain `Bytes`. O10's index on the
    message's binder is the stronger form, and it fits where the message exists
-   before the pad, as a KC31 share does.
+   before the pad, as a KC31 share does. ⚑ 2026-11-22, CP-85: `n` is erased at the consumer and a body that reads it is refused, so the XOR compares the message's byte length with the key's, and each generator refuses bytes whose length differs from its `w n`, which makes the key's byte length `n` by construction (§8, point 3).
 5. **No exit.** Outside the module, no def maps a key to `Bytes`. The
    consumer's output leaves through a result record (O6).
 
@@ -268,7 +268,7 @@ Shape D.
   ⚑ 2026-10-14: this read "no carrier is taken", with B against C put to the
   author as Q1 and B recommended, and `:675` and `:687` both `unreviewed`.
   What blocks the mint is this design's DESIGN audit and nothing of the author's.
-  What blocks the build is §6's waits. ⚑ 2026-10-14, DESIGN audit: two calls under rule 3 stay open to the author, and neither holds the mint (§7). The MAC's one class rests on `records/author-calls.md:696`, `unreviewed`, only where it excludes a bare Poly1305 site to come; the tree's one caller and `K58`'s RFC 8439 §2.8 key stand without it (`docs/decisions/decision-poly1305-key-generator.md:57-64`). The absent squeeze rests on `:697`'s dissolution, `settled` with the author's veto pending (`docs/decisions/decision-poly1305-key-generator.md:11-14`). A ruling at `:696` that admits a bare site, or a veto at `:697`, reopens rule 3 and §6 check 5 by `revisit`; the carrier, the generators and the indices stand.
+  What blocks the build is §6's waits. ⚑ 2026-10-14, DESIGN audit: two calls under rule 3 stay open to the author, and neither holds the mint (§7). The MAC's one class rests on `records/author-calls.md:696`, `unreviewed`, only where it excludes a bare Poly1305 site to come; the tree's one caller and `K58`'s RFC 8439 §2.8 key stand without it (`docs/decisions/decision-poly1305-key-generator.md:57-64`). The absent squeeze rests on `:697`'s dissolution, `settled` with the author's veto pending (`docs/decisions/decision-poly1305-key-generator.md:11-14`). A ruling at `:696` that admits a bare site, or a veto at `:697`, reopens rule 3 and §6 check 5 by `revisit`; the carrier, the generators and the indices stand. ⚑ 2026-11-22, CP-85: `:696` was ruled (a) on 2026-10-14, the site table fixed in every profile and the pair at `K58`'s site alone, so the MAC's one class holds and this FLAG closes; `:697`'s veto is the one item left under rule 3 (§8, point 1).
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -372,7 +372,7 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
      `pin-open` and pin reader under `pv-fixed`, as E205's do
      (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:135`), so V0 to
      V2 wait on `crypto-primitives/K24`, `blocked` on
-     `records/author-calls.md:734`. ⚑ 2026-10-14: this read §2.6.2's key
+     `records/author-calls.md:734`. ⚑ 2026-11-22, CP-85: `K24` is `E248`, SPEC `audited`, and `:734` dissolved on 2026-10-14 into `docs/decisions/decision-instrument-word-width.md`, so V0 to V2 wait on `E248`'s build (§8, point 2). ⚑ 2026-10-14: this read §2.6.2's key
      vector (RFC8439:1034) and §2.5.2's tag (G3, `tools/test/crypto.sh:43`)
      through the carrier. §2.5.2's key is no counter-0 block, so no generator
      makes it, and a key alone has no exit (rule 5). G3 stays the kernel's
@@ -395,7 +395,7 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
   both ChaCha20 entries read; E214 for the key term; E215
   and `key-custody/KC17` (GAP-31) for `otk-draw`; E216 for `otk-derive`; `K34`
   for `otk-pwd`; `K24`'s pin reader for the vector rows V0 to V2. Built already: E242 (`checker-core/CK31`, PRB-113) and E208, the
-  gate's floor (`records/author-calls.md:546`). One element builds once all land.
+  gate's floor (`records/author-calls.md:546`). One element builds once all land. ⚑ 2026-11-22, CP-85: `K57` is `E253`, SPEC `blocked` on its R1; `K24` is `E248`, SPEC `audited`; `E331` (`N53`) is `audited` and unbuilt. The build adds `enforcement/N91` for the kept kernel's named reach, and the session key's counter-0 confinement, held by no row and owed by `K58` with `K57` (§8, points 2, 4 and 7).
 - **Size:** M, `unmeasured`. One `lib/crypto/` module of about 80 to 110 lines:
   the record and its inner record, `Src`, four generators, the receiver entry and two consumers. O8's
   head was 6 lines for one generator and one consumer. About 10 lines change in
@@ -411,7 +411,7 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
   - a research row pinning the affine key types in ring and x25519-dalek;
   - on `enforcement/N54`'s row, this row as a consumer of its question (2), the
     kept def, and the reach a vector fixture needs into a kept kernel: phase 31's
-    G3 (`tools/test/crypto.sh:43`) and `K56`'s gate call `poly1305-mac` from outside its module.
+    G3 (`tools/test/crypto.sh:43`) and `K56`'s gate call `poly1305-mac` from outside its module. ⚑ 2026-11-22, CP-85: `K56` is `E254`, SPEC `audited`, and its fixture calls `poly1305-mac`, `f-mul`, `f-final` and `f5` from outside (`docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:51`); G3 calls the kernel at `tools/test/crypto.sh:212`. The kept kernel's named importers are `crypto/otk`, G3 and `E254`'s judge, and the row the reach needs is `enforcement/N91` (§8, points 4 and 9).
   ⚑ 2026-10-14: a third item read "Q1's row in [[records/author-calls]]"; that row is `:704`.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K18` (E215), `K30`, `K34`,
   `K35` (E216), `K36` (E214), `K56`, `K58`, `K59`, `K60`, `K62`;
@@ -428,7 +428,7 @@ and the mint is the orchestrator's.
 - *Citations.* Every §2 row was opened. The moved lines are FIXes below.
 - *Phantom.* No bank row and no element types a one-time key. Outside its own
   module, the tree calls `poly1305-mac` and `pl-otk` from phase 31's shell
-  fixture alone (`tools/test/crypto.sh`), so the delta stands.
+  fixture alone (`tools/test/crypto.sh`), so the delta stands. ⚑ 2026-11-22, CP-85: `E254`'s audited gate is a second caller from outside (§8, point 9).
 - *Shapes.* A, B, C and D differ in where single use is held. B is ruled at
   `records/author-calls.md:704`.
 - *Decisions.* Q1 cites a ruled row and Q2 a settled decision. Q3, Q5 and Q6
@@ -481,7 +481,7 @@ generator under rule 1's joining clause and leaves the MAC's domain where it is.
 answer.** The guarantee is that no caller reaches the `Bytes`-keyed kernel.
 Question (2), a kept def, is one way to hold it. The other is the kernel's key
 typed at `Kb`, with `pl-otk` returning one: N54's core control keeps `Kb`'s
-constructor, and no caller outside the module holds a `Kb`. Either closes O1.
+constructor, and no caller outside the module holds a `Kb`. Either closes O1. ⚑ 2026-11-22, CP-85: the second holds only with the record in the kernel's module (§8, point 4).
 The catalog row now names the guarantee, and §4 Shape B names both ways.
 
 **The split of waits holds, with three added.** The mint waits on this audit
@@ -541,10 +541,149 @@ CSS library's. The owed research stands as §6 lists it.
 - `crypto-primitives/K30`: a site row for the AEAD, owed already by `K58`'s A5.
   A seal-side one-time-key vector needs a token at the RFC's nonce.
 - `enforcement/N54`: this row as a consumer of question (2), with the `Kb`
-  route as the answer that needs no kept def.
+  route as the answer that needs no kept def. ⚑ 2026-11-22, CP-85: the `Kb` route needs the record in the kernel's module; the owed text is this row as a consumer of `enforcement/N91` and of N54's question (2) (§8, point 4).
 - `docs/decisions/decision-poly1305-key-generator.md`: its line citations into
   this file point at the pre-revisit text (`:122-128` cites `:245` as the MAC
   taking `s-drawn` or `s-prf`), and the question it left to the revisit is
   answered at rule 3.
 - `records/lenses/gaps.md` GAP-29: O23 lowers its strict case on the promoted
   binary, ahead of E243's gate.
+
+## 8. Revisit against the E246 SPEC, 2026-11-22
+
+`revisit`, CP-85. **Trigger:** `docs/elements/specs/E246-one-time-key-key-material-SPEC.md`
+(`status: draft`, `08130290`), its §2 "what the code forces" (`:72-107`) and §5
+(`:295-342`). **Verdict: AMEND.** Shape B, the carrier, the four generators, the
+receiver's entry, both indices and the packet's split stand. Nine points reach
+the design; seven move a detail, two hold, and one of the seven states a premise
+that no row holds yet, returned as a FLAG.
+
+Probes, re-run this day on the released binary with the SPEC's harness and its
+`otkp` module, one scratch file each, deleted from the tree's view (session
+scratch `K55-revisit/`): q1 runs, exit 16; q4 `load: function parameter of a
+linear type at quantity omega`; q6 runs, exit 16; q8 `load: linear binder usage
+mismatch`; q9 runs, exit 7. Two added for point 7: K1, `chacha-xor` under a key
+and nonce at counter 0 over 32 zero bytes, whose output keys `poly1305-mac` to
+the same tag as `pl-otk`'s bytes, exit 1; K2, a tag computed from
+`(bslice (chacha-block k n 0) 0 32)` over `aead-seal`'s MAC input equals the
+seal's own tag, exit 2.
+
+| # | the SPEC found | the design read | now | outcome |
+|---|---|---|---|---|
+| 1 | `records/author-calls.md:696` ruled (a) 2026-10-14 | §5's FLAG: the MAC's one class rests on `:696`, `unreviewed` (`:271`) | ruled: the site table fixed in every profile, the pair at `K58`'s site alone. Rule 3 holds | AMEND, the FLAG closes (`:271`) |
+| 2 | `K24` is `E248`, `:734` dissolved; `K57` is `E253` | V0 to V2 wait on `K24`, `blocked` on `:734` (`:374-375`); `K57`'s block entry (`:392-394`) | `E248` SPEC `audited`; `:734` dissolved into `docs/decisions/decision-instrument-word-width.md`; `E253` SPEC `blocked` on its R1 | AMEND (`:375`, `:398`) |
+| 3 | `n` is erased; the pad compares byte lengths | the XOR checks the message's length "against `n`" (`:251-252`) | q8 refused, q9 runs. Each generator refuses bytes whose length differs from its `w n`, so the key's byte length is `n` by construction, and the XOR compares the message's byte length with the key's | AMEND (`:254`) |
+| 4 | the `Kb` route keeps the kernel only with the record in the kernel's module | "either closes O1" (`:184`, `:484`, `:544`) | the kernel cases a `Kb` only where `kbytes` lives, and with `Kb` there `crypto/otk` builds no drawn, derived or password key without an exported maker, a forgery route. The record sits in `crypto/otk` and the kernel is kept to named importers | AMEND (`:184`, `:484`, `:544`); see below |
+| 5 | O9's case lowers; E242 refuses a twice-spent `Otk` | O23 lowers on the promoted binary; the wait is E243's gate (`:120`, `:391`) | q1 runs across a module boundary; q4 refused. E243's steps 1 and 2 are committed | HOLDS, marked at `:73` |
+| 6 | the forged key and the bare-kernel repeat still run | Shape B forbids both once N53 and N54 land (`:190-192`) | q6 runs, exit 16. N53 is `E331`, `audited`, unbuilt; N54 `open`. The SPEC's kept def needs a named-importer reach, the row opened today as `enforcement/N91` | HOLDS; N91 joins the build waits (`:398`) |
+| 7 | the counter-0 block is recomputable through `chacha-block` and `chacha-xor` | one use per byte string through `K30`'s token (`:121-125`, `:136-137`, `:233`) | K1, K2 | AMEND, the premise stated; FLAG for its home; see below |
+| 8 | E215's law 2 needs custody's carrier free of ports; `lib/capability/secret.chiral:16` imports `ports/ports` | `otk-draw` takes "E215's cap" (`:138`, `:234-235`) | law 2 keeps the cap out of every crypto module (`docs/arcs/parts/crypto-primitives-K18.md:286-287`). The caller's draw spends the cap and `otk-draw` takes the result in custody's carrier, which law 2 admits as "through custody" | AMEND (`:138`, `:235`); the carrier's closure is `key-custody/KC17`'s, GAP-31 |
+| 9 | `E254`'s gate calls `poly1305-mac` from outside the module | G3 alone in §7's phantom check (`:431`); `K56`'s gate named at `:414` | `E254` SPEC `audited`, its fixture calling `poly1305-mac`, `f-mul`, `f-final` and `f5` (`docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:51`) | AMEND (`:414`, `:431`) |
+
+### Point 4: how the kernel is kept
+
+The guarantee stands as §7 states it: no caller outside a named set reaches the
+`Bytes`-keyed kernel. Three forms were on the table. A kept def by N54's
+question (2) keeps `poly1305-mac` from `crypto/otk` too, unless the kept def
+carries a list of importers it admits. The `Kb` route works only with the
+record in `crypto/poly1305`, which would also put `otk-draw`'s custody carrier,
+and with it custody's import closure, inside the kernel's module. The third is
+`enforcement/N91` on `crypto/poly1305`: the module names its importers, and the
+kernel stays an ordinary export of a module only `crypto/otk`, phase 31's G3,
+`E254`'s judge and, after `K58`, the AEAD's own module may import. Today
+nothing under `lib/` or `prog/` imports `crypto/poly1305`; `tools/test/crypto.sh`
+alone does. Named gate roots can still tag twice under one key, and they are
+the gate. The SPEC's "kept def that named importers reach" is this control at
+def granularity, and N91 is the row that holds it at module granularity. Either
+answer keeps O1 closed; which one is N54's and N91's design.
+
+### Point 7: what "one-time" protects for the Poly1305 key
+
+**What the bound needs.** FD-102's forgery bound is for a forger who does not
+hold the session key, under an `(r, s)` that is uniform to that forger and keys
+one sender message, with the receiver's recomputations priced as `q_v`.
+RFC8439:771-772's *"unpredictable"* is unpredictable to the forger. A party
+holding the session key seals any message under any nonce, so it is no forger in
+this bound, and its knowing `(r, s)` costs nothing the bound counts. The bound
+does not need the pair hidden from the key's holder.
+
+**What breaks it.** The counter-0 block keying a second message, which puts two
+tags under one `r` in an observer's hands, the repeat of RFC8439:1430-1433; or
+the block's bytes reaching a party without the session key, after which that
+party forges every message under that nonce. K1 is the second path: ChaCha20 at
+counter 0 under the AEAD's key over a known plaintext hands out the MAC key. K2
+is the first: the seal's tag recomputed from a raw block call. Neither needs the
+bare kernel, since a module holding the bytes can write Poly1305's arithmetic
+itself. Both are the session key reaching counter 0 outside the generator, a
+misuse by the program holding the key, the class this row exists to refuse (O1
+is the same class through the kernel).
+
+**What the law as worded claims.** Rule 5 and the census hold of `Otk` values and
+stay true. §2 settled point 4 claims one use per byte string and names its
+condition, the input used once. Rule 1 and §3 item 2 then rest that input on
+`K30`'s token alone. The token fixes the nonce at the seal that spends it, and
+the nonce then goes on the wire. The byte string is a function of the session
+key, the nonce and counter 0, so the token holds the claim only for keys the
+generator makes. A second computation of the same block by any other path was
+outside rule 1 while the design claimed the byte string. The claim keeps its
+full strength here; its missing premise is now stated at settled point 4 and
+rule 1.
+
+**The premise.** The AEAD's session key reaches ChaCha20's counter 0 through
+`otk-chacha0` and `otk-chacha0-open` alone, and its stream starts at counter 1.
+With it, the block's bytes exist only inside an `Otk` or inside the receiver's
+entry, rule 5 keeps them there, and both paths above lose their spelling.
+The wrap refusal (`lib/crypto/chacha.chiral:59`, `2e20161`) already keeps the
+stream from returning to block 0. The `ChaNonce` that `otk-chacha0` hands back
+beside the key (E246 SPEC step 4) reaches `E253`'s entry at counter 0 with the
+session key, so until the premise lands even the seal's own body is a path.
+
+**Whose it is.** The premise is a property of the session key's type, and this
+element defines no session key. `K57`'s `ChaKey` carries length only and hands
+uniqueness to `K30` (`docs/arcs/parts/crypto-primitives-K57.md:171`); `K30`'s token
+is the nonce's, and a key's separation across counter 0 is no nonce property;
+`K58` owns the AEAD's key and both entries (`records/author-calls.md:714`). No
+row holds it today. The natural home is `K58`: the AEAD's session key as a type
+of its own whose one counter-0 path is this element's two entries and whose
+stream entry takes counter 1 upward, with `K57`'s typed entry refusing it at
+counter 0. That form is `K58`'s design and is not taken here. It joins this
+design's build waits (`:398`) and is returned as FLAG K55-F1.
+
+**What it needs from `:829`.** Nothing. No `Otk` generator draws at a per-use
+position: `otk-chacha0` spends a counter-kept nonce token, `otk-derive` derives,
+`otk-pwd` is `K34`'s, and `otk-draw` is a secret draw, which law 3 places at a
+ceremony or off-path position and both options at `records/author-calls.md:829`
+keep refused per use. The generator below the cap (CP-84) moves only
+`otk-draw`'s tier line, which the E246 SPEC already writes from E215's R1.
+
+### FLAGs
+
+- **K55-F1.** The AEAD session key's counter-0 confinement has no row. `K57`
+  disclaims it to `K30` (`K57.md:171`), and `K30`'s token covers the nonce alone.
+  Owed: a home, `K58` recommended, with `K57`'s entry; this design's build waits
+  on it. No author-tier question; the home is the orchestrator's to open.
+- **K55-F2.** `enforcement/N91` (`docs/arcs/enforcement-arc.md:1698`) names `E206`,
+  `E244` and `E249` as consumers and omits `E246`, whose kernel-keeping step
+  needs its reach.
+
+### Owed elsewhere, as text, none written by this run
+
+- E246 SPEC: §2 `:100-107` calls the counter-0 recomputation "out of this
+  element's reach"; under this design it is a premise steps 4 and 5 rest on,
+  owed by `K58` with `K57`. Step 3 (`:162-164`), §2's kernel row (`:82`) and §5
+  (`:302-303`, `:318-321`) rest the reach on N54's question (2) and name no
+  `N91`. §5's design items at `:331-333` are done here.
+- `crypto-primitives/K58`: the session key's counter-0 confinement (K55-F1).
+  `crypto-primitives/K57` `:171`: the counter-0 path is a key property beside
+  `K30`'s uniqueness.
+- `enforcement/N91`: `E246` as a consumer, with its importer set (K55-F2).
+- `key-custody/KC17`: custody's carrier with an import closure free of
+  `ports/ports` and `ports/file`, as the E246 SPEC already owes.
+
+**Prior art.** No `FD` row pins how a library keeps an AEAD's key away from raw
+ChaCha20 at counter 0. From memory and unpinned: libsodium exposes
+`crypto_aead_chacha20poly1305_ietf_*` and `crypto_stream_chacha20_ietf_xor_ic`
+over the same 32-byte key type, so separation there is the caller's contract,
+Shape A's form for this premise. Owed research: pin that, and whether any typed
+library separates an AEAD key from a raw stream key. The design's earlier
+queries (`:289-304`, `:507-511`) stand; this run ran none new.
