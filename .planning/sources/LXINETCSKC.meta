@@ -1,0 +1,7 @@
+id: LXINETCSKC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/ipv4/inet_connection_sock.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: cff5b3b20615a1474531cdd9bdd320c3004900b9fb0469a867e62e6adef716fc
+lines: 1608
+bytes: 44796

@@ -1,0 +1,7 @@
+id: LXTCPIPV4C
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/ipv4/tcp_ipv4.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: ba80a13b89c67089dc1824bff987001a5e459dc449070ab274cf707c263e56f8
+lines: 3806
+bytes: 102732

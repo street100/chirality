@@ -1,0 +1,7 @@
+id: LXTCPINPUTC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/net/ipv4/tcp_input.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-22
+sha256: f0b8326f2c65c58fb342dc4bbb7ee67e9ec4052a791c65324c73f356937a7917
+lines: 7415
+bytes: 218615
