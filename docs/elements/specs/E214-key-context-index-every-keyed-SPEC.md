@@ -3,7 +3,7 @@ element: E214
 slug: key-context-index-every-keyed
 title: "**The key-and-context index: every keyed output carries an erased key term and its use label, so an output used under another opened root …"
 design: arcs/parts/crypto-primitives-K36.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -21,19 +21,26 @@ updated: 2026-11-22
 ## 1. Deliverable
 
 - **After this runs:** `lib/crypto/keyix.chiral` holds `KeyIx`, the indexed
-  `Key`, the wire record and the guarantee sum, and the root introduction
-  `with-root`. A keyed output used under another opened root, another
-  derivation label or another use label fails to load. An output leaves and a
-  received message enters through two named exits per keyed module. Each keyed
-  module states its guarantee, and a census judge reads every module that
-  imports `KeyIx` for the index. One phase gates all six of the design's checks,
-  each with a mutant that is run.
+  `Key`, its one byte reader, the wire record and the root introduction
+  `with-root`; `lib/crypto/keyguar.chiral` holds the guarantee sum. A keyed
+  output used under another opened root, another derivation label or another
+  use label fails to load. An output leaves and a received message enters
+  through two named exits per keyed module, and `keyix`'s byte reader is the
+  third counted exit. Every `crypto/` module and every importer of
+  `crypto/keyix` states a guarantee line, the empty one where no key enters,
+  and a census judge reads them all; today's keyed modules with no line are
+  pinned by name beside the row that moves each onto the index. One phase
+  gates all six of the design's checks, each with a mutant that is run.
 - **Chosen shape:** Shape A, a brand per opened root and the derivation path
   below it (`docs/arcs/parts/crypto-primitives-K36.md:223-231`, form at
   `:167-173`). The use label is the second index, a `DuplexUse` term (`:236`).
   Run-time context is not indexed (`:237`). The guarantee is one of four arms
   (`:239`). The census rule is the design's check 6 (`:280-284`). Its carrier
-  is this SPEC's to pick (`:244`), and §2 picks it.
+  is this SPEC's to pick (`:244`), and §2 picks it. The rule as amended by
+  the design's revisit (CP-82, `records/crypto-primitives.md:751`) reads
+  every `crypto/` extent (reach), classifies each type by its head, and
+  admits an unindexed result only beside an indexed output at the same key
+  term (openers), all at `:284`.
 - **Non-goals:**
   - The key's carrier. The design leaves it DEFERRED to `E206` and
     `key-custody/KC17` (`:241`). `Key`'s one field is `(kb Bytes)`, as the
@@ -60,7 +67,11 @@ Measured 2026-11-22 at `68b95881` by reading and by ten scratch programs run
 with `bin/chirality run` and `bin/chirality check`. Scratch:
 `/tmp/claude-0/-workspace-chirality/01bd206f-5f32-4090-bda4-88d70dc32200/scratchpad/E214-spec/p/`.
 The common head is the design's (`:74-81`) with the two label sums as two-arm
-stand-ins and `I64` in place of `Bytes`.
+stand-ins and `I64` in place of `Bytes`. The audit re-ran at `0edd6e12`
+(scratch `.../scratchpad/E214-audit/`): b1, the head with `key-bytes` as the
+only reader of a key's field, `seal`, `open` and `derive` reading through it
+under a result-generic `with-root`, runs, exit 6; the revisit's alias probes
+a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
 
 | # | form | at `cbeccad` (design) | at `68b95881` |
 |---|---|---|---|
@@ -79,25 +90,29 @@ stand-ins and `I64` in place of `Bytes`.
 |---|---|---|---|
 | `lib/lowering/compile-front.chiral`, the peel at a concrete index (GAP-29) | the derivation path and every strict site wait on GAP-29 (`:240`, `:285-288`) | `E243` steps 1 and 2 landed 2026-10-10 (`aff047bc`, `e81a2950`): the kind map `kmap-of` (`:81-83`) and `sk-peel` (`:25`). Q5, Q9 and the two-root cases lower. Phase 46 is registered (`tools/test/run-tests.sh:410`); its front end `tools/test/peel-index.sh` and judge `prog/gate-peel-index.chiral` are uncommitted in the working tree | agrees. The GAP-29 wait is discharged for every form this element writes. The plan rests on `E243`'s gate landing (step 0) |
 | `lib/lowering/compile-front.chiral:155-161`, erased arguments at a local head (`lowering-and-emit/LE60`, `E325`, SPEC `audited`; `LE35` folded into it 2026-11-18) | the brand is shard A, no run-time presence (`docs/banks/erasure.md:78`) | `with-root` calls its callback, a local, at `kr`. `LE60`'s row measures the peel keeping an erased argument at a local head (`docs/arcs/lowering-and-emit-arc.md:701`), so the brand is passed as a word until `E325` lands. A `KeyIx` term has a constructor form, so the call lowers either way (Q1, r7); a type argument has none, which is GAP-32's failing case (`docs/arcs/parts/crypto-primitives-K44.md:143-145`) | constrains. No gate row reads whether the brand is passed. The zero run-time claim holds at a global head now and at the callback once `E325` lands (§5) |
-| `lib/module/loader.chiral:201-215`, `def->export` and `exports-of` (GAP-28) | every constructor leaves its module until GAP-28 closes; nothing ships before it (`:240`) | unchanged: every `def` and `data` charge exports. Q6 forges an output at any brand and label. `enforcement/N54` is `open`, `unminted`, no design (`docs/arcs/enforcement-arc.md:608`); its form is open among an export list, a mark per declaration and a type exported bare | constrains. Steps 1 to 5 wait on N54 built. Step 1's kept constructors are written in whatever form N54 lands |
+| `lib/module/loader.chiral:201-215`, `def->export` and `exports-of` (GAP-28) | every constructor leaves its module until GAP-28 closes; nothing ships before it (`:240`) | unchanged: every `def` and `data` charge exports. Q6 forges an output at any brand and label. `enforcement/N54` is `open`, `unminted`, no design (`docs/arcs/enforcement-arc.md:608`); its form is open among an export list, a mark per declaration and a type exported bare | constrains. Steps 1 to 7 wait on N54 built. Step 1's kept constructors are written in whatever form N54 lands |
 | name scope by blob order (PRB-112) | an unimported module reaches a kept constructor by blob order (`:240`) | `enforcement/N53` is designed, specced and audited as `E331` (`docs/elements/specs/E331-import-scope-SPEC.md`), unbuilt (`docs/arcs/enforcement-arc.md:607`) | constrains. Check 5's second row waits on `E331` built |
 | `E242`, a record with a quantity-1 field is linear at load (`checker-core/CK31`, built, `docs/elements/ledger.md:495`) | PRB-113 makes a key record over a `Secret` duplicable (`:241`) | PRB-113 is FIXED by `E242` (`records/lenses/problems.md:1590-1597`) | agrees. The wait on PRB-113 is discharged. `Key` holds `Bytes` at ω here, so linearity does not bear on this element until KC17 changes the field |
 | the module holding `with-root` (design asks the SPEC to name it, `:288`) | `kr` stays inside its module once GAP-28 allows it (`:168`); a root opens as `E216`'s `(Node i)` (`:170`); `Node` sits beside this element's module (`docs/arcs/parts/crypto-primitives-K35.md:312`) | `with-root` must build `kr`, so under a rule where only the defining module builds a value it sits in `KeyIx`'s module. Its callback takes `(Node i)` and it builds the root node, so `Node` and its constructor must be visible there. A `Node` module that imports `KeyIx` makes that a cycle | constrains. `with-root`, `KeyIx` and `Node` share `lib/crypto/keyix.chiral`: `E216` lands `Node`, `derive-node` and `derive-key` in this file. The alternative is an N54 form that lets a kept constructor reach one named module. Both go to their owners as conditions (§5) |
 | `lib/crypto/` and the compiler's closure | not stated | `E244`'s probe counts no `(module crypto/` in the compiler's blob (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:69`). `lib/evidence/blob-owner.chiral:6-12` imports nothing under `crypto/`, `module/`, `lowering/` or `typing/` | agrees. No step touches the compiler's closure, so no generations are owed. Each step re-runs the count and stops if it is non-zero |
 | `E207`'s `crypto/domain` (`DeriveUse`, `DuplexUse`, `TagLen`) | the label sums of `docs/elements/specs/E207-domain-separator-SPEC.md:96-98` | `E207` is `design` in the ledger, its SPEC `audited`; `lib/crypto/domain.chiral` does not exist | constrains. Step 1 imports `crypto/domain` and waits on `E207` built |
-| the census's carrier (`:244`) | a source scan as `prog/prose-lint.prog` reads files, or a signature walk over the loaded blob | `lib/evidence/blob-owner.chiral` reads a resolved blob into keyed extents (`bo-read`, `:142`; `bo-split`, `:139`), each extent's imports (`bo-imports`, `:159`) and its forms as `Sexp`. `E219`'s census and `E244`'s row 16a run on it (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:63`) | agrees, and picks it: the census is a native judge over `evidence/blob-owner`, reading each `def` and `declare` type and each `data` head as written. A walk over the loaded `Sig` would link `module/` and `typing/` into a judge, which `blob-owner`'s closure rule avoids |
-| the exits' mark | two named exits per module, counted as `secret-reveal` is (`:238`; `lib/capability/secret.chiral:41`) | a census over surface forms cannot tell a send exit returning `Bytes` from a plaintext-returning entry such as `E244`'s `unwrap` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:128`) | constrains. The exits go through one record, `(data Wire () (wire (wb Bytes)))`: a send exit is a def from an indexed output to `Wire`, a receive exit a def from `Wire` to an indexed output. r7 runs this form |
-| the guarantee line's carrier | each module states one of four arms (`:239`) | a name is unique blob-wide (`lib/evidence/blob-owner.chiral:24-27`), so a fixed def name collides across modules | constrains. `(data KeyGuar () (g-brand) (g-path) (g-label) (g-tag))` in `keyix`; each keyed module holds exactly one def typed `(List KeyGuar)`, found by its type, its name free |
+| the census's carrier (`:244`) | a source scan as `prog/prose-lint.prog` reads files, or a signature walk over the loaded blob | `lib/evidence/blob-owner.chiral` reads a resolved blob into keyed extents (`bo-read`, `:142`; `bo-split`, `:139`; `BoExt` keyed by module name, `:46`), each extent's imports (`bo-imports`, `:159`) and its forms as `Sexp`. `E219`'s census and `E244`'s row 16a run on it (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:63`) | agrees, and picks it: the census is a native judge over `evidence/blob-owner`, reading each `def` and `declare` type and each `data` field as written. A walk over the loaded `Sig` would link `module/` and `typing/` into a judge, which `blob-owner`'s closure rule avoids. It reads the blob, not the checked program, so a fixture the census names need not load (`:284`, mutant b) |
+| the census's reach (`:284` (a)) | every extent under `crypto/` beside every importer of `crypto/keyix`; today's non-carriers pinned whole, each beside the row that moves it, `K55` to `K59` for the keyed ones | `lib/crypto/` holds six modules today: `chacha`, `keccak-p`, `poly1305`, `prim`, `shamir`, `shamir-refresh`, none importing `crypto/keyix`. `keccak-p` is the permutation and `prim` GF(256) arithmetic (`lib/crypto/prim.chiral:1`, `:19-20`), no key entering either. `shamir-refresh` is `E221`, whose row is `K62`, and `K62`'s row owes "the brand (E214)" (`docs/arcs/crypto-primitives-arc.md:1257`); the design's `K55` to `K59` omits it | constrains. A blob reaches only what its root imports, so the tree row's root is written by the front end from `ls lib/crypto/*.chiral` and a grep of `lib/` and `prog/` for `(import "crypto/keyix")`, and a new file joins it unasked. The pinned set: `crypto/chacha` (`K57`), `crypto/poly1305` (`K55`, `K56`, `K58`), `crypto/shamir` (`K59`), `crypto/shamir-refresh` (`K62`). `keccak-p` and `prim` take the empty line in step 4. The `K62` omission is returned to the design as drift (§5) |
+| the exits' mark | two named exits per module, counted as `secret-reveal` is (`:238`; `lib/capability/secret.chiral:41`); `keyix`'s byte reader a third (`:284` (a)) | a census over surface forms cannot tell a send exit returning `Bytes` from a plaintext-returning entry such as `E244`'s `unwrap` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:128`). A keyed module's cipher reads the key's bytes, and `key` kept in `keyix` leaves it no `case` on `Key` | constrains. The exits go through one record, `(data Wire () (wire (wb Bytes)))`: a send exit is a def from an indexed output to `Wire`, a receive exit a def from `Wire` to an indexed output. r7 runs this form. `keyix` holds one reader, `key-bytes`, from `(Key i)` to `Bytes`; b1 runs a cipher through it |
+| the guarantee line's carrier | each module states one of four arms (`:239`); every `crypto/` extent states one, the empty one where no key enters, the label sums included (`:284` (a)) | a name is unique blob-wide (`lib/evidence/blob-owner.chiral:24-27`), so a fixed def name collides across modules. `crypto/domain` imports only `prelude/prelude` (`docs/elements/specs/E207-domain-separator-SPEC.md:62`, `:91`) and `keyix` imports `crypto/domain` for `DeriveUse`, so a `KeyGuar` in `keyix` puts `domain`'s line in a cycle | constrains. `(data KeyGuar () (g-brand) (g-path) (g-label) (g-tag))` in its own `lib/crypto/keyguar.chiral`, importing only `prelude/prelude`; each read extent holds exactly one def typed `(List KeyGuar)`, found by its type, its name free |
+| the census's type heads (`:284` (b)) | a head that is neither a data type, `Unit` nor a bound type variable is named, never passed | a def of type `(type 0)` does not unfold in conversion at `0edd6e12` (a1 `case scrutinee has a non-data type`, a2 and a3 `type mismatch`). The base types are no `data`: `base-senv` names `I64`, `Str`, `Bytes`, `Region` and `Row` (`lib/surface/parse.chiral:507`); `Unit` is a `data` (`lib/prelude/prelude.chiral:17`). Today's `lib/crypto/` heads are base types, `List` and the modules' own `data` (grep, 2026-11-22) | constrains. A head resolves when it is a `data` or `porttype` declared in the blob, a `base-senv` name, `type`, an arrow, or a binder of the enclosing arrow; any other head is named |
 | `seat-at`, the erased-position rule | in force under `E171` at `lib/typing/kernel.chiral:571` (`:243`) | `seat-at` is now at `:635`, under `E171`'s comment at `:621-627` | agrees. Line drift only |
 
 - **Constraints carried into §3:** `E207`, `E331`, `N54` and `E243`'s gate
   before step 1; `with-root` after `E216` lands `Node` in `keyix`; `Wire` as
-  the exit mark; the guarantee found by type; the census on `blob-owner`; no
+  the exit mark and `key-bytes` the third; the guarantee found by type, its
+  sum in `crypto/keyguar`; the census on `blob-owner`, over every `crypto/`
+  extent and every `keyix` importer, with the non-carrier pin; no
   compiler-closure count above zero.
 - **Refusals:** none. Every target admits Shape A. Two of the design's waits
   are discharged (GAP-29 by `E243`, PRB-113 by `E242`), and one of its
-  measurements has moved (two roots together now lower). Both are reported to
-  the design's next revisit (§5).
+  measurements has moved (two roots together now lower). The design's revisit
+  took both (CP-82) and amended check 6, which steps 4 to 6 now follow.
 - **Prior art.** The callback generic in its brand is `runST`'s rank-2 seal,
   and the escape refusal (Q7) is the same side condition: FD-62
   (`records/findings.md:1964`) pins `runST`, Koka's `run` and `letregion`, each
@@ -117,33 +132,48 @@ stand-ins and `I64` in place of `Bytes`.
   exists, its phase green); `E331` built; `N54` designed, built, and its form
   read; `E243`'s phase 46 committed and green. Re-run Q1 to Q9, r2a, r2b and
   r7 on HEAD with `E207`'s real sums in the head, expecting the right-hand
-  column of §2. Count `(module crypto/` and `(module evidence/` in the
-  compiler's blob; both 0. Re-grep for a free phase number: `Phase 192`,
-  `phase 192` and `run_phase 192` occur nowhere on 2026-11-22. If a row moves,
-  stop and report it.
+  column of §2, and b1, a1, a2 and a3 as the audit ran them. List
+  `lib/crypto/` against §2's reach row and every head in its signatures
+  against the head rule; a new module or a head outside the rule moves the
+  pinned set or the expected output, and is reported. Count `(module crypto/`
+  and `(module evidence/` in the compiler's blob; both 0. Re-grep for a free
+  phase number: `192` occurs nowhere in `tools/test/run-tests.sh` on
+  2026-11-22 (the highest `run_phase` is 165), nor as a phase in another
+  SPEC or arc. If a row moves, stop and report it.
 - **Rests on:** `E207`, `N53`/`E331`, `N54`, `LE34`/`E243`.
 - **Size:** S.
 
-### Step 1: the index, the key, the wire and the guarantee
-- **Target:** new `lib/crypto/keyix.chiral`, `(module crypto/keyix)`,
-  importing `prelude/prelude` and `crypto/domain`.
+### Step 1: the index, the key, its reader, the wire and the guarantee
+- **Target:** new `lib/crypto/keyguar.chiral`, `(module crypto/keyguar)`,
+  importing `prelude/prelude`; new `lib/crypto/keyix.chiral`,
+  `(module crypto/keyix)`, importing `prelude/prelude`, `crypto/domain` and
+  `crypto/keyguar`.
 - **Change:**
-  - `(data KeyIx () (kr) (kd (p KeyIx) (d DeriveUse)))`.
-  - `(data Key ((i KeyIx)) (key (kb Bytes)))`.
+  - In `keyguar`: `(data KeyGuar () (g-brand) (g-path) (g-label) (g-tag))`
+    and its own line, a def typed `(List KeyGuar)` holding `nil`. Its own
+    module because `crypto/domain` states a line and `keyix` imports
+    `domain` (§2).
+  - In `keyix`: `(data KeyIx () (kr) (kd (p KeyIx) (d DeriveUse)))`.
+  - `(data Key ((i KeyIx)) (key (kb Bytes)))`, and its one reader
+    `key-bytes (-> (0 i KeyIx) (=> (Key i) Bytes))`, the counted third exit
+    (design `:284` (a)): a keyed module's cipher reads the key through it,
+    since `key` is kept (b1).
   - `(data Wire () (wire (wb Bytes)))`, with `wire-bytes (-> Wire Bytes)` and
     `bytes-wire (-> Bytes Wire)`. `Wire` keeps no constructor: any bytes may
     enter, and the receiving module's tag refuses them at run time (`:238`).
-  - `(data KeyGuar () (g-brand) (g-path) (g-label) (g-tag))`.
+  - `keyix`'s line: a def typed `(List KeyGuar)` holding `g-brand` and
+    `g-path`, the two refusals its key carries.
   - Kept in this module, in N54's form: `kr` and `key`. Exported: `KeyIx`,
-    `kd`, `Key`, `Wire`, `KeyGuar` and its arms. `kd` stays exported because
-    callers write `(kd i d)` in types and erased arguments; an index at `kd`
-    over a rigid brand names no key a caller can make.
-  - A head comment of the refusals the module gives (brand, path, label) and
-    the one it hands to each keyed module (tag), citing
-    [[arcs/parts/crypto-primitives-K36]] §5.
+    `kd`, `Key`, `key-bytes`, `Wire` and its two converters. `kd` stays
+    exported because callers write `(kd i d)` in types and erased arguments;
+    an index at `kd` over a rigid brand names no key a caller can make.
+  - A head comment of the refusals the module gives (brand, path, label), the
+    one it hands to each keyed module (tag), and `key-bytes` as the one place
+    a key's bytes come back, citing [[arcs/parts/crypto-primitives-K36]] §5
+    and §6, check 6.
 - **Rests on:** `E207` built; `N54` for `kr` and `key` kept; `N53`/`E331`
   for the keep to reach later extents.
-- **Size:** S, about 25 lines.
+- **Size:** S, about 35 lines in two files.
 
 > `E216` lands `Node`, `derive-node` and `derive-key` in this file between
 > steps 1 and 2 (§2, the module holding `with-root`). Not this SPEC's step.
@@ -155,9 +185,10 @@ stand-ins and `I64` in place of `Bytes`.
   building the root node from the bytes and calling the callback at `kr`. `R`
   cannot name the callback's `i` (Q7). This is the one site that names `kr`.
   The `Bytes` argument is KC17's opened key once KC17 lands (§1 non-goals).
-- **Rests on:** `E216`'s `Node` in this file; `LE60`/`E325` for the brand to
-  carry no word at the callback (not gated, §2); `KC17` for the argument's
-  carrier.
+- **Rests on:** `E216`'s `Node` in this file; `N54` for `kr` kept, so this
+  stays the one site that names it, and `N53`/`E331` against a later extent
+  naming it by blob order; `LE60`/`E325` for the brand to carry no word at
+  the callback (not gated, §2); `KC17` for the argument's carrier.
 - **Size:** S, about 6 lines.
 
 ### Step 3: the phase, checks 1 to 4
@@ -167,13 +198,15 @@ stand-ins and `I64` in place of `Bytes`.
   `tools/test/samples/e214/`; one `run_phase` line in
   `tools/test/run-tests.sh`. The form is `E406`'s
   (`docs/elements/specs/E406-socket-write-that-neither-blocks-SPEC.md:76`).
-- **Change:** a fixture keyed module `e214/fix` importing `crypto/keyix` and
-  `crypto/domain`. It defines `(data FCt ((i KeyIx) (u DuplexUse)) (fct (cb Bytes)))`,
-  `fseal` and `fopen` generic in `(0 i KeyIx)` and `(0 u DuplexUse)` over a
-  `(Key i)`, its send exit `(FCt i u)` to `Wire` and its receive exit `Wire`
-  to `(FCt i u)`, and one `(List KeyGuar)` def holding all four arms. Its
-  cipher is a byte-wise add of the key, which the rows do not read. Rows, each
-  with its fixture root:
+- **Change:** a fixture keyed module `e214/fix` importing `crypto/keyix`,
+  `crypto/keyguar` and `crypto/domain`. It defines
+  `(data FCt ((i KeyIx) (u DuplexUse)) (fct (cb Bytes)))`, `fseal` from
+  `(Key i)` and `Bytes` to `(FCt i u)` and `fopen` from `(Key i)` and
+  `(FCt i u)` to `Bytes`, each generic in `(0 i KeyIx)` and
+  `(0 u DuplexUse)`, its send exit `(FCt i u)` to `Wire` and its receive exit
+  `Wire` to `(FCt i u)`, and one `(List KeyGuar)` def holding all four arms.
+  Its cipher is a byte-wise add of the key read through `key-bytes`, which
+  the rows do not read. Rows, each with its fixture root:
   - **K1 brand:** a key derived under `d-link` from an outer root seals; one
     derived alike from a second, nested root opens it. Fails to load. Twin K1+
     under one root runs and prints the message.
@@ -198,44 +231,116 @@ stand-ins and `I64` in place of `Bytes`.
     path is `E216`'s check 3, and this phase does not convict it (`:273`).
   - **M4** `with-root`'s brand hoisted with `R` free: K1 and K4 load. Red {K1,
     K4}.
-- **Rests on:** steps 1 and 2; `E216`'s `derive-key`; `E208`'s judge floor
-  (built).
+- **Rests on:** steps 1 and 2; `N54` for `kr` and `key` kept, so a fixture
+  reaches a key only through `with-root` and `derive-key` (the rows read the
+  types, and do not need `fct` kept, which is step 7's); `E216`'s
+  `derive-key`; `E208`'s judge floor (built).
 - **Size:** M, about 110 judge lines and eight fixtures of about 20 lines.
 
-### Step 4: the census
-- **Target:** `prog/gate-keyix.chiral`, rows C1 to C4; fixtures
-  `e214/census-*`.
-- **Change:** over `bo-read` of each fixture root's blob, for each extent
-  whose `bo-imports` holds `crypto/keyix`:
-  - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`;
-  - a **key** is `Key` or `Node`;
-  - each `def` or `declare` whose arrow names a key in a domain position has
-    a result whose head is an indexed type, `Unit`, or `Wire`;
-  - the extent holds exactly one send exit (an indexed type to `Wire`) and
-    one receive exit (`Wire` to an indexed type), and the judge prints both
-    names;
-  - the extent holds exactly one def typed `(List KeyGuar)`, and the judge
-    prints its arms.
-  `crypto/keyix` itself is exempt as the index's own extent. Rows: **C1** the
-  base fixture passes and prints its exits and four arms; **C2** a fixture
-  with a def from `(Key i)` to `Bytes` is named; **C3** a fixture with no
-  guarantee def is named; **C4** a fixture with two send exits is named.
-- **Mutants:** **M5** the base fixture's `fopen` returns `Bytes` from the
-  key: red {C1}. **M6** the judge's key set drops `Node`: a census fixture
-  with `(Node i)` to `Bytes` passes, red {C5}, where C5 is that fixture named.
-  Row C5 is added with M6.
-- **Rests on:** `lib/evidence/blob-owner.chiral`; `E219`'s reading rules.
-- **Size:** M, about 140 judge lines and four fixtures.
+### Step 4: the empty guarantee lines in today's unkeyed `crypto/` modules
+- **Target:** `lib/crypto/keccak-p.chiral`, `lib/crypto/prim.chiral` and
+  `lib/crypto/domain.chiral`.
+- **Change:** each gains `(import "crypto/keyguar")` and one def typed
+  `(List KeyGuar)` holding `nil`, named for its module (`keccak-p-guar`,
+  `prim-guar`, `domain-guar`), with a one-line comment citing
+  [[arcs/parts/crypto-primitives-K36]] §6, check 6: no key enters the module.
+  These are the design's "the permutation, the label sums" (`:284` (a)), and
+  GF(256) arithmetic with them; no other row moves them.
+- **Rests on:** step 1; `E207` built. Outside the compiler's closure (§2).
+  Re-run, before the commit, every phase whose front end loads one of the
+  three modules (grep `tools/test/` for each), phases 42 to 44 among them,
+  since `crypto/shamir` imports `crypto/prim` and `ur-census` reads `crypto/`
+  extents (`lib/evidence/user-refusal.chiral:57-58`); stop on a red.
+- **Size:** S, about 9 lines over three files.
 
-### Step 5: forgery, check 5
+### Step 5: the census, its reach, the lines and the exits
+- **Target:** `prog/gate-keyix.chiral`, rows C1 to C6; fixtures
+  `e214/census-*` and `tools/test/samples/e214/crypto/bare.chiral`; the front
+  end writes the tree row's root.
+- **Change:** over `bo-read` of each root's blob, the census reads every
+  extent whose module name starts `crypto/` and every extent whose
+  `bo-imports` holds `crypto/keyix` (design `:284` (a)). In each read extent:
+  - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`;
+    a **key** is `Key` or `Node`; an **indexed output** is an indexed type
+    other than a key;
+  - a `def` or `declare` **names a key** when a domain position's type holds
+    a key or an indexed type anywhere within it (`:284` (c));
+  - such a def's result head is an indexed type, `Unit`, `Wire`, or a binder
+    of its own arrow, which is parametric and cannot carry a key's bytes
+    (`:284` (b)); any other result is named, save the opener of step 6 and
+    `keyix`'s byte reader;
+  - in `crypto/keyix`, exactly one def from a key alone to `Bytes`, printed
+    as the byte reader, the third exit;
+  - an extent that declares an indexed output holds exactly one send exit
+    (an indexed output to `Wire`) and one receive exit (`Wire` to an indexed
+    output), and the judge prints both names;
+  - the extent holds exactly one def typed `(List KeyGuar)`, and the judge
+    prints its arms, or `empty`. An extent with none is a non-carrier: a
+    `crypto/` extent in the pinned set prints `pinned` beside its row, and
+    any other non-carrier is named.
+  The tree row's root is written by the front end, one `import` per
+  `lib/crypto/*.chiral` and per `lib/` or `prog/` module that imports
+  `crypto/keyix`, so a new file is read unasked. Rows: **C1** the base
+  fixture passes and prints its two exits and four arms; **C2** a fixture
+  with a def from `(Key i)` alone to `Bytes` is named; **C3** a `keyix`
+  importer with no line is named; **C4** a fixture with two send exits is
+  named; **C5** `crypto/bare`, importing no `keyix`, with no line and a def
+  from a `Bytes` key to a ciphertext, is named a non-carrier outside the pin;
+  **C6** the tree: `keyix` prints `g-brand g-path` and `key-bytes`;
+  `keyguar`, `keccak-p`, `prim` and `domain` print `empty`; the non-carrier
+  set equals the pin whole, `crypto/chacha` (`K57`), `crypto/poly1305`
+  (`K55`, `K56`, `K58`), `crypto/shamir` (`K59`) and `crypto/shamir-refresh`
+  (`K62`), and no extent is named. A new keyed module outside the index
+  reddens C6, and a module moved onto it shrinks the pin in the same commit.
+- **Mutants:** **M5** the base fixture gains a def from `(Key i)` alone to
+  `Bytes` (the design's mutant c): red {C1}. **M6** the reach cut back to
+  `keyix` importers (mutant a): `crypto/bare` passes unread and the tree's
+  `crypto/` extents go unread, red {C5, C6}.
+- **Rests on:** steps 1 and 4; `lib/evidence/blob-owner.chiral`; `E219`'s
+  reading rules. The reach outside `crypto/` is sound only once `N54` keeps
+  `key` (and `E216`'s `Node` constructor) in `keyix` and `N53`/`E331` scopes
+  names by import, so a module that reads key bytes imports `keyix` and is
+  read (`:284` (a)).
+- **Size:** M, about 150 judge lines, the root writer in the front end and
+  five fixtures.
+
+### Step 6: the census, what names a key, openers and heads
+- **Target:** `prog/gate-keyix.chiral`, rows C7 to C9; fixtures
+  `e214/census-*`.
+- **Change:** two readings on step 5's census.
+  - **Openers** (`:284` (c)): an unindexed result, a plaintext or a
+    verify's `Bool`, passes only where the domain also holds an indexed
+    output whose first index is the same term, read as written, as a key's
+    index in that domain. `fopen` passes; a def from a key alone to unindexed
+    data is the leak. A body that returns key bytes under an opener's
+    signature is outside the census, as the tag's run-time refusal is, and
+    the judge's head comment says so.
+  - **Heads** (`:284` (b)): every type in a read extent's `def`, `declare`
+    and `data` fields is classified by its head. A head resolves when it is a
+    `data` or `porttype` declared in the blob, a `base-senv` name
+    (`lib/surface/parse.chiral:507`), `type`, an arrow, or a binder of the
+    enclosing arrow; any other head, such as a def standing for a type, is
+    named and never passed.
+  Rows: **C7** a fixture with a def from `(Node i)` to `Bytes` is named;
+  **C8** a fixture opener from `(Key i)` and `(FCt j u)` to `Bytes`, `j` a
+  second binder, is named; **C9** a fixture naming a type-level def
+  `(def KA (-> KeyIx (type 0)) …)` in a domain is named. C9's fixture need
+  not load, since the census reads the blob (a1).
+- **Mutants:** **M7** the key set drops `Node`: red {C7}. **M8** the opener's
+  same-term test dropped, so any indexed output in the domain admits: red
+  {C8}. **M9** the head rule dropped (the design's mutant b): red {C9}.
+- **Rests on:** step 5; `E216`'s `Node`.
+- **Size:** S, about 60 judge lines and three fixtures.
+
+### Step 7: forgery, check 5
 - **Target:** `prog/gate-keyix.chiral`, rows F1 and F2; fixtures `e214/forge-*`.
 - **Change:** **F1** a module importing `e214/fix` builds an `FCt` by its
   constructor and fails to load with N54's `Judg` arm. **F2** a module that
   does not import `e214/fix`, sitting later in the blob, builds one and fails
   to load with `E331`'s arm. The base fixture keeps `fct` in N54's form.
-- **Mutant:** **M7** `fct` exported: F1 loads, red {F1}. F2 stays refused by
+- **Mutant:** **M10** `fct` exported: F1 loads, red {F1}. F2 stays refused by
   `E331`, which is the measure that the two refusals are separate.
-- **Rests on:** `N54` built; `N53`/`E331` built.
+- **Rests on:** `N54` built, for `fct` kept; `N53`/`E331` built.
 - **Size:** S, about 30 judge lines and two fixtures.
 
 > No step touches the compiler's closure (§2). Each step re-runs the
@@ -246,19 +351,21 @@ stand-ins and `I64` in place of `Bytes`.
 
 ## 4. Conformance gate
 
-- **Baseline:** no `lib/crypto/keyix.chiral`; no phase names E214. Q1 to Q9
-  run as §2's right-hand column.
+- **Baseline:** no `lib/crypto/keyix.chiral` or `lib/crypto/keyguar.chiral`;
+  no phase names E214. Q1 to Q9 run as §2's right-hand column, b1 exits 6,
+  a1 to a3 fail at load.
 - **Expected:** after step 3, K1+, K2+, K3+ and K-wire `ok`, K1 to K4
-  refused, M1 to M4 each on their red set; after step 4, C1 to C5 `ok`, M5 and
-  M6 on theirs; after step 5, F1 and F2 `ok`, M7 on its own.
-  `registration.sh` stays green.
+  refused, M1 to M4 each on their red set; after step 4, the re-run phases
+  unchanged; after step 5, C1 to C6 `ok`, M5 and M6 on theirs; after step 6,
+  C7 to C9 `ok`, M7 to M9 on theirs; after step 7, F1 and F2 `ok`, M10 on
+  its own. `registration.sh` stays green.
 - **Named phase:** "the key-and-context index (E214)", `keyix.sh`, at the
   number step 0 claims (192 free on 2026-11-22).
-- **Mutant:** M1 to M7 above, each run by the front end, each reddening exactly
-  its pinned set. An unchanged or empty mutant reads red, as
-  `prog/gate-shamir.chiral:641` does.
+- **Mutant:** M1 to M10 above, each run by the front end, each reddening
+  exactly its pinned set. An unchanged or empty mutant reads red, as
+  `prog/gate-shamir.chiral:641-648` does.
 - **Done when:** `tools/test/run-tests.sh` dispatches `keyix.sh`, every row
-  prints `ok`, and all seven mutants run and redden exactly their rows.
+  prints `ok`, and all ten mutants run and redden exactly their rows.
 
 ## 5. Residue and links
 
@@ -268,29 +375,35 @@ stand-ins and `I64` in place of `Bytes`.
     `with-root`'s callback, generic in its brand, as `(Node i)`.
   - The brand's zero run-time presence at the callback: `LE60` (`E325`).
   - A `Node` and a `Key` at one path: `E216`'s check 3.
-  - A census over keyed modules that do not import `crypto/keyix`. The
-    design's check 6 reads importers alone (`:280`), and today's built keyed
-    modules, `lib/crypto/chacha.chiral`, `poly1305.chiral` and
-    `shamir.chiral`, import nothing of it; `crypto-primitives/K55` to `K59`
-    move them onto the index (`docs/arcs/crypto-primitives-arc.md:237`, CP-32).
-    The arc row asks that every keyed module carry it. Owed: a `revisit` of the
-    design on whether the census names `crypto/` extents that do not import the
-    index.
-  - A type alias of `Key`, `Bytes` or `Wire` escapes a census over surface
-    forms. Owed to the same revisit.
+  - Today's keyed `crypto/` modules on the index: `crypto/chacha`,
+    `crypto/poly1305`, `crypto/shamir` and `crypto/shamir-refresh` stay
+    pinned non-carriers in C6 until `K55` to `K59` and `K62` move them
+    (`docs/arcs/crypto-primitives-arc.md:237`, `:1220-1224`, `:1257`).
+  - A body that returns key bytes under an opener's signature: outside a
+    census of signatures (design `:284` (c)), refused at run time by the tag.
   - Owed research: how published libraries type key confusion away, with
     sources pinned; an `FD` row under `research`.
-- **Owed to the design's revisit, this run the trigger:** GAP-29's wait is
-  discharged by `E243` steps 1 and 2 (Q5, Q9 lower); PRB-113's by `E242`; the
-  two-root case at `:179` now lowers (r2a, r2b); `seat-at` moved to
-  `lib/typing/kernel.chiral:635`.
+- **The design's revisit has run** (CP-82, `records/crypto-primitives.md:751`,
+  verdict AMEND, commit `0edd6e12`). It took GAP-29 (`E243` steps 1 and 2),
+  PRB-113 (`E242`), the two-root case and `seat-at`'s move, and amended check
+  6 (reach, heads, openers), which steps 4 to 6 follow. Still owed, by its
+  record and this audit, none of it this SPEC's to write: the catalog row's
+  "the derivation path lowers once GAP-29 closes" (`docs/elements/catalog.md:663`);
+  GAP-29's lens row once `E243`'s gate lands; a revisit of `E216` to the
+  one-file module (`docs/arcs/parts/crypto-primitives-K35.md:312`); and the
+  design's "`K55` to `K59` for the keyed ones" (`:284` (a)), which omits
+  `crypto/shamir-refresh`, `E221`, whose row `K62` owes the brand
+  (`docs/arcs/crypto-primitives-arc.md:1257`).
 - **Conditions handed on:** `E216`'s SPEC lands `Node`, `derive-node` and
   `derive-key` in `lib/crypto/keyix.chiral`, or `enforcement/N54`'s design
   admits a kept constructor reaching one named module. `N54`'s design gains
   this element as a consumer: `kr`, `key` and each keyed output's constructor
   kept.
 - **Follow-on:** `E216` between steps 1 and 2; `E244` step 3, the first real
-  keyed module; `crypto-primitives/K55` to `K59`; `E212`'s strict sites.
+  keyed module; `crypto-primitives/K55` to `K59` and `K62`; `E212`'s strict
+  sites (its steps 2 to 4 wait on this element built, `E244` step 3 and
+  `E243` landed, `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:142`,
+  `:156`).
 - **Related:** [[arcs/parts/crypto-primitives-K36]],
   [[arcs/parts/crypto-primitives-K35]], [[arcs/parts/crypto-primitives-K27]],
   [[arcs/crypto-primitives-arc]], [[arcs/enforcement-arc]] `N53`, `N54`,
@@ -298,3 +411,70 @@ stand-ins and `I64` in place of `Bytes`.
   [[records/lenses/gaps]] GAP-28, GAP-29, GAP-32,
   [[records/lenses/problems]] PRB-112, PRB-113, `E207`, `E208`, `E219`,
   `E242`, `E243`, `E244`, `E325`, `E331`, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-22
+
+**AUDITED**, no FLAG. Fourteen FIXes. Read at `0edd6e12`, after the design's
+revisit (CP-82, `records/crypto-primitives.md:751`) amended check 6 in place.
+Four probes with `bin/chirality run` under `tools/contain/contain.sh`,
+scratch `.../scratchpad/E214-audit/`: b1, `key-bytes` as the only reader of a
+key's field under a result-generic `with-root`, exits 6; the revisit's a1 to
+a3 re-run and fail as CP-82 records (`case scrutinee has a non-data type`,
+`type mismatch` twice).
+
+- **Citation truth.** The design lines (`:74-81`, `:167-173`, `:179`,
+  `:223-231`, `:236-244`, `:273`, `:280-288`), `lib/evidence/blob-owner.chiral:6-12`,
+  `:24-27`, `:46`, `:139`, `:142`, `:159`, `lib/module/loader.chiral:201-215`,
+  `lib/lowering/compile-front.chiral:25`, `:81-83`, `:155-161`,
+  `lib/typing/kernel.chiral:621-627`, `:635`, `lib/capability/secret.chiral:41`,
+  `tools/test/run-tests.sh:410` (committed; `peel-index.sh` and
+  `prog/gate-peel-index.chiral` untracked), ledger `:495-496`,
+  `enforcement-arc.md:607-608`, `lowering-and-emit-arc.md:701`,
+  `K44.md:143-145`, `K35.md:156-168`, `:312`, `K27.md:198-199`, `:250`,
+  `E207` SPEC `:96-98`, `E244` SPEC `:63`, `:69`, `:128`, `:174-193`, `E406`
+  SPEC `:76`, `records/findings.md:1964`, `records/lenses/problems.md:1590-1597`
+  and `docs/banks/erasure.md:78` hold. FIX: the mutant guard is
+  `prog/gate-shamir.chiral:641-648`, not the def line alone.
+- **Code-forces honesty.** FIX: §1, §2 and the constraints now follow check 6
+  as amended (reach over `crypto/`, the non-carrier pin, heads, openers,
+  `keyix`'s byte reader as the third exit), and the refusals no longer name
+  the revisit as owed. FIX: a new §2 reach row lists today's six `lib/crypto/`
+  modules and pins the four keyed ones, `crypto/shamir-refresh` beside `K62`
+  (`docs/arcs/crypto-primitives-arc.md:1257`), which the design's "`K55` to
+  `K59`" omits. FIX: the guarantee sum moves to `crypto/keyguar`, since
+  `crypto/domain` must state a line and `keyix` imports it; a `KeyGuar` in
+  `keyix` was a cycle. FIX: `key` kept left a keyed module's cipher no
+  reader; step 1 adds `key-bytes` (b1). FIX: the alias claim, unmeasured, is
+  now the head rule's §2 row on a1 to a3 and `base-senv`
+  (`lib/surface/parse.chiral:507`). The design's waits re-verified: GAP-29
+  rests on `E243`'s gate landing (step 0), PRB-113 FIXED by `E242`, `N54`
+  `open` and unminted, `N53` `specced` as `E331`; the one-module call for
+  `KeyIx`, `with-root` and `E216`'s `Node`, `derive-node`, `derive-key`
+  agrees with the design (`:288`), which asks `N54` for no friend-module form.
+- **Plan sizing.** FIX: step 4 as written ran every census rule in one step;
+  it is now step 4 (the empty lines in `keccak-p`, `prim` and `domain`, S,
+  with the phases they feed re-run), step 5 (reach, lines, exits, the tree
+  pin, M) and step 6 (openers, heads, the `Node` key, S). Forgery is step 7.
+  FIX: steps 2, 3, 5 and 7 now each name what they rest on of `N54` (`kr`,
+  `key`, `fct` kept) and `N53`/`E331`; step 1 already did. FIX: §2's GAP-28
+  row read "steps 1 to 5". Every step stays outside the compiler's closure
+  and re-runs the count.
+- **Gate soundness.** FIX: M5 as written, `fopen` returning `Bytes` from the
+  key, reddened a legal opener under check 6 (c); it is now the design's
+  mutant c, a def from a key alone to `Bytes`. FIX: the design's mutants a
+  (reach cut back, red {C5, C6}) and b (head rule dropped, red {C9}) had no
+  row; C5, C6 and C9 carry them. Added M8, the opener's same-term test
+  dropped (red {C8}), since a rule nothing mutates is aimed at a guess.
+  FIX: §4 reads M1 to M10 and rows C1 to C9. `192` is free in
+  `tools/test/run-tests.sh` (no occurrence; highest `run_phase` 165).
+- **Residue.** Every `E#` named is minted (`E171`, `E206` to `E208`, `E212`,
+  `E216`, `E219`, `E221`, `E242` to `E244`, `E325`, `E331`, `E406`). FIX: §5
+  drops the two items CP-82 closed and lists what its record leaves owed
+  outside this SPEC, the `K62` omission added. `E212`'s steps 2 to 4 wait on
+  this element built, `E244` step 3 and `E243` landed
+  (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:142`,
+  `:156`); this SPEC's follow-on states the same order. The crypto lane's
+  hold until memopts finishes stands (the scheduling note), and no wait is
+  replaced by a weaker form.
+- **Prior art.** FD-62 pins the rank-2 seal; how published libraries bind a
+  key to its uses is unsearched and owed (§5), as CP-82 also records.
