@@ -3,7 +3,7 @@ element: E383
 slug: every-porttype-carried-own-name
 title: **Every porttype is carried as its own name**
 design: arcs/parts/lowering-and-emit-LE80.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -44,8 +44,16 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
   - `Region` and `Row` stay `(none)`: `LE85` (`E389`) writes them into this
     element's arm; design §5 row 3;
   - no change to the floor checker, to erase or to the kernel: the `tt-word`
-    wildcard (`lib/lowering/tal/check.chiral:69`) stays design §4 Shape C's
-    stated limit, `E345`'s to narrow;
+    wildcard (`lib/lowering/tal/check.chiral:70`, `:76`) stays design §4 Shape C's
+    stated limit, `E345`'s to narrow. Named here because it bounds what this
+    element claims for `Cap` and `Secret`: `tal-ty=?` matches `tt-word` against
+    any one-word type on either side (`check.chiral:65-76`), so a register typed
+    `tt-word` enters a `tt-data "Secret" nil` or a porttype slot and passes the
+    byte faces, below the check. The carrier closes the constant, the
+    constructor and the byte access from typed registers (§4 F1 to F4, N1 to
+    N8); the word path stays open, reachable only by laundering what the
+    surface check bars (design, *"How the carrier keeps Secret secret"*), and
+    §4 F5 pins it open so `E345`'s build turns that row;
   - the install discipline across the term kinds `resolve` reads (a def, an
     extern, a constructor, a data or a porttype sharing a name with a term):
     design Residue, a `checker-core` row owed beside `CK28`. This element closes
@@ -65,7 +73,7 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
 | `:487`, `bridge-sig` | builds the map from the `Sig` | `(let (km (kmap-of (sig-datas sig)))` over the `Sig` `closconv-sig` returned (`:485`); the export's `(kmap-of-sig sig)` there moved `t7_pty_cap`, so the latoms survive `specialize-singletons` and `closconv-sig` | agrees |
 | `:398-399`, `datas->n` | takes the `Sig` so its readers see the shipping map | `(-> (List DataDecl) (List NData))`; its three readers each pass `(sig-datas sig2)`: `prog/e256-closure-dispatch.prog:79`, `prog/e186-capture-fields.prog:289`, `prog/e258-seal-probe.prog:61`, compiled by Phases 57, 26 and 60 (`tools/test/run-tests.sh:413`, `:371`, `:416`) | **constrains:** the type change and the three call sites land in one commit, or three phases stop compiling their probe |
 | design §5 row 2's basis, *"a latom and a data cannot share a name (`loader.chiral:667-675`, redeclaration)"* | membership in the map is unambiguous | `atom-taken?` tests the core atoms and `sig-latoms` only (`lib/module/loader.chiral:666-670`), and `load-data` tests `sig-data` only (`:750-751`). Probe P1 (this run): `(porttype X)` then `(data X () (mk))` checks OK, and so does the reverse order. Probe P2: a type spelled `X` resolves to the atom in both orders (`load: mk checked against a non-data type`), so the kernel keeps the two apart. At the floor both are `tt-data "X" nil`, and `ck-con` (`check.chiral:195-205`) accepts `i-con X mk` in the porttype's slot | **constrains:** ⚑ 2026-11-22, this row read *"constrains, not refuses ... Not re-decided here; a `revisit` of the design's §5 rows 2 and 4"*. The revisit (LE-37) wrote design §5 row 10: the loader's type-name check, in step 1's commit, rows N1 to N8 and mutants MG, ML, MA |
-| `lib/module/loader.chiral:666-675`, `:747-760`, `:766-774`: `atom-taken?`, `load-atom`, `load-data`, `grp-add` | design §5 row 10: each install refuses a type name another kind holds | every load path installs porttypes first, nullary through `load-atom` and indexed through `load-data`, in source order, then the whole data group through `grp-add` (`lib/surface/parse.chiral:1550-1561`, `lib/module/load-batch.chiral:103-112`); the blob is one source, so a cross-module pair meets the same order. A data over a porttype, in any source order, therefore meets `grp-add`; `load-atom` meets a data only as an indexed porttype declared before a nullary one, and `load-data` a latom only as the reverse. The three refusals reuse `r-redeclared` with `subj-atom` or `subj-data`, rendering `atom type redeclared: X` and `data redeclared: X` (`lib/typing/diag.chiral:130`, `:135`). Census, `^(porttype` and `^(data` over `lib`, `prog`, `tools/test/samples`: 12 porttype names, 710 data names, one shared, `Cap` (`lib/module/load-batch.chiral:30` and the `e242` fixtures, which import `prelude/prelude` alone), so no closure is known to hold a pair; the suite and corpus runs are the witness. Probe Q (LE-37): HEAD `0789cc72`'s `lib/` with only this change, built by the committed binary: `C1 == C2` at 2,183,551 B, peak 602 MB; each of N1 to N7's texts refused with the message §4 pins, the ten term-kind pairs still loading; `e123_porttype_carrier` and `t7_pty_cap` exit 42 under `C1` | agrees |
+| `lib/module/loader.chiral:666-675`, `:747-760`, `:766-774`: `atom-taken?`, `load-atom`, `load-data`, `grp-add` | design §5 row 10: each install refuses a type name another kind holds | every load path installs porttypes first, nullary through `load-atom` and indexed through `load-data`, in source order, then the whole data group through `grp-add` (`lib/surface/parse.chiral:1550-1561`, `lib/module/load-batch.chiral:103-112`); the blob is one source, so a cross-module pair meets the same order. A data over a porttype, in any source order, therefore meets `grp-add`; `load-atom` meets a data only as an indexed porttype declared before a nullary one, and `load-data` a latom only as the reverse. The three refusals reuse `r-redeclared` with `subj-atom` or `subj-data`, rendering `atom type redeclared: X` and `data redeclared: X` (`Decl` and `r-redeclared` at `lib/typing/diag.chiral:130`, `:135`; the text at `dg-redeclared-msg`, `:370`, `:372`). Census, `^(porttype` and `^(data` over `lib`, `prog`, `tools/test/samples`: 12 porttype names, 710 data names, one shared, `Cap` (`lib/module/load-batch.chiral:30` and the `e242` fixtures, which import `prelude/prelude` alone), so no closure is known to hold a pair. Widened by this audit to every `(porttype` and `(data` in `git ls-files lib prog tools`, unanchored, so the inline fixtures in `tools/test/*.sh` count: 15 porttype names (adding `ICap`, `tools/test/linear-mint.sh:138`, and `Name` and `X`, which occur as porttypes only in comments); the declared pair is still `Cap` alone (`tools/test/diag.sh:144-165`, `linear-mint.sh:135`, `profile-target.sh:64` declare no data `Cap` and import nothing holding one); no data takes a core atom's name (the one `Str` hit is a field, `prog/prapanca/chatter/divide.chiral:50`). The suite and corpus runs are the witness. Probe Q (LE-37): HEAD `0789cc72`'s `lib/` with only this change, built by the committed binary: `C1 == C2` at 2,183,551 B, peak 602 MB; each of N1 to N7's texts refused with the message §4 pins, the ten term-kind pairs still loading; `e123_porttype_carrier` and `t7_pty_cap` exit 42 under `C1` | agrees |
 | `E245` step 3b (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:977-990`), `E328` | either order | `E245` puts its `Bits`-operation test first in `load-atom`, `load-data` and `grp-add`; `E328` edits `load-def`, `load-declare`, `load-finish` | agrees: disjoint tests; the second to build re-reads the first's lines |
 | `:286-290`, `why-ty` | the peel's text stays for what still has no carrier | the default arm's *"has no runtime carrier"* is reached by `Region`, `Row` and any other non-ground `t-primty`; the `sk-peel` site at `:368` stays | agrees: no skip-arm site is deleted, so `E367`'s ledger 2 does not move |
 | `erase.chiral:316`, `:223-226` | an absent data name reads as a carrier | `class-or env dn (dc-carrier)` and `nt-walk`'s `none` arm | agrees: no `NData` per latom (design §5 row 4) |
@@ -74,7 +82,8 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
 | `tools/test/capture-fields.sh:226`, `:241` | other phases' needles in this file survive | M2's needle `(str-eq n "I64") (true (some (nt-i64)))` stays once; M4's `t-tcon` line is untouched | agrees |
 | `prog/gate-peel-index.chiral:123-124`, `tools/test/peel-index.sh` | none | both untracked, another lane's; Phase 46 is dispatched at HEAD (`run-tests.sh:410`), and its `w2` cause ends `type argument 1 of Box: Secret`, which this element makes lower (`docs/arcs/parts/lowering-and-emit-LE85.md:401`) | **constrains:** step 0 reads whether the two files are committed; if so, step 1 re-pins the rows whose leaf is a porttype |
 | `E332`'s mutants (`docs/elements/specs/E332-peel-census-SPEC.md:413-414`) | the one that builds second carries the re-aim | `CM1`'s and `CM2`'s needles sit inside `porttype-word?`; `E332` is unbuilt (no `prog/peel-census.prog`) | **constrains:** step 0 reads which built first; step 1's re-aim is spelled there |
-| `E82` (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:141`, `:242`) | either order | `E82` moves `kval-index?`, `kind-univ?` and `kind-flags` (`:71-80`) into `lib/lowering/carrier.chiral` and leaves both lists here; it reads its own reset table, not the lists | agrees: disjoint symbols; the second to build re-reads the first's lines |
+| `E82` (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:141`, `:242`) | either order | `E82` moves `kval-index?`, `kind-univ?` and `kind-flags` (`:71-80`) into `lib/lowering/carrier.chiral` and leaves both lists here; it reads its own reset table, not the lists | agrees: disjoint symbols; the second to build re-reads the first's lines. Design §5 row 9's revisit is settled on `E82`'s side: its classifier reads `scope-gen`'s own reset table and every porttype with no row is refused (`E82` SPEC `:113`, `:141`, ⚑ 2026-11-22), so neither waits |
+| `E384` (`LE79`, SPEC audited) | not named | `E384` edits `lib/lowering/upper/closconv.chiral`, `closconv-driver.chiral`, `prog/gate-closure-dispatch.chiral` and `tools/test/closure-dispatch.sh` (its SPEC `:250`, `:294`); its text names no porttype and pins no *"has no runtime carrier"* cause. `LE85.md:398` reads the same pair of closure files against `E389` | agrees: either order, no shared line or fixture; one lib-touching build in flight at a time, the second rebased on HEAD and its corpus and inventory base re-read there |
 | `E388` (`LE87`), `E389` (`LE85`) | `E388` independent; `E389` after | `E388` edits `datas->n-k`, `prims->n` and the map (`docs/arcs/parts/lowering-and-emit-LE87.md:494-497`); `E389` writes `Region` and `Row` into this arm (`LE85.md:397`) | agrees: `E388` serial, the second rebased; `E389` after this |
 | §4's fixture | it loads | probe P3 (this run): §4's fixture text, `chirality check` under `contain.sh -m 1536`: OK, peak 20 MB | agrees |
 
@@ -105,11 +114,16 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
     take 177 if free, else the next.
   - Slice-measure one generator compile (step 1's `prog/e383-porttype-carrier.prog`
     over the base `lib/`, with its `datas->n` call spelled `(datas->n (sig-datas sig2))`)
-    under `tools/contain/contain.sh -m 3072`; record peak and wall.
+    under `tools/contain/contain.sh` at the cap the build rule below names;
+    record peak and wall.
+  - Read which of `prog/demo/headless.chiral`, `duo.chiral`, `node-sensor.chiral`
+    and their `profile-` twins (each calls `time-mono`, `sleep-ms` or `env-view`)
+    compile under the base binary with a lowered def calling a `Clock`, `Timer`
+    or `Env` extern; those join step 1's corpus.
   - Write step 1's gate files in the worktree and run the generator rows and
     S1, S2 over the base `lib/` with that one spelling: `L1` to `L5` and `F0` to
-    `F4` read red (`Tok`, `Pty` and `Secret` drop, `Fd` reads `i64`, so `F4`'s
-    constant is accepted), `N1` to `N8` red (each fixture reads `load ok`, as
+    `F5` read red (`Tok`, `Pty` and `Secret` drop, so `F5` reads `absent`; `Fd`
+    and the in-closure moved porttypes read `i64`, so `F4`'s constant is accepted), `N1` to `N8` red (each fixture reads `load ok`, as
     LE-37's probes measured), S1 and S2 green. Record the reading beside step 1's.
 - **Size:** S.
 
@@ -187,14 +201,22 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
   `C4`. `C1` differs from the committed binary, as any change to the
   compiler's own source does. Test the candidate through
   `CHIRALITY_COMPILE`, then promote. Every run through
-  `tools/contain/contain.sh -m 3072` with `ulimit -s unlimited`, one heavy job
-  at a time.
+  `tools/contain/contain.sh` with `ulimit -s unlimited`, one heavy job at a
+  time: `-m 3072` where `MemAvailable` admits it beside the 1024 MB reserve;
+  on a VM that cannot (LE-37: 3,936 MB, so `-m 3072` is never admitted),
+  `-m 1280`, under which probe Q built `C1` and `C2` at 602 MB peak.
 - **Measured before promotion, on the candidate:**
   - the full suite against the saved baseline (`gate-check`): every phase's
     verdict unchanged, Phase 177 green, and any pinned refusal text that moves
     named; a move is accepted only where the porttype refusal left;
-  - the corpus: the audit's `roots.txt` (40 roots) compiled by the base binary and
-    by the candidate. Byte-identical except `t7_pty_cap`, which exits 42 under both;
+  - the corpus: the audit's `roots.txt` (40 roots), plus step 0's `prog/demo`
+    roots, compiled by the base binary and by the candidate. Of the moved seven,
+    `roots.txt`'s compiling roots witness `Fd` (`e123`, `e124`), `Sock` and
+    `LSock` (`e106`, `e126`, `e127`, `e129`) and `Backend` (the `prapanca`
+    roots); no root in it lowers a def over `Clock`, `Timer` or `Env` (their
+    callers there, `e42_supervisor_accept`, refuse under both), so the demo
+    roots carry those three, and where none compiles step 2's record says the
+    three rest on `L2` alone. Byte-identical except `t7_pty_cap`, which exits 42 under both;
     a root that differs and is not `t7_pty_cap` stops the build, unless the
     inventory re-run below names a def of its closure that newly lowers;
   - the compiler's own count: the generator over `prog/compiler.prog`'s blob
@@ -225,8 +247,8 @@ deletion with `datas->n` left alone: `run.log` reads `C1==C2` at 2,183,551 B, an
 | 1 | the phase number | RESOLVED: 177, the first number nothing claims (`run_phase` lines reach 165 at HEAD; SPECs claim through 176, `E394` at `docs/elements/specs/E394-connection-skeleton-one-unrestricted-record-SPEC.md:491`, committed in `c5984e89`; `git log --since=2026-11-19` names none above 176; grep of `docs/`, `records/`, `tools/`, `prog/`, `.planning/` for phases 177 to 179 empty, 2026-11-22). Step 0 re-reads it |
 | 2 | one commit or two | RESOLVED: one. `datas->n`'s type and its readers cannot land apart (§2), and the gate's `L4` reads the new type |
 | 3 | where the floor rows live | RESOLVED: in the generator, which imports `lowering/tal/check` beside the front half as `prog/e259-region-buffer.prog:31-34` does; the checker stays outside the compiler closure (PRB-70) |
-| 4 | which porttypes the fixture names | RESOLVED: its own atom `Tok`, `Pty` and `Secret` (off both lists today), `Fd` (the moved seven's representative) and `Pool` (the indexed form, a control that must not move). `Backend`'s move is witnessed by the corpus, whose prapanca roots stay byte-identical |
-| 5 | the compiler count and the corpus as phase rows | RESOLVED: build-time measurements. Each compares against the base binary, which promotion replaces; the fixture's `L2` and `L3` carry the compiler's five drops by name |
+| 4 | which porttypes the fixture names | RESOLVED: its own atom `Tok`, `Pty` and `Secret` (off both lists today), `Fd` (the moved seven's representative) and `Pool` (the indexed form, a control that must not move). `L2` pins one extern each for `Sock`, `LSock`, `Clock`, `Timer` and `Env`, which the closure already holds; `Backend` (`prog/prapanca/backend.chiral:32`) is outside it, and its move is witnessed by the corpus, whose prapanca roots stay byte-identical |
+| 5 | the compiler count and the corpus as phase rows | RESOLVED: build-time measurements. Each compares against the base binary, which promotion replaces; the fixture's `L2` and `L3` carry the compiler's five drops by name. So the retype of the seven moving no emitted byte is not a phase row: Phase 177 pins the floor type each of the seven now carries (`L2`, `F4`), and byte identity is measured once, at build, by step 1's corpus against the base binary (the design audit: 30 of 31 compiling roots `SAME`), recorded in step 2 |
 | 6 | the shared-name case | RESOLVED: the loader refuses it, design §5 row 10, in step 1's commit. ⚑ 2026-11-22: this read *"DEFERRED(a revisit of `lowering-and-emit/LE80` §5 rows 2 and 4 ...)"*; the revisit chose the loader over a front refusal because every reader of a `Sig` shares the one nominal namespace (LE-37) |
 
 ## 4. Conformance gate
@@ -275,7 +297,7 @@ changed.
 | row | reads | expected |
 |---|---|---|
 | L1 | `def` and `low` lines | each of `tok-pass`, `tok-boxed`, `secret-pass`, `pty-pass`, `fd-pass`, `pool-pass`, `compile-main` peeled and `low … ok` |
-| L2 | `prim` lines, each pinned whole | `tok-mint i64 -> (data Tok)`, `tok-burn (data Tok) -> (data Unit)`, `adopt-pty i64 -> (data Pty)`, `pty-read (data Pty) i64 -> (data PtyReadR)`, `pty-close (data Pty) -> (data Unit)`, `secret-seal bytes -> (data Secret)`, `secret-reveal (data Secret) -> (data RevealR)`, `secret-wipe (data Secret) -> (data Unit)`, `adopt-fd i64 -> (data Fd)`, `fd-close (data Fd) -> (data Unit)`, and the control `pool-close (data Pool word) -> (data Unit)` |
+| L2 | `prim` lines, each pinned whole | `tok-mint i64 -> (data Tok)`, `tok-burn (data Tok) -> (data Unit)`, `adopt-pty i64 -> (data Pty)`, `pty-read (data Pty) i64 -> (data PtyReadR)`, `pty-close (data Pty) -> (data Unit)`, `secret-seal bytes -> (data Secret)`, `secret-reveal (data Secret) -> (data RevealR)`, `secret-wipe (data Secret) -> (data Unit)`, `adopt-fd i64 -> (data Fd)`, `fd-close (data Fd) -> (data Unit)`; one extern per moved porttype the fixture's closure holds (`ports/ports` imports `ports/sock` and `ports/clock`, `lib/ports/ports.chiral:33`, `:39`): `sock-send (data Sock) bytes -> (data SendR)`, `sock-accept (data LSock) -> (data AccR)`, `time-mono (data Clock) -> (data TimeR)`, `sleep-ms (data Timer) i64 -> (data SleepR)`, `env-view (data Env) str -> (data EnvR)` (`lib/ports/sock.port:74`, `:76`, `lib/ports/clock.port:32-34`); and the control `pool-close (data Pool word) -> (data Unit)` |
 | L3 | `data` lines | `TokBox`, `PtyAcqR`, `PtyReadR` present, and the control `RevealR` |
 | L4 | `dn` lines | `TokBox`, `PtyAcqR`, `PtyReadR` present: `datas->n` reads the latoms |
 | L5 | `latoms` and `skip` lines | no record whose cause ends `<X> has no runtime carrier` for an `X` the `latoms` line names |
@@ -284,6 +306,7 @@ changed.
 | F2 | `floor F2` | `err con: unknown data type`: an `i-con` annotated at `secret-reveal`'s slot type |
 | F3 | `floor F3` | `err argument arity or type mismatch`: an `i-bget` through a parameter typed at `secret-reveal`'s slot |
 | F4 | `floor F4` | `err argument arity or type mismatch`: an `I64` constant passed to `fd-close` |
+| F5 | `floor F5` | `ok`: a parameter typed `tt-word` passed to `secret-reveal`, the `tt-word` limit (§1 non-goals) pinned open; `E345`'s build re-pins it |
 | S1 | `prog/samples/e123_porttype_carrier.prog` compiled and run | exit 42 |
 | S2 | `prog/scriba/samples/t7_pty_cap.prog` compiled and run | exit 42 |
 | N1 | the generator over `n1` | `load err load: data redeclared: X` (`grp-add`) |
@@ -305,8 +328,8 @@ changed.
 
 | mutant | needle → replacement | breaks | predicted red set |
 |---|---|---|---|
-| MN | `(true (some (nt-data n nil)))` → `(true (none))` | the latom arm | L1 L2 L3 L4 L5 F0 F1 F2 F3 F4 |
-| MK | `(let (km (kmap-of-sig sig))` → `(let (km (kmap-of (sig-datas sig)))` | the bridge's map widened | L1 L2 L3 L5 F0 F1 F2 F3 F4 |
+| MN | `(true (some (nt-data n nil)))` → `(true (none))` | the latom arm | L1 L2 L3 L4 L5 F0 F1 F2 F3 F4 F5 |
+| MK | `(let (km (kmap-of-sig sig))` → `(let (km (kmap-of (sig-datas sig)))` | the bridge's map widened | L1 L2 L3 L5 F0 F1 F2 F3 F4 F5 |
 | MD | `(datas->n-k (kmap-of-sig s) (sig-datas s))` → `(datas->n-k (kmap-of (sig-datas s)) (sig-datas s))` | `datas->n` on the shipping map | L4 |
 | MI | `(true (some (nt-data n nil)))` → `(true (some (nt-i64)))` | a latom carried as a word, the lists' class | L2 F1 F2 F4 |
 | MB | `(true (some (nt-data n nil)))` → `(true (some (nt-bytes)))` | a latom carried as bytes, design §4 Shape B's `Secret` | L2 F2 F3 |
@@ -315,7 +338,7 @@ changed.
 | MA | in `lib/module/loader.chiral`, `((some d) (ld-err (r-redeclared (subj-atom name) (dc-data d) (dc-none))))` → `((some d) (ld-ok (sig-add-atom s name)))` | `load-atom`'s type-name check | N6 |
 
 - **Baseline:** Phase 177 does not exist. Step 0's base reading has `L1` to
-  `L5`, `F0` to `F4` and `N1` to `N8` red, S1 and S2 green.
+  `L5`, `F0` to `F5` and `N1` to `N8` red, S1 and S2 green.
 - **Expected:** every row green, `M0` green, each mutant run with its red set
   pinned; every other phase's verdict unchanged against the saved baseline.
 - **Done when:** Phase 177 reports every row and all eight mutants green on the
