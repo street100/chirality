@@ -3,7 +3,7 @@ element: E358
 slug: audience-views-one-reader-parcels
 title: "**The audience views: one reader of a parcel's first slot answers which audience this node is, and a hop's value holds its next link and …"
 design: arcs/parts/shrednet-SN12.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -57,7 +57,7 @@ in this run's scratchpad, outside the tree. **Measured, unpinned.**
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `lib/protocol/shrednet/parcel.chiral`, `E354`'s SPEC Step 1 and its anchor (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:139-417`, the anchor at `:414-417`) | built before this element, which appends to it (decision 11, `:257`; build order `:368-370`) | absent at `21a9dcb4`; `E354` is SPEC drafted and under audit, and builds after `E342`, `E341` and `E351` (`:122-137`) | **constrains:** the order is `E342`, `E341`, `E351`, `E354`, then E358, then `E357`. Step 0 refuses to start unless `E354` has landed |
-| `E354`'s eighteen mutant needles, K1 to K10 with K2 carrying two, and K11 to K17 (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:659-668`, `:942-948`; its §5 item 5 at `:784-794`) | none (decision 11 puts any count `E354`'s gate pins over the module on this SPEC) | `parcel.sh` refuses an edit whose needle matches other than once, and the judge then reads that mutant red. `route.sh`'s `edit` counts lines (`grep -cF`, `tools/test/route.sh:46-54`). Over the module with Step 1 appended each needle sits on one line and occurs once, and Step 1's text holds none of them (counted by script from the §4 table, by line and by occurrence; re-counted by the SPEC audit). `E355`'s eight distinct module needles, those of its MS1 to MS9 (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1513-1521` at `5defe86c`, its audited text), likewise occur once and none in Step 1's text; `E355` and E358 both build after `E354`, in either order | **constrains:** Step 0 counts the eighteen over the committed module, and Step 1's land check counts them again over the module with the text appended, before Phase 152 is re-run; where `run_phase 153` has landed, it counts `E355`'s module needles as that SPEC then stands and re-runs Phase 153. Any E358 line repeating one is rewritten, never the needle. With the re-make appended (revisit SN-08) the eleven, the eight, and the needles of M1 to M17, MC1 and MC2 each still sit on one line once, counted by script (re-counted by the SPEC re-audit). Over SN-16's module with Step 1 as revisit SN-18 amends it, `E354`'s eighteen and every needle of §4, M6's moved one included, each sit on one line once and Step 1's text holds none of `E354`'s; of `E355`'s eight at its audited text, MS3's `(pf-tag 16))))` and MS5's first needle occur nowhere, `pf-pair` now closing the field list, which is `E355`'s revisit's (SN-16's residue), and Step 1 spells none of the eight (§8) |
+| `E354`'s eighteen mutant needles, K1 to K10 with K2 carrying two, and K11 to K17 (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:659-668`, `:942-948`; its §5 item 5 at `:784-793`) | none (decision 11 puts any count `E354`'s gate pins over the module on this SPEC) | `parcel.sh` refuses an edit whose needle matches other than once, and the judge then reads that mutant red. `route.sh`'s `edit` counts lines (`grep -cF`, `tools/test/route.sh:46-54`). Over the module with Step 1 appended each needle sits on one line and occurs once, and Step 1's text holds none of them (counted by script from the §4 table, by line and by occurrence; re-counted by the SPEC audit). `E355`'s eight distinct module needles, those of its MS1 to MS9 (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:1513-1521` at `5defe86c`, its audited text), likewise occur once and none in Step 1's text; `E355` and E358 both build after `E354`, in either order | **constrains:** Step 0 counts the eighteen over the committed module, and Step 1's land check counts them again over the module with the text appended, before Phase 152 is re-run; where `run_phase 153` has landed, it counts `E355`'s module needles as that SPEC then stands and re-runs Phase 153. Any E358 line repeating one is rewritten, never the needle. With the re-make appended (revisit SN-08) the eleven, the eight, and the needles of M1 to M17, MC1 and MC2 each still sit on one line once, counted by script (re-counted by the SPEC re-audit). Over SN-16's module with Step 1 as revisit SN-18 amends it, `E354`'s eighteen and every needle of §4, M6's moved one included, each sit on one line once and Step 1's text holds none of `E354`'s; of `E355`'s eight at its audited text, MS3's `(pf-tag 16))))` and MS5's first needle occurred nowhere, `pf-pair` now closing the field list (§8); `E355`'s revisit SN-19 rewrote them, and at its text now (`:1513-1521`) all eight sit on one line once, counted by script by the SPEC re-audit of 2026-11-22, and Step 1 spells none of them (§9) |
 | the peel, decision 5 (`:251`), the probes' `peel` (§2 head) | the header shifted one slot and an idle slot appended, made inside `parcel-audience` | `buf-new` takes `h` at `(refine I64 (>= 0) (< 576460752303423488))` (`lib/memory/buf.chiral:41`); a helper over a plain `(w h I64)` fails, so `parcel-audience` guards `(<i h 0)` and `(<i h 576460752303423488)` after its row test, `E354`'s guard (its §2, `:65`). `arr-get` at `j = i + 1` loads behind the four guards `i < 0`, `i < h`, `j < 0`, `j < h` | **constrains:** two helpers, `parcel-peel-fill` and `parcel-peel`. `parcel-peel` takes the re-pad slot as an argument, called with `E354`'s `parcel-slot-zero`, so the re-pad is a named value at the call (`SN31`'s derived pad slot, decision 12, goes in that seat) and mutant M2 can hand it slot 0 |
 | the zero tests, decision 7 (`:253`) | slot 0's key or check, and the tag at delivery, tested for a nonzero byte | `E354`'s `parcel-nonzero-at` (its Step 1, `docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:245-252`) answers `-1` or the first nonzero offset, and loads over each field by its own `blen` | **constrains:** no new zero helper; `parcel-audience` calls `parcel-nonzero-at` three times, one per field, so M4 and M8 each cut one test |
 | the row test, decision 8 (`:254`) | a pair outside the rows answers `pa-unopened` | `medium-pair?` is the module's one row test (`E354`'s §2, `E351`'s Step 1) | agrees: `parcel-audience` calls it first, and spells no row literal |
@@ -79,7 +79,7 @@ in this run's scratchpad, outside the tree. **Measured, unpinned.**
 | the compiler closure | a leaf (design `:409-415`) | nothing the compiler imports reaches `protocol/shrednet/` | agrees: no generation is owed (`docs/definitions/working-discipline.md:23`, `:72`) |
 | `tools/test/run-tests.sh` | one phase line | the working copy carries another lane's uncommitted hunks; the dispatch line at HEAD after `E350` is `run_phase 147` | **constrains:** the patch is cut against the index's copy, `E354`'s Step 6 (`:618-628`) |
 | the phase number | none | claims re-grepped by the SPEC audit at `50fdc38f`, committed and working tree: 150 `E209`, 151 `E351`, 152 `E354`, 153 `E355` (committed in `2395fd19`, `docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:18`, `:323`), 155 `E213` (`docs/elements/specs/E213-gate-witness-SPEC.md:28`). `Phase 154` and `run_phase 154` occur nowhere under `docs/`, `records/`, `tools/`, `.planning/`, `lib/` or `prog/` | **constrains:** Phase 154, re-grepped at Step 0 |
-| `onward-make`, revisit SN-08 (design decision 17 at `:263`, the face's line in its second ⚑; `E357`'s SPEC §2 row F and probe Q2, `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:80`, `:71`) | an onward re-made at a pair its caller names: the two pairs tested equal, the header copied and the body re-made at the target, `none` otherwise | `buf-new` takes `g` refined, so `onward-make` guards `(<i g 0)` and `(<i g 576460752303423488)` after the pair test; the copy reads at `h` and writes at `g`, so its loop guards `i < 0`, `i < h` and `i < g`; `payload-make` (`E351`'s Step 1) is the one way to a `Payload` at `(m g)` and `payload-bytes` the one reader at `(n h)`; `Maybe` is the prelude's (`lib/prelude/prelude.chiral:23-25`). Measured over the overlay (design Q13): the walk's first onward at each row re-made at its own pair encodes equal to the source's frame and answers `none` at the other two; a def generic in `(w n) (w h)` re-makes a view's onward at `(2048 8)` into a `(List (OnwardParcel parcel-crypto-form 2048 8))`, queued at `(2048 8)` with the source's frame and refused at the other two rows; open-built onwards at `(2048 3)`, and at `(1024 8)` holding 2048 B, re-made at `(2048 8)`, answer `none`. The same def with the run-time test and no re-make: `load: type mismatch` (design Q13b, `E357`'s Q2). Every walk and open-built onward holds a zero tag, so those lines read the tag seat at nothing; the SPEC re-audit added an open-built `(2048 8)` onward whose tag ends `00 01 00`, re-made at its own pair, both encodings refused at the same tag offset, `form 2402 form 2402` (2398 before SN-16's 4 B field, revisit SN-18), and with the tag replaced by zeros of its width (M17) `form 2402 encodes`. Under M7 every V8 line taken through the view and not reading `none` reads `some enc-refused`, and each forward line `source enc-refused`; under M13 the V8 source refuses `load: type mismatch`; M1 to M5, M8 to M12 and MC1 leave every V8 line as the base, and M6 moves the tag line alone, to `encodes encodes`, measured one by one by the re-audit; `rows.chiral` as a whole refuses under M13 and MC2 (§4), measured by the re-audit over a file holding the V8 lines and V1's destination read | **constrains:** one more helper, `onward-make-fill`; the V8 lines in `rows.chiral`; mutants M14 and M15, one per half of the pair test, each killed only by an open-built onward, since a row-honest onward at another row fails `payload-make`'s length test too; M16 for the copy; M17 and the tag line for the tag kept; V8 joins M6's, M7's, M13's and MC2's red sets |
+| `onward-make`, revisit SN-08 (design decision 17 at `:263`, the face's line in its second ⚑; `E357`'s SPEC §2 row F and probe Q2, `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:80`, `:71`) | an onward re-made at a pair its caller names: the two pairs tested equal, the header copied and the body re-made at the target, `none` otherwise | `buf-new` takes `g` refined, so `onward-make` guards `(<i g 0)` and `(<i g 576460752303423488)` after the pair test; the copy reads at `h` and writes at `g`, so its loop guards `i < 0`, `i < h` and `i < g`; `payload-make` (`E351`'s Step 1) is the one way to a `Payload` at `(m g)` and `payload-bytes` the one reader at `(n h)`; `Maybe` is the prelude's (`lib/prelude/prelude.chiral:23-25`). Measured over the overlay (design Q13): the walk's first onward at each row re-made at its own pair encodes equal to the source's frame and answers `none` at the other two; a def generic in `(w n) (w h)` re-makes a view's onward at `(2048 8)` into a `(List (OnwardParcel parcel-crypto-form 2048 8))`, queued at `(2048 8)` with the source's frame and refused at the other two rows; open-built onwards at `(2048 3)`, and at `(1024 8)` holding 2048 B, re-made at `(2048 8)`, answer `none`. The same def with the run-time test and no re-make: `load: type mismatch` (design Q13b, `E357`'s Q2). Every walk and open-built onward holds a zero tag, so those lines read the tag seat at nothing; the SPEC re-audit added an open-built `(2048 8)` onward whose tag ends `00 01 00`, re-made at its own pair, both encodings refused at the same tag offset, `form 2402 form 2402` (2398 before SN-16's 4 B field, revisit SN-18), and with the tag replaced by zeros of its width (M17) `form 2402 encodes`. Under M7 every V8 line taken through the view and not reading `none` reads `some`, the source refused before the re-made frame is read, and the one forward line not `refused`, `(2048 8)`'s, `source enc-refused` (re-measured by the SPEC re-audit of 2026-11-22, §9); under M13 the V8 source refuses `load: type mismatch`; M1 to M5, M8 to M12 and MC1 leave every V8 line as the base, and M6 moves the tag line alone, to `encodes encodes`, measured one by one by the re-audit; `rows.chiral` as a whole refuses under M13 and MC2 (§4), measured by the re-audit over a file holding the V8 lines and V1's destination read | **constrains:** one more helper, `onward-make-fill`; the V8 lines in `rows.chiral`; mutants M14 and M15, one per half of the pair test, each killed only by an open-built onward, since a row-honest onward at another row fails `payload-make`'s length test too; M16 for the copy; M17 and the tag line for the tag kept; V8 joins M6's, M7's, M13's and MC2's red sets |
 
 - **Constraints carried into §3:** the order `E342`, `E341`, `E351`, `E354`,
   E358, `E357`; `E354`'s eighteen needles counted at Step 0 and at the land;
@@ -117,7 +117,7 @@ on R13, stays owed (design residue 6).
   `enc-parcel` and `dec-parcel` at the signatures that SPEC gives. Count each
   of `E354`'s eighteen needles (its §4 and §7, `:659-668`, `:942-948`) in the committed module: each
   sits on one line. Where `run_phase 153` is present, count `E355`'s module
-  needles (its §4 rows editing `parcel.chiral`, eight at `5defe86c`) the
+  needles (its §4 rows editing `parcel.chiral`, eight at `:1513-1521`) the
   same way. Re-run §2's name grep (no site of the fifteen
   face names, `parcel-peel`, `parcel-peel-fill`, `onward-make` or `onward-make-fill`, nor of a `pav-` or `gpa-`
   name); confirm `tools/test/samples/e358/`,
@@ -332,7 +332,7 @@ on R13, stays owed (design residue 6).
     - `v6 <n> <h> same next <v>` (or `differs`, `next moved`, an encode
       refusal) for each row: one `pa-hop` view of the walk's parcel, its
       onward taken by `hop-view-onward`, `hop-view-next` read, the onward
-      taken again and `next` read again; both encodings compared by
+      taken again and `next` read again; both encoded by `enc-onward n h n h`, compared by
       `bytes=?`.
     - `v7 key <len> check <len>`: `hop-view-key` and `hop-view-check` of the
       `(256 3)` walk's first view, by `blen`.
@@ -341,11 +341,11 @@ on R13, stays owed (design residue 6).
       its onward by `hop-view-onward`, re-made by `onward-make` at `(m g)`;
       `<res>` is `none`, or the re-made onward's `enc-onward` frame against
       the source's, each at its own pair as link and parcel, `same` or `differs` (`some` where the source does not
-      encode, `some enc-refused` where the re-made one does not).
+      encode, tested first, `some enc-refused` where the re-made one does not).
       `v8 forward <n> <h> <res>` for each row: `pav-forward`, a def generic
       in `(w n) (w h)` taking the view, re-makes its onward at `(2048 8)`
       and puts it in a `(List (OnwardParcel parcel-crypto-form 2048 8))`,
-      the forward's shape; `<res>` is `refused`, or the listed onward's frame
+      the shape of `E357`'s forward at its `(2048 8)` row, applied to every row's view; `<res>` is `refused`, or the listed onward's frame
       against the source's, `queued same` or `queued differs`
       (`source enc-refused` where the source does not encode).
       `v8 open 2048 3 at 2048 8 <res>` and `v8 open 1024 8 at 2048 8 <res>`:
@@ -513,7 +513,7 @@ on R13, stays owed (design residue 6).
   | M4 | `(let (zk (parcel-nonzero-at key 0 (blen key)))` → `(let (zk -1)`; `(let (zc (parcel-nonzero-at check 0 (blen check)))` → `(let (zc -1)` | slot 0's zero tests | `v4 key hop`, `v4 check hop` | V4 key, V4 check |
   | M5 | `(slot-idle pa-idle)` → `(slot-idle pa-unopened)` | idle answered unopened | `v3 idle unopened`, `v3 pad unopened` | V3 |
   | M6 | `((onward-parcel p) (enc-parcel m g n h p))` → `((onward-parcel p) (case (parcel-idle n h) ((parcel-made q) (enc-parcel m g n h q)) (_ parcel-enc-no-medium)))` | `enc-onward` encodes the idle parcel | each walk `11 idle`; the onward frames differ; `v8 tag … encodes encodes` | V1, V2, V8 |
-  | M7 | `((hop-view nx ky ck on) on)` → `((hop-view nx ky ck on) (case on ((onward-parcel q) (case q ((parcel sl b t) (onward-parcel (parcel sl b ck)))))))` | `hop-view-onward` answers another onward | each walk `11 enc width 8`; the `enc` children answer 1; `v6 enc width 8`; V8's equal-pair lines `some enc-refused`, its forward lines `source enc-refused` | V1, V2, V6, V8 |
+  | M7 | `((hop-view nx ky ck on) on)` → `((hop-view nx ky ck on) (case on ((onward-parcel q) (case q ((parcel sl b t) (onward-parcel (parcel sl b ck)))))))` | `hop-view-onward` answers another onward | each walk `11 enc width 8`; the `enc` children answer 1; `v6 enc width 8`; V8's three equal-pair lines `some`, `v8 forward 2048 8 source enc-refused` | V1, V2, V6, V8 |
   | M8 | `(slot-deliver (case (<i (parcel-nonzero-at tag 0 (blen tag)) 0)` → `(slot-deliver (case true` | the tag test at delivery | `v4 tag destination` | V4 tag |
   | M9 | `(lam (n h p) (case (medium-pair? n h)` → `(lam (n h p) (case true` | the row test | `v5 7-7 hop` | V5 |
   | M10 | `((hop-view nx ky ck on) ky)` → `((hop-view nx ky ck on) ck)` | the key accessor | `v7 key 8 check 8` | V7 |
@@ -816,3 +816,55 @@ and V3's pad, V4, V4b, V5 and V7 are unchanged.
   the build. `E355`'s two unmatched needles are its revisit's. The ledger row
   owed at implement (§5 item 1) needs no change. No part coined; nothing
   under `lib/` or `prog/` changed.
+
+## 9. SPEC re-audit of revisit SN-18, 2026-11-22
+
+**PASS** at `b68def1a` after FIX. No author-tier FLAG. Probes ran on the
+promoted `bin/chirality-bin` (sha256 prefix `7aa1941e`) under
+`tools/contain/contain.sh` at 768 MB, peak 33 MB, over a scratch overlay whose
+`parcel.chiral` is `E354`'s Step 1 text (`:146-418`) and both of this SPEC's
+Step 1 blocks extracted from the SPECs, equal to SN-18's overlay but for blank
+lines, with SN-18's probe fixtures; sources sit in the audit's scratchpad,
+outside the tree.
+
+- **Citation truth.** The amended lines were read against their authorities.
+  `enc-onward` calls `enc-parcel` at the face `E354`'s re-audited Step 1 gives
+  (`:369`, link's pair first), `dec-parcel` likewise (`:390`), and the tag
+  offset is that encoder's `(+ (blen hd) (+ n z))`: 4 + 336 + 2048 + 14 =
+  2402. `E357`'s re-audited SPEC calls `enc-onward m g R` and
+  `onward-make n h R` (its §6, `:530`, Q7 at `:550`) and cites this face at
+  `:214`, `:217`, `:231` and `:250`, each still the line it names. FIX:
+  `E354`'s §5 item 5 ends at `:793`, not `:794`.
+- **Code-forces honesty.** No shape re-decided: Shape A, `onward-make`'s face
+  and body and every L, K and C row stand as SN-18 states. FIX: V8's forward
+  line re-makes at `(2048 8)` for every row, the shape of `E357`'s forward at
+  that row alone since SN-17 (the forward re-makes at the onward's own row),
+  so Step 3 now says so; the design's V8 at `docs/arcs/parts/shrednet-SN12.md:394`
+  keeps the older gloss *"the forward's shape"*, for the session.
+- **Plan sizing.** Unchanged: each step one commit; Step 1 is 82 lines, then 36.
+- **Gate soundness.** Re-measured what the change reaches: the three goldens,
+  rewritten from the offset table by a separate script, hash to Step 2's
+  sha256 (4,186 B), and the bytes after each 4 B field to the three sha256
+  the table held before; the three `enc` children's frames equal them; the
+  `rows.chiral` lines V1, V3's idle, V6 and the fifteen V8 read as Step 4
+  pins them, the tag line `form 2402 form 2402`; M6 reads `11 idle` on each
+  walk, three frames differing and `encodes encodes`; M17 `form 2402
+  encodes`. FIX: under M7 the equal-pair V8 lines read `some` and only
+  `v8 forward 2048 8` reads `source enc-refused`, the other two forward
+  lines staying `refused` as the base; §2 row 82, Step 3's V8 rendering
+  (the source tested first) and §4's M7 row now say that, its red set
+  unchanged. FIX: V6's two encodings name their pair, `enc-onward n h n h`.
+  Needles counted by script over the module, by line and by occurrence:
+  `E354`'s eighteen, every needle of §4's M1 to M17, MC1 and MC2, and
+  `E355`'s eight at its SN-19 text (`:1513-1521`) each sit on one line once;
+  Step 1 spells none of `E354`'s or `E355`'s. FIX: §2 row 60 and Step 0 no
+  longer read `E355`'s MS3 and MS5 needles as unmatched or pin them at
+  `5defe86c`.
+- **Residue.** Every `E#` named is minted. Not re-run: V3's pad, V4, V4b, V5,
+  V7, L1 to L5, K-A, K-B, C1, C2, KC1, KN1 and the other sixteen module
+  mutants, which SN-18 measured over the same module text.
+- **Prior art.** SN-18's rows stand (FD-94, Tor proposal 340's inner length
+  re-framed per hop). Queries over `records/findings.md` this stage:
+  `render order`, matching only a layout row's text (`:811`, `:845`), and
+  `refusal order`, none. RFC 8200 §5 and RFC 8201
+  stay owed (`shrednet/SN18` residue 7).

@@ -3,7 +3,7 @@ element: E355
 slug: parcel-budget-check-every-parcel
 title: "**The parcel budget check: every parcel field's width is held to its line in the wire budget, every field has a line, and every parcel fits …"
 design: arcs/parts/shrednet-SN11.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -60,15 +60,15 @@ end ran whole: B1 to B8 and MX ok, all seventeen mutants at their pinned sets,
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the subject, `lib/protocol/shrednet/parcel.chiral` (`E354` Step 1, `E354-…-SPEC.md:178-215`) | `ParcelField` with six arms, `pf-pair` the sixth, `parcel-field-width` total over it, `parcel-length` reading it (design decisions 1 and 8, `:206`, `:213`; `shrednet-SN10.md:256`) | unbuilt at `21a9dcb4`; nothing exists under `lib/protocol/shrednet/`. `E354`'s text: the form spans two lines (`:178-179`); `parcel-field-width` cases with bare arm patterns, `(pf-key 32)` (`:198-205`); `parcel-length` is `(+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))` over `(n h)` (`:213-215`), `parcel-slot-length` summing three arms (`:210-211`); no other `case` over `ParcelField` in the module | **constrains:** the build order is `E342`, `E341`, `E351`, `E354`, then E355; Step 0 stops unless `E354` has landed with each of §4's MS needles occurring once in its committed module |
+| the subject, `lib/protocol/shrednet/parcel.chiral` (`E354` Step 1, `E354-…-SPEC.md:178-215`) | `ParcelField` with six arms, `pf-pair` the sixth, `parcel-field-width` total over it, `parcel-length` reading it (design decisions 1 and 8, `:206`, `:213`; `shrednet-SN10.md:256`) | unbuilt at `21a9dcb4`; nothing exists under `lib/protocol/shrednet/`. `E354`'s text: the form spans two lines (`:178-179`); `parcel-field-width` cases with bare arm patterns, `(pf-key 32)` (`:198-205`); `parcel-length` is `(+ (parcel-width 0 pf-pair) (+ (* h parcel-slot-length) (+ (parcel-width n pf-payload) (parcel-width n pf-tag)))))` over `(n h)` (`:213-215`), the pair counted once, `parcel-slot-length` summing three arms (`:210-211`); no other `case` over `ParcelField` in the module | **constrains:** the build order is `E342`, `E341`, `E351`, `E354`, then E355; Step 0 stops unless `E354` has landed with each of §4's MS needles occurring once in its committed module |
 | the arm reader over the source text | the `(data ParcelField …)` form read from source (decision 1, B1) | the form spans lines and the arms sit on a line of their own, so no one-line match reads them | **constrains:** the judge strips each line at `;`, pads every paren with spaces, splits on whitespace, finds the token run `(`, `data`, `ParcelField` exactly once, skips the first group at depth 1 (the parameter list) and takes the head token of every later group at depth 1 until depth 0. Only `str-split`, `str-replace` and `str-trim` (`lib/prelude/string.chiral:47`, `:186`, `:163`): no `str-sub`, no `bslice`, so `records/bounds-census.md:3-6` gains no row |
 | the witness, design decision 6 and B4 (`:211`, `:248-251`) | a `case` over `ParcelField` with no `_` arm, refusing a new arm | probe: the witness loads and prints at `(2048 8)`, `(1024 8)`, `(256 3)` and `(1000 8)` the widths 2, 32, 8, n, 16, 4, `medium yes` on the three rows and `no` on `(1000 8)`, and lengths 2404, 1380, 402, 1356. With `pf-extra` added to the module's form and to `parcel-field-width`, the committed witness is refused `load: non-exhaustive case` (`lib/typing/diag.chiral:487`), 10 MB peak | agrees |
 | how the witness takes its pairs | "at each pair it is handed" (`:199-200`) | a judge's child inherits a stdin already read to EOF and has no argv (`lib/evidence/gate-judge.chiral:137-138`; `tools/test/samples/e248_text_probe.chiral:9-11`). `gj-run-argv` runs `/bin/sh -c` with arguments, and `prog/gate-region-buffer.chiral:98-101` already redirects a child's stdin from a file that way | **constrains:** the judge writes the profile rows' pairs to `<scratch>/<label>.pairs`, one `<n> <h>` per line, through `gj-write-path` (`lib/evidence/gate-judge.chiral:417`), and runs the ELF as `/bin/sh -c 'exec "$0" <"$1"' <elf> <pairs>`. The probe read its pairs this way |
 | the witness's imports | `parcel` and `payload` (`:198`) | an import of `evidence/gate-judge` for `gj-stdin-lines` makes the file a judge to the registration witness, which reads every `.chiral` under `tools/test/samples/` carrying that import (`prog/gate-registration.chiral:414-429`, inputs `tools/test/registration.sh:77`) and reds G7 on one no `judge_build` names | **constrains:** the witness reads fd 0 through `ports/ports`' `read` in a loop of its own and imports `prelude/prelude`, `prelude/string`, `ports/ports`, `protocol/shrednet/crypto-form`, `protocol/shrednet/payload`, `protocol/shrednet/parcel`; the probe loaded at a 26 MB peak |
-| MS5's witness | "the witness given its case" (`:269-270`) | the committed witness's case and arm list name five arms | **constrains:** a second tracked file `tools/test/samples/e355/pb-widths-extra.chiral`, the witness with `pf-extra` in `pbw-arms` and in `pbw-name`'s case; nothing else differs. The probe compiled it under MS5's module and it printed `pf-extra 4` at each pair |
+| MS5's witness | "the witness given its case" (`:269-270`) | the committed witness's case and arm list name six arms | **constrains:** a second tracked file `tools/test/samples/e355/pb-widths-extra.chiral`, the witness with `pf-extra` in `pbw-arms` and in `pbw-name`'s case; nothing else differs. The probe compiled it under MS5's module and it printed `pf-extra 4` at each pair |
 | the design's mutants on the module (`:266-274`) | each reds its pinned rows | probe readings, the witness at the three bank pairs: MS1 key 33, lengths 2412, 1388, 405; MS2 check 12, lengths 2436, 1412, 414; MS3 tag 8, lengths 2396, 1372, 394; MS4 link id 3, lengths 2412, 1388, 405; MS5 the six widths unchanged plus `pf-extra 4`, lengths 2404, 1380, 402; MS6 refused at load; MS7 key 16, lengths 2404, 1380, 402 (the literal); MS8 payload widths 2049, 1025, 257, lengths 2405, 1381, 403 | agrees. The audit's run of the judge measured every red set of §4, and each red row's observation is the reading here (below) |
 | the judge and front end, Steps 2 and 3 | none; the SPEC run worked §4's sets from the readings above with the judge unwritten | written by the audit into the overlay. With every pin set wrong, each mutant printed its red rows' causes: MS1 `at (2048 8) pf-key width 33 outside its row`, `header 336 B, the slots take 344`; MS2 check 12, slots 368; MS3 tag 8, `total 2404 B, length 2396`; MS4 link id 3, slots 344; MS5 `pf-extra named by 0 field rows`; MS6 that and `the witness did not compile: ran exit 1, load: non-exhaustive case`; MS7 `length 2404, the widths sum to 2276`, slots 208; MS8 `pf-payload width 2049, payload 2048`, `total 2404 B, length 2405`; MS9 `(data ParcelField found 0 times in the source`; MT1 `pf-tag named by 0 field rows`; MT2 `pf-key width 32 outside its row`; MT3 `at (256 3) length 402 over the ceiling 390`; MT4 `header 304 B, the slots take 336`; MT5 `header line found 0 times`; MT6 `pf-gone has a field row and is not a source arm`; MT7 `at (1000 8) medium-pair? answers no`; MT8 `at (1024 8) H 9`. Negative probes over the built judge: a set equal to the base reads `unapplied`; `1 to 2 b`, a pair cell `none (a route kind` left open, and a blank line under the profile header each red B1 alone; an inverted range `32 to 16 B` reds B4 alone; five mutant lines read MX red | agrees: Steps 2 and 3 carry the measured text, and §4's sets are measured on it |
-| the bank, `docs/banks/wire.md:828-867` | the tables and the grammar of design §6 item 1 (`:293-349`) | present as written: field table header `:831`, separator `:832`, nine rows `:833-841`; profile table header `:843`, separator `:844`, four rows `:845-848`; grammar `:859-867`. Both headers sit at column 0. Shard 6's What line keeps an older profile table (`:249-254`, header `` | profile | `H` | payload | header | total | ``, indented two spaces) whose three pair rows read `at the parcel budget tables` in the header and total cells (`:251-253`) since `7bf1f7ab`; its ceremonial row keeps the reach model's estimates, as the gated table's does. The tables state admitted sets and derived header and total figures, never a width: the one statement of each width is `parcel-field-width` in the module, read through the witness, and the tables are its checked mirror (B4 against the field rows' sets, B8 against header and total). Two prose sentences under the tables restate widths no row reads, `42 B a slot` (`:851`) and `the 16 B tag` (`:852`), reported in §5 | **constrains:** a table is found by an exact whole-line match of its header, unindented, exactly once; the older table differs in header and indent and is not read. The judge and witness hold no width literal |
+| the bank, `docs/banks/wire.md:828-867` | the tables and the grammar of design §6 item 1 (`:293-349`) | present as written: field table header `:831`, separator `:832`, nine rows `:833-841`; profile table header `:843`, separator `:844`, four rows `:845-848`; grammar `:859-867`. Both headers sit at column 0. Shard 6's What line keeps an older profile table (`:249-254`, header `` | profile | `H` | payload | header | total | ``, indented two spaces) whose three pair rows read `at the parcel budget tables` in the header and total cells (`:251-253`) since `7bf1f7ab`; its ceremonial row keeps the reach model's estimates, as the gated table's does. The tables state admitted sets and derived header and total figures, never a width: the one statement of each width is `parcel-field-width` in the module, read through the witness, and the tables are its checked mirror (B4 against the field rows' sets, B8 against header and total). The prose under the tables, which once restated `42 B a slot` and `the 16 B tag`, now names `parcel-field-width` and `the tag` with no figure (`:850-851`, since `790191e0`), so no prose restates a width (§5 item 2) | **constrains:** a table is found by an exact whole-line match of its header, unindented, exactly once; the older table differs in header and indent and is not read. The judge and witness hold no width literal |
 | the grammar the judge parses, against the bank's text (`:859-867`) | decision 16 (`:221`) | the judge accepts the bank's grammar as written: a `parcel field` cell one backticked arm or `none (<owner>)`, opening `none (` and closing `)`; `admits` one of `<a> B`, `<a> to <b> B`, `<a> or <b> B`, `medium`, with no order asked of `a` and `b` (an inverted range admits no width, so B4 reds it); `line` and a `none` row's `admits` unread; `pair` a backticked `(<n> <h>)`, the cell equal to its re-rendering, or `none (<reason>)`; `ceiling` `<n> B` or `none`; header and total `<k> B` on a pair row, unread on a `none` row. It also reads four things the paragraph leaves unstated and the tables as printed meet: each header once, the separator `|---` per column then `|` on the next line, `H` a numeral, `payload` `<k> B` | agrees. The four unstated readings are reported in §5 for the doc tier |
 | the bank mutants' needles | MT1 to MT8 (`:275-280`) | at `21a9dcb4` each needle of §4 occurs once in `docs/banks/wire.md` (`grep -cF`) | agrees. MT1 deletes a line and MT6 inserts one, so the front end carries a `drop` beside `route.sh`'s `edit` (`tools/test/route.sh:46-56`), and an edit whose replacement holds a newline, as `route.sh`'s M6 does |
 | reading the bank | a markdown row splitter over `pin-text`'s line index (design §6 size, `:378-379`) | `pin-lines` (`lib/evidence/pin-text.chiral:67`) indexes the file's lines in one pass; a 55,034 B bank through `str-split "\n"` would re-copy the remaining text once per line | **constrains:** the judge imports `evidence/pin-text` and reads both files through `gj-read-path` then `pin-lines` |
@@ -79,7 +79,7 @@ end ran whole: B1 to B8 and MX ok, all seventeen mutants at their pinned sets,
 | the fixture directory, `tools/test/user-refusal.sh:62` | `tools/test/samples/e<NN>/` (decision 15) | Phase 44 reads `tools/test/samples/*.chiral` at the top level alone | agrees: `tools/test/samples/e355/` |
 | the registration witness's G7 and G8 (`prog/gate-registration.chiral:31-38`) | none | every judge named by a `judge_build` call or the one assignment it reads | **constrains:** one `JUDGE=` line (precedent `tools/test/route.sh:39`) |
 | `tools/test/run-tests.sh` | one phase line (design §6 size, `:382-383`) | the working copy carries another lane's uncommitted hunks; at the index the last dispatch line is `run_phase 147` (`route.sh`), before the `# ---- registration` block | **constrains:** the patch is cut against the index's copy, `E342`'s, `E351`'s and `E354`'s procedure |
-| the phase number | taken when the SPEC lands (`:382-383`) | committed claims: 150 `E209`, 151 `E351` (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:71`), 152 `E354` (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:92`, audited `482743c9`). This claim is committed (`2395fd19`). Re-grepped at `25d486c6` over `docs/`, `records/`, `tools/`, `.planning/`, `prog/` and `lib/`, working tree included: `run_phase 153` occurs nowhere; `Phase 153` occurs outside this file only in `docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md` (`:27`, `:81`, `:397`, `:471`), committed later (`b0ea7552`), whose commit names the collision with this earlier claim and moves its own number at its audit | **constrains:** Phase 153. Step 0 stops on any claim outside this file, so it waits on `E358`'s move (§5) |
+| the phase number | taken when the SPEC lands (`:382-383`) | committed claims: 150 `E209`, 151 `E351` (`docs/elements/specs/E351-parcel-size-h-per-medium-SPEC.md:71`), 152 `E354` (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:92`, audited `482743c9`). This claim is committed (`2395fd19`). Re-grepped at `25d486c6` over `docs/`, `records/`, `tools/`, `.planning/`, `prog/` and `lib/`, working tree included: `run_phase 153` occurs nowhere; `Phase 153` occurs outside this file only in `docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md` (`:27`, `:81`, `:397`, `:471`), committed later (`b0ea7552`), whose commit names the collision with this earlier claim and moves its own number at its audit | **constrains:** Phase 153. `E358` took Phase 154 at its audit (`d8416bb5`) and names 153 since only as this element's, a reference and no claim; Step 0 stops on a claim outside this file (§5) |
 | the compiler closure | no file the compiler imports changes (design §6 size, `:383`) | the witness and judge are leaves; nothing in `prog/compiler.prog`'s closure reaches `protocol/shrednet/` or `evidence/` | agrees: no generation (`docs/definitions/working-discipline.md:23`, `:72`) |
 
 - **Constraints carried into §3:** the order `E342`, `E341`, `E351`,
@@ -122,8 +122,8 @@ match nothing.
   `(data ParcelField ((f CryptoForm))`. In `docs/banks/wire.md`, each bank
   needle of §4 occurs exactly once, and the two header lines stand at column 0.
   Confirm `tools/test/samples/e355/`, `prog/gate-parcel-budget.chiral` and
-  `tools/test/parcel-budget.sh` absent; re-grep `gpb-`, `pbw-`,
-  `Phase 153` and `run_phase 153`, each to occur in no file but this one. Any
+  `tools/test/parcel-budget.sh` absent; re-grep `gpb-` and `pbw-` under `lib/`, `prog/` and `tools/`, each absent,
+  and `Phase 153` and `run_phase 153`, each claimed by no file but this one (`E358`'s SPEC names both as this element's). Any
   miss or hit stops the run and returns
   to the session: a moved needle is a revisit of this SPEC's §4, never an
   edit picked at build time.
@@ -1566,27 +1566,27 @@ match nothing.
   1. Shard 6's older profile table (`docs/banks/wire.md:249-254`) restated
      the gated header and total figures; since `7bf1f7ab` its pair rows point
      at the parcel budget tables instead (`:251-253`). Closed.
-  2. Two prose sentences under the gated tables restate widths no row reads:
-     `42 B a slot at E354's widths` (`docs/banks/wire.md:851`) and `the 16 B
-     tag` (`:852`). A widening (`shrednet/SN36`) reds B8 on the table's
-     figures and leaves these standing. A `doc-audit` of Shard 6 settles
-     whether they go or name `parcel-field-width` without a figure.
+  2. Two prose sentences under the gated tables restated widths no row read,
+     `42 B a slot at E354's widths` and `the 16 B tag`. Since `790191e0` they read
+     "at the slot widths `parcel-field-width` states" and "the tag"
+     (`docs/banks/wire.md:850-851`), naming no figure, so a widening
+     (`shrednet/SN36`) reds B8 and leaves no prose standing. Closed.
   3. The bank's grammar paragraph (`docs/banks/wire.md:859-867`) leaves four
      readings of the judge unstated, each met by the tables as printed: a
      header found once, the separator `|---` per column then `|` on the line
      under it, `H` a numeral, `payload` `<k> B`. Stating them there makes the
      paragraph the judge's whole grammar; a doc-tier edit, the bank's.
-  4. Phase 153 is claimed twice: here (`2395fd19`) and in
+  4. Phase 153 was claimed twice: here (`2395fd19`) and in
      `docs/elements/specs/E358-audience-views-one-reader-parcels-SPEC.md`
-     (`:27`, `:81`, `:397`, `:471`, committed `b0ea7552`), whose commit says
-     it moves at its audit. Until it does, Step 0 of either stops.
+     (committed `b0ea7552`). `E358`'s audit took Phase 154 (`d8416bb5`), and
+     that SPEC names 153 since only as this element's. Closed.
   5. Shard 6's Build-state line (`docs/banks/wire.md:268`) reads "designed";
      the implement run restates it as built, Phase 153, and moves the ledger
      row (`docs/elements/ledger.md:608`) to its built rung, naming the
      witness directory `tools/test/samples/e355/` in place of `e<NN>`.
   6. Build order: `E342`, `E341`, `E351`, `E354`, then E355.
-- **Follow-on:** implement after `E354` lands and `E358`'s phase number moves
-  off 153.
+- **Follow-on:** implement after `E354` lands; `E358`'s phase number moved
+  off 153 at its audit.
 - **Related:** [[arcs/parts/shrednet-SN11]], [[arcs/parts/shrednet-SN10]],
   [[arcs/parts/shrednet-SN8]], [[arcs/parts/shrednet-SN41]],
   [[arcs/shrednet-arc]], [[banks/wire]], `E208`, `E341`, `E342`, `E351`,
@@ -1619,8 +1619,8 @@ expected line; in §5, the radio floor, now 402 B.
 
 **The arm and its budget line.** `pf-pair` has a row in the bank's field
 table admitting `4 B` (`docs/banks/wire.md:833`). Its line is
-`.planning/REACH-MODEL.md:860`, which sits at that file's end as the last row
-of §12's table so that no line cited into §12 moves. B6 reads
+the reach model's last row of its §12 table, as the bank row's `line` cell
+names it, placed at that file's end so that no line cited into §12 moves. B6 reads
 `length = w pf-pair + h × (w pf-link-id + w pf-key + w pf-check) + w pf-payload + w pf-tag`.
 The header is still the slots alone, 336, 336 and 126 B. The total is
 `parcel-length`, 2404, 1380 and 402 B (`docs/banks/wire.md:845-847`). The
@@ -1656,3 +1656,50 @@ build. One stale quote lies outside this trigger and is left alone: §5 item
 2 quotes `42 B a slot` and `the 16 B tag` at `docs/banks/wire.md:851-852`,
 and the sentence it quoted now reads "at the slot widths `parcel-field-width`
 states" and "the tag" (`:850-851`).
+
+## 7. SPEC re-audit of revisit SN-19, 2026-11-22
+
+**PASS** at `b68def1a` after FIX. No author-tier FLAG.
+
+- **Citation truth.** `E354`'s re-audited Step 1 carries the six-arm form at
+  `:178-179`, `(pf-tag 16) (pf-pair 4))))` at `:205` and `parcel-length`
+  with the pair counted once at `:213-215`; the bank's field row for
+  `pf-pair` is `docs/banks/wire.md:833` and the profile rows `:845-847` read
+  2404, 1380 and 402 B. The arithmetic of §2's mutant row and §4 checks:
+  4 + 8 × 43 + 2048 + 16 = 2412, 4 + 3 × 43 + 256 + 16 = 405, 4 + 3 × 46 +
+  256 + 16 = 414, 4 + 8 × 26 + 2048 + 16 = 2276, 4 + 336 + 1000 + 16 = 1356;
+  the design's largest in-range radio sum, 4 + 3 × 50 + 256 + 16, is 426 B
+  (`docs/arcs/parts/shrednet-SN11.md:476`). FIX: §2's subject row quoted
+  `parcel-length` without its pair term. FIX: MS5's row said the committed
+  witness names five arms; it names six. FIX: §2's bank row and §5 item 2
+  read two prose sentences as restating widths; since `790191e0`
+  (2026-11-19) they name `parcel-field-width` and `the tag` with no figure
+  (`docs/banks/wire.md:850-851`), so item 2 is closed. FIX, tier: §6 cited
+  `.planning/REACH-MODEL.md:860`, the agent tier; it now names the reach
+  model's row through the bank row's `line` cell.
+- **Code-forces honesty.** No shape re-decided: Shape B, the homes, B1 to
+  B8, the grammar and the seventeen red sets stand.
+- **Plan sizing.** Unchanged, each step one commit.
+- **Gate soundness.** Re-measured whole: a fresh overlay from `git archive`
+  of HEAD's `lib/`, `prog/`, `bin/`, `tools/` and `docs/banks/wire.md`, with
+  `E341`'s kind, `E351`'s Step 1, `E354`'s Step 1 and Steps 1 to 3 here
+  extracted from the SPECs (the MS5 witness by Step 1's two edits), equal to
+  SN-19's overlay files but for blank lines; the front end under
+  `tools/contain/contain.sh -m 1024` on the promoted `bin/chirality-bin`
+  `7aa1941e`: B1 to B8 and MX ok, every mutant at its pinned set,
+  `parcel-budget: 26 passed, 0 failed`, peak 59 MB. The eight module needles
+  of Step 0 each sit on one line once over `E354`'s Step 1 with `E358`'s
+  Step 1 appended, and `E358`'s text spells none (counted by script); every
+  bank needle edited, the run reading no mutant unapplied. FIX: Step 0's
+  re-grep could not pass on the tracked tree, since `E358`'s SPEC names
+  `Phase 153` and `run_phase 153` as this element's and the design and
+  `records/shrednet.md` name `gpb-` and `pbw-`; it now greps the names
+  under `lib/`, `prog/` and `tools/` and the phase as a claim. FIX: §2's
+  phase row, §5 item 4 and the follow-on still waited on `E358`'s move off
+  153, made at its audit (`d8416bb5`, 2026-11-19).
+- **Residue.** Every `E#` named is minted.
+- **Prior art.** The design's rows stand; deployed width-to-budget checks
+  stay owed, unpinned (§2). Queries over `records/findings.md` this stage:
+  `pair field`, none; `length field`, five rows, of which FD-94's Tor
+  proposal 340 inner length (`:3610`) is the frame field `E354` carries and
+  none checks a declared width against a written budget.
