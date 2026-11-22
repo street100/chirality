@@ -1,0 +1,7 @@
+id: NFDCONF
+url: https://raw.githubusercontent.com/named-data/NFD/23c535357d7902e727615523bcd28c1da7590db6/nfd.conf.sample.in
+origin: raw
+pinned: 2026-11-22
+sha256: 1b99b17b45797753c8cc56ee9c76c5ec1ca4223b849751351ab2a7bfc4939655
+lines: 470
+bytes: 16996

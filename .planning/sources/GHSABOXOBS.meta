@@ -1,0 +1,7 @@
+id: GHSABOXOBS
+url: https://api.github.com/advisories/GHSA-m974-xj4j-7qv5
+origin: raw
+pinned: 2026-11-22
+sha256: 96186b6c3ce7de8c92c1289d5df7a68a1a72699537a1ec833169377f54675059
+lines: 139
+bytes: 8608
