@@ -123,7 +123,7 @@ row:
 3. **Two regimes, one record.** The row has `E217`'s two regimes become
    `secure` values of one record. `K5` rejected that form for crypto
    requirement 8.
-4. **The kinds have no place.** `:793` makes party and socket marks, and no
+4. **The kinds have no place.** `records/author-calls.md:793` makes party and socket marks, and no
    design says where the kind is carried. The record's own text says a mark
    carries no party (`.planning/REACH-MODEL.md:84-86`).
 5. **The width across the upgrade.** FNV-1a-64 is 8 B and the seam name is
