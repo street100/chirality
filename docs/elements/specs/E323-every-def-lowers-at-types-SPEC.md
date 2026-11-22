@@ -18,7 +18,7 @@ updated: 2026-11-22
 - **After this runs:** `front-load` hands the closure pass a `Sig` in which every def whose
   residual is cheap (step 1) has a body at least as many lambdas deep, through annotations, as
   its type has Pi binders, every other def is as the pass found it but for its redexes, and no
-  application has an annotated lambda at its head; each global the pass expanded or whose body
+  application has an annotated lambda at its head, but for a block's body `seal-erase` places at one after the re-check (§5); each global the pass expanded or whose body
   held a lambda-headed application has been re-checked by the loader's own `check` against the
   rewritten `Sig`, and a refusal fails the compile naming the def. `fx7`, `fx20`, `fx20b`, `L1`,
   `L2`, `L4`, `L5` and `L6` exit 42, `f8` and `f8c` exit 7, `e256_short_chain` exits 11,
@@ -180,7 +180,7 @@ Each probe below writes a def as the re-check would read it.
 | p2 | `k1`'s `f` after `seal-erase`: `(h-get Unit (h-new Unit n))` at `(-> I64 I64)` | refused, `load: Unit is a type; a non-type was expected` |
 | p3 | p2 at `(=> I64 I64)` | the same |
 | p4 | `f : (=> I64 I64)`, `(lam (n) (+ ((the (=> I64 I64) (lam (x) (+ x 1))) n) (seal I64 (row) (lam (s u) (h-get s (h-new s n))))))`, `(f 20)` | loads; refused at lowering, `compile-main <- f: extern does not lower: higher-order application` |
-| p5 | p4's `f` after `seal-erase`, the re-check's input as step 1 first wrote it | refused, `load: Unit is a type; a non-type was expected` |
+| p5 | p4's `f` after `seal-erase`, its R1 site not yet rewritten; the re-check as step 1 first wrote it reads this with R1 applied, which leaves the placed `Unit` the kernel refuses | refused, `load: Unit is a type; a non-type was expected` |
 | p6 | p4's `f` after R1 with the block intact, `(+ (let (x (the I64 n)) (the I64 (+ x 1))) (seal …))` | checks; runs, exit 41 |
 
 Two routes put a def holding a placed block in the change set: a head `seal-erase` exposes,
@@ -201,7 +201,7 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
   the breaker; the re-pointed R24 def in a module; six Phase 57 red sets re-pinned; `E316`'s R14
   flipped; Phase 123; the cheap test and its least fixed point, with `pj`, `L3` and the two Mach
   projectors left unexpanded.
-- **Refusals:** none. The code admits Shape A as designed.
+- **Refusals:** one, the seat. Design question 1 (`:378`) puts the pass on `seal-erase`'s result, whose output the kernel refuses (placed blocks, above); `LE-36` (`records/lowering-and-emit.md`) moved it before `seal-erase`. The code admits Shape A otherwise as designed.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -296,9 +296,9 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
     `:81-82`).
   - **The Pi's mark.** Each `t-pi` pattern takes `E260`'s fifth slot, and `etd-sh` rebuilds the Pi
     with the mark it read.
-  - `front-load`: `spr-ok s2` becomes `(let (s3 (eta-defs s2)) (case (etd-recheck s3
-    (etd-changed (sig-globals s2))) ((some w) (fl-err (str-cat "eta-expansion broke a checked
-    def: " w))) ((none) (fl-ok (seal-erase s3)))))`, inside `E261`'s `port-ok` arm. Every input
+  - `front-load`: `spr-ok s2` becomes `(let (e (etd-fix s2)) (let (s3 (eta-defs e s2)) (case (etd-recheck s3
+    (etd-changed e (sig-globals s2))) ((some w) (fl-err (str-cat "eta-expansion broke a checked
+    def: " w))) ((none) (fl-ok (seal-erase s3))))))`, inside `E261`'s `port-ok` arm; `E` is read once off `s2` and handed to both, since the extern clause reads `sig-prims` (`kernel.chiral:253`), which the entry list does not carry. Every input
     the re-check reads is a body the loader or `E316`'s re-check judged, with eta's rewrite and
     nothing else; `seal-erase` places blocks in the re-checked `Sig` and nothing re-judges its
     output, as at `HEAD`. The E256 comment above `FL` (`:510-515`) gains one line naming the pass
@@ -358,7 +358,7 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
     **M7** a variable head takes any count of pushed arguments: R4 exits 42, and R18 reads `LE57-ETA` lines naming
     `mach-galo` and `mach-gbnw`. **M8** a global head
     cheap at any `k < d_g`, `L_g` unread: R22 refused naming `f: its arm calls g`. **M9** a lambda cheap at any `m`, its body unread: R23 prints `eeee` and exits 5.
-    **M10** the pass and its re-check on `seal-erase`'s output, `front-load` as this step first
+    **M10** the pass and its re-check on `seal-erase`'s output, `front-load` as step 1 first
     wrote it: R24 refused, `eta-expansion broke a checked def: f: Unit is a type; a non-type was
     expected`, and R25 refused, `eta-expansion broke a checked def: c9: cannot infer an
     un-annotated lambda` (§2's p5 and p1). Each pin is
@@ -410,7 +410,7 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
 - **Change:** `E323` to `built` with the commit, the counts and Phase 123; the catalog row's
   `PAPER` advanced by the status ledger's rule; `LE57` to `built`. `LE61` stays `closed`, folded.
   Both cells state the cheap test, and the catalog cell's sentence on expanding the two Mach
-  projectors is replaced by their being left for `LE81`.
+  projectors is replaced by their being left for `LE81`; both cells' seat, after `seal-erase`, reads before it (`LE-36`).
   The `[[banks/erasure]]` shard is owed to a `doc-audit` and is not written here.
 - **Size:** S.
 
@@ -459,8 +459,8 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
   ⚑ *2026-11-22, the seat before `seal-erase`:* FD-200 re-types a rewrite's output, which
   assumes the output is in the typed language; `seal-erase`'s is not (§2, placed blocks). GHC's
   CorePrep beta-reduces `runRW#`'s lambda argument (GHCCOREPREP:1101-1113, FD-143), the move
-  `seal-erase` makes. Whether GHC's Core Lint judges CorePrep's output, and what it relaxes for
-  `runRW#` there, is unpinned: queried `records/findings.md` for `Lint` with `CorePrep` and
+  `seal-erase` makes. The same pin says Core Lint reads `runRW#` applied to its lambda, before that inlining, and relaxes one rule there, jumps to join points inside the argument (GHCCOREPREP:1327-1334): the sealed form judged with its lambda intact, as this re-check now judges a block.
+  Whether Lint also judges CorePrep's output, and that rule's text (Note [Linting of runRW#] in `GHC.Core.Lint`), are unpinned: queried `records/findings.md` for `Lint` with `CorePrep` and
   `runRW`, and no row treats it. Owed to a `research` run; the seat rests on the kernel's own
   refusals (p1, p2) and does not wait on it.
 - **Deliberately unbuilt:**
@@ -471,7 +471,7 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
   - **Handed to `LE81`:** every def with `d < n` outside `E`, left by this pass with only `R1`
     to `R4` applied inside it, to be lowered at its own depth `d`: in the tree `pj`'s `get-f`,
     `mach-galo` and `mach-gbnw`, and each projector of LE-33's M records that receives two or
-    more pushed arguments; in the gate `L3` and R19 to R23's defs. The pass produces no
+    more pushed arguments; in the gate `L3` and R19 to R23's defs. `LE81` reads `d` after `seal-erase`, which can raise it (a block whose body is a lambda, placed as a def's residual) and never lowers it, since it rewrites applications alone and keeps every type (`seal-erase.chiral:166-175`). The pass produces no
     over-application of a global, since every pushed call lands at no more than its head's
     `L_g`, so `LE81`'s over-application split serves only a user's over-application and the
     full-arity call of a def lowered at its depth. The annotation strip between leading lambdas
@@ -483,14 +483,14 @@ atom, and no shallow def in the tree holds one, so `E` does not move. Sources an
   - A let- or case-headed application over a non-variable argument: today's refusal, the
     subject of the re-pointed rows.
   - **A head that `seal-erase` exposes.** The pass runs before placement, so a block's body
-    placed at an application's head is not normalised: `c9`'s bare `((lam (x) …) n)` reaches the
-    closure pass as at `HEAD`, which declines it and compiles the root (R25). A literal block in
-    a shallow def's residual makes the residual no cheap call, so that def is `LE81`'s; none is in
-    the tree (§2, placed blocks). `LE86`'s Shape W renames the remaining `seal` forms inside
+    placed at an application's head is not normalised: `c9`'s bare `((lam (x) …) n)` reaches the closure pass as at `HEAD`, which declines it and compiles the root (R25); reached from the root, it is refused at lowering, `compile-main <- c9: extern does not lower: higher-order application`, as at `HEAD` (§8, q1). Neither seat lowers it, since the kernel cannot infer a bare lambda (p1).
+    `LE82`'s residue homes `c9` here (`lowering-and-emit-LE82.md:508-518`, `:582-585`), by `seal-erase` keeping `A` as an annotation so that R1 applies after it. Under this seat R1 never reads a placed body, so that home is void; re-homing `c9` is owed to the session holding the queue, and nothing in this SPEC builds it.
+    A literal block in a shallow def's residual makes the residual no cheap call, so the pass leaves that def, and `seal-erase` hands `LE81` its placed body at the depth placement leaves, full when the block's body supplies the missing lambdas; none is in
+    the tree (§2, placed blocks). `LE86`'s Shape W (`E396`) renames the remaining `seal` forms inside
     `seal-erase`, after this re-check, so no compiler-made `#(seal)` body meets it; an eta-reduced
-    def of `seal`, which `LE86` reads as reaching `seal-erase` unsaturated, before `E323` expands
-    it (`lowering-and-emit-LE86.md:149`), is expanded here first when cheap and reaches
-    `seal-erase` saturated over a variable block, `LE86`'s rule for `g1`.
+    def of `seal` is expanded here first when cheap and reaches `seal-erase` saturated over a
+    variable block, `LE86`'s rule for `g1`, as its delta item 3 now reads
+    (`lowering-and-emit-LE86.md:151-155`).
   - The `[[banks/erasure]]` shard on the lowering's arity reader: a `doc-audit`.
 - **Follow-on:** `E328` and `E316` (block this build, in that order); `E315`; `E322` (Phase
   122, built `6fd43edc`); `LE81`, built after this element.
@@ -575,3 +575,52 @@ Read against `HEAD` `bb094d39`, `lib/` clean, `bin/chirality-bin` sha256 prefix
   much work that rule lets eta repeat, stays unpinned, owed to a `research` run.
 - **Outside this audit's scope**, not judged: §2 and step 0 cite `.planning/DISPATCH-QUEUE.md:1729`
   for the build order, an agent-tier citation the 2026-11-18 audit passed.
+
+## 8. SPEC audit, 2026-11-22, the seat before `seal-erase`
+
+Verdict PASS, scoped to `LE-36`'s revisit: step 1's seat, R24, R25 and M10. Read against `HEAD`
+`1ae7a8c5`, `lib/` unchanged since `6ed10aee`, where `LE-36` measured, `bin/chirality-bin` sha256 prefix
+`7aa1941e622d7ab194d0beb8`. Probe q1 ran as `bin/chirality run` under
+`tools/contain/contain.sh -m 512`, peak 20 MB; q1, its output and the seal scan below are in
+`records/probes/session-5ac3cc62-e323-audit2.tar.xz`, `e323-audit2/`.
+
+- **The seat sees every def eta must see.** `seal-erase` rewrites application nodes alone and
+  keeps every global's type (`seal-erase.chiral:104-151`, `:166-175`), so it lowers no def's
+  lambda depth and changes no Pi spine: no def turns shallow after the pass. It can raise a
+  depth, when a block whose body is a lambda is a def's residual, and it can turn a residual
+  cheap, when placement removes the block; either def holds a literal block on the pass's input,
+  is no cheap call there, and reaches `LE81` at the depth placement leaves. The cheap test reads
+  depths and atoms on the pass's input, which placement only raises, so the test errs toward
+  declining. The tree holds no such def: of the 97 defs in `lib/`, `prog/` and
+  `tools/test/samples/` holding a `seal`, `seal-arr`, `seal-bytes` or `seal-harr` call, each sits at
+  its full depth (`shallow_seal.py`; `prog/gate-effect-row.chiral` names `seal` only inside
+  strings). Seven defs apply a block's result at a head, and of them only `c9` loads: `r3` to `r6`,
+  `c08` and `c10` are refused at load, `type mismatch` (`prog/gate-seal.chiral:163-166`,
+  `tools/test/samples/e39/corpus.tsv:14`, `:16`). The head placement exposes is bare, so neither
+  seat could rewrite it (p1); q1 calls `c9` from the root and is refused at lowering,
+  `compile-main <- c9: extern does not lower: higher-order application`, as at `HEAD`.
+- **R24, R25 and M10 can fail.** p4 to p6 hold R24's three readings: at `HEAD` refused at lowering,
+  under M10 refused by the placed `Unit` (p5, before R1; R1 leaves the `Unit`), under step 1 checked
+  and exit 41 (p6). R25: `c09_seal_pure` has no singleton, so `specialize-singletons` returns its
+  `Sig` whole (`specialize-singleton.chiral:229`) and `c9` reaches the seat. On `s2` its head is
+  `seal`'s spine and `etd-head-lam?` answers false (`le57a/libPW/lowering/upper/eta-def.chiral:169-173`); on `seal-erase`'s
+  output the head is a bare `t-lam`, the answer is true, and the re-check refuses `c9` as p1 does.
+  No other row of Phase 123 holds a `seal`, and `seal-erase` is the identity on the compiler, so
+  M10 reddens R24, R25 and Phase 58's `c09_seal_pure` alone.
+- **Fixed.** §1 claimed no annotated lambda at any head in the `Sig` the closure pass receives;
+  it now excepts a body placed after the re-check. §2's refusals line said none; the design's seat
+  (`:378`) is refused by the kernel, and the line now reports it. p5's row called it the re-check's
+  input; it is that input before R1. Step 1's `front-load` handed `etd-changed` the entry list
+  alone, which cannot compute `E`, since the extern clause reads `sig-prims`; `E` is now read once
+  off `s2` and handed to `eta-defs` and `etd-changed`. M10 said "this step" for step 1. Step 4 now
+  restates the seat in the catalog and ledger cells, which both read "after `seal-erase`". §5's
+  handoff says `LE81` reads `d` after placement. §5's exposed-head bullet: `LE82` homes `c9` in
+  this element by an R1 after `seal-erase` (`lowering-and-emit-LE82.md:508-518`, `:582-585`), which
+  this seat voids, and the bullet says so; `LE86`'s delta item 3 sits at `:151-155` and already
+  reads the new order; `LE86` minted as `E396`.
+- **Prior art.** No new fork. The pinned CorePrep source answers part of what §5 called unpinned:
+  Core Lint reads `runRW#` over its lambda before CorePrep inlines it, with one relaxation
+  (GHCCOREPREP:1327-1334), the judge-before-placement order this seat takes. The Lint note itself
+  and whether Lint runs on CorePrep's output stay owed to a `research` run.
+- **Owed outside this SPEC**, written nowhere here: `c9`'s home, void under this seat; the
+  catalog row (`catalog.md:754`) and ledger row (`ledger.md:576`) still read "after `seal-erase`".
