@@ -351,7 +351,7 @@ inside the chosen shape.
     506097522914230472 (`200 0 2 3 4 5 6 7`). The script re-derives them.
   - `codec.chiral`: rows C1, C2, D1 to D6, E1, E2 at each row, bytes printed
     as space-separated decimals.
-  - `asker.chiral`: rows A1 to A9 and X1, a table with one stream link over
+  - `asker.chiral`: rows A1 to A10 and X1 (A10 the link test, K16's red set), a table with one stream link over
     a socketpair it opens and closes (the makers take a `Sock`), the holder's
     parts hand-encoded by `enc-give` and handed to `asker-hear` directly, the
     puts read back from the link's outbox by `node-link-frame`.
