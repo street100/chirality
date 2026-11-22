@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 4
 status: draft
-updated: 2026-10-04
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K18: the randomness discipline
@@ -49,7 +49,7 @@ Measured 2026-10-04.
   (`lib/capability/secret.chiral:21`) and the reach model's primitive table
   (`.planning/REACH-MODEL.md:523`). The concept is small enough to be held by
   this artifact's §2 and the port bank. A bank of its own is reported in the
-  return and left unbuilt, since this run writes one file.
+  return and left unbuilt, since this run writes one file. ⚑ **2026-11-22:** the author's words of 2026-11-18 owe the randomness stack as a document of layers, and §7 seats it in a bank of its own.
 
 ### The crossing
 
@@ -196,7 +196,7 @@ and this row states what it needs from it.
   derives, and the draws left are per identity, a handful per pairing or open.
   **The design finds it improper: it buys nothing, and it repeats under a fork
   without exec, where a kernel draw is fresh, and under every restored image.**
-  ⚑ **AMENDED 2026-10-04 against FD-97.** This shape said a kernel draw is fresh after a fork or a restore, from memory. The fork half holds. After a restore the kernel replays its output on a kernel before 5.18 or under a hypervisor without VM Generation ID, and on 5.18 or later with it until the ACPI notification is handled, from the syscall and the vDSO alike (KELWNVMFORK:88-89, :115-118; KEVMFORK:6-10; KEVMGENID:21-22, :28-31). A restore repeats Shape B always and Shape C in that window, so the call stands on the fork case.
+  ⚑ **AMENDED 2026-10-04 against FD-97.** This shape said a kernel draw is fresh after a fork or a restore, from memory. The fork half holds. After a restore the kernel replays its output on a kernel before 5.18 or under a hypervisor without VM Generation ID, and on 5.18 or later with it until the ACPI notification is handled, from the syscall and the vDSO alike (KELWNVMFORK:88-89, :115-118; KEVMFORK:6-10; KEVMGENID:21-22, :28-31). A restore repeats Shape B always and Shape C in that window, so the call stands on the fork case. ⚑ **2026-11-22, against the author's words at `docs/arcs/crypto-primitives-arc.md:219` (§7).** The fork case is weaker than stated: chirality owns its fork crossing, which can reseed or void a child's generator. The call stands on the restore case and on the rate. A generator in the drawing program learns of a restore only if the kernel tells it, which FD-97 §4 leaves owed, and until its next reseed it repeats where the kernel's own generator has already reseeded.
 
 **Shape C: draw per identity, derive per use.**
 - **Form:** one linear `Entropy` cap. Each draw crosses to the kernel, and the
@@ -208,7 +208,7 @@ and this row states what it needs from it.
   counter, under the one keyed construction `records/author-calls.md:639`
   fixes. No generator state exists in userspace, so nothing a fork copies can
   repeat a draw.
-  ⚑ **AMENDED 2026-10-04 against FD-97.** That holds for the crossing called as the syscall. The 6.11 vDSO path keeps a state in userspace, which the kernel wipes on fork only when libc maps it with the kernel's flags (KEVDSO:37-39; KEVDSOC:79, the run's inference). A restored image is the one case Shape C does not close: a draw before the kernel reseeds repeats, and a key drawn before the snapshot, with every key and counter derived from it, comes back with the image (FD-97 §3, the run's reading); row 9 below owns both.
+  ⚑ **AMENDED 2026-10-04 against FD-97.** That holds for the crossing called as the syscall. The 6.11 vDSO path keeps a state in userspace, which the kernel wipes on fork only when libc maps it with the kernel's flags (KEVDSO:37-39; KEVDSOC:79, the run's inference). A restored image is the one case Shape C does not close: a draw before the kernel reseeds repeats, and a key drawn before the snapshot, with every key and counter derived from it, comes back with the image (FD-97 §3, the run's reading); row 9 below owns both. ⚑ **2026-11-22 (§7).** "In userspace" means in the drawing program. The generator sits below the cap, in the layer that sees fork and restore: the host kernel at rung 1 and chirality's own OS at rung 2. The author's storage digest (`key-custody/KC96`) reseeds it there, which the author's words place with the full OS.
 - **Costs:** a syscall per draw, at the rate of opens and ceremonies;
   `N2`'s crossing and a `getrandom` lowering; a refusal arm every drawing
   caller cases.
@@ -282,13 +282,13 @@ ceremony, an open or a split.
 1. One entropy cap, a bare `porttype`, linear (P3). Its crossing reaches the
    kernel's generator on every draw and returns `drawn` or `not-ready`, the
    cap threaded back through both.
-   ⚑ **AMENDED 2026-10-04 against FD-97.** On Linux the crossing has one form, the `getrandom` syscall with `GRND_NONBLOCK` and neither `GRND_INSECURE` nor `GRND_RANDOM`; `EAGAIN` fills `not-ready` (KEGETRANDOM2:104; KERANDOMC:1395-1396). `/dev/urandom` and `GRND_INSECURE` never refuse (KERANDOM4:46; KERANDOMC:1395), and `GRND_RANDOM` before 5.6 reads the entropy-limited pool (KEGETRANDOM2:78), so none of the three can stand for it.
+   ⚑ **AMENDED 2026-10-04 against FD-97.** On Linux the crossing has one form, the `getrandom` syscall with `GRND_NONBLOCK` and neither `GRND_INSECURE` nor `GRND_RANDOM`; `EAGAIN` fills `not-ready` (KEGETRANDOM2:104; KERANDOMC:1395-1396). `/dev/urandom` and `GRND_INSECURE` never refuse (KERANDOM4:46; KERANDOMC:1395), and `GRND_RANDOM` before 5.6 reads the entropy-limited pool (KEGETRANDOM2:78), so none of the three can stand for it. ⚑ **2026-11-22 (§7).** At rung 2, "the kernel's generator" is chirality's own: the layered stack of §7, with the big key (`key-custody/KC96`) as one of its reseed inputs. The law reads the same on both rungs.
 2. No module under the crypto arc imports the entropy registry or `ports/file`.
    A keyed or derived value arrives as an argument or through custody.
 3. A draw is reachable only from a per-pairing, per-ceremony, per-open or
    off-path position, and from none of per-message, per-slot, per-hop or
    per-parcel. Read against `K33`'s position declaration.
-   ⚑ **Checked 2026-10-04 against `K35`'s forest (`docs/arcs/parts/crypto-primitives-K35.md:238-241`, `:256-258`).** It agrees. Two roots are drawn: the device seed when it is provisioned and a wrapped key when it is wrapped, both off-path. A pairing or ceremony root is a KEM's or PAKE's output, whose coins this law places at the pairing or ceremony. A combined key (`K11`) is drawn nowhere, and opening or unwrapping a held root draws nothing.
+   ⚑ **Checked 2026-10-04 against `K35`'s forest (`docs/arcs/parts/crypto-primitives-K35.md:238-241`, `:256-258`).** It agrees. Two roots are drawn: the device seed when it is provisioned and a wrapped key when it is wrapped, both off-path. A pairing or ceremony root is a KEM's or PAKE's output, whose coins this law places at the pairing or ceremony. A combined key (`K11`) is drawn nowhere, and opening or unwrapping a held root draws nothing. ⚑ **2026-11-22 (§7).** Whether a public draw may sit at a per-use position is Q11, open for the author. The big key's probe selector draws at a reseed, below the cap, and no position this law reads covers it.
 4. A public draw returns `Bytes`. A secret draw returns only into custody's
    linear carrier. A root key's draw is 32 B, one call, which `drawn` returns whole (KEGETRANDOM2:45).
    ⚑ **AMENDED 2026-10-04 against `K35` (`docs/arcs/parts/crypto-primitives-K35.md:199`, `:206-207`, `:272`).** This law stated no root length and no min-entropy, and `K35`'s law takes a root at 256 bits of min-entropy. The pins give a credit and no min-entropy: a draw is served once the pool has credited `POOL_READY_BITS`, set to `BLAKE2S_HASH_SIZE * 8` (KERANDOMC:86, :624-625), and its bytes are ChaCha output under a key hashed from that pool (KERANDOMC:17-21, :294-295), so 32 B carry at most the credit, computationally. ⚑ **AMENDED 2026-10-04 against FD-98 (`records/findings.md:3680`).** This line said no pin sets `BLAKE2S_HASH_SIZE` or makes a credit a bit of min-entropy, and owed `KE2`. At v6.11 `BLAKE2S_HASH_SIZE` is 32 (KEBLAKE2SH:16), so a draw waits for 256 credits, and the commit that set the counter means each credit as a bit of min-entropy (KELINMIN:31). A credit is a heuristic or a trust: by default RDSEED or RDRAND and a bootloader seed are credited in full (KERANDOMC:813-814), and so is any hardware RNG (KEHWRNGC:46). BSI measures at least 256 bits at seeding, in a guest as on native hardware, only with a high-resolution timestamp (KEBSIRNG:4134, :4138-4141), `random.trust_cpu=0` and `random.trust_bootloader=0` (KEBSIRNG:4385-4387), hardware RNGs uncredited unless assessed (KEBSIRNG:4394-4396), and no caller reading `/dev/urandom` or `GRND_INSECURE` before seeding, without which it bounds the root at 136 bits (KEBSIRNG:3205, :3210). After seeding the kernel counts nothing (KEBSIRNG:3698, :3704), so a root carries what the seed carried. **The canonical profile requires of its target's kernel** `random.trust_cpu=0`, `random.trust_bootloader=0`, `rng_core.default_quality=0` (KEHWRNGC:51, :538; the `rng_core` prefix is the module's build name, unpinned), a high-resolution timestamp, and a draw that waits for readiness, which law 1's `not-ready` gives. Under them a root's 256 bits rest on BSI's measurement. **A profile that relaxes any of them** accepts 256 bits on trust in the CPU, the bootloader or the hardware RNG it leaves credited. The target declares its kernel's conditions to `K13`, with Q9's post-restore draw. **Limits.** Law 1 reaches this program's draws alone: another process on the kernel that reads `/dev/urandom` or `GRND_INSECURE` early lowers every root to BSI's 136 bits, and nothing here refuses it. A target with no kernel generator meets none of this and links no draw (Q8). FD-98 names no architecture as high- or low-resolution, x86-64's timestamp included.
@@ -305,7 +305,7 @@ which Shape C never holds.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Draw at every use, a userspace generator, or draw per identity? | RESOLVED | Shape C: the row's own text (`docs/arcs/crypto-primitives-arc.md:219`); Shape B buys nothing at a per-identity rate and repeats under a fork without exec (the backend's fork, `lib/lowering/tal/sys.chiral:423`, execs at once, `:418-420`) or a restored image, read against `K30`'s Q5 (`docs/arcs/parts/crypto-primitives-K30.md:278`) |
+| 1 | Draw at every use, a userspace generator, or draw per identity? | RESOLVED | Shape C: the row's own text (`docs/arcs/crypto-primitives-arc.md:219`); Shape B buys nothing at a per-identity rate and repeats under a fork without exec (the backend's fork, `lib/lowering/tal/sys.chiral:423`, execs at once, `:418-420`) or a restored image, read against `K30`'s Q5 (`docs/arcs/parts/crypto-primitives-K30.md:278`). ⚑ 2026-11-22: tested against the author's words at `:219` and holds on where the generator sits (§7). Whether a per-use position draws is open as Q11 (§7) |
 | 2 | Does cover selection draw? | RESOLVED | no: `.planning/REACH-MODEL.md:407-410` and `:454-455`, under the fixed cadence at `:446-452`; clocked cover is the measured kind, and adaptive padding falls to Deep Fingerprinting (`records/findings.md` FD-94, `:3600`). The cell at `:523` and the row's amendment are reported for correction |
 | 3 | Does a draw refuse when the source is unseeded? | RESOLVED | yes, a `not-ready` arm, on the port floor's result-sum pattern (`lib/ports/clock.port:21-23`); a caller that must wait holds a `Timer` (`:33`). ⚑ The kernel behaviour this rests on was unpinned; FD-97 pins it, and only `getrandom` with `GRND_NONBLOCK` refuses (KEGETRANDOM2:104; KERANDOMC:1395-1396), which law 1 now names |
 | 4 | The crossing, its lowering and its registry | DEFERRED(`native-protocol/N2`) | `docs/arcs/native-protocol-arc.md:61`; law 1 is what `N2` hands this row |
@@ -316,7 +316,7 @@ which Shape C never holds.
 | 9 | A memory image restored with its process | DEFERRED(`key-custody/KC68`, `KC70`; the post-restore draw and law 4's kernel conditions to `K13`) | repeats under every shape; the same named limit as `K30` (`docs/arcs/parts/crypto-primitives-K30.md:279`). ⚑ FD-97 §3 states the half those rows hold: bytes drawn before the snapshot, and every key and counter derived from them, come back with the image and no reseed reaches them. It adds a half they do not hold: a draw made after the restore repeats the first run's draw on a kernel before 5.18, under a hypervisor without VM Generation ID, or before its notification is handled (KELWNVMFORK:88-89, :115-118; KEVMGENID:21-22). A hardware counter guards a restored cell and never reaches that draw. Whether a target's kernel and hypervisor deliver the reseed is its entropy source, which row 8's target declaration states. ⚑ 2026-10-04 against FD-98: the same declaration states the boot conditions law 4 sets on the kernel |
 | 10 | Requirement 4's reproduction clause narrowed to derived keys | DEFERRED(the arc) | F45's move (`.planning/KEY-STALL-AUDIT.md:73`, `docs/arcs/key-custody-arc.md:404`); law 5 states it, and the requirement's text is the arc's to amend |
 
-No question here needs the author. The design leans on neither answer to
+No question here needs the author except Q11 (§7, opened 2026-11-22). The design leans on neither answer to
 `records/author-calls.md:682` or `:675`.
 
 **Prior art.** Pinned by FD-97 (`records/findings.md:3665`): Linux `getrandom`
@@ -365,3 +365,72 @@ Refusing it everywhere needs the profile to hand caps, the direction
   `docs/arcs/parts/crypto-primitives-K36.md`, `docs/arcs/parts/crypto-primitives-K4.md`.
 
 Every `E#` named here is already minted.
+
+## 7. The author's randomness words, 2026-11-18
+
+⚑ **2026-11-22, revisit against the roster row's notes of 2026-11-18 (`docs/arcs/crypto-primitives-arc.md:219`).** Those notes postdate this design and were written by commits `a52b51aa`, `9d67f029` and `bd2e1240`; `bd942ba6` added FD-212 to `key-custody/KC96` (`docs/arcs/key-custody-arc.md:693`). Axis 1 holds, restated at `:211`. The section adds the layered stack and where it lives, the routing reading, and one question for the author (Q11).
+
+### What binds
+
+Only the author's words bind. The row carries two passages, both verbatim, and the second is repeated at `KC96`:
+
+1. *"Why isnt randomization just based on some stupidly long digest based around random portions of a drive being hashed, varied based on storage groups and files in them that chirality means to do for full os which should be documented (with the actual randomization and hashing layers obv)"*
+2. *"Back to big key, how performant? we need randomness beforehand as well to deal with the routing and then loop the big key onto that again. And i dont think the seed has to be random and meaningless bites remember that this is a small part of a large system. And i think it should be a randomness primitive optimized enough to just be the under the hood"*
+
+The session wrote the rest of the row and quotes no author in it: the layer list naming SP 800-90B, a ChaCha20 DRBG and SP 800-90A/C; the big-key and bounded-retrieval reading; and the closing sentence, "noise and conditioning feed a seeded generator on the hot path, the big key (`KC96`) reseeds it on a schedule and on every event that could duplicate state (a fork, a VM snapshot restored), and its routing loops as `KC96` states". The E215 SPEC's R1 (`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:93-105`) rests on that closing sentence. Since it quotes no author, it does not bind.
+
+What the words settle:
+
+- **A document of the layers is owed** ("should be documented (with the actual randomization and hashing layers obv)").
+- **The storage digest belongs to the full OS** ("that chirality means to do for full os"). The author ruled today, on another subject, that the real register root is rung 2 on a chirality OS and Linux carries a marked stand-in of the same spec (`records/author-calls.md:600`). These words split the randomness stack the same way on their own terms. `:600` is not extended here.
+- **One primitive, fast enough to sit under everything** ("a randomness primitive optimized enough to just be the under the hood").
+- **The big key's seed may be system state** ("i dont think the seed has to be random and meaningless bites"). That is `KC96`'s region, below this design's cap, and is `KC96` direction (2).
+
+What the words leave open: whether a per-use position draws. That is Q11.
+
+### Axis 1 against the words
+
+The words name no generator in the drawing program and no hot path. So the test is whether the one fast primitive the author asks for can sit below the cap. It can, on both rungs:
+
+| test | a generator in the drawing program | the generator below the cap (Axis 1, as restated at `:211`) |
+|---|---|---|
+| fork without exec | safe once chirality's fork crossing reseeds or voids the child's copy (`:199`) | fresh in each process (KERANDOMC:17-21) |
+| a restored image | repeats until its next reseed. It learns of the restore only if the kernel tells it, which FD-97 §4 leaves owed | repeats only until the kernel handles VM Generation ID (KELWNVMFORK:88-89, :115-118; KEVMGENID:21-22) |
+| the rate | buys nothing while draws stay per identity (`:265-266`) | one crossing per draw. Its cost is unmeasured, since `getrandom` does not lower (P2), and the 6.11 vDSO path keeps it out of the syscall (KEVDSO:37-39) |
+| rung 1, on a host kernel | duplicates the host kernel's ChaCha generator (KERANDOMC:17-21) and does worse on restore | the host kernel's generator is the primitive |
+| rung 2, chirality's OS | chirality owns both sides of the cap there, so wherever the generator sits, the OS voids it on fork and restore | the full layered stack, the big key among its reseed inputs |
+
+Under either answer to Q11, the generator sits below the cap. The fast primitive the author asks for is the cap's crossing.
+
+### The randomness stack, as layers
+
+| layer | what it is | credited with | rung 1 | rung 2 | owner |
+|---|---|---|---|---|---|
+| L0 noise | CPU jitter, interrupt timing, a silicon TRNG | min-entropy, only under law 4's boot conditions (FD-98) | the host kernel's | chirality's | `crypto-primitives/K13`'s target declaration (Q8, Q9) |
+| L1 conditioning | a hash over raw noise into the pool | what L0 is credited with, at most | the host kernel's | chirality's | the bank below |
+| L2 storage digest, the big key | positions chosen per round from a fresh seed, the reads hashed with that seed, the output seeding the next round (`KC96` direction 1) | its region's estimated min-entropy (`KC96` direction 2); holds against bounded exfiltration and fails against an observer of the probes as they load (FD-212, BKR16, DZI06) | `KC96`'s to state | a reseed input, per the author's "for full os" | `key-custody/KC96` |
+| L3 seeded generator | expands the pool, reseeds, is voided on fork and restore | computational; carries what its seeds carried | the host kernel's (FD-97) | chirality's | the bank below; this design states what it requires of L3 |
+| L4 the cap's crossing | one linear `Entropy` cap; `drawn` or `not-ready` | none of its own | `getrandom` with `GRND_NONBLOCK` (law 1) | chirality's generator (law 1) | `native-protocol/N2`, under this design's law 1 |
+| L5 below an identity | derivation under a drawn key, and counters | reproduces byte for byte (law 5) | the same | the same | this design, laws 2 to 5; `E206`, `K30` |
+
+This design holds L4 and L5. It requires four things of L3, whatever runs it: L3 sits below the cap; it refuses before it is seeded; the layer that sees a fork or a restore voids it there; and it combines L2 with fresh L0 draws so its output holds while either input holds (`crypto-primitives/K11`'s combiner, as `KC96` names it).
+
+**Where the document lives.** The stack is one concept with homes in `N2`, this row, `KC96`, `K13`, `K11` and `KC68`/`KC70`. Under `MAP.md:174-175` that makes it a bank. It is owed under `docs/banks/`, opened with `doc.py new-bank`, and this row is its home for L4 and L5. `KC96`'s research row feeds L2 and does not hold the whole stack.
+
+### The routing
+
+The author's "randomness beforehand as well to deal with the routing and then loop the big key onto that again" sits in a sentence about the big key. `KC96` direction (1) reads it as the probe selector. Under that reading the selector's seed comes from L0 and L1 at each reseed, below the cap. No position law 3 reads covers it, and no row goes in the table. If the words mean network routing instead, the sender's path selection (`.planning/REACH-MODEL.md:654`) is a consumer the table at `:247-264` lacks. It comes in either way:
+
+| consumer | position | draws | kind |
+|---|---|---|---|
+| path selection (`.planning/REACH-MODEL.md:654`) | per ask | under Q11 (a), 0: derived under a drawn key, as a randomized schedule is (`:256`); under Q11 (b), 1 public draw per ask | public |
+
+### Q11, for the author
+
+**Does a per-use position (a slot, a hop, a parcel, a route choice) draw from the randomness primitive, or keep deriving from a key drawn once per identity?** The words "optimized enough to just be the under the hood" fit both readings.
+
+- **(a) Derive per use, the design as written.** The primitive serves the identity-rate draws only. Law 3 stays whole, the steady draw rate stays zero, and per-use values reproduce under test. Cost: whoever later takes a held key can recompute every value derived under it, so past path choices and schedules leak with it. Preventing that takes a ratchet in the drawing program, which is generator state there and meets the restore case above.
+- **(b) Per-use public draws allowed.** A slot, hop, parcel or route choice draws from the cap directly. Law 3 then refuses secret draws at per-use positions and admits public ones. The costs: a standing draw rate, 100 a second per link at the 10 ms slot (`:170-171`), each draw a crossing of unmeasured cost (P2); a `not-ready` arm at every per-use position that draws; and per-use values that stop reproducing, so the gate needs a seam to fix them. Gain: a value no later theft of a held key recomputes. That rests on the kernel erasing its generator key as it goes, which is unpinned and owed to the bank's research.
+- **Kept under both:** the generator below the cap; nonces as counters (`K30`) and keys derived (`E206`, `K35`, requirement 4), for those rows' own reasons; C2's secret kind; the cap's linearity and `not-ready`; laws 1, 2, 4 and 5; the bank.
+
+**Prior art.** FD-97 (`records/findings.md:3665`) pins `getrandom`, the vDSO state, and the reseed on VM Generation ID. FD-98 (`:3680`) pins the seeding credit. FD-212 pins BKR16 and DZI06: each bounds what leaks before the probes are drawn, so the big key's rung is bounded exfiltration. Unpinned and owed to the bank's research: SP 800-90A/B/C, Fortuna, the kernel's key erasure, and FD-97 §4's open items (whether userspace learns of a VM fork). No query run.
