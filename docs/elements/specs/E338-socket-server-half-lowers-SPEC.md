@@ -536,7 +536,7 @@ rules:
 - **Stated bound:** the gate shows both crossings lower, run, refuse each path
   class, close what they open on failure, set close-on-exec, and keep a
   listener through a failed accept. Two processes never meet: one process holds
-  both ends (S1), which `shrednet/SN5` owes. Close-on-exec is read with
+  both ends (S1); two processes meet in `E357`'s bus pair (rows B1 to B5). Close-on-exec is read with
   `F_GETFD`, and no `exec` is run. R1 under M2 binds an abstract name every
   process in the network namespace shares, so two concurrent M2 runs can
   collide and turn R1 green under the mutant; the real wrapper never binds one.
@@ -582,7 +582,7 @@ rules:
   `prog/samples/e127_sock_connect_err.prog:9-12` and
   `prog/samples/e129_sock_connect_in_refused.prog:11-12`, which call the server
   half deferred.
-- **Follow-on:** `shrednet/SN5` (two processes over a listening address),
+- **Follow-on:** `E357`'s bus pair (two processes over a listening address, rows B1 to B5),
   `shrednet/SN7`, `sys-face/SF19`.
 - **Related:** [[arcs/sys-face-arc]] requirements 1 and 6,
   [[goals/self-hosting]] condition 5, [[arcs/parts/sys-face-SF5]],

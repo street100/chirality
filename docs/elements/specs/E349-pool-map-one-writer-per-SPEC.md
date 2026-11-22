@@ -45,7 +45,7 @@ updated: 2026-11-19
   question 11); no refined offset surface over the reads (`memory-discipline/M15`,
   question 12); no named constructors in hand TAL (`E300`, question 13); no
   fallback creator word for kernels before 6.3 (question 17); no gate over two
-  processes (`shrednet/SN5`); no strict-overcommit staging (design, "Parts no row
+  processes (`E357`'s bus pair, rows B1 to B5); no strict-overcommit staging (design, "Parts no row
   reaches").
 
 ## 2. What the code forces
@@ -1054,7 +1054,7 @@ build order). The rules, `E338`'s and `E339`'s carried:
   intact, a peer's write and grow refused on `Pool` and admitted on `PoolRw`,
   the misroute refused at the receiver, and each kind and the view refused at a
   foreign seat. One process holds the creator and the receiver, which is what a
-  receiver holds (S17); two processes meet at `shrednet/SN5`. `st_blocks` is the
+  receiver holds (S17); two processes meet in `E357`'s bus pair (rows B1 to B5). `st_blocks` is the
   gate's observer of allocation and never the receiver's check, and it reads
   base pages only under precondition H.
 - **What no peer can do to the receiver, and what the gate cannot stage.** Once
@@ -1178,7 +1178,7 @@ build order). The rules, `E338`'s and `E339`'s carried:
   pool now allocated at creation, one `fallocate` over `LIM * 4` bytes, which its
   loop's first writes did before.
 - **Follow-on:** the build, from step 0, after `E199` and `E339` per the queue;
-  `shrednet/SN5`, `SN7`; `native-window/W3`.
+  `E357`'s bus pair, `shrednet/SN7`; `native-window/W3`.
 - **Related:** [[arcs/shrednet-arc]] requirement 1, [[goals/own-web]] condition
   3, [[arcs/parts/shrednet-SN4]], [[decisions/decision-pool-seal-kind]],
   `docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md` (the gate form and

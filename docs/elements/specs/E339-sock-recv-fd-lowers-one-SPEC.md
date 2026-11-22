@@ -36,7 +36,7 @@ updated: 2026-11-18
   the received descriptor's kind, size or seals (`shrednet/SN4`, question 11);
   no `setsockopt` crossing, so no foreign control is staged; no change to
   `E199`'s crossing, to `sock-recv` (`RecvR`'s `recv-err` stays PRB-228's) or
-  to `sock.port`'s header; no gate over two processes (`shrednet/SN5`).
+  to `sock.port`'s header; no gate over two processes here (`E357`'s bus pair, rows B1 to B5).
 
 ## 2. What the code forces
 
@@ -672,7 +672,7 @@ five carried:
   close-on-exec, keeps bytes queued before the descriptor, reports end of
   stream and the errno, refuses two descriptors, a truncation and a full table
   with every installed descriptor closed, and returns the `Sock` on every arm.
-  One process holds both ends; two processes meet at `shrednet/SN5`.
+  One process holds both ends; two processes meet in `E357`'s bus pair (rows B1 to B5).
   Close-on-exec is read with `F_GETFD`, and no `exec` runs. The slot checks
   assume nothing opens a descriptor between a probe and the receive, which
   holds for a single-threaded root whose runtime maps memory anonymously; each
@@ -709,7 +709,7 @@ five carried:
   Shard 7's receive-side rows (`docs/banks/attack-position.md:244-251`) gain
   their gate rows.
 - **Follow-on:** the build, from step 0, once `E199`'s step 2 has landed;
-  `shrednet/SN4`, `SN5`, `SN7`.
+  `shrednet/SN4`, `SN7`, and `E357`'s bus pair for two processes.
 - **Related:** [[arcs/shrednet-arc]] requirement 1, [[goals/own-web]]
   condition 3, [[arcs/parts/shrednet-SN3]],
   `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md` (the sender and
