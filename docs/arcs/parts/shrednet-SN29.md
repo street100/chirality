@@ -5,7 +5,7 @@ title: the tether medium in the `insecure` form: the `w-tether` arm over the bui
 kind: port
 origin: connect
 req: 1, 4
-status: draft
+status: blocked
 updated: 2026-11-22
 ---
 
@@ -82,19 +82,27 @@ The kernel, read in place at `v6.12.109`:
   timeout (`LXAFINETC:694-704`). On a nonblocking socket the first call
   returns `-EINPROGRESS` once the SYN is queued (`:681-690`) and does not wait
   (`:703-704`, `timeo` 0). A second call on the same socket answers `-EALREADY` while the
-  handshake runs (`:659-663`), `0` once it is established (`:719-728`), and the
-  pending error once it failed, the socket reset to unconnected
-  (`:719-720`, `:732-737`). A third call on a connected socket answers
+  handshake runs (set at `:659-663`, returned through `:694` and `:703-704`),
+  `0` once it is established (`:719-728`), and the pending error once it
+  failed, `-ECONNABORTED` when none is pending (`:733`), the socket reset to
+  unconnected (`:719-720`, `:732-737`). A third call on a connected socket answers
   `-EISCONN` (`:656-657`). An address whose family field is `AF_UNSPEC`
-  disconnects the socket in any state (`:640-649`).
+  disconnects the socket in any state (`:640-649`). `inet_stream_connect`
+  holds the socket lock across the whole call (`:747-749`). `sock_sndtimeo`
+  (the `timeo` 0 reading) and `sock_error` (the pending error, read once) are
+  `include/net/sock.h`, unpinned.
 - Two sockets conflict at bind unless both carry `SO_REUSEADDR` and the bound
   one is not listening (`LXINETCSKC:169-175`, called relaxed from the bind path
-  at `:567`), so a restarted listener without it is refused its port while any
+  at `:568-569`, skipped at `:541-546` only when every owner already allows
+  reuse), so a restarted listener without it is refused its port while any
   socket of the old one stays bound, and `SO_REUSEADDR` never admits a second
   listener.
 - A SYN arriving at a listener whose accept queue is full is dropped
   (`LXTCPINPUTC:7272-7275`); a full request queue answers with cookies or a
-  drop (`:7264-7268`).
+  drop (`:7264-7268`). Both lines are `tcp_conn_request`, one of the functions
+  FD-239's diff found changed between `v6.12.109` and the sandbox's
+  `v6.12.115` (`records/findings.md:6798`), so the reading holds at the pin
+  and K10 reads it on the measured kernel.
 - A loopback `connect` to a port with no listener can land on the socket itself
   as a simultaneous open (FD-239, `records/findings.md:6783`).
 
@@ -158,8 +166,9 @@ Four forks, each decided against the tree.
   connecting, `0` or `-EISCONN` answers it as a `Sock`, any other errno closes
   it and answers the errno. The module calls `finish` once per wake per pending
   tether, so the wake never waits and no poll event beyond `POLLIN` is needed.
-  Cost: two TAL bodies and two externs, no new syscall row (41 and 42 exist);
-  `tether-protocol`'s column swaps `nb-sock-connect-in` for the two. Forbids a
+  Cost: two TAL bodies and two externs; 41 and 42 exist, and `finish`'s
+  `getsockname` (51) row is `E386`'s, landed by whichever builds first
+  (question 10); `tether-protocol`'s column swaps `nb-sock-connect-in` for the two. Forbids a
   wait inside the wake and a `Sock` that is not connected.
 
 The completion read is the kernel's own (`LXAFINETC:659-663`, `:719-737`), so no
@@ -188,14 +197,25 @@ send, receive or link maker accepts it. Each body first checks its address is
   `joined-gated` routes (`hop-tether`). While the row is down its id names no
   live link, so `hop-table-way` answers `none` and the fold continues. Cost: one
   relink over a way list, one over the two maps, the counter's start. Forbids a
-  declared id reaching a live link and any id issued twice.
+  declared id reaching a live link and any id issued twice. Every open spends
+  one id of the table's 65534-link life (`docs/arcs/parts/shrednet-SN7.md:662`),
+  as every accept does (question 19).
+- **Shape M4, the declared id live at the first open, fresh ids after.** Each
+  connect row's declared id in `1..D` is the id its first open takes, and each
+  reconnect takes a fresh id above `D` and relinks as M2 does. Cost: a second
+  maker beside `node-link-tether` taking an explicit id, and "no id issued
+  twice" held for the band by the tether module's state (a row opens at its
+  declared id once) rather than by the counter alone. Gives what M2 lacks: a
+  live id another node can declare as an onward step until the row's first
+  drop, `SN18` decision 11's limit unchanged (question 16).
 - **Shape M3, the declared id reused on reconnect.** Refused by `SN18` decision
   11: another node's route names this node's ids as its onward steps, so a
   reused id would carry its traffic to a different neighbour
   (`docs/arcs/parts/shrednet-SN18.md:378`).
 
 Pending connects finish in any order, so an id assigned by open order (decision
-11's named limit) never holds for tethers; M1 and M2 both remove it.
+11's named limit) never holds for tethers; M1, M2 and M4 each remove it for
+this node's own ways.
 
 ### Fork 3: where a tether's state lives
 
@@ -217,8 +237,13 @@ Pending connects finish in any order, so an id assigned by open order (decision
   of the last whole frame decoded on the link, idle frames included, set where
   the wake hears; the wake closes an `nl-tether` whose instant is older than a
   bound by the same path it closes a hung-up link. Every peer emits a fixed
-  frame every beat (`SN9`), so silence is evidence. Catches a peer that sends
-  nothing, one that stops mid-frame, and a peer behind a partition.
+  frame every beat (`SN9`), so silence is evidence. The instant starts at the
+  link's first wake, as `t0` does (E357 SPEC `:193`), so a link just made is
+  not silent; and a wake that withholds the link's read because its heard
+  share is at the room (E357 SPEC `:214`) sets the instant, since a link this
+  node does not read is not heard to be silent and the peer's own sends then
+  stop at `ss-again`. Catches a peer that sends nothing, one that stops
+  mid-frame, and a peer behind a partition.
 - **Shape L2, TCP keepalive.** `setsockopt` of `SO_KEEPALIVE` and three
   `TCP_KEEP*` values. Cost: an option crossing, which reopens the
   `setsockopt` rows of Shard 7 (`docs/banks/attack-position.md:249`, `:263`);
@@ -236,7 +261,7 @@ Pending connects finish in any order, so an id assigned by open order (decision
 The module, `lib/protocol/shrednet/tether.chiral` (`SN13`'s "tether
 establishment module", `docs/arcs/parts/shrednet-SN13.md:354`), holds:
 
-- `Tether ((t CryptoForm))`, REACH-MODEL's `Tether` (`.planning/REACH-MODEL.md:150`)
+- `Tether ((t CryptoForm))`, the wire bank's `Tether` (`docs/banks/wire.md:77-78`)
   as declared data: an arm to connect (a `Quad`, a port refined to 1..65535, a
   declared id refined to 1..65534) and an arm to listen (a `Quad`, a port);
   `tether-crypto-form` `insecure`, per `E341`. A manifest declares a
@@ -246,7 +271,8 @@ establishment module", `docs/arcs/parts/shrednet-SN13.md:354`), holds:
   (the connecting socket, its deadline), up (its link id, the instant it came
   up) or listening (the `LSock`, the ids it accepted).
 - `tether-open`, the rows to the vector, each row's octets checked to 0..255
-  before `pack-sa-in`, a row out of range refused by its index; `tether-step`,
+  before `pack-sa-in` and a connect row at `0.0.0.0` refused (question 10), a
+  row out of range refused by its index; `tether-step`,
   at `now` and with the program's way list and the table: `finish` on each
   connecting entry, a connected `Sock` to `node-link-tether` and the relink, a
   deadline passed closing the socket and counting a failure; a down entry whose
@@ -267,23 +293,24 @@ build, as `E381` step 1 extends `E357`'s module.
 | 1 | The client's shape | RESOLVED: C | `SN9`'s fixed schedule and `E357`'s one wake (E357 SPEC `:214`) forbid a wait inside the wake; `POLLIN` alone (`docs/arcs/parts/shrednet-SN7.md:96`) is met by calling `finish` per wake |
 | 2 | How completion is read | RESOLVED: connect again | `LXAFINETC:659-663`, `:719-737`; no option crossing added |
 | 3 | The connecting state's type | RESOLVED: a third porttype in `sock.port` | port Shard 8 (`docs/banks/port.md:259-267`), `sock.port:20`; its spelling goes through `E342`'s name check at the SPEC |
-| 4 | Whether `start` has a connected arm | RESOLVED: none | a nonblocking TCP connect returns `-EINPROGRESS` after queuing the SYN (`LXAFINETC:681-690`, `:703-704`); probe K1 confirms, and a measured `0` adds the arm at the SPEC |
-| 5 | The listen side | DEFERRED(`native-protocol/N3`) | the arc's ownership call (`docs/arcs/shrednet-arc.md:110-117`) keeps it there. What this row needs of it: an extern answering `LisR` over a 16-byte `sockaddr_in` guarded as in Fork 1; `SOCK_STREAM \| SOCK_NONBLOCK \| SOCK_CLOEXEC`, so an accept after a ready poll never waits; `SO_REUSEADDR` set as a constant inside the body, no option argument and no `SO_REUSEPORT` (`LXINETCSKC:169-175`); the address the caller's, with no default; a backlog constant. Accept and close are `E338`'s. `SN5`'s second run and this row's gate wait on it |
-| 6 | A declared row's link id | RESOLVED: M2 | `docs/arcs/parts/shrednet-SN18.md:378` places the mapping here and refuses reuse; M1's second type buys nothing M2 lacks |
+| 4 | Whether `start` has a connected arm | RESOLVED: none | a nonblocking TCP connect returns `-EINPROGRESS` after queuing the SYN (`LXAFINETC:681-690`, `:703-704`), the socket lock held across the call (`:747-749`); probe K1 confirms, and a measured `0` adds the arm at the SPEC |
+| 5 | The listen side | DEFERRED(`native-protocol/N3`) | the arc's ownership call (`docs/arcs/shrednet-arc.md:110-117`) keeps it there. What this row needs of it: an extern answering `LisR` over a 16-byte `sockaddr_in` guarded as in Fork 1; `SOCK_STREAM \| SOCK_NONBLOCK \| SOCK_CLOEXEC`, so an accept after a ready poll never waits; `SO_REUSEADDR` set as a constant inside the body, no option argument and no `SO_REUSEPORT` (`LXINETCSKC:169-175`); the address the caller's, with no default; a backlog constant. Accept and close are `E338`'s. `SN5`'s second run and this row's gate wait on it: every gate row with a listener in it. `native-protocol` is another lane's arc; this row neither designs nor dispatches `N3`, whose row (open, "not started", `docs/arcs/native-protocol-arc.md:62`) names none of these needs today, so they are reported for that lane |
+| 6 | A declared row's link id | RESOLVED: M2 | `docs/arcs/parts/shrednet-SN18.md:378` places the mapping here and refuses reuse; M1's second type buys nothing M2 lacks; M4 holds never-twice for the band in the tether module's state where M2 holds it in the counter, and what M2 costs other nodes is question 16. The id life every open spends is question 19 |
 | 7 | Reconnect pacing | RESOLVED: one tether beat, doubling per consecutive failure, capped at 1024 beats (65,536 ms at `k` 6); the count resets after a link has stayed up the silence bound | a peer that accepts and drops at once would otherwise draw a connect per beat. No jitter: the tree has no entropy crossing (`docs/banks/attack-position.md:520`), a named limit until `E215` |
-| 8 | Liveness | RESOLVED: L1, bound 64 tether beats (4,096 ms at `k` 6), the same bound as a connect's deadline | a few TCP retransmits fit inside it; the SPEC measures it on a loaded loopback (K11). L1 applies to `nl-tether`; a stalled local stream peer is gated by the socket file (`docs/banks/attack-position.md:259`) and stays `E357`'s |
+| 8 | Liveness | RESOLVED: L1, bound 64 tether beats (4,096 ms at `k` 6), the same bound as a connect's deadline | a few TCP retransmits fit inside it; the SPEC measures it on a loaded loopback (K11). The instant starts at the link's first wake and a wake withholding the read at the heard room sets it (Fork 4). L1 applies to `nl-tether`; a stalled local stream peer is gated by the socket file (`docs/banks/attack-position.md:259`) and stays `E357`'s |
 | 9 | Links strangers open on a listener | RESOLVED: 16 accepted links per listener, the listener left out of the poll at its room | the kernel then drops SYNs past the full accept queue (`LXTCPINPUTC:7272-7275`); one accept per listener per wake, as `E338` takes one per call. The SPEC measures peak memory at the room |
-| 10 | A self-connect | RESOLVED: `finish` reads the local address through `getsockname` and refuses equality with the row's address and port, closing the socket | FD-239; the helper is `E386`'s (E386 SPEC `:58`), added by whichever element builds first |
+| 10 | A self-connect | RESOLVED: `finish` reads the local address through `getsockname` and refuses equality with the row's address and port, closing the socket | FD-239; the helper is `E386`'s (E386 SPEC `:58`), added by whichever element builds first. The compare is against the row, so `tether-open` refuses a connect row at `0.0.0.0`, which Linux routes to the loopback with a local address unequal to the row's (`net/ipv4/route.c`, unpinned, owed with the errno pins) |
 | 11 | Where tether state lives | RESOLVED: T2 | `docs/arcs/parts/shrednet-SN7.md:392`; E379 SPEC `:170-196` |
 | 12 | The canonical values (bound, cap, room) | RESOLVED: defs in `tether.chiral` | `SN7`'s row: no `(profile …)` clause carries a value, so canonical values are defs (`docs/arcs/shrednet-arc.md:175`) |
 | 13 | The tether column | DEFERRED(`E379`) | `nb-sock-connect-in` leaves `tether-protocol` and `connection-protocol`; `start`, `finish`, `N3`'s listen, `sock-accept` and `lsock-close` join (`docs/arcs/parts/shrednet-SN13.md:338-342`). A revisit of `E379`'s tether clause and its fixtures P5, P6 and the drop-one pin when this row mints |
-| 14 | `E129`'s own classes: no `SOCK_CLOEXEC`, the errno dropped, the length trusted | DEFERRED(`sys-face/SF18`) | `E129` stays the blocking HTTP client (`http.chiral:441`) and leaves the tether column; `docs/arcs/sys-face-arc.md:195` owns it |
+| 14 | `E129`'s own classes: no `SOCK_CLOEXEC`, the errno dropped, the length trusted | DEFERRED(`sys-face/SF18`) | `E129` stays the blocking HTTP client (`http.chiral:441`) and leaves the tether column; `SF18` is `E129`'s row (`docs/arcs/sys-face-arc.md:195`), and that row, at `built`, wants only the two pure roots under a phase and names none of the three, so they are reported for it and the deferral holds only once its row carries them |
 | 15 | A party heard on a tether | RESOLVED: reached only by a declared route | `E381`'s heard fallback answers only a link on the stream arm (E381 SPEC `:217`), and a joined route wins over a heard one (`docs/arcs/parts/shrednet-SN18.md:371`), so a stranger announcing a party's mark on a tether captures nothing declared |
-| 16 | Other nodes' onward ids after a reconnect | RESOLVED as `SN18`'s named limit | the frame's slot carries the id alone and no local check reaches another node (`docs/arcs/parts/shrednet-SN18.md:378`); their re-learning is `shrednet/SN22`'s introduction |
+| 16 | Other nodes' onward ids through this node's tethers | RESOLVED as `SN18`'s named limit | the frame's slot carries the id alone and no local check reaches another node (`docs/arcs/parts/shrednet-SN18.md:378`). Under M2 no live tether id is a declared one, so another node cannot declare an onward step through this node's tether at any open, the first included, where decision 11's limit begins at a drop (M4 would keep it there); their learning is `shrednet/SN22`'s introduction |
 | 17 | What a tether's peer is | RESOLVED | no credential: `SN43` never in the tether column (`docs/banks/attack-position.md:262`); no address: `accept4` reads none (`sys.chiral:1388-1390`) and no type carries one; identity is the party mark (`records/author-calls.md:793`) |
 | 18 | A wildcard bind | RESOLVED: no default | the row writes its address; `0.0.0.0` is a literal a deployment chooses and the census lists |
+| 19 | The link-id life against a network listener and reconnects | NEEDS-AUTHOR | `E357` and `SN18` decision 11 give a table 65534 link ids for its life, none reused (`docs/arcs/parts/shrednet-SN7.md:662`, `docs/arcs/parts/shrednet-SN18.md:378`), named when no listener faced the network. Here a stranger spends one per accept (connect, close, repeat, one accept per wake), so at the tether beat the ids run out in about 70 minutes (65534 × 64 ms), sooner when local links run the wake every 4 ms; past that the table makes no link, declared tethers included, until the instance restarts. Declared reconnects spend them too. The class is `docs/definitions/bug-classes.md:508`, the flood |
 
-No question needs the author.
+Question 19 needs the author; the rest do not.
 
 ## The position: Shard 7, a socket any host on the network reaches
 
@@ -298,16 +325,16 @@ the network reaches", each cited into `CVCWECSV`.
 |---|---|---|
 | strangers opening connections without bound, each holding a descriptor and an outbox (770, 400) | nothing listens on AF_INET | construction: 16 accepted links per listener, the listener out of the poll at its room, the kernel dropping SYNs past the queue (`LXTCPINPUTC:7272-7275`); question 9 |
 | a SYN flood below accept (400, 410) | the kernel's | limit: no tree code runs before accept; cookies or a drop are the host's (`LXTCPINPUTC:7264-7268`) |
-| a peer that connects and sends nothing, or stops mid-frame, holding a link (400, 770) | E357 closes only on a reset or an error (E357 SPEC `:214`) | gate: the silence bound closes `nl-tether` (question 8), against a mutant that drops it |
+| a peer that connects and sends nothing, or stops mid-frame, holding a link (400, 770) | E357 closes only on a reset or an error (E357 SPEC `:214`) | gate: the silence bound closes `nl-tether` (question 8), against a mutant that drops it; a link held at its heard room is not counted silent (Fork 4) |
 | a dead peer behind a partition, its link kept with frames waiting (404, 772) | the same | the same bound; the outbox keeps its room (`E347`) and `ss-again` keeps the frame (`E356`) |
 | a blocking connect stalling every link's schedule (1088) | `E129` blocks (`sys.chiral:1244`, `LXAFINETC:694-704`) | construction: start and finish never wait (question 1); gate: beats on a stream link counted while a tether connects to a listener whose queue is full |
 | a listener bound to every interface by default (1327) | none | construction: the row writes the address, no default (question 18) |
 | a second socket binding the tether's port to take its connections (605) | none | construction: no `SO_REUSEPORT`; `SO_REUSEADDR` admits no bind beside a listener (`LXINETCSKC:169-170`) |
-| a restarted listener refused its port while old connections hold it (400) | none | `N3`: `SO_REUSEADDR` as a constant (`LXINETCSKC:169-175`, `:567`); question 5 |
+| a restarted listener refused its port while old connections hold it (400) | none | `N3`: `SO_REUSEADDR` as a constant (`LXINETCSKC:169-175`, `:568-569`); question 5 |
 | the peer's IP address taken as identity (291, 290) | `accept4` reads no address (`sys.chiral:1388-1390`) | construction: no type carries a peer address; identity is the party mark (question 17) |
 | a party mark announced on a tether capturing traffic declared for that party (346, 290) | the heard fallback serves the stream arm alone (E381 SPEC `:217`) | construction (question 15); limit: the `insecure` mark is self-asserted, `shrednet/SN33` |
 | the frame read or altered on the path (319, 300, 924) | `insecure` frames carry zero seal slots (`SN10`) | limit, said in the type; `shrednet/SN30` |
-| a destination chosen by bytes a peer sent (941) | none | construction: a `Tether` comes from declared rows; routes carry link ids and no address (`.planning/REACH-MODEL.md:155-156`); gate: a census that `Quad` and the tether crossings appear only in `inet.chiral`, `http.chiral`, `tether.chiral` and manifests; limit: the constructor stays open until `enforcement/N54` |
+| a destination chosen by bytes a peer sent (941) | none | construction: a `Tether` comes from declared rows; routes carry link ids and no address (`docs/banks/wire.md:77-78`, `:705-707`); gate: a census that `Quad` and the tether crossings appear only in `inet.chiral`, `http.chiral`, `tether.chiral` and manifests; limit: the constructor stays open until `enforcement/N54` |
 | an octet or port out of range packed into another address (1284, 941) | `byte` wraps silently (`inet.chiral:33-34`) | type for the port (refined 1..65535); the module checks octets before packing, refusing the row |
 | an address of the wrong length or family handed to connect: a short cell read past its end, `AF_UNSPEC` disconnecting a pending connect (130, 125) | `addrlen` 16 whatever the cell (`sys.chiral:1243`) | construction: each body checks 16 bytes and family 2 first (`LXAFINETC:640-649`); gate: a mutant without the check |
 | a loopback tether connecting to itself, then holding the port a restarting listener needs (940, 941) | none | gate: `finish` refuses local equal to remote (question 10), against FD-239's script |
@@ -316,6 +343,8 @@ the network reaches", each cited into `CVCWECSV`.
 | a connecting socket's descriptor leaked when abandoned or refused (775) | none | construction: the module closes it at the deadline, `finish` closes it on every error; the failed socket stays open after the kernel resets it (`LXAFINETC:732-737`), so the close is the tree's |
 | a refused and an unreachable peer read alike (252) | `E129` drops the errno (`sys.chiral:1238`, `:1251`) | construction: the errno on every error arm; `E129`'s is `sys-face/SF18` |
 | a stranger's connection drawing a frame every beat (406) | none | construction: TCP's handshake refuses a spoofed source, the room bounds the count, and a peer that does not read sees `ss-again` stop its frames |
+| strangers holding the room so a declared peer connecting in waits in the kernel's queue (400, 410) | none | limit in the `insecure` form: an accept tells no declared peer from a stranger, and a stranger sending idle frames passes the silence bound; a connect row on the declared side does not meet the room; `shrednet/SN34`'s pairing gives a link a key a stranger lacks |
+| strangers spending the table's never-reused link ids, one per accept, until it makes no link (770, 410) | none | NEEDS-AUTHOR, question 19 (`docs/definitions/bug-classes.md:508`) |
 
 Classes already held elsewhere and unchanged by a network peer: a malformed or
 padded frame (Shard 4, `dec-parcel`, `docs/banks/attack-position.md:326`,
@@ -333,7 +362,7 @@ the register.
 - **Band:** `UNASSIGNED`; the allocator takes the next number free tree-wide
   (`docs/decisions/decision-lane-split.md`, the 2026-09-06 ruling).
 - **Catalog row:**
-  `| E<NN> | **The tether: a deployment's declared rows opened, kept open and counted, over a nonblocking AF_INET client.** lib/ports/sock.port gains a porttype for a socket in its connecting state, a start sum (pending with that socket, err with the errno) and a finish sum (connected with a Sock, pending with the socket back, err with the errno), and two externs; lib/lowering/tal/sys.chiral gains their fused bodies over nb-sys-socket (41) and nb-sys-connect (42): each checks a 16-byte address of family 2, start opens SOCK_STREAM, SOCK_NONBLOCK and SOCK_CLOEXEC and connects once, finish connects again (EALREADY pending, 0 or EISCONN connected after getsockname refuses a local address equal to the remote, else the errno with the socket closed); two crossing-wraps rows, no new syscall row (getsockname's 51 shared with E386). lib/protocol/shrednet/tether.chiral, CryptoForm-first per E341: Tether (connect to a Quad and port with a declared id, listen at a Quad and port), the tethers held (down, connecting, up, listening), tether-open checking octets before pack-sa-in, tether-step finishing connects, accepting below a room of 16, reconnecting on a backoff from one tether beat doubling to 1024 beats, relinking each row's previous id to its new one in the way list, tether-close; tether-link-connect and tether-link-accept on stream-link's pattern. hop-table.chiral: next-link starting above the declared band, the relink over joined and joined-gated, LinkWire's instant of the last frame heard, and the wake closing an nl-tether silent for 64 tether beats. tether-protocol and connection-protocol name the two crossings, N3's listen, sock-accept and lsock-close in place of nb-sock-connect-in. Gate: two programs over a loopback tether (after N3), a value byte-equal both ways; the listener restarted and the row relinked, its declared way serving again at a new id, the old id never issued; the backoff's intervals measured; a silent peer and a peer stopped mid-frame closed at the bound, an idle peer kept; the room holding the seventeenth stranger in the kernel's queue; a self-connect refused; a stream link's beats unbroken while a tether connects to a listener whose queue is full; a census that every def naming a tether crossing is in tether.chiral and that Quad appears only in inet.chiral, http.chiral, tether.chiral and manifests; mutants: the address check, the self-connect check, the silence close, the room, the backoff reset, the relink each removed | DESIGN | Linux net/ipv4/af_inet.c __inet_stream_connect, inet_connection_sock.c inet_bind_conflict, tcp_input.c tcp_conn_request, pinned at v6.12.109 (LXAFINETC, LXINETCSKC, LXTCPINPUTC); FD-239; .planning/REACH-MODEL.md:148-160, :306 | SH |`
+  `| E<NN> | **The tether: a deployment's declared rows opened, kept open and counted, over a nonblocking AF_INET client.** lib/ports/sock.port gains a porttype for a socket in its connecting state, a start sum (pending with that socket, err with the errno) and a finish sum (connected with a Sock, pending with the socket back, err with the errno), and two externs; lib/lowering/tal/sys.chiral gains their fused bodies over nb-sys-socket (41) and nb-sys-connect (42): each checks a 16-byte address of family 2, start opens SOCK_STREAM, SOCK_NONBLOCK and SOCK_CLOEXEC and connects once, finish connects again (EALREADY pending, 0 or EISCONN connected after getsockname refuses a local address equal to the remote, else the errno with the socket closed); two crossing-wraps rows, no new syscall row (getsockname's 51 shared with E386). lib/protocol/shrednet/tether.chiral, CryptoForm-first per E341: Tether (connect to a Quad and port with a declared id, listen at a Quad and port), the tethers held (down, connecting, up, listening), tether-open checking octets before pack-sa-in and refusing a connect row at 0.0.0.0, tether-step finishing connects, accepting below a room of 16, reconnecting on a backoff from one tether beat doubling to 1024 beats, relinking each row's previous id to its new one in the way list, tether-close; tether-link-connect and tether-link-accept on stream-link's pattern. hop-table.chiral: next-link starting above the declared band, the relink over joined and joined-gated, LinkWire's instant of the last frame heard (starting at the link's first wake, set by a wake that withholds its read at the heard room), and the wake closing an nl-tether silent for 64 tether beats. tether-protocol and connection-protocol name the two crossings, N3's listen, sock-accept and lsock-close in place of nb-sock-connect-in. Gate: two programs over a loopback tether (after N3), a value byte-equal both ways; the listener restarted and the row relinked, its declared way serving again at a new id, the old id never issued; the backoff's intervals measured; a silent peer and a peer stopped mid-frame closed at the bound, an idle peer and a link held at its heard room kept; the room holding the seventeenth stranger in the kernel's queue; a self-connect refused; a stream link's beats unbroken while a tether connects to a listener whose queue is full; a census that every def naming a tether crossing is in tether.chiral and that Quad appears only in inet.chiral, http.chiral, tether.chiral and manifests; mutants: the address check, the self-connect check, the silence close, the room, the backoff reset, the relink each removed | DESIGN | Linux net/ipv4/af_inet.c __inet_stream_connect, inet_connection_sock.c inet_bind_conflict, tcp_input.c tcp_conn_request, pinned at v6.12.109 (LXAFINETC, LXINETCSKC, LXTCPINPUTC) under records/findings.md FD-237, FD-239; docs/banks/wire.md:77-78, :705-712; .planning/REACH-MODEL.md:306 | SH |`
 - **Ledger row:**
   `| E<NN> | sys-net, shrednet-tether | design | the tether: two nonblocking AF_INET client crossings (start, finish) with a connecting porttype, address check and self-connect refusal; tether.chiral's declared rows, held tethers, open, step, close, backoff, relink and room; hop-table.chiral's declared band, relink, last-heard instant and silence close; the tether column re-pointed. Gate as the catalog row | →shrednet/SN29 | SH |`
 - **Size:** about 900 lines over 11 files, basis the precedents: two fused
@@ -346,7 +375,8 @@ the register.
   gate's phase script, judge and subjects about 450 (E386's and E357's gates
   the scale). Size L. No `lib/typing/` change, no compiler generation.
 - **Order:** after `E357`, `E381`, `E379`, `E356`, `E347`, `clock/TI2`'s
-  monotonic read, and `native-protocol/N3`; `E386` before or after, the
+  monotonic read, and `native-protocol/N3` (another lane's row, open and not
+  started); `E386` before or after, the
   getsockname helper landing with the first.
 - **Probes the SPEC owes:** K1 a nonblocking AF_INET connect to a loopback
   listener answers `-EINPROGRESS` (question 4); K2 `finish` against a listener
@@ -362,11 +392,93 @@ the register.
   queue and `LISTENOVERFLOWS` rising past the backlog; K11 the silence bound on
   a loaded loopback with an idle peer kept; K12 a relinked row's way serving at
   its new id; K13 the backoff's intervals. The errno values (`EINPROGRESS`,
-  `EALREADY`, `EISCONN`, `ECONNREFUSED`) and `SOCK_NONBLOCK`'s value (equal to
-  `O_NONBLOCK`, `LXASMFCNTLH:39`) are owed pins.
+  `EALREADY`, `EISCONN`, `ECONNREFUSED`, `ECONNABORTED`) and `SOCK_NONBLOCK`'s
+  value (equal to `O_NONBLOCK`, `LXASMFCNTLH:39`, by `include/linux/net.h`) are
+  owed pins, with `include/net/sock.h` (`sock_sndtimeo`, `sock_error`) and
+  `net/ipv4/route.c` (a connect to `0.0.0.0` reaching the loopback);
+  K14 reads that last on this kernel.
 - **Related:** [[arcs/shrednet-arc]], [[banks/wire]], [[banks/port]],
   [[banks/attack-position]], `docs/arcs/parts/shrednet-SN13.md`,
   `docs/arcs/parts/shrednet-SN18.md`, `docs/arcs/parts/shrednet-SN43.md`.
 
 Every `E#` named here is minted. `native-protocol/N3`, `sys-face/SF18`,
 `shrednet/SN22`, `SN30`, `SN33` and `enforcement/N54` are existing rows.
+
+## 7. Design audit, 2026-11-22
+
+**BLOCKED** on question 19, one author-tier FLAG. Not minted. Text-level: no
+probe, no compiler. Eighteen FIXes.
+
+- **Citation truth.** Every kernel line was read in its pin. The two-crossing
+  reading holds: a second `connect` on a pending nonblocking socket answers
+  `-EALREADY`, `0` once established, the pending error once failed, and
+  `-EISCONN` after. FIX: `-EALREADY` is set at `LXAFINETC:659-663` and
+  returned through `:694` and `:703-704`; a failure with no pending error
+  answers `-ECONNABORTED` (`:733`); `inet_stream_connect` holds the socket lock
+  across the call (`:747-749`), which question 4 now cites. FIX: the bind
+  conflict is called at `LXINETCSKC:568-569` (`:567` is blank), with the skip at
+  `:541-546` named; fixed in §2, the position table and the bank. FIX:
+  `tcp_conn_request`, which holds `LXTCPINPUTC:7264-7275`, is one of the
+  functions FD-239 found changed between `v6.12.109` and `v6.12.115`; §2 says
+  so and K10 reads it on the measured kernel. FIX: `include/net/sock.h`
+  (`sock_sndtimeo`, `sock_error`), `include/linux/net.h` (`SOCK_NONBLOCK`) and
+  `net/ipv4/route.c` are named as unpinned and owed. FIX: Shape C claimed no
+  new syscall row while `finish` calls `getsockname` (51), `E386`'s row.
+  FIX, tier: `Tether` and the routes-carry-no-address row cited
+  `.planning/REACH-MODEL.md`; both now cite `docs/banks/wire.md:77-78`,
+  `:705-707`, which refract it. Residue: Fork 3's `:288`, the catalog's `:306`
+  and the title (the roster row's text) still cite `.planning/`, with no
+  human-tier statement to re-point to. FIX: the catalog's sources name the
+  pins under FD-237 and FD-239. Every other citation was read in place and
+  holds.
+- **Phantom feature.** None. No nonblocking connect, connecting state,
+  AF_INET listener, tether row, relink or silence bound exists.
+- **Shape honesty.** FIX: Fork 2 lacked M4, the declared id live at the first
+  open and fresh ids after; it is listed with its cost, and question 6 keeps
+  M2. FIX: question 16 under-stated M2's cost. With no live tether id equal to
+  a declared one, another node can declare no onward step through this
+  node's tethers at any open, the first included. FIX: M2 now says every open
+  spends one id of the 65534-link life. FIX, Fork 4: the last-heard instant
+  had no start (a link just made read silent) and the heard room was not
+  counted (a link this node stops reading at `heard-room` would read silent
+  and close). It starts at the first wake as `t0` does, and a withheld read
+  sets it. Carried into question 8, the catalog, a gate row and the bank.
+- **Decision discipline.** FIX: question 14 deferred `E129`'s three defects
+  to `sys-face/SF18`, whose row (`built`, wanting only two roots under a
+  phase) names none of them. The decision now says so, and the defects are
+  reported for that row. FIX: question 5 and the order name `native-protocol`
+  as another lane's arc, and `N3`'s row as naming none of this row's needs;
+  every gate row with a listener waits on it. FIX: question 10 compared
+  against the row, and a connect row at `0.0.0.0` reaches the loopback with a
+  local address unequal to the row's, so the self-connect check missed it.
+  `tether-open` now refuses that row, with K14 and the `route.c` pin owed.
+- **Mint packet.** Band `UNASSIGNED`, correct. One element. Every `E#` named
+  is minted, and every row id named exists.
+- **Position sweep.** The appended "Shard 7, continued" duplicates no class
+  an earlier shard holds. Its descriptor-across-`exec` and leaked-descriptor
+  rows are new handles of classes Shard 7 holds for received descriptors and
+  error arms (`docs/banks/attack-position.md:243`, `:247`, `:257`), and its
+  stranger row is the network case of `:259`. Every CWE line resolves in
+  `CVCWECSV`. FIX: two classes added here and in the bank, which now holds
+  twenty-two. Strangers holding the room against a declared peer is a named
+  limit until `shrednet/SN34`. Strangers spending the never-reused link ids
+  is question 19.
+- **Prior art.** No `FD` row covers how event loops complete a nonblocking
+  connect or pace reconnects. §2 returns that survey as owed research before
+  the SPEC, and no decision leans on it.
+
+**FLAG, question 19, verbatim for the author.** A table has 65534 link ids for
+its life, none reused (`E357`, `SN18` decision 11), and that limit was named
+before any listener faced the network. Over a tether listener, a stranger
+spends one id per accept by connecting and closing at once, one accept per
+wake. At the 64 ms tether beat the ids run out in about 70 minutes, and
+sooner when local links run the wake every 4 ms. After that the table makes
+no link, declared tethers included, until the instance restarts. Declared
+reconnects spend ids too: a row that drops once a minute uses them up in
+about 45 days. Which holds: (a) keep the limit as named, with restart as the
+recovery; (b) pace accepts per listener, which slows the drain and does not
+stop it; or (c) reopen decision 11 for a wider id slot or a reuse rule, a
+change to the frame's 1 to 65534 slot and to other nodes' onward ids?
+
+Next step: the author answers question 19, then `pipeline-audit` re-audits
+this design at DESIGN level.
