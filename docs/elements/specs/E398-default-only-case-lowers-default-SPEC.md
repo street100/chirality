@@ -3,7 +3,7 @@ element: E398
 slug: default-only-case-lowers-default
 title: **A default-only case lowers to its default**
 design: arcs/parts/lowering-and-emit-LE89.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -58,15 +58,17 @@ left the roster row alone (owed: `lowering-and-emit/LE89` to `specced`).
 | `lower.chiral:403-414`, `tail-case` | the same, with `tail`'s argument order | `tail` is `(ce env core expected instrs st)` (`:282`, `:390`); the design's call `(tail ce env d expected instrs2 st2)` matches | agrees |
 | `lower.chiral:183-191`, `case-sty` | answers the word only when there is no arm | it answers `sty` unchanged both with no arm (`:187`) and when the first arm's constructor is in no kept data type (`:190-191`, `ctor-data` none) | constrains: the arm must test `arms` itself, which the design's diff did; carried |
 | the refusal producers at `:365`, `:414` | the design's diff (`sb/le89.diff`) writes `"case on non-data"` twice per site, once for no default and once for an arm | `E388`'s SPEC replaces each site's one producer with `(case-why arms)` (`docs/elements/specs/E388-every-skip-seen-every-compiler-SPEC.md:155`), and `E367`'s SPEC counts twenty originating sites by their producers (`docs/elements/specs/E367-lowerings-refusal-profile-SPEC.md:445-450`) | constrains: a helper `armless-dflt arms dflt` answers the default to lower or `none`, so each site keeps one producer and both counts hold; measured, the same results as the design's diff (archive `out/` against `out2/`) |
-| the name `armless-dflt` | none | `grep -rn armless lib prog` finds it only in three comments | agrees |
+| the refusal `armless-dflt` keeps, its `none` | design §5: with no arm and no default the kernel has refused, so the refusal is unreachable | `none` is reached two ways. No arm and no default: no producer makes one, since `term->ncore` maps a kernel `t-case` one to one (`lib/lowering/compile-front.chiral:171-173`) after `finish-case` refused it (`lib/typing/kernel.chiral:1755-1758`, `:1770`), and the only compiler-made case, `probe-arms`'s, carries one arm (`lib/lowering/compile-back.chiral:395`): an internal error. An arm whose constructor no kept data type declares: reached by an accepted program, `LE87`'s `b1` (`f` loads and refuses, `docs/arcs/parts/lowering-and-emit-LE87.md:105`, `:131`) and `x1` here, `b1` with a default, where `datas->n-k` (`lib/lowering/compile-front.chiral:391-396`) dropped `DD` for its `Cap` field | constrains: the refusal stays, and it is a lowering gap with an owner in this lane, not a refusal kept. The with-arm route is the dropped-type cascade of `LE80` (`E383`) and `LE85` (`E389`), both specced (`docs/arcs/lowering-and-emit-arc.md:721`, `:726`); once they build, `DD` is kept, `case-sty` recovers it, and `none` is an internal error alone, `E388`'s fault. Lowering the default there instead discards the arms: under mutant MA, `x1`'s `f` would lower to its default with the `d1` arm gone (`h1`'s `L2`, `L5` read `ok`) |
+| the name `armless-dflt` | none | `grep -rn armless lib prog` finds only `harmless`, in six comments (two in `lib/`, four in `prog/`) | agrees |
 | `lower.chiral:428-431`, `tail-default` | the default binds nothing and lowers in the enclosing environment | it lowers `d` in `env` with no binder; the data path passes `drop-last-env senv` (`:382`, `:384`), the environment without the scrutinee | agrees; `w12` and `w13` pin it (mutant MB) |
-| observing the arms guard from a source program | a fixture can reach a with-arm word case from `compile-main` | any program reaching one carries a type the front dropped, and producing a value of it is skipped first: `x1` refuses `compile-main <- mk: ... con: unknown data` under the base, under this element and under mutant MA alike (archive `out2/x1.MA.log`, `remote-x1-ma.log`) | constrains: the guard is pinned in process, `h1` calling `compile-fn` over hand `LCore` with no data type in scope, built over each scratch `lib/` (the `build_raw LIBDIR` idiom, `tools/test/tal-check.sh:334-342`) |
+| observing the arms guard from a source program | a fixture can reach a with-arm word case from `compile-main` | any program reaching one carries a type the front dropped, and producing a value of it is skipped first: `x1` refuses `compile-main <- mk: ... con: unknown data` under the base, under this element and under mutant MA alike (archive `out2/x1.MA.log`, `remote-x1-ma.log`) | constrains: the guard is pinned in process, `h1` calling `compile-fn` over hand `LCore` with no data type in scope, built over each scratch `lib/` (the `build_raw LIBDIR` idiom, `tools/test/tal-check.sh:334-342`). `compile-fn` is the shipped entry, the one `lower-pool` calls for every def (`lib/lowering/compile-back.chiral:267`), so `h1` runs the shipped walkers; only the input is hand-made, `(cenv nil nil nil nil)` for `lower-pool`'s `(cenv prims fnsigs datas lits)` and `LCore` for `ncore->core`'s. Its `L2`/`L5` input, a word scrutinee and an arm whose constructor no kept type declares, is what the front hands `b1`'s and `x1`'s `f`; `L3`/`L6` is the input no producer makes |
 | the scrutinee's instructions at each site | one mutant, the scrutinee dropped, reddens `w7` | `w7` reaches `tail-case` only; with the scrutinee dropped in `expr-case` alone, `w6` still exits 7 (archive `out/w6.ME.log`) | constrains: an effectful fixture per site, `w11` for `expr-case`, and a mutant per site, ME and MT |
-| `E384`'s edit to the same file | no shared file (design §Order) | `E384`'s SPEC edits `lower.chiral:329`, `expr-app`'s head (`docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md:283`); its `$applyn<n>` armless cases take the `tt-data` arm and never reach `:414` (`:74`) | constrains the order: no shared hunk, but one file and one promotion at a time; this build lands after `E384`'s and re-runs on its base |
+| `E384`'s edit to the same file | no shared file (design §Order) | `E384`'s SPEC edits `lower.chiral:329`, `expr-app`'s head (`docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md:283`); its `$applyn<n>` armless cases take the `tt-data` arm and never reach `:414` (`:74`) | constrains the order, either way: no shared hunk, and neither edit moves the other's fixtures (`E384`'s strip acts on an annotated application head, which no fixture here writes: `w5`'s `the` wraps a scrutinee; this arm acts on a word scrutinee, which `E384`'s cases never are), so the two build in any order, in parallel if wanted, and land one at a time; whichever lands second is rebuilt and its suite re-run on HEAD before it lands (`records/author-calls.md:828`, ruled (a)), its edits placed by needle |
 
 - **Constraints carried into §3:** the helper `armless-dflt` after `case-sty`; the arm tests
   `arms` through it; the in-process fixture `h1` for the guard; `w11`, `w12`, `w13` beside the
-  design's fixtures; the build after `E384` promotes; the `E388`-first branch of step 1.
+  design's fixtures; either order with `E384`, landing serial with the re-run on HEAD; the
+  `E388`-first branch of step 1.
 - **Refusals:** none.
 
 **Measured at `68b95881`** (archive `out/`, `remote.log`). The compiler built from the scratch
@@ -86,9 +88,11 @@ brought back), never the VM. Scratch for the build run is a subfolder of its own
 
 ### Step 0: preconditions and the baseline
 - **Target:** none in the tree.
-- **Change:** (a) stop unless `E384` is promoted, or no build touching
-  `lib/lowering/upper/lower.chiral` is in flight; promotions land one at a time, and this build
-  runs on the base the last one left. (b) Read `E388`'s state: built or not picks step 1's
+- **Change:** (a) build on HEAD, beside any other build in flight; landing to
+  `bin/chirality-bin` is one at a time, and if another promotion (`E384`, or any build touching
+  `lib/lowering/upper/lower.chiral`) lands first, this build is rebuilt and its suite re-run on
+  the new HEAD before it lands (`records/author-calls.md:828`, ruled (a)). Either order with
+  `E384` works (§2). (b) Read `E388`'s state: built or not picks step 1's
   branch. (c) Read `E323`, `E390` and `E387`, which edit other hunks of `lower.chiral`
   (`:292-305`, `:319`, `:473`, `:304`); a landed one moves this SPEC's line numbers, so step 1
   places its edits by needle. (d) On the base binary, re-run the archive's `out/run.sh`
@@ -143,8 +147,8 @@ brought back), never the VM. Scratch for the build run is a subfolder of its own
   hands every path to the judge on stdin as lines, the `tools/test/default-arm.sh` form. The judge
   runs each row as a child under its own deadline and pins each mutant's whole red set. Phase 193
   is free: no `Phase 19[1-9]` appears in `tools/test/run-tests.sh`, `.planning/`, `docs/` or
-  `records/` at `68b95881`; it is two above `E406`'s 190, since an `E392` SPEC run is choosing a
-  number now. Step 0 re-checks.
+  `records/` at `68b95881`; `E406`'s SPEC holds 190 and `E392`'s took 191
+  (`docs/elements/specs/E392-every-extern-tree-calls-on-SPEC.md:78`). Step 0 re-checks.
 - **Size:** M (fixtures about 75 lines, front end about 90, judge about 150).
 
 ### Step 4: promote and run the suite
@@ -208,17 +212,63 @@ brought back), never the VM. Scratch for the build run is a subfolder of its own
 - **Deliberately unbuilt:**
   - The GHC precedent for a default-only `case` evaluating its scrutinee: unpinned, owed to a
     `research` run (design §Prior art).
-  - The with-arm case over a dropped type at the same two sites (`b1`, `x1`): `LE80`, `LE85`,
-    with `E388`'s cascade code.
+  - The with-arm case over a dropped type at the same two sites (`b1`, `x1`), reached by an
+    accepted program through `armless-dflt`'s `none`: a lowering gap owned by `LE80` (`E383`)
+    and `LE85` (`E389`), both specced, with `E388`'s cascade code until they build (§2).
   - A source-level row for the arms guard: none can exist before `E388` prints a record per
     skipped def; after it, a row of Phase 184 can read `f`'s cascade line for `x1`. Owed to
     `E388`'s SPEC at its next touch.
   - `E367`: no ledger 1 entry clears, since no root writes the form (`INVENTORY.md:89`, 0 / 0);
     its originating-site count holds by §2's helper.
-- **Follow-on:** `E388` builds after this element, adds no `wd-case-nodata`, and owes `h1`'s
-  re-render through `lwhy-text` when its sums carry `LWhy` (its SPEC `:161-170` at its next
-  touch); `E384` lands before this build; `E323`, `E390`, `E387` share the file and land one at a
-  time.
+- **Follow-on:** `E388` built after this element adds no `wd-case-nodata`; its `case-why`'s nil
+  arm, the no-arm, no-default input no producer makes, answers the fault `wf-case-empty`, the
+  end state step 1's `E388`-first branch reaches, so both orders land the same tree (its SPEC
+  `:161-170` says each moved code is a new `LFault`; naming `wf-case-empty` and `h1`'s re-render
+  through `lwhy-text` are owed to it at its next touch). `E384`, `E323`, `E390`, `E387` share
+  the file, build in any order and land one at a time, each re-run on HEAD
+  (`records/author-calls.md:828`).
 - **Related:** [[arcs/parts/lowering-and-emit-LE89]], [[arcs/parts/lowering-and-emit-LE87]],
   [[arcs/lowering-and-emit-arc]], [[banks/erasure]], `E384`, `E388`, `E367`, `E323`, `E390`,
   `E387`.
+
+## 6. SPEC audit, 2026-11-22
+
+**AUDITED**, no FLAG. Seven FIXes. Read at `9fe77c9b`, where `lib/`, `prog/compiler.prog` and
+`bin/` equal `68b95881`. One run on shredtower through `tools/contain/remote.sh -c HEAD`
+(peak 655 MB): the SPEC archive's `out/run.sh`, variants and fixtures unchanged, its matrix
+identical line for line to the SPEC's `remote.log`, ELF hashes included. Sources and logs, no
+ELF, in `records/probes/session-5ac3cc62-e398-audit.tar.xz` (`e398-audit/`).
+
+- **Citation truth.** `lower.chiral:183-191`, `:305`, `:357-365`, `:403-414`, `:428-431`,
+  `kernel.chiral:1748-1770`, `E388` SPEC `:155`, `:161-170`, `E367` SPEC `:445-450`, `E384`
+  SPEC `:74`, `:283`, `tal-check.sh:334-342`, `mutant.sh:130`, `remote.sh:6-8`, `LE87.md:104`
+  hold. HEAD's `lower.chiral` with `e398.diff` applied equals the archive's `var/e398.chiral`;
+  the diff leaves the `case on non-data` literals at two and the skip producers at 42. FIX:
+  `grep -rn armless` finds six comments (`harmless`), not three.
+- **Code-forces honesty.** FIX: §2 had no row for the refusal `armless-dflt` keeps; it now
+  splits it. With no arm and no default it is an internal error: `term->ncore` copies the
+  kernel's case, which refused it, and `probe-arms`'s case has one arm. With an arm whose data
+  type `datas->n-k` dropped it is reached by an accepted program (`b1`, `x1`), a lowering gap in
+  this lane owned by `LE80` (`E383`) and `LE85` (`E389`), not a refusal kept; lowering the
+  default there would discard the arms, which is what MA does. FIX: §2's `h1` row now states
+  that `compile-fn` is the entry `lower-pool` calls (`compile-back.chiral:267`), so `h1` runs
+  the shipped walkers with only the input hand-made, and that `L2`/`L5` is the input the front
+  hands `x1`'s `f`.
+- **Plan sizing.** Unchanged: steps 1 to 3 are one source change built once, under the build
+  rule. FIX: the order with `E384` read "after `E384` promotes" in §2, step 0 (a) and §5, under
+  the in-flight rule `records/author-calls.md:828` lifted. It now reads either order: no shared
+  hunk, neither edit moves the other's fixtures, landing one at a time with the second rebuilt
+  and re-run on HEAD. FIX: §5 now names the end state `E388` reaches when it builds second,
+  `case-why`'s nil arm the fault `wf-case-empty`, the same as step 1's `E388`-first branch, so
+  either order lands one tree.
+- **Gate soundness.** Every mutant was built and run, twice (the SPEC's run and this one), and
+  each is red at exactly its §4 set: ME `R6`; MT `R1`, `R3`, `R5`; MA `R10` (`L2`, `L5`); MB
+  `R7`, `R8`; MRe `R4`, `R6`, `R8`, `R10` (`L4`); MRt `R1`, `R2`, `R3`, `R5`, `R7`, `R10`
+  (`L1`). No mutant reddens `R9`, the controls. M0 is the phase's own control and was measured
+  as the `e398` row (a C2 equal to its C1). FIX: Phase 193's note said an `E392` run was still
+  choosing a number; `E392`'s SPEC took 191 (`:78`), and 192 and 193 are claimed nowhere.
+- **Residue.** Every `E#` named is minted. FIX: the with-arm residue now names `E383` and `E389`
+  beside their rows.
+- **Prior art.** The GHC precedent stays unpinned, owed to a `research` run; no query added.
+
+Next step: step 0 of the build.
