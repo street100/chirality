@@ -108,7 +108,14 @@ a tail trap (`docs/elements/ledger.md:624`).
 **The sum is uninhabited when it has no constructor.** `lbl-clo` is spelled
 `#(clo)` (`lib/lowering/label.chiral:12`), a label no source name can spell
 (`LE44`, built as `E310`), so only closure conversion constructs one, and with no
-site it constructs none. No upper-level trap is available to every program:
+site it constructs none. No function value reaches an arrow parameter by another
+road: a global in value position that is no site skips at `lower.chiral:297` or
+`:302` (*"reference stays upper"*), a lambda that is no site skips at `:304`
+(*"lambda stays upper"*), and the skip cascades to every caller, so every
+function value a lowered def holds is a `#(clo)` constructor. The `_wip` Voc
+roots show the road closed: `p1a-01-nocap-inline.prog` builds its lambda bare in
+a constructor field, no site, so `mk-a` skips at `:304` and `compile-main`,
+which applies the field, cascades on it. No upper-level trap is available to every program:
 `halt` is an effectful extern of `lib/ports/process.port:14`.
 
 **The kernel has no empty case.** Probe v1, a sum with no constructor and a
@@ -127,7 +134,13 @@ refuses at `load: empty case` (`finish-case`,
 already outside the kernel's reach: their word positions are spelled
 `(c-type 0)` (`closconv.chiral:1465-1475`), and the driver installs them
 structurally with the re-check named as residue
-(`closconv-driver.chiral:14-17`).
+(`closconv-driver.chiral:12-17`). No checker reads them later at HEAD. The
+lower-level checker `ck-fn` stays outside the compiler closure by the author's
+ruling (PRB-70, `docs/arcs/enforcement-arc.md:1075`), and the audit found no
+`ck-fn` in `prog/compiler.prog`'s blob. Where it does run, its `tt-case` arm
+admits an armless case over a data with no constructor: the scrutinee's data
+name comes off its `tt-data` type, and `covers-all?` answers true on an empty
+constructor list (`lib/lowering/tal/check.chiral:303-306`, `:315-327`).
 
 **The census.** `records/lowering-and-emit.md` LE-33 (`:304-312`) and its archive
 `records/probes/session-5ac3cc62-lowering-inventory.tar.xz`: C6a is 166 direct
@@ -165,6 +178,14 @@ transparent in `expr` (`lower.chiral:305`) and in `tail`, and not in `spine`.
 (`tools/test/samples/_wip/p1a-31-projector-eta.chiral:6`), a lambda chain under
 an annotation, which population P records as C5, `LE81`'s cause.
 
+`c9` is not this mechanism, though the inventory and the zero-family rows above
+count it: one P record (`tools/test/samples/e39/c09_seal_pure.prog`) and one M
+record (`tools/test/samples/e39/mods/e39-c09.chiral`). `seal-erase` puts the
+block's body in place of the saturated `seal` call
+(`lib/lowering/upper/seal-erase.chiral:4-10`), so `c9`'s application has a
+lambda literal for its head, a redex that neither collect nor the rewrite
+routes. Both records stay under this design (measured, below).
+
 The cascade records whose leaf is C6a, resolved with the archive's own leaf
 walk over its outputs: P 92, all under `dd-skip` (24), `ms-merge` (48) and
 `set-has` (20), naming `list-dedup-adj`, `ms-sort-n`, `list-sort` (24 each),
@@ -179,6 +200,34 @@ reason *"dispatchers stop at the largest kept family arity"*
 (`prog/gate-closure-dispatch.chiral:192-193`, dispatched by
 `tools/test/closure-dispatch.sh:100`); mutant M9's pinned red set names R18
 (`prog/gate-closure-dispatch.chiral:373`). R16 holds `e256_dispatch_args`, C6b.
+
+**The audit's scratch build.** The DESIGN audit built §3's first two pieces in a
+copy of `lib/` at `7a38e4fb` (no `lib/` change since `5075377b`): collect
+records each arrow-typed head's applied arity beside `ho`, and
+`closconv-sig-x` synthesizes whenever that arity or a kept family is at least 1,
+`u-maxar` seeded with the arity. The annotation strip was not built. Every run
+went through `tools/contain/contain.sh`, one at a time, peak 601 MB.
+
+- The compiler built from that copy reached C1 == C2.
+- The `FAMS` census variant, rebuilt on the copy and re-run over the same 138
+  roots, leaves 2 of P's 168 `higher-order application` records (`c9`, and
+  `e256_foldl`'s C6b) and 4 of M's 587 (`c9`, `e364`'s `compile-main`,
+  `voc-draw` twice). Every cascade whose leaf was C6a clears. The cascades left
+  are P 9 (seven on a C7 lambda in the `_wip` roots, two on `supervise-step`'s
+  C8) and M 3 (`voc-draw` twice, `supervise-step`).
+- `e256_above_max` runs to exit 4. The other 27 Phase 57 fixtures emit
+  byte-identical ELFs and exit as before.
+- Zero-family roots (`prog/e196-encoding-sweep.prog`, `prog/resolve.prog`,
+  `e157_diag`, `e182_arity`, `e314_gi`) and roots that hold a family and apply
+  above it (`e137_backend_linear`, `prog/e259-clobbers.prog`, `e314_gp`,
+  `e314_gsh`) emit different bytes, each zero-family ELF 4096 bytes larger, with
+  stdout and exit unchanged.
+- A root importing `prelude/list` alone holds no family (`FAMS 0`), and its 8
+  C6a and 3 cascade records clear. A root importing `prelude/map` as well holds
+  one (`FAMS 1 M 1`), so it is no closure-free fixture.
+- A word-lowered arrow parameter inhabited by a `#(clo)` value runs at HEAD and
+  on the copy alike. `part : (-> (-> I64 I64 I64) I64)`, applied at 1 and
+  handed `(k1 (-> I64 I64) inc)`, exits 4 (A1 below).
 
 **The ledger rung.** `E256` built; `E371` design (specced); `E327` (`LE62`,
 `ty-of` over more positions) design (`docs/elements/ledger.md:509`, `:624`,
@@ -224,17 +273,19 @@ line of lowering:
    applied is never recorded (`closconv.chiral:791-800` keeps the head's type
    alone). 130 records (45 P, 85 M) and `e256_above_max`'s one are this piece.
 2. **Synthesis runs with no family.** `closconv-sig-x`'s `nil` arm returns the
-   Sig untouched (`closconv-driver.chiral:324`). 620 records (121 P, 499 M) are
-   this piece. Everything synthesis needs for an empty sum already answers on
+   Sig untouched (`closconv-driver.chiral:324`). 618 records (120 P, 498 M) are
+   this piece; `c9`'s two sit in zero-family roots and are not (§2). Everything synthesis needs for an empty sum already answers on
    empty input: `u-ctors`, `u-cof` and `u-arms` fold to `nil`, `ctors->n` keeps a
    sum with no constructor, and `tail-case` lowers an armless case.
 3. **An annotated head is stripped before dispatch.** `spine`
    (`lower.chiral:214`) and `app-head` (`closconv.chiral:379-380`) stop at an
-   annotation. One record (`e364`).
+   annotation, so collect records no applied arity for such a head and the
+   rewrite leaves it. One record (`e364`).
 
 Not in the delta: C6b (`LE83`, an arm reading a dispatcher argument, which
 `ty-of` gives no type, `u-tl` at `closconv.chiral:1385-1388`); `voc-draw`
-(`LE81`); a head whose type `ty-of` cannot read (`LE62`, `E327`).
+(`LE81`); a head whose type `ty-of` cannot read (`LE62`, `E327`); `c9`, a
+lambda-headed redex left by `seal-erase` (§2), which has no row yet.
 
 ## 4. The shapes
 
@@ -244,15 +295,20 @@ Not in the delta: C6b (`LE83`, an arm reading a dispatcher argument, which
 which `cwalk-app-head` sees an arrow-typed head applied; collect records that
 arity beside `ho`. `closconv-sig-x` synthesizes whenever `M >= 1`, kept families
 or none: one `lbl-clo` holding the sites' constructors, possibly none,
-`$applyn1..M`, and the rewrite over every def. An annotated head is stripped in
-`rw-app-disp` and in `spine`, its annotation's type read as the head's where
+`$applyn1..M`, and the rewrite over every def. An annotated head is stripped
+where collect reads the head (`cwalk-app-head`, so its applied arity enters `M`),
+in `rw-app-disp` and in `spine`, its annotation's type read as the head's where
 `ty-of` reads none.
 
 - **Costs.** About 30 lines under `lib/` (§6). A program that applies an arrow
   and builds no closure now carries an empty sum, `M` dispatchers and a rewrite
-  pass it skipped before; a program whose applications all sit at or under its
-  family arity is unchanged, since its `M` does not move. Phase 57's R18
-  re-pinned from a refusal to its value.
+  pass it skipped before. A program that holds a family and applies an arrow
+  above its arity gains the dispatchers up to that arity, and the defs it
+  skipped now emit. Either way its bytes move (the audit's scratch build, §2:
+  nine such roots, output and exit unchanged). A program whose applications
+  all sit at or under its family arity is unchanged, since its `M` does not
+  move: 27 of the 28 Phase 57 fixtures are byte-identical. Phase 57's R18 is
+  re-pinned from a refusal to its value, exit 4.
 - **Forbids.** Nothing a program can write. The armless `$applyn1` returns its
   scrutinee if reached, and it is reached only through a compiler fault, since
   no value of an empty `lbl-clo` exists (§2); `E371` makes that path trap.
@@ -265,9 +321,13 @@ new field and raises `M` in programs with no skip today wherever an arrow is
 applied below its domain count, moving their bytes and retyping more arrow
 parameters to `lbl-clo`. (a) moves no byte where no application sits above
 today's `M`. An arrow parameter with more domains than `M` under (a) keeps its
-word lowering, and nothing inhabits it: a closure of remaining arity `k` comes
-from a site of arity at least `k`, whose family puts `M` at or above `k`. §5
-takes (a).
+word lowering. A `#(clo)` value can inhabit it, because a site's key is the type
+`ty-of` reads before instantiation. `e256_above_max`'s `(k1 (-> I64 I64) inc)`
+is keyed `(-> I64 B)`, one domain, and fills a parameter of two domains
+(`FAMS 1 M 1`, §2). The word lowering holds anyway. A `#(clo)` value is one
+word, and `tt-word` matches every one-word type (`check.chiral:117-129`). The
+audit ran the case at HEAD and on its scratch build: `part`, applied at 1 and
+handed that closure, exits 4 (§2). §5 takes (a).
 
 ### Shape B: a dispatcher per arrow type in use
 
@@ -307,8 +367,10 @@ is an indirect call, so no dispatcher depends on any site.
 ### Shape E: lower only what is reached
 
 A reachability prune (`LE30`) or specialisation at call sites (Futhark, FD-149
-§5) drops the 620 zero-family records, every one of which sits in a def no
-entry reaches.
+§5) drops the zero-family records that sit in defs no entry reaches. Six do
+not: in the six `_wip` Voc roots the entry's own `compile-main`, or `use` below
+it, applies a field whose lambda is no site, and it stays skipped behind that C7
+lambda under either shape.
 
 - **Forbids.** A def that loads and lowers in a module checked as its own root,
   and the 130 live records at `n > M`. Requirement 8 asks every loaded def to
@@ -325,11 +387,11 @@ lower.
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 1 | the representation | RESOLVED: `E256`'s one sum and per-arity dispatchers | `docs/arcs/parts/enforcement-N63.md:270`, `:278`; `docs/banks/erasure.md:82` |
-| 2 | what sets `M` | RESOLVED: the larger of the kept family arity and the largest applied arity (A1 (a)) | `E256` SPEC `:652` names *"dispatchers up to the largest applied arity"* as the owed route; OCAMLCMMH:2034; §4 A1's inhabitation argument |
+| 2 | what sets `M` | RESOLVED: the larger of the kept family arity and the largest applied arity (A1 (a)) | `E256` SPEC `:652` names *"dispatchers up to the largest applied arity"* as the owed route; OCAMLCMMH:2034; §4 A1: a word-lowered arrow parameter takes a `#(clo)` value (`check.chiral:117-129`, measured exit 4) |
 | 3 | synthesis with no family | RESOLVED: synthesize an empty `lbl-clo` whenever `M >= 1` | MLTONCC:509-512, :685-688; FD-18's clause condition; §2's uninhabitation of `#(clo)` |
 | 4 | the armless dispatcher's tail | RESOLVED: lowered as today's no-default case; a fault reaching it traps once `E371` is built, cited and not waited on | `emit-core.chiral:527-533`; `docs/elements/ledger.md:624` |
-| 5 | an annotated head | RESOLVED: stripped before dispatch, the annotation's type read where `ty-of` has none | `lower.chiral:305` (an annotation lowers to its term) |
-| 6 | the kernel's refusal of an empty case | DEFERRED: the dispatchers are installed outside the kernel today; a later re-check of closure conversion's output admits a case over a sum with no constructor at a stated type, or the empty sum is that re-check's named case | `kernel.chiral:1748-1758`, probe v1; `closconv-driver.chiral:14-17` |
+| 5 | an annotated head | RESOLVED: stripped where collect reads the head and before dispatch, the annotation's type read where `ty-of` has none | `lower.chiral:305` (an annotation lowers to its term) |
+| 6 | the kernel's refusal of an empty case | RESOLVED: nothing to change. The kernel never checks closure conversion's output, and the lower-level checker admits the armless case. Any later kernel re-check of that output inherits the empty case as an obligation (residue, §6) | `kernel.chiral:1748-1758`, probe v1; `closconv-driver.chiral:12-17`; PRB-70 (`docs/arcs/enforcement-arc.md:1075`); `check.chiral:303-306`, `:315-327` |
 | 7 | C6c, held by `LE83` | RESOLVED: cleared here; `LE83` keeps C6b | §2's census, `e256_above_max` at `FAMS 1 M 1`; same mechanism |
 
 No NEEDS-AUTHOR.
@@ -355,13 +417,18 @@ No NEEDS-AUTHOR.
 
 ### Which records clear
 
-- **Direct:** P 166 of 166; M 585 of 587: 584 at `M = 0` or `n > M`, and
-  `e364`'s `compile-main` by decision 5. `voc-draw`'s two stay (`LE81`). Plus
-  C6c's one record (`ground`).
-- **Cascades:** P 92 of 92; M 364 of 366, the two under `voc-draw` staying. A
-  cascade clears when its leaf lowers unless a second cause sits behind it in
-  its own body, which the census cannot see: the census records one skip per
-  def. §6's gate re-runs the census to read what is left.
+- **Direct:** P 165 of 166, `c9` staying. M 584 of 587: 583 at `M = 0` or
+  `n > M`, and `e364`'s `compile-main` by decision 5; `c9` stays, and so do
+  `voc-draw`'s two (`LE81`). Plus C6c's one record (`ground`). The audit's
+  scratch build measured all of these but `e364`'s, which waits on the strip
+  it did not build (§2).
+- **Cascades:** P 92 of 92; M 364 of 366, the two under `voc-draw` staying.
+  Measured the same way.
+- **A cleared record is not a lowered def.** The census records one skip per
+  def, so a second cause behind the first shows only once the first clears.
+  The six `_wip` Voc roots' `compile-main` and `use` lose their C6a record and
+  skip as cascades on a C7 lambda (`LE82`). §6's gate re-runs the census to
+  read what is left.
 
 ## Position sweep
 
@@ -374,19 +441,20 @@ holds no shard for it.
 
 - **Elements:** one. `M`'s source, synthesis with no family and the stripped
   annotation are one admission rule over one rewrite: each change alone leaves
-  the other halves' records skipped, and decision 2's inhabitation argument
-  holds only with decision 3 beside it.
+  the other halves' records skipped. Decision 2 without decision 3 builds no
+  dispatcher in a zero-family program. Decision 3 without decision 2 builds
+  nothing, since `M` from families alone is 0 wherever no family is kept.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md` header, "reserved element block:
   **none**").
 - **Catalog row:**
   `| E<NN> | **Every arrow-typed head applies through a dispatcher**: closure conversion's M is the larger of the largest kept family arity and the largest arity at which collect sees an arrow-typed head applied, and closconv-sig-x synthesizes the closure sum and $applyn1..M whenever M >= 1, with no kept family the sum holding no constructor and $applyn1 a case with no arm; an annotated head is stripped before dispatch; so a def applying an arrow parameter lowers in a program that builds no closure of it and at an arity above every closure's | law | MLton's closure conversion, a lambda set's datatype and apply case built over the set, empty for an empty set (MLTONCC:509-512, :685-688, FD-144); OCaml's caml_applyN set keyed by the arities application sites use (OCAMLCMMH:2026-2042, FD-149) | IMPL | E256's representation with its two admission limits lifted (E256 SPEC :652); requirement 8: a def that loads lowers. Designed by lowering-and-emit/LE79 | SH |`
 - **Ledger row:**
-  `| E<NN> | closconv | design | Every arrow-typed head applies through a dispatcher: M from applied arities as well as family arities, synthesis with no kept family over an empty lbl-clo, the annotated head stripped. Check: a closure-free fixture importing prelude/list and prelude/map whose judge reads lower-defs' skip list and finds no skip on foldl, foldr, map-list, filter, find, any-list, dd-skip, ms-merge, list-sort or m-lookup; lib/prelude/map.chiral as its own root with no skip; e256_above_max (Phase 57 R18) re-pinned from refused to exit 4; tools/test/samples/e364/le73-probe.chiral as its own root with no skip; mutant MA (M from families alone) reddens R18 and the m-lookup row, MB (no synthesis without a family) reddens the closure-free rows and leaves R18 green, MC (no annotation strip) reddens the e364 row; Phase 57's other rows and mutant pins re-measured; the skip census re-run, C6a at 0 in P and at voc-draw's 2 in M; the BUILD RULE at C1 == C2 if compiler.prog's M is unchanged, else C2 == C3. Waits on nothing. | lowering-and-emit/LE79 | SH |`
+  `| E<NN> | closconv | design | Every arrow-typed head applies through a dispatcher: M from applied arities as well as family arities, synthesis with no kept family over an empty lbl-clo, the annotated head stripped. Check: a closure-free fixture importing prelude/list alone (no family; prelude/map brings one) whose judge reads lower-defs' skip list and finds no skip on foldl, foldr, map-list, filter, find, any-list, dd-skip, ms-merge or list-sort; lib/prelude/map.chiral as its own root (a family at M = 1, applied above it) with no skip on m-lookup, m-insert or m-fold; e256_above_max (Phase 57 R18) re-pinned from refused to exit 4; tools/test/samples/e364/le73-probe.chiral as its own root with no skip; mutant MA (M from families alone) reddens R18, the map row and the closure-free row, MB (no synthesis without a family) reddens the closure-free row alone and leaves R18 and the map row green, MC (no annotation strip) reddens the e364 row; Phase 57's other rows and mutant pins re-measured; the skip census re-run, the higher-order application records at c9 alone in P beside e256_foldl's C6b, and at c9 and voc-draw's 2 in M; the BUILD RULE at C1 == C2 if compiler.prog's M is unchanged, else C2 == C3 (the audit's scratch build of pieces 1 and 2 reached C1 == C2). Waits on nothing. | lowering-and-emit/LE79 | SH |`
 - **Size:** about 30 lines under `lib/` in three files. `closconv.chiral`: the
   applied arity recorded beside `ho` (a field on `CState` or `st-add-ho` taking
-  `n`, with its constructor sites, about 10 lines) and an annotation arm in
-  `rw-app-disp` (about 6). `closconv-driver.chiral`: `closconv-sig-x`'s `nil` arm
+  `n`, with its constructor sites, about 10 lines) and the annotation strip
+  where `cwalk-app-head` and `rw-app-disp` read the head (about 6). `closconv-driver.chiral`: `closconv-sig-x`'s `nil` arm
   synthesizing when the applied arity is at least 1 and `u-maxar` seeded with it
   (about 10). `lower.chiral`: `spine` stripping an annotated head (about 3).
   Basis: the functions named in §2, read in full; synthesis's folds need no
@@ -400,4 +468,10 @@ holds no shard for it.
   under decision 7 it narrows to C6b. `E367`'s §6 owner list names
   `e256_above_max` under `:336` with *"no lowering row"* (`:487-489`); this row
   is now it. The FD row recording MLton's empty lambda set is owed to a
-  `research` run.
+  `research` run. `c9` (§2), a lambda-headed redex that `seal-erase` leaves,
+  is counted under C6a by the inventory and has no row. It needs one in this
+  arc, `LE82` (a lambda literal lowers wherever it type-checks) the nearest. A
+  later kernel re-check of closure conversion's output, named as residue at
+  `closconv-driver.chiral:12-17` and held by no row, must admit a case over a
+  sum with no constructor, since the kernel refuses an empty case today
+  (probe v1).
