@@ -5,7 +5,7 @@ title: the router over `SN42`'s route primitive; `Hop`, `Way`, the fields `HopTa
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -14,7 +14,7 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 > `pack.py --start` scaffolded it and moved the roster row to `designed`
-> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it.
+> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit.
 
 ## 1. The obligation
 
@@ -37,7 +37,7 @@ updated: 2026-11-22
   key, and a socket is the mark of (party, service). REACH-MODEL's `Seal` as a
   party's address retires and the seal stays `E258`'s. `SN23` is merged into
   `SN16` and closed (`docs/arcs/shrednet-arc.md:191`), `SN16` carries the
-  party mark and stands `designed` (`:184`), and REACH-MODEL's revisit re-spelled
+  party mark and stands `specced`, minted `E385` (`:184`), and REACH-MODEL's revisit re-spelled
   the party's address in place (`records/shrednet.md:107`, SN-11). The author
   answered this design's question N1 with (b) at `records/author-calls.md:814`:
   a route runs at its narrowest medium's parcel size, padded inside wider
@@ -61,16 +61,16 @@ correct key match"*, naming no holder.
 |---|---|---|---|
 | the route: `Route S`, `route-of (first S) (rest (List S))`, `RouteNext` with `rn-last` and `rn-step`, and `route-next` | `lib/prelude/route.chiral:20-34`; E350, built (`docs/elements/ledger.md:603`) | IMPLEMENTED | its gate; no router yet |
 | the call that types this row's router, `(-> Mark HopTable (List Way) (Maybe (Route Hop)))` open and the same with `Grant` gated, with the fold over ways deferred here | `docs/arcs/parts/shrednet-SN42.md:285`, `:301-308` | DESIGNED | |
-| `HopTable`, generic in its `buses` type `B`, holding the link vector, the heard queue, unsent parcels and the id counters. Its comment reads *"SN18 adds its other fields"* | `docs/arcs/parts/shrednet-SN7.md:331-334`; `B` from `docs/arcs/parts/shrednet-SN13.md:369` (decision 8) | DESIGNED; E357's SPEC is `audited` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:6`) | |
+| `HopTable`, generic in its `buses` type `B`, holding the link vector, the heard queue, unsent parcels and the id counters. Its comment reads *"SN18 adds its other fields"* | `docs/arcs/parts/shrednet-SN7.md:331-334`; `B` from `docs/arcs/parts/shrednet-SN13.md:369` (decision 8) | DESIGNED; E357's SPEC is `draft` (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:6`), returned by SN-22 and SN-23 (`records/shrednet.md:206`, `:215`) | |
 | what SN7 fixes for this row: `SN18` adds *"the peers heard, the marks held, the routes joined and the read from its `.manifest`"* to the same data in the same module, and the router is generic in `B` | `docs/arcs/parts/shrednet-SN7.md:370`, `:401-408` | DESIGNED | |
 | the table is linear: `links` and `buses` are `1` fields, and every def over it threads the table on every arm | `docs/arcs/parts/shrednet-SN7.md:331-334`; `docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:191-192` | DESIGNED | |
 | the three link arms, each fixing its pair: `nl-stream (2048 8)`, `nl-bus (2048 8)`, `nl-tether (1024 8)` | `docs/arcs/parts/shrednet-SN7.md:320-323`; `:371` (decision 2) | DESIGNED | |
-| `connection-open` takes a `(Route I64)` of link ids and refuses an absent link, an arm whose pair is not `(n, h)`, an onward id outside 1 to 65534, and more than `h - 1` onward steps | `docs/arcs/parts/shrednet-SN7.md:337-341`; E357 SPEC `:195` | DESIGNED | |
+| `connection-open` takes a `(Route I64)` of link ids and refuses an absent link, an `(n, h)` that is no row or does not fit inside the arm's pair (SN-17), an onward id outside 1 to 65534, and more than `h - 1` onward steps | `docs/arcs/parts/shrednet-SN7.md:337-341`; E357 SPEC `:195` | DESIGNED | |
 | the link ids a table issues: `next-link` starts at 1 and only rises, so a closed link's id is never issued again, and a table that has made 65534 links makes no more. The SPEC audit left any reuse rule to this row | E357 SPEC `:191`, `:193`, §5 `:471-474` | DESIGNED | |
 | a bus hop that is not last makes every member of the bus forward, *"unless the router refuses such a route or the forwarder drops `slot-next` frames heard on a bus"* | `docs/arcs/parts/shrednet-SN7.md:409-415` (constraint 2) | DESIGNED | |
-| a hop between two pairs re-makes the payload through `payload-make`, which refuses a length change. Whether a narrower pair rides a wider link, or the asker splits per route, is deferred to this row | `docs/arcs/parts/shrednet-SN8.md:253` (decision 11) | DESIGNED | |
+| a route runs at its narrowest pair: the asker makes the payload there through `payload-make`, no hop re-makes it, and a wider link carries it padded. The crossing was deferred to this row, and SN-13 settled it under ruling (b) (`records/shrednet.md:125`) | `docs/arcs/parts/shrednet-SN8.md:253` (decision 11) | DESIGNED | |
 | the router holds a `Mark`, a `HopTable` and the ways, with no payload field. The sender alone holds the `Route` | `docs/arcs/parts/shrednet-SN12.md:324-326` | DESIGNED | |
-| the mark record, insecure, `fnv1a-64`, carrying the party mark since `SN23` merged into it | `docs/arcs/shrednet-arc.md:184` (`SN16`), `designed`; `:191` (`SN23`), closed; FNV-1a-64 at `lib/protocol/apc.chiral:126-130` | none; the hash IMPLEMENTED | |
+| the mark record, insecure, `fnv1a-64`, carrying the party mark since `SN23` merged into it: `(Party l)` one field over `(Mark l)`, `mark-of` answering at `mark-crypto-form` and `party-of` at `party-crypto-form` | `docs/arcs/shrednet-arc.md:184` (`SN16`), `specced`, `E385`, its SPEC `draft` after SN-25 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:6`, `:189-191`, `:201`, `:221-224`); `:191` (`SN23`), closed; FNV-1a-64 at `lib/protocol/apc.chiral:126-130` | none; the hash IMPLEMENTED | |
 | the unsigned grant, bearer bytes the endpoint issued, checked at route formation | `docs/arcs/shrednet-arc.md:193` (`SN25`), open | none | |
 | the holdings summary, which `route` reads out of `Table` | `docs/arcs/shrednet-arc.md:188` (`SN20`), open | none | |
 | the gated path: ceremonial route, introduction and splice | `docs/arcs/shrednet-arc.md:190` (`SN22`), open | none | |
@@ -103,18 +103,18 @@ Six facts the table rests on:
 5. **A party's name is a mark (ruling, §1).** Walkthrough step 0, *"a seal
    from a document becomes something reachable"*, has no mechanism
    (`.planning/SHREDNET-WALKTHROUGH.md:84-87`). Under (a) the party's address
-   is the mark of its key, so resolving a party is routing by a mark, which is
-   this router's own request type.
+   is the mark of its key, `E385`'s `(Party k)`, so resolving a party is routing
+   to its mark's digest through a `w-peer` way, this router's own input.
 6. **A tether and a bus differ in pair.** Payload 1024 B against 2048 B, both
    at `H` 8 (`docs/arcs/parts/shrednet-SN7.md:371`). A hop cannot resize a
    payload: re-making refuses a length change
    (`docs/arcs/parts/shrednet-SN8.md:253`), and the hop's view holds no payload
-   field (`.planning/REACH-MODEL.md:493`). Under the settled designs, then, a
+   field (`.planning/REACH-MODEL.md:493`). Under the designs as first settled, a
    route that crosses from a bus to a tether cannot be followed. REACH-MODEL's
    *"mixed"* deployment is exactly that crossing, *"buses joined by tethers …
    the full model"* (`:191`). The author's ruling (b) admits the crossing
-   (`records/author-calls.md:814`), so the designs that refuse it owe the
-   revisits §6's residue names.
+   (`records/author-calls.md:814`), and SN-13, SN-16 and SN-17 revisited `SN8`,
+   `SN10` and `SN7` to carry it (`records/shrednet.md:125`, `:152`, `:161`).
 
 ### Prior art
 
@@ -236,7 +236,7 @@ own, and §5 takes one shape per fork.
   - *Forbids:* the open router reaching a gated route, since it holds no grant
     to compare. A gated mark leaking onto a bus or a tether by a one-hop ask,
     which is the level-four disclosure, which value is wanted
-    (`.planning/REACH-MODEL.md:428`), and which `:378-381` keeps gated for
+    (`.planning/REACH-MODEL.md:429`), and which `:378-381` keeps gated for
     summaries.
     A grant written in a manifest (decision 9).
 - **G2, the grant rides out.** The gated router is the open fold, and the
@@ -303,25 +303,25 @@ to fix:
 (data Way ((r CryptoForm) (k CryptoForm))
   (w-held)
   (w-bus    (link I64))
-  (w-peer   (party (Mark k)))   ; a party is the mark of its key (ruling, §1)
+  (w-peer   (party (Party k)))  ; E385's party, the mark of its key (ruling, §1)
   (w-tether (link I64)))         ; w-near unbuilt (.planning/REACH-MODEL.md:311-313)
-; HopTable gains (all unrestricted), each an E27 map keyed by a digest under E385's mark-digest-cmp:
-;   held   (Map (MarkDigest k) (Pair (Mark k) Bytes))  the hold: each held value's mark and bytes
-;   peers-heard (Map (MarkDigest k) I64)               a peer heard, by its mark's digest, to its stream link
+; HopTable ((l) (p) (B) (r) (v) (k) (g)) gains (all unrestricted), each an E27 map keyed by a digest under E385's mark-digest-cmp:
+;   held   (Map (MarkDigest v) (Pair (Mark v) Bytes))  the hold: each held value's mark and bytes
+;   peers-heard (Map (MarkDigest k) I64)               a peer heard, by its party's digest, to its stream link
 ;   joined (Map (MarkDigest k) (Route (Hop r)))        open routes joined, by destination party's digest
 ;   joined-gated (Map (MarkDigest k) (List (Pair (Grant g) (Route (Hop r)))))
-(data HopTableRouted (… l p B r k)
-  (hop-table-routed (answer (Maybe (Route (Hop r)))) (rest (List (Way r k))) (1 t (HopTable l p B))))
+(data HopTableRouted (… l p B r v k g)
+  (hop-table-routed (answer (Maybe (Route (Hop r)))) (rest (List (Way r k))) (1 t (HopTable l p B r v k g))))
 ```
 
-- `hop-table-route`, open, `->`, generic in `l p B r k`:
-  `(Mark k) (1 (HopTable l p B)) (List (Way r k))` to `HopTableRouted`. Each
+- `hop-table-route`, open, `->`, generic in `l p B r v k g`:
+  `(Mark v) (1 (HopTable l p B r v k g)) (List (Way r k))` to `HopTableRouted`. Each
   arm works as follows:
   - `w-held`: `some (route-of hop-held nil)` when the mark's digest (`mark-digest-get`) finds an entry in `held` whose mark's `mark-size` equals the request's (`shrednet-SN17.md:293-296`).
   - `w-bus b`: a one-step route on `b` when `links` holds an `nl-bus` with id
     `b`.
   - `w-tether t`: likewise, for an `nl-tether`.
-  - `w-peer m`: the route in `joined` at `m`'s digest, when its first hop's link is
+  - `w-peer m`: the route in `joined` at the digest of `m`'s `party-mark`, when its first hop's link is
     present with that arm; otherwise `(route-of (hop-peer L) nil)` when `peers-heard`
     maps `m`'s digest to a present stream link `L`; otherwise `none`.
 
@@ -345,8 +345,8 @@ to fix:
   parcel. The SPEC takes the pair values from the one place `E357` states
   them. The asker makes its payload at this pair and opens the connection
   at it; a wider link carries the parcel padded to its own frame.
-- `hop-table-hear-peer` (mark, stream link) inserts into `peers-heard` at the mark's digest. `hop-table-hold` (bytes) computes the mark by `E385`'s `mark-of` and inserts the mark and the bytes into `held` at its digest, so no mark is held without its bytes and none under a mark its bytes do not make (`shrednet-SN17.md:167-172`, decision 8 at `:240`); `mark-of` answers at `mark-crypto-form`, so the hold is called on a table at `k` = `mark-crypto-form`, and whether the hold and the party maps take one index or two (`SN1` decision 6, one per part) is the SPEC's against `E385`'s constants
-  (`E385` SPEC `:189-191`). `peers-heard` is bounded by a room the SPEC fixes,
+- `hop-table-hear-peer` (party, stream link) inserts into `peers-heard` at the digest of the party's mark. `hop-table-hold` (bytes) computes the mark by `E385`'s `mark-of` and inserts the mark and the bytes into `held` at its digest, so no mark is held without its bytes and none under a mark its bytes do not make (`shrednet-SN17.md:167-172`, decision 8 at `:240`); bytes whose digest is already held under other bytes are refused, the table answered unchanged, so a held entry never changes and a crafted collision displaces none (§The position), and the same bytes again leave the table as it is. The table takes one index per part (`SN1` decision 6, `shrednet-SN1.md:258`): `r` the route part, `v` the mark part the hold and the request take, `k` the party part the three party maps take, `g` the grant part. `mark-of` answers at `mark-crypto-form` and `party-of` at `party-crypto-form` (`E385` SPEC `:189-191`, `:221-224`), and a global never unfolds (`SN1` decision 3, `shrednet-SN1.md:255`), so one index would make a held mark and a party's mark two types at one seat; a data field naming a constant fails in the data group (`shrednet-SN40.md:336`), so `HopTable` binds all four as parameters
+  (E357 SPEC `:79`, Q1a). `peers-heard` is bounded by a room the SPEC fixes,
   `NodeLinkPlan`'s `heard-room` 256 being the precedent (E357 SPEC `:185`).
   Before the room is checked, `hop-table-hear-peer` drops every `peers-heard` entry
   whose link is absent from `links`; an insertion past the room of live
@@ -359,7 +359,7 @@ to fix:
   `hop-held`. That route is served locally and is no connection.
 - A deployment's manifest declares `(List (Way r k))`, its reach policy, which
   the program passes to the router, and
-  `(List (Pair (Mark k) (Route (Hop r))))`, its open routes joined.
+  `(List (Pair (Party k) (Route (Hop r))))`, its open routes joined.
 
 ### Decisions
 
@@ -367,16 +367,16 @@ to fix:
 |---|---|---|---|
 | 1 | How the router answers over a linear table | RESOLVED: R1. The decision is still a `(Maybe (Route Hop))` value, and the table rides beside it | §2 fact 2; E357's pattern (SPEC `:192`); `SN42` decision 3 keeps `none` without a reason (`docs/arcs/parts/shrednet-SN42.md:286`); R2's split is refused by `SN13` Shape E and by `records/author-calls.md:798` |
 | 2 | One route or several (`SN42` decision 2, deferred here) | RESOLVED: F1, first served, with `rest` returned for re-routing | the way list is the order (`.planning/REACH-MODEL.md:294`); F2 is `SN42`'s rejected B0; a failed give costs one retry (`:51`) |
-| 3 | What names a peer in `w-peer` | RESOLVED: the party's mark, `(Mark k)`, by the 2026-11-22 ruling (a). `Hop`'s `hop-peer` carries the stream link's id, which is how `SN7` read `w-peer` (`docs/arcs/parts/shrednet-SN7.md:408`). That line holds of the hop, and the way names the party | the ruling, §1; requirement 4, *"reached by its identity through hops"*; under (a), resolving walkthrough step 0 (`.planning/SHREDNET-WALKTHROUGH.md:84-87`) is routing by a mark, so `SN21`'s resolution is this router with no second request type. Every map here is keyed by the mark's `MarkDigest` under `mark-digest-cmp`, the one total order, over the 24 B, which `E385`'s revisit adds to the mark module that alone knows the layout (`shrednet-SN17.md:241`, residue 2 at `:431-434`); `E391`'s `Asked` and the hold share it (`:272`), and no comparator over `Mark` is asked for. An ask carries the digest alone (`:121-127`). A socket, the mark of (party, service), is no way's key and no `Hop`'s: the router reaches the party, and `connection-open` makes the connection's socket from its destination and service (`shrednet-SN40.md:326-329`, decisions 1 to 4; `E394`). ⚑ *Said until 2026-11-22: "`SN16`'s `Mark` is the one key type, comparator included"; `E385`'s face has equality alone and `SN17`'s audit found a `Mark` comparator a different face from `mark-digest-cmp`* |
+| 3 | What names a peer in `w-peer` | RESOLVED: the party, `(Party k)`, `E385`'s one field over the mark of its key (`SN16` decision 1, `shrednet-SN16.md:379`), by the 2026-11-22 ruling (a). It is the type `SN7`'s connection ends and `SN40`'s `socket-of` take (`shrednet-SN7.md:328-330`; `shrednet-SN40.md:328`), so the party a route reaches is the one `connection-open` is handed, and a value's mark at the seat is `E385`'s kind refusal (E385 SPEC `:71`). `Hop`'s `hop-peer` carries the stream link's id, which is how `SN7` read `w-peer` (`docs/arcs/parts/shrednet-SN7.md:408`). That line holds of the hop, and the way names the party | the ruling, §1; requirement 4, *"reached by its identity through hops"*; under (a), resolving walkthrough step 0 (`.planning/SHREDNET-WALKTHROUGH.md:84-87`) is a `w-peer` way naming the party, so `SN21`'s resolution is this router with no second request type. Every map here is keyed by a `MarkDigest` under `mark-digest-cmp`, the party maps by the digest of `party-mark`; it is the one total order, over the 24 B, which `E385`'s revisit adds to the mark module that alone knows the layout (`shrednet-SN17.md:241`, residue 2 at `:431-434`); `E391`'s `Asked` and the hold share it (`:272`), and no comparator over `Mark` is asked for. An ask carries the digest alone (`:121-127`). A socket, the mark of (party, service), is no way's key and no `Hop`'s: the router reaches the party, and `connection-open` makes the connection's socket from its destination and service (`shrednet-SN40.md:326-329`, decisions 1 to 4; `E394`). ⚑ *Said until 2026-11-22: "`SN16`'s `Mark` is the one key type, comparator included"; `E385`'s face has equality alone and `SN17`'s audit found a `Mark` comparator a different face from `mark-digest-cmp`* ⚑ *Said until the re-audit of 2026-11-22: `w-peer` named `(Mark k)`, a seat a value's mark fits* |
 | 4 | Which wins for one party: a declared route joined or a heard peer | RESOLVED: the joined route, then the heard adjacency | the manifest is the deployment's declared policy (`.planning/REACH-MODEL.md:306-308`). A heard name is self-asserted in the insecure form (`SN16`, `SN23`), so letting observation override declaration would let any neighbour that announces a party's mark capture traffic declared for that party. Hearing never replaces a joined entry |
 | 5 | How the gated router uses the grant | RESOLVED: G1 | the gate is at formation (`.planning/REACH-MODEL.md:111-113`); a gated endpoint is never on a ceremonial route (`:232`); a grant names no holder (`records/author-calls.md:620`), so the table keys gated routes by destination and grant, never by holder. What a grant opens, and the endpoint's check, are DEFERRED(`shrednet/SN25`); the introduction the route carries is DEFERRED(`shrednet/SN22`) |
-| 6 | The pair along a route (`SN8` decision 11) | RESOLVED: P-b. A route may mix pairs; `hop-route-pair` answers its narrowest, the asker makes its parcel and opens its connection at that pair, and a wider link carries the parcel padded inside its own frame. The read refuses no route for mixing pairs. Following a mixed route end to end waits on the revisits of `SN8` (`E351`), `SN7` (`E357`) and `SN10` (`E354`) that §6's residue names; this row's own gate holds without them | the author's ruling, `records/author-calls.md:814`, option (b); §4 Fork P. Each hop learning from the length that the route crosses a narrower medium is the cost the ruling accepts (§The position) |
+| 6 | The pair along a route (`SN8` decision 11) | RESOLVED: P-b. A route may mix pairs; `hop-route-pair` answers its narrowest, the asker makes its parcel and opens its connection at that pair, and a wider link carries the parcel padded inside its own frame. The read refuses no route for mixing pairs. The revisits it cost `SN8` (`E351`), `SN10` (`E354`), `SN7` (`E357`) and `SN12` (`E358`), §6's residue 1 to 3, are made: SN-13, SN-16, SN-17 and SN-18 (`records/shrednet.md:125`, `:152`, `:161`, `:170`); this row's own gate holds without them | the author's ruling, `records/author-calls.md:814`, option (b); §4 Fork P. Each hop learning from the length that the route crosses a narrower medium is the cost the ruling accepts (§The position) |
 | 7 | A bus hop that is not last | RESOLVED: refused at the read and at `hop-table-join-gated`, and the one-step bus route is always last, so no route either router answers names a bus hop that is not last. Forwarding consults no router: `E397`'s `forwarding-heard` answers a destination entry back for `E391`, sends a hop on the link its own slot names through `E357`'s `hop-table-forward`, and drops every `slot-next` heard on a bus, a drop that removes nothing from an honest route only because of this refusal (`shrednet-SN19.md:207-215`, decision 7 at `:231`). The router is called where a route is formed, by the program that puts an ask (`shrednet-SN17.md:276`). ⚑ *Said until 2026-11-22: refused at the read alone; `hop-table-join-gated` inserted a gated route unchecked* | `SN7` constraint 2 offers this refusal or a forwarder drop; `E397` takes both, the drop holding a crafted frame. Refusing at formation leaves downstream nothing to decide and stops every member of the bus forwarding (W7, `docs/banks/wire.md:761`) |
 | 8 | Holdings: which holder serves | RESOLVED for now: a medium or peer way serves whenever its link or route exists. The summary filter is DEFERRED(`shrednet/SN20`), whose row places it in `route`. `SN20`'s design takes the check as a skip of a `w-peer` way whose held summary denies the mark (`shrednet-SN20.md:311`, `:312`), blocked on `records/author-calls.md:817`, so this design takes none of it (§8) | a wasted ask costs one retry (`.planning/REACH-MODEL.md:51`, `:374`), and F1's `rest` makes the retry mechanical. This is not a stand-in: nothing is built in the summary's place, and SN20 adds one check per arm |
 | 9 | Where gated routes come from | RESOLVED: at run time only, through `hop-table-join-gated`. A manifest declares open routes and the way list, never a grant | a bearer grant is a credential, and a manifest is a module a program imports (`lib/module/resolve.chiral:14-15`; `MAP.md:13`), so it is source compiled into the blob, so a grant in it would be a credential stored in source. The grant's issue is DEFERRED(`shrednet/SN25`) |
 | 10 | The manifest's literal-only check | DEFERRED(`E163`) | today the loader type-checks a manifest and does not check its kind (§2); `hop-table-read` validates every route row whatever produced it |
 | 11 | Link ids in declared routes, and their reuse | RESOLVED as a named limit: a declared route names its first link by the id `E357`'s counter gives it (`next-link`, E357 SPEC `:191`, `:193`), and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`). The router checks the first link's presence and arm at each call. **No id is reused.** A closed link's id is never issued again, so a joined route or a heard entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s, deferred above. A table that has made 65534 links makes no more for its life, `E357`'s limit, which this row keeps | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it |
-| 12 | The index | RESOLVED: `Hop`, `Way` and the result data are `CryptoForm`-first; one constant for the route part, owned by this module; consumers stay polymorphic | `docs/arcs/parts/shrednet-SN1.md:258`; `SN31`'s per-hop keys on joined routes are the route part's upgrade (`docs/arcs/shrednet-arc.md:199`) |
+| 12 | The index | RESOLVED: `Hop`, `Way` and the result data are `CryptoForm`-first; one constant for the route part, owned by this module; `HopTable` takes four parameters beside `l p B`: `r`, `v` the mark part, `k` the party part and `g` the grant part, two for marks because `mark-of` and `party-of` answer at two constants (§The face, the hold); consumers stay polymorphic | `docs/arcs/parts/shrednet-SN1.md:258`, decision 3 at `:255`; `shrednet-SN40.md:336`; `SN31`'s per-hop keys on joined routes are the route part's upgrade (`docs/arcs/shrednet-arc.md:199`) |
 | 13 | Names | RESOLVED: `Hop`, `Way` and the four `w-` arms HOLD (`docs/arcs/parts/shrednet-SN41.md:232`); `HopTable` per `:233`. The routers take `E357`'s prefix, `hop-table-route` and `hop-table-route-gated`, so the bare `route` stays the primitive's (`records/author-calls.md:786`; `docs/arcs/parts/shrednet-SN42.md:297`). The hop arms take `hop-`. The field for the peers heard is `peers-heard`, REACH-MODEL's *"peers it has heard"* (`.planning/REACH-MODEL.md:288`), since `heard` is already `E357`'s queue field in the same data (E357 SPEC `:191`). Every other name is grepped against `E342`'s rules at SPEC time | |
 | 14 | Purity and totality | RESOLVED: every def here is `->`, and each recurses only on a list or a route. Totality is held by `E11`'s classifier under a `(total)` profile in the gate | `SN42` decision 6 leaves a router's arrow to its own declaration |
 
@@ -392,7 +392,7 @@ revisits it costs other designs are §6's residue, not edits here.
 
 The router performs a lookup keyed by input nobody trusted
 ([[banks/attack-position]] Shard 11, swept by `LE53`,
-`docs/banks/attack-position.md:307-320`). The requested mark and a `w-peer`
+`docs/banks/attack-position.md:311-324`). The requested mark and a `w-peer`
 party may come from a fetched document (walkthrough step 0), and the keys of
 `peers-heard` are announced by neighbours. Shard 6 (`:131-134`) is not reached: no
 link id, mark or party computes an offset. Links are found by comparing ids
@@ -402,11 +402,11 @@ range check and `SN10`'s encoder.
 | class | CWE | today | held by |
 |---|---|---|---|
 | a key set chosen to collide, the bucket degenerating to a list | 407 | nothing built | construction: every keyed field is an E27 AVL map (`lib/prelude/map.chiral:1-8`), `O(log n)` for any key set, with no hash table: a digest is a key compared whole under `mark-digest-cmp`, never a bucket index |
-| keys sharing long hash prefixes, deepening the trie | 407 | | not reachable: no trie and no hash |
+| keys sharing long hash prefixes, deepening the trie | 407 | | not reachable: no trie; a digest key is compared whole |
 | memory consumed by inserts | 400 | | `peers-heard` is bounded by its room of live entries, entries naming a closed link dropped first, and an insertion past it is refused (G9, G13); `joined` is bounded by the manifest's rows; `held` and `joined-gated` grow from the instance's own stores and grants, `held` by each value's bytes beside its mark, and a digest from the wire is only looked up, never inserted (`shrednet-SN17.md:366`), R19's unbounded holder storage, a W7 limit (`docs/banks/wire.md:761-763`) |
 | output order drawn from hash order | none | | construction: the router never iterates a map; order is the way list alone |
 | lookup time revealing a key or its presence | 208 | | limit: the lookups are not constant time. They run in the asker's own process, and an ask leaves only on `E347`'s fixed beat (`SN9`), so lookup time does not reach the wire. The grant compare in G1 is the asker's own grant against its own table; the endpoint's compare is `SN25`'s |
-| recovering the hash or its key to aim the collision | 407 | | not reachable: no hash |
+| recovering the hash or its key to aim the collision | 407, 328 | | not reachable for the map, which has no bucket. The keys are FNV-1a-64 digests, public, and a meet in the middle reaches a chosen digest (FD-238, `records/findings.md:6762`): a crafted value at a held digest is refused by `hop-table-hold`, so it never displaces a held one (G1); a holder elsewhere serving crafted bytes at an asked digest and size passes the asker's check, the insecure mark's limit, `SN32`'s upgrade (`docs/arcs/shrednet-arc.md:200`) |
 
 Three classes outside the shard:
 
@@ -424,12 +424,12 @@ Three classes outside the shard:
   row for this class, which is named for the register.
 - **The route's narrowest medium told to each hop.** Under ruling (b) a
   parcel made at a tether's pair rides a bus or a stream padded, and each hop
-  reads its length (`.planning/REACH-MODEL.md:493`), so a hop on a wide link
+  reads its length (`.planning/REACH-MODEL.md:493`) and the frame's `pf-pair` (`shrednet-SN10.md:249`), so a hop on a wide link
   learns that the route crosses a narrow one, a size leak at the ladder's
   second level (`:427`). It is a limit the ruling accepts
   (`records/author-calls.md:814`); the frame's own length stays its medium's,
-  so an observer of the link alone learns nothing new. How the frame states
-  the parcel's pair is `SN10`'s revisit (residue).
+  and in the insecure form `pf-pair` is in the clear like every field, so an
+  observer of the link reads it too; SN-16 settled the field (`records/shrednet.md:152`).
 
 The manifest is the deployment's own source, read by the loader like any
 module. It holds no grant (decision 9). Who may change it is `E162`'s custody
@@ -444,8 +444,8 @@ question (`docs/elements/catalog.md:479`).
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
 - **Depends on:** `E350` (built); `E357` (its module and `HopTable`, SPEC
-  `audited`); `shrednet/SN16`, which carries `SN23`'s party mark by the ruling
-  (`Mark`, `mark-of`, and `mark-digest-cmp` by `E385`'s revisit); `shrednet/SN25` (`Grant` and its equality);
+  `draft`); `shrednet/SN16` (`E385`), which carries `SN23`'s party mark by the ruling
+  (`Mark`, `Party`, `mark-of`, `party-mark`, the constants, and `mark-digest-cmp` by `E385`'s revisit); `shrednet/SN25` (`Grant` and its equality);
   `E341`; `E27` (built). It builds after all of them. `SN20`, `SN22`, `SN29`
   and `E163` are consumers or follow-ons, not build dependencies. `E351`,
   `E354` and `E357`'s revisits under ruling (b) are what a mixed route needs to
@@ -454,13 +454,13 @@ question (`docs/elements/catalog.md:479`).
   `| E<NN> | **The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or none.** In lib/protocol/shrednet/hop-table.chiral, CryptoForm-first per E341: Hop (hop-held, hop-bus, hop-peer, hop-tether, each but held naming a link id); Way (w-held, w-bus, w-peer naming a party by the mark of its key, w-tether; w-near unbuilt); HopTable gains held, the hold of each value's mark and bytes, and peers-heard, joined and joined-gated, each an E27 map keyed by the mark's digest under E385's mark-digest-cmp; hop-table-hold takes a value's bytes and holds them under the mark mark-of makes, and w-held serves a requested mark whose digest is held at its size; hop-table-route and hop-table-route-gated thread the linear table and answer (Maybe (Route Hop)) with the ways after the one that served, first served wins, none carrying no reason; the gated router reads only routes joined under an equal grant, and w-bus and w-tether answer none in it; hop-table-read takes a manifest's declared open routes and refuses held hops, a bus hop that is not last, and more than h - 1 onward steps at the route's pair, and hop-table-join-gated refuses the same, so no route either router answers names a bus hop that is not last; hop-route-links maps a route to connection-open's link ids; hop-route-pair answers a route's narrowest pair, at which the asker makes its parcel, a wider link carrying it padded (records/author-calls.md:814, ruled (b)). No grant in a manifest; no link id reused | primitive | shrednet/SN42's route (E350); FD-53 (per-hop state along a route); FD-46 (Tor v3 client authorization, the gate at descriptor formation); IPv6's path MTU (RFC 8200, RFC 8201) for the narrowest pair, owed research | OURS | the router of shrednet/SN18, REACH-MODEL's route over Way, so an asker decides once and everything downstream follows | SH |`
 - **Ledger row,** appended after the ledger's last row (`E380` at
   `docs/elements/ledger.md:633` on 2026-11-22):
-  `| E<NN> | hop-table | design | the router: Hop, Way, HopTable's held (each value's mark and bytes), peers-heard, joined, joined-gated, each keyed by a digest under mark-digest-cmp, hop-table-route, hop-table-route-gated (HopTableRouted), hop-table-read, hop-table-hold, hop-table-hear-peer, hop-table-join-gated, hop-route-links, hop-route-pair in lib/protocol/shrednet/hop-table.chiral; a native judge and its phase: each way's arm served and refused, a held digest at another size refused, first served with rest, the gated router refusing a wrong grant and every bus and tether way, the read's three refusals and the gated join's, a mixed route read, the narrowest pair, the heard room with closed links dropped, the module total; run mutants | shrednet/SN18, shrednet/SN42, E350, E357, shrednet/SN16, E385, shrednet/SN25, shrednet/SN20, shrednet/SN22, shrednet/SN29, E163, E341, E351, E354, E391, E394, E397 | SH |`
+  `| E<NN> | hop-table | design | the router: Hop, Way, HopTable's held (each value's mark and bytes), peers-heard, joined, joined-gated, each keyed by a digest under mark-digest-cmp, hop-table-route, hop-table-route-gated (HopTableRouted), hop-table-read, hop-table-hold, hop-table-hear-peer, hop-table-join-gated, hop-route-links, hop-route-pair in lib/protocol/shrednet/hop-table.chiral; a native judge and its phase: each way's arm served and refused, a held digest at another size refused, a digest held under other bytes refused at the hold, first served with rest, the gated router refusing a wrong grant and every bus and tether way, the read's three refusals and the gated join's, a mixed route read, the narrowest pair, the heard room with closed links dropped, the module total; run mutants | shrednet/SN18, shrednet/SN42, E350, E357, shrednet/SN16, E385, shrednet/SN25, shrednet/SN20, shrednet/SN22, shrednet/SN29, E163, E341, E351, E354, E391, E394, E397 | SH |`
 - **Gate rows,** for the SPEC to fix:
-  - G1: `w-held` serves a value held by `hop-table-hold`, its mark computed from its bytes, refuses a mark not held, and refuses a request whose digest is held at another size.
+  - G1: `w-held` serves a value held by `hop-table-hold`, its mark computed from its bytes, refuses a mark not held, and refuses a request whose digest is held at another size; `hop-table-hold` refuses bytes whose digest is held under other bytes, the entry unchanged, and leaves the table as it is for the same bytes again.
   - G2: `w-bus` and `w-tether` serve a present link of their arm and refuse an
     absent id or an id of another arm.
   - G3: `w-peer` serves a joined route ahead of a heard adjacency for the same
-    mark, and serves the adjacency when nothing is joined.
+    party, and serves the adjacency when nothing is joined.
   - G4: first served. For ways `[w-tether absent, w-held, w-bus]` the answer
     is `hop-held` with `rest = [w-bus]`, and calling again with `rest` serves
     the bus.
@@ -490,15 +490,15 @@ question (`docs/elements/catalog.md:479`).
   router reading `joined-gated` (G7 red); heard ahead of joined (G3 red); the
   bus-last check dropped (G8 red); `hop-route-pair` taking the widest pair
   (G12 red); the read refusing a mixed route (G8 red); the drop of closed
-  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red).
-- **Size:** about eight files and 700 lines. In `hop-table.chiral`, about 305:
-  two data and the result data (~45), four fields (~10), two routers and the
-  per-way arms (~100), the read (~65), three inserts with the drop (~45),
+  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red).
+- **Size:** about eight files and 750 lines. In `hop-table.chiral`, about 325:
+  two data and the result data (~45), four fields and four parameters (~10), two routers and the
+  per-way arms (~100), the read (~65), three inserts with the drop and the hold's and join's refusals (~65),
   `hop-route-links` (~20) and `hop-route-pair` (~20). The judge is about 250
   lines and its shell about 110, against `E350`'s 150 and 90 for seven rows
   (`docs/arcs/parts/shrednet-SN42.md:352-358`), scaled to thirteen. Add a sample
   manifest (~30), two refusal fixtures (~15 each), one phase line, and the
-  names in `E342`'s file. It is a leaf, with no compiler generation.
+  names in `E342`'s file. It is a leaf, with no compiler generation. Unless `E357`'s SPEC declares `HopTable`'s four new parameters first, this build also re-types every def naming the table (§9).
 - **Related:** [[arcs/shrednet-arc]], [[banks/wire]],
   [[banks/attack-position]], [[banks/capability]], `E27`, `E163`, `E341`,
   `E342`, `E350`, `E351`, `E354`, `E357`, `shrednet/SN7`, `shrednet/SN8`,
@@ -517,18 +517,18 @@ first two items are discharged: `records/author-calls.md:793` reads ruled
 and N1 is registered and ruled at `records/author-calls.md:814`. The draft's
 third is discharged but for one word, item 3 below.
 
-1. **A revisit of `SN8` (`E351`) under ruling (b).** Decision 11
+1. **Discharged, SN-13:** a revisit of `SN8` (`E351`) under ruling (b). Decision 11
    (`docs/arcs/parts/shrednet-SN8.md:253`) holds a route's links at one pair
    and deferred the crossing here; the ruling answers it. A narrower payload
    rides a wider link padded, and a hop never re-makes it at another pair.
-2. **A revisit of `SN7` (`E357`) under ruling (b),** before `E357` builds.
+2. **Discharged, SN-17 and SN-18:** a revisit of `SN7` (`E357`) under ruling (b), before `E357` builds.
    Decision 2 (`docs/arcs/parts/shrednet-SN7.md:371`) and `connection-open`'s
    refusal of an arm whose pair is not `(n, h)` (`:337-341`; E357 SPEC `:195`)
    meet a parcel narrower than its first link; `connection-put`'s re-make at
    the arm's literal pair and `hop-table-forward`'s `onward-make n h 2048 8`
    with its `pair-refused` count (E357 SPEC `:196`, `:199`) meet one onward.
    If that revisit finds `E358`'s `onward-make` must change, `SN12` joins it.
-3. **A revisit of `SN10` (`E354`) under ruling (b):** a frame at its medium's
+3. **Discharged, SN-16:** a revisit of `SN10` (`E354`) under ruling (b): a frame at its medium's
    length carrying a parcel of a narrower pair, padded, and how the receiving
    hop reads that parcel's pair from the length it already reads
    (`.planning/REACH-MODEL.md:493`).
@@ -660,3 +660,90 @@ the size (the hold and the join's refusals add about fifteen lines to
 `hop-table.chiral`); `E385`'s SPEC revisit adding `mark-digest-cmp`
 (`shrednet-SN17.md:431-434`). Lines 1 to 605 still number 605, each edit in
 place, so every citation into them holds its line.
+
+## 9. Design re-audit, 2026-11-22, after SN-24
+
+**PASS.** No author-tier FLAG. `E381` is minted, so nothing is minted and the
+roster row stays `minted`. Text-level: no probe, no compiler. Seventeen FIXes,
+each in place, so lines 1 to 662 keep their numbers and every citation into them
+holds its line.
+
+- **The earlier audit's fixes (§7).** Hold: the `E357` SPEC lines (`:185`,
+  `:191`, `:192`, `:193`, `:195`, §5 `:470-474`), `SN7` `:401-408` and
+  `:409-415`, `SN31` `:199`, `SN33` `:201`, `peers-heard`, the drop of closed
+  links, decision 11's no reuse, decision 3's socket and N1. Moved since,
+  FIXed: the `E357` SPEC is `draft`, returned by SN-22 and SN-23 (`:64`,
+  `:447`); `SN16` is `specced`, `E385` (`:40`, `:73`); Shard 11 is
+  `attack-position.md:311-324` (`:395`); the level-four disclosure is
+  REACH-MODEL `:429`, not `:428` (`:239`).
+- **Citation truth.** The SN-24 citations read in place and hold: `SN17`
+  `:121-127`, `:167-175`, `:240-241`, `:272`, `:276`, `:293-296`, `:366`,
+  `:431-434`, `:467-469`; `SN19` `:207-215`, `:231`; `SN40` `:326-329`, `:337`;
+  `SN20` `:311-312`, `:379-380`; `records/author-calls.md:817`, still
+  `unreviewed`; FD-241 `records/findings.md:6831`, `:6842`; `E385` SPEC
+  `:189-191`. FIXed against SN-13, SN-16 and SN-17, which made the revisits
+  ruling (b) cost: `connection-open` refuses an `(n, h)` that is no row or does
+  not fit inside the arm's pair (`:68`); `SN8` decision 11 is settled (`:71`);
+  fact 6 (`:112`, `:116-117`); decision 6 (`:373`); residue 1 to 3 read
+  discharged (`:520`, `:524`, `:531`).
+- **Phantom feature.** None. No `Hop`, `Way`, router, hold or read exists in
+  `lib/`; `lib/prelude/fnv1a.chiral` (SN-15) is not built either, so
+  `apc.chiral:126-130` still holds the hash.
+- **Shape honesty.** The forks and the call are unchanged. FIX, a face
+  defect: `w-peer` named `(Mark k)`, a seat a value's mark fits. `E385` makes a
+  party `(Party l)`, one field over its key's mark (`SN16` decision 1,
+  `shrednet-SN16.md:379`), and `SN7`'s connection ends and `SN40`'s `socket-of`
+  take it, so the way, the manifest's joined pairs and `hop-table-hear-peer` now
+  take `(Party k)` and key by the digest of `party-mark` (`:306`, `:310`,
+  `:324`, `:348`, `:362`; fact 5 `:106-107`; decision 3 `:370`; G3 `:462-463`).
+  FIX, a face defect: the new fields named `k`, `r` and `g`, which
+  `HopTable ((l) (p) (B))` does not bind, and a field naming a constant fails in
+  the data group (`shrednet-SN40.md:336`; E357 SPEC `:79`, Q1a). `HopTable`
+  now binds `r`, `v`, `k` and `g` (`:308`, `:313-314`, `:317-318`, `:348`;
+  decision 12 `:379`).
+- **The open question, settled.** One index or two on the hold and the party
+  maps: two, `v` the mark part and `k` the party part. The tree decides it:
+  `mark-of` answers at `mark-crypto-form` and `party-of` at
+  `party-crypto-form` (`E385` SPEC `:189-191`, `:221-224`), a global never
+  unfolds (`SN1` decision 3, `shrednet-SN1.md:255`; `lib/typing/kernel.chiral:785`),
+  so one index would make a held mark and a party's mark two types at one seat,
+  and `SN1` decision 6 gives one parameter per part (`:258`). Stated at `:348`
+  and decision 12; §8's *"is the SPEC's"* (`:619-621`) is answered here.
+- **Decision discipline.** Every RESOLVED cites a settled doc; the DEFERREDs
+  (`SN20`, `SN22`, `SN25`, `SN29`, `E163`) are roster rows or minted. `SN20`'s
+  router change stays pending on `records/author-calls.md:817` (§8).
+- **Mint packet.** Band `UNASSIGNED`, correct; every `E#` named is minted.
+  FIX: the dependencies name `E357`'s SPEC `draft` and `E385`'s `Party`,
+  `party-mark` and constants (`:447-448`). FIX: the size restated, about 325
+  lines in `hop-table.chiral` and 750 in all, with the parameter ripple named
+  (`:494-496`, `:501`).
+- **Position sweep.** Shard 11's six rows answered; the three continued Shard
+  11 tables (`attack-position.md:481`, `:490`, `:503`) belong to `SN17`, `SN20`
+  and `SN19`, whose lookups answer a remote party, and this router answers its
+  own asker. FIX: two rows said *"no hash"*, but every key is an FNV-1a-64
+  digest, public, and a meet in the middle reaches a chosen one (FD-238,
+  `records/findings.md:6762`). `hop-table-hold` now refuses bytes whose digest
+  is held under other bytes, so a crafted value displaces no held one, and a
+  holder elsewhere serving crafted bytes at an asked digest and size is the
+  insecure mark's limit, `SN32`'s upgrade (`:348`, `:405`, `:409`; G1 `:459`, a
+  mutant `:493`, the ledger row `:457`). FIX: the narrowest-medium class said a
+  link observer learns nothing new; SN-16's `pf-pair` names the parcel's pair
+  in the frame, in the clear in the insecure form (`:427`, `:431-432`).
+- **Prior art.** Unchanged for the four forks. For the hold's refusal of a
+  present digest, no row pins how a content-addressed store treats a put at a
+  key it holds; `grep -i` of `records/findings.md` for `blockstore`,
+  `first writer`, `duplicate key` and `already held` found none. Owed beside
+  residue 7.
+
+**Residue for the session, new.** (1) `E357`'s SPEC, `draft`, can declare
+`HopTable ((l) (p) (B) (r) (v) (k) (g))` before it builds, so this element adds
+fields and not parameters; otherwise this build re-types every def naming the
+table, in `E357`'s three modules, `E391`'s asker and `E397`'s walk. (2) The
+ledger row at `docs/elements/ledger.md:634` gains §6's *"a digest held under
+other bytes refused at the hold"*; the catalog row (`catalog.md:812`) still
+reads true. (3) Tier: REACH-MODEL and the walkthrough are `.planning/`, cited
+here as across the arc; hoisting them is the session's. Residue 4 to 8 stand.
+
+**For the author.** The hold refuses a second value at a digest it already
+holds, so the first value stays. Replacing it instead would let a crafted
+collision evict a held value. This is a default, not a ruling.
