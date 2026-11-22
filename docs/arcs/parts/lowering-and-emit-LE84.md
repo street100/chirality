@@ -86,9 +86,13 @@ row owns the ops.
 Census, 2026-11-22: every `(extern name …)` in `git ls-files lib prog tools` (`.chiral`,
 `.prog`, `.port`; 1,004 files, 155 distinct names) against `op-parse`, `prim2lib-table`,
 `crossing-wraps` and the names `lib/lowering/` special-cases by spelling (E259's buffer
-reads and writes, `seal`). 46 names have no route. 17 are declared under `lib/` or `prog/`
-outside a judge's quoted text; the rest are fixtures (§2.4). Script and output in the
-scratch folder (`scripts/externs.py`, `externs.txt`).
+reads and writes, `seal`). 47 names have no route: the script files 46 as unrouted and
+`k` among the special-cased spellings, but the only `"k"` under `lib/lowering/` is a label
+prefix (`lib/lowering/label.chiral:13`), so `k` is unrouted too. 17 are declared under
+`lib/` or `prog/` outside a judge's quoted text; the other 30 are fixtures (§2.4). Script
+and output in the scratch folder (`scripts/externs.py`, `externs.txt`). Re-run by the
+DESIGN audit at `26bfd24c` over the same 1,004 files: identical output, and no commit
+since `68888a50` touches `lib`, `prog` or `tools`.
 
 **The seven ops the C8 records name** (7 P records, 33 M records; every record listed in
 §2.7):
@@ -108,7 +112,7 @@ scratch folder (`scripts/externs.py`, `externs.txt`).
 | op | declaration | what a native routine needs |
 |---|---|---|
 | `env-open` | `(extern env-open (=> Unit Env))`, `clock.port:39` | an `Env` word that reaches the process environment. The image keeps nothing of the initial stack today: the entry stub reserves the tail area, maps the arena and calls the entry with a zero argument (`lib/lowering/compile-emit.chiral:22-29`, `:70-80`); no hand form reads a raw address (`lib/lowering/tal/ir.chiral:22-39`). §4.1 |
-| `env-view` | `(extern env-view (=> (1 e Env) Str EnvR))`, `clock.port:34`; `EnvR` = `(env-r v e)` \| `(env-none e)`, `:27-29` | a walk of the environment vector, a key comparison, and a copy of the value into a fresh `Str` cell |
+| `env-view` | `(extern env-view (=> (1 e Env) Str EnvR))`, `clock.port:34`; `EnvR` = `(env-r v e)` \| `(env-none e)`, `:28-30` | a walk of the environment vector, a key comparison, and a copy of the value into a fresh `Str` cell |
 | `clock-open` | `(extern clock-open (=> Unit Clock))`, `e42_supervisor_accept.prog:27` | waits on `:754` |
 
 **Hidden behind cause C1** (`lowering-and-emit/LE80`, minted `E383`): `prims->n` drops them
@@ -128,7 +132,7 @@ behind them to this row (`docs/arcs/parts/lowering-and-emit-LE80.md:241-243`, `:
 
 **Declared on an imported sheet, called by no def**: `sleep-ms`
 (`(extern sleep-ms (=> (1 t Timer) I64 SleepR))`, `clock.port:33`; `SleepR` = `slept t` \|
-`interrupted remaining-ms t` \| `sleep-err errno t`, `:24-26`). `nb-sys-nanosleep-t`, nr 35,
+`interrupted remaining-ms t` \| `sleep-err errno t`, `:24-27`). `nb-sys-nanosleep-t`, nr 35,
 is built and registered (`sys.chiral:229-238`, `target-linux.manifest:39`). `clock/TI2`
 routes both clock floors (`docs/arcs/clock-arc.md:147`). No program can hold a `Timer` yet
 (`:754` covers its acquisition with `Clock`'s).
@@ -140,7 +144,7 @@ in scriba is the nullary constructor of `Port` (`prog/scriba/file-io.chiral:202`
 
 ### 2.4 Fixture-only externs (C8x)
 
-The census's other 29 names are declared only under `tools/test/samples/` or inside a
+The census's other 30 names are declared only under `tools/test/samples/` or inside a
 judge's quoted program text. Those in a fixture that loads and whose def reaches lowering:
 
 | name | fixture | why it reaches lowering | today |
@@ -183,6 +187,14 @@ slave, read the master again. Kernel 6.12.115, run through `tools/contain/contai
 -t 10`: the first read returns `hi`, the second fails `errno 5 EIO`, peak 11 MB. A pty
 master reports the far side's close as `EIO`, where a socket reports it as a zero read. The
 probe source is `scripts/ptyeio.py` in this run's scratch folder.
+
+The DESIGN audit ran four `bin/chirality check` probes through `tools/contain/contain.sh -m
+1024 -t 60`, sources and log in its scratch folder's `probes/` (`n1.log`), each importing
+`runtime/supervisor`: n1a, a lam capturing a `Sock` returned at `(=> I64 KontMsg)`, refused,
+*"a closure captures a linear value into an arrow at quantity omega -- an arrow that holds
+one is written ->1 or =>1"*; n1a1, the same at `(=>1 I64 KontMsg)`, OK; n1b, a `(=>1 I64
+KontMsg)` handler applied twice, refused, *"linear binder usage mismatch"*; n1c, a handler
+`(=> (1 s Sock) I64 HR)` threading its `Sock` through `HR`, applied twice, OK. Peak 55 MB.
 
 ### 2.7 The records, every one
 
@@ -259,8 +271,23 @@ precedent in §2.3 and §2.5, and §5a states it.
 
 | shape | how | costs | forbids |
 |---|---|---|---|
-| **E1, the initial stack** | the entry stub's first instruction stores `rsp` to one new image cell beside the arena's (`x-fin`, `lib/lowering/x64/mach.chiral:544-570`); a conformer-written label `nb-start-sp` reads it out, on `nb-heap-allocated`'s pattern (`:572-588`); `env-open` returns `start + 8 * (argc + 2)`, the `envp` vector's address (`LXBINFMTELFC:311-343`); `env-view` walks it with `ti-rget`, `LE56`'s raw load at its spelling (`LE56.md:390-397`) | every image's bytes move: the stub grows 13 B (`48 89 e0` `mov rax, rsp`, then `48 a3` and an absolute address, the store the stub already uses for the arena cells, `compile-emit.chiral:56`, `:90`), the `call` displacement moves from `entry-off - 165` to `entry-off - 178`, and the compiler reaches a new fixed point; a new hand form `ti-rget` across `ir.chiral`, the hand encoder (`lib/lowering/mach/emit-core.chiral`) and the Mach record, about 45 lines; `eval.chiral` refuses it, since the reference evaluator has no process memory | a program reading an environment the kernel did not hand it; a read that depends on a file system |
-| **E2, `/proc/self/environ`** | `env-open` opens, reads to end and closes the file into a cell (`nb-sys-open-ro`, `nb-sys-read`, `nb-sys-close`, all registered); the `Env` word is that cell; `env-view` scans it with `ti-bget` | no new form and no stub change; three syscalls per `env-open`; an admission's floor and `E359` step 5's path rules must admit one more path | an environment read where `/proc` is absent, as in a cell with its own pid namespace and no proc mount (`unknown-program/UP2`, `docs/arcs/unknown-program-arc.md:164`). `EnvR` has no error arm (`clock.port:27-29`), so an unreadable environment answers `env-none` for every key, and absent and unreadable read alike |
+| **E1, the initial stack** | the entry stub's first instruction, ahead of E266's `sub rsp`, stores `rsp` to one new image cell beside the arena's (`x-fin`, `lib/lowering/x64/mach.chiral:550-608`, the cells at `:590-606`); a conformer-written label `nb-start-sp` reads it out, on `nb-heap-allocated`'s pattern (`:572-588`); `env-open` returns `start + 8 * (argc + 2)`, the `envp` vector's address (`LXBINFMTELFC:311-343`); `env-view` walks it with `ti-rget`, `LE56`'s raw load at its spelling (`LE56.md:390-397`) | the stub grows 13 B (`48 89 e0` `mov rax, rsp`, then `48 a3` and an absolute address, the store the stub already uses for the arena cells, `compile-emit.chiral:56`, `:90`), `entry-stub-len` goes from 231 to 244 and the `call` displacement from `entry-off - 165` to `entry-off - 178`; the stub's two short failure jumps and its `lea` are relative and keep their bytes, as they did when E266 put `sub rsp` in front (`compile-emit.chiral:50-55`); a new hand form `ti-rget` across `ir.chiral`, the hand encoder (`lib/lowering/mach/emit-core.chiral`) and the Mach record, about 45 lines; `eval.chiral` refuses it, since the reference evaluator has no process memory | a program reading an environment the kernel did not hand it; a read that depends on a file system |
+| **E2, `/proc/self/environ`** | `env-open` opens, reads to end and closes the file into a cell (`nb-sys-open-ro`, `nb-sys-read`, `nb-sys-close`, all registered); the `Env` word is that cell; `env-view` scans it with `ti-bget` | no new form and no stub change; three syscalls per `env-open`; an admission's floor and `E359` step 5's path rules must admit one more path | an environment read where `/proc` is absent, as in a cell with its own pid namespace and no proc mount (`unknown-program/UP2`, `docs/arcs/unknown-program-arc.md:164`). `EnvR` has no error arm (`clock.port:28-30`), so an unreadable environment answers `env-none` for every key, and absent and unreadable read alike |
+| **E3, recover the start from the frame chain** | no cell: every hand and compiled function opens with `push rbp; mov rbp, rsp` (`mach.chiral:69-71`), so a routine could walk saved `rbp` words up to the outermost frame and add the stub's fixed offset (`8 + 8 + frame(area)`) | a walk per `env-open`; the same `ti-rget`; it holds only while no frame omits the `rbp` link and the kernel enters with `rbp` zero, a fact with no pin here; `LE65` opens `rsp` and `rbp` to a convention's register universe (`docs/arcs/lowering-and-emit-arc.md:706`) | a frame that does not link `rbp`, which `LE65`'s context switch would write |
+
+**What moves the bytes.** `native-lib` and `link-lib`, `sys-lib` inside it, are linked whole
+into every image (`compile-emit.chiral:418-422`, `:453`). Element 1 adds six routines to
+`sys-lib` under any of the three shapes, so every image's bytes move with or without the
+stub's 13 B. The cell adds no class of move. The tree has moved every root this way before:
+`E200`, `E241`'s three steps, `E257`, `E273`, `E338` and `E266`, the last by changing this
+stub (`tools/test/apply-word.sh:38-45`). Phase 25 (`apply-word.sh`, R6) re-pins
+`E185_BASE_REV` to this element's promotion, as at each of those. The phases that build
+against a baseline binary (`closure-dispatch.sh`, `apply-spine.sh`, `defunc-blame.sh`) are
+re-read at the SPEC's step 0, and Phase 34's shape census moves with any new def, data or
+arm (`tools/test/shape-census.sh:89-91`). The stub is a pure function of the image, so the
+compiler reaches C1 == C2 as it did after E266. A routine linked on use, `buf-lib`'s rule
+(`compile-emit.chiral:418-422`), would keep unrelated images' bytes, and with it the stub
+would be the only mover. The tree has taken both routes, and the SPEC picks one.
 
 ### 4.2 What `notify` means
 
@@ -272,8 +299,9 @@ resident at the other end of its port"* (`:8-9`).
 | shape | how | costs | forbids |
 |---|---|---|---|
 | **N0, a routine at the declared type** | a wrapper that reaches *"the resident"* named by an `I64` | the routine would mint authority from an integer, the class Shard 7 holds with the atom pin (`attack-position.md:233`) and the capability model forbids (`docs/decisions/decision-capability-model.md:21-24`) | unconstructible under the capability model; listed for completeness |
-| **N1, the handler is a value the caller passes** | `notify` is deleted; `fire-earliest`, `supervise-step` and `supervise` take a parameter `(=> I64 KontMsg)` and apply it; Koka's evidence passing is this shape (`EVIDENTLY20:725-726`) | the supervisor's three signatures and their callers (`prog/samples/e42_supervisor_accept.prog`, `e42_supervisor_control.prog`, `e42_reject_*`); the application of a parameter of arrow type is cause C6a in a root with no closure of that arrow, so the module checked as its own root lowers after `E384` (`LE79`) | nothing a program could do with N2: a handler can cross on a `Sock` it closes over |
-| **N2, the resident is a socket and the alarm a frame** | `notify` takes the resident's `Sock` from the `SockVec` and returns it, writes an alarm frame and reads a `KontMsg` frame | a wire format for the alarm and the message, decided here for a protocol `E26` and `E39` have not designed; `notify`'s signature threads a cap | an in-process handler |
+| **N1, the handler is a value the caller passes** | `notify` is deleted; `fire-earliest`, `supervise-step` and `supervise` take a parameter `(=> I64 KontMsg)` and apply it; Koka's evidence passing is this shape (`EVIDENTLY20:725-726`) | the supervisor's three signatures and their callers (`prog/samples/e42_supervisor_accept.prog`, `e42_supervisor_control.prog`, `e42_reject_*`); the application of a parameter of arrow type is cause C6a in a root with no closure of that arrow, so the module checked as its own root lowers after `E384` (`LE79`) | a handler that answers over a channel it holds. `E260` makes a closure over a linear value linear: a lam capturing a `Sock` into an unmarked arrow refuses at load (probe n1a, *"a closure captures a linear value into an arrow at quantity omega"*), and one marked `=>1` checks but applies once (n1b, *"linear binder usage mismatch"*), where the supervisor applies its handler at every alarm. The handler cannot see the `SockVec` the alarm's `rid` indexes, since the supervisor holds it linearly (`supervisor.chiral:100`, `:114`). Another process is reachable only through an ambient acquisition inside the handler, a `sock-connect` by path per alarm (`sock.port:63`), which reaches a listener and never the resident the alarm names |
+| **N1t, the handler threads the caps** | as N1, with the handler `(=> (1 caps SockVec) I64 HandR)` over `(data HandR () (hand-r (m KontMsg) (1 caps SockVec)))`; the supervisor passes its `SockVec` in and takes it back, as it threads the `Clock` | N1's costs, and `fire-earliest` threads the `SockVec`, so `supervise-step`'s `poll-timeout` arm passes `caps` through it | nothing N2 allows: the handler picks the resident's `Sock` by `rid`, writes what it likes and threads it back, so the wire format is the caller's; a handler that answers in place ignores `caps`. Probe n1c, a handler threading the `Sock` it answers on, applied twice, checks |
+| **N2, the resident is a socket and the alarm a frame** | `notify` takes the resident's `Sock` from the `SockVec` and returns it, writes an alarm frame and reads a `KontMsg` frame | a wire format for the alarm and the message, decided here for a protocol `E26` has not designed (the typed alarm is unbuilt, ledger `E26`; its gate `E39` is built); `notify`'s signature threads a cap | an in-process handler |
 
 ### 4.3 Which read backs `time-mono`
 
@@ -293,29 +321,33 @@ resident at the other end of its port"* (`:8-9`).
 
 | # | decision | disposition |
 |---|---|---|
-| 1 | Env backing | **RESOLVED, E1.** The kernel's own vector is the environment (`LXBINFMTELFC:330-343`); E2 makes an environment read depend on a file system and a path rule, and conflates absent with unreadable under a result sum that has no third arm (`clock.port:27-29`). The raw load is the form `LE56` already specifies (`LE56.md:390-397`); this row lands `ti-rget` at that spelling, untyped as every hand form is today, and `LE56`'s B3 and B4 type it `tt-raw` when it builds, so the env slice does not wait on `:788`. Principle 5 of the operating instructions (the invariant in the substrate) |
-| 2 | `notify` | **NEEDS-AUTHOR, Q1.** N0 is unconstructible. N1 and N2 give *"the resident"* two different meanings, and the tree states both (`supervisor.chiral:8-9` and `:20-23`). Recommendation N1 |
+| 1 | Env backing | **RESOLVED, E1.** The kernel's own vector is the environment (`LXBINFMTELFC:330-343`); E2 makes an environment read depend on a file system and a path rule, and conflates absent with unreadable under a result sum that has no third arm (`clock.port:28-30`). E3 rests on every frame linking `rbp`, which `LE65` would end. The raw load is the form `LE56` already specifies (`LE56.md:390-397`); this row lands `ti-rget` at that spelling, untyped as every hand form is today, so the env slice does not wait on `:788`. `LE56` as designed does not yet type the walk: `i-rget`'s result is `tt-i64`, *"so no load mints an address"* (`LE56.md:396-397`), and `tt-raw` comes only from a syscall row or a parameter (`:456`), so `env-view`'s load through an `envp` entry and `nb-start-sp`'s result have no `tt-raw` source there. The routines join `LE56`'s census untyped, and `LE56` owes the rule for a word loaded from the kernel's vector (§5b). Principle 5 of the operating instructions (the invariant in the substrate) |
+| 2 | `notify` | **NEEDS-AUTHOR, Q1.** N0 is unconstructible. N1 and N2 give *"the resident"* two different meanings, and the tree states both (`supervisor.chiral:8-9` and `:20-23`). N1 at the declared handler type reaches no resident in another process (§4.2, probes n1a, n1b); N1t does. Recommendation N1t |
 | 3 | the clock read | **RESOLVED, T1.** The floor is built, and `UP2`'s fixed clock needs the read to reach the filter |
 | 4 | `poll2`'s error | **RESOLVED, P1.** The registry's own rule: *"every cap linear and every error in the result sum"* (`docs/arcs/shrednet-arc.md:60`); `SendFdR` and `AccR` return the handle on error |
-| 5 | `Secret`'s route (the first fork of `custody-executes/CU1`, `docs/arcs/custody-executes-arc.md:163`) | **RESOLVED, three `prim2lib` rows over a copying seal.** The identity peel would make the `Secret` the caller's own `Bytes`, which stays unrestricted in the caller's hands, so the single exit `secret.chiral:3-7` claims would not hold, and `secret-wipe` would zero a cell another holder reads as an immutable value. The routines issue no syscall, so the table is `prim2lib` by §2.5's rule (`be-peek`'s precedent, which `CU5` cites). `CU1`'s second fork is `E383`'s (`LE80.md:378`) |
+| 5 | `Secret`'s route (the first fork of `custody-executes/CU1`, `docs/arcs/custody-executes-arc.md:163`) | **RESOLVED, three `prim2lib` rows over a copying seal.** The identity peel would make the `Secret` the caller's own `Bytes`, which stays unrestricted in the caller's hands, so the single exit `secret.chiral:3-7` claims would not hold, and `secret-wipe` would zero a cell another holder reads as an immutable value. The routines issue no syscall, so the table is `prim2lib` by §2.5's rule (`be-peek`'s precedent, which `CU5` cites). A `prim2lib` target must be a member of `native-lib` or `buf-lib`, and `native-lib` may call nothing outside itself (`E204`, `compile-emit.chiral:362-369`, `:455`), so the three routines sit in `bytes.chiral`, appended last to `native-lib` (`E145`'s rule, `bytes.chiral:811-815`), and `nb-pool-zero` moves from `sys-lib` into `native-lib`: it holds no `ti-sys` (`sys.chiral:1514-1530`), and `nb-pool-close` in `sys-lib` still calls it. `CU1`'s second fork is `E383`'s (`LE80.md:378`) |
 | 6 | `port`, `port-close` | **RESOLVED, deleted.** `Port` holds nothing (`ports.chiral:63`) and no def applies `port`; `puffer-close` returns `unit`. `tool-authority/TA15` (`docs/arcs/tool-authority-arc.md:219`) listed `puffer.chiral`'s externs to place or exempt; deleting them answers it for this file |
 | 7 | `bld-put` and the e277 `Bld` copies | **DEFERRED(`E84`).** `E84`'s build lowers `bld-put` to `i-bput` (`M4.md:614`) under its own spelling; the fixture's texts equal `E84`'s (`e277-a2.chiral:9` against `M4.md:597`), so under `E262` they load at the fixed type, or the fixture imports `E84`'s module if `E262`'s data pin refuses its local `(porttype Bld …)` |
 | 8 | `clock-open`, `clock-close` | waits on `records/author-calls.md:754`, open and unreviewed, which decides how any program holds a `Clock`. Under (a) or (c) the mint joins `clock.port` on `env-open`'s pattern with `env-open`'s routine shape, and the sample imports it; under (b) the stub hands the entry its caps from the initial stack E1 keeps. No new question |
 | 9 | `sleep-ms` | **RESOLVED, in scope.** The sheet is imported by every root through `ports/ports`, the floor is built, and a def that calls it would meet the refusal; reachable once `:754` gives a `Timer` |
-| 10 | C8x fixtures | **RESOLVED, fixed in place**, each keeping its gate row's verdict: `k` becomes a def at its declared type (body `n`); `burn` re-points the fixture to `ports/fd`'s `Fd` and `fd-close`, a porttype with a real close; `e`, `g`, `h` become defs at their declared types, and where the type has no closed inhabitant (`e278/a4`'s `g`, at an erased `A`), the declaration gains the argument that supplies one. Each fixture is the subject of `E242`, `E277` or `E278`'s gate; the SPEC re-runs those gates before and after |
+| 10 | C8x fixtures | **RESOLVED, fixed in place**, each keeping its gate row's verdict: `k` becomes a def at its declared type (body `n`); `burn` re-points the fixture to `ports/fd`'s `Fd` and `fd-close`, a porttype with a real close; `e`, `g`, `h` become defs at their declared types, and where the type has no closed inhabitant (`e278/a4`'s `g`, at an erased `A`), the declaration gains the argument that supplies one. Each fixture is the subject of `E242`, `E277` or `E278`'s gate; the SPEC re-runs those gates before and after. `E277`'s P1 asks that `k` applied 40 deep compile inside the deadline (`tools/test/samples/e277/p1_chain.chiral:1`); a def can unfold at conversion where an extern cannot, so the SPEC reads P1's time as well as its verdict, and the arguments stay non-values at their seats either way |
 
 ### Q1, for the author
 
 **In plain words.** The supervisor's alarm calls `notify` with a number and expects an
 answer: re-arm in so many milliseconds, or cancel. Nothing implements `notify`, and a number
-cannot reach anything without forging a capability. The two honest readings differ. Under
-N1, whoever runs the supervisor passes it a function that answers each alarm; that function
-may talk to another process over a socket it holds, or answer in place. Under N2, the
-supervisor itself sends the alarm over a socket to another process and waits for its
+cannot reach anything without forging a capability. The honest readings differ. Under N1,
+whoever runs the supervisor passes it a function that answers each alarm. That function
+cannot keep a socket: the checker makes a function holding one usable once, and the
+supervisor calls it at every alarm. It answers in place, or opens a fresh connection by
+name at each alarm, and it never reaches the resident the alarm names, whose socket the
+supervisor holds. Under N1t the function is handed the supervisor's sockets with each alarm
+and hands them back, so it can write to the named resident in whatever format it chooses.
+Under N2, the supervisor itself sends the alarm over the resident's socket and waits for its
 reply, which fixes a message format now, ahead of the typed alarm `E26` owes. The
-recommendation is N1: it covers N2's case through the function, mints nothing, and is how
-Koka compiles effect handlers. Q1 holds element 3 alone; elements 1 and 2 do not depend on
-it.
+recommendation is N1t: it covers N2's case through the function, fixes no format and mints
+nothing, and like N1 it is how Koka compiles effect handlers. Q1 holds element 3 alone;
+elements 1 and 2 do not depend on it.
 
 ### 5a. The routines, specified
 
@@ -332,12 +364,29 @@ Tags below are each declaration's constructor order; under `E300` the wrapper na
 | `adopt-pty` | `prim2lib`, `nb-id` | the identity peel, `adopt-fd`'s row (`erase.chiral:166`) |
 | `pty-close` | crossing, `nb-sys-close` | the shared close (`crossing-wraps.chiral:54-56`) |
 | `pty-read` | crossing, `nb-pty-read` | `nb-sock-recv`'s cell and `read` (`sys.chiral:1009-1015`), its own `sys-row` at nr 0 as `nb-sock-recv` has (`target-linux.manifest:48`); `r > 0`: `(pty-bytes bs p)`; `r = 0` or `r = -5` (`EIO`, §2.6): `(pty-hup p)`; other `r < 0`: `nb-sys-close(p)`, then `(pty-rerr msg)` |
-| `secret-seal` | `prim2lib`, `nb-secret-seal` | `ti-bnew` the plaintext's length, `nb-copy` into it, return the new cell |
-| `secret-reveal` | `prim2lib`, `nb-secret-reveal` | `(reveal-r s)`, the carrier's own cell moved out, tag 0; no copy, so no plaintext is left behind to zero |
-| `secret-wipe` | `prim2lib`, `nb-secret-wipe` | `nb-pool-zero(s, 0, blen(s))` |
-| `nb-start-sp` | conformer label in `x-fin` | reads the cell the entry stub wrote; listed with `x64-self-calls`' neighbours as a label the conformer writes (`mach.chiral:615-618`) |
+| `secret-seal` | `prim2lib`, `nb-secret-seal` in `bytes.chiral` | `ti-bnew` the plaintext's length, `nb-copy` into it, return the new cell |
+| `secret-reveal` | `prim2lib`, `nb-secret-reveal` in `bytes.chiral` | `(reveal-r s)`, the carrier's own cell moved out, tag 0; no copy, so no second plaintext cell is made |
+| `secret-wipe` | `prim2lib`, `nb-secret-wipe` in `bytes.chiral` | `nb-pool-zero(s, 0, blen(s))`, with `nb-pool-zero` moved into `native-lib` (decision 5) |
+| `nb-start-sp` | conformer label in `x-fin` | reads the cell the entry stub wrote; listed with `x64-self-calls`' neighbours as a label the conformer writes (`mach.chiral:612-618`) |
 
-Every new `sys.chiral` entry joins `sys-lib`'s list (`sys.chiral:3156-3199`).
+Every new `sys.chiral` entry joins `sys-lib`'s list (`sys.chiral:3156-3199`); the three
+secret routines join `native-lib`'s tail (`bytes.chiral:804-815`).
+
+**What the secret routines leave, the spill ceiling `CU4` asks for.** Hand code keeps every
+register in a stack slot, `[rbp - 8*(r+1)]` (`mach.chiral:43`), and is on no allocator
+(`LE56`, blocked on `records/author-calls.md:788`). So `nb-copy` leaves the last plaintext
+byte in a dead slot of its frame below the stack pointer and in the encoder's scratch
+register; earlier bytes are overwritten in place, since its recursion is a tail call
+(`bytes.chiral:60-75`, `mach.chiral:1079-1090`). The seal's source is the caller's ordinary
+`Bytes`, which the seal cannot zero. `secret-reveal` hands the carrier's cell out as ordinary
+`Bytes`, never zeroed afterwards. These routines keep custody, the single exit
+`secret.chiral:3-7` claims. They do not keep placement: `E336`'s registers-only rule reads
+labelled values in compiled code and leaves hand-written blocks holding secrets to `LE56`
+(`E336 SPEC:46`), and a `Secret` handle carries no label (`LE80.md:401-405`). The secretmem
+page `E360`'s seal holds inhibits hibernation and stores nothing, and a `Secret`'s cell in
+the arena is `mem` content, `key-custody/KC89`'s (`E360 SPEC:63`). Element 2 restates the
+limit at the code, as `CU5` asks: the comment at `secret.chiral:40` names a host binding
+that zeroes its copy, and the tree has none.
 
 ### 5b. What a new hand routine must satisfy
 
@@ -351,8 +400,10 @@ at write time, the rest by that element's own census when it builds.
 | `E274` | a crossing declared `=>` | every declaration in §5a is `=>` |
 | `E366` (`LE69`) | a crossing row reads through `crossing-route` | design; the rows are data either way |
 | `E300` | the wrapper names each constructor it builds; a literal tag is refused | design; until it builds, `ti-cona` with the declaration's order, which `E300`'s census converts |
-| `E359` | every crossing row is nameable or in `adm-excluded`; the census L7 is red otherwise (`E359 SPEC:310-311`) | design; eight new crossings, each nameable: `time-mono`, `sleep-ms`, `poll2`, `env-open`, `env-view`, `env-close`, `pty-read`, `pty-close`. An admission whose floor names one gets its syscalls (228, 35, 7, 0, 3) on `SC3`'s allow-list by derivation; the `env-*` three issue none. `E359`'s step 0 recounts the table (`:228-229`) |
-| `LE56` (blocked on `:788`) | each routine a `LowerBlock`: J equates the upper type's lowered form with the block's signature (`LE56.md:419-431`); B3 puts `ti-sys`, `ti-bptr`, `ti-rget` and byte forms in a `(cat B)` module, which `sys.chiral` is; B4 types each syscall argument by kind: the timespec cells `out-cell`, `ti-rget`'s base `raw`; B6 lists `nb-start-sp` among the conformer's labels; B7 holds, none is reachable from `nb-arena-grow`; B8 single assignment | designed; the routines add to its census of 162, written in today's form, and `nb-pollfd-fill`'s count argument (two entries in a 16-byte cell) is the `cell` kind's length rule stated per entry, PRB-177's class |
+| `E204` | a `prim2lib` target is a member of `native-lib` or `buf-lib`, and neither calls outside the two (`compile-emit.chiral:362-369`, `:455`) | built; the three secret routines and `nb-pool-zero` in `native-lib` (decision 5) |
+| `E359` | every crossing row is nameable or in `adm-excluded`; the census L7 is red otherwise (`E359 SPEC:310-311`) | design; eight new crossings, each nameable: `time-mono`, `sleep-ms`, `poll2`, `env-open`, `env-view`, `env-close`, `pty-read`, `pty-close`. An admission whose floor names one gets its syscalls (228, 35, 7, 0, 3) on `SC3`'s allow-list by derivation; the `env-*` three issue none. Two calls are new to any crossing: `nanosleep` (35), which nothing calls today, and `clock_gettime` (228), reached today only inside the bounded run's core (`sys.chiral:1746`, `:2868`), so only a floor naming `raw-proc-spawn` or `run-elf` admits it now. `E359`'s step 0 recounts the table (`:228-229`) |
+| `E360` | a sealed image reaches only crossings in `seal-safe-crossings` and hand-code rows in `seal-safe-rows`; *"A crossing added later is out until a commit classifies it"* (`E360 SPEC:113`, `:114`) | design; the eight crossings classified in: none sets dumpable, changes an id, attaches a tracer, or maps or unmaps memory, the class `E360` keeps out. `nb-pty-read`'s new row joins `seal-safe-rows`. Under the seal the launcher's `[NULL]` envp leaves the vector empty, so `env-view` answers `env-none` (§5d). Whichever of `E360` and this element lands second carries the rows |
+| `LE56` (blocked on `:788`) | each routine a `LowerBlock`: J equates the upper type's lowered form with the block's signature (`LE56.md:419-431`); B3 puts `ti-sys`, `ti-bptr`, `ti-rget` and byte forms in a `(cat B)` module, which `sys.chiral` is; B4 types each syscall argument by kind: the timespec cells `out-cell`, `ti-rget`'s base `raw`; B6 lists `nb-start-sp` among the conformer's labels; B7 holds, none is reachable from `nb-arena-grow`; B8 single assignment | designed; the routines add to its census of 162, written in today's form, and `nb-pollfd-fill`'s count argument (two entries in a 16-byte cell) is the `cell` kind's length rule stated per entry, PRB-177's class. Owed to `LE56`: its `i-rget` answers `tt-i64` and `tt-raw` comes only from a syscall row or a parameter (`LE56.md:396-397`, `:456`), so `env-view`'s load through an `envp` entry and `nb-start-sp`'s result have no typing there; `LE56` states a `tt-raw` source for a word read from the kernel's initial stack, or the routines stay in its census untyped |
 | `LE64` (`E346`) | a block holding a raw address is category B | `ti-rget` is B by construction |
 
 ### 5c. The order
@@ -390,6 +441,26 @@ Each class of `attack-position.md:228-264` that a routine here reaches.
 | **the environment steers a privileged program** (Shard 10 continued, `attack-position.md:401`) | 454, 15, 427 | that row holds the class by construction: *"a chirality program reads no environment variable, the launcher passes a `[NULL]` envp"*. After element 1 a program reads one; the sealed image still gets an empty vector, so every `env-view` there answers `env-none` | the launcher's `[NULL]` envp (`E360`). The row's first clause stops being true and is owed a restatement by the session that holds the bank |
 | **an environment value taken as trusted** | 807 | `env-view` returns an ordinary `Str` | type: the value is input like any read; named here because Shard 7's table lacks the class, reported for the register |
 
+### 5e. Position sweep: Shard 9, a secret's placement, for element 2
+
+Added by the DESIGN audit. The secret routines build, copy and free the cell that holds a
+`Secret`'s plaintext, so each class of `attack-position.md:265-289` they reach is answered.
+Shard 9 is swept for labelled values (`E336`), and a `Secret` carries no label
+(`LE80.md:401-405`), so most answers are the named limit §5a states: custody, not placement.
+
+| class | CWE | state for these routines | held by |
+|---|---|---|---|
+| the compiler spills a secret to the stack | 316, 226 | hand code keeps every register in a slot (`mach.chiral:43`); `nb-copy` leaves the last byte in one | named limit: hand blocks holding secrets are `LE56`'s (`E336 SPEC:46`); a label on `Secret` would be `LE80`'s decision 5 reopened |
+| the program writes a register secret into a heap cell | 316, 212 | the seal writes the plaintext into a fresh arena cell by design, as did its source | named limit: the plaintext's home is the cell (`LE80.md:390-400`); `mem` content is `key-custody/KC89`'s (`E360 SPEC:63`) |
+| a callee saves a caller's secret in its frame | 316 | `nb-copy`'s frame holds the byte it moves | as the spill row |
+| secret bits left in a register or the flags at return | 226, 212 | the encoder's scratch registers hold the last byte after `nb-copy` returns | named limit, as the spill row; `E336`'s V5 zero step reaches compiled labelled code only |
+| a secret handed to code that stores it: hand TAL, an extern | 212 | the three routines are that code | construction for custody: the routines are the single exit (`secret.chiral:3-7`, `LE80.md:394-400`); placement as the spill row |
+| a released heap secret read later | 226, 244 | `secret-wipe` zeroes the payload before the handle is consumed; `secret-reveal` hands the cell out unzeroed | construction for wipe; named limit for reveal, `secret.chiral:9-13`, restated at `:40` by element 2 |
+| the compiler removes the clearing code | 14 | `nb-pool-zero` is a hand routine no optimizer reads | construction: hand TAL passes no peephole; element 2's seal-and-wipe gate row reads the zeroed bytes |
+| the kernel copies the registers at a syscall | 316 | the three routines issue none | holds |
+| a forked child holds a second copy | 669 | a `Secret`'s cell is in the arena, which `fork` copies | named limit, `E336`'s V4 reaches labelled values only; `ownership-and-trust/O14` |
+| the remaining classes (the grow stub, ALU scratch, speculation, timing of the zeroing, the physical register file, vector registers, an unlabelled secret-derived value, flags, the signal frame) | 316, 1342, 208, 1421, 226, 200, 1239, 212 | no labelled value reaches these routines; the seal allocates before it copies, so the grow stub pushes no plaintext byte, and ALU scratch is the register row above | Shard 9's own answers hold or do not apply; the unlabelled-value class is the named limit above |
+
 ## 6. The mint packet
 
 Three elements. They split by what each waits on; within each, the parts share files and a
@@ -401,24 +472,25 @@ cell, `nb-start-sp`, `ti-rget`, `env-open`, `env-view`, `env-close`), `port` and
 `port-close` deleted, `k`'s fixture.
 
 - band: `UNASSIGNED`, the next free number tree-wide (`docs/decisions/decision-lane-split.md:40-60`)
-- catalog: `| E<NN> | **Every extern the tree calls on the clock, socket and environment sheets reaches a routine**: time-mono and sleep-ms as wrappers over the built clock_gettime and nanosleep floors, poll2 over nb-pollfd-fill and nb-sys-poll with Poll2R's poll2-err arm and both callers' arm, the environment from the initial stack (the entry stub stores rsp to an x-fin cell read by nb-start-sp, LE56's ti-rget at its spelling, env-open, env-view, env-close); puffer.chiral's port and port-close stubs deleted; e277-p1's k a def | form | the kernel's initial stack (LXBINFMTELFC:311-343, FD-210); poll's revents (LXPOLL:114-121, FD-100) | IMPL | requirement 8 under the 2026-11-22 direction: C8's 2 P and 27 M records on port-close, env-close and poll2, C8x's 4, and the masked env-open, env-view; LE-33. Designed by lowering-and-emit/LE84 | SH |`
+- catalog: `| E<NN> | **Every extern the tree calls on the clock, socket and environment sheets reaches a routine**: time-mono and sleep-ms as wrappers over the built clock_gettime and nanosleep floors, poll2 over nb-pollfd-fill and nb-sys-poll with Poll2R's poll2-err arm and both callers' arm, the environment from the initial stack (the entry stub stores rsp to an x-fin cell read by nb-start-sp, LE56's ti-rget at its spelling, env-open, env-view, env-close); puffer.chiral's port and port-close stubs deleted; e277-p1's k a def | law | the kernel's initial stack (LXBINFMTELFC:311-343, FD-210); poll's revents (LXPOLL:114-121, FD-100) | IMPL | requirement 8 under the 2026-11-22 direction: C8's 2 P and 27 M records on port-close, env-close and poll2, C8x's 4, and the masked env-open, env-view; LE-33. Designed by lowering-and-emit/LE84 | SH |`
 - ledger: `| E<NN> | lowering | design | the clock, socket and environment routines: nb-time-mono, nb-sleep-ms, nb-poll2, nb-env-open, nb-env-view, nb-env-close in sys.chiral with six crossing-wraps rows; Poll2R's poll2-err; the stub's rsp cell, nb-start-sp and ti-rget in ir, emit-core, the Mach and x64; port and port-close deleted; e277-p1's k a def. Check: a phase whose rows run time-mono twice and read a nondecreasing value, sleep-ms 10 and read slept, poll2 on a socketpair with one side written and read idx, then timeout -1, env-view of a set and an unset key under env -i, the 13 env and 4 poll2 M records and the 12 port-close records gone from E388's report | lowering-and-emit/LE84, sys-face/SF3, SF4, clock/TI2 | SH |`
-- size: about 15 files, 450 to 550 lines: `sys.chiral` +220 (six wrappers on `nb-now-ms-t`'s and `nb-sock-recv-t`'s scale), `crossing-wraps.chiral` +6, `ir.chiral`, `emit-core.chiral`, the Mach record and `x64/mach.chiral` +45 for `ti-rget` and the cell, `compile-emit.chiral` +12 for the stub and its displacement, `sock.port` +1, two demos +12, `puffer.chiral` -3, one fixture +2, a judge and its front end about 150. The binary moves and the compiler reaches a new fixed point (the stub's bytes)
+- size: about 15 files, 450 to 550 lines: `sys.chiral` +220 (six wrappers on `nb-now-ms-t`'s and `nb-sock-recv-t`'s scale), `crossing-wraps.chiral` +6, `ir.chiral`, `emit-core.chiral`, the Mach record and `x64/mach.chiral` +45 for `ti-rget` and the cell, `compile-emit.chiral` +12 for the stub and its displacement, `sock.port` +1, two demos +12, `puffer.chiral` -3, one fixture +2, a judge and its front end about 150. Every image's bytes move, by the six sys-lib routines and the stub alike (§4.1); Phase 25 re-pins E185_BASE_REV; the compiler reaches a new fixed point
 
 **Element 2: the routines behind `E383`'s new carriers.** `adopt-pty`, `pty-read`,
 `pty-close`, `secret-seal`, `secret-reveal`, `secret-wipe`; e242's `burn` fixtures on `Fd`.
 
 - band: `UNASSIGNED`
-- catalog: `| E<NN> | **Pty and Secret externs reach routines**: adopt-pty the nb-id peel, pty-close the shared nb-sys-close, pty-read a nb-sock-recv sibling answering EIO as pty-hup and closing the fd before pty-rerr; secret-seal a copy into a fresh cell, secret-reveal the cell moved into RevealR, secret-wipe nb-pool-zero over it, three prim2lib rows; e242's burn fixtures on Fd and fd-close | form | a pty master's EIO at the slave's close (measured, LE84 §2.6) | IMPL | requirement 8: the externs E383's carriers bring to erase (LE80.md:241-243, :378); custody-executes/CU3 to CU5 and terminal/TM1 give the semantics. Designed by lowering-and-emit/LE84 | SH |`
-- ledger: `| E<NN> | lowering | design | nb-pty-read, nb-secret-seal, nb-secret-reveal, nb-secret-wipe in sys.chiral; crossing rows pty-read, pty-close; prim2lib rows adopt-pty, secret-seal, secret-reveal, secret-wipe; one sys-row; e242-a1, e242-a3 on Fd. Check: rows opening a pty, reading its echo, closing the slave and reading pty-hup; seal, reveal and compare bytes; seal, wipe; prog/compiler.prog's E332 count unchanged; E242's gate verdicts unchanged | lowering-and-emit/LE84, custody-executes/CU3, CU4, CU5, terminal/TM1 | SH |`
+- catalog: `| E<NN> | **Pty and Secret externs reach routines**: adopt-pty the nb-id peel, pty-close the shared nb-sys-close, pty-read a nb-sock-recv sibling answering EIO as pty-hup and closing the fd before pty-rerr; secret-seal a copy into a fresh cell, secret-reveal the cell moved into RevealR, secret-wipe nb-pool-zero over it, three prim2lib rows into native-lib, nb-pool-zero moved there; secret.chiral's host-binding claim restated as the limit; e242's burn fixtures on Fd and fd-close | law | a pty master's EIO at the slave's close (measured, LE84 §2.6) | IMPL | requirement 8: the externs E383's carriers bring to erase (LE80.md:241-243, :378); custody-executes/CU3 to CU5 and terminal/TM1 give the semantics. Designed by lowering-and-emit/LE84 | SH |`
+- ledger: `| E<NN> | lowering | design | nb-pty-read in sys.chiral; nb-secret-seal, nb-secret-reveal, nb-secret-wipe appended to native-lib in bytes.chiral with nb-pool-zero moved from sys-lib; crossing rows pty-read, pty-close; prim2lib rows adopt-pty, secret-seal, secret-reveal, secret-wipe; one sys-row; the eight new crossings in E360's seal-safe-crossings and the row in seal-safe-rows if E360 has landed; e242-a1, e242-a3 on Fd. Check: rows opening a pty, reading its echo, closing the slave and reading pty-hup; seal, reveal and compare bytes; seal, wipe; prog/compiler.prog's E332 count unchanged; E242's gate verdicts unchanged | lowering-and-emit/LE84, custody-executes/CU3, CU4, CU5, terminal/TM1 | SH |`
 - size: about 10 files, 250 to 300 lines. Built after `E383`
 
-**Element 3: the alarm handler and the C3 fixtures.** `notify` per Q1 (N1: deleted, the
-handler a parameter of `fire-earliest`, `supervise-step`, `supervise`); `e`, `g`, `h` fixed
-in their fixtures.
+**Element 3: the alarm handler and the C3 fixtures.** `notify` per Q1, reopened by the
+DESIGN audit (N1t recommended: deleted, the handler a parameter of `fire-earliest`,
+`supervise-step`, `supervise` that threads the `SockVec`); `e`, `g`, `h` fixed in their
+fixtures. The rows below are written for N1t; under N1 the handler drops its `SockVec`.
 
 - band: `UNASSIGNED`
-- catalog: `| E<NN> | **The supervisor's alarm calls a handler the caller passes**: notify deleted, fire-earliest, supervise-step and supervise take a (=> I64 KontMsg) handler, the e42 samples pass one; e278's e, g, h defs at their declared types | form | Koka's evidence translation (EVIDENTLY20:725-726, FD-144) | IMPL | requirement 8: C8's notify records (P 4, M 2 with supervise-step's) and the supervise cascades. Designed by lowering-and-emit/LE84; blocked on its Q1 | SH |`
+- catalog: `| E<NN> | **The supervisor's alarm calls a handler the caller passes**: notify deleted, fire-earliest, supervise-step and supervise take a handler (=> (1 caps SockVec) I64 HandR) that threads the SockVec back, the e42 samples pass one; e278's e, g, h defs at their declared types | law | Koka's evidence translation (EVIDENTLY20:725-726, FD-144) | IMPL | requirement 8: C8's notify records (P 4, M 2 with supervise-step's) and the supervise cascades. Designed by lowering-and-emit/LE84; blocked on its Q1 | SH |`
 - ledger: `| E<NN> | lowering | design | supervisor.chiral's handler parameter, the e42 samples, e278 a1, a2, a4. Check: e42_supervisor_control exits 42 with a handler answering k-resume then k-cancel; e42_supervisor_accept compiles with no record but clock-close's; E278's gate verdicts unchanged | lowering-and-emit/LE84, E42, E26 | SH |`
 - size: about 8 files, 120 to 180 lines. Built after Q1, `E384` and `LE85`
 
@@ -442,4 +514,37 @@ roster row's state; `sys-face/SF3`, `SF4`, `SF11`, `terminal/TM1`, `clock/TI2` a
 first clause restated (§5d); the class *"an environment value taken as trusted"* for
 [[bug-classes]]; owed research: vdso(7), pty(7) and `n_tty.c`, how Go and musl find `envp`.
 
-⚑ *2026-11-22, Q1 settled by principle and precedent (`.planning/protocol/reconcile.md`), not an author ruling: N1. The caller passes the supervisor a handler function, so `notify` answers through code the caller already holds and no routine forges a capability (`docs/decisions/decision-capability-model.md` item 1); Koka compiles effect handlers this way. N2 would fix a wire format ahead of `E26`. The author may overrule.*
+⚑ *2026-11-22, Q1 settled by principle and precedent at the reconcile stage, not an author ruling: N1. The caller passes the supervisor a handler function, so `notify` answers through code the caller already holds and no routine forges a capability (`docs/decisions/decision-capability-model.md` item 1); Koka compiles effect handlers this way. N2 would fix a wire format ahead of `E26`. The author may overrule.*
+
+⚑ *2026-11-22, DESIGN audit: the settlement above is withdrawn and Q1 is back with the author. It rested on N1 covering N2's case through a handler that crosses on a `Sock` it closes over, and the checker refuses that handler (`E260`; probes n1a and n1b, §2.6): at the declared type `(=> I64 KontMsg)` a handler holds no channel and cannot reach the resident the alarm's `rid` names. N1t (§4.2), a handler threading the supervisor's `SockVec`, keeps N1's reasons and reaches the resident (probe n1c). §5 row 2 and Q1 are restated; elements 1 and 2 do not wait on it.*
+
+## 7. DESIGN audit, 2026-11-22
+
+Verdict **BLOCKED** on Q1, for element 3 alone. Elements 1 and 2 pass and do not depend on
+it. Read at `26bfd24c`; probes in §2.6. Fixes made in place:
+
+1. §2.3, §2.4: 47 unrouted names, not 46 (`k` matched a label prefix), and 30 fixtures;
+   the census re-run, identical.
+2. `clock.port` spans: `EnvR` `:28-30`, `SleepR` `:24-27`; `x-fin` `:550-608`;
+   `x64-self-calls` `:612-618`.
+3. §4.1: element 1 moves every image whichever shape is chosen, since `sys-lib` is linked
+   whole; the cost was charged to E1 alone. The re-pins (Phase 25's `E185_BASE_REV`, the
+   baseline-binary phases, Phase 34) and C1 == C2 are stated.
+4. §4.1: E3, the frame-chain walk, added and refused.
+5. §5 row 1, §5b: `LE56` as designed does not type `env-view`'s load through an `envp`
+   entry or `nb-start-sp`'s result (`LE56.md:396-397`, `:456`); recorded as owed to `LE56`.
+6. Decision 5, §5a, §5b, §6: the secret routines cannot sit in `sys.chiral` as `prim2lib`
+   targets (`E204`); they join `native-lib` and `nb-pool-zero` moves there.
+7. §5b: `E360`'s `seal-safe-crossings` and `seal-safe-rows` classification, which a new
+   crossing needs (`E360 SPEC:113`), and the two calls new to any crossing for `E359`.
+8. §5a: the spill ceiling `CU4` asks for and the limit `CU5` asks to restate.
+9. §5e: Shard 9's position sweep for element 2.
+10. §4.2, §5 row 2, Q1, §6 element 3: N1's forbids column was false (probes n1a, n1b);
+    N1t added; Q1 reopened; N2's `E39` wording.
+11. §6: the catalog kind is `law`, as `E383`, `E384`, `E387` and `E388` carry.
+12. The reconcile ⚑ cited `.planning/`, a tier violation; the path is dropped.
+13. Decision 10: P1 is read for its time as well as its verdict.
+
+**FLAG, Q1 (author):** the alarm handler is N1 (answers in place, or connects by name per
+alarm; reaches no held resident), N1t (the handler threads the supervisor's `SockVec`), or
+N2 (the supervisor writes a fixed alarm frame to the resident). Recommendation N1t.
