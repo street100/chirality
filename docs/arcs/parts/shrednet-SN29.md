@@ -791,7 +791,10 @@ Kubernetes, AWS). A decaying count is in none of them (FD-248, "No source
 publishes a decaying backoff count"); route flap damping, which decays a
 flap penalty by a half-life (RFC 2439), is the nearest published rule known
 to this run, unpinned and owed research, and no decision leans on it beyond
-the computed bound above.
+the computed bound above. ⚑ *Since pinned:* FD-250 (`records/findings.md:6958`)
+agrees on halving per fixed span up, no forgiveness while down, the cap and a
+fast first few failures; is silent on a worst-case rate; and finds no analogue
+here of the over-eager suppression RFC 7196 corrected.
 
 Next step: `pipeline-audit` re-audits questions 7 and 8 and this section at
 DESIGN level, then `E403`'s SPEC carries them and is re-audited.
@@ -828,7 +831,7 @@ probe, no compiler. One FIX, line counts through `:737` held.
   construction with its gate, and the bank row (`docs/banks/attack-position.md:552`)
   agrees. The self-asserted party lets a node pick only its own share.
 - **Prior art.** FD-248; the decay rule's nearest published kin, route flap
-  damping, stays owed as §12 says.
+  damping, stays owed as §12 says. ⚑ *Since pinned:* FD-250.
 
 Next step: `E403`'s SPEC carries questions 7 and 8 and is re-audited at
 SPEC level.
