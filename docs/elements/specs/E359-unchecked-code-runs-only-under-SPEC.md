@@ -523,7 +523,7 @@ commit message. A row still open stops the step there, with nothing written.
     | `memfd_secret`, `pidfd_open`, `ioctl` | `memfd_secret` notified, always, and no program row for it added; `pidfd_open` at pid equal to the run's pid with flags 0 and `ioctl` at `args[1] == PIDFD_GET_USER_NAMESPACE`, each added beside the program's own rows for that number | continues one `memfd_secret`, the seal's step 4 (`E360 SPEC:240-245`, row `:227`), its only legitimate caller: the first after the `execveat` is spent, with `args[0]`, the flags word (LXMEMFDSEC2:21), equal to 0 across all 64 bits. A scalar, so `SECUNOT2MP69:955-958` has nothing to rewrite. One before the `execveat` is spent, and every one after the seal's, is refused and recorded, so a page unmapped after the seal is never re-made and `UP24`'s U4 reads it gone |
     | `getpid`, `getresgid`, `fstat`, `ftruncate`, `openat`, `openat2`, `read`, `write`, `close` | by number; the paths are pointers and `SC9`'s rules hold them | |
     | `execve` | notified, always | continues one: the cell's own entry of the installed launcher, from the cell's child before any program code |
-    | `execveat` | notified, always | continues one, the launcher's. At that notification it opens a `/proc/<pid>` directory descriptor and reads through it (`unknown-program-UP24.md` U6): `exe` is the installed launcher's device and inode; in `status`, `Gid:` reads the run's group effective and `Threads:` reads 1; the directory's owner reads 0; `args[4] == AT_EMPTY_PATH`; `fd/<args[0]>` is the installed image's device and inode; and through `mem`, `args[1]` an empty string, `args[2]` `[the installed path, NULL]`, `args[3]` `[NULL]`. Then `SECCOMP_IOCTL_NOTIF_ID_VALID`, and only then the reply (`SECUNOT2MP69:1045-1048`). A failed read or check refuses |
+    | `execveat` | notified, always | continues one, the launcher's. At that notification it opens a `/proc/<pid>` directory descriptor and reads through it (`unknown-program-UP24.md` U6): `exe` is the installed launcher's device and inode; in `status`, `Gid:` reads the run's group effective and `Threads:` reads 1; `mem`'s owner, `fstatat` on that descriptor, reads 0, dumpable other than 1 (LXPROCBASEC:1902-1913, `:3340`), where the directory's own owner reads the effective uid at every dumpable value (`:3484-3485`); `args[4] == AT_EMPTY_PATH`; `fd/<args[0]>` is the installed image's device and inode; and through `mem`, `args[1]` an empty string, `args[2]` `[the installed path, NULL]`, `args[3]` `[NULL]`. Then `SECCOMP_IOCTL_NOTIF_ID_VALID`, and only then the reply (`SECUNOT2MP69:1045-1048`). A failed read or check refuses |
     | these three | | the count of each is spent by a continue whose `SECCOMP_IOCTL_NOTIF_SEND` returns success. A send failing `ENOENT` (the call abandoned, `SECUNOT2MP69:637-640`) spends nothing, and the restarted call notifies again under a new id (`:1121-1130`) and is read afresh. Once the `execveat` is spent, every `execve` and `execveat` of the run is refused |
     | `exit_group` | notified | reads what its consumer registers, then continues; its one argument is a value and the call widens nothing |
 
@@ -551,8 +551,8 @@ commit message. A row still open stops the step there, with nothing written.
     - *a same-uid writer.* `ptrace`, `process_vm_writev` and a `mem` write
       are refused by the gid comparison while it holds the group
       (LXPTRACEC:317-322, H1 and H2 at
-      `decision-seal-pid-namespace.md:223`) and by dumpable 0, read as the
-      owner 0. A tracer attached to the cell's child before the entry keeps
+      `decision-seal-pid-namespace.md:223`) and by dumpable other than 1
+      (LXPTRACEC:342), read as `mem`'s owner 0. A tracer attached to the cell's child before the entry keeps
       the group off (LXCOMMONCAP:917-925), and the `Gid:` read refuses it.
     - *the target itself.* It runs no code while blocked; a signal that
       abandons the call fails the reply (`SECUNOT2MP69:637-640`), and
@@ -609,14 +609,14 @@ commit message. A row still open stops the step there, with nothing written.
   allowed only at address 0 without `MAP_FIXED` or `MAP_FIXED_NOREPLACE`;
   `execve`, `execveat` and `memfd_secret` notified; no `RET_LOG` or `RET_ERRNO`;
   a fixture floor that does not seal derives F1's filter byte for byte. F7 to
-  F12 run a sealed fixture in a stage 2 cell as root, so they print only on a
+  F13 run a sealed fixture in a stage 2 cell as root, so they print only on a
   Landlock host and are named unrun beside F3 to F6 otherwise. F7 a sealed
   fixture entered through the launcher reaches its entry with no exit from 80
   to 92, the supervisor having continued two execs and the seal's `memfd_secret`, refusing nothing. F8 its
   program code calls `prctl(PR_SET_DUMPABLE, 1)`,
   `prctl(PR_SET_NO_NEW_PRIVS, 1)`, `prctl` with option word `0x100000004`
   and argument 0, and `setresgid` to another gid: each notified, refused and
-  recorded, the `/proc/<pid>` owner still 0. F9 its program code replays
+  recorded, `/proc/<pid>/mem`'s owner still 0. F9 its program code replays
   the launcher's call exactly (an `O_PATH` descriptor on the installed
   image, the empty path, the fixed argv and envp, `AT_EMPTY_PATH`), then
   `execve`s `/bin/true`: both refused by the supervisor and recorded, no
@@ -647,10 +647,9 @@ commit message. A row still open stops the step there, with nothing written.
   `/proc/<pid>/maps`. Mutant: M-SECRETONCE (every `memfd_secret` at flags 0
   continued, the count dropped, the reach the filter's old flags-0 row gave:
   F12 records a second continue and reads a `secretmem` line at
-  `exit_group`).
-- **Size:** M, 100 to 150 lines (design §6), and the sealed variant 100 to
-  140 more: the derivation's rows 30, the supervisor's exec and
-  `memfd_secret` checks 45, the fixtures and launcher copies 55.
+  `exit_group`). F13 with the host's `fs.suid_dumpable` written 1 for the row and its prior value written back after, a sealed fixture entered through the installed launcher, which then reads `exe`, `Gid:` and `Threads:` true and dumpable 1 (`records/unknown-program.md` UP-06): its `execveat` refused at the notification and recorded, the image never entered, the launcher exiting `launch-exec` 92. Mutants: M-EXECOWNER (the `mem` owner read dropped: F13 records a continue), M-OWNERDIR (the owner read on the `/proc/<pid>` directory, which reads the cell's uid at every dumpable value: F7 refuses the launch).
+- **Size:** M, 100 to 150 lines (design §6), and the sealed variant 105 to 145 more: the derivation's rows 30, the supervisor's exec and
+  `memfd_secret` checks 45, the fixtures and launcher copies 55, F13's host write 5.
   ⚑ *2026-11-19: this step refused every `prctl` and every exec after the
   cell's entry, which `E360`'s seal and launcher need, so a sealed build
   exited `seal-window` or `launch-exec` in the cell
@@ -662,6 +661,7 @@ commit message. A row still open stops the step there, with nothing written.
   (`records/lowering-and-emit.md` LE-31). It is now notified, the seal's one
   call continued and every other refused; F12 and M-SECRETONCE are added
   (`records/unknown-program.md` UP-05).*
+  ⚑ *2026-11-22: the `execveat` check read "the directory's owner reads 0". The `/proc/<pid>` directory carries the effective uid at every dumpable value (LXPROCBASEC:1902), measured 65534 for the launcher at `suid_dumpable` 0, 1 and 2, so the check refused every launch; `mem`'s owner reads 0 at dumpable 0 and 2 and 65534 at 1. The read is `mem`'s, F13 and two mutants are added (`records/unknown-program.md` UP-06).*
 - **Build rule:** applies.
 
 ### Step 6: stage 1 (stops on `UP2`, `UP3`, `UP11`, `UP12`, `UP13`, `UP15`, `UP17`, `UP18`, step 4)
@@ -784,10 +784,10 @@ commit message. A row still open stops the step there, with nothing written.
 - **Expected:** after step 2, Phase 156 prints L1 to L7 green with each of
   M-SKIP, M-UNBAR, M-EDGE, M-CLOCK, M-SPAWN and M-RELEASE turning its rows
   red. Each
-  later step adds its rows and mutants under the same phase. F3 to F12
+  later step adds its rows and mutants under the same phase. F3 to F13
   run a program in a stage 2 cell, so they print as rows only on a
   Landlock host; on a host without it the phase prints F2 and F1b and names
-  F3 to F12 unrun
+  F3 to F13 unrun
   with the measured ABI, which counts as neither green nor a pass of the
   floor.
 - **Named phase:** Phase 156, `admission.sh`.

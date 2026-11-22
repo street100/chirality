@@ -453,3 +453,6 @@ which its analogue did not count.
   [[arcs/syscall-custody-arc]], [[banks/attack-position]],
   [[decisions/decision-seal-entry-window]], [[decisions/decision-seal-pid-namespace]],
   [[working-discipline]].
+
+⚑ *2026-11-22, from `E359`'s revisit (`records/unknown-program.md` UP-06): the `/proc/<pid>` directory always shows the effective uid, so "owner 0" there refused every launch (measured, `fs.suid_dumpable` 0, 1, 2). E359 step 5 now checks the `exe` inode, `Gid:` effective, `Threads:` 1, and `/proc/<pid>/mem`'s owner 0 for dumpable other than 1. Every "owner 0" in this file means `mem`'s owner.*
+⚑ *Also 2026-11-22: the defect this SPEC lists at `:86`, `:111`, `:147` and `:418-423` is closed by UP-06; step 3 no longer waits on it.*
