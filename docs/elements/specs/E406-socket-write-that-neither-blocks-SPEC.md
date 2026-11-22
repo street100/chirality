@@ -3,7 +3,7 @@ element: E406
 slug: socket-write-that-neither-blocks
 title: **A socket write that neither blocks nor signals**
 design: arcs/parts/lowering-and-emit-LE84.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -22,7 +22,7 @@ updated: 2026-11-22
   five ways into `TrySendR`, each arm handing the `Sock` back: `ts-sent`,
   `ts-full` (`EAGAIN`, nothing queued), `ts-cut` (unreachable under the bound),
   `ts-hup` (`EPIPE`, `ECONNRESET`) and `ts-err` (the positive errno). A native
-  judge in Phase 190 runs it over a socketpair with twelve run mutant
+  judge in Phase 190 runs it over a socketpair with sixteen run mutant
   compilers and one staged compiler. Separately, e278's fixtures `a1`, `a2`,
   `a4` carry no extern, with Phase 75's verdicts and red sets unchanged.
 - **Chosen shape:** element 3 as rescoped at LE-41 and re-audited PASS
@@ -55,7 +55,7 @@ that run as "the probe".
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the wrapper's syscall, on `nb-sock-send-rest-t` (`lib/lowering/tal/sys.chiral:1049-1073`) | one `sendto`, nr 44, `ptr` and `len` from `ti-bptr` and `ti-blen` (design `:409`) | a six-argument `ti-sys 44` with `NULL, 0` passed as one zero register twice (`:1062`); `nb-sock-send-t` takes `ti-bptr` and `ti-blen` of the payload (`:995-1003`) | agrees: flags 16448 in place of 16384, no allocation between `ti-bptr` and the call |
+| the wrapper's syscall, on `nb-sock-send-rest-t` (`lib/lowering/tal/sys.chiral:1049-1072`) | one `sendto`, nr 44, `ptr` and `len` from `ti-bptr` and `ti-blen` (design `:409`) | a six-argument `ti-sys 44` with `NULL, 0` passed as one zero register twice (`:1060`); `nb-sock-send-t` takes `ti-bptr` and `ti-blen` of the payload (`:995-1003`) | agrees: flags 16448 in place of 16384, no allocation between `ti-bptr` and the call |
 | the five-way split | `r = len` sent, `-11` full, `0 <= r < len` cut, `-32` or `-104` hup, else err (`:409`) | a `ti-tcase` arm has no join; every arm runs to its own `ti-ret` (`nb-sock-recv-t`, `:1009-1036`). Comparisons answer `Bool`, true at tag 0 (`:969`) | **constrains:** `r = len` is tested first, so an empty payload (`r = 0 = len`) is `ts-sent` before the cut test reads `0 <= r`; `ts-hup` is built in two arms, one per errno; seven nested tests in one def of 26 registers, no helper. The probe's prototype parsed, its `t-seq`, `ti-tcase`, `cons`, `pair`, `ti-cona` and `ti-sys` arities checked by a script (`sx.py`) |
 | the sum and extern, `lib/ports/sock.port` | `TrySendR` and `(extern sock-try-send (=> (1 s Sock) Bytes TrySendR))` beside `sock-send` | `SendR` at `:50-52`, `sock-send` at `:95`; the header says each sum's own comment states which arms return what (`:3-11`) | agrees: the sum before `SendR` with its own comment, the extern after `sock-send`'s line, the header untouched |
 | the names | `TrySendR`, `ts-sent` … `ts-err`, `sock-try-send`, `nb-sock-try-send` | none occurs under `lib/`, `prog/` or `tools/` | agrees |
@@ -66,11 +66,11 @@ that run as "the probe".
 | the hand map, `tools/syscall-map/syscall-map.py:143-155` | not in the design | `"sock-recv-fd": ["recvmsg"],` alone on `:153`; `docs/definitions/syscall-map.md:74` reads row 44 `FACED` through `sock-send sock-send-fd` | **constrains:** a new line after `:153`, the doc regenerated with `--md` |
 | the image | not in the design | `sys-lib` is linked whole into every image (design `:303`); the entry goes mid-list | **constrains:** every root's bytes move. The probe: `C1` 2,249,087 B, `C1 != C2`, `C2 == C3`. Phase 25's `E185_BASE_REV` (`tools/test/apply-word.sh:147`), Phase 61's `@Q@` (`prog/gate-region-buffer.chiral:331`) and Phase 58's corpus (`tools/test/effect-row.sh --record`) moved under `E339` for the same cause (`3e3f3f2c`) and are re-read here |
 | the baseline refusal | not in the design | the shipped binary over step 2's `sock.port` refuses each fixture with *"no emitted label for entry compile-main \| skip chain for compile-main: compile-main: extern does not lower: socketpair"* (the probe) | **constrains:** the record names `socketpair`, the first crossing in the def, where `sock-try-send` is the op with no row: the forward scan omits crossings (design `:72-73`), `lowering-and-emit/LE43`'s (`E303`). M1's red set reads the same text |
-| a fixture's socket | a socketpair filled to `ts-full` (design `:556`) | `socketpair` is `AF_UNIX`, `SOCK_STREAM` (`sock.port:89-91`); no crossing sets a socket option | **constrains:** every row runs at the host's default send buffer, where the stream cut bound is 36544 B, not 2240 B (design `:210`). FILL2240 can never be cut there whatever the routine does; the bound is gated by OVER and FILL2240 from both sides, the cut arm by a staged compiler (§4) |
+| a fixture's socket | a socketpair filled to `ts-full` (design `:556`) | `socketpair` is `AF_UNIX`, `SOCK_STREAM` (`sock.port:89-91`); no crossing sets a socket option | **constrains:** every row runs at the host's default send buffer, where the stream cut bound is 36544 B, not 2240 B (design `:210`). FILL2240 can never be cut there whatever the routine does; the bound is gated by OVER and FILL2240 from both sides, the cut arm by a staged compiler (§4). No fixture reaches the floor another way: `wmem_default` is one host-wide value, and a write to it from a fresh network namespace is refused (the SPEC audit's probe, `records/probes/session-5ac3cc62-e406-audit.tar.xz`, `floor.log`). Under the bound no buffer size reaches `ts-cut`: at the floor 2240 B was never cut over every prefill offset and 2241 B was cut 2239 times in 2240 (the same probe, as design `:210` measured) |
 | the floor under `wmem_default` (owed to this step, design `:654`) | the smallest buffer is 4608 B | `wmem_default` is a `proc_dointvec_minmax` sysctl with `.extra1 = &min_sndbuf`, `min_sndbuf = SOCK_MIN_SNDBUF` (`net/core/sysctl_net_core.c:33`, `:692-698` at v6.12.109, fetched from a mirror, unpinned) | agrees: no host setting lowers a stream buffer below the floor `LXSOCKCOREC:1328` names. The pin is owed (§5) |
 | e278's fixtures, decision 10 (`:376`) | `e`, `g`, `h` become defs at their declared types; where the type has no closed inhabitant (`a4`'s `g`), the declaration gains the argument that supplies one | `(def e (-> (w b Bool) (case b (true I64) (false Str))) (lam (b) (case b (true 0) (false ""))))` and its `a2`, `a4` siblings are refused at load, *"load: type mismatch"* (the probe, `run1.log` part A), as `LE85`'s probe p9 measured (`docs/arcs/parts/lowering-and-emit-LE85.md:153-157`): the checker refines no expected type by a case on a variable, so `a1`'s `e` and `a2`'s `g` have no closed inhabitant either | **constrains:** decision 10's own rule applies to all three producers: each gains a parameter `(w v <the case>)` and returns it, and each caller passes one (`d`, `t` gain the parameter; `t`'s reduced call passes `5`). The probe ran Phase 75 over those texts on the shipped binary: 30 passed, 0 failed, MC1 to MC4 and the five witness mutants each on their pinned red set, MC4's `[A4]` included. The design's "at their declared types" is false for `a1` and `a2`, owed to its next revisit (§5) |
 | `E389` (`LE85`) | the fixtures after it (design `:463`) | `E389` is `specced` (`docs/arcs/lowering-and-emit-arc.md:726`); under the shipped binary the three roots compile with their case-typed defs skipped under C3 | agrees: step 4 waits for `E389` built, the order the design took; the code does not force it, the check step 4 reads (no skip record in the three roots) does |
-| `E359`, `E360`, `E262`, `E366`, `E300` | whichever lands second carries the rows (design `:414-417`) | none is built: no `seal-safe-crossings`, `adm-excluded` or `known-externs` under `lib/` | agrees: nothing to carry now. Each one's step 0 recounts `crossing-wraps` (`docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md:228-229`; `E360`'s *"a crossing added later is out until a commit classifies it"*, its SPEC `:113`) and meets this row: nameable at syscall 44, which `nb-sock-send-rest` already issues; seal-safe, since it sets no id, attaches no tracer and maps nothing; its `E262` text the extern verbatim, family `kf-cross` |
+| `E359`, `E360`, `E262`, `E366`, `E300` | whichever lands second carries the rows (design `:414-417`) | none is built: no `seal-safe-crossings`, `adm-excluded` or `known-externs` under `lib/` | agrees: nothing to carry now. Each one's step 0 recounts `crossing-wraps` (`docs/elements/specs/E359-unchecked-code-runs-only-under-SPEC.md:228-229`; `E360`'s *"A crossing added later is out until a commit classifies it"*, its SPEC `:113`) and meets this row: nameable at syscall 44, which `nb-sock-send-rest` already issues; seal-safe, since it sets no id, attaches no tracer and maps nothing; its `E262` text the extern verbatim, family `kf-cross` |
 | `AR4` | nothing here presumes its design (task, design `:462`) | `supervisor.chiral` is not a target; no fixture imports `runtime/supervisor` | agrees |
 | the gate's phase | a phase of its own | `run_phase` lines reach 165 (`tools/test/run-tests.sh:442`); SPECs claim through 189 (`E405`); `Phase 190`, `phase 190` and `run_phase 190` occur nowhere under `docs/`, `records/`, `.planning/`, `tools/`, `lib/` or `prog/`, working tree included | **constrains:** Phase 190, re-grepped at step 0 |
 | the gate's form | a phase whose rows fill, read, refuse and hang up (design `:556`) | `E199`'s gate is the template: judge `prog/gate-send-fd.chiral` on `lib/evidence/gate-judge.chiral`'s `gj-run` (`:163`), front end `tools/test/send-fd.sh` with `edit_def` (one line in one def's span) and the row rename for a table mutant (`:16-24`); Phase 7 sweeps only `lib/` and `prog/` (`run-tests.sh:183-184`) | agrees: judge `prog/gate-try-send.chiral`, front end `tools/test/try-send.sh`, fixtures `tools/test/samples/e406/` |
@@ -82,8 +82,12 @@ that run as "the probe".
   gate at the default buffer with a staged compiler for the cut arm; e278's
   producers as identities over a supplied value, callers passing one; step 4
   after `E389`; Phase 190.
-- **Refusals:** none. Every target admits the chosen shape; decision 10's text
-  is narrower than its own rule, and the rule fits.
+- **Refusals:** one, of decision 10's letter and not its shape: *"defs at
+  their declared types"* is refused at load for `a1`'s `e` and `a2`'s `g` as
+  for `a4`'s `g`. The decision's own no-inhabitant rule covers all three, and
+  `LE85` names an identity as the one producer besides an extern
+  (`docs/arcs/parts/lowering-and-emit-LE85.md:153-157`). Reported to the
+  design's next revisit (§5). Every other target admits the chosen shape.
 
 ### Prior art
 
@@ -311,9 +315,9 @@ remote run printed before it is promoted.
   line in `tools/test/run-tests.sh`.
 - **Change:** the front end copies `tools/test/send-fd.sh`'s shape
   (`:33-146`): resolve the six fixtures under `lib:prog`; build them with `$CC`
-  (the base rows); build the staged compiler SB and the mutants M1 to M11 of §4,
+  (the base rows); build the staged compiler SB and the mutants M1 to M16 of §4,
   each a compiler from `prog/compiler.prog` over a fresh scratch copy of
-  `lib/` (M10 and M11 over SB's) holding one `edit_def` (one line inside
+  `lib/` (M10, M11 and M16 over SB's) holding one `edit_def` (one line inside
   `nb-sock-try-send-t`'s span) or, for M1, the row rename; rebuild every fixture
   with each; hand the judge its inputs on stdin as lines and run it last. A
   refused edit hands in the base as its own mutant source, which the judge
@@ -375,16 +379,23 @@ remote run printed before it is promoted.
 | HUP | `hup`, `$CC` | the peer closed, default `SIGPIPE` | 42: `ts-hup` twice on the threaded `Sock`; the run is `gj-ran`, not `gj-signaled 13` |
 | EMPTY | `empty`, `$CC` | 0 B to an open, then a closed peer | 42: `ts-sent`, then `ts-hup` |
 | CUT | `big`, SB | the bound lifted, 400,000 B into an empty default buffer | 43: `ts-cut n`, 0 < n < 400,000, n drained (the probe: the kernel's 219,264 class, design `:210`) |
-| M0 | | each of M1 to M11 handed in once | eleven `mut` lines |
+| M0 | | each of M1 to M16 handed in once | sixteen `mut` lines |
 
 - **The stage, SB:** in `nb-sock-try-send-t`, `(ti-const 4 2240)` made
   `(ti-const 4 1000000000)`. It is CUT's peer, not a mutant. Every other row
   rebuilt by it reads as under `$CC` but OVER, which reads 1 (`ts-sent`): the
   probe.
 - **Mutants, each run** (each a compiler build, `records/author-calls.md:549`).
-  M1 to M9 are built over `lib/` and rebuild the six fixtures; M10 and M11 over
-  SB's `lib/` and rebuild `big` for CUT. Every red set below was measured by the
-  probe against the prototype, every other rebuilt row green.
+  M1 to M9 and M12 to M15 are built over `lib/` and rebuild the six fixtures;
+  M10, M11 and M16 over SB's `lib/` and rebuild `big` for CUT. Every red set
+  below was measured against the prototype, every other rebuilt row green: M1
+  to M11 by the probe (`run2.log`, which prints M4's exit 200 as `sig72`, its
+  runner reading any code above 128 as a signal), M4 again and M12 to M16 by
+  the SPEC audit (`records/probes/session-5ac3cc62-e406-audit.tar.xz`,
+  `audit-run.log`, exits and signals told apart). M12 to M16 put a register
+  that holds no descriptor in each reachable arm's `Sock` field; a row reads
+  the handed-back `Sock` by sending on it, or by closing it, which is what ends
+  `b`'s stream for the drain.
 
 | mutant | edit in `nb-sock-try-send-t` unless named | rebuilds | pinned red set |
 |---|---|---|---|
@@ -399,6 +410,11 @@ remote run printed before it is promoted.
 | M9 | `(ti-cona 17 1 (cons 0 nil))` made `(ti-cona 17 0 (cons 0 nil))`, `ts-full` built at `ts-sent`'s tag | the six | [FILL24 FILL2240]: the fill never stops, the cap, exit 109 |
 | M10 | over SB: `(ti-cona 14 2 (cons 10 (cons 0 nil)))` made `(ti-cona 14 2 (cons 9 (cons 0 nil)))`, the cut's count 0 | `big` | [CUT]: exit 45 |
 | M11 | over SB: `(ti-prim 13 (op-lei) 9 10)` made `(ti-prim 13 (op-lti) 9 9)`, the cut arm never taken | `big` | [CUT]: a negative errno, exit 2 |
+| M12 | `(ti-cona 12 0 (cons 0 nil))` made `(ti-cona 12 0 (cons 10 nil))`, `ts-sent`'s `Sock` the count | the six | [FILL24 FILL2240 OVER BIG EMPTY]: the next send `EBADF`, exits 119, 119; OVER and BIG timed out, the drain waiting on the descriptor never closed; EMPTY's `Sock` fd 0, exit 11 |
+| M13 | `(ti-cona 17 1 (cons 0 nil))` made `(ti-cona 17 1 (cons 10 nil))`, `ts-full`'s `Sock` the errno | the six | [FILL24 FILL2240]: the send after the read `ts-err`, exit 23 |
+| M14 | `(ti-cona 20 3 (cons 0 nil))` made `(ti-cona 20 3 (cons 10 nil))`, `ts-hup`'s `Sock` the errno | the six | [HUP]: the second send `EBADF`, exit 10; EMPTY's second send is its last and green |
+| M15 | `(ti-cona 7 4 (cons 6 (cons 0 nil)))` made `(ti-cona 7 4 (cons 6 (cons 6 nil)))`, the refusal's `Sock` the errno | the six | [OVER BIG]: the 24 B send `EBADF`, exit 23 |
+| M16 | over SB: `(ti-cona 14 2 (cons 10 (cons 0 nil)))` made `(ti-cona 14 2 (cons 10 (cons 10 nil)))`, the cut's `Sock` the count | `big` | [CUT]: timed out, the drain waiting on the descriptor never closed |
 
 - **No mutant, by impossibility** (`:549` admits impossibility alone):
   - the second `ts-hup` arm (`ECONNRESET`): never returned by an `AF_UNIX` send
@@ -416,15 +432,19 @@ remote run printed before it is promoted.
   (M9), until `E300` names constructors.
 - **Census rule:** the gate holds no count; `docs/decisions/decision-census-gates.md`
   does not reach it.
-- **Named phase:** Phase 190, `try-send.sh`. Twelve compiler builds (SB, M1 to
-  M11), about 2 s each on shredtower; run through `tools/contain/remote.sh`.
+- **Named phase:** Phase 190, `try-send.sh`. Seventeen compiler builds (SB, M1
+  to M16), about 2 s each on shredtower, and five runs to the 20 s deadline
+  (M2's two, M12's two, M16's one); run through `tools/contain/remote.sh`.
 - **Phase 75:** after step 4, `stuck-case.sh` 30 passed, its nine mutants on
   their pinned sets, the reading the probe took on the shipped binary.
 - **Stated bound:** the gate shows the crossing lowers and runs, never blocks on
   a full buffer, never raises `SIGPIPE`, queues a payload up to 2240 B whole and
-  refuses 2241 B and above with nothing written, hands the `Sock` back usable on
-  `ts-full`, `ts-err` and `ts-hup`, and that the cut arm carries the count the
-  kernel queued when the bound is lifted. One process holds both ends of an
+  refuses 2241 B and above with nothing written, hands the `Sock` back on every
+  reachable arm (usable on `ts-sent`, `ts-full`, `ts-err 90` and `ts-hup`, the
+  live descriptor on `ts-cut`, M12 to M16), and that the cut arm carries the
+  count the kernel queued when the bound is lifted. The second `ts-hup` arm and
+  `ts-err` with a kernel errno are unreached, so their `Sock` is read by the
+  type of `TrySendR` alone. One process holds both ends of an
   `AF_UNIX` stream socketpair at the host's default buffer. That 2240 B is
   never cut at the 4608 B floor rests on the design re-audit's measurement
   (design `:210`, 4481 sends at every prefill offset on two kernels) and the
@@ -432,7 +452,7 @@ remote run printed before it is promoted.
   are not reached.
 - **Done when:** this SPEC passes SPEC audit, step 2 lands at a named fixpoint
   (`C2 == C3` expected) with its land checks and re-pins green, step 3 lands
-  Phase 190 with every row green and SB, M1 to M11 each run on its pinned red
+  Phase 190 with every row green and SB, M1 to M16 each run on its pinned red
   set, and step 4 lands after `E389` with Phase 75 at 30 and no skip record in
   the three roots.
 
@@ -474,3 +494,57 @@ remote run printed before it is promoted.
   `docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md` (the image re-pins),
   `docs/elements/specs/E389-type-level-content-lowers-by-SPEC.md`, [[banks/port]],
   [[banks/attack-position]] Shard 7, `records/author-calls.md:816`, `:821`.
+
+## 6. SPEC audit, 2026-11-22
+
+**AUDITED**, no FLAG. Seven FIXes. Read at `dc62a91e`, where `lib/`, `prog/`,
+`bin/` and `tools/test/run-tests.sh` equal `9f7add21`. Two probes on
+shredtower through `tools/contain/remote.sh` (peaks 10 MB and 627 MB), the
+SPEC probe's `apply.py` and `fx/` unchanged; sources and logs, no ELF, in
+`records/probes/session-5ac3cc62-e406-audit.tar.xz` (`floor.log`,
+`audit-run.log`).
+
+- **Citation truth.** The design lines, `sock.port`, the manifest, the table,
+  `sys-lib`'s run, `compile-emit`, `diag`, the hand map, the doc row, the
+  three re-pin sites, `gate-judge`, `send-fd.sh`, `records/author-calls.md`
+  `:549`, `:698`, `:816`, `:821`, FD-206 and FD-244 hold. §3's def body equals
+  the probe's `apply.py` token for token outside comments. FIX: `ti-sys 44`
+  in `nb-sock-send-rest-t` is at `sys.chiral:1060`, not `:1062`, and the def
+  ends at `:1072`. FIX: `E360`'s quote opens with a capital (its SPEC `:113`).
+- **Code-forces honesty.** FIX: §2 read *"Refusals: none"* while its e278 row
+  reports decision 10's *"at their declared types"* false for `a1` and `a2`;
+  it now names that refusal of the letter. The e278 change is fixture-only and
+  keeps every red set meaningful. Each row still compares the case it was
+  written for: `a1`'s `d` against `e`'s codomain at `b`; `a2`'s `h` domain
+  against `g`'s codomain substituted at `x`, and the reduced call at `true`;
+  `a4`'s arm text with `c` between `A` and `b`. The supplied value adds one
+  more conversion of the same shape at each call, and removes none. A1 to A4
+  are admit rows, and only a stricter conversion turns them red. MC4 still
+  turns A4 (`run2.log`). `LE85` measured that a body at such a type can be
+  written only over an extern or an identity (`LE85.md:153-157`), so the
+  identity is the one producer left once the extern goes, and no other root,
+  script or judge reads these three files.
+- **Gate soundness.** FIX: §1 counted twelve run mutants where §4 ran eleven.
+  FIX: no mutant aimed at the claim that every arm hands the `Sock` back. M12
+  to M16 (one per reachable arm, M16 over SB) put a register that holds no
+  descriptor in the arm's `Sock` field. Each was run and seen red where §4 now
+  pins it, every other row green. The rows already read the returned `Sock`,
+  by sending on it, or by closing it to end the drain. The fixtures are
+  unchanged. FIX: M4's exit 200 shows as `sig72` in `run2.log`, from the
+  runner's reading of codes above 128. Re-run with exits and signals told
+  apart, it is exit 200. CUT under SB reads 43, and M10 and M11 turn it to 45
+  and 2 (`run2.log`). FIX, the floor: no fixture reaches the 4608 B floor
+  without a crossing, since `wmem_default` is host-wide and refuses a write
+  from a fresh network namespace. Under the bound no buffer reaches `ts-cut`:
+  at the floor, 2240 B was never cut at any prefill offset, and 2241 B was cut
+  2239 times in 2240. So the cut arm is reached only with the bound lifted, and
+  SB is the only route. Written into §2 and the stated bound. Phase 190 is
+  free: no `run_phase 190` in `run-tests.sh` (HEAD or working copy), and no
+  claim under `docs/`, `records/` or `.planning/`, the queue included.
+- **Plan sizing.** Unchanged. Step 2 is one commit under the build rule,
+  step 3 one commit at seventeen compiler builds.
+- **Residue.** Every `E#` named is minted.
+- **Prior art.** §2's stands. No query added. The floor's clamp pin stays owed
+  (§5).
+
+Next step: step 0 of the build, with step 4 after `E389` is built.
