@@ -6,7 +6,7 @@ kind: decision
 origin: new
 req: 2
 status: audited
-updated: 2026-11-19
+updated: 2026-11-22
 ---
 
 # shrednet/SN13: what a kind of sending narrows
@@ -132,9 +132,9 @@ and F2 follow.
 
 | crossing | element | where declared | what calls it in `E357`'s `hop-table-io.chiral` (`E357` SPEC `:179-215`) |
 |---|---|---|---|
-| `sock-send-some`, `sock-recv-some`, `sock-fd-number` | `E356`, SPEC audited | `docs/elements/catalog.md:787` | a stream or tether link's write, read and poll entry; `sock-recv-some` and `sock-fd-number` also a bus peer's join `Sock` (decision 17) |
+| `sock-send-some`, `sock-recv-some`, `sock-poll` | `E356`, SPEC draft | `docs/elements/catalog.md:787` | a stream or tether link's write and read, and the wake's one poll over the `Sock`s and `LSock`s lent to it (`E357` SPEC §16); `sock-recv-some` also a bus peer's join `Sock`, and `sock-poll` the join `Sock`s `pool-bus-step` lends (decision 17). ⚑ *Said `sock-fd-number`, the poll entry, until 2026-11-22: `records/author-calls.md:755` ruled (b), and `E356` removed it for `sock-poll` over `PollSocks` and `PollLSocks` (SN-43, SN-44)* |
 | `sock-close` | `E125` | `lib/ports/sock.port:75` | a hung-up stream or tether link; a join `Sock` |
-| `nb-poll` | lowered | `sock.port:79`; reached through `runtime/poll`'s `poll-fds`, whose defs name no other crossing (`E357` SPEC `:83`) | every wake |
+| `nb-poll` | lowered | `sock.port:79`; reached through `runtime/poll`'s `poll-fds`, whose defs name no other crossing (`E357` SPEC `:83`) | none: `sock-link.chiral` imports no `runtime/poll` (`E357` SPEC §16, C2). ⚑ *Said "every wake" until 2026-11-22; the wake calls `sock-poll` (SN-44)* |
 | `time-mono` today, or the read `clock/TI2` routes; the `Clock`'s acquisition, unruled | open | `lib/ports/clock.port:32`; `docs/arcs/clock-arc.md:147`; `SN7` decision 11 (`shrednet-SN7.md:380`); `records/author-calls.md:754` | every wake (`E357` SPEC row J) |
 | `pool-create` | `E349` | `lib/ports/pool.port:26` | `node-link-bus` |
 | `pool-write`, `pool-write-word` | built; `E356` | `pool.port:27`; `catalog.md:787` | a bus frame and its cursor |
@@ -328,9 +328,9 @@ shrednet protocol carries or loses it.
 
 | crossing | stream | tether | pool bus | connection |
 |---|---|---|---|---|
-| `sock-send-some`, `sock-recv-some`, `sock-fd-number`, `sock-close` | yes | yes | yes | yes |
-| `nb-poll`, the monotonic read `clock/TI2` routes (`time-mono` today), and the `Clock`'s acquisition crossing if one is ruled (decision 17) | yes | yes | yes | yes |
-| `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` | yes | | yes | yes |
+| `sock-send-some`, `sock-recv-some`, `sock-poll`, `sock-close` ⚑ *said `sock-fd-number` until 2026-11-22 (SN-43)* | yes | yes | yes | yes |
+| the monotonic read `clock/TI2` routes (`time-mono` today), and the `Clock`'s acquisition crossing if one is ruled (decision 17) ⚑ *Said `nb-poll` first until 2026-11-22: the wake polls by `sock-poll` and `sock-link.chiral` imports no `runtime/poll` (`E357` SPEC §16, SN-44)* | yes | yes | yes | yes |
+| `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` ⚑ *2026-11-22, SN-44: a stream program lends its listener to the step in a `PollLSocks` and ends the vector handed back by `lsock-close`; `sock-link.chiral` names no `LSock` crossing, so `lsock-close` stays this row's and the stream establishment module's (`E357` SPEC §16)* | yes | | yes | yes |
 | `SN29`'s connect start and finish (`E403`), `native-protocol/N3`'s listen-side crossings ⚑ *Said `nb-sock-connect-in` in the tether and connection columns until 2026-11-22: `SN29` decision 13 (`docs/arcs/parts/shrednet-SN29.md:305`) moves it into no column, `E129` staying the blocking HTTP client, and `E379` lists no crossing of this row until `E403` adds them (SN-39, SN-40)* | | yes | | yes |
 | `pool-create`, `pool-write`, `pool-write-word`, `pool-close` | | | yes | yes |
 | `pool-map`, `pool-view-read`, `pool-view-read-word`, `pool-view-close` | | | yes | yes |
@@ -341,7 +341,7 @@ its own, so they stay two by the row's rule. `N3`'s listener is unbuilt; if
 it yields an `LSock` (the porttype names a listening socket of any family,
 `lib/ports/sock.port:20`), `sock-accept` and `lsock-close` join the tether's
 column, and the two stay apart by `sock-connect` and `sock-listen` against
-`SN29`'s start and finish (⚑ *said `nb-sock-connect-in` until 2026-11-22, SN-40*). Pool bus contains the stream's set and gains twelve. `socketpair`, `sock-send`, `sock-recv`, `poll2`,
+`SN29`'s start and finish (⚑ *said `nb-sock-connect-in` until 2026-11-22, SN-40*). Pool bus contains the stream's set and gains twelve. `socketpair`, `sock-send`, `sock-recv`, `poll2`, `nb-poll` (⚑ *in every set until 2026-11-22, SN-44*),
 `adopt-fd`, `read`, `write-fd` and `fcntl` are in no set.
 
 ### The split
@@ -349,7 +349,7 @@ column, and the two stay apart by `sock-connect` and `sock-listen` against
 | module | holds | names |
 |---|---|---|
 | `hop-table.chiral`, `(cat A)` | `E357`'s pure state, `HopTable` generic in the type of its linear `buses` field and every pure def generic in it; `nl-bus` with no handle field; the type of each bus's handles keyed by id (types alone, as the module imports the ports today, `E357` SPEC row C); the bus arm's maker at that type, taking the writer's `(Pool 79332)` and kept `Fd` and handing both back on refusal | nothing |
-| the `Sock` link module | the per-link write, read and close of stream and tether links, the poll and the clock read, each generic in the table's `buses` type; the step a stream or tether program calls, at `Unit` | `sock-send-some`, `sock-recv-some`, `sock-fd-number`, `sock-close`, `nb-poll`, the monotonic read |
+| the `Sock` link module | the per-link write, read and close of stream and tether links, the poll and the clock read, each generic in the table's `buses` type; the step a stream or tether program calls, at `Unit` | `sock-send-some`, `sock-recv-some`, `sock-poll`, `sock-close`, the monotonic read ⚑ *said `sock-fd-number` and `nb-poll` until 2026-11-22 (SN-43, SN-44)* |
 | the stream establishment module | a link opened to a pathname unix socket, a listener and its accept | `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` |
 | the tether establishment module, `SN29`'s | the AF_INET client and listener, each site greppable | `SN29`'s start and finish, `N3`'s ⚑ *Said `nb-sock-connect-in` until 2026-11-22 (`SN29` decision 13, SN-40)* |
 | the pool bus module | `node-link-bus`'s crossings, `bus-offer`, the join, the ring, the close of the `buses` field the table's close answers, and the step at its `buses` type, serving the `Sock` links through the `Sock` link module and then the bus arms | its twelve, importing the `Sock` link and stream establishment modules |
@@ -463,3 +463,40 @@ This run writes only this file.
 7. **Tier:** the `Table` field and §2's reading of the reach model cite
    `.planning/REACH-MODEL.md`, as the shrednet arc does throughout; a human
    tier home for `:288` would let decision 8 cite it.
+
+## 7. Revisit SN-47, 2026-11-22: `sock-poll` in the columns, and `lsock-close` after the step
+
+⚑ The columns listed `E356`'s `sock-fd-number` and the lowered `nb-poll` in
+every set, `nb-poll` reached through `runtime/poll`'s `poll-fds` (§2 `:135`,
+`:137`; the sets `:331-332`; the split `:352`). `records/author-calls.md:755`,
+ruled (b) on 2026-11-22, keeps every descriptor integer at the TAL floor;
+`E356`'s revisit SN-43 removes `sock-fd-number` and builds `sock-poll (=> (1 v
+PollSocks) (1 w PollLSocks) I64 SockPollR)` (E356 SPEC `:695`, §6), and
+`E357`'s revisit SN-44 has the wake call it once over the lent handles, with
+`sock-link.chiral` importing no `runtime/poll` (E357 SPEC §16, C2). Every
+decision holds; the sets move by one spelling and one removal.
+
+**What moved, in place with line counts held:** front matter `updated`;
+§2 `:135` and `:137`; the sets `:331`, `:332` and `:333`; the paragraph after
+them `:344`; the split `:352`.
+
+- Every column lists `sock-poll` where it listed `sock-fd-number`, and no
+  column lists `nb-poll`, which joins the crossings in no set. Decision 12
+  takes a set as what its kind modules' defs name, and after SN-44 no kind
+  module names `nb-poll`. The stream column counts nine, the tether five, pool
+  bus and connection twenty-one each, before `E403`, `N3`, `SN43` and `TI2`.
+- `lsock-close` stays in the stream, pool bus and connection columns by the
+  establishment row (`:333`). Under SN-44 `hop-table-step` lends the
+  `PollLSocks` its caller hands it and answers it back, so a stream program
+  holding a listener ends that vector by `lsock-close`; `sock-link.chiral`
+  names no `LSock` crossing, and the split's `Sock` link module gains none.
+  The tether's `lsock-close` arrives with `N3`'s listener at `E403`'s build,
+  as before.
+
+**Prior art.** SN-43's: nix builds a `PollFd` from a `BorrowedFd`, never from
+an integer the caller holds (NIXPOLL:18-21, :38-48, FD-192 at
+`records/findings.md:5829`). No new fork; `pledge(2)` stays owed.
+
+**Residue.** `E379`'s clauses and NC1's count read these columns (its §9).
+The design's status stays `audited`: no decision moved, as SN-40's re-spelling
+of the tether column left it.

@@ -137,7 +137,7 @@ plan and the table and answering the new id
 | `nb-sock-connect-in` | `sock.port:69` | `E129`, `crossing-wraps.chiral:53` | the tether's client; its sites are `SN29`'s (`docs/arcs/shrednet-arc.md:197`). ⚑ *2026-11-22, SN-39: `SN29` (`E403`) connects a tether by two crossings of its own over a connecting porttype in `sock.port`, and this crossing leaves every column, `E129` staying the blocking HTTP client (`docs/arcs/parts/shrednet-SN29.md:305-306`)* |
 
 The three crossings `E356` mints (`sock-send-some`, `sock-recv-some`,
-`sock-fd-number`) and `clock/TI2`'s routed monotonic read are not declared
+`sock-poll`; ⚑ *said `sock-fd-number` until 2026-11-22, SN-43*) and `clock/TI2`'s routed monotonic read are not declared
 yet; `E357` builds after both (`E357` SPEC row T, `:94`), and this row after
 `E357`.
 
@@ -471,3 +471,19 @@ pathname deferral is answered by `SN40` decision 8, its residue 2
 (`docs/arcs/parts/shrednet-SN40.md:420-421`), not taken here. The roster row
 stays `specced`. A `pipeline-audit` DESIGN re-audit of decisions 7 and 12 is
 owed.
+
+## 8. Revisit SN-47, 2026-11-22: `sock-poll` among `E356`'s crossings
+
+⚑ §2 named `E356`'s three crossings as `sock-send-some`, `sock-recv-some` and
+`sock-fd-number` (`:139-140`). `records/author-calls.md:755`, ruled (b) on
+2026-11-22, and `E356`'s revisit SN-43 put `sock-poll` over `PollSocks` and
+`PollLSocks` in `sock-fd-number`'s place (E356 SPEC `:695`, §6); `:140` reads
+`sock-poll`. `SN13`'s columns follow (`docs/arcs/parts/shrednet-SN13.md`
+§7): `sock-poll` in every set, `nb-poll` in none.
+
+The stream establishment module holds: `stream-listener-close` is
+`lsock-close` (`:285`) and its defs name exactly its four crossings. SN-44's
+`hop-table-step` hands a stream program's lent `PollLSocks` back, and the
+program ends it by `lsock-close`, which `stream-protocol` lists; the `Sock`
+link module names no `LSock` crossing (E357 SPEC §16). Every decision holds;
+the status stays `draft` and the roster row `specced`.
