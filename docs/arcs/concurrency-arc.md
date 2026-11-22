@@ -261,4 +261,4 @@ consumer's result cannot feed an ω position (CN-03), and the scheduler's
 remaining inputs are the clock crossing and a descriptor projection (CN-04).
 Four author calls stand at `records/author-calls.md:752-755`; the roster row
 for the scheduler opens once `:752` is ruled. `.planning/ASYNC-PLAN.md` holds
-the proposed lesson order for the author to build it.
+the proposed lesson order for the author to build it. `:755` ruled (b) 2026-11-22: the task table holds the `Sock` handles and builds its pollfd cell at the TAL floor, so no `sock-fd` projection exists.
