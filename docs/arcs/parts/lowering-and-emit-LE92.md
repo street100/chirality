@@ -315,3 +315,5 @@ No NEEDS-AUTHOR.
   - The GHC claim in Prior art is unpinned, owed to a `research` run.
   - [[banks/erasure]] has no shard on an annotation at a head; a `doc-audit`
     after `E323`'s build.
+
+⚑ *2026-11-22, from `E323`'s revisit (LE-38): decision 5's retirement of `E384`'s strips is refuted; `seal-erase` places an annotated head after `E323`'s pass (probes se4, se6 in `records/probes/session-5ac3cc62-e323-rev3.tar.xz`), so the strips stay, re-pinned to Phase 57 rows R40 and R41, and `E323` builds after `E384`.*

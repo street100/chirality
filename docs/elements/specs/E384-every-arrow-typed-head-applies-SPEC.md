@@ -464,3 +464,5 @@ so building it per row under twenty labels is not a heavy step.
   [[arcs/parts/lowering-and-emit-LE83]], [[arcs/parts/enforcement-N63]],
   [[elements/specs/E256-closure-dispatch-one-closure-sum-SPEC]],
   [[elements/specs/E367-lowerings-refusal-profile-SPEC]], [[banks/erasure]].
+
+⚑ *2026-11-22, from `E323`'s revisit (LE-38): residue 3 is `E323`'s now (R4 widened to every annotated head); the strips stay for heads `seal-erase` places after `E323`, and M18 and M19 re-pin to rows R41 and R40 when `E323` builds.*
