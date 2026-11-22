@@ -454,3 +454,12 @@ change to the files it cites is unverified.
 - evidence: docs/arcs/parts/shrednet-SN18.md:8, :17, :75, :312, :326, :375, :449, :651-656, :1195-1302; docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:6, :22, :27-28, :36, :46-50, :65, :79, :83, :85, :126, :162-163, :171-174, :218, :248, :251, :276, :302, :368, :371, :401, :403, :408-409, :744-863; docs/arcs/parts/shrednet-SN20.md:315, :323, :325, :361-386, :517-521, :545-548, :567-570; docs/banks/attack-position.md:490-502; docs/elements/catalog.md:812; docs/elements/ledger.md:634; records/author-calls.md:817
 - checked:  2026-11-22
 - element:  E381
+
+### SN-50 SN18's re-audit after SN-49 passes; the holdings summary's second index is a revisit of SN20, since it moves SN20's settled decisions 10 and 16
+
+- state:    OPEN
+- claim:    `docs/arcs/parts/shrednet-SN18.md` §15 needs `HoldingsSummary v k`, marks at `v` and the party at `k`, and left it to *"`E405`'s SPEC … or"* a revisit of `SN20`; `docs/arcs/parts/shrednet-SN20.md` binds one form: the face `:361-386`, decision 16 `:328` (one index, `holdings-summary-crypto-form`, `alg` a `(MarkAlg l)`), decision 10 `:322` (the party digest read by `mark-digest-of`).
+- measured: DESIGN re-audit of SN18, text-level, **PASS**, eleven FIXes, no FLAG; status back to `audited`, roster row `specced`. The two-index requirement conflicts with `SN20` as written: `mark-digest-of` answers at `mark-crypto-form` (E385 SPEC `:265`), a party digest sits at `party-crypto-form` and is read by `E391`'s `party-digest-of` (E391 SPEC `:789`), and a SPEC re-deciding a design's settled shape fails the SPEC charter's check 2. SN18 §15 now routes the second index through a revisit of `SN20` before `E405`'s SPEC; that revisit settles the module constant's place, the index the `alg` takes, and how a decoder generic in `k` reads the party bytes. Open until it lands.
+- evidence: docs/arcs/parts/shrednet-SN18.md:8, :17, :161, :407, :442, :486, :493, :501, :1260, :1266-1268, :1270, :1285, :1302, §16; docs/arcs/parts/shrednet-SN20.md:322, :328, :361-386; docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:265; docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:789; docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:273-275, :795-805
+- checked:  2026-11-22
+- element:  E405

@@ -5,7 +5,7 @@ title: the router over `SN42`'s route primitive; `Hop`, `Way`, the fields `HopTa
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -14,7 +14,7 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 > `pack.py --start` scaffolded it and moved the roster row to `designed`
-> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it, §12 the revisit after `SN29`'s design audit, §13 the revisit after `E402`'s SPEC draft, §14 the re-audit after §12 and §13, §15 the revisit after `SN20` minted `E405`.
+> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it, §12 the revisit after `SN29`'s design audit, §13 the revisit after `E402`'s SPEC draft, §14 the re-audit after §12 and §13, §15 the revisit after `SN20` minted `E405`, §16 the re-audit after it.
 
 ## 1. The obligation
 
@@ -158,7 +158,7 @@ Once §2 is subtracted:
 
 1. **No `Hop` and no `Way`.** Neither type exists anywhere in the tree.
 2. **`HopTable` lacks four fields:** the hold, the peers heard, the open
-   routes joined, and the routes joined under a grant.
+   routes joined, and the routes joined under a grant; ⚑ §15: and two more, `summaries` and `own-summary`, `E405`'s router side.
 3. **No router.** Nothing folds ways into a route, and nothing threads the
    linear table through that fold (fact 2).
 4. **No read from a `.manifest`.** Nothing checks declared routes before they
@@ -404,7 +404,7 @@ range check and `SN10`'s encoder.
 | a key set chosen to collide, the bucket degenerating to a list | 407 | nothing built | construction: every keyed field is an E27 AVL map (`lib/prelude/map.chiral:1-8`), `O(log n)` for any key set, with no hash table: a digest is a key compared whole under `mark-digest-cmp`, never a bucket index |
 | keys sharing long hash prefixes, deepening the trie | 407 | | not reachable: no trie; a digest key is compared whole |
 | memory consumed by inserts | 400 | | `peers-heard` is bounded by its room of live entries, entries naming a closed link dropped first, and an insertion past it is refused (G9, G13); `joined` is bounded by the rows the program reads, one per party (decision 15); `held` and `joined-gated` grow from the instance's own stores and grants, `held` by each value's bytes beside its mark, and a digest from the wire is only looked up, never inserted (`shrednet-SN17.md:366`), R19's unbounded holder storage, a W7 limit (`docs/banks/wire.md:761-763`) |
-| output order drawn from hash order | none | | construction: the router never iterates a map; order is the way list alone |
+| output order drawn from hash order | none | | construction: the router never iterates a map; order is the way list alone. By §15 the publish walks `held` and the hear walks `summaries` by `m-fold`, ascending under `mark-digest-cmp` (`lib/prelude/map.chiral:160-168`), an order fixed by the key set alone |
 | lookup time revealing a key or its presence | 208 | | limit: the lookups are not constant time. They run in the asker's own process, and an ask leaves only on `E347`'s fixed beat (`SN9`), so lookup time does not reach the wire. The grant compare in G1 is the asker's own grant against its own table; the endpoint's compare is `SN25`'s |
 | recovering the hash or its key to aim the collision | 407, 328 | | not reachable for the map, which has no bucket. The keys are FNV-1a-64 digests, public, and a meet in the middle reaches a chosen digest (FD-238, `records/findings.md:6762`): a crafted value at a held digest is refused by `hop-table-hold`, so it never displaces a held one (G1); a holder elsewhere serving crafted bytes at an asked digest and size passes the asker's check, the insecure mark's limit, `SN32`'s upgrade (`docs/arcs/shrednet-arc.md:200`) |
 
@@ -439,7 +439,7 @@ question (`docs/elements/catalog.md:479`).
 
 - **Elements:** one. Each part constrains the others: `Way`'s arms are the
   router's cases, `Hop`'s arms are what the read validates and what
-  `hop-route-links` and `hop-route-pair` map, the table's four fields are what
+  `hop-route-links` and `hop-route-pair` map, the table's four fields, and by §15 `summaries` at the `w-peer` check, are what
   each arm reads, and the three routers share one fold, the open and party routers one arm set (§13).
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
@@ -483,14 +483,14 @@ question (`docs/elements/catalog.md:479`).
     `none` for `hop-held`.
   - G13: with the room full, closing one heard peer's link and hearing a new
     peer admits the new one; with every entry live, the insertion is refused.
-    A link closed and a new one made never share an id. By §13, the SPEC's G16: `hop-table-route-party` serves no `w-held`, serves `w-peer` only for its own party, a joined route ahead of the adjacency, and the bus and tether ways as `hop-table-route` does.
+    A link closed and a new one made never share an id. By §13, the SPEC's G16: `hop-table-route-party` serves no `w-held`, serves `w-peer` only for its own party, a joined route ahead of the adjacency, and the bus and tether ways as `hop-table-route` does. By §15, the SPEC's G17 to G20, `SN20`'s R1 to R7.
 
   Mutants: the fold taking the last serving way (G4 red); `rest` keeping the
   way that served (G4 red); the gated compare dropped (G6 red); the open
   router reading `joined-gated` (G7 red); heard ahead of joined (G3 red); the
   bus-last check dropped (G8 red); `hop-route-pair` taking the widest pair
   (G12 red); the read refusing a mixed route (G8 red); the drop of closed
-  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red); the read's joined test dropped, so the last row for a party stands (G8 red). By §13: the party router serving `w-held`, and its party match dropped (G16 red); heard ahead of joined, now in `hop-table-way-any`, reds G3 and G16.
+  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red); the read's joined test dropped, so the last row for a party stands (G8 red). By §13: the party router serving `w-held`, and its party match dropped (G16 red); heard ahead of joined, now in `hop-table-way-any`, reds G3 and G16. By §15: M25 to M30, the check placed in `hop-table-way-any` (M27) reddening the party route's row.
 - **Size:** about eight files and 770 lines. In `hop-table.chiral`, about 345:
   two data and the result data (~45), four fields at the parameters `E357` declares (~10), three routers and the
   per-way arms, `hop-table-way-any` shared (~120), the read (~65), three inserts with the drop and the hold's and join's refusals (~65),
@@ -498,7 +498,7 @@ question (`docs/elements/catalog.md:479`).
   lines and its shell about 110, against `E350`'s 150 and 90 for seven rows
   (`docs/arcs/parts/shrednet-SN42.md:352-358`), scaled to thirteen. Add a sample
   manifest (~30), two refusal fixtures (~15 each), one phase line, and the
-  names in `E342`'s file. It is a leaf, with no compiler generation. `E357`'s SPEC declares `HopTable`'s four parameters (`:191`, SN-27), so this build adds fields and re-types no def naming the table (§11).
+  names in `E342`'s file. It is a leaf, with no compiler generation. `E357`'s SPEC declares `HopTable`'s four parameters (`:191`, SN-27), so this build adds fields and re-types no def naming the table (§11). §15 adds about 180: 80 in `hop-table.chiral`, 60 in the subject, 40 in the judge.
 - **Related:** [[arcs/shrednet-arc]], [[banks/wire]],
   [[banks/attack-position]], [[banks/capability]], `E27`, `E163`, `E341`,
   `E342`, `E350`, `E351`, `E354`, `E357`, `shrednet/SN7`, `shrednet/SN8`,
@@ -1257,17 +1257,17 @@ decisions 1 to 7 and 9 to 15, and every other part of the face stand.
   mark needs a field and a reader; the face named neither. (3) The face binds
   one form `l` to the summary's party digest and to the marks it claims. The
   table holds parties at `k` and marks at `v`, two indices that differ in the
-  subject (`party-crypto-form`, `mark-crypto-form`; the SPEC's X2 refuses one
-  for the other), so `holdings-summary-dec` with a `(MarkDigest k)` and
+  subject (`party-crypto-form`, `mark-crypto-form`; `E381`'s SPEC X2 refuses a hold at `v` = `party-crypto-form`, E381 SPEC `:273-275`), so `holdings-summary-dec` with a `(MarkDigest k)` and
   `holdings-summary-claims` with a `(MarkDigest v)` cannot both hold of one
   `(HoldingsSummary l)`. This design types the field `(HoldingsSummary v k)`:
   the marks at the first index, the party at the second, as `Way` takes
-  `r k`. `E405`'s SPEC takes the second index (build from a `(MarkDigest k)`
-  and a `(List (MarkDigest v))`, decode with a `(MarkDigest k)` to a
-  `(HoldingsSummaryRead v k)`, claims over a `(MarkDigest v)`), or returns
-  the face to a revisit of `SN20` with this section as trigger. Nothing
-  else in `E405`'s design moves.
-- **Gate, for the SPEC:** `SN20`'s router rows R1 to R7 (`:517-521`) run in
+  `r k` (build from a `(MarkDigest k)` and a `(List (MarkDigest v))`, decode
+  with a `(MarkDigest k)` to a `(HoldingsSummaryRead v k)`, claims over a
+  `(MarkDigest v)`). (1) and (2) are the face's to fix at `E405`'s SPEC; (3) is not: it moves `SN20`'s RESOLVED decision 16 (`shrednet-SN20.md:328`, one index, the module's own constant, `alg` at `(MarkAlg l)`) and decision 10 (`:322`), whose `mark-digest-of` answers at `mark-crypto-form` (E385 SPEC `:265`) where the party sits at `party-crypto-form` (`E391`'s `party-digest-of`, E391 SPEC `:789`).
+  A SPEC that re-decides a design's settled shape fails the SPEC charter's check 2, so a revisit of `SN20` with this section as trigger takes (3) before `E405`'s SPEC (§16).
+  ⚑ *Said until the re-audit of 2026-11-22: "`E405`'s SPEC takes the second index … or returns the face to a revisit of `SN20`"*
+  Nothing else in `E405`'s design moves.
+- **Gate, for the SPEC:** `SN20`'s router rows R1 to R7 (`:517-522`) run in
   Phase 180, since they need the table: R1 to R3 a skip by a denying summary,
   a peer with none served, a claiming summary not moved ahead; R4 the gated
   router and the route by party reading none; R5 a summary for another party
@@ -1282,7 +1282,7 @@ decisions 1 to 7 and 9 to 15, and every other part of the face stand.
   in the judge.
 - **Position.** No class added on the router's side. `summaries`' room, the
   drop before it, and the test's timing are `SN20`'s Shard 11 rows at
-  `summaries` (`shrednet-SN20.md:461-469`); the asker's want reaching each
+  `summaries` (`shrednet-SN20.md:462-469`); the asker's want reaching each
   peer with no summary held is the row the ruling accepts, carried into
   `docs/banks/attack-position.md`'s copy by this run.
 - **Prior art.** Squid consults a peer's digest per request when it picks a
@@ -1299,4 +1299,68 @@ rows (`:454`, `:457`), which record the mint; the live rows
 router side.
 
 Next step: `pipeline-audit` re-audits this design at §15, then `E381`'s SPEC
-at its §11; `E405`'s SPEC takes (3) above.
+at its §11; a revisit of `SN20` takes (3) above before `E405`'s SPEC (§16).
+
+## 16. Design re-audit, 2026-11-22, after SN-49
+
+**PASS.** No author-tier FLAG. `E381` is minted, so nothing is minted and the
+roster row stays `specced`; status `:8` returns to `audited`. Text-level: no
+probe, no compiler. Eleven FIXes, each in place, so lines 1 to 1302 keep their
+numbers and every citation into them holds its line.
+
+- **Citation truth.** §15 reads in place: `SN20` decision 11 `:323`, 12
+  `:324`, 13 `:325`, 9 `:321`, 3 `:315`, the face `:361`, residue 1 and 8
+  `:545-548`, `:567-570`; `SN7` decision 30 `:957`; `E402` decision 17 at
+  `SN21` `:287`, the signpost's field `(Maybe (Mark mark-crypto-form))` (E402
+  SPEC `:188`), which `own-summary` at `v` = `mark-crypto-form` fills;
+  `m-fold`, ascending (`lib/prelude/map.chiral:160-168`); `mtip` (`:20`);
+  `party-mark` and `mark-digest-cmp` generic in `l` (E385 SPEC `:232`,
+  `:658`); the bank's third row (`docs/banks/attack-position.md:498`);
+  `records/author-calls.md:817` ruled (b). FIX: `SN20`'s router rows are
+  `:517-522`, and its Shard 11 rows `:462-469` (`:1270`, `:1285`). FIX: *"the
+  SPEC's X2"* named no SPEC; it is `E381`'s, a hold at `v` =
+  `party-crypto-form` refused (E381 SPEC `:273-275`) (`:1260`).
+- **Phantom feature.** None. `lib/protocol/shrednet/` holds neither
+  `hop-table.chiral` nor `holdings-summary.chiral`; `summaries`,
+  `own-summary` and the three defs are unbuilt and `E405` has no SPEC.
+- **Shape honesty.** The forks stand. §15's one placement is argued against
+  the only other site, `hop-table-way-any`, which takes no request (§13,
+  `:1073-1077`; E381 SPEC `:209-218`). FIX: §3 counted four fields and §6's
+  elements read *"the table's four fields"*; both now name §15's two
+  (`:161`, `:442`).
+- **Decision discipline.** Decision 8 cites `SN20` decision 11 and the
+  ruling, both settled. FIX: §15 left the second index to *"`E405`'s SPEC
+  … or"* a revisit of `SN20`. It moves `SN20`'s RESOLVED decisions 16 and
+  10, and a SPEC re-deciding a design's settled shape fails the SPEC
+  charter's check 2, so §15 now routes (3) through a revisit of `SN20` before
+  that SPEC, and the next step says so (`:1266-1268`, `:1302`).
+- **Mint packet.** Band `UNASSIGNED`; every `E#` named is minted; the live
+  catalog row `:812` names the summaries. FIX: the gate rows, mutants and size
+  named nothing of §15; they now name G17 to G20, M25 to M30 with M27 the
+  one-arm mutant, and about 180 lines more (`:486`, `:493`, `:501`).
+- **Position sweep.** Shard 11's rows and the three outside it hold, with
+  `SN20`'s Shard 11 rows at `summaries` and the bank's third row carrying the
+  summary's classes. FIX: the hash-order row said the router never iterates a
+  map; the publish and the hear walk maps by `m-fold`, an order fixed by the
+  key set (`:407`). No class is added.
+- **Prior art.** §15's Squid placement stays unpinned at the lookup site;
+  FD-242 (`records/findings.md:6852`) pins generation and fetch. Owed
+  `research` only if the lookup is cited.
+
+**For `SN20`, a finding for its revisit.** The two indices conflict with
+`SN20` as written. Its face binds one `l` to the party digest and to the
+claimed marks (`shrednet-SN20.md:361-386`); decision 16 (`:328`) makes
+`HoldingsSummary` one-indexed, its form the module's own
+`holdings-summary-crypto-form` and its `alg` a `(MarkAlg l)`; decision 10
+(`:322`) reads the party digest by `mark-digest-of`, which answers at
+`mark-crypto-form` (E385 SPEC `:265`), while a party digest sits at
+`party-crypto-form` and is read by `E391`'s `party-digest-of` (E391 SPEC
+`:789`), a def at that constant alone. A two-index face over `v` and `k`
+has to say what becomes of `holdings-summary-crypto-form`, which index the
+`alg` takes, and how a decoder generic in `k` reads the party bytes, either a
+parse generic in the form or a compare against the expected digest's bytes.
+`E381`'s SPEC Step 0 already stops on a one-index face (E381 SPEC
+`:795-805`).
+
+Next step: a `revisit` of `SN20` with §15 (3) and this finding as trigger,
+then `pipeline-audit` re-audits `E381`'s SPEC at its §11.
