@@ -5,7 +5,7 @@ title: the program's failure report: on `mc-mismatch` the program looks up the r
 kind: law
 origin: connect
 req: 4
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -42,7 +42,7 @@ below is an audited SPEC or a design, unbuilt.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the record's write: `hop-table-fail` over a `(Mark v)`, a `(Route (Hop r))` and the table, answering `HopTableFailR`; a `hop-held` first hop, an absent first link or one of another arm answer `hop-table-fail-none`; closed links' records dropped; the kind by the route; the room | `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:1172-1196`; design `docs/arcs/parts/shrednet-SN18.md:1569-1585`, `:1673-1706` | SPEC re-audited PASS (`:1303-1365`), unbuilt | nothing: no def or SPEC step calls it outside `E381`'s own G21 to G25 (`:1215-1248`) |
+| the record's write: `hop-table-fail` over a `(Mark v)`, a `(Route (Hop r))` and the table, answering `HopTableFailR`; a `hop-held` first hop, an absent first link or one of another arm answer `hop-table-fail-none`; closed links' records dropped; the kind by the route; the room | `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:1172-1196`; design `docs/arcs/parts/shrednet-SN18.md:1569-1585`, `:1673-1706` | SPEC re-audited PASS (`:1303-1365`), unbuilt | nothing: no def or SPEC step calls it on a verdict; `E381`'s own G21 to G25 (`:1215-1248`) and `E403`'s T11 (`docs/elements/specs/E403-tether-deployments-declared-rows-opened-SPEC.md:978`) call it by hand in fixtures |
 | the record's read: `hop-route-failed`, in the three per-way helpers | E381 SPEC `:1153-1171` | as above | the three routers |
 | the verdict: `AskerView` holds `mark` and `verdict`; `asker-hear` joins the parts and answers `(asker-view mark (mark-check mark-crypto-form mark bytes))`, the mark the entry's own | `docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:241`, `:283-299` (`:295`) | SPEC re-audited PASS (`:1108-1139`), unbuilt | the caller, through `AskerHeardR`'s `done` (`:255-256`) |
 | the entry: `AskedEntry ((l CryptoForm))` holds `mark`, `link`, `span`, `n`, `h`, `seq`, `cursor`, `next`, `out`, `landed`, `parts`; no route. `Asked ((l) (p))` | E391 SPEC `:242-251` | as above | `asker-put`, `asker-hear`, `asker-expire` |
@@ -61,9 +61,11 @@ below is an audited SPEC or a design, unbuilt.
 libtorrent's seam is the fork this row decides. The hash verdict arrives in
 `torrent::on_piece_verified` (LTTORRENT:4195-4197), which calls
 `piece_failed(piece)` itself on a failed check (:4287-4290); `piece_failed`
-(:4685) penalizes the peers that sent the piece (:4755-4774) and only
-notifies extensions (:4764-4769). The component that judges the hash makes the
-report, and the application is told. Pinned by FD-249
+(:4685) penalizes the peers that sent the piece (:4755-4774) and notifies
+extensions (:4764-4769), and the application hears of it after, by
+`hash_failed_alert` once the piece is restored (`on_piece_sync`,
+:4913-4914). The component that judges the hash makes the report, and the
+application is told. Pinned by FD-249
 (`records/findings.md:6945`); this run read the pin further at those lines.
 No query was run for Bitswap's or NFD's seam; nothing here leans on them.
 
@@ -80,7 +82,7 @@ Three things are missing:
    composing `E391` and `E381` as their SPECs read today leaves the record
    unwritten and loses nothing it can observe: the view still says
    `mc-mismatch` and the next way still serves.
-3. **The gate.** `E381`'s G21 to G25 call `hop-table-fail` by hand. `E391`'s
+3. **The gate.** `E381`'s G21 to G25 and `E403`'s T11 call `hop-table-fail` by hand. `E391`'s
    A6 and W3 read the verdict and the view's mark; K39's *breaks* cell names a
    missed record "through the caller" (`:1005`), and no row observes a record.
 
@@ -169,7 +171,7 @@ carries no verdict and is not a candidate.
 | 5 | `v` at `asker-hear` | RESOLVED: `mark-crypto-form` | the router's request and `asker-put` already take the mark's form at every caller (SN17 `:1439-1443`; E391 SPEC `:1067-1070`) |
 | 6 | What the asker does with `hop-table-fail-none` and `hop-table-fail-full` | RESOLVED: counts both in `unrecorded`, answers the view unchanged | `none` is a first link closed or relinked since the put, whose record could serve nothing (E381 SPEC `:1176-1179`; SN-65); `full` costs one retry (`docs/arcs/parts/shrednet-SN18.md:1646-1659`) |
 | 7 | A threshold or a lapse before a record | DEFERRED(`E381`) | a profile's value inside `hop-table-fail` off the canonical, unbuilt (SN18 §19 item 5, `:1660-1664`); the call stays unconditional |
-| 8 | A route of several hops | DEFERRED(`shrednet/SN49`) | `asker-put-long` refuses it today (E391 SPEC `:263`); the entry holds the whole route, so the per-mark key (`:1586-1601`) applies when `SN49` lifts the refusal |
+| 8 | A route of several hops | DEFERRED(`shrednet/SN49`) | `asker-put-long` refuses it today (E391 SPEC `:263`); the entry holds the whole route, so the per-mark key (`docs/arcs/parts/shrednet-SN18.md:1586-1601`) applies when `SN49` lifts the refusal |
 | 9 | The gate | RESOLVED for `E391`'s SPEC revisit to carry: rows R1 to R3 and mutants U1 to U4 below, numbered there | §3 item 3 |
 
 **Gate, for `E391`'s SPEC.** Two tables over a dialed stream, as W1 and W3.
@@ -185,9 +187,9 @@ carries no verdict and is not a candidate.
 
 | # | edit | breaks | red set |
 |---|---|---|---|
-| U1 | the call dropped | a liar asked again | R1, R2 |
+| U1 | the call dropped | a liar asked again | R1, R2, R3 (its `unrecorded` stays 0) |
 | U2 | the call on every verdict | a held value records against an honest holder | R3 |
-| U3 | the call handed `(route-of (hop-peer link) nil)` rebuilt from the entry's link | a bus fetch records link-wide | R2 |
+| U3 | the call handed `(route-of (hop-peer link) nil)` rebuilt from the entry's link | a bus liar goes unrecorded: a `hop-peer` hop over a bus link is of another arm, `hop-table-fail-none` (E381 SPEC `:1176-1179`), counted in `unrecorded`; on a stream the rebuilt route equals the put one | R2 |
 | U4 | the call on each `asker-expired` mark | a silent holder recorded as a liar | R3 |
 
 ## The position: Shard 11, at the report
@@ -208,10 +210,11 @@ the bank where it already answers, new where the call site opens one.
 | one failure reported twice | 837 (`:673`) | | construction: an entry leaves at its join, so one verdict per entry; a second report of a held record answers recorded with nothing added (E381 SPEC `:1187-1188`) |
 | reports filling the record room | 770 (`:622`) | | the bank's row `:640`: closed links first, a record past the room refused and counted here in `unrecorded` |
 
-[[bug-classes]] names neither CWE 390, an error detected and not acted on,
-nor CWE 706, a stale or wrong reference resolved at use (grep of
-`docs/definitions/bug-classes.md` for both, 2026-11-22): named for the
-register.
+[[bug-classes]] does not name CWE 390, an error detected and not acted on
+(grep of `docs/definitions/bug-classes.md`, 2026-11-22): named for the
+register. CWE 706 it names already, for a path resolved to another object
+(`docs/definitions/bug-classes.md:506`) and a call resolved by an inverted
+label (`:723`); the stale caller map is a third instance of that row's class.
 
 ## 6. The mint packet
 
@@ -232,11 +235,14 @@ register.
 - **Owed, in order:**
   1. `pipeline-audit` at DESIGN level of this file.
   2. `revisit` of `shrednet/SN17` against it: decision 14 (`:246`), §16's
-     view paragraph (`:1326-1331`), §18's route weighing (`:1444-1452`) and
-     its residue 1 (`:1491-1493`).
+     view paragraph (`:1326-1331`) and its list item 1, *"the program calls"*
+     (`:1335-1338`), §18's route weighing (`:1444-1452`) and its residue 1
+     (`:1491-1493`).
   3. `revisit` of `E391`'s SPEC: Step 3's entry, record and `asker-hear`,
-     R1 to R3, U1 to U4, §13's caller paragraph and residue (`:1071-1079`,
-     `:1103-1105`); then its SPEC re-audit.
+     R1 to R3, U1 to U4, §11's program sentences (`:986`, `:991`), K39's
+     *breaks* cell (`:1005`), whose caller map no longer exists, since the
+     call takes the entry's mark and not the view's, §13's caller paragraph
+     and residue (`:1071-1079`, `:1103-1105`); then its SPEC re-audit.
   4. Words only, at each next revisit: `E381`'s SPEC residue 3
      (`:1286-1290`) and `SN18` §19 residue 1 (`:1771-1775`) name *"the
      asker's caller"*, which becomes the asker.
@@ -244,11 +250,76 @@ register.
   1. `E402`'s key check: a signpost whose key fails its party mark
      (`signpost-checked-key mc-mismatch`, E402 SPEC `:537`) is a lie by the
      answering link that no record reaches; `E402`'s fetch of the signpost
-     itself records through `E391` under this shape. No row covers the key
-     liar.
+     itself records through `E391` under this shape. Homed after this design
+     as `shrednet/SN52` (`docs/arcs/shrednet-arc.md:220`), `open`.
   2. The bank gains this section's rows when the design passes audit.
   3. Nothing under `lib/` or `prog/` changed.
 - **Related:** [[arcs/shrednet-arc]], [[banks/attack-position]],
   `docs/arcs/parts/shrednet-SN17.md`, `docs/arcs/parts/shrednet-SN18.md`.
 
 Every `E#` named here is minted.
+
+## 7. Design audit, 2026-11-22
+
+**PASS** after eight FIXes. No author-tier FLAG. The row folds into `E391`,
+already minted, so nothing mints: `pack.py --mint` is not run, no catalog or
+ledger row is written, and the status moves to `audited`. The roster row
+(`docs/arcs/shrednet-arc.md:219`) is outside this run's write surface and
+stays `designed`. Text-level against `SN17` §16 to §18, `SN18` §19 and §20,
+`E381`'s SPEC §15 and §16, `E391`'s SPEC §11 to §14 and `E402`'s SPEC Step 3;
+no probe, no compiler.
+
+- **Citation truth.** Read in place: E391 SPEC `:72`, `:81`, `:232-235`,
+  `:241-256`, `:260-273`, `:283-299`, `:307`, `:1005`, `:1067-1079`,
+  `:1097-1105`, `:1108-1139`; E381 SPEC `:165`, `:190`, `:1153-1196`,
+  `:1215-1248`, `:1286-1290`, `:1303`; E402 SPEC `:285-289` (the entry with
+  `route (Route (Hop r))` beside `link`, the record at `r`), `:322-337` (the
+  route handed back in `signpost-heard-fetch`), `:537`; `SN17` `:236`, `:239`,
+  `:246`, `:1317-1331`, `:1335-1338`, `:1439-1462`, `:1491-1493`; `SN18`
+  `:202-204`, `:1569-1601`, `:1622-1664`, `:1673-1706`, `:1771-1775`; E385 SPEC
+  `:199-200` (`mc-mismatch` carries no field); the bank `:629`, `:632`,
+  `:634-643`; the CWE pin lines, each the CWE named; `records/author-calls.md:605`,
+  `:612`; catalog `:822`, ledger `:644`. FIX: Q8's per-mark key cited a bare
+  `:1586-1601` after an E391 citation, a line past that file's end; now
+  `SN18`'s path. FIX: §2's *reached by* said nothing outside G21 to G25 calls
+  `hop-table-fail`; `E403`'s T11 (`:978`) calls it by hand too, now named
+  there and in §3 item 3. FIX: the prior art said `piece_failed` *"only"*
+  notifies extensions and left *"the application is told"* uncited; the
+  alert is `hash_failed_alert` in `on_piece_sync` (LTTORRENT:4913-4914), now
+  cited. FIX: the position's closing paragraph said [[bug-classes]] names no
+  CWE 706; it does, at `:506` and `:723`. CWE 390 alone is unnamed.
+- **Phantom feature.** None. No `.chiral` file exists under
+  `lib/protocol/shrednet/`, and of the files naming `hop-table-fail` only
+  `E381`'s G21 to G25 and `E403`'s T11 call it, by hand, never on a verdict.
+  `E402`'s entry holds its route, as §2 says, and calls no record.
+- **Shape honesty.** Four seats, each with its cost and what it forbids; `E403`'s
+  tether module excluded with a reason. The tree does not settle the seat
+  (`SN17` `:246` names "the program", and no element is one).
+- **Decision discipline.** Q3 reverses `SN17` §18's weighing on a reason
+  stated (a second reader of the route in the entry) and routes the change
+  through a `revisit`; no ruling is moved, since `:1450-1452` is a session's
+  weighing and quotes no author. Q7 defers to `E381`, minted; Q8 to
+  `shrednet/SN49`, an existing roster row. No NEEDS-AUTHOR.
+- **Gate soundness, for the revisit.** FIX: U1's red set read R1, R2; R3's
+  closed-link reading expects `unrecorded 1`, which a dropped call leaves 0,
+  so R1, R2, R3. FIX: U3's *breaks* said a rebuilt `hop-peer` route records a
+  bus fetch link-wide; `hop-table-fail` answers `hop-table-fail-none` for a hop
+  of another arm than its link (E381 SPEC `:1176-1179`), so the bus liar goes
+  unrecorded and `unrecorded` reads 1; its red set, R2, holds. Every row sits
+  in a red set.
+- **Mint packet.** No element, band, catalog or ledger row; every `E#` named
+  is minted. FIX: owed item 2 omitted `SN17` §16's list item 1 (`:1335-1338`),
+  which says the program calls; owed item 3 omitted E391 SPEC §11's program
+  sentences (`:986`, `:991`) and K39's *breaks* cell (`:1005`), which names a
+  caller map Shape B removes. FIX: residue 1 said no row covers the signpost
+  key liar; `shrednet/SN52` homes it (`docs/arcs/shrednet-arc.md:220`).
+- **Position sweep.** Eight classes at the call site, each answered by
+  construction, a gate row or the `SN30` limit carried from the bank's
+  `:641`.
+- **Prior art.** FD-249's pin read at the lines cited and at :4913-4914 for
+  the alert. Bitswap's and NFD's seam stays unsought and leaned on by no
+  claim.
+- **Tier.** Pins by tag only; no `.planning/` path cited.
+
+Nothing under `lib/` or `prog/` changed. Next: a `revisit` of `shrednet/SN17`
+against this design (owed item 2).
