@@ -3,7 +3,7 @@ element: E402
 slug: signpost-fourth-verb-partys-current
 title: "**The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by …"
 design: arcs/parts/shrednet-SN21.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -63,17 +63,17 @@ reading of text, none a measurement.
 |---|---|---|---|
 | `mark-check`, `MarkChecked`, E385 SPEC `:199-200`, `:273` | REACH-MODEL's step 3 is `mark-check` of the party mark against the key, any verdict but `mc-held` refused (decision 6) | `mark-check` is generic in `l`, a `(Mark l)` and `Bytes`, answering `mc-held (bytes)`, `mc-short`, `mc-over`, `mc-mismatch`; size first, then the digest | agrees: `(mark-check party-crypto-form (party-mark party-crypto-form P) key)` |
 | `party-of`, `party-mark`, `mark-digest-get`, E385 SPEC `:223`, `:228`, `:232` | the floor and the entries keyed by the party digest | the digest of a party is `mark-digest-get party-crypto-form (party-mark party-crypto-form P)`, a `(MarkDigest party-crypto-form)`; `party-of` takes the key's bytes | agrees. `signpost-serve`'s party is `party-of` the decoded key (decision 10) |
-| a mark's equality, decision 7's "same mark"; E385 SPEC `:247`; N1, E385 SPEC `:375-377` | equal sequence and the same mark answered current | `mark-digest-same` compares two digests; no def compares two whole marks, and only `mark.chiral` may case an algorithm or chunking arm, every `fnv1a-64` or `ch-whole` atom elsewhere an N1 site | **constrains:** `signpost-mark-same`, in `signpost.chiral`, is `mark-digest-same` of the two digests and `=i` of the two `mark-size`s, with no case over a `Mark`; none of the three modules or the append spells `fnv1a-64` or `ch-whole`, so Phase 174's exempt literal stays 12 |
+| a mark's equality, decision 7's "same mark"; E385 SPEC `:247`; N1, E385 SPEC `:375-377` | equal sequence and the same mark answered current | `mark-digest-same` compares two digests; no def compares two whole marks, and only `mark.chiral` may case an algorithm or chunking arm, every `fnv1a-64` or `ch-whole` atom elsewhere an N1 site | **constrains:** `signpost-mark-same`, in `signpost.chiral`, is `mark-digest-same` of the two digests and `=i` of the two `mark-size`s, with no case over a `Mark`; none of the three modules spells `fnv1a-64` or `ch-whole`, so Phase 174's exempt literal stays 12 |
 | the maps, `lib/prelude/map.chiral:86`, `:99`, `:113`, `:146`, `:163`; `mark-digest-cmp`, E385 SPEC `:658` | the floor a map per party digest, 256 entries, the soonest expiry evicted, a tie to the lower digest (decision 7) | `Map K V` under a `(-> K K Ord)`; no size reader; `m-fold`'s step is an unrestricted `(-> B K V B)`; `m-insert` last write wins, `m-insert-new` answers `none` on a held key | **constrains:** every map takes `(mark-digest-cmp party-crypto-form)` or `(mark-digest-cmp mark-crypto-form)`; the count is an `m-fold` over every entry, expired ones included; the evicted entry is an `m-fold` keeping the least `(expiry, digest)`, then one `m-delete`. An expired entry always holds a lesser expiry than a live one, so eviction takes the expired first and no sweep is written (design decision 7, `:277`, "soonest-expiry eviction takes them first") |
 | `E391`'s §9: `enc-mark`, `dec-mark`, `party-digest-of`, `reach-ask-signpost`, `reach-give-signpost`, `reach-mark`, `enc-ask-signpost`, `enc-give-signpost`, E391 SPEC `:769-833` | this element imports them and writes neither module (decision 12, §9) | the three mark defs are appended to `mark.chiral` by `E391`'s Step 2a, the kinds and encoders sit in `reach-verb.chiral`; kind 4's answer reaches the caller as a decoded `(Mark mark-crypto-form)` | **constrains:** Step 0 waits on `E391`'s build with its §9 landed (Phase 178, Phase 174's literal at 12). The asker never re-decodes a mark; the codec reads `holdings` and the summary with `dec-mark` and writes them with `enc-mark` |
 | `parcel-copy`, `parcel-nonzero-at`, `parcel-zeros`, E354 SPEC `:217-253`; `records/bounds-census.md:3-11` | the key and signature copied by `parcel-copy`-style spans, the summary's zeros tested (Shard 4, `:353-361`) | `parcel-copy k b at` copies `k` bytes behind its two guards with no `bslice`; `parcel-nonzero-at b i end` answers the first nonzero index or -1; every `bslice` under `lib/` owes a census verdict | **constrains:** the decoder copies the two wire marks, the key and the signature by `parcel-copy` and tests the absent summary by `parcel-nonzero-at b 51 85`; the encoder's one tag byte is `parcel-copy 1 (pack-u16 t) 0`, since the prelude has no one-byte constructor but `bslice` (E391 SPEC `:926-930`); no module here adds a `bslice` or a `str-sub`, so Phase 116 gains no row |
 | the words, `lib/prelude/prelude.chiral:67-71`, `:101-104` | little-endian; `sequence` 8 B below 2^63; `expiry` 8 B signed; two 2 B lengths (decision 2) | `pack-u16`, `unpack-u16`, `pack-u32`, `unpack-u32` exist; `shr` is logical; `unpack-u16`'s and `unpack-u32`'s signs and `shl`'s wrap into bit 63 are unstated in the tree | **constrains:** a word is written as `(bcat (pack-u32 (band x 4294967295)) (pack-u32 (shr x 32)))` and read as `(bor (shl (unpack-u32 b (+ at 4)) 32) (unpack-u32 b at))`; the sequence is refused when `unpack-u32 b 4` is at or above 2147483648, then guarded `(<i seq 0)` for its refinement; probe P7 measures the reads at all-255 bytes (65535, 4294967295, an expiry of -1) and at an asymmetric negative expiry before Step 2 |
 | `bcat`, `lib/prelude/prelude.chiral:99` | none named | the encode's pieces are each `Bytes` already: two words, two wire marks, the tag byte, two lengths, the key, the signature | agrees: `signpost-enc` joins a fixed chain of nine pieces, at most 10240 B in all, so the join is linear |
-| a refined field from a decoded value; E354's `slot-id-of` (E354 SPEC `:255-262`) | `sequence (refine I64 (>= 0))` filled from the bytes | the checker proves a refinement through a guard | **constrains:** the guard's true arm, unreachable after the high-word test and P7, answers `signpost-sequence`, so no trap |
+| a refined field from a decoded value; E354's `slot-id-of` (E354 SPEC `:254-260`) | `sequence (refine I64 (>= 0))` filled from the bytes | the checker proves a refinement through a guard | **constrains:** the guard's true arm, unreachable after the high-word test and P7, answers `signpost-sequence`, so no trap |
 | `E391`'s asker, E391 SPEC `:237-305`; `AskerView` `:241`; the bound `:300-301`; `beat-span`, `beat-canon-local`, E347 SPEC `:154` | the accept rules, the bound and `asker-room` are `E391`'s (decision 13); `signpost-landed` takes an `AskerView` (decision 14) | `AskerView`, `asker-bound` 4000 and `asker-room` 16 are top-level in `asker.chiral`; the bound is `(* (/ asker-bound s0) (max span s0))`, the span read once at the put by `hop-table-link` and `beat-span` | **constrains:** `signpost-asker.chiral` imports `protocol/shrednet/asker` for `AskerView`, `asker-bound` and `asker-room`, and `protocol/shrednet/beat`, and writes no second constant for either; each kind-3 entry holds one ask, so `asker-room` entries per connection is also its window and no allotment is written |
 | `connection-open`, `connection-put`, `connection-close`, `hop-table-link`, E357 SPEC `:192-198` | each role opens a connection per (link, row) on `E391`'s pattern | `connection-open` takes two `(SkeletonField c (Party k))` and a `(Maybe Bytes)`; a sum carrying a connection binds its party part as the table's `k`; a type variable carries no linearity (`checker-core/CK35`) | **constrains:** both roles open with `sf-opaque`, `sf-opaque`, `none`, each table at `k` = `party-crypto-form`; each role holds a monomorphic linear vector with one arm per row, `E391`'s `AskedVec` and `GivingVec` form (E391 SPEC `:83`); a call site per row (`:89`) |
 | `E357`'s C3 census, E357 SPEC `:1094-1097` | none named | the token `hop-table` is admitted in three modules alone | **constrains:** neither role names `hop-table` whole; `hop-table-route-party` is `E381`'s, in `hop-table.chiral`, one of the three, and this element writes no line of it |
-| `hop-table-way-any`, `hop-table-way`, `HopTableRouted`, `hop-table-route`, `hop-table-route-party`, E381 SPEC `:185`, `:209-228`, §9 `:639-691` | R1: `hop-table-route-party` in `E381`'s module (`:248-252`) | ⚑ `E381` holds the bus, tether and peer arms in `hop-table-way-any`, one way and the table, no request; `hop-table-way` serves `w-held` and calls it for the rest, and `hop-table-route-party` folds the ways as `hop-table-route` does, skipping `w-held` and serving `w-peer m` only when `mark-digest-same` holds of the digests of `party-mark k m` and `party-mark k P` (SN-42) | **constrains:** the asker and W1 call `hop-table-route-party` as `E381` writes it; this element appends nothing to `hop-table.chiral` and repeats none of its text. ⚑ *Said until 2026-11-22: the arms sat inside `hop-table-way` over a `(Mark v)` (`CK64`), so the append wrote its own three arms, about 50 lines, repeating no needle of `E381`'s M1 to M22 or `E357`'s Phase 159 mutants, P5 reading each.* |
+| `hop-table-way-any`, `hop-table-way`, `HopTableRouted`, `hop-table-route`, `hop-table-route-party`, E381 SPEC `:185`, `:209-228`, §9 `:639-691` | R1: `hop-table-route-party` in `E381`'s module (`:248-251`) | ⚑ `E381` holds the bus, tether and peer arms in `hop-table-way-any`, one way and the table, no request; `hop-table-way` serves `w-held` and calls it for the rest, and `hop-table-route-party` folds the ways as `hop-table-route` does, skipping `w-held` and serving `w-peer m` only when `mark-digest-same` holds of the digests of `party-mark k m` and `party-mark k P` (SN-42) | **constrains:** the asker and W1 call `hop-table-route-party` as `E381` writes it; this element appends nothing to `hop-table.chiral` and repeats none of its text. ⚑ *Said until 2026-11-22: the arms sat inside `hop-table-way` over a `(Mark v)` (`CK64`), so the append wrote its own three arms, about 50 lines, repeating no needle of `E381`'s M1 to M22 or `E357`'s Phase 159 mutants, P5 reading each.* |
 | `hop-table-route-party`'s `(Party k)`, design `:248`, E381 SPEC `:228` | the request a party | ⚑ the party selects `w-peer`: a listed peer serves only when its party is P, `E381`'s M24 dropping the match | **constrains:** a caller lists `w-peer` of the party it asks, W1's B listing C's and A listing C's; another party's `w-peer` answers nothing. ⚑ *Said until 2026-11-22: no arm read the request; carried bound and read by nothing, named for the SPEC audit in §5.* |
 | `E381`'s SPEC against the route by party; design residue 6 (`:475-484`), §10 (`:700`) | `E381`'s revisit names `hop-table-route-party` and its Phase 180 rows before this SPEC | ⚑ `E381`'s SPEC §9 (`:639-691`, SN-42 at `records/shrednet.md:386`) names `hop-table-way-any`, `hop-table-route-party`, G16, M23, M24 and M5 moved into `hop-table-way-any`; its status `draft`, the re-audit owed | **constrains:** Step 0 confirms `E381`'s §9 at its landed text and Phase 180 reading G16. ⚑ *Said until 2026-11-22: `grep hop-table-route-party` over `E381`'s SPEC found no site and Step 0 stopped until its revisit, as `E391`'s Step 0 waited on `E385`'s (E391 SPEC `:133`).* |
 | `hop-table-hold`, `hop-table-held`, E381 SPEC `:207`, `:243-248` | `signpost-serve` puts the bytes in `held` (decision 10) | `hop-table-hold` is typed at `v` = `mark-crypto-form` and answers `hop-table-hold-ok` or `hop-table-hold-refused` (bytes of a held digest differing) | **constrains:** the holder's defs take the table at `(HopTable node-link-crypto-form parcel-crypto-form B r mark-crypto-form party-crypto-form g)`, generic in `B r g`, `E391`'s holder's form (E391 SPEC `:322`); a refused hold refuses the serve and leaves the served floor as it was |
@@ -81,7 +81,7 @@ reading of text, none a measurement.
 | `E341`'s census (Phase 138); E341 SPEC `:147-149` | the module owns `signpost-crypto-form` | every data under `lib/protocol/shrednet/` takes `CryptoForm` first; a constant is the four-item `(def <part>-crypto-form CryptoForm insecure)` | agrees: one constant in `signpost.chiral`; the asker, the holder, the append, the fixtures and the judge spell no `insecure` |
 | `E342`'s name check, E342 SPEC `:148-162` | decision 20's names free | `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`, `.profile` at `c140dbe8` finds no site of `signpost`, `Signpost`, `SignpostSeen`, `holdings`, `holdings-summary`, `hop-table-route-party` (⚑ `E381`'s since SN-42, re-grepped by its §9); `sgf-` and `gsg-` have no site in the tree (`gsp-` is `E379`'s); no component is reserved and no whole name a reserved bare word (`summary` and `index` are reserved as whole names only) | agrees. Fixtures take `sgf-`, the judge `gsg-`; every name of §3 re-grepped at Step 0 and judged by Phase 139 at build |
 | the clock, `lib/ports/clock.port:7-8`; decision 9 | `now` from the caller until `clock/TI1` | no program reads a wall instant; `E391`'s defs take monotonic ms | **constrains:** two arguments by name: `wall`, signed seconds from 0001-01-01 UTC, on every def that compares an expiry; `mono`, monotonic ms, on `signpost-ask` and `signpost-asker-expire` |
-| the compiler closure, E385 SPEC `:65` | no generation (design `:458`) | no module under `lib/lowering/`, `lib/typing/`, `lib/surface/`, `lib/module/`, `lib/prelude/` or `lib/evidence/` imports a `protocol/` module | agrees: the three modules and the append are leaves |
+| the compiler closure, E385 SPEC `:65` | no generation (design `:458`) | no module under `lib/lowering/`, `lib/typing/`, `lib/surface/`, `lib/module/`, `lib/prelude/` or `lib/evidence/` imports a `protocol/` module | agrees: the three modules are leaves |
 | `tools/test/run-tests.sh`, the phase | one phase line | `run_phase` lines reach 165 (`:441`); SPECs claim 150 to 186 (`E403` 186); `Phase 18[7-9]` and `Phase 19[0-9]` occur nowhere under `docs/`, `records/`, `.planning/`, `tools/`, `lib/` or `prog/` | **constrains:** Phase 187, re-grepped at Step 0 |
 | the registration witness, `prog/gate-registration.chiral:31-38` | none | every judge is named by a `judge_build` call or the one `JUDGE=` assignment | **constrains:** one `JUDGE=` line, as `tools/test/route.sh:39` |
 
@@ -454,7 +454,7 @@ session with its output, except where the row names the fix inside the shape.
   - `n1-asker.chiral` and `n1-holder-r.chiral` with its accept twin
     `n1-holder-a.chiral` (W3); `h2-served-r.chiral` with its accept twin
     `h2-served-a.chiral` (H2's type half).
-- **Size:** M, about 230 lines over eleven files and three golden files.
+- **Size:** M, about 215 lines over ten files and three golden files (230 over eleven until SN-42, the route fixture dropped).
 
 ### Step 7: the judge
 
@@ -598,10 +598,10 @@ session with its output, except where the row names the fix inside the shape.
   Each needle is written once in Steps 2 to 4's text so `edit` applies; a
   needle matching other than once is fixed in its step before Step 8. H2's
   type half and W3's refusal rest on the loader and carry no lib mutant, as
-  `E381`'s X1 and X2 (§2).
+  `E381`'s X1 and X2 (§2). K31 +, set below the table so the lines cited past it hold: `signpost-judge`, a higher sequence answering current with the floor handed back unchanged, its `signpost-seen-put` skipped; it breaks the floor's raise, the lower sequence it held taken later; red set F3, the one row no other mutant reds.
 - **Named phase:** Phase 187, `tools/test/signpost.sh`, judged by
   `prog/gate-signpost.chiral`, subjects under `tools/test/samples/e402/`.
-- **Mutant:** K1 to K27 and K30 above, K28 and K29 run by `E381`'s Phase 180, each run by the phase over a scratch `lib/`.
+- **Mutant:** K1 to K27, K30 and K31 above, K28 and K29 run by `E381`'s Phase 180, each run by the phase over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 187 reading every row ok and
   every red set matching the table as P9 measured it, Phases 116, 159, 174,
   178 and 180 unchanged in verdict with every needle of 159 and 180 matching
@@ -638,7 +638,7 @@ session with its output, except where the row names the fix inside the shape.
      until that revisit, and Step 5 carried a copy of the three arms.*
   2. ⚑ **The party argument of `hop-table-route-party`** selects `w-peer`
      (E381 SPEC `:228`), `E381`'s M24 dropping the match; closed. *Said until
-     2026-11-22: read by no arm as the design wrote R1 (`:248-252`), for the
+     2026-11-22: read by no arm as the design wrote R1 (`:248-251`), for the
      SPEC audit to weigh against a revisit of Fork R.*
   3. **H2's mutant.** The design's "the holder serving checked signposts"
      has no edit inside `lib/` once the served floor is the holder's field;
@@ -688,3 +688,47 @@ K29; Step 0 stopped until `E381`'s SPEC named it. SN-42
   over one table owed `research`.
 
 Next: `pipeline-audit` SPEC audit of this file, after `E381` §9's re-audit.
+
+## 7. SPEC audit, 2026-11-22, after SN-45
+
+**PASS, seven fixes, no FLAG.** Run at `7efff067` on the bundle of
+`pack.py E402 --audit spec`, after the design's re-audit (`SN21` §12, PASS).
+Text-level, no compiler and no `contain.sh`. Lines 1 to 690 still number
+690, each FIX in place, so `records/shrednet.md:390`'s `:634-642` and
+SN-45's `:75-78` hold.
+
+- **Citation truth.** `E381` SPEC `:185`, `:209-228`, `:228`, §9
+  `:639-691`, G16 `:664`, M23 and M24 `:671-674`, M5 `:382`; `E391` SPEC
+  `:769-833`, `:237-305`, `:241`, `:837-841`, `:926-930`; `E385` SPEC
+  `:199-200`, `:223`, `:228`, `:232`, `:247`, `:273`, `:375-377`, `:658`;
+  FD-243 at `records/findings.md:6866`, its cache note `:6874`; the design's
+  `:256-270`, `:271-290`, `:294-318`, `:413-452`, `:277`, `:458` resolve.
+  FIX: `slot-id-of` read `:255-262`, its def `:254-260` (the tail was
+  `slot-id-value`); R1 read design `:248-252` twice, R2 at `:252`, now
+  `:248-251`.
+- **Code-forces honesty.** FIX: two §2 rows still named "the append" after
+  SN-45 (the equality row's N1 clause and the closure row); both now read the
+  three modules alone. Step 0 confirms `E381` §9 at its landed text and reads
+  none of `E381`'s or `E357`'s needles; `E381`'s SPEC and `SN18` are `draft`
+  with their §9 and §13 re-audits owed, which Step 0's landed-text read
+  absorbs.
+- **Plan sizing.** FIX: Step 6 counted eleven files with `route.chiral`
+  gone; ten, about 215 lines. The build-rule note stands, no step writing
+  `hop-table.chiral`.
+- **Gate soundness.** FIX: §4 states every row is in a predicted red set
+  (`records/author-calls.md:549`), and F3, the floor raised by a higher
+  sequence, was in none. K31, the higher arm's `signpost-seen-put` skipped,
+  reds F3; written as prose below the table so no cited line moves, and the
+  Mutant line reads K1 to K27, K30 and K31. §6's "K1 to K27 and K30" stands
+  as its run's record. R1, K28 and K29 map onto `E381`'s G16, M23 and M5,
+  each run by Phase 180; M24 holds the party match.
+- **Residue.** Every `E#` in §5 is minted; residue 1 and 2 closed.
+- **The phase.** `Phase 18[7-9]` and `run_phase 18[7-9]` occur under
+  `docs/`, `records/`, `tools/`, `prog/`, `lib/` only as this element's;
+  Phase 187 free.
+- **Prior art.** SN-42's: `records/findings.md` holds no `libp2p` or
+  `kademlia` row; libp2p's content and peer routing over one table stays owed
+  `research`.
+
+Next: implement, after `E381`'s and `E391`'s §9 builds land and `E381`'s
+SPEC re-audit at §9.

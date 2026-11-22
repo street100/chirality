@@ -5,7 +5,7 @@ title: the fourth verb and the pointer: ask by party mark for a party's pointer 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -734,3 +734,31 @@ the digests of `party-mark k m` and `party-mark k P` (E381 SPEC `:228`).
 
 Next: a `pipeline-audit` DESIGN re-audit of decision 16 and §6 (status
 `draft`), after `SN18` §13's.
+
+## 12. The DESIGN re-audit of §11, 2026-11-22
+
+**PASS, no fix, no FLAG.** `E402` is already minted, so nothing mints; the
+status moves to `audited`. Run at `7efff067` on the bundle of
+`pack.py shrednet/SN21 --audit design`, read against `SN18` §13 and `E381`'s
+SPEC §9, both `draft` with their re-audits owed.
+Text-level, no compiler and no `contain.sh`. Lines 1 to 736 hold.
+
+- **Citation truth.** SN-42 at `records/shrednet.md:386`; `SN18` §13 at
+  `:1056-1124`; `E381` SPEC §9 at `:639-691`, `hop-table-way-any` at `:209`
+  and `hop-table-route-party` at `:228`, skipping `w-held` and matching the
+  party by `mark-digest-same`; G16 at `:664`, M23 and M24 at `:671-674`, M5 at
+  `:382`, red at G3 and G16. Every self-citation in §11's written-in-place
+  list (`:8` to `:685`) carries its ⚑.
+- **The mint packet.** `:410` and `:412`, with `E402` for `E<NN>`, equal
+  `docs/elements/catalog.md:833` and `docs/elements/ledger.md:655` byte for
+  byte. P1 counts three modules and P5 no append; the size, 950 less the 25
+  now `E381`'s, reads about 930.
+- **Shape and decision.** Fork R keeps R1 with its ⚑ (`:251`); decision 16
+  cites `E381`'s SPEC, which settles the route. No NEEDS-AUTHOR opened.
+- **Position sweep.** Step 0 is no longer a position of this element; the
+  route's party match is `E381`'s M24. Shards 4 and 11 stand as swept.
+- **Prior art.** SN-42's: `records/findings.md` holds no `libp2p` or
+  `kademlia` row, re-grepped; libp2p's content and peer routing over one table
+  stays owed `research`.
+
+Next: `pipeline-audit` at SPEC level on `E402`'s SPEC §6.
