@@ -5,7 +5,7 @@ title: the verbs as parcel kinds over a connection: `ask M` out, `give M bytes` 
 kind: primitive
 origin: new
 req: 4, 5
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -17,8 +17,8 @@ updated: 2026-11-22
 ## 1. The obligation
 
 - **The row:** a destination's payload reads as one of two verbs. An asker
-  puts `ask M` on a connection; a holder that hears it and holds the value
-  answers `give M bytes` in as many parcels as the value needs; the asker
+  puts `ask M` at one part's offset on a connection; a holder that hears it and holds
+  the value answers that one part of `give M bytes`, one ask per parcel the value needs; the asker
   assembles the parts, bounded by `M`'s own `size`, and judges the whole by
   `E385`'s `mark-check` (`.planning/REACH-MODEL.md:35`). R5, whether a third
   verb `have` exists (`:755`), is settled here. The give's way back over a
@@ -77,21 +77,21 @@ an audited SPEC or a minted design, cited below.
 
 ### Prior art
 
-A grep of `records/findings.md` and `.planning/sources/` for `bitswap`,
-`want-have`, `named data`, `bittorrent` and `interest packet` (2026-11-22)
-matches nothing on the protocol: NDN appears only as a related-work line in
-`HORNET15` (`:2273`) and `CMPDEDUP` mentions no fetch protocol. Three
-published systems met R5's fork and none is pinned; the research is owed
-before the SPEC, and this design rests on none of them.
+FD-241 (`records/findings.md:6827`) pins the three published systems that met
+R5's fork, each at a fixed commit: IPFS Bitswap 1.2.0, NDN's packet spec with
+NFD and ndn-cxx, and BitTorrent's BEP 3, 10 and 52. In all three one request
+draws at most one unit, the precedent §8 takes for one part per ask. R5 rests
+on the tree's own statements (§5); the three bear on decisions 1, 2, 4, 10 and
+11, point by point in FD-241's last paragraph.
 
-- **IPFS Bitswap**: a want-list exchange that, by the session's reading,
-  added a have and a dont-have answer so a broadcast want does not draw a full
-  block from every peer. That is R5's *"saves everyone answering"* in a
-  deployed system, owed as a pin with its measured duplicate rate.
-- **NDN**: an Interest answered by Data with the same name, no have, an
-  unanswered Interest timing out at the requester. Owed as a pin.
-- **BitTorrent**: `have` and `bitfield` as unsolicited announcements of
-  pieces held, the gossip reading of R5. Owed as a pin.
+- **IPFS Bitswap**: a want-list of CIDs, each want drawing one whole block of
+  at most 2 MiB. Version 1.2.0 added Have and DontHave answers, DontHave sent
+  only when the asker sets a flag that is off by default. The spec states the
+  purpose as routing among connected peers (BITSWAP12:205) and gives no duplicate-block measurement.
+- **NDN**: one Data per Interest, named by the implicit digest, no negative from a non-holder at the packet layer; an
+  Interest lives 4000 ms by default, set per Interest and timed at every node; a larger value is segments, one Interest each.
+- **BitTorrent**: a request names a piece, an offset and at most 16 kiB, answered by one piece echoing the offset;
+  `have` and `bitfield` announce pieces unasked, the gossip reading of R5; BEP 52 adds an explicit reject.
 
 ## 3. The delta
 
@@ -201,7 +201,7 @@ link the ask arrived on fits that link at that row.
 
 ## 5. The call
 
-- **Chosen:** V1, G1, H1, L2, B1, on the two settled answers above. One
+- **Chosen:** V1, G1 with one part per ask (§8), H1, L2, B1, on the two settled answers above. One
   element.
 
 **R5 is settled by principle: `have` does not exist.** Four of the tree's own
@@ -232,15 +232,15 @@ profile line restores `have`.
 |---|----------|-------------|-------------------|
 | 1 | R5, whether `have` exists | RESOLVED: no; two verbs, silence on a miss | the four statements above; `.planning/REACH-MODEL.md:51`, `:361`, `:390`, `:396-399`, `:752`; `docs/arcs/parts/shrednet-SN9.md:305` |
 | 2 | What of a mark crosses in an ask (`SN16` question 13) | RESOLVED: the 24 B digest alone | §4 settled; `.planning/REACH-MODEL.md:64-72`, `:626`; `docs/arcs/parts/shrednet-SN16.md:391` |
-| 3 | The payload grammar | RESOLVED: byte 0 the kind, 1 for an ask and 2 for a give, every other value refused; then the digest's 24 B as `mark-digest-bytes` writes them. An ask is those 25 B and zeros to `n`. A give part adds the offset as one 8 B little-endian word, then `n - 33` bytes of room. Kind 0 is refused so a zero payload never reads as an ask for the all-zero digest, which `mark-digest-of` accepts | little-endian per `E354`'s decision 2 and `E385`'s byte order; the smallest row's 256 B holds 33 B of header and 223 B of room. The header sits inside the payload's `n` bytes, which `E354`'s frame places between the slots and the 16 B tag (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:151`) and `E355`'s budget holds at `n` per row; the field table's digest row is a `none` row, read by no check (`docs/banks/wire.md:841`, `:863`) |
-| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1. The asker accepts a part only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part below the cursor is a duplicate, one above it a gap, each dropped and counted. A lost part fails a whole mark, which re-asks whole | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable; resumption and per-part verification are `SN32`'s chunked mark) |
+| 3 | The payload grammar | RESOLVED: byte 0 the kind, 1 for an ask and 2 for a give, every other value refused; then the digest's 24 B as `mark-digest-bytes` writes them; then the offset as one 8 B little-endian word, 33 B of header in both kinds. An ask is those 33 B and zeros to `n`. A give part adds `n - 33` bytes of room. Kind 0 is refused so a zero payload never reads as an ask for the all-zero digest, which `mark-digest-of` accepts. ⚑ *Said until 2026-11-22 that an ask is 25 B, the kind and the digest, the offset a give's alone; FD-241 moved it (§8)* | little-endian per `E354`'s decision 2 and `E385`'s byte order; the smallest row's 256 B holds 33 B of header and 223 B of room. The header sits inside the payload's `n` bytes, which `E354`'s frame places between the slots and the 16 B tag (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:151`) and `E355`'s budget holds at `n` per row; the field table's digest row is a `none` row, read by no check (`docs/banks/wire.md:841`, `:863`) |
+| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1, one part per ask (§8). An ask names the offset of the one part it draws; the asker keeps at most 16 asks out per connection from its cursor and puts the next as each part lands. The asker accepts a part only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part below the cursor is a duplicate, one above it a gap, each dropped and counted; the asks from the cursor on are put again when the cursor's ask passes the bound (decision 10). ⚑ *Said until 2026-11-22 that one ask draws every part and a lost part fails a whole mark, which re-asks whole; FD-241 found no precedent for one ask drawing a run of parts (§8)* | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable across holders; per-part verification is `SN32`'s chunked mark); FD-241 (`records/findings.md:6827`) |
 | 5 | The modules | RESOLVED: L2. `lib/protocol/shrednet/reach-verb.chiral`, the codec; `asker.chiral`; `holder.chiral`. Every data `CryptoForm`-first per `E341`; the codec owns `reach-verb-crypto-form` | `docs/arcs/parts/shrednet-SN13.md:377`; Shard 4's one-decoder row (`docs/banks/attack-position.md:347`) |
 | 6 | The row of a give | RESOLVED: the row the ask was heard at, carried as the type indices of `HolderView` and the give part, so a give is built at the ask's row by type | `records/author-calls.md:814`; `docs/arcs/parts/shrednet-SN18.md:373`; `E357`'s `Heard` arm per row (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189`) |
-| 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's digest (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
+| 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's offset (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
 | 8 | Where the hold lives | RESOLVED here: H1; carried out as a revisit of `E381`'s design before its SPEC (residue 1), whose trigger is this design | one account of what is held; `.planning/REACH-MODEL.md:288`'s `Table` holds *"marks it holds"*, and `:286`'s `Hop` names *"the local hold"* |
 | 9 | A total order over `MarkDigest` | DEFERRED(`E385`), through a revisit adding `mark-digest-cmp` over the 24 B to the mark module, which alone knows the layout; `SN18` names a comparator over `Mark` (`docs/arcs/parts/shrednet-SN18.md:448`), which the same revisit states over this one | residue 2 |
-| 10 | Ending an ask that draws nothing | RESOLVED: each entry records the instant it was put; `asker-expire` at `now` ends entries older than a bound and answers their marks, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`). The bound, the asker's room of entries and its byte budget, and the holder's room of gives in progress, one per link, are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`); the SPEC fixes the values | silence on a miss (question 1) makes expiry the asker's only end for a miss |
-| 11 | Duplicate asks at a holder | RESOLVED: one give in progress per (digest, link, row); an ask matching one is answered by it. A new give past the room is not started, counted | the position, Shard 11 continued |
+| 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`). The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 4000 ms, NDN's default Interest lifetime; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
+| 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`; `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
 | 13 | Gated holdings | DEFERRED(`shrednet/SN27`, `shrednet/SN22`): the hold serves every value put in it to any adjacent asker, so a value is held only when it is put up open; the rule naming a value's reachability is `SN27`'s, and the gated endpoint never on an open route is `SN22`'s | `.planning/REACH-MODEL.md:111-113` (the gate at route formation); `docs/arcs/shrednet-arc.md:195` |
 | 14 | A liar on a bus | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on its bus until the asker's next way. `SN32`'s chunked mark verifies each part alone | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*) |
@@ -258,35 +258,35 @@ row.
 ; reach-verb.chiral (the codec)
 (def reach-verb-crypto-form CryptoForm insecure)
 (data HolderView ((l CryptoForm) (p CryptoForm) (n I64) (h I64))
-  (holder-view (digest (MarkDigest l))))
+  (holder-view (digest (MarkDigest l)) (offset (refine I64 (>= 0)))))
 (data ReachVerb ((l CryptoForm) (p CryptoForm) (n I64) (h I64))
   (reach-ask  (view (HolderView l p n h)))
   (reach-give (digest (MarkDigest l)) (offset (refine I64 (>= 0))) (room Bytes))
   (reach-kind (byte I64)) (reach-digest) (reach-offset) (reach-tail))
 reach-verb : (0 p) (w n) (w h) (Payload p n h) -> (ReachVerb mark-crypto-form p n h)
-enc-ask    : (0 l) (0 p) (w n) (w h) (MarkDigest l) -> (Maybe (Payload p n h))
+enc-ask    : (0 l) (0 p) (w n) (w h) (MarkDigest l) (refine I64 (>= 0)) -> (Maybe (Payload p n h))
 enc-give   : (0 l) (0 p) (w n) (w h) (Mark l) Bytes (refine I64 (>= 0)) -> (Maybe (Payload p n h))
 
 ; asker.chiral
 (data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))
 Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark,
-          ; the row, the instant put, the cursor and the parts so far; one
-          ; connection per (link, row), opened on first use; the room, the
-          ; byte budget and the expiry bound
-asker-put    : a mark, its one-step route, the table, Asked -> queued | refused (with reason)
-asker-hear   : a Heard destination's ReachVerb at its row, Asked -> Asked, with an AskerView when a give completes
-asker-expire : now, Asked -> Asked, with the marks ended
+          ; the row, the cursor, the asks out with their instants, the last landing
+          ; and the parts so far; one connection per (link, row), opened on first use;
+          ; 16 asks out and 16 entries per connection, the 2 MiB budget, the 4000 ms bound
+asker-put    : a mark, its one-step route, the table, Asked -> queued, its first asks put | refused (with reason)
+asker-hear   : a Heard destination's ReachVerb at its row, Asked -> Asked, the entry's next ask put, with an AskerView when a give completes
+asker-expire : now, Asked -> Asked, the asks from a stale cursor put again, with the marks ended
 
 ; holder.chiral
-Giving    ; linear: gives in progress, each the held mark and bytes and the next
-          ; offset, under one connection per (link, row); a room per link
+Giving    ; linear: one connection per (link, row), opened on first use; no give
+          ; in progress, so no room and no expiry: each ask is answered by one put
 holder-hear  : the heard link, a HolderView at its row, the hold, the table, Giving -> Giving
-holder-step  : the table, Giving -> Giving  ; puts parts until connection-full, round robin over gives
+             ; one part at the view's offset by one connection-put, or nothing on a miss
 ```
 
 `enc-give` answers `none` for an offset outside `[0, size)` or not a multiple
-of the room (size 0 takes offset 0). Every encode writes its zeros from fresh
-zero bytes.
+of the room (size 0 takes offset 0), and `enc-ask` for an offset not a multiple of the room;
+the holder is silent on either. Every encode writes its zeros from fresh zero bytes.
 
 ### What the call fixes for other rows
 
@@ -295,8 +295,8 @@ zero bytes.
    takes bytes and computes the mark; `w-held` serves when the request's
    digest finds an entry whose `mark-size` equals the request's. A revisit of
    its design, before the SPEC.
-2. **`SN49`:** the reply block sits after the ask's digest, in bytes this
-   codec requires zero today, 2023, 999 and 231 B at the three rows; its design widens `reach-verb`'s ask arm and adds
+2. **`SN49`:** the reply block sits after the ask's offset, in bytes this
+   codec requires zero today, 2015, 991 and 223 B at the three rows; its design widens `reach-verb`'s ask arm and adds
    the holder's answer over the block. The holder's view keeps no field naming
    the asker or its route (`SN12` decision 2); the block reaches the holder as
    a value beside the view, the idiom of `OnwardParcel`.
@@ -304,8 +304,8 @@ zero bytes.
 4. **`SN45`, `SN47`:** cover asks are real asks through this face; a packer
    filling beats needs no third kind.
 5. **`SN32`:** under `chunked n` a give part carries its sibling path and
-   verifies alone, and a re-ask may name a part; both are revisits of this
-   codec.
+   verifies alone; every ask already names its part, so that revisit of this
+   codec adds the path alone.
 
 ## The position: Shards 4, 1 and 11, at the payload's decode, the give's assembly and the two lookups
 
@@ -321,22 +321,22 @@ today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | class | CWE | held by |
 |---|---|---|
 | input not validated before use | 20 (`:12`) | construction: `reach-verb` is the one way from a `Payload` to a verb; the kind, the digest, the offset's form and an ask's tail are judged before the value exists; a give's content tail is judged by the asker against its own mark before any byte is accepted |
-| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is kind 1, a parseable digest and zeros to `n`, or kind 2, a parseable digest, an offset and `n - 33` bytes; anything else is a named arm |
+| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is kind 1, a parseable digest, an offset and zeros to `n`, or kind 2, a parseable digest, an offset and `n - 33` bytes; anything else is a named arm |
 | fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: no size crosses; the offset depends on the row's room alone, and the count on the asker's own mark |
 | validated before canonicalized | 180 (`:156`) | construction: one encoding per field: the digest by `mark-digest-of`'s zero tail, the offset one word that must be a multiple of the room, every tail zero; two payloads never decode to one verb |
 | untrusted data deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | construction: one byte selects between two arms; no byte selects a type |
 | uncontrolled recursion, amplification, entity expansion | 674 (`:575`), 409 (`:354`), 776 (`:628`) | construction: no nesting, no compression, no references |
 | read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | construction: the payload's length is `n` by its type (`payload-make` tests it), every header offset is below 33 and the smallest row is 256; the room is cut at `[33, n)` |
 | a length field inconsistent with the data | 130 (`:113`) | construction: the payload carries no length; a part's count is `min(n - 33, size - cursor)` from the asker's own mark, the row `:341` hands here |
-| a quantity read from the input | 1284 (`:872`) | construction: the offset is the one quantity read; tested non-negative and a multiple of the room at decode, equal to the cursor at the asker, before it sizes anything |
-| an offset read from the input | 1285 (`:873`) | construction: an offset positions nothing unless it equals the cursor |
+| a quantity read from the input | 1284 (`:872`) | construction: the offset is the one quantity read; tested non-negative and a multiple of the room at decode, equal to the cursor at the asker, before it sizes anything, and below the held size at the holder, before any byte is read |
+| an offset read from the input | 1285 (`:873`) | construction: an offset positions nothing unless it equals the cursor at the asker or falls inside the held value at the holder, where `enc-give` answers `none` otherwise |
 | offset arithmetic overflow | 190 (`:165`) | construction: the high word is tested before the offset is formed, and `cursor + count <= size`, a refined size under `Bbuf`'s ceiling (`lib/memory/buf.chiral:59`), checked at `asker-put` |
 | wrong byte order | 198 (`:173`) | gate: little-endian; golden rows with an offset whose eight bytes differ |
-| trailing data accepted | 349 (`:307`) | construction: an ask's bytes after the digest and a part's bytes after its count must be zero |
+| trailing data accepted | 349 (`:307`) | construction: an ask's bytes after the offset and a part's bytes after its count must be zero |
 | two readers of one payload disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder in the codec; the two roles read `ReachVerb` and never the bytes |
 | authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for integrity: a give is judged by `mark-check` against the asker's own mark, the address being the proof (`.planning/REACH-MODEL.md:38-40`); the holder is never authenticated, which an immutable fetch needs none of; the `insecure` mark is the limit, refused where `secure` is named (`SN44`) |
 | a payload read at a weaker form than written | 757 (`:610`) | construction: the form is the type's index; `mark-digest-of` refuses a nonzero tail, so a secure name never parses as an insecure one |
-| a replayed payload accepted | 294 (`:254`) | construction for gives: a replayed part is a duplicate below the cursor, a replayed give for an ended ask matches no entry. Limit for asks: a replayed ask is answered again; the cost is question 11's and Shard 11 continued's |
+| a replayed payload accepted | 294 (`:254`) | construction for gives: a replayed part is a duplicate below the cursor, a replayed give for an ended ask matches no entry. Limit for asks: a replayed ask draws its one part again, one parcel for one (question 11, Shard 11 continued) |
 | decode cost driven by the sender | 400 (`:345`) | construction: linear in `n`, at most 2048, with no allocation chosen by content |
 | a give read as an ask, or a zero payload as either | 843 (`:678`) | construction: the kind byte, 0 and 3 to 255 refused |
 | a decode branch timed to reveal content | 208 (`:182`) | limit: the `insecure` form holds no secret |
@@ -363,7 +363,7 @@ today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | class | CWE | held by |
 |---|---|---|
 | a key set chosen to collide | 407 (`:352`) | construction: both are `E27` maps under `mark-digest-cmp`, `O(log k)` with no hash |
-| memory consumed by inserts | 400 (`:345`) | construction: a digest from the wire is only looked up, never inserted; the hold grows by the instance's own puts (R19, `docs/arcs/parts/shrednet-SN18.md:406`); `Asked` and `Giving` are bounded by their rooms |
+| memory consumed by inserts | 400 (`:345`) | construction: a digest from the wire is only looked up, never inserted; the hold grows by the instance's own puts (R19, `docs/arcs/parts/shrednet-SN18.md:406`); `Asked` is bounded by its rooms, and `Giving` holds connections alone |
 | lookup time revealing a key or its presence | 208 (`:182`) | limit: not constant time, and the keys are public names |
 
 ### Shard 11, continued: a lookup whose answer returns to the party that chose the key
@@ -374,7 +374,7 @@ Two classes the holder adds to the position, appended at the bank's end as
 | class | CWE | held by |
 |---|---|---|
 | the answer's presence tells the asker whether a value is held | 204 (`:178`), 203 (`:177`) | limit, the model's own: an answer reveals a holding to whoever can ask, the oracle FD-96 §5 pins for deduplication (`CMPHPS:256`, `:259`) and the disclosure the summary already makes (`.planning/REACH-MODEL.md:418-419`). Held by putting up only open values (question 13); gated holdings are `SN27`'s and `SN22`'s |
-| one small ask draws an answer many parcels long | 406 (`:351`), 405 (`:350`) | construction: the fixed schedule caps every link's rate (`E347`); one give per (digest, link, row) in progress; `Giving`'s room, held per link as `E347` holds its room per link, so asks on one link never take another link's gives; the round robin keeps the holder's other sources served. Limit: an asker can keep one of a holder's links busy with gives that link carries back, whether it is adjacent or sends its ask through a forwarder over a route it built by hand, whose gives land on the forwarder (question 7) |
+| one small ask draws an answer many parcels long | 406 (`:351`), 405 (`:350`) | construction: one ask draws one part, so a give parcel leaves a holder only for an ask parcel, one for one (FD-241, `records/findings.md:6827`: one request, one unit, in Bitswap, NDN and BitTorrent); the holder keeps nothing between asks; the fixed schedule caps every link's rate (`E347`), and the holder's source depth bounds what one link's asks queue. Limit: an ask sent through a forwarder over a route built by hand lands its part on that forwarder (question 7), one parcel for each the asker sends, a reflection with no gain. ⚑ *Said until 2026-11-22: one give per (digest, link, row) in progress and a room of gives per link, an asker able to draw a whole value onto a link with one ask (§8)* |
 
 Neither class is in [[bug-classes]] (grep `amplif`, `406`, `204`, `oracle`,
 2026-11-22; the nearest is route amplification at `docs/definitions/bug-classes.md:664`),
@@ -389,26 +389,26 @@ named for the register.
 - **Build order:** after `E385` (and its comparator revisit), `E357`, `E358`,
   `E351`, and `E381` (after its hold revisit).
 - **Catalog row:**
-  `| E<NN> | **The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by mark-check, and a holder answers from its hold; no third verb.** lib/protocol/shrednet/reach-verb.chiral, CryptoForm first per E341: ReachVerb at the row (n h) with reach-ask (a HolderView holding the 24 B digest alone), reach-give (digest, offset, room) and refusal arms reach-kind, reach-digest, reach-offset, reach-tail, from one decoder reach-verb; enc-ask and enc-give writing kind 1 or 2, the digest, an 8 B little-endian offset on a give, and zero tails. lib/protocol/shrednet/asker.chiral: asker-put on a one-step route at its narrowest row, one entry per digest, asker-hear accepting a part only at the cursor, its count min(n - 33, size - cursor) from the asker's own mark, joined once into one Bbuf of mark-size and answered as an AskerView (the mark and E385's mark-check verdict), asker-expire. lib/protocol/shrednet/holder.chiral: holder-hear answering from the hold over the heard link at the ask's row, silent on a miss, one give per digest, link and row in progress, holder-step putting parts until connection-full. Gives over more than one node are shrednet/SN49's; R5 settled, no have | primitive | none pinned; IPFS Bitswap's have and dont-have, NDN's Interest and Data, BitTorrent's have, owed research | internal | requirements 4 and 5 of the shrednet arc; .planning/REACH-MODEL.md:35, the chain's summary at :51 and :361, the fixed schedule of shrednet/SN9 decision 2; shrednet/SN16 questions 12 and 13, shrednet/SN12 decision 2 | SH |`
+  `| E<NN> | **The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by mark-check, and a holder answers from its hold; no third verb.** lib/protocol/shrednet/reach-verb.chiral, CryptoForm first per E341: ReachVerb at the row (n h) with reach-ask (a HolderView holding the 24 B digest alone), reach-give (digest, offset, room) and refusal arms reach-kind, reach-digest, reach-offset, reach-tail, from one decoder reach-verb; enc-ask and enc-give writing kind 1 or 2, the digest, an 8 B little-endian offset, and zero tails. lib/protocol/shrednet/asker.chiral: asker-put on a one-step route at its narrowest row, one entry per digest, one part per ask with at most 16 asks out and 16 entries per connection and a mark of at most 2 MiB, asker-hear accepting a part only at the cursor, its count min(n - 33, size - cursor) from the asker's own mark, joined once into one Bbuf of mark-size and answered as an AskerView (the mark and E385's mark-check verdict), asker-expire putting the asks from a cursor older than 4000 ms again and ending an entry with no part landed in that bound. lib/protocol/shrednet/holder.chiral: holder-hear answering each ask with the one part at its offset from the hold, over the heard link at the ask's row, silent on a miss, keeping no give in progress. Gives over more than one node are shrednet/SN49's; R5 settled, no have | primitive | FD-241: Bitswap 1.2.0, NDN and BitTorrent each draw one unit per request; NDN's 4000 ms Interest lifetime; Bitswap's 2 MiB block | internal | requirements 4 and 5 of the shrednet arc; .planning/REACH-MODEL.md:35, the chain's summary at :51 and :361, the fixed schedule of shrednet/SN9 decision 2; shrednet/SN16 questions 12 and 13, shrednet/SN12 decision 2 | SH |`
 - **Ledger row:**
-  `| E<NN> | reach-verb | design | the verbs: ReachVerb, HolderView, reach-verb, enc-ask, enc-give and reach-verb-crypto-form in lib/protocol/shrednet/reach-verb.chiral; Asked, AskerView, asker-put, asker-hear, asker-expire in asker.chiral; Giving, holder-hear, holder-step in holder.chiral; the judge prog/gate-reach-verb.chiral and front end tools/test/reach-verb.sh | shrednet/SN17, E385, E357, E358, E351, E381, E347, E341, E342, shrednet/SN49, shrednet/SN32, enforcement/N54 | SH |`
+  `| E<NN> | reach-verb | design | the verbs: ReachVerb, HolderView, reach-verb, enc-ask, enc-give and reach-verb-crypto-form in lib/protocol/shrednet/reach-verb.chiral; Asked, AskerView, asker-put, asker-hear, asker-expire in asker.chiral; Giving and holder-hear in holder.chiral; the judge prog/gate-reach-verb.chiral and front end tools/test/reach-verb.sh | shrednet/SN17, E385, E357, E358, E351, E381, E347, E341, E342, shrednet/SN49, shrednet/SN32, enforcement/N54 | SH |`
 - **The gate's rows**, for the SPEC: C1 `enc-ask` then `reach-verb` round-trips
-  at each row, golden bytes; C2 `enc-give` at offsets 0, one room and the last
+  at each row at offsets 0 and one room, golden bytes; C2 `enc-give` at offsets 0, one room and the last
   part, golden bytes with an asymmetric offset. D1 every kind byte 0 to 255 at
   each row lands its arm; D2 a digest with a nonzero tail is `reach-digest`;
   D3 an offset not a multiple of the room, and one with the high bit set, are
-  `reach-offset`; D4 a nonzero byte after an ask's digest is `reach-tail`.
+  `reach-offset` in both kinds; D4 a nonzero byte after an ask's offset is `reach-tail`.
   A1 a value of size 0, of one room, of one byte over, and of seven rooms
   assemble to `mc-held`; A2 a duplicate part and a gap part are dropped and
   counted; A3 a give for a digest with no entry is dropped; A4 a part at
   another row is dropped; A5 a nonzero byte past a part's count is dropped;
-  A6 one wrong content byte ends `mc-mismatch`; A7 an entry past the bound is
-  ended by `asker-expire`; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
-  above the budget, a second ask for one digest, and a full room. S1 an ask for
-  an absent digest puts nothing; S2 two asks for one digest on one link start
-  one give; S3 a give of 40 parts paces against depth 16 and every part is
-  emitted in order. W1 two hop tables in memory over a stream: ask, give,
-  `mc-held` at each row; W2 a bus with two holders answering one ask: one
+  A6 one wrong content byte ends `mc-mismatch`; A7 a cursor's ask past 4000 ms with a part landed inside it puts the asks from the cursor again,
+  and an entry with none landed in 4000 ms is ended by `asker-expire`; A8 `asker-put` refuses a two-step route, a `hop-held` route, a mark
+  above 2 MiB, a second ask for one digest, and a seventeenth entry on a connection; A9 a value of 40 parts puts 16 asks, then one per part landed. S1 an ask for
+  an absent digest, and one at an offset at or past the held size, puts nothing; S2 two asks for one part on one link put
+  two parts, and an ask heard while the connection's source holds 16 puts nothing, counted; S3 asks at offsets 0 to 39 put 40 parts in ask order,
+  one each, and `Giving` holds connections alone. W1 two hop tables in memory over a stream: ask, give,
+  `mc-held` at each row; W2 a bus with two holders answering each ask: one
   `mc-held`, the parts accepted equal to the value's part count and every
   other part counted a duplicate; W3 a bus with
   one holder sending a wrong byte: `mc-mismatch`. N1 a program importing the
@@ -416,10 +416,10 @@ named for the register.
   an unknown name. Mutants: the kind-0 refusal dropped (D1 red), the ask-tail
   test dropped (D4), the count taken from the room without `size` (A1's
   short-last-part row), the cursor test dropped (A2, W2), the zero-tail test
-  on parts dropped (A5), the one-give rule dropped (S2), a `bcat` join in place
+  on parts dropped (A5), the holder answering one ask with every part from its offset (S2, S3), the window test dropped (A9), a `bcat` join in place
   of the `Bbuf` fill (a census row on the asker).
-- **Size:** about fourteen files and 880 lines. The codec about 110, the asker
-  about 170, the holder about 130, on `E385`'s face of 105 for comparison; the
+- **Size:** about fourteen files and 860 lines. The codec about 110, the asker
+  about 210, the holder about 70, on `E385`'s face of 105 for comparison; the
   judge about 300 and the front end about 50 on `E354`'s and `E385`'s gate
   pattern; about eight fixtures of 10 to 20 lines; one phase line in
   `tools/test/run-tests.sh`. No compiler generation.
@@ -434,9 +434,9 @@ named for the register.
      the same revisit states it over `mark-digest-cmp`.
   3. `SN12` decision 16's ordering note (`docs/arcs/parts/shrednet-SN12.md:262`)
      is answered by question 7: `SN49` follows this row.
-  4. `research` owed before the SPEC: IPFS Bitswap's have and dont-have and
-     its duplicate-block measurement, NDN's Interest and Data with its
-     timeout, BitTorrent's `have`.
+  4. Landed as FD-241 (`records/findings.md:6827`), taken by §8. Owed from it:
+     a design-level `pipeline-audit` of §8 before the SPEC; Bitswap's
+     duplicate-block measurement stays unpinned, the spec stating none.
   5. CWE 204 and CWE 406 for [[bug-classes]]; the bank's "Shard 11,
      continued" is appended by this run.
   6. For the doc tier: [[banks/wire]] Shard 6's digest row
@@ -510,3 +510,135 @@ arithmetic.
 - **Tier.** The design cites `.planning/REACH-MODEL.md` throughout, as the
   roster row and every audited `SN` design do. That is a tier note for the
   arc, which this row inherits.
+
+## 8. Revisit SN-21, 2026-11-22: one part per ask
+
+⚑ Before this revisit one ask drew every part of a value. The ask carried the
+kind and the digest alone, 25 B; the holder kept a give in progress per
+(digest, link, row), paced its parts by `holder-step` within a room of gives
+per link, and nothing expired it. FD-241 (`records/findings.md:6827`) found
+that in Bitswap 1.2.0, NDN and BitTorrent one request draws at most one unit:
+a whole block of at most 2 MiB (BITSWAP12:69), one Data packet (NDNDATA:101, a
+larger value a run of segments each fetched by its own Interest, NDNDATA:89),
+or one range the asker sizes at most 16 kiB (BEP3:321, BEP3:324). None sends a
+run of parts for one request. An ask now names the offset of the one part it
+draws, the asker keeps a window of asks out, and the holder keeps nothing
+between asks. V1, H1, L2, B1, the two settled answers, the names, the modules,
+the cursor rule and decisions 1, 2, 5, 6, 8, 9 and 12 to 16 are unchanged.
+
+### The fork: what one ask draws
+
+- **A1. Every part** (the design as minted). *Costs:* one ask parcel draws
+  ⌈size / (n - 33)⌉ give parcels; a 2 MiB value is 1,041 parts at `(2048 8)`,
+  2,117 at `(1024 8)` and 9,405 at `(256 3)`. Sent through a forwarder over a
+  route built by hand, those parts land on the forwarder's link (question 7),
+  so one parcel spends that many beats of a link the asker does not pay for:
+  CWE 406, which Shard 11 continued carried as a limit. The holder holds a
+  give per (digest, link, row) with no expiry, bounded by its room alone
+  (FD-241, point 4). No precedent in the three. *Forbids:* nothing A2 allows.
+- **A2. One part.** The ask carries the offset, the give's own 8 B field.
+  *Costs:* one ask parcel per part in the asker's direction. Under the
+  canonical fixed schedule every beat emits a parcel, real or idle, so an ask
+  fills a beat that would have carried idle and adds no byte to any wire
+  (`docs/arcs/parts/shrednet-SN9.md:305`, `:408`), the argument §5's statement
+  (2) makes for duplicate gives; it takes the asker's queue turns. A window
+  of asks out pays the round trip once per window of up to 16 parts. A
+  dropped ask costs one bound before the window is put again. *Forbids:* an
+  ask drawing more than one parcel.
+- **A3. A range, offset and count.** *Costs:* a count read from the wire
+  sizes the holder's work, G2's class moved to the holder (CWE 1284), and the
+  amplification stays, bounded by the count. BitTorrent's length sizes one
+  unit, at most 16 kiB (BEP3:324).
+  *Forbids:* nothing A2 allows.
+
+### The call
+
+A2. It removes the amplification class by construction: a give parcel leaves a
+holder only for an ask parcel, so an asker reaching a third party's link
+through a forwarder pays one parcel for each it draws there. The holder's work
+per ask is the reach model's receiver row, *"1 lookup, 1 read"* and *"one
+give"* (`.planning/REACH-MODEL.md:609`). It holds no give in progress, so
+FD-241's point 4, holder state with no expiry, has nothing left to bound.
+`SN32`'s re-ask naming a part (§5, item 5) is in the grammar from the start.
+The shape is FD-241's precedent in all three.
+
+Under a whole mark, asking by part paces the transport and verifies nothing
+until the whole lands (`.planning/REACH-MODEL.md:76-82`). One link serves an
+entry, as before; resuming at another holder and verifying a part alone stay
+`SN32`'s. The asker accepts at its cursor only and, on a stale cursor, puts
+the asks from the cursor again, so §5's cursor rows (CWE 1284, 1285, 908)
+stand. A single holder's parts arrive in ask order through one source of its
+outbox (`E347`), and a lost part costs one bound whether later parts are kept
+or asked again.
+
+### The values
+
+- **The bound, 4000 ms per ask:** NDN's default Interest lifetime
+  (NDNINTEREST:109), the only expiry the three state. The tree's instant is
+  monotonic ms (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:69`).
+  NDN times an Interest at every node (NDNINTEREST:104); here the asker alone
+  times, since the holder keeps nothing. An entry ends when no part lands
+  within one bound; a stale cursor alone puts its asks again.
+- **16 asks out per connection:** `E347`'s canonical depth (`outbox-canon`,
+  E347 SPEC `:67`, `:162`). The holder answers on one connection per (link,
+  row), one source of its outbox, so a seventeenth ask out from one asker
+  finds that source full and draws nothing. The three state no count;
+  BitTorrent's reqq default of 250 is an implementation's, per peer
+  (BEP10:109-111), the order of `E347`'s room of 256 per link.
+- **16 entries per connection:** the window is shared round robin, so every
+  live entry holds an ask out and the no-progress end measures the entry's
+  own asks.
+- **A mark of at most 2 MiB:** Bitswap's block ceiling (BITSWAP12:69), the
+  largest unit of the three moved whole under one hash. A larger value is
+  `SN32`'s chunked mark. The figure sits far under `Bbuf`'s ceiling
+  (`lib/memory/buf.chiral:59`).
+
+On a bus several askers share a holder's source. An ask that finds it full is
+silent and is put again at the bound.
+
+### What moved
+
+Each edit was made in place with the line count held at 512, so the lines
+`SN40` cites (`:65`, `:239`, `:272-274`, `:281-282`, `:300-301`) still hold
+what they held:
+- the status, now `draft` for a re-audit;
+- §1's row sentence, the prior-art paragraph (`:80-94`), §5's chosen line;
+- decisions 3, 4, 10 and 11, each with a ⚑, and decision 7's "after the ask's
+  offset";
+- the face: `HolderView`'s offset, `enc-ask`'s offset, `Asked`, `asker-put`,
+  `asker-hear`, `asker-expire`, `Giving`, `holder-hear`; `holder-step` is gone;
+- the encode note, and §5's items 2 (`SN49`'s room now 2015, 991 and 223 B)
+  and 5;
+- Shard 4's rows for CWE 1286, 1284, 1285, 349 and 294; Shard 11's for CWE
+  400 and 406, the latter with a ⚑, and the same row in
+  [[banks/attack-position]]'s "Shard 11, continued";
+- the catalog and ledger rows; the gate's C1, D3, D4, A7, A8, S1 to S3, W2
+  and the mutants, and the new A9; the size; residue 4.
+
+§7's audit reads as it did before this revisit.
+
+### Prior art
+
+FD-241 (`records/findings.md:6827`), pinned at fixed commits. Decision 1 holds.
+Silence on a miss matches Bitswap before 1.2.0 and 1.2.0's default, and NDN's
+packet layer. The explicit negatives that Bitswap 1.2.0 and BEP 52 added do
+not move it: §5's statement (3) rests on a no-answer separating hits from
+misses at the asked peer. Bitswap states DontHave's purpose as routing
+(BITSWAP12:205), which the holdings summary carries here
+(`.planning/REACH-MODEL.md:51`). Decision 2 holds: a CID and NDN's implicit
+digest name the value by its hash. The joining of duplicate asks that FD-241
+point 5 cites is NFD's PIT at a forwarder (`NFDFWD:139`), a question for
+`SN49`. Queries of `records/findings.md` for `go-back`, `selective repeat`,
+`sliding window`, `reqq` and `flow balance` matched only FD-241 and a
+sealed-memory line (`:3488`). The precedent for the asker's in-order window,
+in ARQ, is owed research.
+
+### Residue
+
+1. A design-level `pipeline-audit` of this section and the rows it moved,
+   before `E391`'s SPEC. The status stays `draft` until it passes.
+2. `SN49`: the ask's tail is now 2015, 991 and 223 B, and NFD's PIT joining
+   duplicates at a forwarder (FD-241 point 5) is the precedent for a
+   forwarder's state.
+3. Bitswap's duplicate-block measurement stays unpinned; the spec states none.
+4. Nothing under `lib/` or `prog/` changed.
