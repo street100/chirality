@@ -5,7 +5,7 @@ title: the pairing as a plain code exchange: two instances compare a short code 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -33,8 +33,7 @@ updated: 2026-11-22
 ## 2. What the tree holds
 
 Measured 2026-11-22. **Bank:** no bank names pairing. [[banks/capability]],
-[[banks/port]], [[banks/profile]] and [[banks/wire]] are the arc's banks
-(bundle §7); none holds a pairing shard, and the arc's own census row reads
+[[banks/port]], [[banks/profile]] and [[banks/wire]] are the arc's banks; none holds a pairing shard, and the arc's own census row reads
 "party: no identity" (`docs/arcs/shrednet-arc.md`, §3 table, the `party`
 group). The pairing is a sum of shards already designed in sibling elements,
 measured below; it is one part of the `party` group, so it takes a section of
@@ -47,10 +46,13 @@ Shard 11, swept for this row below.
 | the three constructions a human code can authenticate (SPAKE2, a short authentication string, a short secret over a PQ KEM); six spoken digits as about twenty bits | `.planning/REACH-MODEL.md:260-273` | DESIGNED | `shrednet/SN34` |
 | which construction runs: PAKE, SAS, or both | `records/author-calls.md:666`, `unreviewed`; the PAKE ruled needed at `:627` | open | `shrednet/SN34` |
 | the security index, `CryptoForm` with `insecure` alone | `E341`, `docs/elements/ledger.md:594`; `lib/protocol/shrednet/crypto-form.chiral` not yet written | DESIGNED | every shrednet part |
-| the party: `(data Party ((l CryptoForm)) (party (pm (Mark l))))`, made by `party-of` over key bytes the party chooses, the digest FNV-1a-64 zero-padded to 24 B | `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:201`, `:217-224` | DESIGNED (`E385`, ledger `:638`) | `E381`, `E402` |
+| the party: `(data Party ((l CryptoForm)) (party (pm (Mark l))))`, made by `party-of` over key bytes the party chooses, the digest FNV-1a-64 zero-padded to 24 B | `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:201`, `:213-225`; the order `mark-digest-cmp` at `:610` | DESIGNED (`E385`, ledger `:638`) | `E381`, `E402` |
 | the joined routes keyed by a party's digest; `hop-table-read` refuses a second row for a party already joined (decision 15) | `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:226-233`, `:170` | DESIGNED (`E381`, ledger `:634`) | `E403` |
 | a width-guarded constant-form compare: `grant-same` answers false unless both operands are `grant-width`, then calls `tag-eq` | `docs/elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC.md:170-175` | DESIGNED (`E401`, ledger `:654`) | `E381` |
 | `tag-eq`: `(-> Bytes Bytes Bool)`, `te-fold` folding `bor` of `bxor` over 16 index pairs and testing once; `pl-at` reads 0 past an operand's end | `lib/crypto/poly1305.chiral:232-239`, `:27-31` | ENFORCED (Phase 31) | `aead-open` |
+| where `tag-eq` lives: `K58`'s part A3 holds it open, moved into `K55`'s record module or imported by it | `docs/arcs/parts/crypto-primitives-K58.md:452-454`; `E401` decision 11 (`docs/arcs/parts/shrednet-SN25.md:207`) | open | `crypto-primitives/K58`, `K54` |
+| importing `crypto/poly1305` charges no crossing and carries its and ChaCha20's 456 lines into the importing blob | `docs/elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC.md:59` | DESIGNED (`E401`) | `E401` |
+| a payload is `n` bytes at one of three rows, so a content length inside it is the verb's to carry | `docs/elements/specs/E391-verbs-destinations-payload-reads-ask-SPEC.md:73`; `docs/banks/attack-position.md:341` | DESIGNED (`E391`, `E351`) | `E391` |
 | FNV-1a-64, the insecure hash | `lib/protocol/apc.chiral:126-130` | IMPLEMENTED | `E385` |
 | the map with an insert that refuses a held key, and its lookup | `lib/prelude/map.chiral:113`, `:86` | IMPLEMENTED | `E381` |
 | `i64->str` over every `I64` | `lib/prelude/prelude.chiral:87`; `E273` | ENFORCED (Phase 71) | many |
@@ -102,7 +104,12 @@ over `tag-eq`), the hash, the map, the connection. Missing:
   two party digests in a fixed order.
 - **Costs:** one stranger's wrong guess spends the offer, so a stranger who can
   reach A can block a pairing (lockout, CWE 645); the person retries with a new
-  code.
+  code. The stranger's odds stay bounded by the person: over n offers it wins
+  with probability at most n·10^-6 (FD-74 §3, summed over attempts), and n
+  counts offers the person makes, never the stranger's rate. The denial is not
+  bounded in time: while the stranger can reach A inside a window it spends
+  every offer it reaches first, and the `PAKE` of `SN34` keeps that price
+  (PQPAKECAKE:75).
 - **Forbids:** a second guess against one code, which gives the insecure form
   the PAKE's own bound of one test per session (FD-74 §3, PQPAKECAKE:539), so
   `SN34` changes the compare and the index and keeps the face.
@@ -139,16 +146,17 @@ over `tag-eq`), the hash, the map, the connection. Missing:
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | one compare per offer, or retries | RESOLVED: one | FD-74 §3 (`records/findings.md:2891`): one test per session, the cap outside the PAKE; the lockout cost is the precedent's own (PQPAKECAKE:75) |
-| 2 | the code's width and alphabet | RESOLVED: six ASCII decimal digits, `pairing-code-width` 6, 10^6 values, about 2^-19.9 per guess | `.planning/REACH-MODEL.md:262-265` (six spoken digits, about twenty bits); FD-74 §4, PQPAKESAS:702 (ρ = 20 bits); a person types digits on any keypad |
-| 3 | the compare | RESOLVED: `pairing-code-same`, false unless both operands are `pairing-code-width`, then `tag-eq`; equal widths at or below 16 read zeros past both ends, so the fold is exact | `E401`'s shape (SPEC `:170-175`); `lib/crypto/poly1305.chiral:27-31`, `:232-239`. A shared width-guarded helper would edit `E401`'s module and `tag-eq`'s home is `crypto-primitives/K58`'s (`E401` decision 11): not taken here |
+| 2 | the code's width and alphabet | RESOLVED: six ASCII decimal digits, `pairing-code-width` 6, 10^6 values, so one guess succeeds with 10^-6 = 2^-(6·log2 10) = 2^-19.93, FD-74 §3's 2^-20 for twenty bits less 0.07 bit | `.planning/REACH-MODEL.md:262-265` (six spoken digits, about twenty bits); FD-74 §4, PQPAKESAS:702 (ρ = 20 bits); a person types digits on any keypad |
+| 3 | the compare | RESOLVED: `pairing-code-same`, false unless both operands are `pairing-code-width`, then `tag-eq`; equal widths at or below 16 read zeros past both ends, so the fold is exact | `E401`'s shape (SPEC `:170-175`); `lib/crypto/poly1305.chiral:27-31`, `:232-239`. A shared width-guarded helper would edit `E401`'s module, and `tag-eq`'s home is `crypto-primitives/K58`'s open part A3 (`docs/arcs/parts/crypto-primitives-K58.md:452-454`) with `K54` owning the compare sites, so neither is taken here. The module imports `crypto/poly1305` as `E401` does, charging no crossing and carrying 456 lines (`E401` SPEC `:59`) until `SN30` brings the module in for the seal; the import line follows `tag-eq` wherever A3 puts it, as `E401`'s does |
 | 4 | where the sync code comes from | RESOLVED, a limit: the caller passes it, as `E401`'s endpoint chooses grant bytes | no entropy crossing (`E215` unbuilt); `SN34` draws it through `K18` (`E215`) |
 | 5 | the instant and the offer's lifetime | RESOLVED in form: the caller passes the instant as an `I64` second; `pairing-offer-window` and `pairing-step` are module defs. Their values are research owed before the SPEC's step 0 (RFC 6238's time step and drift, pinned) | `clock/TI1` for trust in the instant (`docs/banks/attack-position.md:580`); the value overrides follow `SN7`'s rule that a profile's override of a canonical value is the connection's |
-| 6 | the generator | RESOLVED: seed = sync code, then the lesser party digest, then the greater, under `mark-digest-cmp`; the code at step t is FNV-1a-64 of seed and t's eight bytes, modulo 10^6, as six digits zero-padded; the record keeps the last step accepted and refuses any step at or below it | the walkthrough's two layers (`.planning/SHREDNET-WALKTHROUGH.md:58-59`); `E385`'s hash and order; the step floor closes replay of a rotating code. `SN34` replaces the hash with a keyed one, inside the module |
-| 7 | the claim's wire form | RESOLVED: the code at its width, then the key bytes to the payload's end; no length field. A key of zero bytes, or a payload shorter than the code, is refused | the payload's length is the link's (`docs/banks/attack-position.md:341`), so no length can disagree with the data |
+| 6 | the generator | RESOLVED: seed = sync code, then the lesser party digest, then the greater, under `mark-digest-cmp`; the code at step t is FNV-1a-64 of seed and t's eight bytes, its sign bit cleared (`band` with 2^63 − 1), modulo 10^6, as six digits zero-padded: `fnv1a` answers a two's-complement `I64` (`lib/protocol/apc.chiral:124-130`), so a remainder of the raw hash is negative for half the steps; the record keeps a step floor, and every check at a step at or above the floor raises it past that step on every arm, matched or not, so each step admits one compare (decision 1's bound carried to the rotating code) and a step at or below the floor is refused | the walkthrough's two layers (`.planning/SHREDNET-WALKTHROUGH.md:58-59`); `E385`'s hash and order; the step floor closes replay of a rotating code, and raising it on a mismatch closes guessing within a step, at the price of a stranger spending that step, as it spends an offer. `SN34` replaces the hash with a keyed one, inside the module |
+| 7 | the claim's wire form | RESOLVED: the code at its width, then a key length in a field whose width the SPEC fixes from `E391`'s payload reads, then the key, then zeros to the payload's end. Refused: a length of zero, a length running past the payload's `n`, a nonzero byte after the key | a payload is `n` bytes at its row (`E391` SPEC `:73`), so key bytes read to the payload's end would take its zero padding as key; Shard 4's row hands a content length inside the payload to the verbs, tested against `n` before the read (`docs/banks/attack-position.md:341`) |
 | 8 | a second pairing for a party already paired | RESOLVED: refused by `m-insert-new` at the party's digest, the table unchanged | `E381` decision 15 (SPEC `:233`); re-pairing after revocation is `shrednet/SN26`'s |
 | 9 | the joined row a pairing implies | RESOLVED: the module returns the `Party`; the subject hands `(Pair party route)` to `E381`'s `hop-table-read`. The module imports no hop table | `E381` SPEC `:226-233`; keeps this module a leaf over `E341`, `E385`, the map and `tag-eq` |
-| 10 | which construction `SN34` runs | DEFERRED(`shrednet/SN34`) | `records/author-calls.md:666`, `unreviewed`, already registered. **Recommendation for the author:** rule PAKE or both. A SAS-only ruling changes this face (the person compares instead of carrying), so `SN34` would edit callers, an exception to requirement 5 that its design would have to name |
+| 10 | which construction `SN34` runs | DEFERRED(`shrednet/SN34`) | `records/author-calls.md:666`, `unreviewed`, already registered. **For the author:** option (a), the PAKE alone, keeps this face, so `SN34` changes the compare and the index alone. Options (b) and (c), the row's recommendation, each add a string the person compares and confirms, an input this face lacks, so `SN34` would edit callers, an exception to requirement 5 that its design would have to name; (b) also drops the carried code |
 | 11 | revocation of a pairing | DEFERRED(`shrednet/SN26`) | the endpoint ceasing to honour, a revoked list (`docs/arcs/shrednet-arc.md` row SN26) |
+| 12 | the index on the module's own types | RESOLVED: `PairingOffer`, `PairingClaim`, `Pairing` and `PairingTable` each take `CryptoForm` first and are made at `pairing-crypto-form`, so every limit below marked "said in the type" is read off each value's type, and requirement 5's fixture applies to each | `E341`'s rule, every data under the directory `CryptoForm`-first (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-40`); `E385`'s `Party` (SPEC `:201`), `E401`'s `Grant` (SPEC `:170-175`) |
 
 No NEEDS-AUTHOR raised by this row. Question 10 is an existing row, owned by
 `SN34`, carried here as a recommendation.
@@ -164,15 +172,17 @@ is how the shape holds it.
 | class | CWE (`CVCWECSV`) | held by |
 |---|---|---|
 | brute force inside the window | 307 (`:267`), 799 (`:651`) | construction: one compare per offer, the offer linear and spent on every arm, so one guess at 10^-6 per code the person carries (decision 1, 2); gate: a second claim against one offer cannot be written (the offer is consumed), and a run mutant keeping the offer on mismatch reds |
-| a stranger's wrong guess spending the offer, so a pairing is blocked | 645 (`:550`) | limit, the price of one guess (PQPAKECAKE:75): the person sees the refusal and carries a new code |
-| the code read off the wire, then used first | 319 (`:278`), 294 (`:254`) | limit, said in the type (`pairing-crypto-form` is `insecure`; the `insecure` frame's seal slots are zero, `shrednet/SN10`); `shrednet/SN30` seals, `shrednet/SN34` sends no code at all |
-| a relay between the two instances swapping its own key bytes under the carried code | 300 (`:260`), 290 (`:251`) | limit in the `insecure` form: the code binds nothing about the exchange, so A records the relay's party; the person sees which party digest was paired, a check outside the type. Closed by `SN34`, where the code authenticates the exchange (FD-74 §2, §4) |
+| a stranger's wrong guess spending the offer, so a pairing is blocked | 645 (`:550`) | limit, the price of one guess (PQPAKECAKE:75): the person sees the refusal and carries a new code. Bounded in odds, not in time: over n offers the stranger wins with probability at most n·10^-6 (FD-74 §3), n set by the person; the denial lasts while the stranger reaches A inside a window, and `SN34`'s PAKE keeps it |
+| the code read off the wire, then used first | 319 (`:278`), 294 (`:254`) | limit, said in the type: the claim is `(PairingClaim pairing-crypto-form)` (decision 12) inside a frame whose seal slots are zero in the `insecure` form (`shrednet/SN10`); `shrednet/SN30` seals, `shrednet/SN34` sends no code at all |
+| a relay between the two instances swapping its own key bytes under the carried code | 300 (`:260`), 290 (`:251`) | limit, said in the type: the code binds nothing about the exchange, so A records the relay's party, and the record is `(Pairing pairing-crypto-form)` holding a `(Party party-crypto-form)` (decision 12); beyond the type, the person can read which party digest was paired. Closed by `SN34`, where the code authenticates the exchange (FD-74 §2, §4) |
 | shoulder-surfing: the code read by a bystander and claimed first | 549 (`:467`) | construction: the legitimate claim then fails visibly (the offer spent), so a surfed code cannot pass silently; limit: the race itself, narrowed by the window (decision 5) |
 | a code predictable to a guesser | 330 (`:288`) | limit: the caller chooses the sync code, as `E401`'s grant; `SN34` draws it through `E215` |
 | compare time revealing the matching prefix | 208 (`:182`) | construction in source: `pairing-code-same` calls `tag-eq`, which folds all 16 pairs and tests once; gate: a census that it names `tag-eq` and the module holds no `bget` in a compare, against an early-exit mutant; below source `crypto-primitives/K54`'s |
 | a short or long operand matching on a zero tail or a prefix | 1023 (`:709`) | construction: the width guard on both operands (decision 3); gate: widths 0, 5, 7, 17 answer false, against a mutant dropping the guard |
+| a key length running past the payload, or the payload's zero padding read as key | 130 (`:113`), 125 (`:108`) | construction: the claim's key length is tested against the payload's `n` before the key is read, zero refused, every byte after the key tested zero (decision 7); gate: rows for a length past `n`, a zero length and a nonzero tail |
 | a code accepted after its window | 613 (`:525`), 324 (`:282`) | construction: `pairing-check` compares the instant against the offer's expiry before the codes; limit until `clock/TI1`: the caller passes the instant |
 | a rotating code replayed | 294 (`:254`) | construction: the record's step floor refuses any step at or below the last accepted (decision 6) |
+| brute force against the rotating code within one step | 307 (`:267`) | construction: the floor rises past a step on every check at it, matched or not, so one guess per step at 10^-6 (decision 6); gate: a run mutant leaving the floor on a mismatch reds. The price: a stranger's wrong guess spends that step for the holder, as for the offer |
 | the generator's seed captured, so every later code is known | 316 (`:275`), 330 (`:288`) | limit, said in the type: the seed is the plain sync code and FNV-1a-64 is unkeyed; residency is `E336`'s (Shard 9); `SN34` keys the generator |
 | a second pairing replacing a party's first | 639 (`:544`) | construction: the table refuses a held digest (decision 8) |
 | the paired party taken as proved identity | 287 (`:248`), 1390 (`:929`) | limit, said in the type: `party-of` hashes bytes the claimant chose (`E385`), so a pairing proves that whoever held the code chose those bytes; `SN33` binds the seal to a key |
@@ -194,9 +204,9 @@ two endpoints, and a lockout a stranger triggers. Named for the register.
   `party-of`, `mark-digest-cmp`), `tag-eq` (built). Composes with `E381` and
   `E357` in the subject only.
 - **Catalog row:**
-  `| E<NN> | **The pairing as a plain code exchange: one short code a person carries, compared once, records each instance's party at the other.** lib/protocol/shrednet/pairing.chiral, CryptoForm first per E341: pairing-crypto-form, the part's constant, insecure; pairing-code-width 6 (six ASCII digits), pairing-offer-window and pairing-step as defs whose values the SPEC pins from research; PairingOffer, linear, holding the sync code and its expiry; PairingClaim, linear, the code a person typed; Pairing, the record: the peer's Party, the generator's seed (the sync code, then the two party digests in mark-digest-cmp order) and the last step accepted; pairing-offer, pairing-offer-code (the one exit of the code to show), pairing-claim and its payload (the code, then the key bytes to the payload's end, no length field), pairing-check consuming the offer on every arm (paired, mismatch, expired, short), pairing-accept consuming the claim against the answer's key bytes, pairing-code-same (a width guard, then tag-eq), pairing-code-at (FNV-1a-64 of the seed and the step, modulo 10^6, six digits), pairing-rotating-check refusing a step at or below the floor, and PairingTable over E27's map at the party's digest, refusing a second pairing for one party as E381 decision 15 does. No printed form. The PAKE and keyed generator are shrednet/SN34's, revocation shrednet/SN26's | primitive | SPAKE2, ZRTP's SAS, a rotating one-time code | external standard | the private path's step 2 (.planning/SHREDNET-WALKTHROUGH.md:41-67) in its insecure form, one guess per offer as the PAKE allows (records/findings.md FD-74 §3) | SH |`
+  `| E<NN> | **The pairing as a plain code exchange: one short code a person carries, compared once, records each instance's party at the other.** lib/protocol/shrednet/pairing.chiral, CryptoForm first per E341: pairing-crypto-form, the part's constant, insecure; pairing-code-width 6 (six ASCII digits), pairing-offer-window and pairing-step as defs whose values the SPEC pins from research; PairingOffer, PairingClaim, Pairing and PairingTable each CryptoForm-first at pairing-crypto-form; PairingOffer, linear, holding the sync code and its expiry; PairingClaim, linear, the code a person typed; Pairing, the record: the peer's Party, the generator's seed (the sync code, then the two party digests in mark-digest-cmp order) and the last step accepted; pairing-offer, pairing-offer-code (the one exit of the code to show), pairing-claim and its payload (the code, a key length tested against the payload's n, the key, zeros to the end), pairing-check consuming the offer on every arm (paired, mismatch, expired, short), pairing-accept consuming the claim against the answer's key bytes, pairing-code-same (a width guard, then tag-eq), pairing-code-at (FNV-1a-64 of the seed and the step, sign bit cleared, modulo 10^6, six digits), pairing-rotating-check refusing a step at or below the floor and raising the floor past every step it checks, and PairingTable over E27's map at the party's digest, refusing a second pairing for one party as E381 decision 15 does. No printed form. The PAKE and keyed generator are shrednet/SN34's, revocation shrednet/SN26's | primitive | SPAKE2, ZRTP's SAS, a rotating one-time code | external standard | the private path's step 2 (.planning/SHREDNET-WALKTHROUGH.md:41-67) in its insecure form, one guess per offer as the PAKE allows (records/findings.md FD-74 §3) | SH |`
 - **Ledger row,** appended after the ledger's last row:
-  `| E<NN> | pairing | design | the pairing: PairingOffer, PairingClaim, Pairing, PairingTable, pairing-crypto-form, pairing-code-width, pairing-offer-window, pairing-step, pairing-offer, pairing-offer-code, pairing-claim, pairing-check, pairing-accept, pairing-code-same over tag-eq, pairing-code-at, pairing-rotating-check, pairing-table-add, pairing-table-get in lib/protocol/shrednet/pairing.chiral; the judge prog/gate-pairing.chiral and front end tools/test/pairing.sh; rows for a matching code paired both ways, a mismatch, an expired offer, widths 0, 5, 7 and 17, a zero-byte key, a second pairing refused, a rotating code at the floor refused and above it accepted, the census that pairing-code-same names tag-eq, the pairing-offer-code site census; run mutants for the offer kept on mismatch, the width guard dropped, an early-exit compare, the expiry test dropped and the step floor dropped | shrednet/SN24, E341, E342, E385, E381, E357, shrednet/SN26, shrednet/SN34, crypto-primitives/K54, crypto-primitives/K58, clock/TI1 | SH |`
+  `| E<NN> | pairing | design | the pairing: PairingOffer, PairingClaim, Pairing, PairingTable, pairing-crypto-form, pairing-code-width, pairing-offer-window, pairing-step, pairing-offer, pairing-offer-code, pairing-claim, pairing-check, pairing-accept, pairing-code-same over tag-eq, pairing-code-at, pairing-rotating-check, pairing-table-add, pairing-table-get in lib/protocol/shrednet/pairing.chiral; the judge prog/gate-pairing.chiral and front end tools/test/pairing.sh; rows for a matching code paired both ways, a mismatch, an expired offer, widths 0, 5, 7 and 17, a zero key length, a key length past the payload's n, a nonzero byte after the key, a second pairing refused, a rotating code at the floor refused and above it accepted, a wrong rotating code then the right one at the same step refused, the census that pairing-code-same names tag-eq, the pairing-offer-code site census; run mutants for the offer kept on mismatch, the width guard dropped, an early-exit compare, the expiry test dropped, the step floor dropped, the floor left on a rotating mismatch and the key-length test dropped | shrednet/SN24, E341, E342, E385, E381, E357, shrednet/SN26, shrednet/SN34, crypto-primitives/K54, crypto-primitives/K58, clock/TI1 | SH |`
 - **Size:** seven files, about 520 lines: `pairing.chiral` about 130, the judge
   about 220, the front end about 100, a subject about 50, a residue file about
   15, one `MAP.md` row and one `run_phase` line. Basis: `E401`'s seven files at
@@ -218,7 +228,83 @@ two endpoints, and a lockout a stranger triggers. Named for the register.
     against the same code plus a zero byte answers true, the case the guard
     exists for; `pairing-code-same` answers false on the second.
   - **P4** `pairing-code-at` at steps 0, 1 and 2^40 prints six digits each,
-    zero-padded, under `i64->str`.
+    zero-padded, under `i64->str`, and so does a step whose FNV-1a-64 is
+    negative as an `I64`; a mutant dropping the sign clear prints a `-`.
 - **Related:** [[arcs/shrednet-arc]], [[arcs/parts/shrednet-SN25]],
   [[arcs/parts/shrednet-SN16]], [[arcs/parts/shrednet-SN1]],
   [[banks/attack-position]], [[banks/wire]].
+
+## 7. Design audit, 2026-11-22
+
+**PASS** after twelve FIXes, the position sweep's also applied to this row's
+section of [[banks/attack-position]]. No author-tier FLAG. Not minted, by the
+dispatch; the session runs `pack.py shrednet/SN24 --mint`. Read at `773e78a9`
+against the pack bundle for `shrednet/SN24`. No probe was run and no compiler:
+every claim checked is a citation, a definition or a reading of source, and
+the probes owed are P1 to P4.
+
+- **Citation truth.** Every CWE line resolves in `CVCWECSV` as Shards 4 and 11
+  cite them; FD-74 §3 and §4 (`records/findings.md:2883`, `:2891`), `:627`,
+  `:666`, `E381` SPEC `:170` and `:226-233`, `E401` SPEC `:170-175`,
+  `poly1305.chiral:27-31` and `:232-239`, `apc.chiral:126-130` and the map and
+  prelude lines read as used; the unpinned-figure grep holds (`6238` and
+  `4226` match only unrelated line numbers). FIX: `party-of` is at `E385` SPEC
+  `:213-225` (`mark-make` then `party-of`), not `:217-224`, and
+  `mark-digest-cmp`, which decision 6 leans on, is at `:610`. FIX: §2 cited a
+  bundle section; it now names the arc's banks.
+- **Phantom feature.** None. `lib/protocol/shrednet/` does not exist, no bank
+  holds a pairing shard, and §3 claims the compare, party, map and hash as
+  existing.
+- **Shape honesty.** Four shapes, distinct. FIX: Shape A's lockout cost now
+  states its bound, derived: one guess per offer at 10^-6, so over n offers at
+  most n·10^-6 (FD-74 §3, summed over attempts), n counted by the person; the
+  denial itself is unbounded in time while a stranger reaches A in a window,
+  and `SN34`'s PAKE keeps that price (PQPAKECAKE:75).
+- **Decision discipline.** FIX: decision 2 derives the bound,
+  10^-6 = 2^-(6·log2 10) = 2^-19.93. FIX: decision 3 and two §2 rows: the
+  module imports `crypto/poly1305` as `E401` does (no crossing, 456 lines,
+  `E401` SPEC `:59`), and `tag-eq`'s home is `K58`'s open part A3
+  (`crypto-primitives-K58.md:452-454`), a fork and not a planned move, with
+  the import following it. FIX: decision 6's generator took the remainder of a
+  two's-complement `fnv1a`, negative for half the steps; the sign bit is
+  cleared first, and P4 gains a negative-hash step. FIX: decision 6's rotating
+  check admitted unlimited guesses within a step; the floor now rises past
+  every step checked, matched or not, carrying decision 1's one compare to
+  the rotating code. FIX: decision 7 read Shard 4's row backwards: a payload
+  is `n` bytes at its row (`E391` SPEC `:73`), so key bytes read to its end
+  take the zero padding as key; the claim now carries a key length tested
+  against `n`, and that row hands the content length to the verbs. FIX:
+  decision 10's note said "PAKE or both" keeps the face; only (a) does, since
+  (b) and (c), the row's recommendation, each add a string the person
+  confirms. FIX: decision 12 added: the module's four types are
+  `CryptoForm`-first (`E341` SPEC `:27-40`), which is what makes each "said in
+  the type" limit true of the `insecure` form; the wire-read and relay rows now
+  name the indexed type that says it. Every DEFERRED names a roster row;
+  nothing was answered for the author.
+- **Mint packet.** Band UNASSIGNED, as the arc holds none. Catalog row seven
+  columns, ledger row six. FIX: the catalog row's types, claim payload,
+  generator and rotating check, and the ledger row's rows and mutants, follow
+  decisions 6, 7 and 12.
+- **Position sweep.** Shard 11 carried, sixteen classes, each answered. FIX:
+  two classes added (brute force against the rotating code within a step; a
+  key length past the payload) and the lockout, wire-read and relay rows
+  amended, in the design and in the bank's "Shard 11, continued".
+- **The relation to `records/author-calls.md:666`.** The row stays
+  `unreviewed` and `SN34`'s; this design takes no option, and its face is the
+  one option (a) keeps.
+- **Prior art.** FD-74 read as cited. Owed, non-blocking: RFC 6238's step and
+  drift and NIST SP 800-63B's out-of-band lifetime before the SPEC sets
+  `pairing-offer-window` and `pairing-step`; Bluetooth's numeric comparison
+  and Signal's safety numbers only if `SN34` cites them. No figure here leans
+  on any of them.
+- **Tier.** The design cites `.planning/SHREDNET-WALKTHROUGH.md` and
+  `.planning/REACH-MODEL.md`, as the roster row and every audited `SN` design
+  do. A tier note for the arc, which this row inherits.
+
+Residue outside this file's write surface: `K58`'s part A3 to keep `tag-eq`
+importable without a crossing, since `SN24` imports it beside `E401`;
+`records/author-calls.md:666` to note that options (b) and (c) change
+`SN24`'s face, which `SN34`'s design names.
+
+Next step: `pack.py shrednet/SN24 --mint` by the session, then
+`design-to-spec`.
