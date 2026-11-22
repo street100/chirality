@@ -79,7 +79,7 @@ empty for them), so every line below is HEAD's.
 | a run whose uid differs from its gid, design build note (`:364-367`) | named by the SPEC | the sandbox runs as uid 0, gid 0; `/usr/bin/setpriv --regid 1 --clear-groups` gives uid 0, gid 1 (measured: `SO_PEERCRED` on a socketpair reads 1, 0, 1 under it) | **constrains:** the socketpair fixture runs under `setpriv` when the front end's uid is 0, and row P1 reads that the ids differ |
 | the truth a fixture compares against | the program's own pid, uid and gid | no extern returns the pid or ids; `open-ro` (`lib/ports/file.port:16`), `read` (`lib/ports/fd.port:35`), `str-split` (`lib/prelude/string.chiral:47`) and `str->i64` (`lib/prelude/prelude.chiral:150`) exist; under `tools/contain/contain.sh` `/proc/self/status` reads the namespace's own pid (measured: `Pid: 1` in a fresh pid namespace, `Gid: 1 1 1 1` under `setpriv`) | **constrains:** a fixture takes its truth from `/proc/self/status`, `Pid:` field 1, `Uid:` and `Gid:` field 2 (effective) |
 | two processes, a reaped peer, an unreaped peer | S2, G1 and the optional unreaped row | no extern forks or waits on a process by number (design `:62`) | **constrains:** the judge's `/bin/sh -c` scripts start the processes, sequenced by socket paths and a FIFO (§3 step 3, measured below) |
-| a tether, design gate row R1 (the mint packet, design `:355`) | "the harness's loopback listener" | the tree has none: no `AF_INET` listen crossing (`native-protocol/N3`, `docs/arcs/native-protocol-arc.md:62`, open), and no gate starts one (grep of `tools/test/` for `127.0.0.1`, one refused-connect row in `transport.sh:167`). No gate runs `python3` today (grep of `tools/test/*.sh`: one comment, `check-cli.sh:4`), and `docs/arcs/zero-python-arc.md` removes it from the tree, so a listener in Python is a new dependency against `goals/self-tooling`. bash's `/dev/tcp` only connects; the sandbox has no `nc`, `socat` or `busybox`; a C or Perl listener is another toolchain in a gate. A listener is not needed: a TCP socket that connects to its own port is connected to itself, and `sock-connect-in`'s blocking connect to `127.0.0.1:P` lands there whenever the kernel picks `P` as the source port. Loopback works under `contain.sh` (measured) | **constrains:** R1 has no listener and no peer process. `tether.prog` packs `127.0.0.1:P` once (`parse-quad`, `pack-sa-in`, `lib/protocol/inet.chiral:99`, `:36`) and dials it with `nb-sock-connect-in` (`lib/ports/sock.port:69`) in a tail-recursive loop until `conn-r`, a bounded count of tries; `P` is even and inside `/proc/sys/net/ipv4/ip_local_port_range`, picked per run by the script. A tail call is a jump (`docs/banks/unboxed-products.md:173`, a mutant at 1M iterations under 8 MB). `prog/samples/e129_sock_connect_in_refused.prog:25`, `:29` is the import and the dial |
+| a tether, design gate row R1 (the mint packet, design `:355`) | "the harness's loopback listener" | the tree has none: no `AF_INET` listen crossing (`native-protocol/N3`, `docs/arcs/native-protocol-arc.md:62`, open), and no gate starts one (grep of `tools/test/` for `127.0.0.1`, one refused-connect row in `transport.sh:167`). No gate runs `python3` today (grep of `tools/test/*.sh`: one comment, `check-cli.sh:4`), and `docs/arcs/zero-python-arc.md` removes it from the tree, so a listener in Python is a new dependency against `goals/self-tooling`. bash's `/dev/tcp` only connects; the sandbox has no `nc`, `socat` or `busybox`; a C or Perl listener is another toolchain in a gate. A listener is not needed: a TCP socket that connects to its own port is connected to itself, and `sock-connect-in`'s blocking connect to `127.0.0.1:P` lands there whenever the kernel picks `P` as the source port. Loopback works under `contain.sh` (measured) | **constrains:** R1 has no listener and no peer process. `tether.prog` packs `127.0.0.1:P` once (`parse-quad`, `pack-sa-in`, `lib/protocol/inet.chiral:99`, `:36`) and dials it with `nb-sock-connect-in` (`lib/ports/sock.port:69`) in a tail-recursive loop until `conn-r`, a bounded count of tries; `P` has the parity of the range's low end (`connect` tries that parity first, FD-239) and is inside `/proc/sys/net/ipv4/ip_local_port_range`, picked per run by the script. A tail call is a jump (`docs/banks/unboxed-products.md:173`, a mutant at 1M iterations under 8 MB). `prog/samples/e129_sock_connect_in_refused.prog:25`, `:29` is the import and the dial |
 
 **Measured 2026-11-22**, kernel 6.12.115 in this sandbox, Python `ctypes` over
 raw `getsockopt` and `getsockname`, each run through `tools/contain/contain.sh`
@@ -116,8 +116,8 @@ shape rests on.
   request and the checked length in separate registers; insertion points and
   closing counts above; the syscall map by hand; Phase 175; fixtures that read
   `/proc/self/status`; `setpriv` on the socketpair run; shell-sequenced
-  processes; a self-connected loopback TCP `Sock` in the R1 run, an even port
-  per run, no listener; a multi-edit `mutant` in this element's own front end.
+  processes; a self-connected loopback TCP `Sock` in R1, a port of the low end's
+  parity per run, no listener; a multi-edit `mutant` in this element's front end.
 - **Refusals:** none. Every target admits Shape B with D2.
 
 ### Prior art
@@ -169,8 +169,8 @@ lands; the gate reads no other unit's crossing.
 - **Base reading:** the seven fixtures of step 1 compiled with today's
   `bin/chirality-bin` each refuse; record the text (an unknown extern). This
   is M1's red set on the shipped binary.
-- **Tools:** `setpriv`, `mkfifo`, `awk` and `sleep` resolve under
-  `PATH=/usr/bin:/bin`, and `/proc/sys/net/ipv4/ip_local_port_range` reads;
+- **Tools:** `setpriv`, `mkfifo`, `awk`, `sleep`, `od` and `env --default-signal=CHLD`
+  resolve under `PATH=/usr/bin:/bin`; `/proc/sys/net/ipv4/ip_local_port_range` reads;
   no step names `python3`; one fixture build's wall time, so the front end's cost
   (ten builds of seven fixtures) is known before step 3.
 - **Size:** S.
@@ -544,10 +544,12 @@ lands; the gate reads no other unit's crossing.
   - pair: `exec <prefix> "$0"`.
   - emfile: `ulimit -n 5 && exec "$0"`.
   - tether: `read lo hi </proc/sys/net/ipv4/ip_local_port_range;
-    p=$(( (lo + 1 + RANDOM % (hi - lo - 1)) & ~1 )); echo $p >port; exec "$0"`.
-    The port is even and inside the range, since an odd port never connected
-    to itself (§2), and new each run, so no run meets an earlier run's
-    connection on the same port. The judge's deadline for this run is 60 s:
+    r=$(od -An -N2 -tu2 /dev/urandom); p=$(( lo + ((r % (hi - lo)) & ~1) ));
+    echo $p >port; exec "$0"`. The port has `lo`'s parity and lies in `lo` to
+    `hi - 1`, since `connect` tries the low end's parity first (FD-239;
+    measured under both, §6), and is new each run (`/dev/urandom`: dash has no
+    `RANDOM`), so no run meets an earlier run's connection on the same port.
+    The judge's deadline for this run is 60 s:
     the bound of 1,000,000 tries is about 11 s at the measured rate, and the
     most a measured run took was 40,557.
   - S2: `"$0" &` (server), the bounded wait until `s2.skt` is a socket,
@@ -557,7 +559,8 @@ lands; the gate reads no other unit's crossing.
     the FIFO opens.
   - Z1: `mkfifo go`; `( <bounded wait for p.skt>; exec "$1" ) & d=$!`;
     `( <until awk reads State: Z in /proc/$d/status, bounded>; echo $d > go ) &`;
-    `exec "$0"`. The dial's parent is the late fixture, which never waits.
+    `exec env --default-signal=CHLD "$0"`. The dial's parent is the late
+    fixture, which never waits, its `SIGCHLD` at the default (§4's bound).
 
   Each row is `ex-has "<row> ok"` over the run's `ob-stdout`
   (`lib/evidence/expect.chiral`); R2 and R3 read `got` lines. A signaled
@@ -590,11 +593,11 @@ lands; the gate reads no other unit's crossing.
 | D1 | pair | the lowest free descriptor before, between and after the reads | unchanged |
 | P0 | emfile | `F_DUPFD` with 3 and 4 taken under `ulimit -n 5` | -24 |
 | F1 | emfile | `sock-peer-cred` at the limit, then one byte through the returned `Sock` | `pcr-err 24`; the byte arrives |
-| R1 | tether | `sock-peer-cred` on a loopback TCP `Sock` connected to its own port | `pcr-not-unix 2` |
+| R1 | tether | `sock-peer-cred` on a loopback TCP `Sock` connected to its own port, of the range's low end's parity | `pcr-not-unix 2` |
 | S2a | S2 | the accepting side's read of the connector | `pcr-r` with the client's own pid and inode |
 | S2b | S2 | the connecting side's read of the listener | `pcr-r` with the server's own pid and inode |
 | G1 | G1 | a peer connected, closed, exited and reaped before the read | `pcr-gone`, uid and gid equal to the truth |
-| Z1 | Z1 | a peer exited and unreaped at the read | `pcr-r`, pid the dial's, inode above 0, ids the truth |
+| Z1 | Z1 | a peer exited and unreaped at the read, the reader's `SIGCHLD` at its default | `pcr-r`, pid the dial's, inode above 0, ids the truth |
 | R2 | pair under E1 | step 4 requesting 8 | `S1 got pcr-len 8` |
 | R3 | pair under E2 | step 2 requesting 2 | `S1 got pcr-len 2` and `D1 ok` |
 | K1 | census | every `ti-call` to `"nb-sys-getsockopt"` in `lib/lowering/tal/*.chiral`, and every row naming `nb-sock-peer-cred` in the table | the sites are `nb-pcr-pidfd-t` and `nb-pcr-ucred-t`, and the one `"sock-peer-cred"` row |
@@ -641,14 +644,18 @@ lands; the gate reads no other unit's crossing.
   equality with `pidfd_open`'s is the design audit's measurement (§7). R1's
   `Sock` is a TCP self-connect: the tries are random in count (444 to 40,557
   measured), bounded at 1,000,000, and a spent bound is a named red with the
-  count, never a pass. It rests on the kernel picking even source ports first
-  for `connect`, measured here and not read in a pinned source; that reading
-  goes with R5's `FD` row (§5). It needs no listener, so R1 does not wait on
+  count, never a pass. It rests on `connect` trying source ports of the
+  range's low end's parity first (FD-239), so the script picks that parity
+  (measured under both, §6). It needs no listener, so R1 does not wait on
   `native-protocol/N3`. P1 needs `setpriv` with `CAP_SETGID`, or a front end
   whose uid and gid already differ; otherwise P1 is red and MS and MR2c do
   not count. The S2 reports cross in one `sock-recv` each, which holds for a
   message under a page on a unix stream. Z1 relies on the late fixture never
-  waiting on a child, which holds for a root with no `wait` extern.
+  waiting on a child, which holds for a root with no `wait` extern, and on its
+  `SIGCHLD` at the default: an ignored disposition survives `exec` (FD-223 §4,
+  `records/findings.md:6483`) and the parent's ignore autoreaps the dial at
+  exit (FD-239), so Z1 would read `pcr-gone`. dash resets `SIGCHLD` at start
+  and bash keeps an inherited ignore (§6), so the script sets it with `env`.
 - **Done when:** step 2 lands at a named fixpoint with its land checks green,
   and step 3 lands Phase 175 with every row green on the base, E1 and E2
   green on R2 and R3, and every build and census mutant on its pinned red set.
@@ -668,11 +675,11 @@ lands; the gate reads no other unit's crossing.
     three named impossible.
   - the syscall map's regeneration: PRB-232, owner `sys-face/SF1`; rows 51
     and 55 are hand-edited until then.
-- **Owed research:** R3, R4 and R5's `kernel/exit.c` reading (design §7), the
-  request-2 behavior of `SO_PEERPIDFD` measured in §2, and the even-port
-  preference of `connect`'s source-port choice that R1's self-connect rests on
-  (`net/ipv4/inet_hashtables.c`, measured in §2), one `FD` row with R5,
-  through `research`.
+- **Owed research:** R3 and R4 (design §7). R5's `kernel/exit.c` reading, the
+  request-2 behavior of `SO_PEERPIDFD` measured in §2, and the source-port
+  parity R1's self-connect rests on are FD-239 (`records/findings.md:6783`).
+  dash's reset of `SIGCHLD` at start (§6) is measured and not read in a
+  pinned source.
 - **Records the land moves:** E386 to `built` in `docs/elements/catalog.md`
   and `docs/elements/ledger.md`; PRB-136's and GAP-36's unrouted counts,
   re-counted at land. Owed a `doc-audit`: `docs/banks/attack-position.md`'s
@@ -686,3 +693,36 @@ lands; the gate reads no other unit's crossing.
   `docs/elements/specs/E199-sock-send-fd-lowers-tal-SPEC.md` (the wrapper
   family and the gate form), `docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md`
   (the pidfd inode), [[banks/port]], [[banks/attack-position]] Shard 7.
+
+## 6. ⚑ Corrected against FD-239, 2026-11-22
+
+- ⚑ **R1's port parity.** The SPEC picked `p` even, `(lo + 1 + RANDOM %
+  (hi - lo - 1)) & ~1`, on the reading that an odd port never connects to
+  itself. FD-239 (`records/findings.md:6783`) reads `__inet_hash_connect`
+  trying ports of `ip_local_port_range`'s low end's parity first, so even is
+  right only while `lo` is even. The rule is now `p = lo + ((r % (hi - lo)) &
+  ~1)`, `lo`'s parity, inside `lo` to `hi - 1`, with `r` two bytes of
+  `/dev/urandom` read by `od`: the judge's `/bin/sh` is dash, where `RANDOM`
+  is unset and reads 0, so FD-239's `RANDOM` form, and the SPEC's, gave
+  `p = lo` every run. Under dash, 2,000 picks per range gave no wrong parity,
+  1,845 and 1,850 distinct, spans 32768 to 60976 and 32771 to 60997
+  (contained, peak 6 MB). Measured 2026-11-22 in a
+  fresh network namespace under `tools/contain/contain.sh` (256 MB cap, peak
+  18 MB), bash's `/dev/tcp` dialing in a loop: under `32768 60999` the rule
+  picked 50952 and 55908, self-connected after 3,559 and 8,319 tries, one
+  `/proc/net/tcp` line `0100007F:P 0100007F:P 01` each, and odd 33857 spent
+  150,000; under `32769 61000` it picked 51327 and 56731, self-connected after
+  6,591 and 25,184, and even 59336 spent 150,000.
+- ⚑ **Z1's `SIGCHLD`.** The SPEC rested Z1 on the late fixture never waiting.
+  A parent that ignores `SIGCHLD` has its child released at exit (FD-239, `do_notify_parent`),
+  and an ignored disposition survives `exec` (FD-223 §4), so Z1 also needs the
+  late fixture's `SIGCHLD` at its default; the script now ends `exec env
+  --default-signal=CHLD "$0"`. Measured 2026-11-22 under `contain.sh`
+  (256 MB cap, peak 26 MB), Python stand-ins for `late` and `dial` behind the
+  row's script, the stand-in reading `SigIgn:` and `SO_PEERPIDFD`: with the
+  spawner's `SIGCHLD` at default, `pidfd` ok and Z1 ok; with the spawner
+  ignoring it, `/bin/sh` (dash) reset it and Z1 was ok with or without
+  `trap - CHLD` or `env`; `bash -c` kept the ignore, the watcher never saw
+  `State: Z`, `SO_PEERPIDFD` was `EINVAL` (22) and Z1 red, and with `env
+  --default-signal=CHLD` Z1 ok; `env --ignore-signal=CHLD` under dash gave
+  `EINVAL` and Z1 red. `env` is GNU coreutils 9.1 here.
