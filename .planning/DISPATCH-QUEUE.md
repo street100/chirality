@@ -1893,3 +1893,11 @@ NEXT bin/chirality-bin: 5ac3cc62 for E384 (SPEC audited `a8453795`, Phase 57 row
 
 **74287982: Phase 181 is claimed twice: `E401` (shrednet/SN25, `16e18d7c`, 2026-11-22) and `E387` (`e2b16ed7`, 30 s later, its SPEC `:164`). E401 keeps 181 by first claim and E381's SPEC names it at `:126`, `:371`, `:403`, `:607-632`; E387's lane to take the next free phase. Not edited from here.**
 **5ac3cc62, 2026-11-22 evening, lowering lane, resume here:** every inventory cause designed (LE79-LE93; LE92 and LE93 fold into E323, LE48 into E388). Audited SPECs: E383 (Phase 177), E384 (Phase 57), E395 (Phase 57), E390 (182), E387 (183), E388 (184), E389 (185), E323 (Phase 123). Build order: E384, E395, E383, E375 queued behind E339 and E176; then E323 (after E328, E316, E384), E390, E387; E388 after E295; E389 after E328, E383 and Phase 46 landing. Not yet specced: E392, E393, E396, E398, E399, E400; E367 (reopened) owes a SPEC re-plan; LE88 last. Open author calls: :813 (one-byte-cell primitive), :816 (notify, LE84 element 3). contain.sh -m 3072 is never admitted on this 3.9 GB VM; use -m 1280.
+
+## Shrednet track (74287982), resume here, 2026-11-22
+
+- Builds and probes on hold: the 3.9 GB VM cannot admit contain.sh's 3072+1024 MB; author call pending (lower the cap / more VM memory / uncontained). E339 is coded and committed on `worktree-agent-a11b31680cadd0d87` (`3d5b1e77`), unbuilt, under this lane's LOCK (`9b71e67c`).
+- Open author calls from this track: `records/author-calls.md:815` (R10 scalar operations), `:817` (SN20 publish the holdings summary), `:818` (two-device half of requirement 1).
+- Minted this day: E379 (SN14, SPEC blocked on syscall-custody/SC10), E381 (SN18), E385 (SN16), E386 (SN43), E391 (SN17), E394 (SN40), E397 (SN19), E401 (SN25), E402 (SN21), E403 (SN29). SN15 and SN5 closed into E379 and E357/E397; SN39 and SN23 closed. Every SPEC is text-level audited except where a revisit is running; measurements owed are listed in each SPEC's last section.
+- In flight at this block: E356/E357 revisit against `:755` (sock-fd-number removed, floor-built poll cell), E381 revisit (hop-table-route-party shared arms). Next: their re-audits, E402 and E403 SPEC audits, SN29 re-audit after SN-41, SN20 waits on `:817`, geometry arc waits on `:815`.
+- Records rows through SN-41 in `records/shrednet.md`; findings through FD-243.
