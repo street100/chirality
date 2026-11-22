@@ -5,8 +5,8 @@ title: the sponge module: hash, XOF, MAC and KDF as configurations of `K2`, one 
 kind: primitive
 origin: new
 req: 2, 4, 8, 9
-status: blocked
-updated: 2026-10-03
+status: audited
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K4: the sponge module: hash, XOF and key derivation over Keccak-p[1600, 24]
@@ -75,10 +75,10 @@ Measured 2026-10-03.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| `E205`, Keccak-p[1600, nr], 25 named 64-bit lanes, minted | `docs/elements/catalog.md:654`, `docs/elements/ledger.md:476` | DESIGNED, specced | nothing yet |
+| `E205`, Keccak-p[1600, nr], 25 named 64-bit lanes, minted | `docs/elements/catalog.md:654`, `docs/elements/ledger.md:476` | DESIGNED, specced ⚑ **2026-11-22, DESIGN audit.** Step 1 of 5 is built: `rho-off` and `rc-bit` in `lib/crypto/keccak-p.chiral`, gated by phase 38 (`docs/definitions/status-ledger.md:250`). The state, the five steps, the round and the permutation are steps 2 to 5, unbuilt | nothing yet |
 | the round sum the SPEC measured, `(data Nr () (n12) (n24))` | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:94` | measured in a probe | nothing |
 | the binder form `:671` takes, a quantity-ω binder serving as index and value, on the precedent `(w n I64)` | `lib/protocol/grid.chiral:131` | ENFORCED as a form | `grid-new` |
-| no file under `lib/crypto/` beyond `chacha.chiral` and `poly1305.chiral` | `lib/crypto/` | absent | |
+| no file under `lib/crypto/` beyond `chacha.chiral` and `poly1305.chiral` ⚑ **2026-11-22, DESIGN audit.** `lib/crypto/` also holds `keccak-p.chiral` (`E205` step 1), `prim.chiral`, `shamir.chiral` and `shamir-refresh.chiral`, none a sponge. A grep for `sponge` and `shake256` under `lib/` and `prog/` finds `E248`'s pin reader, which parses `KATSHAKE256` (`lib/evidence/pin-text.chiral:28-29`), and phase 45's row P7 (`prog/gate-linear-record.chiral:126`), and no pad, absorb or squeeze. The byte layer the sponge runs over is minted as `E251`, the Keccak state map (`docs/elements/ledger.md:504`), specced and unbuilt, and its SPEC moves E206's byte load and read onto it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:171`) | `lib/crypto/` | absent | |
 
 `docs/arcs/parts/crypto-primitives-K2.md` §The state and the steps carries
 `records/author-calls.md:671`'s one binder, amended under `records/crypto-primitives.md`
@@ -88,13 +88,13 @@ CP-15, and this design follows `:671`.
 
 | carrier | where | rung |
 |---|---|---|
-| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | unbuilt for the record ⚑ **2026-10-03, against `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2.** This cell read ENFORCED. `is-linear` reads a data type as linear only when its name is in `sig-ldatas` (`lib/typing/kernel.chiral:325-330`), the `porttype` path is the one site that adds a name (`lib/surface/parse.chiral:705-707`), and `linear-ty` at `lib/surface/data.chiral:360-383` has no caller, `records/lenses/problems.md` PRB-113. The field binder is linear inside one `case`, and the record itself copies freely: a caller that binds it at ω cases it twice. The precedent shares the gap: a record holding a `porttype` capability in a quantity-1 field, bound at ω and cased twice, passes the one capability to a quantity-1 consumer twice and checks OK, measured 2026-10-03 |
+| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | unbuilt for the record ⚑ **2026-10-03, against `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2.** This cell read ENFORCED. `is-linear` reads a data type as linear only when its name is in `sig-ldatas` (`lib/typing/kernel.chiral:325-330`), the `porttype` path is the one site that adds a name (`lib/surface/parse.chiral:705-707`), and `linear-ty` at `lib/surface/data.chiral:360-383` has no caller, `records/lenses/problems.md` PRB-113. The field binder is linear inside one `case`, and the record itself copies freely: a caller that binds it at ω cases it twice. The precedent shares the gap: a record holding a `porttype` capability in a quantity-1 field, bound at ω and cased twice, passes the one capability to a quantity-1 consumer twice and checks OK, measured 2026-10-03 ⚑ **2026-11-22, against `E242` (`checker-core/CK31`, built 2026-10-10), record CP-80.** ENFORCED for the record: `grp-register` (`lib/module/loader.chiral:739-740`) registers a data type with a quantity-1 field in `sig-ldatas` at load, before its fields are judged, and `linear-ty` is retired. Phase 45 row P7 refuses a sponge record at ω squeezed twice, and a field of linear type at ω is refused at every instantiation (row P8). Probe: P1's caller, its state bound with no quantity, is refused at load, "function parameter of a linear type at quantity omega" |
 | an opaque linear atom with no constructor, `Secret` | `lib/capability/secret.chiral:17-21` | ENFORCED as custody |
-| the category A module, an empty effect row by derivation | `lib/crypto/chacha.chiral:15`, per `docs/translations/keccak-sponge.md:264` | ENFORCED |
-| the `Bits n` family a lane and a byte string ride on | `records/author-calls.md:626`, per `docs/arcs/parts/crypto-primitives-K2.md:452` | unbuilt |
-| the output length as a type index | `K27`, `docs/arcs/crypto-primitives-arc.md:228` | unbuilt |
-| the use label's encoding and its extension point | `K23`, `docs/arcs/crypto-primitives-arc.md:224` | unbuilt |
-| the key-and-context index on a derived key | `K36`, `docs/arcs/crypto-primitives-arc.md:237` | unbuilt |
+| the category A module, an empty effect row by derivation | `lib/crypto/chacha.chiral:19`, per `docs/translations/keccak-sponge.md:264` ⚑ *read `:15` until the 2026-11-22 DESIGN audit; the `(module crypto/chacha (cat A) …)` line moved, and the translation's cell still reads `:15`* | ENFORCED |
+| the `Bits n` family a lane and a byte string ride on | `records/author-calls.md:626`, per `docs/arcs/parts/crypto-primitives-K2.md:452` | unbuilt ⚑ *2026-11-22, DESIGN audit: minted as `E245` (`docs/elements/ledger.md:498`), unbuilt* |
+| the output length as a type index | `K27`, `docs/arcs/crypto-primitives-arc.md:228` | unbuilt ⚑ *2026-11-22, DESIGN audit: minted as `E212`, specced* |
+| the use label's encoding and its extension point | `K23`, `docs/arcs/crypto-primitives-arc.md:224` | unbuilt ⚑ *2026-11-22, DESIGN audit: minted as `E207`, specced* |
+| the key-and-context index on a derived key | `K36`, `docs/arcs/crypto-primitives-arc.md:237` | unbuilt ⚑ *2026-11-22, DESIGN audit: minted as `E214`, specced* |
 | the secrecy label and the grade carrier | requirement 9's list at `docs/arcs/crypto-primitives-arc.md:1186-1189` | unbuilt |
 
 **C12.** `docs/arcs/crypto-primitives-arc.md:1147` leaves `C12` to the designs
@@ -191,7 +191,7 @@ state's quantity. The surface follows from the pair chosen.
   (`docs/translations/keccak-sponge.md:318`); a state holding an absorbed key
   copied out of custody; absorbing after squeezing, by the two types alone
   (`:317`); a second live copy of the 200 B state, which is the premise `K52`
-  states at `docs/arcs/crypto-primitives-arc.md:937`. ⚑ **2026-10-03, against the E206 SPEC §2.** None of the four holds against a caller that binds a state at ω, since no load path registers the record as linear (`:91`): one state squeezes twice, compiles and reads the same output twice (probe P1), and a kept copy of an absorbing state absorbs after `finish`. They hold once a load-time rule registers a record with a quantity-1 field as linear. ⚑ **2026-10-03, the rerun CP-16 owes.** Shape L's carriers are three language-lane pieces, none on any roster: a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas` (`records/lenses/problems.md` PRB-113), which carries the four forbids above; an export control that exports a type and keeps its constructors (`records/lenses/gaps.md` GAP-28), which carries `start` at `:245`; and a load-time refusal of a name its module neither defines nor imports (PRB-112), without which a kept constructor still reaches a module later in the blob. On a floor target the form holds one 200 B state and one piece of input or output at a time, so a commitment and a stream of any length run within 4 KB. Transient copies from `E205`'s call are unmeasured (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2).
+  states at `docs/arcs/crypto-primitives-arc.md:937`. ⚑ **2026-10-03, against the E206 SPEC §2.** None of the four holds against a caller that binds a state at ω, since no load path registers the record as linear (`:91`): one state squeezes twice, compiles and reads the same output twice (probe P1), and a kept copy of an absorbing state absorbs after `finish`. They hold once a load-time rule registers a record with a quantity-1 field as linear. ⚑ **2026-10-03, the rerun CP-16 owes.** Shape L's carriers are three language-lane pieces, none on any roster: a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas` (`records/lenses/problems.md` PRB-113), which carries the four forbids above; an export control that exports a type and keeps its constructors (`records/lenses/gaps.md` GAP-28), which carries `start` at `:245`; and a load-time refusal of a name its module neither defines nor imports (PRB-112), without which a kept constructor still reaches a module later in the blob. On a floor target the form holds one 200 B state and one piece of input or output at a time, so a commitment and a stream of any length run within 4 KB. Transient copies from `E205`'s call are unmeasured (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2). ⚑ **2026-11-22, against `E242`, record CP-80.** The four forbids hold: the first of the three pieces is built as `E242`, so a state bound at ω is refused at load and one state squeezed twice no longer compiles. The other two stand unbuilt: GAP-28's export control is `enforcement/N54`, `open` with no design, and PRB-112's refusal is `enforcement/N53`, specced as `E331` and audited under `records/author-calls.md:732` option (C). Both carry `start` (`:245`), and an importer still builds a state from the constructors.
 
 #### Shape M: unrestricted for the unkeyed uses, linear for key derivation
 - **Form:** two state families, one free to copy for public input, one linear
@@ -236,13 +236,13 @@ path is unguarded. The 4 KB floor of `records/author-calls.md:628` reads one
 state as what gives it. Shape N leaves a commitment past the floor's RAM unbuildable on a floor
 target. **C12 for `K4`'s state is recommended linear, and the call is the author's at question 3.** `K19`'s duplex state stays
 `K19`'s to decide (`docs/arcs/crypto-primitives-arc.md:1147`), and `:700` reads
-a keyed state as key material. ⚑ **2026-10-03, against the E206 SPEC §2.** The decision was weighed with Shape L's carrier rated built, and it is unbuilt (`:91`); `start`'s guarantee has none either (`:245`). Shape L waits on two language-lane elements that no roster holds, the linear record of PRB-113 and a constructor a module can keep to itself, while Shape N at `:206-214` hands no state out on today's tree at the floor commitment's cost. The weighing reruns at `element-design` with that cost counted. ⚑ **2026-10-03, the rerun CP-16 owes.** C12 goes to the author as question 3. The choice turns on `records/author-calls.md:628` and on the language lane's order. Option L: E206 waits on the three pieces at `:194` and ships with absorb and squeeze in pieces, its floor cost one 200 B state. Option N: E206 ships on today's tree as the final form at `:214`, and §1's stream of any length and a commitment over a value past the floor's RAM leave the floor target. Recommended L. `:628` reads the floor as running the whole stack, the commitment in it, and the keyed state `K44` and `K19` read as key material (`docs/arcs/crypto-primitives-arc.md:700`) needs the same carriers, so the three pieces are owed whatever E206 does and waiting moves only when E206 lands. Shape N now and Shape L later would be a stand-in, and this design offers no such mix.
+a keyed state as key material. ⚑ **2026-10-03, against the E206 SPEC §2.** The decision was weighed with Shape L's carrier rated built, and it is unbuilt (`:91`); `start`'s guarantee has none either (`:245`). Shape L waits on two language-lane elements that no roster holds, the linear record of PRB-113 and a constructor a module can keep to itself, while Shape N at `:206-214` hands no state out on today's tree at the floor commitment's cost. The weighing reruns at `element-design` with that cost counted. ⚑ **2026-10-03, the rerun CP-16 owes.** C12 goes to the author as question 3. The choice turns on `records/author-calls.md:628` and on the language lane's order. Option L: E206 waits on the three pieces at `:194` and ships with absorb and squeeze in pieces, its floor cost one 200 B state. Option N: E206 ships on today's tree as the final form at `:214`, and §1's stream of any length and a commitment over a value past the floor's RAM leave the floor target. Recommended L. `:628` reads the floor as running the whole stack, the commitment in it, and the keyed state `K44` and `K19` read as key material (`docs/arcs/crypto-primitives-arc.md:700`) needs the same carriers, so the three pieces are owed whatever E206 does and waiting moves only when E206 lands. Shape N now and Shape L later would be a stand-in, and this design offers no such mix. ⚑ **2026-11-22, record CP-80.** Ruled at `records/author-calls.md:675` on 2026-10-06, option L: *"(B) A linear record whose constructors stay in its module, for all three. The sponge waits for its linear record."* C12 for `K4`'s state is linear, Shape N lapses, and no one-shot interim ships. Of the three pieces, `E242` carries the linear record; E206 waits on `enforcement/N53` (`E331`) and `enforcement/N54` for the kept constructor.
 
 **The surface this fixes.**
 
 | entry | takes | gives |
 |---|---|---|
-| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label ⚑ **2026-10-03, against the E206 SPEC §2.** No carrier holds this. A module exports every def and every data constructor by kind (`lib/module/loader.chiral:198-206`), so a caller builds a state from lanes it picks, skips the label, and cases a squeezing state to read its lanes. The opaque pure state type is unbuilt (`docs/translations/keccak-sponge.md:261`), and a name reaches modules that never import it by blob order (`records/lenses/problems.md` PRB-112) ⚑ **2026-10-03, the rerun.** Under Shape L the row holds once GAP-28's control keeps the state records' constructors and PRB-112's fix bounds a name to its importers (`:194`), and check 7 carries its rows. Under Shape N the row leaves the surface, and `digest` and `derive` absorb the label first inside the module |
+| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label ⚑ **2026-10-03, against the E206 SPEC §2.** No carrier holds this. A module exports every def and every data constructor by kind (`lib/module/loader.chiral:198-206`), so a caller builds a state from lanes it picks, skips the label, and cases a squeezing state to read its lanes. The opaque pure state type is unbuilt (`docs/translations/keccak-sponge.md:261`), and a name reaches modules that never import it by blob order (`records/lenses/problems.md` PRB-112) ⚑ **2026-10-03, the rerun.** Under Shape L the row holds once GAP-28's control keeps the state records' constructors and PRB-112's fix bounds a name to its importers (`:194`), and check 7 carries its rows. Under Shape N the row leaves the surface, and `digest` and `derive` absorb the label first inside the module ⚑ **2026-11-22, against `E242` and `E331`, record CP-80.** Unheld today, and `E242` does not reach it. Probe: a root importing the sponge builds a state from `sq` and `st`, skips `start`, cases it open to read its lanes, compiles and exits 39; a module that never imports the sponge builds one the same way, reached by blob order, compiles and exits 5. The row holds once `enforcement/N54` keeps the constructors and `enforcement/N53` (`E331`) bounds a name to its importers. Kept constructors also take checks 1 to 5's route to an unlabelled root state, since the `KATSHAKE256` answers carry no label and `start` always absorbs one: the gate's reach into the module is owed by `N54`'s design ⚑ **2026-11-22, DESIGN audit.** `N54`'s design does not carry it alone: its open question 2, a kept def, would keep the root from the gate's fixture as well. The reach is §7's question 17, which takes `K19`'s route for its core, and the row holds only once `N53`, `N54` and the importer refusal question 17 names have landed |
 | absorb | an absorbing state, quantity 1, and bytes | the absorbing state; pieces compose as one message (`:359`) |
 | finish | an absorbing state, quantity 1 | a squeezing state, after the suffix `1111` and pad10*1 are applied inside the module (`:315`) |
 | squeeze | a squeezing state, quantity 1, and a count | bytes and the squeezing state; reads are prefixes of one stream (`:360`) |
@@ -290,19 +290,19 @@ Check 7's capacity, rate, suffix and round-count rows stand beside it, and their
 
 | # | check | against | mutant it convicts |
 |---|---|---|---|
-| 1 | the 256 byte-aligned `KATSHAKE256` entries, 512 bytes each | `docs/translations/keccak-sponge.md:366-370` | the suffix `01` in place of `1111`; a rate of 168 B; `n12` passed in place of `n24` |
+| 1 | the 256 byte-aligned `KATSHAKE256` entries, 512 bytes each | `docs/translations/keccak-sponge.md:366-370` | the suffix `01` in place of `1111`; a rate of 168 B; `n12` passed in place of `n24` ⚑ **2026-11-22, DESIGN audit.** Checks 1 to 3 compare the module's bytes with `KATSHAKE256`'s answers, which are SHAKE256 of the bare message (`docs/translations/keccak-sponge.md:366-372`), and `start` absorbs a label first, so each runs only from the unlabelled root. Check 2 needs it too: its mutant permutes before both reads alike, so only the answer convicts it. Checks 4 and 5 are laws of the module against itself and run from a labelled `start`, each mutant convicted by the relation. Today the fixture builds the root from the exported constructors (`docs/elements/specs/E206-keccak-sponge-SPEC.md:145-146`), the route `enforcement/N54` removes. After `N54`, checks 1 to 3 and check 6 reach the root by §7's question 17 alone, and until that route lands they convict nothing against the shipped module |
 | 2 | each entry's first 64 bytes equal the 64-byte read | `:370-373` | a squeeze that permutes before its first read, FIPS202:28 |
 | 3 | the four boundary entries, 0, 134, 135 and 136 bytes | `:376-381` | suffix and padding written to the last byte by assignment, which fails at 135 bytes |
 | 4 | absorb split at every point of each pinned input equals the one-shot answer | `:359` | each piece padded on its own |
 | 5 | every prefix length of a 512-byte squeeze equals the shorter squeeze | `:360` | the unread tail of a rate block dropped |
-| 6 | a derivation reproduces byte for byte and equals SHAKE256 of its encoded input; two labels over one input differ | requirement 4 at `docs/arcs/crypto-primitives-arc.md:137-138`; check 1 | the label left unabsorbed |
-| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, rate, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles ⚑ **2026-10-03, against the E206 SPEC §2.** This mutant convicts nothing today: the double-squeeze row is refused when the caller writes its binder `(1 q …)` and compiles when it does not, with the field at 1 or at ω (probe P2). It convicts once a record with a quantity-1 field registers as linear ⚑ **2026-10-03, the rerun.** Rewritten per option at question 3. Under Shape L each state row takes probe P1's form, the caller binding the state with no quantity, since P2 shows a `(1 q …)` binder refused whatever the field holds. One state squeezed twice, and a kept absorbing state absorbed after `finish`, are each refused at load once PRB-113's fix registers the record as linear; the mutant is the state's field made quantity ω, which leaves the record unregistered so both rows compile. Two rows join for `start`: a module importing the sponge that builds an absorbing state from its constructor, and one that cases a squeezing state, each refused once GAP-28's control keeps the constructors, and each repeated from a module later in the blob that does not import the sponge (PRB-112); the mutant is the constructors exported, under which all four compile. Under Shape N the state rows have no spelling, and the check reads every exported entry's arrow for a state record; its mutant is `finish` exported returning its state. The capacity, suffix and round-count rows stand under either ⚑ **2026-10-03, against `docs/arcs/crypto-primitives-arc.md:106`, record CP-21.** These rows named no mutant, and the amended requirement asks one. A rate row joins them, and their mutant is an entry point exported that takes a capacity, a rate, a suffix or a round count, under which the row compiles |
+| 6 | a derivation reproduces byte for byte and equals SHAKE256 of its encoded input; two labels over one input differ | requirement 4 at `docs/arcs/crypto-primitives-arc.md:137-138`; check 1 | the label left unabsorbed ⚑ *2026-11-22, DESIGN audit: SHAKE256 of the encoded input is computed from the unlabelled root, the route check 1's mark states* |
+| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, rate, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles ⚑ **2026-10-03, against the E206 SPEC §2.** This mutant convicts nothing today: the double-squeeze row is refused when the caller writes its binder `(1 q …)` and compiles when it does not, with the field at 1 or at ω (probe P2). It convicts once a record with a quantity-1 field registers as linear ⚑ **2026-10-03, the rerun.** Rewritten per option at question 3. Under Shape L each state row takes probe P1's form, the caller binding the state with no quantity, since P2 shows a `(1 q …)` binder refused whatever the field holds. One state squeezed twice, and a kept absorbing state absorbed after `finish`, are each refused at load once PRB-113's fix registers the record as linear; the mutant is the state's field made quantity ω, which leaves the record unregistered so both rows compile. Two rows join for `start`: a module importing the sponge that builds an absorbing state from its constructor, and one that cases a squeezing state, each refused once GAP-28's control keeps the constructors, and each repeated from a module later in the blob that does not import the sponge (PRB-112); the mutant is the constructors exported, under which all four compile. Under Shape N the state rows have no spelling, and the check reads every exported entry's arrow for a state record; its mutant is `finish` exported returning its state. The capacity, suffix and round-count rows stand under either ⚑ **2026-10-03, against `docs/arcs/crypto-primitives-arc.md:106`, record CP-21.** These rows named no mutant, and the amended requirement asks one. A rate row joins them, and their mutant is an entry point exported that takes a capacity, a rate, a suffix or a round count, under which the row compiles ⚑ **2026-11-22, against `E242`, record CP-80.** The state rows' mutant convicts: with the field at quantity 1, probe P1's double squeeze is refused at load; with the field and the result's state at ω, the same program compiles and exits 8, both reads equal. The double-squeeze and absorb-after-finish rows wait on no carrier now. The four `start` rows wait on `enforcement/N54` and `enforcement/N53` |
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which instances the module runs | RESOLVED | Shape A, SHAKE256 alone, on `records/author-calls.md:639` and `:673` and `docs/translations/keccak-sponge.md:207` and `:212` |
 | 2 | Key derivation's capacity, deferred here by `docs/arcs/parts/crypto-primitives-K3.md:330` | RESOLVED | 512, by question 1, the choice `docs/translations/keccak-sponge.md:405` assigns this row. `KATSHAKE128` is read by no gate, answering `:388`. No ruling states the capacity in words, as `records/author-calls.md:670` finds of the commitment's and the keyed mode's, so 512 for key derivation is this design's reading |
-| 3 | C12 for the unkeyed state | NEEDS-AUTHOR | read RESOLVED until the rerun: linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s ⚑ **2026-10-03, against the E206 SPEC §2.** Reopened: the carrier at `:91` is unbuilt, and the call reruns at `element-design` (`:239`) ⚑ **2026-10-03, the rerun.** The author's: whether E206 waits on the language lane for Shape L (`:194`) or ships as Shape N (`:214`) with the floor target held to messages and streams it holds whole. It turns on `records/author-calls.md:628` and the language lane's order. Options and the recommendation, Shape L, at `:239` |
+| 3 | C12 for the unkeyed state | RESOLVED | read RESOLVED until the rerun: linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s ⚑ **2026-10-03, against the E206 SPEC §2.** Reopened: the carrier at `:91` is unbuilt, and the call reruns at `element-design` (`:239`) ⚑ **2026-10-03, the rerun.** The author's: whether E206 waits on the language lane for Shape L (`:194`) or ships as Shape N (`:214`) with the floor target held to messages and streams it holds whole. It turns on `records/author-calls.md:628` and the language lane's order. Options and the recommendation, Shape L, at `:239` ⚑ **2026-11-22, record CP-80.** This read NEEDS-AUTHOR. Ruled at `records/author-calls.md:675`, option L: linear, constructors kept in the module, E206 waits |
 | 4 | How absorb-then-squeeze is carried | RESOLVED | two record types, both built forms, in place of the closed-sum index `docs/translations/keccak-sponge.md:262` calls new |
 | 5 | The derivation's input order and block layout | RESOLVED | label, key, context, length in one block, on SPONGEFUNCS:606 at `docs/translations/keccak-sponge.md:185` and row 37 at `:202`; the choice precondition row 14 at `:270` leaves to `K35` and this row, departed from as §5 states |
 | 6 | The label's encoding, its arm set, its extension point, and the injective encoding of the derivation input | DEFERRED, `K23` | `docs/arcs/crypto-primitives-arc.md:224`; RFC9861:1020 at `docs/translations/keccak-sponge.md:75` |
@@ -317,7 +317,7 @@ Check 7's capacity, rate, suffix and round-count rows stand beside it, and their
 | 15 | A published KEM or signature whose own formulas call SHA3-256, SHA3-512 or SHAKE128 | DEFERRED, `K7` and `K10` | ML-KEM calls those instances in its published formulas, from memory and unpinned. Adopting such a scheme widens question 1 by a revisit of this design under `records/author-calls.md:621`, since its formulas stay as published |
 | 16 | Whether refusal by absence meets requirement 2 | RESOLVED | ⚑ **2026-10-03, against `docs/arcs/crypto-primitives-arc.md:106`, record CP-21.** Held as residue outside this row, the arc's revisit owed at `records/crypto-primitives.md:146`. CP-20 answered it: absence meets the caller's half, and checks 1 and 7 pin the module's constant. §5's requirement 2 paragraph and check 7 are amended in place, and the shape stands |
 
-Question 3 is NEEDS-AUTHOR since the rerun, and the frontmatter reads `blocked`. The residue
+Question 3 is ruled at `records/author-calls.md:675`, and the frontmatter reads `draft`; the rerun has had no DESIGN audit ⚑ **2026-11-22, record CP-80.** This read "Question 3 is NEEDS-AUTHOR since the rerun, and the frontmatter reads `blocked`." ⚑ *2026-11-22: the DESIGN audit ran, §7, and the frontmatter reads `audited`.* The residue
 this design first named is closed: `K31`'s cell at `docs/arcs/crypto-primitives-arc.md:232`
 names `K19`'s duplex for the MAC since `09f9a22`, and `docs/arcs/parts/crypto-primitives-K2.md`
 carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
@@ -332,7 +332,7 @@ carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
   allocator gives.
 - **Catalog row**, on the header at `docs/elements/catalog.md:93`:
 
-  `| E<NN> | **The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message.** Hash, output stream and key derivation are one instance, Keccak[512] with the suffix `1111` and rate 136 B (`records/author-calls.md:670`, `:673`), with capacity, suffix and round count constants of the module. The state is linear, an absorbing and a squeezing record each holding the permutation's state at quantity 1 and built only by `start`, once a record with a quantity-1 field registers as linear and a module keeps its constructors (`records/lenses/problems.md` PRB-113, `records/lenses/gaps.md` GAP-28), which decides `C12` for the unkeyed state. A derivation absorbs label, key, context and length in one block and returns a key type, so no entry point yields a tag (`records/author-calls.md:639`) | Not built | FIPS 202 SHAKE256 (`SPEC`) | SH |` ⚑ **2026-10-03, the rerun.** The state sentence is Shape L's, recommended at question 3 and the author's to rule. Under Shape N it reads "No state leaves the module: every entry is one shot over a whole message, which decides `C12` by holding no state."
+  `| E<NN> | **The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message.** Hash, output stream and key derivation are one instance, Keccak[512] with the suffix `1111` and rate 136 B (`records/author-calls.md:670`, `:673`), with capacity, suffix and round count constants of the module. The state is linear, an absorbing and a squeezing record each holding the permutation's state at quantity 1 and built only by `start`, once a record with a quantity-1 field registers as linear and a module keeps its constructors (`records/lenses/problems.md` PRB-113, `records/lenses/gaps.md` GAP-28), which decides `C12` for the unkeyed state. A derivation absorbs label, key, context and length in one block and returns a key type, so no entry point yields a tag (`records/author-calls.md:639`) | Not built | FIPS 202 SHAKE256 (`SPEC`) | SH |` ⚑ **2026-10-03, the rerun.** The state sentence is Shape L's, recommended at question 3 and the author's to rule. Under Shape N it reads "No state leaves the module: every entry is one shot over a whole message, which decides `C12` by holding no state." ⚑ **2026-11-22, record CP-80.** `records/author-calls.md:675` ruled the Shape L sentence; the Shape N reading lapses. Of its two carriers, PRB-113's is built as `E242`, and GAP-28's is `enforcement/N54`.
 
 - **Ledger row:**
 
@@ -341,11 +341,11 @@ carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
 - **Size:** one new file, `lib/crypto/keccak-sponge.chiral`, estimated at 200
   lines, and one gate under `tools/test/` estimated at 200. The first rests on
   `lib/crypto/chacha.chiral`'s 163 lines for a block function and a stream over
-  it; the sponge adds the byte-to-lane load and the padding and drops the round.
+  it; the sponge adds the byte-to-lane load and the padding and drops the round. ⚑ *2026-11-22, DESIGN audit: the byte-to-lane load is `E251`'s (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:171`), so the sponge adds the padding and the phases over it, and the 200-line estimate is high by that layer, unmeasured.*
   The second rests on `tools/test/crypto.sh`'s 403 lines for two modules, with
   256 entries read twice and seven checks. Both estimates are unmeasured.
 - **Builds after:** `E205`; the `Bits n` family `records/author-calls.md:626`
-  owes; `K23`'s label type; `K27`'s length index. `derive` also waits on `K36`.
+  owes; `K23`'s label type; `K27`'s length index. `derive` also waits on `K36`. ⚑ **2026-11-22, DESIGN audit.** The list predates `records/author-calls.md:675`, which lands the sponge after PRB-112, GAP-28 and `checker-core/CK31`. Builds after: `E205`; `E245`, the `Bits n` family; `E251`, the state map, with `E250` under it; `E207` (`K23`); `E212` (`K27`); `E242` (`CK31`), built; `enforcement/N53` (`E331`); `enforcement/N54`, unminted; the importer refusal §7's question 17 names, which no roster row holds. `derive` also waits on `E214` (`K36`). Under the author's standing order no crypto step is implemented before the memopts track finishes, and each wait above is a wait.
 - **Related:** [[arcs/crypto-primitives-arc]], [[translations/keccak-sponge]],
   [[translations/keccak-p]], [[goals/own-web]], [[records/author-calls]],
   [[decisions/decision-design-before-mint]], [[decisions/decision-lane-split]].
@@ -353,4 +353,144 @@ carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
 Every `E#` named here is minted. Each deferral names a roster row that exists:
 `K7`, `K10`, `K20`, `K23`, `K24`, `K27`, `K33`, `K34`, `K35`, `K36` and `K54`.
 The `Bits n` family in the build order has no roster row yet; `records/author-calls.md:626`
-owes one.
+owes one. ⚑ *2026-11-22, DESIGN audit: the family is `E245`, minted; `K23`, `K24`, `K27`, `K35` and `K36` are minted as `E207`, `E248`, `E212`, `E216` and `E214`.*
+
+## 7. Design audit, 2026-11-22
+
+`pipeline-audit` at DESIGN level, over the rerun at `b360db9` as amended by
+CP-21 (`f9f5177e`) and by CP-80's revisit today, read in the working tree at
+`98fc7a17`. The row is minted as `E206`, so the bundle came from
+`pack.py crypto-primitives/K4 --audit design` and no flip runs. **Verdict: PASS
+after 9 fixes.** The status moves from `draft` to `audited`.
+
+**The ground CP-80 stands on, re-read at its source.**
+
+- CP-80 is the last record in `records/crypto-primitives.md` (`:733`), and its
+  measured line gives E206's SPEC step by step: steps 1, 3 and 4's `start` rows
+  rest on `N54` and `N53`, step 4's state rows hold on `E242`.
+- `records/author-calls.md:675` is `ruled`, 2026-10-06: *"(B) A linear record
+  whose constructors stay in its module, for all three. The sponge waits for its
+  linear record."* The row reads it as option L and lands the sponge after
+  PRB-112, GAP-28 and `checker-core/CK31`.
+- `enforcement/N53` is `specced`, `E331` (`docs/arcs/enforcement-arc.md:607`),
+  under `records/author-calls.md:732` option (C). `enforcement/N54` is `open`,
+  `unminted`, blocked on `N53` (`:608`). Its consumers name `E206`'s `start` and
+  not the gate's reach.
+- `E242` is built (`docs/elements/ledger.md:495`); `grp-register` sits at
+  `lib/module/loader.chiral:739-740`.
+
+**The charter.**
+
+1. **Citation truth.** Every arc line §1 to §6 cites resolves to its row:
+   `:14`, `:102`, `:106`, `:137-138`, `:162`, `:205`, `:221`, `:224`, `:225`,
+   `:228`, `:232`, `:234` to `:237`, `:700`, `:848`, `:937`, `:1147`, `:1159`,
+   `:1186`, `:1205`. So do the translation's lines (`:5` `current`, `:75`,
+   `:110`, `:115-123`, `:128-131`, `:182`, `:185`, `:202`, `:207`, `:212`,
+   `:255-271`, `:310-318`, `:354-388`, `:404-405`, `:444-445`), the rulings
+   (`records/author-calls.md:78`, `:549`, `:621`, `:626`, `:628`, `:639`,
+   `:660`, `:661`, `:670`, `:671`, `:673`, `:675`, `:732`), `K2:452`, `:461`,
+   `K3:233`, `:330`, the catalog's header at `:93` and `E205` at `:654`, the
+   ledger's `:476`, the E205 SPEC's `:94`, `lib/protocol/grid.chiral:28-30`,
+   `:131`, and `lib/capability/secret.chiral:17-21` (the `porttype` at `:21`).
+   Drift: `lib/crypto/chacha.chiral`'s module line moved from `:15` to `:19`
+   (FIX 3); the `E242` mark named no file for `grp-register` (FIX 4); §2's
+   permutation and `lib/crypto/` rows and four carrier rows were stale (FIXes 1,
+   2, 5). The 2026-10-03 marks cite `lib/typing/kernel.chiral:325-330`,
+   `lib/surface/parse.chiral:705-707` and `lib/surface/data.chiral:327-328`,
+   `:360-383` as they stood before `E242`; they are dated history and stand.
+2. **Phantom feature.** No sponge is built: the grep in §2's `lib/crypto/` row
+   finds `E248`'s `KATSHAKE256` reader and phase 45's P7, neither a pad, an
+   absorb or a squeeze. One planned overlap: §6's size gave the sponge the
+   byte-to-lane load, which `E251` holds, minted and unbuilt (FIX 7). The
+   linear record the 2026-10-03 marks call unbuilt is `E242`, and CP-80's marks
+   say so; no delta item names it as K4's work.
+3. **Shape honesty.** Two axes, three shapes each, each with its own form and
+   cost. Shape N lapses under `:675` and stays as the record of what was ruled
+   against. The gate's route to the root has two forms, each cited (question 17).
+4. **Decision discipline.** Question 3 is RESOLVED on `:675`, `ruled`. Every
+   DEFERRED names a roster row, five of them now minted. The `start` row handed
+   the gate's reach to `N54`'s design, whose open questions name the form of a
+   kept constructor or def and not a test's way past it, and the kept def would
+   bar the fixture too: the reach had no owner (FIX 6, question 17). No open
+   call was answered.
+5. **Mint packet soundness.** The band reads `UNASSIGNED`, as the arc reserves
+   none. `E206` is minted and every `E#` named is minted. The build order
+   predated `:675` and named neither `E242`, `N53`, `N54` nor `E251` (FIX 8);
+   §6's closing sentence said the `Bits n` family had no row (FIX 9). The
+   catalog row at `docs/elements/catalog.md:655` lacks the packet's clause
+   *"built only by `start`, once a record with a quantity-1 field registers as
+   linear and a module keeps its constructors"*, and the ledger row at
+   `docs/elements/ledger.md:477` names `E205` alone as its dependency; both are
+   owed outside this file.
+The skill's sixth check, the position sweep against `docs/banks/attack-position.md`,
+was outside this run, which the dispatch bounded to the five above and the
+bundle's charter lists. Whether `absorb`, which takes bytes of any length from
+a caller, is an exposed position owing a class table is not judged here.
+Question 14's `K33` is the reach model's position class, a different axis.
+
+**Question 17, added by this audit.** Kept at §7 so no line §1 to §6 holds
+moves, since the tree cites this file by line.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 17 | How checks 1 to 3 and check 6 reach the unlabelled root once `N54` keeps the constructors | RESOLVED by this audit on `K19`'s route for its core (`docs/arcs/parts/crypto-primitives-K19.md:248`), open to the author's veto. It waits on `enforcement/N53` (`E331`), `enforcement/N54` and an importer refusal no roster row holds | `KATSHAKE256` holds SHAKE256 of the bare message (`docs/translations/keccak-sponge.md:366-372`), and `start` always absorbs a label, so the gate needs a state at the root that no product caller holds; a caller holding one skips the label, the guarantee `start`'s row gives (`docs/translations/keccak-sponge.md:316`). **The route:** the root, an absorbing state with nothing absorbed, is the export of a module of its own, and the loader refuses any importer of that module other than the sponge's module and the gate's fixture roots. That is the refusal `K72` owes for `:674`'s inverse module (`docs/arcs/crypto-primitives-arc.md:1407`) and `K19` takes for its core. It stands on `N53`, since blob order otherwise hands the root to every later extent, and on `N54` for the state records' kept constructors. **The other route**, a kept def under `N54`'s open question 2 (`docs/arcs/enforcement-arc.md:608`), keeps the root from the fixture as well and needs an exemption no row states. `E219`'s owner census over a resolved blob (`lib/evidence/user-refusal.chiral:7-11`) is the built neighbour `K19` §9 weighs at its F2; whether a census row stands beside the load-time refusal is that question, not taken here. Until all three land, checks 1 to 3 and 6 run through today's exported constructors and the boundary is convention. E206 waits on all three; none is worked around |
+
+**Probe on the live binary.** Not re-run. Two probes in CP-80's form were
+written (a caller `(=> Sq I64)` squeezing one state twice; a root importing
+the sponge module that builds `(sq (st …))` and cases it open), and
+`tools/contain/contain.sh` waited past ten minutes for its fixed 3072 MB cap
+to fit beside the sessions on the VM (2091 MB free) and was stopped. The
+double-squeeze refusal, the importer's hand-built state and check 7's mutant
+rest on CP-80's probes R1a to R2b at `68b95881`, and `E242`'s phase 45 rows
+P7 and P8. Rerunning both is owed before the E206 SPEC is re-read.
+
+**FIXes applied in place.**
+
+1. §2, `E205`'s row: step 1 of 5 built (`docs/definitions/status-ledger.md:250`).
+2. §2, `lib/crypto/`'s row: four more files, none a sponge; the byte layer is
+   `E251`'s.
+3. §2, the category A carrier: `lib/crypto/chacha.chiral:15` to `:19`.
+4. §2, the linear record: `grp-register` cited at
+   `lib/module/loader.chiral:739-740`.
+5. §2, carriers: `Bits n` minted as `E245`, the length index as `E212`, the
+   label as `E207`, the key-and-context index as `E214`.
+6. §5, `start`'s row, and §5 the gate, checks 1 and 6: the gate's reach to the
+   unlabelled root stated per check, checks 4 and 5 shown to run from a
+   labelled `start`, and the reach given to question 17.
+7. §6, size: the byte-to-lane load is `E251`'s.
+8. §6, build order: rewritten under `:675`, with `E242`, `N53`, `N54`, `E251`,
+   `E250` and the unrostered importer refusal, and the standing order stated.
+9. §6, closing sentence: the `Bits n` family is `E245`; five deferral rows are
+   minted.
+
+Every fix is a ⚑ mark appended in its line. The file's lines 1 to 356 hold
+their numbers.
+
+**FLAGs (author tier).** None blocking. Question 17's route is this audit's
+reading from `K19`'s design, open to veto: *"Does the sponge's gate reach the
+unlabelled root through a root module whose only importers are the sponge's
+module and the gate's fixture roots, as `K19`'s core does, so E206 also waits
+on an importer refusal that no roster row yet holds?"*
+
+**Prior art.** Haskell 2010's export of a type without its constructors stands
+cited unpinned at `docs/arcs/enforcement-arc.md:608`, owed research, as CP-80
+records. The tree's own precedents for a test reaching what a product caller
+may not are `K19`'s core route, `K72`'s owed importer refusal and `E219`'s
+census. No external query was run.
+
+**Owed outside this file.**
+
+- The roster cell at `docs/arcs/crypto-primitives-arc.md:205` reads `designed`
+  with `E206` minted.
+- A roster row for the importer refusal: a module whose importers are named,
+  refused at load to any other. `K19` (E244), `K72` (E249) and this row need it,
+  and no `enforcement/` row holds it.
+- `enforcement/N54`'s consumers: the sponge gate needs a route to the
+  unlabelled root, and a kept def alone bars the fixture.
+- `docs/elements/catalog.md:655`, the `start` clause; `docs/elements/ledger.md:477`,
+  the dependency column.
+- `docs/translations/keccak-sponge.md:264` reads `lib/crypto/chacha.chiral:15`;
+  the line is `:19`.
+
+**Next step.** A `revisit` of the E206 SPEC against CP-80 and this audit; its
+`status: blocked` stands on `N53`, `N54` and the importer refusal.
