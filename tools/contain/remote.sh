@@ -13,25 +13,21 @@
 # committed state travels, so commit (a WIP commit on a worktree branch is
 # fine) before calling. COMMAND runs from the checkout's root.
 #
-# How it is contained. shea cannot make a cgroup on shredtower (its cgroup is
-# root's), so contain.sh's cgroup cap is not available there. COMMAND gets:
-#   - a user and pid namespace of its own (unshare -Urpf): kill(-1) reaches
-#     only its own tree;
-#   - a new session, stdin from /dev/null, no controlling terminal;
-#   - a memory cap on the whole tree's resident set, held by a watchdog that
-#     sums every descendant's RSS each 100 ms and kills the namespace past
-#     the cap (exit 137). An address-space cap cannot serve: the runtime
-#     reserves 64 GiB of PROT_NONE address at start
-#     (lib/lowering/compile-emit.chiral:60), so RLIMIT_AS refuses every run;
-#   - CHIRALITY_CONTAINED=1, so a nested contain.sh execs in place;
-#   - the -t deadline, when given.
-# The difference from contain.sh: the cap is polled, not the kernel's, so a
-# run can pass it by what it allocates in 100 ms before the kill. shredtower
-# has about 49 GB free and the session does not run there, so that lag cannot
-# take the session or the host down; the cap catches the runaway.
+# How it is contained: by contain.sh itself, the copy in this tree (shipped
+# beside the checkout, so a run on an older REF still gets today's wrapper),
+# under the subtree tools/contain/shredtower-cgroup.sh delegates to shea.
+# The run enters /sys/fs/cgroup/chirality through the root wrapper
+# chirality-cgroup-enter (it moves only itself, into the landing leaf
+# chirality/enter, then drops back to shea), steps into a leaf of its own
+# (cgroup v2 keeps processes out of a group whose controllers are enabled,
+# so the subtree's top stays empty), and execs contain.sh
+# inside a user namespace, where shea's files read as root's and contain.sh's
+# pid namespace can be made. contain.sh then gives the kernel memory cap, the
+# pid namespace, the session, the deadline and its one report line, as on the
+# VM, and the gate judges make their per-run groups below it.
 #
-# One line reports the exit code, the tree's resident peak as sampled, and the
-# cap. -o PATH copies PATH (relative to the checkout) back
+# contain.sh's line reports the exit code, the peak, the cap and any OOM kill.
+# -o PATH copies PATH (relative to the checkout) back
 # into the local directory given by CHIRALITY_REMOTE_OUT (default
 # ./remote-out/NAME), once per -o.
 
@@ -39,7 +35,7 @@ set -u
 usage() {
   cat >&2 <<'U'
 usage: tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF] [-o PATH]... -- COMMAND [ARGS...]
-  -m MB       resident cap on the whole run    (default CHIRALITY_CONTAIN_MB, else 3072)
+  -m MB       contain.sh's memory cap          (default CHIRALITY_CONTAIN_MB, else 3072)
   -t SECONDS  kill the run after this long   (default none)
   -n NAME     checkout name on shredtower    (default the REF's short hash)
   -c REF      committed tree to run          (default HEAD)
@@ -66,49 +62,26 @@ SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST")
 git push -q --force "ssh://$HOST/~/chirality-builds/repo.git" "$SHA:refs/heads/run-$NAME" \
   || { echo "remote.sh: push of $SHA failed" >&2; exit 125; }
 
+"${SSH[@]}" 'cat > chirality-builds/contain.sh' < "$(dirname "$0")/contain.sh" \
+  || { echo "remote.sh: cannot ship contain.sh" >&2; exit 125; }
+
 # The command, quoted once for the remote shell.
 CMD=$(printf '%q ' "$@")
-"${SSH[@]}" bash -s -- "$NAME" "$SHA" "$MEM" "${TMO:-0}" <<REMOTE
+"${SSH[@]}" bash -s -- "$NAME" "$SHA" "$MEM" "${TMO:-}" <<REMOTE
 set -u
-name=\$1 sha=\$2 mem=\$3 tmo=\$4
-dir=~/chirality-builds/\$name
+name=\$1 sha=\$2 mem=\$3 tmo=\${4:-}
+top=\$HOME/chirality-builds dir=\$HOME/chirality-builds/\$name
 rm -rf "\$dir" && mkdir -p "\$dir" || exit 125
-git -C ~/chirality-builds/repo.git archive "\$sha" | tar -xf - -C "\$dir" || exit 125
+git -C "\$top/repo.git" archive "\$sha" | tar -xf - -C "\$dir" || exit 125
 cd "\$dir"
-python3 - "\$mem" "\$tmo" $CMD <<'PY'
-import os, signal, subprocess, sys, time
-mem, tmo, cmd = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3:]
-cap, page = mem * 1048576, os.sysconf("SC_PAGE_SIZE")
-env = dict(os.environ, CHIRALITY_CONTAINED="1")
-p = subprocess.Popen(["unshare", "-Urpf", "--mount-proc", "--kill-child"] + cmd,
-                     stdin=subprocess.DEVNULL, env=env, start_new_session=True)
-def tree_rss():
-    kids, rss = {}, {}
-    for d in os.listdir("/proc"):
-        if not d.isdigit(): continue
-        try:
-            st = open(f"/proc/{d}/stat").read()
-            kids.setdefault(int(st[st.rindex(")") + 2:].split()[1]), []).append(int(d))
-            rss[int(d)] = int(open(f"/proc/{d}/statm").read().split()[1]) * page
-        except (OSError, ValueError, IndexError):
-            pass
-    total, todo = 0, [p.pid]
-    while todo:
-        q = todo.pop(); total += rss.get(q, 0); todo += kids.get(q, [])
-    return total
-peak, why, t0 = 0, "", time.time()
-while p.poll() is None:
-    r = tree_rss(); peak = max(peak, r)
-    if r > cap: why = "cap"
-    elif tmo and time.time() - t0 > tmo: why = "deadline"
-    if why:
-        os.killpg(p.pid, signal.SIGKILL); p.wait(); break
-    time.sleep(0.1)
-rc = {"cap": 137, "deadline": 124}.get(why, p.returncode)
-if rc < 0: rc = 128 - rc
-print(f"remote.sh: rc={rc} peak={peak // 1048576}MB cap={mem}MB{' HIT, run killed' if why == 'cap' else ''}{' deadline' if why == 'deadline' else ''}, on shredtower", file=sys.stderr)
-sys.exit(rc)
-PY
+exec sudo -n /usr/local/sbin/chirality-cgroup-enter -- bash -c '
+  B=/sys/fs/cgroup/chirality
+  for l in "\$B"/leaf-*; do rmdir "\$l" 2>/dev/null; done
+  L="\$B/leaf-\$\$"; mkdir "\$L" && echo \$\$ > "\$L/cgroup.procs" || { echo "remote.sh: no leaf in \$B" >&2; exit 125; }
+  top=\$1 mem=\$2 tmo=\$3; shift 3
+  exec unshare -Ur env HOME="\${top%/chirality-builds}" CHIRALITY_CONTAIN_CGROUP="\$B" \
+    bash "\$top/contain.sh" -m "\$mem" \${tmo:+-t "\$tmo"} -- "\$@"
+' _ "\$top" "\$mem" "\$tmo" $CMD
 REMOTE
 rc=$?
 

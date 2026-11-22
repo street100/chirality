@@ -3,7 +3,7 @@
 # unprivileged build user owns, so contain.sh and the gate judges run there
 # with the kernel's memory cap.
 #
-#   sudo sh tools/contain/shredtower-cgroup.sh install   # once
+#   sudo sh tools/contain/shredtower-cgroup.sh install   # once, and again after an edit here
 #   sudo sh tools/contain/shredtower-cgroup.sh make      # what boot runs
 #   sudo sh tools/contain/shredtower-cgroup.sh remove
 #
@@ -21,8 +21,9 @@
 #   - /etc/dinit.d/chirality-cgroup, a scripted service running make at boot
 #     (/sys/fs/cgroup is rebuilt every boot), enabled;
 #   - /usr/local/sbin/chirality-cgroup-enter, run by sudo: it writes its OWN
-#     pid into the subtree, drops back to the calling user (setpriv, uid, gid
-#     and groups from SUDO_UID/SUDO_GID) and execs the command. No caller
+#     pid into the subtree's landing leaf $D/enter, drops back to the
+#     calling user (setpriv, uid, gid and groups from SUDO_UID/SUDO_GID) and
+#     execs the command. No caller
 #     names a pid, so no process but the caller's own new one can be moved
 #     under limits the caller controls;
 #   - /etc/sudoers.d/chirality-cgroup, one rule: shea may run that wrapper as
@@ -42,6 +43,11 @@ make_group() {
     grep -qw "$c" "$CG/cgroup.subtree_control" || echo "+$c" > "$CG/cgroup.subtree_control"
   done
   chown "$U:$U" "$D" "$D/cgroup.procs" "$D/cgroup.subtree_control" "$D/cgroup.threads"
+  # the wrapper's landing group. Once a run enables a controller in $D, cgroup
+  # v2 forbids a process in $D itself ("no internal processes"), so the
+  # wrapper lands in this leaf and the run moves on to a leaf of its own.
+  mkdir -p "$D/enter"
+  chown "$U:$U" "$D/enter" "$D/enter/cgroup.procs" "$D/enter/cgroup.threads"
 }
 
 case "${1:-}" in
@@ -56,12 +62,12 @@ EOF
     dinitctl enable chirality-cgroup 2>/dev/null || dinitctl reload chirality-cgroup || true
     cat > "$ENTER" <<EOF
 #!/bin/sh
-# moves itself, never a named pid, into $D, then drops to the sudo caller
+# moves itself, never a named pid, into $D/enter, then drops to the sudo caller
 set -eu
 [ "\$(id -u)" = 0 ] && [ -n "\${SUDO_UID:-}" ] && [ "\$SUDO_UID" != 0 ] || { echo "run through sudo, as the build user" >&2; exit 2; }
 [ "\${1:-}" = "--" ] && shift
 [ \$# -ge 1 ] || { echo "usage: chirality-cgroup-enter -- COMMAND [ARGS...]" >&2; exit 2; }
-echo \$\$ > $D/cgroup.procs
+echo \$\$ > $D/enter/cgroup.procs
 exec /usr/bin/setpriv --reuid="\$SUDO_UID" --regid="\$SUDO_GID" --init-groups -- "\$@"
 EOF
     chown root:root "$ENTER"; chmod 0755 "$ENTER"
@@ -75,6 +81,7 @@ EOF
   remove)
     dinitctl disable chirality-cgroup 2>/dev/null || true
     rm -f /etc/dinit.d/chirality-cgroup /etc/sudoers.d/chirality-cgroup "$SELF" "$ENTER"
+    for g in "$D"/*/; do rmdir "$g" 2>/dev/null; done
     rmdir "$D" 2>/dev/null || echo "chirality-cgroup: $D still holds groups; left in place"
     ;;
   *) echo "usage: $0 install | make | remove" >&2; exit 2 ;;

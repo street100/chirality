@@ -77,7 +77,7 @@ shift $((OPTIND-1))
 [ $# -ge 1 ] || usage
 
 [ -n "${CHIRALITY_CONTAINED:-}" ] && exec "$@"
-case "$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)" in /chirality-contain-*) export CHIRALITY_CONTAINED=1; exec "$@" ;; esac
+case "$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)" in */chirality-contain-*) export CHIRALITY_CONTAINED=1; exec "$@" ;; esac
 
 refuse() {
   if [ -n "${CHIRALITY_UNCONTAINED:-}" ]; then
@@ -88,7 +88,10 @@ refuse() {
   exit 125
 }
 
-CG=/sys/fs/cgroup
+# The groups go under the cgroup root, or under CHIRALITY_CONTAIN_CGROUP: a
+# subtree delegated to an unprivileged user, as on shredtower
+# (tools/contain/shredtower-cgroup.sh, used by tools/contain/remote.sh).
+CG="${CHIRALITY_CONTAIN_CGROUP:-/sys/fs/cgroup}"
 grep -qw memory "$CG/cgroup.controllers" 2>/dev/null || refuse "no cgroup v2 memory controller at $CG"
 command -v unshare >/dev/null && command -v setsid >/dev/null || refuse "unshare or setsid missing"
 grep -qw memory "$CG/cgroup.subtree_control" || echo "+memory" > "$CG/cgroup.subtree_control" 2>/dev/null \
