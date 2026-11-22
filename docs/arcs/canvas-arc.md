@@ -77,7 +77,7 @@ them (`Q`).
 | `canvas/G4` | a document carries no computation: a closed `State` sum with a total transition table, and a closed `Request` sum. **The highest-value invariant in this arc** | canvas | primitive | new | 4 | open | `unminted` |
 | `canvas/G5` | the declared `State` is the every-state witness. Answers the open call in [[arcs/display-calculus-arc]] | canvas | law | new | 4 | open | `unminted` |
 | `canvas/G6` | a canvas asks for nothing on a document's behalf; a forbidden request is refused and the document still renders | canvas | law | new | 1 | open | `unminted` |
-| `canvas/G7` | `Grant` at route formation, request honouring and ownership, proving permission and never identity. `E40` custody is the precedent | canvas | port | connect | 1 | open | `unminted` |
+| `canvas/G7` | request honouring and ownership under `shrednet/SN25`'s `Grant` (`E401`: bearer bytes checked at route formation, proving permission and never identity); this row uses that grant and builds no second one. `E40` custody is the precedent | canvas | port | connect | 1 | open | `unminted` |
 | `canvas/G8` | one value, many hosts. Terminal live, the rest behind the two blockers | canvas | law | new | 3 | open | `unminted` |
 | `canvas/P1` | a lens is a reader and a view beside the existing pair | lens | primitive | new | 5 | open | `unminted` |
 | `canvas/P2` | a lens re-spells the vocabulary and never extends it | lens | law | new | 5 | open | `unminted` |
