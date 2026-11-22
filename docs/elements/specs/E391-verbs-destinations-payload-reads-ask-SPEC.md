@@ -983,12 +983,12 @@ the ask by offset and the ask bound, and moves two details. Design §10's prior 
 now names libtorrent's parole mode as the link rule's precedent, which
 changes nothing here. Design decision 14 now places the record against a way whose
 give failed `mark-check` in `shrednet/SN18`'s router (`E381`), which chooses
-ways, and has the program hand it an `mc-mismatch` with the mark it routed.
+ways, and has the program hand its `hop-table-fail` an `mc-mismatch`'s mark and the route `HopTableRouted` answered for it, the route the program put by (⚑ *said until 2026-11-22: the mark it routed, read as the way; SN-62, §13*).
 
 This element changes no face and keeps no state past an entry's life. The
 program's key is the view's mark: `AskerView` holds `mark` and `verdict`
 (`:241`), and `asker-put` refuses a second entry at one digest (`:264-266`),
-so one mark names one way at a time. A6 read only the verdict, so nothing
+so one mark names one route at a time, the one put by (⚑ *said until 2026-11-22: one way; SN-62, §13*). A6 read only the verdict, so nothing
 held the view's mark to the asker's own; a view built over `(mark-of bytes)`
 passes every row on a match and names a mark the program never routed on a
 mismatch.
@@ -1002,7 +1002,7 @@ which the judge requires equal.
 
 | mutant | edit | breaks | red set (predicted) |
 |---|---|---|---|
-| K39 | `asker-hear`: `(asker-view mark (mark-check` → `(asker-view (mark-of bytes) (mark-check` | the view names a mark the program never routed, so the router's record misses the way | A6 |
+| K39 | `asker-hear`: `(asker-view mark (mark-check` → `(asker-view (mark-of bytes) (mark-check` | the view names a mark the program never routed, so its map finds no route to hand `hop-table-fail` and the router records nothing (⚑ *said until 2026-11-22: the router's record misses the way; SN-62, §13*) | A6 |
 
 A1, A2, A10, W1 and W2 end `mc-held`, where `mark-of` over the value's
 bytes equals the put mark, so K39 leaves them; W3 reads the verdict alone. K22's needle
@@ -1048,3 +1048,92 @@ P11.
 
 Nothing under `lib/` or `prog/` changed. Next: implement, once Step 0's base
 has landed; `SN18`'s revisit against SN-60 is its own run.
+
+## 13. Revisit SN-64, 2026-11-22: the route `hop-table-fail` takes
+
+**AMEND**, words only. Trigger: SN-62 (`records/shrednet.md:566`), `E381`'s
+design `docs/arcs/parts/shrednet-SN18.md` §19 (`:1553-1795`) and its re-audit
+§20 (`:1797-1849`). `E381`'s `hop-table-fail` takes the mark and the route
+`HopTableRouted` answered, never the serving way, which the routed data does
+not hand back (`shrednet-SN18.md:313-314`; E381 SPEC `:1172-1173`). Its key is
+the route's first link, for every mark on a one-step stream or tether route
+and for the asked mark on a bus route or a route of more than one hop, and it
+ends with its link. §11 said the program hands the router *"the mark it
+routed"* and that one mark names *"one way"* at a time. Design §18 carries the
+same change.
+
+This element changes no face, and its view carries what the call needs.
+
+- **The mark.** `AskerView`'s `mark` (`:241`) is the entry's own (`:295`),
+  held to the put mark by A6. At the program's table `v` is the mark's form,
+  the one its router's request and `asker-put` both take, so the view's mark
+  passes as `hop-table-fail`'s `(Mark v)` unchanged.
+- **The route.** The view does not carry it, and need not. The program had it
+  as `HopTableRouted`'s `answer` and handed it to `asker-put` (`:260-273`).
+  `Route` holds no linear field (`lib/prelude/route.chiral:21-22`) and `Hop`'s
+  arms hold an `I64` each (E381 SPEC `:165`), so the program keeps its copy
+  keyed by the mark's digest, and `asker-put-asked` (`:264-266`) makes that key
+  name one route at a time. Carrying the route in the entry and the view was
+  weighed and not taken: the entry keeps the route's link alone, as decision
+  4's link rule needs, and a route in the view hands back what its caller
+  already holds.
+- **The link.** The entry accepts a part only from its `link`, the route's
+  first link (`:272`; the link test `:287`, A10), and that link is the record's
+  key, so the record falls on the link the failed give came over.
+- **The kinds that reach it here.** `asker-put` refuses a `hop-held` first hop
+  (`:262`) and a route with onward steps (`asker-put-long`, `:263`, design
+  decision 7's B1), so a give this element judges came over a one-step
+  `hop-peer` or `hop-tether` route, recorded for every mark, or a `hop-bus`
+  route, recorded for its mark. A route of several hops reaches
+  `hop-table-fail` once `SN49` gives over more than one node.
+- **An expiry records nothing.** An `asker-expired` mark (`:257`) failed no
+  `mark-check`; the caller tries its next way (design decision 10).
+
+### Edits
+
+In place, lines 1 to 1050 still numbering 1050: §11's `:986` and `:991`, and
+K39's *breaks* cell at `:1005`, each with a ⚑. A6 (`:458`) and P12 read right
+as written: A6 holds the view's mark to the put mark, the program's key to
+its route, and K39's needle and red set, A6 alone, do not move. No row or
+mutant is added: the map and the call are the caller's, and `E381`'s G21 to
+G25 gate the record.
+
+### Residue
+
+- The caller's map from a view's mark to the route it put by, and its call of
+  `hop-table-fail` on `mc-mismatch`, are named by no row; owed homing, with a
+  composition row over this view and `E381`'s face.
+- Nothing under `lib/` or `prog/` changed.
+
+## 14. SPEC re-audit of §13, 2026-11-22
+
+**PASS, text-level, after two FIXes**, both in §13, so lines 1 to 1050 still
+number 1050. Read beside design §18 and `E381`'s SPEC §15. Builds are on hold,
+so no probe ran; P12 stays owed with P9 to P11.
+
+- **Citation truth.** SN-62 at `records/shrednet.md:566`; `SN18` §19
+  `:1553-1795`, §20 `:1797-1849`, `HopTableRouted`'s `answer` a route at
+  `:313-314`; E381 SPEC `:165` (`Hop`, an `I64` per arm), `:1172-1173`
+  (`hop-table-fail` over a `(Mark v)`, a `(Route (Hop r))` and the table);
+  `lib/prelude/route.chiral:21-22`; this file's `:241`, `:257`, `:262`,
+  `:263`, `:264-266`, `:287`, `:295`, `:458`, `:986`, `:991`, `:1005` read as
+  §13 uses them. FIX: `asker-put`'s span read `:260-272`, short of the
+  allotment hand-off at `:273`; now `:260-273`. FIX: the entry's link cited
+  `:271`, the room refusal; the insert is `:272`, and the link test `:287`
+  added.
+- **Code forces.** No face moves. `Mark`'s fields are unrestricted (E385 SPEC
+  `:196-198`), as is `AskerView`'s `mark` (`:241`) and every field of `Route`
+  and `Hop`, so the caller can hold a route past `asker-put` and hand the
+  view's mark on; the asker's table is generic in `v` (`:260`), so nothing
+  here fixes `v` apart from the mark's form at the caller.
+- **Plan sizing.** No step, fixture or judge line moves; the K39 cell is
+  prose.
+- **Gate soundness.** A6's reading and K39's needle and red set are unchanged;
+  K39 now names the effect the router sees through the caller, a missed map
+  and no record, which holds for a link-wide record as for a set, since the
+  caller finds no route at all. P12 unchanged.
+- **Residue.** The caller's map and call are homed nowhere, named for homing;
+  `SN49` named for the route of several hops; no unpinned source is leaned on.
+
+Nothing under `lib/` or `prog/` changed. Next: implement, once Step 0's base
+has landed.
