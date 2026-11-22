@@ -3,8 +3,8 @@ element: E82
 slug: alloc-region-named-scope-reset
 title: "**`alloc-region`: a named scope reset at its boundary**"
 design: arcs/parts/memory-discipline-M2.md
-status: audited
-updated: 2026-11-07
+status: draft
+updated: 2026-11-22
 ---
 
 # E82 SPEC: **`alloc-region`: a named scope reset at its boundary**
@@ -17,7 +17,7 @@ updated: 2026-11-07
 > cell (§2). The `revisit` that row triggered is design §10, verdict AMEND: `Pool` copies as
 > the byte cell it is, the classifier reads every porttype by the lowering's own carrier,
 > an index argument is erased, and `scope` takes its block at quantity 1. The plan below
-> carries all four. The build cannot start before step 0's preconditions hold.
+> carries all four. The build cannot start before step 0's preconditions hold. ⚑ *`E383` deletes the lowering's two carrier sets; the classifier reads its own reset table instead, design §11, 2026-11-22.*
 
 ## 1. Deliverable
 
@@ -33,7 +33,7 @@ updated: 2026-11-07
   before.
 - **Chosen shape:** Shape B, a block fenced by its result type with a generated copy (design
   §4 `:162-194`, the call at §5 `:225-229`), with the classifier refusing constructorless
-  carriers (§9.4) and reading each porttype by its carrier (§10.3), the block at quantity 1
+  carriers (§9.4) and reading each porttype by its carrier (§10.3; ⚑ *by `scope-gen`'s reset table, design §11*), the block at quantity 1
   (§10.2), the walk shared with `E258` (§9.3), the forward of §7 and FD-146, the zero
   invariant of question 5, `scope`'s fixed type as a row of `enforcement/N70`'s table (§8.2,
   §8.4), and the native gate of `records/author-calls.md:546`.
@@ -110,7 +110,7 @@ at each reference, so it bounds the survivor from above. Step 2 measures the rea
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | **`Pool` in the word row** | `Pool` crosses as a word, "a mapping's base (P4)" (design §4 `:171`) | `nb-pool-create` puts `base` and `size` in a 16-byte byte cell on the arena, `(ti-const 17 16)` and `(ti-bnew 18 17)`, "reg18 = [base\|size] cell" (`lib/lowering/tal/sys.chiral:1123-1124`), and `nb-pool-write` "Returns the pool cell (threaded)" (`:1140-1142`). `lib/lowering/compile-front.chiral:40` reads "`Pool n` is indexed (t-tcon, a cell carrier)". A `(Pool n)` created inside a block and passed out as a word points into the span the reset zeroes, so the next `pool-write` reads `base` as 0. P4 measured a pool created before the mark, which the window would leave in place under either arm | refused the word row; design §10 settles it: the mapping is a separate `memfd` mapping and only the 24 B cell is on the arena (§10.1, A1), so `Pool` takes the copy row as a byte cell |
-| the porttypes beside `Pool` | `Fd` a word, `Backend` and "any other porttype" refused (design §4) | `term->ntalty` erases `porttype-word?`'s six, `Fd`, `Sock`, `LSock`, `Clock`, `Timer`, `Env`, to `nt-i64` and `porttype-str?`'s `Backend` to `nt-str` (`lib/lowering/compile-front.chiral:42-59`, `:91-96`); an indexed porttype loads as a constructorless linear data (`lib/surface/parse.chiral:785-794`) | constrains, design §10.3 rule 1: the classifier reads the two sets; `Pool` is tested by name before the constructorless refusal; `Backend` and `Pool` copy as byte cells; a porttype with no carrier, `Pty` and `Secret`, is refused |
+| the porttypes beside `Pool` | `Fd` a word, `Backend` and "any other porttype" refused (design §4) | `term->ntalty` erases `porttype-word?`'s six, `Fd`, `Sock`, `LSock`, `Clock`, `Timer`, `Env`, to `nt-i64` and `porttype-str?`'s `Backend` to `nt-str` (`lib/lowering/compile-front.chiral:42-59`, `:91-96`); an indexed porttype loads as a constructorless linear data (`lib/surface/parse.chiral:785-794`) | constrains, design §10.3 rule 1: the classifier reads the two sets; `Pool` is tested by name before the constructorless refusal; `Backend` and `Pool` copy as byte cells; a porttype with no carrier, `Pty` and `Secret`, is refused. ⚑ *Re-read against `E383`, which deletes both sets: the classifier reads `scope-gen`'s reset table, `Fd`, `Sock` and `LSock` as `word`, `Backend` and `Pool` as `cell`, each row resting on the routine that mints that porttype, and every porttype with no row refused, `Clock`, `Timer`, `Env`, `Pty` and `Secret` at `1eff9b30`, design §11, 2026-11-22* |
 | the copy of a byte cell | `Str` and `Bytes` by `str-sub` and `bslice` (this SPEC's first draft) | `bslice` is typed at `Bytes` (`lib/prelude/prelude.chiral:98`), so a generated `def` at `(Pool n)` or `Backend` cannot apply it; `nb-bslice (b i j)` copies `[i, j)` into a fresh cell (`lib/lowering/tal/bytes.chiral:147-160`) | constrains, design §10.3 rule 2: one textless row `"scope dup"` at `lib nb-scope-dup` copies any of the four byte-cell carriers over its own length |
 | an index argument | a `t-var` anywhere is an open type (this SPEC's first draft) | P4's `go` is over `(0 n I64)` (`tools/bench/neuron-loop.sh:49`); an argument at a parameter whose kind is a value type lowers to `nt-word` whatever fills it (`compile-front.chiral:110-119`, the flag from `kind-flags`, `:63-79`) | constrains, design §10.3 rule 3: an index argument is instantiated at `0` and is no part of the key or the growth test |
 | the block's quantity | `(=> Unit A)` at `ω` (design §4) | P4's tick under that type reads `load: linear binder usage mismatch`; at `(1 b (=> Unit A))` it loads to the pass-off text (design §10.2, C1, C2) | constrains: `scope` is `(=> (0 A (type 0)) (1 b (=> Unit A)) A)`, and `N70`'s row text with it |
@@ -138,17 +138,17 @@ at each reference, so it bounds the survivor from above. Step 2 measures the rea
 | the zero statement, `lib/lowering/x64/mach.chiral:649-655` | gains question 5's invariant | it reads that a policy handing back used bytes owes the zeros itself, and names Phase 56 | agrees. A comment edit in `lib/`, so it rides step 1's promotion |
 | the phase number | numbered by `tools/test/run-tests.sh` (question 6) | 56 to 58 and `E258`'s 60 are registered at `c599e1fe` (`:402-405`). `E257` claims 59, `E259` 61 (their SPECs), `N70` 62 (`enforcement-N70.md:315`); a grep for `Phase 63` and `run_phase 63` over `docs/`, `records/`, `.planning/` and `tools/` returns nothing, re-run at the audit. The working file holds another lane's uncommitted Phase 46 line | constrains: Phase 63, `tools/test/scope.sh`, its line staged alone |
 | the order | `E82`'s build waits on `N70` and on `E258` (§8.4, §9.3) | `E258` is built at `93399ac8`; `E259` is not, and `N70` has no SPEC | constrains: step 0 is a stop until `N70`, `E258` and `E259` are built |
-| where `scope-gen` reads what it shares | `scope-gen` reads `porttype-word?`, `porttype-str?` and `kind-flags` as built (design §10.3 rule 1); `scope-arm` builds the site with `scp-sub` and answers `Owed` | the three live in `compile-front.chiral:33-79`, and `compile-front` imports `seal-erase` (`:22`), which imports `scope-gen`. The resolver dedups a repeated key and so ends the walk on a cycle (`lib/module/resolve.chiral:36-37`), which loads `scope-gen` before the file that defines the names it reads. Probe CY, two scratch modules importing each other, one calling the other's `def`: `load: unknown name fa`. `Owed` and `scp-sub` in `seal-erase` meet the same cycle from `scope-gen` | constrains: `porttype-word?`, `porttype-str?`, `kval-index?`, `kind-univ?` and `kind-flags` move unchanged into a leaf, `lib/lowering/carrier.chiral`, that `compile-front` and `scope-gen` import, so the classifier reads the lowering's own sets and the tree keeps one copy of each. `Owed` and `scp-sub` are declared in `scope-gen`, which `seal-erase` imports |
+| where `scope-gen` reads what it shares | `scope-gen` reads `porttype-word?`, `porttype-str?` and `kind-flags` as built (design §10.3 rule 1); `scope-arm` builds the site with `scp-sub` and answers `Owed` | the three live in `compile-front.chiral:33-79`, and `compile-front` imports `seal-erase` (`:22`), which imports `scope-gen`. The resolver dedups a repeated key and so ends the walk on a cycle (`lib/module/resolve.chiral:36-37`), which loads `scope-gen` before the file that defines the names it reads. Probe CY, two scratch modules importing each other, one calling the other's `def`: `load: unknown name fa`. `Owed` and `scp-sub` in `seal-erase` meet the same cycle from `scope-gen` | constrains: `porttype-word?`, `porttype-str?`, `kval-index?`, `kind-univ?` and `kind-flags` move unchanged into a leaf, `lib/lowering/carrier.chiral`, that `compile-front` and `scope-gen` import, so the classifier reads the lowering's own sets and the tree keeps one copy of each. `Owed` and `scp-sub` are declared in `scope-gen`, which `seal-erase` imports. ⚑ *`porttype-word?` and `porttype-str?` stay in `compile-front` for `E383` to delete; the leaf takes `kval-index?`, `kind-univ?` and `kind-flags` alone (`compile-front.chiral:71-80` at `1eff9b30`), and the classifier reads its own reset table, design §11, 2026-11-22* |
 
 - **Constraints carried into §3:** the walk threads `Owed` and `seal-erase` returns a result,
   with `front-load`'s new arm; the `scope` site tested before its children; every unmatched
   `scope` refused; `scp-sub` at one cutoff; the classifier on `normalize`, on the kernel's
-  instantiation, over the whole ground closure; porttypes by the lowering's carrier sets, with
+  instantiation, over the whole ground closure; porttypes by the lowering's carrier sets (⚑ *by `scope-gen`'s reset table, design §11*), with
   `Pool` named before the constructorless refusal; index arguments erased from the key; the
   block at quantity 1; prims with no SSA arm, each effect returning
   what the next step reads; `scope` and `"scope mark"` at one wrapper, in that order;
   `scope-lib` on `E259`'s on-use walk; one byte-cell copy routine; the forward through
-  `ti-sput` at a register holding `-1`; the carrier sets in a leaf both modules import, and
+  `ti-sput` at a register holding `-1`; the carrier sets in a leaf both modules import (⚑ *the kind functions alone, design §11*), and
   `Owed` and `scp-sub` in `scope-gen`; `crd` and
   `zsp`, the zero moving the cursor down only; `rexit` at three binders and the overlays with
   it; the `"rxt"` clobber list; generated names holding a space; two promotions; Phase 63
@@ -176,7 +176,7 @@ token through its primops for that purpose; not pinned. **Linking a runtime rout
 the object names it:** `E259` found no pin either. Queried over `records/findings.md`:
 `bootstrap`, `State#`, `on use`, `archive member`; the first returns `:107` and FD-145's MLKit
 line, the rest nothing. Owed research, none blocking: GHC's bootstrap stages and its `State#`
-primop convention, one linker's archive-member extraction (shared with `E259`).
+primop convention, one linker's archive-member extraction (shared with `E259`). ⚑ *Design §11's reset table: FD-16, a representation class at a named IR, owned by the compiler; GHC's primitive types carrying their representation in its wired-in definitions is the nearest published form, unpinned and owed.*
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -206,7 +206,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
   `sle-redex` as built, since `E259` and `N70` each edit them; the needles Phase 60's MS1 to
   MS5 and Phase 61's seal-arm mutants patch in `seal-erase.chiral`; `Mach`'s field count;
   `E259`'s on-use walk's name. A difference from §2 is recorded beside the row it moves.
-  A built shape that refuses this plan is a code-forces refusal: stop and report it.
+  A built shape that refuses this plan is a code-forces refusal: stop and report it. ⚑ *Also read: whether `E383` is built, which moves `compile-front`'s lines and nothing this plan reads; and each reset-table row against the routine `prim2lib-table` or `crossing-wraps` routes its porttype's minting extern to, a row added for a porttype a routine now mints, design §11.2 rule 2.*
 - **Rerun on that binary**, single compiles of scratch roots: `scope` declared at
   `(=> (0 A (type 0)) (1 b (=> Unit A)) A)` loading under `check`; the same at
   `(=> (0 A (type 0)) (1 b (=> Unit A)) I64)` refused with `N70`'s `r-fixed-type` text, which
@@ -239,7 +239,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
     unchanged from `lib/lowering/compile-front.chiral:33-79` with their comments, and its
     imports (`typing/kernel` for `Value` and `eval-term`). `compile-front.chiral` imports it
     in their place. No program's bytes move, since every name and body is the same (§2, where `scope-gen`
-    reads what it shares).
+    reads what it shares). ⚑ *Read: `kval-index?`, `kind-univ?` and `kind-flags` alone, about 11 lines from `compile-front.chiral:71-80` at `1eff9b30`; the two porttype sets stay for `E383` to delete, design §11.3, 2026-11-22.*
   - `lib/lowering/upper/seal-erase.chiral` (`E258`'s), about 25 lines changed and added:
     - `sle-rw` becomes `(-> Sig Term (Pair Term Owed))`, and its five helpers the same with
       their list types. Every arm threads `Owed` from its children in order. The `t-app` arm
@@ -258,7 +258,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
     `seal-erase.chiral` and importing `lowering/carrier` and `module/loader`, holding
     `Owed`, `scp-sub`, `scope-arm`, the classifier and the generator, since they read the
     `Sig` and emit `def`s (design §9, the size line). `seal-erase` reads `Owed` and
-    `scp-sub` from here, since the cycle in §2 loads neither the other way:
+    `scp-sub` from here, since the cycle in §2 loads neither the other way (⚑ *and the reset table, `(data RClass () (rc-word) (rc-cell))` and `porttype-reset (-> Str (Maybe RClass))`, rows `Fd`, `Sock`, `LSock` at `rc-word` and `Backend`, `Pool` at `rc-cell`, each with a comment naming its minting routine, about 12 lines, design §11.2*):
     - `(data Owed () (owed (tys (List Term)) (bad (List Str))))`, with `owed-nil` and
       `owed-cat`.
     - `scp-sub (-> I64 Term Term)`: `sle-sub`'s arms and cutoffs, the `t-var` arm
@@ -272,11 +272,11 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
       before any test and before a key is printed, since it lowers to `nt-word` whatever fills
       it (`:110-119`); so `(Pool n)` keys as `(Pool 0)` and a variable there is not open
       (design §10.3 rule 3). **Word:** `I64`; a `t-primty` that `porttype-word?` answers true
-      for, called as built (`:42-49`: `Fd`, `Sock`, `LSock`, `Clock`, `Timer`, `Env`); a data
+      for, called as built (`:42-49`: `Fd`, `Sock`, `LSock`, `Clock`, `Timer`, `Env`; ⚑ *read: a `t-primty` whose `porttype-reset` row is `rc-word`, `Fd`, `Sock`, `LSock`, design §11*); a data
       type with at least one constructor, all nullary. **A refinement** takes its base's class
       (`:98`). **Byte cell**, a copy class whose member is its own key: `Str`, `Bytes`, a
-      `t-primty` that `porttype-str?` answers true for (`:57-59`, `Backend`), and a
-      `(t-tcon "Pool" …)` whose data has no constructor, tested before the constructorless
+      `t-primty` that `porttype-str?` answers true for (`:57-59`, `Backend`; ⚑ *read: whose row is `rc-cell`*), and a
+      `(t-tcon "Pool" …)` whose data has no constructor (⚑ *read: whose name's row is `rc-cell`, `Pool`*), tested before the constructorless
       refusal, since an indexed porttype loads as a constructorless linear data
       (`lib/surface/parse.chiral:785-794`); a data named `Pool` with constructors is ordinary
       data. **Copy:** a ground `t-tcon` whose data is found in `sig-datas`, has at least one
@@ -288,7 +288,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
       ("a universe"); any other data with no constructor ("a constructorless carrier"); a data
       whose own field mentions it at type arguments other than its type parameters, and a
       closure past 4,096 ground keys ("a type that grows"), index arguments read by neither;
-      a `t-primty` in neither set, `Pty` and `Secret` at `HEAD`, and an unknown `t-tcon`
+      a `t-primty` in neither set, `Pty` and `Secret` at `HEAD` (⚑ *read: a `t-primty` with no row, `Clock`, `Timer`, `Env`, `Pty`, `Secret` and every fixture atom*), and an unknown `t-tcon`
       ("a porttype"); a `t-global` ("an alias"). Every refusal reads
       `"scope: <A> does not cross a reset, <why>: "`.
     - `scope-arm (-> Sig Term Term (Pair Term Owed))`, over `A` and the walked body `b2`.
@@ -308,7 +308,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
       (design §10.3 rule 2); a data value by a `t-case` over its constructors, each rebuilt with every non-word
       field through its own `cp` and every word and erased field as bound.
   - `lib/lowering/compile-front.chiral`: `:518`'s `seal-erase` call cased, `(sle-err m)`
-    giving `(fl-err m)`, and `:33-79` replaced by the import of `lowering/carrier`. 3 lines
+    giving `(fl-err m)`, and `:33-79` replaced by the import of `lowering/carrier` (⚑ *`:71-80` at `1eff9b30`, the kind functions alone, design §11*). 3 lines
     and the move.
   - `lib/memory/alloc.chiral`: `rexit (-> Mach I64 I64 (List Asm))` and `alo-rexit`'s type.
     `lib/memory/alloc-growing.chiral`, `lib/memory/alloc-fixed.chiral`: `renter` is
@@ -380,7 +380,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
   `emit-core` 6, `compile-emit` 6, `carrier` 5, `listing` 4, `compile-front` 3, `ir` 2, `N70`'s
   leaf 9; the first draft's line read 265 over parts summing to 315, and the audit moved
   `Owed` and `scp-sub` from `seal-erase` to `scope-gen` and added the leaf), about 50 moved
-  from `compile-front` into `carrier`, 2 in
+  from `compile-front` into `carrier` (⚑ *about 11, the kind functions, and `scope-gen` about 12 more for the reset table, design §11*), 2 in
   `prose-lint.prog`, 4 in the overlays, about 550 of gate across the judge, the front end and
   the probe, 1 in `run-tests.sh`, and about 35 roots. Promotion. Commit 1.
 
@@ -404,7 +404,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
 ### Step 3: the tree reads the change
 - **Target:** `E82`'s ledger row, `docs/elements/ledger.md:173`, to `built` with Phase 63
   named and its check rewritten against §4's rows: `Backend` leaves the refusals for the copy
-  rows, the porttype refusal names `Pty`, the rows PC0, PC1, PW, SK and BK join it, and the
+  rows, the porttype refusal names `Pty` (⚑ *and `Env`, design §11*), the rows PC0, PC1, PW, SK and BK join it, and the
   allocation pair reads "an allocation inside a block and an equal one after it staying
   distinct" (row E). Design §6's ⚑ on that row (design §10.6) is then discharged. `E82`'s
   catalog row, `docs/elements/catalog.md:332`, its self-compile figure of 224 MB against
@@ -422,7 +422,7 @@ primop convention, one linker's archive-member extraction (shared with `E259`).
 **Totals:** three commits, two promotions. About 32 files beside the roots: 17 under `lib/`
 (step 1's 16 and `compile-all`), `prose-lint.prog`, the judge, the front end and the probe,
 the four overlays, `run-tests.sh`, `apply-word.sh` if it moves, and step 3's five docs. About
-935 lines with the gate and 50 moved, against design §6's 23 files and 830 lines and §10.6's
+935 lines with the gate and 50 moved (⚑ *about 947 with the reset table and 11 moved, design §11*), against design §6's 23 files and 830 lines and §10.6's
 925. The code's additions against that list: `scope-gen.chiral` holds what §6 sized inside a
 separate `scope-erase`; `compile-emit.chiral` and `listing` are the on-use link and the second
 instance; `carrier.chiral` is the import cycle's leaf (§2); `apply-word.sh` is read at the
@@ -488,7 +488,7 @@ beside `buf-lib`.
 | RO | a scope at `A := (List B)` inside a polymorphic def | `scope: … an open type` |
 | RG | design question 22's `Nest` at `I64` | `scope: … a type that grows` |
 | RC | a scope at `(Arr Str n)` from `seal-arr`, and at `(Buf s)` (design §9.2 S4) | `scope: … a constructorless carrier` |
-| RP | `A := Pty`, from `adopt-pty` (`lib/ports/pty.port:36`) | `scope: … a porttype` |
+| RP | `A := Pty`, from `adopt-pty` (`lib/ports/pty.port:36`) (⚑ *and RE beside it, `A := Env` from `env-open` (`lib/ports/clock.port:39`), which `porttype-word?` held as a word, design §11.2*) | `scope: … a porttype` (⚑ *each*) |
 | RT | `A := (type 0)` | `scope: … a universe` |
 | RS | design §9.2's S1, a buffer read inside a scope inside a seal | `effectful application outside the ambient row` |
 | D | `scope` declared at `(=> (0 A (type 0)) (1 b (=> Unit A)) I64)` | `N70`'s `r-fixed-type` text for `scope` |
@@ -520,7 +520,7 @@ row's cause before it is pinned. A mutant whose red set is empty fails the phase
 | MC, a merge across the mark | one patch at `fold`'s definition (`lib/lowering/upper/optimize.chiral:140`) prepends a helper that, per block, drops a second `i-prim` `str-cat` whose sources are an earlier one's registers and maps its `dst` onto the earlier register through `rmap-instrs` (`:210-211`), `E259`'s MB10 (its SPEC `:375`). `fold-instr` reads one instruction and a constant map (`:95-99`) and `Instr` holds no move, so a patch at `:99` alone cannot alias | E |
 | MP, the pass off | `seal-erase` skips `scope-arm` | every run row but PL, and P; the text the first run reads is pinned |
 | MO, the order | `scope` listed after `"scope mark"` in `N70`'s leaf | H names `scope mark` |
-| MPW, `Pool` as a word | `scope-class` answers `sc-word` for `Pool` | PC0, exit 234; PC1 |
+| MPW, `Pool` as a word (⚑ *and MBW, `Backend`'s reset-table row at `rc-word`, design §11*) | `scope-class` answers `sc-word` for `Pool` (⚑ *MBW: the `Backend` row patched to `rc-word`*) | PC0, exit 234; PC1 (⚑ *MBW: BK, its string built in the block and read from the zeroed span*) |
 | MI, the index as a type | `scope-class` leaves an index argument in place | PW, refused `scope: … an open type`, since its `n` is a variable; RC also, at the same text, if its root's `Arr` index is a variable |
 | MQ, the block at `ω` | `scope`'s declaration and its `N70` row at `(=> Unit A)` | PW, refused `load: linear binder usage mismatch` |
 | ND, the `nil rexit` differential | both overlays' `rexit` nil | every output row reads the same and W's peak is restored. It is the design's differential, so its expected red set is the rows that pin a delta or a peak: W, D20, D26, PW; PL is not run |
@@ -544,7 +544,7 @@ row's cause before it is pinned. A mutant whose red set is empty fails the phase
 - **Owed outside this SPEC:** the owed research of §2's prior art. The copy's routines take and give
   `tt-word`, which the TAL checker's word reads as a wildcard today; when
   `records/author-calls.md:540-541`'s one-directional word lands, `fwd`'s answer read as a
-  data value is a downward move that owes its written cast.
+  data value is a downward move that owes its written cast. ⚑ *Under `E383` a `Backend` slot is `tt-data "Backend" nil`, so `scope dup`'s word answered into it is the same move, as into `tt-str` today, design §11.3.*
 - **Follow-on:** `memory-discipline/M5`, which reads `scope`'s port row (design question 8);
   `memory-discipline/M3`, whose reuse meets question 5's invariant.
 - **Related:** [[arcs/parts/memory-discipline-M2]], [[arcs/memory-discipline-arc]],
