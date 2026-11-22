@@ -158,7 +158,7 @@ unix `Sock` alone (`:211`).
 
 **The joined module.** `E357` puts every crossing above in one module,
 `hop-table-io.chiral`, and its pure link sum `NodeLink` gives the bus arm three
-linear handle fields, the writer's `(Pool 79200)`, its kept `Fd` and the peers'
+linear handle fields, the writer's `(Pool 79332)`, its kept `Fd` and the peers'
 views with their join `Sock`s (`docs/arcs/parts/shrednet-SN7.md:320-327`).
 Decision 24 left the split to `SN14` (`:393`). By K1 and K3, under that face
 every program holding a connection is charged all of them.
@@ -173,7 +173,7 @@ wire bank's statement, `docs/banks/wire.md:51-52`).
 | stream | the local stream medium, `nl-stream` over a unix `Sock` | `shrednet-SN7.md:321` |
 | parcel | the fixed unit every medium carries, `E354`'s codec | `catalog.md:785` |
 | fd handoff | a descriptor crossing only at a bus join; no parcel carries one | `shrednet-SN7.md:390`, decision 21 |
-| pool bus | `nl-bus`, a ring in its writer's `(Pool 79200)` read through peers' views | `:322`, `:381-385` |
+| pool bus | `nl-bus`, a ring in its writer's `(Pool 79332)` read through peers' views | `:322`, `:381-385` |
 | ask and give | the verbs as parcel kinds over a connection, unbuilt | `docs/arcs/shrednet-arc.md:185` |
 | tether | `nl-tether` over an AF_INET `Sock` | `shrednet-SN7.md:324`; `docs/arcs/shrednet-arc.md:197` |
 
@@ -348,7 +348,7 @@ column, and the two stay apart by `sock-connect` and `sock-listen` against
 
 | module | holds | names |
 |---|---|---|
-| `hop-table.chiral`, `(cat A)` | `E357`'s pure state, `HopTable` generic in the type of its linear `buses` field and every pure def generic in it; `nl-bus` with no handle field; the type of each bus's handles keyed by id (types alone, as the module imports the ports today, `E357` SPEC row C); the bus arm's maker at that type, taking the writer's `(Pool 79200)` and kept `Fd` and handing both back on refusal | nothing |
+| `hop-table.chiral`, `(cat A)` | `E357`'s pure state, `HopTable` generic in the type of its linear `buses` field and every pure def generic in it; `nl-bus` with no handle field; the type of each bus's handles keyed by id (types alone, as the module imports the ports today, `E357` SPEC row C); the bus arm's maker at that type, taking the writer's `(Pool 79332)` and kept `Fd` and handing both back on refusal | nothing |
 | the `Sock` link module | the per-link write, read and close of stream and tether links, the poll and the clock read, each generic in the table's `buses` type; the step a stream or tether program calls, at `Unit` | `sock-send-some`, `sock-recv-some`, `sock-fd-number`, `sock-close`, `nb-poll`, the monotonic read |
 | the stream establishment module | a link opened to a pathname unix socket, a listener and its accept | `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` |
 | the tether establishment module, `SN29`'s | the AF_INET client and listener, each site greppable | `nb-sock-connect-in`, `N3`'s |
@@ -367,7 +367,7 @@ column, and the two stay apart by `sock-connect` and `sock-listen` against
 | 6 | `socketpair` is in no set | RESOLVED | a pair has no socket, and every connection has one (`SN40`, `docs/arcs/shrednet-arc.md:208`); gate fixtures that pair two ends declare no protocol |
 | 7 | `pool-bus-protocol` holds the stream's whole set | RESOLVED | a bus join rides a connected unix `Sock` (`shrednet-SN7.md:387`), read by `sock-recv-some` for departure (`:386`); `sock-send-fd` already moves bytes over that `Sock`, so leaving `sock-send-some` out narrows nothing a program can reach |
 | 8 | the bus link's handles leave the shared sum: `nl-bus` keeps its id, plan and wire state; `HopTable` takes a type parameter for its linear `buses` field, which holds each bus's pool, kept `Fd` and peer views by link id at the pool bus module's type and is `Unit` in a table with no bus; every pure def over the table is generic in it and hands it through; a table's close answers it back | DEFERRED(`E357`, by a revisit of `shrednet/SN7` with this design the trigger) | K3, F1 to F4; Shape F. One holder: `HopTable` is the per-instance holder of a connection's media (`records/author-calls.md:798`), REACH-MODEL's `Table` holding the buses it is on (`.planning/REACH-MODEL.md:288`), so `hop-table-forward` and `SN18`'s router read one table (`shrednet-SN7.md:402-409`), generic in the field's type; decision 2's arms and pairs stand. The handles' type and its vector are named in that revisit under `SN41`'s check, from the tree's words |
-| 9 | the bus arm's maker in `hop-table.chiral` is typed at the pool bus module's `buses` type and takes the writer's `(Pool 79200)` and kept `Fd`, handing both back on refusal | RESOLVED, for the revisit to carry | a `Pool` comes only from `pool-create` (`pool.port:26`), so a program whose set lacks it makes no bus arm; a table at `Unit` has no field to hold the handles; after `enforcement/N54` the maker is the arm's one introduction (`docs/arcs/enforcement-arc.md:608`) |
+| 9 | the bus arm's maker in `hop-table.chiral` is typed at the pool bus module's `buses` type and takes the writer's `(Pool 79332)` and kept `Fd`, handing both back on refusal | RESOLVED, for the revisit to carry | a `Pool` comes only from `pool-create` (`pool.port:26`), so a program whose set lacks it makes no bus arm; a table at `Unit` has no field to hold the handles; after `enforcement/N54` the maker is the arm's one introduction (`docs/arcs/enforcement-arc.md:608`) |
 | 10 | two steps over one pure wake: the step a stream or tether program calls is the `Sock` link module's, at `(HopTable … Unit)`, serving `nl-stream` and `nl-tether` and refusing a table holding a bus arm, answering it untouched; the pool bus module's step, at its `buses` type, runs the `Sock` links' service from the `Sock` link module, generic in the field's type, then serves the bus arms | RESOLVED | K4 rules out one step dispatching through the arm; F2 measures the bus step calling the generic service at its own type. A bus arm in a table at `Unit` carries no handle, so the refusal answers only an arm built by its open constructor, the named limit until `enforcement/N54` (decision 9) |
 | 11 | the protocol forms live in four files of their own, imported only by a program that opts in; no kind module holds a `(profile …)` form | RESOLVED | K2: a form in an imported module binds every importer, so a form inside the stream module would refuse a program importing the tether module beside it |
 | 12 | the base connection is `connection-protocol`, its set what every kind module's defs name; the union of the three protocols' sets equalling it is the observation | RESOLVED | declared forms meet (`compile-front.chiral:413-420`); requirement 2's union observation (`docs/arcs/shrednet-arc.md:142-145`) and `SN15`'s program importing every kind (`:183`) need one form holding every crossing; fixing the base by its modules' census, and never as the union itself, keeps the equality a check that a dropped crossing fails |
