@@ -594,3 +594,5 @@ program can spell. [[banks/attack-position]] holds no shard for it.
     `research` run.
   - A bank shard for how a literal becomes a site is owed to [[banks/erasure]]
     after the build.
+
+⚑ *2026-11-22: this design's cite of `LE81.md:403-405` (a residual returning a literal rides `cs-lam`) predates `LE81`'s rescope (LE-35); `LE81` no longer eta-expands, so that note no longer exists there.*
