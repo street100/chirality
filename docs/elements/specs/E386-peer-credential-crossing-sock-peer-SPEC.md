@@ -3,7 +3,7 @@ element: E386
 slug: peer-credential-crossing-sock-peer
 title: "**The peer-credential crossing: sock-peer-cred reads the family through getsockname, then SO_PEERPIDFD and SO_PEERCRED, on any Sock**"
 design: arcs/parts/shrednet-SN43.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -65,7 +65,7 @@ empty for them), so every line below is HEAD's.
 | `getsockname`'s returned length, FD-206 (`LXSOCKETC:274-298`) | not checked | measured on an accepted socket of a bound listener: 0, length 107, family 1; a socketpair end: length 2; a TCP client: length 16, family 2 | agrees: the body reads the family and checks no length, as the design's step 1 says |
 | the full table, design residue 3 (`:415-416`) | `pcr-err 24` | measured at the limit: `getsockname` succeeds, `SO_PEERPIDFD` returns `EMFILE`, `SO_PEERCRED` succeeds | agrees: F1 answers `pcr-err 24` from step 2 |
 | the table, `lib/lowering/tal/crossing-wraps.chiral:22-70` | one row | `"sock-accept"` at `:52`, the `nil` run at `:70` | agrees: the row goes after `:52`; `:70` gains one `)` |
-| the E76 permit, `lib/lowering/tal/target-linux.manifest:20-76` | rows 51, 55 | `nb-sys-accept4` 288 at `:55`, the `(nil)` run at `:76`; numbers at `.planning/sources/LXSYSTBL64.txt:63` (getsockname, 51) and `:67` (getsockopt, 55), the lines the design cites | agrees: two rows after `:55`, `:76` gains two `)`. The four composite defs issue no `ti-sys` and owe no row (`sys.chiral:1115-1122`, the E127 reason) |
+| the E76 permit, `lib/lowering/tal/target-linux.manifest:20-76` | rows 51, 55 | `nb-sys-accept4` 288 at `:55`, the `(nil)` run at `:76`; numbers at LXSYSTBL64:63 (getsockname, 51) and `:67` (getsockopt, 55), the pin and lines the design cites and the manifest's own comments name | agrees: two rows after `:55`, `:76` gains two `)`. The four composite defs issue no `ti-sys` and owe no row (`sys.chiral:1115-1122`, the E127 reason) |
 | `sys-lib`, `sys.chiral:3156-3199` | six entries | `(cons nb-sys-accept4-t` at `:3182` | agrees: six entries after `:3182`, the closing run gains six `)` |
 | extern honesty, `lib/module/loader.chiral:467-474` (E204) | not in the design | refuses a pure-spined extern whose name has a row | agrees: the extern is `=>` |
 | the extern table, `enforcement/N70` (`docs/arcs/enforcement-arc.md:624`) | "takes the new row" | unbuilt: no table in `lib/` names `sock-accept` besides `crossing-wraps` | **constrains:** nothing to edit; residue (§5) |
@@ -75,11 +75,11 @@ empty for them), so every line below is HEAD's.
 | the land re-pins, `c0cdbb64` (E338's build) | not in the design | six routines joining `sys-lib` moved `prog/gate-region-buffer.chiral`'s `@Q@` pin (`:331`) and `tools/test/samples/e39/corpus.tsv` | **constrains:** both re-pinned at land, with a dated comment as E338 left at `prog/gate-region-buffer.chiral:569-573` |
 | the gate's phase | number unpicked | `run_phase` lines reach 165; SPECs claim through 174 (173 `E379`, 174 `E385` at `docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:27`); nothing names 175 (grep of `docs/`, `records/`, `tools/`, `.planning/`, `prog/`, 2026-11-22) | **constrains:** Phase 175, re-grepped at step 0 |
 | the gate's form, `records/author-calls.md:546` | a judge and fixtures | every gate is chirality; a judge is a raw `.chiral` module with no `extern` (`:698`), built by `tools/test/judge.sh`; E338's gate is the socket precedent (`prog/gate-sock-listen.chiral`, `tools/test/sock-listen.sh`, `tools/test/samples/e338/`), each fixture run through `gj-run-argv` (`lib/evidence/gate-judge.chiral:168`) | **constrains:** `prog/gate-peer-cred.chiral`, `tools/test/peer-cred.sh`, fixtures in `tools/test/samples/e386/` |
-| one-line mutants, `tools/test/sock-listen.sh:55-78` | the design's five mutants | `edit_def` refuses unless exactly one line changes; a row deleted from the table unbalances it, so E338's M1 renames the key (`:17-22`). The swap and the "check removed" mutants each change two lines | **constrains:** the front end's `mutant` takes a list of edits, each one `edit_def` refused unless it changes one line, applied in order |
+| one-line mutants, `tools/test/sock-listen.sh:55-78` | the design's five mutants | `edit_def` refuses unless exactly one line changes; a row deleted from the table unbalances it, so E338's M1 renames the key (`:17-22`). The swap and the "check removed" mutants each change two lines. Every front end carries its own `mutant` and `edit_def` (`sock-listen.sh:56`, `tools/test/send-fd.sh:58`, `tools/test/open-ro.sh:59`), and a list of edits applied in order to one scratch file is E182's `mutlib` (`tools/test/arity.sh:152-166`), whose loop checks only that the file changed. The judge reads a `mut` line's two sources and counts no changed lines (`prog/gate-sock-listen.chiral:17`, `:115-119`) | **constrains:** `peer-cred.sh`'s own `mutant` takes a list of edits, applied in order, each an `edit_def` refused unless it changes one line; a step 3 edit inside this element's new front end, with `tools/test/judge.sh` and every other front end untouched. Each needle names its register, so the first edit of a pair leaves the second's needle unique |
 | a run whose uid differs from its gid, design build note (`:364-367`) | named by the SPEC | the sandbox runs as uid 0, gid 0; `/usr/bin/setpriv --regid 1 --clear-groups` gives uid 0, gid 1 (measured: `SO_PEERCRED` on a socketpair reads 1, 0, 1 under it) | **constrains:** the socketpair fixture runs under `setpriv` when the front end's uid is 0, and row P1 reads that the ids differ |
 | the truth a fixture compares against | the program's own pid, uid and gid | no extern returns the pid or ids; `open-ro` (`lib/ports/file.port:16`), `read` (`lib/ports/fd.port:35`), `str-split` (`lib/prelude/string.chiral:47`) and `str->i64` (`lib/prelude/prelude.chiral:150`) exist; under `tools/contain/contain.sh` `/proc/self/status` reads the namespace's own pid (measured: `Pid: 1` in a fresh pid namespace, `Gid: 1 1 1 1` under `setpriv`) | **constrains:** a fixture takes its truth from `/proc/self/status`, `Pid:` field 1, `Uid:` and `Gid:` field 2 (effective) |
 | two processes, a reaped peer, an unreaped peer | S2, G1 and the optional unreaped row | no extern forks or waits on a process by number (design `:62`) | **constrains:** the judge's `/bin/sh -c` scripts start the processes, sequenced by socket paths and a FIFO (§3 step 3, measured below) |
-| a tether, design gate row R1 | "the harness's loopback listener" | the tree has none: no `AF_INET` listen crossing (`native-protocol/N3`), and no gate starts one (grep of `tools/test/` for `127.0.0.1`, one refused-connect row in `transport.sh:167`). Loopback works under `contain.sh` (measured) | **constrains:** the R1 run's script starts a one-connection listener with `python3 -I -c`, a peer the judge does not read; `protocol/inet`'s `sock-connect-in "127.0.0.1" port` (`prog/samples/e129_sock_connect_in_refused.prog:25`, `:29`) dials it |
+| a tether, design gate row R1 (the mint packet, design `:355`) | "the harness's loopback listener" | the tree has none: no `AF_INET` listen crossing (`native-protocol/N3`, `docs/arcs/native-protocol-arc.md:62`, open), and no gate starts one (grep of `tools/test/` for `127.0.0.1`, one refused-connect row in `transport.sh:167`). No gate runs `python3` today (grep of `tools/test/*.sh`: one comment, `check-cli.sh:4`), and `docs/arcs/zero-python-arc.md` removes it from the tree, so a listener in Python is a new dependency against `goals/self-tooling`. bash's `/dev/tcp` only connects; the sandbox has no `nc`, `socat` or `busybox`; a C or Perl listener is another toolchain in a gate. A listener is not needed: a TCP socket that connects to its own port is connected to itself, and `sock-connect-in`'s blocking connect to `127.0.0.1:P` lands there whenever the kernel picks `P` as the source port. Loopback works under `contain.sh` (measured) | **constrains:** R1 has no listener and no peer process. `tether.prog` packs `127.0.0.1:P` once (`parse-quad`, `pack-sa-in`, `lib/protocol/inet.chiral:99`, `:36`) and dials it with `nb-sock-connect-in` (`lib/ports/sock.port:69`) in a tail-recursive loop until `conn-r`, a bounded count of tries; `P` is even and inside `/proc/sys/net/ipv4/ip_local_port_range`, picked per run by the script. A tail call is a jump (`docs/banks/unboxed-products.md:173`, a mutant at 1M iterations under 8 MB). `prog/samples/e129_sock_connect_in_refused.prog:25`, `:29` is the import and the dial |
 
 **Measured 2026-11-22**, kernel 6.12.115 in this sandbox, Python `ctypes` over
 raw `getsockopt` and `getsockname`, each run through `tools/contain/contain.sh`
@@ -92,6 +92,13 @@ shape rests on.
   length 107, family 1; a loopback TCP client 0, length 16, family 2.
 - On the TCP client `SO_PEERPIDFD` is `ENODATA` (61), which mutant MF's R1
   reading rests on.
+- A loopback TCP self-connect, no listener, by bash's `/dev/tcp` in a loop
+  (the audit's probe, 2026-11-22): even ports 40000, 40002, 51234 connected
+  to themselves after 40,557, 2,512 and 21,586 refused tries, about 11 µs a
+  try, `/proc/net/tcp` showing `0100007F:P 0100007F:P` established and a line
+  written read back; the odd port 40001 never did in 150,000 tries. On a
+  self-connected socket (port 40004, 444 tries): `getsockname`'s family is 2,
+  `SO_PEERPIDFD` is `ENODATA` (61), `SO_PEERCRED` returns 0, -1, -1.
 - `SO_PEERCRED` with a request of 8: 0, length 8. `SO_PEERPIDFD` with a
   request of 2: 0, length 2, a pidfd installed; with 8: 0, length 4.
 - `RLIMIT_NOFILE` set to the next free descriptor: `getsockname` 0;
@@ -109,7 +116,8 @@ shape rests on.
   request and the checked length in separate registers; insertion points and
   closing counts above; the syscall map by hand; Phase 175; fixtures that read
   `/proc/self/status`; `setpriv` on the socketpair run; shell-sequenced
-  processes; a Python loopback listener in the R1 run; a multi-edit `mutant`.
+  processes; a self-connected loopback TCP `Sock` in the R1 run, an even port
+  per run, no listener; a multi-edit `mutant` in this element's own front end.
 - **Refusals:** none. Every target admits Shape B with D2.
 
 ### Prior art
@@ -161,8 +169,9 @@ lands; the gate reads no other unit's crossing.
 - **Base reading:** the seven fixtures of step 1 compiled with today's
   `bin/chirality-bin` each refuse; record the text (an unknown extern). This
   is M1's red set on the shipped binary.
-- **Tools:** `setpriv`, `python3`, `mkfifo`, `awk` and `sleep` resolve under
-  `PATH=/usr/bin:/bin`; one fixture build's wall time, so the front end's cost
+- **Tools:** `setpriv`, `mkfifo`, `awk` and `sleep` resolve under
+  `PATH=/usr/bin:/bin`, and `/proc/sys/net/ipv4/ip_local_port_range` reads;
+  no step names `python3`; one fixture build's wall time, so the front end's cost
   (ten builds of seven fixtures) is known before step 3.
 - **Size:** S.
 
@@ -188,9 +197,13 @@ lands; the gate reads no other unit's crossing.
     and 4; P0: `(fcntl 1 0 0)` is -24, so no descriptor is free. F1:
     `sock-peer-cred a` is `pcr-err 24` with `a'`; one byte sent on `a'` is
     read on `b`, so the returned `Sock` is live. Closes.
-  - `tether.prog`, row R1: reads the decimal port from `./port`,
-    `sock-connect-in "127.0.0.1" port`; R1: `sock-peer-cred s` is
-    `pcr-not-unix 2`. A `conn-err` prints `R1 red` with its own code.
+  - `tether.prog`, row R1: reads the decimal port `P` from `./port`, packs
+    `127.0.0.1:P` once with `parse-quad` and `pack-sa-in`, and dials it with
+    `nb-sock-connect-in` in a tail-recursive loop, a `conn-err` trying again,
+    until `conn-r` or 1,000,000 tries; it prints `R1 tries <n>`. R1:
+    `sock-peer-cred s` is `pcr-not-unix 2`. The bound spent prints `R1 red`
+    with its own code. The `Sock` is connected to itself, so no peer process
+    exists and none is read.
   - `s2-server.prog`, row S2a: its own pid and inode from a `socketpair` read
     (I1 shows that read names its creator, and the design audit measured it
     equal to `pidfd_open`'s inode on the same process, §7); `sock-listen
@@ -198,6 +211,9 @@ lands; the gate reads no other unit's crossing.
     `sock-recv` of up to 64 bytes, the client's report `"<pid> <ino>\n"`;
     S2a: the arm is `pcr-r` and its pid and inode equal the report. Then it
     sends its own report and closes.
+  - Every path a fixture opens, `./port` and the FIFO `go` included, goes to
+    `open-ro` NUL-terminated, which returns an `I64` (`lib/ports/file.port:16`),
+    as `tools/test/samples/e241/common.chiral:49` builds one.
   - `s2-client.prog`, row S2b: its own pid and inode the same way;
     `sock-connect "s2.skt"`; `sock-peer-cred` (it names the listener, as of
     `listen`, LXAFUNIXC:812, `:1694`); sends its report; receives the
@@ -481,7 +497,8 @@ lands; the gate reads no other unit's crossing.
 - **Change, the protocol columns, only if `E379` has landed (step 0):**
   `sock-peer-cred` added to the `(ports …)` clauses of `stream-protocol`,
   `pool-bus-protocol` and `connection-protocol`, never `tether-protocol`
-  (design Q12, `docs/arcs/parts/shrednet-SN13.md:376`).
+  (design Q12: `docs/arcs/parts/shrednet-SN13.md:376` names stream and pool
+  bus, `docs/arcs/parts/shrednet-SN14.md:305` adds connection).
 - **Change, the syscall map:** `tools/syscall-map/syscall-map.py`'s
   `FACE_TO_SYSCALL` gains `"sock-peer-cred": ["getsockname", "getsockopt",
   "fstatfs", "fstat", "close"]`; `docs/definitions/syscall-map.md:81` and
@@ -513,8 +530,10 @@ lands; the gate reads no other unit's crossing.
   line in `tools/test/run-tests.sh`.
 - **The front end** copies `tools/test/sock-listen.sh`'s shape: resolve each
   fixture under `lib:prog`, build it with `$CC`; for each build below, a
-  compiler over a scratch `lib/` holding its edits (`mutant` takes a list,
-  each `edit_def` refused unless it changes one line, applied in order) with
+  compiler over a scratch `lib/` holding its edits (this file's `mutant` takes
+  a list, each `edit_def` refused unless it changes one line, applied in
+  order, as `tools/test/arity.sh:152-166` applies a list; a refused edit hands
+  in the base, which the judge reads red, as `sock-listen.sh:27-28` does) with
   the seven fixtures rebuilt by it; one fresh directory per run; for the two
   census mutants, a scratch copy of the one file with one edit, handed to the
   judge as a path and built by no one; the base `uid`, and the `pair` prefix
@@ -524,11 +543,13 @@ lands; the gate reads no other unit's crossing.
   each beginning `PATH=/usr/bin:/bin;` and `cd` into the run's directory:
   - pair: `exec <prefix> "$0"`.
   - emfile: `ulimit -n 5 && exec "$0"`.
-  - tether: `python3 -I -c "$1" &`, then a bounded wait (200 polls of
-    `sleep 0.05`) until `./port` is non-empty, then `"$0"; wait`. The listener
-    source, a judge constant: bind `127.0.0.1:0`, `listen(1)`, a 20 s timeout,
-    write the port to `port.t` and rename it to `port`, accept one
-    connection, read until it closes, exit.
+  - tether: `read lo hi </proc/sys/net/ipv4/ip_local_port_range;
+    p=$(( (lo + 1 + RANDOM % (hi - lo - 1)) & ~1 )); echo $p >port; exec "$0"`.
+    The port is even and inside the range, since an odd port never connected
+    to itself (§2), and new each run, so no run meets an earlier run's
+    connection on the same port. The judge's deadline for this run is 60 s:
+    the bound of 1,000,000 tries is about 11 s at the measured rate, and the
+    most a measured run took was 40,557.
   - S2: `"$0" &` (server), the bounded wait until `s2.skt` is a socket,
     `"$1"` (client), `wait`.
   - G1: `mkfifo go`, `"$0" &` (late), the bounded wait for `p.skt`, `"$1" &`
@@ -541,7 +562,7 @@ lands; the gate reads no other unit's crossing.
   Each row is `ex-has "<row> ok"` over the run's `ob-stdout`
   (`lib/evidence/expect.chiral`); R2 and R3 read `got` lines. A signaled
   or timed-out run is red for its rows and names the cause. P0 red stops F1
-  counting either way; P1 red stops MS counting. The census rows read
+  counting either way; P1 red stops MS and MR2c counting. The census rows read
   sources through `gj-read-path`. The header lists rows and builds as
   `prog/gate-sock-listen.chiral`'s does. No `extern`, no `porttype`.
 - `tools/test/run-tests.sh` may carry another lane's hunks at land; the
@@ -569,7 +590,7 @@ lands; the gate reads no other unit's crossing.
 | D1 | pair | the lowest free descriptor before, between and after the reads | unchanged |
 | P0 | emfile | `F_DUPFD` with 3 and 4 taken under `ulimit -n 5` | -24 |
 | F1 | emfile | `sock-peer-cred` at the limit, then one byte through the returned `Sock` | `pcr-err 24`; the byte arrives |
-| R1 | tether | `sock-peer-cred` on a loopback TCP `Sock` | `pcr-not-unix 2` |
+| R1 | tether | `sock-peer-cred` on a loopback TCP `Sock` connected to its own port | `pcr-not-unix 2` |
 | S2a | S2 | the accepting side's read of the connector | `pcr-r` with the client's own pid and inode |
 | S2b | S2 | the connecting side's read of the listener | `pcr-r` with the server's own pid and inode |
 | G1 | G1 | a peer connected, closed, exited and reaped before the read | `pcr-gone`, uid and gid equal to the truth |
@@ -590,9 +611,9 @@ lands; the gate reads no other unit's crossing.
 | MF | in `nb-sock-peer-cred-t`, `(ti-call 12 "nb-unpack32" (cons 4 (cons 1 nil)))` made `(ti-const 12 1)`, the family read removed | [R1]: `R1 got pcr-no-peer` (measured `ENODATA`, §2) |
 | MG | in `nb-pcr-pidfd-t`, `(ti-const 17 22)` made `(ti-const 17 -1)`, the EINVAL decode removed | [G1]: `pcr-err 22` |
 | MC | in `nb-pcr-ino-t`, `(ti-call 7 "nb-sys-close" (cons 0 nil))` made `(ti-const 7 0)`, the pidfd close removed | [D1] |
-| MS | in `nb-pcr-ucred-t`, the uid read's `(cons 11 (cons 5 nil))` made `(cons 11 (cons 6 nil))` and the gid read's the reverse, two edits | [S1], under P1 |
+| MS | in `nb-pcr-ucred-t`, `(ti-call 24 "nb-unpack32" (cons 11 (cons 5 nil)))` made `(ti-call 24 "nb-unpack32" (cons 11 (cons 6 nil)))`, then `(ti-call 25 "nb-unpack32" (cons 11 (cons 6 nil)))` made `(ti-call 25 "nb-unpack32" (cons 11 (cons 5 nil)))`, two edits (a bare `(cons 11 (cons 6 nil))` second needle would match twice after the first edit) | [S1], under P1 |
 | E1 | in `nb-pcr-ucred-t`, `(ti-const 3 12)` made `(ti-const 3 8)` | [S1 I1 S2a S2b G1 Z1]; R2 green |
-| MR2c | E1's edit, then `(ti-prim 22 (op-eqi) 20 21)` made `(ti-prim 22 (op-eqi) 21 21)`, the length check removed | [S1 R2]: `pcr-r` with gid 0 |
+| MR2c | E1's edit, then `(ti-prim 22 (op-eqi) 20 21)` made `(ti-prim 22 (op-eqi) 21 21)`, the length check removed | [S1 R2], under P1: `pcr-r` with gid 0, which S1 tells from the truth's gid 1 |
 | E2 | in `nb-pcr-pidfd-t`, `(ti-const 6 4)` made `(ti-const 6 2)` | [S1 I1 S2a S2b Z1]; R3 green; G1 green (`EINVAL` comes first) |
 | MR3c | E2's edit, then `(ti-call 18 "nb-sys-close" (cons 14 nil))` made `(ti-const 18 0)`, the close before `pcr-len` removed | [S1 I1 D1 S2a S2b Z1 R3] |
 | MK1 | a copy of `sys.chiral` with `nb-sys-getsockname-t`'s `(ti-sys 3 51` line made a `ti-call` to `"nb-sys-getsockopt"`; no build | [K1], naming the unlisted site |
@@ -618,9 +639,13 @@ lands; the gate reads no other unit's crossing.
   crossing (no `pidfd_open` extern), so I1, S2a and S2b check it by agreement
   across a socketpair and across two processes' connect-time reads; its
   equality with `pidfd_open`'s is the design audit's measurement (§7). R1's
-  listener is Python, a peer the judge does not read; `native-protocol/N3`'s
-  listen crossing replaces it. P1 needs `setpriv` with `CAP_SETGID`, or a
-  front end whose uid and gid already differ; otherwise P1 is red and MS does
+  `Sock` is a TCP self-connect: the tries are random in count (444 to 40,557
+  measured), bounded at 1,000,000, and a spent bound is a named red with the
+  count, never a pass. It rests on the kernel picking even source ports first
+  for `connect`, measured here and not read in a pinned source; that reading
+  goes with R5's `FD` row (§5). It needs no listener, so R1 does not wait on
+  `native-protocol/N3`. P1 needs `setpriv` with `CAP_SETGID`, or a front end
+  whose uid and gid already differ; otherwise P1 is red and MS and MR2c do
   not count. The S2 reports cross in one `sock-recv` each, which holds for a
   message under a page on a unix stream. Z1 relies on the late fixture never
   waiting on a child, which holds for a root with no `wait` extern.
@@ -643,10 +668,11 @@ lands; the gate reads no other unit's crossing.
     three named impossible.
   - the syscall map's regeneration: PRB-232, owner `sys-face/SF1`; rows 51
     and 55 are hand-edited until then.
-  - an `AF_INET` listener in chirality for R1: `native-protocol/N3`.
-- **Owed research:** R3, R4 and R5's `kernel/exit.c` reading (design §7), and
-  the request-2 behavior of `SO_PEERPIDFD` measured in §2, one `FD` row with
-  R5, through `research`.
+- **Owed research:** R3, R4 and R5's `kernel/exit.c` reading (design §7), the
+  request-2 behavior of `SO_PEERPIDFD` measured in §2, and the even-port
+  preference of `connect`'s source-port choice that R1's self-connect rests on
+  (`net/ipv4/inet_hashtables.c`, measured in §2), one `FD` row with R5,
+  through `research`.
 - **Records the land moves:** E386 to `built` in `docs/elements/catalog.md`
   and `docs/elements/ledger.md`; PRB-136's and GAP-36's unrouted counts,
   re-counted at land. Owed a `doc-audit`: `docs/banks/attack-position.md`'s
