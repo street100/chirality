@@ -643,3 +643,12 @@ change to the files it cites is unverified.
 - evidence: records/author-calls.md:818; docs/arcs/parts/shrednet-SN29.md:839-988 (§14, §15); docs/elements/specs/E403-tether-deployments-declared-rows-opened-SPEC.md:633, :1046-1217 (§13, §14); docs/arcs/shrednet-arc.md:140-141; tools/test/transport.sh:70, :176-204; tools/contain/remote.sh:6-9, :52, :54, :73, :76, :80-81, :93-100; tools/contain/contain.sh:17-22, :131, :148, :153; docs/arcs/parts/shrednet-SN5.md:197; prog/samples/e130_http_get.prog:8-9
 - checked:  2026-11-22
 - element:  E403 (`shrednet/SN29`); next step 0 once `E356`, `E357`, `E381` and `E385` are built, K16 and K17 by hand before T12 is wired; residue: the catalog's minted row and `SN5`'s question 9 still read loopback alone, and the two-host prior-art survey (Go's `testenv`, kselftest `net/`) is owed research
+
+### SN-71 E403's probe K16 holds: a TCP port on shredtower is reachable from this VM over the tailnet
+
+- state:    MEASURED
+- claim:    `docs/elements/specs/E403-tether-deployments-declared-rows-opened-SPEC.md` §13 owes probe K16 (shredtower's port range reachable over the tailnet) by hand before T12 is wired.
+- measured: 2026-11-22, a listener bound to 100.64.0.5:47123 on shredtower (started over SSH as shea, 25 s deadline) accepted a connect from 100.64.0.4 (this VM) and answered 4 bytes; the first attempt, which connected before the listener was up, was refused and the retry loop is what the step needs. K17 (a shipped program runs there) holds by `tools/contain/remote.sh`'s own runs (E339's build and suites, `3e3f3f2c`).
+- evidence: this row; `tools/contain/remote.sh`
+- checked:  2026-11-22
+- element:  E403
