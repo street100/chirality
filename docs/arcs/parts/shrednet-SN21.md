@@ -5,7 +5,7 @@ title: the fourth verb and the pointer: ask by party mark for a party's pointer 
 kind: primitive
 origin: new
 req: 4, 5
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -248,7 +248,7 @@ signpost fits one part at no row.
 - **R1. `hop-table-route-party` in `E381`'s module**, a `(Party k)` and the ways:
   `w-held` skipped (a signpost a node already holds is read from its floor,
   no route), `w-peer` as `hop-table-way`'s peer arm, `w-bus` and `w-tether` as
-  one-step routes. *Costs:* about 25 lines appended after `E381` lands.
+  one-step routes. *Costs:* about 25 lines appended after `E381` lands. ⚑ *Since SN-42: `E381` writes it over `hop-table-way-any`, the party selecting `w-peer`, and nothing is appended (§11).*
 - **R2. The caller builds the route.** *Costs:* every caller re-reads
   `peers-heard` and `joined`, which only `hop-table.chiral` cases (E381 SPEC
   `:80`); it cannot.
@@ -283,7 +283,7 @@ signpost fits one part at no row.
 | 13 | The asker's accept rules | RESOLVED, `E391`'s: an answer only from the entry's link at its row (counted otherwise); the bound `E391`'s formula over the link's span (E391 SPEC `:300-302`); at most `asker-room` entries per connection. An answered mark whose size is below 90 or above `signpost-size-limit` is refused, both bounds read from `signpost.chiral`'s defs and never written as literals in the asker, so a layout change under `SN33` stays in the producing module (requirement 5); one equal to the floor's current mark for that party needs no fetch | E391 SPEC `:283-299` |
 | 14 | Joining the two asks | RESOLVED: the asker records each answered mark against its party; `signpost-landed` takes `E391`'s `AskerView`, finds the party by the view's digest, and runs the check; an `asker-expired` mark drops its record. The caller puts the fetch with `E391`'s `asker-put` on the answering link | the caller composes roles, as for `E391` (E391 SPEC `:81`) |
 | 15 | The holder | RESOLVED: answers kind 3 from its served floor on the heard link at the ask's row; silent on a miss and on an entry at or past its expiry; never answers from what it checked as an asker | E391 SPEC `:321-330` |
-| 16 | Step 0 | RESOLVED: R1, `hop-table-route-party` appended to `hop-table.chiral` after `E381` lands | E381 SPEC `:209-228` |
+| 16 | Step 0 | RESOLVED: R1, `hop-table-route-party` in `E381`'s module, written by `E381` over `hop-table-way-any`, serving `w-peer` only for the party asked; this element calls it and appends nothing (⚑ said until 2026-11-22: appended to `hop-table.chiral` after `E381` lands; SN-42, §11) | E381 SPEC `:209-228`, §9 `:639-691` |
 | 17 | The summary's mark | RESOLVED: D-in, `holdings-summary (Maybe (Mark mark-crypto-form))`, the binder `SN20` named (`docs/arcs/parts/shrednet-SN20.md:314`). `SN20` is no dependency: the field reads `none` until it builds | `records/author-calls.md:817` asks a default, not the field |
 | 18 | Step 3 of the walkthrough, the index | RESOLVED: the walk asks `holdings` with `E391` and then each mark the fetched index carries. A document carrying marks needs no new mechanism (`.planning/REACH-MODEL.md:363-367`); the gate writes its index as wire marks end to end, a fixture, and claims no document format | residue 1 |
 | 19 | Key change | DEFERRED(`shrednet/SN33`): the party is the mark of its key, so a new key is a new party; succession is signed in every pinned scheme (FD-118 §5, `records/findings.md:4095`), `crypto-primitives/K42`'s and `SN33`'s | |
@@ -312,7 +312,7 @@ Sketch for the SPEC; spellings beyond decision 20's are the SPEC's.
 - `lib/protocol/shrednet/signpost-holder.chiral`: the served floor and a
   `GivingVec`-pattern vector; `signpost-holder-new`, `-close`,
   `signpost-serve`, `signpost-holder-hear`. Never imports the asker.
-- Appends: `hop-table-route-party` to `hop-table.chiral`, and nothing else.
+- Appends: none (⚑ said until 2026-11-22: `hop-table-route-party` to `hop-table.chiral`; it is `E381`'s since SN-42, §11).
   `E391` builds `enc-mark`, `dec-mark` and `party-digest-of` into `mark.chiral`
   (its Step 2a) and kinds 3 and 4, `reach-mark` and their two encoders into
   `reach-verb.chiral` (decision 12); this element imports both and edits neither.
@@ -399,7 +399,7 @@ replay and stale state only.
   against its served floor, and the walk that gates requirement 4 needs the
   value and both roles over the verb; splitting them would put the check's
   rules under two gates. `hop-table-route-party` lands in `E381`'s module at
-  this element's build, `E394`'s precedent; the wire mark, the party digest
+  `E381`'s own build (⚑ at this element's build until SN-42, §11); the wire mark, the party digest
   and kinds 3 and 4 land at `E391`'s build (decision 12, revisit SN-34).
 - **Band:** `UNASSIGNED`. The arc holds no band
   ([[decisions/decision-lane-split]]).
@@ -407,9 +407,9 @@ replay and stale state only.
   `E391` also `reach-verb.chiral`), `E341`, `E342`, `E357` and `E381`. `E397` is
   not needed: the walk is adjacent hops only.
 - **Catalog row:**
-  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, an 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; appends hop-table-route-party (hop-table.chiral); imports kinds 3 and 4, reach-mark and their encoders from E391's reach-verb.chiral, and enc-mark, dec-mark and party-digest-of, which E391 appends to mark.chiral | primitive | FD-118: IPNS's record, named by its key's hash, a 10 KiB limit checked before the parse, sequence and validity (IPNSREC); FD-72: TUF's timestamp naming the snapshot by hash and size, and its rollback, freeze and fast-forward attacks (TUFSPEC); FD-243: 86400 s as PEP 458's one-day timestamp expiry and half of boxo's 48-hour IPNS default (PEP458, BOXOIPNSDEF), the reader-side cap and the floor's drop at expiry SN21's own, with no published precedent | internal | requirements 4 and 5 of the shrednet arc: the public walk of .planning/SHREDNET-WALKTHROUGH.md:84-95, R23 (.planning/REACH-MODEL.md:773), and the pointer layer shrednet/SN33 signs in place | SH |`
+  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, an 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; calls E381's hop-table-route-party; imports kinds 3 and 4, reach-mark and their encoders from E391's reach-verb.chiral, and enc-mark, dec-mark and party-digest-of, which E391 appends to mark.chiral | primitive | FD-118: IPNS's record, named by its key's hash, a 10 KiB limit checked before the parse, sequence and validity (IPNSREC); FD-72: TUF's timestamp naming the snapshot by hash and size, and its rollback, freeze and fast-forward attacks (TUFSPEC); FD-243: 86400 s as PEP 458's one-day timestamp expiry and half of boxo's 48-hour IPNS default (PEP458, BOXOIPNSDEF), the reader-side cap and the floor's drop at expiry SN21's own, with no published precedent | internal | requirements 4 and 5 of the shrednet arc: the public walk of .planning/SHREDNET-WALKTHROUGH.md:84-95, R23 (.planning/REACH-MODEL.md:773), and the pointer layer shrednet/SN33 signs in place | SH |`
 - **Ledger row:**
-  `| E<NN> | signpost | design | the signpost and the fourth verb: Signpost, signpost-enc, signpost-dec, SignpostSeen, signpost-check, signpost-current and signpost-crypto-form in lib/protocol/shrednet/signpost.chiral; the signpost asker in signpost-asker.chiral and the served floor and signpost-serve in signpost-holder.chiral; hop-table-route-party appended to hop-table.chiral; reach-ask-signpost, reach-give-signpost, reach-mark and enc-mark, dec-mark, party-digest-of imported, E391's builds | shrednet/SN21, E385, E394, E391, E381, E357, E354, E347, E341, E342, shrednet/SN20, shrednet/SN22, shrednet/SN33, clock/TI1, enforcement/N54 | SH |`
+  `| E<NN> | signpost | design | the signpost and the fourth verb: Signpost, signpost-enc, signpost-dec, SignpostSeen, signpost-check, signpost-current and signpost-crypto-form in lib/protocol/shrednet/signpost.chiral; the signpost asker in signpost-asker.chiral and the served floor and signpost-serve in signpost-holder.chiral; E381's hop-table-route-party called; reach-ask-signpost, reach-give-signpost, reach-mark and enc-mark, dec-mark, party-digest-of imported, E391's builds | shrednet/SN21, E385, E394, E391, E381, E357, E354, E347, E341, E342, shrednet/SN20, shrednet/SN22, shrednet/SN33, clock/TI1, enforcement/N54 | SH |`
 - **The gate's rows**, for the SPEC: G1 `signpost-enc` golden bytes, with and
   without a summary, asymmetric values in every field; G2 enc then dec
   round-trips; D1 every length 0 to 91 and the ceiling plus one; D2 each
@@ -427,8 +427,8 @@ replay and stale state only.
   another link or row counted and not taken; A2 an answered mark above the
   ceiling refused; A3 a mark equal to the current needs no fetch; H1 the
   holder silent on a miss and on an expired entry; H2 a checked signpost not
-  served until `signpost-serve`; R1 `hop-table-route-party` over `w-held`,
-  `w-peer`, `w-tether`; W1 the walk: three tables over socketpairs, C serves
+  served until `signpost-serve`; R1 `E381`'s G16 (⚑ this element's R1 over `w-held`,
+  `w-peer`, `w-tether` until SN-42); W1 the walk: three tables over socketpairs, C serves
   its own signpost, B resolves C and serves it, A resolves C through B, the
   key checked against A's copy of C's party mark, then `holdings` and one
   index mark fetched by `E391`; W2 B then serves an older signpost of C and A
@@ -440,19 +440,19 @@ replay and stale state only.
   (F4), eviction of the latest (F5), the answered-size ceiling dropped (A2),
   the holder serving checked signposts (H2).
 - **Probes the SPEC owes**, none run here (contain.sh on hold): P1 the three
-  modules and the append load, each refinement proven or guarded (`E354`'s
+  modules load (⚑ no append since SN-42), each refinement proven or guarded (`E354`'s
   two-guard form, E391 SPEC `:76`); P2 the golden bytes from a script written
   from the layout, never from the codec; P3 W1's timing inside `E391`'s bound
   at the stream and tether spans; P4 none here: kinds 3 and 4 and the mark
   appends are `E391`'s, probed by its P9 to P11 (`E391` SPEC §9), and no
   `E391` needle or red set moves at this element's build; P5 `E381`'s Phase 180
-  after its append, its needles matching once, and `E385`'s Phase 174 unmoved,
+  unmoved, this element appending to neither module (⚑ after its append until SN-42), G16 its party route, and `E385`'s Phase 174 unmoved,
   this element appending nothing to `mark.chiral`, whose N1 exempt literal reads
   12 after `E391`'s Step 2a (6 in `E385`'s SPEC at `:381-382`, 8 after `E394`'s
   append, `E394` SPEC `:195`); P6 Phases 138 and 139 with the new data and names counted.
-- **Size:** about 950 lines, the files less `mark.chiral`, `reach-verb.chiral` and their judges. `signpost.chiral` about 190 (the
+- **Size:** about 930 lines (⚑ 950 until SN-42, the append's 25 now `E381`'s), the files less `mark.chiral`, `reach-verb.chiral` and their judges. `signpost.chiral` about 190 (the
   layout's codec 100, the check and floor 90); the asker about 150 and the
-  holder about 90 on `E391`'s 220 and 80; the append about 25, the other 90 `E391`'s;
+  holder about 90 on `E391`'s 220 and 80; no append, the 90 of the mark appends `E391`'s;
   the judge about 330 and the front end about 50 on `E391`'s gate pattern;
   about eight fixtures of 15 lines; one phase line. Basis: `E391`'s and
   `E385`'s SPEC sizes for the same patterns. No compiler generation.
@@ -479,8 +479,8 @@ replay and stale state only.
      `reach-mark` and their encoders, and appends `enc-mark`, `dec-mark` and
      `party-digest-of` to `mark.chiral`, the exempt literal 8 to 12, in its own
      Step 2a. `E385`'s SPEC names `E391` as that appender by its own revisit
-     against SN-34. Owed still: `E381` (`hop-table-route-party` appended, its
-     Phase 180 rows). ⚑ *Said until 2026-11-22: this element wrote the three
+     against SN-34. `E381` settled by SN-42: it writes `hop-table-route-party` and its
+     Phase 180 rows itself, §11 (⚑ owed until then as this element's append). ⚑ *Said until 2026-11-22: this element wrote the three
      defs and edited `E391`'s data, or `E391` built them, the session's call.*
 - **Related:** [[arcs/shrednet-arc]] `SN16` (`E385`), `SN17` (`E391`), `SN18`
   (`E381`), `SN40` (`E394`), `SN1` (`E341`), `SN41` (`E342`), `SN20`, `SN22`,
@@ -621,7 +621,7 @@ Status `draft` for a design re-audit of decision 12 and §6.
    the encoders `enc-ask-signpost` and `enc-give-signpost`, and its gate row
    D1 reads kinds 3 and 4 at its own landing. Decision 12 (`:282`) keeps C1
    and its layouts and now names that build; the face's appends (`:315-318`)
-   read `hop-table-route-party` alone.
+   read `hop-table-route-party` alone (⚑ none since SN-42, §11).
 2. **Who appends to `mark.chiral`.** Decisions 3 and 4 (`:273-274`) stand as
    this design's: the wire mark's layout and the party parse. `E391`'s Step 2a
    appends `enc-mark`, `dec-mark` and `party-digest-of` after `E394`'s text,
@@ -675,14 +675,14 @@ place, so SN-37's citations of `:608-658` hold.
 - **The appends.** Decisions 3 and 4 stay this design's, built by `E391`'s
   Step 2a after `E394`'s text: `E385` 6, `E394` 8, `E391` 12, each literal
   move in its appender's commit, none in this element's. The face's appends
-  read `hop-table-route-party` alone and the elements note and build order
+  read `hop-table-route-party` alone (⚑ none since SN-42, §11) and the elements note and build order
   agree. Residue 6 leaves `E381` owed, `E385`'s naming of `E391` landed as
   SN-38.
 - **Gate and probes.** V1 to V3 map onto `E391`'s C3, C4, D7 and D8 and its
   base set; the wire mark's refusals inside the signpost decode stay D2 here.
   P4 is `E391`'s P9 to P11; P5's literal reads 12 after `E391`, from 6 at
   `E385` SPEC `:381-382` and 8 at `E394` SPEC `:195`. FIX: P1 read "the
-  appends load"; one append remains.
+  appends load"; one append remains (⚑ none since SN-42, §11).
 - **Size.** FIX: the parts listed sum to about 955 lines (190, 150, 90, the
   append 25, the judge 330, the front end 50, eight fixtures of 15, a phase
   line), the 1,045 of the minted packet less the two 45-line appends that
@@ -698,3 +698,39 @@ place, so SN-37's citations of `:608-658` hold.
   NDN's TLV-TYPE registry and protobuf's field evolution owed `research`.
 
 Next: `E381`'s revisit for `hop-table-route-party`, then this element's SPEC.
+
+## 11. ⚑ Revisit SN-45, 2026-11-22: step 0 is `E381`'s (SN-42)
+
+⚑ Decision 16 chose R1 and wrote `hop-table-route-party` as this element's
+append to `hop-table.chiral`, about 25 lines, after `E381` lands. SN-42
+(`records/shrednet.md:386`; `docs/arcs/parts/shrednet-SN18.md` §13
+`:1056-1124`; `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md`
+§9 `:639-691`) moved it: `E381` writes the bus, tether and peer arms once, in
+`hop-table-way-any`, and `hop-table-route-party` folds the ways over it,
+skipping `w-held` and serving `w-peer m` only when `mark-digest-same` holds of
+the digests of `party-mark k m` and `party-mark k P` (E381 SPEC `:228`).
+
+- **Verdict AMEND**, the artifact side moved. R1 stands as the fork's choice,
+  its route in `E381`'s module; the party now selects `w-peer`, where R1's
+  text read no request. S3, F2, E1, C1, H2, D-in, every layout, rule,
+  refusal and floor, and decision 20's name hold.
+- **Written in place**, 700 lines held through `:700`: status `:8` `draft`;
+  Fork R's cost `:251`; decision 16 `:286`; the face `:315`; the elements
+  note `:402`; the catalog and ledger rows `:410`, `:412`; the gate note
+  `:430-431` (R1 is `E381`'s G16); P1 `:443`; P5 `:448-449`; the size
+  `:453`, `:455`, about 930 lines; residue 6 `:482-483`; the inline marks in
+  §9 `:624` and §10 `:678`, `:685`. §7's audit (`:538-547`) and the "Next"
+  lines `:658`, `:700` stand as the record of their runs.
+- **The mint packet.** `docs/elements/catalog.md:833` and
+  `docs/elements/ledger.md:655` re-spelled with `:410` and `:412`: the row
+  calls `E381`'s `hop-table-route-party`. The build order already sets
+  `E381` before this element.
+- **Gate.** This element's R1, K28 and K29 leave its gate for `E381`'s G16,
+  M23 and M5 (M5 now in `hop-table-way-any`, red at G3 and G16); `E381`'s M24
+  holds the party match. W1 still walks over the route.
+- **Prior art.** SN-42's: none pinned; `records/findings.md` holds no
+  `libp2p` or `kademlia` row; libp2p's content and peer routing over one
+  table owed `research`.
+
+Next: a `pipeline-audit` DESIGN re-audit of decision 16 and §6 (status
+`draft`), after `SN18` §13's.
