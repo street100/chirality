@@ -43,7 +43,7 @@ updated: 2026-11-22
   signpost names it, taken by `E402`), P2 by the author's ruling, and the
   two-index face of revisit SN-51: `docs/arcs/parts/shrednet-SN20.md` §5
   (`:281-330`), the face at `:359-386`, §9 (`:640-697`). The router's skip
-  (R-a, decision 11) and the table's `summaries`, hear and publish land in
+  (R-a, decision 11, over a party nothing joined, and the hear admitting only a party in `peers-heard` and not joined, decision 12, both since the design's §11 at `:738-811`) and the table's `summaries`, hear and publish land in
   `E381`'s module by its §11 (`docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:744-863`).
 - **Non-goals:** the router check, `summaries`, `hop-table-hear-summary`,
   `hop-table-publish-summary` and the design's gate rows R1 to R7, which
@@ -574,7 +574,7 @@ alone would leave I1 green and redden G1, G2 and C1.
   dropped H2 (its R5 half is `E381`'s M29 and G19); index number left out
   H3; doubling dropped H6; canonical setting flipped H7; reorder in place of
   skip, the gated router reading open summaries and the setting ignored by
-  the publish are `E381`'s M26, M28 and M30.
+  the publish are `E381`'s M26, M28 and M30; the branch reading a joined party's summary (R1) and the hear's party test dropped (R6), added by the design's §11 (`docs/arcs/parts/shrednet-SN20.md:526`), are `E381`'s too, numbered by the revisit of its SPEC that `SN18` §17 owes.
 - **Done when:** Phase 189 prints every row of the table above ok on the
   base set and every mutant's red set exactly as pinned, Phase 174 reads
   the exempt count `N + 3` with its own rows ok, and Phases 138 and 139 stay
@@ -659,3 +659,38 @@ end (its §11 calls pass `v k`), `E394` SPEC's end and `E391` SPEC's end (the
 exempt literal 3 higher once this element lands). Prior art: §2's stands
 (FD-242, FD-238); no outside claim was added. Next: implement, after
 `E341`, `E342` and `E385` land.
+
+## 7. ⚑ SN-57 carried, and the SPEC re-audit, 2026-11-22
+
+The design's revisit SN-57 (`docs/arcs/parts/shrednet-SN20.md` §11
+`:738-811`, re-audited PASS at §12) narrowed decision 11 to a party nothing
+joined and made the hear admit a summary only for a party in `peers-heard`
+and not in `joined` (decision 12), R1 and R6 following, with two mutants
+added to the design's list. Nothing in this module moves: the type, the
+builder, the encoder, the decoder, `holdings-summary-claims`, Steps 0 to 7,
+the rows and H1 to H16 stand, since the check, the hear and rows R1 to R7 are
+`E381` §11's (§1 non-goals, §5). Written in place: §1's chosen-shape line
+(`:46`) names the narrowed check and the hear's admission, and §4's mapping
+(`:577`) gives the two new design mutants to `E381`, numbered by the revisit
+of its SPEC that `SN18` §17 owes. No line moved.
+
+**Re-audit: PASS, text-level, one fix, no FLAG.** No build, probe or suite
+run.
+
+- **Citation truth.** The design's §11 spans `:738-811`, §12 follows at
+  `:813`; decisions 11 and 12 at `:323-324`; the design citations the SPEC
+  already held (`:281-330`, `:359-386`, `:404-407`, `:527-532`, `:640-697`)
+  keep their lines, the design having been edited in place. FIX: §4's mapping
+  cited the new mutants at `:525-526`; they sit on `:526` alone.
+- **Code-forces honesty.** No target this SPEC opens changed; §2's rows stand.
+- **Plan sizing.** No step changed.
+- **Gate soundness.** Every row keeps its aimed mutant; the two new design
+  mutants are router mutants, red on `E381`'s G17 and G19 once its revisit
+  writes them, and none is claimed here.
+- **Residue.** Every `E#` named is minted. For the session: the `E381` SPEC
+  revisit carries the hear's party test and refusal arm, the drop by the same
+  test, `hop-table-summary-full` withdrawn as unreachable, G19's two refusals
+  and the two mutants (design §11, *"What `E381`'s SPEC must carry"*).
+
+Prior art: FD-247 and FD-242, as the design's §11; no outside claim added
+here.

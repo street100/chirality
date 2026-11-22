@@ -320,11 +320,11 @@ digests independent (`SQWIKICD:38-41`, FD-242 at `records/findings.md:6852`).
 | 8 | A builder whose filter the judgement refuses | RESOLVED: the builder runs the same judgement on its own output; on a refusal it doubles `m`, capped at the ceiling, and rebuilds; at the ceiling a refusal answers `none` and nothing is published. At most 18 doublings from 64 bits to `2^24` | one judge on both sides; small filters refuse by chance (at `m = 64`, six marks can set up to 42 bits, above `0.518 m = 33`), and doubling lowers the fill. Termination: `m` strictly grows to a cap |
 | 9 | The salt | RESOLVED: in the `insecure` form, the FNV-1a-64 of the hold's digests concatenated in the hold's order, so two summaries over one set are byte-identical and share a mark; no entropy draw | the hold's order is `mark-digest-cmp`'s, DEFERRED(`E385`) per `docs/arcs/parts/shrednet-SN17.md:241`; zero entropy draws for cover, `.planning/REACH-MODEL.md:523`. A salt from entropy or a keyed hash is `SN32`'s, with the secure `alg`; a key there binds aiming only to those who hold the summary, which for a published filter is every reader, since each reader computes the indices, and no pinned source gives a keyed form for a filter shared with its readers (FD-242 item 5) |
 | 10 | The byte form | RESOLVED: byte 0 the `alg`, 1 for `fnv1a-64`, every other value refused; byte 1 `k`, 1 to 16; bytes 2 to 25 the publisher's party digest, accepted only when every byte, the tail included, equals `mark-digest-bytes k` of the digest the reader expects, an expected digest of another width refused the same way; the decoder parses no digest, so it is generic in `k`, and the decoded `party` is the expected digest itself ⚑ *Said until 2026-11-22: accepted only by `mark-digest-of`, which answers at `mark-crypto-form` alone (`E385` SPEC `:265`) where the party sits at `k`*; bytes 26 to 33 the salt, little-endian; bytes 34 on the filter, `m = 8 * (L - 34)`, refused below 8 bytes or with `L` above 2 MiB. No length or count field: the length is the value's own | little-endian per `E354` decision 2 and `E385`; the reader judges the count from the bits (decision 7), so a declared count would be a field that can disagree. The party digest binds the summary to its publisher (decision 12). Every reader holds the party it expects (decision 12), so equality is the whole test; the one parse of a party digest is `E391`'s `party-digest-of`, at `party-crypto-form` alone, and none is generic in the index (`E391` SPEC `:789-792`) |
-| 11 | The router check | RESOLVED: R-a. `hop-table-route`'s `w-peer m` arm, before serving, reads `summaries` at `m`; held and not claiming the mark, the arm does not serve and the fold continues. `w-held`, `w-bus` and `w-tether` read no summary: the hold is local, a bus ask reaches every member, and a tether names a link with no party. The gated router reads no open summary, since an open summary never carries a gated mark and would skip a gated holder; per-grant summaries there are DEFERRED(`shrednet/SN22`). With no summary held for the way's party, the arm serves as `E381` decision 8 states today. On the canonical profile no peer publishes (decision 3), so that is every `w-peer` way's path; the check bites only on a summary heard from a peer whose profile turned publishing on. The check is one, in one arm | §4 Fork R; `docs/arcs/parts/shrednet-SN18.md:324-328`, `:371`, `:375`; `.planning/REACH-MODEL.md:378-381` |
-| 12 | Where a reader's summaries live | RESOLVED: `HopTable` gains `summaries`, a map from a party mark's digest to its decoded summary, `(Map (MarkDigest k) (HoldingsSummary v k))` (`docs/arcs/parts/shrednet-SN18.md` §15). `hop-table-hear-summary` (party mark, bytes) decodes with that party's digest expected and inserts, replacing any older one for the party; a summary naming another party is refused. Before the room is checked, an entry whose party is neither in `peers-heard` nor in `joined` is dropped; the room is `peers-heard`'s. Carried out as a revisit of `E381`'s design before its SPEC (residue 1) | `peers-heard`'s drop-then-room rule and its precedent room 256 (`docs/arcs/parts/shrednet-SN18.md:349-353`); one owner per module |
+| 11 | The router check | RESOLVED: R-a, over a party nothing joined. `hop-table-way`'s `w-peer m` branch, the per-way helper `hop-table-route` folds over (`SN18` decision 8), before serving and only when `joined` holds no entry at `m`'s digest, reads `summaries` at `m`; held and not claiming the mark, the branch does not serve and the fold continues. A joined party is never skipped by a summary: its way serves its joined route while the route's first link is present and answers `none` while it is absent (`SN18` decision 4), whatever summary is held. A summary's party is self-asserted until `SN33` (§The position, last row), so a summary skipping a declared route would be the one place a heard input overrides a declaration, which `SN18` decision 4 refuses; the prior art honours a negative claim only from its claimant over an authenticated stream (FD-247 item 4(f)). `SN33`'s binding may extend the check to joined parties in place. ⚑ *Said until 2026-11-22: "`hop-table-route`'s `w-peer m` arm, before serving, reads `summaries` at `m`", a joined party's included (`SN18` §17, `records/shrednet.md` SN-55)* `w-held`, `w-bus` and `w-tether` read no summary: the hold is local, a bus ask reaches every member, and a tether names a link with no party. The gated router reads no open summary, since an open summary never carries a gated mark and would skip a gated holder; per-grant summaries there are DEFERRED(`shrednet/SN22`). With no summary held for the way's party, the arm serves as `E381` decision 8 states today. On the canonical profile no peer publishes (decision 3), so that is every `w-peer` way's path; the check bites only on a summary heard from a peer whose profile turned publishing on. The check is one, in one arm | §4 Fork R; `docs/arcs/parts/shrednet-SN18.md:324-328`, `:371`, `:375`, §17 (`:1368-1499`); FD-247 item 4(f) (`records/findings.md:6920`, BITSWAP12:183, LP2PKAD:339); `.planning/REACH-MODEL.md:378-381` |
+| 12 | Where a reader's summaries live | RESOLVED: `HopTable` gains `summaries`, a map from a party mark's digest to its decoded summary, `(Map (MarkDigest k) (HoldingsSummary v k))` (`docs/arcs/parts/shrednet-SN18.md` §15). `hop-table-hear-summary` (party, bytes) first tests the party by the one test decision 11's branch reads under: an entry in `peers-heard`, which admits only a stream this node dialed (`SN18` §17), and none in `joined`. A party failing it is refused by a refusal of its own, the table unchanged and no byte decoded. Else it decodes with that party's digest expected and inserts, replacing any older one for the party; a summary naming another party is refused. Before inserting, every entry whose party now fails the same test, gone from `peers-heard` or joined since it was heard, is dropped. So every entry names a distinct party in `peers-heard`, the count stays within `peers-heard`'s room, and a room check of its own could never fire: the bound is `peers-heard`'s by construction, and a stranger on a listener enters no summary. A party joined after its summary was heard is never read (decision 11), so the drop's joined half frees memory and changes no answer. Carried out as a revisit of `E381`'s design before its SPEC (residue 1) ⚑ *Said until 2026-11-22: any party admitted, an entry dropped only when its party was in neither `peers-heard` nor `joined`, then a room check; a joined party's summary held where no arm reads it (`SN18` §17 residue 2, `records/shrednet.md` SN-55)* | `peers-heard`'s room 256 (`docs/arcs/parts/shrednet-SN18.md:349-353`) and its dialed-only admission (`:348`); one owner per module; libp2p admits to its table only peers it queried (KADDHTGO:608) and a provider claim only from its sender (LP2PKAD:339), FD-247 items 1, 2 and 4(d) (`records/findings.md:6920`) |
 | 13 | Publishing | RESOLVED: `hop-table-publish-summary`, its setting on, builds over `held`, encodes, puts the bytes in the hold by `hop-table-hold`, and records the summary's mark in the table for the signpost to name. Earlier summaries stay held and are covered by the next, as any held value is; removal from the hold is R19's (`.planning/REACH-MODEL.md:769`). When to republish is the program's, and the signpost's cadence once `SN21` lands. Whether to publish at all is the node's setting (decision 3): `hop-table-publish-summary` takes it, and on `false` answers the table as it was, nothing held and no mark recorded, so a signpost made from the table names no summary; every caller states the setting, the canonical one by the def, as a link is made from a plan (`docs/arcs/parts/shrednet-SN7.md:391`) | `.planning/REACH-MODEL.md:610`; `docs/arcs/parts/shrednet-SN17.md:303`, item 1 of its "What the call fixes" (`hop-table-hold` takes bytes) |
 | 14 | How a reader learns the current summary's mark | RESOLVED in `E402` (`shrednet/SN21` decision 17, `docs/arcs/parts/shrednet-SN21.md:287`) as D1, this design's input: the signpost names the summary's mark beside `holdings`, its binder for `E342` at that SPEC (`holdings-summary`, after the type), so freshness is R23's one mechanism; D2 would couple cache churn to what a party publishes. ⚑ *Said until 2026-11-22: DEFERRED(`shrednet/SN21`), before `E402` minted with the field.* The field is optional: a signpost of a node whose setting is off (decision 3), the canonical case, names no summary, and a reader holds none for that party, so its `w-peer` way serves unskipped (decision 11) | `.planning/REACH-MODEL.md:363-367`, `:773`; `docs/arcs/parts/shrednet-SN41.md:245-246` |
-| 15 | Freshness until `SN21` | named limit: a held summary is replaced only by a newer one heard for its party, and dropped when the party leaves `peers-heard` and `joined`. A stale "absent" skips a new holder and the router answers from the next way; a stale "present" costs one ask that expires (`E391` decision 10). No security property rides it | `.planning/REACH-MODEL.md:51` (*"a lie costs one retry"*), `:374` |
+| 15 | Freshness until `SN21` | named limit: a held summary is replaced only by a newer one heard for its party, and dropped when the party leaves `peers-heard` or is joined (decision 12; ⚑ *said until 2026-11-22: "leaves `peers-heard` and `joined`"*). A stale "absent" skips a new holder and the router answers from the next way; a stale "present" costs one ask that expires (`E391` decision 10). No security property rides it | `.planning/REACH-MODEL.md:51` (*"a lie costs one retry"*), `:374` |
 | 16 | The indices | RESOLVED: `HoldingsSummary` takes two, `(v CryptoForm) (k CryptoForm)`, `CryptoForm`-first: `v` the form of the marks it claims and of its `alg`, a `(MarkAlg v)`, and `k` the form of the publisher's party digest, a `(MarkDigest k)`. The module owns no index constant. Its parts are `E385`'s, the claimed marks at `mark-crypto-form` and the party at `party-crypto-form`, and a holder names those, as `Way` takes `r k` with `k` the party's; `E381`'s table holds the summary as `(HoldingsSummary v k)`. The filter hashes the marks' digests, so its `alg` upgrades with them when `SN32`'s secure arm moves `mark-crypto-form`; a constant of its own would let the `alg` move apart from the digests it hashes, and no seat would read it. Every function is generic in both ⚑ *Said until 2026-11-22: one index `l`, `holdings-summary-crypto-form` `insecure` owned by the module, `alg` a `(MarkAlg l)`; one `l` cannot type a party digest at `party-crypto-form` and marks at `mark-crypto-form`, two constants that are distinct types until `checker-core/CK64` (`records/shrednet.md` SN-51)* | `docs/arcs/parts/shrednet-SN1.md:254` (question 2: each producing module owns one constant per part, holders name it); `E341`; requirement 5; `E385` SPEC `:189-193`; `E394` SPEC `:82` (distinct constants distinct types before `CK64`); `E381` SPEC `:68`, `:273-275` (X2, parties at `k`, marks at `v`); `docs/arcs/parts/shrednet-SN18.md` §15 (3) |
 | 17 | Constructors open until `enforcement/N54` | named limit, as `E385` and `E391` carry it: an importer can build a `HoldingsSummary` by hand that never passed decision 7; after `N54` the decoder and builder are its only introductions | `docs/arcs/parts/shrednet-SN17.md:248`, decision 16 |
 | 18 | Names | RESOLVED for the SPEC's gate: `HoldingsSummary` per `SN41`; functions on the type's prefix, `holdings-summary-build`, `holdings-summary-enc`, `holdings-summary-dec`, `holdings-summary-claims`; the decoder's answer `HoldingsSummaryRead`; table operations on `E381`'s prefix. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port`, 2026-11-22 (`HoldingsSummary` measured; the rest share its prefix); `E342` judges them at the SPEC | `docs/arcs/parts/shrednet-SN41.md:247`, `:359` |
@@ -380,9 +380,9 @@ holdings-summary-claims : (HoldingsSummary v k), (MarkDigest v) -> Bool
 
 ; hop-table.chiral, by the revisit of E381 (residue 1)
 ;   summaries (Map (MarkDigest k) (HoldingsSummary v k))
-hop-table-hear-summary    : party mark, Bytes, (1 HopTable) -> the table, or the read's refusal
+hop-table-hear-summary    : party, Bytes, (1 HopTable) -> the table, the read's refusal, or the party's (not in peers-heard, or joined)
 hop-table-publish-summary : Bool the node's setting, (1 HopTable) -> the table with the summary held and its mark recorded, or none past the ceiling; on false the table as it was
-; hop-table-route's w-peer m arm: a held summary at m that does not claim the mark does not serve
+; hop-table-way's w-peer m branch, m joined nowhere: a held summary at m that does not claim the mark does not serve (decision 11)
 ```
 
 The builder fills one `Bbuf` of `m/8` bytes by `bbuf-get`, `bor` and
@@ -464,7 +464,7 @@ absent for every class. CWE lines are `CVCWECSV`'s.
 | class | CWE | held by |
 |---|---|---|
 | a key set chosen to collide | 407 (`:352`) | construction: `summaries` is an `E27` map, `O(log k)` per lookup with no secret |
-| memory consumed by inserts | 400 (`:345`) | construction: the room of decision 12, after the drop of entries whose party is gone; each entry at most 2 MiB |
+| memory consumed by inserts | 400 (`:345`) | construction: an entry only for a party in `peers-heard`, a stream this node dialed, and joined nowhere, one per party, so the count is within `peers-heard`'s room and a stranger on a listener enters none (decision 12); each entry at most 2 MiB. ⚑ *Said until 2026-11-22: "the room of decision 12, after the drop of entries whose party is gone"* |
 | lookup time revealing a key or its presence | 208 (`:182`) | limit: the test is `k` hashes and `k` bit reads whatever the answer; the bit reads touch addresses chosen by the mark, and the mark is the reader's own, public by the time it is asked |
 | recovering the hash to aim it | 407 (`:352`), 328 (`:286`) | limit in the `insecure` form, carried in the type: the index hash is FNV-1a-64, public, and chosen content can aim bits; the effect is bounded by R-a and decision 7 (next section). `SN32`'s secure `alg` and keyed salt bind aiming to those who hold the summary, every reader of a published one (decision 9, FD-242 item 5), so the bound stays R-a and decisions 7 and 8. ⚑ *Said until 2026-11-22: "`SN32`'s secure `alg` and keyed salt replace it"* |
 
@@ -480,7 +480,7 @@ rows; the third row's class is this design's alone, from the ruling at
 | the published filter is an offline holdings oracle: anyone holding it tests any candidate mark, unseen by the publisher, at no cost per test, and the file travels beyond adjacency since it is a value any holder serves | 203 (`:177`), 200 (`:174`) | FD-96 §5, candidate files checked against holdings (`records/findings.md:3656`, `CMPHPS:256`, `:259`) | construction for gated marks: the open builder reads the open hold only (decision 2), so no gated mark is in an open summary. For open marks: a node publishes none by default (decision 3, `records/author-calls.md:817`), so on the canonical profile no filter exists to test; under a profile that turns publishing on, a limit: they are the values any adjacent asker can already confirm (`:487`). ⚑ *Said until 2026-11-22: "whether a node publishes by default is N1"* |
 | the holding count read from the filter: `n` is about `-(m/k) ln(1 - X/m)`, derived | 1230 (`:820`) | derived, §4 | limit, where a profile turns publishing on: the size of the hold is disclosed to every reader; padding the summary to size classes is `SN36`'s lever (`K70`). On the canonical profile nothing is published (decision 3) |
 | with no summary held, the asker's want reaches each peer it tries that lacks the value | 200 (`:174`) | `.planning/REACH-MODEL.md:410`, level 4 at `:429` | limit, the cost the ruling accepts (`records/author-calls.md:817`): the canonical path, every `w-peer` way tried in the way list's order (decision 11); a profile that turns publishing on trades it for the first row's oracle |
-| a forged or saturated filter drawing asks to its publisher, who then hears what others want | 807 (`:655`), 345 (`:303`) | | construction: a summary only skips a way and never moves one forward (decision 11, R-a), so a liar gains no place the way list did not give it; gate: a fill above `F[k]` is refused at decode (decision 7), so an all-ones filter never reaches the router. Limit: a publisher claiming a chosen mark keeps itself from being skipped for that mark, as with no summary |
+| a forged or saturated filter drawing asks to its publisher, who then hears what others want | 807 (`:655`), 345 (`:303`) | | construction: a summary only skips a way and never moves one forward (decision 11, R-a), so a liar gains no place the way list did not give it; gate: a fill above `F[k]` is refused at decode (decision 7), so an all-ones filter never reaches the router. Limit: a publisher claiming a chosen mark keeps itself from being skipped for that mark, as with no summary. Its denying counterpart, a forged summary skipping a declared route, is held by construction: the branch reads no summary for a joined party (decision 11), and a summary is held only for a party heard on a stream this node dialed (decision 12) |
 | chosen content aimed at a filter's bits through a weak index hash, to saturate it or to make it claim a target | 328 (`:286`) | | limit in the `insecure` form: FNV-1a-64 is public; saturation trips the builder's doubling (decision 8) and the reader's bound; a claimed target is bounded as the row above. `SN32`'s key binds aiming to the summary's readers alone, and no pinned source keys a filter its readers test (FD-242 item 5). ⚑ *Said until 2026-11-22: "`SN32` keys the indices"* |
 | an old summary taken as current | 672 (`:573`) | | limit until `SN21`: replaced only by a newer one heard (decision 15), its cost one expired ask or one skipped holder; then the signpost's sequence and expiry (R23) |
 | a summary made for one party listed under another | 345 (`:303`) | | construction: the summary names its party's digest and the decoder refuses one that differs from the party it was fetched for (decision 12); that the party is who it claims is `SN33`'s |
@@ -514,16 +514,16 @@ The offline membership oracle is not in the register as a class.
   filter of all ones and one at `F[k] + 1` set bits per 65536 are `hsr-fill`,
   one at exactly the bound passes. B1 builds at every `n` from 0 to 2,000
   pass the reader's judgement, and the doubling count is recorded; B2 a hold
-  past the ceiling's capacity answers `none`. R1 a `w-peer` way whose summary
-  denies the mark is skipped and the next way serves; R2 one with no summary
+  past the ceiling's capacity answers `none`. R1 a `w-peer` way to a party heard on a dialed stream
+  and joined nowhere, whose summary denies the mark, is skipped and the next way serves, and a denying summary held for a party a later read joins leaves its joined route served (decision 11; ⚑ *said until 2026-11-22: any party's way*); R2 one with no summary
   serves; R3 a summary claiming every mark does not move its way ahead of an
   earlier one; R4 the gated router ignores open summaries; R5 a summary heard
-  for a party it does not name is refused; R6 an entry is dropped when its
-  party leaves `peers-heard` and `joined`; R7 `hop-table-publish-summary` under `holdings-summary-publish-canon` holds nothing and records no mark, and under `true` holds the summary and records its mark. P1 `holdings-summary-publish-canon` answers `false`. Mutants: the fill bound dropped
+  for a party it does not name is refused; R6 a summary heard for a party absent from `peers-heard`, and one for a joined party, are each refused by the party's refusal with the table unchanged, and an entry is dropped when its party leaves `peers-heard` (decision 12; ⚑ *said until 2026-11-22: "an entry is dropped when its
+  party leaves `peers-heard` and `joined`"*); R7 `hop-table-publish-summary` under `holdings-summary-publish-canon` holds nothing and records no mark, and under `true` holds the summary and records its mark. P1 `holdings-summary-publish-canon` answers `false`. Mutants: the fill bound dropped
   (D5 red), the party check dropped (D4, R5), the index number left out of the
   hash so every index is one bit (C2 passes, Q1's rate red), the doubling
   dropped (B1), reorder in place of skip (R3), the gated router reading open
-  summaries (R4), the canonical setting flipped to `true` (P1), the setting ignored by the publish (R7).
+  summaries (R4), the canonical setting flipped to `true` (P1), the setting ignored by the publish (R7), the branch reading a joined party's summary (R1), the hear's party test dropped (R6).
 - **Probes the SPEC owes**, none run here (probes on hold on this VM):
   Q1, the observed false positive rate at `n = 10^4`, `b = 10`, `k = 7` over
   `10^5` marks of values outside the set, against the derived `0.82%`; under
@@ -734,3 +734,119 @@ minted, so nothing mints and the roster row stays `minted`; status stays
 
 Next: `SN18` §16 and `E381` SPEC Step 0 take this revisit as landed (a
 pointer each); `pack.py E405 --spec --start`.
+
+## 11. ⚑ Revisit SN-57, 2026-11-22: `SN18`'s SN-55, the summary check over a party nothing joined
+
+**AMEND.** Trigger: `records/shrednet.md` SN-55, `SN18`'s revisit against
+FD-247 (`docs/arcs/parts/shrednet-SN18.md` §17 `:1368-1499`, re-audited
+§18): `SN18` decision 8 (`:375`) reads `summaries` only when `joined` holds no
+entry at the party's digest, decision 4 (`:371`) never serves a joined party
+from `peers-heard`, and the hear (`:348`) admits a party only from a stream
+this node dialed, one party per link. Its residue 2 (`:1473-1478`) names
+decision 11, R1 and R6. Each was read against the trigger, and all three
+moved.
+
+- **Decision 11** read `summaries` at every `w-peer m`. It now reads them
+  only for a party nothing joined, in `hop-table-way`'s branch where `SN18`
+  §15 seated the check, and says why: a summary's party is self-asserted until
+  `SN33`, and skipping a declared route on it is the override `SN18` decision
+  4 refuses. The prior art honours a negative claim only from its claimant
+  over an authenticated stream (BITSWAP12:183, LP2PKAD:339, FD-247 item
+  4(f)). The cost is `SN18` §17's: one wasted ask and its retry for a joined
+  party lacking the value.
+- **Decision 12 and R6.** With no arm reading a joined party's summary, the
+  question `SN18` left here is whether the hear refuses one. Weighed:
+  (a) accept it and keep it until the party leaves `peers-heard`, unread
+  state up to 2 MiB an entry; (b) refuse it at the hear, and drop an entry
+  whose party a later read joins. (b) is taken: an entry nothing reads is
+  memory spent on a stranger's bytes, and `joined` never shrinks within a
+  table (`SN18` decision 15), so a joined party's summary is never read in
+  that table. The same test then gives the other half: an entry whose party is
+  in no `peers-heard` entry is read by no branch either until the party is
+  heard, so the hear refuses it too, and the one test, in `peers-heard` and
+  not in `joined`, serves admission and the drop. Since `SN18` §17
+  `peers-heard` admits only a stream this node dialed, a summary is now held
+  only for a party this node chose and reached, libp2p's queried-peers-only
+  rule (KADDHTGO:608), as Squid fetches each configured peer's digest from that
+  peer's own host (`SQPEERDIG:242`, FD-242, as §9 reads it). Every entry names a distinct party in
+  `peers-heard`, so the count stays within that room and the hear's own room
+  check (`SN18` §15, `hop-table-summary-full`) can never fire; the bound is
+  structural. The drop's joined half changes no answer, since decision 11
+  reads no joined party's summary; it frees the entry. The cost: a program
+  must hear a peer before its summary, and a summary fetched for a party
+  reached only by a declared route is refused, the route serving unskipped as
+  it would anyway.
+- **R1** takes a party heard on a dialed stream and joined nowhere, and gains
+  the case `SN18` §6 already names for `E381`: a denying summary held for a
+  party a later read joins leaves its joined route served. **R6** gains the
+  two refusals and drops on leaving `peers-heard`. Two mutants join §6's
+  list: the branch reading a joined party's summary (R1 red), the hear's party
+  test dropped (R6 red). The drop's joined half alone has no mutant that
+  answers differently through the face, joined parties being read by no
+  branch; it shares the one test with admission, so R6's mutant reaches it.
+
+Written in place: decision 11 (`:323`), decision 12 (`:324`), decision 15
+(`:327`), the face's hear and branch comments (`:383`, `:385`), Shard 11's
+memory row (`:467`), Shard 11 continued's forged-filter row (`:483`, the
+denying counterpart), §6's R1, R6 and mutants (`:517-526`). Lines 1 to 736
+keep their numbers. Every other decision, the forks, the face's types and the
+byte layout hold; `E405`'s module moves nothing.
+
+**What `E381`'s SPEC must carry** (by the `revisit` of that SPEC `SN18` §17
+already owes; this run does not edit it, nor `SN18` §15's def text at
+`:1228-1236`): `hop-table-hear-summary` tests the party first, in
+`peers-heard` and not in `joined`, refusing by an arm of its own, the table
+unchanged and nothing decoded; the drop deletes keys failing the same test;
+`hop-table-summary-full` withdrawn, unreachable; G17 already hears P and Q
+first; G19 gains a summary for an unheard party refused and one for a joined
+party refused, the arm read; the two mutants above, red G17 (the joined case
+`SN18` §6 names) and G19.
+
+**Prior art.** FD-247 items 1, 2, 4(d), 4(f) and FD-242's Squid pins; no
+query beyond them was run, since no claim here rests on a source they do not
+pin. FD-247's not-found list holds: no source places a holdings filter check
+against a configured route.
+
+Next: `pipeline-audit` re-audits this design at §11; `E405`'s SPEC takes the
+mutant mapping; the `E381` SPEC revisit carries the list above.
+
+## 12. DESIGN re-audit, 2026-11-22, after SN-57
+
+**PASS, one fix, no FLAG.** Text-level, read narrowly against §11's
+citations; no probe, no compiler. `E405` is minted, so nothing mints and the
+roster row stays where it is; status `:8` stays `audited`. Lines 1 to 736
+keep their numbers.
+
+- **Citation truth.** `SN18` decision 4 `:371`, decision 8 `:375`, decision
+  15 `:382`, the hear `:348`, the room `:349-353`, §15's hear def
+  `:1228-1236`, §17 `:1368-1499` and its §6 joined-summary case `:486` read
+  as cited; FD-247 (`records/findings.md:6920`) items 1 (LP2PKAD:339), 2
+  (KADDHTGO:608), 4(d) and 4(f) (BITSWAP12:183); `SQPEERDIG:242`, the digest
+  URL built from the configured peer's host; this file's last Shard 11
+  continued row `:486`. FIX: §11 cited `SN18`'s residue 2 at `:1474-1478`;
+  it begins at `:1473`.
+- **Phantom feature.** None. `lib/protocol/shrednet/` does not exist, and
+  `hop-table-hear-summary` and `HoldingsSummary` are named in no `.chiral`,
+  `.prog` or `.port`.
+- **Shape honesty.** R-a stands, narrowed by decision 11 to a party nothing
+  joined. §11 weighs two options at the hear, each with its cost; the
+  structural bound is argued (after the drop every entry names a distinct
+  party of `peers-heard` other than the one heard, so the count is below the
+  room) and holds.
+- **Decision discipline.** Decisions 11 and 12 cite `SN18` decisions 4, 8 and
+  15 and §17, audited PASS at §18, and FD-247. No NEEDS-AUTHOR: refusing
+  state no branch reads and a heard input overriding a declaration each have
+  one hardened side under `records/author-calls.md:605`, `:612`.
+- **Mint packet.** Nothing mints. §6's gate rows R1 and R6 and the two
+  mutants are router rows, carried by `E381` §11 as G17 and G19; the live
+  rows `docs/elements/catalog.md:836` and `docs/elements/ledger.md:658` claim
+  nothing §11 moved, the catalog's *"read by the router only to skip a peer
+  way"* still true of the narrowed check.
+- **Position sweep.** Shard 11's memory row and Shard 11 continued's
+  forged-filter row are amended in place; the bank already carries the
+  denying class, *"a summary nobody signed skipping a declared route"*
+  (`docs/banks/attack-position.md:621`), from SN-55.
+- **Prior art.** FD-247 and FD-242 cover both forks; nothing owed.
+
+Next: `E405`'s SPEC carries the mapping and is re-audited; the `E381` SPEC
+revisit `SN18` §17 owes takes §11's list.
