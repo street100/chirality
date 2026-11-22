@@ -36,7 +36,7 @@ updated: 2026-11-22
 - **Serves:** requirement 1, one connection (`docs/arcs/shrednet-arc.md:138`):
   two independently started programs exchange a typed value through a
   connection on one machine, and two devices over IP, with one connection type
-  above `Sock` and `LSock`. `SN5`'s phase observes it (`:173`).
+  above `Sock` and `LSock`. `E357`'s bus pair observes it, a frame each way and a stream link between its two programs (decisions 32, 33). ⚑ *2026-11-22: was `SN5`'s phase, which closed into that pair while its rows read one way; revisit SN-31.*
 - **Handed on, settled.** The audited designs fix these inputs:
 
 | from | what it fixes here | where |
@@ -331,7 +331,7 @@ Sketch, for the SPEC to fix:
 (data HopTable ((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))   ; REACH-MODEL's Table; B is Unit or (BusHandlesVec l); r v k g the parts of the fields SN18 adds (decision 31)
   (hop-table (1 links (NodeLinkVec l p)) (heard <FIFO of (Heard l p)>)   ; a HopView or a Payload with its arrival, never a Parcel
              (unsent <a closed link's parcels by source, an arm per row>)
-             (next-link I64) (next-source I64) (1 buses B)))   ; the buses it is on (.planning/REACH-MODEL.md:288)
+             (next-link I64) (next-source I64) (1 buses B)))   ; the buses it is on (.planning/REACH-MODEL.md:288); next-link the slot range, and the local range a second counter from 65535, its name the SPEC's (decision 29)
 ```
 
 `connection-open` `(w n) (w h)`, a `(Route I64)` of link ids, the client and the destination each a `(SkeletonField l (Party k))`, the service a `(Maybe Bytes)`, and the hop table:
@@ -417,7 +417,7 @@ No question is left for the author.
 3. **`SN19`:** a heard hop arrives through `connection-hear` as a `Heard` holding `E358`'s `HopView` with its
    arrival; `SN19` chooses whether to forward (its replay cache, decision 20's bus hops) and puts it on by `hop-table-forward` (decision 21); until `SN19` builds, a caller drops it or forwards it unchecked. It reads the inbound link's arm and plan by `hop-table-link` and cases no `hop-table` (decision 30).
 4. **`SN27`, `SN42`:** a link's schedule is its plan's `beat` field (decision 22).
-5. **`SN5`:** the two-process gate runs over `hop-table-step` on each side, or `pool-bus-step` for a bus.
+5. **`SN5`:** closed into `E357`'s bus pair: two programs over one listening address, each writing its own pool and mapping the other's through one mutual join, a frame heard each way, and a stream link between them served by `pool-bus-step`'s wake (decisions 32, 33). ⚑ *2026-11-22: was a gate over `hop-table-step` on each side, or `pool-bus-step` for a bus, which the SPEC read writer to reader alone; revisit SN-31 against `SN5`'s closure.*
 6. **`SN40`:** the connection's fields are link, source, onward ids, client, destination, socket, protocol and
    the token, and `E394`'s skeleton is read from them by `connection-skeleton-of` (decision 26).
 7. **`concurrency/CC4`:** the bus needs no lent state on `Pool` (decision 15).
@@ -659,7 +659,7 @@ ledger rows (`records/shrednet.md` SN-17).
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 28 | a parcel rides at its own row, any of the rows fitting inside its link's pair, and every place that holds one past the frame holds it at that row's literals: `OutboxParcel` takes `(f CryptoForm)` alone and has an arm per kind and row, `ob-parcel-local`, `ob-parcel-tether`, `ob-parcel-radio` (each a source and a `Parcel` at `(2048 8)`, `(1024 8)`, `(256 3)`) and `ob-onward-local`, `ob-onward-tether`, `ob-onward-radio`; `Heard` has an arm per audience and row, the row its frame's field named; `unsent` and `connection-close`'s answer have an arm per row, chosen by the connection's pair. A value whose pair is read at run time reaches its row by comparing the pair with each row's literals: `connection-put` and `hop-table-forward` retype by `payload-make` and `onward-make` at the value's own row, and the hear decodes a second time at the row the field names, called at that row's literals, so no typed parcel sits at a pair read at run time. The fit test is `n ≤ m` and `h ≤ g` against the link's `(m g)`, the pair a row by `medium-pair?` | RESOLVED | ruling (b), `SN8` decision 11; `SN8` item 2 (`shrednet-SN8.md:329-330`): put takes any row fitting inside the arm's pair, hear yields at the field's pair. A dependent pair, the published form for a value whose index is not known in advance (FD-26 §4: Idris's dependent pairs, DML's weak dependent sum, ATS's existential typedefs, `records/findings.md:369`), is refused by this loader: a constructor whose field types name an earlier field fails `load: data-group: unknown name n` (`SN10`'s probe Q1, E354 SPEC §7). Over a closed set of three rows a dependent pair is exactly a sum with an arm per row, and the rows are closed by construction (`SN8` decision 9). The checker carries no index equation into a branch (E357 SPEC §2 row F, Q3b), so the comparison chooses the arm and the maker or the decoder retypes; neither changes a length. Probe Q7 below loads and runs every form. Refused: an outbox per row on each link, which splits `E347`'s one outbox and its byte-fair order; the encoded frame held in place of the parcel, which takes the pair out of the outbox's type and hands `connection-close` bytes (`shrednet-SN12.md:209-215`, Shape C's cost); an entry type per link pair, so a tether's outbox has no `(2048 8)` arm, since only an open-built entry could put one there and `enc-parcel` refuses it as `parcel-enc-wide` (E354 SPEC §7), two more names for a case the codec already refuses; a closure holding the parcel, which hides its pair from every reader as the bytes do |
-| 29 | no link id is issued twice: `next-link` only rises, a closed link's id is never issued again, a link re-opened after a drop takes a new id, and a table that has made 65534 links makes no more for its life | RESOLVED by `shrednet/SN18` decision 11 | `docs/arcs/parts/shrednet-SN18.md:378`: another node's declared route names this node's link ids as its onward steps and the slot carries the id alone, so a reused id would carry that node's traffic to a different neighbour, and no local check can see it. E357 SPEC §5 had left any reuse rule to `SN18` |
+| 29 | no link id is issued twice, and ids come from two ranges: the slot range, `next-link`, 1 to 65534, only rising, for a link another node's declared route may name as an onward step (a stream this node dials, a bus it opens); the local range, a second counter in the table starting at 65535 and only rising, refused only past `I64`'s largest value, for every other link, a link a listener accepts always among them. The maker takes the range from its caller. A closed link's id is never issued again in either range, and a link re-opened after a drop takes a new id. A table that has made 65534 slot-range links makes no more of them for its life; strangers cycling a listener spend the local range alone. ⚑ *Said until 2026-11-22: one counter for every link, so a table that had made 65534 links of any origin made no more for its life (`shrednet-SN29.md:311`, question 19)* | RESOLVED by `shrednet/SN18` decision 11 | `docs/arcs/parts/shrednet-SN18.md:378`: another node's declared route names this node's link ids as its onward steps and the slot carries the id alone, so a reused id would carry that node's traffic to a different neighbour, and no local check can see it; a local id fits no slot, so no onward step names it (`:329-330`; `E358` SPEC `:205`), and recycling one is refused because a `Connection` holds its link past the close (`:329`, `:345-346`). E357 SPEC §5 had left any reuse rule to `SN18` |
 
 **The forms, for the SPEC.** `connection-open` refuses `(n, h)` that is no row
 or does not fit inside the first link's arm, under the arm it had,
@@ -867,8 +867,8 @@ outbox's type and every refusal hold (`records/shrednet.md` SN-23).
 
 1. The source is the inbound link's id negated, `(- 0 inbound)`.
    `hop-table-forward` takes `inbound`, the id of the link the view was heard
-   on, which `Heard`'s hop arms carry as `link` (`:353`). Link ids run 1 to
-   65534 and `next-source` counts up from 1 (E357 SPEC `:191`), so the two
+   on, which `Heard`'s hop arms carry as `link` (`:353`). Link ids are 1 or above (decision 29: 1 to
+   65534, then 65535 up) and `next-source` counts up from 1 (E357 SPEC `:191`), so the two
    kinds of source never meet, source 0 is no one's, and no second counter or
    map is kept. A mapped index was weighed and refused: `E347`'s sources are
    keys of an `E27` map under `i64-cmp`, any `I64` (E347 SPEC `:48`, `:64`),
@@ -997,3 +997,68 @@ CWE 710's maintainability bucket (`:3341`), none on a module's data.
    `hop-table.chiral` alone, reaches this element's two crossing modules; held
    there it moves the wake's and the bus step's handling of the table into the
    `(cat A)` module, a change to decision 24 this trigger does not reach.
+
+## ⚑ Revisit SN-31, 2026-11-22: the bus pair both ways, and a stream link between its two programs (`SN5`)
+
+⚑ The two-process gate was `SN5`'s phase (`:39`, constraint 5 at `:420`), and
+`E357`'s SPEC wrote it as a bus pair whose rows B1 to B5 read frames writer to
+reader alone (E357 SPEC `:240`, `:381-390`). `SN5` closed into that pair and
+found requirement 1 asks an exchange (`docs/arcs/shrednet-arc.md:138-141`):
+its §5 question 5 hands this row a reverse row, and question 6 asks whether a
+stream parcel crosses two processes before `E379` lands
+(`docs/arcs/parts/shrednet-SN5.md:193-194`; its audit, §7 at `:224-333`).
+Shape B, the face, every def and every earlier decision hold
+(`records/shrednet.md` SN-31).
+
+**What the design already gives.** A view enters a table only as `bus-offer`'s
+`pv-pending`, and `bus-offer` sends the offering member's own copy of its pool
+(decision 18); the same join `Sock` then carries the peer's copy back, mapped
+by `pool-map`. So the join is mutual: each member writes the `(Pool 79332)` it
+created, its one writer (decision 12; `E349` SPEC `:20-21`), and reads the
+other's through a `PROT_READ` view (`:24`). The reverse direction needs no
+crossing, def or field, only a member that puts on its own bus link while the
+other reads it.
+
+**Decisions.**
+
+| # | decision | disposition | basis |
+|---|---|---|---|
+| 32 | the bus pair reads a frame each way: the member that read the writer's frame puts a parcel on its own bus link, into its own pool, and the writer hears it through its view of that pool within a bounded window, while every frame the writer writes there is not idle; each heard payload is compared byte for byte with the pattern the other member put, by no hash. A member's wake both writes its due beat and scans its views, so a step that serves one of the two per wake fails the row | RESOLVED | requirement 1's *"exchange"* (`docs/arcs/shrednet-arc.md:138-139`); decision 10, one wake writes then polls and reads; decision 13, a view is scanned every wake; decision 18, the join is mutual; `SN5` question 7 on a hash compare where the row asks byte-equal (`shrednet-SN5.md:195`) |
+| 33 | a stream parcel crosses the bus pair's two processes when this element builds: after the join, the connecting member opens a second connection to the same listening address and the listening member accepts it (`E338`), each hands its `Sock` to `node-link-stream` in its own table beside its bus link, and a payload crosses each way, served by `pool-bus-step`'s call into the wake. The join `Sock` carries no stream, since bytes after the join close the view (decision 17). Opening the `Sock` in a gate subject leaves decision 23 standing: `SN14`'s establishment module stays the library's opener | RESOLVED | decision 23, the arm reads only a `Sock`; the makers and `hop-table-wake` are generic in `B` (decision 24), and a stream link and a bus link share one table at a bus vector in the SPEC's Q4; the bus pair's join `Sock` is already a subject's `sock-connect` and `sock-accept` (E357 SPEC `:254-256`); `E379`'s establishment defs wrap the same crossings (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:74`) |
+
+**For the SPEC.** Two rows in the bus pair, the reverse frame and the stream
+link, and one mutant: the bus step skipping its view scan on a wake that wrote
+a frame not idle, which reddens the reverse row alone, the reader putting
+nothing before it has read the writer's frame. The stream row takes no mutant
+of its own: no def tells an accepted `Sock` from a socketpair's, and its wire
+is the wire rows'. No probe run (builds and probes are on hold on this VM).
+
+**Written in place,** line counts held: the obligation's observation (`:39`)
+and constraint 5 (`:420`).
+
+**Prior art.** io_uring's *"submission and completion ring pairs"*
+(`LXIOURINGC:3-4`, pinned by FD-219 at `records/findings.md:6393`): an exchange
+over shared rings is a ring per direction, each with one producer, the
+application storing the SQ tail and the kernel the CQ tail (`LXIOURINGC:9-10`,
+`:18-19`). The bus takes the same split, a pool per writer, and differs in that
+no reader writes back: io_uring's application stores the CQ head (`:12-13`),
+where a view here is read-only and the writer laps (decision 13). Virtio's
+split virtqueue, an available ring the driver writes and a used ring the device
+writes, is the same shape, unpinned and owed. Queries of `records/findings.md`
+for `half duplex`, `half-duplex`, `full-duplex`, `SPSC`, `single-producer` and
+`virtqueue` matched nothing; `full duplex` hit BuFLO's padding of both traffic
+directions (`:3606`), off the question.
+
+**Residue.**
+
+1. The arc: requirement 1's one-way limit (`docs/arcs/shrednet-arc.md:141`)
+   retires once the SPEC's rows land in its text; the replacement line is in
+   `records/shrednet.md` SN-31, for the session to apply.
+2. `E397`: `SN5` question 6 read requirement 1's stream half as observed only
+   when `E397`'s R1 passes. Decision 33 observes a stream parcel across two
+   processes when `E357` builds, behind its own build order (`syscall-custody/SC10`
+   and `clock/TI2` among it) and waiting on neither `E379` nor `E397`; R1's
+   three-program ring stays `E397`'s row.
+3. The session: `E357`'s catalog and ledger rows (`docs/elements/catalog.md:788`,
+   `docs/elements/ledger.md:610`) read the bus as *"frames heard by a second
+   member"*; a re-spell naming both ways and the stream link is theirs.

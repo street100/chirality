@@ -137,8 +137,8 @@ protocols are `(profile …)` forms judged by the same gate, `E261`.
 
 1. **One connection.** Two independently started programs exchange a typed value
    through a connection on one machine, and two devices exchange one over IP.
-   Observed: Phase 159's bus pair (`E357`, rows B1 to B5), two programs started on their own over a listening address with a pool passed by fd and mapped read-only, and Phase 179's ring (`E397`, row R1), three programs over stream links, pass; `SN29`'s phase passes two programs over a loopback tether, a value byte-equal both ways; and a census over `lib/` finds one connection type above the `Sock` and `LSock` porttypes.
-   Two limits stand: the bus pair carries frames one way until `E357`'s revisit adds the reverse row, and every run is on one machine, so no suite phase observes two devices over IP (`docs/arcs/parts/shrednet-SN5.md` §5, questions 5 and 9).
+   Observed: Phase 159's bus pair (`E357`, rows B1 to B7), two programs started on their own over a listening address with a pool passed by fd and mapped read-only, and Phase 179's ring (`E397`, row R1), three programs over stream links, pass; `SN29`'s phase passes two programs over a loopback tether, a value byte-equal both ways; and a census over `lib/` finds one connection type above the `Sock` and `LSock` porttypes.
+   One limit stands: every run is on one machine, so no suite phase observes two devices over IP (`docs/arcs/parts/shrednet-SN5.md` §5, question 9); the bus pair carries a frame each way and a stream parcel between its two programs (`E357` rows B6 and B7, `records/shrednet.md` SN-31).
 2. **A protocol is a narrowing.** Each kind of sending is a protocol narrowing the base
    connection, and a program reaching an operation outside its protocol is refused at
    check time by `E261`. Observed: per protocol, a mutant fixture goes red at
