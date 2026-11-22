@@ -6,7 +6,7 @@ kind: form
 origin: new
 req: 8
 status: draft
-needs-author: [Q1]
+needs-author: []
 updated: 2026-11-22
 ---
 
@@ -239,6 +239,14 @@ across six demo roots, 10 in all. The counts agree with LE-33's 7 / 33, 0 / 4 an
   owed research.
 - Queried `records/findings.md` for `environ`, `auxv`, `AT_SYSINFO`, `vDSO`, `vdso`, `envp`,
   `EIO`, `evidence passing`: no row treats an environment read, a vDSO read or a pty hang-up.
+- **The alarm's delivery and its write** (added by the revisit against `:816`). FD-244
+  (`records/findings.md:6879`): Erlang, seL4 with Microkit, E and Linux deliver a fired
+  timer one way and let the owner re-arm; none has the firing side wait. The one-attempt
+  write in an event loop is libwayland's flush, which sends under `MSG_NOSIGNAL |
+  MSG_DONTWAIT` (`WLCONNC:495`, FD-206, `records/findings.md:6055`). Queried
+  `records/findings.md` for `MSG_DONTWAIT` (FD-206 alone), `EAGAIN` (FD-97's entropy
+  call and FD-125's cgroup limits, neither a socket) and `non-blocking send` (none). What
+  libwayland does with `EAGAIN` beyond that line is unpinned, owed to `AR4`.
 
 ## 3. The delta
 
@@ -254,8 +262,9 @@ Subtracting §2:
 3. **A declared result that cannot say what the routine sees:** `Poll2R` has no error arm.
 4. **A substrate the image lacks:** the environment. Nothing keeps the initial stack
    pointer and no hand form reads a raw address.
-5. **Stubs:** `notify` (no meaning below the check until Q1), `port` and `port-close`
-   (nothing to do).
+5. **Stubs:** `notify` (deleted under Q1's ruling, (d); what replaces it is
+   `alarm-response/AR4`'s, and the one crossing it needs below the check is element 3's,
+   §4.2), `port` and `port-close` (nothing to do).
 6. **Fixtures:** `k`, `burn`, `e`, `g`, `h` fixed in place; the e277 `Bld` texts follow
    `E84`.
 7. **Waiting on an author call already open:** `clock-open` and `clock-close` (`:754`).
@@ -302,6 +311,24 @@ resident at the other end of its port"* (`:8-9`).
 | **N1, the handler is a value the caller passes** | `notify` is deleted; `fire-earliest`, `supervise-step` and `supervise` take a parameter `(=> I64 KontMsg)` and apply it; Koka's evidence passing is this shape (`EVIDENTLY20:725-726`) | the supervisor's three signatures and their callers (`prog/samples/e42_supervisor_accept.prog`, `e42_supervisor_control.prog`, `e42_reject_*`); the application of a parameter of arrow type is cause C6a in a root with no closure of that arrow, so the module checked as its own root lowers after `E384` (`LE79`) | a handler that answers over a channel it holds. `E260` makes a closure over a linear value linear: a lam capturing a `Sock` into an unmarked arrow refuses at load (probe n1a, *"a closure captures a linear value into an arrow at quantity omega"*), and one marked `=>1` checks but applies once (n1b, *"linear binder usage mismatch"*), where the supervisor applies its handler at every alarm. The handler cannot see the `SockVec` the alarm's `rid` indexes, since the supervisor holds it linearly (`supervisor.chiral:100`, `:114`). Another process is reachable only through an ambient acquisition inside the handler, a `sock-connect` by path per alarm (`sock.port:63`), which reaches a listener and never the resident the alarm names |
 | **N1t, the handler threads the caps** | as N1, with the handler `(=> (1 caps SockVec) I64 HandR)` over `(data HandR () (hand-r (m KontMsg) (1 caps SockVec)))`; the supervisor passes its `SockVec` in and takes it back, as it threads the `Clock` | N1's costs, and `fire-earliest` threads the `SockVec`, so `supervise-step`'s `poll-timeout` arm passes `caps` through it | nothing N2 allows: the handler picks the resident's `Sock` by `rid`, writes what it likes and threads it back, so the wire format is the caller's; a handler that answers in place ignores `caps`. Probe n1c, a handler threading the `Sock` it answers on, applied twice, checks |
 | **N2, the resident is a socket and the alarm a frame** | `notify` takes the resident's `Sock` from the `SockVec` and returns it, writes an alarm frame and reads a `KontMsg` frame | a wire format for the alarm and the message, decided here for a protocol `E26` has not designed (the typed alarm is unbuilt, ledger `E26`; its gate `E39` is built); `notify`'s signature threads a cap | an in-process handler |
+| **N2d, the alarm written with no wait** (ruled, `records/author-calls.md:816` (d)) | `notify` is deleted; `fire-earliest` detaches the resident's `Sock` from the `SockVec` (`sv-detach-at`, `lib/capability/lincoll.chiral:53-63`), writes `E26`'s typed alarm on it in one attempt that can neither block nor raise a signal, reattaches it and returns to the loop; the answer is read in `supervise-step`'s ready arm like any readable socket, and `apply-kont` (`supervisor.chiral:84-88`) re-arms from its arrival | one crossing the tree lacks: `sock-send` is a sendall over `write(2)` (`lib/lowering/tal/sys.chiral:955-1001`), which blocks while the peer's buffer is full, raises SIGPIPE at a closed peer (PRB-229) and drops the `Sock` on `send-err` (PRB-228, `sock.port:11`); `fire-earliest`, `supervise-step` and `dispatch-one` thread the `SockVec` and the `AlarmSet` both | a supervisor that waits on a resident, and an in-process handler. FD-244: Erlang, seL4 with Microkit, E and Linux all deliver a fired timer one way and let the owner re-arm; none has the firing side wait |
+
+⚑ *2026-11-22, revisit against `:816` (d): this section listed N0, N1, N1t and N2 under an open question; the author ruled (d), the row N2d above, which none of the four was.*
+
+**What N2d needs, and whose each part is.** The ruling names the owner: *"The delivery is
+`alarm-response/AR4`; `lowering-and-emit/LE84` element 3 lowers it"* (`:816`). Below the
+type check the delivery needs one thing the tree lacks, the write. Everything else is a
+protocol over defs that lower today.
+
+| part | what it is | whose |
+|---|---|---|
+| the write | one `sendto(fd, ptr, len, MSG_DONTWAIT \| MSG_NOSIGNAL)`, nr 44: a full buffer answers `EAGAIN` and queues nothing (`LXSEND2:167-172`), a closed peer answers `EPIPE` and raises no signal (`:214-217`); every outcome an arm that threads the `Sock` back, so no arm drops an open descriptor (PRB-228's class). A frame shorter than `sk_sndbuf / 2 - 64` bytes is one buffer (`LXAFUNIXC:2314`), and the call returns the count sent or the error (`:2395`), so such a frame is queued whole or not at all. That reading of the pin is unmeasured: the probe that measures it (`nbsend.py`, `records/probes/session-5ac3cc62-le84-rv.tar.xz`) was refused by `tools/contain/contain.sh -m 1280` for memory after its 1800 s wait, 2026-11-22, and is owed to element 3's SPEC step 0 | element 3: `sock-try-send` and `nb-sock-try-send` (§5a) |
+| the frame | the typed alarm's bytes and the answer's; `KontMsg`'s two arms (`supervisor.chiral:34`) are what the answer carries | `alarm-response/AR1`, `E26` completed, which waits on `enforcement/N62` |
+| the address | `rid` must name the resident's `Sock` in the `SockVec`. `fd->index` is identity (`supervisor.chiral:104`), and `mux-step` reattaches a serviced cap at the head (`sv-push`, `lincoll.chiral:31-32`, `:87`), so a positional `rid` names another resident after the first service | `alarm-response/AR3` |
+| the alarm in flight | a fired alarm must leave `earliest`'s scan, or `wait-ms` answers 0 at every tick until the answer comes (`supervisor.chiral:59-64`); each fired alarm carries an answer deadline, and its expiry is silence | `AR4` |
+| the answer | the ready arm services the resident's fd with the supervisor's own step, since `mux-step` discards the bytes it reads (`lincoll.chiral:87`); it decodes the answer, reads `time-mono` after `poll` returns (the tick's `now` is read before the block, `supervisor.chiral:117-120`, so a re-arm from it lands early by the block's length, which *"from the answer's arrival"* rules out) and applies `apply-kont` | `AR4`; `time-mono`'s routine is element 1's |
+| bad input | `ts-full` (the resident is not reading), `ts-hup` and `recv-closed` (hangup), an answer that fails decode or arrives with no alarm in flight (garbage), the answer deadline (silence) | `AR4` places each on the ladder (`AR15`), under `AR16`'s rule that no rung blocks the loop |
+| the code | `supervisor.chiral` rewritten: `notify` deleted, `fire-earliest`'s write, the in-flight state, the ready arm's answer | the element `AR4`'s design mints. It composes defs with no record in §2.7 (`sv-detach-at`, `sv-push`, `sock-recv`, `poll-fds`, `apply-kont`) with element 1's `time-mono` and element 3's routine, so `notify`'s records clear at that build; a form `AR1` or `AR4` brings that does not lower is measured there with `E388`'s report and homed in this arc |
 
 ### 4.3 Which read backs `time-mono`
 
@@ -322,7 +349,7 @@ resident at the other end of its port"* (`:8-9`).
 | # | decision | disposition |
 |---|---|---|
 | 1 | Env backing | **RESOLVED, E1.** The kernel's own vector is the environment (`LXBINFMTELFC:330-343`); E2 makes an environment read depend on a file system and a path rule, and conflates absent with unreadable under a result sum that has no third arm (`clock.port:28-30`). E3 rests on every frame linking `rbp`, which `LE65` would end. The raw load is the form `LE56` already specifies (`LE56.md:390-397`); this row lands `ti-rget` at that spelling, untyped as every hand form is today, so the env slice does not wait on `:788`. `LE56` as designed does not yet type the walk: `i-rget`'s result is `tt-i64`, *"so no load mints an address"* (`LE56.md:396-397`), and `tt-raw` comes only from a syscall row or a parameter (`:456`), so `env-view`'s load through an `envp` entry and `nb-start-sp`'s result have no `tt-raw` source there. The routines join `LE56`'s census untyped, and `LE56` owes the rule for a word loaded from the kernel's vector (§5b). Principle 5 of the operating instructions (the invariant in the substrate) |
-| 2 | `notify` | **NEEDS-AUTHOR, Q1.** N0 is unconstructible. N1 and N2 give *"the resident"* two different meanings, and the tree states both (`supervisor.chiral:8-9` and `:20-23`). N1 at the declared handler type reaches no resident in another process (§4.2, probes n1a, n1b); N1t does. Recommendation N1t |
+| 2 | `notify` | **RULED by the author, (d)**, N2d (`records/author-calls.md:816`, 2026-11-22): the typed alarm written on the resident's own socket with no wait, the answer through `poll`, silence, garbage and hangup bad input on the response ladder. `notify` is deleted. Below the check the delivery needs one crossing the tree lacks, a write that neither blocks nor signals: element 3's `sock-try-send` (§5a). The frame, the address, the alarm in flight, the answer and the ladder are `alarm-response/AR1`, `AR3` and `AR4`'s, and the supervisor's rewrite is the element `AR4` mints (§4.2's split) |
 | 3 | the clock read | **RESOLVED, T1.** The floor is built, and `UP2`'s fixed clock needs the read to reach the filter |
 | 4 | `poll2`'s error | **RESOLVED, P1.** The registry's own rule: *"every cap linear and every error in the result sum"* (`docs/arcs/shrednet-arc.md:60`); `SendFdR` and `AccR` return the handle on error |
 | 5 | `Secret`'s route (the first fork of `custody-executes/CU1`, `docs/arcs/custody-executes-arc.md:163`) | **RESOLVED, three `prim2lib` rows over a copying seal.** The identity peel would make the `Secret` the caller's own `Bytes`, which stays unrestricted in the caller's hands, so the single exit `secret.chiral:3-7` claims would not hold, and `secret-wipe` would zero a cell another holder reads as an immutable value. The routines issue no syscall, so the table is `prim2lib` by §2.5's rule (`be-peek`'s precedent, which `CU5` cites). A `prim2lib` target must be a member of `native-lib` or `buf-lib`, and `native-lib` may call nothing outside itself (`E204`, `compile-emit.chiral:362-369`, `:455`), so the three routines sit in `bytes.chiral`, appended last to `native-lib` (`E145`'s rule, `bytes.chiral:811-815`), and `nb-pool-zero` moves from `sys-lib` into `native-lib`: it holds no `ti-sys` (`sys.chiral:1514-1530`), and `nb-pool-close` in `sys-lib` still calls it. `CU1`'s second fork is `E383`'s (`LE80.md:378`) |
@@ -332,22 +359,17 @@ resident at the other end of its port"* (`:8-9`).
 | 9 | `sleep-ms` | **RESOLVED, in scope.** The sheet is imported by every root through `ports/ports`, the floor is built, and a def that calls it would meet the refusal; reachable once `:754` gives a `Timer` |
 | 10 | C8x fixtures | **RESOLVED, fixed in place**, each keeping its gate row's verdict: `k` becomes a def at its declared type (body `n`); `burn` re-points the fixture to `ports/fd`'s `Fd` and `fd-close`, a porttype with a real close; `e`, `g`, `h` become defs at their declared types, and where the type has no closed inhabitant (`e278/a4`'s `g`, at an erased `A`), the declaration gains the argument that supplies one. Each fixture is the subject of `E242`, `E277` or `E278`'s gate; the SPEC re-runs those gates before and after. `E277`'s P1 asks that `k` applied 40 deep compile inside the deadline (`tools/test/samples/e277/p1_chain.chiral:1`); a def can unfold at conversion where an extern cannot, so the SPEC reads P1's time as well as its verdict, and the arguments stay non-values at their seats either way |
 
-### Q1, for the author
+### Q1, ruled
 
-**In plain words.** The supervisor's alarm calls `notify` with a number and expects an
-answer: re-arm in so many milliseconds, or cancel. Nothing implements `notify`, and a number
-cannot reach anything without forging a capability. The honest readings differ. Under N1,
-whoever runs the supervisor passes it a function that answers each alarm. That function
-cannot keep a socket: the checker makes a function holding one usable once, and the
-supervisor calls it at every alarm. It answers in place, or opens a fresh connection by
-name at each alarm, and it never reaches the resident the alarm names, whose socket the
-supervisor holds. Under N1t the function is handed the supervisor's sockets with each alarm
-and hands them back, so it can write to the named resident in whatever format it chooses.
-Under N2, the supervisor itself sends the alarm over the resident's socket and waits for its
-reply, which fixes a message format now, ahead of the typed alarm `E26` owes. The
-recommendation is N1t: it covers N2's case through the function, fixes no format and mints
-nothing, and like N1 it is how Koka compiles effect handlers. Q1 holds element 3 alone;
-elements 1 and 2 do not depend on it.
+**In plain words.** The supervisor's alarm called `notify` with a number and expected an
+answer: re-arm in so many milliseconds, or cancel. Nothing implemented `notify`, and a
+number cannot reach anything without forging a capability. The author ruled on
+2026-11-22 for (d) (`records/author-calls.md:816`): the supervisor writes the typed alarm
+on the resident's own socket and keeps looping; the answer arrives through `poll` like any
+readable socket, `apply-kont` re-arms from its arrival, and silence, garbage and hangup
+are bad input on the response ladder. Delivery and answer are `alarm-response/AR4`'s.
+What this row keeps is the write itself, one attempt that neither blocks nor raises a
+signal, and that is element 3. Elements 1 and 2 do not depend on it.
 
 ### 5a. The routines, specified
 
@@ -368,9 +390,16 @@ Tags below are each declaration's constructor order; under `E300` the wrapper na
 | `secret-reveal` | `prim2lib`, `nb-secret-reveal` in `bytes.chiral` | `(reveal-r s)`, the carrier's own cell moved out, tag 0; no copy, so no second plaintext cell is made |
 | `secret-wipe` | `prim2lib`, `nb-secret-wipe` in `bytes.chiral` | `nb-pool-zero(s, 0, blen(s))`, with `nb-pool-zero` moved into `native-lib` (decision 5) |
 | `nb-start-sp` | conformer label in `x-fin` | reads the cell the entry stub wrote; listed with `x64-self-calls`' neighbours as a label the conformer writes (`mach.chiral:612-618`) |
+| `sock-try-send` (element 3) | crossing, `nb-sock-try-send` | declared `(extern sock-try-send (=> (1 s Sock) Bytes TrySendR))` on `sock.port` beside `sock-send`, `TrySendR` = `(ts-sent (1 s Sock))` \| `(ts-full (1 s Sock))` \| `(ts-cut (n I64) (1 s Sock))` \| `(ts-hup (1 s Sock))` \| `(ts-err (errno I64) (1 s Sock))`. Body: `ti-bptr` and `ti-blen` of the payload; `r = sendto(s, ptr, len, 16448, 0, 0)`, nr 44 (`MSG_DONTWAIT` 0x40 plus `MSG_NOSIGNAL` 0x4000), its own `sys-row` as `nb-sock-send-rest` has (`target-linux.manifest:49`); `r = len`: `ts-sent`, tag 0 (an empty payload lands here); `r = -11` (`EAGAIN`): `ts-full`, tag 1; `0 <= r < len`: `(ts-cut r s)`, tag 2; `r = -32` (`EPIPE`) or `-104` (`ECONNRESET`): `ts-hup`, tag 3; other: `(ts-err (0 - r) s)`, tag 4. No arm closes the descriptor: the kernel leaves it valid on every return, so it comes back, the custody law `sock.port:4-10` states, and the caller decides |
 
 Every new `sys.chiral` entry joins `sys-lib`'s list (`sys.chiral:3156-3199`); the three
 secret routines join `native-lib`'s tail (`bytes.chiral:804-815`).
+
+Element 3's crossing meets §5b as the eight do: one `sys-row`, one `E262` row, `=>` for
+`E274`, nameable under `E359` with syscall 44, which `nb-sock-send-rest` already issues,
+and classified into `E360`'s `seal-safe-crossings`, since it sets no id, attaches no
+tracer and maps nothing. Against Shard 7 (§5d) it threads the `Sock` back on every arm,
+so no error arm drops an open descriptor, and `ts-err` carries the errno as a value.
 
 **What the secret routines leave, the spill ceiling `CU4` asks for.** Hand code keeps every
 register in a stack slot, `[rbp - 8*(r+1)]` (`mach.chiral:43`), and is on no allocator
@@ -411,7 +440,8 @@ at write time, the rest by that element's own census when it builds.
 | against | order | why |
 |---|---|---|
 | `E383` (`LE80`) | element 2 after | `Pty` and `Secret` reach erase only with a carrier; routines landed before are reached by nothing and gated by nothing |
-| `E384` (`LE79`) | element 3's `lib/runtime/supervisor.chiral`-as-root record after; the program roots pass a lambda, so `collect` finds a closure of the arrow there | N1 applies a parameter of arrow type |
+| `E384` (`LE79`) | independent | under (d) the supervisor applies no parameter of arrow type; the order stood for N1 and N1t |
+| `alarm-response/AR4` | element 3 mints before `AR4`'s design and builds before the element `AR4` mints | the routine's shape is fixed by (d)'s no-wait and the registry's rule, *"every cap linear and every error in the result sum"* (`docs/arcs/shrednet-arc.md:60`); which rung each arm takes is `AR4`'s. `notify`'s records clear at `AR4`'s build |
 | `LE85` | element 3's `e`, `g`, `h` after | they drop under C3 first |
 | `E84` | the four `bld-put` records clear with `E84` | decision 7 |
 | `LE56` | independent; written before it, the routines join its census; after it, they are blocks | §5b |
@@ -419,7 +449,7 @@ at write time, the rest by that element's own census when it builds.
 | `E359` | independent; whichever lands second carries the classification rows | §5b |
 | `E367` / `E388` | independent; if the ratchet's ledger exists when an element lands, that commit lowers the entries it clears, which the ledger's shrink-only rule requires; until then those entries are owned by this row | LE-32 |
 | `:754` | `clock-open` and `clock-close` after the ruling | decision 8 |
-| one lib-touching build at a time | element 1 first (no dependency), then 2 after `E383`, then 3 | the tree's serial build rule |
+| one lib-touching build at a time | element 1 first (no dependency), then 2 after `E383`, then 3 after `LE85` | the tree's serial build rule |
 
 ### 5d. Position sweep: Shard 7, the crossing
 
@@ -484,15 +514,15 @@ cell, `nb-start-sp`, `ti-rget`, `env-open`, `env-view`, `env-close`), `port` and
 - ledger: `| E<NN> | lowering | design | nb-pty-read in sys.chiral; nb-secret-seal, nb-secret-reveal, nb-secret-wipe appended to native-lib in bytes.chiral with nb-pool-zero moved from sys-lib; crossing rows pty-read, pty-close; prim2lib rows adopt-pty, secret-seal, secret-reveal, secret-wipe; one sys-row; the eight new crossings in E360's seal-safe-crossings and the row in seal-safe-rows if E360 has landed; e242-a1, e242-a3 on Fd. Check: rows opening a pty, reading its echo, closing the slave and reading pty-hup; seal, reveal and compare bytes; seal, wipe; prog/compiler.prog's E332 count unchanged; E242's gate verdicts unchanged | lowering-and-emit/LE84, custody-executes/CU3, CU4, CU5, terminal/TM1 | SH |`
 - size: about 10 files, 250 to 300 lines. Built after `E383`
 
-**Element 3: the alarm handler and the C3 fixtures.** `notify` per Q1, reopened by the
-DESIGN audit (N1t recommended: deleted, the handler a parameter of `fire-earliest`,
-`supervise-step`, `supervise` that threads the `SockVec`); `e`, `g`, `h` fixed in their
-fixtures. The rows below are written for N1t; under N1 the handler drops its `SockVec`.
+**Element 3: the write the alarm delivery needs, and the C3 fixtures.** `sock-try-send`,
+one `sendto` under `MSG_DONTWAIT | MSG_NOSIGNAL` whose every outcome threads the `Sock`
+back; `e`, `g`, `h` fixed in their fixtures. `notify`'s deletion and the supervisor's
+rewrite are `alarm-response/AR4`'s (§4.2), on the author's ruling (d) (`:816`).
 
 - band: `UNASSIGNED`
-- catalog: `| E<NN> | **The supervisor's alarm calls a handler the caller passes**: notify deleted, fire-earliest, supervise-step and supervise take a handler (=> (1 caps SockVec) I64 HandR) that threads the SockVec back, the e42 samples pass one; e278's e, g, h defs at their declared types | law | Koka's evidence translation (EVIDENTLY20:725-726, FD-144) | IMPL | requirement 8: C8's notify records (P 4, M 2 with supervise-step's) and the supervise cascades. Designed by lowering-and-emit/LE84; blocked on its Q1 | SH |`
-- ledger: `| E<NN> | lowering | design | supervisor.chiral's handler parameter, the e42 samples, e278 a1, a2, a4. Check: e42_supervisor_control exits 42 with a handler answering k-resume then k-cancel; e42_supervisor_accept compiles with no record but clock-close's; E278's gate verdicts unchanged | lowering-and-emit/LE84, E42, E26 | SH |`
-- size: about 8 files, 120 to 180 lines. Built after Q1, `E384` and `LE85`
+- catalog: `| E<NN> | **A socket write that neither blocks nor signals**: sock-try-send on sock.port, one sendto(fd, ptr, len, MSG_DONTWAIT plus MSG_NOSIGNAL) in nb-sock-try-send, TrySendR's five arms ts-sent, ts-full (EAGAIN, nothing queued), ts-cut (n queued), ts-hup (EPIPE, ECONNRESET), ts-err, each threading the Sock back: the write alarm-response/AR4's delivery issues under records/author-calls.md:816 (d); e278's e, g, h defs at their declared types | law | send(2)'s MSG_DONTWAIT and MSG_NOSIGNAL (LXSEND2:167-172, :214-217, pinned under FD-206); af_unix's stream send split at sk_sndbuf/2-64 and its sent-or-error return (LXAFUNIXC:2314, :2395) | IMPL | requirement 8: the one crossing (d) needs below the type check, so notify's records (P 4, M 2 with supervise-step's, and the supervise cascades) clear at AR4's build; C3's e, g, h after LE85. Designed by lowering-and-emit/LE84 | SH |`
+- ledger: `| E<NN> | lowering | design | nb-sock-try-send in sys.chiral with its sys-row nb-sock-try-send 44 and a crossing-wraps row; sock-try-send and TrySendR in sock.port; the crossing in E359's nameable set and E360's seal-safe-crossings where those have landed; e278 a1, a2, a4. Check: a phase whose rows fill a socketpair with 24-byte frames until ts-full and count no ts-cut, read one frame on the far end and read ts-sent, close the far end and read ts-hup with the process exiting by its own code and not by SIGPIPE; E278's gate verdicts unchanged | lowering-and-emit/LE84, alarm-response/AR4, E42, E26 | SH |`
+- size: about 7 files, 110 to 160 lines: `sys.chiral` +45 (one `sendto` and a five-way split, on `nb-sock-send-rest-t`'s scale), `sock.port` +8, `crossing-wraps.chiral` +1, `target-linux.manifest` +1, the judge and its rows about 50, three fixtures +6. Built after `LE85` (the fixtures); the routine waits on nothing, mints before `AR4`'s design and builds before `AR4`'s element
 
 **What clears, by element** (§2.7's records; a def that lowers may then meet another cause,
 which the build measures with `E388`'s report):
@@ -502,7 +532,7 @@ which the build measures with `E388`'s report):
 | P 2, M 10: `puffer-close` / `port-close` | 1 |
 | M 13: `env-close` (with `env-open`, `env-view` masked); M 4: `poll2`; M 9 cascades (`node-main`, `wl-init`, `main`) | 1 |
 | C8x 4: `k` | 1 |
-| P 4, M 2: `supervise-step` / `time-mono` and `fire-earliest` / `notify`; P 2, M 1: `supervise` cascades | 1 and 3 (`supervise-step` calls `fire-earliest`, so it cascades until 3) |
+| P 4, M 2: `supervise-step` / `time-mono` and `fire-earliest` / `notify`; P 2, M 1: `supervise` cascades | 1 and the element `alarm-response/AR4` mints over element 3's routine (`supervise-step` calls `fire-earliest`, so it cascades until then) |
 | P 1: `e42_supervisor_accept`'s `compile-main` / `clock-close` | `:754` |
 | M 4: `fill` / `bld-put` | `E84` |
 | after `E383`: `adopt-pty`, `pty-read`, `pty-close` in 307 roots, `secret-*` in 5, `burn` in 4, each a C8 record once carried | 2 |
@@ -550,3 +580,5 @@ alarm; reaches no held resident), N1t (the handler threads the supervisor's `Soc
 N2 (the supervisor writes a fixed alarm frame to the resident). Recommendation N1t.
 
 ⚑ *2026-11-22: Q1 ruled by the author, in session, choosing (d) (`records/author-calls.md:816`): the typed alarm is written to the resident's own socket with no wait, the answer arrives through `poll`, and silence, garbage and hangup are bad input on the response ladder ([[arcs/alarm-response-arc]]). The delivery is `alarm-response/AR4`; element 3 above is written for N1t and is owed a revisit against (d) before its mint. Elements 1 and 2 do not change.*
+
+⚑ *2026-11-22, revisit against `records/author-calls.md:816` (d), RESCOPE (`records/lowering-and-emit.md` LE-41): element 3 said `notify` became a handler parameter of `fire-earliest`, `supervise-step` and `supervise` threading the `SockVec` (N1t), built after Q1 and `E384`. Under (d) `notify` is deleted and the supervisor writes the typed alarm itself, so the rewrite of `supervisor.chiral` is the element `alarm-response/AR4` mints, and element 3 keeps the one crossing (d) needs below the type check, `sock-try-send`, with e278's fixtures (§4.2's split, §5a, §6). Element 3 no longer waits on Q1 or `E384`; it mints before `AR4`'s design and builds after `LE85` and before `AR4`'s element. Elements 1 and 2 do not change.*
