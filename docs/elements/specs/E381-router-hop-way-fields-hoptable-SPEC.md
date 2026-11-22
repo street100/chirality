@@ -3,7 +3,7 @@ element: E381
 slug: router-hop-way-fields-hoptable
 title: "**The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or …"
 design: arcs/parts/shrednet-SN18.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -26,7 +26,7 @@ updated: 2026-11-22
 - **After this runs:** `lib/protocol/shrednet/hop-table.chiral` holds `Hop`,
   `Way`, the route part's constant, `HopTable`'s four fields `held`,
   `peers-heard`, `joined` and `joined-gated`, and the defs that read and fill
-  them: `hop-table-route` and `hop-table-route-gated` answer
+  them: `hop-table-route`, `hop-table-route-gated` and `hop-table-route-party` (⚑ §9) answer
   `HopTableRouted`, a `(Maybe (Route (Hop r)))` with the ways after the one
   that served and the table handed back; `hop-table-read` puts declared open
   routes (rows the program builds; no manifest spells one until `E163` admits a `Bytes` literal, §2 row K) into `joined` or refuses the whole read naming the
@@ -206,16 +206,16 @@ stay owed (design residue 7, §9).
     pair `hop-route-pair` answers; else `none`. A route mixing pairs passes.
   - `hop-table-held`, a `(MarkDigest v)` and the table: `m-lookup` of `held`
     under `(mark-digest-cmp v)`.
-  - `hop-table-way`, a `(Mark v)`, one `(Way r k)` and the table, answering
-    `HopTableRouted` with `rest` `nil`: `w-held`, `hop-table-held` of
-    `mark-digest-get`, served as `(route-of hop-held nil)` when the hit's
-    `mark-size` equals the request's; `w-bus b` and `w-tether t`, one
-    `hop-table-link` call, served as a one-step route on the bus or tether arm;
-    `w-peer m`, the digest of `party-mark k m`: `joined`'s route when
-    `hop-table-link` of its first hop's link answers that hop's arm, else
-    `(route-of (hop-peer L) nil)` when `peers-heard` maps the digest to `L`
-    and `hop-table-link L` answers the stream arm, else `none` (decision 4).
-    It reads no `joined-gated`.
+  - `hop-table-way-any` (⚑ §9), one `(Way r k)` and the table, no request,
+    answering `HopTableRouted` with `rest` `nil`: `w-held` `none`; `w-bus b`
+    and `w-tether t`, one `hop-table-link` call, served as a one-step route on
+    the bus or tether arm; `w-peer m`, the digest of `party-mark k m`:
+    `joined`'s route when `hop-table-link` of its first hop's link answers that
+    hop's arm, else `(route-of (hop-peer L) nil)` when `peers-heard` maps the
+    digest to `L` and `hop-table-link L` answers the stream arm, else `none`
+    (decision 4). It reads no `joined-gated`. `hop-table-way`, a `(Mark v)`,
+    one way and the table: `w-held`, `hop-table-held` of `mark-digest-get`, served as
+    `(route-of hop-held nil)` when the hit's `mark-size` equals the request's; every other way `hop-table-way-any`.
   - `hop-table-way-gated`, the same with a `(Grant g)`: `w-held` as above;
     `w-peer m`, the first pair in `joined-gated` at the digest whose grant is
     equal by `SN25`'s equality, `(grant-same g x y)`, and whose first hop's link answers its arm,
@@ -225,7 +225,7 @@ stay owed (design residue 7, §9).
     ways in order through `hop-table-way`; the first `some` answers with
     `rest` the ways after it; none serving answers `none` with `rest` `nil`.
     `hop-table-route-gated` the same with the grant through
-    `hop-table-way-gated`.
+    `hop-table-way-gated`. `hop-table-route-party` (⚑ §9) the same with a `(Party k)` P in place of the mark: `w-held` skipped; `w-peer m` skipped unless `mark-digest-same` (E385 SPEC `:247`) holds of the digests of `party-mark k m` and `party-mark k P`; every other way, and a matching `w-peer`, through `hop-table-way-any`.
   - `hop-table-read`, a `(List (Pair (Party k) (Route (Hop r))))` and the
     table: the rows in order into an accumulator that starts as `joined`; each
     row's `hop-route-check` first, a refusal answering `hop-table-read-refused` with its row;
@@ -248,7 +248,7 @@ stay owed (design residue 7, §9).
     and answers `hop-table-hold-ok`.
 - **Check:** a scratch root importing the module runs one call of each def
   at `Unit` and prints its arm; Phases 138, 139 and 159 green.
-- **Size:** L, about 320 lines. A leaf; no generation.
+- **Size:** L, about 340 lines. A leaf; no generation.
 
 ### Step 3: the subject, the manifest and the fixtures (one commit)
 
@@ -379,7 +379,7 @@ stay owed (design residue 7, §9).
   | M2 | `rest` keeps the way that served | a retry repeats it | G4 |
   | M3 | the gated compare dropped | any grant serves | G6 |
   | M4 | `hop-table-way`'s `w-peer` reads `joined-gated` | the open router reaches a gated route | G7 |
-  | M5 | heard ahead of joined | a neighbour captures a declared party | G3 |
+  | M5 | heard ahead of joined, in `hop-table-way-any` | a neighbour captures a declared party | G3, G16 |
   | M6 | `hop-route-check` drops the bus-last test | a bus hop mid-route read | G8 |
   | M7 | `hop-route-pair` takes the widest pair | a tether route sized at 2048 | G12, G15 |
   | M8 | `hop-route-check` refuses a mixed route | ruling (b) undone | G8 |
@@ -635,3 +635,57 @@ if it moves.
 **For the author.** A second gated join for one party under an equal grant
 shadows the first, which serves again only once the later route's first link
 is gone (design decision 15). This is a default, not a ruling.
+
+## 9. ⚑ Revisit SN-42, 2026-11-22: the route by party (`E402`)
+
+⚑ Step 2 gave `hop-table-way` the bus, tether and peer arms inside one def
+over a `(Mark v)` request, and named no route by party. `E402`'s SPEC draft
+found that `SN21`'s step 0, `hop-table-route-party`, could not call it and
+would copy the three arms into its append, with a `(Party k)` no arm read
+(`docs/elements/specs/E402-signpost-fourth-verb-partys-current-SPEC.md:76-78`,
+`:403-418`). Design §13 (`docs/arcs/parts/shrednet-SN18.md`) moves the route
+by party into this element over one shared def. Written in place above:
+§1 `:29`, Step 2 `:209-218` (`hop-table-way-any`, `hop-table-way` over it),
+`:225-228` (`hop-table-route-party`), the size `:251`, M5 `:382`; status `:6` `draft`.
+
+- **The defs.** `hop-table-way-any`, `hop-table-way` and
+  `hop-table-route-party` as Step 2 now writes them, all in
+  `hop-table.chiral`, generic in `l p B r v k g`, the table `(1 t …)`
+  threaded, every arm answering `HopTableRouted`. `hop-table-route-party`'s
+  match reads `mark-digest-same k` of two `mark-digest-get k` digests; no
+  whole mark is compared and no `Mark` is cased, so N1 holds. It imports
+  nothing new: `party-mark`, `mark-digest-get` and `mark-digest-same` are
+  `E385`'s, imported already for `w-peer`.
+- **Step 0 adds:** `git grep -w hop-table-way-any hop-table-route-party`
+  over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`, `.profile`
+  answers no site but this element's (`E342`'s rules, row P);
+  `mark-digest-same` at its landed text (E385 SPEC `:247`).
+- **The gate adds** to Phase 180, the subject printing each answer:
+  - **G16** `hop-table-route-party`, P heard on link 1 and Q joined on
+    `[hop-peer 1, hop-tether 4]` and heard on link 1: for P, `[w-held, w-peer P]`
+    answers `(route-of (hop-peer 1) nil)` with `rest` `nil`; `[w-held]`
+    `none`; `[w-tether 4]` the one-step tether; `[w-bus 6]` the bus; for Q,
+    `[w-peer Q]` the joined route, never the adjacency; for P,
+    `[w-peer Q, w-peer P, w-bus 6]` answers P's adjacency with `rest`
+    `[w-bus 6]`, and `[w-peer Q]` alone `none`, Q heard.
+  - Mutants: **M23** `hop-table-route-party` serves `w-held` as
+    `hop-table-way` does, a held route answered for a party, red G16;
+    **M24** the party match dropped, any listed peer serving, a party routed
+    to another party's peer, red G16; M5, now in `hop-table-way-any`, reds
+    G3 and G16, which holds the two routers to one arm set.
+- **Unchanged:** `hop-table-route-gated` and `hop-table-way-gated`, whose
+  arms differ on every way but `w-held` (design decision 5); the result sums;
+  the read, the joins, the hold and the room; every other gate row and
+  mutant; Phase 180 the one phase.
+- **Residue.** `E402`'s SPEC appends nothing to `hop-table.chiral`: Step 5
+  drops, Step 0 confirms this section, R1, K28 and K29 become G16, M23 and
+  M5 here, and its §2 rows on `hop-table-way`, the unread party, the append
+  and C3 re-read; owed by a `revisit` of `E402`'s SPEC. `SN21` decision 16
+  and the sites design §13 residue 3 lists name the append, owed by its
+  revisit. The catalog and ledger rows (`docs/elements/catalog.md:812`,
+  `docs/elements/ledger.md:634`) name the route by party and the shared def.
+- **Prior art.** Design §13: none pinned, libp2p's content and peer routing
+  over one table unpinned, owed `research`.
+
+Next: `pipeline-audit` re-audits this SPEC at §9 after the design's
+re-audit; `E402`'s revisit then drops its Step 5.
