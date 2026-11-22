@@ -3,7 +3,7 @@ element: E357
 slug: connection-type-over-hop-table
 title: "**The connection type over the hop table: one linear connection naming its first link, REACH-MODEL's Table as HopTable owning every link's …"
 design: arcs/parts/shrednet-SN7.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -106,7 +106,7 @@ forward, the three makers and a frame reader). **Measured, unpinned.**
 | Q. `E341`'s live walk (its C9) and Phase 138's census | none | a constant naming `insecure` outside `lib/protocol/shrednet/` is a site (`E347` SPEC `:72`); every data under `lib/protocol/shrednet/` takes `CryptoForm` as its first parameter (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:30-31`), and the probe's close sum `HopTableClosed ((B (type 0)))` would fail it | **constrains:** subjects and fixtures under `tools/test/samples/e357/` name their indices through the modules' constants; none spells `insecure`. Every data in the three modules, the sums named at implement time among them, takes `(l CryptoForm)` first |
 | R. the bounds census, `records/bounds-census.md:3-8` | none | every `str-sub` and `bslice` carries a verdict | **constrains:** the stream tail is cut by `parcel-copy` (`E354`); no new `bslice` in the three modules, the subjects or the judge |
 | S. the phase number | none | `tools/test/run-tests.sh` runs phases to 165 (`:440-441`); claims re-grepped at `ebada698` over `docs/`, `records/`, `tools/`, `.planning/`: `E356` now claims 160 and `E358` 154, so the collision of the first run is gone; `Phase 159` occurs only in this SPEC | **constrains:** Phase 159, re-grepped at step 0 |
-| T. the build order, design `:500-504` | after the crossings, `E341`, `E342`, `E347`, `E350`, `E351`, `E354`, `E358`, `E349`, `E199`, `E339`, `clock/TI2` | `E350` and `E199` built (`docs/elements/ledger.md:603`, `:218`); `E339`, `E341`, `E342`, `E347`, `E349`, `E351`, `E354`, `E356`, `E358` SPECs audited, unbuilt; `clock/TI2` open and unminted | **constrains:** `E342`, `E341`, `E351`, `E354`, `E358`; `E347`; `E339`, `E349`, `E356`; `clock/TI2`; then this element. Step 0 checks each |
+| T. the build order, design `:500-504` | after the crossings, `E341`, `E342`, `E347`, `E350`, `E351`, `E354`, `E358`, `E349`, `E199`, `E339`, `clock/TI2` | `E350` and `E199` built (`docs/elements/ledger.md:603`, `:218`); `E339`, `E341`, `E342`, `E347`, `E349`, `E351`, `E354`, `E356`, `E358` SPECs audited, unbuilt; `clock/TI2` open and unminted; `syscall-custody/SC10` open and unminted, its row naming X5 among what it blocks (`docs/arcs/syscall-custody-arc.md:185`; `records/shrednet.md` SN-12) | **constrains:** `E342`, `E341`, `E351`, `E354`, `E358`; `E347`; `E339`, `E349`, `E356`; `clock/TI2`; `syscall-custody/SC10`; then this element. Step 0 checks each |
 | U. the table's parameters, decision 24 (`:393`), *"a table indexed by two `CryptoForm`s first and `B` after is the SPEC's to probe"* | `(data HopTable ((l CryptoForm) (p CryptoForm) (B (type 0))) … (1 buses B))`, every pure def generic in `B` and handing `buses` through | Q3 runs it at `Unit`, Q4 at `(BusHandlesVec node-link-crypto-form)` with a live pool, the forward generic in `B` at both; a close dropping `buses` is refused (Q4b) | agrees. Every result sum carrying the table takes `B` |
 | V. the split's service, decisions 10 and 24 (`:379`, `:393`) | `hop-table-wake` generic in `B` over the `Sock` links; `hop-table-step` at `Unit` refusing a table holding an `nl-bus` arm; `pool-bus-step` writing the bus arms' beats and scanning their views before it calls the wake | `SN13`'s F2 (`docs/arcs/parts/shrednet-SN13.md:109`) compiles a bus step calling the generic step at its own type; F3 (`:110`) refuses a stream root importing the bus module under its profile | agrees. **Constrains:** `pool-bus-step` reads the join `Sock`s' numbers by `sock-fd-number` and hands them to `hop-table-wake` as a `(List I64)`, then runs the joins and departures the wake answers ready |
 
@@ -156,7 +156,7 @@ and owed, as SN-09 and SN-10 state.
   `sock-recv-some`, `sock-fd-number`, `sock-send-fd`, `sock-recv-fd`,
   `pool-map`, `pool-view-read`, `pool-view-close`, `pool-write-word`,
   `pool-view-read-word`, `fd-dup`, each lowered (its `crossing-wraps` row
-  present); `clock/TI2` landed, its routed monotonic read named with its
+  present); `syscall-custody/SC10` landed, `E261` charging no crossing for the codec's six region externs (X5's accepted form loads the codec under the stream column); `clock/TI2` landed, its routed monotonic read named with its
   porttype and unit. Take every result arm's spelling from the landed `.port`
   files. Re-grep `Phase 159` and `run_phase 159`, the names of row P, and
   `hts-` and `ght-`; confirm `lib/protocol/shrednet/hop-table.chiral`,
@@ -173,7 +173,7 @@ and owed, as SN-09 and SN-10 state.
   20 to 22, 24, 25; that the module crosses nothing and the fence holds it;
   that each data takes the link part and the parcel part per `SN1` decision 6;
   that `HopTable` is generic in its `buses` type and every def here hands it
-  through. Imports `prelude/prelude`, `prelude/list`, `prelude/maybe`,
+  through. Imports `prelude/prelude`, `prelude/list`, `prelude/maybe`, `prelude/route` (`connection-open`'s `Route` and `route-next`; the codec modules import none),
   `ports/sock`, `ports/pool`, `ports/fd`, `protocol/shrednet/crypto-form`,
   `payload`, `parcel`, `beat`; then
   `(module protocol/shrednet/hop-table (cat A) (alt upper))`. The forms (`l`
@@ -199,7 +199,7 @@ and owed, as SN-09 and SN-10 state.
   - `hop-table-forward` (`:354`, decision 21), generic in `B`, `(w n I64) (w h I64)`, a `(HopView parcel-crypto-form n h)` and the table: the link `hop-view-next` names found by the vector's walk; `(n, h)` tested to fit its arm's pair, `(2048 8)` on `nl-stream` and `nl-bus` and `(1024 8)` on `nl-tether`; the onward from `hop-view-onward` retyped at its own row by `onward-make n h 2048 8`, `onward-make n h 1024 8` or `onward-make n h 256 3`, the row chosen by comparing `(n, h)` with each row's literals; `some` put by `outbox-put` under source 0 as that row's `ob-onward` arm, answering `hop-table-forward-queued`, or `hop-table-forward-full` with the view when `outbox-full`; an onward wider than the link, `(n, h)` no row, or `none` answers `hop-table-forward-pair` with the view and that link's `pair-refused` plus one, its outbox unchanged; no link of that id answers `hop-table-forward-no-link` with the view. Never a throw; never a `none` uncounted. The put is three defs, one per row (row F); the forward cases neither `HopView` nor `OnwardParcel`.
   - the pure parts of the wake, written here so the gate reads them without a socket, each generic in `B`: `hop-table-due` (for each `Sock` link and bus link, whether a beat is due at `now`, the beats missed, the next instant), `node-link-frame` (the next frame from `beat-fill`: an `ob-parcel` arm by `enc-parcel`, an `ob-onward` arm by `enc-onward`, each at the link's pair then the arm's row, idle by the stored `idle`, `fill-none` nothing; an encode refusal, reachable only by an open-built entry, drops the entry, counts it in `refused` and writes the idle frame), `node-link-hear` (a frame decoded by `dec-parcel` at the arm's pair as link and parcel pair, and on `parcel-dec-pair pn ph` again at the row `(pn ph)` names, chosen by comparing it with each row fitting the arm and called at that row's literals; the decoded parcel read once by `parcel-audience` at its row into the heard queue as that row's arm: `pa-idle` dropped, `pa-unopened` dropped and counted in `unopened`, a hop or a destination queued as its `Heard` arm when the link's share is under `heard-room`, else dropped and counted in `dropped`; every other `dec-parcel` refusal, `parcel-dec-wide` and `parcel-dec-pad` among them, counted in `refused`), and `node-link-tail` (bytes joined to the tail, whole frames of `parcel-length` at the arm's pair, 2404 or 1380 B, cut by `parcel-copy`, at most `budget`). Each name is grepped at implement time against row P.
 - **Check:** a scratch root importing the module over the base `lib/`
-  reproduces Q3's, Q5's and §6's Q7's sequences with the full forms and prints their
+  reproduces Q3's (its `(1024 8)` view toward the stream link now queued, §6's FW5), Q5's at `(PoolR 79332)` (§7's Q5r) and §6's Q7's sequences with the full forms and prints their
   lines; Phases 138 and 139 run by hand green with the module counted.
 - **Size:** L, about 600 lines. A leaf; no generation.
 
@@ -248,7 +248,7 @@ and owed, as SN-09 and SN-10 state.
   and closes, since the makers take a `Sock`), including the forward's four
   outcomes and the open-built onward; the makers' refusal from a table at
   `(BusHandlesVec node-link-crypto-form)` started at 65534, its `PoolR` from
-  `pool-create 79332` (Q5 ran at 79200); and, importing step 2's module,
+  `pool-create 79332` (Q5 ran at 79200, §7's Q5r at 79332); and, importing step 2's module,
   `hop-table-step`'s refusal of an open-built `nl-bus`; the wire
   subject drives `hop-table-wake` at chosen `now` values over socketpairs,
   with a forwarding middle node; the bus pair runs as two processes joined
@@ -331,7 +331,7 @@ and owed, as SN-09 and SN-10 state.
   - **P3** close: the outbox's parcels of the source oldest first, a built
     frame with `sent` 0 taken back, a partly written frame left and finished
     at the next due beat (W3), the unsent entries of a hung-up link returned in
-    the arm of its pair.
+    the arm of the connection's row.
   - **P4** hear: a delivered parcel heard as `heard-local-destination` with
     its payload byte-equal; a hop as `heard-local-hop` with `hop-view-next`
     the route's next id; `pa-idle` never heard; a parcel built by the open
@@ -402,7 +402,7 @@ and owed, as SN-09 and SN-10 state.
     (`load: type mismatch`, `load: linear binder usage mismatch`); **X3**
     `l3-forward` refused `load: type mismatch`; **X4** `l4-buses` refused
     `load: field binder usage mismatch`; **X5** `l5-stream` compiles and runs
-    under the stream column and its refused form is refused naming a pool
+    under the stream column once `syscall-custody/SC10` lands (until then `E261` charges the codec's six region externs and the column admits no program loading the codec, `E379` SPEC §2 row C, probes R1 to R1c), and its refused form is refused naming a pool
     crossing outside the profile's port set; each twin exit 42.
   - Phases 138, 139, 144, 152, 154 green with the modules counted.
 - **Named phase:** Phase 159, `tools/test/hop-table.sh`, judge
@@ -432,9 +432,9 @@ and owed, as SN-09 and SN-10 state.
   | M19 | the forward puts the onward on the arriving link | the next link's peer hears nothing | FW1 |
   | M20 | `ob-onward` written as the idle frame | the next link's peer reads `pa-idle` | FW1 |
   | M21 | the forward puts under a connection's source | the close returns or counts a forwarded entry | FW4 |
-  | M22 | `onward-make`'s `none` answered without the count | `pair-refused` stays 0 | FW2, FW3 |
-  | M23 | `none` answered as queued | queued with the outbox unchanged | FW2, FW3 |
-  | M24 | `none` answered as full | full on the pair line | FW2, FW3 |
+  | M22 | `onward-make`'s `none` answered without the count | `pair-refused` stays 0 | FW3 (FW2's wider view is refused by the fit test before `onward-make` runs; §7's M37) |
+  | M23 | `none` answered as queued | queued with the outbox unchanged | FW3 |
+  | M24 | `none` answered as full | full on the pair line | FW3 |
   | M25 | `sock-link.chiral` names `pool-close` in a def | a pool crossing in the stream column | C2, X5 |
   | M26 | `hop-table-step` serves an `nl-bus` arm at `Unit` | the refusal skipped | P7 |
   | M27 | `pool-bus-step` leaves the join numbers out of the wake | a hang-up never found | B5 |
@@ -481,7 +481,7 @@ and owed, as SN-09 and SN-10 state.
   `pledge(2)` for the table generic in its buses type (SN-10); the design's
   residue 1 (the AMD manual, x86-TSO, Aeron) unchanged; RFC 8201 beside RFC 8200 (SN-17). The first run's owed
   Idris question is met by FD-26 §4 and FD-235.
-- **Follow-on:** `pipeline-audit` at SPEC level over SN-17's amendment, then implement after row T.
+- **Follow-on:** implement after row T, `syscall-custody/SC10` among it; §7's SPEC re-audit read SN-17's amendment.
 - **Related:** [[arcs/parts/shrednet-SN7]], [[arcs/parts/shrednet-SN9]],
   [[arcs/parts/shrednet-SN12]], [[arcs/parts/shrednet-SN13]],
   [[arcs/shrednet-arc]], `E199`, `E261`, `E298`, `E338`, `E339`, `E341`,
@@ -549,9 +549,9 @@ outside the tree. **Measured, unpinned.**
 |---|---|---|
 | Q7 | the six-arm `OutboxParcel` and `Heard`; a put generic in `(w n) (w h)` and the link's `(w m) (w g)` (the fit test, the comparison with each row, `payload-make` and `parcel-make` at the row); the frame writer `enc-parcel m g R` and `enc-onward m g R`; the hear `dec-parcel 2048 8 2048 8` or `dec-parcel 1024 8 1024 8`, then on `parcel-dec-pair` `dec-parcel m g R` at the named row and `parcel-audience` there; a forward over a `(HopView parcel-crypto-form n h)` (the fit test, then `onward-make n h R`); each payload made at a pair computed at run time | loads and runs, exit 5. `(1024 8)` on `(2048 8)`: `entry parcel-tether frame 2404 heard tether-hop next 2`; `(256 3)` on `(1024 8)`: `entry parcel-radio frame 1380 heard radio-hop next 3`; `(256 3)` on `(2048 8)`: `frame 2404`, `radio-hop next 4`; `(2048 8)` on `(2048 8)`: `entry parcel-local frame 2404 heard local-hop next 3`; `(2048 8)` on `(1024 8)`: `pair`; the heard `(1024 8)` hop forwarded toward a `(1024 8)` link: `entry onward-tether`, its frame 1380 B heard at the next peer as `tether-hop next 5`; toward a `(256 3)` link `pair`, toward a `(2048 8)` link `entry onward-tether` |
 
-Not re-run: Q3, Q4 and Q5 measured the re-make at the link's pair and a pool
-of 79200 B; the ring at 79332 B and 2404 B slots is unmeasured, and step 5's
-measure-first check runs W5 and B1 to B5 at it before their pins are written.
+Not re-run here: Q3, Q4 and Q5 measured the re-make at the link's pair and a pool
+of 79200 B; §7 re-ran Q4 and Q5 at 79332 B and measured the ring's 2404 B slots on the landed pool crossings (Q8), and step 5's
+measure-first check still runs W5 and B1 to B5 at it, over the reader's unlanded crossings, before their pins are written.
 §2's other rows stand as measured.
 
 **Names.** `ob-parcel-local`, `ob-parcel-tether`, `ob-parcel-radio`,
@@ -560,7 +560,7 @@ measure-first check runs W5 and B1 to B5 at it before their pins are written.
 `unsent-radio`: `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`,
 `.profile` and `.manifest` files on 2026-11-22 finds no site; no component is a
 reserved word (`docs/arcs/parts/shrednet-SN41.md:270`). `radio` is the
-`(256 3)` row's name in `.planning/REACH-MODEL.md:632` and
+`(256 3)` row's name in the wire bank's row table,
 `docs/banks/wire.md:253`; no part is coined. The bare `ob-parcel` and
 `ob-onward` retire; §4's M20, M21 and the design's mutants name them as the
 arms of their kind.
@@ -624,16 +624,85 @@ nothing.
 
 **Residue.**
 
-1. `shrednet/SN12` (`E358`), for its own revisit: `onward-make`'s comment,
-   *"at a pair its holder names as literals, the outbox's"* (E358 SPEC
-   `:231-232`), and the design's *"re-made at the link's pair"*
-   (`docs/arcs/parts/shrednet-SN12.md:306`) now read the onward's own row; no
-   face or body changes. SN-16's items for it stand (`enc-onward` the link's
-   pair first, M6, the fixtures' lengths, the needle count).
+1. `shrednet/SN12` (`E358`): met by its revisit SN-18 (`records/shrednet.md`).
+   `onward-make`'s comment now *"re-makes an onward at its own row named as
+   literals"* (E358 SPEC `:231`), and the design *"re-made at its own row's
+   literals by `onward-make`, never at the link's pair"*
+   (`docs/arcs/parts/shrednet-SN12.md:306`); face and body unchanged, `enc-onward`
+   the link's pair first (E358 SPEC `:217`), as this SPEC's forms call them.
 2. The session: the catalog and ledger rows for `E357`
    (`docs/elements/catalog.md`, `docs/elements/ledger.md:610`) and `SN13`'s
    `(Pool 79200)` take the amended size and rows.
 3. `shrednet/SN18` (`E381`): `hop-route-pair` reads the arm pairs from design
    decision 2; `connection-open`'s fit test admits every pair it answers for a
    route whose first hop is the link.
-4. No `pipeline-audit` has read this amendment.
+4. The SPEC re-audit of 2026-11-22 read this amendment, §7.
+
+## 7. SPEC re-audit, 2026-11-22: SN-17's amendment
+
+Read at `ba2ebe84` against the `pack.py E357 --audit spec` bundle. The design's
+cited ranges hold their lines through SN-17. Of the files this SPEC cites,
+those changed since the audit at `ca639953` (`SN13`, `SN18`, the ledger, the
+`E354` and `E358` SPECs, `records/author-calls.md`, `records/findings.md`)
+were re-read at every cited line and hold; `lib/` and `tools/test/run-tests.sh`
+are unchanged. `SN12`'s revisit SN-18 has landed, so §6 residue 1 is met.
+
+**Measured.** On the promoted `bin/chirality-bin` (sha256 prefix `7aa1941e`)
+through `tools/contain/contain.sh -m 1024`, over an overlay holding `E354`'s
+Step 1 text and `E358`'s Step 1 text and re-make as extracted from their SPECs
+at this commit, `E351`'s text, the `beat.chiral` stand-in and §2's probe
+module, its pool at 79332 and its codec calls taking the link's pair first;
+sources in `/tmp/claude-0/-workspace-chirality/74287982-7738-46f4-b880-89fe29afb9cc/scratchpad/e357-reaudit/`,
+outside the tree. **Measured, unpinned.**
+
+| # | form | result |
+|---|---|---|
+| Q4r | Q4 at `pool-create 79332`, `(Pool 79332)` in `BusHandles` and the close | runs, exit 5, peak 37 MB: bus link id 2; a `(2048 8)` view toward it queued and its frame byte-equal to `enc-onward 2048 8 2048 8` of the onward; sockets and buses closed. Its `(1024 8)` view answers the pair refusal under the probe module's pre-SN-17 forward; Q7 measured the amended forward |
+| Q5r | Q5 at 79332: the stream link made at 65534, `node-link-bus` at 65535 | `node-link-refused` with the `PoolR`; the pool and `Fd` closed by the caller; exit 5, peak 37 MB |
+| Q8 | the ring on the landed pool crossings: `pool-create 79332`; 64 frames of 2404 B, frame `j` written by `pool-write` at `2404 · (1 + j mod 32)` and the cursor `j + 1` stored after it at offset 0 (an 8 B `pool-write`, `pool-write-word` being unlanded); then by `pool-read` `c1`, `start = max(0, c1 - 31)`, frames `start` to `c1 - 1`, `c2`; the close's store of 0, `pool-close`, `fd-close` | exit 0, peak 21 MB: `79332 mod 2404` 0, the last slot ending at 79332; `c1` 64, `start` 33, 31 frames read whole (2404 B, first and last words `j`), `c2` 64 |
+| Q8b | Q8 at `pool-create 79200` | exit 234 at slot 32's write, `nb-pool-write`'s bound check failing through `nb-arena-fail` (-22, `lib/lowering/tal/sys.chiral:1475`); 33 slots of 2404 B fit 79332 B and not 79200 |
+
+The reader's crossings (`pool-map`, `pool-view-read`, `pool-view-read-word`,
+`pool-write-word`, `fd-dup`) are unlanded, so the torn frame under M4 and
+W5's bound under M28 stay with step 5's measure-first check.
+
+**Fixes**, each in place with every line number held:
+
+1. Step 1 imports `prelude/route`: `connection-open` takes a `(Route I64)`
+   and calls `route-next` (`lib/prelude/route.chiral:21`, `:28`), and none of
+   the codec modules imports it (`E379` SPEC §2 row B).
+2. `syscall-custody/SC10` joins row T, step 0, X5 and §5's follow-on. X5's
+   accepted form is a stream root under the stream column, which loads the
+   codec; `E261` as built charges its six region externs as crossings, so the
+   column admits no such program (`E379` SPEC §2 row C, R1 to R1c), and SN-12
+   (`records/shrednet.md`) settled that no column gains them and the charge
+   changes, the row that blocks X5 (`docs/arcs/syscall-custody-arc.md:185`).
+3. M22 to M24 redden FW3 alone. Under SN-17 the forward's fit test refuses
+   FW2's wider view before `onward-make` runs, so its `none` arm is reached
+   only by FW3's open-built onward. M37 below takes FW2.
+4. P3 returns a hung-up link's entries in the arm of the connection's row.
+5. Step 1's check: Q3's `(1024 8)` view toward the stream link now queues
+   (FW5), and Q5 runs at `(PoolR 79332)`.
+6. Step 4 names Q5r beside Q5.
+7. §6 cited the agent tier for the `(256 3)` row's name; the wire bank's row
+   carries it alone.
+8. §6's not-re-run paragraph names what this section measured.
+9. §6 residue 1, met by SN-18, cites `E358` as it now reads.
+10. §6 residue 4 and §5's follow-on name this re-audit.
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M37 | the forward's fit refusal answered without the count | `pair-refused` stays 0 on the wider view | FW2 |
+
+M37 is a mutant of `hop-table.chiral`, its needle fixed at implement time and
+checked once by the front end.
+
+**Prior art.** The forks are SN-17's, and §6 states their pins: FD-26 §4
+(`records/findings.md:369`) for the row sum as the dependent pair, FD-94
+(`:3600`) for the fixed cell carrying a shorter message, and FD-219
+(`:6393-6397`) for the ring's single-writer publication, which Q8's geometry
+does not change. A re-query of `records/findings.md` for `8201`,
+`Packet Too Big` and `path MTU` matched nothing, so RFC 8200 §5 and RFC 8201
+stay owed.
+
+**Verdict.** PASS, no author-tier flag. The build waits on row T.
