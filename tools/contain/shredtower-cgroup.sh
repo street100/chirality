@@ -26,8 +26,13 @@
 #     execs the command. No caller
 #     names a pid, so no process but the caller's own new one can be moved
 #     under limits the caller controls;
-#   - /etc/sudoers.d/chirality-cgroup, one rule: shea may run that wrapper as
-#     root. checked with visudo -c before it stays.
+#   - /etc/sudoers.d/chirality-cgroup: shea may run that wrapper as root, and
+#     the installed copy of this script with the one argument `make`, which
+#     only recreates the groups. Checked with visudo -c before it stays.
+#     Nothing lets shea run install or remove, or any file shea can write:
+#     either would hand shea root. A change to the root half is the root
+#     user's to install; the root half is kept to the landing and the drop so
+#     it does not need to change.
 #
 # Use, as shea: sudo -n chirality-cgroup-enter -- COMMAND [ARGS...]
 set -eu
@@ -72,7 +77,7 @@ exec /usr/bin/setpriv --reuid="\$SUDO_UID" --regid="\$SUDO_GID" --init-groups --
 EOF
     chown root:root "$ENTER"; chmod 0755 "$ENTER"
     T=$(mktemp)
-    echo "$U ALL=(root) NOPASSWD: $ENTER" > "$T"
+    echo "$U ALL=(root) NOPASSWD: $ENTER, $SELF make" > "$T"
     visudo -cf "$T" >/dev/null
     install -m 0440 "$T" /etc/sudoers.d/chirality-cgroup
     rm -f "$T"
