@@ -838,7 +838,7 @@ The field table is what a parcel admits, one row per budget line, each citing th
 | the blinding element | none (`shrednet/SN31`) | 32 B classical | `.planning/REACH-MODEL.md:624` |
 | the payload | `pf-payload` | medium | `.planning/REACH-MODEL.md:625` |
 | the end-to-end tag | `pf-tag` | 16 B | `.planning/REACH-MODEL.md:625`; `records/author-calls.md:637`, `:696` |
-| a mark's digest | none (`shrednet/SN16`, inside the payload) | 32 B | `.planning/REACH-MODEL.md:626` |
+| a mark's digest | none (`shrednet/SN16`, inside the payload) | 24 B (`records/author-calls.md:638`; `E385`) | `.planning/REACH-MODEL.md:626` |
 
 | profile | pair | H | payload | ceiling | header | total |
 |---|---|---|---|---|---|---|

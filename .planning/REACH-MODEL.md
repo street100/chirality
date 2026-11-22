@@ -623,7 +623,7 @@ column writes is the replay cache.
 | the above, times `H` | ×`H` | | the triple-duty constant below |
 | the blinding element | 32 B classical | every hop | **~1.1 KB under PQ. This is the wall** |
 | the payload, then the end-to-end tag | a fixed size, then 16 B (the tag ruled at `records/author-calls.md:637`; added 2026-11-19 for `shrednet/SN10` and `SN11`, kept on this line so the lines cited below do not move) | the recipient | size classes, at a stated leak; the tag does not shrink |
-| a mark's digest | 32 B | the holder | 24 B buys 96-bit security instead of 128 |
+| a mark's digest | 24 B | the holder | ⚑ 2026-11-22: 24 B at the seam and 16 B keyed (`records/author-calls.md:638`); the insecure name is 24 B (`shrednet/SN39`, `E385`) |
 
 | profile | `H` | payload | header | total | fits |
 |---|---|---|---|---|---|
@@ -752,7 +752,7 @@ Measured 2026-09-05 against `lib/lowering/tal/crossing-wraps.chiral:39-53`.
 | R2 | forwarding unprivileged, or a peer opts in to relaying | narrowed by §1: a peer that reads an ask has read it, so §8's summary replaces gossip |
 | R3 | the digest and its width | `native-protocol/N1` picks. Whether reach may state a requirement is the fork |
 | R4 | the parcel size, and whether one instance holds two | `pool.port` makes two sizes two types. A tether and a bus with different bounds forces it |
-| R5 | whether `have` exists | ask and give are the floor. `have` saves everyone answering and adds a round trip |
+| R5 | whether `have` exists | ask and give are the floor. `have` saves everyone answering and adds a round trip. ⚑ Settled 2026-11-22 by `shrednet/SN17` (audited): no `have`; who holds M is the holdings summary's (:51, :361), and silent non-holders under the fixed schedule add no wire bytes |
 | R6 | `Bus` as the word | against `wire`, `pool`, `grid`, `span` |
 | R7 | the cover mix | §8. Where on the usefulness-against-leak spectrum, and whether it is constant or policy |
 | R8 | the cadence's home | §9. Per link, per medium or per deployment, and what the queue does when it exceeds the slot rate |
