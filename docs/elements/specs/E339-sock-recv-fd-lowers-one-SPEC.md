@@ -552,6 +552,17 @@ five carried:
   `/bin/sh -c 'ulimit -n 6 && exec "$0"' <elf>`: 42 each, so the refusal path
   runs before the commit. Phase 5 (`syscall-manifest.sh`) and Phase 37
   (`extern-honesty.sh`) green. THREE waits for step 3.
+- **Re-pins for the image move, same commit** (⚑ added at the build,
+  2026-11-22): five routines join `sys-lib`, which every image carries, so
+  every root's image grows a page (the e39 roots 74,111 B to 78,207 B). Phase
+  61's Q at `prog/gate-region-buffer.chiral:331` moves 12d7ad15 to 7af26ef7;
+  Phase 58's corpus is re-recorded with `tools/test/effect-row.sh --record`
+  (every compiling row's ELF; c19_mem_region and prose-lint also their blob,
+  since their closures reach `sock.port`); Phase 25's `E185_BASE_REV` moves to
+  the landing commit in the next commit, as E199's did (`9ab51bad`). A
+  compiler built from this `lib/` with only the five `sys-lib` entries removed
+  emits the e39 roots byte-identical to base, so the routines are the whole
+  move. Each pin was green at base and red only under `C2`.
 - **Size:** M, about 200 lines of `lib/`, 1 of `tools/`, the regenerated doc,
   and the fixpoint.
 

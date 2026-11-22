@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "12d7ad15a1f4703ac124937828fbfce04cb99f995e5e4eb5fea870d650c5a07e")
+    (cond ((str-eq w "@Q@") "7af26ef7a65e1cce9ffb2036e9be676416ceab7517435bc7a60596fd9afc36fe")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
@@ -554,6 +554,15 @@
                                  (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
                       (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))
 
+; ⚑ Q RE-PINNED BY E339 (2026-11-22). Five routines joined sys-lib, which
+; every image carries (lib/lowering/tal/sys.chiral, the recv-fd helper, decode
+; and wrapper), so every root's image grows a page: the e39 roots measured
+; 74,111 B under E364's binary (7aa1941e) and 78,207 B under E339's. q_no_buffer's
+; pin moves from 12d7ad15 to 7af26ef7, read by the suite under E339's C2. A
+; compiler built from E339's lib/ with only those five sys-lib entries removed
+; emits the e39 roots byte-identical to base, so the routines are the whole move.
+; The pin moved in place at :331.
+;
 ; ⚑ Q RE-PINNED BY E199 (2026-11-19). The fd send's wrapper, its one-byte
 ; sendmsg under MSG_NOSIGNAL and the sendto worker nb-sock-send-rest joined
 ; sys-lib, which every image carries, so q_no_buffer's ELF keeps 74,111 bytes
