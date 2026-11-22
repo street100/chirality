@@ -64,6 +64,8 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/chirality-machine]] | stated 2026-10-01, unbuilt: no arc names it, two conditions sit on other goals' arcs, two with one half on the ownership track's arc, eight unopened | [[arcs/enforcement-arc]] and [[arcs/independent-judgment-arc]] for conditions 1 and 2, [[arcs/ownership-and-trust-arc]] for halves of 8 and 12 |
 | [[goals/ambient-primitives]] | stated 2026-11-08, unbuilt: one arc opened, eight conditions unopened | [[arcs/clock-arc]] |
 | [[goals/key-custody]] | stated 2026-09-30 and 2026-10-01, unbuilt: no arc names it, twelve conditions unopened, five leaning on rows of other goals' arcs | rows on [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]], [[arcs/memory-discipline-arc]] and [[arcs/custody-executes-arc]], and a collision with [[arcs/ownership-and-trust-arc]] `O14` |
+| [[goals/memopts]] | stated 2026-11-22, a derivation: nine conditions, each a part of a condition of self-hosting (4, 5), emitted-speed (1, 2, 4, 6), local-ai (1) or enforcement (1, 2); 20 of 77 elements built | [[arcs/memory-discipline-arc]], [[arcs/emitted-speed-arc]], [[arcs/checker-core-arc]], [[arcs/lowering-and-emit-arc]] |
+| [[goals/alarm-response]] | ruled 2026-11-22, unbuilt: one arc opened, holding all three conditions, each a part of a parent goal's condition | [[arcs/alarm-response-arc]] |
 
 `independent-judgment` carries an arc as of 2026-09-01 and still has no element.
 `README.md` lists it under Honest limits, and
@@ -237,6 +239,22 @@ the clock and the environment as porttypes. It is separate from
 [[goals/enforcement]], whose P1.e checks that authority arrives as a parameter
 and claims nothing about what the value is or whether a consumer can use it
 without a wrapper.
+
+[[goals/memopts]] was opened 2026-11-22 at the author's request and is a
+derivation. Every condition is a part of a standing goal's condition, cited at
+file and line, and its observation is the parent's scoped to the memopts
+track's rows, so it claims nothing [[goals/self-hosting]],
+[[goals/emitted-speed]], [[goals/local-ai]] and [[goals/enforcement]] do not.
+It stands apart from them as the track's share, read in one place. Its four arcs
+serve it through the parent conditions their own goals lines name.
+
+[[goals/alarm-response]] was opened 2026-11-22 on the author's ruling at
+[[records/author-calls]] `:823`, and says so in its own first section. Its
+three conditions are parts of other goals' conditions, [[goals/own-web]] 3,
+[[goals/key-custody]] 9 and [[goals/enforcement]] 1, each citing its parent by
+line and leaving the parent's observation as the authority. It is separate from
+those three because each states one side of the response to bad input and none
+states the whole, which is what `:823` weighed and ruled.
 
 ## Rules
 
