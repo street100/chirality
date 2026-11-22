@@ -5,7 +5,7 @@ title: the fourth verb and the pointer: ask by party mark for a party's pointer 
 kind: primitive
 origin: new
 req: 4, 5
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -440,7 +440,7 @@ replay and stale state only.
   (F4), eviction of the latest (F5), the answered-size ceiling dropped (A2),
   the holder serving checked signposts (H2).
 - **Probes the SPEC owes**, none run here (contain.sh on hold): P1 the three
-  modules and the appends load, each refinement proven or guarded (`E354`'s
+  modules and the append load, each refinement proven or guarded (`E354`'s
   two-guard form, E391 SPEC `:76`); P2 the golden bytes from a script written
   from the layout, never from the codec; P3 W1's timing inside `E391`'s bound
   at the stream and tether spans; P4 none here: kinds 3 and 4 and the mark
@@ -450,7 +450,7 @@ replay and stale state only.
   this element appending nothing to `mark.chiral`, whose N1 exempt literal reads
   12 after `E391`'s Step 2a (6 in `E385`'s SPEC at `:381-382`, 8 after `E394`'s
   append, `E394` SPEC `:195`); P6 Phases 138 and 139 with the new data and names counted.
-- **Size:** about 910 lines, the files less `mark.chiral`, `reach-verb.chiral` and their judges. `signpost.chiral` about 190 (the
+- **Size:** about 950 lines, the files less `mark.chiral`, `reach-verb.chiral` and their judges. `signpost.chiral` about 190 (the
   layout's codec 100, the check and floor 90); the asker about 150 and the
   holder about 90 on `E391`'s 220 and 80; the append about 25, the other 90 `E391`'s;
   the judge about 330 and the front end about 50 on `E391`'s gate pattern;
@@ -656,3 +656,45 @@ protobuf's field evolution stay owed `research` (SN17 §14 residue 4).
 Lines 1 to 606 still number 606, each edit in place. Next: a `pipeline-audit`
 DESIGN re-audit of decision 12 and §6; `E381`'s revisit for
 `hop-table-route-party` before this element's SPEC.
+
+## 10. The DESIGN re-audit of §9, 2026-11-22
+
+**PASS, two fixes, no FLAG.** `E402` is already minted, so nothing mints; the
+status moves to `audited`. Run at `ef1e8ffb` on the bundle of
+`pack.py shrednet/SN21 --audit design`, beside `SN17` §14, `E391`'s SPEC §9
+and `E385`'s SPEC §8, each re-audited in the same pass. Text-level, no
+compiler and no `contain.sh`. Lines 1 to 658 still number 658, each FIX in
+place, so SN-37's citations of `:608-658` hold.
+
+- **Decision 12 against `E391`.** The layouts, the arms and the refusal read
+  as `E391` builds them: `ReachVerb`'s two arms and `reach-mark` (its SPEC
+  `:189-191`), the kind test 1 to 4 (`:199`), D1 reading kind 3 as
+  `reach-ask-signpost` and kind 4 as `reach-mark` (`:445`), the encoders and
+  Step 2a in its §9 (`:726-908`). C1 stands as chosen; Fork C's costs and §7
+  are the record of the fork as weighed then, as §9 says.
+- **The appends.** Decisions 3 and 4 stay this design's, built by `E391`'s
+  Step 2a after `E394`'s text: `E385` 6, `E394` 8, `E391` 12, each literal
+  move in its appender's commit, none in this element's. The face's appends
+  read `hop-table-route-party` alone and the elements note and build order
+  agree. Residue 6 leaves `E381` owed, `E385`'s naming of `E391` landed as
+  SN-38.
+- **Gate and probes.** V1 to V3 map onto `E391`'s C3, C4, D7 and D8 and its
+  base set; the wire mark's refusals inside the signpost decode stay D2 here.
+  P4 is `E391`'s P9 to P11; P5's literal reads 12 after `E391`, from 6 at
+  `E385` SPEC `:381-382` and 8 at `E394` SPEC `:195`. FIX: P1 read "the
+  appends load"; one append remains.
+- **Size.** FIX: the parts listed sum to about 955 lines (190, 150, 90, the
+  append 25, the judge 330, the front end 50, eight fixtures of 15, a phase
+  line), the 1,045 of the minted packet less the two 45-line appends that
+  moved to `E391`; it read 910, which subtracted 90 from the rounded 1,000.
+  It now reads about 950.
+- **Mint packet.** `docs/elements/catalog.md:833` and
+  `docs/elements/ledger.md:655` match §6 word for word.
+- **Earlier fixes.** §7's 22 and §8's held where re-read: FD-72 at
+  `records/findings.md:2742`, TUFSPEC:1405-1410, IPNSREC:254-255, decision
+  4's ban on K2's needle (honoured by `E391` Step 2a, which calls
+  `mark-digest-of`), P5 from `E394`'s 8, decision 8's 86400 s on FD-243.
+- **Prior art.** SN-34's, pinned: BITSWAP12 and FD-241, GLTF2:3085 and FD-43;
+  NDN's TLV-TYPE registry and protobuf's field evolution owed `research`.
+
+Next: `E381`'s revisit for `hop-table-route-party`, then this element's SPEC.

@@ -3,7 +3,7 @@ element: E385
 slug: insecure-mark-values-address-typed
 title: "**The insecure mark: a value's address is a typed record of alg, digest, size and chunk, checked against the bytes it names, and a party …"
 design: arcs/parts/shrednet-SN16.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -629,7 +629,7 @@ digest component among them (NDNNAME:133): NDNNAME:137 "If *a* is shorter than
 *b* (i.e., has fewer bytes), then *a* comes before *b*." and NDNNAME:138 "If *a*
 and *b* have the same length, then they are compared in lexicographic order
 based on absolute value of octet values (e.g., ordering based on memcmp()
-operation.)", pinned with FD-241's set (`.planning/sources/NDNNAME.txt`,
+operation.)", pinned as NDNNAME with FD-241's set (FD-241 at
 `records/findings.md:6827`). The tree's `str-cmp` sets a prefix before its
 extension instead (`lib/prelude/string.chiral:72-75`); at equal counts the two
 agree. Its loop `su-cmp-bytes` is the string module's private helper, so the
@@ -756,7 +756,7 @@ of §4 or §7: its length test spells 34 and not K3's `(case (=i (blen b) n)`;
 `dec-mark` and `party-digest-of` call `mark-digest-of` and never spell K2's
 `(case (mark-tail-zero-from b mark-word-width)`; `enc-mark` calls
 `mark-digest-word` for the size, so K1's body stays the one copy; nothing
-recomputes a digest (K4), imports a module (K7) or orders digests (K9, K10).
+recomputes a digest (K4) or orders digests (K9, K10); its one import line, `(import "memory/buf")` beside Step 2's four (`:185-188`) for the two byte loops, is not K7's needle `(import "prelude/fnv1a")`, which still matches once, and K7's red set holds; A2a and A2b compiling the module under `(ports)` with that import is `E391`'s P9 to read.
 N1's census outside this module is unmoved: the only arm atoms `E391` writes
 are the four above, inside this module (`E391` SPEC `:788` and the two cases),
 and its fixtures, the 23 B open-built marks of E3 and M1 among them, sit under
@@ -773,3 +773,51 @@ Lines 1 to 729 still number 729, each edit in place: §1's non-goals
 SPEC re-audit SN-25 owes reading this section with §7. Not measured: the
 compiler is on hold; `E391`'s P9 owes Phase 174 over the appended text with
 the literal at 12 and at 8.
+
+## 9. SPEC re-audit of §7 and §8, 2026-11-22
+
+**PASS, text-level, after two FIXes**, each an in-line edit, so lines 1 to
+775 still number 775 and every citation into them holds. Read at `ef1e8ffb`
+against the pack bundle for `E385 --audit spec`, beside `E391`'s SPEC §9,
+`E394`'s Step 2 and `SN17` §14, re-audited in the same pass. The compiler is
+on hold, so §7's derived readings stay owed through `contain.sh` as §7 says.
+
+- **The order (§7).** `Ord` and `i64-cmp` at `lib/prelude/ord.chiral:14-20`,
+  `E27`'s comparator at `lib/prelude/map.chiral:1-3`, `prelude/ord`'s import
+  at `:188`, the arms cased as `lib/typing/ty-cmp.chiral:27-31` cases them,
+  `str-cmp`'s prefix rule at `lib/prelude/string.chiral:72-75`. The text is
+  24 lines and Step 2 plus it 135. Neither name has a site under `lib`,
+  `prog` or `tools` (`git grep -w`, `ef1e8ffb`). O1 to O3 recomputed by hand
+  from the five digests: `o1 eq lt gt`, `o2 lt gt`, `o3 lt gt`; under K9
+  `o1 eq gt lt`, `o2 eq eq`, O3 unmoved; under K10 `o3 gt lt`, the loop
+  stopping at byte 0 of the 23 B `dS`, O1 and O2 unmoved. Each needle occurs
+  once in Step 2 with §7's text and in neither appender's text.
+- **Prior art (§7).** NDNNAME:133, :137 and :138 read as quoted. FIX: the pin
+  was cited by its `.planning/sources/` path, the agent tier; it is now cited
+  as NDNNAME inside FD-241 (`records/findings.md:6827`), whose evidence
+  registers it.
+- **The appenders (§8).** In build order: this element 6 (Step 5,
+  `:381-382`, the two data and `mark-make`'s four); `E394` 6 to 8, one
+  pattern atom in each of `mark-alg-word` and `mark-chunk-word` (its SPEC
+  `:188-191`, `:195`); `E391` 8 to 12, one in each of `enc-mark`'s two cases
+  and two in `dec-mark`'s construction (its SPEC `:769-805`, `:788`), its
+  Step 0 reading 8 (`:133`). `E402` appends nothing here. §1's non-goals and
+  §5's first unbuilt item say the same; the catalog row
+  (`docs/elements/catalog.md:816`) gives the count 6, then 8, then 12.
+- **What holds (§8).** FIX: §8 said the appended text imports no module.
+  `E391`'s `enc-mark` and `dec-mark` are byte loops over a `Bbuf`, and this
+  module's four imports reach no `memory/buf`, so `E391`'s Step 2a now adds
+  `(import "memory/buf")` beside them; §8 now says so, that the line is not
+  K7's needle, and that A2a and A2b with it under `(ports)` are `E391`'s P9
+  to read. The other needle claims hold: 34 spelled where K3 spells `n`,
+  `mark-digest-of` called where K2's loop would be copied, `mark-digest-word`
+  called for the size so K1's body is one copy, and no recompute (K4) or
+  order (K9, K10). The census outside the module is unmoved: `E391`'s arm
+  atoms sit in this module and its fixtures under `tools/test/samples/e391/`,
+  outside the walk.
+- **Earlier fixes.** §6's twelve re-read and held where §7 and §8 touch them:
+  N1's repo-relative keys, the exempt file read on every run, the `Str`
+  needles, K5's measured `hits 7`.
+
+Status `audited`. Nothing under `lib/` or `prog/` changed. Next: implement,
+after `E341`, `E342` and `scriba/S16` land.

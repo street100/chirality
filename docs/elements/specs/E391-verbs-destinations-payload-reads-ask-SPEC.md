@@ -3,7 +3,7 @@ element: E391
 slug: verbs-destinations-payload-reads-ask
 title: "**The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by …"
 design: arcs/parts/shrednet-SN17.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -337,7 +337,7 @@ inside the chosen shape.
   `extern`; no `insecure`. Each subject prints one line per reading, then
   `done`, and judges nothing (`E347`'s subject form).
 - **Change:**
-  - `golden/`, nine files (§9 adds eight) written from decision 3's table by a separate
+  - `golden/`, fifteen files (§9 adds eight) written from decision 3's table by a separate
     script, never by the codec, their sha256 recorded in this step on first
     write: at each row, an ask for `mark-of "foobar"`'s digest at offset 0
     and at the row's asymmetric offset; and a give over the value `R`,
@@ -371,7 +371,7 @@ inside the chosen shape.
     with it.
   - `n2-bcat.chiral`: the asker's join with a `bcat` fold over parts, read
     only by the census walk under mutant K9, never compiled.
-- **Size:** M, about 200 lines over ten files and nine golden files.
+- **Size:** M, about 200 lines over ten files and fifteen golden files, twenty-three with §9's.
 
 ### Step 6: the judge
 
@@ -769,11 +769,11 @@ from `E381`; `:134-136`, `:237`, `:539` from `E397`):
 ### Step 2a: the wire mark and the party digest (one commit, before Step 2)
 
 - **Target:** `lib/protocol/shrednet/mark.chiral` (`E385`'s), appended after
-  `E394`'s text; `prog/gate-mark.chiral` (`E385`'s), one literal.
+  `E394`'s text, and one line `(import "memory/buf")` beside the module's four imports (`E385` SPEC `:185-188`), since the two byte loops below call `bbuf-new`, `bbuf-put` and `seal-bytes` (`lib/memory/buf.chiral:59-60`, `:68`) and no import of the module reaches them; `prog/gate-mark.chiral` (`E385`'s), one literal.
 - **Change:** three defs at their fixed forms, `SN21` decisions 3 and 4:
   - `enc-mark`, `(-> (Mark mark-crypto-form) (Maybe Bytes))`: `none` when
     the digest's bytes are not 24 long (an open-built digest, never
-    truncated); else 34 B: byte 0 `1` by a case over the algorithm arm,
+    truncated); else 34 fresh zero bytes from `bbuf-new` under `seal-bytes`, as `enc-ask` writes, with byte 0 `1` by a case over the algorithm arm,
     bytes 1 to 24 the digest's as `mark-digest-bytes` gives them, bytes 25 to
     32 the size by `mark-digest-word`, byte 33 `1` by a case over the
     chunking arm.
@@ -795,7 +795,7 @@ from `E381`; `:134-136`, `:237`, `:539` from `E397`):
 
   The text repeats no needle of `E385`'s §4 and §7 or `E394`'s M1 to M4: its
   length test spells 34 and never `(case (=i (blen b) n)`, and it calls
-  `mark-digest-of` and never spells `(case (mark-tail-zero-from b mark-word-width)`.
+  `mark-digest-of` and never spells `(case (mark-tail-zero-from b mark-word-width)`; its import line is not K7's needle `(import "prelude/fnv1a")`, which still matches once.
   In `prog/gate-mark.chiral` the exempt literal moves from 8 to 12 and its
   header line says twelve: one pattern atom in each of `enc-mark`'s two
   cases, and the two atoms of `dec-mark`'s one construction. One commit,
@@ -836,7 +836,7 @@ from `E381`; `:134-136`, `:237`, `:539` from `E397`):
 
 | # | probe | expected |
 |---|---|---|
-| P9 | Step 2a's text in a scratch copy of `mark.chiral` after `E394`'s, a fixture calling each def; Phase 174 over it with the literal at 12, then at 8 | loads; every row ok, N1 printing `exempt lib/protocol/shrednet/mark.chiral 12`; each of `E385`'s and `E394`'s needles matching once; at 8, N1 red |
+| P9 | Step 2a's text in a scratch copy of `mark.chiral` after `E394`'s, a fixture calling each def; Phase 174 over it with the literal at 12, then at 8 | loads; every row ok, A2a and A2b among them, so `memory/buf`'s import keeps the module inside `(ports)`; N1 printing `exempt lib/protocol/shrednet/mark.chiral 12`; each of `E385`'s and `E394`'s needles matching once; at 8, N1 red |
 | P10 | the eight new golden files from the separate script, written from `SN21` decisions 3 and 12 | each encode byte-equal to its file; each decode the arm with equal fields |
 | P11 | K27 to K38 over the rows | each red set as predicted below; the measured set replaces the prediction before Step 7 |
 
@@ -852,8 +852,8 @@ M3, and the judge reads them as rows of the base set.
 |---|---|---|
 | C3 + | `enc-ask-signpost` over `party-of "key"`'s digest (`party-digest-of` of its 24 B), then `reach-verb`, at each row | byte-equal to the golden kind-3 file; decodes to `reach-ask-signpost` with the same digest bytes |
 | C4 + | `enc-give-signpost` over that digest and `mark-of "foobar"`, at each row | byte-equal to the golden kind-4 file; decodes to `reach-give-signpost`, the party digest's bytes, the mark's digest bytes and its size equal |
-| D7 + | at each row, in each of kinds 3 and 4: the party digest's byte 8 at 1; byte 25 at 1; byte 32 at 128; then kind 3's byte 33, then byte `n - 1`, at 1; kind 4's byte 67, then byte `n - 1`, at 1; kind 4's byte 33 at 0 and at 2, byte 66 at 0 and at 2, byte 42 at 1, byte 65 at 128; an open-built kind-4 payload of 40 B at `(40 3)` | `reach-digest` and `reach-offset` twice in each kind; `reach-tail` four times; `reach-mark` six times; `reach-kind -1`, the child exiting 0 |
-| D8 + | kind 4 with a bad party digest and a bad wire mark; with byte 25 at 1 and a bad wire mark; with a bad wire mark and byte 67 at 1 | `reach-digest`; `reach-offset`; `reach-mark`: decision 3's order, the mark before the tail |
+| D7 + | at each row, in each of kinds 3 and 4: the party digest's byte 8 at 1; byte 25 at 1; byte 32 at 128; then kind 3's byte 33, then byte `n - 1`, at 1; kind 4's byte 67, then byte `n - 1`, at 1; kind 4's byte 33 at 0 and at 2, byte 66 at 0 and at 2, byte 42 at 1, byte 65 at 128; an open-built kind-4 payload of 40 B at `(40 3)` | `reach-digest` once and `reach-offset` twice in each kind; `reach-tail` four times; `reach-mark` six times; `reach-kind -1`, the child exiting 0 |
+| D8 + | kind 4 with a bad party digest and a bad wire mark; with byte 25 at 1 and a bad wire mark; with a bad wire mark and byte 67 at 1; the bad wire mark each time byte 65 at 128, refused by the size guard, which no run mutant edits, so K32 to K34 leave D8 | `reach-digest`; `reach-offset`; `reach-mark`: decision 3's order, the mark before the tail |
 | E3 + | `enc-ask-signpost` and `enc-give-signpost` over a 23 B open-built party digest; `enc-give-signpost` over a mark whose digest is 23 B open-built | `none` three times |
 | M1 + | `enc-mark` of `mark-of "foobar"` and of `mark-of ""`, then `dec-mark` of each; `enc-mark` of a mark over a 23 B open-built digest | byte-equal to the two golden wire marks; each decodes to a mark with equal digest bytes and size; `none` |
 | M2 + | `dec-mark` over 33 B and 35 B; over `foobar`'s wire mark with byte 0 at 0 and at 2, byte 33 at 0 and at 2, byte 9 at 1, byte 32 at 128 | `none` eight times |
@@ -880,7 +880,7 @@ M2's byte-32 case reads it.
 
 D1 under K32 and K33 is unmoved: its kind-4 bytes 33 to 66 are zero, so the
 other byte test still refuses. Each needle is written once in Step 2a's and
-Step 2's text, as §4 requires of the rest.
+Step 2's text, as §4 requires of the rest; kind 1's and kind 3's tail tests are one spelling, `parcel-nonzero-at b 33 n`, so K2's and K29's needles each carry their kind's surrounding form to match once.
 
 ### What `E402` keeps, and what is owed
 
@@ -890,11 +890,11 @@ Step 2's text, as §4 requires of the rest.
   decision 12's rationale (`:282`), the sketch's appends and edits
   (`:315-318`), the elements note (`:398-403`), its catalog and ledger rows
   (`docs/elements/catalog.md:833`, `docs/elements/ledger.md:655`), V1 to V3,
-  P4 and P5, each reading the kinds and the mark appends as `E402`'s.
+  P4 and P5, each reading the kinds and the mark appends as `E402`'s. Landed as SN-37 (`docs/arcs/parts/shrednet-SN21.md` §9).
 - `E385`'s revisit, owed under `SN21` residue 6, names this element as the
   appender of `enc-mark`, `dec-mark` and `party-digest-of` and of the
   literal's move from 8 to 12, as SN-25 named `E394`'s (`E385` SPEC §7).
-  Step 0 waits on it.
+  Landed as SN-38 (`E385` SPEC §8); Step 0's check of it now reads true.
 - `asker-hear` counts every arm but `reach-give` in `refused` (`:284-285`),
   kinds 3 and 4 among them; the caller hands those to `E402`'s roles once
   they are built, and drops them before.
@@ -906,3 +906,59 @@ both pass. P9 to P11 are owed with the other probes through
 `tools/contain/contain.sh` when builds resume. NDN's TLV-TYPE registry and
 protobuf's field evolution, the published practice for one decoder taking
 new kinds, are owed `research`. Nothing under `lib/` or `prog/` changed.
+
+## 10. SPEC re-audit of §9, 2026-11-22
+
+**PASS, text-level, after six FIXes**, each an in-line edit, so lines 1 to
+908 still number 908 and `:769-805`, `:788` and `:133`, which SN-38 and
+`E385`'s SPEC §8 cite, hold. Read at `ef1e8ffb` against the pack bundle for
+`E391 --audit spec`, beside design §14, `SN21` §9 and `E385`'s SPEC §8.
+Builds are on hold, so no probe ran; P9 to P11 stay owed.
+
+- **Citation truth.** `SN21` decisions 3, 4, 12 (`shrednet-SN21.md:273-274`,
+  `:282`), `E394` SPEC `:167-200`, `E385` SPEC `:185-188`, `:265`, `E354`'s
+  `parcel-copy`, `parcel-copy-fill` and `parcel-nonzero-at` (its SPEC
+  `:225-253`), `mark-digest-word` (`E385` SPEC `:209`) and `unpack-u32`
+  (`lib/prelude/prelude.chiral:102`) read as §9 uses them. The size word
+  `(bor (shl (unpack-u32 b 29) 32) (unpack-u32 b 25))` is bytes 25 to 32
+  little-endian, and `(<i n 0)` refuses a size at or past 2^63 once P6 reads
+  `unpack-u32` unsigned, as the offset's read already rests on.
+- **Code forces.** FIX: `enc-mark` writes single bytes and `dec-mark` copies
+  24 bytes out by a `Bbuf` loop, and `mark.chiral` imports `prelude/prelude`,
+  `prelude/fnv1a`, `crypto-form` and `prelude/ord`, none of which reaches
+  `memory/buf`; the prelude has no one-byte constructor but `bslice`, which
+  Phase 116 counts. Step 2a now adds `(import "memory/buf")` beside the four,
+  `enc-mark` writes into fresh zeros under `seal-bytes`, the import is shown
+  to leave K7's needle matching once, and P9 reads A2a and A2b with it under
+  `(ports)`. `mark-alg-word` answers a `Str` (`E394` SPEC `:188-191`), so
+  `enc-mark`'s own two cases are needed and the count 8 to 12 holds.
+- **Plan sizing.** Step 2a is one commit over two files, the literal paired
+  as `E394`'s Step 2 pairs it; Step 2's size 110 to 155 carries the kinds'
+  path and the two encoders. FIX: Step 5 counted nine base golden files; an
+  ask at two offsets and a give at three, at three rows, is fifteen, and
+  twenty-three with §9's eight (kinds 3 and 4 at three rows and two wire
+  marks).
+- **Gate soundness.** Every new row sits in a predicted red set: C3 (K27), C4
+  (K27, K30, K36), D7, D8 (K27, K28, K35), E3 (K37, K38), M1 (K36, K38), M2
+  (K32 to K34), M3 (K35). Counts recomputed: D7's tail cases four, its mark
+  cases six (bytes 33 and 66 at 0 and 2, byte 42 the wire digest's byte 8,
+  byte 65 the size's high byte), M2's eight, E3's three. FIX: D7 changes one
+  digest byte per kind, so `reach-digest` reads once in each, not twice. FIX:
+  D8 named no bad wire mark, and K32's set held only if it was not the
+  algorithm byte; it is now byte 65 at 128, refused by the size guard that no
+  run mutant edits. FIX: kind 1's and kind 3's tail tests share the spelling
+  `parcel-nonzero-at b 33 n`, so K2's and K29's needles carry their kind's
+  form. The base mutants hold: K17's needle is not `party-digest-of`'s, K18
+  moves no kind-3 or kind-4 verdict, K10 and K11 leave the kinds' tests.
+- **Residue.** FIX, two landings: `SN21`'s revisit is SN-37 and `E385`'s is
+  SN-38, so Step 0's check of `E385`'s SPEC naming Step 2a reads true. Every
+  `E#` named is minted. Prior art is design §14's: Bitswap 1.2.0's kinds in
+  one message (FD-241, `records/findings.md:6827`) and glTF's second reader
+  refused (FD-43, `:709`); NDN's TLV-TYPE registry and protobuf's field
+  evolution stay owed `research`.
+- **Earlier fixes.** §8's seven, the asker generic in `B r v g` with `k` the
+  party part and the holder in `B r g`, re-read at `:283-330` and held.
+
+For the session: `docs/elements/ledger.md:644` names no encoder of kinds 3
+and 4, beside `E402`'s row naming "their encoders". Nothing under `lib/` or
+`prog/` changed. Next: implement, once Step 0's base has landed.
