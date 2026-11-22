@@ -1,0 +1,7 @@
+id: OTPTIMERMOD
+url: https://raw.githubusercontent.com/erlang/otp/OTP-29.1.2/lib/stdlib/src/timer.erl
+origin: raw
+pinned: 2026-11-22
+sha256: 27e5d434f57d31c22bee0380ce3d6976ce94053b064210969f0e6a479567a9f1
+lines: 998
+bytes: 34041

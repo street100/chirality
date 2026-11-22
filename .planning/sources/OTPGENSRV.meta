@@ -1,0 +1,7 @@
+id: OTPGENSRV
+url: https://raw.githubusercontent.com/erlang/otp/OTP-29.1.2/lib/stdlib/src/gen_server.erl
+origin: raw
+pinned: 2026-11-22
+sha256: 45e1cea8e87a49c8f6cec49ec50e082dde6690c3696f9e67de376947fc8f34a3
+lines: 3122
+bytes: 114546

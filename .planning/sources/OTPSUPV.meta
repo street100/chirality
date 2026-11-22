@@ -1,0 +1,7 @@
+id: OTPSUPV
+url: https://raw.githubusercontent.com/erlang/otp/OTP-29.1.2/lib/stdlib/src/supervisor.erl
+origin: raw
+pinned: 2026-11-22
+sha256: 04fdda99f90614123811c2da0fa38b9cc192937ab583d790e0ccb6ab1bc6d9bb
+lines: 2539
+bytes: 99982
