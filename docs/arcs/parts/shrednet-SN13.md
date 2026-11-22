@@ -331,7 +331,7 @@ shrednet protocol carries or loses it.
 | `sock-send-some`, `sock-recv-some`, `sock-fd-number`, `sock-close` | yes | yes | yes | yes |
 | `nb-poll`, the monotonic read `clock/TI2` routes (`time-mono` today), and the `Clock`'s acquisition crossing if one is ruled (decision 17) | yes | yes | yes | yes |
 | `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` | yes | | yes | yes |
-| `nb-sock-connect-in`, `native-protocol/N3`'s listen-side crossings | | yes | | yes |
+| `SN29`'s connect start and finish (`E403`), `native-protocol/N3`'s listen-side crossings ⚑ *Said `nb-sock-connect-in` in the tether and connection columns until 2026-11-22: `SN29` decision 13 (`docs/arcs/parts/shrednet-SN29.md:305`) moves it into no column, `E129` staying the blocking HTTP client, and `E379` lists no crossing of this row until `E403` adds them (SN-39, SN-40)* | | yes | | yes |
 | `pool-create`, `pool-write`, `pool-write-word`, `pool-close` | | | yes | yes |
 | `pool-map`, `pool-view-read`, `pool-view-read-word`, `pool-view-close` | | | yes | yes |
 | `fd-dup`, `fd-close`, `sock-send-fd`, `sock-recv-fd` | | | yes | yes |
@@ -341,7 +341,7 @@ its own, so they stay two by the row's rule. `N3`'s listener is unbuilt; if
 it yields an `LSock` (the porttype names a listening socket of any family,
 `lib/ports/sock.port:20`), `sock-accept` and `lsock-close` join the tether's
 column, and the two stay apart by `sock-connect` and `sock-listen` against
-`nb-sock-connect-in`. Pool bus contains the stream's set and gains twelve. `socketpair`, `sock-send`, `sock-recv`, `poll2`,
+`SN29`'s start and finish (⚑ *said `nb-sock-connect-in` until 2026-11-22, SN-40*). Pool bus contains the stream's set and gains twelve. `socketpair`, `sock-send`, `sock-recv`, `poll2`,
 `adopt-fd`, `read`, `write-fd` and `fcntl` are in no set.
 
 ### The split
@@ -351,7 +351,7 @@ column, and the two stay apart by `sock-connect` and `sock-listen` against
 | `hop-table.chiral`, `(cat A)` | `E357`'s pure state, `HopTable` generic in the type of its linear `buses` field and every pure def generic in it; `nl-bus` with no handle field; the type of each bus's handles keyed by id (types alone, as the module imports the ports today, `E357` SPEC row C); the bus arm's maker at that type, taking the writer's `(Pool 79332)` and kept `Fd` and handing both back on refusal | nothing |
 | the `Sock` link module | the per-link write, read and close of stream and tether links, the poll and the clock read, each generic in the table's `buses` type; the step a stream or tether program calls, at `Unit` | `sock-send-some`, `sock-recv-some`, `sock-fd-number`, `sock-close`, `nb-poll`, the monotonic read |
 | the stream establishment module | a link opened to a pathname unix socket, a listener and its accept | `sock-connect`, `sock-listen`, `sock-accept`, `lsock-close` |
-| the tether establishment module, `SN29`'s | the AF_INET client and listener, each site greppable | `nb-sock-connect-in`, `N3`'s |
+| the tether establishment module, `SN29`'s | the AF_INET client and listener, each site greppable | `SN29`'s start and finish, `N3`'s ⚑ *Said `nb-sock-connect-in` until 2026-11-22 (`SN29` decision 13, SN-40)* |
 | the pool bus module | `node-link-bus`'s crossings, `bus-offer`, the join, the ring, the close of the `buses` field the table's close answers, and the step at its `buses` type, serving the `Sock` links through the `Sock` link module and then the bus arms | its twelve, importing the `Sock` link and stream establishment modules |
 | four protocol files | one `(profile …)` form each, with its target | nothing |
 
