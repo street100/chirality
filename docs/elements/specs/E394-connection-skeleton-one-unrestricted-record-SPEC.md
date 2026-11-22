@@ -3,7 +3,7 @@ element: E394
 slug: connection-skeleton-one-unrestricted-record
 title: "**The connection skeleton: one unrestricted record of every established part of a connection, each field held or opaque, the socket the …"
 design: arcs/parts/shrednet-SN40.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -65,7 +65,7 @@ every shrednet target below is the audited SPEC text of its element, and Step
 |---|---|---|---|
 | `E385`'s mark module, its SPEC Step 2 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:172-284`) | `socket-of` over `mark-make`, `mark-digest-bytes`, `mark-digest-get`, `party-mark`, `mark-digest-word` and the `socket` constructor at `socket-crypto-form` (design `:272-276`) | `mark-make (-> (0 l CryptoForm) Bytes (Mark l))` (`:213`), `mark-digest-get` (`:228`), `mark-digest-bytes` (`:230`), `party-mark` (`:232`), `mark-digest-word (-> I64 Bytes)` (`:209`), `(socket (sm (Mark l)))` (`:202`), `socket-crypto-form` (`:191`), each at the type the face applies it at. `mark-make`'s size is `blen` of what it hashes (`:216-219`), so a socket's size is 24 plus 8 plus the service's count | agrees |
 | `E385`'s census N1, its SPEC `:74`, `:375-390` | `mark.chiral` answers its arm spellings and keeps the census (decision 9, `:334`) | N1 counts every `fnv1a-64` or `ch-whole` atom; the exempt file must read six (`:381-382`): the two data and `mark-make`'s four. `mark-alg-word` and `mark-chunk-word` each name their arm in a pattern, one atom each, so the exempt file reads eight. Their results are `Str` literals, which the reader returns as `s-str` (`lib/surface/sexp.chiral:12-16`), no site; the printer module spells no arm atom | **constrains:** Step 2 moves `prog/gate-mark.chiral`'s exempt count from 6 to 8 in the commit that adds the two defs, or Phase 174 reds between commits; `tools/test/mark.sh --record` then appends the next `CR-mark-arm` reading |
-| `E385`'s mutant needles, its SPEC `:464-473` | none named | K1's `(lam (h) (bcat (pack-u32 (band h 4294967295)) (pack-u32 (shr h 32)))))`, K2's `(case (mark-tail-zero-from b mark-word-width)`, K3's `(case (=i (blen b) n)`, K4's `(case (mark-digest-same l d (mark-digest-get l (mark-make l b)))` and K7's `(import "prelude/fnv1a")` occur nowhere in Step 2's added text, so each still matches once (`tools/test/route.sh:46-53`, the count `edit` refuses on). K1 moves the count's encoding inside `socket-of` too; no Phase 174 row reads a socket built by `socket-of`, so its red set holds | agrees |
+| `E385`'s mutant needles, its SPEC `:464-473` | none named | K1's `(lam (h) (bcat (pack-u32 (band h 4294967295)) (pack-u32 (shr h 32)))))`, K2's `(case (mark-tail-zero-from b mark-word-width)`, K3's `(case (=i (blen b) n)`, K4's `(case (mark-digest-same l d (mark-digest-get l (mark-make l b)))` and K7's `(import "prelude/fnv1a")` occur nowhere in Step 2's added text, so each still matches once (`tools/test/route.sh:46-54`, the count `edit` refuses on). K1 moves the count's encoding inside `socket-of` too; no Phase 174 row reads a socket built by `socket-of`, so its red set holds | agrees |
 | `E341`'s census, its SPEC `:27-36` | every data takes `CryptoForm` first; the skeleton module owns no constant (decision 11, `:336`) | the three data take `(l CryptoForm)` first; `SkeletonField`'s second parameter is `(X (type 0))`, which the first-position rule does not read; neither new module spells `insecure` | agrees |
 | `E342`'s name check, `docs/arcs/parts/shrednet-SN41.md` questions 5 to 7 (`:268-270`); its walk excludes field names (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:126`) | decision 13's names, free at `68888a50` (`:338`) | re-grepped at `1ae7a8c5` with `git grep -w` over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.profile` and `.manifest` files: decision 13's names have no site. The face's "one reader per field" (`:295`) names no reader, and the printer needs a hex digit, a hex walk and an id-list builder that decision 13 does not list | **constrains:** the readers are `connection-skeleton-client`, `-destination`, `-socket`, `-route` and `-protocol`, on `connection-skeleton-of`'s prefix; the helpers are `skeleton-hex-digit`, `skeleton-hex-go`, `skeleton-hex` and `skeleton-ids-term`. Each has no site at `1ae7a8c5`, and no component is a reserved component word or the whole a reserved bare word (`docs/arcs/parts/shrednet-SN41.md:270`). The field binders make no global, and `socket` beside `E385`'s constructor is the design's P1 (`:96`) |
 | `lib/surface/syntax.chiral:22-39`, `Term` | a `Term` per part; `t-lit-i` and `t-lit-s` the literal formers (`:34-35`) | `t-con (dn Str) (cn Str) (args (List Term))` (`:35`) builds a constructor by name, `t-lit-i` and `t-lit-s` (`:34`); no `Bytes` literal | agrees |
@@ -80,7 +80,7 @@ every shrednet target below is the audited SPEC text of its element, and Step
 | `MAP.md:113-130`, the `lib/` tree block | one `MAP.md` line (design size, `:401-407`) | the block lists directories; `E341` writes the `shrednet/` line (`E341` SPEC `:150-151`) | **constrains:** no `MAP.md` line |
 | gate row K1 (design `:386-388`) | a party at the socket field and a socket at the client field, each refused, each with a twin (P2b) | P2b was measured at `E357`'s connection (`:98`); the skeleton form is unprobed | **constrains:** Step 1's MF4 runs both at the skeleton |
 | gate row K2 (design `:388`); `docs/arcs/parts/shrednet-SN7.md:841-844`; `E357` SPEC `:838-840`, `:875-876`, `:901-903` | *"a `Connection`'s parts at another index refused"* | `Connection` lands after this element (decision 14), so this element's gate cannot name it. `ConnectionSkeleton` takes the same party and socket parts as `k` and `s` (decision 11). While `checker-core/CK64` is unbuilt two distinct index constants are distinct types, so a `(Party mark-crypto-form)` at a skeleton field typed `(Party party-crypto-form)` refuses, as `E385`'s R3 refuses `(party (mark-of …))` at `(Party party-crypto-form)` (its SPEC `:71`); once `CK64` unfolds a constant (`docs/arcs/checker-core-arc.md:682`) both are `insecure` and it loads (`E341` SPEC `:43`, `:384-386`) | **constrains:** K2 is carried at the skeleton, pinned to today's refusal, and `CK64`'s build re-pins it, as `E341`'s R3. K2 at the connection stays without a home (§5) |
-| the design's predicted red sets (`:393-396`) | M1, the count dropped, reds S3; M4, two `Protocol` arms swapped in `protocol-term`, reds T3 | the party's name is a fixed 24 B, so the name followed by the service is already a distinct byte string for every distinct pair: under M1, `""` against the zero byte and `"ab"` against `"a"` still give two sockets, and only S2 and S4 (the size 24 plus the count) read red. Two arms swapped still print apart, so T3 stays green under a swap. S1's party half, S3 and T1 have no mutant in the design | **constrains:** M1's red set is S2, S4 and T5; M4 is one arm misprinted, `pr-stream` printing `pr-tether`, which T3 and T5 read; M7, M8 and M9 join for S1, S3 and T1; row F1 (each reader) and its mutant M6, row T5 (a golden printed text), and M5 (the port set) join. The design's parties *"chosen so the bytes would otherwise run together"* (`:384-385`) do not exist under a fixed-width name, so S3 runs over one party |
+| the design's predicted red sets (`:393-396`) | M1, the count dropped, reds S3; M2, the nibbles swapped, reds S2 and T4; M4, two `Protocol` arms swapped in `protocol-term`, reds T3 | the party's name is a fixed 24 B, so the name followed by the service is already a distinct byte string for every distinct pair: under M1, `""` against the zero byte and `"ab"` against `"a"` still give two sockets, and only S2 and S4 (the size 24 plus the count) read red. Two arms swapped still print apart, so T3 stays green under a swap. M2, the nibbles swapped (S2 and T4 predicted), leaves S2 green: the rows child prints `s2` as decimals, and the hex reaches only T4 and the digests T5 prints. S1's party half, S3 and T1 have no mutant in the design | **constrains:** M1's red set is S2, S4 and T5; M2's is T4 and T5; M4 is one arm misprinted, `pr-stream` printing `pr-tether`, which T3 and T5 read; M7, M8 and M9 join for S1, S3 and T1; row F1 (each reader) and its mutant M6, row T5 (a golden printed text), and M5 (the port set) join. The design's parties *"chosen so the bytes would otherwise run together"* (`:384-385`) do not exist under a fixed-width name, so S3 runs over one party |
 | the goldens S2, T2, T5 | one golden socket digest for a fixed key and service, little-endian (`:382-383`) | derived, not measured: a Python mirror of RFC 9923's FNV-1a-64 (FD-238, `records/findings.md:6762`) and `E385`'s layout gives, for `party-of "dest-key"` and service `canvas`, the socket digest bytes `189 69 223 60 188 40 49 238` then sixteen zeros and size 38; it reproduces `E385`'s V1 lines for `a` and `foobar` (its SPEC `:359-360`). Size 38 is P1's reading (`:96`) | **constrains:** Step 1's MF6 confirms each golden on the tree before the judge holds it |
 | `tools/test/run-tests.sh`, the phase | one phase line (`:401-407`) | `run_phase` lines reach 165 (`:440-441`); SPECs claim 166 to 175 (`E385` 174, `E386` 175). `Phase 176` and `run_phase 176` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/` at `1ae7a8c5`, working tree included | **constrains:** Phase 176, re-grepped at Step 0; the line cut against the index's copy |
 | the registration witness, `prog/gate-registration.chiral:31-38` | none named | every judge is named by a `judge_build` call or the one assignment it reads | **constrains:** one `JUDGE=` line, as `tools/test/route.sh:39` |
@@ -95,10 +95,10 @@ every shrednet target below is the audited SPEC text of its element, and Step
   skeleton, K2 re-pinned by `CK64`; the red sets above, F1, T5 and M5 to M9;
   the goldens confirmed at MF6; `skf-link-crypto-form`; `skf-` and `gsk-`;
   Phase 176; the `JUDGE=` line.
-- **Refusals:** none. Every target admits K1, S1, O1, C2 and P-a. The two
-  corrections of the packet's predictions are gate arithmetic the packet left
-  for this stage (*"Gate rows, for the SPEC to fix"*, `:381`), and change no
-  shape.
+- **Refusals:** none. Every target admits K1, S1, O1, C2 and P-a. The three
+  corrections of the packet's predictions (M1, M2, M4) are gate arithmetic
+  the packet left for this stage (*"Gate rows, for the SPEC to fix"*,
+  `:381`), and change no shape.
 
 **Prior art.** The design's stands: FD-118 (`records/findings.md:4087`,
 `:4091`) pins the socket's form, SFS's HostID a hash of the key and SPKI/SDSI's
@@ -106,14 +106,15 @@ local name under a key, a service hashed with the party's name and no
 registry. The gate's goldens rest on FD-238's RFC 9923 definition and
 little-endian order, the vectors `E385`'s gate already holds. Queries of
 `records/findings.md` this stage for `9293`, `socket pair` and `virtual port`
-matched nothing; `onion` matched FD rows on Tor's per-link CircID
+matched no row on point (`9293` hits a document number, `socket pair` Linux's
+`socketpair` sockets); `onion` matched FD rows on Tor's per-link CircID
 (`records/findings.md:1366`), which say nothing of the onion service's
 virtual port. Owed, unpinned, as the design left them (`:106-117`): RFC
 9293's socket pair, the conventional record a TCP connection holds its ends
 in, and Tor's onion-service virtual port, a service number beside the
-key-derived address and outside it, the opposite of `:793` (a). Neither moves
-a row here: `records/author-calls.md:793` (a) fixes the service inside the
-digest.
+key-derived address and outside it, the opposite of
+`records/author-calls.md:793` (a). Neither moves a row here: that ruling fixes
+the service inside the digest.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -476,7 +477,7 @@ digest.
   that lib. The base set resolves over `$REPO/lib`. A
   `mutant LABEL FILE NEEDLE REPL` helper copies `lib/` to a scratch directory
   (refusing a symlink), applies the edit with `route.sh`'s `edit`
-  (`tools/test/route.sh:46-53`; refused unless the needle matches once and
+  (`tools/test/route.sh:46-54`; refused unless the needle matches once and
   the file changed; a refused edit hands in the base sources, which the judge
   reads red), and resolves its set; §4's nine mutants are its calls. The
   judge is built with `judge_build "$JUDGE" gate-skeleton-main`
@@ -575,16 +576,93 @@ digest.
     virtual port, a `research` run if a later stage leans on either.
 - **For the session:**
   - The ledger row reads rows *"S1 to S4, K1, K2, T1 to T4, A1; run mutants M1
-    to M4"*; this SPEC adds RC, F1 and T5 and runs M1 to M9, with M1's and
-    M4's red sets corrected (§2). Its size counted a `MAP.md` line, which is
+    to M4"*; this SPEC adds RC, F1 and T5 and runs M1 to M9, with M1's, M2's
+    and M4's red sets corrected (§2). Its size counted a `MAP.md` line, which is
     not owed.
   - `E385`'s SPEC reads N1's exempt count as six (`:381-382`); after Step 2
     the judge reads eight.
   - The design's residues 2, 3, 4 and 6 (`:420-432`) are the session's and
     the owning rows', untouched here.
+  - `checker-core/CK64`'s row (`docs/arcs/checker-core-arc.md:682`) names no
+    row its build re-pins. K2 here joins `E341`'s R3 and `E385`'s R3 as
+    refusals that turn to loads when it lands; the row is the session's to
+    amend.
 - **Follow-on:** `pipeline-audit` at SPEC level on this file; then implement,
   after `E385` lands; then `E357`.
 - **Related:** [[arcs/shrednet-arc]] `SN40`, `SN7` (`E357`), `SN16`
   (`E385`), `SN1` (`E341`), `SN41` (`E342`), `SN17` (`E391`), `SN12`
   (`E358`), `SN13` (`E379`), `SN27`, `SN31`; `scriba/S16`;
   `checker-core/CK64`; `enforcement/N54`; `E181`; `E350`; FD-118, FD-238.
+
+## 6. SPEC audit, 2026-11-22
+
+Run by `pipeline-audit` at SPEC level against the bundle of
+`tools/pack/pack.py E394 --audit spec`, at HEAD `eb46a5c5`. Verdict:
+**audited, text-level**, no blocking FLAG; the seven FIXes below made in
+place. Nothing was compiled or run: builds and `tools/contain/contain.sh` are
+on hold on this VM. The text holds; its readings are owed.
+
+**What held.**
+
+- **The goldens.** Recomputed in a scratch Python mirror of RFC 9923's
+  FNV-1a-64 (FD-238, `records/findings.md:6762`) and `E385`'s layout (the
+  8 B little-endian word, then 16 zero bytes): it reproduces `E385`'s four V1
+  lines, and gives S2's bytes `189 69 223 60 188 40 49 238` and sixteen zeros,
+  S4's `32 33 33 34 38`, S1's `same differs differs`, S3's `differs differs`,
+  T5's three digests (`a0c970191c563d0e…` size 10, `97a7bb7059408096…` size 8,
+  `bd45df3cbc2831ee…` size 38), and T4's 512 characters.
+- **The red sets.** The same mirror run under M1, M7 and M8 gives each S row
+  as §4 pins it (M1 `24 25 25 26 30`; M7 `same differs same`, `8 9 9 10 14`;
+  M8 `same same differs`, `same same`, `24 24 24 24 24`). M1's correction
+  holds: a fixed 24 B name keeps `""` against the zero byte and `ab` against
+  `a` apart without the count, so S3 stays green and only S2, S4 and T5 read
+  the drop. M4's holds: a swap of two arms prints them apart, so T3 needs a
+  misprint. M2's predicted S2 does not hold, `s2` printing decimals (FIX 1).
+  M3, M5, M6 and M9 follow from the row definitions in Step 5: F1 compares
+  two texts from the same printer, so only a reader mutant reaches it; T1
+  compares text with its own `Term`, so only a spelling that splits on read
+  (M9) reaches it.
+- **The needles.** Each of M1 to M9 occurs once, on one line, in §3's text
+  over `E385`'s Step 2 module; `E385`'s K1 to K4 and K7 still occur once
+  each; every module text and every mutated text balances its parentheses
+  form by form. M7 and M8 call `str->bytes`, a prelude extern
+  (`lib/prelude/prelude.chiral:91`), so no mutant stops the rows child.
+- **The exempt count.** An atom count over `E385`'s Step 2 text plus Step 2
+  here, comments and string literals dropped, reads eight `fnv1a-64` or
+  `ch-whole` atoms, six of them `E385`'s (its SPEC `:381-382`). The literal
+  and the two defs land in one commit, or N1 reds between them.
+- **K2.** `k2r` is `E385`'s R3 (its SPEC `:71`) one field deeper; it refuses
+  while `checker-core/CK64` is unbuilt and loads after (`E341` SPEC `:43`,
+  `:384-386`), so `CK64`'s build re-pins it.
+- **The order.** Decision 14 (design `:339`): `E357`'s SPEC §8 imports
+  `skeleton`, never `skeleton-print` (`E357` SPEC `:176-179`), and its Step 0
+  waits on this element's phase line (§9 fix 6).
+- **Phase 176.** `Phase 176` and `run_phase 176` occur only in this SPEC
+  across `docs/`, `records/`, `tools/`, `prog/`, `lib/` and `.planning/`,
+  working tree included; `E383`'s SPEC, drafted since, takes 177.
+- **Names.** Every name of the face, the readers, the helpers and
+  `skf-link-crypto-form` has no `git grep -w` site at `eb46a5c5`; none meets
+  a reserved word (`docs/arcs/parts/shrednet-SN41.md:270`).
+
+**FIXes.**
+
+1. §2's red-set row named M1 and M4 as the packet's corrected predictions
+   and left M2's out: the packet's S2 under M2 does not read red, and T5
+   does. The row, the refusals line and §5 name it.
+2. The refusals line said two corrections; three.
+3. §2's needle row and Step 7 cited `tools/test/route.sh:46-53`; `edit`
+   closes at `:54`, as `E385`'s SPEC cites it.
+4. Prior art cited a bare `:793` after a design citation, which reads as the
+   design's line; it names `records/author-calls.md:793`.
+5. Prior art said `9293` and `socket pair` matched nothing in
+   `records/findings.md`; each matches incidental strings, none on point.
+6. §5 named no home for `CK64`'s re-pin of K2; `CK64`'s row lists none. The
+   session bullet names it beside `E341`'s and `E385`'s R3.
+7. This section.
+
+**Owed measurements.** Step 1's MF1 to MF8, in the implementation run before
+it writes anything: the module texts compiling (MF1), A1 and M5 (MF2),
+Phases 138 and 139 over the new names (MF3), K1 and K2 at the skeleton (MF4,
+MF5), the derived goldens on the tree (MF6), each mutant's red set (MF7), and
+Phase 174 at eight (MF8). A reading other than §3's predicted one stops the
+run and returns to the session.
