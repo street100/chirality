@@ -3,7 +3,7 @@ element: E389
 slug: type-level-content-lowers-by
 title: **Type-level content lowers by kind**
 design: arcs/parts/lowering-and-emit-LE85.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -171,8 +171,11 @@ large elimination (the design's owed question).
     two lines).
 - **Change, the gate:** Phase 185, on the pattern of `E325`'s native gate and
   Phase 46 (`tools/test/peel-index.sh`: a blob per fixture resolved over
-  `lib:prog`, compiled and run as one child, every mutant re-resolving the same
-  fixtures over a mutated `lib/` copy). The rows (each fixture 3 to 6 lines;
+  `lib:prog` once, compiled and run as one child; every mutant a compiler built
+  from `prog/compiler.prog` over a scratch `lib/` with one edit, run over the
+  same fixture blobs, `peel-index.sh:12-21`, `:83-105`). A mutant in
+  `module/loader` (`MO`) reaches the fixtures this way, since the compiler
+  loads them. The rows (each fixture 3 to 6 lines;
   sources in `records/probes/session-5ac3cc62-le85.tar.xz` `le85/run/`, the audit's
   `le85-audit/probes/`, and this run's `records/probes/session-5ac3cc62-e389-spec.tar.xz`):
 
@@ -264,20 +267,42 @@ large elimination (the design's owed question).
   base, its whole red set measured and pinned:
   - `MF`: `term->ncore`'s six type-former arms removed and `(_ (none))` restored.
     It breaks every row whose body holds a type former, at least `G1`, `G2`,
-    `L1`, `L2`, `D1`, `F1`.
-  - `MC`: the `t-case` arm removed. It breaks `C1` and `C2`.
+    `L2` and `D1`, and `L1` and `F1` unless `E325` has landed and erases their
+    `q0` positions before the peel.
+  - `MC`: the `t-case` arm answers `(none)`, the base's reading of a case
+    type. It breaks `C1` and `C2`. Removing the arm instead would fall to the
+    new default, `nt-word`, and the TAL check matches `tt-word` against any
+    one-word type (`lib/lowering/tal/check.chiral:65-71`), so `C1`'s `(+ y 1)`
+    and `C2`'s unused `y` would run and the mutant could find nothing.
   - `MR`: the erased-kind test reverted to `(false (none))`. It breaks `R1`.
   - `MD`: `term->ntalty`'s default back to `(_ (none))`. It breaks the rows
     holding a universe at a kept position or codomain, at least `G1`, `G2`, `D1`.
-  - `MA`: the `t-ann` arm removed. It breaks `F2` and `F3`.
+  - `MA`: the `t-ann` arm answers `(none)`, for the reason `MC` gives. It
+    breaks `F2` and `F3`. `F3`'s annotation is a domain, which `sig-spine` does
+    not rewrite (`spine-odd?` walks codomains only, `le85-audit/run/signorm.diff`),
+    so the arm carries it.
   - `MN`: `front-load`'s `(sig-spine sig)` back to `sig`. It breaks `S1` to `S5`
     (`over-application`, `reference stays upper`, `partial application`; the
     audit's `C1` and `C1s` readings).
   - `MO`, the order mutant: `load-declare` (`lib/module/loader.chiral`) installs
     `(gb-defined (t-type 0))` where `E328` installs `(gb-declared)` (`E328` SPEC
-    `:28`, `:55`), restoring the placeholder body. It breaks `B1` (the audit's `C1`
-    ran exit 9 there, the constant `0` in `k`'s place) and `B2` (refused there,
-    `duplicate label … k`), which is the build order held by the gate.
+    `:28`, `:55`), restoring the placeholder body. Its needle spans `load-declare`'s
+    install wide enough to occur once in the file, since `load-finish` and
+    `load-def` also case `(gb-declared)`, and the script asserts that count. The loader
+    reaches the mutated compiler through `compile-front`'s `surface/parse` import
+    (`compile-front.chiral:18`, `parse.chiral:44`). It breaks `B1`: the entry is
+    not pending, so the unit's end passes it, and the peel lowers `(t-type 0)` to
+    the constant `0` in `k`'s place (the audit's `C1` ran exit 9 at HEAD, the same
+    body). It breaks `B2`: the def meets a defined incumbent and `load-def`
+    refuses `definition redeclared: k` at load (`E328` SPEC `:54`). HEAD's `C1`
+    refused it at emit, `duplicate label … k`, a reading from before `E328`.
+    Either way the mutant shows the gate holds the build order.
+- **What no row pins:** which carrier `ntalty-case` picks. The selected arm's
+  carrier, the shared carrier and `nt-word` all pass the TAL check, which is
+  word-compatible (`check.chiral:65-71`), so a mutant that always answers
+  `nt-word` would run every row. `MC` pins that the arm exists. The choice is
+  a precision with no runtime witness, the same limit `LE80` states for
+  `tt-word` (§5).
 - **Done when:** `tools/test/run-tests.sh` prints Phase 185 green and Phase 46
   green on the promoted binary, each of `MF`, `MC`, `MR`, `MD`, `MA`, `MN`, `MO`
   reddens exactly its pinned set, `C1 == C2`, and step 2's record shows every root
