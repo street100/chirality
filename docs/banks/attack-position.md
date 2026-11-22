@@ -477,3 +477,12 @@ Two classes the revisit against FD-237 added to the position. Shard 7's table si
 |---|---|---|---|
 | a sentinel id taken as a real one: `SO_PEERCRED` succeeds on a socket with no peer, answering pid 0 and uid and gid `0xffffffff`, and an id unmapped in the reader's namespace reads 65534 | 289 (`:250`) | FD-237 | `shrednet/SN43`: `pcr-no-peer` takes `ENODATA` and the `0xffffffff` ids, pid 0 is a field value meaning no number in this namespace; 65534 is a named limit, since nothing tells it apart from a real id |
 | a descriptor a read installs as a side effect: `SO_PEERPIDFD` opens a pidfd into the reader's table, leaked on any path that does not close it | 775 (`:627`), 403 | FD-237 | `shrednet/SN43`: the pidfd is read for its pidfs inode and closed on every arm; a census gate holds the descriptor count unchanged across every arm, and a full table answers `pcr-err` 24 (gate F1) |
+
+### Shard 11, continued: a lookup whose answer returns to the party that chose the key · **swept by `shrednet/SN17`'s design (2026-11-22), not minted**
+
+Two classes the holder of `shrednet/SN17` adds to the position: a holder looks up a digest an adjacent asker sent and answers it with the value. Shard 11's table sits mid-file, so they land here by the bank's convention for a mid-file shard. Held as `docs/arcs/parts/shrednet-SN17.md` §The position states.
+
+| class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|
+| the answer's presence tells the asker whether a value is held | 204 (`:178`), 203 (`:177`) | FD-96 §5, the deduplication oracle (`records/findings.md:3656`, `CMPHPS:256`, `:259`) | limit, the reach model's own: an answer reveals a holding to whoever can ask, as a holdings summary does (`.planning/REACH-MODEL.md:418-419`); `SN17` holds only values put up open, gated holdings `SN27`'s and `SN22`'s |
+| one small ask draws an answer many parcels long | 406 (`:351`), 405 (`:350`) | none pinned | construction: the fixed schedule caps each link's rate (`E347`), one give per digest, link and row in progress, a room of gives, the round robin over sources; limit: an adjacent asker can keep a holder's link busy with gives that link carries back to it |
