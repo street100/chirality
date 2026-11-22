@@ -1,0 +1,5 @@
+; e384_list.prog -- E384 Phase 57, row R30: prelude/list's defs apply arrow parameters with no closure built, the skip list empty
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(import "prelude/list")
+(def compile-main (-> I64 I64) (lam (n) (- 42 n)))

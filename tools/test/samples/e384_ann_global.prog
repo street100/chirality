@@ -1,0 +1,5 @@
+; e384_ann_global.prog -- E384 Phase 57, row R34: an annotated global head lowered as a direct call, exit 42
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def compile-main (-> I64 I64) (lam (n) ((the (-> I64 I64) inc) 41)))

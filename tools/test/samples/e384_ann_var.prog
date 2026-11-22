@@ -1,0 +1,6 @@
+; e384_ann_var.prog -- E384 Phase 57, row R33: an annotated variable head dispatched through #(applyn:1), exit 42
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def ap (-> (-> I64 I64) I64 I64) (lam (f x) ((the (-> I64 I64) f) x)))
+(def compile-main (-> I64 I64) (lam (n) (ap inc 41)))

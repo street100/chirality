@@ -1,0 +1,54 @@
+; e384-skips.prog -- the E384 skip-list probe, read by Phase 57's rows R30 and
+; R31 (docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md §3 step 1).
+;
+; It reads a fixture's blob on stdin and runs the round `compile-all` runs
+; first: `front-load`, `entry-gate` at `compile-main`, `front-round` with no
+; exclusions, then `back-program-x`. For each skip record of the round's
+; `br-ok` list it prints one line, `==E384== <def> | <tag> | <detail>`
+; (lib/lowering/skip-diag.chiral's `skrec-name`, `skwhy-tag`, `skwhy-detail`),
+; then `==E384== end`. A load, entry, front or back error prints
+; `==E384== load|entry|front|back <msg>` and no end line.
+;
+; One round only: `compile-all` re-runs a round only when emission fails with a
+; newly named dispatcher arm, and an empty sum names no arm. A skip is printed by
+; the compiler only when emission fails, so this probe is how a judge reads the
+; list of a program that compiles.
+;
+; It asserts nothing and always exits 0. The verdict is the judge's,
+; `prog/gate-closure-dispatch.chiral`, over these bytes. It imports nothing
+; under `lowering/compile-emit`.
+(import "prelude/prelude")
+(import "lowering/compile-front")
+(import "lowering/compile-back")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def e384-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (e384-read-go fd (bcat acc chunk)))))))
+
+(def e384-say (=> Str Unit) (lam (s) (put (str-cat "==E384== " (str-cat s "\n")))))
+
+(declare e384-recs (=> (List SkRec) Unit))
+(def e384-recs (lam (rs) (case rs (nil unit) ((cons s r)
+  (let (w (skrec-why s))
+    (do (e384-say (str-cat (skrec-name s) (str-cat " | " (str-cat (skwhy-tag w) (str-cat " | " (skwhy-detail w))))))
+        (e384-recs r)))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (e384-read-go 0 (str->bytes ""))))
+      (case (front-load src)
+        ((fl-err m) (do (e384-say (str-cat "load " m)) 0))
+        ((fl-ok sig0) (case (entry-gate sig0 "compile-main")
+          ((fl-err m) (do (e384-say (str-cat "entry " m)) 0))
+          ((fl-ok sig) (case (front-round sig "compile-main" nil)
+            ((fr-err m) (do (e384-say (str-cat "front " m)) 0))
+            ((fr-ok defs datas prims ports dsk)
+              (case (back-program-x defs datas prims dsk) ((pair br fails)
+                (case br
+                  ((br-err m) (do (e384-say (str-cat "back " m)) 0))
+                  ((br-ok fns lits skips) (do (e384-recs skips) (e384-say "end") 0))))))))))))))

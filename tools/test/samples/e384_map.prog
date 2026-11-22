@@ -1,0 +1,6 @@
+; e384_map.prog -- E384 Phase 57, row R31: prelude/map applies arrow parameters above its one family's arity, the skip list empty
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/map")
+(def compile-main (-> I64 I64) (lam (n) (- 42 n)))
