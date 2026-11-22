@@ -144,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-bc5a1a94}"
+BASE_REV="${E185_BASE_REV:-3e3f3f2c}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -384,3 +384,4 @@ exit 0
 # ⚑ E338 IS THE NINTH SUCH CHANGE, AND THE PIN MOVES AGAIN. Six routines joined `sys-lib`, which every image carries (`nb-sock-listen`, `nb-sock-accept`, `nb-sa-un-ok` and the bind, listen and accept4 helpers), so the fixture's image grew a page: 70,008 bytes under `6b355a06`'s binary, 74,104 under E338's (`efb42830`). Measured 2026-11-19 before the move: `c3c88e3b`'s binary and `6b355a06`'s emit the fixture byte for byte (R6 green in the 1,430/0 suite at `6b355a06`), and R6 is red against `6b355a06` only for this change, with R1 to R5 ok. The default at :147 moves from `c3c88e3b` to E338's landing commit, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
 # ⚑ E266 STEP 2 IS THE TENTH SUCH CHANGE, AND THE PIN MOVES AGAIN. The entry stub's first instruction now reserves the entry's tail area, `sub rsp, imm32`, 7 B in every stub, so every image moves from the stub on: the fixture is 74,104 bytes under `c0cdbb64`'s binary (efb42830) and 74,111 under E266's (8f612321), differing from char 97. Measured 2026-11-19 before the move: R6 green against `c0cdbb64` with the promoted binary on an unmodified copy of HEAD (12 ok, 0 FAIL), and red against it only for this change with E266's candidate, R1 to R5 ok. The default at :147 moves from `c0cdbb64` to E266's landing commit, the commit holding the promoted binary. This note sits below the last command because the lines above it are cited by number.
 # ⚑ E199 MOVES THE PIN AGAIN (2026-11-19). The fd send's wrapper and the sendto worker joined `sys-lib`, so the fixture keeps 74,111 bytes and its bytes move under E199's binary (`68a8914b`). The default at :147 moves to E199's landing commit `bc5a1a94`.
+# ⚑ E339 MOVES THE PIN AGAIN (2026-11-22). Five routines joined `sys-lib` (the recv-fd helper, decode and wrapper), so the fixture grew a page: 74,111 bytes under E364's binary (`7aa1941e`), 78,207 under E339's (`91c41919`). Measured on shredtower before the move: R6 green at `9b71e67c` (12 ok) and red there only under E339's candidate, R1 to R5 ok. The default at :147 moves to E339's landing commit `3e3f3f2c`, the commit holding the promoted binary.
