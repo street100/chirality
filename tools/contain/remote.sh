@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # remote.sh -- run one contained command on shredtower, on a committed tree.
 #
-#   tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF] [-o PATH]... -- COMMAND [ARGS...]
+#   tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF | -w] [-o PATH]... -- COMMAND [ARGS...]
 #
 # Builds do not run on the sandbox VM (author, 2026-11-22: "Dont build on the
 # vm? wrap on shredtower"). The VM has 3.9 GB and contain.sh admits nothing
@@ -9,9 +9,11 @@
 # over tailnet SSH as the unprivileged user shea (/kb/systems/jump-host.md).
 #
 # What runs: the tree at REF (default HEAD), pushed to a bare repository on
-# shredtower and checked out fresh under ~/chirality-builds/NAME. Only
-# committed state travels, so commit (a WIP commit on a worktree branch is
-# fine) before calling. COMMAND runs from the checkout's root.
+# shredtower and checked out fresh under ~/chirality-builds/NAME. With -w,
+# the working tree of the current directory's checkout travels instead,
+# tracked and untracked files (ignored ones excluded) as they are on disk:
+# it is written to a commit object through a scratch index, so no branch,
+# index or stash of the checkout moves. COMMAND runs from the checkout's root.
 #
 # How it is contained: by contain.sh itself, the copy in this tree (shipped
 # beside the checkout, so a run on an older REF still gets today's wrapper),
@@ -39,20 +41,30 @@ usage: tools/contain/remote.sh [-m MB] [-t SECONDS] [-n NAME] [-c REF] [-o PATH]
   -t SECONDS  kill the run after this long   (default none)
   -n NAME     checkout name on shredtower    (default the REF's short hash)
   -c REF      committed tree to run          (default HEAD)
+  -w          run the working tree as it is on disk, uncommitted edits included
   -o PATH     copy PATH back after the run; repeatable
 U
   exit 2
 }
 HOST="${CHIRALITY_REMOTE_HOST:-shea@100.64.0.5}"
-MEM="${CHIRALITY_CONTAIN_MB:-3072}"; TMO=""; NAME=""; REF="HEAD"; OUTS=()
-while getopts "m:t:n:c:o:" o; do
-  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; n) NAME="$OPTARG" ;; c) REF="$OPTARG" ;; o) OUTS+=("$OPTARG") ;; *) usage ;; esac
+MEM="${CHIRALITY_CONTAIN_MB:-3072}"; TMO=""; NAME=""; REF="HEAD"; WT=""; OUTS=()
+while getopts "m:t:n:c:wo:" o; do
+  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; n) NAME="$OPTARG" ;; c) REF="$OPTARG" ;; w) WT=1 ;; o) OUTS+=("$OPTARG") ;; *) usage ;; esac
 done
 shift $((OPTIND-1))
 [ "${1:-}" = "--" ] && shift
 [ $# -ge 1 ] || usage
 
-SHA=$(git rev-parse --verify "$REF^{commit}") || { echo "remote.sh: no commit at $REF" >&2; exit 2; }
+if [ -n "$WT" ]; then
+  IDX=$(mktemp); trap 'rm -f "$IDX"' EXIT
+  TOP=$(git rev-parse --show-toplevel) || exit 2
+  ( cd "$TOP" && cp "$(git rev-parse --git-path index)" "$IDX" && GIT_INDEX_FILE="$IDX" git add -A . ) \
+    || { echo "remote.sh: cannot snapshot the working tree" >&2; exit 2; }
+  TREE=$(cd "$TOP" && GIT_INDEX_FILE="$IDX" git write-tree) || exit 2
+  SHA=$(git commit-tree "$TREE" -p HEAD -m "remote.sh working-tree snapshot") || exit 2
+else
+  SHA=$(git rev-parse --verify "$REF^{commit}") || { echo "remote.sh: no commit at $REF" >&2; exit 2; }
+fi
 NAME="${NAME:-${SHA:0:8}}"
 case "$NAME" in *[!A-Za-z0-9._-]*|"") echo "remote.sh: bad name $NAME" >&2; exit 2 ;; esac
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST")
