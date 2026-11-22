@@ -20,15 +20,21 @@
 #     cgroup-v2.rst, "Delegation Containment");
 #   - /etc/dinit.d/chirality-cgroup, a scripted service running make at boot
 #     (/sys/fs/cgroup is rebuilt every boot), enabled;
-#   - /etc/sudoers.d/chirality-cgroup, one rule: shea may run
-#     `tee /sys/fs/cgroup/chirality/cgroup.procs` as root and nothing else,
-#     which moves a pid into the subtree. checked with visudo -c before it
-#     stays.
+#   - /usr/local/sbin/chirality-cgroup-enter, run by sudo: it writes its OWN
+#     pid into the subtree, drops back to the calling user (setpriv, uid, gid
+#     and groups from SUDO_UID/SUDO_GID) and execs the command. No caller
+#     names a pid, so no process but the caller's own new one can be moved
+#     under limits the caller controls;
+#   - /etc/sudoers.d/chirality-cgroup, one rule: shea may run that wrapper as
+#     root. checked with visudo -c before it stays.
+#
+# Use, as shea: sudo -n chirality-cgroup-enter -- COMMAND [ARGS...]
 set -eu
 U="${CHIRALITY_BUILD_USER:-shea}"
 CG=/sys/fs/cgroup
 D=$CG/chirality
 SELF=/usr/local/sbin/chirality-cgroup
+ENTER=/usr/local/sbin/chirality-cgroup-enter
 
 make_group() {
   mkdir -p "$D"
@@ -48,8 +54,19 @@ type = scripted
 command = $SELF make
 EOF
     dinitctl enable chirality-cgroup 2>/dev/null || dinitctl reload chirality-cgroup || true
+    cat > "$ENTER" <<EOF
+#!/bin/sh
+# moves itself, never a named pid, into $D, then drops to the sudo caller
+set -eu
+[ "\$(id -u)" = 0 ] && [ -n "\${SUDO_UID:-}" ] && [ "\$SUDO_UID" != 0 ] || { echo "run through sudo, as the build user" >&2; exit 2; }
+[ "\${1:-}" = "--" ] && shift
+[ \$# -ge 1 ] || { echo "usage: chirality-cgroup-enter -- COMMAND [ARGS...]" >&2; exit 2; }
+echo \$\$ > $D/cgroup.procs
+exec /usr/bin/setpriv --reuid="\$SUDO_UID" --regid="\$SUDO_GID" --init-groups -- "\$@"
+EOF
+    chown root:root "$ENTER"; chmod 0755 "$ENTER"
     T=$(mktemp)
-    echo "$U ALL=(root) NOPASSWD: /usr/bin/tee $D/cgroup.procs" > "$T"
+    echo "$U ALL=(root) NOPASSWD: $ENTER" > "$T"
     visudo -cf "$T" >/dev/null
     install -m 0440 "$T" /etc/sudoers.d/chirality-cgroup
     rm -f "$T"
@@ -57,7 +74,7 @@ EOF
     ;;
   remove)
     dinitctl disable chirality-cgroup 2>/dev/null || true
-    rm -f /etc/dinit.d/chirality-cgroup /etc/sudoers.d/chirality-cgroup "$SELF"
+    rm -f /etc/dinit.d/chirality-cgroup /etc/sudoers.d/chirality-cgroup "$SELF" "$ENTER"
     rmdir "$D" 2>/dev/null || echo "chirality-cgroup: $D still holds groups; left in place"
     ;;
   *) echo "usage: $0 install | make | remove" >&2; exit 2 ;;
