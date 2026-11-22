@@ -5,7 +5,7 @@ title: the connection type, a linear value naming its first link, over the hop t
 kind: primitive
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -1158,7 +1158,7 @@ Shape B, every other decision and the mint packet's shape hold.
 - **Decisions 10 and 24, the wake (SN-44).** `hop-table-wake` lends each
   stream and tether `Sock` into the vector ahead of its caller's lent `Sock`s,
   with its caller's `LSock`s, calls `sock-poll` once, restores each `Sock` to
-  its arm by the same order and answers the caller's two vectors with their
+  its arm, the last lent first, and answers the caller's two vectors with their
   marks; it takes the caller's next instant as `(Maybe I64)`, its timeout the
   least of that and its links' next beats, less `now`. `hop-table-step` passes
   `none` and `ps-nil` and lends its own caller's `LSock`s; `pool-bus-step`

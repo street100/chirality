@@ -3,7 +3,7 @@ element: E356
 slug: hop-tables-crossings-send-receive
 title: "**The hop table's crossings: a send and a receive that never wait and keep the Sock on every arm, a poll built at the floor from handles, one aligned …"
 design: arcs/parts/shrednet-SN7.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -1100,10 +1100,10 @@ and the reader, and run in the land checks; no build ran it at this revisit.
   the cell.
 - `nb-sock-poll-back(cell, vec, i)`: rebuilds the vector from index `i` by
   `ti-cona` at the entry's tag with the same handle, its mark and the rebuilt
-  tail: the mark is the Bool `op-lti` answers for `0 < h` false or `h` past
-  `2147483647` (the out-of-range entry, true), else for `0 < b6 + b7`, `b6`
-  and `b7` the `revents` bytes at `8i + 6` and `8i + 7` by `ti-bget`; `nil`
-  answers itself.
+  tail: the mark is true where `put` wrote `-1` (byte `8i + 3` past `127`, no
+  word in range has its top bit set), else the Bool `op-lti` answers for
+  `0 < b6 + b7`, `b6` and `b7` the `revents` bytes at `8i + 6` and `8i + 7`,
+  each by `ti-bget`; the word is bounded once, in `put`; `nil` answers itself.
 - `nb-sock-poll(v, w, t)`: `nv` the Sock count, `n` the total; a fresh
   `8n`-byte cell; the Socks put from index 0, the LSocks from `nv`; the
   timeout clamped, below 0 to `-1` and above `2147483647` to `2147483647`,
@@ -1166,7 +1166,7 @@ derived here, unmeasured, and read at the land:
 |---|---|---|---|
 | MP1 | `nb-sock-poll-put-t`: `POLLIN` written 0 | POLL | [POLL]: the first poll's `a` mark `false`, exit 11 |
 | MP2 | `nb-sock-poll-back-t`: the mark read from byte `8i + 7` alone | POLL | [POLL]: `a` `false` (`POLLIN` sits in byte 6), exit 11 |
-| MP3 | `nb-sock-poll-back-t`: entry `i` marked from entry `i + 1`'s bytes | POLL | [POLL]: `a` read off `c`'s entry, `false`, exit 11 |
+| MP3 | `nb-sock-poll-back-t`: every entry marked from entry 0's bytes | POLL | [POLL]: `c` read off `a`'s entry, `true`, exit 12 |
 | MP4 | `nb-sock-poll-t`: the LSocks put and read back from index 0 | POLL | [POLL]: `l` written over `a`'s entry, so `a` reads `false`, exit 11 |
 | MPB | over SB, `nb-sock-poll-put-t`: the upper bound dropped | POLL-BOUND | [POLL-BOUND]: the word stored as 32 bits reaches `b`, mark `false`, exit 3 |
 
