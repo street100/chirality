@@ -548,3 +548,5 @@ it. Read at `26bfd24c`; probes in §2.6. Fixes made in place:
 **FLAG, Q1 (author):** the alarm handler is N1 (answers in place, or connects by name per
 alarm; reaches no held resident), N1t (the handler threads the supervisor's `SockVec`), or
 N2 (the supervisor writes a fixed alarm frame to the resident). Recommendation N1t.
+
+⚑ *2026-11-22: Q1 ruled by the author, in session, choosing (d) (`records/author-calls.md:816`): the typed alarm is written to the resident's own socket with no wait, the answer arrives through `poll`, and silence, garbage and hangup are bad input on the response ladder ([[arcs/alarm-response-arc]]). The delivery is `alarm-response/AR4`; element 3 above is written for N1t and is owed a revisit against (d) before its mint. Elements 1 and 2 do not change.*

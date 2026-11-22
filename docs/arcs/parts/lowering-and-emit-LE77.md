@@ -410,3 +410,5 @@ row is homed per residue R3, and this section is void.
 - **R6.** No bank names the missing one-byte cell. [[banks/memory]] Shard 6 or
   [[banks/text]] could carry a line pointing at §2's count. Under D it is that row's
   bank; under A it is a limit.
+
+⚑ *2026-11-22: Q1 ruled by the author, in session, choosing (a), Shape D (`records/author-calls.md:813`), widened to 73 sites with the three census strays. `LE77` closes with no element; R3's row is `lowering-and-emit/LE94`; `chacha-block`'s empty refusal is `crypto-primitives/K78`. §5a and R4 stand unused.*
