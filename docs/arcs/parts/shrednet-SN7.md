@@ -1024,7 +1024,7 @@ other reads it.
 | # | decision | disposition | basis |
 |---|---|---|---|
 | 32 | the bus pair reads a frame each way: the member that read the writer's frame puts a parcel on its own bus link, into its own pool, and the writer hears it through its view of that pool within a bounded window, while every frame the writer writes there is not idle; each heard payload is compared byte for byte with the pattern the other member put, by no hash. A member's wake both writes its due beat and scans its views, so a step that serves one of the two per wake fails the row | RESOLVED | requirement 1's *"exchange"* (`docs/arcs/shrednet-arc.md:138-139`); decision 10, one wake writes then polls and reads; decision 13, a view is scanned every wake; decision 18, the join is mutual; `SN5` question 7 on a hash compare where the row asks byte-equal (`shrednet-SN5.md:195`) |
-| 33 | a stream parcel crosses the bus pair's two processes when this element builds: after the join, the connecting member opens a second connection to the same listening address and the listening member accepts it (`E338`), each hands its `Sock` to `node-link-stream` in its own table beside its bus link, and a payload crosses each way, served by `pool-bus-step`'s call into the wake. The join `Sock` carries no stream, since bytes after the join close the view (decision 17). Opening the `Sock` in a gate subject leaves decision 23 standing: `SN14`'s establishment module stays the library's opener | RESOLVED | decision 23, the arm reads only a `Sock`; the makers and `hop-table-wake` are generic in `B` (decision 24), and a stream link and a bus link share one table at a bus vector in the SPEC's Q4; the bus pair's join `Sock` is already a subject's `sock-connect` and `sock-accept` (E357 SPEC `:254-256`); `E379`'s establishment defs wrap the same crossings (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:74`) |
+| 33 | a stream parcel crosses the bus pair's two processes when this element builds: after the join, the connecting member opens a second connection to the same listening address and the listening member accepts it (`E338`), each hands its `Sock` to `node-link-stream` in its own table beside its bus link, the listening member's accepted link at the local range and the connecting member's dialled one at the slot range (decision 29; ⚑ *said until 2026-11-22 with no range named*), and a payload crosses each way, served by `pool-bus-step`'s call into the wake. The join `Sock` carries no stream, since bytes after the join close the view (decision 17). Opening the `Sock` in a gate subject leaves decision 23 standing: `SN14`'s establishment module stays the library's opener | RESOLVED | decision 23, the arm reads only a `Sock`; the makers and `hop-table-wake` are generic in `B` (decision 24), and a stream link and a bus link share one table at a bus vector in the SPEC's Q4; the bus pair's join `Sock` is already a subject's `sock-connect` and `sock-accept` (E357 SPEC `:254-256`); `E379`'s establishment defs wrap the same crossings (`docs/elements/specs/E379-shrednet-protocols-four-profile-forms-SPEC.md:74`) |
 
 **For the SPEC.** Two rows in the bus pair, the reverse frame and the stream
 link, and one mutant: the bus step skipping its view scan on a wake that wrote
@@ -1098,3 +1098,24 @@ channel, QUIC's rising connection-id sequence, and the reused pid FD-237
 found (`records/findings.md:1403`, `:6755`).
 
 **Residue.** `E357`'s SPEC takes `SN18` §12's residue 1 in its revisit.
+
+## ⚑ Revisit SN-33, 2026-11-22: the SPEC's two ranges, and decision 33's accepted link
+
+⚑ Decision 33's two stream links in the bus pair named no range; under
+decision 29 as SN-32 amended it, the listening member's link, made from its
+second `sock-accept`, is an accepted link and takes a local id, and the
+connecting member's, made from its `sock-connect`, is a link this node dials
+and takes the slot range (`docs/arcs/parts/shrednet-SN18.md:1013-1022`,
+residue 1). Decision 33 now says so, in place at `:1027`, 1100 lines held
+through `:1100`. Shape B, the face and every other decision hold.
+
+**The SPEC's spellings.** `E357`'s revisit SN-33 (its SPEC §15) names the
+local range's counter `next-local`, the name this design left to it (`:334`),
+and gives `node-link-stream` and `node-link-tether` a `(slot Bool)` first, the
+caller's range; `node-link-bus` always takes the slot range. The local maker
+refuses when `next-local` is `I64`'s largest value, so no add passes the top,
+one id fewer than decision 29's *"refused only past `I64`'s largest value"*.
+
+**Prior art.** SN-32's, unchanged (`records/shrednet.md` SN-32).
+
+**Residue.** None here; the rows and mutants are the SPEC's §15.

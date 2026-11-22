@@ -3,7 +3,7 @@ element: E397
 slug: forwarding-heard-hop-sent-on
 title: "**Forwarding: a heard hop sent on at most once within a window, every refusal discarded and counted per inbound link, and a hop's code …"
 design: arcs/parts/shrednet-SN19.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -169,14 +169,14 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   `parcel-crypto-form`, generic in `B r v k g`, instantiating none, a value binder spelled `r`, `v`, `k` or `g` in such a def renamed, `E357` SPEC `:1063-1065`):
   - `(def forwarding-window I64 2000)`.
   - `ForwardingDrops ((l CryptoForm))`: `(forwarding-drops (replayed I64) (share I64) (bus I64) (width I64) (encode I64) (no-link I64) (pair I64) (full I64))`.
-  - `ReplayCache ((l CryptoForm))`: `(replay-cache (seen (Map I64 I64)) (order (Pair (List (Pair I64 (Pair I64 I64))) (List (Pair I64 (Pair I64 I64))))) (held (Map I64 I64)) (dropped (Map I64 (ForwardingDrops l))))`; `replay-cache-new`, every map `mtip` and the FIFO two `nil`s.
+  - `ReplayCache ((l CryptoForm))`: `(replay-cache (seen (Map I64 I64)) (order (Pair (List (Pair I64 (Pair I64 I64))) (List (Pair I64 (Pair I64 I64))))) (held (Map I64 I64)) (dropped (Map I64 (ForwardingDrops l))))`; `replay-cache-new`, every map `mtip` and the FIFO two `nil`s. `held` and `dropped` hold the links live at their last insert of a new link and that newest key, and `dropped` key 0, no link's id, every closed link's counts summed (§9).
   - `ForwardingR ((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))`: `(forwarding-sent (next I64) (cache (ReplayCache l)) (1 t (HopTable l p B r v k g)))`, `(forwarding-dropped (next I64) (cache …) (1 t …))`, `(forwarding-mine (entry (Heard l p)) (cache …) (1 t …))`.
   - `forwarding-share`, `(-> (NodeLinkPlan node-link-crypto-form) I64)`: §2 row G.
   - the inbound link's read (§2 row F): no walk here; the hop helper calls `E357`'s `hop-table-link` of `inbound` and cases its four arms, the table handed on from each, and the module names no constructor `hop-table`, so `HopTable`'s fields stay `E357`'s.
   - `forwarding-key`, `(-> I64 Bytes Bytes Bytes I64)`: §2 row H.
-  - `forwarding-sweep`, `now` and the cache: while the FIFO's oldest entry has `now - arrival > forwarding-window`, pop it, `m-delete` its key from `seen`, and take one from its link's `held`, deleting the entry at 0. An entry exactly `W` old stays (decision 4).
-  - a drop helper: the inbound id, a field of `ForwardingDrops`, the cache; one added to that field of that link's counts, zeros when absent. The field is chosen by an index sum or by one def per field, at implement time, against row M; an index sum takes `(l CryptoForm)` first (row A).
-  - the hop helper, generic in `B r v k g` and `(w n I64) (w h I64)`: `now`, `inbound`, the `HopView` at `(n h)`, the cache, the table. In order: (1) `hop-table-link` of `inbound`: `hop-table-link-none` the `no-link` drop, `hop-table-link-bus` the `bus` drop (decision 7), a stream or tether arm's plan kept for (7); (2) `hop-view-key` of width `parcel-width 0 pf-key` and `hop-view-check` of `parcel-width 0 pf-check`, else the `width` drop (decision 1); (3) `enc-onward n h n h` of `hop-view-onward`, any arm but `parcel-encoded` the `encode` drop; (4) `forwarding-key`; (5) `forwarding-sweep`; (6) `m-lookup` of the key in `seen`, `some` the `replayed` drop; (7) the link's `held` at `forwarding-share` of that plan, the `share` drop, never evicting (decision 5); (8) `hop-table-forward n h inbound view t`: `queued` inserts the key at `now` in `seen`, pushes `(now, (key, inbound))` on the FIFO, adds one to `held`, and answers `forwarding-sent` with `next`; `no-link`, `pair` and `full` each the drop of that name, nothing recorded (decisions 6 and 8). Every drop answers `forwarding-dropped` with `hop-view-next`, the view discarded. Never a throw.
+  - `forwarding-sweep`, `now` and the cache: while the FIFO's oldest entry has `now - arrival > forwarding-window`, pop it, `m-delete` its key from `seen`, and take one from its link's `held`, deleting the entry at 0, and nothing when the link has no entry, a closed link's pruned (§9). An entry exactly `W` old stays (decision 4).
+  - a drop helper: the inbound id, a field of `ForwardingDrops`, the cache, the table; one added to that field of that link's counts, zeros when absent, and before an absent link's insert the prune: every `dropped` entry but key 0 whose link `hop-table-link` answers `hop-table-link-none` folded field by field into key 0's counts and removed, the table handed back (§9). The field is chosen by an index sum or by one def per field, at implement time, against row M; an index sum takes `(l CryptoForm)` first (row A).
+  - the hop helper, generic in `B r v k g` and `(w n I64) (w h I64)`: `now`, `inbound`, the `HopView` at `(n h)`, the cache, the table. In order: (1) `hop-table-link` of `inbound`: `hop-table-link-none` the `no-link` drop, `hop-table-link-bus` the `bus` drop (decision 7), a stream or tether arm's plan kept for (7); (2) `hop-view-key` of width `parcel-width 0 pf-key` and `hop-view-check` of `parcel-width 0 pf-check`, else the `width` drop (decision 1); (3) `enc-onward n h n h` of `hop-view-onward`, any arm but `parcel-encoded` the `encode` drop; (4) `forwarding-key`; (5) `forwarding-sweep`; (6) `m-lookup` of the key in `seen`, `some` the `replayed` drop; (7) the link's `held` at `forwarding-share` of that plan, the `share` drop, never evicting (decision 5); (8) `hop-table-forward n h inbound view t`: `queued` inserts the key at `now` in `seen`, pushes `(now, (key, inbound))` on the FIFO, adds one to `held`, first removing every `held` entry whose link `hop-table-link` answers `hop-table-link-none` when `held` has none for `inbound` (§9), and answers `forwarding-sent` with `next`; `no-link`, `pair` and `full` each the drop of that name, nothing recorded (decisions 6 and 8). Every drop answers `forwarding-dropped` with `hop-view-next`, the view discarded. Never a throw.
   - `forwarding-heard`, generic in `B r v k g`: `now`, a `(Heard node-link-crypto-form parcel-crypto-form)`, the cache, the table. The three hop arms call the hop helper at `2048 8`, `1024 8` and `256 3` with the arm's `link` as `inbound`; the three destination arms answer `forwarding-mine` with the entry as given, the cache and the table untouched (decision 9). `peer` is bound and unread.
 - **Check:** P2's root re-run over the committed module; Phases 138 and 139
   run by hand green with the module counted, and Phase 159's C3 with it present.
@@ -197,11 +197,11 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
     `2000 / 1024 + 1 + 0` = 2, and stream link 5. Views come from
     `parcel-make` then `parcel-audience`, each wrapped in its row's `Heard` hop
     arm with `peer` 0; open-built views and onwards by their constructors.
-    Rows F1 to F3, F5 to F9, W2 and H1 of §4, every `now` a row passes
+    Rows F1 to F3, F5 to F10, W2 and H1 of §4, every `now` a row passes
     rising within its sequence, each on a fresh
     `replay-cache-new` unless the row names a sequence. Every printed cache
     reading is `held` per link, the size of `seen` by `m-fold`, and each
-    link's eight counts.
+    link's eight counts, key 0's among them (§9).
   - The bus subject, at `(BusHandlesVec node-link-crypto-form)`: stream link 1
     and `nl-bus` link 2 by `node-link-bus` over `pool-create 79332`, as
     `E357`'s SK2 makes its bus link; row F4; the pool and `Fd` closed.
@@ -215,9 +215,9 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
     the scratch folder the front end passes. A connects to B, then accepts
     from C; B accepts from A, then connects to C; C connects to A, then
     accepts from B; each connect retried until the listener exists. Ids
-    follow: at A, link 1 to B and 2 from C; at B, 1 from A and 2 to C; at C,
-    1 to A and 2 from B. A opens a `(2048 8)` connection over route
-    `(1 2 1)`, `sf-opaque`, `sf-opaque`, `none` (`E357` SPEC `:807-808`), and
+    follow, each accept taking the local range (`E357` SPEC §15): at A, link 1 to B and 65535 from C; at B, 65535 from A and 1 to C; at C,
+    1 to A and 65535 from B. A opens a `(2048 8)` connection over route
+    `(1 1 1)` (⚑ `(1 2 1)` until 2026-11-22, B's dialled link then 2), `sf-opaque`, `sf-opaque`, `none` (`E357` SPEC `:807-808`), and
     puts one payload. B and C print `sent <next>` for each `forwarding-sent`
     and `dropped <next>` for each `forwarding-dropped`, the only fields
     `ForwardingR` hands them, and stop once their outbox is empty after a
@@ -293,7 +293,7 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   - **F5** on link 4, share 2, three distinct hops toward link 2 at 10000:
     sent, sent, `share` 1; the third again at 12001: sent, `held` 1 on link 4.
   - **F6** a hop toward link 2 heard on link 6, which no link holds: the
-    query's `hop-table-link-none`, `no-link` 1 on link 6, `seen` 0. On link 1: a hop toward id 9, `no-link` 1; a `(2048 8)` hop toward
+    query's `hop-table-link-none`, `no-link` 1 on link 6, `seen` 0, and at link 1's first drop below link 6's counts folded under key 0 (§9). On link 1: a hop toward id 9, `no-link` 1; a `(2048 8)` hop toward
     tether link 3, `pair` 1; seventeen distinct `(1024 8)` hops toward link 3,
     sixteen sent and the seventeenth `full` 1; the seventeenth again at once,
     `full` 2 and `replayed` 0, decision 6's honest re-send; `held` 16, every
@@ -321,7 +321,7 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
     `(onward-parcel ` or `(hop-view ` pattern (design position row CWE 200,
     `:266`); no call of `hop-table-route`, `hop-table-route-gated`,
     `hop-table-read` or `hop-table-join-gated` (§2 row P).
-  - **R1** the ring: B's log is exactly `sent 2` then `done`, C's exactly
+  - **R1** the ring: B's log is exactly `sent 1` (⚑ `sent 2` until 2026-11-22) then `done`, C's exactly
     `sent 1` then `done`, A's `delivered` with `fnv1a` of the payload it put,
     then `done`; no role logs a `dropped` or `stopped` line.
   - Phases 138, 139, 152, 154, 159 green with the module counted.
@@ -375,8 +375,8 @@ P5 is closed by §2 row F, and the design's P8 is `E357`'s FW6 (`E357` SPEC
   from this hop on are one parcel inside `W` (F2 pins it); a re-put inside
   `W` past decision 3's skew is dropped; the cache takes `now` as given, so a
   `now` below the last arrival only delays expiry, the share still bounding
-  `held`; `dropped` keeps a closed link's counts, at most one entry per link
-  id ever made, 65534, since no id is reused (`E357` SPEC `:474`).
+  `held`; `held` and `dropped` keep no closed link past the next insert of a new link, a closed link's counts folded under key 0, so each holds at most the links live at that insert, the newest key and key 0 (§9). ⚑ *Said until 2026-11-22: `dropped` keeps a closed link's counts, at most one entry per link
+  id ever made, 65534, since no id is reused (`E357` SPEC `:474`); SN-32's local range from 65535 unbounds that.*
 - **For the session:** §2 row F reads the inbound link through `E357`'s
   `hop-table-link`, so `E381`'s four fields and `SN20`'s `summaries`, once
   ruled at `records/author-calls.md:817`, edit `E357`'s three modules alone
@@ -642,3 +642,113 @@ among them. The build waits on `E357` (its Q9 to Q16 and row T), W1 on
 `protocol/shrednet/hop-table`. C3's tokenizer must read that path as one
 token or Phase 159 reds on every importer; `E357`'s implement run fixes it
 there.
+
+## 9. Revisit SN-36, 2026-11-22: the cache's per-link maps bounded by live links, and R1's ids (`SN18` decision 11)
+
+The trigger is `SN18`'s revisit SN-32, read first (`records/shrednet.md`
+SN-32; `docs/arcs/parts/shrednet-SN18.md` decision 11 at `:378`, §12 residue
+4 at `:1029-1037`), and `E357`'s SPEC as SN-33 amended it (its §15): no link
+id is ever reused; the slot range, `next-link`, 1 to 65534, holds only a
+link another node may name as an onward step; every accepted link, and every
+other, takes an id from a second counter from 65535 that only rises.
+Verdict **AMEND**: Shape B, the key, the window, the share's formula and
+figures, decisions 1 to 7 and 9 to 14, and every row's reading but F6's
+wording and R1's `sent` hold.
+
+⚑ §5 bounded `dropped` at *"at most one entry per link id ever made, 65534"*
+(`:378-379`), and `held` was cleared only by the sweep (`:177`). Under the
+local range a stranger cycling accepts on a listener, sending one hop that
+drops on each link, adds a `dropped` key per accept and never loses one:
+about 9.2e18 ids bound it, which is no bound. R1's ids were the single
+counter's (`:218-220`), and B logged `sent 2` (`:324`).
+
+**The prune.** `SN19` decision 8 as amended (`docs/arcs/parts/shrednet-SN19.md:232`)
+takes `SN18`'s `peers-heard` rule (`shrednet-SN18.md:351-356`): before an
+insert for a link a map does not hold, every entry whose link `hop-table-link`
+answers `hop-table-link-none` leaves. `held`'s entries are removed: a closed
+link hears nothing again, so its share has no reader, and the sweep's take
+of one from a link with no entry does nothing (`:177`). `dropped`'s are
+folded, each field added into the counts at key 0, then removed, so a closed
+link's drops stay counted; no link's id is 0, since both ranges start at 1
+or above (`E357` SPEC `:191`). Never-reuse is what makes both safe: a closed
+id's FIFO entries, swept later, can never touch a newer link's `held`, and a
+fold never takes a live link's counts. Between two such inserts no key is
+added, so each map holds at most the links live at its last insert of a new
+link, that newest key, and, in `dropped`, key 0. `seen` and the FIFO are
+keyed by hash and arrival and leave after `W`; no link id bounds them and
+none moves. The prune walks each map's entries through `hop-table-link`,
+about `L^2` steps at `L` live links, once per new link and not per hop.
+No def, field or name is added: the prune sits in the drop helper, which now
+takes and hands back the table, and in step (8)'s insert.
+
+**What moved, in place with line counts held:** the frontmatter status, now
+`draft` for a re-audit; Step 2 `:172`, `:177`, `:178`, `:179`; Step 3
+`:200`, `:204`, R1's ids `:218-220`; F6 `:296`; R1 `:324`; §5's named limit
+`:378-379`.
+
+**R1's ids.** Each role dials one neighbour and accepts from the other
+through `E379`'s stream links, so each range holds one link: at A, 1 to B and
+65535 from C; at B, 65535 from A and 1 to C; at C, 1 to A and 65535 from B.
+A's route is `(1 1 1)`, B logs `sent 1` and C `sent 1`. Every onward step is
+a dialled link, as `SN18` §12 counts on (`shrednet-SN18.md:947-951`). That
+the accepts take 65535 rests on `E379`'s `stream-link-accept` calling
+`node-link-stream` at `slot` `false` (`SN18` §12 residue 5), its own revisit.
+
+**Maker calls.** `E357`'s `node-link-stream` and `node-link-tether` take a
+`(slot Bool)` first (`E357` SPEC §15). The pure and bus subjects' links 1 to
+5 pass `slot` `true`, so every id F1 to F9 and F4 pin is the one they pinned;
+F10 alone makes links at `slot` `false`.
+
+**Row SN-36 adds** to §4, last in the pure subject's run:
+
+- **F10** closed links pruned: on a fresh cache at `now` 20000, the pure
+  subject makes stream link 65535 at `slot` `false`; a hop toward link 2
+  heard on 65535, sent, `held` 1 on 65535; a `(2048 8)` hop toward tether
+  link 3 heard on 65535, `pair` 1 on 65535. 65535's peer end is closed and
+  `hop-table-wake` at 20001, from `sock-link.chiral`, which this subject
+  imports for this row alone, closes the link. A hop toward link 2 heard on
+  link 1 at 20001: sent, `held` 1 on link 1 and no entry for 65535. A hop
+  toward id 9 heard on link 1: `no-link` 1 on link 1, `dropped` holding no
+  entry for 65535 and key 0 reading `pair` 1, its other seven counts 0. A
+  second link at `slot` `false`, 65536, and a hop toward link 2 heard on it
+  at 20002: sent, `held` 1 on 65536. At 22003 a hop toward id 9 heard on
+  link 1: the sweep pops the three entries, 65535's with no `held` entry,
+  then `no-link` 2 on link 1; `held` empty, `seen` 0.
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M24 | the `dropped` prune skipped | a closed link's counts stay keyed under its id, one entry per accept for ever | F6, F10 |
+| M25 | a closed link's `dropped` entry removed without the fold | its drops leave no count | F6, F10 |
+| M26 | the `held` prune skipped | a closed link's share entry stays until the sweep | F10 |
+| M27 | the sweep's take on a link with no `held` entry inserts it at -1 | a pruned link returns to `held` | F10 |
+
+M24 to M27 are mutants of `forwarding.chiral`, each needle fixed at
+implement time and checked once by the front end, as step 4 requires. F1 to
+F5, F7 to F9, W1, W2, H1, C1 and R1 stay green under each: no link closes in
+them, and F6's link 6 is the one `dropped` key they fold.
+
+**Probes owed**, none run (builds and probes are on hold on this VM): P2's
+root with the prune in the drop helper, the table threaded through it, at
+step 1, through `tools/contain/contain.sh`; any other reading stops the run.
+
+**Size.** Step 2 grows by about 25 lines (the prune over each map), Step 3
+by about 30 (F10) and the judge by about 20 (F10, four pins).
+
+**Prior art.** `SN18`'s `peers-heard` drop is the tree's own form, and
+SN-32's pins stand for never-reuse (Tor's split CircIDs `TORCREATE:77`,
+QUIC's rising ids `RFC9000:1345`, FD-53 at `records/findings.md:1403`; the
+reused pid FD-237 found at `:6755`). A published per-flow table that drops a
+flow's entry at its end while keeping a total, Linux conntrack among the
+candidates, is unpinned and owed; queries of `records/findings.md` for
+`conntrack`, `stale entr`, `aggregate count` and `closed link` matched
+nothing, and `per-flow` hit one row off the question (`:4701`).
+
+**Residue.**
+
+1. `E379`: `stream-link-accept` at `slot` `false`, which R1's ids rest on
+   (`SN18` §12 residue 5), its own revisit.
+2. The ledger row (`docs/elements/ledger.md:650`) names F1 to F8 and R1 by
+   reading and no id; F10 is the session's to add with the row's next
+   re-spell.
+3. A `pipeline-audit` SPEC re-audit of this amendment, and a DESIGN re-audit
+   of `SN19` decision 8 as amended.

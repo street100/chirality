@@ -5,7 +5,7 @@ title: forwarding; whether a heard hop is forwarded, the bounded replay cache wi
 kind: primitive
 origin: new
 req: 4
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -189,8 +189,8 @@ per `E341`, importing `protocol/shrednet/hop-table`, `protocol/shrednet/parcel`,
 (data ReplayCache ((l CryptoForm))
   (replay-cache (seen (Map I64 I64))              ; key to arrival, E27
                 (order (Pair (List (Pair I64 (Pair I64 I64))) (List …)))  ; (arrival, (key, link)), E347's FIFO
-                (held (Map I64 I64))              ; inbound link to unexpired entries
-                (dropped (Map I64 ForwardingDrops))))  ; inbound link to its counts
+                (held (Map I64 I64))              ; inbound link to unexpired entries, live links alone (decision 8)
+                (dropped (Map I64 ForwardingDrops))))  ; inbound link to its counts, a closed link's folded under 0 (decision 8)
 
 (data ForwardingDrops ()
   (forwarding-drops (replayed I64) (share I64) (bus I64) (width I64)
@@ -212,7 +212,7 @@ older than `now - W` from the FIFO's head, decrementing `held`; drop if the
 key is in `seen`; drop if the inbound link's `held` equals its share; call
 `hop-table-forward` with the arm's `link` as `inbound` and, on `queued`, record the key and answer
 `forwarding-sent`. Each drop increments one field of that inbound link's
-`ForwardingDrops` and answers `forwarding-dropped` with `next`, so the
+`ForwardingDrops` (an insert for a link not yet held first clearing closed links, decision 8) and answers `forwarding-dropped` with `next`, so the
 caller's log can print the next link and nothing else. Names are SN41's to
 check (`E342`); a re-grep at `9cfe2db8` finds `ReplayCache`,
 `replay-cache`, `forwarding` and `ForwardingR` unused in any `.chiral`,
@@ -229,7 +229,7 @@ check (`E342`); a re-grep at `9cfe2db8` finds `ReplayCache`,
 | 5 | a full share | RESOLVED: drop the new hop and count it in `share`; never evict | `bug-classes.md:508`; `RFC4120:1723` fails closed; §4's weighing |
 | 6 | when the key is recorded | RESOLVED: on `hop-table-forward-queued` alone, so the cache means "forwarded within `W`" and a parcel dropped as `full` does not block its honest re-send | Sphinx stores the tag once the message is accepted (`SPHINXOAK09:771`) |
 | 7 | a `slot-next` frame heard on a bus | RESOLVED: dropped and counted in `bus`. No route `E381` reads names a bus hop that is not last, so the drop removes nothing from any honest route, and it stops a crafted frame making every member forward | `SN7` constraint 2 (`shrednet-SN7.md:410-415`); `SN18` decision 7 (`shrednet-SN18.md:374`); `bug-classes.md:664`; CWE 406 (`CVCWECSV:351`). The bus test reads the arm `hop-table-link` answers for the hop arm's `link` (`E357` SPEC `:198`), so `peer` is unread. ⚑ *Said until 2026-11-22: whether `peer` nonzero marks a bus or the forwarder walks to the inbound link's arm is probe P5's (§8)* |
-| 8 | a refused forward | RESOLVED: `no-link`, `pair` and `full` each discard the view and count it per inbound link; nothing is signalled upstream and nothing retries. `pair` stays counted on the outbound link by `E357` too | `SN9` decision 6 (`shrednet-SN9.md:309`) |
+| 8 | a refused forward | RESOLVED: `no-link`, `pair` and `full` each discard the view and count it per inbound link; nothing is signalled upstream and nothing retries. `pair` stays counted on the outbound link by `E357` too. Neither `held` nor `dropped` keeps a closed link: an insert for a link the map does not hold first removes each `held` entry, and folds each `dropped` entry field by field into the counts at key 0, no link's id, whose link `hop-table-link` answers none. A closed id is never issued again in either range (`SN18` decision 11), so no fold takes a live link's count, and each map holds the links live at its last such insert, the newest key and key 0. ⚑ *Said until 2026-11-22: nothing; `dropped` kept one entry per link that ever dropped, bounded by the 65534 ids alone, and SN-32's local range from 65535 unbounds it* | `SN9` decision 6 (`shrednet-SN9.md:309`); `SN18`'s `peers-heard` drops its absent links' entries before an insert (`shrednet-SN18.md:351-356`), and SN-32 (`:1029-1037`, residue 4); a count folded, not deleted, so no drop goes uncounted |
 | 9 | a destination entry | RESOLVED: answered back as `forwarding-mine`, so one dispatch point serves both; its reading is `E391`'s | `SN12` decision 2 (`shrednet-SN12.md:248`); `E391` (`docs/elements/catalog.md:822`) |
 | 10 | the clock | RESOLVED: `now` is an argument; the module names no crossing and joins no protocol's port set | `E357`'s split, `hop-table.chiral` naming no crossing by census (`docs/elements/ledger.md:610`); `SN13` (`docs/arcs/shrednet-arc.md`, the `SN13` row) |
 | 11 | a replay after `W` | DEFERRED(`shrednet/SN31`): accepted in the `insecure` form, as HORNET accepts one inside its session (`HORNET:2808-2809`). `SN31` inherits the obligation that a replay older than `W` fails at the hop, met either by an expiry carried in the authenticated slot and tested against `now` (HORNET's `EXP` in each hop's state, `HORNET:543`) or by a per-hop key rotated within `W` so an older replay fails to open (Sphinx's flush on rotation, `SPHINXOAK09:764-765`); which one is `SN31`'s call | obligation handed to `SN31` in §6's residue |
@@ -254,7 +254,7 @@ publishes nothing. Every class the sweep reaches is answered.
 |---|---|---|---|
 | a key set chosen to collide, degrading the lookup | 407 (`:352`) | no cache exists | construction: `E27`'s map is a balanced tree, `O(log k)` for any key set (Shard 11 row 1) |
 | keys sharing long hash prefixes; an order drawn from hash order | 407 (`:352`); none | no cache exists | construction: `E27`'s map is a balanced tree, not a trie, so its depth is `O(log k)` whatever the prefixes; the module exports no walk of `seen`, and the FIFO's order is arrival (Shard 11 rows 2 and 4) |
-| memory consumed by inserts | 400 (`:345`), 770 (`:622`) | no cache exists | construction: at most one entry per forwarded hop, a share per inbound link, every entry gone after `W`; the share's refusal is decision 5 |
+| memory consumed by inserts | 400 (`:345`), 770 (`:622`) | no cache exists | construction: at most one entry per forwarded hop, a share per inbound link, every entry gone after `W`; the share's refusal is decision 5; `held` and `dropped`, keyed by inbound link, hold only links live at their last insert of a new link, a closed link's counts folded under key 0 (decision 8), so a stranger cycling accepts on local ids adds no entry that stays |
 | one source's inserts filling a table every source shares | 770 (`:622`) | absent | construction: the share is per inbound link, so a flood fills its own share and loses its own hops (`bug-classes.md:508`) |
 | one inbound link's forwards filling the outbound queue every inbound link shares, so a neighbour starves other links' forwards toward a slower link | 770 (`:622`), 400 (`:345`) | `E357`'s SPEC puts each onward under its inbound link's source `(- 0 inbound)` (`E357` SPEC `:199`, revisit SN-23 at `:908-1021`), `SN9` decision 6's source per inbound link (`shrednet-SN9.md:309`) | construction: a neighbour on a 4 ms stream forwarding toward a 64 ms tether fills its own source at depth 16, its own forwards past it answering `full`, dropped and counted here (decision 8), and the round robin serves every other inbound link's source (`SN9` decision 7, `:310`); `E357`'s FW6 (`:963-968`), probe P8, residue 4. ⚑ *Said until 2026-11-22: a limit, every onward under source 0, so that neighbour starved every other inbound link's forward toward the tether* |
 | a replayed parcel accepted | 294 (`:254`) | `SN10`'s named limit, *"until `SN19`'s replay cache"* (`shrednet-SN10.md:386`) | gate: inside `W`, rows F2 and F3; limit after `W`, decision 11 |
@@ -518,3 +518,35 @@ hold. Lines 1 to 464 still number 464, each FIX an in-line edit.
 
 Residue: [[banks/attack-position]]'s row at `:510` still reads every onward
 under source 0, for the doc tier. Nothing under `lib/` or `prog/` changed.
+
+## 10. Revisit SN-36, 2026-11-22: the cache's per-link maps bounded by live links (`SN18` decision 11)
+
+⚑ `held` and `dropped` are keyed by inbound link, and `dropped` never lost a
+key: its bound was the 65534 link ids a table could make, which `E397`'s §5
+named. `SN18`'s revisit SN-32 gives every accepted link an id from a second
+counter from 65535 that only rises (`docs/arcs/parts/shrednet-SN18.md:378`,
+§12 residue 4 at `:1029-1037`), so a stranger cycling accepts, sending one
+hop that drops on each link, adds a key per accept for ever. Decision 8 now
+clears closed links from both maps, in place at `:232`, with the face's two
+comments (`:192-193`), the prose (`:215`), the position row on memory
+(`:257`) and the status (`:8`, now `draft` for a re-audit); 520 lines held
+through `:520`. Shape B, the key, the window, the share and decisions 1 to 7
+and 9 to 14 hold.
+
+**The call.** Before an insert for a link a map does not hold, every entry
+whose link `hop-table-link` answers none leaves: `held`'s removed, since a
+closed link hears nothing again; `dropped`'s folded, field by field, into the
+counts at key 0, no link's id, so no drop goes uncounted. It is `SN18`'s
+`peers-heard` rule (`shrednet-SN18.md:351-356`). Removing `dropped`'s entries
+outright was weighed and refused: a drop would then leave no count, which
+decision 8's *"discard the view and count it"* forbids. Each map then holds
+at most the links live at its last insert of a new link, that newest key and
+key 0. Never-reuse makes it safe: a swept FIFO entry of a closed id touches
+no newer link, and a fold takes no live link's count.
+
+**Prior art.** The tree's own `peers-heard` drop; SN-32's never-reuse pins.
+A published per-flow table keeping a total past its flows' ends is unpinned
+and owed (`E397` SPEC §9).
+
+**Residue.** `E397`'s SPEC takes the prune, row F10, mutants M24 to M27 and
+R1's ids `(1 1 1)` in its §9.
