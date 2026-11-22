@@ -5,7 +5,7 @@ title: every extern the tree declares and calls has a native routine, each fixtu
 kind: form
 origin: new
 req: 8
-status: draft
+status: audited
 needs-author: []
 updated: 2026-11-22
 ---
@@ -196,6 +196,22 @@ one is written ->1 or =>1"*; n1a1, the same at `(=>1 I64 KontMsg)`, OK; n1b, a `
 KontMsg)` handler applied twice, refused, *"linear binder usage mismatch"*; n1c, a handler
 `(=> (1 s Sock) I64 HR)` threading its `Sock` through `HR`, applied twice, OK. Peak 55 MB.
 
+Element 3's DESIGN re-audit ran the send the revisit could not, on shredtower through
+`tools/contain/remote.sh -m 256` (kernel 7.3.5, `wmem_default` 212992, peak 12 MB), and
+the bound check again on this VM through `tools/contain/contain.sh -m 64` (kernel 6.12.115,
+peak 21 MB). Each send is a raw `sendto(fd, buf, len, MSG_DONTWAIT | MSG_NOSIGNAL, 0, 0)`,
+the call `nb-sock-try-send` issues. Sources and logs in
+`records/probes/session-5ac3cc62-le84-reaudit.tar.xz` (`trysend.py`, `trysend2.py`).
+
+| arm | measured |
+|---|---|
+| success | every frame up to the cut bound below queues whole, on a stream socket and on seqpacket |
+| `EAGAIN` | the fill of every size ends in `EAGAIN`; a full buffer queues nothing of the next frame up to the bound |
+| short write, stream | a frame above one buffer is cut. The buffer is `min(sk_sndbuf / 2 - 64, SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ)` (`LXAFUNIXC:2313-2317`): 36544 B at the default buffer, 2240 B at the floor `SO_SNDBUF` clamps to, 4608 (`LXSOCKCOREC:1328`). Over every prefill offset, 2240 B frames at the floor and 36544 B at the default were never cut (4481 and 18896 sends); 2241 B cut 2239 times at 2240 and 36545 B 2812 times at 36544. A 400000 B frame into an empty default buffer returned 219264. Identical on both kernels |
+| short write, seqpacket | never: a frame above the buffer answers `EMSGSIZE` with nothing queued |
+| `EPIPE` | a closed peer answers `EPIPE` for 24 B and for 0 B, for a peer that closed holding unread data, and on seqpacket; the process lives. `ECONNRESET` was never returned by a send. `write(2)` under the default disposition dies by signal 13 (PRB-229) |
+| `EINTR` | unreachable under `MSG_DONTWAIT`: 600000 sends under a 20 us timer with no `SA_RESTART` (97707 signals handled) answered `EAGAIN` or success, never `EINTR`. The control, one blocking `sendto` on a full buffer under one alarm, answered `EINTR`. The pin agrees: with no wait time the allocator sets `EAGAIN` and leaves before it tests for a signal (`LXSOCKCOREC:2923-2927`) |
+
 ### 2.7 The records, every one
 
 C8, from `out/pop/` and `out/mod/` (`grep 'native subset'`, less `seal`, which is C10):
@@ -322,7 +338,7 @@ protocol over defs that lower today.
 
 | part | what it is | whose |
 |---|---|---|
-| the write | one `sendto(fd, ptr, len, MSG_DONTWAIT \| MSG_NOSIGNAL)`, nr 44: a full buffer answers `EAGAIN` and queues nothing (`LXSEND2:167-172`), a closed peer answers `EPIPE` and raises no signal (`:214-217`); every outcome an arm that threads the `Sock` back, so no arm drops an open descriptor (PRB-228's class). A frame shorter than `sk_sndbuf / 2 - 64` bytes is one buffer (`LXAFUNIXC:2314`), and the call returns the count sent or the error (`:2395`), so such a frame is queued whole or not at all. That reading of the pin is unmeasured: the probe that measures it (`nbsend.py`, `records/probes/session-5ac3cc62-le84-rv.tar.xz`) was refused by `tools/contain/contain.sh -m 1280` for memory after its 1800 s wait, 2026-11-22, and is owed to element 3's SPEC step 0 | element 3: `sock-try-send` and `nb-sock-try-send` (§5a) |
+| the write | one `sendto(fd, ptr, len, MSG_DONTWAIT \| MSG_NOSIGNAL)`, nr 44: a full buffer answers `EAGAIN` and queues nothing (`LXSEND2:167-172`), a closed peer answers `EPIPE` and raises no signal (`:214-217`); every outcome an arm that threads the `Sock` back, so no arm drops an open descriptor (PRB-228's class). A stream send is cut into buffers of `min(sk_sndbuf / 2 - 64, SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ)` bytes (`LXAFUNIXC:2313-2317`), each admitted while the queue is under the send buffer (`LXSOCKCOREC:2918`), and the call returns the count sent or the error (`LXAFUNIXC:2395`): a frame of one buffer is queued whole or not at all, and a longer one can be cut, leaving the stream mid-frame. The smallest buffer is 2240 B, at the floor `SO_SNDBUF` clamps to (`LXSOCKCOREC:1328`). Measured by the DESIGN re-audit on two kernels (§2.6): 2240 B never cut at the floor, 2241 B cut. So the routine refuses a payload above 2240 B before the call, and no frame it sends can be cut (§5a) | element 3: `sock-try-send` and `nb-sock-try-send` (§5a) |
 | the frame | the typed alarm's bytes and the answer's; `KontMsg`'s two arms (`supervisor.chiral:34`) are what the answer carries | `alarm-response/AR1`, `E26` completed, which waits on `enforcement/N62` |
 | the address | `rid` must name the resident's `Sock` in the `SockVec`. `fd->index` is identity (`supervisor.chiral:104`), and `mux-step` reattaches a serviced cap at the head (`sv-push`, `lincoll.chiral:31-32`, `:87`), so a positional `rid` names another resident after the first service | `alarm-response/AR3` |
 | the alarm in flight | a fired alarm must leave `earliest`'s scan, or `wait-ms` answers 0 at every tick until the answer comes (`supervisor.chiral:59-64`); each fired alarm carries an answer deadline, and its expiry is silence | `AR4` |
@@ -390,7 +406,7 @@ Tags below are each declaration's constructor order; under `E300` the wrapper na
 | `secret-reveal` | `prim2lib`, `nb-secret-reveal` in `bytes.chiral` | `(reveal-r s)`, the carrier's own cell moved out, tag 0; no copy, so no second plaintext cell is made |
 | `secret-wipe` | `prim2lib`, `nb-secret-wipe` in `bytes.chiral` | `nb-pool-zero(s, 0, blen(s))`, with `nb-pool-zero` moved into `native-lib` (decision 5) |
 | `nb-start-sp` | conformer label in `x-fin` | reads the cell the entry stub wrote; listed with `x64-self-calls`' neighbours as a label the conformer writes (`mach.chiral:612-618`) |
-| `sock-try-send` (element 3) | crossing, `nb-sock-try-send` | declared `(extern sock-try-send (=> (1 s Sock) Bytes TrySendR))` on `sock.port` beside `sock-send`, `TrySendR` = `(ts-sent (1 s Sock))` \| `(ts-full (1 s Sock))` \| `(ts-cut (n I64) (1 s Sock))` \| `(ts-hup (1 s Sock))` \| `(ts-err (errno I64) (1 s Sock))`. Body: `ti-bptr` and `ti-blen` of the payload; `r = sendto(s, ptr, len, 16448, 0, 0)`, nr 44 (`MSG_DONTWAIT` 0x40 plus `MSG_NOSIGNAL` 0x4000), its own `sys-row` as `nb-sock-send-rest` has (`target-linux.manifest:49`); `r = len`: `ts-sent`, tag 0 (an empty payload lands here); `r = -11` (`EAGAIN`): `ts-full`, tag 1; `0 <= r < len`: `(ts-cut r s)`, tag 2; `r = -32` (`EPIPE`) or `-104` (`ECONNRESET`): `ts-hup`, tag 3; other: `(ts-err (0 - r) s)`, tag 4. No arm closes the descriptor: the kernel leaves it valid on every return, so it comes back, the custody law `sock.port:4-10` states, and the caller decides |
+| `sock-try-send` (element 3) | crossing, `nb-sock-try-send` | declared `(extern sock-try-send (=> (1 s Sock) Bytes TrySendR))` on `sock.port` beside `sock-send`, `TrySendR` = `(ts-sent (1 s Sock))` \| `(ts-full (1 s Sock))` \| `(ts-cut (n I64) (1 s Sock))` \| `(ts-hup (1 s Sock))` \| `(ts-err (errno I64) (1 s Sock))`. Body: `ti-bptr` and `ti-blen` of the payload; `len > 2240`: `(ts-err 90 s)` (`EMSGSIZE`, seqpacket's own answer to an oversize frame, §2.6) with no syscall and nothing written; else `r = sendto(s, ptr, len, 16448, 0, 0)`, nr 44 (`MSG_DONTWAIT` 0x40 plus `MSG_NOSIGNAL` 0x4000), its own `sys-row` as `nb-sock-send-rest` has (`target-linux.manifest:49`); `r = len`: `ts-sent`, tag 0 (an empty payload to an open peer lands here; to a closed one it answers `EPIPE`, §2.6); `r = -11` (`EAGAIN`): `ts-full`, tag 1, nothing queued; `0 <= r < len`: `(ts-cut r s)`, tag 2; `r = -32` (`EPIPE`) or `-104` (`ECONNRESET`): `ts-hup`, tag 3; other: `(ts-err (0 - r) s)`, tag 4. The bound is the smallest stream buffer (§4.2's write row), so a payload the routine sends is one buffer, queued whole or refused, and `ts-cut` is unreachable on the pinned and the measured kernels; it stays so the split is total, and its `Sock` is mid-frame. Its comment on the sheet states `sfd-cut`'s rule (`sock.port:55-56`): the stream's framing is lost, so close the `Sock`; no rung writes on it again, which is `records/author-calls.md:821`'s reset to safe applied to the channel. `EINTR` falls to `ts-err` and is unreachable under `MSG_DONTWAIT` (§2.6). No arm closes the descriptor: the kernel leaves it valid on every return, so it comes back, the custody law `sock.port:4-10` states, and the caller decides |
 
 Every new `sys.chiral` entry joins `sys-lib`'s list (`sys.chiral:3156-3199`); the three
 secret routines join `native-lib`'s tail (`bytes.chiral:804-815`).
@@ -399,7 +415,9 @@ Element 3's crossing meets §5b as the eight do: one `sys-row`, one `E262` row, 
 `E274`, nameable under `E359` with syscall 44, which `nb-sock-send-rest` already issues,
 and classified into `E360`'s `seal-safe-crossings`, since it sets no id, attaches no
 tracer and maps nothing. Against Shard 7 (§5d) it threads the `Sock` back on every arm,
-so no error arm drops an open descriptor, and `ts-err` carries the errno as a value.
+so no error arm drops an open descriptor, and `ts-err` carries the errno as a value. The
+2240 B bound is the kernel's, read from its source and measured; a frame `AR1` designs above
+it is refused whole by this routine, never cut, and the frame's size is `AR1`'s to fit.
 
 **What the secret routines leave, the spill ceiling `CU4` asks for.** Hand code keeps every
 register in a stack slot, `[rbp - 8*(r+1)]` (`mach.chiral:43`), and is on no allocator
@@ -471,6 +489,20 @@ Each class of `attack-position.md:228-264` that a routine here reaches.
 | **the environment steers a privileged program** (Shard 10 continued, `attack-position.md:401`) | 454, 15, 427 | that row holds the class by construction: *"a chirality program reads no environment variable, the launcher passes a `[NULL]` envp"*. After element 1 a program reads one; the sealed image still gets an empty vector, so every `env-view` there answers `env-none` | the launcher's `[NULL]` envp (`E360`). The row's first clause stops being true and is owed a restatement by the session that holds the bank |
 | **an environment value taken as trusted** | 807 | `env-view` returns an ordinary `Str` | type: the value is input like any read; named here because Shard 7's table lacks the class, reported for the register |
 
+Element 3's `sock-try-send`, added by its DESIGN re-audit. The rows above that it reaches:
+an extern declared at a type that differs from the routine (`E262`'s fixed text, `LE56`'s
+J); a kernel error code read as a value (`ts-err` carries it); a result at the wrong tag
+(`E300`; until then the gate row reads every arm); an error arm that consumes a handle (none
+does: every arm returns the `Sock`, §5a); a call the effect row did not grant (`E39`,
+`E359`). `len` is the payload's own `blen`, so no width is truncated. Three classes the
+sweep adds:
+
+| class | CWE | state for this routine | held by |
+|---|---|---|---|
+| **a short write that leaves a stream mid-frame**, so the peer reads the next frame from inside this one | 130, 436 | a stream send above one buffer is cut (§2.6) | construction: a payload above 2240 B is refused before the call, so every send is one buffer, whole or refused; the unreachable `ts-cut` closes per `sfd-cut`'s rule (§5a). Named here because Shard 7's table lacks the class, reported for the register |
+| a sender that blocks on a peer that stops reading | 400, 833 | `sock-send` blocks on a full buffer (`sys.chiral:955-1001`) | construction: `MSG_DONTWAIT`; a full buffer is `ts-full`, measured |
+| a signal that kills the sender at a closed peer | 400 | `write(2)` dies by signal 13 (§2.6, PRB-229) | construction: `MSG_NOSIGNAL`; `EPIPE` is `ts-hup`, measured with the process alive |
+
 ### 5e. Position sweep: Shard 9, a secret's placement, for element 2
 
 Added by the DESIGN audit. The secret routines build, copy and free the cell that holds a
@@ -515,14 +547,14 @@ cell, `nb-start-sp`, `ti-rget`, `env-open`, `env-view`, `env-close`), `port` and
 - size: about 10 files, 250 to 300 lines. Built after `E383`
 
 **Element 3: the write the alarm delivery needs, and the C3 fixtures.** `sock-try-send`,
-one `sendto` under `MSG_DONTWAIT | MSG_NOSIGNAL` whose every outcome threads the `Sock`
-back; `e`, `g`, `h` fixed in their fixtures. `notify`'s deletion and the supervisor's
+one `sendto` under `MSG_DONTWAIT | MSG_NOSIGNAL` of a payload no longer than the smallest
+stream buffer, 2240 B, whose every outcome threads the `Sock` back; `e`, `g`, `h` fixed in their fixtures. `notify`'s deletion and the supervisor's
 rewrite are `alarm-response/AR4`'s (§4.2), on the author's ruling (d) (`:816`).
 
 - band: `UNASSIGNED`
-- catalog: `| E<NN> | **A socket write that neither blocks nor signals**: sock-try-send on sock.port, one sendto(fd, ptr, len, MSG_DONTWAIT plus MSG_NOSIGNAL) in nb-sock-try-send, TrySendR's five arms ts-sent, ts-full (EAGAIN, nothing queued), ts-cut (n queued), ts-hup (EPIPE, ECONNRESET), ts-err, each threading the Sock back: the write alarm-response/AR4's delivery issues under records/author-calls.md:816 (d); e278's e, g, h defs at their declared types | law | send(2)'s MSG_DONTWAIT and MSG_NOSIGNAL (LXSEND2:167-172, :214-217, pinned under FD-206); af_unix's stream send split at sk_sndbuf/2-64 and its sent-or-error return (LXAFUNIXC:2314, :2395) | IMPL | requirement 8: the one crossing (d) needs below the type check, so notify's records (P 4, M 2 with supervise-step's, and the supervise cascades) clear at AR4's build; C3's e, g, h after LE85. Designed by lowering-and-emit/LE84 | SH |`
-- ledger: `| E<NN> | lowering | design | nb-sock-try-send in sys.chiral with its sys-row nb-sock-try-send 44 and a crossing-wraps row; sock-try-send and TrySendR in sock.port; the crossing in E359's nameable set and E360's seal-safe-crossings where those have landed; e278 a1, a2, a4. Check: a phase whose rows fill a socketpair with 24-byte frames until ts-full and count no ts-cut, read one frame on the far end and read ts-sent, close the far end and read ts-hup with the process exiting by its own code and not by SIGPIPE; E278's gate verdicts unchanged | lowering-and-emit/LE84, alarm-response/AR4, E42, E26 | SH |`
-- size: about 7 files, 110 to 160 lines: `sys.chiral` +45 (one `sendto` and a five-way split, on `nb-sock-send-rest-t`'s scale), `sock.port` +8, `crossing-wraps.chiral` +1, `target-linux.manifest` +1, the judge and its rows about 50, three fixtures +6. Built after `LE85` (the fixtures); the routine waits on nothing, mints before `AR4`'s design and builds before `AR4`'s element
+- catalog: `| E<NN> | **A socket write that neither blocks nor signals**: sock-try-send on sock.port, one sendto(fd, ptr, len, MSG_DONTWAIT plus MSG_NOSIGNAL) in nb-sock-try-send of a payload refused above 2240 B (ts-err 90, nothing written) so no send is cut, TrySendR's five arms ts-sent, ts-full (EAGAIN, nothing queued), ts-cut (unreachable under the bound; framing lost, close the Sock), ts-hup (EPIPE, ECONNRESET), ts-err, each threading the Sock back: the write alarm-response/AR4's delivery issues under records/author-calls.md:816 (d); e278's e, g, h defs at their declared types | law | send(2)'s MSG_DONTWAIT and MSG_NOSIGNAL (LXSEND2:167-172, :214-217, pinned under FD-206); af_unix's stream send split at min(sk_sndbuf/2-64, SKB_MAX_HEAD(0)+UNIX_SKB_FRAGS_SZ) and its sent-or-error return (LXAFUNIXC:2313-2317, :2395), the 4608 B SO_SNDBUF floor (LXSOCKCOREC:1328), the no-wait EAGAIN before any signal test (LXSOCKCOREC:2923-2927); measured, LE84 §2.6 | IMPL | requirement 8: the one crossing (d) needs below the type check, so notify's records (P 4, M 2 with supervise-step's, and the supervise cascades) clear at AR4's build; C3's e, g, h after LE85. Designed by lowering-and-emit/LE84 | SH |`
+- ledger: `| E<NN> | lowering | design | nb-sock-try-send in sys.chiral with its sys-row nb-sock-try-send 44 and a crossing-wraps row; sock-try-send and TrySendR in sock.port; the crossing in E359's nameable set and E360's seal-safe-crossings where those have landed; e278 a1, a2, a4. Check: a phase whose rows fill a socketpair with 24-byte and with 2240-byte frames until ts-full and count no ts-cut, read one frame on the far end and read ts-sent, send 2241 bytes and read ts-err 90 with the far end reading nothing, close the far end and read ts-hup with the process exiting by its own code and not by SIGPIPE; E278's gate verdicts unchanged | lowering-and-emit/LE84, alarm-response/AR4, E42, E26 | SH |`
+- size: about 7 files, 110 to 160 lines: `sys.chiral` +50 (the length test, one `sendto` and a five-way split, on `nb-sock-send-rest-t`'s scale), `sock.port` +8, `crossing-wraps.chiral` +1, `target-linux.manifest` +1, the judge and its rows about 50, three fixtures +6. Built after `LE85` (the fixtures); the routine waits on nothing, mints before `AR4`'s design and builds before `AR4`'s element
 
 **What clears, by element** (§2.7's records; a def that lowers may then meet another cause,
 which the build measures with `E388`'s report):
@@ -582,3 +614,48 @@ N2 (the supervisor writes a fixed alarm frame to the resident). Recommendation N
 ⚑ *2026-11-22: Q1 ruled by the author, in session, choosing (d) (`records/author-calls.md:816`): the typed alarm is written to the resident's own socket with no wait, the answer arrives through `poll`, and silence, garbage and hangup are bad input on the response ladder ([[arcs/alarm-response-arc]]). The delivery is `alarm-response/AR4`; element 3 above is written for N1t and is owed a revisit against (d) before its mint. Elements 1 and 2 do not change.*
 
 ⚑ *2026-11-22, revisit against `records/author-calls.md:816` (d), RESCOPE (`records/lowering-and-emit.md` LE-41): element 3 said `notify` became a handler parameter of `fire-earliest`, `supervise-step` and `supervise` threading the `SockVec` (N1t), built after Q1 and `E384`. Under (d) `notify` is deleted and the supervisor writes the typed alarm itself, so the rewrite of `supervisor.chiral` is the element `alarm-response/AR4` mints, and element 3 keeps the one crossing (d) needs below the type check, `sock-try-send`, with e278's fixtures (§4.2's split, §5a, §6). Element 3 no longer waits on Q1 or `E384`; it mints before `AR4`'s design and builds after `LE85` and before `AR4`'s element. Elements 1 and 2 do not change.*
+
+## 8. DESIGN re-audit of element 3, 2026-11-22
+
+Verdict **PASS** for element 3 as rescoped by LE-41 against `records/author-calls.md:816`
+(d). Elements 1 and 2 were not re-read. Read at `581ad949`, with `1f57e9ba` touching no
+`lib/` file or pinned source since (its `shrednet/SN50` designs a non-blocking connect, no
+send); probes in §2.6, run on
+shredtower through `tools/contain/remote.sh` and on this VM. Fixes made in place:
+
+1. §4.2's write row, §6's catalog law: the one-buffer bound cited `LXAFUNIXC:2314` alone; a
+   stream buffer is also capped at `SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ` (`:2317`), 36544 B,
+   so at the default buffer a 36545 B frame is cut though it is far below `sk_sndbuf / 2 -
+   64` (measured). The floor `SO_SNDBUF` clamps to (`LXSOCKCOREC:1328`) gives the smallest
+   buffer, 2240 B.
+2. §4.2, §5a, §6: the probe owed to the SPEC's step 0 is run (§2.6). A short write on a
+   stream is real above one buffer and leaves the stream mid-frame, the desync `:821`'s
+   reset to safe forbids the ladder to inherit; seqpacket never cuts. The routine now
+   refuses a payload above 2240 B before the call (`ts-err 90`, nothing written), so every
+   send is one buffer, whole or refused, and `ts-cut` is unreachable, kept for totality
+   under `sfd-cut`'s rule (`sock.port:55-56`): framing lost, close the `Sock`.
+3. §5a: `EINTR` is unreachable under `MSG_DONTWAIT` (`LXSOCKCOREC:2923-2927`, measured),
+   stated; the empty payload's arm at a closed peer is `ts-hup`, measured.
+4. §5d: element 3's position sweep, with the class *"a short write that leaves a stream
+   mid-frame"*, which Shard 7's table lacks.
+5. §6: the ledger check gains the 2240 B fill and the 2241 B refusal; the size gains the
+   length test.
+
+Checked and holding: every arm hands the linear `Sock` back (§5a); `EAGAIN`, `EPIPE` and
+success map as designed, measured; `ECONNRESET` was never returned by a send and maps to
+`ts-hup` harmlessly; no non-blocking send exists in the tree (no `MSG_DONTWAIT`, `16448` or
+`O_NONBLOCK` under `lib/`), so the delta is no phantom; nothing element 3 lands presumes
+`AR4`'s design: which rung each arm takes stays `AR4`'s, and the 2240 B bound is the
+kernel's, a size `AR1`'s frame must fit. Prior art as §2.8 (FD-206, FD-244); queried
+`records/findings.md` for `short write`, `partial write`, `sndbuf`, `SO_SNDBUF`: FD-206
+alone (`records/findings.md:6053`), whose sentence that *"a payload under half the send
+buffer is one buffer"* omits the `:2317` cap, measured false at 36545 B, owed a correction
+by the session holding the findings. Unpinned, owed to the SPEC's step 0: that the
+`wmem_default` sysctl is clamped to the same 4608 B floor (`net/core/sysctl_net_core.c`).
+
+**Owed to the session holding the arc** (none written here): `pack.py --mint` refuses this
+row, already minted as `E392`, `E393`, so element 3's number, catalog and ledger rows are
+allocated by hand from §6 and the roster row's elements cell gains it; Shard 7's new class
+for the bank; FD-206's correction.
+
+⚑ *2026-11-22: element 3 minted `E406` (catalog, ledger, roster cell), after the DESIGN re-audit PASS.*
