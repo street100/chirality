@@ -1,0 +1,377 @@
+; gate-recv-fd.chiral -- E339's native judge
+; (docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-recv-fd-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/recv-fd.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>              the compiler under test ($CC)
+;   blob <fixture> <path>  each fixture of tools/test/samples/e339/ resolved
+;                          under lib:prog, compiled here only when no ELF was
+;                          handed in, to read why
+;   base <elf> x4          recv-ok, recv-merged, recv-closed and recv-err
+;                          built by $CC; an ELF that did not build is named
+;                          and absent
+;   s2 <cc> <elf> <elf>    the staged compiler S2 (E199's sender writing the
+;                          descriptor twice, cmsg_len 24) and recv-refused
+;                          and recv-full built by it
+;   s3 <cc> <elf>          the staged compiler S3 (three copies in a 32-byte
+;                          control, cmsg_len 28) and recv-refused built by it
+;   mode full              run the mutant rows
+;   mut <label> <cc> <base-src> <mut-src> <group> <elf>...
+;                          one mutant: the compiler built over a scratch lib/
+;                          holding its edit, the file it edited and a copy of
+;                          the edited file, its group (a: over lib/, rebuilding
+;                          the four base fixtures; s2: over S2's lib/,
+;                          rebuilding recv-refused and recv-full; s3: over
+;                          S3's lib/, rebuilding recv-refused), and the
+;                          fixtures rebuilt by that compiler
+;
+; Each fixture ELF runs through gj-run under its deadline, recv-full through
+; gj-run-argv as `/bin/sh -c 'ulimit -n 6 && exec "$0"' <elf>`, and a row
+; holds when the run is gj-ran with (ob-exit 42). recv-full's exits 7 and 8
+; are precondition P (exactly three descriptors free under the limit), so P
+; red reads as not counted rather than as either verdict. A gj-signaled run is
+; red and names its signal; a gj-timed-out run is red and says the receive
+; blocked; a fixture with no ELF is compiled once with its `cc` to show why.
+;
+;   OK      recv-ok, $CC       rfd-r with "f", the fd at the predicted slot,
+;                              F_GETFD 1, read returns the pool's 16 bytes;
+;                              then rfd-bare with the other 15
+;   MERGED  recv-merged, $CC   4 bare bytes then the fd send, one receive:
+;                              rfd-r with "abcdf" (K5), the slot open
+;   CLOSED  recv-closed, $CC   the peer closed: rfd-closed
+;   ERR     recv-err, $CC      data sent, the peer closed unread (K11):
+;                              rfd-err 104, the Sock back
+;   TWO     recv-refused, S2   two copies, untruncated (K1): rfd-refused with
+;                              "f", both predicted slots -9 after
+;   THREE   recv-refused, S3   three copies, two installed, MSG_CTRUNC (K2):
+;                              rfd-refused with "f", both slots -9 after
+;   FULL    recv-full, S2      ulimit -n 6, two copies for one free slot: P
+;                              holds; rfd-refused with "f", the slot -9 after
+;   M0      the nine mutants SPEC §4 names are each handed in once
+;
+; The mutants, each a compiler built over a scratch lib/ and each pinned on its
+; whole red set among the rows it rebuilds (SPEC §4):
+;   M1  the "sock-recv-fd" row taken out of crossing-wraps.chiral, its key
+;       renamed "sock-recv-fd-M1" (SPEC §4 reads a deleted line, which leaves
+;       the table's closing run one `)` long, E338's measurement):
+;       [OK MERGED CLOSED ERR], no fixture builds
+;   M2  nb-sock-recv-fd-t's MSG_CMSG_CLOEXEC made 0: [OK], F_GETFD 0
+;   M3  nb-sock-recv-fd-t's MSG_CTRUNC test made a whole compare of msg_flags:
+;       [OK MERGED CLOSED], the echoed MSG_CMSG_CLOEXEC reads as a truncation
+;   M4  nb-sock-recv-fd-t's errno 0 - r made r - 0: [ERR]
+;   M5  nb-rfd-count-t's no-header test (op-eqi) made (op-lti): [OK CLOSED]
+;   M6  nb-rfd-class-t's count test dropped, over S2's lib/: [TWO]
+;   M7  nb-sock-recv-fd-t's MSG_CTRUNC bit never read, over S2's lib/: [FULL]
+;   M8  nb-rfd-drop-t closing nothing, over S2's lib/: [TWO FULL]
+;   M9  nb-rfd-drop-t's second close dropped, over S3's lib/: [THREE]
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grf-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (grf-get key r)))))))
+
+(def grf-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (grf-all key r)))
+          (false (grf-all key r)))))))
+
+(def grf-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare grf-nth (-> I64 (List Str) Str))
+(def grf-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grf-nth (- i 1) r)))))))
+
+(declare grf-drop (-> I64 (List Str) (List Str)))
+(def grf-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil ls) ((cons l r) (grf-drop (- i 1) r)))))))
+
+(def grf-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one fixture run ------------------------------------------
+(def grf-compile-dl Deadline (dl-ms 120000))
+(def grf-run-dl Deadline (dl-ms 10000))
+
+(def grf-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) grf-compile-dl gr-none)))
+
+(def grf-exit0? (-> GjRunR Bool)
+  (lam (r) (str-eq (gj-run-show r) "ran, exit 0")))
+
+; a fixture's exit code, or why there is none
+(data GrfFx () (grf-ran (code I64)) (grf-none (why Str)))
+
+; recv-full runs under the descriptor limit; every other fixture bare
+(def grf-exec (=> Str Bool GjRunR)
+  (lam (elf limited)
+    (case limited
+      (true (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -n 6 && exec \"$0\"" (cons elf nil)))) grf-run-dl gr-none))
+      (false (gj-run elf grf-run-dl gr-none)))))
+
+(def grf-run (=> Str Str Str Bool GrfFx)
+  (lam (cc elf blob limited)
+    (case (=i (blen (grf-read elf)) 0)
+      (true
+        (case (=i (blen (grf-read cc)) 0)
+          (true (grf-none "no ELF was handed in, and no compiler to build it"))
+          (false
+            (let (c (grf-compile cc blob))
+              (case (grf-exit0? c)
+                (true (grf-none "no ELF was handed in, and its blob compiles"))
+                (false
+                  (case c
+                    ((gj-ran x out err) (grf-none (str-cat "the fixture did not build: " (gj-obs-text err))))
+                    (_ (grf-none (str-cat "the fixture did not build: " (gj-run-show c)))))))))))
+      (false
+        (let (r (grf-exec elf limited))
+          (case r
+            ((gj-ran x out err)
+              (case x
+                ((ob-exit code) (grf-ran code))
+                (_ (grf-none (str-cat "the fixture " (gj-run-show r))))))
+            ((gj-signaled s o e) (grf-none (str-cat "the fixture was killed by signal " (i64->str s))))
+            ((gj-timed-out o e) (grf-none "the fixture timed out: the receive blocked"))
+            (_ (grf-none (str-cat "the fixture " (gj-run-show r))))))))))
+
+; FULL's precondition P: exits 7 and 8 say the limit it reads did not hold
+(def grf-p (-> GrfFx GrfFx)
+  (lam (f)
+    (case f
+      ((grf-ran code)
+        (case (or (=i code 7) (=i code 8))
+          (true (grf-none (str-cat "not counted: precondition P did not hold, exactly three descriptors free under ulimit -n 6 (exit " (str-cat (i64->str code) ")"))))
+          (false f)))
+      ((grf-none why) f))))
+
+(def grf-obs (-> GrfFx Obs)
+  (lam (f)
+    (case f
+      ((grf-ran code) (ob-exit code))
+      ((grf-none why) (ob-stderr (str->bytes why))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GrfRow () (grf-row (label Str) (e Expect) (got Obs)))
+
+(def grf-mk (-> Str Str Str GrfFx GrfRow)
+  (lam (key what why f)
+    (grf-row (str-cat key (str-cat " " what))
+      (ex (obk-given key) (ob-exit 42) (pv-meaning why))
+      (grf-obs f))))
+
+; group a: cc, the four ELF words, the four blobs
+(def grf-rows-a (=> Str (List Str) (List Str) (List GrfRow))
+  (lam (cc w bl)
+    (let (f1 (grf-run cc (grf-nth 0 w) (grf-nth 0 bl) false))
+      (let (f2 (grf-run cc (grf-nth 1 w) (grf-nth 1 bl) false))
+        (let (f3 (grf-run cc (grf-nth 2 w) (grf-nth 2 bl) false))
+          (let (f4 (grf-run cc (grf-nth 3 w) (grf-nth 3 bl) false))
+            (cons (grf-mk "OK" "recv-ok: rfd-r with \"f\" and the fd at the predicted slot, F_GETFD 1, read returning the pool's 16 bytes; then rfd-bare with the other 15" "the descriptor rides the read that takes its byte and the rest arrives bare; MSG_CMSG_CLOEXEC sets close-on-exec (SPEC §1, K8)" f1)
+            (cons (grf-mk "MERGED" "recv-merged: 4 bare bytes then the fd send, one receive is rfd-r with \"abcdf\", the slot open" "bytes queued before a descriptor merge into the read that takes it (K5)" f2)
+            (cons (grf-mk "CLOSED" "recv-closed: the peer closed, rfd-closed" "0 bytes and no control is end of stream; the zeroed control is not read (SPEC §2)" f3)
+            (cons (grf-mk "ERR" "recv-err: data sent, the peer closed unread, rfd-err 104 with the Sock back" "the reset reaches the half that sent (K11, measured 2026-11-18)" f4)
+              (the (List GrfRow) nil)))))))))))
+
+; TWO and FULL are built by S2, THREE by S3: one row each, over the compiler,
+; the ELF and the blob
+(def grf-two (=> Str Str Str GrfRow)
+  (lam (cc elf blob)
+    (grf-mk "TWO" "recv-refused under S2: two copies untruncated, rfd-refused with \"f\", both predicted slots -9 after" "a control holding two descriptors is refused and both are closed (K1)" (grf-run cc elf blob false))))
+
+(def grf-three (=> Str Str Str GrfRow)
+  (lam (cc elf blob)
+    (grf-mk "THREE" "recv-refused under S3: three copies, two installed and MSG_CTRUNC set, rfd-refused with \"f\", both slots -9 after" "every descriptor installed before a truncation is closed (K2)" (grf-run cc elf blob false))))
+
+(def grf-full (=> Str Str Str GrfRow)
+  (lam (cc elf blob)
+    (grf-mk "FULL" "recv-full under S2 and ulimit -n 6: P holds; two copies for one free slot, rfd-refused with \"f\", the slot -9 after" "one installed with MSG_CTRUNC set: the count reads one and the bit alone refuses (SPEC §2, measured)" (grf-p (grf-run cc elf blob true)))))
+
+; group s2: cc S2, the two ELF words, the refused and full blobs
+(def grf-rows-s2 (=> Str (List Str) Str Str (List GrfRow))
+  (lam (cc w b5 b6)
+    (let (r5 (grf-two cc (grf-nth 0 w) b5))
+      (let (r7 (grf-full cc (grf-nth 1 w) b6))
+        (cons r5 (cons r7 (the (List GrfRow) nil)))))))
+
+; group s3: cc S3, the one ELF word, the refused blob
+(def grf-rows-s3 (=> Str (List Str) Str (List GrfRow))
+  (lam (cc w b5)
+    (let (r6 (grf-three cc (grf-nth 0 w) b5))
+      (cons r6 (the (List GrfRow) nil)))))
+
+(def grf-pass? (-> GrfRow Bool)
+  (lam (r) (case r ((grf-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def grf-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare grf-reds (-> (List GrfRow) Str))
+(def grf-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (grf-pass? r)
+          (true (grf-reds q))
+          (false (case r ((grf-row l e g) (str-cat (grf-first-word l) (str-cat " " (grf-reds q)))))))))))
+
+(declare grf-print (=> GjCount (List GrfRow) GjCount))
+(def grf-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((grf-row l e g) (grf-print (gj-row c l e g) q)))))))
+
+; the first row's observed text, where a mutant's refusal shows
+(def grf-first-got (-> (List GrfRow) Str)
+  (lam (rs) (case rs (nil "") ((cons r q) (case r ((grf-row l e g) (gj-obs-text g)))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def grf-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "OK MERGED CLOSED ERR ")
+          ((str-eq label "M2") "OK ")
+          ((str-eq label "M3") "OK MERGED CLOSED ")
+          ((str-eq label "M4") "ERR ")
+          ((str-eq label "M5") "OK CLOSED ")
+          ((str-eq label "M6") "TWO ")
+          ((str-eq label "M7") "FULL ")
+          ((str-eq label "M8") "TWO FULL ")
+          ((str-eq label "M9") "THREE ")
+          (else "?"))))
+
+(def grf-needle (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "extern does not lower: sock-recv-fd")
+          (else ""))))
+
+(def grf-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the sock-recv-fd row taken out of crossing-wraps.chiral, its key renamed")
+          ((str-eq label "M2") "nb-sock-recv-fd-t's MSG_CMSG_CLOEXEC made 0")
+          ((str-eq label "M3") "nb-sock-recv-fd-t's MSG_CTRUNC test made a whole compare of msg_flags")
+          ((str-eq label "M4") "nb-sock-recv-fd-t's errno 0 - r made r - 0")
+          ((str-eq label "M5") "nb-rfd-count-t's no-header test (op-eqi) made (op-lti)")
+          ((str-eq label "M6") "nb-rfd-class-t's count test dropped, over S2's lib/")
+          ((str-eq label "M7") "nb-sock-recv-fd-t's MSG_CTRUNC bit never read, over S2's lib/")
+          ((str-eq label "M8") "nb-rfd-drop-t closing nothing, over S2's lib/")
+          ((str-eq label "M9") "nb-rfd-drop-t's second close dropped, over S3's lib/")
+          (else "an unknown mutant"))))
+
+(def grf-has (-> Str Str Bool)
+  (lam (hay n) (ex-bytes-has-from (str->bytes hay) (str->bytes n) 0)))
+
+; the rows a mutant's group rebuilds, over its compiler and its ELF words
+(def grf-group-rows (=> Str Str (List Str) (List Str) (List GrfRow))
+  (lam (group cc w bl)
+    (cond ((str-eq group "a") (grf-rows-a cc w bl))
+          ((str-eq group "s2") (grf-rows-s2 cc w (grf-nth 4 bl) (grf-nth 5 bl)))
+          ((str-eq group "s3") (grf-rows-s3 cc w (grf-nth 4 bl)))
+          (else (the (List GrfRow) nil)))))
+
+(def grf-mut-row (=> GjCount Str (List Str) GjCount)
+  (lam (c line bl)
+    (let (w (grf-words line))
+      (let (label (grf-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (grf-what label))))
+          (let (base (grf-read (grf-nth 2 w)))
+            (let (mut (grf-read (grf-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (grf-read (grf-nth 1 w))) 0)
+                    (true (gj-fail c lab "no compiler was handed in; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (rs (grf-group-rows (grf-nth 4 w) (grf-nth 1 w) (grf-drop 5 w) bl))
+                        (let (reds (grf-reds rs))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every rebuilt row green"))
+                            (false
+                              (case (str-eq reds (grf-pinned label))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (grf-pinned label) "]"))))))
+                                (true
+                                  (let (got1 (grf-first-got rs))
+                                    (case (grf-has got1 (grf-needle label))
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                      (false (gj-fail c lab (str-cat "red set as pinned, but the first row read \"" (str-cat got1 (str-cat "\", not \"" (str-cat (grf-needle label) "\"")))))))))))))))))))))))))
+
+(declare grf-muts (=> GjCount (List Str) (List Str) GjCount))
+(def grf-muts
+  (lam (c ms bl)
+    (case ms
+      (nil c)
+      ((cons m r) (grf-muts (grf-mut-row c m bl) r bl)))))
+
+(def grf-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 ")
+
+(declare grf-labels (-> (List Str) Str))
+(def grf-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (grf-nth 0 (grf-words m)) (str-cat " " (grf-labels r)))))))
+
+(def grf-blobs (-> (List Str) (List Str))
+  (lam (ls)
+    (cons (grf-get "blob recv-ok" ls)
+    (cons (grf-get "blob recv-merged" ls)
+    (cons (grf-get "blob recv-closed" ls)
+    (cons (grf-get "blob recv-err" ls)
+    (cons (grf-get "blob recv-refused" ls)
+    (cons (grf-get "blob recv-full" ls)
+      (the (List Str) nil)))))))))
+
+; the base rows in SPEC §4's order: OK MERGED CLOSED ERR TWO THREE FULL
+(def grf-base-rows (=> (List Str) (List Str) (List GrfRow))
+  (lam (ls bl)
+    (let (s2 (grf-words (grf-get "s2" ls)))
+      (let (s3 (grf-words (grf-get "s3" ls)))
+        (let (ra (grf-rows-a (grf-get "cc" ls) (grf-words (grf-get "base" ls)) bl))
+          (let (r5 (grf-two (grf-nth 0 s2) (grf-nth 1 s2) (grf-nth 4 bl)))
+            (let (r6 (grf-three (grf-nth 0 s3) (grf-nth 1 s3) (grf-nth 4 bl)))
+              (let (r7 (grf-full (grf-nth 0 s2) (grf-nth 2 s2) (grf-nth 5 bl)))
+                (append GrfRow ra (cons r5 (cons r6 (cons r7 (the (List GrfRow) nil)))))))))))))
+
+(def gate-recv-fd-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bl (grf-blobs ls))
+        (let (c1 (grf-print gj-zero (grf-base-rows ls bl)))
+          (let (c2 (case (str-eq (grf-get "mode" ls) "full")
+                     (true
+                       (let (ms (grf-all "mut" ls))
+                         (grf-muts
+                           (gj-row c1 "M0 the nine mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes grf-mut-names)) (pv-meaning "docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4 Mutants"))
+                             (ob-bytes (str->bytes (grf-labels ms))))
+                           ms bl)))
+                     (false c1)))
+            (gj-tally "recv-fd" c2)))))))

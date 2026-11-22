@@ -1,0 +1,72 @@
+; recv-refused.prog -- E339's refusal fixture, rows TWO and THREE of
+; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4. One source,
+; built by the staged compilers of tools/test/recv-fd.sh: S2, whose
+; nb-sys-send-fd-t writes the descriptor twice into the 24-byte control
+; (cmsg_len 24, row TWO, K1), and S3, three times into a 32-byte control
+; (cmsg_len 28, row THREE, K2: two installed and MSG_CTRUNC set).
+;
+; Two probes p1 < p2, the second taken while the first is open, name the two
+; lowest free slots; both close. pool-create's memfd takes p1, E199's sender
+; closes its copy on sfd-ok, and both slots read -9 before the receive. The
+; receive installs two copies at p1 and p2 and is rfd-refused with the one
+; byte "f"; afterwards p1 and p2 each read -9, both closed by the crossing.
+; Under TWO a wrapper that drops the count test (M6) reads rfd-r, exit 10;
+; one that closes nothing (M8) leaves p1 open, exit 15. Under THREE a wrapper
+; that drops the second close (M9) leaves p2 open, exit 16.
+;
+; Exit 42 is green. 1 sp-err, 2 sfd-err, 3 sfd-cut, 4 a slot not free before
+; the receive; 10 rfd-r (its Fd closed), 11 rfd-bare, 12 rfd-closed, 13
+; rfd-err; 14 bytes not "f"; 15 p1 open after; 16 p2 open after.
+;
+; Built by tools/test/recv-fd.sh and run by prog/gate-recv-fd.chiral. Every
+; arm discharges every live cap. The pool's mapping closes at once; its memfd
+; is all this fixture sends.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; close a probe's descriptor when it took one
+(def rf-drop (=> I64 Unit)
+  (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
+
+; F_GETFD reads -9 (EBADF): nothing at d
+(def rf-free (=> I64 Bool)
+  (lam (d) (=i (fcntl d 1 0) (- 0 9))))
+
+(def rf-recv (=> I64 I64 (1 b Sock) I64)
+  (lam (p1 p2 b)
+    (case (sock-recv-fd b 16)
+      ((rfd-r bs f b2) (do (fd-close f) (do (sock-close b2) 10)))
+      ((rfd-bare bs b2) (do (sock-close b2) 11))
+      ((rfd-closed b2) (do (sock-close b2) 12))
+      ((rfd-err e b2) (do (sock-close b2) 13))
+      ((rfd-refused bs b2)
+        (do (sock-close b2)
+          (case (str-eq (bytes->str bs) "f")
+            (false 14)
+            (true
+              (case (rf-free p1)
+                (false 15)
+                (true (case (rf-free p2) (false 16) (true 42)))))))))))
+
+(def rf-sent (=> I64 I64 (1 a Sock) (1 b Sock) (1 fd Fd) I64)
+  (lam (p1 p2 a b fd)
+    (case (sock-send-fd a (str->bytes "fd-pass e339 ok!") fd)
+      ((sfd-err e a2 f2) (do (fd-close f2) (do (sock-close a2) (do (sock-close b) 2))))
+      ((sfd-cut e a2) (do (sock-close a2) (do (sock-close b) 3)))
+      ((sfd-ok a2)
+        (case (and (rf-free p1) (rf-free p2))
+          (false (do (sock-close a2) (do (sock-close b) 4)))
+          (true (do (sock-close a2) (rf-recv p1 p2 b))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (let (p1 (fcntl 1 0 0))
+          (let (p2 (fcntl 1 0 0))
+            (do (rf-drop p1)
+              (do (rf-drop p2)
+                (case (pool-create 4096)
+                  ((pool-r pl fd)
+                    (do (pool-close 4096 pl) (rf-sent p1 p2 a b fd))))))))))))

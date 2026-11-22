@@ -1,0 +1,29 @@
+; recv-closed.prog -- E339's end-of-stream fixture, row CLOSED of
+; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4.
+;
+; One half of a socketpair closes and sock-recv-fd of 16 on the other returns
+; 0 bytes with no control: rfd-closed, the Sock handed back. A wrapper that
+; reads the zeroed control when none was written (M5) reads a foreign level
+; and refuses, exit 12; one that compares msg_flags whole (M3) reads the
+; echoed MSG_CMSG_CLOEXEC as a truncation, exit 12.
+;
+; Exit 42 is green. 1 sp-err; 10 rfd-r (its Fd closed), 11 rfd-bare, 12
+; rfd-refused, 13 rfd-err.
+;
+; Built by tools/test/recv-fd.sh and run by prog/gate-recv-fd.chiral. Every
+; arm discharges every live cap.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (do (sock-close a)
+          (case (sock-recv-fd b 16)
+            ((rfd-r bs f b2) (do (fd-close f) (do (sock-close b2) 10)))
+            ((rfd-bare bs b2) (do (sock-close b2) 11))
+            ((rfd-closed b2) (do (sock-close b2) 42))
+            ((rfd-refused bs b2) (do (sock-close b2) 12))
+            ((rfd-err e b2) (do (sock-close b2) 13))))))))

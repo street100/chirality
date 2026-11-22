@@ -1,0 +1,64 @@
+; recv-merged.prog -- E339's merged-read fixture, row MERGED of
+; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4.
+;
+; Four bare bytes "abcd" go first with sock-send, then sock-send-fd (E199)
+; sends the pool's memfd on the payload's first byte. On a stream the bytes
+; queued before a descriptor merge into the read that takes the descriptor's
+; byte (K5), and the descriptor's byte is the barrier, so one sock-recv-fd of
+; 16 is rfd-r with the five bytes "abcdf" and the descriptor installed at the
+; probed slot p. A wrapper that compares msg_flags whole (M3) reads the echoed
+; MSG_CMSG_CLOEXEC as a truncation, exit 12. Close-on-exec is read in OK
+; alone, so M2's red set is one row.
+;
+; Exit 42 is green. 1 sp-err, 2 send-err, 3 sfd-err, 4 sfd-cut, 5 slot p not
+; free before the receive; 10 rfd-bare, 11 rfd-closed, 12 rfd-refused, 13
+; rfd-err; 14 bytes not "abcdf", 15 slot p empty after rfd-r.
+;
+; Built by tools/test/recv-fd.sh and run by prog/gate-recv-fd.chiral. Every
+; arm discharges every live cap. The pool's mapping closes at once; its memfd
+; is all this fixture sends.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; close a probe's descriptor when it took one
+(def mg-drop (=> I64 Unit)
+  (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
+
+(def mg-recv (=> I64 (1 b Sock) I64)
+  (lam (p b)
+    (case (sock-recv-fd b 16)
+      ((rfd-r bs f b2)
+        (case (str-eq (bytes->str bs) "abcdf")
+          (false (do (fd-close f) (do (sock-close b2) 14)))
+          (true
+            (case (<i (fcntl p 1 0) 0)
+              (true (do (fd-close f) (do (sock-close b2) 15)))
+              (false (do (fd-close f) (do (sock-close b2) 42)))))))
+      ((rfd-bare bs b2) (do (sock-close b2) 10))
+      ((rfd-closed b2) (do (sock-close b2) 11))
+      ((rfd-refused bs b2) (do (sock-close b2) 12))
+      ((rfd-err e b2) (do (sock-close b2) 13)))))
+
+(def mg-sent (=> I64 (1 a Sock) (1 b Sock) (1 fd Fd) I64)
+  (lam (p a b fd)
+    (case (sock-send a (str->bytes "abcd"))
+      ((send-err m) (do (fd-close fd) (do (sock-close b) 2)))
+      ((send-r a2)
+        (case (sock-send-fd a2 (str->bytes "fd-pass e339 ok!") fd)
+          ((sfd-err e a3 f2) (do (fd-close f2) (do (sock-close a3) (do (sock-close b) 3))))
+          ((sfd-cut e a3) (do (sock-close a3) (do (sock-close b) 4)))
+          ((sfd-ok a3)
+            (case (=i (fcntl p 1 0) (- 0 9))
+              (false (do (sock-close a3) (do (sock-close b) 5)))
+              (true (do (sock-close a3) (mg-recv p b))))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (let (p (fcntl 1 0 0))
+          (do (mg-drop p)
+            (case (pool-create 4096)
+              ((pool-r pl fd)
+                (do (pool-close 4096 pl) (mg-sent p a b fd))))))))))

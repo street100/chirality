@@ -1,0 +1,83 @@
+; recv-full.prog -- E339's full-table fixture, row FULL of
+; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4. Built by the
+; staged compiler S2 of tools/test/recv-fd.sh, whose nb-sys-send-fd-t writes
+; the descriptor twice into the 24-byte control, and run by the judge as
+; `/bin/sh -c 'ulimit -n 6 && exec "$0"' <elf>`.
+;
+; Precondition P: three probes q1 < q2 < q3 succeed and a fourth returns -24
+; (EMFILE), so exactly three slots are free; all close. socketpair takes q1
+; and q2, pool-create's memfd takes q3, and E199's sender closes its copy on
+; sfd-ok, so q3 is the one free slot at the receive. Two descriptors arrive
+; for one slot: the kernel installs one at q3, sets MSG_CTRUNC and writes
+; cmsg_len 20, so the count reads one and the bit alone refuses (measured
+; 2026-11-18). The receive is rfd-refused with the one byte "f", and q3 reads
+; -9 after, closed by the crossing. A wrapper that never reads the bit (M7)
+; reads rfd-r, exit 10; one that closes nothing (M8) leaves q3 open, exit 15.
+;
+; Exit 42 is green. 7 a probe below the limit failed, 8 the fourth probe did
+; not return -24, both precondition P; 1 sp-err, 2 sfd-err, 3 sfd-cut, 4 q3
+; not free before the receive; 10 rfd-r (its Fd closed), 11 rfd-bare, 12
+; rfd-closed, 13 rfd-err; 14 bytes not "f"; 15 q3 open after.
+;
+; Built by tools/test/recv-fd.sh and run by prog/gate-recv-fd.chiral. Every
+; arm discharges every live cap. The pool's mapping closes at once; its memfd
+; is all this fixture sends.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; close a probe's descriptor when it took one
+(def fl-drop (=> I64 Unit)
+  (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
+
+; F_GETFD reads -9 (EBADF): nothing at d
+(def fl-free (=> I64 Bool)
+  (lam (d) (=i (fcntl d 1 0) (- 0 9))))
+
+(def fl-recv (=> I64 (1 b Sock) I64)
+  (lam (q3 b)
+    (case (sock-recv-fd b 16)
+      ((rfd-r bs f b2) (do (fd-close f) (do (sock-close b2) 10)))
+      ((rfd-bare bs b2) (do (sock-close b2) 11))
+      ((rfd-closed b2) (do (sock-close b2) 12))
+      ((rfd-err e b2) (do (sock-close b2) 13))
+      ((rfd-refused bs b2)
+        (do (sock-close b2)
+          (case (str-eq (bytes->str bs) "f")
+            (false 14)
+            (true (case (fl-free q3) (false 15) (true 42)))))))))
+
+(def fl-sent (=> I64 (1 a Sock) (1 b Sock) (1 fd Fd) I64)
+  (lam (q3 a b fd)
+    (case (sock-send-fd a (str->bytes "fd-pass e339 ok!") fd)
+      ((sfd-err e a2 f2) (do (fd-close f2) (do (sock-close a2) (do (sock-close b) 2))))
+      ((sfd-cut e a2) (do (sock-close a2) (do (sock-close b) 3)))
+      ((sfd-ok a2)
+        (case (fl-free q3)
+          (false (do (sock-close a2) (do (sock-close b) 4)))
+          (true (do (sock-close a2) (fl-recv q3 b))))))))
+
+(def fl-run (=> I64 I64)
+  (lam (q3)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (case (pool-create 4096)
+          ((pool-r pl fd)
+            (do (pool-close 4096 pl) (fl-sent q3 a b fd))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (let (q1 (fcntl 1 0 0))
+      (let (q2 (fcntl 1 0 0))
+        (let (q3 (fcntl 1 0 0))
+          (let (q4 (fcntl 1 0 0))
+            (do (fl-drop q1)
+              (do (fl-drop q2)
+                (do (fl-drop q3)
+                  (do (fl-drop q4)
+                    (case (or (<i q1 0) (or (<i q2 0) (<i q3 0)))
+                      (true 7)
+                      (false
+                        (case (=i q4 (- 0 24))
+                          (false 8)
+                          (true (fl-run q3)))))))))))))))

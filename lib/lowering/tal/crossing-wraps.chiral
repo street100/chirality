@@ -46,6 +46,7 @@
   (cons (pair "sock-send"     "nb-sock-send")     ; E125  socket use: sendall
   (cons (pair "sock-recv"     "nb-sock-recv")     ; E125  socket use: one read, 3-way
   (cons (pair "sock-send-fd"  "nb-sock-send-fd")  ; E199  fd on one byte, tail bare, 3-way
+  (cons (pair "sock-recv-fd"  "nb-sock-recv-fd")  ; E339  recvmsg, one fd, 5-way
   (cons (pair "socketpair"    "nb-sys-socketpair") ; E126  hermetic connected pair
   (cons (pair "sock-connect"  "nb-sock-connect")   ; E127  client acquisition: socket+connect
   (cons (pair "sock-listen"   "nb-sock-listen")    ; E338  server acquisition: guard+socket+bind+listen
@@ -67,7 +68,7 @@
   (cons (pair "wait"           "nb-wait")        ; E33-A2: native reap decode
   (cons (pair "signal"         "nb-signal")      ; signal(2): set signal disposition
   (cons (pair "heap-allocated" "nb-heap-allocated") ; the arena cursor, read out (x64 x-fin)
-    nil))))))))))))))))))))))))))))))))))))))))))))))))
+    nil)))))))))))))))))))))))))))))))))))))))))))))))))
 
 (declare cw-lookup (-> (List (Pair Str Str)) Str (Maybe Str)))
 (def cw-lookup (lam (t op)

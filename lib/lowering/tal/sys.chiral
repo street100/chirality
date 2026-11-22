@@ -1112,6 +1112,230 @@
         nil))
         none))))))
 
+; E339 -- sock-recv-fd: one recvmsg (47) with a one-descriptor SCM_RIGHTS slot
+; under MSG_CMSG_CLOEXEC (docs/arcs/parts/shrednet-SN3.md, Shape A).
+; nb-sys-recvmsg owns the one ti-sys and its E76 row (nb-sys-recvmsg->47 in
+; target-linux.manifest); the wrapper nb-sock-recv-fd and the three decode
+; helpers nb-rfd-count, nb-rfd-class and nb-rfd-drop issue none, so they owe
+; no row (the nb-sock-send-t reason). ti-bnew does not zero its payload, so
+; the wrapper writes every word of the iovec and the msghdr and zeroes the
+; 24-byte control before the call; the control is read only when the returned
+; msg_controllen is nonzero, the case where the kernel wrote a header.
+; MSG_CTRUNC is tested as the bit of value 8 alone, because the kernel echoes
+; MSG_CMSG_CLOEXEC (0x40000000) into msg_flags on every return. A 24-byte
+; control installs at most two descriptors, so two closes cover every
+; SCM_RIGHTS refusal. A control of another level or type is refused without a
+; close: the named limit, since it reaches a socket only after a setsockopt
+; the tree has no crossing for. RecvFdR tags: rfd-r=0, rfd-bare=1,
+; rfd-closed=2, rfd-refused=3, rfd-err=4.
+
+; recvmsg(fd, msghdr, flags) -> bytes | -errno, nr 47 (LXSYSTBL64:59).
+(def nb-sys-recvmsg-t TIFn
+  (ti-fn "nb-sys-recvmsg" 3 4
+    (t-seq (ti-sys 3 47 (cons 0 (cons 1 (cons 2 nil))))
+      (ti-ret 3))))
+
+; nb-rfd-count(ctl, clen) -> k: 0 when no header was written, -1 for a
+; header of another level or type, else (cmsg_len - 16) / 4.
+(def nb-rfd-count-t TIFn
+  (ti-fn "nb-rfd-count" 2 16
+    (t-seq (ti-const 2 0)
+    (t-seq (ti-prim 3 (op-eqi) 1 2)                     ; returned msg_controllen 0 ?  (true=tag0=no header)
+      (ti-tcase 3 false
+        (cons (pair (pair 0 nil)
+          (ti-ret 2))                                   ; k = 0
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 4 8)
+          (t-seq (ti-call 5 "nb-unpack32" (cons 0 (cons 4 nil)))   ; cmsg_level @8
+          (t-seq (ti-const 6 12)
+          (t-seq (ti-call 7 "nb-unpack32" (cons 0 (cons 6 nil)))   ; cmsg_type @12
+          (t-seq (ti-const 8 1)
+          (t-seq (ti-prim 9 (op-eqi) 5 8)               ; level == SOL_SOCKET ?  (true=tag0)
+            (ti-tcase 9 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-prim 10 (op-eqi) 7 8)        ; type == SCM_RIGHTS ?  (true=tag0)
+                  (ti-tcase 10 false
+                    (cons (pair (pair 0 nil)
+                      (t-seq (ti-call 11 "nb-get-u64" (cons 0 (cons 2 nil)))   ; cmsg_len @0
+                      (t-seq (ti-const 12 16)
+                      (t-seq (ti-prim 13 (op-sub) 11 12)
+                      (t-seq (ti-const 14 4)
+                      (t-seq (ti-prim 15 (op-div) 13 14)   ; k = (cmsg_len - 16) / 4
+                        (ti-ret 15)))))))
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-const 11 -1)             ; a foreign type
+                        (ti-ret 11)))
+                    nil))
+                    none)))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-const 10 -1)                 ; a foreign level
+                  (ti-ret 10)))
+              nil))
+              none))))))))
+        nil))
+        none)))))
+
+; nb-rfd-class(trunc, k, r) -> RecvFdR's tag: 3 refused when MSG_CTRUNC is
+; set, k is neither 0 nor 1, or k = 1 with r = 0; else 2 closed (r = 0),
+; 1 bare (k = 0), 0 rfd-r (k = 1).
+(def nb-rfd-class-t TIFn
+  (ti-fn "nb-rfd-class" 3 10
+    (t-seq (ti-const 3 0)
+    (t-seq (ti-const 4 3)                               ; rfd-refused's tag
+    (t-seq (ti-prim 5 (op-eqi) 0 3)                     ; MSG_CTRUNC clear ?  (true=tag0)
+      (ti-tcase 5 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-prim 6 (op-eqi) 1 3)               ; k == 0 ?  (true=tag0)
+            (ti-tcase 6 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-prim 7 (op-eqi) 2 3)         ; r == 0 ?  (true=tag0=closed)
+                  (ti-tcase 7 false
+                    (cons (pair (pair 0 nil)
+                      (t-seq (ti-const 8 2) (ti-ret 8)))   ; rfd-closed
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-const 8 1) (ti-ret 8)))   ; rfd-bare
+                    nil))
+                    none)))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-const 7 1)
+                (t-seq (ti-prim 8 (op-eqi) 1 7)         ; k == 1 ?  (true=tag0)
+                  (ti-tcase 8 false
+                    (cons (pair (pair 0 nil)
+                      (t-seq (ti-prim 9 (op-eqi) 2 3)   ; r == 0 ?  (true=tag0=an fd with no data)
+                        (ti-tcase 9 false
+                          (cons (pair (pair 0 nil)
+                            (ti-ret 4))                 ; rfd-refused
+                          (cons (pair (pair 1 nil)
+                            (ti-ret 3))                 ; rfd-r
+                          nil))
+                          none)))
+                    (cons (pair (pair 1 nil)
+                      (ti-ret 4))                       ; k is 2, or -1: rfd-refused
+                    nil))
+                    none))))
+              nil))
+              none)))
+        (cons (pair (pair 1 nil)
+          (ti-ret 4))                                   ; truncated: rfd-refused
+        nil))
+        none))))))
+
+; nb-rfd-drop(ctl, k) -> 0: close the fd @16 when k >= 1 and the fd @20 when
+; k >= 2. A 24-byte control installs at most two (LXSCMC:327).
+(def nb-rfd-drop-t TIFn
+  (ti-fn "nb-rfd-drop" 2 13
+    (t-seq (ti-const 2 0)
+    (t-seq (ti-const 3 1)
+    (t-seq (ti-prim 4 (op-lti) 1 3)                     ; k < 1 ?  (true=tag0=nothing installed)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (ti-ret 2))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 5 16)
+          (t-seq (ti-call 6 "nb-unpack32" (cons 0 (cons 5 nil)))   ; the first fd @16
+          (t-seq (ti-call 7 "nb-sys-close" (cons 6 nil))
+          (t-seq (ti-const 8 2)
+          (t-seq (ti-prim 9 (op-lti) 1 8)               ; k < 2 ?  (true=tag0=done)
+            (ti-tcase 9 false
+              (cons (pair (pair 0 nil)
+                (ti-ret 2))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-const 10 20)
+                (t-seq (ti-call 11 "nb-unpack32" (cons 0 (cons 10 nil)))   ; the second fd @20
+                (t-seq (ti-call 12 "nb-sys-close" (cons 11 nil))
+                  (ti-ret 2)))))
+              nil))
+              none)))))))
+        nil))
+        none))))))
+
+; nb-sock-recv-fd(sock, n) -> RecvFdR. rfd-r=0 (bs f sock), rfd-bare=1
+; (bs sock), rfd-closed=2 (sock), rfd-refused=3 (bs sock), rfd-err=4
+; (errno sock). The Sock comes back on every arm.
+(def nb-sock-recv-fd-t TIFn
+  (ti-fn "nb-sock-recv-fd" 2 51
+    (t-seq (ti-bnew 2 1)                                ; data cell, n bytes
+    (t-seq (ti-const 3 16)
+    (t-seq (ti-bnew 4 3)                                ; iovec
+    (t-seq (ti-const 5 24)
+    (t-seq (ti-bnew 6 5)                                ; control, CMSG_SPACE(4)
+    (t-seq (ti-const 7 56)
+    (t-seq (ti-bnew 8 7)                                ; msghdr
+    (t-seq (ti-const 9 0)
+    (t-seq (ti-bptr 10 2)
+    (t-seq (ti-call 11 "nb-put-ptr" (cons 4 (cons 9 (cons 10 nil))))     ; iov_base @0
+    (t-seq (ti-const 12 8)
+    (t-seq (ti-call 13 "nb-put-u64" (cons 11 (cons 12 (cons 1 nil))))    ; iov_len = n @8
+    (t-seq (ti-call 14 "nb-put-u64" (cons 8 (cons 9 (cons 9 nil))))      ; msg_name NULL @0
+    (t-seq (ti-call 15 "nb-put-u64" (cons 14 (cons 12 (cons 9 nil))))    ; msg_namelen 0 and pad @8
+    (t-seq (ti-const 16 16)
+    (t-seq (ti-call 48 "nb-put-u64" (cons 6 (cons 9 (cons 9 nil))))      ; control: cmsg_len 0 @0
+    (t-seq (ti-call 49 "nb-put-u64" (cons 48 (cons 12 (cons 9 nil))))    ; cmsg_level, cmsg_type 0 @8
+    (t-seq (ti-call 50 "nb-put-u64" (cons 49 (cons 16 (cons 9 nil))))    ; both fd slots 0 @16
+    (t-seq (ti-bptr 17 13)
+    (t-seq (ti-call 18 "nb-put-ptr" (cons 15 (cons 16 (cons 17 nil))))   ; msg_iov @16
+    (t-seq (ti-const 19 24)
+    (t-seq (ti-const 20 1)
+    (t-seq (ti-call 21 "nb-put-u64" (cons 18 (cons 19 (cons 20 nil))))   ; msg_iovlen 1 @24
+    (t-seq (ti-const 22 32)
+    (t-seq (ti-bptr 23 50)
+    (t-seq (ti-call 24 "nb-put-ptr" (cons 21 (cons 22 (cons 23 nil))))   ; msg_control @32
+    (t-seq (ti-const 25 40)
+    (t-seq (ti-call 26 "nb-put-u64" (cons 24 (cons 25 (cons 5 nil))))    ; msg_controllen 24 @40
+    (t-seq (ti-const 27 48)
+    (t-seq (ti-call 28 "nb-put-u64" (cons 26 (cons 27 (cons 9 nil))))    ; msg_flags 0 and pad @48
+    (t-seq (ti-bptr 29 28)
+    (t-seq (ti-const 30 1073741824)                     ; MSG_CMSG_CLOEXEC
+    (t-seq (ti-call 31 "nb-sys-recvmsg" (cons 0 (cons 29 (cons 30 nil))))   ; r = bytes | -errno
+    (t-seq (ti-prim 32 (op-lti) 31 9)                   ; r < 0 ?  (true=tag0=ERROR)
+      (ti-tcase 32 false
+        (cons (pair (pair 0 nil)                        ; nothing copied, so no fd installed
+          (t-seq (ti-prim 33 (op-sub) 9 31)             ; errno = 0 - r
+          (t-seq (ti-cona 34 4 (cons 33 (cons 0 nil)))  ; (rfd-err errno sock)  tag4
+            (ti-ret 34))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-call 33 "nb-unpack32" (cons 28 (cons 27 nil)))   ; msg_flags @48, as returned
+          (t-seq (ti-const 34 8)
+          (t-seq (ti-prim 35 (op-band) 33 34)           ; MSG_CTRUNC alone (K9)
+          (t-seq (ti-call 36 "nb-get-u64" (cons 28 (cons 25 nil)))    ; msg_controllen @40, as returned
+          (t-seq (ti-call 37 "nb-rfd-count" (cons 50 (cons 36 nil)))  ; k
+          (t-seq (ti-bnew 38 31)                        ; fresh r-length cell
+          (t-seq (ti-call 39 "nb-copy" (cons 38 (cons 2 (cons 9 (cons 9 (cons 31 nil))))))  ; the data truncated to r
+          (t-seq (ti-call 40 "nb-rfd-class" (cons 35 (cons 37 (cons 31 nil))))   ; the arm's tag
+          (t-seq (ti-const 41 1)
+          (t-seq (ti-prim 42 (op-lti) 40 41)            ; tag 0 ?  (true=tag0=rfd-r)
+            (ti-tcase 42 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-const 43 16)
+                (t-seq (ti-call 44 "nb-unpack32" (cons 50 (cons 43 nil)))  ; the one fd @16
+                (t-seq (ti-cona 45 0 (cons 39 (cons 44 (cons 0 nil))))     ; (rfd-r bs f sock)  tag0
+                  (ti-ret 45)))))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-prim 43 (op-eqi) 40 41)      ; tag 1 ?  (true=tag0=rfd-bare)
+                  (ti-tcase 43 false
+                    (cons (pair (pair 0 nil)
+                      (t-seq (ti-cona 44 1 (cons 39 (cons 0 nil)))  ; (rfd-bare bs sock)  tag1
+                        (ti-ret 44)))
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-const 44 2)
+                      (t-seq (ti-prim 45 (op-eqi) 40 44)   ; tag 2 ?  (true=tag0=rfd-closed)
+                        (ti-tcase 45 false
+                          (cons (pair (pair 0 nil)
+                            (t-seq (ti-cona 46 2 (cons 0 nil))   ; (rfd-closed sock)  tag2
+                              (ti-ret 46)))
+                          (cons (pair (pair 1 nil)      ; tag 3: refused
+                            (t-seq (ti-call 46 "nb-rfd-drop" (cons 50 (cons 37 nil)))   ; close each installed fd
+                            (t-seq (ti-cona 47 3 (cons 39 (cons 0 nil)))   ; (rfd-refused bs sock)  tag3
+                              (ti-ret 47))))
+                          nil))
+                          none))))
+                    nil))
+                    none)))
+              nil))
+              none))))))))))))
+        nil))
+        none)))))))))))))))))))))))))))))))))))))
+
 ; E127 -- client socket ACQUISITION. sock-connect runs TWO syscalls (socket then
 ; connect) and hands back a ConnR boxed sum. The fused nb-sock-connect-t issues
 ; NO raw ti-sys: a name maps to exactly ONE syscall number at the E76 chokepoint
@@ -3185,6 +3409,11 @@
   (cons nb-sock-recv-t
   (cons nb-sock-send-rest-t
   (cons nb-sock-send-fd-t
+  (cons nb-sys-recvmsg-t
+  (cons nb-sock-recv-fd-t
+  (cons nb-rfd-count-t
+  (cons nb-rfd-class-t
+  (cons nb-rfd-drop-t
   (cons nb-sys-socketpair-t
   (cons nb-run-elf-t
   (cons nb-sys-fork-t
@@ -3196,4 +3425,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

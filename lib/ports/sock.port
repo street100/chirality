@@ -10,8 +10,9 @@
 ; returns. Each sum's own comment states which of its arms return what.
 ; send-err and recv-err still drop the Sock with its descriptor open, PRB-228.
 ;
-; Depends on ports/fd for the Fd cap: sock-send-fd moves a descriptor across
-; the wire, so the fd-passing shapes cannot be stated without it.
+; Depends on ports/fd for the Fd cap: sock-send-fd and sock-recv-fd move a
+; descriptor across the wire, so the fd-passing shapes cannot be stated without
+; it.
 
 (import "prelude/prelude")
 (import "ports/fd")
@@ -59,6 +60,24 @@
   (sfd-ok  (1 s Sock))
   (sfd-err (errno I64) (1 s Sock) (1 f Fd))
   (sfd-cut (errno I64) (1 s Sock)))
+; fd-receiving (E339): one recvmsg with a one-descriptor SCM_RIGHTS slot and
+; MSG_CMSG_CLOEXEC. Every arm returns the Sock. rfd-r carries the bytes and
+; exactly one received Fd, close-on-exec, yours to discharge. rfd-bare is
+; bytes with no descriptor: on a stream the descriptor rides the read that
+; takes its first byte, so the rest of its message arrives bare. rfd-closed
+; is end of stream. rfd-refused is a control outside one descriptor
+; (truncated, two installed, another level or type, a descriptor with no
+; data): the bytes are kept and every SCM_RIGHTS descriptor it installed is
+; already closed. A control of another level or type is refused without a
+; close; it reaches a socket only after a setsockopt the tree has no
+; crossing for. rfd-err is the positive errno. Tags in declaration order:
+; rfd-r 0, rfd-bare 1, rfd-closed 2, rfd-refused 3, rfd-err 4.
+(data RecvFdR ()
+  (rfd-r       (bs Bytes) (1 f Fd) (1 s Sock))
+  (rfd-bare    (bs Bytes) (1 s Sock))
+  (rfd-closed  (1 s Sock))
+  (rfd-refused (bs Bytes) (1 s Sock))
+  (rfd-err     (errno I64) (1 s Sock)))
 
 (extern sock-connect (=> Str ConnR))
 ; E129: raw AF_INET client connect crossing. Takes the packed 16-byte
@@ -75,6 +94,7 @@
 (extern lsock-close (=> (1 l LSock) Unit))
 (extern sock-send (=> (1 s Sock) Bytes SendR))
 (extern sock-send-fd (=> (1 s Sock) Bytes (1 f Fd) SendFdR))
+(extern sock-recv-fd (=> (1 s Sock) (refine I64 (> 0)) RecvFdR))
 (extern sock-recv (=> (1 s Sock) (refine I64 (> 0)) RecvR))
 (extern sock-close (=> (1 s Sock) Unit))
 (extern poll2 (=> (1 a Sock) (1 b Sock) I64 Poll2R))

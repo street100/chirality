@@ -74,7 +74,7 @@ so the *kernel* refuses unmodeled calls a non-chirality path might issue (E77), 
 | 44 | sendto | net | FACED |  | sock-send sock-send-fd |
 | 45 | recvfrom | net | FACED |  | sock-recv |
 | 46 | sendmsg | net | FACED |  | sock-send-fd |
-| 47 | recvmsg | net | - |  |  |
+| 47 | recvmsg | net | FACED |  | sock-recv-fd |
 | 48 | shutdown | net | - |  |  |
 | 49 | bind | net | FACED |  | sock-listen |
 | 50 | listen | net | FACED |  | sock-listen |

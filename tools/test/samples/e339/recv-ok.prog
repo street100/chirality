@@ -1,0 +1,86 @@
+; recv-ok.prog -- E339's success fixture, row OK of
+; docs/elements/specs/E339-sock-recv-fd-lowers-one-SPEC.md §4.
+;
+; The pool's memfd rides sock-send-fd (E199) over a socketpair with the
+; 16-byte payload "fd-pass e339 ok!". E199 sends the descriptor on the first
+; byte and the 15 that follow bare, then closes the sender's copy, so the
+; probed slot p is free again. The first sock-recv-fd of 16 is rfd-r with the
+; one byte "f" and the descriptor installed at p: F_GETFD reads 1
+; (MSG_CMSG_CLOEXEC; M2 reads 0) and read(p, 16) returns the pool's contents,
+; the same open file. The second sock-recv-fd of 16 is rfd-bare with the other
+; 15. Both receives request 16, so a descriptor that rode all 16 bytes, or a
+; tail merged into the first read, reads longer. A wrapper that reads the
+; zeroed control when none was written (M5) reads the second receive as
+; rfd-refused, exit 22; one that compares msg_flags whole (M3) reads the
+; echoed MSG_CMSG_CLOEXEC as a truncation, exit 12.
+;
+; Exit 42 is green. 1 sp-err, 2 sfd-err, 3 sfd-cut, 4 slot p not free before
+; the receive. The first receive: 10 rfd-bare, 11 rfd-closed, 12 rfd-refused,
+; 13 rfd-err, 14 bytes not "f", 15 F_GETFD not 1, 16 read not the pool's
+; contents. The second: 20 rfd-r (its Fd closed), 21 rfd-closed, 22
+; rfd-refused, 23 rfd-err, 24 bytes not the 15.
+;
+; Built by tools/test/recv-fd.sh and run by prog/gate-recv-fd.chiral. Every
+; arm discharges every live cap.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def ok-payload Str "fd-pass e339 ok!")
+(def ok-pool Str "pool bytes e339!")
+
+; close a probe's descriptor when it took one
+(def ok-drop (=> I64 Unit)
+  (lam (d) (case (<i d 0) (true unit) (false (fd-close (adopt-fd d))))))
+
+; the second receive: the 15 bytes after the descriptor's, bare
+(def ok-second (=> (1 b Sock) I64)
+  (lam (b)
+    (case (sock-recv-fd b 16)
+      ((rfd-r bs f b2) (do (fd-close f) (do (sock-close b2) 20)))
+      ((rfd-bare bs b2)
+        (do (sock-close b2)
+          (case (str-eq (bytes->str bs) "d-pass e339 ok!") (true 42) (false 24))))
+      ((rfd-closed b2) (do (sock-close b2) 21))
+      ((rfd-refused bs b2) (do (sock-close b2) 22))
+      ((rfd-err e b2) (do (sock-close b2) 23)))))
+
+; the first receive: "f" and the descriptor at p. The pool closes on every
+; arm, after the read: pool-close zeroizes before it unmaps.
+(def ok-first (=> I64 (1 b Sock) (1 pl (Pool 4096)) I64)
+  (lam (p b pl)
+    (case (sock-recv-fd b 16)
+      ((rfd-r bs f b2)
+        (case (str-eq (bytes->str bs) "f")
+          (false (do (pool-close 4096 pl) (do (fd-close f) (do (sock-close b2) 14))))
+          (true
+            (case (=i (fcntl p 1 0) 1)
+              (false (do (pool-close 4096 pl) (do (fd-close f) (do (sock-close b2) 15))))
+              (true
+                (case (str-eq (bytes->str (read p 16)) ok-pool)
+                  (false (do (pool-close 4096 pl) (do (fd-close f) (do (sock-close b2) 16))))
+                  (true (do (pool-close 4096 pl) (do (fd-close f) (ok-second b2))))))))))
+      ((rfd-bare bs b2) (do (pool-close 4096 pl) (do (sock-close b2) 10)))
+      ((rfd-closed b2) (do (pool-close 4096 pl) (do (sock-close b2) 11)))
+      ((rfd-refused bs b2) (do (pool-close 4096 pl) (do (sock-close b2) 12)))
+      ((rfd-err e b2) (do (pool-close 4096 pl) (do (sock-close b2) 13))))))
+
+(def ok-sent (=> I64 (1 a Sock) (1 b Sock) (1 pl (Pool 4096)) (1 fd Fd) I64)
+  (lam (p a b pl fd)
+    (case (sock-send-fd a (str->bytes ok-payload) fd)
+      ((sfd-err e a2 f2) (do (pool-close 4096 pl) (do (fd-close f2) (do (sock-close a2) (do (sock-close b) 2)))))
+      ((sfd-cut e a2) (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b) 3))))
+      ((sfd-ok a2)
+        (case (=i (fcntl p 1 0) (- 0 9))
+          (false (do (pool-close 4096 pl) (do (sock-close a2) (do (sock-close b) 4))))
+          (true (do (sock-close a2) (ok-first p b pl))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (k)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b)
+        (let (p (fcntl 1 0 0))
+          (do (ok-drop p)
+            (case (pool-create 4096)
+              ((pool-r pl fd)
+                (ok-sent p a b (pool-write 4096 pl 0 (str->bytes ok-pool)) fd)))))))))
