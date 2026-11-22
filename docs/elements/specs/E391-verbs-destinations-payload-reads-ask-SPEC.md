@@ -27,7 +27,7 @@ other reading stops the build and returns to the session.
   encodes an ask and a give part with `enc-ask` and `enc-give`;
   `lib/protocol/shrednet/asker.chiral` puts the asks of one mark on a
   one-step route at that route's row, at most 16 out and 16 entries per
-  connection and a mark of at most 2 MiB, accepts a part only at the entry's
+  connection and a mark of at most 2 MiB, accepts a part only from the entry's link and at its
   cursor with its count `min(n - 33, size - cursor)` taken from the asker's
   own mark, joins the parts once into one `Bbuf` of `mark-size` and answers
   an `AskerView` carrying `E385`'s `mark-check` verdict, and at `asker-expire`
@@ -45,7 +45,7 @@ other reading stops the build and returns to the session.
   roles), B1 (adjacent only), on the two settled answers (the digest alone
   crosses; a give rides the ask's row): `docs/arcs/parts/shrednet-SN17.md` §5
   (`:202-227`), decisions 1 to 16 (`:233-248`), the face (`:252-289`), §8's
-  call and values (`:554-611`), re-audited PASS in §9 (`:662-733`).
+  call and values (`:554-611`), re-audited PASS in §9 (`:662-733`), the link test added by §10 (`:735-822`).
 - **Non-goals:** a give over more than one node and the reply block
   (`shrednet/SN49`, decision 7); the chunked mark, per-part verification and
   resuming at another holder (`shrednet/SN32`); the sealed payload
@@ -248,7 +248,7 @@ inside the chosen shape.
   - `AskedVec ((l CryptoForm) (p CryptoForm))`: `asked-vec-nil` and one arm
     per row, `asked-vec-local`, `asked-vec-tether`, `asked-vec-radio`, each
     `(link I64) (turn I64) (1 c (Connection l party-crypto-form socket-crypto-form <row>)) (1 tl (AskedVec l p))`.
-  - `Asked ((l CryptoForm) (p CryptoForm))`: `(asked (1 links (AskedVec l p)) (entries (Map (MarkDigest mark-crypto-form) (AskedEntry mark-crypto-form))) (seq I64) (duplicate I64) (gap I64) (unmatched I64) (row I64) (tail I64) (refused I64) (full I64) (gone I64))`.
+  - `Asked ((l CryptoForm) (p CryptoForm))`: `(asked (1 links (AskedVec l p)) (entries (Map (MarkDigest mark-crypto-form) (AskedEntry mark-crypto-form))) (seq I64) (duplicate I64) (gap I64) (unmatched I64) (row I64) (link I64) (tail I64) (refused I64) (full I64) (gone I64))`.
   - Result sums, each carrying `Asked` and the table on every arm:
     `AskerPutR` (`asker-put-queued`; refusals `asker-put-held`,
     `asker-put-long`, `asker-put-over`, `asker-put-asked`,
@@ -269,7 +269,7 @@ inside the chosen shape.
     `sf-opaque`, `none`, whose `connection-open-no-link` answers
     `asker-put-no-link` and every other refusal `asker-put-pair`; `asker-room`
     entries already on that connection answers `asker-put-full`. Else the
-    entry is inserted with `cursor` 0, `next` 0, `landed` `now`, `seq` from
+    entry is inserted with `link` the route's link, `cursor` 0, `next` 0, `landed` `now`, `seq` from
     `Asked`'s counter, and the connection's free slots are allotted (below).
   - Allotment, one def: while the connection holds fewer than `asker-window`
     asks out (summed over its entries by `m-fold`) and some entry on it has
@@ -284,7 +284,7 @@ inside the chosen shape.
     `(ReachVerb mark-crypto-form p n h)`, `now`, `Asked`, the table. Any arm
     but `reach-give` adds to `refused`. For `reach-give d off room`: no entry
     at `d` adds to `unmatched` (A3); an entry whose `(n h)` differs adds to
-    `row` (A4); `off` below `cursor` adds to `duplicate`, above it to `gap`,
+    `row` (A4); a heard link other than the entry's `link` adds to `link` (A10); `off` below `cursor` adds to `duplicate`, above it to `gap`,
     the ask staying out (A2); `c = min(reach-room n, size - cursor)`, and a
     nonzero byte of `room` at or past `c` (`parcel-nonzero-at room c (blen room)`)
     adds to `tail` (A5). Else the part lands: `(off, room)` onto `parts`, the
@@ -300,7 +300,7 @@ inside the chosen shape.
   - `asker-expire`, `now`, `Asked`, the table: each entry with `now - landed`
     above `asker-bound` is removed and its mark answered in `ended`; each
     other entry whose ask at `cursor` is out with `now - put` above
-    `asker-bound` has every ask in `out` put again in offset order, each
+    `asker-bound` has every ask in `out` put again in offset order on the entry's own connection, its `link` unchanged, each
     instant set to `now`. Then every connection's free slots are allotted.
     The comparison is strict: at exactly 4000 ms nothing moves (A7).
 - **Check:** P5 for the module; Phases 138 and 139 by hand.
@@ -462,6 +462,7 @@ inside the chosen shape.
   | A7 | a cursor's ask at `put + 4000` and `put + 4001` with a part landed at `put + 3000`; an entry with none landed at `put + 4000` and `put + 4001` | nothing at 4000; the asks from the cursor put again at 4001; the second entry ended at 4001, its mark in `ended` |
   | A8 | `asker-put` of a two-step route, a `hop-held` route, a mark of 2097153 B, a second put of one digest, a seventeenth entry on one connection | `long`, `held`, `over`, `asked`, `full` in turn; a mark of 2097152 B queued |
   | A9 | a value of 40 parts; then a second entry on the same connection | 16 asks at offsets 0 to 15 rooms, then one per landing; the second entry's put sends nothing, and the next four asks after it are its offset 0, the first's 16 rooms, its one room, the first's 17 rooms |
+  | A10 + | a value of two parts put on link 1: its first part heard on link 2 with the value's bytes, then with one byte wrong; the first part heard on link 1 at `put + 3000`; `asker-expire` at `put + 4001`; the second part heard on link 2, then on link 1 | the three link-2 parts dropped, `link 3`, none moving the cursor or `landed`; the re-put ask read back from link 1's outbox; both link-1 parts land and the value completes `mc-held` |
   | X1 + | `asker-window` against `node-link-plan-local`'s depth | equal, 16 |
   | S1 | an ask for an absent digest; one at the held size and past it; offset 0 of a held value of size 0 | nothing put three times; one part put for the last |
   | S2 | two asks for one part on one link; an ask heard while the connection's source holds 16 | two parts put; nothing put, `full 1` |
@@ -491,12 +492,13 @@ inside the chosen shape.
   | K13 + | `enc-give`: the test against `mark-size` dropped | an offset outside the value | E2, S1 |
   | K14 + | `asker-expire`: the no-progress end dropped | an ask that draws nothing never ends | A7 |
   | K15 + | `asker-put`: the ceiling test dropped | the mark cap | A8 |
+  | K16 + | `asker-hear`: the link test dropped | a part from another link joins the entry | A10 |
 
   Each needle is written once in Steps 2 to 4's text so `edit` applies; a
   needle matching other than once is fixed in the step before Step 7.
 - **Named phase:** Phase 178, `tools/test/reach-verb.sh`, judged by
   `prog/gate-reach-verb.chiral`.
-- **Mutant:** K1 to K15 above, each run by the phase; K9 over the walk, the
+- **Mutant:** K1 to K16 above, each run by the phase; K9 over the walk, the
   rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 178 reading every row ok and
   every red set matching the table as P8 measured it, and Phases 116, 138,
@@ -523,14 +525,14 @@ inside the chosen shape.
     measurement: owed `research`, unpinned.
   - A failed allocation in the join traps: `errors-as-values/EV19`. A linear
     connection dropped through a `(_ …)` arm: `checker-core/CK32`.
-- **For a revisit of `shrednet/SN17`, raised by this run:** the accept rule
-  (decision 4) names the digest, the row and the cursor and no link, so a
-  part at the cursor from any adjacent link joins an entry another link
-  serves. `mark-check` keeps it from being accepted as the value, and design
-  §8 says one link serves an entry (`:566-567`), but decision 14's liar
-  limit then reaches every adjacent link, not the bus alone. Whether the
-  asker drops a part from a link other than its entry's is the design's
-  call; this SPEC adds no test.
+- ⚑ **Said until 2026-11-22 that this SPEC adds no link test**, leaving to a
+  revisit of `shrednet/SN17` whether the asker drops a part from a link other
+  than its entry's: decision 4 named the digest, the row and the cursor, so
+  a part at the cursor from any adjacent link joined an entry another link
+  serves and decision 14's liar limit reached every adjacent link. Revisit
+  SN-26 settled it (design §10): a part is accepted only from its entry's
+  link, on a bus the bus link, fixed at the put, a re-put on its own
+  connection. Step 3 counts a drop in `link`; A10 and K16 hold it.
 - **Follow-on:** Step 0's prerequisites, each owned elsewhere: the revisit
   of `E385` adding `mark-digest-cmp` (design residue 2), and `E381`'s design
   re-audit after SN-24 (design residue 1, made), then its SPEC and build.
