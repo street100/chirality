@@ -601,3 +601,5 @@ program compiled is never run, so the one writer to the compiler's stderr is the
    has no arm for an annotation) have no row; `LE48` question 4 left them to the
    orchestrator. Each needs a row in this arc, or a line in `LE85`'s if its design takes
    them.
+
+⚑ *2026-11-22, from `LE86`'s design: the debt line naming C10 and `LE86` at `lower.chiral:303` is wrong; that site also refuses any primitive used as a value, owned by `LE90`, and `LE86` clears only `seal`'s case.*
