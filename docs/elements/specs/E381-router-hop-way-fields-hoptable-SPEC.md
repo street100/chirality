@@ -19,7 +19,7 @@ updated: 2026-11-22
 > design was read at `96fb855b` after its re-audit (§9), and after SN-30 (§10) at its re-audit (§11); `E357`'s SPEC carries
 > `hop-table-link` and the parameters `r v k g` by its revisit SN-27 (§11) and
 > reads `audited` after its re-audit (§12, `:6`), its seven-parameter form unmeasured
-> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49).
+> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49). ⚑ §13 carries design §17 (SN-55): a joined party never served from `peers-heard` or skipped by a summary, and the hear's three tests.
 
 ## 1. Deliverable
 
@@ -39,7 +39,7 @@ updated: 2026-11-22
 - **Chosen shape:** R1, F1, G1, and P-b by the author's ruling (design §5,
   `docs/arcs/parts/shrednet-SN18.md:285-287`; `records/author-calls.md:814`,
   ruled (b)). The face is the design's sketch and prose (`:298-362`) as the
-  re-audit left it (§9, `:664-749`) and SN-30 (§10, `:751-826`), SN-32 (§12) and SN-42 (§13) amended it: `w-peer` names a `(Party k)`, the hold
+  re-audit left it (§9, `:664-749`) and SN-30 (§10, `:751-826`), SN-32 (§12), SN-42 (§13) and SN-55 (§17) amended it: `w-peer` names a `(Party k)`, the hold
   keys by `MarkDigest v` and holds the mark and its bytes, and `HopTable`
   binds `r`, `v`, `k`, `g` after `l p B`. The decisions are the design's
   table (`:368-382`).
@@ -76,7 +76,7 @@ ran (§3 step 1 owes P1 to P7).
 | M. totality, decision 14 (`:381`), G11 (`:479`); `lib/typing/totality-check.chiral:15-20`, `:152-156` | the module compiles under a `(total)` profile in the gate | `tot-gate` scans the whole composite; a `(total)` profile over any `fnv1a` importer is refused at `fnv1a-go` (`docs/arcs/parts/shrednet-SN16.md:134`, probe F1t; E385 SPEC `:506-508`), and `hop-table.chiral` imports `mark`, which imports `prelude/fnv1a`. Decision 14 also has the defs recurse on a route: a walk by `route-next` recurses on the onward that `route-next` rebuilds (`lib/prelude/route.chiral:30-34`), no case-bound field of the parameter, and whether `E11`'s classifier reads that as decreasing is unmeasured (P8) | **refuses G11's totality half:** no blob holding this module passes `(total)`. The router's shape is untouched, so the SPEC stays `draft`; G11 keeps its census half, totality is a named limit homed at `checker-core/CK22` (as `E350` homed a router's totality, E350 SPEC `:335`), and decision 14's gate clause is returned to the session as a revisit of the design with this run as trigger (§5); settled by SN-30 (design decision 14): G11 the census, P8 the measure of a `route-next` walk, `CK22` otherwise |
 | N. the grant, design §6 (`:446-449`); `docs/arcs/shrednet-arc.md:193` | `SN25`'s `Grant` and its equality, built before this element | `SN25`'s design is audited and minted `E401` (`docs/arcs/parts/shrednet-SN25.md:8`; roster row `specced`), its SPEC `audited` (`docs/elements/specs/E401-unsigned-grant-sixteen-bearer-bytes-SPEC.md:6`); no `Grant` exists, and `joined-gated`'s type names it. The design settles `(Grant g)` unrestricted, `grant-crypto-form`, and `grant-same`, `(-> (0 g CryptoForm) (Grant g) (Grant g) Bool)`, in `lib/protocol/shrednet/grant.chiral`, which imports `crypto/poly1305` for `tag-eq` (`shrednet-SN25.md:122-128`, decision 3 `:199`); Phase 181 is its line (E401 SPEC `:79`) | **constrains:** step 0 stops unless `E401`'s `Grant`, `grant-crypto-form` and `grant-same` have landed; the equality's spelling is taken there, `(grant-same g x y)`. Every def here stays generic in `g`. `hop-table.chiral` imports `protocol/shrednet/grant`, so every composite holding the table, `E357`'s subjects among them, holds `crypto/poly1305` (E401 SPEC §2); Phase 159 at step 1 reads it |
 | O. the route part's constant, decision 12; E341 SPEC `:147-149` | the module owns one constant for the route part | a constant is the four-item `(def <part>-crypto-form CryptoForm insecure)`, `<part>` as `SN41` spells the type (`docs/arcs/parts/shrednet-SN41.md:232`: `Hop`) | **constrains:** `(def hop-crypto-form CryptoForm insecure)`, the module's second `insecure` beside `node-link-crypto-form` |
-| P. names, `E342` (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, reserved lists `:148-162`) | the design's names free (decision 13, `:380`) | `git grep -lw` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`: `Hop`, `Way`, the four `hop-` and four `w-` arms, `peers-heard`, `joined-gated`, `hop-crypto-form`, `HopTableRouted`, `hop-table-routed`, `hop-table-route`, `hop-table-route-gated`, `hop-table-read`, `hop-table-hold`, `hop-table-hear-peer`, `hop-table-join-gated`, `hop-route-links`, `hop-route-pair`, and this SPEC's `hop-table-held`, `HopTableHeldR`, `hop-table-held-hit`, `hop-table-held-none`, `HopTableReadR`, `hop-table-read-ok`, `hop-table-read-refused`, `hop-table-read-twice` (SN-30, grepped free at `a72bdcc3`), `HopTableJoinR`, `hop-table-joined`, `hop-table-join-refused`, `HopTableHearR`, `hop-table-heard`, `hop-table-hear-full`, §11's names (grepped free at `bb034094`), `HopTableHoldR`, `hop-table-hold-ok`, `hop-table-hold-refused`, `HopRouteRefused`, `hop-route-held`, `hop-route-bus`, `hop-route-long`, `hop-route-check`, `hop-table-way`, `hop-table-way-gated`, `peers-heard-room`, `router.sh`, `gate-router`, `e381fx`, prefixes `hrs-` and `grr-`: no site (re-grepped at the audit; `grt-` is `E350`'s judge prefix, 146 sites in `prog/gate-route.chiral`). `held` and `joined` occur as words and as other data's fields (`lib/typing/kernel.chiral:442`); a field is no top-level site. No component is reserved and no whole name a reserved bare word | agrees. Re-grepped at step 0 |
+| P. names, `E342` (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-25`, reserved lists `:148-162`) | the design's names free (decision 13, `:380`) | `git grep -lw` over `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`: `Hop`, `Way`, the four `hop-` and four `w-` arms, `peers-heard`, `joined-gated`, `hop-crypto-form`, `HopTableRouted`, `hop-table-routed`, `hop-table-route`, `hop-table-route-gated`, `hop-table-read`, `hop-table-hold`, `hop-table-hear-peer`, `hop-table-join-gated`, `hop-route-links`, `hop-route-pair`, and this SPEC's `hop-table-held`, `HopTableHeldR`, `hop-table-held-hit`, `hop-table-held-none`, `HopTableReadR`, `hop-table-read-ok`, `hop-table-read-refused`, `hop-table-read-twice` (SN-30, grepped free at `a72bdcc3`), `HopTableJoinR`, `hop-table-joined`, `hop-table-join-refused`, `HopTableHearR`, `hop-table-heard`, `hop-table-hear-full`, `hop-table-hear-refused` and `hop-table-summary-unread` (§13, grepped free at `31f2739b`), §11's names (grepped free at `bb034094`), `HopTableHoldR`, `hop-table-hold-ok`, `hop-table-hold-refused`, `HopRouteRefused`, `hop-route-held`, `hop-route-bus`, `hop-route-long`, `hop-route-check`, `hop-table-way`, `hop-table-way-gated`, `peers-heard-room`, `router.sh`, `gate-router`, `e381fx`, prefixes `hrs-` and `grr-`: no site (re-grepped at the audit; `grt-` is `E350`'s judge prefix, 146 sites in `prog/gate-route.chiral`). `held` and `joined` occur as words and as other data's fields (`lib/typing/kernel.chiral:442`); a field is no top-level site. No component is reserved and no whole name a reserved bare word | agrees. Re-grepped at step 0 |
 | Q. `E391`'s holder, its SPEC `:72`, `:137`, `:322` | the design names no read of `held` from outside the module | no module outside the element cases `hop-table` (decision 30), and `E391`'s holder needs the held mark and bytes at a digest; its SPEC writes the lookup as `hold-lookup` for this SPEC to name | **constrains:** `hop-table-held`, generic in the seven, a `(MarkDigest v)` and the table, answers `HopTableHeldR`, decision 30's form for one query. `w-held` serves through it, so the hold has one lookup site. The one def this SPEC adds beyond the design's list; named for the audit in §5 |
 | R. `E341`'s census (Phase 138; E357 row Q, `:106`) | every data `CryptoForm`-first | every data under `lib/protocol/shrednet/` takes `CryptoForm` first; a constant spelled `insecure` outside the directory is a site | **constrains:** `Hop ((r CryptoForm))`, `Way ((r CryptoForm) (k CryptoForm))`, `HopRouteRefused ((r CryptoForm))`, and every sum carrying the table `((l CryptoForm) (p CryptoForm) (B (type 0)) (r CryptoForm) (v CryptoForm) (k CryptoForm) (g CryptoForm))`; subjects name `hop-crypto-form`, `mark-crypto-form`, `party-crypto-form` and `SN25`'s constant, never `insecure` |
 | S. the phase number | none | `run_phase` lines reach 165 (`tools/test/run-tests.sh:440-441`); `Phase 150` to `Phase 179` are each claimed under `docs/`, `records/`, `tools/`, `.planning/`, `lib/`, `prog/` (`E397` 179, `E391` 178); SPECs claim 181 to 187 (`E401` 181, `E390` 182, `E387` 183, `E388` 184, `E389` 185, `E403` 186, `E402` 187; E401 SPEC `:79`), and `Phase 180` occurs only as this element's, in its design, this SPEC, `SN21`, `E402`, `E403` and `records/shrednet.md` | **constrains:** Phase 180, re-grepped at step 0 |
@@ -186,7 +186,7 @@ stay owed (design residue 7, §9).
     `HopTableHeldR` (`hop-table-held-hit (mark (Mark v)) (bytes Bytes) (1 t …)`, `hop-table-held-none (1 t …)`);
     `HopTableReadR` (`hop-table-read-ok (1 t …)`, `hop-table-read-refused (row I64) (why (HopRouteRefused r)) (1 t …)`, `hop-table-read-twice (row I64) (1 t …)`, `row` counted from 0);
     `HopTableJoinR` (`hop-table-joined (1 t …)`, `hop-table-join-refused (why (HopRouteRefused r)) (1 t …)`);
-    `HopTableHearR` (`hop-table-heard (1 t …)`, `hop-table-hear-full (1 t …)`);
+    `HopTableHearR` (`hop-table-heard (1 t …)`, `hop-table-hear-full (1 t …)`, `hop-table-hear-refused (1 t …)` ⚑ §13);
     `HopTableHoldR` (`hop-table-hold-ok (mark (Mark v)) (1 t …)`, `hop-table-hold-refused (mark (Mark v)) (1 t …)`).
     `(data HopRouteRefused ((r CryptoForm)) (hop-route-held) (hop-route-bus (at I64)) (hop-route-long (steps I64)))`.
   - `(def peers-heard-room I64 256)`, `NodeLinkPlan`'s `heard-room` the
@@ -210,12 +210,12 @@ stay owed (design residue 7, §9).
     answering `HopTableRouted` with `rest` `nil`: `w-held` `none`; `w-bus b`
     and `w-tether t`, one `hop-table-link` call, served as a one-step route on
     the bus or tether arm; `w-peer m`, the digest of `party-mark k m`:
-    `joined`'s route when `hop-table-link` of its first hop's link answers that
-    hop's arm, else `(route-of (hop-peer L) nil)` when `peers-heard` maps the
+    a hit in `joined` answers its route when `hop-table-link` of its first hop's link answers that
+    hop's arm, and `none` when it does not, `peers-heard` unread (⚑ §13); on a miss in `joined`, `(route-of (hop-peer L) nil)` when `peers-heard` maps the
     digest to `L` and `hop-table-link L` answers the stream arm, else `none`
-    (decision 4). It reads no `joined-gated`. `hop-table-way`, a `(Mark v)`,
+    (decision 4). It reads no `joined-gated`. ⚑ *Said until 2026-11-22: a joined party whose first link was absent fell through to `peers-heard` (design §17, FD-247 item 4(b))* `hop-table-way`, a `(Mark v)`,
     one way and the table: `w-held`, `hop-table-held` of `mark-digest-get`, served as
-    `(route-of hop-held nil)` when the hit's `mark-size` equals the request's; `w-peer m` first reads `summaries` at the digest of `party-mark k m`, a summary that does not claim the request's digest answering `none` (⚑ §11, design decision 8); every other way, and `w-peer` with no summary or a claiming one, `hop-table-way-any`.
+    `(route-of hop-held nil)` when the hit's `mark-size` equals the request's; `w-peer m`, when `joined` holds no entry at the digest of `party-mark k m` (⚑ §13), first reads `summaries` at that digest, a summary that does not claim the request's digest answering `none` (⚑ §11, design decision 8); every other way, `w-peer` for a joined party, and `w-peer` with no summary or a claiming one, `hop-table-way-any`. ⚑ *Said until 2026-11-22: the summary check ran ahead of a joined route (design §17, FD-247 item 4(f))*
   - `hop-table-way-gated`, the same with a `(Grant g)`: `w-held` as above;
     `w-peer m`, the first pair in `joined-gated` at the digest whose grant is
     equal by `SN25`'s equality, `(grant-same g x y)`, and whose first hop's link answers its arm,
@@ -236,10 +236,10 @@ stay owed (design residue 7, §9).
     and the table: `hop-route-check` first, a refusal answering
     `hop-table-join-refused` with the table unchanged; else the pair consed
     onto the list at the party's digest, `nil` when absent.
-  - `hop-table-hear-peer`, a `(Party k)`, a link id and the table: row H's
-    drop; then an entry already at the digest replaced; else
+  - `hop-table-hear-peer`, a `(Party k)`, a link id `L` and the table: row H's
+    drop, which every arm below keeps; then (⚑ §13, design §17) **dialed only**: `L` within 1 to 65534 and `hop-table-link L` answering the stream arm, else `hop-table-hear-refused`; **the first live entry stands**: `m-lookup` of the party's digest answering `L` leaves the table as it is, answering `hop-table-heard`, and answering another id answers `hop-table-hear-refused`, the entry unchanged; **one party per link**: an `m-fold` finding any entry whose id is `L`, held for another party, answers `hop-table-hear-refused`; after the drop every entry is live, so each test reads live entries alone. ⚑ *Said until 2026-11-22: "an entry already at the digest replaced", any link id admitted (design §17, FD-247 item 4(d))* Else
     `hop-table-hear-full` when the live count is at `peers-heard-room`; else
-    inserted (G9, G13).
+    inserted (G9, G13). Neither refusal inserts anything.
   - `hop-table-hold`, generic in `l p B r k g` at `v` = `mark-crypto-form`,
     a `Bytes` and the table: the mark by `mark-of`; `hop-table-held` of its
     digest; a hit whose bytes compare `eq` by `su-cmp-bytes` answers
@@ -248,7 +248,7 @@ stay owed (design residue 7, §9).
     and answers `hop-table-hold-ok`. ⚑ §11: `hop-table-hear-summary`, `hop-table-publish-summary` and `hop-table-own-summary`, with their sums.
 - **Check:** a scratch root importing the module runs one call of each def
   at `Unit` and prints its arm; Phases 138, 139 and 159 green.
-- **Size:** L, about 420 lines with §11's. A leaf; no generation.
+- **Size:** L, about 440 lines with §11's and §13's. A leaf; no generation.
 
 ### Step 3: the subject, the manifest and the fixtures (one commit)
 
@@ -259,7 +259,7 @@ stay owed (design residue 7, §9).
   one line per reading, then `done`, and judges nothing (`E347`'s subject
   form, as `E357`'s Step 4 takes it). It imports `hop-table.chiral`,
   `sock-link.chiral` and `pool-bus.chiral` and the manifest; it makes stream
-  and tether links over socketpairs by `E357`'s makers at `slot` `true`, ids from `next-link` at 1 (E357 SPEC `:193`, §15), and a bus link by
+  and tether links over socketpairs by `E357`'s makers at `slot` `true`, ids from `next-link` at 1 (E357 SPEC `:193`, §15), one stream at `slot` `false` for G9's accepted link, its id from `next-local` at 65535 (⚑ §13), and a bus link by
   `pool-bus-open`, closes a stream link by closing its peer's end and running
   one `hop-table-wake` at the subject's `now` with `none`, `ps-nil` and `pl-nil` (E357 SPEC `:214`, §16), the table taken from its one arm, and instantiates `r` at `hop-crypto-form`, `v` at
   `mark-crypto-form`, `k` at `party-crypto-form` and `g` at `SN25`'s
@@ -273,7 +273,7 @@ stay owed (design residue 7, §9).
   every `w-peer` way are built in the subject by `party-of`. `x1-way-mark` puts a `(Mark mark-crypto-form)` at
   `w-peer`; `x2-hold-kind` calls `hop-table-hold` on a table at
   `v` = `party-crypto-form`. Each twin runs to exit 42.
-- **Size:** L, about 390 lines with §11's.
+- **Size:** L, about 405 lines with §11's and §13's.
 
 ### Step 4: the judge, the front end, Phase 180 (one commit)
 
@@ -298,8 +298,8 @@ stay owed (design residue 7, §9).
   alone.
 - **Check, measure-first:** under `tools/contain/contain.sh` at the 3072 MB
   cap, one base build of the subject with wall clock and peak recorded, then
-  the full mutant set timed. Stop and report if the set would pass 300 s.
-- **Size:** L. Judge about 300 lines with §11's, front end about 120, one line.
+  the full mutant set timed. Stop and report if the set would pass 300 s. ⚑ §13: G9 and G13 fill the room one party per dialed link, about 260 stream links and 520 descriptors with their far ends, each hear's drop walking every entry through `hop-table-link`; the run records the subject's descriptor peak and its wall clock beside `ulimit -n`.
+- **Size:** L. Judge about 310 lines with §11's and §13's, front end about 120, one line.
 
 ### Step 5: the ledger
 
@@ -332,9 +332,9 @@ stay owed (design residue 7, §9).
     absent id `none`; `w-tether` serves the tether link and refuses the
     stream id.
   - **G3** party P joined by `hop-table-read` on `[hop-peer 1, hop-tether 4]` and heard on link 1: `[w-peer P]`
-    answers that two-hop route, never the adjacency; party Q heard alone: `(route-of (hop-peer 1) nil)`;
-    party R joined on an absent first link and heard on link 1: the
-    adjacency; party S: `none`.
+    answers that two-hop route, never the adjacency; party Q heard alone on a second dialed stream `L2`: `(route-of (hop-peer L2) nil)`;
+    party R joined on an absent first link and heard on a third dialed stream `L3`: `[w-peer R]` `none`, and `[w-peer R, w-tether 4]` the one-step tether with `rest` `nil`, never R's
+    adjacency (⚑ §13); party S: `none`. ⚑ *Said until 2026-11-22: Q and R heard on link 1 beside P, and R's reading the adjacency (design §17)*
   - **G4** `[w-tether absent, w-held, w-bus]` answers `hop-held` with
     `rest` `[w-bus]`; called again with `rest`, the bus.
   - **G5** no way serves: `none`, `rest` `nil`.
@@ -347,7 +347,7 @@ stay owed (design residue 7, §9).
     refused read leaving no earlier row joined; eight hops read; the join
     refuses the same three; a route from a stream to a tether reads and
     joins; on a table with nothing joined, a read of party U on route a then U on route b refuses `hop-table-read-twice` at row 1, U not joined, and after U is read alone a second read naming U refuses at its row 0, `[w-peer U]` still answering U's first route (design decision 15).
-  - **G9** 256 parties heard on live link 1; the 257th `hop-table-hear-full`.
+  - **G9** on a table with nothing heard, holding the subject's links (⚑ §13): P heard on dialed stream `L1`, heard; X heard on the accepted stream, its id from the local range, refused; Y heard on `L1` refused; P heard again on `L1` heard, the table as it was; Z heard on the bus link refused; `[w-peer P]` answering `(route-of (hop-peer L1) nil)` and `[w-peer X]`, `[w-peer Y]`, `[w-peer Z]` `none`. Then 255 parties more, each on its own dialed stream, all heard; the 257th, on a 257th, `hop-table-hear-full`. ⚑ *Said until 2026-11-22: 256 parties heard on live link 1 (design §17)*
   - **G10** `hop-route-links` of `[hop-peer 1, hop-tether 4, hop-bus 6]`
     answers `(route-of 1 (4 6))`; of `[hop-held]` and of an open-built
     `[hop-peer 1, hop-held]`, `none`.
@@ -357,15 +357,15 @@ stay owed (design residue 7, §9).
   - **G12** `hop-route-pair`: `(2048 8)` for streams then a bus; `(1024 8)`
     for a stream then a tether and for a tether then a bus; `none` for
     `hop-held`.
-  - **G13** with the room full on link 1's parties and one entry on link 5,
-    link 5 closed by the wake: a new party is admitted; with every entry
-    live, the insertion refused; the next link made takes an id above 5.
+  - **G13** on G9's full table, one heard party's link `LN` closed by the wake: the 257th party, heard again on its link, is admitted; another party on another new dialed stream, every entry
+    live, refused full; the next link made takes an id above every earlier one, `LN` among them. On a table with nothing heard (⚑ §13): P heard on dialed `L1`, then on dialed `L2`, refused, `[w-peer P]` still `(route-of (hop-peer L1) nil)`; `L1` closed by the wake, P heard on `L2` heard, `[w-peer P]` `(route-of (hop-peer L2) nil)`.
+    ⚑ *Said until 2026-11-22: the room full on link 1's parties and one entry on link 5 (design §17)*
   - **G14** `hop-table-held`: a held digest answers its mark and bytes; an
     absent one `hop-table-held-none`; a route call after it answers as before.
   - **G15** for a one-step route on a stream link and on a tether link, and a
     stream then a tether, `connection-open` at the pair `hop-route-pair`
     answers, over the `(Route I64)` `hop-route-links` answers, answers `connection-opened`
-    (E357 SPEC §6 residue 3). **G16**, the route by party, is §9's; **G17** to **G20**, the summaries, are §11's.
+    (E357 SPEC §6 residue 3). **G16**, the route by party, is §9's; **G17** to **G20**, the summaries, are §11's; §13 extends G3, G9, G13, G16, G17 and G19 in place.
   - **X1**, **X2** `x1-way-mark` and `x2-hold-kind` refused
     `load: type mismatch`; each twin exit 42.
   - Phases 138, 139, 147, 159, 174, 181 green, and `E405`'s (§11).
@@ -383,7 +383,7 @@ stay owed (design residue 7, §9).
   | M6 | `hop-route-check` drops the bus-last test | a bus hop mid-route read | G8 |
   | M7 | `hop-route-pair` takes the widest pair | a tether route sized at 2048 | G12, G15 |
   | M8 | `hop-route-check` refuses a mixed route | ruling (b) undone | G8 |
-  | M9 | the drop of closed links skipped | closed links fill the room | G13 |
+  | M9 | the drop of closed links skipped | closed links fill the room | G13, G19 |
   | M10 | the size test dropped from `w-held` | another size served | G1 |
   | M11 | `hop-table-join-gated` skips `hop-route-check` | a gated route with a mid bus hop | G8 |
   | M12 | the hold inserts over a held digest | a collision evicts a held value | G1 |
@@ -398,7 +398,7 @@ stay owed (design residue 7, §9).
   | M21 | the read inserts by `m-insert`, no joined test | a second row for a party replaces the first | G8 |
   | M22 | `hop-table-join-gated` appends its pair at the tail | an earlier gated join shadows a later one | G6 |
 
-  M23 and M24, the route by party's, are §9's; M25 to M30 §11's. X1 and X2 rest on the kernel's kind refusal (E385 SPEC `:71`) and carry no mutant here. A red outside a pin is a finding, never a re-pin without a reason written beside it.
+  M23 and M24, the route by party's, are §9's; M25 to M30 §11's; M31 to M36 §13's. X1 and X2 rest on the kernel's kind refusal (E385 SPEC `:71`) and carry no mutant here. A red outside a pin is a finding, never a re-pin without a reason written beside it.
 - **Done when:** `tools/test/run-tests.sh` prints Phase 180 green with every
   mutant at its pinned red set, Phases 138, 139, 147, 159, 174, 181 and `E405`'s green, and the
   ledger row reads `built`.
@@ -434,7 +434,7 @@ stay owed (design residue 7, §9).
 - **Owed research:** Reticulum's path table, and how a content-addressed
   store treats a put at a key it holds (design residue 7, §9). RFC 8200 and
   RFC 8201 are met by `FD-240`.
-- **Follow-on:** re-audited after SN-30 (§8), SN-42 (§10) and SN-49 (§12); P1 to P9 owed (P9 §11's); implement after row T,
+- **Follow-on:** re-audited after SN-30 (§8), SN-42 (§10), SN-49 (§12) and SN-55 (§14); P1 to P9 owed (P9 §11's); implement after row T,
   `E385`'s revisit, `E401` and `E405` among it. `E391` and `E397` build after this
   element.
 - **Related:** [[arcs/parts/shrednet-SN18]], [[arcs/parts/shrednet-SN7]],
@@ -662,7 +662,7 @@ by party into this element over one shared def. Written in place above:
   `mark-digest-same` at its landed text (E385 SPEC `:247`).
 - **The gate adds** to Phase 180, the subject printing each answer:
   - **G16** `hop-table-route-party`, P heard on link 1 and Q joined on
-    `[hop-peer 1, hop-tether 4]` and heard on link 1: for P, `[w-held, w-peer P]`
+    `[hop-peer 1, hop-tether 4]` and heard on a second dialed stream `L2` (⚑ §13; *said until 2026-11-22: heard on link 1, beside P*); for R, joined on an absent first link and heard on a third dialed stream `L3` (⚑ §13), `[w-peer R, w-bus 6]` answers the bus with `rest` `nil`, never R's adjacency; for P, `[w-held, w-peer P]`
     answers `(route-of (hop-peer 1) nil)` with `rest` `nil`; `[w-held]`
     `none`; `[w-tether 4]` the one-step tether; `[w-bus 6]` the bus; for Q,
     `[w-peer Q]` the joined route, never the adjacency; for P,
@@ -757,7 +757,7 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
 - **The seam.** `E405` decision 11 places one check in one arm; since §9 the
   `w-peer` body is `hop-table-way-any`, which takes no request and is shared
   with the route by party. The check sits in `hop-table-way`'s `w-peer m`
-  branch, before that call (Step 2 `:218`): `m-lookup` of `summaries` at the
+  branch, before that call (Step 2 `:218`): ⚑ §13, only when `m-lookup` of `joined` at the digest of `party-mark k m` answers `none` (design §17, decision 8), *said until 2026-11-22: at every `w-peer m`*; then `m-lookup` of `summaries` at the
   digest of `party-mark k m`; `some s` with
   `holdings-summary-claims s (mark-digest-get v req)` `false` answers
   `hop-table-routed none nil t`; `none`, or a claiming summary, calls
@@ -772,13 +772,13 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
 - **The sums and defs** (Step 2 `:248`), each sum carrying the table on every arm:
   - `HopTableSummaryR`: `hop-table-summary-heard (1 t …)`,
     `hop-table-summary-refused (why (HoldingsSummaryRead v k)) (1 t …)`,
-    `hop-table-summary-full (1 t …)`. `hop-table-hear-summary`, a
-    `(Party k)` P, `Bytes` and the table: `holdings-summary-dec` with
+    `hop-table-summary-unread (1 t …)` (⚑ §13, `SN20` §11). `hop-table-hear-summary`, a
+    `(Party k)` P, `Bytes` and the table: first the party test, P's digest held in `peers-heard` and absent from `joined` (two `m-lookup`s), failing it answering `hop-table-summary-unread`, the table unchanged and nothing decoded; then `holdings-summary-dec` with
     `mark-digest-get k (party-mark k P)`; a non-ok read answers refused,
     the table unchanged; else the `summaries` keys listed by `m-fold`, each
-    absent from both `peers-heard` and `joined` deleted by `m-delete`; then
-    an entry at P's digest replaced by `m-insert`; else full when the
-    `m-fold` count is at `peers-heard-room`; else inserted, heard.
+    failing the same party test, absent from `peers-heard` or present in `joined`, deleted by `m-delete`; then
+    P's entry put by `m-insert`, replacing any at its digest, answering heard. Every entry names a distinct party in `peers-heard`, so the count stays within `peers-heard-room` by construction and no room check is made.
+    ⚑ *Said until 2026-11-22: any party's summary admitted, an entry kept while its party was in `peers-heard` or `joined`, and `hop-table-summary-full` when the count reached `peers-heard-room` (`SN20` §11, SN-57)*
   - `HopTablePublishR`: `hop-table-published (mark (Mark v)) (1 t …)`,
     `hop-table-publish-off (1 t …)`, `hop-table-publish-none (1 t …)`,
     `hop-table-publish-refused (mark (Mark v)) (1 t …)`.
@@ -811,24 +811,24 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
   encoder: S1 for party P over a hold lacking mark A, checked in the subject
   that it does not claim A (a false positive picks another A, pinned at
   implement time); S2 for P over a hold holding A; S3 encoded for P and fed
-  to the hear under party Q; S4 for Q over a hold holding A. It publishes
+  to the hear under party Q; S4 for Q over a hold holding A; S5 for party J over a hold lacking A, checked as S1 is (⚑ §13). It publishes
   from a table holding two values, and computes G20's M0, the `mark-of` of `holdings-summary-enc` of `holdings-summary-build` over the node's party digest and the two values' digests in `mark-digest-cmp` order.
 - **The gate adds** to Phase 180, `E405`'s router rows R1 to R7
   (`shrednet-SN20.md:517-522`) taken here, since they need the table:
   - **G17** (R1 to R3) P heard on link 1, Q heard on link 2: S1 heard for P,
     `[w-peer P, w-peer Q]` for A answers Q's adjacency with `rest` `nil`; Q
     with no summary served; S2 heard for P, the same list answers P's
-    adjacency with `rest` `[w-peer Q]`; on a fresh table with S4 heard for Q
-    and none for P, `[w-peer P, w-peer Q]` answers P, Q's claim moving
-    nothing ahead.
+    adjacency with `rest` `[w-peer Q]`; on a table with no summary held, P and Q heard on their own dialed streams, S4 heard for Q
+    and none for P (⚑ §14: the summary hear's party test needs Q heard first), `[w-peer P, w-peer Q]` answers P, Q's claim moving
+    nothing ahead. ⚑ §13: on a table with nothing joined and no summary held, J heard on a dialed stream `LJ` and S5 heard for J, heard; then J joined by `hop-table-read` on a route whose first link is present: `[w-peer J]` for A answers J's joined route, the denying summary skipping no declared route (`SN18` §17, `SN20` §11's R1).
   - **G18** (R4) S1 held for P: `hop-table-route-party` for P over
     `[w-peer P]` answers P's adjacency; the gated router, P joined under
     grant G, `[w-peer P]` for A under G answers the joined route.
-  - **G19** (R5, R6) on G17's first table: S3 heard under Q refused, the read `hsr-other-party`,
+  - **G19** (R5, R6) ⚑ §13 (`SN20` §11's R6): on G17's first table, S3 heard under party U, heard nowhere, answers `hop-table-summary-unread`, never `hsr-other-party`, nothing decoded; on G17's J table after J's join, S5 heard again for J answers `hop-table-summary-unread`. On G17's first table: S3 heard under Q refused, the read `hsr-other-party`,
     the table unchanged; S2 then S1 heard for P, S1 replacing, `[w-peer P]` for A `none`; P's link
     closed by the wake and a `hop-table-hear-peer` of a third party dropping
     P from `peers-heard` (row H), P in no `joined`: the next hear, S4 for Q,
-    drops P's entry, and P heard again on a new live link, `[w-peer P]` for A answers P's adjacency, no summary read. ⚑ *Said until the re-audit: S1 then S2, and `[w-peer P]` read with P heard nowhere, which answers `none` with or without the entry*
+    drops P's entry, and P heard again on a new live dialed stream (⚑ §13, the hear's dialed test), `[w-peer P]` for A answers P's adjacency, no summary read. ⚑ *Said until the re-audit: S1 then S2, and `[w-peer P]` read with P heard nowhere, which answers `none` with or without the entry*
   - **G20** (R7) `hop-table-publish-summary false` answers off,
     `hop-table-own-summary` `none`, `hop-table-held` of M0's digest `hop-table-held-none` (step 3);
     `true` answers published with M0 (`E405` decision 9, byte-identical builds), `hop-table-held` of M0's digest a hit, `w-held`
@@ -937,3 +937,192 @@ first row; §3 Step 2). §11's calls to `holdings-summary-claims` (`:762`),
 `holdings-summary-enc` (`:787-790`, `:815`) are written without them; at the
 build each passes the marks' form and then the party's form first, `v` and `k`,
 with `v` = `mark-crypto-form` in the publish. No change to §11's shape.
+
+## 13. ⚑ Revisit SN-55 and SN-57, 2026-11-22: a joined party never served from `peers-heard`, the hear's three tests, the summary hear's party test
+
+**AMEND.** Two triggers, carried in one run at the session's direction since
+the second is owed through the first: `SN20`'s revisit SN-57
+(`docs/arcs/parts/shrednet-SN20.md` §11 `:738-811`, its list `:795-803`,
+re-audited §12) answers `SN18` §17's residue 2 and names what this SPEC must
+carry beside §17's list. First trigger: `SN18`'s revisit SN-55 (commit `d277c042`;
+`records/shrednet.md` SN-55), design §17 (`docs/arcs/parts/shrednet-SN18.md:1368-1499`)
+and its re-audit §18 (`:1501-1546`), on FD-247 (`records/findings.md:6920`).
+§17 lists what this SPEC must carry (`:1452-1465`), each read against the
+design's amended text before it was written here: the `w-peer` arm `:325-326`,
+the hear `:348`, decision 4 `:371`, decision 8 `:375`, the gate rows `:486`,
+the mutants `:493`, the size `:501`. The shape, R1, F1, G1, P-b, steps 0 to 5,
+the result sums but the hear's, rows G1 to G20 but those named below, and
+mutants M1 to M30 stand.
+
+- **The `w-peer` arm** (Step 2 `:213-216`). A hit in `joined` answers its route
+  when the first hop's link answers its arm and `none` when it does not;
+  `peers-heard` is read only on a miss in `joined`. While a joined party's
+  first link is down its way answers `none` and the fold goes on, so the
+  route-of-last-resort is the next way in the list and never an announcer's
+  adjacency (design decision 4; FD-247 item 4(b), PRUNSTER22:405, :832). One
+  `m-lookup` of `joined` decides the branch, as before; the heard read moves
+  under its `none` arm. `hop-table-route-party` takes it through
+  `hop-table-way-any` with no change of its own.
+- **The summary branch** (Step 2 `:218`; §11's seam `:760`). `hop-table-way`'s
+  `w-peer m` reads `summaries` only when `m-lookup` of `joined` at the digest
+  answers `none`, so a held summary skips a heard adjacency and never a
+  declared route (design decision 8; FD-247 item 4(f)). For a joined party the
+  arm calls `hop-table-way-any` directly. That def takes no lookup result and
+  reads `joined` itself (§9), so a `w-peer` way reads `joined` twice, the price
+  of the shared def.
+- **The hear** (Step 2 `:239-242`, the sum `:189`). After row H's drop: the
+  dialed test, `L` within 1 to 65534 and `hop-table-link L` answering the
+  stream arm, the slot range being where `node-link-stream` at `slot` `true`
+  puts a dialed stream and the local range from 65535 where an accept goes
+  (E357 SPEC `:193`, residue 2 at `:1536`; `shrednet-SN14.md:283`); the
+  first-live test, an entry at the party's digest naming `L` leaving the
+  table as it is, answering heard, and one naming another id refusing; the
+  one-per-link test, an `m-fold` over `peers-heard` for an entry naming `L`,
+  a pure step over `I64` values (row H's limit is the table's threading, which
+  this fold needs none of). Each test reads live entries alone, since the drop
+  ran first and an id is never issued twice (design decision 11). The sum
+  gains one arm, `hop-table-hear-refused (1 t …)`, `hop-table-hold-refused`'s
+  form: each of G9's and G13's refusing readings fails one test alone, so the
+  arm needs no reason field for a mutant to land. Neither refusal inserts,
+  and the drop stands on every arm, as design §17 orders the tests after it
+  (`:1410-1411`) and `hop-table-hear-full` already keeps it. A party heard
+  again on its own live link is no insertion and answers heard, as the hold
+  answers the same bytes again.
+- **The summary hear** (§11 `:773-781`; `SN20` decision 12 `:324`, R1 and R6
+  `:517-526`). `hop-table-hear-summary` tests the party first, its digest in
+  `peers-heard` and absent from `joined`, and refuses by its own arm
+  `hop-table-summary-unread`, the table unchanged and nothing decoded, so a
+  summary's bytes are read only for a party this node dialed and nothing
+  joined. The drop deletes every key failing the same test. Each entry then
+  names a distinct party in `peers-heard`, so the count is bounded by
+  `peers-heard-room` by construction and `hop-table-summary-full` is
+  withdrawn, unreachable; `HopTableSummaryR` keeps three arms, and G11's nine
+  sums stand.
+- **The gate, extended in place.** G3 (`:334-337`): Q and R each on their own
+  dialed stream, and R, joined on an absent first link and heard, answering
+  `none` alone and the tether after it. G9 (`:350`): on a fresh table the
+  accepted stream, a second party on a held link and a hear on the bus link
+  refused, a party heard again on its own link unchanged, then the room filled
+  one party per dialed link. G13 (`:360-362`): the room's drop over G9's
+  table, then a party live on one link refused on another, its entry
+  unchanged, and admitted on that link once its first closed. G16 (`:665`): Q
+  on its own link, and R's joined-and-down reading answering the bus after
+  it. G17 (`:823`): S5, a summary denying A heard for J before a read joins J,
+  leaves J's route served (`SN20` R1's joined-later case). G19 (`:827`,
+  `:831`): a summary under a party heard nowhere and one for J after its join
+  each answer `hop-table-summary-unread` (`SN20` R6's two refusals), the first
+  fed S3's bytes so a decode would answer `hsr-other-party` instead; P's new
+  link a dialed stream. Step 3 gains the
+  accepted stream (`:262`) and S5 (`:814`); step 4 records the descriptor peak
+  (`:301`). Every earlier reading that put two parties on one link is
+  rewritten, since the one-per-link test refuses it.
+- **Mutants:**
+
+  | # | edit | breaks | red set |
+  |---|---|---|---|
+  | M31 | `hop-table-way-any`'s `w-peer` falls through to `peers-heard` when a joined party's first link is absent | an announcer captures a party whose link dropped | G3, G16 |
+  | M32 | the hear's dialed test dropped | a stranger's accepted stream, or a bus, enters `peers-heard` | G9 |
+  | M33 | the hear's one-party-per-link test dropped | one link fills the room | G9 |
+  | M34 | a party heard on another link replaces its live entry | a later announcer displaces a live adjacency | G13 |
+  | M35 | `hop-table-way`'s summary check reads `summaries` for a joined party | a heard summary skips a declared route | G17 |
+  | M36 | `hop-table-hear-summary`'s party test dropped | a stranger's or a joined party's summary held | G19 |
+
+  M35 and M36 are `SN20` §11's two mutants (`:526`; E405 SPEC `:577`). M5 keeps G3, G16. M9's drop skipped also leaves P's dead entry standing in
+  G13's last reading, which the first-live test then refuses, and in G19,
+  where P's summary outlives its entry and denies A (§14), so M9 pins G13, G19.
+- **Step 0 adds:** `git grep -w hop-table-hear-refused hop-table-summary-unread`
+  over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`, `.profile`
+  answers this element alone (row P, free at `31f2739b`).
+- **Size.** About 45 lines, design §17's, the summary hear's test trading
+  for its room check: Step 2 to about 440 (`:251`), Step 3 to about 405
+  (`:276`), the judge to about 310 (`:302`).
+- **Residue.**
+  1. Design §17 residue 1: a joined route over a dialed stream stays down after
+     a drop until the table is rebuilt; G3's and G16's R readings pin that
+     denial. A stream relink beside `SN29`'s tether relink is unhomed.
+  2. Design §17 residue 2 is `SN20`'s SN-57, carried above. `SN18` §15's hear
+     def text (`shrednet-SN18.md:1228-1236`) still admits any party's summary
+     under a room check; this SPEC follows `SN20` §11, the later settled
+     design, and the line in `SN18` is owed by its own revisit.
+  3. `SN33`'s key binding may admit a heard adjacency and a summary check for
+     a joined party in place (design decisions 4, 8); nothing here pre-builds it.
+  4. The catalog and ledger rows (`docs/elements/catalog.md:812`,
+     `docs/elements/ledger.md:634`) name `peers-heard` and the hear without
+     its admission rule; the ledger row is rewritten at Step 5.
+- **Prior art.** FD-247 pins the behaviour: libp2p keeps a disconnected peer
+  and reconnects (PRUNSTER22:1253-1254), admits to its table only a peer that
+  answered its own query (KADDHTGO:608), caps entries per source
+  (PRUNSTER22:1291), and Kademlia keeps the live old contact (KADEMLIA02:193).
+  `SN20` §11 adds Squid's per-peer digest fetch (`SQPEERDIG:242`, under FD-242 as `SN20` §9 reads it).
+  This stage's forks are the tree's own: one refusal arm, on `hop-table-hold`'s
+  pattern, and the drop kept on a refusal, on `hop-table-hear-full`'s. No
+  query added.
+
+Next: `pipeline-audit` at SPEC level on this section.
+
+## 14. SPEC re-audit, 2026-11-22, after SN-55 and SN-57
+
+**PASS, text-level.** No author-tier FLAG blocks the build; status `:6` stays
+`audited`. Read at `31f2739b` with the working tree, against `SN18` re-audited
+at its §18 (SN-55) and `SN20` at its §12 (SN-57); no probe, no compiler, no
+`contain.sh`. Four FIXes, each in place, so lines 1 to 939 keep their count and every citation
+into them holds its line. Owed before any edit lands: P1 to P9, `E357`'s Q16,
+and step 4's measured cost, now with the descriptor peak.
+
+- **Citation truth.** §13 reads in place: design §17 `:1368-1499`, its list
+  `:1452-1465`, the tests after the drop `:1410-1411`, the arm `:325-326`, the
+  hear `:348`, decisions 4 and 8 `:371`, `:375`, §6 `:486`, `:493`, `:501`,
+  §18 `:1501-1546`; FD-247 (`records/findings.md:6920`) carrying
+  PRUNSTER22:405, :832, :1253-1254, :1291, KADDHTGO:608, KADEMLIA02:193;
+  `node-link-stream` at `slot` `true` and `false` (E357 SPEC `:193`) and the
+  accept's call at `false` (`:1536`; `shrednet-SN14.md:283`); `hop-table-link`'s
+  arms (row C); `m-fold`'s pure step (`lib/prelude/map.chiral:163`); the
+  catalog and ledger rows (`docs/elements/catalog.md:812`,
+  `docs/elements/ledger.md:634`). Each in-place line §13 names carries the
+  change it names: `:22`, `:42`, `:79`, `:189`, `:213-218`, `:239-242`, `:251`,
+  `:262`, `:276`, `:301-302`, `:334-337`, `:350`, `:360-362`, `:368`, `:401`,
+  `:437`, `:665`, `:760`, `:773-781`, `:814`, `:821-823`, `:827`, `:831`.
+  `SN20` §11 (`shrednet-SN20.md:738-811`), its list `:795-803`, decision 12
+  `:324`, R1 and R6 `:517-526`, the mutants `:526`, and E405 SPEC `:577`
+  leaving M35 and M36's numbers to this revisit; `SN18` §15's hear def
+  `:1228-1236`.
+- **Code-forces honesty.** The summary hear's party test is two `m-lookup`s
+  over unrestricted fields before the decode, and its drop the `m-fold` and
+  `m-delete` §11 already uses, now under that test. The hear's three tests need nothing §2 did not
+  open: `hop-table-link` for the arm (row C), the id's range from `E357`'s two
+  counters (row A), `m-lookup` and a pure `m-fold` over `I64` values (rows D
+  and H). The joined test in two arms reads an unrestricted field, as the
+  arms already did. FIX: §13 gave the arm's second read of `joined` as forced
+  by row G's ω seat; `joined` is an unrestricted field, and the second read is
+  forced by `hop-table-way-any` taking no lookup result, which §13 now says.
+- **Plan sizing.** Unchanged: Steps 1 to 4 one commit each, Step 2 about 440
+  lines, every `lib/` and `prog/` step a leaf under the build rule.
+- **Gate soundness.** Each of M31 to M36 turns one reading red, each refusing
+  reading of G9 and G13 failing one test alone: M31 G3's and G16's R
+  readings; M32 G9's accepted-stream and bus readings; M33 G9's `L1` second
+  party; M34 G13's `L2` reading; M35 G17's J reading; M36 both of G19's
+  unread readings, U's decoding to `hsr-other-party` and J's admitted. The
+  drop's joined half has no mutant that answers differently through the face,
+  as `SN20` §11 says; it shares the test M36 removes. M5, M14, M27 and M29 hold
+  their pins (M27's skip on any summary also turns J's reading, inside G17).
+  FIX: M9's red set read G13; since §12 rewrote G19, a skipped drop keeps P in
+  `peers-heard`, so `hop-table-hear-summary` keeps S1 and `[w-peer P]` for A
+  answers `none`, red G19 too; pinned G13, G19 (`:386`), §13's note with it.
+  FIX: G9, G13 and G17's J reading each said *"a fresh table"*, which names no
+  links for `L1`, `L2` or the bus to be present on; each now reads a table
+  with nothing heard (or nothing joined) holding the subject's links
+  (`:350`, `:361`, `:823`).
+  FIX: G17's second table heard S4 for Q with Q heard nowhere, which the
+  summary hear's party test now refuses; P and Q are heard on their own
+  dialed streams first (`:821-822`).
+- **Residue.** Every `E#` named is minted; `SN20`, `SN29` and `SN33` exist
+  as roster rows. `SN18` §15's hear text still states the room check and any
+  party admitted; owed by `SN18`'s own revisit (§13 residue 2).
+- **Prior art.** §13's stands: FD-247 for the behaviour, the tree's own
+  `hop-table-hold-refused` and `hop-table-hear-full` for the two SPEC forks.
+  No query added.
+
+**For the author.** Nothing new. G9 and G13 now open about 260 stream links
+in one subject, measured at step 4.
+
+Next: P1 to P9 at implement, after row T.
