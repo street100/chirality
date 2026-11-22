@@ -3,7 +3,7 @@ element: E385
 slug: insecure-mark-values-address-typed
 title: "**The insecure mark: a value's address is a typed record of alg, digest, size and chunk, checked against the bytes it names, and a party …"
 design: arcs/parts/shrednet-SN16.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -61,9 +61,9 @@ outside the tree. **Measured, unpinned.**
 | `lib/prelude/fnv1a.chiral`, new; `lib/prelude/ord.chiral:7-12` | sixteen lines, crossing-free by derivation (`:238-261`) | the module of Step 1 compiles with probe A2a under `(profile mkf-p (ports) (target mkf-svc))`, 74,111 B, exit 140, the low byte of `0xaf63dc4c8601ec8c` | agrees |
 | the five importers of `protocol/apc` (design §2, `:66`) | none names `fnv1a` | re-grepped at `e7d1d20f`: `lib/protocol/vt-parser.chiral:4`, `prog/scriba/samples/t6_apc_roundtrip.prog:10`, `tools/test/samples/e174_row.prog:29`, `tools/test/samples/e314/e314_apc.prog:7`, the bare root `tools/test/row.sh:331-334`. A grep of `fnv` over `lib`, `prog` and `tools` source matches `apc.chiral` alone | agrees |
 | `tools/test/row.sh:346-351`, M6 `:366`, M7 `:390`; `tools/test/guard-audit.sh:134-140` and its needles `tools/test/samples/e314/mut/M11.old` to `M18.old` | the step breaks no row and no mutant (`:529-536`) | M6 and M7 edit enc and dec lines by `sed` pattern, not by line number; the guard-audit needles are the defs `dec-str`, `dec-strs`, `dec-rends`, `dec-rows`, `dec-bool`, `dec`, none in the moved lines | agrees |
-| `records/bounds-census.md:93-97`; `tools/bounds-census/verdicts.tsv:16`, `:100-102` | none named | the census rows print `apc.chiral` lines (`:153`, `:162`, …) that the delete shifts down by nine. The verdicts are keyed by file, def and ordinal, and the line is a display column (`tools/bounds-census/census.py:742`); Phase 116's RC3 asks only that the named trees exist (`tools/test/guard-audit.sh:158`) | agrees: no verdict and no count moves. The two new modules add no `str-sub` or `bslice` |
+| `records/bounds-census.md:93-97`; `tools/bounds-census/verdicts.tsv:16`, `:100-102` | none named | the census rows print `apc.chiral` lines (`:153`, `:162`, …), as does `tools/bounds-census/census.tsv:66-71`'s line column, and the delete shifts them down by nine. The verdicts are keyed by file, def and ordinal, and the line is a display column (`tools/bounds-census/census.py:742`); Phase 116's RC3 asks only that the named trees exist (`tools/test/guard-audit.sh:158`) | agrees: no verdict and no count moves. The two new modules add no `str-sub` or `bslice` |
 | the compiler closure | no generation (design §6, `:450`) | `prog/compiler.prog:13` imports `lowering/compile-all`; no module under `lib/lowering/`, `lib/typing/`, `lib/surface/`, `lib/module/`, `lib/prelude/` or `lib/evidence/` imports a `protocol/` module (grep, `e7d1d20f`) | agrees: `apc.chiral`, `prelude/fnv1a` and the mark module are leaves |
-| `lib/protocol/shrednet/crypto-form.chiral` (`E341` Step 2, `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:138-154`) | built before this element (question 14, `:392`) | absent at `e7d1d20f`; `E341` and `E342` are SPEC audited and unbuilt; `scriba/S16` is `open`, `unminted` (`docs/arcs/scriba-arc.md:124`), and `(data Mark ()` stands at `prog/scriba/mark-region.chiral:20` | **constrains:** Step 0 refuses to start until `E342`, `E341` and `S16` have landed |
+| `lib/protocol/shrednet/crypto-form.chiral` (`E341` Step 2, `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:138-154`) | built before this element (question 14, `:392`) | absent at `e7d1d20f`; `E341` and `E342` are SPEC audited and unbuilt; `scriba/S16` is `open`, `unminted` (`docs/arcs/scriba-arc.md:124`), and `(data Mark ()` stands at `prog/scriba/mark-region.chiral:20`. `S16` is a real prerequisite, not a stray: `E342`'s Phase 139 fails when a name defined under `lib/protocol/shrednet/` has a second top-level site anywhere in `lib/` or `prog/` (`docs/elements/specs/E342-shrednet-name-check-every-name-SPEC.md:18-26`), and scriba's `Mark` is that second site for this module's `Mark` (`docs/arcs/parts/shrednet-SN41.md:236`). Re-grepped by the SPEC audit at `7a6cb519` over every `def`, `declare`, `data`, `extern`, `porttype`, `profile` and `target` head and every arm head in `lib/` and `prog/`: `Mark` is the module's only colliding name, and no name carries a reserved component or bare word (`docs/arcs/parts/shrednet-SN41.md:270`) | **constrains:** Step 0 refuses to start until `E342`, `E341` and `S16` have landed |
 | the face, design `:340-370`: `mark-make`'s digest bound by `let` | the face as written | `(let (d (mark-digest …)) …)` failed every compile, `load: cannot infer type parameters of mark-digest`: a constructor bound by `let` has no expected type to take its index from. With `(the (MarkDigest l) (mark-digest …))` every row below runs. `(some (mark-digest b))` at `mark-digest-of`'s result type and the record built at `mark-make`'s result type need no annotation | **constrains:** the `let`-bound digest is written under `the` |
 | the face's sizes, design `:372-375` | `mark-make` the one introduction; no hash in the module | Step 2 adds four internal helpers beside `mark-make`: `mark-digest-word` (the 8 bytes, low `pack-u32` word first), `mark-zero-tail` (16 zero bytes, `brepeat (pack-u32 0) 4`), `mark-bytes-same-from` and `mark-tail-zero-from` (two `bget` loops), and two width constants `mark-digest-width` 24 and `mark-word-width` 8. No other module defines any of these names, or `mark-make`, re-grepped over `lib`, `prog` and `tools` | **constrains:** the helpers are module-internal; `E342`'s name check (Phase 139) runs over them with the face |
 | `bget` past its buffer (`docs/definitions/bug-classes.md:54`, design position row `:418`) | the length test precedes every `bget` | `mark-tail-zero-from` and `mark-bytes-same-from` read `bget` only while `i < blen`, from `i` 0 or 8 upward; `mark-digest-same` calls the second only after `blen a = blen b`. Rows P2 and P3 run every length from 0 to 25 and every tail byte through the parse, and the rows child exits 0 | agrees |
@@ -71,8 +71,8 @@ outside the tree. **Measured, unpinned.**
 | the kind refusals, design R1 to R3 (`:443`); `SN39`'s Q2 to Q4 | refused at load | measured: a value's mark at a `(Party party-crypto-form)` seat, a party at a `(Socket socket-crypto-form)` seat, and `(party (mark-of …))` at `(Party party-crypto-form)` each `load: type mismatch`; each accept twin (`party-of`; `socket` over `mark-make` at `socket-crypto-form`; `party` over `mark-make` at `party-crypto-form`) compiles and runs to 42 | **constrains:** every R row carries an accept twin, `E354`'s pattern. The socket fixtures build a socket by the open constructor over `mark-make`, as `SN39`'s Q3 did, until `SN40` |
 | the port gate, `lib/typing/port-gate.chiral:17-20`; design A2a, A2b, K6, K7 (`:443`) | the module compiles under an empty port set; importing `protocol/render` or `protocol/apc` charges `put` | A2b (the mark module alone, `mark-check` and `mark-of` in `run`) compiles under `(ports)`, 78,207 B. K6 refuses A2a and A2b, K7 refuses A2b, each `profile (ports): def render-to-ansi-full-faces names crossing put outside the port set of profile mkf-p` | agrees. A2a and A2b judge the compile alone, so a value mutant leaves them green |
 | `E341`'s census (Phase 138, `docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:27-36`, `:61`) | every data takes `CryptoForm` first; three four-item constants | the seven data take `(l CryptoForm)` first; the module's three `insecure` atoms are the bodies of `(def <part>-crypto-form CryptoForm insecure)`; the header spells no `insecure` | agrees. Fixtures and judge spell no `insecure` |
-| the census N1, design question 8 (`:386`); [[decisions/decision-census-gates]] `:30-50` | a count, zero | a census gate accounts for every site: unlisted, stale and unowned entries block, and the view prints a tree with the change since the last reading. `E341` built that form for its own census (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:64-65`): `GjEntry` and `gj-residue` (`lib/evidence/gate-judge.chiral:296-349`), a residue module under `tools/test/census/`, site keys `<path>:<head>:<name>:<i>`, a `CR-<name>-<n>` row written only under `--record`. A judge reading forms imports `surface/sexp` (`prog/gate-dep-seat.chiral:82`, `:117`), and registration's C2 is bounded to its own closure (`prog/gate-registration.chiral:40-42`). Measured: a walk of every tracked `.chiral`, `.prog` and `.port` under `lib/` and `prog/` (397 files) plus Step 2's module, by `read-all-forms` over `gj-read-path`, parses every file, finds zero sites in the tree and six in the module (the two data and `mark-make`'s four), peak 99 MB | **constrains:** N1 is a census on `E341`'s form: residue `tools/test/census/mark-arm.chiral`, list `mark-arm-entries`, empty; the walk exempts exactly `lib/protocol/shrednet/mark.chiral`; `mark.sh --record` appends `CR-mark-arm-1` on the first green run |
-| the design's mutants K1 to K7 (`:443`) | each reds its rows | measured over the rows child, A2a, A2b and B1: K1 `V1`; K2 `P3`; K3 `C2`, `C3` (both read `mismatch`); K4 `C4` (reads `held`); K6 `A2a`, `A2b`; K7 `A2b`. K5 is a census mutant, derived from the walk, not run | agrees |
+| the census N1, design question 8 (`:386`); [[decisions/decision-census-gates]] `:30-50` | a count, zero | a census gate accounts for every site: unlisted, stale and unowned entries block, and the view prints a tree with the change since the last reading. `E341`'s audited SPEC, unbuilt, fixes that form for its own census (`docs/elements/specs/E341-security-index-every-shrednet-values-SPEC.md:64-65`): `GjEntry` and `gj-residue` (`lib/evidence/gate-judge.chiral:296-349`), a residue module under `tools/test/census/`, site keys `<path>:<head>:<name>:<i>`, a `CR-<name>-<n>` row written only under `--record`. A judge reading forms imports `surface/sexp` (`prog/gate-dep-seat.chiral:82`, `:117`), and registration's C2 is bounded to its own closure (`prog/gate-registration.chiral:40-42`). Measured: a walk of every tracked `.chiral`, `.prog` and `.port` under `lib/` and `prog/` (397 files) plus Step 2's module, by `read-all-forms` over `gj-read-path`, parses every file, finds zero sites in the tree and six in the module (the two data and `mark-make`'s four), peak 99 MB. The reader returns a string literal as `s-str` and an atom as `s-sym` (`lib/surface/sexp.chiral:12-16`), so the judge's needles, held as `Str` literals, are no site. `git ls-files` omits the module until Step 2's commit, so a walk list built from it alone never reaches the exemption on the pre-commit run | **constrains:** N1 is a census on `E341`'s form: residue `tools/test/census/mark-arm.chiral`, list `mark-arm-entries`, empty; keys repo-relative, as `E341`'s are; the walk exempts exactly `lib/protocol/shrednet/mark.chiral`, which the front end adds to the list when `git ls-files` lacks it, and N1 reads the exempt file's six sites; `mark.sh --record` appends `CR-mark-arm-1` on the first green run |
+| the design's mutants K1 to K7 (`:443`) | each reds its rows | measured over the rows child, A2a, A2b and B1: K1 `V1`; K2 `P3`; K3 `C2`, `C3` (both read `mismatch`); K4 `C4` (reads `held`); K6 `A2a`, `A2b`; K7 `A2b`. K5 is a census mutant: the SPEC audit ran the walk probe over the same 398 paths with K5's file added, through `tools/contain/contain.sh` (peak 87 MB), and it read `hits 7`, one site in that file beside the module's six, against `hits 6` without it. The residue verdict over that site is `gj-residue`'s, first run by the phase | agrees |
 | B1 and `F1`, design `:443` | B1 holds through the repoint | no mutant reaches B1 or the shared function: K1 to K4 edit the mark module, K6 and K7 the imports | **constrains:** K8 joins, the prime in `prelude/fnv1a` edited by 2: V1's `a`, `foobar` and `hello` lines, their F1 lines and B1 read red (B1 exits 0); `""` is unchanged, since no byte multiplies |
 | fixture names, `tools/test/arity.sh:39-44` | none | three censuses grep `lib prog tools` for `^\((def\|data\|declare) <name>` | **constrains:** fixtures take `mkf-`, the judge `gmk-`; neither has a site at `e7d1d20f` |
 | the fixture directory, `tools/test/user-refusal.sh:62` | `tools/test/samples/e385/` | Phase 44 compiles `tools/test/samples/*.chiral` at the top level alone | agrees |
@@ -85,7 +85,8 @@ outside the tree. **Measured, unpinned.**
   constants; accept twins on R1 to R3; A2 rows judging the compile only; N1 on
   `E341`'s census form with its residue module and `CR-mark-arm` reading; K8;
   `mkf-` and `gmk-`; fixtures under `tools/test/samples/e385/`; the `JUDGE=`
-  line; Phase 174 cut against the index.
+  line; Phase 174 cut against the index; N1's keys repo-relative, its needles
+  `Str` literals, the module always in its walk list.
 - **Refusals:** none. Every target admits Shapes A, F2 and S1.
 
 **Prior art.** The design's rows stand: OCI's content descriptor carries `size`
@@ -96,12 +97,14 @@ hashes do not suit content addressing (`MULTIHASH:154`); FD-118 pins the
 self-certifying name the party's mark is (`records/findings.md:4091`). The
 research the design owed before this SPEC fixed golden values is FD-238
 (`records/findings.md:6762`): RFC 9923 publishes FNV-1a-64, its vectors and
-its little-endian exchange order, and `apc.chiral`'s `fnv1a` matched its 203
-reference inputs. Go's `hash/fnv` as the function's home precedent stays
+its little-endian exchange order; a Python mirror of `apc.chiral`'s loop
+matched the authors' 203 reference inputs, and a compiled probe of `fnv1a`
+held all eight of its checks. Go's `hash/fnv` as the function's home precedent stays
 unpinned (queries over `records/findings.md` this stage: `hash/fnv`, `golang`,
 nothing on point); the home rests on `MAP.md:113` and `lib/prelude/ord.chiral`.
-The gate's form, known-answer vectors from the published standard with one run
-mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
+The gate's form is known-answer vectors from the published standard, FD-238's,
+with a run mutant on every row, as the author ruled for every gate row
+(`records/author-calls.md:549`).
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -111,7 +114,8 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
 - **Change:** at the build's HEAD confirm `E342`, `E341` and `scriba/S16` have
   landed: `run_phase 139` and `run_phase 138` in `tools/test/run-tests.sh`,
   `lib/protocol/shrednet/crypto-form.chiral` tracked and holding
-  `(data CryptoForm () (insecure))`, no `(data Mark ` under `prog/scriba/`.
+  `(data CryptoForm () (insecure))`, and no top-level site or arm head
+  spelled `Mark` anywhere in `lib/` or `prog/` (Phase 139's second site, §2).
   Re-run §2's name grep (the face, the helpers, `mkf-`, `gmk-`); confirm
   `lib/prelude/fnv1a.chiral`, `lib/protocol/shrednet/mark.chiral`,
   `tools/test/samples/e385/`, `tools/test/census/mark-arm.chiral`,
@@ -156,7 +160,7 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   untouched. One commit, both files. Before it: Phases 15, 44 and 116 green
   on the edited tree, and probe B1's root (`block-id (r-hole "x")` equals
   `4553fb18180aaafe`) exits 1.
-- **Size:** S, 23 lines new, 1 added and 10 deleted.
+- **Size:** S, 22 lines new, 1 added and 10 deleted.
 
 ### Step 2: the mark module
 
@@ -311,16 +315,17 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
     kind row measured. The front end appends
     `(def compile-main (-> I64 I64) (lam (n) 42))`.
   - `a2a.chiral`: `prelude/prelude` and `prelude/fnv1a` alone,
-    `(target mkf-svc (require run (-> I64 I64)))`, `run` answering byte 0 of
-    `pack-u32` of `fnv1a "a"`, `(profile mkf-p (ports) (target mkf-svc))`, no
-    `(total)`. `a2b.chiral`: the same over the mark module and its kind, `run`
-    casing `mark-check` of `mark-of "a"` against `a`. The front end appends a
-    `compile-main` calling `run`.
+    `(target mkf-svc (require mkf-run (-> I64 I64)))`, `mkf-run` answering
+    byte 0 of `pack-u32` of `fnv1a "a"`, `(profile mkf-p (ports) (target mkf-svc))`,
+    no `(total)`. `a2b.chiral`: the same over the mark module and its kind,
+    `mkf-run` casing `mark-check` of `mark-of "a"` against `a`. The front end
+    appends a `compile-main` calling `mkf-run`. (§2's probes named it `run`;
+    the prefix keeps the fixtures under `mkf-`.)
   - `b1.chiral`: `protocol/render` and `protocol/apc`; `mkf-b1` answers 1 iff
     `block-id (r-hole "x")` is `4553fb18180aaafe`.
   - `n1-arm.chiral`: one def casing `fnv1a-64`, read only by the census walk
     under K5, never compiled.
-- **Size:** M, about 140 lines over twelve files.
+- **Size:** M, about 140 lines over eleven files.
 
 ### Step 4: the residue module
 
@@ -336,8 +341,10 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
 - **Change:** a raw entry module, entry `gate-mark-main`, importing
   `prelude/prelude`, `prelude/list`, `prelude/string`, `ports/ports`,
   `runtime/proc`, `evidence/expect`, `evidence/gate-judge`, `surface/sexp`; no
-  `protocol/` or `typing/` module, no `extern`, `porttype`, `str-sub`,
-  `bslice`, `insecure`, `fnv1a-64` or `ch-whole`. Names prefixed `gmk-`. Its
+  `protocol/` or `typing/` module, no `extern`, `porttype`, `str-sub` or
+  `bslice`, and no atom `insecure`, `fnv1a-64` or `ch-whole`: N1's two
+  needles are `Str` literals, which the reader returns as `s-str`, never a
+  site (§2). Names prefixed `gmk-`. Its
   header lists inputs, rows and mutants, as `prog/gate-refine-empty.chiral:1-35`
   does. Inputs on stdin: `cc <path>`; `scratch <dir>`; `set base <dir>` and
   `mut <K> <dir>` for K1 to K4 and K6 to K8 (a set holds `rows.blob`, the six
@@ -368,11 +375,19 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   - **N1**, over the `walk base` list alone: `read-all-forms` over each file
     read by `gj-read-path`; every `fnv1a-64` or `ch-whole` atom in a file other
     than exactly `<repo>/lib/protocol/shrednet/mark.chiral` is a site, keyed
-    `<path>:<head>:<name>:<i>` as `E341` keys its sites; a file that fails to
-    read or parse is a finding. Sites and `mark-arm-entries` go to
-    `gj-residue`; any unlisted, stale or unowned finding reds N1. The view is
-    `E341`'s: the blocking tree on failure, the full tree with the change since
-    the last `CR-mark-arm-<n>` row of `records/census-readings.md` on a pass.
+    `<path>:<head>:<name>:<i>` as `E341` keys its sites, `<path>` relative to
+    the repo (the `<repo>/` prefix stripped), so an entry holds in any
+    checkout; a file that fails to read or parse is a finding. N1 also
+    requires the exempt file in the list with six atoms, printed
+    `exempt lib/protocol/shrednet/mark.chiral 6`, so the exemption is read on
+    every run. Sites and `mark-arm-entries` go to `gj-residue`; any unlisted,
+    stale or unowned finding reds N1. The view is `E341`'s: the blocking tree
+    on failure, the full tree with the change since the last
+    `CR-mark-arm-<n>` row of `records/census-readings.md` on a pass. Under
+    `--record`, after a green tally, the judge appends `CR-mark-arm-<n+1>` and
+    retires the previous row, as `prog/gate-registration.chiral:1191` does;
+    `measured:` reads `files=<n> sites=<n> listed=<n> exempt=6` and then every
+    file holding a site as `<path>=<n>s` (none at the first reading).
   The base set must read every row ok. Under `mode full`, each `mut` set is
   first checked to hold a module source different from the base set's (equal
   reads that mutant red as unapplied), then judged by the same row functions,
@@ -390,7 +405,7 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   `JUDGE="$REPO/prog/gate-mark.chiral"` on one line. A `set_of LIB DIR` helper
   resolves each fixture with `chirality_blob_file "<lib>:$REPO/prog"`,
   appends its `compile-main` (`(mkf-rows x)` at `(=> I64 I64)`; `42` for the R
-  files; `(run n)` for A2a and A2b; `(mkf-b1 n)` for B1), and copies
+  files; `(mkf-run n)` for A2a and A2b; `(mkf-b1 n)` for B1), and copies
   `prelude/fnv1a.chiral` and `protocol/shrednet/mark.chiral` from that lib.
   The base set resolves over `$REPO/lib`. A `mutant LABEL FILE NEEDLE REPL`
   helper copies `lib/` to a scratch directory (refusing a symlink), applies
@@ -398,8 +413,10 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   unless the needle matches once and the file changed; a refused edit hands in
   the base sources, which the judge reads red), and resolves its set; §4's
   seven module mutants are its calls. The walk lists are
-  `git ls-files lib prog` filtered to `.chiral`, `.prog` and `.port`, made
-  absolute; K5's is that list plus `tools/test/samples/e385/n1-arm.chiral`.
+  `git ls-files lib prog` filtered to `.chiral`, `.prog` and `.port`, plus
+  `lib/protocol/shrednet/mark.chiral` when that list lacks it (before Step 2's
+  commit), made absolute; K5's is that list plus
+  `tools/test/samples/e385/n1-arm.chiral`.
   The judge is built with `judge_build "$JUDGE" gate-mark-main`
   (`tools/test/judge.sh:51`) and run last, its lines on stdin. `--record` is
   passed through to the judge, which alone appends the reading. No `timeout`
@@ -450,7 +467,7 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   | K2 | `mark.chiral`: `(case (mark-tail-zero-from b mark-word-width)` → `(case true` | the zero-tail test | `p3 0` | P3 |
   | K3 | `mark.chiral`: `(case (=i (blen b) n)` → `(case true` | the size test | `c c2 mismatch`, `c c3 mismatch` | C2, C3 |
   | K4 | `mark.chiral`: `(case (mark-digest-same l d (mark-digest-get l (mark-make l b)))` → `(case true` | the digest test | `c c4 held` | C4 |
-  | K5 | the walk list gains `tools/test/samples/e385/n1-arm.chiral` | an arm cased outside the module | derived: the walk counts one site in that file, unlisted. Not run by this stage | N1 |
+  | K5 | the walk list gains `tools/test/samples/e385/n1-arm.chiral` | an arm cased outside the module | the walk probe, run by the SPEC audit: one site in that file beside the module's six (`hits 7` against `hits 6`); unlisted, since the list is empty. The `gj-residue` verdict is first run by the phase | N1 |
   | K6 | `fnv1a.chiral`: `(import "prelude/prelude")` → that line, then `(import "protocol/render")` | the lifted module's empty crossings | A2a and A2b refused, `profile (ports): def render-to-ansi-full-faces names crossing put outside the port set of profile mkf-p` | A2a, A2b |
   | K7 | `mark.chiral`: `(import "prelude/fnv1a")` → `(import "protocol/apc")` | the mark composite's empty crossings | A2b refused with the same line; A2a compiles | A2b |
   | K8 | `fnv1a.chiral`: `1099511628211))))))` → `1099511628213))))))` | the shared function, hence `block-id` | `v1` and `f1` for `a`, `foobar`, `hello` differ; B1 exits 0; `""` unchanged | V1, F1, B1 |
@@ -461,8 +478,10 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
 - **Mutant:** K1 to K8 above, each run by the phase; K5 over the walk, the
   rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 174 reading every row ok,
-  every red set matching the table, `CR-mark-arm-1` recorded, and Phases 15,
-  44, 116, 138 and 139 unchanged from the baseline.
+  every red set matching the table, `CR-mark-arm-1` recorded, Phases 15, 44
+  and 116 unchanged from the baseline, and Phases 138 and 139 green with this
+  module under their subject root (their printed counts move; no row's
+  verdict does).
 
 ## 5. Residue and links
 
@@ -501,3 +520,78 @@ mutant per decision, is FD-54's KAT inventory (`records/findings.md:1409`).
   `SN17`, `SN32`, `SN33`, `SN39`, `SN40`, `SN41` (`E342`), `SN44`;
   [[arcs/crypto-primitives-arc]] `K5` (`E217`); `scriba/S16`; `E112`;
   [[decisions/decision-census-gates]]; FD-238, FD-52, FD-118.
+
+## 6. SPEC audit, 2026-11-22
+
+Run by `pipeline-audit` at SPEC level against the bundle of
+`tools/pack/pack.py E385 --audit spec`, at HEAD `7a6cb519`. Verdict: **PASS**,
+no blocking FLAG; the twelve FIXes below made in place. One probe ran, the
+walk under K5, through `tools/contain/contain.sh` (cap 1024 MB, peak 87 MB).
+
+**What held.**
+
+- **The build order.** `E342` and `E341` are real: the module's directory and
+  kind are `E341`'s, its names go under `E342`'s check. `scriba/S16` is real
+  too, not a stray: Phase 139 fails on a second top-level site of any name
+  under `lib/protocol/shrednet/`, and scriba's `(data Mark ()` at
+  `prog/scriba/mark-region.chiral:20` is that site. `Mark` is the module's
+  only collision; no other name, constructor included, has a site in `lib/`
+  or `prog/`, and none meets a reserved word.
+- **The lift.** `apc.chiral:15`, `:43-44`, `:122-130` read as cited; one line
+  added and ten deleted. The five importers of `protocol/apc`
+  (`vt-parser.chiral:4`, `t6_apc_roundtrip.prog:10`, `e174_row.prog:29`,
+  `e314_apc.prog:7`, `row.sh`'s bare root) name no `fnv1a`, so none is edited:
+  they reach `fnv1a` only through `block-id`, which B1 and the existing
+  `protocol/apc` rows hold. No source under `lib`, `prog` or `tools` but
+  `apc.chiral` spells `fnv`. The bounds-census lines are display columns
+  (`tools/bounds-census/census.py:742`).
+- **The goldens.** V1 and F1 recomputed from RFC 9923's definition: the four
+  digests, their little-endian bytes and their signed values match FD-238's
+  vectors and §3's literals; `1:x` gives `4553fb18180aaafe`. K8's prime + 2
+  leaves `""` unchanged and moves `a`.
+- **The mutant needles.** Each of K1 to K4 and K6 to K8 occurs on one line of
+  §3's text, which `route.sh`'s `edit` needs (`tools/test/route.sh:46-54`,
+  a line count); the red sets follow from the row arithmetic.
+- **The phase.** `run_phase` reaches 165 in the working copy and the index;
+  SPECs claim 166 to 173 (`E366` to `E379`); `Phase 174` occurs in this SPEC
+  alone across `docs/`, `records/`, `tools/` and `.planning/`.
+
+**FIXes.**
+
+1. §2's build-order row named no reason `S16` gates the build; it now names
+   Phase 139's second-site refusal and the collision grep. Step 0 checks for
+   no `Mark` site anywhere in `lib/` or `prog/`, not only under
+   `prog/scriba/`.
+2. §2's N1 row said `E341` built its census form; `E341` is unbuilt, its
+   audited SPEC fixes the form.
+3. Step 5 forbade the judge to spell `fnv1a-64` or `ch-whole`, which leaves
+   N1 no needle. It now forbids the atom: the needles are `Str` literals, read
+   as `s-str`, never a site (`lib/surface/sexp.chiral:12-16`).
+4. N1's keys carried absolute paths, so a future residue entry would hold in
+   one checkout only. Keys are repo-relative, as `E341`'s are.
+5. The walk list came from `git ls-files` alone, which lacks the module until
+   Step 2's commit, so the exemption went unread on the pre-commit run. The
+   front end adds the module when the list lacks it, and N1 requires
+   `exempt lib/protocol/shrednet/mark.chiral 6`.
+6. K5 was derived, not run. This audit ran the walk with K5's file added:
+   `hits 7` against `hits 6`, one site in that file. §2 and §4 carry it; the
+   `gj-residue` verdict over it is the phase's.
+7. The `CR-mark-arm` reading had no `measured:` form and no retirement; both
+   now follow `E341`'s and `prog/gate-registration.chiral:1191`.
+8. Prior art cited FD-54 (`records/findings.md:1409`, the Keccak margin) for
+   the gate's form; it now cites FD-238's vectors and
+   `records/author-calls.md:549`. The FD-238 sentence said `apc`'s `fnv1a`
+   matched 203 inputs; a Python mirror of its loop did, and a compiled probe
+   held eight checks.
+9. Step 1's module is 22 lines, not 23; Step 3 writes eleven files, not
+   twelve.
+10. A2a and A2b named their required def `run` against the `mkf-` rule; it is
+    `mkf-run`, in the fixtures and the front end.
+11. §2's bounds-census row adds `tools/bounds-census/census.tsv:66-71`, whose
+    line column also shifts.
+12. Done-when read Phases 138 and 139 "unchanged"; both now run over this
+    module, so their counts move. They must stay green.
+
+**For the session.** The ledger row reads mutants K1 to K7 and V1 over three
+inputs; this SPEC runs K8 and a fourth vector. `scriba/S16` is `open` and
+unminted in another lane, and this build waits on it.
