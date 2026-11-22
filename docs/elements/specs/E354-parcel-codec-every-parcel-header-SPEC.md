@@ -681,7 +681,7 @@ row, the others nothing on point.
   SPEC audit measured them; SN-16 changes no load file and did not re-run them.
 
 - **Shard 4, each class held by a row.** The decoder's position as the
-  bank holds it (`docs/banks/attack-position.md:321-349`), every class with
+  bank holds it (`docs/banks/attack-position.md:326-354`), every class with
   the row that holds it here and the mutant that reds that row:
 
   | class (CWE) | row | mutant |
@@ -791,7 +791,7 @@ row, the others nothing on point.
      lines that repeats one. Its names (`ParcelAudience`, `HopView`,
      `OnwardParcel`, `hop-view-onward` and the rest, design `:84`) meet no
      name Step 1 defines.
-  4. The bank's Shard 4 table (`docs/banks/attack-position.md:321-349`) cites
+  4. The bank's Shard 4 table (`docs/banks/attack-position.md:326-354`) cites
      "gate D1 to D4" and mutant names that match this SPEC's; its row for
      a malformed frame names "the totality row", which is TOT here.
 - **Owed research:** strict reserved-zero checking in a deployed fixed-frame
@@ -912,8 +912,9 @@ kernel line, and their readings stand as the SPEC audit measured them. §2's
 other rows were measured on the text before SN-16; row 62's payload offset is
 126 there and 130 under the field, not re-measured.
 
-**Rows SN-16 adds** to `rows.chiral`'s `pcf-rows` entry, after the `d4`
-lines, each rendered as Step 3 renders arms:
+**Rows SN-16 adds**: G5 as three more `enc` children, and T2, D5, D6 and E2
+in `rows.chiral`'s `pcf-rows` entry after the `d4` lines, each rendered as
+Step 3 renders arms:
 
 - **G5**: `enc-routed-1024-8-in-2048-8`, `enc-routed-256-3-in-2048-8` and
   `enc-routed-256-3-in-1024-8` (`pcf-routed m g n h`) equal their golden files;
@@ -977,15 +978,20 @@ IPv6's path-MTU rule stays owed and unpinned (`SN18` residue 7).
 1. `shrednet/SN7` (`E357`): every call of `enc-parcel` and `dec-parcel` takes
    the link's pair first. The stored `idle` is `enc-parcel` at `(m g m g)` of
    `parcel-idle`, so its field names the arm's pair. `node-link-hear` decodes
-   at the arm's pair and, on `parcel-dec-pair pn ph`, again at `(pn ph)`; the
-   heard parcel then sits at a pair read at run time, which the `Heard` arms at
-   literal pairs (E357 SPEC `:189`) cannot hold without a re-make, so how a
-   link's heard queue and outbox hold every fitting row is that revisit's, with
-   `SN8`'s residue (E357 SPEC `:184`). `node-link-tail` cuts frames of
-   `parcel-length` at the arm's pair, now 2404 and 1380 B. The bus's
-   `(Pool 79200)`, 33 slots of 2400 B (`docs/arcs/parts/shrednet-SN7.md:381`,
-   `:324`, `:327`), becomes 33 slots of 2404 B, 79,332 B, at every site that
-   names it (`SN7`, `E357`'s SPEC, `SN13` and the catalog).
+   at the arm's pair and, on `parcel-dec-pair pn ph`, again at `(pn ph)`, and
+   how a link's heard queue and outbox hold every fitting row was that
+   revisit's. `node-link-tail` cuts frames of `parcel-length` at the arm's
+   pair, now 2404 and 1380 B, and the bus's `(Pool 79200)` becomes 33 slots of
+   2404 B, 79,332 B. *Consumed by revisit SN-17* (`records/shrednet.md` SN-17,
+   `fd068426`; the pool re-spelled at `efbfd6f5`): `Heard` takes six arms by
+   audience and row (E357 SPEC `:189`); the hear decodes at the arm's pair,
+   then on `parcel-dec-pair` again at the row the field names, chosen by
+   comparing it with each row's literals, so no typed parcel sits at a pair
+   read at run time (`:200`, `:529-531`); every frame is encoded `enc-parcel m
+   g R` (`:200`, M34 at `:600`); the idle is `enc-parcel` at `(n h n h)` of
+   the link's pair (`:184`); the ring is `(Pool 79332)`
+   (`docs/arcs/parts/shrednet-SN7.md:324`, `:327`, `:381`). Each call meets
+   Step 1's face as written.
 2. `shrednet/SN12` (`E358`): `enc-onward` takes the link's pair and calls
    `enc-parcel m g n h` (E358 SPEC `:217-218`), so its mutant M6's needle moves
    with it (`:515`); its fixtures' `enc-parcel` and `dec-parcel` calls and
@@ -1006,4 +1012,58 @@ IPv6's path-MTU rule stays owed and unpinned (`SN18` residue 7).
    rows and mutants above. `SN9` decision 9 (`docs/arcs/parts/shrednet-SN9.md:312`)
    reads the idle frame as a reserved id and zero filler; the frame's field
    now precedes them.
-5. No `pipeline-audit` has read this amendment.
+5. The SPEC re-audit of §8 read this amendment.
+
+## 8. SPEC re-audit, 2026-11-22: SN-16 against its consumers
+
+**PASS** at `efbfd6f5` after FIX. No author-tier FLAG. Read against the
+bundle, the amended design's closing ⚑ (`docs/arcs/parts/shrednet-SN10.md`,
+"Ruling (b)"), and `E357`'s SPEC as revisit SN-17 left it.
+
+- **The faces against `E357`.** `enc-parcel` and `dec-parcel` take
+  `(w m) (w g) (w n) (w h)`, the link's pair first (Step 1, `:369`, `:390`).
+  `E357` calls them so at every site: the idle `enc-parcel` at `(n h n h)`
+  (E357 SPEC `:184`, `:193`), the frame writer `enc-parcel m g R` and
+  `enc-onward m g R` (`:200`, Q7 at `:550`), the hear `dec-parcel` at the
+  arm's pair twice over, then at the row `parcel-dec-pair pn ph` names, called
+  at that row's literals (`:200`, `:529-531`). A second decode at literals is
+  one of the calls §7's face admits, beside `pcf-redo`'s at a pair read at run
+  time; both load. `E357` counts `parcel-dec-wide` and `parcel-dec-pad`
+  (`:200`, M36 at `:602`), arms Step 1 defines, and cuts frames by
+  `parcel-copy` and `parcel-length` at the arm's pair. `enc-onward` is
+  `E358`'s; its SPEC still spells the two-pair call (E358 SPEC `:217-218`),
+  owed by `E358`'s own revisit as §7 residue 2 says, and `E357`'s Q7 ran with
+  it taking the link's pair first.
+- **Citation truth.** The amended citations were read in place:
+  `records/author-calls.md:814`, `docs/arcs/parts/shrednet-SN8.md:253`,
+  `docs/arcs/parts/shrednet-SN41.md:270`, `WPDTORP340:71`, `:82`, `:86`,
+  `:120-122`, FD-94 at `records/findings.md:3600` (the pin in its evidence),
+  FD-78 at `:3202` and `:3223`, `E358`'s `:60`, `:66`, `:217-218`, `:515`,
+  `SN11`'s and the wire bank's lengths, `docs/arcs/shrednet-arc.md:179`,
+  `:187`, `:198`, `:212`, `SN9`'s `:312`, the ledger's `:607` and the
+  catalog's `:785`; each holds. Two FIXes: the bank's Shard 4 table moved
+  five lines down, `:321-349` to `:326-354` (§4, §5 item 4); §7 residue 1
+  cited `E357`'s pre-SN-17 lines and the 79200 B pool, and now records SN-17
+  consuming it, at the lines that carry it today.
+- **Code-forces honesty.** The overlay module SN-16 probed
+  (`sn10-revisit/ov/protocol/shrednet/parcel.chiral` in the session
+  scratchpad) is byte-equal to Step 1's text, and `bin/chirality-bin` is
+  still `7aa1941e` (2,183,551 B), so §7's readings stand on the binary HEAD
+  carries. Every offset in D3, D5, D6 and E1 and every K11 to K17 reading was
+  re-derived from the layout by hand and agrees.
+- **Plan sizing.** Unchanged by SN-16 but for counts: Step 2 nine files, Step
+  5 nine copies per fixture. FIX: §7 said G5 was a `rows.chiral` line; it is
+  three `enc` children, as Step 5 resolves them.
+- **Gate soundness.** K10, KC1, KC2 and the ten load files were not re-run.
+  SN-16's text reaches none of them: K10's needle and the `SlotId` data are
+  unchanged, a refinement erased at run time moves no text row, and the load
+  files' refusals sit in their own bodies at `Parcel`, `SlotId` and
+  `arr-get`, which SN-16 leaves, while every other fixture loads the amended
+  module. No commit has touched `lib/typing/` since `38d5c5cc`;
+  `lib/typing/kernel.chiral:860` still carries the arm both kernel edits
+  apply to, and the two sentences the L rows read stand at
+  `lib/typing/diag.chiral:388`, `:495`. Eighteen needles, nineteen mutants;
+  every refusal row has one.
+- **Residue.** Every `E#` named is minted. Items 2 to 4 of §7 stay open for
+  `E358`, `E355` and the session.
+- **Prior art.** §7's rows stand; no new fork in this run, no query run.
