@@ -679,14 +679,14 @@ one piece of state a hop cannot drop.
 
 ### Reaching a public site, first time
 
-The asker holds a `Seal`, the party's address, from a link in another document
-or typed in.
+The asker holds the party's mark, the `K5` mark of its key, from a link in another document
+or typed in. ⚑ *2026-11-22: this said a `Seal`, the party's address. `records/author-calls.md:793` ruled a party the mark of its key, so the address is a mark and the seal stays `E258`'s.*
 
 | step | what happens | what the network learns |
 |---|---|---|
 | 1 | ask, on the ceremonial route, for that party's current signed pointer | that someone asked. Not who |
-| 2 | any holder answers with `{seal, index mark, sequence, expiry, signature}` | nothing it did not already hold |
-| 3 | verify the signature against the seal | nothing |
+| 2 | any holder answers with `{key, index mark, sequence, expiry, signature}` | nothing it did not already hold |
+| 3 | check the key's mark against the party's mark, then the signature against the key | nothing |
 | 4 | ask for the index by mark, verify the hash | nothing |
 | 5 | ask for the content marks the index names | nothing |
 
@@ -720,8 +720,8 @@ adds is the precondition and the price.
 
 ### What the walkthroughs expose
 
-**A fourth verb.** §1 has three verbs and all are keyed by a mark. Step 1 above
-asks **by seal**, for the latest signed pointer of a party. Everything mutable
+**A fourth verb.** §1 has three verbs and all are keyed by a value's mark. Step 1 above
+asks **by a party's mark**, for the latest signed pointer, which no value's mark fixes. Everything mutable
 needs it and the model does not have it.
 
 **Freshness.** A pointer's signature proves authenticity and cannot prove that
@@ -770,7 +770,7 @@ Measured 2026-09-05 against `lib/lowering/tal/crossing-wraps.chiral:39-53`.
 | R20 | ceremonial against free routes | §6. The oldest settled-into-a-tradeoff question in the field |
 | R21 | route lifetime | §6. A third constant beside `H` and the session length |
 | R22 | whether the authenticate-here carry-there split is enforced by type | §6 |
-| R23 | the fourth verb, ask-by-seal, and how a pointer's freshness is bounded | §13. Everything mutable needs it |
+| R23 | the fourth verb, ask by a party's mark, and how a pointer's freshness is bounded | §13. Everything mutable needs it |
 | R24 | whether unreadable and unreachable are priced separately | §4. Most private things want only the first |
 
 ### Closed
@@ -827,8 +827,8 @@ silent arm `render.chiral:167` already demonstrates.
 
 `.planning/OWN-WEB-GAP.md` lanes X, L and J were drawn before this file existed.
 **They are now one pointer section there and this file is the authority for all
-three**, so nothing is stated twice. Lane X's `Mark` and `Seal` split survives
-in §3 and §4, lane L's identity, packet and link rows sit behind `R1`, and lane
+three**, so nothing is stated twice. Lane X's `Mark` and `Seal` split does not
+survive: a party is the mark of its key (`records/author-calls.md:793`), so both of lane X's addresses are §3's mark. Lane L's identity, packet and link rows sit behind `R1`, and lane
 J is §5.
 
 That roster keeps the document half: the vocabulary, the canvas and the lens
