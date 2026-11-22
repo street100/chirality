@@ -3,7 +3,7 @@ element: E381
 slug: router-hop-way-fields-hoptable
 title: "**The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or …"
 design: arcs/parts/shrednet-SN18.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -352,7 +352,7 @@ stay owed (design residue 7, §9).
     answers `(route-of 1 (4 6))`; of `[hop-held]` and of an open-built
     `[hop-peer 1, hop-held]`, `none`.
   - **G11** census over the module source: `Hop`, `Way`, `HopRouteRefused`
-    and the six sums take `CryptoForm` first, and no def of this element is
+    and the nine sums (six, and §11's three) take `CryptoForm` first, and no def of this element is
     typed `=>`. Totality is `CK22`'s limit (row M, design decision 14), P8 the measure of a `route-next` walk.
   - **G12** `hop-route-pair`: `(2048 8)` for streams then a bus; `(1024 8)`
     for a stream then a tether and for a tether then a bus; `none` for
@@ -434,8 +434,8 @@ stay owed (design residue 7, §9).
 - **Owed research:** Reticulum's path table, and how a content-addressed
   store treats a put at a key it holds (design residue 7, §9). RFC 8200 and
   RFC 8201 are met by `FD-240`.
-- **Follow-on:** re-audited after SN-30 (§8); P1 to P8 owed; implement after row T,
-  `E385`'s revisit and `E401` among it. `E391` and `E397` build after this
+- **Follow-on:** re-audited after SN-30 (§8), SN-42 (§10) and SN-49 (§12); P1 to P9 owed (P9 §11's); implement after row T,
+  `E385`'s revisit, `E401` and `E405` among it. `E391` and `E397` build after this
   element.
 - **Related:** [[arcs/parts/shrednet-SN18]], [[arcs/parts/shrednet-SN7]],
   [[arcs/parts/shrednet-SN17]], [[arcs/parts/shrednet-SN19]],
@@ -792,16 +792,16 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
     the mark and answering published.
   - `HopTableOwnR`: `hop-table-own (mark (Maybe (Mark v))) (1 t …)`.
     `hop-table-own-summary`, the table: `own-summary` as it is.
-- **Step 0 adds:** `E405`'s landed face takes the party at a second index:
-  `HoldingsSummary` over `(l CryptoForm) (k CryptoForm)`, the marks at `l`,
-  the party digest at `k`; `holdings-summary-build` from a `(MarkDigest k)`
-  and a `(List (MarkDigest l))`; `holdings-summary-dec` from a
-  `(MarkDigest k)` to a `(HoldingsSummaryRead l k)`; `holdings-summary-claims`
-  over a `(MarkDigest l)`. `E405`'s design face binds one form to both
-  (`docs/arcs/parts/shrednet-SN20.md:361-386`), which this table cannot use:
-  parties sit at `k`, marks at `v`, and X2 holds the two apart. A one-index
-  face stops the run, returned as a revisit of `SN20` with design §15 as
-  trigger. Re-grep §11's names, free at `bb034094` (`git grep -w` over
+- **Step 0 adds:** `E405`'s landed face takes the party at a second index, as
+  `SN20`'s revisit has landed it (SN-51; `docs/arcs/parts/shrednet-SN20.md` §9, §10, the face
+  `:361-385`; `docs/elements/catalog.md:836`): `HoldingsSummary` over `(v CryptoForm) (k CryptoForm)`,
+  the marks at `v`, the party digest at `k`, no index constant of its own; `holdings-summary-build`
+  from a `(MarkDigest k)` and a `(List (MarkDigest v))`; `holdings-summary-dec` from a `(MarkDigest k)`
+  to a `(HoldingsSummaryRead v k)`, comparing bytes 2 to 25 with `mark-digest-bytes k` of that digest and
+  parsing none, a malformed party field and another party's both `hsr-other-party`; `holdings-summary-claims`
+  over a `(MarkDigest v)`. Parties sit at `k`, marks at `v`, and X2 holds the two apart, so a landed module
+  at one index stops the run. ⚑ *Said until 2026-11-22: the design face bound one form to both, and a
+  one-index face went back as a revisit of `SN20`; that revisit has landed (SN-51).* Re-grep §11's names, free at `bb034094` (`git grep -w` over
   tracked `.chiral`, `.prog`, `.port`, `.sh`, `.manifest`, `.profile`).
 - **Probe P9**, with P1 to P8: `HopTable` with the six fields loads beside
   `E405`'s module at the two-index face, and the `w-peer` check's
@@ -812,9 +812,9 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
   that it does not claim A (a false positive picks another A, pinned at
   implement time); S2 for P over a hold holding A; S3 encoded for P and fed
   to the hear under party Q; S4 for Q over a hold holding A. It publishes
-  from a table holding two values.
+  from a table holding two values, and computes G20's M0, the `mark-of` of `holdings-summary-enc` of `holdings-summary-build` over the node's party digest and the two values' digests in `mark-digest-cmp` order.
 - **The gate adds** to Phase 180, `E405`'s router rows R1 to R7
-  (`shrednet-SN20.md:517-521`) taken here, since they need the table:
+  (`shrednet-SN20.md:517-522`) taken here, since they need the table:
   - **G17** (R1 to R3) P heard on link 1, Q heard on link 2: S1 heard for P,
     `[w-peer P, w-peer Q]` for A answers Q's adjacency with `rest` `nil`; Q
     with no summary served; S2 heard for P, the same list answers P's
@@ -824,24 +824,24 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
   - **G18** (R4) S1 held for P: `hop-table-route-party` for P over
     `[w-peer P]` answers P's adjacency; the gated router, P joined under
     grant G, `[w-peer P]` for A under G answers the joined route.
-  - **G19** (R5, R6) S3 heard under Q refused, the read `hsr-other-party`,
-    the table unchanged; S1 then S2 heard for P, S2 replacing; P's link
+  - **G19** (R5, R6) on G17's first table: S3 heard under Q refused, the read `hsr-other-party`,
+    the table unchanged; S2 then S1 heard for P, S1 replacing, `[w-peer P]` for A `none`; P's link
     closed by the wake and a `hop-table-hear-peer` of a third party dropping
     P from `peers-heard` (row H), P in no `joined`: the next hear, S4 for Q,
-    drops P's entry, and `[w-peer P]` for A reads no summary.
-  - **G20** (R7) `hop-table-publish-summary false` answers off, `held`'s
-    count unchanged, `hop-table-own-summary` `none`;
-    `true` answers published with a mark, `held` one larger, `w-held`
-    serving that mark, `hop-table-own-summary` that mark; `true` again over
-    the same hold answers published with the same mark (`E405` decision 9,
-    byte-identical builds) and holds nothing new.
+    drops P's entry, and P heard again on a new live link, `[w-peer P]` for A answers P's adjacency, no summary read. ⚑ *Said until the re-audit: S1 then S2, and `[w-peer P]` read with P heard nowhere, which answers `none` with or without the entry*
+  - **G20** (R7) `hop-table-publish-summary false` answers off,
+    `hop-table-own-summary` `none`, `hop-table-held` of M0's digest `hop-table-held-none` (step 3);
+    `true` answers published with M0 (`E405` decision 9, byte-identical builds), `hop-table-held` of M0's digest a hit, `w-held`
+    serving M0, `hop-table-own-summary` M0; `true` again answers published with a mark other
+    than M0, `held` now holding M0 and the second summary covering it (`E405` decision 13, `shrednet-SN20.md:325`),
+    and `hop-table-own-summary` that mark. ⚑ *Said until the re-audit: `held`'s count read, which no def answers, and `true` again answering the same mark and holding nothing new*
 - **Mutants:**
 
   | # | edit | breaks | red set |
   |---|---|---|---|
-  | M25 | the `w-peer` check dropped | a denying summary skips nothing | G17 |
+  | M25 | the `w-peer` check dropped | a denying summary skips nothing | G17, G19 |
   | M26 | a claiming summary moves its way to the front | a liar gains a place | G17 |
-  | M27 | the check moved into `hop-table-way-any` | the party route skips by a summary | G18 |
+  | M27 | the check moved into `hop-table-way-any`: `hop-table-way`'s removed, and `hop-table-way-any`'s `w-peer` answering `none` whenever `summaries` holds an entry at the party's digest, the arm holding no request to test a claim against | the party route skips by a summary | G17, G18 |
   | M28 | `hop-table-way-gated`'s `w-peer` reads `summaries` | an open summary skips a gated holder | G18 |
   | M29 | the hear skips the drop of absent parties | summaries outlive their parties | G19 |
   | M30 | the publish ignores the setting | the canonical node publishes | G20 |
@@ -861,3 +861,69 @@ The shape, steps 0 to 5, rows G1 to G16 and mutants M1 to M24 stand.
 
 Status `draft`. Next: `pipeline-audit` re-audits the design at §15, then this
 SPEC at §11; `E405`'s SPEC takes residue 1.
+
+## 12. SPEC re-audit, 2026-11-22, after SN-49 and SN-51
+
+**PASS, text-level.** No author-tier FLAG blocks the build. Read at
+`82b10673` with the working tree, against the design re-audited at its §16
+(SN-50) and `SN20` revisited to two indices (SN-51, `shrednet-SN20.md` §9,
+§10; `docs/elements/catalog.md:836`); no probe, no compiler, no `contain.sh`.
+Seven FIXes, each in place, so lines 1 to 863 keep their numbers and every
+citation into them holds its line, `:795-805` among them. Owed before any edit
+lands: P1 to P9, `E357`'s Q16, and step 4's measured cost.
+
+- **Citation truth.** §11 reads in place: Step 2 `:218`, `:248`; the sizes
+  `:251`, `:276`, `:302`; §4 `:368`, `:371`, `:401`, `:403`; `SN20`
+  decisions 9, 11, 12, 13, 15 (`:321`, `:323-325`, `:327`) and its gate rows;
+  `records/author-calls.md:817` ruled (b); `dd731632` the mint (SN-48);
+  `mark-digest-bytes` generic in `l` (E385 SPEC `:230`). FIX: `E405`'s router
+  rows R1 to R7 run to `:522`, where R7 sits (`:817`).
+- **Code-forces honesty, the seam.** FIX, Step 0 (`:795-805`): the two-index
+  face was written over `l`, which in this SPEC is the table's link form;
+  `SN20`'s face and the catalog row write `v k`, the marks at `v`. Step 0 now
+  takes the face as SN-51 landed it: no index constant; build from a
+  `(MarkDigest k)` and a `(List (MarkDigest v))`; the decoder comparing bytes
+  2 to 25 with `mark-digest-bytes k` of the expected digest and parsing none,
+  a malformed field and another party's both `hsr-other-party`; claims over a
+  `(MarkDigest v)`. A landed module at one index still stops the run. The rest
+  of §11 agrees with it: the hear passes `mark-digest-get k (party-mark k P)`,
+  a `(MarkDigest k)`, to the decoder; the refused arm carries a
+  `(HoldingsSummaryRead v k)`; the `w-peer` check calls claims with
+  `mark-digest-get v` of the request; the publish builds from the node's
+  `(MarkDigest k)` and `held`'s `(MarkDigest v)` keys at `v` =
+  `mark-crypto-form`, as `hop-table-hold` is. G19's refusal reads
+  `hsr-other-party`; no line here names `hsr-party` or
+  `holdings-summary-crypto-form`. §11's names re-grepped free at `82b10673`.
+- **Plan sizing.** Unchanged: Steps 1 to 4 one commit each, every `lib/` and
+  `prog/` step a leaf. FIX: §5's follow-on named P1 to P8 and the re-audit
+  after SN-30 alone; it now names P9 and `E405` in the order (`:437-438`).
+- **Gate soundness.** FIX, G11 (`:355`): the census named six sums; §11 adds
+  `HopTableSummaryR`, `HopTablePublishR` and `HopTableOwnR`, nine. FIX, M27
+  (`:844`): *"the check moved into `hop-table-way-any`"* has no loadable
+  spelling as a claim test, since that def holds no request, and a claim over
+  the party digest is a `k`-for-`v` type refusal at the subject's forms, as
+  §10 found of M23. Spelled now as the one loadable move, the arm skipping on
+  any held summary, which reds G18's party route and G17's claiming case,
+  pinned G17, G18. FIX, G19 and M29 (`:827-831`): the last reading took
+  `[w-peer P]` with P heard nowhere, which answers `none` with the entry kept
+  or dropped, so M29 reddened nothing. P's last summary is now S1, the denying
+  one, and P is heard again before the reading, so a kept entry skips and a
+  dropped one serves; S1 replacing S2 is read where it lands, so M25 now reds
+  G19 too (`:842`). FIX, G20 (`:832-837`, step 3 `:815`): *"`held`'s count"*
+  is read by no def, and *"`true` again ... the same mark, nothing new"*
+  contradicts `E405` decision 13: the first publish holds its summary, so the
+  second builds over a larger hold and covers the first
+  (`shrednet-SN20.md:325`). The off and first-on readings now test M0, the
+  subject's own build of the same set, by `hop-table-held`, and the second
+  publish answers another mark. M26, M28 and M30 hold their pins.
+- **Residue.** Every `E#` named is minted (`E405` among them); `SN21`,
+  `SN22`, `SN29`, `checker-core/CK22` and `enforcement/N54` exist.
+- **Prior art.** §11's stands: Squid's per-request digest consult unpinned at
+  the lookup site, FD-242 for generation and fetch. No query added; no claim
+  here rests on outside practice.
+
+**For the author.** Nothing new. Every publish leaves the earlier summary in
+the hold, covered by the next, until removal from the hold lands (`E405`
+decision 13); G20 now reads that.
+
+Next: P1 to P9 at implement, after row T, `E405`'s SPEC and build among it.

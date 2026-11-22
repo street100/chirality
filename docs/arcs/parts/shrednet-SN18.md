@@ -1363,4 +1363,4 @@ parse generic in the form or a compare against the expected digest's bytes.
 `:795-805`).
 
 Next step: a `revisit` of `SN20` with §15 (3) and this finding as trigger,
-then `pipeline-audit` re-audits `E381`'s SPEC at its §11.
+then `pipeline-audit` re-audits `E381`'s SPEC at its §11. ⚑ The `SN20` revisit has landed: two indices, `HoldingsSummary v k` (`records/shrednet.md` SN-51, `shrednet-SN20.md` §9, §10).

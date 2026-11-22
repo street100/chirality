@@ -481,3 +481,12 @@ change to the files it cites is unverified.
 - evidence: docs/arcs/parts/shrednet-SN24.md:64, :70-75, :96-97, :113-122, :159, :163-164, :170-171, :186-188, :199-202, :224, :226, :232-237; docs/elements/specs/E404-pairing-plain-code-exchange-one-SPEC.md §1, §2 (:84, :88), §3 Steps 0 to 3, §4, §5, §7; docs/elements/catalog.md:835; docs/elements/ledger.md:657; records/findings.md:6907; .planning/sources/SP80063B4.txt:1101, :1350, :1353, :1363, :1370, :1813; .planning/sources/RFC4226.txt:443, :541-543, :552-553; .planning/sources/RFC6238.txt:305-306, :318; lib/typing/kernel.chiral:1249, :1543-1551; lib/typing/qtt.chiral:32-45; lib/surface/parse.chiral:495; docs/arcs/shrednet-arc.md:156-158
 - checked:  2026-11-22
 - element:  E404
+
+### SN-53 E381's SPEC re-audits PASS after SN-49 and SN-51: Step 0 takes E405's two-index face as landed, and the summary rows G19, G20 and mutant M27 now observe what they pin
+
+- state:    FIXED
+- claim:    `docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md` §11 (SN-49) wrote E405's face over `l`, the table's link form, and stopped on a one-index face pending a revisit of SN20; G19's last reading took `[w-peer P]` with P heard nowhere, G20 read `held`'s count and a second publish answering the first's mark, and M27 moved a claim test into `hop-table-way-any`, which holds no request
+- measured: `pipeline-audit` at SPEC level, text-level, at `82b10673`. **PASS**, seven FIXes, no FLAG. Step 0 (`:795-805`) takes SN-51's face, `HoldingsSummary v k`, the decoder comparing bytes 2 to 25 with `mark-digest-bytes k` and parsing none, `hsr-other-party` for both refusals; R1 to R7 at SN20 `:517-522`; G11 nine sums; M27 spelled as its one loadable move, red G17, G18; G19 ends on S1 and P heard again, so M29 reds it and M25 reds G17, G19; G20 reads M0 by `hop-table-held` and a second publish answering another mark, per E405 decision 13 (SN20 `:325`); §5's follow-on names P9 and E405. Status `draft` to `audited`. SN18 §16's next step points at SN-51
+- evidence: docs/elements/specs/E381-router-hop-way-fields-hoptable-SPEC.md:6, :355, :437-438, :795-805, :815, :817, :827-837, :842, :844, §12; docs/arcs/parts/shrednet-SN18.md:1366; docs/arcs/parts/shrednet-SN20.md:321-327, :361-385, :517-522; docs/elements/catalog.md:836; docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:230
+- checked:  2026-11-22
+- element:  E381
