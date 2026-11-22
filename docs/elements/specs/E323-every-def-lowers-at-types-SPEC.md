@@ -23,7 +23,9 @@ updated: 2026-11-22
   rewritten `Sig`, and a refusal fails the compile naming the def. `fx7`, `fx20`, `fx20b`, `L1`,
   `L2`, `L4`, `L5` and `L6` exit 42, `f8` and `f8c` exit 7, `e256_short_chain` exits 11,
   `e256_chain_blame` exits 9, and `e256_callee_fails` exits 3 with `hh`'s arm admitted. `pj`, `L3`
-  and the five `e323/` fixtures of step 2 are left unexpanded and refused as today. The
+  and the five `e323/` fixtures of step 2 are left unexpanded and refused as today.
+  `e323/placed-block` exits 41 and `c09_seal_pure` compiles as today, each holding a literal
+  `seal` block the re-check reads before `seal-erase` places it. The
   compiler blob compiles in one `ca-round`; `mach-galo` and `mach-gbnw` are left unexpanded.
 
   ⚑ *Revisit, 2026-11-22, trigger `LE81`'s DESIGN audit (`docs/arcs/parts/lowering-and-emit-LE81.md`
@@ -34,9 +36,19 @@ updated: 2026-11-22
   under the test, `pj`, `mach-galo` and `mach-gbnw` push two or more arguments into a field
   variable and are not cheap, and `L3` scrutinises an application; each was expanded here before.*
 - **Chosen shape:** Shape A, eta at the def and a let at the redex as one Term pass after
-  `specialize-singletons` and `seal-erase`, with `LE61` folded (design §5, `:358-386`), the
-  change set widened as the DESIGN audit found (design `:199-204`, question 4 `:381`), and eta
-  gated by the cheap test (step 1).
+  `specialize-singletons` and before `seal-erase`, re-checked there, with `LE61` folded (design
+  §5, `:358-386`), the change set widened as the DESIGN audit found (design `:199-204`, question
+  4 `:381`), and eta gated by the cheap test (step 1).
+
+  ⚑ *Revisit, 2026-11-22, trigger `LE86`'s residue item 2
+  (`docs/arcs/parts/lowering-and-emit-LE86.md:346-352`): this said the pass and its re-check run
+  after `seal-erase`. `seal-erase`'s output is outside kernel typing: it places `s` as the type
+  `Unit` and the block's body where the call stood (`seal-erase.chiral:5-10`), and the kernel
+  refuses both a `Unit` at a `Region` and a bare lambda at an application's head (§2, placed
+  blocks). `c9` (`tools/test/samples/e39/mods/e39-c09.chiral:8`, Phase 58, compiles today) lands
+  in the change set by the head `seal-erase` exposes and would be refused. The pass and its
+  re-check now run on `specialize-singletons`' result, which the kernel types, and `seal-erase`
+  runs on the re-checked `Sig`, as it does at `HEAD`.*
 - **Non-goals:**
   - The prototype's measurement devices: `libPX/`'s hold-out of the two Mach projectors by name
     (`le57a/libPW/lowering/upper/eta-def.chiral:157`) and `libPN/`'s skip of a global whose
@@ -74,7 +86,7 @@ check `load: linear binder usage mismatch` and `fx7` still refuses `body is not 
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the seat, `lib/lowering/compile-front.chiral:527` | the pass runs on `seal-erase`'s result in `front-load` | `((port-ok) (fl-ok (seal-erase (specialize-singletons sig))))`, inside `E261`'s `port-gate` case under the `tot-proven` arm (`:524-527`); `FL` already has `fl-err` (`:516`). `E316` step 1 rewrites this same call to case on `sp-run`'s result, `spr-ok s2` becoming `(fl-ok (seal-erase s2))` (E316 SPEC `:132-135`, which still names `:518`) | constrains: E323 edits `E316`'s `spr-ok` arm, inside `port-ok`, so the build starts from `E316`'s promoted tree, and never from `HEAD`'s line |
+| the seat, `lib/lowering/compile-front.chiral:527` | the pass runs on `seal-erase`'s result in `front-load` | `((port-ok) (fl-ok (seal-erase (specialize-singletons sig))))`, inside `E261`'s `port-gate` case under the `tot-proven` arm (`:524-527`); `FL` already has `fl-err` (`:516`). `E316` step 1 rewrites this same call to case on `sp-run`'s result, `spr-ok s2` becoming `(fl-ok (seal-erase s2))` (E316 SPEC `:132-135`, which still names `:518`) | constrains: E323 edits `E316`'s `spr-ok` arm, inside `port-ok`, so the build starts from `E316`'s promoted tree, and never from `HEAD`'s line. ⚑ *2026-11-22: the pass ran on `seal-erase`'s result. It runs on `s2`, and `seal-erase` on its re-checked output (§2, placed blocks)* |
 | the globals entry, `lib/typing/kernel.chiral:243`, `:252` | the prototype's `(Pair Str (Pair Term Term))` | `E328` lands before `E316` and this element (`.planning/DISPATCH-QUEUE.md:1729`) and makes the entry `(Pair Str (Pair Term GBody))`, `(data GBody () (gb-declared) (gb-defined (body Term)))`, one entry per name, with a `gb-declared` arm in every body reader by its kind (E328 SPEC `:30-33`, `:81-89`, `:103`). The prototype spells the old entry on 3 lines that ship (`etd-globals` `:153`, `etd-changed` `:184`, `etd-lookup` `:190`) and reads a body at 3 shipped sites (`:155-159`, `:186-188`, `:196-201`); its fourth site, `etd-ok?` (`:204-206`), is not carried. On `HEAD`'s loader a restatement leaves the declare's `(t-type 0)` entry behind the def's (`loader.chiral:427`), which `etd-def` expands and `etd-changed` lists a second time; under `E328` that entry does not exist | constrains: the 3 lines spell `GBody`, each body site takes `E328`'s arm (step 1); step 0 measures on `E328`'s tree, which `E316`'s promoted tree already is |
 | the Pi, `lib/surface/syntax.chiral:25` | four fields | `E260` added the mark, `(t-pi q s dom cod m)`; the prototype matches four fields at `:27`, `:64`, `:76`, `:107`, `:127` and builds a Pi at `:27`, so it does not load on `HEAD`. A lam checked against a Pi whose mark is not 1 refuses a captured linear binder (`lam-capture`, `kernel.chiral:721-728`) | constrains: each pattern takes the fifth slot; `etd-sh` carries the mark into the Pi it rebuilds and no rule reads it. R1 removes the lambda the mark governed, and the re-check judges every expanded def under `lam-capture` |
 | the import, `compile-front.chiral:20-22` | a new module beside `seal-erase` | `seal-erase` is imported at `:22`; `compile-front` cannot import `lower` (`:11-12`), and the prototype imports only `module/loader` | agrees: one import after `:22` |
@@ -151,6 +163,38 @@ probes above. The probes' sources and outputs are archived in
 `records/probes/session-5ac3cc62-le81-audit.tar.xz`, under `e323-rev/pr/` (`b1_*` a1, `b3_*` rec,
 `b4_eta` nul, `h1_*` ovr, `b2_chain_eta`, `b5_*` the field closure), with a1's own under
 `le81-audit/pr/`.
+
+**Placed blocks, measured 2026-11-22** at `6ed10aee`, `lib/` clean, on `bin/chirality-bin`
+(sha256 prefix `7aa1941e622d7ab194d0beb8`), each `bin/chirality check` or `run` under
+`tools/contain/contain.sh`, peak 9 to 19 MB. `seal-erase` replaces `(seal A rho (lam (s u)
+body))` by `body` with `u` as `(unit)` and `s` as the closed type `Unit`
+(`seal-erase.chiral:5-10`, `sle-here` `:36-37`). The prototype's `etd-head-lam?` answers true
+for a bare `t-lam` head (`le57a/libPW/lowering/upper/eta-def.chiral:169-173`), and R1' rewrites
+only an argument whose quantity is known, which `etd-rw-spine` never supplies (`:106`, `:116`).
+Each probe below writes a def as the re-check would read it.
+
+| probe | the def | result |
+|---|---|---|
+| p0 | `tools/test/samples/e39/c09_seal_pure.prog` over `e39/mods`, as Phase 58 compiles it | compiles, 74,111 B, exit 0 |
+| p1 | `c9` after `seal-erase`: `(lam (n) ((lam (x) (+ x 1)) n))` | refused, `load: cannot infer an un-annotated lambda` |
+| p2 | `k1`'s `f` after `seal-erase`: `(h-get Unit (h-new Unit n))` at `(-> I64 I64)` | refused, `load: Unit is a type; a non-type was expected` |
+| p3 | p2 at `(=> I64 I64)` | the same |
+| p4 | `f : (=> I64 I64)`, `(lam (n) (+ ((the (=> I64 I64) (lam (x) (+ x 1))) n) (seal I64 (row) (lam (s u) (h-get s (h-new s n))))))`, `(f 20)` | loads; refused at lowering, `compile-main <- f: extern does not lower: higher-order application` |
+| p5 | p4's `f` after `seal-erase`, the re-check's input as step 1 first wrote it | refused, `load: Unit is a type; a non-type was expected` |
+| p6 | p4's `f` after R1 with the block intact, `(+ (let (x (the I64 n)) (the I64 (+ x 1))) (seal …))` | checks; runs, exit 41 |
+
+Two routes put a def holding a placed block in the change set: a head `seal-erase` exposes,
+which is `c9`, and an R1 site or an expansion beside a block, which is p4. `c9` is the tree's one
+live instance. It sits in the `Sig` of Phase 58's `c09_seal_pure` root, and `etd-changed` reads
+every global. `lib/` holds no call of `seal`, `seal-arr`, `seal-bytes` or `seal-harr`, and every
+other fixture's block sits in a def at its full depth with no lambda head after placement (`e258/`,
+`e259/`); `r3` to `r6`, `c08` and `c10` expose a head and are refused at load. Run before
+`seal-erase`, the re-check reads `c9` with its `seal` call at the head and leaves it out of the
+set, and it reads p4's `f` as p6, which the kernel admits. On the compiler `seal-erase` is the
+identity, so the prototype's measurements above stand under either order. The cheap test reads
+the pre-erase input: a residual holding a literal block is no cheap call, since a lambda is no
+atom, and no shallow def in the tree holds one, so `E` does not move. Sources and outputs in
+`records/probes/session-5ac3cc62-e323-rev2.tar.xz`, `e323-rev2/`.
 
 - **Constraints carried into §3:** the build starts on `E316`'s promoted tree, after `E328`, and
   edits its `spr-ok` arm; `E328`'s entry and reader arms; `E260`'s fifth Pi slot; the refusal string above; the two measurement devices dropped; R6 split from
@@ -252,10 +296,16 @@ probes above. The probes' sources and outputs are archived in
     `:81-82`).
   - **The Pi's mark.** Each `t-pi` pattern takes `E260`'s fifth slot, and `etd-sh` rebuilds the Pi
     with the mark it read.
-  - `front-load`: `spr-ok s2` becomes `(let (s3 (seal-erase s2)) (let (s4 (eta-defs s3)) (case
-    (etd-recheck s4 (etd-changed (sig-globals s3))) ((some w) (fl-err (str-cat "eta-expansion
-    broke a checked def: " w))) ((none) (fl-ok s4)))))`, inside `E261`'s `port-ok` arm. The E256
-    comment above `FL` (`:510-515`) gains one line naming the pass.
+  - `front-load`: `spr-ok s2` becomes `(let (s3 (eta-defs s2)) (case (etd-recheck s3
+    (etd-changed (sig-globals s2))) ((some w) (fl-err (str-cat "eta-expansion broke a checked
+    def: " w))) ((none) (fl-ok (seal-erase s3)))))`, inside `E261`'s `port-ok` arm. Every input
+    the re-check reads is a body the loader or `E316`'s re-check judged, with eta's rewrite and
+    nothing else; `seal-erase` places blocks in the re-checked `Sig` and nothing re-judges its
+    output, as at `HEAD`. The E256 comment above `FL` (`:510-515`) gains one line naming the pass
+    and its seat before `seal-erase`, and the module header says why: `seal-erase`'s output is
+    outside kernel typing (§2, placed blocks). ⚑ *2026-11-22: this ran `eta-defs` on
+    `(seal-erase s2)` and re-checked that, which refuses `c9` and any changed def holding a block
+    that names `s`.*
 - **Build rule:** build-new from the promoted binary, test, promote. Generations from the same
   blob until two consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. In the
   compiler the pass expands only defs `libPX/` expanded too, the one-push Mach projectors among them (`mach-pro`, `mach-ret`, `mach-lsc`, `mach-lsb`, `mach-dat`, `mach-tca`, `mach-clb`, `mach.chiral:71-130`), and leaves the multi-push ones as `HEAD` has them, so the first agreement is expected at `C1 == C2`, the
@@ -274,6 +324,10 @@ probes above. The probes' sources and outputs are archived in
     from §2's cheap-test table and this audit's lambda probe, each importing `prelude/prelude` and `ports/ports` with `eff` as
     §2 gives it: `e323/a1-effect-once.prog` (a1 as written, `mk` shallow), `e323/rec-stored.prog`,
     `e323/nullary-atom.prog` (with `add2`), `e323/over-depth.prog`, `e323/lambda-depth.prog` (§7's `c1`).
+    One from §2's placed-block table, importing `prelude/prelude` and `memory/seal` with `H`,
+    `h-new` and `h-get` as `k1_pure_caller.prog:6-8` writes them: `e323/placed-block.prog` (p4).
+    `tools/test/samples/e39/c09_seal_pure.prog` is read where it stands, resolved over
+    `tools/test/samples/e39/mods` as `effect-row.sh:94` resolves it.
   - Rows: R1 to R3 `fx7`, `fx20`, `fx20b` exit 42; R4 `pj` refused, `get-f: lambda chain
     shorter than its type`; R5, R6 `L1`, `L2` exit 42; R7 `L3` refused at lowering, `body is not
     a lambda chain`; R8 to R10 `L4` to `L6` exit 42; R11,
@@ -288,7 +342,9 @@ probes above. The probes' sources and outputs are archived in
     lower: body is not a lambda chain`; R22 `over-depth` refused, `f: lambda chain shorter than
     its type`; R23 `lambda-depth` refused, `mk2: lambda chain shorter than its type`. R4, R7 and R19 to R23 read a def the pass leaves; `LE81`'s build flips each to
     what the source computes (R19 prints `eee` and exits 5, R20 times out, R21 exits 9, R22
-    prints `eee` and exits 5, R23 prints `eee` and exits 5).
+    prints `eee` and exits 5, R23 prints `eee` and exits 5). R24 `placed-block` exits 41, an
+    R1 site beside a literal block that names `s`; R25 `c09_seal_pure` compiles and exits 0, a
+    head that `seal-erase` exposes. Each holds a block the re-check must not read placed.
   - Mutants, each a compiler built from the candidate's `lib/` with one edit, under the 1,024 MB
     cap, one at a time: **M1** `etd-def` answers `none`: R1 to R3, R15, R17 refused with
     today's messages, R11 and R12 still exit 7. **M2** every redex let at ω: R8 (`L4`) refused
@@ -301,15 +357,20 @@ probes above. The probes' sources and outputs are archived in
     9. **M6** no fixed point, every shallow def taken as in `E` when the test asks: R20 exits 7, R22 as under M8.
     **M7** a variable head takes any count of pushed arguments: R4 exits 42, and R18 reads `LE57-ETA` lines naming
     `mach-galo` and `mach-gbnw`. **M8** a global head
-    cheap at any `k < d_g`, `L_g` unread: R22 refused naming `f: its arm calls g`. **M9** a lambda cheap at any `m`, its body unread: R23 prints `eeee` and exits 5. Each pin is
+    cheap at any `k < d_g`, `L_g` unread: R22 refused naming `f: its arm calls g`. **M9** a lambda cheap at any `m`, its body unread: R23 prints `eeee` and exits 5.
+    **M10** the pass and its re-check on `seal-erase`'s output, `front-load` as this step first
+    wrote it: R24 refused, `eta-expansion broke a checked def: f: Unit is a type; a non-type was
+    expected`, and R25 refused, `eta-expansion broke a checked def: c9: cannot infer an
+    un-annotated lambda` (§2's p5 and p1). Each pin is
     §2's hand-expanded run, §7's, or the prototype's (`pj`, `L3`, design `:213`, `:225`) and is re-taken
     from the built mutant.
   - `run-tests.sh`: `run_phase 123 "every def lowers at its type's arity, re-checked (E323)"
     eta-def.sh`.
 - **Build rule:** `prog/gate-eta-def.chiral` is outside `prog/compiler.prog`'s import closure;
   the compiler blob's sha256 before and after the step is the check that it is byte-identical.
-- **Size:** M, nineteen fixtures of 3 to 10 lines, about 110 lines of shell, about 150 of judge,
-  nine mutant builds.
+- **Size:** M, twenty fixtures of 3 to 10 lines and one read in place, about 110 lines of shell,
+  about 150 of judge, ten mutant builds. ⚑ *2026-11-22: nineteen fixtures and nine mutant builds,
+  before R24, R25 and M10.*
 
 ### Step 3: the moved rows
 - **Target:** `tools/test/defunc-blame.sh`; `prog/gate-closure-dispatch.chiral`;
@@ -358,9 +419,11 @@ probes above. The probes' sources and outputs are archived in
 - **Baseline:** on `bin/chirality-bin` at `HEAD`, `fx7`, `fx20b`, `L1`, `L2`, `L3`, `L5`, `L6`
   refused at lowering `body is not a lambda chain`; `fx20` and `pj` `lambda chain shorter than
   its type`; `f8`, `f8c`, `L4` `higher-order application`; `e256_short_chain` and
-  `e256_chain_blame` refused; the five `e323/` fixtures refused as R19 to R23 read; Phase 27 and
+  `e256_chain_blame` refused; the five `e323/` fixtures refused as R19 to R23 read;
+  `placed-block` refused at lowering, `compile-main <- f: extern does not lower: higher-order
+  application`; `c09_seal_pure` compiles and exits 0 (§2, p4 and p0); Phase 27 and
   Phase 57 green on the refusals they assert. No Phase 123.
-- **Expected:** Phase 123 green with M1 to M9 red at exactly their pins; Phase 27 green on
+- **Expected:** Phase 123 green with M1 to M10 red at exactly their pins; Phase 27 green on
   the new breaker with R6 on its control blob; Phase 57 green with R17, R24, R28 on the `e323_`
   fixtures; Phase 117 green with R14 at exit 42; every other phase equal to the step 0 baseline
   row for row.
@@ -369,7 +432,9 @@ probes above. The probes' sources and outputs are archived in
   re-check and R11 by the run; M3 (no shift) reddens R15 by the re-check; M4 (cheap always)
   reddens R4, R7, R19 (an effect run twice), R20, R21, R22 and R23; M5 (parameterless global an atom)
   reddens R21; M6 (no fixed point) reddens R20 and R22; M7 (a variable head takes any count)
-  reddens R4 and R18; M8 (`L_g` unread) reddens R22; M9 (a lambda's body unread) reddens R23. Each is built and run, never inferred.
+  reddens R4 and R18; M8 (`L_g` unread) reddens R22; M9 (a lambda's body unread) reddens R23;
+  M10 (the re-check after `seal-erase`) reddens R24 and R25 by the re-check, and Phase 58's
+  `c09_seal_pure` row with them. Each is built and run, never inferred.
 - **Done when:** the promoted binary passes Phases 123, 117, 57 and 27 with each mutant red at
   its pinned rows, the compiler blob compiles in one round with neither Mach projector expanded,
   and the suite equals the baseline elsewhere.
@@ -391,6 +456,13 @@ probes above. The probes' sources and outputs are archived in
   claimed here and stays owed research. OCaml expands nothing and calls at manifest arity
   (FD-149), the shape `LE81` takes for every def this test declines. Queried
   `records/findings.md` for `cheap`, `exprArity`, `etaExpand`: none treats the fork.
+  ⚑ *2026-11-22, the seat before `seal-erase`:* FD-200 re-types a rewrite's output, which
+  assumes the output is in the typed language; `seal-erase`'s is not (§2, placed blocks). GHC's
+  CorePrep beta-reduces `runRW#`'s lambda argument (GHCCOREPREP:1101-1113, FD-143), the move
+  `seal-erase` makes. Whether GHC's Core Lint judges CorePrep's output, and what it relaxes for
+  `runRW#` there, is unpinned: queried `records/findings.md` for `Lint` with `CorePrep` and
+  `runRW`, and no row treats it. Owed to a `research` run; the seat rests on the kernel's own
+  refusals (p1, p2) and does not wait on it.
 - **Deliberately unbuilt:**
   - The short-chain cause at `closconv-driver.chiral:181-192` and `compile-fn`'s `body is not a
     lambda chain` arm (`lower.chiral:473`): reached after this build by every shallow def the
@@ -410,6 +482,15 @@ probes above. The probes' sources and outputs are archived in
   - Sharing a def's computed prefix: `LE29`.
   - A let- or case-headed application over a non-variable argument: today's refusal, the
     subject of the re-pointed rows.
+  - **A head that `seal-erase` exposes.** The pass runs before placement, so a block's body
+    placed at an application's head is not normalised: `c9`'s bare `((lam (x) …) n)` reaches the
+    closure pass as at `HEAD`, which declines it and compiles the root (R25). A literal block in
+    a shallow def's residual makes the residual no cheap call, so that def is `LE81`'s; none is in
+    the tree (§2, placed blocks). `LE86`'s Shape W renames the remaining `seal` forms inside
+    `seal-erase`, after this re-check, so no compiler-made `#(seal)` body meets it; an eta-reduced
+    def of `seal`, which `LE86` reads as reaching `seal-erase` unsaturated, before `E323` expands
+    it (`lowering-and-emit-LE86.md:149`), is expanded here first when cheap and reaches
+    `seal-erase` saturated over a variable block, `LE86`'s rule for `g1`.
   - The `[[banks/erasure]]` shard on the lowering's arity reader: a `doc-audit`.
 - **Follow-on:** `E328` and `E316` (block this build, in that order); `E315`; `E322` (Phase
   122, built `6fd43edc`); `LE81`, built after this element.
