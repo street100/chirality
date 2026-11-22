@@ -1,27 +1,33 @@
 #!/usr/bin/env bash
-# closure-dispatch.sh -- closure dispatch, one sum (E256), suite phase 57.
+# closure-dispatch.sh -- closure dispatch, one sum (E256, E384), suite phase 57.
 #
 # The front end of a native gate: it builds and judges nothing itself. Every
 # verdict is a row of prog/gate-closure-dispatch.chiral, built with the promoted
 # binary through tools/test/judge.sh's `judge_build` and run as this file's
 # last command, its inputs handed on stdin as lines. The rows and the mutants
-# are listed in the judge's header and in
-# docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md §4. What
+# are listed in the judge's header, in
+# docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md §4 and in
+# docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md §4. What
 # is here:
 #
-#   - the fixtures tools/test/samples/e256_*.prog, each resolved once under
-#     lib:prog. They import only prelude/prelude, prelude/list and ports/stdio,
-#     and no mutant edits a module under prelude/ or ports/, so one blob set
+#   - the fixtures tools/test/samples/e256_*.prog and e384_*.prog, and e364
+#     from tools/test/samples/e364/le73-probe.chiral, each resolved once under
+#     lib:prog. They import only modules under prelude/ and ports/stdio, and
+#     no mutant edits a module under prelude/ or ports/, so one blob set
 #     serves the promoted compiler, the base revision's and every mutant;
 #   - the probe prog/e256-closure-dispatch.prog, resolved over lib/ and over
 #     each mutant's scratch lib/; the judge compiles it with the promoted
 #     binary and runs it over the e256_stored_fields blob (row R20);
+#   - E384's skip probe prog/e384-skips.prog, resolved the same way; the judge
+#     compiles it with the promoted binary and runs it over a fixture's blob
+#     (rows R30 and R31);
 #   - the base revision's binary, `git show $E256_BASE_REV:bin/chirality-bin`,
 #     E256_BASE_REV defaulting to 1a1734eb, the commit before E256 step 3;
 #     E256_BASE_CC names a binary instead. An unreadable one hands in an empty
 #     path, which the judge reads as R21 red, never skipped;
-#   - the fifteen mutants, each a compiler built from prog/compiler.prog over
-#     a scratch lib/ with one edit (records/gate-audit.md GA-18, GA-19).
+#   - the nineteen mutants, each a compiler built from prog/compiler.prog over
+#     a scratch lib/ with one edit (records/gate-audit.md GA-18, GA-19; M16 to
+#     M19 are E384's, its SPEC §3 step 3).
 #
 # Each edit is refused unless its needle occurs exactly once and the file
 # changed (tools/test/linear-record.sh's `edit`); M5's needle is a whole line,
@@ -45,6 +51,8 @@ S="$(mktemp -d)"
 trap 'rm -rf "$S"' EXIT
 FX="$HERE/samples"
 PROBE="$REPO/prog/e256-closure-dispatch.prog"
+SKP="$REPO/prog/e384-skips.prog"
+LOW=lowering/upper/lower.chiral
 CLOS=lowering/upper/closconv.chiral
 DRV=lowering/upper/closconv-driver.chiral
 BACK=lowering/compile-back.chiral
@@ -99,14 +107,19 @@ for f in e256_prb124 e256_list e256_field e256_curried e256_curried_list e256_cu
          e256_map_fns e256_memberless e256_foldl e256_unreached_arm e256_dispatch_args \
          e256_short_chain e256_above_max e256_erased_arg e256_stored_fields \
          e256_lam_names_refused e256_triple e256_callee_fails e256_through_disp e256_shared \
-         e256_exact_out e256_chain_blame e256_erased_unused; do
+         e256_exact_out e256_chain_blame e256_erased_unused \
+         e384_list e384_map e384_ann_var e384_ann_global e384_ann_above; do
   blob "$REPO/lib" "$FX/$f.prog" "$S/$f.blob" 2>/dev/null || { : >"$S/$f.blob"; say "fixture $f did not resolve"; }
   echo "fx $f $S/$f.blob" >>"$LINES"
 done
+blob "$REPO/lib" "$FX/e364/le73-probe.chiral" "$S/e364.blob" 2>/dev/null || { : >"$S/e364.blob"; say "fixture e364 did not resolve"; }
+echo "fx e364 $S/e364.blob" >>"$LINES"
 blob "$REPO/lib" "$PROBE" "$S/base.probe" 2>/dev/null || { : >"$S/base.probe"; say "the probe did not resolve"; }
 echo "probe base $S/base.probe" >>"$LINES"
+blob "$REPO/lib" "$SKP" "$S/base.skp" 2>/dev/null || { : >"$S/base.skp"; say "the skip probe did not resolve"; }
+echo "skp base $S/base.skp" >>"$LINES"
 
-# mutant LABEL MOD STATUS -> `mut` and `probe` lines; the caller has edited
+# mutant LABEL MOD STATUS -> `mut`, `probe` and `skp` lines; the caller has edited
 # $S/lib-LABEL/MOD, STATUS 0, or had the edit refused
 mutant() {
   local name="$1" mod="$2" ok="$3" L="$S/lib-$1"
@@ -121,6 +134,8 @@ mutant() {
   fi
   blob "$L" "$PROBE" "$S/$name.probe" 2>/dev/null || { : >"$S/$name.probe"; say "the probe did not resolve over $name's lib/"; }
   echo "probe $name $S/$name.probe" >>"$LINES"
+  blob "$L" "$SKP" "$S/$name.skp" 2>/dev/null || { : >"$S/$name.skp"; say "the skip probe did not resolve over $name's lib/"; }
+  echo "skp $name $S/$name.skp" >>"$LINES"
   echo "mut $name $S/$name $REPO/lib/$mod $S/$name.src" >>"$MUTS"
   rm -rf "$L" "$S/$name.cblob"
 }
@@ -151,6 +166,10 @@ m M12 "$BACK" '(true (probe-pruned kept recs r acc))' '(true (probe-pruned kept 
 m M13 "$CLOS" '(case (and (str-eq c cn) (=i k n)) (true (some w)) (false (ex-find r cn n)))' '(case (str-eq c cn) (true (some w)) (false (ex-find r cn n)))'
 m M14 "$BACK" '((some s) (str-cat "its arm calls " (join-arrows (blame-chain recs (skwhy-name (skrec-why s)) 100))))' '((some s) (str-cat "its arm calls " (str-cat (skwhy-name (skrec-why s)) ", which does not lower")))'
 m M15 "$DRV" '((cons p r) (case (field-erased? p)' '((cons p r) (case false'
+m M16 "$DRV" '(let (mx (u-maxar fams ma))' '(let (mx (u-maxar fams 0))'
+m M17 "$DRV" '(and (case kept (nil true) (_ false)) (<=i ma 0))' '(case kept (nil true) (_ false))'
+m M18 "$CLOS" '(def app-head-x (-> Core Core) (lam (t) (skip-ann (app-head t))))' '(def app-head-x (-> Core Core) (lam (t) (app-head t)))'
+m M19 "$LOW" '(case (strip-ann head)' '(case head'
 
 # the judge, last
 judge_build "$REPO/prog/gate-closure-dispatch.chiral" gate-closure-dispatch-main "$S/judge" \

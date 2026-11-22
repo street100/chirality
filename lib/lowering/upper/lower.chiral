@@ -326,7 +326,7 @@
           ((ea-ok srcs instrs3 st3) (ea-ok (cons reg srcs) instrs3 st3)))))))))))
 
 (def expr-app (lam (ce env core instrs st)
-  (case (spine core nil) ((pair head args) (case head
+  (case (spine core nil) ((pair head args) (case (strip-ann head)
     ((lc-prim n) (case (sig-assoc (ce-prims ce) n)
       (none (er-skip (str-cat "extern does not lower: " n)))
       ((some sig) (emit-call ce env "prim" n sig args instrs st))))

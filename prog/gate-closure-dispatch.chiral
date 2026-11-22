@@ -1,6 +1,7 @@
 ; gate-closure-dispatch.chiral -- E256's native judge, suite phase 57
 ; (docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md §3 step 4,
-; §4). A raw entry module (records/author-calls.md:698), its entry
+; §4), extended by E384
+; (docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md §3 step 3). A raw entry module (records/author-calls.md:698), its entry
 ; `gate-closure-dispatch-main`, built by tools/test/judge.sh's `judge_build`
 ; with the promoted binary and run last by tools/test/closure-dispatch.sh, which
 ; hands it its inputs on stdin as lines:
@@ -11,11 +12,16 @@
 ;   tmp <dir>            where every compile's ELF is written
 ;   fx <name> <blob>     a fixture tools/test/samples/<name>.prog resolved
 ;                        once under lib:prog; one blob set serves every
-;                        compiler, since the fixtures import only prelude/*
-;                        and ports/stdio and no mutant edits either
+;                        compiler, since the fixtures import only modules
+;                        under prelude/ and ports/stdio and no mutant edits
+;                        either (e364 is tools/test/samples/e364/le73-probe.chiral,
+;                        which imports nothing)
 ;   probe <label> <blob> prog/e256-closure-dispatch.prog resolved over the
 ;                        lib/ of `base` or of mutant <label>, compiled here
 ;                        with `cc`
+;   skp <label> <blob>   prog/e384-skips.prog resolved the same way, compiled
+;                        here with `cc`, the promoted binary, never the mutant
+;                        compiler: the mutant is in the probe's blob
 ;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
 ;                        prog/compiler.prog over a scratch lib/ with one edit,
 ;                        the file it edited, and the edited copy
@@ -31,19 +37,27 @@
 ;   R1-R14  each fixture runs to the value its source states
 ;   R15 R22 R24 R25 R26  the admission rows, read from the lowering
 ;   R16 R17 R28  refused, the cause segment naming the site
-;   R18 R19  refused, the skip chain naming the site
+;   R18  E384: applied above every closure's arity, runs through
+;        #(applyn:2)'s default to 4
+;   R19  refused, the skip chain naming the site
 ;   R20  the probe: the stored field of add2's partial application is nt-i64
 ;   R21  the pre-change binary reaches each defect (base only)
 ;   R27  an exact arm out of #(applyn:3) leaves its site in the sum
 ;   R29  a closure with an erased stored domain, held unused, runs (step 3's
 ;        build note, x1)
+;   R30 R31  E384, kind 3: the skip probe's whole output over prelude/list and
+;        prelude/map is its end line, every def applying an arrow parameter
+;        lowered
+;   R32-R35  E384: e364's root, an annotated variable head, an annotated
+;        global head, and an annotated head applied above its family's arity,
+;        each runs to the value its source states
 ; The cause segment is the text after the first `defunctionalization refused: `
 ; of the stderr, empty when absent (tools/test/defunc-blame.sh's cut).
 ;
-;   M0  the fifteen mutant labels are each handed in once, in order
-;   M1-M15  each mutant compiler runs every row but R21, the probe resolved
+;   M0  the nineteen mutant labels are each handed in once, in order
+;   M1-M19  each mutant compiler runs every row but R21, the probes resolved
 ;        over its lib/, its source asserted to differ from the base, its whole
-;        red set pinned. A mutant whose red set is empty fails, and one whose
+;        red set pinned (M16-M19 are E384's). A mutant whose red set is empty fails, and one whose
 ;        set misses its pin prints each red row's observation beneath it, so a
 ;        red a host fault caused shows its reason (PRB-126).
 ;
@@ -146,9 +160,33 @@
 (def gcd-refusal (-> Str Str)
   (lam (obs) (case (str-starts-with "refused: " obs) (true obs) (false (str-cat "not refused, " obs)))))
 
+; ---- E384's skip probe ---------------------------------------------------------
+; the label's skip probe, compiled with `cc` (the promoted binary), run over
+; the fixture's blob: its stdout, or the build or run failure as text
+(def gcd-skp-obs (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (pb (gcd-get (str-cat "skp " label) ls))
+      (let (fb (gcd-get (str-cat "fx " fx) ls))
+        (let (pe (gcd-c3 tmp "/" (gcd-c3 label ".skp." fx)))
+          (case (or (=i (str-len pb) 0) (=i (str-len fb) 0))
+            (true (gcd-c3 "no skp line for " label (str-cat " or no fx line for " fx)))
+            (false
+              (let (r (gcd-compile cc pb pe))
+                (case r
+                  ((gj-ran x o e)
+                    (case (str-eq (obs-show x) "exit 0")
+                      (false (str-cat "the skip probe did not build: " (gj-obs-text e)))
+                      (true
+                        (let (p (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\"" (cons pe (cons fb nil))))) gcd-rdl gr-none))
+                          (case p
+                            ((gj-ran x2 o2 e2) (gj-obs-text o2))
+                            (_ (str-cat "the skip probe " (gj-run-show p))))))))
+                  (_ (str-cat "the skip probe's compile " (gj-run-show r))))))))))))
+
 ; ---- rows ------------------------------------------------------------------
 ; kind 0: the observation is `want`; 1: the cause segment holds `want`;
-; 2: the refusal holds `want`. `law` is why `want` is right, printed on a red
+; 2: the refusal holds `want`; 3: the skip probe's output over the fixture is
+; `want`, whole (E384). `law` is why `want` is right, printed on a red
 ; row beside what was observed.
 (data GcdRow () (gcd-row (id Str) (fx Str) (kind I64) (want Str) (title Str) (law Str)))
 
@@ -189,8 +227,8 @@
           "an arm reading its dispatcher arguments at the site's domains is not built (SPEC §1 non-goals)")
   (cons (gcd-row "R17" "e256_short_chain" 1 "pick: lambda chain shorter than its type" "f5: refused, the cause naming pick's short chain"
           "a def lowered at its lambda depth is not built; the structural cause stays in synthesis (SPEC §3 step 3(f))")
-  (cons (gcd-row "R18" "e256_above_max" 2 "<- ground: extern does not lower: higher-order application" "h1: refused, ground's application above every constructor's arity"
-          "dispatchers stop at the largest kept family arity (SPEC §2, keep-fams)")
+  (cons (gcd-row "R18" "e256_above_max" 0 "exit 4" "h1: ground's application above every constructor's arity runs to 4"
+          "(k1 (-> I64 I64) inc) applied at 2 and 3 through #(applyn:2)'s default: k1 inc 2 is inc, inc 3 is 4; the dispatchers reach the largest applied arity (E384 SPEC §1)")
   (cons (gcd-row "R19" "e256_erased_arg" 2 "usep does not lower" "h2: refused, usep named"
           "a closure applied to an erased argument is refused before the closure pass (SPEC §3 step 3(e))")
   (cons (gcd-row "R22" "e256_lam_names_refused" 0 "exit 3" "h3c: a lambda literal whose arm names a refused global stays upper, 3"
@@ -210,20 +248,35 @@
           "a pruned probe is blamed on blame-chain from its first missing callee (SPEC §3 step 3(f))")
   (cons (gcd-row "R29" "e256_erased_unused" 0 "exit 21" "x1: a closure with an erased stored domain, held unused, runs to 21"
           "use1 inc = 21; idp's stored type argument is stored nowhere (the step 3 build note)")
-        (the (List GcdRow) nil)))))))))))))))))))))))))))))
+  (cons (gcd-row "R30" "e384_list" 3 "==E384== end\n" "E384: prelude/list's arrow applications lower with no closure built, the skip list empty"
+          "no family, so M is the applied arity 2 and the dispatchers are built over an empty sum; at E384's base the list held 11 records")
+  (cons (gcd-row "R31" "e384_map" 3 "==E384== end\n" "E384: prelude/map's arrow applications above its family's arity lower, the skip list empty"
+          "a family at M = 1 applied at 2, so M is 2; at E384's base the list held 12 records")
+  (cons (gcd-row "R32" "e364" 0 "exit 42" "E384: e364's root lowers through its annotated head, 42"
+          "g 0 through its annotation as a direct call, (dct-f the-dct) specialized to inc, and inc answers 42; dct-f's own record stays and is not read")
+  (cons (gcd-row "R33" "e384_ann_var" 0 "exit 42" "E384: an annotated variable head dispatches through #(applyn:1), 42"
+          "ap inc 41 is inc 41 through #(applyn:1), the annotation stripped where rw-app-disp reads the head")
+  (cons (gcd-row "R34" "e384_ann_global" 0 "exit 42" "E384: an annotated global head is a direct call, 42"
+          "inc 41 as a direct call, the annotation stripped where expr-app reads the head")
+  (cons (gcd-row "R35" "e384_ann_above" 0 "exit 4" "E384: R18's application through an annotated head, 4"
+          "k1 inc 2 3 is inc 3; M is raised to 2 only by the arity collect reads off the stripped head")
+        (the (List GcdRow) nil)))))))))))))))))))))))))))))))))))
 
 ; one row's observation under `cc`, the probe rows aside
 (def gcd-obs (=> Str (List Str) Str Str GcdRow Str)
   (lam (cc ls tmp label row)
     (case row ((gcd-row id fx k want t law)
-      (let (o (gcd-fx-observe cc ls tmp label fx))
-        (case (=i k 1) (true (gcd-cause o))
-          (false (case (=i k 2) (true (gcd-refusal o)) (false o)))))))))
+      (case (=i k 3)
+        (true (gcd-skp-obs (gcd-get "cc" ls) ls tmp label fx))
+        (false
+          (let (o (gcd-fx-observe cc ls tmp label fx))
+            (case (=i k 1) (true (gcd-cause o))
+              (false (case (=i k 2) (true (gcd-refusal o)) (false o)))))))))))
 
 (def gcd-pass? (-> GcdRow Str Bool)
   (lam (row o)
     (case row ((gcd-row id fx k want t law)
-      (case (=i k 0) (true (str-eq o want)) (false (str-contains o want)))))))
+      (case (or (=i k 0) (=i k 3)) (true (str-eq o want)) (false (str-contains o want)))))))
 
 (def gcd-print-row (=> GjCount GcdRow Str GjCount)
   (lam (c row o)
@@ -232,7 +285,7 @@
         (case (gcd-pass? row o)
           (true (gj-ok c lab))
           (false (gj-fail c lab
-            (gcd-c3 (case (=i k 0)
+            (gcd-c3 (case (or (=i k 0) (=i k 3))
                       (true (gcd-c3 "got \"" o (gcd-c3 "\", want \"" want "\"")))
                       (false (gcd-c3 "no \"" want (gcd-c3 "\" in \"" o "\""))))
                     " -- " law)))))))))
@@ -360,23 +413,37 @@
 ;       on the base, runs to 11.
 ;   M12 adds R28: `hh`'s probe lowers and is blamed, so the cause segment reads
 ;       `hh: its arm lowers` and not the chain (R28 is newer than A2's run).
+; Re-measured 2026-11-22 on E384's promoted binary, every pin M1 to M19. M16 to
+; M19 equal E384 SPEC §4's prediction. Twelve of M1 to M15 hold; three move,
+; R18 now running and R30 to R35 new:
+;   M3  adds R18 and R35: both apply k1 inc at 2 and 3 through #(applyn:2)'s
+;       default, which now applies them last first, k1 inc 3 then inc 2: 3.
+;   M4  adds R18 and R35: the same default applies one argument and returns
+;       k1 inc 2, a closure, so each exits 0.
+;   M9  adds R31, R33 and R35: R33 and R35 refuse at `reference stays upper:
+;       inc` as R18 does, and m-insert-new's lambda stays upper in R31's list.
+;   M10 holds: R18 and R35 reach #(applyn:2) and no partial application there.
 (def gcd-pinned (-> Str Str)
   (lam (label)
     (cond ((str-eq label "M1") "R11 ")
           ((str-eq label "M2") "R14 R23 R27 ")
-          ((str-eq label "M3") "R11 R23 R27 ")
-          ((str-eq label "M4") "R8 R11 R14 R23 R27 ")
+          ((str-eq label "M3") "R11 R18 R23 R27 R35 ")
+          ((str-eq label "M4") "R8 R11 R14 R18 R23 R27 R35 ")
           ((str-eq label "M5") "R9 ")
           ((str-eq label "M6") "R15 R16 R22 R24 R25 R26 R27 R28 ")
           ((str-eq label "M7") "R16 R17 R28 ")
           ((str-eq label "M8") "R20 ")
-          ((str-eq label "M9") "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R18 R22 R23 R24 R25 R26 R27 R29 ")
+          ((str-eq label "M9") "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R18 R22 R23 R24 R25 R26 R27 R29 R31 R33 R35 ")
           ((str-eq label "M10") "R4 R5 R6 R7 R8 R9 R11 R12 R13 R14 R23 R27 R28 ")
           ((str-eq label "M11") "R25 ")
           ((str-eq label "M12") "R15 R22 R24 R25 R26 R28 ")
           ((str-eq label "M13") "R27 ")
           ((str-eq label "M14") "R28 ")
           ((str-eq label "M15") "R29 ")
+          ((str-eq label "M16") "R18 R30 R31 R35 ")
+          ((str-eq label "M17") "R30 ")
+          ((str-eq label "M18") "R33 R35 ")
+          ((str-eq label "M19") "R32 R34 ")
           (else "?"))))
 
 (def gcd-what (-> Str Str)
@@ -396,6 +463,10 @@
           ((str-eq label "M13") "an entry at n > 1 takes its whole site out")
           ((str-eq label "M14") "a pruned probe's cause names its first missing callee alone")
           ((str-eq label "M15") "u-stfields stores an erased domain: (field-erased? p) read as false")
+          ((str-eq label "M16") "E384 MA: M from the kept families alone, (u-maxar fams 0)")
+          ((str-eq label "M17") "E384 MB: no synthesis without a kept family")
+          ((str-eq label "M18") "E384 MC, closure conversion: app-head-x reads the head unstripped")
+          ((str-eq label "M19") "E384 MC, lowering: expr-app reads the head unstripped")
           (else "an unknown mutant"))))
 
 (def gcd-mut-row (=> GjCount (List Str) Str Str GjCount)
@@ -427,7 +498,7 @@
       (nil c)
       ((cons m r) (gcd-muts (gcd-mut-row c ls tmp m) ls tmp r)))))
 
-(def gcd-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 ")
+(def gcd-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 ")
 
 (declare gcd-labels (-> (List Str) Str))
 (def gcd-labels
@@ -444,7 +515,7 @@
               (let (c1 (gcd-print-rows gj-zero cc ls tmp gcd-rows))
                 (let (c2 (gcd-r21 c1 ls tmp))
                   (let (ms (gcd-all "mut" ls))
-                    (let (c3 (let (got (gcd-labels ms)) (let (lab "M0 the fifteen mutants are each handed in once, in order")
+                    (let (c3 (let (got (gcd-labels ms)) (let (lab "M0 the nineteen mutants are each handed in once, in order")
                                (case (str-eq got gcd-mut-names)
                                  (true (gj-ok c2 lab))
                                  (false (gj-fail c2 lab (gcd-c3 "got [" got (gcd-c3 "], want [" gcd-mut-names "]"))))))))

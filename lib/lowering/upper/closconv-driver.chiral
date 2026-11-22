@@ -16,6 +16,12 @@
 ; end-to-end check. Re-checking each installed `$apply`/`lbl-clo` through the loader
 ; (load-data/load-def) is the safety hardening residue (see report).
 ;
+; E384: the pass is a no-op only for a program with no kept family and no
+; application of an arrow-typed head. `M`, the largest dispatcher arity, is the
+; larger of the largest kept family arity and the largest applied arity; with no
+; kept family it installs an empty `lbl-clo` and armless `$applyn1..M`, so a def
+; applying an arrow parameter lowers whether or not any closure is built.
+;
 ; It lives in the KERNEL image (loader -> kernel + surface), co-imported with
 ; closconv (surface); the only name clash was closconv's `llen`, now `cc-llen`.
 ; ===========================================================================
@@ -237,6 +243,11 @@
 (declare u-maxar (-> (List Family) I64 I64))
 (def u-maxar (lam (fs acc) (case fs (nil acc) ((cons f r) (case f ((family key ss)
   (u-maxar r (case (<i acc (cc-llen (peel-pi-doms key))) (true (cc-llen (peel-pi-doms key))) (false acc)))))))))
+; E384: the largest arity an arrow-typed head is applied at, over collect's `ho`
+; (each held as `(u-akey n)`); `synth-fams` seeds `u-maxar` with it, so the
+; dispatchers reach every applied arity and not only the kept families' largest
+(declare u-maxho (-> (List Core) I64 I64))
+(def u-maxho (lam (ks acc) (case ks (nil acc) ((cons k r) (u-maxho r (case (<i acc (cc-llen (peel-pi-doms k))) (true (cc-llen (peel-pi-doms k))) (false acc)))))))
 ; every entry carries `lbl-clo` and the whole constructor map, so `gcon-try` and
 ; `lam-con` find a constructor whatever arity the slot names
 (declare u-ents (-> I64 I64 (List (Pair Ckey Str)) (List ApplyEnt)))
@@ -248,11 +259,11 @@
     (syna (cons (pair (u-apply-name n) (pair (core->term (u-apply-ty n)) (core->term (u-apply-body sv ex gs n ka)))) globs)
           (cons (stated-sig (u-apply-name n) (cons (nt-data lbl-clo nil) (word-ptys n)) (some (nt-word))) stated)))))))))
 
-(declare synth-fams (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 SynR SynR))
+(declare synth-fams (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 I64 SynR SynR))
 (def synth-fams
-  (lam (sv ex fams i acc)
+  (lam (sv ex fams i ma acc)
     (let (gs (u-gctors sv ex fams 0))
-    (let (mx (u-maxar fams 0))
+    (let (mx (u-maxar fams ma))
     (let (ka (u-ents 1 mx (u-cof sv ex fams 0)))
       (case (u-globs sv ex gs ka 1 mx (syna nil nil)) ((syna globs stated)
         (synr (cons (data-decl lbl-clo nil (u-ctors sv gs)) nil) globs ka stated))))))))
@@ -307,7 +318,10 @@
 (def app-data (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (app-data t ys))))))
 
 ; THE DRIVER: defunctionalize a checked Sig in place. NO-OP (returns the Sig
-; unchanged) on closure-free programs (no kept family). Mirrors closure_convert.
+; unchanged) only on a program with no kept family and no application of an
+; arrow-typed head. Mirrors closure_convert.  E384: with no kept family and an
+; applied arrow it installs an empty `lbl-clo` and `$applyn1..M`, armless, M the
+; largest applied arity (`u-maxho`).
 ; E256: `closconv-sig-x` takes the exclusions the previous round's lowering
 ; measured, and `closconv-sig` is it at nil, round one.  Synthesis's causes join
 ; collect's in `dsk`.
@@ -318,14 +332,17 @@
     (case s ((mk-sig g p d la ld tg pf km sh)
       (let (sv (build-sigv s))
         (case (collect sv) ((cstate fams ho pois dsk)
-          (case (keep-fams fams pois)
-            ; closure-free: untouched.  The causes still ride out: this is the arm
-            ; a program whose ONLY family was poisoned lands in.
-            (nil (ccout s nil dsk))
-            ((cons kf kr)
-              (case (synth-fams sv ex (cons kf kr) 0 (synr nil nil nil nil)) ((synr clos applies ka stated)
+          (let (ma (u-maxho ho 0))
+          (let (kept (keep-fams fams pois))
+          ; untouched only with no kept family and no applied arrow.  The causes
+          ; still ride out: a program whose ONLY family was poisoned and that
+          ; applies no arrow lands here.
+          (case (and (case kept (nil true) (_ false)) (<=i ma 0))
+            (true (ccout s nil dsk))
+            (false
+              (case (synth-fams sv ex kept 0 ma (synr nil nil nil nil)) ((synr clos applies ka stated)
                 (ccout (mk-sig (app-glob (rewrite-defs sv ka g) applies)
                                p
                                (app-data d clos)
                                la ld tg pf km sh)
-                       stated (u-dsk sv ex (cons kf kr) 0 dsk)))))))))))))
+                       stated (u-dsk sv ex kept 0 dsk)))))))))))))))

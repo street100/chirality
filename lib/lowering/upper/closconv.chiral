@@ -497,6 +497,14 @@
                        ((none)     none)
                        ((some hty) (peel-n-pi (cc-llen(app-args t nil)) hty))))
       (_ none))))
+; E384: an applied head with its annotation stripped, read only where collect
+; reads the head (cwalk-app-head) and where the rewrite dispatches it
+; (rw-app-disp); `app-head` itself stops at `c-ann`, as `ty-of` and `fob` read
+; it.  `head-ty` types the stripped head, the annotation's type where the bare
+; head has none.
+(def app-head-x (-> Core Core) (lam (t) (skip-ann (app-head t))))
+(def head-ty (-> SigV (List (Maybe Core)) Core (Maybe Core))
+  (lam (sig ctx h) (case (ty-of sig ctx (skip-ann h)) ((some ty) (some ty)) ((none) (ty-of sig ctx h)))))
 
 ; _callee_doms: the first n domain type terms of callee `head`, each wrapped as
 ; a Maybe (real dom -> some, run past the arrows -> none padding), or none for
@@ -578,6 +586,9 @@
 ; state beyond the key itself; a merged list would carry a `(none)` no reader
 ; could act on.  `st-pois-defunc` keeps the two in correspondence by recording
 ; at most one cause per family, mirroring `key-add`'s idempotence.
+; E384: `ho` holds `(u-akey n)` for each arity n an arrow-typed head is applied
+; at, deduplicated by `key-add`; closconv-sig-x reads its largest as the applied
+; arity (`u-maxho`), so the dispatchers reach it.
 (data CState () (cstate (fams (List Family)) (ho (List Core)) (pois (List Core)) (dsk (List SkRec))))
 
 ; ---- ckey / family membership (structural, the dict-key stand-ins) ----------
@@ -633,9 +644,12 @@
 (def st-add-site (-> CState Core Csite CState)
   (lam (st key site)
     (case (st-ensure-fam st key) ((cstate fs ho po ds) (cstate (fam-add-site fs key site) ho po ds)))))
-(def st-add-ho (-> CState Core CState)
-  (lam (st key)
-    (case (st-ensure-fam st key) ((cstate fs ho po ds) (cstate fs (key-add ho key) po ds)))))
+; E256: the dispatcher key for an application of n arguments (defined below,
+; at the rewrite).  E384: `ho` holds it for each applied arity.
+(declare u-akey (-> I64 Core))
+(def st-add-ho (-> CState Core I64 CState)
+  (lam (st key n)
+    (case (st-ensure-fam st key) ((cstate fs ho po ds) (cstate fs (key-add ho (u-akey n)) po ds)))))
 (def st-add-pois (-> CState Core CState)
   (lam (st key)
     (case (st-ensure-fam st key) ((cstate fs ho po ds) (cstate fs ho (key-add po key) ds)))))
@@ -790,11 +804,11 @@
 ; (unsaturated); a Global partial application -> a cs-g capture ctor.
 (def cwalk-app-head
   (lam (sig st ctx t)
-    (case (app-head t)
-      ((c-var i)     (case (ty-of sig ctx (app-head t))
+    (case (app-head-x t)
+      ((c-var i)     (case (head-ty sig ctx (app-head t))
                        ((some hty) (case (is-arrow hty)
                                      (true (case (<=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
-                                             (true  (st-add-ho st hty))
+                                             (true  (st-add-ho st hty (cc-llen(app-args t nil))))
                                              (false (st-add-pois st hty))))
                                      (false st)))
                        ((none) st)))
@@ -1214,8 +1228,6 @@
                          ((none) none)
                          ((some cn) (some (c-con dn cn (vars-of-kept (map-ctxget ctx (free-indices lam)) (free-indices lam))))))))))))))))))))
 
-; E256: the dispatcher key for an application of n arguments (below).
-(declare u-akey (-> I64 Core))
 (declare rw-app      (-> SigV (List ApplyEnt) (List (Maybe Core)) Core Core))
 (declare rw-app-disp (-> SigV (List ApplyEnt) (List (Maybe Core)) Core (List Core) Core))
 (declare rw-global   (-> SigV (List ApplyEnt) (List (Maybe Core)) (Maybe Core) Core Core))
@@ -1249,14 +1261,14 @@
 
 (def rw-app-disp
   (lam (sig ka ctx t rspine)
-    (case (app-head t)
+    (case (app-head-x t)
       ((c-var i)
-        (case (ty-of sig ctx (app-head t))
+        (case (head-ty sig ctx (app-head t))
           ((some hty) (case (is-arrow hty)
                         (true (case (<=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
                                 (true (case (ka-find ka (u-akey (cc-llen(app-args t nil))))
                                         ((some ae) (case ae ((apply-ent key dn an co)
-                                                     (cspine (c-global an) (cons (app-head t) rspine)))))
+                                                     (cspine (c-global an) (cons (app-head-x t) rspine)))))
                                         ((none) (cspine (rw sig ka ctx none (app-head t)) rspine))))
                                 (false (cspine (rw sig ka ctx none (app-head t)) rspine))))
                         (false (cspine (rw sig ka ctx none (app-head t)) rspine))))
