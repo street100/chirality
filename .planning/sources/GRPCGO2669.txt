@@ -1,0 +1,375 @@
+[
+  {
+    "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263256709",
+    "pull_request_review_id": 211622851,
+    "id": 263256709,
+    "node_id": "MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDI2MzI1NjcwOQ==",
+    "diff_hunk": "@@ -1032,6 +1032,7 @@ func (ac *addrConn) resetTransport() {\n \t\t\t\tcontinue\n \t\t\t}\n \n+\t\t\tbackoffFor = 0",
+    "path": "clientconn.go",
+    "commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "original_commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "user": {
+      "login": "kazegusuri",
+      "id": 2457753,
+      "node_id": "MDQ6VXNlcjI0NTc3NTM=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2457753?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kazegusuri",
+      "html_url": "https://github.com/kazegusuri",
+      "followers_url": "https://api.github.com/users/kazegusuri/followers",
+      "following_url": "https://api.github.com/users/kazegusuri/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kazegusuri/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kazegusuri/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kazegusuri/subscriptions",
+      "organizations_url": "https://api.github.com/users/kazegusuri/orgs",
+      "repos_url": "https://api.github.com/users/kazegusuri/repos",
+      "events_url": "https://api.github.com/users/kazegusuri/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kazegusuri/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "It works fine for us to reconnect immediately after connection closed.\r\nBut I think this also resets backoff duration when reconnecting failed repeated in the server down, which resulted in trying to reconnect aggressively. \r\n\r\nSo the backoff duration should be reset only in first retry like this?\r\n```\r\nif ac.backoffIdx == 0 {\r\n\tbackoffFor = 0\r\n}\r\n```",
+    "created_at": "2019-03-07T06:55:06Z",
+    "updated_at": "2019-03-07T06:55:06Z",
+    "html_url": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263256709",
+    "pull_request_url": "https://api.github.com/repos/grpc/grpc-go/pulls/2669",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263256709"
+      },
+      "html": {
+        "href": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263256709"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/2669"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263256709/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 1035,
+    "original_line": 1035,
+    "side": "RIGHT",
+    "author_association": "CONTRIBUTOR",
+    "original_position": 4,
+    "position": 4,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": [
+
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263478001",
+    "pull_request_review_id": 211905495,
+    "id": 263478001,
+    "node_id": "MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDI2MzQ3ODAwMQ==",
+    "diff_hunk": "@@ -1032,6 +1032,7 @@ func (ac *addrConn) resetTransport() {\n \t\t\t\tcontinue\n \t\t\t}\n \n+\t\t\tbackoffFor = 0",
+    "path": "clientconn.go",
+    "commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "original_commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "user": {
+      "login": "dfawley",
+      "id": 26072277,
+      "node_id": "MDQ6VXNlcjI2MDcyMjc3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/26072277?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/dfawley",
+      "html_url": "https://github.com/dfawley",
+      "followers_url": "https://api.github.com/users/dfawley/followers",
+      "following_url": "https://api.github.com/users/dfawley/following{/other_user}",
+      "gists_url": "https://api.github.com/users/dfawley/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/dfawley/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/dfawley/subscriptions",
+      "organizations_url": "https://api.github.com/users/dfawley/orgs",
+      "repos_url": "https://api.github.com/users/dfawley/repos",
+      "events_url": "https://api.github.com/users/dfawley/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/dfawley/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Actually, this should also reset `ac.backoffIdx = 0`.\r\n\r\nEDIT: Oh we already do this below; maybe we should move it up here though for consistency and to avoid taking the lock an extra time.",
+    "created_at": "2019-03-07T17:04:04Z",
+    "updated_at": "2019-03-07T17:05:48Z",
+    "html_url": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263478001",
+    "pull_request_url": "https://api.github.com/repos/grpc/grpc-go/pulls/2669",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263478001"
+      },
+      "html": {
+        "href": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263478001"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/2669"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263478001/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 1035,
+    "original_line": 1035,
+    "side": "RIGHT",
+    "author_association": "MEMBER",
+    "original_position": 4,
+    "position": 4,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": [
+
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263502410",
+    "pull_request_review_id": 211936616,
+    "id": 263502410,
+    "node_id": "MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDI2MzUwMjQxMA==",
+    "diff_hunk": "@@ -1032,6 +1032,7 @@ func (ac *addrConn) resetTransport() {\n \t\t\t\tcontinue\n \t\t\t}\n \n+\t\t\tbackoffFor = 0",
+    "path": "clientconn.go",
+    "commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "original_commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "user": {
+      "login": "menghanl",
+      "id": 960845,
+      "node_id": "MDQ6VXNlcjk2MDg0NQ==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/960845?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/menghanl",
+      "html_url": "https://github.com/menghanl",
+      "followers_url": "https://api.github.com/users/menghanl/followers",
+      "following_url": "https://api.github.com/users/menghanl/following{/other_user}",
+      "gists_url": "https://api.github.com/users/menghanl/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/menghanl/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/menghanl/subscriptions",
+      "organizations_url": "https://api.github.com/users/menghanl/orgs",
+      "repos_url": "https://api.github.com/users/menghanl/repos",
+      "events_url": "https://api.github.com/users/menghanl/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/menghanl/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "I have cleanup changes in another branch, was trying to keep this change simple so we can cherrypick it to previous releases.",
+    "created_at": "2019-03-07T18:06:22Z",
+    "updated_at": "2019-03-07T18:06:22Z",
+    "html_url": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263502410",
+    "pull_request_url": "https://api.github.com/repos/grpc/grpc-go/pulls/2669",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263502410"
+      },
+      "html": {
+        "href": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263502410"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/2669"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263502410/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 1035,
+    "original_line": 1035,
+    "side": "RIGHT",
+    "in_reply_to_id": 263478001,
+    "author_association": "CONTRIBUTOR",
+    "original_position": 4,
+    "position": 4,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": [
+
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263596358",
+    "pull_request_review_id": 212055434,
+    "id": 263596358,
+    "node_id": "MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDI2MzU5NjM1OA==",
+    "diff_hunk": "@@ -1032,6 +1032,7 @@ func (ac *addrConn) resetTransport() {\n \t\t\t\tcontinue\n \t\t\t}\n \n+\t\t\tbackoffFor = 0",
+    "path": "clientconn.go",
+    "commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "original_commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "user": {
+      "login": "menghanl",
+      "id": 960845,
+      "node_id": "MDQ6VXNlcjk2MDg0NQ==",
+      "avatar_url": "https://avatars.githubusercontent.com/u/960845?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/menghanl",
+      "html_url": "https://github.com/menghanl",
+      "followers_url": "https://api.github.com/users/menghanl/followers",
+      "following_url": "https://api.github.com/users/menghanl/following{/other_user}",
+      "gists_url": "https://api.github.com/users/menghanl/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/menghanl/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/menghanl/subscriptions",
+      "organizations_url": "https://api.github.com/users/menghanl/orgs",
+      "repos_url": "https://api.github.com/users/menghanl/repos",
+      "events_url": "https://api.github.com/users/menghanl/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/menghanl/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "If reconnecting failed, we will `continue` above, and won't reach this.\r\nThis only happens when we successfully create a connection, and we want to skip any backoff if this connection breaks.",
+    "created_at": "2019-03-07T22:28:23Z",
+    "updated_at": "2019-03-07T22:28:23Z",
+    "html_url": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263596358",
+    "pull_request_url": "https://api.github.com/repos/grpc/grpc-go/pulls/2669",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263596358"
+      },
+      "html": {
+        "href": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263596358"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/2669"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263596358/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 1035,
+    "original_line": 1035,
+    "side": "RIGHT",
+    "in_reply_to_id": 263256709,
+    "author_association": "CONTRIBUTOR",
+    "original_position": 4,
+    "position": 4,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": [
+
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263660887",
+    "pull_request_review_id": 212134805,
+    "id": 263660887,
+    "node_id": "MDI0OlB1bGxSZXF1ZXN0UmV2aWV3Q29tbWVudDI2MzY2MDg4Nw==",
+    "diff_hunk": "@@ -1032,6 +1032,7 @@ func (ac *addrConn) resetTransport() {\n \t\t\t\tcontinue\n \t\t\t}\n \n+\t\t\tbackoffFor = 0",
+    "path": "clientconn.go",
+    "commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "original_commit_id": "61b6168befee28293298cfcde420115c90997021",
+    "user": {
+      "login": "kazegusuri",
+      "id": 2457753,
+      "node_id": "MDQ6VXNlcjI0NTc3NTM=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2457753?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kazegusuri",
+      "html_url": "https://github.com/kazegusuri",
+      "followers_url": "https://api.github.com/users/kazegusuri/followers",
+      "following_url": "https://api.github.com/users/kazegusuri/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kazegusuri/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kazegusuri/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kazegusuri/subscriptions",
+      "organizations_url": "https://api.github.com/users/kazegusuri/orgs",
+      "repos_url": "https://api.github.com/users/kazegusuri/repos",
+      "events_url": "https://api.github.com/users/kazegusuri/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kazegusuri/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "sorry it's my bad. I tried again with this branch and it does retry to connect with backoff correctly.",
+    "created_at": "2019-03-08T04:15:31Z",
+    "updated_at": "2019-03-08T04:15:31Z",
+    "html_url": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263660887",
+    "pull_request_url": "https://api.github.com/repos/grpc/grpc-go/pulls/2669",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263660887"
+      },
+      "html": {
+        "href": "https://github.com/grpc/grpc-go/pull/2669#discussion_r263660887"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/grpc/grpc-go/pulls/2669"
+      }
+    },
+    "reactions": {
+      "url": "https://api.github.com/repos/grpc/grpc-go/pulls/comments/263660887/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 1035,
+    "original_line": 1035,
+    "side": "RIGHT",
+    "in_reply_to_id": 263256709,
+    "author_association": "CONTRIBUTOR",
+    "original_position": 4,
+    "position": 4,
+    "subject_type": "line",
+    "is_copilot_code_review": false,
+    "copilot_code_review_severity": null,
+    "copilot_code_review_sources": [
+
+    ]
+  }
+]

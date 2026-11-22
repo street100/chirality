@@ -1,0 +1,7 @@
+id: LXWGTIMERS
+url: https://raw.githubusercontent.com/gregkh/linux/v6.12.109/drivers/net/wireguard/timers.c
+origin: raw
+pinned: 2026-11-22
+sha256: 827bfa816943b105b46ad6acc2d2800041081ca187497ac35c255df37fbc05da
+lines: 243
+bytes: 8196

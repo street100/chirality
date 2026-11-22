@@ -1,0 +1,7 @@
+id: LP2PSWDIAL
+url: https://raw.githubusercontent.com/libp2p/go-libp2p/8582b880e88ed4969b80d000f99adbc052be7fe1/p2p/net/swarm/swarm_dial.go
+origin: raw
+pinned: 2026-11-22
+sha256: 13266180f93eb59bc91c039d084f4695d150966fb0a7d0f2e0a89b8dad0e61f7
+lines: 734
+bytes: 22879

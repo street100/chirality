@@ -1,0 +1,7 @@
+id: LP2PSWARM
+url: https://raw.githubusercontent.com/libp2p/go-libp2p/8582b880e88ed4969b80d000f99adbc052be7fe1/p2p/net/swarm/swarm.go
+origin: raw
+pinned: 2026-11-22
+sha256: eafd10dd2cdf1d50abdd4daa7aa776a337d957a0eedce3597d11c782e74f7798
+lines: 997
+bytes: 26603

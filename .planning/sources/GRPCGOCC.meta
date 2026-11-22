@@ -1,0 +1,7 @@
+id: GRPCGOCC
+url: https://raw.githubusercontent.com/grpc/grpc-go/341c59808a9aaaf920baa4f1c1cd6c9087cae229/clientconn.go
+origin: raw
+pinned: 2026-11-22
+sha256: 745077b507467168809eed97b0dc04e9882f0dad1b2169ae916c9cbda27fc9f6
+lines: 2006
+bytes: 69912

@@ -1,0 +1,7 @@
+id: LXWGMSGS
+url: https://raw.githubusercontent.com/gregkh/linux/v6.12.109/drivers/net/wireguard/messages.h
+origin: raw
+pinned: 2026-11-22
+sha256: 4dd6d05cca2d03205b872dd82117d72b6e11155cf70682a3c72426a51640a91f
+lines: 128
+bytes: 3395
