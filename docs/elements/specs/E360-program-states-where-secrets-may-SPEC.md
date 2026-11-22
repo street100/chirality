@@ -118,7 +118,7 @@ The design's Order is the same (`lowering-and-emit-LE58.md:1004-1010`).
 | executed fixtures holding a hand-set label | (silent) | `E336`'s one executed labelled row is ZE1, `tools/test/samples/e336/zero-exec.prog` (step 7, `E336 SPEC:351-355`, `:486`), "placed by the shipping allocator, checked, emitted", with no emit entry named; its step 9 probe, `signal-probe.prog`, holds no label (`:398-405`). `E336`'s probes build in `prog/zero-subject.chiral`'s pattern (`E336 SPEC:141`, `:402`), which assembles `native-lib ++ link-lib` itself (`prog/zero-subject.chiral:99-103`) and never reaches `emit-elf-m` | **constrains.** A labelled image emitted through `emit-elf-m` or `emit-elf-p` becomes sealed under the default and exits `seal-window` from the suite's readable build. Step 4 points each such fixture at `emit-elf-p` with an explicit `open`, the declaration a measuring instrument takes (design §5e rows 6 and 13); a fixture assembled in `zero-subject`'s pattern never meets the default and is left as it is |
 | the launcher's input | "a chirality image emitted from one input, the sealed image's absolute install path" | the compiler binary reads one source from fd 0 and compiles `compile-main` (`prog/compiler.prog:9-18`); `bin/chirality` dispatches `compile`, `run`, `check`, `test` (`bin/chirality:217-220`) | **constrains.** A blob that is exactly one form `(launcher "<path>")` routes, in `prog/compiler.prog`, to `emit-launcher`; `bin/chirality launcher <abs-path> -o <out>` writes that blob. A source file is never that one form, since it compiles `compile-main` |
 | exit codes (PG6, PG8 (b)) | one code per cause, distinct from the stub, the runtime, the arena and the launcher | the stub and `wrap-halt` exit 1 (`compile-emit.chiral:132-136`, `sys-linkage.chiral:72-78`); `nb-arena-fail` and `nb-sys-exec-elf` exit a negative errno, 123 to 255 in the low byte (`sys.chiral:118-122`, `:847`); a spawned child's failed exec exits 127 (`:2658`, `:2709`); a judge's host stop is 99 (`tools/test/judge.sh:62-68`); the shell takes 126 and 127. A program's own result is any code and is outside the rule (design PG6) | **constrains.** `seal-window` 80, `seal-provenance` 81, `seal-group` 82, `seal-dumpable` 83, `seal-userns` 84, `seal-userns-unread` 85, `seal-proc` 86, `seal-traced` 87, `seal-perf` 88, `seal-hibernate` 89, `launch-open` 90, `launch-provenance` 91, `launch-exec` 92. Step 0 re-runs the census. Option (b) of `records/author-calls.md:803` would add a fourteenth cause, chosen against the same census if ruled (§1, Non-goals) |
-| the gate's install | `root:G` 0710 and 2755 in a root-only chain, `G` outside every mapped range | measured below: `/tmp` is 1777, which PG8's walk refuses; `/`, `/var`, `/var/lib` are `root:root` 555, 755, 755 on virtiofs, which honours set-group-id and the mode bits for the guest; `/etc/subgid` holds `node:100000:65536`; gid 4242 is unassigned | **constrains.** The gate installs under a fresh `/var/lib/chirality-e360-<pid>/`, removed by an `EXIT` trap so a killed run leaves no set-group-id file on the persistent root; `G` is 4242 once step 0 shows it absent from `/etc/group` and every subgid range, else the phase host-stops |
+| the gate's install | `root:G` 0710 and 2755 in a root-only chain, `G` outside every mapped range | measured below: `/tmp` is 1777, which PG8's walk refuses; `/`, `/var`, `/var/lib` are `root:root` 555, 755, 755 on virtiofs, which honours set-group-id and the mode bits for the guest; `/etc/subgid` holds `node:100000:65536`; gid 4242 is unassigned | **constrains.** The gate installs at `/mnt/chirality-e360/` on a tmpfs (`mode=0755,uid=0,gid=0`, set-id honoured) mounted over `/mnt` inside the phase's own mount and pid namespaces (`unshare --mount --propagation private --pid --fork --kill-child --mount-proc`). Any end of the run, a SIGKILL included, ends the pid namespace's init, the kernel kills every process in it (LXPIDNS7:49-51), the last reference to the mount namespace drops and its mounts go with it (LXNAMESPACEC:5551-5556), so no set-group-id file and no group-4242 file is ever written to a persistent filesystem (row I1). The gate writes no group entry: 4242 is a bare number. ⚑ The SPEC read "under a fresh `/var/lib/chirality-e360-<pid>/`, removed by an `EXIT` trap so a killed run leaves no set-group-id file on the persistent root"; measured 2026-11-19, `contain.sh -t` reaches the phase only as SIGKILL, so no trap runs and the launcher stays `root:4242` 2755 on disk (`records/lowering-and-emit.md` LE-30); `G` is 4242 once step 0 shows it absent from `/etc/group` and every subgid range, else the phase host-stops |
 | the gate's starter | "the program and its observer at one unprivileged uid through `setpriv` with its groups cleared" | probe m1: `setpriv --reuid --regid --clear-groups --inh-caps=-all --bounding-set=-all IMAGE` executes a `root:4242` 0710 image the uid cannot reach, which enters at dumpable 1: `setpriv`'s own `execve` still holds root's effective capabilities, FD-208 P4 (`records/findings.md:6123`; `decision-seal-entry-window.md:50-54`), whose P3 started through `setpriv … sh -c IMAGE` for the same reason. Probe m2: through a capless intermediate, `setpriv … /bin/sh -c 'exec IMAGE'`, the 0710 image is refused `EACCES`, a `root` 0711 image enters at 0, a 0755 image at 1, the 2755 launcher at egid 4242 and dumpable 0; FD-211's probes start the same way (`records/findings.md:6201`) | **constrains.** Every executed row starts its subject through the capless intermediate. Started straight from `setpriv`, X8, X9 and V1 read the wrong dumpable and pass the mode check |
 | observers that attach | `PTRACE_ATTACH`, `PTRACE_SEIZE`, a `PTRACE_TRACEME` tracer (`step-count.py`) | no gate in `tools/test/` attaches, runs `setpriv` or `unshare`, or calls `python3` beyond a comment (`check-cli.sh:4`); `strace`, `gdb` and `perf` are absent from the VM; `tools/bench/step-count.py` traces through a ctypes `ptrace` binding (`:62-68`), and the design names it as X4's tracer | **constrains.** `tools/test/samples/e360/observe.py` carries the attach, seize and `process_vm_readv` legs on `step-count.py`'s binding; X4 and X10 run `step-count.py` itself. A host without `python3` host-stops the rows that need it |
 | host facilities | memfd_secret, `PIDFD_GET_USER_NAMESPACE`, root | kernel 6.12.109, `suid_dumpable` 0, `perf_event_paranoid` 2, no Yama, `RLIMIT_MEMLOCK` 8192 KiB (probe m3); p7 and p13 measured both calls (design §2) | agrees. The phase host-stops (`tools/test/judge.sh:27-30`) when not root, below 6.11, or without `memfd_secret`, so a row never reads green on a host that cannot run it |
@@ -131,7 +131,7 @@ The design's Order is the same (`lowering-and-emit-LE58.md:1004-1010`).
   lists judged by a walk from the entry, the general `mmap` and `munmap` out, PG6 step 4
   through `nb-sys-mmap-shared-page` (steps 1 and 3); the launcher's input
   as a one-form blob (step 2); the exit codes 80 to 92 (steps 1 and 2); labelled executed
-  fixtures pointed at `open` (step 4); the gate's install under `/var/lib`, its starter
+  fixtures pointed at `open` (step 4); the gate's install on a tmpfs over `/mnt` in its own mount and pid namespaces (row I1), its starter
   through a capless shell, its attach legs in `observe.py` (step 1 onward).
 - **Refusals: none.** The first audit carried one (§6): PG5 (c) read the set as one list
   of registry rows and PG6 step 4 called the general `nb-sys-mmap`, which m4 made
@@ -203,7 +203,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   (`run_phase` lines, SPEC claims, the queue); the prerequisite states of §2; that no other
   lane's uncommitted hunk sits in a file step 1 edits; the exit-code census, every constant
   reaching `nb-sys-exit-group`, `nb-arena-fail` or a `ti-sys … 231` under `lib/`, read
-  against 80 to 92; gid 4242 absent from `/etc/group` and every `/etc/subgid` range; one
+  against 80 to 92; gid 4242 absent from `/etc/group` and every `/etc/subgid` range; `/mnt` a directory, and the private mount and pid namespaces and the tmpfs makeable; one
   mutant compiler build's time and peak under `contain.sh`, since steps 1 to 4 declare
   about eighteen (the `E308` precedent, `docs/elements/specs/E308-closed-integer-arithmetic-type-folds-SPEC.md:293-296`).
 - **Size:** S.
@@ -250,12 +250,12 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   `prog/e266-tail-stack.prog:212` precedent), entry `probe-main` calling `nb-seal` with
   fixed flags, then writing `SEALED` and sleeping on `nb-sys-nanosleep`. Rows X1, X2, X3,
   X4, X5, X6, X7, X8 (its `starting-party` half), X9, X11 and X13 on the probe (§4), and
-  R1, the code census.
+  R1, the code census, and I1, the killed install (§4).
 - **Mutants:** one per seal step, each a copy of `nb-seal` under `samples/e360/` with
   that step removed, linked by the probe in place of `seal-lib`'s (no compiler rebuild),
-  each reddening its row; R1's, a copy reusing 80 for two causes.
+  each reddening its row; R1's, a copy reusing 80 for two causes; I1's two, copies of the front end's install function under `samples/e360/`, IM1 with the `mount` dropped and IM2 with `--pid --fork --kill-child` dropped, each reddening I1.
 - **Size:** L. Rows and lists 50; eleven crossings 165 (`E257`'s at 15 each); `nb-seal` 360;
-  the probe 120; the front end's rows and host checks 180; `observe.py` 60; mutant copies
+  the probe 120; the front end's rows, host checks and the namespaced install with I1 200; `observe.py` 60; mutant copies
   80.
 - **Build rule:** applies. Registry data and an unlinked list: `C1 == C2`; Phases 4, 5 and
   25 green.
@@ -369,13 +369,13 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
 
 - **Named phase:** Phase 158, `run_phase 158 "a program states where its secrets may live
   and who may watch it; a sealed image enters only through its launcher (E360)"
-  placement.sh`. Its front end runs as root, installs under `/var/lib/chirality-e360-<pid>/`
-  (`root:root` 0755, the image `root:4242` 0710, the launcher `root:4242` 2755), starts
+  placement.sh`. Its front end runs as root, runs every row inside its own mount and pid namespaces (`unshare --mount --propagation private --pid --fork --kill-child --mount-proc`), installs on a tmpfs (`mode=0755,uid=0,gid=0`) mounted over `/mnt`, under `/mnt/chirality-e360/`
+  (`root:root` 0755, the image `root:4242` 0710, the launcher `root:4242` 2755, each staged and renamed into place; no `chgrp 4242` and no set-id `chmod` touches another filesystem), starts
   every subject and every same-uid observer at uid 65534 through `setpriv
   --reuid=65534 --regid=65534 --clear-groups --inh-caps=-all --bounding-set=-all
   /bin/sh -c 'exec …'`, and host-stops (exit 99, `HOST: not run for a host reason: …`)
   when not root, below 6.11, without `memfd_secret`, without `python3`, or with 4242 in
-  `/etc/group` or a subgid range.
+  `/etc/group` or a subgid range, without `/mnt` as a directory, or where the namespaces or the tmpfs cannot be made. Its `EXIT` trap removes only the scratch directory under `/tmp`, which holds no set-id file and no group-4242 file, so a kill that skips the trap leaves what any phase's kill leaves.
 - **Baseline:** Phase 158 absent. No `placement` clause parses (`parse.chiral:959-962`
   refuses it `mf-clause-unknown`); no image seals; no launcher exists.
 - **Rows** (design §6, `:921-990`, carried with the constraints of §2; C9 is this SPEC's):
@@ -424,6 +424,19 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     root image in the root-only chain runs; V4 the image at 0770 refused 91; V5 the
     launcher's directory owned by the uid refused, and again with the uid's file renamed
     over the path.
+  - **I1**, a killed install leaves nothing: in the front end's own namespace, before the
+    rows, a holder runs the rows' install function under the same `unshare` line, installs
+    the canonical image and the launcher, starts the launcher's subject at uid 65534 so a
+    live process holds the namespaces, writes `READY` on a pipe and sleeps; the front end
+    reads `READY`, sends SIGKILL to the holder's `unshare`, waits for it, then reads that
+    `/mnt`'s listing equals the one taken before the start, `/proc/self/mountinfo` holds
+    no line at `/mnt` it did not hold before, no live process's `/proc/<pid>/exe` is the
+    installed launcher, and no file under `/mnt` or the holder's scratch directory has a
+    set-id bit or group 4242. IM1 (the `mount` dropped, so the install lands on the
+    persistent `/mnt`) and IM2 (`--pid --fork --kill-child` dropped, so the subject
+    survives the holder and keeps the mount namespace and its tmpfs) each redden I1; after
+    a mutant the front end kills any survivor by pid and removes the two installed files
+    and their directory by name.
   - **R1**, the code census: the thirteen codes are distinct, lie in 80 to 92, and no
     other constant reaching an exit under `lib/` takes one.
   - **A1**, the build: `C1 == C2` at each step.
