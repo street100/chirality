@@ -792,7 +792,7 @@ belongs to whatever builds the word, *"whatever the minting routine builds"* (LE
 
 | porttype | the routine that mints it | the word | class |
 |---|---|---|---|
-| `Fd` | `adopt-fd` to `nb-id` over an `I64` (`lib/lowering/tal/erase.chiral:166`); `open-rw`, `open-create` (`lib/lowering/tal/crossing-wraps.chiral:43-44`) | an fd | word |
+| `Fd` | `adopt-fd` to `nb-id` over an `I64` (`lib/lowering/tal/erase.chiral:166`); ⚑ *2026-11-22, E82 SPEC audit: `open-rw` and `open-create` (`lib/lowering/tal/crossing-wraps.chiral:43-44`) return `I64`, not `Fd`, so the row rests on `adopt-fd` alone* | an fd | word |
 | `Sock` | `socketpair`, `sock-connect`, `sock-accept`, `nb-sock-connect-in` (`crossing-wraps.chiral:49-50`, `:52-53`) | an fd | word |
 | `LSock` | `sock-listen`, and `sock-accept`'s error arm (`:51-52`) | an fd | word |
 | `Backend` | `backend-open` to `nb-id` over a `Str` (`erase.chiral:170`); `be-peek` (`:180`) | a `Str` cell | cell |
