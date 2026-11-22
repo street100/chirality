@@ -3089,7 +3089,7 @@
 ### PRB-234 a re-key is said to invalidate an attacker's progress, and against tag forgery there is no progress to invalidate
 
 - state:    OPEN
-- author:   unreviewed
+- author:   ruled 2026-11-22, `records/author-calls.md:822`: the forgery count survives rotation
 - note:     none
 - level:    design
 - about:    docs/definitions/secure-datum-model.md, records/author-calls.md
