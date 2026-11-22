@@ -1233,7 +1233,12 @@ decisions 1 to 7 and 9 to 15, and every other part of the face stand.
     `joined` are dropped, then an entry at P's digest is replaced, else
     `hop-table-summary-full` when the count is at `peers-heard-room`, else
     inserted, `hop-table-summary-heard`. `peers-heard` and `joined` are
-    fields, so the drop is pure, no `hop-table-link` call.
+    fields, so the drop is pure, no `hop-table-link` call. ⚑ *Said until
+    SN-57 (`docs/arcs/parts/shrednet-SN20.md` §11) and SN-58 (E381 SPEC §13):*
+    the hear now tests the party first, refusing with
+    `hop-table-summary-unread` a summary for a joined party or one not in
+    `peers-heard`, and drops entries by that same test, so the map is bounded
+    by `peers-heard`'s room and `hop-table-summary-full` is withdrawn.
   - `hop-table-publish-summary`, at `v` = `mark-crypto-form` as
     `hop-table-hold` is, a `Bool` the node's setting, a `(Party k)` the
     node's own, and the table, to `HopTablePublishR`: `false` answers
