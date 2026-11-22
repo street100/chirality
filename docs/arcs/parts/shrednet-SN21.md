@@ -120,11 +120,11 @@ it as the party mark, and SN-11 did not list the file (`records/shrednet.md:111`
 - Queries of `records/findings.md` this stage for `TUF`, `freeze`,
   `rollback attack`, `IPNS` and `sequence number` matched FD-72 (`:2754`,
   `:2766-2775`) and FD-118 (`:4087-4097`) and nothing else on point.
-- **Owed research, unpinned:** the default lifetime an implementation sets
-  for a signed name record (IPNS's default validity and TTL in Kubo or boxo,
-  TUF's timestamp expiry in a deployment). `signpost-life-limit` below sits
-  inside IPNS's pinned 48-hour window and is not derived from it or from any
-  other pin; it is a provisional figure until that research runs.
+- **Lifetimes, pinned by FD-243** (`records/findings.md:6866`): PEP 458 has
+  TUF's timestamp and snapshot expire in one day (PEP458:597-599), boxo's IPNS
+  default is 48 hours (BOXOIPNSDEF:10), and no surveyed system refuses a record
+  for expiring too far ahead. `signpost-life-limit`'s 86400 s is PEP 458's
+  figure; the cap and the floor's drop at expiry are this design's own.
 
 ## 3. The delta
 
@@ -260,7 +260,7 @@ signpost fits one part at no row.
   mark check where S2 gives both up for one round trip. F2 because the floor
   is the mechanism `SN33` upgrades in place (requirement 5), and only F2
   bounds the fast-forward pin, which `SN33` still meets on a stolen key.
-  E1 by IPNS and TUF. C1 by Shard 4's one-decoder rule. H2 because the floors
+  E1 keeps TUF's outcome and names the refusal (decision 7). C1 by Shard 4's one-decoder rule. H2 because the floors
   are not read by the router. D-in because `:817` does not reach the field.
   R1 because R2 is unwritable.
 
@@ -273,9 +273,9 @@ signpost fits one part at no row.
 | 3 | The wire mark | RESOLVED: 34 B, byte 0 the algorithm (1, FNV-1a-64), bytes 1 to 24 the digest under `mark-digest-of`'s rule, 25 to 32 the size below 2^63, byte 33 the chunking (1, whole); `enc-mark` and `dec-mark` at `mark-crypto-form`, appended to `mark.chiral` | only `mark.chiral` cases an algorithm or chunking arm (E385 SPEC `:182-183`); E394's append is the precedent (`E394` SPEC `:167-200`) |
 | 4 | A digest at the party part | RESOLVED: `party-digest-of`, `mark-digest-of`'s test answered at `party-crypto-form`, appended to `mark.chiral`. No parse generic in the index, which would let a caller read an insecure digest at any index. The appended text repeats no needle of `E385`'s mutants (K2's `(case (mark-tail-zero-from b mark-word-width)` among them), as `E394`'s append carries none (`E394` SPEC `:171-172`); calling `mark-digest-of` and re-wrapping its bytes is one spelling that keeps the test in one place | E385 SPEC `:265`, `:269`, its K2 (`:467`); `E394` SPEC `:68`, the needle count `tools/test/route.sh:46-54`; `CK64` (`docs/arcs/checker-core-arc.md:682`) |
 | 5 | The size ceiling | RESOLVED: `signpost-size-limit` 10240, IPNS's record limit, checked on the answered mark's size before any fetch and on the bytes before the decode; `SN33` may raise it in the producer, and must at SLH-DSA's shape, tens of kilobytes (`docs/arcs/crypto-primitives-arc.md:210`) | IPNSREC:254-255, :410, a size IPNS implementations MUST support, records over it MAY be ignored (:257) |
-| 6 | The check, REACH-MODEL's step 3 | RESOLVED, in order: decode; `mark-check` of the asker's party mark against the key, any verdict but `mc-held` refused; the signature length 0 at `insecure`, a non-empty one refused, so a signed signpost never reads as an insecure one; `expiry` at or below `now` refused; `expiry - now` above `signpost-life-limit` refused; then the floor (decision 7) | `.planning/REACH-MODEL.md:689`; Shard 4's weaker-form row (`docs/banks/attack-position.md:349`) |
-| 7 | The floor | RESOLVED: F2 and E1. Per party digest, the current signpost and its mark; an entry whose expiry is at or below `now` is dropped first. Lower sequence refused (older, naming the floor's); equal sequence with another mark refused (split); equal and same mark answered current; higher replaces. Room `signpost-seen-room` 256; when full, the entry expiring soonest is evicted, a tie to the lower party digest under `mark-digest-cmp` | TUFSPEC:726-727, :732-734, :1405-1410; `peers-heard-room` 256 is the precedent (E381 SPEC `:192`) |
-| 8 | `signpost-life-limit` | RESOLVED: 86400 s, a def, provisional. The standing rule makes the canonical value the most hardened (`records/author-calls.md:605`, `:612`), which here is the shorter cap, since the cap bounds the freeze and fast-forward windows (§The position); a profile's override is a def change, as `E347`'s beat values (`docs/arcs/shrednet-arc.md:175`). The figure sits inside IPNS's pinned 48-hour DHT window (IPNSREC:154) and is derived from no pin; implementation defaults are owed research (§2) | sizing, not a call |
+| 6 | The check, REACH-MODEL's step 3 | RESOLVED, in order: decode; `mark-check` of the asker's party mark against the key, any verdict but `mc-held` refused; the signature length 0 at `insecure`, a non-empty one refused, so a signed signpost never reads as an insecure one; `expiry` at or below `now` refused; `expiry - now` above `signpost-life-limit` refused; then the floor (decision 7) | `.planning/REACH-MODEL.md:689`; Shard 4's weaker-form row (`docs/banks/attack-position.md:349`). The far refusal has no published precedent: IPNS, boxo, TUF and DNSSEC refuse only the expired, and IPNS's own vectors run 100 years (IPNSREC:443; FD-243, `records/findings.md:6866`). It stays because decision 7 drops a floor at its signpost's expiry, so without the cap a pin lasts as long as the expiry its forger writes, and in the `insecure` form anyone writes one; likewise a forged signpost an asker meets first stays current only until a capped expiry. None of the four needs a cap: none drops its floor at expiry, and each authenticates the signer. Its cost is that a party that does not republish within the limit is unreachable by its mark, which IPNS's DHT imposes at 48 hours anyway (IPNSREC:154) |
+| 7 | The floor | RESOLVED: F2 and E1. Per party digest, the current signpost and its mark; an entry whose expiry is at or below `now` is dropped first. Lower sequence refused (older, naming the floor's); equal sequence with another mark refused (split); equal and same mark answered current; higher replaces. Room `signpost-seen-room` 256; when full, the entry expiring soonest is evicted, a tie to the lower party digest under `mark-digest-cmp` | TUFSPEC:726-727, :732-734, :1405-1410; `peers-heard-room` 256 is the precedent (E381 SPEC `:192`). Weighed against FD-243 (`records/findings.md:6866`), where TUF keeps its floor past the trusted file's expiry, on disk, and clears it only on key rotation (TUFSPEC:1423, :1370): the drop at expiry stays. For a publisher whose expiries never decrease (IPNSREC:389), every signpost older than the dropped one has itself expired, so the drop reopens no rollback, and only eviction and restart do. A floor kept past expiry would let a forged sequence of 2^63-1, which anyone writes at `insecure`, pin the party until eviction, which an asker of fewer than 256 parties never reaches; that is F1, and no rotation recovers it, a new key being a new party (decision 19). Expired entries would also hold the room, and soonest-expiry eviction takes them first, handing the slot back to the same rollback. At a tie, E1 keeps TUF's outcome, the trusted signpost staying (TUFSPEC:1406), and names the refusal split where TUF discards quietly. IPNS's resolve by later validity then bytes (BOXOIPNSREC:699, BOXOIPNSVAL:248) is refused: it hands a tie to whoever writes the later expiry or the larger bytes, which at `insecure` is any forger, and under `SN33` two signatures at one sequence are evidence the key signed both, which a quiet resolve hides |
+| 8 | `signpost-life-limit` | RESOLVED: 86400 s, a def. The standing rule makes the canonical value the most hardened (`records/author-calls.md:605`, `:612`), which here is the shorter cap, since the cap bounds the freeze and fast-forward windows (§The position); a profile's override is a def change, as `E347`'s beat values (`docs/arcs/shrednet-arc.md:175`). The figure is PEP 458's one day for TUF's timestamp and snapshot, the online roles re-signed by a program as a signpost is, chosen for daily mirror sync and skewed client clocks (PEP458:597-599), and half of boxo's 48-hour IPNS default (BOXOIPNSDEF:10), inside IPNS's DHT window (IPNSREC:154); FD-243 (`records/findings.md:6866`). DNSSEC's few-day minimum is for human signers (RFC6781:2703), which a profile overrides by this def. ⚑ *Said until 2026-11-22: provisional, derived from no pin; FD-243 pins the one-day figure* | sizing, not a call |
 | 9 | The clock | DEFERRED(`clock/TI1`): every def that compares an expiry takes `now`, signed seconds from 0001-01-01 UTC, from the caller, and the gate passes chosen instants. That wall instant is a separate argument from the monotonic milliseconds `E391`'s asker takes for its own bound (E391 SPEC `:85`): the signpost asker's re-ask and expiry of its kind-3 entries read the monotonic one, and only the expiry tests read the wall one. Until `TI1` no program can read a wall instant (`lib/ports/clock.port:8`), so the walk runs on the gate's instants. The read and its trust state are `TI1`'s (`docs/arcs/clock-arc.md:146`; `docs/banks/time.md:122-123`) | the modules stay pure, as `E391`'s take `now` (E391 SPEC §2 row, `:85`) |
 | 10 | Who may serve | RESOLVED: `signpost-serve` alone puts a signpost in a node's served floor and its bytes in `held` (`hop-table-hold`); checking one as an asker serves nothing. The party served is `party-of` the signpost's own key, so nothing is served under another party's mark. A party publishes by `signpost-enc` then `signpost-serve` | holding is the program's act, as `hop-table-hold` is (E381 SPEC `:243-248`) |
 | 11 | Asking several holders | RESOLVED: the asker keys its entries by party digest and link, so one party may be asked on several routes at once; answers land independently and the floor keeps the highest. This is REACH-MODEL's *"asking several peers bounds it better"* (`:727-729`) as the caller's choice | |
@@ -378,10 +378,10 @@ class. CWE lines are `CVCWECSV`'s.
 |---|---|---|
 | a lookup's cost inflated by chosen keys | 407 (`:352`) | construction: `E27` maps under `mark-digest-cmp`, `O(log n)` with no secret (`:317`) |
 | the answer's presence telling the asker what is held | 204 (`:178`), 203 (`:177`) | limit, the reach model's own (`:487`); new here, it tells any adjacent asker which parties this node chose to serve; construction: only `signpost-serve` serves, never a check (decision 10) |
-| a rollback to an older, unexpired signpost | 294 (`:254`), 672 (`:573`) | construction while the floor holds the party: refused as older (decision 7); limit after the floor drops the entry, after eviction or after a restart, bounded by `signpost-life-limit`; closed inside the floor's life when a publisher's expiries never decrease (IPNSREC:389) |
+| a rollback to an older, unexpired signpost | 294 (`:254`), 672 (`:573`) | construction while the floor holds the party: refused as older (decision 7); limit after the floor drops the entry, after eviction or after a restart, bounded by `signpost-life-limit`; closed inside the floor's life when a publisher's expiries never decrease (IPNSREC:389), and closed after the drop at expiry too, since every older signpost from such a publisher has itself expired, so eviction and restart are the limit; TUF closes both by a floor persisted past expiry (TUFSPEC:1423), refused here (decision 7). ⚑ *Said until 2026-11-22: the drop at expiry counted among the openings; it opens none for such a publisher* |
 | a freeze: a holder serving an old signpost while a newer exists | 672 (`:573`), 613 (`:525`) | limit: undetectable until the old one's expiry, at most `signpost-life-limit` (TUFSPEC:179-180); narrowed by asking several holders (decision 11) |
-| a fast-forward: a forged high sequence pinning the party | 1284 (`:872`), 400 (`:345`) | construction: the floor drops at its signpost's expiry and the expiry is capped, so a pin lasts at most `signpost-life-limit`; limit in the `insecure` form, where anyone can forge one; under `SN33` it needs the party's key |
-| two signposts at one sequence | 345 (`:303`), 436 (`:376`) | construction: refused as split (decision 7); limit in the `insecure` form, where it proves nothing about the party, and a forgery heard first holds the party until its own expiry while the party's signpost at that sequence is refused as split; under `SN33` it is evidence the key signed both |
+| a fast-forward: a forged high sequence pinning the party | 1284 (`:872`), 400 (`:345`) | construction: the floor drops at its signpost's expiry and the expiry is capped, so a pin lasts at most `signpost-life-limit`; limit in the `insecure` form, where anyone can forge one; under `SN33` it needs the party's key. TUF recovers a fast-forward by key rotation (TUFSPEC:1370); no party here rotates a key, a new key being a new party (decision 19), so the capped expiry is the one recovery, and no surveyed system has one (FD-243, `records/findings.md:6866`) |
+| two signposts at one sequence | 345 (`:303`), 436 (`:376`) | construction: refused as split (decision 7); limit in the `insecure` form, where it proves nothing about the party, and a forgery heard first holds the party until its own expiry while the party's signpost at that sequence is refused as split; under `SN33` it is evidence the key signed both. TUF keeps the trusted file quietly (TUFSPEC:1406) and IPNS resolves by later validity then bytes (BOXOIPNSREC:699, BOXOIPNSVAL:248); this keeps TUF's outcome and names it (decision 7) |
 | expiry judged by an untrusted clock | 298 (`:258`), 324 (`:282`) | limit until `clock/TI1`: `now` is the caller's, and a stepped wall clock revives or kills a signpost; the read will carry `err` and `sync` for the consumer that needs trust to match on (`docs/banks/time.md:122-123`) |
 | the floor's room exhausted | 770 (`:622`) | construction: 256 entries, the soonest expiry evicted; an asker fills it only with parties it chose to ask; a forged entry at the cap outlasts honest ones in that order, its pin still capped |
 | lookup time revealing a key or its presence | 208 (`:182`) | limit: the keys are party digests, public, and `E27`'s map is not constant time; nothing secret keys a floor |
@@ -407,7 +407,7 @@ replay and stale state only.
   `E341`, `E342`, `E357`, `E381` and `E391`. `E397` is not needed: the walk is
   adjacent hops only.
 - **Catalog row:**
-  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, an 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; appends enc-mark, dec-mark, party-digest-of (mark.chiral) and hop-table-route-party (hop-table.chiral); kinds 3 and 4 and reach-mark edited into E391's ReachVerb and reach-verb (reach-verb.chiral) | primitive | FD-118: IPNS's record, named by its key's hash, a 10 KiB limit checked before the parse, sequence and validity (IPNSREC); FD-72: TUF's timestamp naming the snapshot by hash and size, and its rollback, freeze and fast-forward attacks (TUFSPEC); the 86400 s cap unpinned, implementation lifetimes owed research | internal | requirements 4 and 5 of the shrednet arc: the public walk of .planning/SHREDNET-WALKTHROUGH.md:84-95, R23 (.planning/REACH-MODEL.md:773), and the pointer layer shrednet/SN33 signs in place | SH |`
+  `| E<NN> | **The signpost and the fourth verb: a party's current signpost asked for by its party mark, answered with the signpost's mark, fetched by mark, checked against the party mark, and held fresh by expiry and the highest sequence seen.** lib/protocol/shrednet/signpost.chiral, CryptoForm first per E341: Signpost (key, holdings, holdings-summary, sequence, expiry, signature), its 89 B fixed layout with the key and signature length-prefixed last and 10240 B at most, signpost-check (key by mark-check, signature empty at insecure, expiry strict, an 86400 s cap, then the floor: older refused, split refused at an equal sequence, higher replaces, entries dropped at their expiry, 256 entries evicting the soonest); signpost-asker.chiral and signpost-holder.chiral on E391's patterns; appends enc-mark, dec-mark, party-digest-of (mark.chiral) and hop-table-route-party (hop-table.chiral); kinds 3 and 4 and reach-mark edited into E391's ReachVerb and reach-verb (reach-verb.chiral) | primitive | FD-118: IPNS's record, named by its key's hash, a 10 KiB limit checked before the parse, sequence and validity (IPNSREC); FD-72: TUF's timestamp naming the snapshot by hash and size, and its rollback, freeze and fast-forward attacks (TUFSPEC); FD-243: 86400 s as PEP 458's one-day timestamp expiry and half of boxo's 48-hour IPNS default (PEP458, BOXOIPNSDEF), the reader-side cap and the floor's drop at expiry SN21's own, with no published precedent | internal | requirements 4 and 5 of the shrednet arc: the public walk of .planning/SHREDNET-WALKTHROUGH.md:84-95, R23 (.planning/REACH-MODEL.md:773), and the pointer layer shrednet/SN33 signs in place | SH |`
 - **Ledger row:**
   `| E<NN> | signpost | design | the signpost and the fourth verb: Signpost, signpost-enc, signpost-dec, SignpostSeen, signpost-check, signpost-current and signpost-crypto-form in lib/protocol/shrednet/signpost.chiral; the signpost asker in signpost-asker.chiral and the served floor and signpost-serve in signpost-holder.chiral; enc-mark, dec-mark, party-digest-of appended to mark.chiral, hop-table-route-party to hop-table.chiral, and reach-ask-signpost, reach-give-signpost, reach-mark in reach-verb.chiral | shrednet/SN21, E385, E394, E391, E381, E357, E354, E347, E341, E342, shrednet/SN20, shrednet/SN22, shrednet/SN33, clock/TI1, enforcement/N54 | SH |`
 - **The gate's rows**, for the SPEC: G1 `signpost-enc` golden bytes, with and
@@ -466,7 +466,7 @@ replay and stale state only.
      seal"); `docs/banks/wire.md:618` ("verifies the signature against the
      seal"); `docs/banks/attack-position.md:500` can cite this element once
      minted.
-  3. One `research` run for the owed lifetime defaults (§2 Prior art).
+  3. Answered by FD-243 (`records/findings.md:6866`), revisit SN-35 (§8).
   4. For [[bug-classes]]: the fast-forward pin and equivocation at one
      sequence (§The position).
   5. The bank sections "Shard 4, continued: a length-prefixed record a
@@ -565,3 +565,42 @@ Every `E#` named here is already minted.
   `.planning/SHREDNET-WALKTHROUGH.md` as requirement 4 itself does
   (`docs/arcs/shrednet-arc.md:153`); `docs/banks/wire.md` Case 7 and
   `records/shrednet.md` SN-11 stand beside them in §2. Left as found.
+
+## 8. ⚑ Revisit SN-35, 2026-11-22: the lifetimes FD-243 pins
+
+**AMEND**, the shape holding: S3, F2, E1, C1, H2, D-in and R1 stand, and no
+def, field, gate row or mutant moves. Trigger: FD-243
+(`records/findings.md:6866`), the research residue 3 owed. Status stays
+`audited`.
+
+1. **The figure.** 86400 s is PEP 458's one day for TUF's timestamp and
+   snapshot (PEP458:597-599) and half of boxo's 48-hour IPNS default
+   (BOXOIPNSDEF:10). Decision 8 drops "provisional" and cites both; §2's
+   owed-research bullet (`:123-127`) now states the pins; the catalog row's
+   prior-art cell, here (`:410`) and in `docs/elements/catalog.md`, names
+   FD-243. The ledger row carries no figure and does not move.
+2. **The cap.** No surveyed system refuses a record for expiring too far
+   ahead. Decision 6 states the gap and keeps the cap on its own argument: the
+   floor drops at its signpost's expiry, so a pin lasts as long as the expiry
+   a forger writes, and the four systems need no cap because none drops its
+   floor at expiry and each authenticates the signer.
+3. **The floor past expiry.** TUF's persisted floor, cleared only on key
+   rotation (TUFSPEC:1423, :1370), weighed in decision 7 and refused. For a
+   publisher whose expiries never decrease the drop at expiry reopens no
+   rollback, since every older signpost has itself expired; keeping the floor
+   would turn a forged sequence at `insecure` into a pin bounded by room, not
+   time, with no rotation to recover it (decision 19), and would spend the 256
+   entries on expired floors. The Shard 11 rollback row (`:381`) said the drop
+   opened a rollback; it now says eviction and restart are the limit.
+4. **The tie.** E1 stays: TUF keeps the trusted file quietly (TUFSPEC:1406),
+   IPNS resolves by later validity then bytes (BOXOIPNSREC:699,
+   BOXOIPNSVAL:248). SN21 keeps TUF's outcome and names it split; the IPNS
+   order is refused because it gives a tie to whoever writes the later expiry
+   or larger bytes, and under `SN33` a tie is evidence the key signed both.
+   §5's "E1 by IPNS and TUF" (`:263`) and the split row (`:384`) read so.
+
+Prior art: FD-243's four systems, all pinned; its not-consulted list
+(Sigstore's and PyPI's deployed expiries, python-tuf, the Mercury paper on
+fast-forward) moves no call here. Next step: none owed by this revisit;
+`SN33`, when it designs succession under decision 19, meets TUF's
+rotation-cleared floor as the published alternative to decision 7's drop.
