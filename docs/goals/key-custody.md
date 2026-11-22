@@ -233,7 +233,7 @@ unopened here, on the precedent `docs/goals/password-manager.md:71-76` sets.
     `crypto-primitives/K15` states (`docs/arcs/crypto-primitives-arc.md:203`,
     `:216`). Read against A8, it holds the first key of one unlock at a time and
     no master secret (`.planning/KEY-STALL-DISCUSSION.md:241-244`).
-    **Unopened, and it holds no arc file.**
+    **Unopened, and it holds no arc file.** ⚑ 2026-11-22, `records/author-calls.md:600` ruled: the real register root is rung 2, and until a chirality OS exists Linux carries a fake of the same spec that the real one swaps into; its form is `:826`.
 11. **A factor reaches the stall through its own pipeline, and every
     interaction process is written.** A14 (`.planning/KEY-STALL-DISCUSSION.md:40`),
     worked at `:104-113`. Observed by a password typed on the host held sealed
