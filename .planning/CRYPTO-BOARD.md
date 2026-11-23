@@ -398,3 +398,63 @@ Research runs first where a call turns on the outside world.
 Ruled 2026-11-22: `:600`. Real register keys are rung 2 only, and Linux carries
 a fake of the same spec the real one swaps into. §2.1's "register key" rows are
 that fake until a chirality OS exists.
+
+## 8. After the pre-implement wave of 2026-11-22
+
+Nothing was built. The author's direction that day: memopts first, this track
+runs every stage short of implement, the wave is reviewed after memopts, and
+calls come back after that. The queue's block "Crypto track, resume here
+(2026-11-22)" holds each stage's return in order.
+
+### Audited through pre-implement
+
+| element | what | waits on, beyond memopts |
+|---|---|---|
+| `E206` | the hash, SHAKE256 sponge, a core module with named importers | `E205` 2-5, `E251`, `E245`, `E331`, `N54`, `N91`, `E248`; `end` on `:831` |
+| `E207` | the domain separator, 13 arms, 18 strings | nothing of its own; `d-stage s` on `key-custody/KC99` |
+| `E212` | output lengths | `E207`, `E214`, `E244` step 3 |
+| `E214` | the key-and-context index | `N54`, `E331`; census steps on `K76` and `:830` |
+| `E215` | the randomness discipline | `native-protocol/N2`; step 5 on `:829` |
+| `E216` | the derivation hierarchy with the ratchet | `E206` step 5, `E207`, `N54`, `E331` |
+| `E217` | the seam name (rescoped; the record is shrednet's) | `E214` step 1, `E206` |
+| `E244` | the keyed duplex | `E212` step 1, `E214`; `end` on `:831`; `N91` |
+| `E246` | the one-time key | `N53`, `N54`, `N91`; owes a touch onto `cha-block0` |
+| `E253` | ChaCha20 typed, counters from 1 | step 3 on `E245`, `E247`; step 4 on `N53`, `N54`, `N91` |
+
+Also: `E407` (the output budget check) minted and specced, its design under a
+revisit; `K78` folded into `E253`; `K70` (padding) designed, blocked on `:681`;
+`K76` (the gate's reader) blocked on `:830` and `:832`.
+
+### Holes found in built code
+
+| hole | where | state |
+|---|---|---|
+| the user-naming gate (`E219`) is bypassable: a forged or swallowed extent marker, an unread kind, a `do` slot, an outside target, a target's own names | PRB-235, PRB-225; `K76` | redesign blocked on `:830`, `:832`; no live module uses the forms |
+| the session key reaches ChaCha20 at counter 0 outside the one-time-key generator, so the Poly1305 key can be recomputed or leaked as keystream | `K55` §8, `K57` §8 | closed in the `E253` SPEC by type at step 1 and by importer list at step 4 |
+| the resolver's grep and the loader disagree on imports | PRB-236 | `enforcement/N92` opened |
+| a ratchet's parent bytes can be copied out from a second module | `K35` §9 | closes with `N54` and `E331` |
+
+### Rows opened in other arcs
+
+`enforcement/N91` (a module names its importers, never `<root>`; the design owes
+what tells a gate run from a product run), `enforcement/N92`,
+`checker-core/CK68`, `key-custody/KC99` (the boot chain's stage set),
+`key-custody/KC100` (the profile's guarantees clause), `crypto-primitives/K79`
+(a census over crypto modules' import forms).
+
+### Calls held for the author's batch
+
+| row | the question in a line | state |
+|---|---|---|
+| `:825` | what "collision impossible" is held to | corrected against FD-253; (a) recommended |
+| `:826` | the Linux register fake's form | research `key-custody/KC3` unrun |
+| `:829` | does a per-use position draw or derive | corrected against FD-254; cost no longer separates them |
+| `:830` | where a module's extent boundary is held | narrowed to line-exact markers or a structured blob |
+| `:831` | which of the sponge and the duplex keeps `end` | three options |
+| `:832` | how the gate gets a complete reference list without trusting the loader | narrowed to a whole-signature print or the existing printer with refusals |
+| `:681` | radio rounding by bytes or packets | older; holds `K70`'s two constants |
+| `K4` question 17 | the sponge's gate reaches the root through a core with named importers | settled by derivation, open to veto |
+
+The older open calls of §7 (`:693`, `:717`, `:715`, `:736`, `:738`, `:657` to
+`:659`, `:744`, CP-05, CP-55) stand as listed there.
+
