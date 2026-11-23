@@ -553,3 +553,5 @@ mode. Okasaki and Gill's integer maps and the CHAMP trie stay unpinned, as
 **Next step.** The orchestrating session runs the mint flip; the
 NEEDS-AUTHOR goes to the author with the next batch, and its answer feeds
 the keyed instance's design; this file needs no re-audit.
+
+⚑ *2026-11-22: §7 ruled by the author, (a) (`records/author-calls.md:791`): a per-map key derived once from `E244`'s duplex, a reusable keyed hash under it per lookup.*
