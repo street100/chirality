@@ -1926,3 +1926,4 @@ RELEASE bin/chirality-bin: 5ac3cc62, E395 (binary `104d54dd`, 2,232,703 B; C1 ==
 LOCK bin/chirality-bin: 5ac3cc62 for landing E392 (rebuilt on `3a0fdd70`; HEAD since adds only the Phase 65 and 90 lines the rebuild carries), 2026-11-22.
 
 RELEASE bin/chirality-bin: 5ac3cc62, E392 (binary `1fedfb24`, 2,302,356 B; C2 == C3; Phase 191 37/0; landed `f6331cef`..`31b4c355`; suite on shredtower 1,611/12, the 12 present at the base; Phase 25's `E185_BASE_REV` now `322af286`). Next from this lane: E383 rebuilt on this HEAD.
+LOCK bin/chirality-bin: 74287982 for E409 (SPEC audited `5527be06`, Phase 197; lib/prelude/fixed.chiral and a consumer root, no compiler source, so no fixpoint expected) from HEAD, 2026-11-22. Built on shredtower through tools/contain/remote.sh.
