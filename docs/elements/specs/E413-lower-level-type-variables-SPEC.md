@@ -3,7 +3,7 @@ element: E413
 slug: lower-level-type-variables
 title: "**Lower-level type variables**"
 design: arcs/parts/lowering-and-emit-LE99.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -98,8 +98,27 @@ generation was built.
   `np - 1 - i`, `(some p)` where `kind-flags` (`:52`) marks `p` a type, so a data
   declaration's variables are numbered by position (design question 3) and an index
   position stays the word placeholder (`:96`). `why-ty` and `why-doms` take the same
-  scope, so `sk-peel` names the position it names today. Every other `term->ntalty` caller
-  passes the empty scope and keeps today's verdicts on ground types.
+  scope, so `sk-peel` names the position it names today. The callers are seven functions,
+  all in `compile-front.chiral` (no file outside it calls `term->ntalty`,
+  `term->ntalty-list` or `term->ntalty-targs`, grep at `6f995fd9`): `peel-ret` (`:230-235`),
+  `peel-def` (`:245-258`), `why-ty` and `why-targs` (`:266-281`), `why-doms`
+  (`:283-288`), `field-tys->n` (`:355-361`) and `prim->n` (`:445-451`); `peel-why`
+  (`:326-337`) and `datas->n-k` (`:371-377`) pass their scope down.
+  **A field variable past the declaration's parameters stays the word until `E416`.**
+  The closure sum `#(clo)` is installed with no parameter and its fields are capture
+  types in the site's context, naming the enclosing def's binders
+  (`lib/lowering/upper/closconv-driver.chiral:269`; `LE100` §3 item 2). Under the data
+  scope every such `t-var` refuses, `field-tys->n` answers `none`, `datas->n-k` drops
+  `#(clo)` whole (`:376`), and every def that builds or cases a closure stops
+  lowering. *Audit probe* (`e413a-front.prog`, `records/probes/session-5ac3cc62-e413-audit.tar.xz`):
+  K1 as first written stops `#(clo)` in the compiler and in every root that makes a
+  closure (59 of the 483 roots that resolve, the compiler among them), and nothing else:
+  0 of 2,070 globals, 0 of 88 prims, 0 of 381 type arguments refuse beyond the 8 K2
+  names, and the empty result reaches `exit` and `halt` alone. So `field-tys->n` answers
+  `nt-word` for a `t-var` whose index is at or past the declaration's parameter count,
+  inside the series and never promoted, until `E416`'s closure pass states each constructor's scheme
+  (series b, `LE100` question 3). A `t-var` inside the parameters at an entry marked
+  `none` (an index parameter named bare) still refuses, as K1 states.
 - **K2, the body side's scope.** `term->ncore` and its four helpers gain the scope and a
   pending table, the def's binder entries outermost first: each leading `t-lam` (through
   `t-ann`) moves the pending head onto the scope, any other form empties the pending table,
@@ -122,20 +141,34 @@ generation was built.
   TalTy)))`. Every pattern site re-spelled; the matchers: `erase` (`erase-instr` `:298-311`,
   its `i-const` arm refusing `tt-var` and `tt-bot` with `const: a type variable or the empty
   type does not erase`, unreachable from checked code; `erase-instr-onto` `:343`;
-  `tp-instr` `:438-439`; `erase-term` `:371` gains `t-noret`, erased to exactly what today's
-  `i-prim dst op srcs` then `t-ret dst` erases to, so the five compiler sites emit today's
-  bytes), `optimize` (`:103`, `:105`, `:153`, `:155`, `:178`, `:211`, `:213`, and the
-  terminator walks), `eval` (`:168`, `:171`; `t-noret` runs the prim and halts),
-  `eff-lower` (`:63`, `:65`), `compile-back` (`instr-call` `:156`, `first-nonlowering-instr`
-  `:301-309`, `bterm-calls` `:163`).
+  `tp-instr` `:438-439`; `erase-term` `:371` gains `t-noret`, erased by handing
+  `(i-prim dst op srcs ty)` to `erase-instr-onto` over `(n-ret dst)`, so it takes the
+  crossing branch `exit` and `halt` need (`lib/lowering/tal/crossing-wraps.chiral:26-27`,
+  `erase-instr-onto` `:343-351`) and erases to exactly what today's `i-prim` then `t-ret`
+  erases to; `tp-collect`'s terminator walk `:479-480` registers its `dst`),
+  `optimize` (`:103`, `:105`, `:153`, `:155`, `:178`, `:211`, `:213`, and the four
+  terminator walks `:129`, `:169`, `:196`, `:230`), `eval` (`:168`, `:171`; the terminator
+  `:235`, where `t-noret` runs the prim and halts), `eff-lower` (`:63`, `:65`, and the
+  terminator walk `:86`), `compile-back` (`instr-call` `:156`, `first-nonlowering-instr`
+  `:301-309` and its terminator arm `:313`, `bterm-calls` `:163`), `check` (`:311`, step 1's
+  refusal), and the two fixtures that walk `TalTerm`, `prog/optimizer-census.prog:108` and
+  `prog/e362-env-prune.prog:67`. `lower.chiral`'s `EA` (`:127`) gains `(ea-noret (blk
+  Block) (st St))` beside `ExprR`'s `er-noret` (K9). The five compiler sites keep today's
+  instructions save one: at `E345`'s base a tail `exit` or `halt` result, typed `tt-word`,
+  meets a declared return other than the word through a written cast before `t-ret`
+  (`E345` K1, the returned register in `tail`); under `t-noret` there is no return meet and
+  that cast and its register go (K13).
 - **K4, `E345`'s names.** Where `E345` has landed, its `tal-ty<=?`, `tys<=?`, the `i-cast`
   arm and `l-ty-meet` are what this element edits; where `E330` re-spelled them, its
   spellings. Step 0 reads which.
 - **K5, the lowering's instantiation.** `St` gains `(ntv I64)`, set by `compile-fn` from the
   `NDef`. `l-subst` (new, above the walker) substitutes a type list into a `TalTy`;
-  `emit-call` takes the head's type arguments (empty for a monomorphic callee), checks the
-  count against the signature's `ntv` (a mismatch is the front's defect, `er-skip "call:
-  type argument count"`, never reached from a checked kernel term), passes the substituted
+  `emit-call` takes the head's type arguments (empty for a monomorphic callee) and writes
+  them as given: a count that differs from the signature's `ntv` is the front's defect,
+  never reached from a checked kernel term, and adds no skip site (the arc's direction holds
+  skip sites to shrink only, `docs/arcs/lowering-and-emit-arc.md:740`); `l-subst` leaves a
+  variable past the list unsubstituted, and step 2's count rule refuses the `TFn` at the
+  checker, where Phase 141 counts it as this element's defect. It passes the substituted
   domains to `expr-args`, annotates with the substituted result and writes the list on the
   instruction through `mk-calls`, which threads it to `i-call` and `i-prim` and gives
   `i-sget` the substituted result. `outline` writes the outlined `TFn` with `st-ntv` and
@@ -160,14 +193,23 @@ generation was built.
   `(t-noret d op srcs targs)` as a call whose result is `(tt-bot)`, after which the block has
   no successor: it meets any declared return, which is `tt-bot` below every type. A
   `t-noret` naming a prim whose result is not `tt-bot` is refused (`noret: the prim
-  returns`). In the lowering, `ExprR` gains `(er-noret (blk Block) (st St))`: `emit-call`
-  answers it for a prim whose result is `tt-bot`, and every consumer of an `ExprR`
-  (`expr-args`, `emit-call`, `expr-con`, `expr-case`, the two `lc-let` arms, `tail`,
-  `tail-case`) passes it up unchanged, so the enclosing `tail` ends its block there.
+  returns`). In the lowering, `ExprR` gains `(er-noret (blk Block) (st St))` and `EA`
+  `(ea-noret (blk Block) (st St))`: `emit-call` answers `er-noret` for a prim whose result
+  is `tt-bot`, the six `ExprR` matchers (`lower.chiral:312`, `:323`, `:362`, `:397`,
+  `:400`, `:405`: the `lc-let` arm of `expr`, `expr-args`, `expr-case`, the `lc-let` arm of
+  `tail`, `tail`, `tail-case`) and the three `EA` matchers (`:325`, `:340`, `:353`:
+  `expr-args`, `emit-call`, `expr-con`) pass it up unchanged, so the enclosing `tail` ends
+  its block there.
   *Probe*: all 5 compiler sites are in tail position, 0 elsewhere, so `er-noret` reaches no
   compiler def and only Phase 205's fixtures exercise it.
-- **K10, the variance table.** `ck-prog` computes, once per `CEnv`, the invariant positions
-  of each `DData`: a position is invariant where a field names its variable inside `Buf`'s
+- **K10, the variance table.** The checker computes the invariant positions
+  of each `DData` from `CEnv`'s `datas` where `ck-fn` reads them, not in `ck-prog` alone:
+  five probes call `ck-fn` directly (`prog/optimizer-census.prog:78`,
+  `prog/e263-n-ary-return.prog:89`, `prog/e259-region-buffer.prog:135`,
+  `prog/e383-porttype-carrier.prog:116`, and Phase 205's), and a table built only in
+  `ck-prog` leaves them reading every position covariant, which is M2. `cenv`'s
+  constructor sites stay as they are. A position is invariant where a field names its
+  variable inside `Buf`'s
   position 1 or inside another declaration's invariant position, to a fixpoint over the
   declarations. A `tt-data` meet is invariant at an invariant position and pointwise
   covariant elsewhere; an absent list meets a present one only where every invariant
@@ -176,10 +218,19 @@ generation was built.
   verdict moves by it.
 - **K11, what may land before the series.** Every checker rule of step 2 fires only on
   `tt-var`, `tt-bot`, `t-noret`, a non-empty type argument list, a present annotation list,
-  an invariant position or a present slot element, and today's lowering writes none of
-  these (*probe*: 0 invariant positions; every `i-con` writes `nil`; slot handles carry
-  absent lists), so step 2 lands before the series with Phase 141 unchanged. `E416`'s sink
-  refuses `E345`'s casts and lands inside the series.
+  an invariant position or a slot handle whose element is not the word holding a value
+  that is not below it, and today's lowering writes none of these over the compiler
+  (*probe*: 0 invariant positions; every `i-con` writes `nil`). Slot handles do carry
+  present lists: a parameter at `(Buf s I64 n)` peels to `(tt-data Buf (word i64 word))`
+  through `term->ntalty-targs` (`compile-front.chiral:91-98`). The compiler holds no slot
+  form at all, and over the fixtures every slot access already meets K7. *Audit probe*
+  (`e413a-slot.prog`): 0 `i-sget` or `i-sput` in the compiler's `TFn`s; over the 16
+  compiling Phase 58 roots and the 45 roots that call `buf-put`, `buf-get` or `arr-get`,
+  every `i-sget` annotation is `tt-word` and every `i-sput` value at an `i64` element is
+  `i64`, 0 refused. So step 2 lands before the series with Phase 141 unchanged. Step 2
+  edits a module every probe importing `lowering/tal/check` reads at once, with no
+  promotion between, so its acceptance is the suite. `E416`'s sink refuses `E345`'s casts
+  and lands inside the series.
 - **K12, `LE102` does not fold.** The arc row offers the fold "where `expr-con` writes the
   arguments it knows" (`docs/arcs/lowering-and-emit-arc.md:765`). K6 is that write and is
   here. The rest, a constructor variable no field and no expected type fixes, needs a rule
@@ -188,15 +239,25 @@ generation was built.
   has taken that call, and the site count is zero: *probe*, 4 constructions with no
   expected type over the compiler, 3 monomorphic and 1 fixed by its fields (`x-caln`'s
   `cons`), 0 unfixed; no `let` binding `nil` or `none` in `lib/`, `prog/` or
-  `tools/test/samples/` (grep). It stays `LE102`'s, which owes its design before a source
-  program needs it.
+  `tools/test/samples/` (grep), and the front refuses one unannotated today: two scratch
+  probes this week failed to load on it, `cannot infer type parameters of nil` (the SPEC
+  census's r1, `records/probes/session-5ac3cc62-e413-spec.tar.xz`, and the audit's slot
+  probe), so `LE102`'s reachable case is an annotated construction. It stays `LE102`'s,
+  which owes its design before a source program needs it.
 - **K13, the move.** Over the series, `E345`'s producer writes no cast whose source holds the
   word or an absent list (`E416`'s count, 0), and this element's own lowering writes no cast
   into a variable, so every frame slot `E345`'s casts took (8,354 over the compiler at
   `c7347320`, `docs/elements/specs/E345-written-casts-SPEC.md:91-92`) is released where its
   cast no longer exists. A function whose casts all go keeps its pre-`E345` register
   numbering for those registers. Phase 58 and Phase 61 are re-taken after the series
-  promotion (step 4b).
+  promotion (step 4b). The reading's basis: a cast erases to a register rename and no
+  instruction (`E345` K3, `erase-fn`'s `tp-pair`), its fresh register only widens the frame
+  (`E345` §2, `lib/lowering/x64/mach.chiral:57`), and `E345` K6 measured the insertion as
+  listing lines differing in register numbers and `enter nregs=` alone (391 lines over 17
+  of Phase 61's fixtures); this series removes those casts and adds none, and a type
+  argument erases to nothing (`lib/typing/erased-nf.chiral:28-41`). It is an inference
+  until `E345` is built, which is why step 4b checks it line by line rather than assuming
+  it.
 
 **Question 13, measured.** Of the 17 polymorphic defs that make a dispatcher call
 (*probe*), 5 have a dispatcher result at a seat whose instantiated type mentions one of
@@ -207,18 +268,21 @@ parameterized declaration, where the census does not follow the flow (`any-list`
 `ms-merge`); 2 have none. The set this element refuses without `E416` is 5 to 15. One
 promotion series with `E416` is that measurement's consequence (design question 13).
 
-**Refusals:** none. `status: draft`.
+**Refusals:** none. `status: audited` (§6).
 
 **Prior art.** The transfer is FD-233 (`records/findings.md:6669`): TALx86's `tapp`
 checked well formed and substituted at the call operand, TAL's (tapp-word) then (s-jmp),
 the callee checked once with its variables abstract, erased with no trace, LTAL's explicit
 `call(v, [τ…])`. The variance of a mutable container and the meet rule a wrapper inherits
 are FD-232 (`:6650`). The empty result: no `FD` row pins a typed assembly language's bottom
-or non-returning call. Queries run this stage over `records/findings.md`: "bottom",
-"noreturn", "non-returning", "empty type", "diverg" (none on a lowered terminator). Owed
-research, returned here: how a typed IR states a call that does not return (LLVM's
-`noreturn` attribute followed by `unreachable`, and a typed assembly language's treatment
-of a halting instruction, TAL's `halt[τ]`, TALTR), so K9's rule cites its precedent.
+or non-returning call. FD-236 (`:6724`) pins LLVM's `unreachable` terminator and its
+`NoTrapAfterNoreturn` option (NMLLTOPT:148, :288), the backend's own reading of a block
+that ends after a call that does not return, which is `t-noret`'s shape at the erased
+floor; it states no typing rule. Queries run this stage over `records/findings.md`:
+"bottom", "noreturn", "non-returning", "empty type", "diverg" (FD-236 alone, case
+folded). Owed research, returned here: how a typed IR types a call that does not return
+(LLVM's `noreturn` attribute, and a typed assembly language's halting instruction, TAL's
+`halt[τ]`, TALTR), so K9's rule cites its precedent.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -238,8 +302,12 @@ of a halting instruction, TAL's `halt[τ]`, TALTR), so K9's rule cites its prece
 | 9 | `E413` step 5, the refined rows, after `E346` commit 2a and `E363` step 3 | one commit | none (`check.chiral`), or P3 if `E363`'s translation moved the lowering |
 
 A series commit is built new and every gate it names runs on that candidate compiler; the
-promoted binary moves once, at P2. A series rebased onto a newer base is re-run on it
-before P2 (one lib-touching build in flight at a time).
+promoted binary moves once, at P2. The series is built in one worktree of master and lands
+on master in one push, commits a, b and c with P2's promoted binary, so no checkout of
+master ever holds a series commit beside a binary that was not built from it, and no other
+lane's build, which compiles master's sources with master's binary, can promote a part of
+the series. A series rebased onto a newer base is re-run on it before P2 (one lib-touching
+build in flight at a time).
 
 ### Step 0: base reads (no commit)
 
@@ -251,6 +319,8 @@ before P2 (one lib-touching build in flight at a time).
 - `E346` commit 2a, `E363` step 1 (which also edits `NDef`, `NTalTy`, `ncore->core` and the
   five `ndef` patterns, `E363` SPEC `:170-193`), `E325` (`NDCtor`'s quantities), `E368`:
   which landed; whichever lands second re-spells the shared pattern sites.
+- `E416`: its SPEC audited and its steps matched to orders 2, 4, 6 and 7 above. Not yet
+  audited: orders 1 and 3 may land, and the series does not open.
 - G18: `def ck-prog` absent from the compiler blob. Present: step 2 owes build-new and a
   promotion, `C1 == C2` expected.
 - The phase: 205 (`run_phase` lines reach 201; SPECs claim 202, `E414`; 203 and 204 left
@@ -268,7 +338,8 @@ before P2 (one lib-touching build in flight at a time).
   mutants; and any gate since added. At `6f995fd9` an untracked
   `prog/gate-peel-index.chiral` (another lane) quotes `term->ntalty-targs` in its mutant MA;
   if it has landed, its needle is counted here.
-- Baselines for step 4b: Phase 58's `tools/test/samples/e39/corpus.tsv` (39 rows) and a
+- Baselines for step 4b: Phase 58's `tools/test/samples/e39/corpus.tsv` (38 rows, 16
+  compiling) and a
   listing of every compiling root's ELF; Phase 61's listings over its fixtures (`E345` K6's
   reading); `E345`'s Phase 145 `P1` cast count; the self-compile's peak heap and wall clock.
 - **Size:** reads only.
@@ -276,7 +347,7 @@ before P2 (one lib-touching build in flight at a time).
 ### Step 1: the forms, nothing producing them (promotion P1)
 
 - **Targets:** `lib/lowering/tal/ssa.chiral`, `lib/lowering/lowspec.chiral`,
-  `lib/lowering/upper/lower.chiral` (`LCore`, `St`, `ExprR`), and every pattern and
+  `lib/lowering/upper/lower.chiral` (`LCore`, `St`, `ExprR`, `EA`), and every pattern and
   constructor site K3 names in `check.chiral`, `erase.chiral`, `optimize.chiral`,
   `eval.chiral`, `eff-lower.chiral`, `compile-front.chiral`, `compile-back.chiral`; the
   fixtures `prog/e263-n-ary-return.prog`, `prog/e265-transparent.prog`,
@@ -288,13 +359,16 @@ before P2 (one lib-touching build in flight at a time).
   `M23.new`, `M23.old`.
 - **Change:** K3's forms. Every producer writes `0`, `nil`, the declaration's parameter
   count for `arity` (`datas->n-k` writes the length of `params`, `compile-front.chiral:371-377`)
-  and no `tt-var`, `tt-bot`, `t-noret`, `nc-inst`, `lc-inst` or `er-noret`. The new arms:
+  and no `tt-var`, `tt-bot`, `t-noret`, `nc-inst`, `lc-inst`, `er-noret` or `ea-noret`. The
+  new arms:
   `check` refuses `tt-var` against everything but itself and reads `tt-bot` below
   everything (unreachable here); a non-empty type argument list refuses `call: type
   argument count does not match the callee` until step 2; `t-noret` refuses `noret: not yet
   checked` until step 2; `erase`, `optimize`, `eval` per K3; `ntalty->talty` maps `nt-var`
-  and `nt-bot`; `ncore->core` maps `nc-inst`; `expr` and `tail` answer `er-skip "inst
-  stays upper"` on `lc-inst` until step 4. The `tt-word` comment
+  and `nt-bot`; `ncore->core` maps `nc-inst`; `expr` and `expr-app` strip `lc-inst` and
+  lower its head, step 3's arm landed early, so no skip site is added (the arc's direction,
+  `docs/arcs/lowering-and-emit-arc.md:740`) and no producer reaches it before step 3.
+  The `tt-word` comment
   (`ssa.chiral:17-21`) names `tt-var` as the type of an erased type variable from step 4
   on (design R4).
 - **The build rule.** `ssa`, `lowspec`, `lower`, `erase`, `optimize`, `eval`, `eff-lower`,
@@ -323,9 +397,12 @@ before P2 (one lib-touching build in flight at a time).
     past its arity or at an index position`).
   - `ck-app` on `i-call` and `i-prim`: the count (`call: type argument count does not match
     the callee`), well formedness, the signature substituted, then `E345`'s relation at each
-    seat and the annotation equal to the substituted result (`return type annotation does
-    not match signature`); an `i-call` or `i-prim` whose substituted result holds `tt-bot`
-    refused (K9).
+    seat and the substituted result below the annotation by `E345`'s `tys<=?`, which
+    replaces today's `tys=?` at `check.chiral:175` (`return type annotation does not match
+    signature`); an `i-call` or `i-prim` whose substituted result holds `tt-bot` refused
+    (K9). An equality there would leave M4 unable to redden T-ret-stronger and MB unable to
+    make T-halt-forge accept; no base verdict differs between the two (the audit's model,
+    mode `ANN-EQ`, 0 rows moved).
   - The abstract body: `tal-ty<=?` meets `tt-var k` with `tt-var k` alone and puts it below
     `tt-word` (design question 5); `const-fits?` answers false at `tt-var` (`const: a
     constant at a type variable`); `i-cast` refused where its target mentions a `tt-var` at
@@ -337,8 +414,8 @@ before P2 (one lib-touching build in flight at a time).
     the function (`con: an argument names a variable the function does not bind`).
     `ck-branches` binds each field at its type substituted by the scrutinee's list.
   - K7's slot rule (`slot: the annotation is not above the carrier's element`); K10's
-    variance table in `ck-prog`, threaded through `CEnv`'s `datas` (a pair beside it, or a
-    fifth field: whichever leaves `cenv`'s 4 constructor sites untouched is taken).
+    variance table, computed from `CEnv`'s `datas` where `ck-fn` reads it, so the five
+    direct `ck-fn` callers see it; `cenv`'s constructor sites untouched.
   - `t-noret` per K9; `seed-params` and `ck-fn` read the count.
   - The B1 and B3 comments rewritten to state the variable and the empty type.
 - **Change, the gate,** `N10`'s protocol (`docs/arcs/parts/enforcement-N10.md:238-247`),
@@ -353,8 +430,12 @@ before P2 (one lib-touching build in flight at a time).
   generation; the probe and judge are built by the promoted binary. G18 moved: build-new,
   promote, `C1 == C2`.
 - **Acceptance:** Phase 205 at §4's step-2 set with every step-2 mutant red where pinned;
-  Phase 141 (or the census) exactly as at step 0 (K11); Phase 145 green; every needle into
-  `check.chiral` matching once.
+  Phase 141 (or the census) exactly as at step 0 (K11); the whole suite as at step 0, since
+  every probe importing `lowering/tal/check` reads the new rules with no promotion between
+  (`prog/e259-region-buffer.prog`, `prog/e263-n-ary-return.prog`,
+  `prog/e383-porttype-carrier.prog`, `prog/optimizer-census.prog`,
+  `prog/e186-capture-fields.prog`, `prog/tail-area-census.prog`, `prog/e384-skips.prog`),
+  Phase 61's `tc` lines included; every needle into `check.chiral` matching once.
 - **Size:** L. `check.chiral` about 150 lines (substitution and well formedness 35, the
   abstract body and cast 20, `ck-con` and branches 25, slots 10, variance 35, `t-noret` 15,
   comments 10); probe about 380, judge about 260, front end about 90.
@@ -365,16 +446,21 @@ before P2 (one lib-touching build in flight at a time).
   `lib/lowering/upper/lower.chiral`; Phase 205's front rows (`F`) with
   `prog/e413-front-rows.prog` (new) and `tools/test/samples/e413/f1.prog`.
 - **Change:** K1 and K2 whole; K8 in `prim->n`; `NDef`'s, `NPrim`'s and `NData`'s counts
-  written. In this commit only, `ntalty->talty` maps `nt-var` and `nt-bot` to `tt-word`, and
-  `expr` and `expr-app` strip `lc-inst` and drop its list, so no `TFn` holds a `tt-var` and
-  no instruction a type argument (design `:267-273`). Capture-fields' knob
-  (`e186-no-ground-spelling?`) loses its `t-var` arm in this commit, since `term->ntalty`
-  no longer answers the word there.
+  written. In this commit only, `ntalty->talty` maps `nt-var` and `nt-bot` to `tt-word`,
+  `def-sigs`, `nprim->ts` and `compile-fn` still write `ntv 0` onto `TalSig` and `TFn`, and
+  `expr` and `expr-app` still drop `lc-inst`'s list (step 1's arm), so no `TFn` holds a
+  `tt-var` or a count and no instruction a type argument (design `:267-273`); a count on a callee with no argument at
+  its call would be refused by step 2's count rule. Capture-fields' knob
+  (`e186-no-ground-spelling?`) keeps its `t-var` arm here: the fields it reads are
+  `#(clo)`'s, whose variables K1 leaves at the word until `E416`'s closure pass (series b),
+  which removes the `t-var` arm with the `t-pi` arm.
 - **The build rule.** In the closure. Built new and tested on the candidate; not promoted
   (series). The emitted code does not move: the candidate's `C1 == C2`, and its Phase 58
   ELFs equal the base's.
 - **Acceptance (candidate):** Phase 205's `F` rows; Phases 25, 26, 57, 61, 141 as at step 0;
-  every needle into `compile-front.chiral` matching once.
+  the audit's front census (`e413a-front.prog`) over the candidate's sources at 0 defs, 0
+  prims and 0 data declarations that lower at step 0 and stop here, over the compiler and
+  every root; every needle into `compile-front.chiral` matching once.
 - **Size:** M. `compile-front` about 130 lines (`term->ntalty`'s scope and its 7 callers 45,
   `peel-doms` 15, `term->ncore` and helpers 40, the maps' flags 10, `prim->n`'s empty
   result 10, blame mirror 10), `compile-back` 10, `lower` 6; front probe about 120.
@@ -387,7 +473,8 @@ before P2 (one lib-touching build in flight at a time).
 - **Change:** `ntalty->talty` writes `tt-var k` and `tt-bot`; `def-sigs`, `nprim->ts`,
   `ndatas->ddatas` and `compile-fn` carry the counts; K5 (`St`'s count, `l-subst`,
   `emit-call`, `mk-calls`, `outline`, `build-outline`, `l-ty-meet`), K6 (`expr-con`), K7's
-  annotation (`mk-slot-get` gets the substituted result), K9 (`er-noret` and `t-noret`).
+  annotation (`mk-slot-get` gets the substituted result), K9 (`er-noret`, `ea-noret` and
+  `t-noret`).
   `build-binders`' placeholder stays `tt-word` (design question 10). `ttype`'s `u-erased`
   arm (`lower.chiral:49`) stays: it types no register (`LE100` question 18).
 - **With it, in the next commit:** `E416`'s lowering (arm binder types, the dispatcher's
@@ -464,7 +551,21 @@ before P2 (one lib-touching build in flight at a time).
   (§7) carried into `check.chiral`'s forms. A refined row's "`[0,255]` buffer, 300 written"
   has a ground twin, suffix `-g`: the element `tt-i64` and the wrong value a `tt-str`, the
   same forgery of a value's type through a variable or a carrier, so it is gated at step 2;
-  its refined form is gated at step 5.
+  its refined form is gated at step 5. Every step-2 row is ground, since no `tt-rng` exists
+  before `E346` commit 2a: where the prototype's row is refined (`box-ok`, `ret-stronger`,
+  `sget-unbound`, `arr-write`, `data-ill`), its step-2 form puts `tt-i64` at the
+  refinement, and a writer that stores the `tt-str` (`boxput-nil`, `bput-nil` in the
+  `-g` rows) takes its value at `tt-word`. A ground type has no proper supertype but the
+  word, so `T-box-widen-g` is a plain refusal and its widening is gated only by
+  `R-box-widen` at step 5; of the design audit's five smuggling rows, three (`box-forge`,
+  `box-absent`, `buf-absent`) smuggle in ground form at step 2 and two (`box-widen`,
+  `lst-cast`) need a refinement and wait for step 5. **Measured before the build**: the
+  audit's model (`e413m/tal.chiral` and `e413m-probe.prog`,
+  `records/probes/session-5ac3cc62-e413-audit.tar.xz`, the LE99 audit's prototype with
+  `tt-bot`, `t-noret` and one mode per mutant, run on shredtower) gives every step-2 `T`
+  row below the wanted verdict and every step-2 mutant the red set pinned below, save
+  `T-X1`, `T-E1`, `T-F1` and MX, which need the real `erase`, `eval` and `fold`. 81 rows
+  (56 `T` at step 2, 5 `F`, 5 `P`, 15 `R`) and 23 mutants.
 
 | row | step | the attempt | wanted |
 |---|---|---|---|
@@ -478,7 +579,7 @@ before P2 (one lib-touching build in flight at a time).
 | T-g-wordin | 2 | a word written into a slot of `tt-var 0` | `argument arity or type mismatch` |
 | T-g-arith, T-g-case, T-g-handle | 2 | the variable's register as a prim operand, a scrutinee, a handle | today's three messages |
 | T-g-ill, T-g-count, T-fn-ill, T-mk-cons-bad | 2 | an unbound type argument, a wrong count, a free variable in a signature, a constructor against its fields | the four messages of step 2 |
-| T-box-ok, T-box-inst-var, T-boxput, T-boxput-nil, T-bput-nil | 2 | the `Box` wrapper used soundly | ok |
+| T-box-ok, T-box-inst-var, T-boxput, T-boxput-nil, T-bput-nil | 2 | the `Box` wrapper used soundly, at a `tt-i64` element | ok |
 | T-box-forge-g, T-box-widen-g | 2 | a `Buf i64` in a `Box`, the writer through the wrapper at the word, at `tt-str` | `argument arity or type mismatch` |
 | T-box-absent-g, T-buf-absent-g | 2 | the `Box`, the `Buf`, met at an absent list, a `tt-str` stored | `argument arity or type mismatch` |
 | T-data-ill | 2 | a field naming variable 1 of a one-parameter data | `data: a field names a variable past its arity or at an index position` |
@@ -490,8 +591,8 @@ before P2 (one lib-touching build in flight at a time).
 | T-halt-forge | 2 | `i-prim "halt"` whose result is returned at a declared `tt-str` | `prim: a non-returning prim outside a terminator` |
 | T-halt-ok | 2 | `t-noret` over `halt`, in a function declaring `tt-var 0` and in one declaring `tt-i64` | ok |
 | T-noret-ret | 2 | `t-noret` over `+` | `noret: the prim returns` |
-| T-v1 | 2 | the variance table over `Buf`, `Hbuf`, `Arr`, `Lst`, `Box`, a declaration reaching `Box` | `inv` at `Buf` 1, `Box` 0 and the third declaration's position; `cov` elsewhere |
-| T-X1 | 2 | `erase-fn` of a `TFn` with type arguments beside its twin with none | equal `NFn` |
+| T-v1 | 2 | the variance table over `Buf`, `Hbuf`, `Arr`, `Lst`, `Box`, and a declaration reaching `Box`, listed before it | `inv` at `Buf` 1, `Box` 0 and the third declaration's position; `cov` elsewhere |
+| T-X1 | 2 | `erase-fn` of a `TFn` with type arguments beside its twin with none; of a `t-noret` over `halt` beside its `i-prim` then `t-ret` twin | equal `NFn`, both pairs |
 | T-E1 | 2 | `tal-eval` through an instantiated call | the twin's value |
 | T-F1 | 2 | `fold` over an instantiated `i-prim` | the twin's result |
 | F1 | 3 | `f1.prog` peeled: a polymorphic def and its callers, printed as `NDef`s | the def's `ntv 1`, its kept domain `nt-var 0`; the calls' `nc-inst` lists: the caller's own variable `nt-var 0`, a ground `nt-i64`, a compound `nt-data Maybe (nt-var 0)` |
@@ -501,12 +602,12 @@ before P2 (one lib-touching build in flight at a time).
 | F5 | 3 | `sk-peel` for a kept domain naming an erased non-type binder | today's message and position |
 | P1 | 4 | `p1.prog` lowered: a generic writer called at a ground and at the caller's variable; every `TFn` through `ck-prog` | `ntv` and every `targs` printed and pinned; every `tc` ok |
 | P2 | 4 | `p2.prog`: a non-tail case in a generic def | the outlined block's `ntv` its parent's, called at `(tt-var 0)` |
-| P3 | 4 | `p3.prog`: `halt` in tail and in non-tail position | both blocks end at `t-noret`; nothing after the non-tail one lowered |
+| P3 | 4 | `p3.prog`: `halt` in tail position, as a `let`'s value, and as a call's argument (the `expr-args` path) | every such block ends at `t-noret`; nothing after a non-tail one lowered |
 | P4 | 4 | `p4.prog`: `buf-get` at an `I64` buffer | `i-sget` annotated `tt-i64`; no cast at the read |
 | P5 | 4 | `p1.prog` to `p4.prog` compiled by P2 and run | pinned outputs |
 | R-use-ok, R-use-k, R-use-copy, R-use-list, R-use-300, R-use-e185, R-use-forge, R-box-forge, R-box-widen, R-box-absent, R-buf-absent, R-inst-own, R-tail-forge | 5 | the refined forms of the `-g` rows, `[0,255]` and 300 | the design's verdicts (§2, §7) |
 | R-lst-cast | 5 | a list of words cast to `(Lst [0,255])`, its head returned through `head-or` | `cast: the target holds a refinement its source does not` |
-| R-halt-forge | 5 | `halt` instantiated at `[0,255]`, the result returned at a refined return | refused, T-halt-forge's message |
+| R-halt-forge | 5 | `halt` (no type argument: `ntv 0`, K8) whose result is returned at a refined declared return | refused, T-halt-forge's message |
 
 `peek-arith` is `E416`'s row (the 2026-11-22 settlement, design `:422`) and is not repeated
 here.
@@ -518,19 +619,20 @@ here.
 | mutant | step | edit | reddens |
 |---|---|---|---|
 | M1 | 2 | the cast rule off: a cast into a variable falls to `E345`'s downward rule | T-g-cast |
-| M2 | 2 | a carrier's and a data parameter's arguments covariant (K10 off) | T-use-forge-g, T-box-forge-g, T-box-widen-g, T-box-absent-g, T-buf-absent-g, T-kont-bad-inst, T-tail-forge-g |
+| M2 | 2 | a carrier's and a data parameter's arguments covariant (K10 off) | T-use-forge-g, T-box-forge-g, T-box-absent-g, T-buf-absent-g, T-kont-bad-inst, T-tail-forge-g |
 | M3 | 2 | `const-fits?` answers true at `tt-var` | T-g-const |
-| M4 | 2 | `tt-word` meets `tt-var` downward with no cast | T-use-e185-g, T-g-wordin, T-g-ret-word, T-case-absent-var, T-disp-into-var, T-ret-stronger |
-| MS | 2 | `ck-app` meets the raw signature, no substitution | T-use-ok-g, T-use-k-g, T-use-copy-g, T-use-list-g refuse |
-| MW | 2 | `tck-wf?` answers true | T-g-ill, T-fn-ill, T-con-unbound |
+| M4 | 2 | the live word arm back in one direction: `tal-ty<=?` puts `tt-word` below every type with no cast (the prototype's `wild`; narrowed to a `tt-var` target it leaves T-use-e185-g and T-ret-stronger refused, model mode `M4-narrow`) | T-use-e185-g, T-g-wordin, T-g-ret-word, T-case-absent-var, T-disp-into-var, T-ret-stronger |
+| MS | 2 | `ck-app` meets the raw signature, no substitution | T-use-ok-g, T-use-k-g, T-use-copy-g, T-use-list-g, T-box-ok refuse; T-kont-bad-inst accepts; T-ret-stronger refuses at the argument instead |
+| MW | 2 | `tck-wf?` answers true | T-g-ill, T-fn-ill, T-con-unbound, T-data-ill (the declaration check reads `tck-wf?`) |
 | MC | 2 | the count check removed | T-g-count |
 | MD | 2 | the declaration check removed | T-data-ill |
-| MK | 2 | `ck-con` reads the fields raw (`E345`'s K2) | T-mk-cons-bad accepts; T-mk-cons refuses |
+| MK | 2 | `ck-con` reads the fields raw, no substitution | T-mk-cons-bad accepts; T-use-list-g and T-box-ok refuse; T-box-forge-g, T-box-widen-g, T-box-absent-g refuse at the constructor instead (T-mk-cons is unmoved: inside its generic def the raw fields are the substituted ones) |
 | ML | 2 | the slot annotation not tied to the element | T-sget-unbound |
-| MB | 2 | `prim->n`'s and the checker's empty result off: `exit` and `halt` keep their variable, `i-prim` at a `tt-bot` result admitted | T-halt-forge accepts; F4 (front probe over the same scratch `lib/`) |
+| MB | 2 | the checker's refusal of an `i-prim` or `i-call` at a `tt-bot` result off (the probe's `halt` signature is hand-built at the empty result) | T-halt-forge accepts |
+| MB2 | 3 | `prim->n`'s empty result off: `exit` and `halt` keep their variable (`ntv 1`, `ret (nt-var 0)`) | F4 |
 | MN | 2 | `t-noret` admits a returning prim | T-noret-ret |
-| MV | 2 | the variance fixpoint stops after one pass | T-v1 (the third declaration) |
-| MX | 2 | `erase-instr-onto`'s `t-noret` arm erases to the call alone | T-X1 over the `t-noret` twin |
+| MV | 2 | the variance fixpoint stops after one pass | T-v1 (the third declaration, listed before `Box` so one pass in declaration order misses it whichever table the pass reads) |
+| MX | 2 | `erase-term`'s `t-noret` arm erases to the call alone, no `n-ret` | T-X1 over the `t-noret` twin |
 | MF1 | 3 | `tnc-keep` drops every erased argument (today's) | F1 |
 | MF2 | 3 | every erased binder numbered, ghosts included | F2 |
 | MF3 | 3 | a field's `t-var i` read as parameter `i` | F3 |
@@ -578,8 +680,13 @@ here.
     re-spells; step 5 waits on `E346` commit 2a and `E363` step 3.
   - `E325` (ahead): `NDCtor` and `DCtor` gain quantities beside this element's `arity`; one
     re-spells the other's patterns.
-  - Phase 26 (`E186`): its knob loses the `t-var` arm at step 3 and the `t-pi` arm with
-    `E416`; R4 reddening on correct output is the signal its header names.
+  - Phase 26 (`E186`): its knob keeps the `t-var` arm through step 3 (K1: `#(clo)`'s
+    field variables stay the word until `E416`'s closure pass) and loses it with the `t-pi`
+    arm in `E416`'s commits; R4 reddening on correct output is the signal its header names.
+  - `lowering-and-emit/LE103` (open): K8 reads the empty result off a prim's declared type,
+    so a library prim redeclared with a bare-variable codomain in no kept domain would be
+    written `t-noret` while its routine returns. Every extern's type is trusted today and
+    `LE103` fixes a library prim's type at the loader; the empty result rests on it.
   - `prog/gate-peel-index.chiral` (untracked at `6f995fd9`, another lane): its `MA` needle
     quotes `term->ntalty-targs`; step 3 re-counts it.
 - **Follow-on:** none minted here.
@@ -587,3 +694,97 @@ here.
   [[decisions/decision-tal-word-top]], [[banks/erasure]], `records/author-calls.md:546`,
   `:812`, FD-232, FD-233, `E185`, `E325`, `E344`, `E345`, `E346`, `E363`, `E368`, `E416`,
   `lowering-and-emit/LE102`, `emitted-speed/X19`.
+
+## 6. SPEC audit, 2026-11-23
+
+**Verdict: PASS after 33 fixes**, no author-tier FLAG; `status: audited`. HEAD read at
+`3c99e2b7`; no `lib/` or `prog/` file differs from `6f995fd9`, where the SPEC's citations
+were read. Nothing of this element can build before `E345` steps 1 to 3, so the rows and
+mutants were run as far as a model reaches; the build re-pins any verdict the real
+checker gives differently and says so.
+
+**Probes.** Three scratch programs, each built by the promoted binary and run on
+shredtower through `tools/contain/remote.sh` at HEAD, under `contain.sh` at 3072 MB, peak
+310 MB. Sources and logs in `records/probes/session-5ac3cc62-e413-audit.tar.xz`; no ELF.
+
+| probe | what it runs | result |
+|---|---|---|
+| `e413a-front.prog` | K1's and K2's scoped `term->ntalty` beside today's peel, over the compiler and 483 resolving roots (Phase 58's, `prog/`, every `tools/test/samples` program) | `#(clo)` stops in 59 roots, the compiler among them; 0 of 2,070 globals, 0 of 88 prims and 0 of 381 type arguments refuse beyond K2's 8; the empty result reaches `exit` and `halt` alone |
+| `e413a-slot.prog` | today's lowering of each root, every slot access's handle element beside its annotation or value | 0 slot forms in the compiler; 0 K7 refusals over the 16 compiling Phase 58 roots and 45 buffer roots |
+| `e413m-probe.prog` over `e413m/tal.chiral` | the LE99 audit's prototype with `tt-bot`, `t-noret`, the ground twins and one mode per mutant | every modelled step-2 row at its wanted verdict; the pinned red sets as fixed below; an annotation by equality moves no base row |
+
+**The series.** Every state is promoted or held off master: P1 at `C1 == C2`; the checker
+outside the closure (G18's fallback stated); series a, b, c built in one worktree and
+landed with P2 in one push (fix 13), so no other lane's build promotes a part of it; step
+4b and step 5 after. No `tt-var` lands before `E345` steps 2 and 3: step 0 stops the whole
+element on them, and step 2's variables live in hand-built probe `TFn`s alone.
+
+**`exit` and `halt`.** The empty result is read off the declared type by `prim->n` (K8)
+and checked at `t-noret` (K9); the hand prim table (`compile-back.chiral:65`) holds
+neither. The claim that no byte moves at the five sites held for the instructions and not
+for the frame: at `E345`'s base the tail result meets the declared return through a cast,
+which goes with `t-noret` (fix 6). Their erasure must take the crossing path (fix 4).
+
+**Phase 58 and 61.** The register-and-`nregs` reading rests on `E345` K6's measurement of
+the inverse change and on a cast erasing to a rename; stated as an inference that step 4b
+checks line by line (fix 12).
+
+**Fixes.**
+
+1. **K1, `#(clo)`.** Its fields name the enclosing def's binders; under the data scope it
+   was dropped whole and every closure-using def stopped at step 3. A field variable past
+   the parameters stays `nt-word` until `E416`'s closure pass, in the series.
+2. **K1, the seven callers** named with their lines; none outside `compile-front`.
+3. **K3, the matchers**: `tp-collect`, `eff-lower`'s terminator walk, `optimize`'s four,
+   `eval`'s, `compile-back`'s, `check`'s, and the two fixture walks were missing.
+4. **K3, erasure** of `t-noret` through `erase-instr-onto`, since `exit` and `halt` are
+   crossings.
+5. **K3, K9, `EA`** gains `ea-noret`; the six `ExprR` and three `EA` matchers cited.
+6. **K3, the bytes** at the five sites: `E345`'s return cast goes.
+7. **K5**: a count mismatch adds no skip site (the arc's direction holds skip sites to
+   shrink only); the checker refuses it.
+8. **Step 1**: `lc-inst` stripped, not skipped.
+9. **K10**: the variance table computed where `ck-fn` reads it; five probes call `ck-fn`
+   directly and would read M2's world.
+10. **K11**: handles carry present lists; the basis is the slot probe, and step 2's
+    acceptance is the suite.
+11. **K12**: an unannotated `nil` in a `let` does not load today.
+12. **K13**: the listing reading's basis.
+13. **The series** lands with P2 in one push.
+14. **Step 0**: `E416`'s SPEC audited before the series opens.
+15. **Step 0**: Phase 58's corpus is 38 rows, 16 compiling.
+16. **Step 2**: the annotation by `tys<=?`, not equality.
+17. **Step 3**: counts stay 0 on `TFn` and `TalSig` until step 4.
+18. **Step 3, §5**: capture-fields' knob keeps its `t-var` arm until `E416`.
+19. **Step 3**: the front census as acceptance.
+20. **§4**: every step-2 row ground; the five smuggling rows split three at step 2, two at
+    step 5; the counts, 81 rows and 23 mutants.
+21. **T-X1** carries the `t-noret` twin MX reddens.
+22. **P3** puts `halt` at a call's argument, the path MP3 cuts.
+23. **R-halt-forge**: `halt` takes no type argument after K8.
+24. **M2**: T-box-widen-g does not redden in ground types.
+25. **M4**: the edit is the prototype's one-way word arm; narrowed, two pinned rows stay
+    refused.
+26. **MS**: T-box-ok refuses and T-kont-bad-inst accepts besides the four.
+27. **MW**: T-data-ill, through the declaration check.
+28. **MK**: the measured set; T-mk-cons does not move.
+29. **MB** split: the checker half at step 2, the front half (MB2) at step 3, where K8
+    first exists.
+30. **MV**: the third declaration listed before `Box`.
+31. **MX**: `erase-term`'s arm; `erase-instr-onto` has no terminator arm.
+32. **§5**: `LE103`, on which K8's reading of the declared type rests.
+33. **§2, prior art**: FD-236 does pin the terminator after a non-returning call.
+
+**`LE102`.** Holds as its own row: K6 is the fold the arc row offers, the rest needs a
+variance call no design has made, the compiler's count is 0, and the source form does not
+load unannotated. The direction (`docs/arcs/lowering-and-emit-arc.md:740`) is met: an arc
+row owns it.
+
+**Prior art.** FD-233 and FD-232 as §2 states. §2 said no row touched a non-returning
+call; FD-236 (`records/findings.md:6724`) pins LLVM's `unreachable` after one and its
+`NoTrapAfterNoreturn` option, now cited there (fix 33). The typing rule's precedent (TAL's
+`halt[τ]`, LLVM's `noreturn` attribute) stays owed research, unpinned; queries run this
+audit over `records/findings.md`: "noreturn" and "unreachable" case folded (FD-236),
+"halt[" (none).
+
+**Next:** `E413` builds after `E345` steps 1 to 3; the series waits on `E416`'s SPEC audit.
