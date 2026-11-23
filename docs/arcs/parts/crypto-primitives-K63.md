@@ -1084,7 +1084,7 @@ The mechanisms above name these gate rows; their numbers are the SPEC's.
   128 B exactly, and the carrier's length is checked before its key is used;
 - `docs/banks/wire.md:871-899`: output-map rows for `g-log-link`, `g-log-agg`
   and the three `d-log` arms, in the change where `E207` takes them
-  (`docs/banks/wire.md:903`); `g-log-link`'s line is the head's, and whether
+  (`docs/banks/wire.md:914`); `g-log-link`'s line is the head's, and whether
   the head travels on a wire is `KC74`'s;
 - `docs/definitions/bug-classes.md:660`: rows 6 and 34's classes, for the
   register;
@@ -1225,7 +1225,7 @@ relied on.
   `g-log-link` at 512 on `:638`, `g-log-agg` at 128 on `:637`'s tag rule,
   `d-log` at 256 as a derived key;
 - `docs/banks/wire.md:871-899`: a `crypto/record` module row, which
-  `docs/banks/wire.md:903` asks of a new `crypto/` module in the same change;
+  `docs/banks/wire.md:914` asks of a new `crypto/` module in the same change;
 - `docs/banks/attack-position.md:645-697`: rows 20, 24 and 34 and the closing
   paragraph as corrected at `:1037`, `:1041`, `:1051` and `:1061`;
 - `docs/definitions/bug-classes.md:515` and `:661`: row 34's and row 6's

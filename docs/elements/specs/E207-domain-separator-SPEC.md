@@ -669,7 +669,7 @@ author-tier FLAG.
 - **Downstream, stale and owed elsewhere (not edited).**
   `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:55`,
   `:110`, `:128`, `:314` (sixteen values; `d-ratchet`'s two 256s owed);
-  `docs/banks/wire.md:870-901` (rows `d-ratchet rs-node` and
+  `docs/banks/wire.md:870-912` (rows `d-ratchet rs-node` and
   `d-ratchet rs-next` owed after `d-commit`);
   `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:249-251`,
   `:284-285` (`d-ratchet 0`/`1` to `rs-node`/`rs-next`);

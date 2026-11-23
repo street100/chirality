@@ -39,7 +39,7 @@ Measured 2026-11-22.
 
 - **Bank:** no bank names padding or size classes. [[banks/wire]] Shard 6
   holds the parcel budget tables (`docs/banks/wire.md:828-850`) and the output
-  map `E407` reads (`docs/banks/wire.md:871-901`); neither has a line for a
+  map `E407` reads (`docs/banks/wire.md:871-912`); neither has a line for a
   plaintext size class, which the arc already records
   (`docs/arcs/crypto-primitives-arc.md:810-815`). [[banks/attack-position]]
   Shard 4, the parser and decoder, is swept for the parcel decoder
@@ -68,7 +68,7 @@ Measured 2026-11-22.
 | an index over a closed sum refuses a mismatch at load and lowers when generic; any importer constructs at any index | `docs/arcs/parts/crypto-primitives-K49.md:89-103` (probes P1a, P1b, P2 of 2026-10-04) | measured then | `records/lenses/gaps.md:383` (GAP-28) |
 | a def at a concrete data-term index: lowers by `E243` | `docs/arcs/lowering-and-emit-arc.md:311` (`LE34`); `docs/elements/ledger.md:496` reads `design` | see the probe note | `E212`'s strict sites |
 | the shrinking of the bundle, waiting on this row | `docs/arcs/shrednet-arc.md:204` (`SN36`) | open | nothing |
-| the wire budget gate: one map row per `crypto/` module, a figure or `none (<reason>)` | `docs/banks/wire.md:871-901`; `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:30-44` | specced, draft | every `crypto/` module |
+| the wire budget gate: one map row per `crypto/` module, a figure or `none (<reason>)` | `docs/banks/wire.md:871-912`; `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:30-44` | specced, draft | every `crypto/` module |
 
 **The probe note.** Three probes were written to measure the smallest form, a
 class-indexed `Padded` with a concrete-index constructor, a mismatch, and a
