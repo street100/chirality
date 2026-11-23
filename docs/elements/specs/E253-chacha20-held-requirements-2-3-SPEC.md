@@ -628,7 +628,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
 
 ### Step 4: the module cut and the core's importer list. Waits on `N53`, `N54`, `N91`
 
-- **Waits on** `enforcement/N53` (`E331`, audited, unbuilt), `enforcement/N54`
+- **Waits on** `enforcement/N53` (`E331`, audited, unbuilt), `enforcement/N54` ⚑ *2026-11-22 (CP-97): step 4 also waits on `K58` part 5, since `crypto/poly1305` is not on the core's importer list and `pl-otk` calls block 0 until then.*
   (open, no design) and `enforcement/N91` (open, no design;
   `docs/arcs/enforcement-arc.md:1698`, whose row records that neither a fixture
   module nor "roots get an identity" can be built as stated until its design
@@ -643,7 +643,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
   `block-init`, `st-add`, `st-bytes`, `cha-run`, `cha-block0`, and the typed
   block `cha-block-at (-> ChaKey ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes)`,
   today's `chacha-block` body. Its importers are named: `crypto/chacha`,
-  `crypto/otk`, and the gate identities of `E253` and `E246`, never `<root>`. (⚑ *audit 2026-11-22: the gate identities are `N91`'s form, which its row says cannot be built as stated until its design tells a gate run from a product run; this list waits on that design with the rest of the step*)
+  `crypto/otk`, and the gate identities of `E253` and `E246`, never `<root>`. (⚑ *audit 2026-11-22: the gate identities are `N91`'s form, which its row says cannot be built as stated until its design tells a gate run from a product run; this list waits on that design with the rest of the step*) ⚑ *2026-11-22 (CP-97): no `E246` gate row imports `crypto/chacha-core`, so the `E246` gate identity has no consumer and leaves the list.*
   `lib/crypto/chacha.chiral` keeps `ChaXorR`, `chacha-block` as the one-line
   application of `cha-block-at`, `cx-blocks`, `cx-run` and `chacha-xor`, and
   defines no def that applies `cha-block0` or `block-init`. `crypto/otk`'s
@@ -689,7 +689,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
 |---|---|---|
 | today | `pl-otk` applies `chacha-block` at 0; the entries admit 0 | false |
 | 1 | `E253` step 1: the entries at `[1, 2^32)`, `cha-run`, `cha-block0`, `pl-otk` on `cha-block0` | false against a module that imports `crypto/chacha` and applies `cha-block0`, or `block-init` at 0 (⚑ *or `cha-run` over a state built by `cha-st`; audit 2026-11-22*); the entries hold |
-| 2 | `E246` steps 4 and 5: `otk-c0-bytes`, the file's one counter-0 call, applies `cha-block0` (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:222-231`, `:254`); that SPEC's touch is owed to it | as at 1 |
+| 2 | `E246` steps 4 and 5: `otk-c0-bytes`, the file's one counter-0 call, applies `cha-block0` (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:222-231`, `:254`); that SPEC's touch is owed to it | as at 1 | ⚑ *2026-11-22 (CP-97, the `E246` SPEC's re-audit): the order printed here and at `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:694` and `:812` is not buildable, since `E246` step 1 waits on `enforcement/N53` and `N54` and its step 3 on `N91`. The order the waits allow: `E253` step 1; `N53` and `N54`; `E246` steps 1 and 2; `N91`; `E246` step 3; `E246` steps 4 and 5; `K58` part 5; `E253` step 4.*
 | 3 | `crypto-primitives/K58` part 5: `aead-seal` and `aead-open` onto `E246`'s record, `pl-otk` gone | as at 1 |
 | 4 | `enforcement/N53` (`E331`), `N54`, `N91` built | as at 1 |
 | 5 | `E253` step 4 | true at the loader |
