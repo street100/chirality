@@ -36,8 +36,9 @@
 # -S run routes Phase 158 (the seal's gate, E360) through the root helper
 # tools/contain/shredtower-seal-root.sh installs (records/author-calls.md:839):
 # COMMAND, if given, runs first as above (the build the phase needs), and
-# only on its exit 0 does `sudo -n chirality-seal-root run NAME` run the
-# pinned tools/test/placement.sh from a snapshot of this checkout as real
+# only on its exit 0 does `sudo -n chirality-seal-root run NAME SHA` run the
+# pinned tools/test/placement.sh from a snapshot of that commit (its git
+# objects, plus the checkout's untracked build outputs) as real
 # root in fresh mount and pid namespaces. -S dry-run ships this tree's copy of
 # the helper and runs its dry run as shea: every check, the plan, no root.
 # With -S, COMMAND may be omitted.
@@ -121,8 +122,8 @@ rc=\$?
 [ \$rc -eq 0 ] || { echo "remote.sh: COMMAND exited \$rc; the seal step did not run" >&2; exit \$rc; }
 fi
 case "\$seal" in
-  run) exec sudo -n /usr/local/sbin/chirality-seal-root run "\$name" ;;
-  dry-run) exec sh "\$top/seal-root.sh" dry-run "\$name" ;;
+  run) exec sudo -n /usr/local/sbin/chirality-seal-root run "\$name" "\$sha" ;;
+  dry-run) exec sh "\$top/seal-root.sh" dry-run "\$name" "\$sha" ;;
 esac
 REMOTE
 rc=$?
