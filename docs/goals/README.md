@@ -66,6 +66,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/key-custody]] | stated 2026-09-30 and 2026-10-01, unbuilt: no arc names it, twelve conditions unopened, five leaning on rows of other goals' arcs | rows on [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]], [[arcs/memory-discipline-arc]] and [[arcs/custody-executes-arc]], and a collision with [[arcs/ownership-and-trust-arc]] `O14` |
 | [[goals/memopts]] | stated 2026-11-22, a derivation: nine conditions, each a part of a condition of self-hosting (4, 5), emitted-speed (1, 2, 4, 6), local-ai (1) or enforcement (1, 2), and three of its own ruled at [[records/author-calls]] `:824` (checker-core requirement 3, lowering-and-emit requirement 4, emitted-speed requirements 2, 4 and 7); 20 of 77 elements built | [[arcs/memory-discipline-arc]], [[arcs/emitted-speed-arc]], [[arcs/checker-core-arc]], [[arcs/lowering-and-emit-arc]] |
 | [[goals/alarm-response]] | ruled 2026-11-22, unbuilt: one arc opened, holding all three conditions, each a part of a parent goal's condition | [[arcs/alarm-response-arc]] |
+| [[goals/chirality-os]] | stated 2026-11-19 as phase 2, opened 2026-11-22 by `records/author-calls.md:835`, unbuilt and not dispatched while phase 1's order stands: no arc names it, six conditions unopened, four citing rows on other goals' arcs for a part | [[arcs/syscall-custody-arc]] and [[arcs/lowering-and-emit-arc]] for conditions 2 and 6, [[arcs/ownership-and-trust-arc]] for halves of 1 and 4, [[arcs/key-custody-arc]] for halves of 3 and 4, [[arcs/display-calculus-arc]] for 5's calculus |
 
 `independent-judgment` carries an arc as of 2026-09-01 and still has no element.
 `README.md` lists it under Honest limits, and
@@ -259,6 +260,20 @@ three conditions are parts of other goals' conditions, [[goals/own-web]] 3,
 line and leaving the parent's observation as the authority. It is separate from
 those three because each states one side of the response to bad input and none
 states the whole, which is what `:823` weighed and ruled.
+
+[[goals/chirality-os]] was stated by the author 2026-11-19 as phase 2 and is
+also a derivation. The author's words are at `.planning/DISPATCH-QUEUE.md:1790`,
+and the ruling that opened it is `records/author-calls.md:835`. The goal's first
+section cites the tracked text first: `docs/definitions/trust-boundary.md:131-136`
+names rung 2 as chirality running as the OS on metal, and
+`docs/decisions/decision-capability-model.md:105-108` hands the unchecked
+boundary to chirality's own kernel in phase 2. Five standing goals sit close and
+none claims it. [[goals/native-stack]] claims wire and screen on Linux.
+[[goals/chirality-machine]] claims silicon whose instruction set is the typed
+assembly; this goal runs on a machine that exists. [[goals/ownership-and-trust]]
+and [[goals/key-custody]] claim the register root and its spec; this goal is the
+OS that hosts the root's real implementation. [[goals/display]] claims every
+surface drawn from one typed value; this goal adds the surface the OS owns.
 
 ## Rules
 
