@@ -5,7 +5,7 @@ title: lower-level type variables, instantiated at every transfer, checked param
 kind: law
 origin: new
 req: 4
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -29,7 +29,8 @@ are in `records/probes/session-5ac3cc62-le99.tar.xz`; no ELF is archived.
   instantiates the callee's signature at those arguments before it meets each seat, and
   checks each body once with its variables abstract, so a proof about a buffer's elements
   survives a generic function that writes the buffer and reaches a list's elements;
-  erasure drops every type argument and no emitted byte moves. The form is
+  erasure drops every type argument, and the arguments emit nothing (what instantiation
+  does move is the frame slots of `E345`'s casts, §7 FIX 4). The form is
   `docs/decisions/decision-tal-word-top.md` §10 (`:327-473`), the revisit LE-48 took
   under `records/author-calls.md:812`.
 - **Serves:** requirement 4 of [[arcs/lowering-and-emit-arc]] as rostered, "Every state
@@ -147,7 +148,9 @@ What is missing, once §2 is subtracted:
    does not bind, all inside one dispatcher's arms: that is `LE100`'s existential
    capture. Seventeen of the 56 polymorphic defs call a dispatcher, whose result is the
    word until `LE100`; a word reaching a variable's seat is refused (`g-wordin`), so those
-   defs refuse at `ck-fn` until `LE100` lands beside this row (§5 question 13).
+   among them whose dispatcher result reaches a variable's seat refuse at `ck-fn` until
+   `LE100` lands beside this row (§5 question 13). The census counts the defs making the
+   call, so 17 bounds the refused set and the SPEC measures it.
 
 **Verdict:** a real delta. No shard holds a lower-level type variable; every piece §10
 names is unbuilt, and the two elements it rests on (`E345`, `E346`) are specced and
@@ -161,7 +164,8 @@ unbuilt.
   The callee is checked once, abstractly.
 - **Costs:** one list per call and prim in every `TFn`, 381 entries over the compiler's
   own calls (census); checker time per transfer, the published worst instruction to verify
-  (CERTINDEP:1484-1486); about 360 `lib/` lines (§6). No emitted byte.
+  (CERTINDEP:1484-1486); about 360 `lib/` lines (§6). No byte for the type arguments;
+  the frame slots of `E345`'s casts move where an instantiation changes a meet (§7 FIX 4).
 - **Forbids:** an instantiation the checker did not see; a generic body that forges a
   value of its variable (constant, cast, word); an unbound or miscounted argument. Each is
   a row the prototype refuses and a mode flips.
@@ -203,8 +207,8 @@ unbuilt.
 
 - **Chosen:** Shape A with A1. A is what the row and §10 name, what every typed assembly
   language FD-233 surveys does save TALT, and the only shape the census admits as written:
-  B cannot solve `exit`'s and `halt`'s result-only variable, and C moves bytes the row
-  says do not move and was eliminated by measurement in the decision. A1 is forced by the
+  B cannot solve `exit`'s and `halt`'s result-only variable, and C copies code per instantiation, so every
+  program's image grows, and was eliminated by measurement in the decision. A1 is forced by the
   front's import boundary.
 
 | # | Question | Disposition | Rationale / owner |
@@ -214,20 +218,23 @@ unbuilt.
 | 3 | How a data declaration's variables are numbered | RESOLVED | By parameter position, `DData`'s count its arity: `tt-data`'s argument list keeps a placeholder at every index position (`compile-front.chiral:96`, `:279`), so substitution is positional. A `tt-var k` in a constructor field is well formed only where `kind-flags` (`:52`) marks position `k` a type. |
 | 4 | How a type argument crosses from the front to the back | RESOLVED | A1 (§4): `nt-var k` resolved in the front against the def's binder table; the list rides a wrapper on the call's head in `NCore` and `LCore`; `ntalty->talty` gains the arm. |
 | 5 | Is `tt-var` below `tt-word` at every seat, a prim's included? | RESOLVED | Yes. §10 puts the variable below the word (`:398-399`), and §10's own list of `tt-word`'s surviving producers (the arrow, the dispatcher's domains, the index placeholder, `:427-439`) are seats generic code passes a variable to (`g-word` accepts). "No prim operand" holds by the relation: every prim with a concrete seat refuses a variable (`g-arith`). |
-| 6 | A cast into a variable; a constant at a variable | RESOLVED | Both refused (§10 `:399-401`, `:391-394`). The prototype shows each rule is the only thing refusing its forgery: M1 admits `g-cast` through `E345`'s downward rule alone, M3 admits `g-const`. `erase`'s `i-const` arm answers `xi-err` at a `tt-var`, unreachable from checked code. |
-| 7 | `E345`'s producer meet against a variable | RESOLVED | `l-ty-meet` (`E345` SPEC `:81-92`) meets `tt-var k` with itself alone and has no meet of a variable with the word or a concrete type, so the lowering never writes a cast into a variable and the checker refuses the site instead. Follows from question 6. |
-| 8 | A carrier's argument at a seat: covariant or invariant | RESOLVED | Invariant for a writable carrier, covariant at `Arr` and `tt-ro`, as `E368`'s `tck-elem-meet` specifies (`E368` SPEC `:148-158`) and FD-232 pins. The prototype measures why: M2 (covariant) admits `use-forge`, a word writer over a `[0,255]` buffer. |
+| 6 | A cast into a variable; a constant at a variable | RESOLVED | Both refused (§10 `:399-401`, `:391-394`). The prototype shows each rule is the only thing refusing its forgery: M1 admits `g-cast` through `E345`'s downward rule alone, M3 admits `g-const`. `erase`'s `i-const` arm answers `xi-err` at a `tt-var`, unreachable from checked code. The refusal reaches a refined type at any depth of the target's argument lists where the source does not hold that same type at that position: `E346` SPEC:624 and `E368`'s C-el refuse a cast to a refined type at the top level and at a carrier's element, and this row's data parameters put one inside a list's argument, where a cast from `(Lst word)` to `(Lst [0,255])` forged the element fact `head-or` then returned (audit row `lst-cast`, §7). |
+| 7 | `E345`'s producer meet against a variable | RESOLVED | `l-ty-meet` (`E345` SPEC `:81-92`) meets `tt-var k` with itself alone and has no meet of a variable with the word or a concrete type, so the lowering never writes a cast into a variable and the checker refuses the site instead. Follows from question 6. The lowering meets each argument against the callee's signature instantiated at the call's type arguments, and annotates the call with the instantiated result (`emit-call`, `lower.chiral:338-345`): met against the raw signature, a word argument at a seat instantiated to a concrete type takes no cast and is refused, and the destination would hold the callee's variable in the caller's scope. |
+| 8 | A carrier's argument at a seat: covariant or invariant | RESOLVED | Invariant for a writable carrier, covariant at `Arr` and `tt-ro`, as `E368`'s `tck-elem-meet` specifies (`E368` SPEC `:148-158`) and FD-232 pins. The prototype measures why: M2 (covariant) admits `use-forge`, a word writer over a `[0,255]` buffer. A data declaration's parameter takes its variance from its fields: invariant where it reaches a writable carrier's element, transitively through another declaration's invariant parameter, and covariant elsewhere, the meet rule FD-232 pins (RUSTREFSUBTY:70, "If the parameter is used in positions with different variances then the parameter is invariant"; NOMICONSUBTY:243, a type stuffed in a mutable reference "inherit[s] invariance"). At an invariant parameter the absent list is no top: it reads every variable at `tt-word`, which is `E368`'s RV1 case. Without both, a wrapper `(data Box ((s Region) (A (type 0)) (n I64)) (box (b (Buf s A n))))`, which compiles from source and runs (audit probe `le99a-box1`, exit 7), carried a `[0,255]` buffer into a writer instantiated at the word or at `[0,300]`, and an absent list on `Box` or `Buf` let a monomorphic writer store 300 (audit rows `box-forge`, `box-widen`, `box-absent`, `buf-absent`, §7). |
 | 9 | The slot forms | RESOLVED | `i-sget`'s annotation is met above the carrier's element argument (`Buf`'s position 1, `Arr`'s position 0), `i-sput`'s value below it; `Hbuf`, `Harr` and `Bbuf` keep `slot-val-ty` (`check.chiral:236`). §10 `:419-421`. |
 | 10 | The erased type binder's placeholder register | RESOLVED | Stays at `tt-word`, defined by `i-const 0` (EN-14, `lower.chiral:440-466`): it holds no value of the variable, and `outline` still passes it (`:375`). |
 | 11 | Outlined blocks | RESOLVED | The block's `TFn` carries its parent's count and is called with the identity instantiation, TAL's `jmp l[α]` (§10 `:374-376`). Row `gput-k`. |
 | 12 | A type argument naming a variable the def does not bind (8 sites, all in `#(applyn:1)`) | DEFERRED(`lowering-and-emit/LE100`) | A dispatcher arm's captured type is `LE100`'s constructor existential (TALTR:561, :627). Until it lands those arguments are written `tt-word`: the callee is checked parametrically, so the word instantiation is sound and keeps no proof. |
-| 13 | The 17 polymorphic defs that call a dispatcher, whose word result meets a variable's seat | RESOLVED | `E344`'s rule (`docs/elements/specs/E344-tfn-census-SPEC.md:198-214`): a refused TFn is the element's defect and never residue. So the step that writes `tt-var` into a `TFn` lands in one promotion series with `LE100`'s typed dispatcher, and the SPEC measures the refused set first. |
+| 13 | The polymorphic defs that call a dispatcher (17 measured, the bound) whose word result meets a variable's seat | RESOLVED | `E344`'s rule (`docs/elements/specs/E344-tfn-census-SPEC.md:198-214`): a refused TFn is the element's defect and never residue. So the step that writes `tt-var` into a `TFn` lands in one promotion series with `LE100`'s typed dispatcher, and the SPEC measures the refused set first. |
 | 14 | A refined type argument (`(Buf s (refine I64 ...) n)` written at a call) | DEFERRED(`E363`) | Its lowering is `E363`'s translation of a refinement into `tt-rng` keyed in the caller's registers and ghosts; §10 states the constraint is already in the caller's keys (`:405-411`). The census finds none in the compiler; the prototype's refined rows stand in for it. |
 | 15 | A type argument at a local head | DEFERRED(`E325`, `lowering-and-emit/LE100`) | `E325` erases it at every head; the closure's typed instantiation is `LE100`'s. |
 | 16 | `E368`'s producer table and `tt-ro` inference | DEFERRED(`E368`'s revisit, owed at this row's mint) | §10 `:415-422`; the note on `LE71`'s row. |
 | 17 | `E346`'s facts at a variable | RESOLVED | None: a `tt-var` register carries no fact and F1 to F12 fire on none (§10 `:412`); a result instantiated at `tt-rng c` gives its destination `c` by `E346`'s F7. |
+| 18 | A tail call | RESOLVED | The floor's transfers are `i-call` and `i-prim` alone (`ssa.chiral:29-30`; `TalTerm` has `t-ret` and `tt-case`, `:41`). A tail call is chosen after erasure, a call followed by a return of its results (`lib/lowering/mach/emit-core.chiral:446-450`), so it is instantiated and checked as any call. Audit row `tail-forge`. |
+| 19 | A variable's value read through a word seat | RESOLVED | A named limit. Question 5 lets a generic body pass a variable's register at a word seat, and `E345`'s downward cast then reads the word at a concrete type (audit row `peek-arith`, accepted). No value of the variable comes back from it, since the word is not below a variable (`peek-writeback`, `g-ret-word`, refused), so no fact moves; the cast's own trust is `E345`'s, and the dispatcher's downward moves are `lowering-and-emit/LE100`'s. |
+| 20 | A prim whose variable occurs only in its result (`exit`, `halt`) | RESOLVED | A named limit. Instantiated at a refined type it gives a value that type with no proof (audit row `halt-forge`, accepted). Sound because neither returns; the prim table is trusted as today (`compile-back.chiral:65`). |
 
-No NEEDS-AUTHOR. `status: draft`.
+No NEEDS-AUTHOR. `status: audited` (§7).
 
 ### What LE99 needs from `E345` and `E346`, and what can build before them
 
@@ -270,27 +277,33 @@ slot forms are checked at. The index on a slot form stays `E346`'s (Shard 6,
 - **Band:** `UNASSIGNED`. The arc holds no reserved block; the mint takes the next number
   free tree-wide (`docs/decisions/decision-lane-split.md`).
 - **Catalog row:**
-  `| E<NN> | **Lower-level type variables**: TalTy gains tt-var k of one one-word kind; TFn and TalSig a count of the erased type-sorted binders, numbered outermost first, DData its arity with a tt-var only at a type position; NTalTy gains nt-var k, the front lowering each erased type argument in the caller's scope and carrying the list on a wrapper at the call's head through NCore and LCore; i-call and i-prim carry the type arguments, outlined blocks the identity instantiation; ck-fn checks each argument well formed in the caller's scope, substitutes, then meets each seat, reads each body with its variables abstract (no constant, no cast into a variable, no fact), and reads ck-con and case branches under the arguments (E345's K2 inverted); tt-var below tt-word in E345's preorder and met by itself alone, E345's meet writing no cast into a variable; i-sget and i-sput typed by a carrier's element argument, invariant at a writable carrier; erase, optimize and eval drop the arguments, no byte moved | law | TAL's (tapp-word) and (s-jmp), TALx86's tapp, LTAL's call(v, [τ…]) (TALTR, TALX86, LTALPLDI03); FD-233, FD-232, FD-18 | PAPER | records/author-calls.md:812 ruled (b): a proof about a buffer's elements survives a generic function that writes it and reaches a list's elements; decision-tal-word-top §10, LE-48. Designed by lowering-and-emit/LE99 | SH |`
+  `| E<NN> | **Lower-level type variables**: TalTy gains tt-var k of one one-word kind; TFn and TalSig a count of the erased type-sorted binders, numbered outermost first, DData its arity with a tt-var only at a type position; NTalTy gains nt-var k, the front lowering each erased type argument in the caller's scope and carrying the list on a wrapper at the call's head through NCore and LCore; i-call and i-prim carry the type arguments, outlined blocks the identity instantiation; ck-fn checks each argument well formed in the caller's scope, substitutes, then meets each seat, reads each body with its variables abstract (no constant, no cast into a variable, no fact), and reads ck-con and case branches under the arguments (E345's K2 inverted); tt-var below tt-word in E345's preorder and met by itself alone, E345's meet writing no cast into a variable and meeting each argument at the instantiated seat; a cast refused where its target holds a variable, or a refinement its source does not hold, at any depth; i-sget and i-sput typed by a carrier's element argument, invariant at a writable carrier; a data parameter invariant where its declaration reaches a writable carrier, the absent list no top there; erase, optimize and eval drop the arguments, which emit nothing | law | TAL's (tapp-word) and (s-jmp), TALx86's tapp, LTAL's call(v, [τ…]) (TALTR, TALX86, LTALPLDI03); FD-233, FD-232, FD-18 | PAPER | records/author-calls.md:812 ruled (b): a proof about a buffer's elements survives a generic function that writes it and reaches a list's elements; decision-tal-word-top §10, LE-48. Designed by lowering-and-emit/LE99 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Lower-level type variables: tt-var and the counts in ssa.chiral; nt-var and the counts in lowspec.chiral; the type arguments resolved in compile-front.chiral and carried through compile-back.chiral and lower.chiral onto i-call and i-prim; substitution, well-formedness, the abstract body, the cast and constant refusals, K2 inverted and the element-typed slot forms in check.chiral beside E345's preorder; the arms in erase.chiral, optimize.chiral, eval.chiral and eff-lower.chiral. Check: a phase porting the 26 rows of lowering-and-emit/LE99 §2 with the four mode mutants as real mutants, Phase 141 green with nothing added to its residue, every corpus ELF byte-identical, C1 == C2. Blocking condition: E345 built; LE100 in the same promotion series; E346 commit 2a and E363 for the refined rows | lowering-and-emit/LE99, LE100, LE75, records/author-calls.md:812, E345, E346, E363, E368 | SH |`
-- **The gate**, a phase of its own numbered at SPEC: the prototype's 26 rows rebuilt over
-  `lib/lowering/tal/check.chiral` (a probe in the `tal-check.sh` idiom, the checker
-  outside the closure), M1 to M4 as real mutants each flipping its row; a front row that
+  `| E<NN> | lower-level | design | Lower-level type variables: tt-var and the counts in ssa.chiral; nt-var and the counts in lowspec.chiral; the type arguments resolved in compile-front.chiral and carried through compile-back.chiral and lower.chiral onto i-call and i-prim; substitution, well-formedness, the abstract body, the cast and constant refusals, K2 inverted and the element-typed slot forms in check.chiral beside E345's preorder; the arms in erase.chiral, optimize.chiral, eval.chiral and eff-lower.chiral. Check: a phase porting the 26 rows of lowering-and-emit/LE99 §2 and the 26 of its §7 with the four mode mutants as real mutants, Phase 141 green with nothing added to its residue, Phase 58's corpus re-taken where E345's cast slots move it with its listings differing in register numbers and enter nregs= alone, C1 == C2. Blocking condition: E345 built; LE100 in the same promotion series; E346 commit 2a and E363 for the refined rows | lowering-and-emit/LE99, LE100, LE75, records/author-calls.md:812, E345, E346, E363, E368 | SH |`
+- **The gate**, a phase of its own numbered at SPEC: the prototype's 26 rows and the
+  audit's 26 (§7) rebuilt over `lib/lowering/tal/check.chiral` (a native judge registered
+  under `N10`'s protocol, the checker outside the closure: every gate is chirality,
+  `records/author-calls.md:546`, and `prog/gate-registration.chiral:850-852` refuses a new
+  shell entry), M1 to M4 as real mutants each flipping its rows; a front row that
   peels a polymorphic def and its caller and prints the `TFn`s with their counts and type
   arguments (the caller's own variable, a ground type, a compound); Phase 141 green with
-  its residue unchanged; Phase 58's corpus byte-identical; the image `C1 == C2`, since the
-  lowering's output changes only in fields erasure drops.
+  its residue unchanged; Phase 58's corpus re-taken where it moves, its listings differing
+  in register numbers and `enter nregs=` alone (`E345` K6's reading, §7 FIX 4); the image
+  `C1 == C2`.
 - **Size:** `lib/` about 360 lines over 11 files, estimated from the prototype's checker
   (about 120 lines of rule for what `check.chiral` gains) and the census's sites: `ssa`
   8, `lowspec` 5, `compile-front` 120 (the binder table threaded through `term->ncore`,
   `tnc-keep` and the blame mirror, the data fields), `compile-back` 25, `lower` 70
   (`LCore`'s wrapper, `emit-call`, `outline`, `compile-fn`, `expr-con`, `l-ty-meet`, the
-  slot annotation), `check` 110, `erase` 8, `optimize`, `eval`, `eff-lower` 15. Fixtures
-  constructing the changed forms about 50 lines over 8 files (`prog/e263-n-ary-return.prog`,
+  slot annotation), `check` 130 (the variance table and the cast's depth rule beside the
+  110), `erase` 8, `optimize`, `eval`, `eff-lower` 15. Fixtures constructing the changed
+  forms about 80 lines over 10 files (`prog/e263-n-ary-return.prog`,
   `prog/e265-transparent.prog`, `prog/e362-env-prune.prog`, `prog/e383-porttype-carrier.prog`,
   `prog/e259-region-buffer.prog`, `prog/optimizer-census.prog`, `M23.new`, `M23.old`,
-  counted by `grep -c` for `(i-call `, `(i-prim `, `(tfn `, `(talsig `, `(ddata `). The
-  gate about 450 lines (probe and judge, the `E345` step 1 precedent).
+  `tools/test/tal-check.sh` with 25, ported native by `E345` step 1, and
+  `tools/test/region-buffer.sh` with 3, counted by `grep -c` for `(i-call `, `(i-prim `,
+  `(tfn `, `(talsig `, `(ddata `). The gate about 600 lines (52 rows, probe and judge, the
+  `E345` step 1 precedent).
 - **Related:** [[decisions/decision-tal-word-top]], [[banks/erasure]],
   [[arcs/parts/lowering-and-emit-LE71]], `E185`, `E345`, `E346`, `E363`, `E368`, `E325`,
   `E344`.
@@ -302,10 +315,99 @@ slot forms are checked at. The index on a slot form stays `E346`'s (Shard 6,
   `LE100` in the same promotion series (question 13). The arc row is the session's to
   amend.
 - **R2, `LE100`'s row** gains two measured facts: the 8 type arguments at a variable the
-  def does not bind, all inside `#(applyn:1)` (callees `mk-node`, `rebalance`), and the 17
-  polymorphic defs whose dispatcher result meets a variable's seat.
+  def does not bind, all inside `#(applyn:1)` (callees `mk-node`, `rebalance`), and the
+  polymorphic defs whose dispatcher result meets a variable's seat, at most 17.
 - **R3, `E368`** is revisited against this row when it mints, as `LE71`'s row already notes.
 - **R4, bank lines owed** (LE-48's list): `docs/banks/erasure.md` rows F and G
   (`:83-84`) and the `tt-word` comment at `lib/lowering/tal/ssa.chiral:17-21`, the latter
   rewritten by the build.
 - **R5, `LE75`** designs on question 3's positional data variables.
+
+## 7. Design audit, 2026-11-22
+
+**Verdict: PASS**, eight FIXes, no FLAG. The flip, `pack.py lowering-and-emit/LE99 --mint`,
+writes the arc's roster row, which this audit's dispatch left to the session holding the
+queue; it is the next step. Probes ran on shredtower through `tools/contain/remote.sh` at
+HEAD `6cadda4c` (no `lib/` file differs from `0b1d795e`), under `contain.sh` at 3072 MB,
+peak 242 MB. Sources and logs are in `records/probes/session-5ac3cc62-le99-audit.tar.xz`;
+no ELF is archived.
+
+**The census, re-run.** Every count in §2 reproduces: 2,054 globals, 56 polymorphic, 80
+type binders and 26 ghosts, 274 calls carrying 381 type arguments (212 ground, 157 the
+caller's variable, 4 compound, 8 unbound), 28 dispatcher calls, 17 polymorphic defs making
+one. Added for FIX 4: 104 calls in 65 defs whose result type mentions a variable
+instantiated at a ground or compound type, and 150 calls in 91 defs whose kept seat does.
+
+**Adversarial rows.** Twenty-six rows over the prototype's checker, beside its own 26, each
+an attempt to get a fact past a variable or a carrier. Under §5 as it stood ("design") and
+under §5 with FIXes 1 to 3 ("audit"); the modes are the audit rules with one rule off.
+
+| row | the attempt | design | audit | flips under |
+|---|---|---|---|---|
+| `box-forge` | a `[0,255]` buffer in a `Box`, handed to a generic writer through the wrapper instantiated at the word, 300 written, the buffer read back at `[0,255]` | **accept** | refuse, argument | M2 |
+| `box-widen` | the same instantiated at `[0,300]` | **accept** | refuse, argument | M2 |
+| `box-absent` | the `Box` met at an absent list, a monomorphic writer storing 300 | **accept** | refuse, argument | M2 |
+| `buf-absent` | the buffer itself met at an absent list, 300 stored | **accept** | refuse, argument | M2 |
+| `lst-cast` | a list of words cast to `(Lst [0,255])`, its head returned through `head-or` at `[0,255]` | **accept** | refuse, cast | none |
+| `data-ill` | a declaration whose field names variable 1 of a one-parameter data | accept | refuse, con | none |
+| `box-ok`, `box-inst-var`, `boxput`, `boxput-nil`, `bput-nil` | the wrapper used soundly: instantiated at the element it holds, at the caller's own variable, the writers alone | accept | accept | none |
+| `inst-own-refined`, `kont-bad-inst`, `tail-forge` | a refined buffer at the caller's variable; an outlined block called at the word from a generic parent; `use-forge` in tail position | refuse | refuse, argument | M2 for the latter two |
+| `peek-writeback`, `g-ret-word`, `case-absent-var`, `disp-into-var` | a word, a cast word, an absent list's field and a dispatcher result each written or returned at a variable | refuse | refuse | M4 for the latter three |
+| `ret-stronger`, `sget-unbound`, `con-unbound` | a call or slot annotated above what the instantiation gives; a constructor naming a variable its function does not bind | refuse | refuse | M4 for the first |
+| `arr-write` | a covariant `Arr` written | refuse | refuse, slot | none |
+| `peek-arith`, `halt-forge`, `idw`, `apply1` | question 19's and question 20's named limits, and their helpers | accept | accept | none |
+
+The prototype's 26 rows keep every verdict under the audit rules, and each mode still flips
+the rows §2 names. Under the design's rules five rows forged a fact; `box-forge` and
+`box-widen` reach it through a variable's instantiation, `lst-cast` carries it out through
+one. Under the audit's rules every attempt is refused. The two accepted limits are named in
+§5, questions 19 and 20.
+
+**FIXes.**
+
+1. **Variance, question 8.** A data parameter takes its variance from its declaration,
+   invariant where it reaches a writable carrier, by FD-232's meet rule. The wrapper is
+   reachable from source: `le99a-box1.prog` and `le99a-box2.prog` declare it, compile and
+   exit 7.
+2. **The absent list, question 8.** No top at an invariant parameter (`box-absent`,
+   `buf-absent`).
+3. **The cast at depth, question 6.** A cast is refused where its target holds a refinement
+   its source does not, at any depth (`lst-cast`); `data-ill` gives question 3's rule a
+   gate row it lacked.
+4. **No byte moves, §1, §4, §6.** False against `E345`'s base. A cast takes a frame slot
+   (`docs/elements/specs/E345-written-casts-SPEC.md:77`, K6 at `:123-128`), and the census
+   finds 104 call results in 65 defs and 150 call seats in 91 defs whose type moves from
+   the word to the instantiated type, so the meets at which `E345` writes its casts (K1)
+   change at those calls, and a def whose cast count changes emits a different frame,
+   unless `emitted-speed/X19` has retired the slots first. This is read from K1 and K6
+   over the census; no corpus diff is measurable before `E345` is built. The type arguments themselves emit nothing (`lib/typing/erased-nf.chiral:28-41`).
+   The gate re-takes Phase 58's corpus where it moves, as `E345` K6 does.
+5. **The lowering's meet, question 7.** It reads the instantiated signature for each
+   argument's cast and for the call's annotation.
+6. **Tail calls, question 18.** Named and placed: chosen after erasure, so they are calls
+   here.
+7. **The 17, §3 item 5, question 13, R2.** A bound: the census counts defs making a
+   dispatcher call, not those whose result reaches a variable's seat.
+8. **The packet, §6.** The fixture count gains `tools/test/tal-check.sh` and
+   `tools/test/region-buffer.sh`; the gate is a native judge, not the shell idiom; the
+   catalog and ledger rows carry FIXes 1 to 5.
+
+**Charter.** 1: every §2 `file:line` opened at HEAD reads as cited. 2: no phantom; no bank row holds a lower-level type variable or a data
+parameter's variance. 3: the three shapes are distinct and A1 is cited to the import
+boundary. 4: every RESOLVED cites a settled doc or a pinned finding; the DEFERRED rows point
+at minted elements or existing roster rows. 5: band UNASSIGNED as the arc holds none; one
+element. 6: no position, as §5 states.
+
+**Prior art.** FD-233 for the transfer and FD-232 for the variance, which pins both the
+carrier's invariance and the meet rule a wrapper inherits it by (RUSTREFSUBTY:70,
+NOMICONSUBTY:243). Query run this audit over `records/findings.md`: "variance" (FD-232
+alone). Nothing new is owed.
+
+**Roster, for the session.** `LE99`'s blocking condition reads "`E345` and `E346` built";
+R1 stands as written. `LE100`'s row gains the bound of 17 in place of a count (R2).
+
+⚑ *2026-11-22, orchestrating session, under the direction at the end of `docs/arcs/lowering-and-emit-arc.md` (below the checker means type it; `records/author-calls.md:812`): questions 19 and 20 do not stay named limits.*
+- *Question 19 (`peek-arith`): a variable's register at a word seat read back through `E345`'s downward cast is the word seat itself sitting below the checker. It is owned by `lowering-and-emit/LE100`, which lands in the same promotion series and leaves `tt-word` with no producer from a type; LE100's gate carries `peek-arith` as a refused row. Until LE100 lands nothing is promoted (the series is one).*
+- *Question 20 (`halt-forge`): a prim whose variable occurs only in its result is typed with an empty result instead of a free variable: `exit` and `halt` answer a bottom type the checker treats as below every type, and a block whose result is that type must end in a non-returning terminator (checked, never trusted from the prim table). Instantiating at a refined type then gives no value at all, so nothing is forged. This is part of LE99's build; its SPEC carries `halt-forge` as a refused row and a mutant that lets the prim table's free variable back in.*
+
+⚑ *2026-11-22: minted `E413`.*
