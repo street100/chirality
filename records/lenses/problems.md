@@ -3105,17 +3105,28 @@
 
 - state:    OPEN
 - author:   unreviewed
-- found:    2026-11-22, by the DESIGN audit of `crypto-primitives/K76` (probes X1 to X4, `records/crypto-primitives.md` and the part's §7)
-- measured: a crypto module that writes its own `(end-module "k76h/forged")` loads, because with no `(module ...)` open the loader treats the marker as a no-op (`lib/surface/parse.chiral:1336-1363`, R9). `bo-split` (`lib/evidence/blob-owner.chiral`) then files every form before the marker under the forged key, so `forge-f : User -> I64` in a `crypto/` module is unseen and `E219`'s census (Phase 44) reports 0. Three more forms pass with a census of 0: a `do` slot holding a call where the module defines `<-` (X1, `bo-w-do` binds `""` and never walks the slot); a `profile` naming a `target` defined outside custody that requires `User` (X2, `bo-defined` lists no targets); a `target`'s own name and requirement names (X3, never in the word list). The class is the attack-position bank's Shard 4, two readers of one input disagreeing. No live module uses any of the four forms.
-- reach:    every reader of extents through `bo-read`: `E219` (built), and the censuses of `E214` and `E407` (specced, unbuilt).
+- note:     none
+- level:    code
+- about:    lib/surface/parse.chiral, lib/evidence/blob-owner.chiral, tools/test/shape-census.sh, tools/test/registration.sh
+- found:    2026-11-22, by the DESIGN audit of `crypto-primitives/K76` (probes X1 to X4) and the adversarial check on `records/author-calls.md:830`
+- claim:    `E219`'s census (Phase 44) refuses a crypto module that names a type from above custody; `docs/elements/specs/E219-user-naming-refusal-no-crypto-SPEC.md` rests it on each module's text being read under that module's own key
+- measured: a crypto module that writes its own `(end-module "k76h/forged")` loads, because with no `(module ...)` open the loader treats the marker as a no-op (`lib/surface/parse.chiral:1336-1363`, R9); `bo-split` then files every form before the marker under the forged key, so `forge-f : User -> I64` is unseen and the census reports 0. Three more forms pass with a census of 0: a `do` slot holding a call where the module defines `<-` (X1); a `profile` naming a `target` defined outside custody that requires `User` (X2); a `target`'s own name and requirement names (X3). No live module uses any of these forms
+- evidence: `docs/arcs/parts/crypto-primitives-K76.md` §7; `docs/decisions/decision-extent-boundary-paired.md` §6
 - checked:  2026-11-22
 - owner:    `crypto-primitives/K76`; where the extent boundary is held is `records/author-calls.md:830`
+- from:     none
 
 ### PRB-236 the resolver reads imports with a grep and the loader with the parser, and the two disagree
 
 - state:    OPEN
 - author:   unreviewed
-- found:    2026-11-22, by the SPEC audit of `E215` (probe Q4, `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md`)
-- measured: an `(import …)` split over two lines passes `check` and loads, and `chirality_imports` (`bin/chirality-resolve.sh:108`) does not list it; it also misses `E331`'s `carry` form. Any gate that takes a module's import edges from the resolver's listing is unsound for those two spellings. `E215`'s judge now parses imports itself with `read-all-str`, as `prog/gate-dep-seat.chiral:427` does. The class is the one PRB-235 names: two readers of one input.
+- note:     none
+- level:    code
+- about:    bin/chirality-resolve.sh, lib/surface/parse.chiral
+- found:    2026-11-22, by the SPEC audit of `E215` (probe Q4)
+- claim:    a gate that takes a module's import edges from the resolver's listing sees every import the loader follows
+- measured: an `(import …)` split over two lines passes `check` and loads, and `chirality_imports` (`bin/chirality-resolve.sh:108`) does not list it; it also misses `E331`'s `carry` form. `E215`'s judge now parses imports itself with `read-all-str`, as `prog/gate-dep-seat.chiral:427` does
+- evidence: `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md`, the audit record
 - checked:  2026-11-22
 - owner:    `enforcement/N92`
+- from:     none
