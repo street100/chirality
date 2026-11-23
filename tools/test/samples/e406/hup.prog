@@ -1,0 +1,55 @@
+; hup.prog -- E406, row HUP of Phase 190 (docs/elements/specs/E406-socket-write-that-neither-blocks-SPEC.md §4), built by $CC.
+; Observes: the far half closed with no signal call, so SIGPIPE keeps its default
+; disposition; two 24 B sends on the threaded Sock.
+; Exit 42: ts-hup, then ts-hup again on the returned Sock, and the process lives
+; (gj-ran, not killed by signal 13). Exit 10: the second send read EBADF, the
+; descriptor closed by an arm. Else 1 ts-sent, 3 ts-err 32 (EPIPE not mapped), 2
+; another errno, 5 ts-full, 6 ts-cut, 11 to 14 the second send's other arms.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; fill-r k why s: k frames sent, then why: 0 ts-full, 1 ts-cut, 2 ts-hup,
+; 100 + errno ts-err, 99 the cap reached
+(data FillR () (fill-r (k I64) (why I64) (1 s Sock)))
+(data DrainR ()
+  (drain-r (t I64) (1 s Sock))
+  (drain-err (t I64)))
+
+(def fill (=> (1 s Sock) Bytes I64 FillR)
+  (lam (s bs k)
+    (case (=i k 1000000)
+      (true (fill-r k 99 s))
+      (false
+        (case (sock-try-send s bs)
+          ((ts-sent s2) (fill s2 bs (+ k 1)))
+          ((ts-full s2) (fill-r k 0 s2))
+          ((ts-cut n s2) (fill-r k 1 s2))
+          ((ts-hup s2) (fill-r k 2 s2))
+          ((ts-err e s2) (fill-r k (+ 100 e) s2)))))))
+
+; drain: read to end of stream, t the bytes read so far
+(def drain (=> (1 s Sock) I64 DrainR)
+  (lam (s t)
+    (case (sock-recv s 65536)
+      ((recv-r bs s2) (drain s2 (+ t (blen bs))))
+      ((recv-closed s2) (drain-r t s2))
+      ((recv-err m) (drain-err t)))))
+
+(def compile-main (=> I64 I64)
+  (lam (z)
+    (case (socketpair unit)
+      ((sp-err m) 4)
+      ((sp-ok a b)
+        (do (sock-close b)
+          (case (sock-try-send a (brepeat (str->bytes "x") 24))
+            ((ts-hup a2)
+              (case (sock-try-send a2 (brepeat (str->bytes "x") 24))
+                ((ts-hup a3) (do (sock-close a3) 42))
+                ((ts-err e a3) (do (sock-close a3) (case (=i e 9) (true 10) (false 11))))
+                ((ts-sent a3) (do (sock-close a3) 12))
+                ((ts-full a3) (do (sock-close a3) 13))
+                ((ts-cut n a3) (do (sock-close a3) 14))))
+            ((ts-err e a2) (do (sock-close a2) (case (=i e 32) (true 3) (false 2))))
+            ((ts-sent a2) (do (sock-close a2) 1))
+            ((ts-full a2) (do (sock-close a2) 5))
+            ((ts-cut n a2) (do (sock-close a2) 6))))))))

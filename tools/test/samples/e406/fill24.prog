@@ -1,0 +1,68 @@
+; fill24.prog -- E406, row FILL24 of Phase 190 (docs/elements/specs/E406-socket-write-that-neither-blocks-SPEC.md §4), built by $CC.
+; Observes: 24 B frames sent by sock-try-send on one half of a socketpair until an
+; arm other than ts-sent; one frame read on the far half; one more send on the
+; returned Sock; the near half closed and the far half drained to end of stream.
+; Exit 42: ts-full after k > 0 sends, no other arm, ts-sent after the read, and
+; (k + 1) * 24 bytes drained, so the refused frame queued nothing and none was cut.
+; Else 10 + why (fill-r's why), 5 when k = 0, 6 to 9 a read or drain failure, 20 to
+; 23 the send after the read read ts-full, ts-cut, ts-hup or ts-err.
+(import "prelude/prelude")
+(import "ports/ports")
+
+; fill-r k why s: k frames sent, then why: 0 ts-full, 1 ts-cut, 2 ts-hup,
+; 100 + errno ts-err, 99 the cap reached
+(data FillR () (fill-r (k I64) (why I64) (1 s Sock)))
+(data DrainR ()
+  (drain-r (t I64) (1 s Sock))
+  (drain-err (t I64)))
+
+(def fill (=> (1 s Sock) Bytes I64 FillR)
+  (lam (s bs k)
+    (case (=i k 1000000)
+      (true (fill-r k 99 s))
+      (false
+        (case (sock-try-send s bs)
+          ((ts-sent s2) (fill s2 bs (+ k 1)))
+          ((ts-full s2) (fill-r k 0 s2))
+          ((ts-cut n s2) (fill-r k 1 s2))
+          ((ts-hup s2) (fill-r k 2 s2))
+          ((ts-err e s2) (fill-r k (+ 100 e) s2)))))))
+
+; drain: read to end of stream, t the bytes read so far
+(def drain (=> (1 s Sock) I64 DrainR)
+  (lam (s t)
+    (case (sock-recv s 65536)
+      ((recv-r bs s2) (drain s2 (+ t (blen bs))))
+      ((recv-closed s2) (drain-r t s2))
+      ((recv-err m) (drain-err t)))))
+
+(def compile-main (=> I64 I64)
+  (lam (z)
+    (case (socketpair unit)
+      ((sp-err m) 4)
+      ((sp-ok a b)
+        (let (bs (brepeat (str->bytes "x") 24))
+          (case (fill a bs 0)
+            ((fill-r k why a2)
+              (case (=i why 0)
+                (false (do (sock-close a2) (do (sock-close b) (+ 10 why))))
+                (true
+                  (case (<i k 1)
+                    (true (do (sock-close a2) (do (sock-close b) 5)))
+                    (false
+                      (case (sock-recv b 24)
+                        ((recv-err m) (do (sock-close a2) 6))
+                        ((recv-closed b2) (do (sock-close a2) (do (sock-close b2) 7)))
+                        ((recv-r one b2)
+                          (case (sock-try-send a2 bs)
+                            ((ts-sent a3)
+                              (do (sock-close a3)
+                                (case (drain b2 (blen one))
+                                  ((drain-err t) 8)
+                                  ((drain-r t b3)
+                                    (do (sock-close b3)
+                                      (case (=i t (* (+ k 1) 24)) (true 42) (false 9)))))))
+                            ((ts-full a3) (do (sock-close a3) (do (sock-close b2) 20)))
+                            ((ts-cut n a3) (do (sock-close a3) (do (sock-close b2) 21)))
+                            ((ts-hup a3) (do (sock-close a3) (do (sock-close b2) 22)))
+                            ((ts-err e a3) (do (sock-close a3) (do (sock-close b2) 23)))))))))))))))))
