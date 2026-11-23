@@ -79,8 +79,8 @@ are not judged under a red first row (decision 12, `:217`).
 
 | output | size | where it is stated | rung |
 |---|---|---|---|
-| the three label sums and their `L`: `DigestUse` `g-commit` 512, `g-seam-name` 192; `DeriveUse` `d-link`, `d-route`, `d-slice a` (three), `d-epoch`, `d-commit` 256 each; `DuplexUse` `x-seal t`, `x-tag t` at `tag-bits t` (64 or 128), `x-keystream` 0, `x-wrap` 128, `x-name` 128 | sixteen values | `digest-bits`, `derive-bits`, `duplex-bits` by total `case`, `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:102-104` | `E207` SPEC `audited`, unbuilt (`:6`) |
-| the same sixteen values held against the rulings, as the judge's expected column | `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:121-133`; the witness `table.chiral` printing `<arm> <L>`, `:109-114`, and `cover.chiral`'s total case per sum, `:115-120` | `E212` SPEC `audited` (`:6`), unbuilt |
+| the three label sums and their `L`: `DigestUse` `g-commit` 512, `g-seam-name` 192; `DeriveUse` `d-link`, `d-route`, `d-slice a` (three), `d-epoch`, `d-commit`, `d-ratchet p` (two) 256 each; `DuplexUse` `x-seal t`, `x-tag t` at `tag-bits t` (64 or 128), `x-keystream` 0, `x-wrap` 128, `x-name` 128 | eighteen values (⚑ *2026-11-22: sixteen until `d-ratchet rs-node` and `rs-next` joined, `docs/elements/specs/E207-domain-separator-SPEC.md:459`*) | `digest-bits`, `derive-bits`, `duplex-bits` by total `case`, `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:102-104` | `E207` SPEC `audited`, unbuilt (`:6`) |
+| the same eighteen values (⚑ *2026-11-22: sixteen until the two `d-ratchet` values*) held against the rulings, as the judge's expected column | `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:121-133`; the witness `table.chiral` printing `<arm> <L>`, `:109-114`, and `cover.chiral`'s total case per sum, `:115-120` | `E212` SPEC `audited` (`:6`), unbuilt |
 | the sites per label: the per-hop check on a packet `x-seal t64`; a compartment, a disk block and the record `x-seal t128`, and a parcel's payload end to end under it too, the row `records/author-calls.md:696` contradicts (drift 5); a wrapped key `x-wrap`; a keyed name `x-name`; the seam name `g-seam-name`; the commitment `g-commit`; derived keys and the key-committing block `d-*`; memory and inter-piece sites `x-tag t64`, `x-tag t128`; a keystream | | `docs/arcs/parts/crypto-primitives-K27.md:139-154` | specced as `E212` |
 | the seam name 24 B and the keyed name 16 B, parsed at exactly those lengths | 24 B, 16 B | `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:56`; ruled `records/author-calls.md:638` | `E217` SPEC `blocked` (`:6`, `:16`) on a design revisit |
 | the commitment, held once per published value in the signed publication record | 64 B | `records/author-calls.md:638`; `docs/banks/wire.md:313-318`; `crypto-primitives/K50` (`docs/arcs/crypto-primitives-arc.md:848`) | designed, unminted |
@@ -481,7 +481,7 @@ compiler, no suite, no lint. The mint ran in the same run.
   it; no figure the gate reads rests on `.planning/` alone.
 - **The recount.** `E207`'s SPEC: twelve arms, sixteen values (`DigestUse` 2,
   `DeriveUse` 7 with `d-slice` ×3, `DuplexUse` 7 with `x-seal` and `x-tag` ×2
-  each). With the pair's 16 B tag, 17 outputs carry a ruled size. FIX
+  each). With the pair's 16 B tag, 17 outputs carry a ruled size. ⚑ *2026-11-22: thirteen arms, eighteen values since `E207`'s re-audit (`DeriveUse` 9 with `d-ratchet p` ×2), so 19 outputs carry a ruled size and the map holds 25 rows (`docs/banks/wire.md:870-903`).* FIX
   (decision 7, decision 8, the map): `x-seal t128` sat on the end-to-end tag
   from `K27:147`, a row `records/author-calls.md:696`, ruled, contradicts by
   giving that site to the pair alone; its other sites (`K27:145`) are
