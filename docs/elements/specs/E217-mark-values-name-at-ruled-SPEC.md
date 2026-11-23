@@ -202,7 +202,7 @@ check 6.
   `E251`, `E207`, `E212`, `E242` (built), `enforcement/N53` (`E331`),
   `enforcement/N54` and `enforcement/N91` (`crypto-primitives-K4.md:348`,
   `:436`; `docs/arcs/enforcement-arc.md:1698`); `E207` built, for
-  `g-seam-name` (`E207` SPEC `:56`). `E206`'s `digest` runs over its `start`,
+  `g-seam-name` (`E207` SPEC `:56`). `E206`'s `digest` runs over its `start`, ⚑ *2026-11-22 (CP-91): `E206` renamed its `start` to `initialize`; read it so here.*
   so the wait is `E206` steps 1 to 3 (`E206` SPEC `:357`, `:400-401`).
   `seam-name-of` is the module's only use of the hash and calls `digest`
   alone, from `crypto/keccak-sponge` (`:340-349`); `crypto/mark` never

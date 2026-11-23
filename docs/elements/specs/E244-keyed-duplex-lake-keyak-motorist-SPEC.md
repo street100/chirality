@@ -829,7 +829,7 @@ answer.
 
 Step 4 lands `start` as written, and `end` under the name FLAG A gives, so it
 waits on FLAG A, opened as `records/author-calls.md:831`. Step 5 waits on
-`E206`'s rename and on FLAG A. ⚑ *SPEC re-audit: read "Step 4 lands `start` as
+`E206`'s rename and on FLAG A. ⚑ *SPEC re-audit: read "Step 4 lands `start` as ⚑ *2026-11-22 (CP-91): the rename is done in the `E206` SPEC (`start` is `initialize`, `finish` is `pad-tail`); step 5 waits on `records/author-calls.md:831` alone. Row 16a's F2 is `records/author-calls.md:701`, ruled 2026-10-06, so that wait is on a ruled row.*
 written. Step 5 waits on `E206`'s rename and on FLAG A." until this line; step
 4 lands `end` (`:197-198`).*
 

@@ -78,7 +78,7 @@ deleted after:
 | `lib/crypto/*.chiral` | no crypto module reads entropy | six modules; their imports are `prelude/prelude`, `prelude/list`, `crypto/chacha`, `crypto/prim`, `crypto/shamir`. None reaches `ports/` | agrees; the import check passes today |
 | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`), `exports-of` (`lib/module/loader.chiral:211`) | C2's secret draw is never plain `Bytes`; a public and a secret draw are distinct | every constructor leaves its module. Any module can build a `drawn` value from its own bytes, build custody's carrier from chosen bytes, or case it open | constrains: law 4's refusals hold only once `N54` keeps constructors (step 4) |
 | `lib/capability/secret.chiral:21`, `:36`, `:41` | the secret kind's carrier is `KC17`'s opened key over `Secret` | `secret-seal` and `secret-reveal` are externs any importer calls, and do not lower (P5, unchanged). The module imports `ports/ports` (`:16`), so a crypto module that takes this carrier holds `ports/file` in its closure | constrains: step 4 waits on `KC17` and GAP-31, and on a carrier whose closure is port-free; `E246` step 7's `otk-draw` meets the same conflict from its side (§6) |
-| `docs/elements/specs/E206-keccak-sponge-SPEC.md`, step 5 `derive` | `E206`'s `derive` at 24 rounds | SPEC `status: audited` (§7 there); `lib/crypto/` holds no sponge module. At its step 5 `derive` takes `E207`'s `DeriveUse`, returns 32 B, and takes `keyix`'s `Node`, an import cycle with `E216` that waits on `E216`'s SPEC (`:360`) | constrains: step 6 waits on `E206` step 5 and, through it, on `E216`'s SPEC |
+| `docs/elements/specs/E206-keccak-sponge-SPEC.md`, step 5 `derive` | `E206`'s `derive` at 24 rounds | SPEC `status: audited` (§7 there); `lib/crypto/` holds no sponge module. At its step 5 `derive` takes `E207`'s `DeriveUse`, returns 32 B, and takes `keyix`'s `Node`, an import cycle with `E216` that waits on `E216`'s SPEC (`:360`) | constrains: step 6 waits on `E206` step 5 and, through it, on `E216`'s SPEC | ⚑ *2026-11-22 (CP-91, the `E206` SPEC's revisit): `derive` is key-free, a `DeriveUse` label, bytes and context in and 32 B of `Bytes` out; `crypto/keyix` wraps it and the sponge imports no `keyix`; the wait on `E216`'s SPEC is dropped.*
 | `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md` | a derived key carries `K36`'s index | SPEC audited; places the index in `lib/crypto/keyix.chiral`; a root enters through `with-root`, its source deferred to `KC17` | agrees; step 6 reads a derived key through it |
 | `lowering-and-emit/LE34`, `E243` steps 1 and 2 (`aff047bc`, `e81a2950`) | GAP-29: a concrete index does not lower (design `:78`) | landed; a def at a concrete type index lowers on the released binary | agrees; GAP-29 no longer bars `E214`'s index under step 6 |
 | `docs/arcs/native-protocol-arc.md:61`, `N2` | the crossing and the registry exist before the gate binds | `open`, `unminted`, not started | constrains: steps 2 to 4 wait on `N2` |
@@ -189,7 +189,7 @@ step. A step whose property is absent waits; none substitutes a weaker check.
 - **Size:** M.
 
 ### Step 6: law 5, a derived key reproduces ⚑ *SPEC audit: restated in §6; no published vector exists for `derive`*
-- **Rests on:** `E206` step 5's `derive` (SPEC audited, waits on `E216`'s SPEC); `E214`'s index; `E216`'s `Node`.
+- **Rests on:** `E206` step 5's `derive` (SPEC audited, waits on `E216`'s SPEC); `E214`'s index; `E216`'s `Node`. ⚑ *2026-11-22 (CP-91, the `E206` SPEC's revisit): `derive` is key-free, a `DeriveUse` label, bytes and context in and 32 B of `Bytes` out; `crypto/keyix` wraps it and the sponge imports no `keyix`; the wait on `E216`'s SPEC is dropped.*
 - **Target:** the judge; fixture `derive-twice.chiral`.
 - **Change:** derives one key twice from one fixed 32 B key under one label and
   context through `E214`'s index and requires the two byte-identical and equal to
@@ -325,7 +325,7 @@ with M-SECPLAIN below.
 
 **Step 6, law 5.**
 - **Rests on:** `E206` step 5: `derive` over `E207`'s `DeriveUse`, 32 B, taking
-  `keyix`'s `Node`, which waits on `E216`'s SPEC for the import direction
+  `keyix`'s `Node`, which waits on `E216`'s SPEC for the import direction ⚑ *2026-11-22 (CP-91): superseded, see the note at `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:81`.*
   (`E206` SPEC `:360`); `E214`'s index; `E216`'s `Node` and `derive-key`
   (`E214` SPEC `:178`).
 - **Change:** the fixture enters one fixed root as `E214`'s rows enter one,
