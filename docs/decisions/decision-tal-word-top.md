@@ -3,7 +3,7 @@ node: decision-tal-word-top
 layer: decision
 related: [decision-erased-word-level, decision-preserve-check, arcs/enforcement-arc, records/author-calls, records/findings, banks/erasure]
 status: draft
-updated: 2026-10-03
+updated: 2026-11-22
 ---
 
 # Decision: the tal checker's word relation is a preorder with `tt-word` on top, and a value leaves the word only at a written cast
@@ -157,7 +157,7 @@ names is runtime cost, and C adds none.
 lowered program is safe code a conservative check cannot see, and at `7b5372c`
 C refuses 662 of 1,562 TFns until the lowering writes the casts (§9). No
 surviving option avoids that tax: E and a type variable in `TalTy` remove the
-type-variable share alone, and both are out (§3, §9). The cast stays a signal at
+type-variable share alone, and both are out (§3, §9; ⚑ *2026-11-22: the type variable is in, §10*). The cast stays a signal at
 that count, because each one is a claim the checker cannot verify and the site
 `enforcement/N13`'s T1 rung reads.
 
@@ -310,7 +310,7 @@ the design's at HEAD (`docs/arcs/parts/enforcement-N15.md:127`, `:131`).
 | an unlisted option: the word split by width or signedness | out. Every `TalTy` is one word (`lib/lowering/tal/ssa.chiral:17-22`), with no two-word type and no unsigned type, so the split has one class. The JVM's `twoWord` (JVMS4:12842) maps to nothing |
 | the word split by representation class, scalar under pointer | collapses into C. A word from an erased type variable (`lib/lowering/compile-front.chiral:70`) may be instantiated at `I64` or at a pointer, so the top stays and the split is C with a refinement below it |
 | a phantom index on `tt-word` | out. Read by the checker, a word indexed by `I64` is `tt-i64` under another name, which is B. Unread, it decides nothing |
-| G, a type variable in `TalTy` with equality and instantiation, TALx86's `∀α:T4` (`.planning/RESEARCH-EN15-prior-art.md:414`) | out by a standing constraint. E185 resolved the erased position's spelling as the coarse word against this candidate (`docs/elements/specs/E185-type-preserving-upper-SPEC.md:100`, candidates at `docs/decisions/decision-erased-word-level.md:87-90`), and like E it leaves the arrow word of `lib/lowering/compile-front.chiral:71`. Reopening E185 is a `revisit` with its own trigger |
+| G, a type variable in `TalTy` with equality and instantiation, TALx86's `∀α:T4` (`.planning/RESEARCH-EN15-prior-art.md:414`) | out by a standing constraint. E185 resolved the erased position's spelling as the coarse word against this candidate (`docs/elements/specs/E185-type-preserving-upper-SPEC.md:100`, candidates at `docs/decisions/decision-erased-word-level.md:87-90`), and like E it leaves the arrow word of `lib/lowering/compile-front.chiral:71`. Reopening E185 is a `revisit` with its own trigger ⚑ *2026-11-22: superseded, §10. `records/author-calls.md:812` ruled that the lower level gains type variables; G enters below C's top* |
 | B against P4's honest limit | holds on a corrected reading, ⚑ §3. The limit's first clause describes B; its second overstates B's damage; the predicate at `PRINCIPLES.md:125-128` carries the elimination |
 | C's downward casts stay loud at 662 refused TFns | holds, ⚑ §4. C lands in the limit's second half for its downward casts, and each cast stays a claim the checker cannot verify |
 | C plus the unchanged wildcard is a preorder | fails, ⚑ §0. `(List i64)`, `(List)`, `(List str)` is a chain to a wrong answer, and `(List word)`, `(List)`, `(List i64)` is a downward move with no cast |
@@ -323,3 +323,151 @@ and `Instr` holds no such form: its eight constructors write a field only at
 `i-con` and a byte only at `i-bput` on `tt-bytes`
 (`lib/lowering/tal/ssa.chiral:26-34`). `N15`'s revisit states the variance with
 the relation.
+
+## 10. Revisit 2026-11-22: the lower level gains type variables
+
+**Trigger.** `records/author-calls.md:812`, ruled (b) 2026-11-22 as a standing
+direction, recorded at the end of `docs/arcs/lowering-and-emit-arc.md`: the
+lower level gains type variables, so a proof about a buffer's elements survives
+a generic function that writes it and reaches a list's elements, and whatever
+sits below the type checker is made fully typed, checked, lowered and
+catalogued. **Verdict: SUPERSEDE, taken by that ruling.** §9's row G and the
+standing constraint it rests on, `E185`'s coarse word where a type variable
+stands, are superseded. C stands: `tt-word` stays the top of the preorder, the
+`i-cast` stays the one downward move, and a type variable enters below the
+word. Record: `records/lowering-and-emit.md` LE-48.
+
+**What the ruling reaches in `E185`.** `E185`'s decision 1 chose (b) over (a),
+where (a) was an erased binder in the dispatcher's `Core` type, refused because
+no instrument reads `Core` after the typecheck
+(`docs/elements/specs/E185-type-preserving-upper-SPEC.md:100`, decision 1 steps
+2 and 3). That argument is about the level, and a lower type variable sits at
+the level step 3 names, where `ck-fn` reads it. The ruling supersedes the
+spelling: an erased type variable lowered to `nt-word`
+(`lib/lowering/compile-front.chiral:80`), the word at every dispatcher domain
+and codomain (`lib/lowering/upper/closconv-driver.chiral:142`, `:260`), and this
+note's reading of both as a constraint on `TalTy`.
+
+### The form
+
+- **The type.** `TalTy` gains `(tt-var (k I64))`, the `k`-th type variable bound
+  by the enclosing function or data declaration. It has one kind, a one-word
+  type, since every `TalTy` is one word (§9, the first attack row); TALx86's
+  `T4` is that kind (TALX86:528, FD-233).
+- **Binding.** `TFn` and `TalSig` gain a type-parameter count, and every
+  `tt-var k` in a function's parameters, results and annotations has `k` below
+  it: TAL's well-formedness, the free type variables within the context
+  (TALTR:1750, :1098-1099, FD-233). The front numbers a signature's erased
+  binders whose sort is a type, outermost first, the order `ty-erased` reads
+  positions in (`lib/lowering/compile-front.chiral:187`), and `(t-var i)` lowers
+  to the `tt-var` of the binder it names. An erased binder of sort `I64` stays
+  `E363`'s ghost. A variable bound inside an arrow type is never written,
+  because an arrow lowers to its closure type (`LE100` below). `DData` gains its
+  parameter count: a type parameter (the `kind-flags` of `kmap-of`) is a
+  `tt-var` in its constructors' field types, and an index parameter stays
+  `E363`'s `tt-ix`.
+- **Instantiation at each transfer.** `i-call` and `i-prim` gain the callee's
+  erased type arguments, each lowered in the caller's scope, so an argument may
+  be the caller's own `tt-var` (TALX86:512-513) or a refined type, Liquid Types'
+  instantiation (CKJLIQ:400, FD-195). Today `tnc-keep` drops these arguments
+  (`lib/lowering/compile-front.chiral:156-163`); they stay dropped as values and
+  are written as types. An outlined block is a transfer inside its parent's
+  scope: it binds the parent's variables and is called at the identity
+  instantiation, TAL's `jmp l[α]`. A constructed value's annotation
+  `(tt-data dn targs)` is the data's instantiation, and a `case` branch types
+  its fields under the scrutinee's.
+- **The check.** The callee's signature is instantiated by substitution, then
+  each argument register is met against its seat and each result recorded:
+  TAL's (tapp-word) then (s-jmp) (TALTR:1754, :1864, FD-233). The argument count
+  equals the callee's parameter count and each argument is well formed in the
+  caller's scope. The callee's body is checked once with each variable abstract
+  (TALX86:349-356): a register at `tt-var k` holds no fact, is no scrutinee, no
+  handle, no prim operand and no constant; it is copied, passed at a seat that
+  instantiates to `tt-var k`, stored in a field whose substituted type is
+  `tt-var k`, or returned. That is parametricity at the lower level, the
+  mechanism FD-62 pins for the kernel, and it keeps a caller's element proof
+  through a generic writer: the writer can write only values of its variable,
+  and the caller instantiated the variable at the refined element.
+- **Erasure.** `erase` drops the type arguments and every `tt-var`, so the
+  instantiation emits no byte (TALTR:1506, LTALPLDI03:354, FD-233). The checker
+  refuses a constant at a `tt-var`, so `erase`'s exhaustive `i-const` arm answers
+  `xi-err` there.
+
+### The relations and the specced elements
+
+- **`tal-ty=?`, and `E345`'s preorder.** `tt-var k` meets `tt-var k` alone and
+  sits below `tt-word`. No concrete type meets a `tt-var` in either direction.
+  An `i-cast` whose target mentions a `tt-var` is refused: it would forge a
+  value of the variable. The live relation's `tt-word` arm answers true on
+  either side (`lib/lowering/tal/check.chiral:68-77`), so the word reaches a
+  variable until `E345`'s preorder lands, and the type variable builds on
+  `E345`.
+- **`tal-sub?`** (`E346` SPEC:205, `E363` SPEC:198) decides a refined type
+  before it delegates, as specced. After substitution a seat that read
+  `tt-var k`, instantiated at `tt-rng c`, is an ordinary `tt-rng c` seat, and a
+  result instantiated at `tt-rng c` gives its destination the fact `c` (F7). A
+  type argument's constraint is keyed in the caller's registers and ghosts
+  already, so `E363`'s F7e substitution of callee positions does not reach into
+  it.
+- **`E346`'s facts.** A `tt-var` register carries none; F1 to F12 fire on none.
+- **`E363`'s carried refinements.** `tt-base` passes a `tt-var` unchanged; the
+  refinement a variable is instantiated at is the caller's, at the call.
+- **`E368`.** The element tie, invariance where an alias writes, and the
+  weakening stand, as `LE71` §5 says they do under Shape V
+  (`docs/arcs/parts/lowering-and-emit-LE71.md:296-299`). The five-row producer
+  table (E2t) and the read-only inference (`tt-ro`) give way to instantiation.
+  `i-sget`'s annotation, today the producer's unchecked file type
+  (`docs/arcs/parts/enforcement-N15.md:356-358`), becomes the carrier's element
+  argument under substitution, and `i-sput`'s value is met against it. `E368` is
+  revisited against `LE99` when `LE99` mints.
+- **`E345`'s K2 inverts.** `ck-con` checks a present argument list against the
+  declaration's fields under substitution, and `expr-con` writes the arguments
+  it knows.
+
+### What `E185`'s built parts keep
+
+- The stated-signature channel: `StatedSig` in `CCOut`
+  (`lib/lowering/upper/closconv-driver.chiral:154`) and `peel-def` preferring a
+  stated entry. `LE100` states the dispatcher's typed signature through it.
+- The level: `Core` gains no word spelling and `conv` stays an equivalence
+  ([[decisions/decision-erased-word-level]]). A type variable is a lowering-level
+  form.
+- `tt-word` as C's top, inhabited by every one-word value. It stops spelling an
+  erased type variable. Its producers left are the arrow
+  (`lib/lowering/compile-front.chiral:81`) and the dispatcher's domains, both
+  `LE100`'s, and the placeholder at a non-type data parameter (`:96`, `:279`).
+- Phase 25 (`tools/test/apply-word.sh`), until `LE100` re-aims it.
+
+### The dispatcher
+
+The trigger reaches `E185`'s own subject. A closure made inside generic code has
+a non-ground arrow type and captures values at a `tt-var`. FD-18 names the two
+published typings of defunctionalization: one sum per ground arrow type, which
+fails at a non-ground one, and one sum indexed by domain and codomain under
+guarded algebraic data types, each constructor carrying a result index and each
+branch checked under its type equation (POLYDEFUNC, `records/findings.md:182`).
+A capture of a `tt-var` value is typed closure conversion's existential
+environment (TALTR:561, :627), written as a constructor's own variable. Under
+the direction the dispatcher's arms stop being unchecked downward moves from the
+word.
+
+### Rows
+
+- **`lowering-and-emit/LE99`**, lower-level type variables: the form, binding,
+  instantiation, check and erasure above, with the relation arms, `E345`'s K2
+  inverted and `i-sget`/`i-sput` typed by the carrier's element. Builds on
+  `E345` and `E346`.
+- **`lowering-and-emit/LE100`**, the closure sum typed: indexed by its arrow,
+  constructors with a result index and their own existential variables, each
+  dispatcher arm checked under its tag's type equation, an arrow type lowered to
+  its closure type instead of the word. Builds on `LE99`. Research owed: a typed
+  lower-level language with guarded algebraic data types (`records/findings.md`
+  searched for "GADT", "guarded" and "Pottier": FD-18 alone, at the source
+  level).
+- **`lowering-and-emit/LE75`**, a data type's element refinement, unblocked:
+  designed on `LE99`'s data declaration parameters, blocking condition `LE99`
+  minted.
+
+The cost has a published figure: an instantiation at every transfer, the slowest
+instructions TALx86 verified (CERTINDEP:1478-1486, FD-233), checker time and
+annotations alone.
