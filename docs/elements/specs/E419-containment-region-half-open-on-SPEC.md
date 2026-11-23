@@ -3,7 +3,7 @@ element: E419
 slug: containment-region-half-open-on
 title: "**Containment in a region: half-open on the far edges, exact for every box and point the checker admits**"
 design: arcs/parts/geometry-GE2.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -40,7 +40,8 @@ updated: 2026-11-23
   axis and their cover check in `GE6` take `axis-contains` (row 10). `GE10`'s
   grid validates a cell before its index (`docs/arcs/geometry-arc.md:117-123`).
   The catalog row names them, which is the consumer
-  `docs/decisions/decision-primitive-with-consumer.md` asks of a primitive. No
+  `docs/decisions/decision-primitive-with-consumer.md` asks of a primitive
+  (`:100-102`: the answer to a primitive with no consumer is to name one). No
   consumer root lands here, for E418's reason (its §1). A root that hit-tests a
   tree would settle in a sample what `GE5`'s design owns: the point carrier
   (row 8) and the rescale (row 6). A root that takes a grid index would settle
@@ -77,8 +78,17 @@ matches once.
   alone. It also ran Phase 74's census with the grown module tracked in the
   throwaway clone. In that run `sweep` and `heap` failed to load: a
   parenthesis count and a missing annotation, both fixed.
-- Runs 2 and 3, at `f2e383c8` and `b50d046e` with 2,322,836 B (E406's release),
-  ran the fixed samples. Run 3 added row X13 and mutants N8 and N9.
+- Runs 2 and 3, at `f2e383c8` and `b50d046e` with 2,322,836 B (promoted by
+  E406's step 2, `90c1c7ba`), ran the fixed samples. Run 3 added row X13 and
+  mutants N8 and N9.
+- The binary changed between runs 1 and 2. E406's step 2 added a syscall
+  routine (`lib/lowering/tal/sys.chiral`, `crossing-wraps.chiral`,
+  `lib/ports/sock.port`) and touched neither the checker nor the lowering of
+  compares and arithmetic. The 105 `wrap` and K lines under the base set and
+  the fifteen sets runs 1 and 2 share are identical across it. Run 3's binary
+  is HEAD's, since no commit after `b50d046e` touches `bin/` or `lib/`. Phase
+  206's 65/0 and the census were read on run 1's binary only. E418's build
+  re-reads Phase 206 and the suite re-reads the census.
 
 Sources, runners, every run's lines and the evaluator that derives each red set
 are archived at `records/probes/session-74287982-e419spec.tar.xz`, under
@@ -93,16 +103,16 @@ before the run, and `reds.py` holds them as literals.
 | `lib/prelude/box.chiral`, E418's | the predicate reads `Box` and `Extent` and needs no import E418 lacks (row 11, `:235`) | The grown module loads under every sample. The two definitions destructure `(box x y w h)` and `(extent n)`, and they call no E418 operation. Its imports stay `prelude/prelude` and `prelude/fixed` (Phase 206 F1, run 1) | agrees |
 | E418's needles | not named by the design | Phase 206 reads `box.chiral` and edits it by twenty-one needles, each refused unless it matches once. Each still matches once in the grown module. Phase 206 over it: **65 passed, 0 failed**, M1 to M21 each at its pinned red set, the same 65/0 as over E418's module alone (`results-1.txt`) | constrains Step 1: no line E419 adds, comment or code, may hold an E418 needle |
 | the difference form | `x <= p`, then `q`, then `0 <= q < w` (row 3, `:227`; Shape B, `:164-183`) | Measured as written: S1 to S4 and L1 to L4 read zero mismatches, and the twelve rows taken from the design's probe c03 read as c03 did (X1 to X12) | agrees |
-| the origin compare | the design names it first and gives it a mutant on small values (m01 openorigin) | With the sign test kept, the origin compare decides only where `x - p >= 2^63`, so that `p - x` wraps positive. There a raw box at `x = 10, w = 2^63 - 1` and `p = -2^63 + 5` gives `q = 2^63 - 5 < w`. On `box-at`'s path no such box exists: the wrapped offset is `p - x + 2^64`, and holding it below a `w <= 2^63 - 1 - x` would need `p < -2^63 - 1`. With the origin compare dropped and the sign kept (N8), the gate reds X13 alone. With both dropped (N9), it reds CWE-839's class, a range compared with no minimum | constrains: row X13 and mutants N8 and N9, beyond the design's c03 rows |
+| the origin compare | the design names it first and gives it a mutant on small values (m01 openorigin) | With the sign test kept, the origin compare decides only where `x - p > 2^63`, so that `p - x` wraps positive (at `x - p = 2^63` the offset is `-2^63`, negative, and the sign refuses it). There a raw box at `x = 10, w = 2^63 - 1` and `p = -2^63 + 5` gives `q = 2^63 - 5 < w`. On `box-at`'s path no such box exists: the wrapped offset is `p - x + 2^64`, and holding it below a `w <= 2^63 - 1 - x` would need `p < -2^63 - 1`. With the origin compare dropped and the sign kept (N8), the gate reds X13 alone. With both dropped (N9), it reds CWE-839's class, a range compared with no minimum | constrains: row X13 and mutants N8 and N9, beyond the design's c03 rows |
 | one denominator, the point set | row 4 (`:228`) and row 5 (`:229`): c04a to c04d refused | The four refusals reproduce across the module boundary through `box-contains` (K1 to K4). Two more were added through `axis-contains`'s own seats, a point at another denominator (K5) and a displacement origin and point (K6). Each is `load: type mismatch` | constrains: K5 and K6 added, so the axis form's seats are gated as well |
-| a mutant for each refusal | E418's audit routed every refusal through a seat of the module (its §2) | A loosened seat alone refuses the module, because `box-contains` hands its fields to `axis-contains`. Each of MK1 to MK6 therefore loosens one seat and re-wraps the value at the call, `(case px ((fix t) (fix t)))`, as E418's M19 did. Each turns its K row into a run that exits 42 | constrains §4: six two- or three-edit mutants |
+| a mutant for each refusal | E418's audit routed every refusal through a seat of the module (its §2) | A loosened seat alone refuses the module, because `box-contains` hands its fields to `axis-contains`. Each of MK1 to MK6 therefore loosens one seat and re-wraps the value at the call, `(case px ((fix t) (fix t)))`, as E418's M19 did. Each turns its K row into a run that exits 42 | constrains §4: six three-edit mutants |
 | what a call costs | row 14 (`:238`): by rule, measured by the SPEC | 1,000 `box-contains` calls allocate 0 B, as the control loop does (H1, `h1 0 0 428 428`). MH1 puts a `Maybe` around the offset, and that loop allocates 22,848 B | agrees, measured; H1 has a mutant |
 | Phase 74's census (`E277`, `prog/gate-dep-seat.chiral:45-48`) | not named by the design | Both definitions bind `d` at `0`. With the grown module tracked, C0 reads "exactly the 19 pinned dependent seats … over 408 files", and C0a and C0b hold (`results-1.txt`; M0 reads red only because the probe cut the MK builds, as in E418's run). E419 adds no seat. `docs/decisions/decision-census-gates.md` asks for no row, no residue entry and no fixture | agrees, and constrains Step 3: the judge binds nothing at `1` or `w` |
 | the compiler closure, the build rule | a leaf, built after E418's (row 11) | No compiler module imports `prelude/box` (Phase 206 F2, green in run 1). `docs/definitions/working-discipline.md:23` scopes generations to the compiler's own sources, and `:72` gives the rest no ceremony | agrees: built and run, no generation, nothing promoted |
 | Phases 7 and 12 | no new root | Phase 7 sweeps `^(def compile-main` under `lib/` and `prog/` (`tools/test/run-tests.sh:184`). The judge is a raw entry module, and the samples sit under `tools/test/samples/e419/`, outside that sweep. None is named `*_reject_*` (`:188`) | agrees |
 | the names | free | `axis-contains`, `box-contains` and the prefix `gbc-` occur in no tracked file under `lib/`, `prog/` or `tools/`. `tools/test/box-contain.sh`, `prog/gate-box-contain.chiral` and `tools/test/samples/e419/` are absent. `contain.sh` is avoided because `tools/contain/contain.sh` holds it | agrees |
 | the roster cell | row 13 (`:237`): the cell's `fix-lt` against the far edge is rewritten after the mint | `docs/arcs/geometry-arc.md:115` already carries the ⚑ "Since E419", and `GE5`, `GE6` and `GE10` carry the floor rule (`:118`, `:119`, `:123`) | agrees; nothing here |
-| the phase number | taken at build time (`records/author-calls.md:73`) | At HEAD, `run_phase` lines reach 201 (`tools/test/run-tests.sh:449`). SPECs claim 198 (`E408`), 199 (`E410`), 202 (`E414`), 203 (`E412`), 205 (`E413`) and 206 (`E418`, locked at `.planning/DISPATCH-QUEUE.md:2108`, and its line already in the build's worktree). 200 and 204 are set aside (E418 SPEC §2). `Phase 207` and `run_phase 207` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/` | **Phase 207 claimed** |
+| the phase number | taken at build time (`records/author-calls.md:73`) | At HEAD, `run_phase` lines reach 201 (`tools/test/run-tests.sh:449`). SPECs claim 198 (`E408`), 199 (`E410`), 202 (`E414`), 203 (`E412`), 205 (`E413`) and 206 (`E418`, its Step 5, and its line already in the build's worktree). 200 and 204 are set aside (E418 SPEC §2). `Phase 207` and `run_phase 207` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/` | **Phase 207 claimed** |
 
 - **Constraints carried into §3:**
   - Each definition on one line, so every needle matches once.
@@ -141,10 +151,11 @@ E419's build lands after E418's, on its HEAD, one lib-touching build at a time.
   - **The phase number is free.** Re-run the phase grep for 207. If 207 is
     taken, use the next number that collides with nothing and say so.
   - **The probe replays.** Unpack
-    `records/probes/session-74287982-e419spec.tar.xz` and replace
-    `e419spec/ov/prelude/box.chiral` with the landed module plus Step 1's
-    lines. Then run `bash e419spec/run.sh e419spec` from the checkout root and
-    `python3 e419spec/reds.py <its output>`. The output must match
+    `records/probes/session-74287982-e419spec.tar.xz` into a scratch directory
+    `$P` outside the tree and replace `$P/e419spec/ov/prelude/box.chiral` with
+    the landed module plus Step 1's lines. Then run
+    `bash $P/e419spec/run.sh $P/e419spec` from the checkout root, as
+    `remote-cmd3.sh` does, and `python3 $P/e419spec/reds.py <its output>`. The output must match
     `e419spec/redsets.txt` and §4's table.
 - **Size:** none in the tree.
 
@@ -206,7 +217,8 @@ E419's build lands after E418's, on its HEAD, one lib-touching build at a time.
 
 - **Target:** `tools/test/samples/e419/`, nine new files: the archive's
   `e419spec/s/*.prog`. Give each a two-line header that names its rows and the
-  judge, as `tools/test/samples/e418/k01-box-den.prog:1-2` has. Each imports
+  judge, as `tools/test/samples/e418/k01-box-den.prog:1-2` has (E418's Step 2,
+  present once Step 0 finds E418 landed). Each imports
   `prelude/prelude`, `prelude/fixed` and `prelude/box`, and carries E418's
   sample helpers `un`, `mkp`, `mkd`, `ue` and `eg`. The printing samples also
   import `ports/stdio`, take every input at runtime through `z = (- n n)`, print
@@ -377,7 +389,7 @@ loads reds all its rows. Write `AX` for `(axis-contains d x w px)` and `AY` for
   | a point record `(Point k d)` | `geometry/GE5` (design row 8, `:232`) | rostered, `unminted` |
   | the offset as the answer (Shape E) | `geometry/GE10`'s design, if its sweep asks (rows 7 and 9) | owed beside that consumer |
   | placing a relative box at a position | `geometry/GE3`'s design if it keeps children parent-relative (E418 §5) | owed beside that consumer |
-  | the raw `box` and `extent` constructors | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`); E419 stays exact either way (X1 to X13 are raw boxes) | rostered |
+  | the raw `box` and `extent` constructors | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`); E419 stays exact either way (X1 to X13 are raw boxes). All nine samples build with a raw `box` or `extent`, so N54's landing stops them loading, and X13's box, and with it N8's only red, then exists inside the module alone. N54's build owes their move, as it does E418's samples | rostered |
   | an index read under speculation past its check | `records/author-calls.md:656` | limit until ruled |
   | a secret coordinate as an address | `crypto-primitives/K68`; `box-contains` is variable-time in its inputs | limit |
 
