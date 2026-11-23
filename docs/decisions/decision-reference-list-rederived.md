@@ -2,11 +2,13 @@
 node: decision-reference-list-rederived
 layer: decision
 related: [records/author-calls, records/findings, arcs/crypto-primitives-arc, crypto-primitives-K76, certificate-discipline, decision-split-checker, decision-self-verification, split-role, evidence-and-split]
-status: draft
+status: superseded
 updated: 2026-11-22
 ---
 
 # Decision: the user-naming judge derives the reference list itself, from the installed terms printed whole
+
+⚑ **Superseded 2026-11-22 by its adversarial check, which narrowed the call: `records/author-calls.md:832`, §7 below.** (b) as stated names one printer and argues from the properties of another. `pp-term`, the printer `E181`'s rule points at, prints every name as a bare symbol with its namespace dropped, flattens application spines, and shares spellings with names a module may define; its output is not a fixed-arity language and a table over it is held to `pp-term`'s code, not to `Term`'s declaration. Measured: a foreign data type spelled like a crypto global passes the K76 probe judge with no refusal (probe tag2). Two forms stand: (b-ctor), a constructor-form print of the whole installed Sig with its table held to every declaration, which is a second walk over `Term` beside `pp-term`; and (b-pp), `pp-term`'s source form with blob-wide refusals closing what it conflates. The text below is the reconcile run's, kept as it was.
 
 Derived 2026-11-22 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`,
 for `records/author-calls.md:832`. Measured at `393bd8c6` on the working tree as
@@ -210,3 +212,95 @@ Each is a complete answer, so none is refused at step 1 as an improper split.
   pools) treat erased names. No `FD` row pins one. The pinned rows above decide
   the fork's shape; the `research` run K76 §2 carries should take this
   question.
+
+## 7. The adversarial check, 2026-11-22
+
+Run under `.planning/protocol/reconcile.md` §What keeps a dissolution honest, on
+the working tree at `8f22a265`. Probes in the session scratch `call832-check/`:
+`run.sh` is the K76 re-audit's harness copied (the resolver, `bin/chirality-bin`
+with `compile-main` appended, then the K76 design's probe judge), over fixtures
+in `fx/` and `roots/`. Every probe answered in seconds. No printer was run: the
+reconcile run's printer probe timed out and none was re-tried. Verdict:
+**NARROWED** to (b-ctor) and (b-pp), below.
+
+### Attacks on (b)
+
+| # | attack | what ran | outcome |
+|---|---|---|---|
+| 1 | the installed structure is wider than `Term` | read `lib/typing/kernel.chiral:241-251`, `:68-70`, `lib/surface/data.chiral:32-34` | **Lands; a condition.** The Sig has nine registries: globals (name, type, body), prims, `DataDecl`s (name, param `Term`s, `Ctor`s of `Field`s), linear atoms, linear datas, `TargetDef`s, `Profile`s, module kinds and sheets. Of the built misses, **X1** sits in a global's body, a `Term`, and is reached. **Probe 6**'s kind is a `Term` inside `DataDecl.params`, reached only if `DataDecl` is printed and tabled. **X2**'s `UserT` is `Profile.target`, a `Str` field of a non-`Term` sum (`lib/typing/kernel.chiral:69`), and `Profile.ports` and `Profile.memory` are names too. **X3**'s names are `TargetDef.name` and requirement names, `Str` definitions, held by Shape D's word census over the text and not by any print. §4 says the decls are printed beside the terms, but its set-equality row, its 17-constructor table and its "names only in seven declared fields" are `Term`'s alone. A 17-constructor table reaches X1 and probe 6's inner term, and neither X2 nor probe 6's container |
+| 2a | what `pp-term` drops or conflates | read `lib/surface/pretty.chiral:303-442` | **Lands.** (i) `t-con`'s `dn` is never printed (`:344-347`). (ii) The namespace of every bare name: `t-global`, `t-prim`, `t-primty`, a nullary `t-con`, a nullary `t-tcon`, a row entry's label and an arm's constructor all print as one bare symbol under one tag, `term-name` (`:337-339`, `:346`, `:350`, `:385`, `:425`). (iii) Spines are flattened (`:397-401`): an application has no head keyword and any arity, and `(C a)` is a `t-con` with an argument or a `t-app` of a nullary `t-con`. (iv) A row prints its entries and then its variables in one list (`:367-370`, `:378-386`), so an entry `(l a)` and a variable that applies a global `l` print alike. (v) A plain row is carried by the arrow token and binders are invented under a safe prefix; both are lossless, but telling a bound token from a free name needs scope tracking, the ground §3 used against (d). (vi) An out-of-scope index prints `#unresolved` or `#<n>` (`:98-108`) |
+| 2b | can a name forge a printed form | symbol bytes: anything but whitespace, `(`, `)`, `"` and `;` (`lib/surface/sexp.chiral:72-78`); literals through `pp-quote` (`lib/surface/pretty.chiral:284-287`); probes cdup, ns, tag2, hash | **Lands through spelling, not structure.** A name cannot hold a delimiter and a string literal is escaped, so no name or literal adds or closes a list. A name can spell a printer token or another namespace's name. Probe hash: `(def #unresolved I64 7)` in a non-crypto module, referenced from a crypto module, loads; `pp-term` prints that reference exactly as it prints `t-var -1`. Probe tag2: a crypto module holding `(def Tag I64 3)` and `(def kt (-> Tag I64) (lam (t) 0))`, beside a non-crypto `(data Tag () (tg (u User)))`, loads; `Tag` resolves to the data type first (`lib/surface/surface.chiral:207-220`), and the K76 probe judge files `Tag` under the crypto module's own global and refuses nothing. A bare print reads the same way. Probe cdup: two data types in two modules with one constructor `mk` load in one blob order and refuse in the other (`mk checked against a different data type`), so a constructor does not fix its home today; §4 leans on `E331`, unbuilt. §5 attack 6's refusal of keyword-spelled names names no vocabulary and no holder |
+| 2c | consequence for (b) as stated | §4's claims against 2a | **Breaks the argument as stated.** "A fully parenthesized fixed-arity language" and "a table held to a declaration" hold of a print that writes each value as its constructor and fields in declaration order, names as quoted strings. They do not hold of `pp-term`, the printer §4 names through `E181`'s rule (`lib/surface/pretty.chiral:12-15`): a judge reading `pp-term`'s output carries a reader of `pp-term`'s grammar, scoping included, whose rules are held to `pp-term`'s arms and not to `(data Term ...)`. The note left the choice to the SPEC; it is the fork |
+| 3 | elaboration erases | read `lib/surface/surface.chiral:272-292`, `:360-440`; `docs/arcs/parts/crypto-primitives-K17.md:19-21`; `docs/elements/specs/E219-user-naming-refusal-no-crypto-SPEC.md:4`; `docs/elements/specs/E331-import-scope-SPEC.md:17-22` | **A hole by the property's words, with no member found.** The row is "no crypto module declares or names a type that records a person ... by every route a name can reach it", and E219's title is "names": a mention dropped before install is inside the property, so RD1 is a hole if it has a member. Reading the 15 `Surf` arms found none: `s-the` is kept as `c-ann`, `let`, `case`, `do` and `cond` keep every elaborated subterm, an arm keeps its constructor (`:388-394`), and `do` adds only the desugar names `#u` and `unit` (`:403-422`). The backstop the note names does not hold as stated: `E331` admits any name visible through a direct import, and X1's crypto module imports `e219fx/who` itself. What bounds RD1 is `E331` and a census over crypto modules' import forms together; `grep` over `docs/arcs/` finds no row holding the census. Quantity-0 binders and seals are not drops: the domain stays in the `c-pi`, and `seal-erase` runs in lowering, after install |
+| 4 | who prints, and when | `lib/typing/kernel.chiral:203-204`; `bin/chirality-resolve.sh:13`; the harness's search path | **A condition, shared with every Shape D option and the built gate.** The compiler is a pure function of the blob, so the record is the shipped program's only if the gated run and the shipping build compile the same blob bytes with the same binary. The gate resolves with fixture roots ahead of `lib` and two providers exist (`bin/chirality-resolve.sh`, `lib/module/resolve.chiral`); PRB-236 shows the resolver's import listing already disagrees with the parser. The note does not say what ties the record to the artifact; K76 §8 FLAG 2 asks one install path |
+| 5 | extent attribution | §5 attack 3; `records/author-calls.md:830` | **Fails: the note says it.** (b) takes the stamp from outside the judge, as every Shape D option does, and the note marks it outside this call. Its proposed cross-check, each referenced name spelled in its form's datum, does not catch X4 or the swallow, since the datum moves with its entry. Attribution is `:830`'s reader's, and K76 §8 FLAG 3's hold stands |
+
+### The eliminations, re-tested
+
+| option | ground in §3 | outcome |
+|---|---|---|
+| (a) | dominated by (b); the author's | holds against (b-ctor). Against (b-pp) the domination thins: `pp-term` already chooses inside the compiler's closure which fields reach the text (it drops `dn` and the namespace), which is the charge §3 lays on (a). Not revived: it still enlarges the trusted base, the author's |
+| (c) | the author's; its one gain closed by `E331`, so an interim | the ground is corrected, not lost: its one gain, RD1, has no member found, and `E331` with an import-form census closes it outside the compiler. Still out |
+| (d) | `PRINCIPLES.md:155-158`, `:173` | **read too strongly.** `PRINCIPLES.md:155-156` says one source is right "when the thing is provable", and points that word at the type as the proof: a typed proof, not decidability, and the principle governs where a truth is held, not how a checker is built. T1's catch (`PRINCIPLES.md:173`) is one writer updating every copy; a shared human author is not that ground. (d) stays out on its other grounds: the repaired reader is Shape B′, removed by `PRINCIPLES.md:44-50` (`docs/arcs/parts/crypto-primitives-K76.md:220-228`); a second elaborator is the author's; and (b-ctor), a single re-derivation outside the producer, dominates both |
+| (e) | measured | holds; re-hashed: `dpar`, `prof` and `tword` are `aba8bc91…`, `dob` differs (scratch `K76-audit/out/`). The identity shows the property is not about emitted code. It does not make an erased mention harmless; it shows an image check cannot see one |
+| (f) | partial; trusts the loader | holds. `enforcement/N53`, `N54` and `N91` are loader refusals (`docs/arcs/enforcement-arc.md:607`, `:608`, `:1698`), producer acts a gate leaning on them trusts |
+| (g) | `PRINCIPLES.md:135-143`, E219's binder rule | holds. (b-pp)'s blob-wide uniqueness refusal below leans the same way, a crypto module's acceptance turning on names another module defines; it is milder, since it refuses a blob for a name with two meanings and never a binder |
+| (h) | the trusted core stays minimal | holds: `docs/decisions/decision-split-checker.md:62`, `:71`; the three rostered load-time refusals sit in the loader, not the kernel |
+| the compile reads the print back | left open as a tier | an extension of either form, and no competitor; it does not change the verdict |
+
+**Unlisted, and part of (b-ctor).** The carrier derived from the declarations by
+the derived-codec family (`E183`, unbuilt, Lane B), so the print and the table
+come from one source and no hand-written second walk exists. It removes
+(b-ctor)'s tension with the one-printer rule when that family lands.
+
+### What stands, and what the author picks
+
+- **(b-ctor).** The producer writes the whole installed Sig as constructor
+  forms: each value its constructor and every field in declaration order, every
+  name a quoted string. The judge's table is every reachable declaration (`Sig`,
+  `DataDecl`, `Ctor`, `Field`, `TargetDef`, `Profile`, `Term` and its four
+  helper sums, the leaf sums, `Pair`, `Maybe`, `List`), held by set equality both
+  ways. No name can spell a token, every name carries its field and so its
+  namespace, and no scoping is read. The cost: a second walk over `Term` beside
+  `pp-term`, which `lib/surface/pretty.chiral:12-15` calls the duplicate-owner
+  defect, and which `docs/decisions/decision-lane-split.md:142-147` (decided)
+  forbids to Lane B. Whether a carrier that is not source is a second printer
+  under that rule is the author's reading, or a `revisit` of `E181`.
+- **(b-pp).** `pp-term`'s source form, with printers for the wrapper sums, a
+  judge that reads `pp-term`'s grammar, and blob-wide refusals: a name installed
+  in two namespaces, a constructor name in two data types, a name spelling a
+  printer token (`#`-prefixed fallbacks included), a label spelled as an
+  installed name. One printer stays, at the price §4 used to choose (b): the
+  judge's rules are held to `pp-term`'s arms by fixtures, and the token list is a
+  list of contexts that collide, which a new printer arm reopens unless a census
+  holds it to `pp-term`'s literals both ways. The superseded note
+  `docs/decisions/decision-extent-boundary-paired.md` removed its (f-D) by
+  `PRINCIPLES.md:46-49` on that shape.
+
+The principles lean to (b-ctor): its table is held to declarations, the property
+that chose (b) over (a) and (c). This check recommends it. What separates the
+two is whether the one-printer rule admits a carrier, and that is a settled
+rule's reading, so it goes to the author.
+
+Conditions either form's design carries, as requirements on the K76 redesign:
+
+1. The print covers the whole installed Sig, every registry, and the table
+   classifies every field of every reachable sum, names with their namespace
+   (`Profile.ports`, `.target`, `.memory`, `TargetDef.name` and requirement
+   names included), held to each declaration by set equality.
+2. A printed name resolves to one owner: (b-ctor) by its field; (b-pp) by
+   refusing a name installed in two namespaces or a constructor in two data types
+   (probes tag2 and cdup as fixtures).
+3. No name spells a printer token: structural under (b-ctor); under (b-pp) the
+   token set is held to `pp-term` by a census both ways (probe hash as a
+   fixture).
+4. RD1: the SPEC measures each of the 15 `Surf` arms for a dropped resolved
+   subterm, and the backstop is `E331` with a census over crypto modules' import
+   forms, a row no roster holds yet. Until both stand, RD1 is a hole by
+   `docs/arcs/parts/crypto-primitives-K17.md:19-21`'s words and named so.
+5. The record and the shipped image come from one binary over one blob, pinned
+   by hash, on one install path (K76 §8 FLAG 2).
+6. Attribution comes from `:830`'s reader; the provider is trusted for it alone;
+   K76 §8 FLAG 3's hold stands.
+7. One fixture per constructor of every tabled sum, with multi-element lists
+   (§5 attacks 1 and 2), beside probes cdup, tag2 and hash.
