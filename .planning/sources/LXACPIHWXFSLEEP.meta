@@ -1,0 +1,7 @@
+id: LXACPIHWXFSLEEP
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/acpi/acpica/hwxfsleep.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: ae1656c90da3d10f301479a498ce960fbe1c8f8c04eb2de20093a07072e79795
+lines: 365
+bytes: 10044

@@ -1,0 +1,7 @@
+id: LXEFIVARSUPERC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/efivarfs/super.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: b7ccd965cb72fbd8d9f5b20a5c115ba83cbbfa5d70e2a71f5dfb4220b8ff1b1f
+lines: 423
+bytes: 10279

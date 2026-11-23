@@ -1,0 +1,7 @@
+id: LXCMDLINEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/lib/cmdline.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: 18d94acd858d0cfbdbe4b4a6b06d14402c8ef12065fa9eda8a69aef581d58c8a
+lines: 275
+bytes: 5983

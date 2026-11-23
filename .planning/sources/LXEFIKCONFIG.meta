@@ -1,0 +1,7 @@
+id: LXEFIKCONFIG
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/firmware/efi/Kconfig?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: 6a75f3821edf1519da7144bdbe3099ee6c344c00b46ca2b7ae211e7c1abc2b78
+lines: 318
+bytes: 11611

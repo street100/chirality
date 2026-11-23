@@ -1,0 +1,7 @@
+id: LXEFIVARFILEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/fs/efivarfs/file.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: 5fbdf4d179358134c999480f7522b227813c22cef3b822781e4238d3922b7b96
+lines: 113
+bytes: 2494

@@ -1,0 +1,7 @@
+id: EDK2MORCTLH
+url: https://raw.githubusercontent.com/tianocore/edk2/edk2-stable202411/MdePkg/Include/Guid/MemoryOverwriteControl.h
+origin: raw
+pinned: 2026-11-23
+sha256: cd679305c3c25f85010eb9507a72b1f03e213b53eb3171ef4a0bcf94758920ac
+lines: 70
+bytes: 2390

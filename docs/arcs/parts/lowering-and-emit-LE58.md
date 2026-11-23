@@ -1579,3 +1579,5 @@ over securityfs and one over efivarfs each took, the outer view unchanged.
 
 **Next step.** `E360`'s SPEC carries these steps and rows (its §8); a
 bounded `pipeline-audit` at SPEC level of those parts.
+
+⚑ *2026-11-23: FD-260 (`records/findings.md:7110`) corrects two readings and owes a revisit of step 3c: the efivarfs read throttle exempts uid 0, not `CAP_SYS_ADMIN`; and with DisableAutoDetect clear (the stub writes 0x01) firmware may clear the overwrite request on a clean shutdown at ACPI `_PTS`, which v6.12 runs on every `kernel_restart`, so root's `reboot(2)` can skip the RAM wipe. A reading of "set" is therefore not enough: step 3c's revisit decides whether the seal itself sets and locks the request with DisableAutoDetect (as BitLocker does at 0x11) where the host permits, refusing where it cannot, under `:821`.*

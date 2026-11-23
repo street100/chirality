@@ -3,7 +3,7 @@ element: E360
 slug: program-states-where-secrets-may
 title: "**A program states where its secrets may live and who may watch it, and a sealed image is entered only through a launcher that checks its …"
 design: arcs/parts/lowering-and-emit-LE58.md
-status: draft
+status: blocked
 updated: 2026-11-23
 ---
 
@@ -285,7 +285,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     form goes to `emit-launcher`; any other blob compiles as today.
   - `bin/chirality launcher <abs-path> -o <out>`: writes that blob and runs the compiler.
 - **Phase 158 rows landing here:** C6, C7, X10, X12, X14, X15, V1 to V5, with the probe's
-  canonical image (flags 0, 0) as the installed image; X8's first half and X9 move to run
+  canonical image (flags 0, 0, 0, 0) as the installed image; X8's first half and X9 move to run
   through and beside the launcher.
 - **Mutants:** C6 and C7 as compiler mutants (`pg-launch-path` removed; the emitter
   calling `nb-sys-execve` by path, with `pg-launch-offender` intact to refuse it); each
@@ -374,7 +374,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   every subject and every same-uid observer at uid 65534 through `setpriv
   --reuid=65534 --regid=65534 --clear-groups --inh-caps=-all --bounding-set=-all
   /bin/sh -c 'exec …'`, and host-stops (exit 99, `HOST: not run for a host reason: …`)
-  when not root, below 6.11, without `memfd_secret`, without `python3`, or with 4242 in
+  when not root in the initial user namespace (a root inside a user namespace, as `tools/contain/remote.sh` gives on shredtower, `remote.sh:29-30`, would read every canonical row as `seal-userns` and cannot map 4242), below 6.11, without `memfd_secret`, without `python3`, or with 4242 in
   `/etc/group` or a subgid range, without `/mnt` as a directory, or where the namespaces or the tmpfs cannot be made. Its `EXIT` trap removes only the scratch directory under `/tmp`, which holds no set-id file and no group-4242 file, so a kill that skips the trap leaves what any phase's kill leaves. Every row's mount namespace carries passing host readouts unless the row names others: a tmpfs over `/sys/power` holding only `state`, and a tmpfs over `/sys/firmware/efi/efivars` holding `MemoryOverwriteRequestControl-e20939be-32d4-41be-a150-897f85d49829` at `07 00 00 00 01` (design §10g; §8).
 - **Baseline:** Phase 158 absent. No `placement` clause parses (`parse.chiral:959-962`
   refuses it `mf-clause-unknown`); no image seals; no launcher exists.
@@ -391,7 +391,7 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
     refused `pg-relax` naming it. **C4** a source with no profile and no label, its
     image `cmp`-equal (after a non-empty check) to the step's base compiler's. **C5** two
     profiles admitting `namespace-owner` and `starting-party` respectively build an image
-    that, installed readable and run directly, exits `seal-window` 80, and two admitting `hibernation` and `unannounced-power` exit `seal-hibernate-host` 93 on H1's host. **C6** a path with
+    that, installed readable and run directly, exits `seal-window` 80, and two admitting `hibernation` and `unannounced-power`, installed as the canonical image and run through the launcher so steps 0 to 3 pass, exit `seal-hibernate-host` 93 on H1's host. **C6** a path with
     `..` refused `pg-launch-path`. **C7** the launcher emitter mutated to call
     `nb-sys-execve` by path, refused `pg-launch`. **C8** under `(observer sealed)`: (a) a
     source calling the `mmap` crossing refused `pg-relax` naming `mmap`, and the same
@@ -470,8 +470,10 @@ so each step's first agreement is `C1 == C2` and row C4 holds at every step from
   - Research: OpenSSH's `sandbox-seccomp-filter.c` argument masks on `mmap` and
     `mprotect`, pinned, for §2's prior art (design §7 lists it too).
   - `records/author-calls.md:803` is ruled (b) and `LE98`'s question 9 settled; LE-52
-    carried both here (§8). Owed: one `FD` row for the overwrite request, efivarfs and
-    the kernel's command-line splitting (design §10h).
+    carried both here (§8). The `FD` row design §10h owed is FD-260 (pinned 2026-11-23);
+    it corrects design §10a's throttle sentence (uid 0 is exempt, not `CAP_SYS_ADMIN`)
+    and bounds §10f's `reboot(2)` row (firmware that autodetects at `_PTS` may clear the
+    request on root's restart), both owed to a `revisit` of the design (§9).
   - The design's own residue stands (design §7): the eight `bug-classes` entries, the
     `doc-audit`s of [[banks/attack-position]] Shard 10 and [[banks/profile]] `:319-323`
     ([[banks/register-placement]] Shard 6 was audited at `366498d7`), and question 25's research, pinned
@@ -653,22 +655,35 @@ The design carries it at §10 (`lowering-and-emit-LE58.md` §10a to §10h;
   constants and `pg-entry-offender` reads four; `lower.md`'s paragraph names steps 3b
   and 3c and the two atoms.
 - **The front end (§4).** Every row runs under forged passing readouts in its own
-  mount namespace, the privilege X6 and X7 already use; an H or M row replaces one
-  fixture. R2 is the one row that reads the host unforged, and `observe.py host` is
-  its independent reader (about 40 lines, inside step 1's 160).
+  mount namespace, the privilege X6 and X7 already use. An H row forges all three
+  hibernation routes: H1's state (`disk` present, no token, `[none]` with `lockdown`
+  in `lsm`) is every H row's base and the row varies only the route it tests, H5 all
+  three, so the gate host's own command line or lockdown level never decides an H row;
+  an M row replaces only the efivarfs fixture. R2 is the one row that reads the host
+  unforged, and `observe.py host` is its independent reader (about 40 lines, inside
+  step 1's 160), started as the subject is, through the capless shell at uid 65534, so
+  a file the subject cannot read reads *unread* to both.
 - **Rows** (design §10g): H1 to H5, M1, M2 and R2 as written there, on the step 1
   probe with fixed flags and again on compiled programs at step 3; P1, P2, P6 and C5
-  widened (§4).
+  widened (§4). Two legs added for design §10d's partial reads, which §10g leaves
+  untested: H5 gains a `/proc/cmdline` of more than 4096 bytes whose first 4096 end in
+  `hibernate=no` and whose token runs on as `hibernate=nocompress`, a `nocompress`
+  the kernel reads (LXHIBERNATEC:1389), exiting `seal-hibernate-unread` because the
+  cell fills; M2 gains the variable at 6 bytes, `07 00 00 00 01 00`, exiting
+  `seal-power-mor-unread`.
 - **Mutants.** Copies of `nb-seal` linked by the probe, no compiler rebuild: step 3b
   dropped (H1); step 3c dropped (M1); route (i) passing a present `disk` (H2); route
   (ii) without the `--` stop, splitting inside quotes, matching a prefix (H3, three);
   route (iii) without the `lsm` test (H4); an unread route counted as a pass and as
   *no* (H5, two); the bit test dropped (M1); an unread variable counted as set (M2);
-  the third and fourth flags swapped (H1's and M1's admission legs). Compiler mutants
+  the third and fourth flags swapped (H1's and M1's admission legs); the filled
+  `/proc/cmdline` cell scanned as read (H5's fill leg); a variable of 5 bytes or more
+  read at its fifth byte (M2's 6-byte leg). Compiler mutants
   in `mutant.sh`: each new atom dropped from the parse (P1, P2, two); C5's union
   mutant reaches the new atoms with no copy of its own. Each red set pinned.
-- **Host stop.** None added. Every readout but R2's is forged, and R2 compares the
-  seal's verdict with `observe.py host`'s on whatever the host shows.
+- **Host stop.** None for the readouts: every readout but R2's is forged, and R2
+  compares the seal's verdict with `observe.py host`'s on whatever the host shows. The
+  re-audit added one for the phase (§4): root outside the initial user namespace.
 - **Probe m5** (design §10h): shredtower at kernel 7.3.5 refuses at both steps
   unforged, and the four forgeries took in a private mount namespace
   (`records/probes/session-5ac3cc62-le58-rv.tar.xz`). §2's gate host, 6.12.109 on the
@@ -680,3 +695,93 @@ The design carries it at §10 (`lowering-and-emit-LE58.md` §10a to §10h;
 
 Next: a bounded `pipeline-audit` at SPEC level of the LE-52 parts; then `E330`, `E301`,
 `E334`, `E336` built and step 0.
+
+## 9. SPEC re-audit, 2026-11-23: the LE-52 parts
+
+`pipeline-audit` at SPEC level, at `3e29b44a`, bounded to §8 and the lines it touched.
+**Verdict: BLOCKED on one author call**, eight FIXes. Gated against design §10,
+`records/author-calls.md:803` and `:821`, `LE98.md:301`, `:392-394`, `:518`, FD-225,
+FD-257 and FD-260.
+
+**The readings.** FD-260 (this run's research, 2026-11-23) pins the v6.12 sources,
+EDK2's header and the TCG specification, and bears out every reading steps 3b and 3c
+take: `next_arg`'s quote toggle and `--` stop, `__setup`'s prefix match, `HIBERNATION`
+selecting the callbacks `PM_SLEEP` needs, efivarfs serving the attribute word then one
+byte at 0644, the stub writing `0x01` only where firmware made the variable. Two
+corrections fall on the design and change no rule here: the efivarfs throttle exempts
+uid 0, not `CAP_SYS_ADMIN`; and with `DisableAutoDetect` clear, firmware that detects a
+clean shutdown at ACPI `_PTS` may clear the request on root's `reboot(2)`, since v6.12
+runs `_PTS(5)` on every `kernel_restart`. That is a root path, inside the rung-1 trust
+design §10a already concedes for root's efivarfs write, so §10f's `reboot(2)` row
+overstates and the reset button, the watchdog and the emergency restart stay covered.
+Both go to a `revisit` of the design (§5).
+
+**Reset to safe (`:821`).** Each readout's three answers are closed and *unread*
+refuses. Two partial reads design §10d names had no row: a filled `/proc/cmdline` cell,
+where a truncated `hibernate=nocompress` reads `hibernate=no` and a scan of the cell
+would pass a host the kernel hibernates, and a variable longer than 5 bytes. A leg and
+a mutant each (FIX 7, 8).
+
+**Probe m6**, on shredtower through `tools/contain/remote.sh -m 256 -t 120` (kernel
+7.3.5, rc 0, 10 MB peak under 256): a reference reader of design §10a's rule run as a
+capless uid 0 (a mode-000 file refused, checked first) over 25 forged legs, H1 to H5 and
+M1, M2 with the two added, each in its own private mount namespace on the real paths,
+canonical and fifteen readout mutants side by side. Every canonical verdict matched its
+row. Red sets: step 3b dropped on H1, H2b, H3c to H3f, H4c, H5a, H5c; step 3c dropped on
+M1a to M1d, M2b to M2d; route (i) passing a present `disk` on H2b (and every leg with
+`disk` present); no `--` stop on H3c; splitting inside quotes on H3d; a prefix match on
+H3f; no `lsm` test on H4c; unread as pass and unread as *no* on H5a, H5c; the bit test
+dropped on M1a; an unread variable as set on M2b to M2d; the flags swapped on H1b, M1e;
+the filled cell scanned on H5c only; a 5-or-more length on M2d only. A reader taking
+bit 0 from the attribute word's first byte, not a SPEC mutant, reddened M1a. R2 on the
+unforged host reads `seal-hibernate-host`, routes *no*, *no*, *no*. Without the base
+forgeries of FIX 5 the gate host's own command line or lockdown level would decide H1 to
+H4. The model checks the row matrix and the forgeries on real paths; the seal's own
+mutants are run by Phase 158. Archived in
+`records/probes/session-5ac3cc62-e360-reaudit.tar.xz` (no ELF).
+
+**FIXes.**
+
+1. Step 2: the installed canonical image passes four flags, `(0, 0, 0, 0)`.
+2. §4: the phase host-stops as root outside the initial user namespace, where every
+   canonical row would read `seal-userns` and 4242 cannot be mapped; §8's host-stop
+   line says so.
+3. §4 C5: the `hibernation` and `unannounced-power` pair runs through the launcher, since
+   a readable direct run exits `seal-window` at step 0 before step 3b.
+4. §5: the owed `FD` row is FD-260; the design revisit it calls for is named.
+5. §8: every H row forges all three routes from H1's base; an M row replaces only the
+   efivarfs fixture.
+6. §8: `observe.py host` starts as the subject does, at uid 65534.
+7. §8: H5's filled-cell leg and its mutant.
+8. §8: M2's 6-byte leg and its mutant.
+
+**Boundary with `LE98`.** Holds. This SPEC carries the `unannounced-power` atom, its
+parse, the meet and its `seal-entry` constant; `LE98`'s step 5e (`LE98.md:301`,
+`GetNameOwner(org.freedesktop.login1)`, `seal-power-none`) reads it after step 4. No
+row here tests `login1`, and none of `LE98`'s rows tests 3b or 3c.
+
+**Prior art.** Windows locks the request at `0x11` (MSMORLOCK2:15), bit 4 set so firmware
+never autodetects, and BitLocker sets it before keys reach memory (MSBLCOUNTER:758); the
+kernel's stub sets `0x01` and asks userland to clear it at a clean shutdown; no Linux
+userland that sets or clears it was found (FD-260 §9). FD-225 found no secret holder
+refusing a hibernating host. The seal's reading of bit 0 alone follows the stub, the
+only Linux setter.
+
+**FLAG, author call.** *Where do Phase 158's executed rows run?* Every X, V, I, H, M
+and R row runs a set-group-id launcher at `root:4242` and a canonical seal that refuses
+a non-initial user namespace. `tools/contain/remote.sh`, the route off the VM, runs as
+the unprivileged user shea inside a user namespace (`remote.sh:7-9`, `:29-30`): there
+the canonical exits `seal-userns` 84 before any other step, and gid 4242 is unmapped.
+The VM has root in the initial namespace but runs no builds or suites
+(`records/author-calls.md:828`; the author, 2026-11-22). Options: (a) a root entry on
+shredtower for Phase 158 alone, sudoers-granted as `chirality-cgroup-enter` is
+(`tools/contain/shredtower-cgroup.sh:29`), running the phase in the initial namespaces
+under `contain.sh`'s cap; (b) images and mutant copies emitted on shredtower, the rows
+run on the VM as root; (c) the executed rows host-stop everywhere until `O15`'s install
+exists. Recommended: (a), the one that runs every row on the build host; (b) splits a
+gate across two hosts and two kernels, and (c) leaves PG6 and PG8 with no executed row.
+Until it is answered the gate cannot read green anywhere a suite may run, and FIX 2
+makes it host-stop instead of reading red.
+
+Next: the author answers the FLAG; a `revisit` of design §10a and §10f against FD-260;
+then `E330`, `E301`, `E334`, `E336` built and step 0.

@@ -1,0 +1,7 @@
+id: LXACPISLEEPC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/acpi/sleep.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: 3636b7bbafabe34cd731d5863e8041ed1d05a6282bac5925e67027a6d7ab04c9
+lines: 1140
+bytes: 28720
