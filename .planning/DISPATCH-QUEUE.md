@@ -1934,3 +1934,5 @@ RELEASE bin/chirality-bin: 5ac3cc62, E383 (binary `5682ca7b`, 2,302,356 B; C1 ==
 RELEASE bin/chirality-bin: 74287982, E409 (no compiler change, binary unchanged; Phase 197 82/0 with M1-M23 on their pinned sets; Phase 74 48/0 with C13-C19 accounting the seven new dependent seats; landed `4f2cd231`..`48c7fb97`; suite on shredtower 1,737/12 at `f362a789` plus E409, the 12 present at the base). Note for lanes: the Agent tool's worktree isolation cuts from origin/master, far behind; make build worktrees from HEAD.
 
 LOCK bin/chirality-bin: 5ac3cc62 for landing E411 (built on `6cadda4c`, suite re-run on `033b680c` with E409 in: 1,839/12, the 12 present at the base; Phase 197 82/0 under E411), 2026-11-23.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E411 (binary `c772b85b`, 2,310,548 B; C1 == C2; Phase 201 103/0; suite on shredtower 1,839/12 at HEAD with E409, the 12 present at the base). E412 (pack-u8) follows from this lane.
