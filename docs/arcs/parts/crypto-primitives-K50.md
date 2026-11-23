@@ -5,7 +5,7 @@ title: the collision commitment: a 64-byte digest of a published value at 256-bi
 kind: primitive
 origin: new
 req: 2
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -26,7 +26,7 @@ ruled at `records/author-calls.md:670` and the function at `:673`.
   (`records/author-calls.md:638`). A reader that takes a value whole recomputes
   it and holds a witness of the match. A witness records the pairing of name and
   commitment the first time it sees it and refuses any later record that
-  re-pairs either half.
+  re-pairs either half. ⚑ *DESIGN audit 2026-11-23 (§8.2): the commitment half within one `alg` and one `chunk`*
 - **Serves:** requirement 2 of [[arcs/crypto-primitives-arc]] at
   `docs/arcs/crypto-primitives-arc.md:102-106`, "no entry point takes a
   capacity, a rate, a suffix or a round count", which the roster cell names. It
@@ -232,14 +232,14 @@ it holds under that commitment if any, and returns one of three:
 | log holds | verdict |
 |---|---|
 | neither | `recorded`: append the pair |
-| this exact pair | `seen`: consistent, nothing appended |
-| the name with another commitment, or the commitment with another name | `refused`, carrying both records |
+| this exact pair | `seen`: consistent, nothing appended | ⚑ *§8.2: whether the log keeps a second signer's record of the same pair is `K42`'s*
+| the name with another commitment, or the commitment with another name | `refused`, carrying both records | ⚑ *§8.2: the commitment with another name under the same `alg` and `chunk`; under another `chunk` or `alg` it is a second name of one content, `recorded`*
 
 Both directions are refused because a seam name and a commitment are each a
 function of one content (`K23.md:166-168`, `:182`), so a true pairing is one to
 one. A name re-paired is two contents under one name, or a commitment that is ⚑ *CP-105: "one to one" holds only where no collision is found. Read: one content gives one pair. A name re-paired proves two contents under one seam name, a refusal by construction; a commitment re-paired is a record that lies or two contents under one commitment, the case §7.3's bound covers*
 of no content the name addresses. A commitment re-paired is a name that is no
-function of its content. Each refusal holds two signed records, which is the
+function of its content. Each refusal holds two signed records, which is the ⚑ *§8.2: a name is a function of its content and of the mark's `alg` and `chunk` (`docs/arcs/crypto-primitives-arc.md:206`), so the commitment direction holds within one of each*
 evidence a monitor carries (RFC9162:2603 at `records/findings.md:2760`); who
 receives it is `K42`'s. The comparison is over public bytes, so it needs no
 constant-time form and `K54` stays unread here. ⚑ *CP-105: holds at the seam; an in-domain commitment over a secret value is a `K54` site, and one full-width compare serves both (§7.6)*
@@ -298,10 +298,10 @@ falls outside `:638`'s 16 B and is left out. `status: blocked`. ⚑ *CP-105: lif
   other: `first-sight` reads `Commit`, and `Matched` holds one.
 - **Band:** `UNASSIGNED`. The arc reserves none, so the mint takes the next free
   number tree-wide.
-- **Catalog row:**
-  `| E<NN> | **The collision commitment: SHAKE256 of the g-commit label and the published value, read to 64 bytes, typed apart from every name, checked by recompute, and recorded once per name by a witness.** Commit is its own record, made only by entries that name g-commit inside the module or by a parse of exactly 64 bytes off the signed publication record; a name handed where a commitment is required fails to load. commit-check recomputes over a content and returns a Matched witness, which a function needing a publisher bound to one content takes. A witness records a name and commitment on first sight and refuses a record that re-pairs either half, both being functions of one content. Streams under records/author-calls.md:675 option L, one-shot under N. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; SP 800-107 §5.1; C2SP tlog-witness (AUTLOGW) | SH |` ⚑ *CP-105: superseded by §7.8's row*
-- **Ledger row:**
-  `| E<NN> | commit | design | the collision commitment: Commit typed apart from the name, commit-of and the streamed entries over g-commit, commit-parse at 64 bytes, commit-check to a Matched witness, and the first-sight verdict | E206, E207, E212, E208 | SH |` ⚑ *CP-105: superseded by §7.8's row*
+- **Catalog row:** ⚑ *DESIGN audit 2026-11-23: §7.8's row with the audit's fixes (§8.5), alone on its line so `tools/pack/pack.py:1386-1387` reads it; the 2026-10-04 row is in git*
+  `| E<NN> | **The collision commitment: SHAKE256 of the g-commit label and a published value, read to 64 bytes, typed apart from every name and by regime, checked by recompute, and recorded once per name by a witness.** Commit is its own record at the seam and DomCommit i inside a domain, indexed as the keyed name is; each is made only by entries that name g-commit inside the module, streamed or one-shot, or by a parse of exactly 64 bytes, and a name or the other regime's commitment handed where one is required fails to load. Two values with one commitment exist, and finding them costs about 2^256 tries if Keccak-p[1600, 24] behaves as a random permutation (FIPS 202 Table 4). commit-check recomputes over a value, compares all 64 bytes, and returns a Matched witness, which a function needing a publisher bound to one content takes. A witness log refuses a record pairing a name it holds with another commitment, or a commitment it holds with another name under the same alg and chunk. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2 and Table 4; SP 800-107 §5.1; C2SP tlog-witness (AUTLOGW) | SH |`
+- **Ledger row:** ⚑ *DESIGN audit 2026-11-23: §7.8's row with the audit's fixes (§8.5)*
+  `| E<NN> | commit | design | the collision commitment: Commit and DomCommit i typed apart from the names and from each other, commit-of and the streamed entries over g-commit, the parses at 64 bytes, commit-check to a Matched witness by a full-width compare, and the first-sight verdict at the seam and in a domain, its commitment direction within one alg and chunk | E206, E207, E212, E208, E217, E244, E385 | SH |`
 - **The gate,** one native judge on `E208`'s floor (`records/author-calls.md:546`),
   a `.prog` importing `evidence/gate-judge` and built through `judge_build`
   (`E208` SPEC `:44-56`, `:74-85`), its fixtures and negative compiles built by
@@ -380,13 +380,13 @@ design named as open:
 |---|---|---|
 | `records/author-calls.md:685` | question 7: does a value named only by a keyed 16 B name carry a commitment | `dissolved` 2026-10-14 to option (b) by `docs/decisions/decision-domain-commitment.md` (`status: settled`, `docs/decisions/decision-domain-commitment.md:5`); its adversarial check held; the author keeps a veto |
 | `records/author-calls.md:675` | the sponge's surface, option L or N, which question 5 and S1 against S2 waited on | `ruled` 2026-10-06, option L: the sponge waits for its linear record with a kept constructor, and no one-shot interim ships |
-| `records/author-calls.md:825` | what "collision impossible" is held to | `unreviewed`. It bears on this row's claim wording (§7.3) and blocks nothing under options (a) and (b) |
+| `records/author-calls.md:825` | what "collision impossible" is held to | `unreviewed`. It bears on this row's claim wording (§7.3) and blocks nothing under options (a) and (b) | ⚑ *`ruled` 2026-11-23, option (a); §7.3 reads under it*
 | `records/author-calls.md:831` | which of the sponge and the duplex keeps the name `end` | `unreviewed`. `digest` and the product `end` wait on it (`docs/elements/specs/E206-keccak-sponge-SPEC.md:686-688`), so this row's build waits through them; the design does not |
 
 Nothing open blocks the design. It reads `status: draft` until a DESIGN audit,
 by `.claude/skills/element-design/SKILL.md:170`. Option (c) of
 `records/author-calls.md:825` would replace SHAKE256, which `:670` and `:673`
-rule; were it taken, this design re-runs from §4.
+rule; were it taken, this design re-runs from §4. ⚑ *the ruling took (a), so this clause lapses*
 
 ### 7.2 The label and its length
 
@@ -400,7 +400,7 @@ table reads `g-commit` at 512 on `records/author-calls.md:638`
 (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:126`).
 The 512 bits are `:638`'s commitment "of the full 64 bytes", read out of
 SHAKE256 by `:670`. `:639` fixes the round count at 24 and no length. No arm is
-owed. The in-domain commitment of §7.5 uses the same arm.
+owed. The in-domain commitment of §7.5 uses the same arm. ⚑ *DESIGN audit: by `docs/arcs/parts/crypto-primitives-K23.md:196`'s configuration rule, §8.4; `E207` owes nothing*
 
 ### 7.3 What "collision" is held to
 
@@ -419,19 +419,19 @@ one seam name and one commitment passes every `first-sight` and every
 under one seam name with two commitments are refused by construction at any
 witness holding the first.
 
-The wording under each option of `:825`, unchosen:
+⚑ *DESIGN audit 2026-11-23:* `records/author-calls.md:825` is `ruled` (a). The claim, each part stated as what it is:
 
-- **(a)** the three rows as written; the per-log row may also read "a second
-  content under a name this log holds is impossible in this log", as the
-  row's correction words it for a store.
-- **(b)** the bound row alone carries a security claim. The per-log row is a
-  refusal and a detection, and "impossible" appears nowhere.
-- **(c)** the commitment's function moves to one with a reduction proof,
-  against `:670` and `:673`; this design re-runs from §4, and its claim becomes
-  that reduction's assumption.
+- **Facts.** Two values with one commitment exist. That Keccak-p[1600, 24] never
+  maps two states to one is `E249`'s fact about the permutation and claims nothing
+  about this hash. **A bound.** Finding two values with one commitment costs about 2^256 tries under the random-permutation assumption.
+- **By construction, within one log.** A witness log that holds a name's first
+  record refuses a second commitment under that name, and a second name under a held commitment at the same `alg` and `chunk` (§8.2).
+- **Of the two rows the ruling adds,** this design carries the compare-on-insert law
+  at the witness log, in its form for a log that holds commitments and no content. The law over a store
+  that holds content is `shrednet/SN17`'s (`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:385`), and the census gate over closed sets is left to another row (§8.1).
 
-§7.8's catalog row states the bound with its assumption and the refusal as a
-refusal, which reads true under (a) and (b).
+§6's catalog row at `:302` states the bound with its assumption and the refusal as a
+refusal, as (a) words each.
 
 ### 7.4 What it exports, who consumes it, and the width
 
@@ -488,7 +488,7 @@ construction and grade over a secret value
 from the rulings.
 
 - **Construction: unkeyed, under `g-commit`.** A key every member holds buys
-  no collision resistance against a member. `:639` gives one keyed mode, the
+  no collision resistance against a member ⚑ *read: adds nothing against a member, who computes a keyed function as freely as an unkeyed one, so the generic bound is the capacity's either way*. `:639` gives one keyed mode, the
   12-round duplex, and puts the unkeyed commitment at 24 rounds. The duplex's
   keyed capacity of 256 (`records/author-calls.md:670`, standing for the
   author's veto) bounds a generic collision near 2^128
@@ -507,8 +507,8 @@ from the rulings.
   `:705-711`). A `(DomCommit i)` handed where `Commit` is required fails to
   load, so a commitment over a domain's secret value cannot reach the seam's
   record, and two domains' commitments do not mix. This holds the grade by
-  placement until the carrier lands. Sealing the in-domain record at rest and
-  on the wire is `K42`'s. `dom-commit-of` and `dom-commit-end` take the
+  placement until the carrier lands. ⚑ *DESIGN audit, probe 3 (§8.3): as a value only. Its bytes, read by `dom-commit-bytes` or taken from the opened record before the parse, rebuild a `Commit` through `commit-parse`; only the grade carrier refuses that, and until it lands that is a named limit* Sealing the in-domain record at rest and
+  on the wire is `K42`'s. ⚑ *a load-bearing condition on `K42`, since nothing else keeps the digest from a guesser (§8.3)* `dom-commit-of` and `dom-commit-end` take the
   value's `(DuplexOut i x-name)` and return `(DomCommit i)`, so the index comes
   from the value's own name and no caller states one. Every in-domain entry is
   generic in `i`, the form probe 4 of 2026-10-04 lowered (`:101`); a strict site at a concrete
@@ -574,7 +574,7 @@ consumer's. The sweep of `docs/banks/attack-position.md` Shard 4
 | read at a weaker form than written | 757 (`:610`) | construction today: no form byte. `K28`'s `CommitAlg`, once written here, is a one-arm sum and refuses any other tag |
 | a replayed record | 294 (`:254`) | construction: `first-sight` returns `seen` and appends nothing; freshness is `K42`'s |
 | decode cost driven by the sender | 400 (`:345`) | construction: 64 B fixed. `commit-check` is linear in the value, whose size the record states and `E217`'s size bound holds |
-| a value read as another kind | 843 (`:678`) | type: a seam name, a keyed name, or the other regime's commitment at a commitment's place fails to load; checks 3 and 10 |
+| a value read as another kind | 843 (`:678`) | type: a seam name, a keyed name, or the other regime's commitment at a commitment's place fails to load; checks 3 and 10 | ⚑ *as values; one regime's bytes re-parsed in the other is the grade carrier's, a named limit (§8.3)*
 | a branch timed to reveal content | 208 (`:182`) | construction in source, §7.6; limit below source for the in-domain case, `K54` |
 | a malformed field crashing the reader | 617 (`:529`), 248 (`:216`) | construction: the parse is total, `none` or `some` |
 | padding from uncleared memory; padding or a field as a storage channel | 212 (`:186`), 226 (`:196`), 515 (`:441`) | construction: no padding. The 64 bytes are a function of the value, so a channel in them is a channel in the value, the publisher's |
@@ -588,9 +588,9 @@ No class is new to the position.
   forms through one verdict body and one streamed state.
 - **Band:** `UNASSIGNED`, as `:299-300`.
 - **Catalog row:**
-  `| E<NN> | **The collision commitment: SHAKE256 of the g-commit label and a published value, read to 64 bytes, typed apart from every name and by regime, checked by recompute, and recorded once per name by a witness.** Commit is its own record at the seam and DomCommit i inside a domain, indexed as the keyed name is; each is made only by entries that name g-commit inside the module, streamed or one-shot, or by a parse of exactly 64 bytes, and a name or the other regime's commitment handed where one is required fails to load. Two values with one commitment exist, and finding them costs about 2^256 if Keccak-p[1600, 24] behaves as a random permutation (FIPS 202 Table 4). commit-check recomputes over a value, compares all 64 bytes, and returns a Matched witness, which a function needing a publisher bound to one content takes. A witness refuses a record pairing a name it holds with another commitment, or a commitment it holds with another name. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2 and Table 4; SP 800-107 §5.1; C2SP tlog-witness (AUTLOGW) | SH |`
+  ⚑ *DESIGN audit 2026-11-23: the row is §6's at `:302`, which the mint reads; it is stated once, there (§8.5).*
 - **Ledger row:**
-  `| E<NN> | commit | design | the collision commitment: Commit and DomCommit i typed apart from the names and from each other, commit-of and the streamed entries over g-commit, the parses at 64 bytes, commit-check to a Matched witness by a full-width compare, and the first-sight verdict at the seam and in a domain | E206, E207, E212, E208, E217, E244 | SH |`
+  ⚑ *DESIGN audit 2026-11-23: the row is §6's at `:304` (§8.5).*
 - **The gate,** native on `E208`'s floor as `:305-308`. Checks 2, 3 and 8 stand
   as written. Restated and new:
   1. `commit-of m` equals `digest g-commit m` from the sponge's product
@@ -612,7 +612,7 @@ No class is new to the position.
      length check dropped.
   6. As `:322-323`, over the streamed state, ending in `commit-end` and in
      `dom-commit-end`; option N's clause is struck.
-  7. As `:325-328`, for `first-sight` and for `dom-first-sight`.
+  7. As `:325-328`, for `first-sight` and for `dom-first-sight`. ⚑ *DESIGN audit (§8.2): a fifth case, a held commitment under a second name at another `chunk`, gives `recorded`. Mutant: the commitment direction compared without `chunk`, which the fifth case convicts*
   9. **New, the builders:** a signature walk over the module's extent finds
      exactly three defs whose result holds `Commit` (`commit-of`,
      `commit-end`, `commit-parse` through its option), the three twins for
@@ -632,7 +632,7 @@ No class is new to the position.
     (`docs/elements/specs/E206-keccak-sponge-SPEC.md:570-573`); steps 3 and 2
     on `records/author-calls.md:831` for `end`;
   - `E207` step 1 and `E212` step 1 built; `E208` is built;
-  - `E217` built, for `SeamName` and `seam-name-bytes` in checks 3 and 7;
+  - `E217` built, for `SeamName` and `seam-name-bytes` in checks 3 and 7; ⚑ *and `E385` for the mark's `alg` and `chunk` in check 7; in a domain, `shrednet/SN32`'s keyed record for the same two fields (§8.2)*
   - `E244` step 3 built, for `(DuplexOut i x-name)` and `duplex-out-eq` in
     checks 7 and 10;
   - `enforcement/N54` for the kept constructors and `N53` (`E331`) for
@@ -641,7 +641,7 @@ No class is new to the position.
   - `K28` leaving `blocked`, for `CommitAlg` by a revisit with `K28` as its
     trigger.
   - `K42` is a consumer. No check here reads it, so the mint does not wait on
-    it. No wait rests on `records/author-calls.md:825` under (a) or (b).
+    it. No wait rests on `records/author-calls.md:825` under (a) or (b). ⚑ *`:825` is ruled (a), and no wait rests on it*
 - **Size:** `lib/crypto/commit.chiral`, about 110 lines: §6's 70 and the
   in-domain twins, a record, two builders, a parse, a reader, a check, a
   first-sight entry, about 40. The judge, about 150 to 190 lines, and seven
@@ -671,3 +671,223 @@ public digest: from memory, unpinned, no query run.
 - `docs/arcs/parts/crypto-primitives-K22.md:64` and `:181`: `:685` reads
   `dissolved`.
 - A bank for the commitment and collision resistance, owed since `:347`.
+
+## 8. DESIGN audit, 2026-11-23
+
+Bundle: `python3 tools/pack/pack.py crypto-primitives/K50 --audit design`. The
+whole design was read as it now stands, lines 1 to 355 with their ⚑ marks and
+§7. **Verdict PASS, nine fixes**, each made on its own line with a ⚑ mark.
+`status: audited`. The session runs the mint.
+
+| # | fix | lines |
+|---|---|---|
+| 1 | §7.3's wording reduced to `records/author-calls.md:825` option (a), and the ruling's two rows placed | 422 to 434 |
+| 2 | `:825` read `unreviewed` and option (c) as live | 383, 389, 644 |
+| 3 | the first-sight rule's commitment direction refused an honest second name of one content | 29, 236, 242, 615, 635, the catalog row |
+| 4 | `seen` decided what the log stores for a second signer, which is `K42`'s | 235 |
+| 5 | §6's two rows carried ⚑ text after the closing backtick, so the pattern at `tools/pack/pack.py:1386-1387` matched neither and the mint would have stopped; restated at 302 and 304, and §7.8 points at them | 301 to 304, 591, 593 |
+| 6 | the ledger row's dependencies lacked `E385`, which fix 3 reads | 304 |
+| 7 | "a key every member holds buys no collision resistance" overstated the keyed function's loss | 491 |
+| 8 | §7.5 held the grade "by placement"; probe 3 moved a domain commitment's bytes into a seam `Commit` | 510, 511, 577 |
+| 9 | §7.2 used one arm for both regimes with no reason against the configuration rule | 403 |
+
+### 8.1 The claim
+
+Every sentence about collisions was read against the three kinds
+`records/author-calls.md:825` (a) names. After fixes 1, 2 and 7 each says one
+of them, and none says "impossible" or "cannot" of a collision.
+
+| kind | where it is stated |
+|---|---|
+| exists | §7.3's first table row; line 424; the catalog row at `:302` |
+| about 2^256 under the random-permutation assumption | line 4's ⚑; §7.3's second row; line 426; §7.6's 2^(4t) at a truncated compare; the catalog row |
+| refused within what the holder has seen | §5's table; lines 418 to 420; line 427; §7.3's third row |
+
+The bound is stated as `records/findings.md:7002` (FD-253) states it. The
+machine-checked theorem covers the sponge and the fixed-length SHA3 functions
+and gives SHAKE no details (SHA3JASMIN:1181), in a model where the permutation
+is truly random (SHA3JASMIN:1356-1358), and FIPS202:32 gives SHAKE256 a
+collision strength of min(d/2, 256). §7.3's second row carries all three and
+the catalog row names the assumption. The permutation's fact, that it never
+maps two states to one, belongs to `E249` and is quoted at line 424 only to
+keep it apart from the hash.
+
+**The two rows the ruling adds.** The compare-on-insert law: this design
+carries it at the witness log, where `first-sight` compares on arrival over a
+name to its commitment. A log holds commitments and no content, so within it a
+second content under a held name is refused exactly when its commitment
+differs; a second content with the first's commitment is the bound's case. The
+law over a store that holds content, where the ruling's "impossible" holds,
+sits in the store, `shrednet/SN17`, as
+`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:385` places it.
+The census gate over closed sets: no entry here holds a closed set, since a
+commitment is one per published value. A consumer that pins a closed set of
+commitments, `crypto-primitives/K65`'s trusted binaries for instance, holds
+that census. No arc row holds either of the ruling's rows yet (grep for
+"compare-on-insert" and "census gate over closed" across `docs/arcs/`, 2026-11-23).
+
+### 8.2 Refusal by construction, tested
+
+Each case on paper, with the mechanism or the limit.
+
+| case | outcome | held by |
+|---|---|---|
+| two contents under one commitment, one reader, either order | `commit-check` matches each content whose recompute equals the record's commitment. Two that both match are a collision. A content whose recompute differs is `mismatch` in either order | refusal by construction for a differing recompute; the bound for two that match. A reader that keeps the first content and compares on insert refuses the second by the store's law (`shrednet/SN17`) |
+| the same, at two readers who never talk | each accepts what matches; both accept different contents only under a collision | the bound. Nothing compares across readers, the limit GHSHA1DC:158 states for a signer who sees one half |
+| a name re-paired, (n, c1) then (n, c2) | any log holding the first refuses the second and keeps both signed records | by construction within the log. Two logs that each hold one half see nothing until compared, a split view caught by comparison (`records/findings.md:2760`, RFC9162:2603); k of n is `K42`'s |
+| a commitment re-paired, (n1, c) then (n2, c) | at one `alg` and one `chunk` the second is refused: a record that lies, or two contents under one commitment | by construction within the log, and the bound for the second reading |
+| the same at another `chunk` or `alg` | a name is a function of the content and of the mark's `alg` and `chunk` (`docs/arcs/crypto-primitives-arc.md:206`; a chunked value's root is `K6`'s, `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:308`), so one content published whole and chunked, or under a migrated `alg`, carries two names and one commitment | §5's table refused it as written. Fix 3 compares the commitment direction within one `alg` and `chunk`, and check 7's fifth case pins it |
+| a record replayed | `seen`, nothing new decided | construction; freshness is `K42`'s |
+| a reader who holds the name and takes one parcel | the parcel is checked against the name alone (`records/author-calls.md:638`), and the commitment stays unread | **limit, by `:638`'s placement.** A publisher who has built two contents under one 24-byte seam name, at about 2^96 work under the same assumption (`:638`), signs one record (n, c1) and serves the second content's parcels to partial takers, who accept them. The commitment catches it only when a reader takes the value whole, where `commit-check` returns `mismatch`, or when the publisher signs (n, c2), which a log holding (n, c1) refuses |
+
+The same-pair row: two publishers of one public value produce one name and one
+commitment, so `first-sight` returns `seen` for the second. The pairing is
+consistent; whether the log keeps the second signer's record is the log's
+layout, `K42`'s (fix 4).
+
+`first-sight` now reads the mark's `alg` and `chunk` beside its name: `E385`'s
+`(Mark l)` fields at the seam
+(`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:193-198`),
+and in a domain `shrednet/SN32`'s keyed record, an open row. Its type and its
+one verdict body are unchanged in shape.
+
+### 8.3 The in-domain twin
+
+**It leaks to whoever holds its bytes.** `(DomCommit i)` is SHAKE256 of
+`g-commit` and the value with no key, so a holder tests a guess at the value by
+hashing the guess, the attack `records/author-calls.md:692` keyed tree nodes
+against. It also equals the seam commitment of the same value, so a holder
+links the domain's value to any seam publication of it. A member gains nothing
+from either: a member holds the domain key and tests a guess by keyed name
+already. An outsider gains both if the record or the bytes leave the domain.
+
+**The rulings decide the form.**
+
+- `:692` (c) keys a tree node only at the levels whose sibling paths are seen
+  outside the domain. An unkeyed digest inside a domain is the tree's own
+  answer wherever nothing outside sees it.
+- `:638` sizes the commitment at 2^256. The one keyed mode `:639` allows has a
+  keyed capacity of 256, which bounds a generic collision near 2^128
+  (`docs/translations/keccak-sponge.md:209-210`), and a keyed 24-round
+  function is a third construction, which `:639` refuses.
+
+So keying the commitment would spend collision strength `:638` sized, or a
+construction `:639` refused, for a secrecy the seal already gives. Decided: the
+in-domain commitment stays unkeyed and is never seen outside its domain. Two
+things carry "never seen". `K42`'s seal on the in-domain record at rest and on
+the wire, which fix 8 marks load-bearing. And the type, which holds values
+only.
+
+**Probes, 2026-11-23,** each a scratch program run with
+`CHIRALITY_CONTAIN_MB=512 timeout 60 bin/chirality run`:
+
+| probe | form | result |
+|---|---|---|
+| probe 1 | `(data DomCommit ((i Ix)) …)` handed to `need-commit : (=> Commit I64)` | `load: dom-commit checked against a different data type` |
+| probe 2 | the twin: a `Commit` at the seam site, and `dom-len` generic in `(0 i Ix)` at `ix-a` | runs, exit 6 |
+| probe 3 | a `(DomCommit ix-a)`'s bytes read out and rebuilt as `(commit …)` at the seam site | runs, exit 4 |
+
+Probe 3 is the limit. Bytes from `dom-commit-bytes`, or from the opened record
+before `dom-commit-parse`, become a `Commit` through `commit-parse` and reach
+the seam's record. Only the grade carrier refuses that
+(`docs/arcs/crypto-primitives-arc.md:1186-1189`; `crypto-primitives/K68` at
+`docs/arcs/crypto-primitives-arc.md:1346`), and every opened seal's plaintext
+carries the same limit. A restriction on the one reader would leave the opened
+record's bytes open, and a partial answer is refused here. No author fork
+remains here: the rulings settle the construction, and the limit has its row.
+
+### 8.4 Width, compare, parse, label
+
+- **Width.** `Commit` is the 64-byte carrier built by `commit-of`, `commit-end`
+  and `commit-parse` (§7.4). A truncated compare is refused by check 4: its
+  last case alters the commitment's final byte, which convicts the 24-byte
+  mutant and the 63-byte mutant, and §7.6 states why 24 bytes would void
+  `:638`'s separation.
+- **Constant time.** The tree's rule is `crypto-primitives/K54`'s cell: until it
+  lands, each site that compares or selects on a secret is a named limit
+  (`docs/arcs/crypto-primitives-arc.md:1205`). A seam commitment is public, and
+  `E217`'s seam compare exits early on that ground
+  (`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:78-82`). An
+  in-domain commitment is a secret-graded digest: §7.6 claims the branch-free
+  source form, as `E244`'s compare over two outputs
+  (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:48`),
+  and leaves the emitted code to `K54`. The `K54` cell owes `dom-commit-check`
+  in its list of sites.
+- **Parse.** §7.7's sweep answers Shard 4
+  (`docs/banks/attack-position.md:326-354`, `:463-470`, `:560-569`). Short
+  input: 0 and 63 B are `none`, with the length judged before any read. Long
+  input and trailing bytes: 65 B is `none`, by equality. Two encodings: one, the
+  64 bytes as squeezed. Check 5 runs all three lengths.
+- **Label.** `docs/arcs/parts/crypto-primitives-K23.md:196` puts a parameter in
+  the label when two of its values can run over one input under one
+  construction and one key; its cases are the output length and the tag length,
+  each an input to the construction that changes its output. The regime changes
+  nothing computed: both regimes are one function of the value alone, which
+  `:638` holds "once per published value", and no key enters. A value in both
+  regimes is one value with one commitment. An arm of its own would be a second
+  unkeyed function anyone computes, which hides nothing (§8.3) and separates
+  nothing the type does not. So the regime rides in the type, the in-domain
+  twin uses `g-commit`, and `E207` and `E212` owe nothing.
+
+### 8.5 The mint packet
+
+- **Band** `UNASSIGNED`, as the bundle's §6 requires. **One element**: the two
+  regimes share one verdict body and one streamed state, and the split reason
+  holds.
+- **Every `E#` named is minted:** `E206`, `E207`, `E208`, `E212`, `E214`,
+  `E217`, `E244`, `E249`, `E331`, `E385`. Rows named as rows: `K28`, `K35`,
+  `K42`, `K54`, `K68`, `shrednet/SN17`, `SN32`, `enforcement/N53`, `N54`,
+  `N91`.
+- **The rows** at `:302` and `:304` are §7.8's with fixes 3 and 6, on lines
+  the pattern reads (checked with that pattern on this file: two rows, 9 and 8
+  cells, as `docs/elements/catalog.md:666` and `docs/elements/ledger.md:488`).
+- **The build waits** as §7.8 lists them, with `E385` and `SN32` added (fix 3).
+  The standing order holding the crypto lane until the memopts track finishes
+  (`docs/elements/specs/E206-keccak-sponge-SPEC.md:278-281`) holds every step.
+- **Before `N53`, `N54` and `N91`.** `E206` step 1 waits on all three
+  (`docs/elements/specs/E206-keccak-sponge-SPEC.md:570-573`), so every entry
+  that hashes waits: `commit-of`, the streamed entries, `commit-check` and
+  `Matched`. The in-domain half waits on `E244` step 3, which imports the
+  sponge. One part hashes nothing: `Commit`, `commit-parse`, `commit-bytes`,
+  and `first-sight` over `E217`'s `SeamName` and `E385`'s mark fields, gated by
+  checks 3, 5 and 7. By its dependencies it can land before `N53` and `N54`, and
+  it needs `N91` at no point. In that window a name still fails to load at a
+  commitment's place (2026-10-04's second probe; probe 1 above), and
+  `first-sight`'s verdict holds over what it is handed. Any importer builds
+  `commit` over bytes of any length (GAP-28; probe 3's root builds
+  `dom-commit` directly), so the 64-byte width holds only for values from the
+  parse, and no `Matched` exists, so no binding is claimed. Whether the SPEC
+  cuts that part as its own step is the SPEC's.
+
+### 8.6 Prior art
+
+Compare on arrival reaching only a name the receiver holds: GHSHA1DC:157-158
+through FD-253. A split view caught by comparison: FD-72 surface 9
+(`records/findings.md:2760`). Full collision resistance on content an in-group
+shares: Git's move after a practical collision, through
+`docs/decisions/decision-domain-commitment.md` §3. The exposure rule for an
+unkeyed digest inside a domain rests on the tree's ruling `:692` and on no
+outside source. A full-width compare on a public digest stays unpinned, as
+§7.9 says, and no query was run.
+
+### 8.7 Owed in other files
+
+- `docs/arcs/crypto-primitives-arc.md:848`: the cell's claim worded as §7.3
+  under `:825` (a), and the witness's commitment direction within one `alg`
+  and `chunk`, beside §7.10's first item.
+- `docs/arcs/crypto-primitives-arc.md:1205`: `K54`'s named sites gain
+  `dom-commit-check`.
+- `docs/arcs/crypto-primitives-arc.md:1346`: `K68`'s sinks gain the in-domain
+  commitment's bytes and the opened in-domain record (§8.3).
+- `docs/arcs/parts/crypto-primitives-K42.md:247` and `:260`: `first-sight`
+  reads the mark's `alg` and `chunk`; the seal on the in-domain record at rest
+  and on the wire is load-bearing; whether the log keeps a second signer's
+  record of a pair it has seen.
+- `docs/arcs/parts/crypto-primitives-K65.md:267` and
+  `docs/arcs/parts/crypto-primitives-K28.md:61`: `K50` reads `status:
+  audited`, which replaces §7.10's "draft".
+- `records/author-calls.md:825`: its two rows need homes, the content store's
+  compare-on-insert law (`shrednet/SN17`) and the census gate over closed sets.
+- `records/crypto-primitives.md`: a row recording this audit.
+
+Next step: `python3 tools/pack/pack.py crypto-primitives/K50 --mint`, run by the session.
