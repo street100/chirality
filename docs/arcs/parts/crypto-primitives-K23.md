@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 2, 8, 9
 status: draft
-updated: 2026-10-04
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K23: the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on.
@@ -158,7 +158,7 @@ cannot be written and `K19` has no label to absorb. Five things are missing:
 - `L(u)`, the output length in bits, as AUSP800185:458-466's `left_encode`,
   which parses from the start (AUSP800185:433). A stream with no fixed length
   encodes `L = 0`, the convention KMACXOF uses for arbitrary length
-  (AUSP800185:788).
+  (AUSP800185:788). ⚑ *2026-11-22, CP-95: no stream arm is owed in `DigestUse` for what is specced; §7 item 6.*
 - `F(u)`, the arm's fields, one byte each, the index of a closed-sum value.
 
 **Why every input is injective.** `T` fixes the arm, and with it `F`'s width;
@@ -172,7 +172,7 @@ the 32 B key, then the context. The label already carries the length, so `K4`'s
 trailing length field is subsumed and its 103 B bound reads as label and
 context together. Every label in the table below is 5 B or less, which leaves
 the context 98 B. A context of one field sits last as it is; two or more fields
-take `encode_string` (AUSP800185:479) on every field but the last.
+take `encode_string` (AUSP800185:479) on every field but the last. ⚑ *2026-11-22, CP-95: the argument holds only when every field before the last has a length its label fixes or carries `encode_string`; the parent is such a field at exactly 32 B, held by `derive` itself (§7 item 8).*
 
 ### The labels at mint
 
@@ -183,13 +183,13 @@ take `encode_string` (AUSP800185:479) on every field but the last.
 | `DeriveUse` | `d-link` | `0x40` | 256 | none | `.planning/REACH-MODEL.md:275`; `K12`'s pairing output |
 | `DeriveUse` | `d-route` | `0x41` | 256 | none | the same line, the ceremony's output |
 | `DeriveUse` | `d-slice a` | `0x42` | 256 | `a`: hop 0, holder 1, asker 2 | `.planning/REACH-MODEL.md:488-495`, `R12` at `:762` |
-| `DuplexUse` | `x-seal` | `0x80` | 128 | none | `:639`; τ = 128, `docs/arcs/parts/crypto-primitives-K3.md:233` |
+| `DuplexUse` | `x-seal` | `0x80` | 128 | none | `:639`; τ = 128, `docs/arcs/parts/crypto-primitives-K3.md:233` ⚑ **AMENDED 2026-11-22, CP-95.** Read `x-seal t`, `L` = 64 or 128 by `t : TagLen`, `F` none, `t` read by `L` as `x-tag`'s: `80 01 40` and `80 01 80`. The row wrote `x-seal` field-free at 128; `K19` Q9 (`docs/arcs/parts/crypto-primitives-K19.md:253`) put it on `TagLen` by this design's configuration rule (`:196-202`), and `K27` carries it (`docs/arcs/parts/crypto-primitives-K27.md:142`, `:145`, `:147`, CP-81). The 128-bit seal keeps the field-free row's string (§7) |
 | `DuplexUse` | `x-tag t` | `0x81` | 64 or 128 | none, `t` read by `L` | `:639`; `:637` |
 | `DuplexUse` | `x-keystream` | `0x82` | 0 | none | `:639` |
 | `DuplexUse` | `x-wrap` | `0x83` | 128 | none | `:639` |
 
 `L`'s values are the tree's working lengths. Each is `K27`'s to confirm per
-site, and a changed value changes the bytes, which is the point of carrying it. ⚑ **AMENDED 2026-10-04 against the arms `K5` (`E217`) and `K35` (`E216`) hand this row.** The table held nine arms and twelve label strings. Three arms join it, each by the extension rule below: `DeriveUse` `d-stage s`, `0x43`, 256, `s` the index of the boot chain's stage set, encoded `43 02 01 00 s` (`docs/arcs/parts/crypto-primitives-K35.md:238`, `:269`); `DeriveUse` `d-epoch`, `0x44`, 256, no fields, encoded `44 02 01 00`, conditional on `K30`'s R2 (`records/author-calls.md:682`, open), and written only if that is ruled, so `0x44` goes to the next `DeriveUse` arm otherwise (`docs/arcs/parts/crypto-primitives-K35.md:242`); `DuplexUse` `x-name`, `0x84`, 128, no fields, encoded `84 01 80` (`docs/arcs/parts/crypto-primitives-K5.md:194`, `:269`). That makes twelve arms and, at one stage value, fifteen strings; at a full stage set of 256 values, 270. Each tag sits in its sum's quarter. Measured 2026-10-04 by a scratch enumeration of every arm at every field value, 270 strings: no string equals or begins another, so the argument above holds over the larger set, and the longest is `d-stage s` at 5 B, so the context keeps its 98 B. `d-stage s`'s one `F` byte caps the stage set at 256 values, and that set has no owner yet (`docs/arcs/parts/crypto-primitives-K35.md:270`), so the arm is written when its field sum exists. ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
+site, and a changed value changes the bytes, which is the point of carrying it. ⚑ **AMENDED 2026-10-04 against the arms `K5` (`E217`) and `K35` (`E216`) hand this row.** The table held nine arms and twelve label strings. Three arms join it, each by the extension rule below: `DeriveUse` `d-stage s`, `0x43`, 256, `s` the index of the boot chain's stage set, encoded `43 02 01 00 s` (`docs/arcs/parts/crypto-primitives-K35.md:238`, `:269`); `DeriveUse` `d-epoch`, `0x44`, 256, no fields, encoded `44 02 01 00`, conditional on `K30`'s R2 (`records/author-calls.md:682`, open), and written only if that is ruled, so `0x44` goes to the next `DeriveUse` arm otherwise (`docs/arcs/parts/crypto-primitives-K35.md:242`); `DuplexUse` `x-name`, `0x84`, 128, no fields, encoded `84 01 80` (`docs/arcs/parts/crypto-primitives-K5.md:194`, `:269`). That makes twelve arms and, at one stage value, fifteen strings; at a full stage set of 256 values, 270. Each tag sits in its sum's quarter. Measured 2026-10-04 by a scratch enumeration of every arm at every field value, 270 strings: no string equals or begins another, so the argument above holds over the larger set, and the longest is `d-stage s` at 5 B, so the context keeps its 98 B. `d-stage s`'s one `F` byte caps the stage set at 256 values, and that set has no owner yet (`docs/arcs/parts/crypto-primitives-K35.md:270`), so the arm is written when its field sum exists. ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.* ⚑ **AMENDED 2026-11-22, CP-95, the count.** The note read twelve arms, fifteen strings at one stage value and 270 at a full stage set. Two arms have joined since by this rule, `DeriveUse` `d-commit` at `0x45`, 256, no fields, `45 02 01 00` (`records/author-calls.md:701`; `docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:564-565`), and `DeriveUse` `d-ratchet p` at `0x46`, 256, `p : RStep` (`rs-node` 0, `rs-next` 1), `46 02 01 00 p` (`records/author-calls.md:684`; `docs/arcs/parts/crypto-primitives-K35.md:628-639`), and `x-seal` took `TagLen` (`:186`). Recomputed from `:153` and `:162`: written, thirteen arms, eighteen strings, 306 ordered pairs, none equal, none a prefix, 3 to 5 B; with `d-stage s` counted, fourteen arms, nineteen strings at one stage value and 274 at 256. Probe 1 of this revisit enumerated both sets. §7 holds the table.
 
 ### The configuration rule
 
@@ -220,7 +220,7 @@ they land with `K6` unless its tree mode separates nodes in its own coding
 (`K11`), the hierarchy (`K35`), the replay cache's hash
 (`.planning/REACH-MODEL.md:332`) and the cache law's use label (`K45`) each add
 their arm with their row. 64 arms per entry kind, with a second byte behind the
-unassigned quarter, outruns every consumer the arc names. ⚑ **AMENDED 2026-10-04.** Two rows have added theirs: `K35` (`E216`), named above, two `DeriveUse` arms, and `K5` (`E217`), a consumer this list did not name, one `DuplexUse` arm, entered in the table's note above. `DeriveUse` now holds five of its 64 tags, `0x40` to `0x44` with `d-epoch` conditional, and `DuplexUse` five, `0x80` to `0x84`.
+unassigned quarter, outruns every consumer the arc names. ⚑ **AMENDED 2026-10-04.** Two rows have added theirs: `K35` (`E216`), named above, two `DeriveUse` arms, and `K5` (`E217`), a consumer this list did not name, one `DuplexUse` arm, entered in the table's note above. `DeriveUse` now holds five of its 64 tags, `0x40` to `0x44` with `d-epoch` conditional, and `DuplexUse` five, `0x80` to `0x84`. ⚑ *2026-11-22, CP-95: `DeriveUse` holds seven, `0x40` to `0x46`, `0x43` reserved for `d-stage s` and `d-epoch` written since CP-72; `DuplexUse` five; `DigestUse` two, with `K6`'s three owed (§7).*
 
 ### The duplex
 
@@ -311,9 +311,144 @@ No question needs the author. `status: draft`.
   handed a `DeriveUse` fails to elaborate. Step 5: `derive` takes `DeriveUse` and absorbs
   `enc(u) || key || context`, with no trailing length, and asserts `|enc(u)| + |context| ≤ 103`.
 - **What it hands `K19`.** `DuplexUse` with four arms from `:639`, `x-tag`'s
-  length carried in `L` per `:637`, and the placement choice of §5. ⚑ **AMENDED 2026-10-04 against `K5` (`E217`).** `DuplexUse` hands `K19` five arms: the four from `:639` and `x-name`, with its fixed nonce per domain key priced by `K30`.
+  length carried in `L` per `:637`, and the placement choice of §5. ⚑ **AMENDED 2026-10-04 against `K5` (`E217`).** `DuplexUse` hands `K19` five arms: the four from `:639` and `x-name`, with its fixed nonce per domain key priced by `K30`. ⚑ *2026-11-22, CP-95: `x-seal`'s length is carried in `L` per `:637` too, by `t : TagLen` (`:186`).*
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K19`, `K27`,
   `K35`, `K36`, `K6`, `K33`, `K48`; [[translations/keccak-sponge]].
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
+
+## 7. Revisit, 2026-11-22: level with the `E207` SPEC (CP-95)
+
+The trigger is `docs/elements/specs/E207-domain-separator-SPEC.md`, `status:
+audited`, which stated it was ahead of this design on three points
+(`docs/elements/specs/E207-domain-separator-SPEC.md:578-583`) and carries the
+recount at `:494-502` and `:605-620`. Verdict AMEND: the shape, the encoding,
+the configuration rule and the extension rule hold, and every change below is
+an arm the extension rule admits or a statement of what the rules already fix.
+
+### The labels, as written
+
+| sum | arm | T | L, bits | F | bytes, hex | rests on |
+|---|---|---|---|---|---|---|
+| `DigestUse` | `g-commit` | `0x00` | 512 | none | `00 02 02 00` | `:181` |
+| `DigestUse` | `g-seam-name` | `0x01` | 192 | none | `01 01 C0` | `:182` |
+| `DeriveUse` | `d-link` | `0x40` | 256 | none | `40 02 01 00` | `:183` |
+| `DeriveUse` | `d-route` | `0x41` | 256 | none | `41 02 01 00` | `:184` |
+| `DeriveUse` | `d-slice a` | `0x42` | 256 | `a : Aud`, 0 to 2 | `42 02 01 00 a` | `:185` |
+| `DeriveUse` | `d-stage s` | `0x43` | 256 | `s`, `key-custody/KC99`'s stage sum | `43 02 01 00 s` | `:192`; held, item 5 |
+| `DeriveUse` | `d-epoch` | `0x44` | 256 | none | `44 02 01 00` | `:192`; `records/author-calls.md:682` |
+| `DeriveUse` | `d-commit` | `0x45` | 256 | none | `45 02 01 00` | `records/author-calls.md:701`; `docs/arcs/parts/crypto-primitives-K19.md:204-206`, `:564-565` |
+| `DeriveUse` | `d-ratchet p` | `0x46` | 256 | `p : RStep`, `rs-node` 0, `rs-next` 1 | `46 02 01 00 p` | `records/author-calls.md:684`; `docs/arcs/parts/crypto-primitives-K35.md:628-639` |
+| `DuplexUse` | `x-seal t` | `0x80` | `t : TagLen`, 64 or 128 | none, `t` read by `L` | `80 01 40`, `80 01 80` | `docs/arcs/parts/crypto-primitives-K19.md:253`; `docs/arcs/parts/crypto-primitives-K27.md:142`, `:145`, `:147` |
+| `DuplexUse` | `x-tag t` | `0x81` | 64 or 128 | none, `t` read by `L` | `81 01 40`, `81 01 80` | `:187` |
+| `DuplexUse` | `x-keystream` | `0x82` | 0 | none | `82 01 00` | `:188` |
+| `DuplexUse` | `x-wrap` | `0x83` | 128 | none | `83 01 80` | `:189` |
+| `DuplexUse` | `x-name` | `0x84` | 128 | none | `84 01 80` | `:192` |
+
+1. **`x-seal t`.** The configuration rule (`:196-202`) puts the tag length in
+   the label because a profile that lowers it must get an independent tag;
+   `x-seal` field-free at 128 broke that for seals, and `K19` Q9 applied the
+   rule. The field is `F`-free for the reason `x-tag`'s is: its value is read
+   by `L`, so a separate byte would carry nothing `L` does not. `x-seal t128`
+   keeps the string the field-free row wrote, `80 01 80`.
+2. **`d-commit`.** The key-committing block of `:701` is a derivation output
+   at 32 B, a use of its own, so one `DeriveUse` arm, the next free tag past
+   `d-epoch`.
+3. **`d-ratchet p`.** The serial edge's two inputs, the step's node and the
+   successor, are two PRF calls at distinct inputs; `p` is a closed-sum index,
+   so it is `F` by `:162`, and since its value does not change `L` it cannot
+   ride in `L` as `TagLen` does. A third value has no spelling.
+4. **The counts.** Recomputed from `:153` and `:162` by probe 1 (a scratch
+   enumeration of every arm at every field value from AUSP800185:458-466):
+   `DigestUse` 2 arms, 2 strings; `DeriveUse` 6 written arms, 9 strings;
+   `DuplexUse` 5 arms, 7 strings; thirteen arms, eighteen strings, 306 ordered
+   pairs, none equal and none a prefix, 3 to 5 B. With `d-stage s` at its full
+   256 values, fourteen arms and 274 strings, 74,802 ordered pairs, none equal
+   and none a prefix. The longest label stays 5 B, so the context keeps its
+   98 B. The `E207` SPEC's figures (`:494-502`, `:605-620`) agree. The older
+   figures at `:192` and `:223` are kept inside their ⚑ notes.
+
+### What the design states for the arms it does not write
+
+5. **`d-stage s`.** A `DeriveUse` arm, `0x43`, `L` 256, one `F` byte, the
+   index of a value of the boot chain's stage sum. The arm is this design's;
+   the closed set its field ranges over is `key-custody/KC99`'s to define
+   (`docs/arcs/key-custody-arc.md:697`, which wants the set as a closed sum per
+   profile). Until `KC99`'s design gives that sum the code holds no `d-stage`
+   arm and no tag 67, and `0x43` is written by nothing else. One `F` byte caps
+   the sum at 256 values in every profile; the code at that cap holds 274
+   strings (item 4), as the `E207` SPEC says
+   (`docs/elements/specs/E207-domain-separator-SPEC.md:500-502`). A `KC99`
+   profile past 256 stages is a revisit trigger for `:162` here, not a second
+   byte chosen at `E207`'s build.
+6. **The stream label.** No `DigestUse` stream arm is owed for what is
+   specced, and that follows from this design's rules. The extension rule
+   writes an arm when a row names its use (`:211-214`); the configuration rule
+   gives a stream arm its form, `L = 0` (`:158-161`, `:198-200`), as
+   `x-keystream`'s; and every specced reader of the unkeyed sponge reads a fixed
+   length under a fixed-length arm
+   (`docs/elements/specs/E207-domain-separator-SPEC.md:533-558`). The same rule
+   bounds the product: under a fixed-length arm a read longer than `L(u)` has
+   the shorter output as its prefix, the relation `:197` puts `L` in the label
+   to break, so a read past `L(u)` is no use of that arm and the product
+   `squeeze` stops at `L(u)`. A stream arm lands at `L = 0` and the next free
+   `DigestUse` tag when a row names its caller. The rows that would name one
+   are those the SPEC lists at `:558`: `crypto-primitives/K34`, `K25`,
+   `key-custody/KC31`, `KC89`, and `K12`'s first oracle if its parameter set
+   leaves the count open. The question closes here and is carried open nowhere
+   else.
+7. **The tree mode's arms.** `crypto-primitives/K6`'s six arms (`DigestUse`
+   `g-leaf`, `g-node`, `g-root`; `DuplexUse` `x-leaf`, `x-node`, `x-root b`)
+   and the field sum `Band` wait on `K6`'s mint, and `g-leaf`'s and `g-node`'s
+   `L` waits on `records/author-calls.md:693`, `unreviewed`. Nothing is added
+   here. `:217-219` reads two `DigestUse` arms; `K6` under
+   `records/author-calls.md:692` claims six by the extension rule, and they
+   enter this table at its mint.
+
+### What the injectivity argument assumes about lengths
+
+8. The argument at `:164-167` shows that `enc(u) || m` determines `u` and the
+   string `m`. A derivation's `m` is the parent's bytes followed by the
+   context (`:170-175`), and the string determines the two only when the
+   parent's length is fixed. Probe 1 confirmed the failure otherwise: under
+   `d-link`, a 33 B parent `p || c0` with context `c1…` and the 32 B parent `p`
+   with context `c0 c1…` are one input. So the argument assumes this, for every
+   arm of every sum:
+
+   - **Every field before the last has a length its label fixes, or carries
+     `encode_string`** (AUSP800185:479). The parent is the first kind: exactly
+     32 B under every `DeriveUse` arm, the length of a derived node at `L` =
+     256, and it is written unframed, as `:171` writes it and as the `E216`
+     SPEC's pinned answers read it (`40 02 01 00 ‖ P ‖ C`). A context's fields
+     before its last are the second kind (`:174-175`).
+   - **The last field runs to the input's end and carries no length.** One
+     context field, an empty context (`d-ratchet rs-node`), and a digest's
+     message all sit last. SHAKE256's input is the whole string, so a free
+     final field needs no delimiter; SP 800-185's TupleHash frames every field
+     including the last (AUSP800185:848), which the fixed-width parent and the
+     final position make unnecessary here.
+
+   The parent at 32 B is a precondition of `derive`, held by `derive` itself at
+   the entry point, where `:238` says the partition holds; it is not a
+   discipline left to callers, since a caller handing 33 B would reach the
+   collision with no type in the way (`docs/arcs/parts/crypto-primitives-K35.md:361-362`:
+   `Node`'s field is `Bytes` and `with-root` takes any length). The enforcer is
+   `E206` step 5's `derive`. Its form, a refusal of a parent that is not 32 B
+   or a fixed-width parameter type, is the surface `E216` calls, owed to the
+   revisit of `docs/arcs/parts/crypto-primitives-K35.md` §7 item 2 with the
+   `E206` SPEC (`docs/elements/specs/E206-keccak-sponge-SPEC.md:613`). Of the
+   three forms that line lists, the third, the parent framed by `encode_string`,
+   is a different encoding from this design's and would change every
+   derivation's bytes; under this design the parent is a fixed field and is not
+   framed. A root that is not 32 B is refused at its first derivation under
+   either form, so how a root reaches 32 B is `E216`'s. Lengths are public, so
+   the check branches on no secret byte.
+
+**Prior art.** TupleHash frames each field with `encode_string`
+(AUSP800185:848); `K4`'s fixed-width key before the context and KMAC's
+`right_encode(L)` in the input (AUSP800185:755) are the forms this design
+already cites. No query ran.
+
+Lines 1 to 319 keep their numbers. Lines edited in place: `:9`, `:161`,
+`:175`, `:186`, `:192`, `:223`, `:314`.
