@@ -300,7 +300,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   reading rules. The reach outside `crypto/` is sound only once `N54` keeps
   `key` (and `E216`'s `Node` constructor) in `keyix` and `N53`/`E331` scopes
   names by import, so a module that reads key bytes imports `keyix` and is
-  read (`:284` (a)). ⚑ *2026-11-22, CP-99: rests on neither `blob-owner` nor `E219`'s reading rules, and waits on neither `crypto-primitives/K76` nor `records/author-calls.md:830`; rows C13 to C15, mutants M13 to M15 (§7).* ⚑ *Re-audit: rests on `surface/parse` for every type read and on `E331`'s `carry` for the reach; adds rows C19, C20, mutants M18 to M20, M23, M24 (§8).*
+  read (`:284` (a)). ⚑ *2026-11-22, CP-99: rests on neither `blob-owner` nor `E219`'s reading rules, and waits on neither `crypto-primitives/K76` nor `records/author-calls.md:830`; rows C13 to C15, mutants M13 to M15 (§7).* ⚑ *Re-audit: rests on `surface/parse` for every type read and on `E331`'s `carry` for the reach; adds rows C19, C20, mutants M18 to M20, M23, M24 (§8).* ⚑ *E407 re-audit: step 5 rests on `lib/evidence/file-listing.chiral` and the emitter `fls_list` in `tools/test/judge.sh`, landed in their own commit before it unless `E407`'s Step 3 landed them (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md` §7 Step 1b, §8).*
 - **Size:** M, about 150 judge lines, the root writer in the front end and
   five fixtures.
 
@@ -707,20 +707,20 @@ The front end, replacing the predicates of §7's bullet:
 
 - **Import roots.** `$L`, the `lib/` under test, and for a fixture row `$F`,
   that row's directory. `files` counts the NUL entries of
-  `find "$L" "$F" -type f \( -name '*.chiral' -o -name '*.port' -o -name '*.manifest' \) -print0`;
+  `find "$L" "$F" -type f \( -name '*.chiral' -o -name '*.port' -o -name '*.manifest' \) -print0`; ⚑ *E407 re-audit: listed by the shared emitter, `fls_list L "$L"` and for a fixture row `fls_list F "$F"`, each call printing its own `files <tag> <n>` and `links <tag> <k>` over `-type f` and the extensions of `CHIRALITY_EXTS` (`fls_list <tag> <root> [<sub>]`, `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md` §7 Step 1b); the predicate is the emitter's, stated there once.*
   `-type f` is the resolver's own test (`bin/chirality-resolve.sh:181`). Each
   entry prints `module L <key> <ext>` or `module F <key> <ext>`, the key the
   path below its root less the extension, held to `E407`'s grammar
-  (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:244-246`).
+  (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:244-246`). ⚑ *E407 re-audit: the grammar is tags L and F of `fls-read` in `lib/evidence/file-listing.chiral`; that SPEC's §7 moved it out of W1.*
   Every `lib/` path meets it today (measured).
 - **Program roots.** `files` adds the NUL entries of
-  `find prog -type f \( -name '*.chiral' -o -name '*.prog' \) -print0`. Each
+  `find prog -type f \( -name '*.chiral' -o -name '*.prog' \) -print0`. Each ⚑ *E407 re-audit: listed by `fls_list P "$JB_REPO/prog"`, an absolute root, with its own `files P <n>` and `links P <k>`.*
   prints `root <path>`, the path below `prog/` with its extension, held to
   segments of `a-z`, `0-9`, `_` and `-` led by a letter, digit or `_`,
   joined by `/`, ending `.chiral` or `.prog`. All 280 of today's `prog/`
   sources meet it (measured). A `.prog` is a root and never an import target
   (`MAP.md:28-31`), so a program root holds no module key.
-- **Links.** `links` counts `find "$L" prog "$F" -type l -print0`.
+- **Links.** `links` counts `find "$L" prog "$F" -type l -print0`. ⚑ *E407 re-audit: one `links <tag> <k>` per call, each 0. The front end writes the calls' whole output to one file and hands it as `listing <path>`; the judge gives every line of that file to `fls-read`, so no file name reaches a stdin line (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md` §8).*
 - **The judge** opens `<root>/<key><ext>` or `prog/<path>` only after C14
   passes. With `links` 0 no component of a listed path is a link, and the
   grammars admit no `..` and no leading `/`, so every opened path sits under
@@ -741,16 +741,16 @@ Each attack, on paper:
 
 **One listing reader.** The judge half of this rule (the counts, the
 grammar per root tag, no repeat, at least one entry) is one pure module,
-`lib/evidence/file-listing.chiral`, prefix `fl-`, importing only the
-preludes, so `E407`'s W1 and this census read a listing by one function. It
+`lib/evidence/file-listing.chiral`, prefix `fl-`, importing only the ⚑ *E407 re-audit: prefix `fls-`; `fl-` is taken (`lib/lowering/compile-front.chiral:272`, `:274`).*
+preludes, so `E407`'s W1 and this census read a listing by one function. It ⚑ *E407 re-audit: `E407`'s row W8.*
 lands in its own commit, size S, about 40 lines, before whichever of this
-SPEC's step 5 and `E407`'s Step 3 lands first, and the other imports it.
+SPEC's step 5 and `E407`'s Step 3 lands first, and the other imports it. ⚑ *E407 re-audit: the same commit holds the emitter `fls_list` in `tools/test/judge.sh` and `fls-emitter`, size S, about 75 lines; the second lander, re-read on HEAD, takes the import branch; each judge holds `tools/test/judge.sh` to one `fls_list` definition through `fls-emitter`, imports `evidence/file-listing`, and defines no `fls-` def (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md` §8, "Two landers").*
 Outside the compiler's closure; step 0's `(module evidence/` count holds it
 at 0. `E407` owes the line, and owes its own listing the two other import
 extensions under `$L/crypto` (returned below).
 
 C14 is green on the clean listing with at least one entry. Under a red C14
-the judge judges nothing else, as `E407`'s W1 does
+the judge judges nothing else, as `E407`'s W8 does ⚑ *(W1 before `E407`'s §7)*
 (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:246`),
 and a row left unjudged stays outside the red set, so a listing mutant's
 red set is {C14}.
