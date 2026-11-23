@@ -2951,7 +2951,7 @@
 - checked:  2026-11-18
 - owner:    `baseline-alignment/AL14`
 
-### PRB-225 the blob reader walks a marked arrow's binder names as references
+### PRB-225 the blob reader walks a marked arrow's binder names as references ⚑ *2026-11-22, widened by `crypto-primitives/K76`'s design: the reader also never reads a data parameter's kind (`lib/evidence/blob-owner.chiral:342-356`), so `(data Tagged ((u User)) (tg (n I64)))` in a crypto module passes `E219`'s census with 0 refusals (probe P6), a false negative in a built gate; no live crypto module uses the form, and `E214`'s indexed types are that form.*
 
 - state:    OPEN
 - author:   unreviewed
