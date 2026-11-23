@@ -5,7 +5,7 @@ title: the containment predicate, half-open on the far edges, total over every p
 kind: law
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -98,14 +98,24 @@ row as written, `x <= p < x + w`.
 
 - **Prior art.** `FD-44` item 4 (`records/findings.md:773`) pins Flutter's hit
   test reading layout's own size through one containment call,
-  FLUTBOX:2957 "if (_size!.contains(position)) {". The body of that call, and
-  the half-open rule in euclid's `Box2D::contains`, Skia's `SkRect::contains`
-  and Go's `image.Point.In`, are unpinned. Queried 2026-11-23:
-  `grep -n 'half-open\|contains(\|Box2D\|SkRect' records/findings.md` returns
-  FLUTBOX:2957 and nothing on a predicate's body. **Owed as research:** how
-  published rectangle types write containment, and whether any stores an extent
-  and guards the sum. The call below rests on c01 to c03 and does not lean on
-  that answer.
+  FLUTBOX:2957 "if (_size!.contains(position)) {". ⚑ *DESIGN audit 2026-11-23:
+  this read "owed as research"; `FD-259` answers it.* Every published type read
+  there tests half-open with the origin closed and holds nothing at a zero
+  extent: Skia's `SkIRect` and `SkRect`, Chromium's `gfx::Rect`, pixman's
+  boxes and so cairo's and Weston's regions, euclid's `Box2D` and `Rect`, Go's
+  `image.Rectangle`, Java AWT's `Rectangle` (`FD-259` items 1 to 8). Those that
+  store edges form no sum in the test. Those that store an extent keep the sum
+  from wrapping by an invariant set at construction: Skia and Chromium
+  saturate the far edge, so neither integer rectangle holds the word's top
+  value; pixman refuses a wrapped far edge as empty, the route `box-at` takes;
+  cairo narrows its coordinate range; euclid's `Rect` does nothing (items 1 to
+  4, 6). Java AWT alone guards the sum inside the test, after its unguarded
+  difference form, this design's Shape B without `0 <= q`, answered true for a
+  point the rectangle does not hold, and its evaluator refused the far-edge
+  form, Shape A, as failing at `width = MAX_VALUE` (JDK-4394562, fixed in
+  1.4.0; item 8). mathlib proves the one-dimensional law of requirement 1 over
+  an ordered type with no wrap (item 9). No verified library proving
+  containment over machine words was found (item 10).
 
 ## 3. The delta
 
@@ -163,6 +173,14 @@ Five forms differ on those.
   constructor's included (c01, c02, c03 all thirteen rows). It reads `E418`'s
   fields and not `box-at`'s guarantee, so it stays exact when `N54` lands and
   needs nothing from it.
+- **Prior art:** Java AWT's `Rectangle.inside` since 1.4 answers the same
+  predicate through the sum: origin compared first, then `x + w` formed and a
+  sum below `x` read as a far edge past the word (`FD-259` item 8), the wrap
+  test `box-at` already uses (`docs/arcs/parts/geometry-GE1.md:208`, row 6).
+  It is the same answer at the same cost, one add and three compares, written
+  another way, so it counts as a spelling of B. The offset
+  spelling is kept because `q` is the quantity `GE10` takes its index from
+  (Shape E, §5 row 7). ⚑ *DESIGN audit 2026-11-23: added from `FD-259`.*
 
 ### Shape C: Shape B over a point record
 - **Form:** `(data Point ((k Affine) (d R)) (point (x (Fix k d)) (y (Fix k d))))`,
@@ -205,17 +223,17 @@ Five forms differ on those.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Its own element, or folded into `E418` | **RESOLVED: its own** | [[decisions/decision-primitive-with-consumer]] makes one element of parts "unbuildable apart" (`:89-92`). Under Shape B the predicate reads `E418`'s fields and needs none of its guarantees, so the dependence runs one way, as `E418`'s on `E409` does, and they build apart. `E418`'s design assigned containment here (`docs/arcs/parts/geometry-GE1.md:210`, row 8) and minted with `geometry/GE2` named as its consumer (`docs/elements/catalog.md:849`, rationale column), the consumer the same decision requires of a primitive (`:100-102`). A fold would amend a minted row and the SPEC being written against it, through a revisit, to save one pipeline lap on two definitions. Under Shape A the fold would have had a reason, since that form is exact only on `box-at`'s path |
-| 2 | The half-open rule | **RESOLVED: `x <= p < x + w` per axis, both axes required** | Requirement 1 (`docs/arcs/geometry-arc.md:85-88`) and `E418`'s coverage clause (`docs/elements/catalog.md:849`). The origin edge closed and the far edge open make adjacent boxes disjoint with their union the joined box: c02's law rows, both axes, `d = 1` and `d = 64`. A zero extent holds no point, since no `q` is both `>= 0` and `< 0` (c01's `w = 0` rows; c03 B3 and B5), as `E418`'s design already states for this row (`docs/arcs/parts/geometry-GE1.md:205`, row 3) |
-| 3 | The comparison's form near the word's ends | **RESOLVED: the difference form** | §4 Shape B and c03. The far-edge form depends on `box-at` having refused the box, which the raw constructor skips until `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`); `E418`'s design states that limit for `box-at` (`docs/arcs/parts/geometry-GE1.md:208`). The difference form reads the wrapped offset on purpose, and E409's header states that past a bound the result wraps (`lib/prelude/fixed.chiral:15-17`), so the definition works on numerators as `box-far-x` does and does not call `fix-psub` outside the bound `fix-psub` states (`:33`). `box.chiral`'s header states the argument in one line. No unsigned compare exists to do it in one (`lib/prelude/prelude.chiral:74`) |
+| 2 | The half-open rule | **RESOLVED: `x <= p < x + w` per axis, both axes required** | Requirement 1 (`docs/arcs/geometry-arc.md:85-88`) and `E418`'s coverage clause (`docs/elements/catalog.md:849`). The origin edge closed and the far edge open make adjacent boxes disjoint with their union the joined box: c02's law rows, both axes, `d = 1` and `d = 64`. A zero extent holds no point, since no `q` is both `>= 0` and `< 0` (c01's `w = 0` rows; c03 B3 and B5), as `E418`'s design already states for this row (`docs/arcs/parts/geometry-GE1.md:205`, row 3). Every published rectangle type read in `FD-259` takes the same convention and the same empty rule, and mathlib proves the one-dimensional law (`Ico_union_Ico_eq_Ico`, `Ico_disjoint_Ico_same`, `FD-259` item 9). ⚑ *DESIGN audit 2026-11-23: prior art added* |
+| 3 | The comparison's form near the word's ends | **RESOLVED: the difference form** | §4 Shape B and c03. The far-edge form depends on `box-at` having refused the box, which the raw constructor skips until `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`); `E418`'s design states that limit for `box-at` (`docs/arcs/parts/geometry-GE1.md:208`). The difference form reads the wrapped offset on purpose, and E409's header states that past a bound the result wraps (`lib/prelude/fixed.chiral:15-17`), so the definition works on numerators as `box-far-x` does and does not call `fix-psub` outside the bound `fix-psub` states (`:33`). `box.chiral`'s header states the argument in one line. No unsigned compare exists to do it in one (`lib/prelude/prelude.chiral:74`). Published edge-storing types settle the wrap at construction by saturating (Skia, Chromium) or refusing (pixman), which here is `box-at` and is bypassed until `N54`; the one published test that guards inside itself is Java AWT's, written after both forms this row rejects failed there (`FD-259` items 1 to 3, 8). ⚑ *DESIGN audit 2026-11-23: prior art added* |
 | 4 | Which kinds a point and a box must have | **RESOLVED: a `(Box fpos d)` and two `(Fix fpos d)`** | `E418`'s minted row types the floor at the point set (`docs/elements/catalog.md:849`), and `:815` makes a point a position (`docs/arcs/geometry-arc.md:115`). A relative box `(Box fdisp d)` holds no point until it is placed, since its origin is not chosen: c04c and c04d refuse it, c04b refuses a displacement point. Placing it is one `fix-padd` per axis, `GE1`'s `box-place`, owed with `geometry/GE3` if that design keeps children parent-relative (`docs/arcs/parts/geometry-GE1.md:210`). Shape D answers for two relative values whose shared origin nothing records |
 | 5 | One denominator | **RESOLVED: by the one `d` binder** | Both arguments carry the same `d`, and a mixed call is refused at check (c04a), the second half of requirement 1's observed clause |
-| 6 | A point at a finer denominator than its box | **DEFERRED(`geometry/GE5`, `geometry/GE10`)**, the rule measured here | The caller rescales before the call. Floor the point down (`fix-rescale-floor`) or scale the box up exactly: c08 finds floor in agreement with the exact box on all 256 points and round wrong on 64, 32 at each edge, the box moved half a unit against what layout wrote. A hit query that rounds is a tolerance, which requirement 5 keeps off the floor (`docs/arcs/geometry-arc.md:102-105`). `GE5` takes "a tree and a point" (`:118`) and `GE10` puts a pointer on a `d = 1` grid (`:123`), so the rescale is theirs, and `GE6`'s rows owe a round mutant |
+| 6 | A point at a finer denominator than its box | **DEFERRED(`geometry/GE5`, `geometry/GE10`)**, the rule measured here | The caller rescales before the call. Floor the point down (`fix-rescale-floor`) or scale the box up exactly: c08 finds floor in agreement with the exact box on all 256 points and round wrong on 64, 32 at each edge, the box moved half a unit against what layout wrote. A hit query that rounds is a tolerance, which requirement 5 keeps off the floor (`docs/arcs/geometry-arc.md:102-105`). `GE5` takes "a tree and a point" (`:118`) and `GE10` puts a pointer on a `d = 1` grid (`:123`), so the rescale is theirs, and `GE6`'s rows owe a round mutant. ⚑ *DESIGN audit 2026-11-23:* and a truncate-toward-zero mutant, with rows at negative coordinates: Weston's hit test hands a `double` to pixman's `int` parameter, which C truncates toward zero, so a point in `(-1, 0)` tests as `0` (`FD-259` item 5). c08 swept `px` in [0, 255], where floor and truncation agree, so it cannot tell them apart. If `GE5`'s query takes points at a finer denominator, its design weighs an operation that floors inside over a caller convention, since the box's edges are whole numerators at its own denominator and flooring preserves `x <= t < x + w` for such edges, so the test stays exact at any pair of denominators within `fix-rescale-floor`'s bound (`lib/prelude/fixed.chiral:23`) |
 | 7 | An index taken from a contained point | **DEFERRED(`geometry/GE10`, `geometry/GE5`)**, the rule measured here | With `0 <= q < w`, `fix-floor` of the offset lies in `[0, ceil(w/d))`; `fix-round` reaches `w/d` (c09: four cells, 32 points rounded to index 4). This is `R10`'s question 14 seat (`docs/arcs/parts/display-calculus-R10.md:326`), carried in the sweep below |
 | 8 | How a point is carried | **RESOLVED: two positions per call; a point record DEFERRED(`geometry/GE5`)** | Shape C's record forbids no swap the scalar form admits, only moves it to construction, and no row before `GE5` takes a point value. `GE5`'s row takes "a point" (`docs/arcs/geometry-arc.md:118`); c06 measures that `(Point k d)` loads, and a predicate over it is one destructuring call of `box-contains`, so the record replaces nothing here. The scalar order is x then y, as `E418`'s fields are (`docs/elements/catalog.md:849`) |
 | 9 | What it answers | **RESOLVED: `Bool`** | The hit query branches on it, and Shape E's offset carries no bound the type keeps (`lib/typing/refine.chiral:10-19`). `GE10`'s design may ask for the offset form when it takes its index |
 | 10 | The operations | **RESOLVED** | `axis-contains : (0 d R) (Fix fpos d) (Extent d) (Fix fpos d) -> Bool`, origin, extent, point; and `box-contains : (0 d R) (Box fpos d) (Fix fpos d) (Fix fpos d) -> Bool`, the two axes, y read only when x holds. The axis form is what `box-contains` is made of, and the one-axis consumers are `GE4`'s splits along one axis (`docs/arcs/geometry-arc.md:117`) and their cover check in `GE6` (`:119`), as `E418` ships `box-far-x` beside `box-far-y` |
 | 11 | Module | **RESOLVED: `lib/prelude/box.chiral`, `E418`'s** | It reads `Box` and `Extent` and needs no import `E418` lacks. Its build lands after `E418`'s, one lib-touching build at a time |
-| 12 | The gate, and `GE6` | **RESOLVED** | The phase judges the predicate against a reference that enumerates a box's points (c01, c02), so its expected values are counted and never computed by a comparison. `GE6`'s exact cover may then use `box-contains` as its oracle. Rows: c01's and c02's sweeps at `d = 1` and `d = 64`; requirement 1's law along each axis at both; c03's thirteen rows; c04a to c04d as refusals. Mutants, each with its red set pinned: the far edge closed (m01: 54 mismatches), the origin open (m01: 45), `0 <= q` dropped (c03 B2), the far-edge form (c03 B1), x tested against the y extent and one axis dropped (both reach c02's sweep) |
+| 12 | The gate, and `GE6` | **RESOLVED** | The phase judges the predicate against a reference that enumerates a box's points (c01, c02), so its expected values are counted and never computed by a comparison. `GE6`'s exact cover may then use `box-contains` as its oracle. Rows: c01's and c02's sweeps at `d = 1` and `d = 64`; requirement 1's law along each axis at both; c03's thirteen rows; c04a to c04d as refusals. Mutants, each with its red set pinned: the far edge closed (m01: 54 mismatches), the origin open (m01: 45), `0 <= q` dropped (c03 B2), the far-edge form (c03 B1), x tested against the y extent and one axis dropped (both reach c02's sweep). The `0 <= q`-dropped and far-edge mutants are the two forms Java AWT shipped and refused in JDK-4394562 (`FD-259` item 8). ⚑ *DESIGN audit 2026-11-23: prior art added* |
 | 13 | The roster cell names `fix-lt` against the far edge | **RESOLVED** | The cell was written from `:815`'s operation list (`docs/arcs/geometry-arc.md:115`) before `E418` minted. Row 3 replaces the far-edge compare with the offset compare; the cell's rewrite with a ⚑ citing this design is the session's edit after the mint, as for `GE1` (`docs/arcs/parts/geometry-GE1.md:213`, row 11) |
 | 14 | What a call costs | **RESOLVED by rule, measured by the SPEC** | Three compares and a subtract per axis on numerators, `Fix` and `Extent` each their numerator's word by `E265` (`docs/definitions/status-ledger.md:215`); one cell read per field. Not measured here |
 
@@ -258,7 +276,7 @@ for it.
 - **Catalog row**, seven columns, appended at the file's end:
 
 ```
-| E<NN> | **Containment in a region: half-open on the far edges, exact for every box and point the checker admits.** `axis-contains : (0 d R) (Fix fpos d) (Extent d) (Fix fpos d) -> Bool` and `box-contains : (0 d R) (Box fpos d) (Fix fpos d) (Fix fpos d) -> Bool` over E418's region and E409's coordinate, `R` the refined denominator. Per axis `x <= p`, then the offset `q = p - x` on the numerators, then `0 <= q < w`: no sum is formed, and an offset that wraps is refused by its sign, so the answer is exact for a box the raw constructor built past `box-at`'s wrap check. A zero extent holds no point. Two adjacent boxes share no point and their union is the joined box, gated at two denominators. A point at another denominator, a displacement point and a relative box are each refused at check. The caller brings a finer point down by `fix-rescale-floor`; rounding moves the box half a unit against layout (`GE5`, `GE10`) | law | Flutter's hit test reading layout's size through one containment call (FLUTBOX:2957); FD-44 | published-pattern | requirement 1 of the geometry arc, two adjacent regions sharing no point; the author's terms of 2026-11-22 for the arc (`docs/arcs/geometry-arc.md:19-27`); consumed by `geometry/GE4`, `GE5`, `GE6` and `GE10`; designed by geometry/GE2 | SH |
+| E<NN> | **Containment in a region: half-open on the far edges, exact for every box and point the checker admits.** `axis-contains : (0 d R) (Fix fpos d) (Extent d) (Fix fpos d) -> Bool` and `box-contains : (0 d R) (Box fpos d) (Fix fpos d) (Fix fpos d) -> Bool` over E418's region and E409's coordinate, `R` the refined denominator. Per axis `x <= p`, then the offset `q = p - x` on the numerators, then `0 <= q < w`: no sum is formed, and an offset that wraps is refused by its sign, so the answer is exact for a box the raw constructor built past `box-at`'s wrap check. A zero extent holds no point. Two adjacent boxes share no point and their union is the joined box, gated at two denominators. A point at another denominator, a displacement point and a relative box are each refused at check. The caller brings a finer point down by `fix-rescale-floor`; rounding moves the box half a unit against layout, and truncating toward zero moves it below the origin (`GE5`, `GE10`) | law | half-open with the origin closed in every published rectangle type read (Skia, Chromium, pixman, euclid, Go, Java AWT); Java AWT's `Rectangle.inside`, the one published test that guards the far-edge sum inside itself, after its unguarded difference form and the far-edge form each failed (AWTRECT:757, JDK4394562:109); Flutter's hit test reading layout's size through one containment call (FLUTBOX:2957); FD-259, FD-44 | published-pattern | requirement 1 of the geometry arc, two adjacent regions sharing no point; the author's terms of 2026-11-22 for the arc (`docs/arcs/geometry-arc.md:19-27`); consumed by `geometry/GE4`, `GE5`, `GE6` and `GE10`; designed by geometry/GE2 | SH |
 ```
 
 - **Ledger row**, six columns, appended at the file's end:
@@ -272,7 +290,12 @@ for it.
   ⚑ citing this design, is the session's edit after it (§5 row 13).
 - **Handed on, no edit here:** §5 rows 6 and 7, the floor rule for a point
   brought to a coarser denominator and for an index from a contained offset,
-  go to `GE5`'s and `GE10`'s designs and to `GE6`'s mutant set.
+  go to `GE5`'s and `GE10`'s designs and to `GE6`'s mutant set (round and
+  truncate-toward-zero, rows at negative coordinates). ⚑ *DESIGN audit
+  2026-11-23: it rode on a later designer reading this file. The catalog row
+  and `box.chiral`'s header carry the rule; the session's edit after the mint
+  adds a ⚑ citing §5 rows 6 and 7 to the `GE5`, `GE6` and `GE10` roster cells,
+  beside row 13's rewrite, so each design opens on it.*
 - **Size:** three files and a fixture directory, about 330 lines added, about
   15 in `E418`'s module. Basis: `E409`'s build at the same altitude, measured
   by `GE1`'s design (`docs/arcs/parts/geometry-GE1.md:249-259`), and probe
@@ -292,3 +315,56 @@ for it.
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
+
+## 7. DESIGN audit, 2026-11-23
+
+Bundle: `python3 tools/pack/pack.py geometry/GE2 --audit design`. Verdict
+**PASS**, eight fixes, no FLAG; `status: audited`, and the flip runs
+`pack.py geometry/GE2 --mint`.
+
+**The charter.** (1) Citation truth: every `file:line` in §2 and §5 was opened
+and says what the design says, including the roster lines `:115` to `:123`,
+`GE1`'s rows 3, 6, 8 and 11 at `:205`, `:208`, `:210`, `:213`, `E418`'s rows at
+`catalog.md:849` and `ledger.md:671`, `fixed.chiral:15-17`, `:33`, `:58-63`,
+`:73`, the six `CVCWECSV` lines, and `R10`'s question 14 at `:326`. (2)
+Phantom feature: the §2 grep, widened to `axis-contains` and `span-has`,
+returns nothing under `lib/` or `prog/`; `E418`'s SPEC names containment a
+non-goal (its `:56`). (3) Shape honesty: five forms, each distinct on the
+comparison, the kind, the carrier or the answer, each probed. Java AWT's
+guarded sum is a spelling of B, now noted under B. (4) Decision discipline:
+rows 6, 7 and 8 defer to open roster rows, as `GE1`'s row 4 did; the
+RESOLVED rows cite the arc, `E418`'s minted row, the decision and the probes.
+(5) Mint packet: band `UNASSIGNED`, seven and six columns, only minted `E#`s
+named (`E409`, `E418`, `E264`, `E265`). (6) Position sweep: Shard 6's five
+classes each carry an answer.
+
+**Fixes.** §2's prior art, which read "owed as research", now cites `FD-259`;
+Shape B notes Java's spelling; rows 2, 3 and 12 cite the published convention
+and the JDK-4394562 history; row 6 adds the truncation mutant and the
+negative-coordinate rows c08 could not reach, and the floor-inside option for
+`GE5`; the catalog row's prior-art cell cites `FD-259`; §6's hand-on names the
+roster ⚑s the session writes after the mint.
+
+**The three questions the dispatch weighed.**
+
+- *The per-axis form against the prior art.* `FD-259` finds no published
+  test that is exact over every value of a word-sized rectangle without
+  either an invariant set at construction or Java's in-test wrap check.
+  `E418` has the invariant on `box-at`'s path only, until `N54`, so the
+  in-test check is required here, and Shape B is it with the offset kept. Both
+  of its mutants are forms that failed in the field.
+- *Floor, never round, and its hand-on.* c08 and c09 hold for non-negative
+  coordinates; the truncation case needs negative ones, so `GE6` gets both
+  mutants. The rule rides on the catalog row, `box.chiral`'s header and, after
+  the mint, a ⚑ on each consumer's roster cell.
+- *Own element or a fold into `E418`.* Holds as its own. Every published
+  library ships `contains` on the rectangle type, and so does this design:
+  same module, one build after `E418`'s. The element boundary is a pipeline
+  matter, and row 1's argument holds: the parts build apart, `E418` minted
+  naming this row, and its SPEC lists containment as a non-goal.
+
+**Probe GE2 re-checked.** `records/probes/session-74287982-ge2.tar.xz`
+(`ge2/results.txt`) matches §2's table line for line: c01 to c03, c05 to c07
+exit 42, c04a to c04f `load: type mismatch`, m01 exits 54 and 45, c08 exit 64
+and c09 exit 9 at `cd236627`. c03's source annotates its thirteen rows as §2
+states them. Nothing was compiled or run for this audit.

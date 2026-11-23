@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html class="client-nojs" lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<title>Implicit conversions - cppreference.com</title>
+<script>document.documentElement.className="client-js";RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"dmy","wgMonthNames":["","January","February","March","April","May","June","July","August","September","October","November","December"],"wgRequestId":"avwK917OoTPAG2sGHhMQPgAAAYk","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"c/language/conversion","wgTitle":"c/language/conversion","wgCurRevisionId":182485,"wgRevisionId":182485,"wgArticleId":13920,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["Pages using deprecated source tags","Pages using deprecated enclose attributes","Todo with reason","Pages with too many expensive parser function calls"],"wgPageViewLanguage":"en","wgPageContentLanguage":"en","wgPageContentModel":"wikitext","wgRelevantPageName":"c/language/conversion","wgRelevantArticleId":13920,"wgIsProbablyEditable":false,"wgRelevantPageIsProbablyEditable":false,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgCiteReferencePreviewsActive":true,"wgCheckUserClientHintsHeadersJsApi":["architecture","bitness","brands","fullVersionList","mobile","model","platform","platformVersion"]};
+RLSTATE={"site.styles":"ready","user.styles":"ready","user":"ready","user.options":"loading","ext.pygments":"ready","ext.cite.styles":"ready","skins.cppreference2.styles":"ready"};RLPAGEMODULES=["ext.pygments.view","ext.cite.ux-enhancements","site","mediawiki.page.ready","mediawiki.toc","skins.cppreference2.js","ext.checkUser.clientHints","ext.gadget.ColiruCompiler","ext.gadget.StandardRevisions","ext.gadget.MathJax"];</script>
+<script>(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
+}];});});</script>
+<link rel="stylesheet" href="/load.php?lang=en&amp;modules=ext.cite.styles%7Cext.pygments%7Cskins.cppreference2.styles&amp;only=styles&amp;skin=cppreference2">
+<script async="" src="/load.php?lang=en&amp;modules=startup&amp;only=scripts&amp;raw=1&amp;skin=cppreference2"></script>
+<meta name="ResourceLoaderDynamicStyles" content="">
+<link rel="stylesheet" href="/load.php?lang=en&amp;modules=site.styles&amp;only=styles&amp;skin=cppreference2">
+<meta name="generator" content="MediaWiki 1.43.11">
+<meta name="robots" content="max-image-preview:standard">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=1120">
+<link rel="search" type="application/opensearchdescription+xml" href="/rest.php/v1/search" title="cppreference.com (en)">
+<link rel="EditURI" type="application/rsd+xml" href="https://cppreference.com/api.php?action=rsd">
+<link rel="alternate" type="application/atom+xml" title="cppreference.com Atom feed" href="/index.php?title=Special:RecentChanges&amp;feed=atom">
+</head>
+<body class="mediawiki ltr sitedir-ltr mw-hide-empty-elt ns-0 ns-subject page-c_language_conversion rootpage-c skin-cppreference2 action-view cpp-navbar"><!-- header -->
+<div id="mw-head" class="noprint">
+    <div id="cpp-head-first-base">
+        <div id="cpp-head-first">
+            <h5><a href="/">cppreference.com</a></h5>
+            <div id="cpp-head-search">
+                <div id="p-search">
+                    <h5>Search</h5>
+                    <form action="/index.php" id="searchform">
+                        <div id="simpleSearch">
+                            <input type="search" name="search" placeholder="Search cppreference.com" aria-label="Search cppreference.com" autocapitalize="none" title="Search cppreference.com [f]" accesskey="f" id="searchInput">                            <input type="hidden" name="title" value="Special:Search">
+                            <button id="searchButton" type="submit" name="go" title="Search">&#x1F50D;</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div id="cpp-head-personal">
+                <div id="p-personal" class="">
+<span id="pt-createaccount"><a href="/index.php?title=Special:CreateAccount&amp;returnto=c%2Flanguage%2Fconversion" title="You are encouraged to create an account and log in; however, it is not mandatory"><span>Create account</span></a></span>                    <div class="menu">
+                        <ul lang="en" dir="ltr">
+<li id="pt-login" class="mw-list-item"><a href="/index.php?title=Special:UserLogin&amp;returnto=c%2Flanguage%2Fconversion" title="You are encouraged to log in; however, it is not mandatory [o]" accesskey="o"><span>Log in</span></a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="cpp-head-second-base">
+        <div id="cpp-head-second">
+            <div id="cpp-head-tools-left">
+                <!-- namespaces -->
+                <div id="p-namespaces" class="vectorTabs"><h5>Namespaces</h5><ul lang="en" dir="ltr"><li id="ca-nstab-main" class="selected mw-list-item"><a href="/c/language/conversion" title="View the content page [c]" accesskey="c"><span>Page</span></a></li>
+<li id="ca-talk" class="mw-list-item"><a href="/Talk:c/language/conversion" rel="discussion" title="Discussion about the content page [t]" accesskey="t"><span>Discussion</span></a></li>
+</ul></div>                <!-- variants -->
+                <div id="p-variants" class="vectorMenu emptyPortlet"><h5><span>Variants</span><a href="#"></a></h5><div class="menu"><ul lang="en" dir="ltr"></ul></div></div>            </div>
+            <div id="cpp-head-tools-right">
+                <!-- views -->
+                <div id="p-views" class="vectorTabs"><h5>Views</h5><ul lang="en" dir="ltr"><li id="ca-view" class="selected mw-list-item"><a href="/c/language/conversion"><span>Read</span></a></li>
+<li id="ca-viewsource" class="mw-list-item"><a href="/index.php?title=c/language/conversion&amp;action=edit" title="This page is protected.&#10;You can view its source [e]" accesskey="e"><span>View source</span></a></li>
+<li id="ca-history" class="mw-list-item"><a href="/index.php?title=c/language/conversion&amp;action=history" title="Past revisions of this page [h]" accesskey="h"><span>View history</span></a></li>
+</ul></div>                <!-- actions -->
+                <div id="p-cactions" class="vectorMenu emptyPortlet"><h5><span>Actions</span><a href="#"></a></h5><div class="menu"><ul lang="en" dir="ltr"></ul></div></div>            </div>
+        </div>
+    </div>
+</div>
+<!-- /header -->
+
+<!-- content -->
+<div id="cpp-content-base">
+    <div id="content" class="mw-body">
+        <a id="top"></a>
+        <div id="mw-js-message" style="display:none;" lang="en" dir="ltr"></div>
+        <!-- firstHeading -->
+        <h1 id="firstHeading" class="firstHeading">Implicit conversions</h1>
+        <!-- /firstHeading -->
+        <!-- bodyContent -->
+        <div id="bodyContent" class="mw-body-content">
+            <!-- tagline -->
+            <div id="siteSub">From cppreference.com</div>
+            <!-- /tagline -->
+            <!-- subtitle -->
+            <div id="contentSub" lang="en" dir="ltr"><div id="mw-content-subtitle"><div class="subpages">&lt; <bdi dir="ltr"><a href="/c" title="c">c</a></bdi> | <bdi dir="ltr"><a href="/c/language" title="c/language">language</a></bdi></div></div></div>
+            <!-- /subtitle -->
+            <!-- bodycontent -->
+            <div id="mw-content-text"><div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><div class="t-navbar" style=""><div class="t-navbar-sep">&#160;</div><div class="t-navbar-head"><a href="/c" title="c"> C</a><div class="t-navbar-menu"><div><div><table class="t-nv-begin" cellpadding="0" style="line-height:1.1em;">
+<tbody><tr class="t-nv"><td colspan="5"><a href="/c/compiler_support" title="c/compiler support">Compiler support</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language" title="c/language">Language</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/header" title="c/header">Headers</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/types" title="c/types">Type support</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/program" title="c/program">Program utilities</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/variadic" title="c/variadic">Variadic function support</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/error" title="c/error">Error handling</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/memory" title="c/memory">Dynamic memory management</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/string" title="c/string">Strings library</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/algorithm" title="c/algorithm">Algorithms</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/numeric" title="c/numeric">Numerics</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/chrono" title="c/chrono">Date and time utilities</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/io" title="c/io">Input/output support</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/locale" title="c/locale">Localization support</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/thread" title="c/thread">Concurrency support</a> <span class="t-mark-rev t-since-c11">(C11)</span></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/experimental" title="c/experimental">Technical Specifications</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/symbol_index" title="c/symbol index">Symbol index</a></td></tr>
+</tbody></table></div><div><span class="editsection noprint plainlinks" title="Edit this template"><a rel="nofollow" class="external text" href="https://cppreference.com/index.php?title=Template:c/navbar_content&amp;action=edit">&#91;edit&#93;</a></span></div></div></div></div><div class="t-navbar-sep">&#160;</div><div class="t-navbar-head"><a href="/c/language" title="c/language"> C language</a><div class="t-navbar-menu"><div><div><table class="t-nv-begin" cellpadding="0" style="">
+<tbody><tr class="t-nv"><td colspan="5"> <a href="/c/language/basic_concepts" title="c/language/basic concepts">Basic concepts</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/keyword" title="c/keyword"> Keywords</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/preprocessor" title="c/preprocessor"> Preprocessor</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/statements" title="c/language/statements"> Statements</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/expressions" title="c/language/expressions"> Expressions</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/initialization" title="c/language/initialization"> Initialization</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/declarations" title="c/language/declarations"> Declarations</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/functions" title="c/language/functions"> Functions</a></td></tr>
+<tr class="t-nv-h2"><td colspan="5"> Miscellaneous</td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/language/history" title="c/language/history"> History of C</a></td></tr>
+<tr class="t-nv"><td colspan="5"> <a href="/c/experimental" title="c/experimental">Technical Specifications</a> </td></tr>
+</tbody></table></div><div><span class="editsection noprint plainlinks" title="Edit this template"><a rel="nofollow" class="external text" href="https://cppreference.com/index.php?title=Template:c/language/navbar_content&amp;action=edit">&#91;edit&#93;</a></span></div></div></div></div><div class="t-navbar-sep">&#160;</div><div class="t-navbar-head"><a href="/c/language/expressions" title="c/language/expressions"> Expressions</a><div class="t-navbar-menu"><div>
+<div><table class="t-nv-begin" cellpadding="0" style="">
+<tbody><tr class="t-nv-h2"><td colspan="5">General</td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/value_category" title="c/language/value category">Value category</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/eval_order" title="c/language/eval order">Evaluation order and sequence points</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/constant_expression" title="c/language/constant expression">Constant expressions</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a class="mw-selflink selflink">Implicit conversions</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/generic" title="c/language/generic">Generic selection</a> <span class="t-mark-rev t-since-c11">(C11)</span></td></tr>
+<tr class="t-nv-h2"><td colspan="5"><a href="/c/language/expressions#Constants_and_literals" title="c/language/expressions">Constants and literals</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/integer_constant" title="c/language/integer constant">Integer constant</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/floating_constant" title="c/language/floating constant">Floating constant</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/character_constant" title="c/language/character constant">Character constant</a></td></tr>
+<tr class="t-nv"><td colspan="5"><div class="t-nv-ln-table"><div><a href="/c/language/bool_constant" title="c/language/bool constant"><span class="t-lines"><span><code>true</code>/<code>false</code></span></span></a></div><div><span class="t-lines"><span><span class="t-mark-rev t-since-c23">(C23)</span></span></span></div></div></td></tr>
+<tr class="t-nv"><td colspan="5"><div class="t-nv-ln-table"><div><a href="/c/language/nullptr" title="c/language/nullptr"><span class="t-lines"><span><code>nullptr</code></span></span></a></div><div><span class="t-lines"><span><span class="t-mark-rev t-since-c23">(C23)</span></span></span></div></div></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/string_literal" title="c/language/string literal">String literal</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/compound_literal" title="c/language/compound literal">Compound literal</a> <span class="t-mark-rev t-since-c99">(C99)</span></td></tr>
+<tr class="t-nv-h2"><td colspan="5"><a href="/c/language/expressions#Operators" title="c/language/expressions">Operators</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_precedence" title="c/language/operator precedence">Operator precedence</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_member_access" title="c/language/operator member access">Member access and indirection</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_logical" title="c/language/operator logical">Logical operators</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_comparison" title="c/language/operator comparison">Comparison operators</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_arithmetic" title="c/language/operator arithmetic">Arithmetic operators</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_assignment" title="c/language/operator assignment">Assignment operators</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_incdec" title="c/language/operator incdec">Increment and decrement</a></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/operator_other" title="c/language/operator other">Function call, comma, conditional operator</a></td></tr>
+<tr class="t-nv"><td colspan="5"><div class="t-nv-ln-table"><div><a href="/c/language/sizeof" title="c/language/sizeof"><span class="t-lines"><span>sizeof</span></span></a></div></div></td></tr>
+<tr class="t-nv"><td colspan="5"><div class="t-nv-ln-table"><div><a href="/c/language/_Alignof" title="c/language/ Alignof"><span class="t-lines"><span><code>_Alignof</code></span></span></a></div><div><span class="t-lines"><span><span class="t-mark">(<span title="deprecated in C23">C11*</span>)</span></span></span></div></div></td></tr>
+<tr class="t-nv"><td colspan="5"><a href="/c/language/cast" title="c/language/cast">Cast operators</a></td></tr>
+</tbody></table></div>
+<div><span class="editsection noprint plainlinks" title="Edit this template"><a rel="nofollow" class="external text" href="https://cppreference.com/index.php?title=Template:c/language/expressions/navbar_content&amp;action=edit">&#91;edit&#93;</a></span></div></div></div></div><div class="t-navbar-sep">&#160;</div></div>
+<p>When an expression is used in the context where a value of a different type is expected, <i>conversion</i> may occur:
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1L</span><span class="p">;</span><span class="w"> </span><span class="c1">// expression 1L has type long, int is expected</span>
+<span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.1</span><span class="p">;</span><span class="w"> </span><span class="c1">// expression 2.1 has type double, int is expected</span>
+<span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="mi">10</span><span class="p">);</span><span class="w"> </span><span class="c1">// expression malloc(10) has type void*, char* is expected</span>
+</pre></div>
+<p>Conversions take place in the following situations:
+</p>
+<div id="toc" class="toc" role="navigation" aria-labelledby="mw-toc-heading"><input type="checkbox" role="button" id="toctogglecheckbox" class="toctogglecheckbox" style="display:none" /><div class="toctitle" lang="en" dir="ltr"><h2 id="mw-toc-heading">Contents</h2><span class="toctogglespan"><label class="toctogglelabel" for="toctogglecheckbox"></label></span></div>
+<ul>
+<li class="toclevel-1 tocsection-1"><a href="#Conversion_as_if_by_assignment"><span class="tocnumber">1</span> <span class="toctext">Conversion as if by assignment</span></a></li>
+<li class="toclevel-1 tocsection-2"><a href="#Default_argument_promotions"><span class="tocnumber">2</span> <span class="toctext">Default argument promotions</span></a></li>
+<li class="toclevel-1 tocsection-3"><a href="#Usual_arithmetic_conversions"><span class="tocnumber">3</span> <span class="toctext">Usual arithmetic conversions</span></a></li>
+<li class="toclevel-1 tocsection-4"><a href="#Value_transformations"><span class="tocnumber">4</span> <span class="toctext">Value transformations</span></a>
+<ul>
+<li class="toclevel-2 tocsection-5"><a href="#Lvalue_conversion"><span class="tocnumber">4.1</span> <span class="toctext">Lvalue conversion</span></a></li>
+<li class="toclevel-2 tocsection-6"><a href="#Array_to_pointer_conversion"><span class="tocnumber">4.2</span> <span class="toctext">Array to pointer conversion</span></a></li>
+<li class="toclevel-2 tocsection-7"><a href="#Function_to_pointer_conversion"><span class="tocnumber">4.3</span> <span class="toctext">Function  to pointer conversion</span></a></li>
+</ul>
+</li>
+<li class="toclevel-1 tocsection-8"><a href="#Implicit_conversion_semantics"><span class="tocnumber">5</span> <span class="toctext">Implicit conversion semantics</span></a>
+<ul>
+<li class="toclevel-2 tocsection-9"><a href="#Compatible_types"><span class="tocnumber">5.1</span> <span class="toctext">Compatible types</span></a></li>
+<li class="toclevel-2 tocsection-10"><a href="#Integer_promotions"><span class="tocnumber">5.2</span> <span class="toctext">Integer promotions</span></a></li>
+<li class="toclevel-2"><a href="#Boolean_conversion"><span class="tocnumber">5.3</span> <span class="toctext">Boolean conversion</span></a></li>
+<li class="toclevel-2 tocsection-12"><a href="#Integer_conversions"><span class="tocnumber">5.4</span> <span class="toctext">Integer conversions</span></a></li>
+<li class="toclevel-2 tocsection-13"><a href="#Real_floating-integer_conversions"><span class="tocnumber">5.5</span> <span class="toctext">Real floating-integer conversions</span></a></li>
+<li class="toclevel-2 tocsection-14"><a href="#Real_floating-point_conversions"><span class="tocnumber">5.6</span> <span class="toctext">Real floating-point conversions</span></a></li>
+<li class="toclevel-2"><a href="#Complex_type_conversions"><span class="tocnumber">5.7</span> <span class="toctext">Complex type conversions</span></a></li>
+<li class="toclevel-2"><a href="#Imaginary_type_conversions"><span class="tocnumber">5.8</span> <span class="toctext">Imaginary type conversions</span></a></li>
+<li class="toclevel-2"><a href="#Real-complex_conversions"><span class="tocnumber">5.9</span> <span class="toctext">Real-complex conversions</span></a></li>
+<li class="toclevel-2"><a href="#Real-imaginary_conversions"><span class="tocnumber">5.10</span> <span class="toctext">Real-imaginary conversions</span></a></li>
+<li class="toclevel-2"><a href="#Complex-imaginary_conversions"><span class="tocnumber">5.11</span> <span class="toctext">Complex-imaginary conversions</span></a></li>
+<li class="toclevel-2 tocsection-20"><a href="#Pointer_conversions"><span class="tocnumber">5.12</span> <span class="toctext">Pointer conversions</span></a></li>
+</ul>
+</li>
+<li class="toclevel-1 tocsection-21"><a href="#Notes"><span class="tocnumber">6</span> <span class="toctext">Notes</span></a></li>
+<li class="toclevel-1 tocsection-22"><a href="#References"><span class="tocnumber">7</span> <span class="toctext">References</span></a></li>
+<li class="toclevel-1 tocsection-23"><a href="#See_also"><span class="tocnumber">8</span> <span class="toctext">See also</span></a></li>
+</ul>
+</div>
+
+<h3><span class="mw-headline" id="Conversion_as_if_by_assignment">Conversion as if by assignment</span></h3>
+<ul><li>In the <a href="/c/language/operator_assignment" title="c/language/operator assignment">assignment</a> operator, the value of the right-hand operand is converted to the unqualified type of the left-hand operand.</li>
+<li>In <a href="/c/language/scalar_initialization" title="c/language/scalar initialization">scalar initialization</a>, the value of the initializer expression is converted to the unqualified type of the object being initialized.</li>
+<li>In a <a href="/c/language/operator_other" title="c/language/operator other">function-call expression</a>, to a function that has a prototype, the value of each argument expression is converted to the type of the unqualified declared types of the corresponding parameter.</li>
+<li>In a <a href="/c/language/return" title="c/language/return">return statement</a>, the value of the operand of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="k">return</span></code> is converted to an object having the return type of the function.</li></ul>
+<p>Note that actual assignment, in addition to the conversion, also removes extra range and precision from floating-point types and prohibits overlaps; those characteristics do not apply to conversion as if by assignment.
+</p>
+<h3><span class="mw-headline" id="Default_argument_promotions">Default argument promotions</span></h3>
+<p>In a <a href="/c/language/operator_other#Function_call" title="c/language/operator other">function call expression</a> when the call is made to
+</p>
+<div class="t-li1"><span class="t-li">1)</span> a <a href="/c/language/function_declaration" title="c/language/function declaration">function without a prototype</a> <span class="t-mark-rev t-until-c23">(until C23)</span>,</div>
+<div class="t-li1"><span class="t-li">2)</span> a <a href="/c/language/variadic" title="c/language/variadic">variadic function</a>, where the argument expression is one of the trailing arguments that are matched against the ellipsis parameter.</div>
+<p>Each argument of integer type undergoes <a href="#Integer_promotions">integer promotion</a>, and each argument of type <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span></code> is implicitly converted to the type <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span></code>.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">add_nums</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">add_nums</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="sc">&#39;c&#39;</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span><span class="w"> </span><span class="c1">// add_nums is called with three ints: (2, 99, 1)</span>
+</pre></div>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<p>Note that <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">complex</span></code> and <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">imaginary</span></code> are not promoted to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">complex</span></code> and <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span></code> in this context.
+</p>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table>
+<h3><span class="mw-headline" id="Usual_arithmetic_conversions">Usual arithmetic conversions</span></h3>
+<p>The arguments of the following arithmetic operators undergo implicit conversions for the purpose of obtaining the <i>common real type&#x200a;&#xfeff;</i>, which is the type in which the calculation is performed:
+</p>
+<ul><li><a href="/c/language/operator_arithmetic" title="c/language/operator arithmetic">binary arithmetic</a> <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">*</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">/</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">%</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">+</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">-</span></code></span>,</li>
+<li><a href="/c/language/operator_comparison" title="c/language/operator comparison">relational operators</a> <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&lt;</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&gt;</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&lt;=</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&gt;=</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">==</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">!=</span></code></span>,</li>
+<li><a href="/c/language/operator_arithmetic" title="c/language/operator arithmetic">binary bitwise arithmetic</a> <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&amp;</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">^</span></code></span>, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">|</span></code></span>,</li>
+<li>the <a href="/c/language/operator_other" title="c/language/operator other">conditional operator</a> <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">?:</span></code></span>.</li></ul>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c23"><td>
+<div class="t-li1"><span class="t-li">1)</span> If one operand has decimal floating type, the other operand shall not have standard floating,
+<p>complex, or imaginary type.
+</p>
+<dl><dd><ul><li>First, if the type of either operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal128</span></code>, the other operand is converted to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal128</span></code>.</li>
+<li>Otherwise, if the type of either operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal64</span></code>, the other operand is converted to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal64</span></code>.</li>
+<li>Otherwise, if the type of either operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal32</span></code>, the other operand is converted to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">_Decimal32</span></code>.</li></ul></dd></dl></div>
+</td>
+<td><span class="t-mark-rev t-since-c23">(since C23)</span></td></tr>
+</tbody></table>
+<div class="t-li1"><span class="t-li">2)</span> Otherwise, if one operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span></code><span class="t-rev-inl t-since-c99"><span>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span></code>, or <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span></code></span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span>, the other operand is implicitly converted as follows:
+<dl><dd><ul><li>integer or real floating type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span></code></li></ul></dd></dl>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<dl><dd><ul><li>complex type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span></code></li>
+<li>imaginary type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span></code></li></ul></dd></dl>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table></div>
+<div class="t-li1"><span class="t-li">3)</span> Otherwise, if one operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span></code><span class="t-rev-inl t-since-c99"><span>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">complex</span></code>, or <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span></code></span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span>, the other operand is implicitly converted as follows:
+<dl><dd><ul><li>integer or real floating type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span></code></li></ul></dd></dl>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<dl><dd><ul><li>complex type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">complex</span></code></li>
+<li>imaginary type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span></code></li></ul></dd></dl>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table></div>
+<div class="t-li1"><span class="t-li">4)</span> Otherwise, if one operand is <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span></code><span class="t-rev-inl t-since-c99"><span>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">complex</span></code>, or <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">imaginary</span></code></span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span>, the other operand is implicitly converted as follows:
+<dl><dd><ul><li>integer type to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span></code> (the only real type possible is float, which remains as-is)</li></ul></dd></dl>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<dl><dd><ul><li>complex type remains <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">complex</span></code></li>
+<li>imaginary type remains <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">float</span><span class="w"> </span><span class="k">imaginary</span></code></li></ul></dd></dl>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table></div>
+<div class="t-li1"><span class="t-li">5)</span> Otherwise, both operands are integers. Both operands undergo <a href="#Integer_promotions">integer promotions</a>; then, after integer promotion, one of the following cases applies:
+<dl><dd><ul><li>If the types are the same, that type is the common type.</li>
+<li>Else, the types are different:
+<ul><li>If the types have the same signedness (both signed or both unsigned), the operand whose type has the lesser <i>conversion rank&#x200a;&#xfeff;</i><sup id="cite&#95;ref-1" class="reference"><a href="#cite_note-1"><span class="cite-bracket">&#91;</span>1<span class="cite-bracket">&#93;</span></a></sup> is implicitly converted<sup id="cite&#95;ref-2" class="reference"><a href="#cite_note-2"><span class="cite-bracket">&#91;</span>2<span class="cite-bracket">&#93;</span></a></sup> to the other type.</li>
+<li>Else, the operands have different signedness:
+<ul><li>If the unsigned type has <i>conversion rank</i> greater than or equal to the rank of the signed type, then the operand with the signed type is implicitly converted to the unsigned type.</li>
+<li>Else, the unsigned type has <i>conversion rank</i> less than the signed type:
+<ul><li>If the signed type can represent all values of the unsigned type, then the operand with the unsigned type is implicitly converted to the signed type.</li>
+<li>Else, both operands undergo implicit conversion to the unsigned type counterpart of the signed operand's type.</li></ul></li></ul></li></ul></li></ul></dd></dl>
+<div class="mw-references-wrap"><ol class="references">
+<li id="cite&#95;note-1"><span class="mw-cite-backlink"><a href="#cite_ref-1">↑</a></span> <span class="reference-text">Refer to <a href="#Integer_promotions">integer promotions</a> below for the rules on ranking.</span>
+</li>
+<li id="cite&#95;note-2"><span class="mw-cite-backlink"><a href="#cite_ref-2">↑</a></span> <span class="reference-text">Refer to “integer conversions” under <a href="#Implicit_conversion_semantics">implicit conversion semantics</a> below.</span>
+</li>
+</ol></div></div>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="mf">1.f</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">20000001</span><span class="p">;</span><span class="w"> </span><span class="c1">// int is converted to float, giving 20000000.00</span>
+<span class="w">                </span><span class="c1">// addition and then rounding to float gives 20000000.00</span>
+
+<span class="p">(</span><span class="kt">char</span><span class="p">)</span><span class="sc">&#39;a&#39;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1L</span><span class="p">;</span><span class="w"> </span><span class="c1">// first, char &#39;a&#39;, which is 97, is promoted to int</span>
+<span class="w">                </span><span class="c1">// different types: int and long</span>
+<span class="w">                </span><span class="c1">// same signedness: both signed</span>
+<span class="w">                </span><span class="c1">// different rank: long is of greater rank than int</span>
+<span class="w">                </span><span class="c1">// therefore, int 97 is converted to long 97</span>
+<span class="w">                </span><span class="c1">// the result is 97 + 1 = 98 of type signed long</span>
+
+<span class="mi">2u</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="c1">// different types: unsigned int and signed int</span>
+<span class="w">         </span><span class="c1">// different signedness</span>
+<span class="w">         </span><span class="c1">// same rank</span>
+<span class="w">         </span><span class="c1">// therefore, signed int 10 is converted to unsigned int 10</span>
+<span class="w">         </span><span class="c1">// since the arithmetic operation is performed for unsigned integers</span>
+<span class="w">         </span><span class="c1">// (see “Arithmetic operators” topic), the calculation performed is (2 - 10)</span>
+<span class="w">         </span><span class="c1">// modulo (2 raised to n), where n is the number of value bits of unsigned int</span>
+<span class="w">         </span><span class="c1">// if unsigned int is 32-bit long and there is no padding bits in its object</span>
+<span class="w">         </span><span class="c1">// representation, then the result is (-8) modulo (2 raised to 32) = 4294967288</span>
+<span class="w">         </span><span class="c1">// of type unsigned int</span>
+
+<span class="mi">5UL</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2ULL</span><span class="p">;</span><span class="w"> </span><span class="c1">// different types: unsigned long and unsigned long long</span>
+<span class="w">            </span><span class="c1">// same signedness</span>
+<span class="w">            </span><span class="c1">// different rank: rank of unsigned long long is greater</span>
+<span class="w">            </span><span class="c1">// therefore, unsigned long 5 is converted to unsigned long long 5</span>
+<span class="w">            </span><span class="c1">// since the arithmetic operation is performed for unsigned integers</span>
+<span class="w">            </span><span class="c1">// (see “Arithmetic operators” topic),</span>
+<span class="w">            </span><span class="c1">// if unsigned long long is 64-bit long, then</span>
+<span class="w">            </span><span class="c1">// the result is (5 - 2) modulo (2 raised to 64) = 3 of type</span>
+<span class="w">            </span><span class="c1">// unsigned long long</span>
+
+<span class="mi">0UL</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1L</span><span class="n">L</span><span class="p">;</span><span class="w"> </span><span class="c1">// different types: unsigned long and signed long long</span>
+<span class="w">           </span><span class="c1">// different signedness</span>
+<span class="w">           </span><span class="c1">// different rank: rank of signed long long is greater.</span>
+<span class="w">           </span><span class="c1">// if ULONG_MAX &gt; LLONG_MAX, then signed long long cannot represent all</span>
+<span class="w">           </span><span class="c1">// unsigned long therefore, this is the last case: both operands are converted</span>
+<span class="w">           </span><span class="c1">// to unsigned long long unsigned long 0 is converted to unsigned long long 0</span>
+<span class="w">           </span><span class="c1">// long long 1 is converted to unsigned long long 1 since the arithmetic</span>
+<span class="w">           </span><span class="c1">// operation is performed for unsigned integers</span>
+<span class="w">           </span><span class="c1">// (see “Arithmetic operators” topic),</span>
+<span class="w">           </span><span class="c1">// if unsigned long long is 64-bit long, then</span>
+<span class="w">           </span><span class="c1">// the calculation is (0 - 1) modulo (2 raised to 64)</span>
+<span class="w">           </span><span class="c1">// thus, the result is 18446744073709551615 (ULLONG_MAX) of type</span>
+<span class="w">           </span><span class="c1">// unsigned long long</span>
+</pre></div>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<p>The result type is determined as follows:
+</p>
+<ul><li>if both operands are complex, the result type is complex;</li>
+<li>if both operands are imaginary, the result type is imaginary;</li>
+<li>if both operands are real, the result type is real;</li>
+<li>if the two floating-point operands have different type domains (complex vs. real, complex vs imaginary, or imaginary vs. real), the result type is complex.</li></ul>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="o">*</span><span class="n">I</span><span class="p">;</span>
+<span class="kt">double</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.0</span><span class="p">;</span>
+<span class="n">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">f</span><span class="p">;</span><span class="w"> </span><span class="c1">// z remains as-is, f is converted to double, the result is double complex</span>
+</pre></div>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table>
+<p>As always, the result of a floating-point operator may have greater range and precision than is indicated by its type (see <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FLT_EVAL_METHOD</span></code></span>).
+</p>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<p>Note: real and imaginary operands are not implicitly converted to complex because doing so would require extra computation, while producing undesirable results in certain cases involving infinities, NaNs and signed zeros. For example, if reals were converted to complex, 2.0×(3.0+i∞)  would evaluate as (2.0+i0.0)×(3.0+i∞) ⇒ (2.0×3.0–0.0×∞) + i(2.0×∞+0.0×3.0) ⇒ NaN+i∞ rather than the correct 6.0+i∞. If imaginaries were converted to complex, i2.0×(∞+i3.0) would evaluate as (0.0+i2.0) × (∞+i3.0) ⇒ (0.0×∞ – 2.0×3.0) + i(0.0×3.0 + 2.0×∞) ⇒ NaN + i∞ instead of –6.0 + i∞.
+</p>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table>
+<p>Note: regardless of usual arithmetic conversions, the calculation may always be performed in a narrower type than specified by these rules under the <a href="/c/language/as_if" title="c/language/as if">as-if rule</a>.
+</p>
+<h3><span class="mw-headline" id="Value_transformations">Value transformations</span></h3>
+<h4><span class="mw-headline" id="Lvalue_conversion">Lvalue conversion</span></h4>
+<p>Any <a href="/c/language/value_category" title="c/language/value category">lvalue expression</a> of any non-array type, when used in any context other than
+</p>
+<ul><li>as the operand of the <a href="/c/language/operator_member_access" title="c/language/operator member access">address-of operator</a> (if allowed),</li>
+<li>as the operand of the pre/post <a href="/c/language/operator_incdec" title="c/language/operator incdec">increment and decrement operators</a>,</li>
+<li>as the left-hand operand of the <a href="/c/language/operator_member_access" title="c/language/operator member access">member access</a> (dot) operator,</li>
+<li>as the left-hand operand of the <a href="/c/language/operator_assignment" title="c/language/operator assignment">assignment and compound assignment</a> operators,</li>
+<li>as the operand of <a href="/c/language/sizeof" title="c/language/sizeof"><tt>sizeof</tt></a>,</li></ul>
+<p>undergoes <i>lvalue conversion&#x200a;&#xfeff;</i>: the type remains the same, but loses <a href="/c/language/const" title="c/language/const"><tt>const</tt></a>/<a href="/c/language/volatile" title="c/language/volatile"><tt>volatile</tt></a>/<a href="/c/language/restrict" title="c/language/restrict"><tt>restrict</tt></a>-qualifiers and <a href="/c/language/atomic" title="c/language/atomic">atomic</a> properties, if any. The value remains the same, but loses its lvalue properties (the address may no longer be taken).
+</p><p>If the lvalue has incomplete type, the behavior is undefined.
+</p><p>If the lvalue designates an object of automatic storage duration whose address was never taken and if that object was uninitialized (not declared with an initializer and no assignment to it has been performed prior to use), the behavior is undefined.
+</p><p>This conversion models the memory load of the value of the object from its location.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="k">volatile</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w">            </span><span class="c1">// lvalue conversion on n reads the value of n</span>
+<span class="k">volatile</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="c1">// no lvalue conversion: does not read the value of n</span>
+</pre></div>
+<h4><span class="mw-headline" id="Array_to_pointer_conversion">Array to pointer conversion</span></h4>
+<p>Any <span class="t-rev-inl t-until-c99"><span><a href="/c/language/value_category" title="c/language/value category">lvalue expression</a></span><span><span class="t-mark-rev t-until-c99">(until C99)</span></span></span><span class="t-rev-inl t-since-c99"><span><a href="/c/language/expressions" title="c/language/expressions">expression</a></span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span> of <a href="/c/language/array" title="c/language/array">array type</a>, when used in any context other than
+</p>
+<ul><li>as the operand of the <a href="/c/language/operator_member_access" title="c/language/operator member access">address-of operator</a>,</li>
+<li>as the operand of <a href="/c/language/sizeof" title="c/language/sizeof"><tt>sizeof</tt></a>,</li>
+<li>as the operand of <a href="/c/language/typeof" title="c/language/typeof"><tt>typeof</tt></a> and <a href="/c/language/typeof_unqual" class="mw-redirect" title="c/language/typeof unqual"><tt>typeof_unqual</tt></a> <span class="t-mark-rev t-since-c23">(since C23)</span>,</li>
+<li>as the string literal used for <a href="/c/language/array_initialization" title="c/language/array initialization">array initialization</a>,</li></ul>
+<p>undergoes a conversion to the non-lvalue pointer to its first element.
+</p><p>If the array was declared <a href="/c/language/storage_duration" title="c/language/storage duration"><tt>register</tt></a>, the behavior is undefined.
+</p><p>A non-lvalue array, or any of its elements<span class="t-rev-inl t-until-c99"><span>, is not accessible</span><span><span class="t-mark-rev t-until-c99">(until C99)</span></span></span><span class="t-rev-inl t-since-c99"><span>, has <a href="/c/language/lifetime#Temporary_lifetime" title="c/language/lifetime">temporary lifetime</a></span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span>.
+</p>
+<div class="t-example"><div class="t-example-live-link"><div class="coliru-btn coliru-btn-run-init">Run this code</div></div>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="mi">3</span><span class="p">][</span><span class="mi">4</span><span class="p">];</span>
+<span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">      </span><span class="cm">/* conversion to &amp;a[0] */</span>
+<span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">q</span><span class="p">)[</span><span class="mi">4</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="cm">/* conversion to &amp;b[0] */</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">S</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="mi">1</span><span class="p">];</span>
+<span class="p">};</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">S</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">S</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{{</span><span class="mi">0</span><span class="p">}};</span><span class="w"> </span><span class="cm">/* {0} since C99 */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">result</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">().</span><span class="n">a</span><span class="p">;</span><span class="w">    </span><span class="cm">/* error until C99; OK since C99 */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">().</span><span class="n">a</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span><span class="w"> </span><span class="cm">/* error until C99; OK since C99 */</span>
+<span class="w">    </span><span class="n">f</span><span class="p">().</span><span class="n">a</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">13</span><span class="p">;</span><span class="w">     </span><span class="cm">/* error until C99; UB since C99 */</span>
+<span class="w">    </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">n</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</pre></div>
+</div>
+<h4><span class="mw-headline" id="Function_to_pointer_conversion">Function  to pointer conversion</span></h4>
+<p>Any function designator expression, when used in any context other than
+</p>
+<ul><li>as the operand of the <a href="/c/language/operator_member_access" title="c/language/operator member access">address-of operator</a>,</li>
+<li>as the operand of <a href="/c/language/sizeof" title="c/language/sizeof"><tt>sizeof</tt></a>,</li>
+<li>as the operand of <a href="/c/language/typeof" title="c/language/typeof"><tt>typeof</tt></a> and <a href="/c/language/typeof_unqual" class="mw-redirect" title="c/language/typeof unqual"><tt>typeof_unqual</tt></a> <span class="t-mark-rev t-since-c23">(since C23)</span>,</li></ul>
+<p>undergoes a conversion to the non-lvalue pointer to the function designated by the expression.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">int</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">p</span><span class="p">)(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">;</span><span class="w"> </span><span class="c1">// conversion to &amp;f</span>
+<span class="p">(</span><span class="o">***</span><span class="n">p</span><span class="p">)(</span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="c1">// repeated dereference to f and conversion back to &amp;f</span>
+</pre></div>
+<h3><span class="mw-headline" id="Implicit_conversion_semantics">Implicit conversion semantics</span></h3>
+<p>Implicit conversion, whether <i>as if by assignment&#x200a;&#xfeff;</i> or a <i>usual arithmetic conversion&#x200a;&#xfeff;</i>, consists of two stages:
+</p>
+<div class="t-li1"><span class="t-li">1)</span> value transformation (if applicable),</div>
+<div class="t-li1"><span class="t-li">2)</span> one of the conversions listed below (if it can produce the target type).</div>
+<h4><span class="mw-headline" id="Compatible_types">Compatible types</span></h4>
+<p>Conversion of a value of any type to any <a href="/c/language/types#Compatible_types" class="mw-redirect" title="c/language/types">compatible type</a> is always a no-op and does not change the representation.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">a</span><span class="p">)[</span><span class="mi">10</span><span class="p">];</span><span class="w">         </span><span class="c1">// if uint8_t is a typedef to unsigned char</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="nf">char</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">b</span><span class="p">)[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="c1">// then these pointer types are compatible</span>
+</pre></div>
+<h4><span class="mw-headline" id="Integer_promotions">Integer promotions</span></h4>
+<p>Integer promotion is the implicit conversion of a value of any integer type with <i>rank</i> less or equal to <i>rank</i> of int or of a <a href="/c/language/bit_field" title="c/language/bit field">bit-field</a> of type <span class="t-rev-inl t-until-c23"><span><span class="t-lc">_Bool</span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-lc">bool</span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">int</span></code>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">signed</span><span class="w"> </span><span class="kt">int</span></code>, <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span></code>, to the value of type <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">int</span></code> or <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span></code>.
+</p><p>If <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">int</span></code> can represent the entire range of values of the original type (or the range of values of the original bit-field), the value is converted to type <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">int</span></code>. Otherwise the value is converted to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span></code>.
+</p>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c23"><td>
+<p>The value from a bit-field of a bit-precise integer type is converted to the corresponding bit-precise integer type. Otherwise, bit-precise integer types are exempt from the integer promotion rules.
+</p>
+</td>
+<td><span class="t-mark-rev t-since-c23">(since C23)</span></td></tr>
+</tbody></table>
+<p>Integer promotions preserve the value, including the sign:
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">f</span><span class="p">();</span><span class="w"> </span><span class="c1">// old-style function declaration</span>
+<span class="w">              </span><span class="c1">// since C23, void f(...) has the same behavior wrt promotions</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">&#39;a&#39;</span><span class="p">;</span><span class="w"> </span><span class="c1">// integer conversion from int to char</span>
+<span class="w">    </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="c1">// integer promotion from char back to int</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="c1">// the function expects int</span>
+</pre></div>
+<p><i>rank</i> above is a property of every <a href="/c/language/type" title="c/language/type">integer type</a> and is defined as follows:
+</p>
+<div class="t-li1"><span class="t-li">1)</span> the ranks of all signed integer types are different and increase with their precision: rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">signed</span><span class="w"> </span><span class="kt">char</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">short</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">int</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">int</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">int</span></code></div>
+<div class="t-li1"><span class="t-li">2)</span> the ranks of all signed integer types equal the ranks of the corresponding unsigned integer types</div>
+<div class="t-li1"><span class="t-li">3)</span> the rank of any standard integer type is greater than the rank of any extended integer type <span class="t-rev-inl t-since-c23"><span>or bit-precise integer type</span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span> of the same size (that is, rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kr">__int64</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">int</span></code>, but rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">long</span><span class="w"> </span><span class="kt">long</span></code> &lt; rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">__int128</span></code> due to the rule <span class="t-v">(1)</span>)</div>
+<div class="t-li1"><span class="t-li">4)</span> rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">char</span></code> equals rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">signed</span><span class="w"> </span><span class="kt">char</span></code> and rank of <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span></code></div>
+<div class="t-li1"><span class="t-li">5)</span> the rank of <span class="t-rev-inl t-until-c23"><span><span class="t-lc">_Bool</span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-lc">bool</span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span> is less than the rank of any other standard integer type</div>
+<div class="t-li1"><span class="t-li">6)</span> the rank of any enumerated type equals the rank of its compatible integer type</div>
+<div class="t-li1"><span class="t-li">7)</span> ranking is transitive: if rank of T1 &lt; rank of T2 and rank of T2 &lt; rank of T3 then rank of T1 &lt; rank of T3.</div>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c23"><td>
+<div class="t-li1"><span class="t-li">8)</span> the rank of a bit-precise signed integer type shall be greater than the rank of any standard integer type with less width or any bit-precise integer type with less width.</div>
+<div class="t-li1"><span class="t-li">9)</span> the rank of any bit-precise integer type relative to an extended integer type of the same width is implementation-defined.</div>
+</td>
+<td><span class="t-mark-rev t-since-c23">(since C23)</span></td></tr>
+</tbody></table>
+<div class="t-li1"><span class="t-li">10)</span> any aspects of relative ranking of extended integer types not covered above are implementation defined.</div>
+<p>Note: integer promotions are applied only
+</p>
+<ul><li>as part of <i>usual arithmetic conversions</i> (see above),</li>
+<li>as part of <i>default argument promotions</i> (see above),</li>
+<li>to the operand of the unary arithmetic operators <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">+</span></code></span> and <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">-</span></code></span>,</li>
+<li>to the operand of the unary bitwise operator <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">~</span></code></span>,</li>
+<li>to both operands of the shift operators <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&lt;&lt;</span></code></span> and <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="o">&gt;&gt;</span></code></span>.</li></ul>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<h4><span class="mw-headline" id="Boolean_conversion">Boolean conversion</span></h4>
+<p>A value of any scalar type can be implicitly converted to <span class="t-rev-inl t-until-c23"><span><code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">_Bool</span></code></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="kt">bool</span></code></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span>. The values that <span class="t-rev-inl t-until-c23"><span>compare equal to an integer constant expression of value zero</span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span>are a zero (for arithmetic types), null (for pointer types) or have a type of <span class="t-lc"><a href="/c/types/nullptr_t" title="c/types/nullptr t">nullptr_t</a></span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span> are converted to <span class="t-rev-inl t-until-c23"><span><span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="mi">0</span></code></span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="nb">false</span></code></span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span>, all other values are converted to <span class="t-rev-inl t-until-c23"><span><span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="mi">1</span></code></span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="nb">true</span></code></span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span>.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">bool</span><span class="w"> </span><span class="n">b1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.5</span><span class="p">;</span><span class="w">              </span><span class="c1">// b1 == 1 (0.5 converted to int would be zero)</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">b2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0</span><span class="o">*</span><span class="n">_Imaginary_I</span><span class="p">;</span><span class="w"> </span><span class="c1">// b2 == 1 (but converted to int would be zero)</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">b3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3.0</span><span class="o">*</span><span class="n">I</span><span class="p">;</span><span class="w">      </span><span class="c1">// b3 == 1 (but converted to int would be zero)</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">b4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span><span class="w">        </span><span class="c1">// b4 == 1 (NaN does not compare equal to zero)</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">b5</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nullptr</span><span class="p">;</span><span class="w">          </span><span class="c1">// b5 == 0 (since C23: nullptr is converted to false)</span>
+</pre></div>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table>
+<h4><span class="mw-headline" id="Integer_conversions">Integer conversions</span></h4>
+<p>A value of any integer type can be implicitly converted to any other integer type. Except where covered by promotions and boolean conversions above, the rules are:
+</p>
+<ul><li>if the target type can represent the value, the value is unchanged,</li>
+<li>otherwise, if the target type is unsigned, the value <span class="texhtml" style="white-space: nowrap;">2<span class="t-su">b<br /></span></span>, where <span class="texhtml" style="white-space: nowrap;">b</span> is the number of value bits in the target type, is repeatedly subtracted or added to the source value until the result fits in the target type. In other words, unsigned integers implement modulo arithmetic.</li>
+<li>otherwise, if the target type is signed, the behavior is implementation-defined (which may include raising a signal).</li></ul>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">char</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">&#39;a&#39;</span><span class="p">;</span><span class="w"> </span><span class="c1">// int -&gt; char, result unchanged</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-123456</span><span class="p">;</span><span class="w"> </span><span class="c1">// target is unsigned, result is 192 (that is, -123456+483*256)</span>
+<span class="kt">signed</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">123456</span><span class="p">;</span><span class="w">    </span><span class="c1">// target is signed, result is implementation-defined</span>
+<span class="n">assert</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">-1</span><span class="p">);</span><span class="w">  </span><span class="c1">// assert fails:</span>
+<span class="w">                           </span><span class="c1">// operator &gt; requests conversion of -1 to size_t,</span>
+<span class="w">                           </span><span class="c1">// target is unsigned, result is SIZE_MAX</span>
+</pre></div>
+<h4><span class="mw-headline" id="Real_floating-integer_conversions">Real floating-integer conversions</span></h4>
+<p>A finite value of any real floating type can be implicitly converted to any integer type. Except where covered by boolean conversion above, the rules are:
+</p>
+<ul><li>The fractional part is discarded (truncated towards zero).</li></ul>
+<dl><dd><ul><li>If the resulting value can be represented by the target type, that value is used</li>
+<li>otherwise, the behavior is undefined.</li></ul></dd></dl>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.14</span><span class="p">;</span><span class="w"> </span><span class="c1">// n == 3</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1e10</span><span class="p">;</span><span class="w"> </span><span class="c1">// undefined behavior for 32-bit int</span>
+</pre></div>
+<p>A value of any integer type can be implicitly converted to any real floating type.
+</p>
+<ul><li>if the value can be represented exactly by the target type, it is unchanged.</li>
+<li>if the value can be represented, but cannot be represented exactly, the result is an implementation-defined choice of either the nearest higher or nearest lower value, although if IEEE arithmetic is supported, rounding is to nearest. It is unspecified whether <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FE_INEXACT</span></code></span> is raised in this case.</li>
+<li>if the value cannot be represented, the behavior is undefined, although if IEEE arithmetic is supported, <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FE_INVALID</span></code></span> is raised and the result value is unspecified.</li></ul>
+<p>The result of this conversion may have greater range and precision than its target type indicates (see <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FLT_EVAL_METHOD</span></code></span>).
+</p><p>If control over <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FE_INEXACT</span></code></span> is needed in floating-to-integer conversions, <span class="t-lc"><a href="/c/numeric/math/rint" title="c/numeric/math/rint">rint</a></span> and <span class="t-lc"><a href="/c/numeric/math/nearbyint" title="c/numeric/math/nearbyint">nearbyint</a></span> may be used.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="c1">// d = 10.00</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20000001</span><span class="p">;</span><span class="w"> </span><span class="c1">// f = 20000000.00 (FE_INEXACT)</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="p">)</span><span class="n">FLT_MAX</span><span class="p">;</span><span class="w"> </span><span class="c1">// undefined behavior</span>
+</pre></div>
+<h4><span class="mw-headline" id="Real_floating-point_conversions">Real floating-point conversions</span></h4>
+<p>A value of any real floating type can be implicitly converted to any other real floating type.
+</p>
+<ul><li>If the value can be represented by the target type exactly, it is unchanged.</li>
+<li>if the value can be represented, but cannot be represented exactly, the result is the nearest higher or the nearest lower value (in other words, rounding direction is implementation-defined), although if IEEE arithmetic is supported, rounding is to nearest.</li>
+<li>if the value cannot be represented, the behavior is undefined <table class="metadata plainlinks ambox mbox-small-left ambox-notice" style=""><tbody><tr><td class="mbox-empty-cell"></td><td class="mbox-text" style="">This section is incomplete<br />Reason: check IEEE if appropriately-signed infinity is required </td></tr></tbody></table>.</li></ul>
+<p>The result of this conversion may have greater range and precision than its target type indicates (see <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><span class="n">FLT_EVAL_METHOD</span></code></span>).
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="c1">// d = 0.1000000000000000055511151231257827021181583404541015625</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="p">;</span><span class="w">    </span><span class="c1">// f = 0.100000001490116119384765625</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="n">FLT_MAX</span><span class="p">;</span><span class="w"> </span><span class="c1">// undefined</span>
+</pre></div>
+<table class="t-rev-begin">
+<tbody><tr class="t-rev t-since-c99"><td>
+<h4><span class="mw-headline" id="Complex_type_conversions">Complex type conversions</span></h4>
+<p>A value of any complex type can be implicitly converted to any other complex type. The real part and the imaginary part individually follow the conversion rules for the real floating types.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.1</span><span class="o">*</span><span class="n">I</span><span class="p">;</span>
+<span class="kt">float</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="p">;</span><span class="w"> </span><span class="c1">// f is (0.100000001490116119384765625, 0.100000001490116119384765625)</span>
+</pre></div>
+<h4><span class="mw-headline" id="Imaginary_type_conversions">Imaginary type conversions</span></h4>
+<p>A value of any imaginary type can be implicitly converted to any other imaginary  type. The imaginary part follows the conversion rules for the real floating types.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="k">imaginary</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="o">*</span><span class="n">_Imaginary_I</span><span class="p">;</span>
+<span class="kt">float</span><span class="w"> </span><span class="k">imaginary</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="p">;</span><span class="w"> </span><span class="c1">// f is 0.100000001490116119384765625*I</span>
+</pre></div>
+<h4><span class="mw-headline" id="Real-complex_conversions">Real-complex conversions</span></h4>
+<p>A value of any real floating type can be implicitly converted to any complex type.
+</p>
+<ul><li>The real part of the result is determined by the conversion rules for the real floating types.</li>
+<li>The imaginary part of the result is positive zero (or unsigned zero on non-IEEE systems).</li></ul>
+<p>A value of any complex type can be implicitly converted to any real floating type.
+</p>
+<ul><li>The real part is converted following the rules for the real floating types.</li>
+<li>The imaginary part is discarded.</li></ul>
+<p>Note: in complex-to-real conversion, a NaN in the imaginary part will not propagate to the real result.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre><span></span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.5</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">3</span><span class="o">*</span><span class="n">I</span><span class="p">;</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">z</span><span class="p">;</span><span class="w">  </span><span class="c1">// the imaginary part is discarded, f is set to 0.5</span>
+<span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">;</span><span class="w">        </span><span class="c1">// sets z to 0.5 + 0*I</span>
+</pre></div>
+<h4><span class="mw-headline" id="Real-imaginary_conversions">Real-imaginary conversions</span></h4>
+<p>A value of any imaginary type can be implicitly converted to any real type (integer or floating-point). The result is always a positive (or unsigned) zero, except when the target type is <span class="t-rev-inl t-until-c23"><span><span class="t-lc">_Bool</span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-lc">bool</span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span>, in which case boolean conversion rules apply.
+</p><p>A value of any real type can be implicitly converted to any imaginary type. The result is always a positive imaginary zero.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>double imaginary z = 3*I;
+bool b = z;  // Boolean conversion: sets b to true 
+float f = z; // Real-imaginary conversion: sets f to 0.0 
+z = 3.14;    // Imaginary-real conversion: sets z to 0*_Imaginary_I</pre></div>
+<h4><span class="mw-headline" id="Complex-imaginary_conversions">Complex-imaginary conversions</span></h4>
+<p>A value of any imaginary type can be implicitly converted to any complex type.
+</p>
+<ul><li>The real part of the result is the positive zero.</li>
+<li>The imaginary part of the result follows the conversion rules for the corresponding real types.</li></ul>
+<p>A value of any complex type can be implicitly converted to any imaginary type.
+</p>
+<ul><li>The real part is discarded.</li>
+<li>The imaginary part of the result follows the conversion rules for the corresponding real types.</li></ul>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>double imaginary z = I * (3*I); // the complex result -3.0+0i loses real part
+                                // sets z to 0*_Imaginary_I</pre></div>
+</td>
+<td><span class="t-mark-rev t-since-c99">(since C99)</span></td></tr>
+</tbody></table>
+<h4><span class="mw-headline" id="Pointer_conversions">Pointer conversions</span></h4>
+<p>A pointer to <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr">void</code> can be implicitly converted to and from any pointer to object type with the following semantics:
+</p>
+<ul><li>If a pointer to object is converted to a pointer to void and back, its value compares equal to the original pointer.</li>
+<li>No other guarantees are offered.</li></ul>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>int* p = malloc(10 * sizeof(int)); // malloc returns void*</pre></div>
+<p>A pointer to an unqualified type may be implicitly converted to the pointer to qualified version of that type (in other words, <a href="/c/language/const" title="c/language/const"><tt>const</tt></a>, <a href="/c/language/volatile" title="c/language/volatile"><tt>volatile</tt></a>, and <a href="/c/language/restrict" title="c/language/restrict"><tt>restrict</tt></a> qualifiers can be added). The original pointer and the result compare equal.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>int n;
+const int* p = &amp;n; // &amp;n has type int*</pre></div>
+<p>Any integer <a href="/c/language/constant_expression" title="c/language/constant expression">constant expression</a> with value <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr">0</code></span> as well as integer pointer expression with value zero cast to the type <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr">void*</code> can be implicitly converted to any pointer type (both pointer to object and pointer to function). The result is the null pointer value of its type, guaranteed to compare unequal to any non-null pointer value of that type. This integer or <span class="t-c"><code class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr">void*</code></span> expression is known as <i>null pointer constant</i> and the standard library provides one definition of this constant as the macro <span class="t-lc"><a href="/c/types/NULL" title="c/types/NULL">NULL</a></span>.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>int* p = 0;
+double* q = NULL;</pre></div>
+<h3><span class="mw-headline" id="Notes">Notes</span></h3>
+<p>Although signed integer overflow in any arithmetic operator is undefined behavior, overflowing a signed integer type in an integer conversion is merely unspecified behavior.
+</p><p>On the other hand, although unsigned integer overflow in any arithmetic operator (and in integer conversion) is a well-defined operation and follows the rules of modulo arithmetic, overflowing an unsigned integer in a floating-to-integer conversion is undefined behavior: the values of real floating type that can be converted to unsigned integer are the values from the open interval <span style="display: inline-block;"><code>(</code><span class="texhtml" style="white-space: nowrap;">-1</span><code>,&#160;</code><span class="texhtml" style="white-space: nowrap;"><i>Unnn_MAX</i> + 1</span><code>)</code></span>.
+</p>
+<div class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr"><pre>unsigned int n = -1.0; // undefined behavior</pre></div>
+<p>Conversions between pointers and integers (except <span class="t-rev-inl t-since-c99"><span>from pointer to <span class="t-rev-inl t-until-c23"><span><span class="t-lc">_Bool</span></span><span><span class="t-mark-rev t-until-c23">(until C23)</span></span></span><span class="t-rev-inl t-since-c23"><span><span class="t-lc">bool</span></span><span><span class="t-mark-rev t-since-c23">(since C23)</span></span></span> and</span><span><span class="t-mark-rev t-since-c99">(since C99)</span></span></span>from integer constant expression with the value zero to pointer), between pointers to objects (except where either to or from is a pointer to void) and conversions between pointers to functions (except when the functions have compatible types) are never implicit and require a <a href="/c/language/cast" title="c/language/cast">cast operator</a>.
+</p><p>There are no conversions (implicit or explicit) between pointers to functions and pointers to objects (including <code style="white-space: pre;" class="mw-highlight mw-highlight-lang-c mw-content-ltr" dir="ltr">void*</code>) or integers.
+</p>
+<h3><span class="mw-headline" id="References">References</span></h3>
+<div class="t-ref-std-23">
+<ul><li>C23 standard (ISO/IEC 9899:2024):</li></ul>
+<dl><dd><ul><li>6.3 Conversions (p: 44-50)</li></ul></dd></dl>
+</div>
+<div class="t-ref-std-17">
+<ul><li>C17 standard (ISO/IEC 9899:2018):</li></ul>
+<dl><dd><ul><li>6.3 Conversions (p: 37-41)</li></ul></dd></dl>
+</div>
+<div class="t-ref-std-11">
+<ul><li>C11 standard (ISO/IEC 9899:2011):</li></ul>
+<dl><dd><ul><li>6.3 Conversions (p: 50-56)</li></ul></dd></dl>
+</div>
+<div class="t-ref-std-c99">
+<ul><li>C99 standard (ISO/IEC 9899:1999):</li></ul>
+<dl><dd><ul><li>6.3 Conversions (p: 42-48)</li></ul></dd></dl>
+</div>
+<div class="t-ref-std-c89">
+<ul><li>C89/C90 standard (ISO/IEC 9899:1990):</li></ul>
+<dl><dd><ul><li>3.2 Conversions</li></ul></dd></dl>
+</div>
+<h3><span class="mw-headline" id="See_also">See also</span></h3>
+<table class="t-dsc-begin">
+
+<tbody><tr class="t-dsc">
+<td colspan="2"><div class="t-dsc-see"><span><a href="/cpp/language/implicit_cast" class="mw-redirect" title="cpp/language/implicit cast">C++ documentation</a></span> for <span class=""><span>Implicit conversions</span></span></div>
+</td></tr>
+
+</tbody></table>
+<!-- 
+NewPP limit report
+Cached time: 20261117080616
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [show‐toc]
+CPU time usage: 0.140 seconds
+Real time usage: 0.145 seconds
+Preprocessor visited node count: 8275/1000000
+Post‐expand include size: 100848/4194304 bytes
+Template argument size: 34146/4194304 bytes
+Highest expansion depth: 20/100
+Expensive parser function count: 111/100
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 41768/5000000 bytes
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%  101.563      1 -total
+ 21.21%   21.543     11 Template:rrev
+ 18.92%   19.215     11 Template:drev
+ 17.76%   18.040     25 Template:rev_inl
+ 14.98%   15.216      1 Template:c/language/expressions/navbar
+ 14.43%   14.659      1 Template:navbar
+ 13.28%   13.487     56 Template:c/core
+ 10.24%   10.403     32 Template:c
+  7.28%    7.395      1 Template:c/language/expressions/navbar_content
+  6.66%    6.763     50 Template:nv
+-->
+
+<!-- Saved in parser cache with key en:pcache:idhash:13920-0!canonical and timestamp 20261117080616 and revision id 182485. Rendering was triggered because: page-view
+ -->
+</div></div>
+            <!-- /bodycontent -->
+            <!-- catlinks -->
+            <div id="catlinks" class="catlinks" data-mw="interface"><div id="mw-normal-catlinks" class="mw-normal-catlinks"><a href="/Special:Categories" title="Special:Categories">Categories</a>: <ul><li><a href="/index.php?title=Category:Pages_using_deprecated_source_tags&amp;action=edit&amp;redlink=1" class="new" title="Category:Pages using deprecated source tags (page does not exist)">Pages using deprecated source tags</a></li><li><a href="/index.php?title=Category:Pages_using_deprecated_enclose_attributes&amp;action=edit&amp;redlink=1" class="new" title="Category:Pages using deprecated enclose attributes (page does not exist)">Pages using deprecated enclose attributes</a></li><li><a href="/Category:Todo_with_reason" title="Category:Todo with reason">Todo with reason</a></li><li><a href="/index.php?title=Category:Pages_with_too_many_expensive_parser_function_calls&amp;action=edit&amp;redlink=1" class="new" title="Category:Pages with too many expensive parser function calls (page does not exist)">Pages with too many expensive parser function calls</a></li></ul></div></div>            <!-- /catlinks -->
+            <div class="visualClear"></div>
+            <!-- debughtml -->
+                        <!-- /debughtml -->
+        </div>
+        <!-- /bodyContent -->
+    </div>
+</div>
+<!-- /content -->
+
+<!-- footer -->
+<div id="cpp-footer-base" class="noprint">
+    <div id="footer" lang="en" dir="ltr">
+        <!-- navigation -->
+        <div id="cpp-navigation">
+            <h5>Navigation</h5>
+            <ul>
+                <li id="n-Support-us" class="mw-list-item"><a href="http://www.cppreference.com/support" rel="nofollow"><span>Support us</span></a></li>                <li id="n-recentchanges" class="mw-list-item"><a href="/Special:RecentChanges" title="A list of recent changes in the wiki [r]" accesskey="r"><span>Recent changes</span></a></li>                <li id="n-FAQ" class="mw-list-item"><a href="/Cppreference:FAQ"><span>FAQ</span></a></li>                <li id="n-Offline-version" class="mw-list-item"><a href="/Cppreference:Archives"><span>Offline version</span></a></li>            </ul>
+        </div>
+        <!-- toolbox -->
+        <div id="cpp-toolbox">
+            <h5><span>Tools</span><a href="#"></a></h5>
+            <ul>
+                <li id="t-whatlinkshere" class="mw-list-item"><a href="/Special:WhatLinksHere/c/language/conversion" title="A list of all wiki pages that link here [j]" accesskey="j"><span>What links here</span></a></li>                <li id="t-recentchangeslinked" class="mw-list-item"><a href="/Special:RecentChangesLinked/c/language/conversion" rel="nofollow" title="Recent changes in pages linked from this page [k]" accesskey="k"><span>Related changes</span></a></li>                <li id="t-upload" class="mw-list-item"><a href="http://upload.cppreference.com/w/Special:Upload" title="Upload files [u]" accesskey="u"><span>Upload file</span></a></li>                <li id="t-specialpages" class="mw-list-item"><a href="/Special:SpecialPages" title="A list of all special pages [q]" accesskey="q"><span>Special pages</span></a></li>                <li id="t-print" class="mw-list-item"><a href="javascript:print();" rel="alternate" title="Printable version of this page [p]" accesskey="p"><span>Printable version</span></a></li>                <li id="t-permalink" class="mw-list-item"><a href="/index.php?title=c/language/conversion&amp;oldid=182485" title="Permanent link to this revision of this page"><span>Permanent link</span></a></li>                <li id="t-info" class="mw-list-item"><a href="/index.php?title=c/language/conversion&amp;action=info" title="More information about this page"><span>Page information</span></a></li>            </ul>
+        </div>
+        <!-- languages -->
+        <div id="cpp-languages">
+            <div><ul><li>In other languages</li></ul></div>
+            <div><ul>
+                <li class="interlanguage-link interwiki-ar mw-list-item"><a href="http://ar.cppreference.com/c/language/conversion" title="c/language/conversion – العربية" lang="ar" hreflang="ar" data-title="c/language/conversion" data-language-autonym="العربية" data-language-local-name="العربية" class="interlanguage-link-target"><span>العربية</span></a></li>                <li class="interlanguage-link interwiki-cs mw-list-item"><a href="https://cs.cppreference.com/c/language/conversion" title="c/language/conversion – čeština" lang="cs" hreflang="cs" data-title="c/language/conversion" data-language-autonym="Čeština" data-language-local-name="čeština" class="interlanguage-link-target"><span>Čeština</span></a></li>                <li class="interlanguage-link interwiki-de mw-list-item"><a href="https://de.cppreference.com/c/language/conversion" title="c/language/conversion – Deutsch" lang="de" hreflang="de" data-title="c/language/conversion" data-language-autonym="Deutsch" data-language-local-name="Deutsch" class="interlanguage-link-target"><span>Deutsch</span></a></li>                <li class="interlanguage-link interwiki-es mw-list-item"><a href="http://es.cppreference.com/c/language/conversion" title="c/language/conversion – español" lang="es" hreflang="es" data-title="c/language/conversion" data-language-autonym="Español" data-language-local-name="español" class="interlanguage-link-target"><span>Español</span></a></li>                <li class="interlanguage-link interwiki-fr mw-list-item"><a href="http://fr.cppreference.com/c/language/conversion" title="c/language/conversion – français" lang="fr" hreflang="fr" data-title="c/language/conversion" data-language-autonym="Français" data-language-local-name="français" class="interlanguage-link-target"><span>Français</span></a></li>                <li class="interlanguage-link interwiki-it mw-list-item"><a href="http://it.cppreference.com/c/language/conversion" title="c/language/conversion – italiano" lang="it" hreflang="it" data-title="c/language/conversion" data-language-autonym="Italiano" data-language-local-name="italiano" class="interlanguage-link-target"><span>Italiano</span></a></li>                <li class="interlanguage-link interwiki-ja mw-list-item"><a href="http://ja.cppreference.com/c/language/conversion" title="c/language/conversion – 日本語" lang="ja" hreflang="ja" data-title="c/language/conversion" data-language-autonym="日本語" data-language-local-name="日本語" class="interlanguage-link-target"><span>日本語</span></a></li>                <li class="interlanguage-link interwiki-ko mw-list-item"><a href="http://ko.cppreference.com/c/language/conversion" title="c/language/conversion – 한국어" lang="ko" hreflang="ko" data-title="c/language/conversion" data-language-autonym="한국어" data-language-local-name="한국어" class="interlanguage-link-target"><span>한국어</span></a></li>                <li class="interlanguage-link interwiki-pl mw-list-item"><a href="http://pl.cppreference.com/c/language/conversion" title="c/language/conversion – polski" lang="pl" hreflang="pl" data-title="c/language/conversion" data-language-autonym="Polski" data-language-local-name="polski" class="interlanguage-link-target"><span>Polski</span></a></li>                <li class="interlanguage-link interwiki-pt mw-list-item"><a href="http://pt.cppreference.com/c/language/conversion" title="c/language/conversion – português" lang="pt" hreflang="pt" data-title="c/language/conversion" data-language-autonym="Português" data-language-local-name="português" class="interlanguage-link-target"><span>Português</span></a></li>                <li class="interlanguage-link interwiki-ru mw-list-item"><a href="http://ru.cppreference.com/c/language/conversion" title="c/language/conversion – русский" lang="ru" hreflang="ru" data-title="c/language/conversion" data-language-autonym="Русский" data-language-local-name="русский" class="interlanguage-link-target"><span>Русский</span></a></li>                <li class="interlanguage-link interwiki-tr mw-list-item"><a href="http://tr.cppreference.com/c/language/conversion" title="c/language/conversion – Türkçe" lang="tr" hreflang="tr" data-title="c/language/conversion" data-language-autonym="Türkçe" data-language-local-name="Türkçe" class="interlanguage-link-target"><span>Türkçe</span></a></li>                <li class="interlanguage-link interwiki-zh mw-list-item"><a href="http://zh.cppreference.com/c/language/conversion" title="c/language/conversion – 中文" lang="zh" hreflang="zh" data-title="c/language/conversion" data-language-autonym="中文" data-language-local-name="中文" class="interlanguage-link-target"><span>中文</span></a></li>            </ul></div>
+        </div>
+        <!-- footer links -->
+        <div style="clear:both"></div>
+    </div>
+</div>
+<!-- /footer -->
+
+<script>(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgBackendResponseTime":203,"wgPageParseReport":{"limitreport":{"cputime":"0.140","walltime":"0.145","ppvisitednodes":{"value":8275,"limit":1000000},"postexpandincludesize":{"value":100848,"limit":4194304},"templateargumentsize":{"value":34146,"limit":4194304},"expansiondepth":{"value":20,"limit":100},"expensivefunctioncount":{"value":111,"limit":100},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":41768,"limit":5000000},"timingprofile":["100.00%  101.563      1 -total"," 21.21%   21.543     11 Template:rrev"," 18.92%   19.215     11 Template:drev"," 17.76%   18.040     25 Template:rev_inl"," 14.98%   15.216      1 Template:c/language/expressions/navbar"," 14.43%   14.659      1 Template:navbar"," 13.28%   13.487     56 Template:c/core"," 10.24%   10.403     32 Template:c","  7.28%    7.395      1 Template:c/language/expressions/navbar_content","  6.66%    6.763     50 Template:nv"]},"cachereport":{"timestamp":"20261117080616","ttl":2592000,"transientcontent":false}}});});</script>
+</body>
+<!-- Cached 20261117080616 -->
+</html>
