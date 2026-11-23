@@ -1941,3 +1941,12 @@ LOCK bin/chirality-bin: 74287982 for E418 (SPEC audited `e7776865`, Phase 206; l
 LOCK bin/chirality-bin: 5ac3cc62 for landing E406 steps 0-3 (built on `e8e79e6a`; no lib, prog, bin or tools change in HEAD since), 2026-11-23.
 
 RELEASE bin/chirality-bin: 5ac3cc62, E406 steps 0-3 (binary `634e3e72`, 2,322,836 B; C2 == C3; Phase 190 25/0; landed `34bc7e2e`..`f2e383c8`; suite on shredtower 1,864/12, the 12 present at the base; `E185_BASE_REV` now `90c1c7ba`).
+
+**5ac3cc62 "memopts and etc", 2026-11-23, resume here** (supersedes `3d67efed`'s block for this lane).
+- **Landed today on shredtower (parallel builds, serial landing, `records/author-calls.md:828`):** E384, E395, E392, E383, E411, E406 (steps 0-3; step 4 after E389); CK72 direct (chirality check OK only on a real ELF); Phases 65 and 90 restored (dropped by `9e5f9aec`). `E185_BASE_REV` at `90c1c7ba`.
+- **Building now (worktrees, uncommitted; land each after a re-run on HEAD):** E393 (record LE-55), E398 (record LE-56). Writing now: `tools/contain/shredtower-seal-root.sh` (`:839` (a), the narrow root helper for Phase 158; the author installs it once).
+- **Audited SPECs, build next:** E412 (pack-u8, Phase 203; `crypto-primitives/K81` E220 revisit before its step 4), E410 (Phase 199; steps 2b/4 after E346 steps 1-3), E346 (after E330 and E411 step 2), E413 + E416 (one series, after E345 steps 2-3), E399 (SPEC drafted, audit owed), E360 (blocked on the Phase 158 helper).
+- **Order:** E411 in; E346 1, 2a, 2b, 3; E410 2b, 4, 4a; E346 4 (after E319); E410 5; E346 5, 6. E345 2-3, then E413 with E416 in one promotion. E412 after K81.
+- **Open rows of this lane, undesigned:** LE97 (no secret in a core), LE101 (rank-2 arrow lowers), LE102 (a construction whose variable no field fixes), LE103 (every library prim's type fixed at the loader), LE104 (a J-bound block's refined parameter met by the caller), LE105 (the erased placeholder typed as erased). LE98 designed (power seam), audit owed. alarm-response arc (AR1-AR24) and goals memopts, alarm-response, chirality-os opened.
+- **Standing directions (lowering arc's end):** everything lowers; whatever sits below the type checker is fully typed, checked, lowered and catalogued (`:812`); every failure resets to safe (`:821`). A fork with a proper answer is work, not a call; calls go one at a time at the bottom of each message.
+- **No author call open from this lane.**
