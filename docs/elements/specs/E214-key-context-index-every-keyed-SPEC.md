@@ -261,7 +261,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   extent whose module name starts `crypto/` and every extent whose
   `bo-imports` holds `crypto/keyix` (design `:284` (a)). In each read extent:
   - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`;
-    a **key** is `Key` or `Node`; an **indexed output** is an indexed type
+    a **key** is `Key` or `Node`; an **indexed output** is an indexed type ⚑ *2026-11-22: `E216` step 4 adds `Ratchet` to this key set in the commit that declares it (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md`).*
     other than a key;
   - a `def` or `declare` **names a key** when a domain position's type holds
     a key or an indexed type anywhere within it (`:284` (c));

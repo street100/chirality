@@ -51,7 +51,7 @@ Measured 2026-10-04.
 | the key term `(data KeyIx () (kr) (kd (p KeyIx) (d DeriveUse)))`; a derived key is `(Key (kd i d))`, a brand per opened root by a callback generic in it | `docs/arcs/parts/crypto-primitives-K36.md:74-80`, `:167-173` | minted (`E214`), design | nothing |
 | run-time context, nonce and `derive`'s context bytes stay out of the index; a mismatch fails the tag | `docs/arcs/parts/crypto-primitives-K36.md:237` | settled in `E214` | nothing |
 | a path in the index refuses a sibling under another label at load, and does not lower | `docs/arcs/parts/crypto-primitives-K36.md:88-89`, Q4 and Q5 | measured | nothing |
-| `derive`: label, key, context, length absorbed in one block of at most 103 B for label and context | `docs/arcs/parts/crypto-primitives-K4.md:145-149`, `:251` | `E206` design, `blocked` on `records/author-calls.md:675` | nothing |
+| `derive`: label, key, context, length absorbed in one block of at most 103 B for label and context | `docs/arcs/parts/crypto-primitives-K4.md:145-149`, `:251` | `E206` design, `blocked` on `records/author-calls.md:675` | nothing | ⚑ *2026-11-22, from the `E216` SPEC audit: the trailing length is stale; `E206` folds the length into the label (`docs/elements/specs/E206-keccak-sponge-SPEC.md:609`, `:625`), as `docs/arcs/parts/crypto-primitives-K23.md:170-175` has it.*
 | the derivation's input is `enc(u) \|\| key \|\| context`, label first, 98 B left to the context, several fields framed by `encode_string` | `docs/arcs/parts/crypto-primitives-K23.md:170-175` | `E207` specced | nothing |
 | `DeriveUse` arms `d-link`, `d-route`, `d-slice a`, each 256 bits | `docs/arcs/parts/crypto-primitives-K23.md:183-185` | specced | nothing |
 | the extension rule: the hierarchy adds its arms with its row | `docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220` | specced | nothing |
@@ -358,7 +358,7 @@ scratchpad's `K35-revisit/`.
    defining module build a kept type, a `Node` module importing `keyix`
    closes a cycle, and `K36` asks `N54` for no form that lets a kept
    constructor reach another module (CP-82). `Node` is
-   `(data Node ((i KeyIx)) (node (nb Bytes)))`, `node` kept, its field
+   `(data Node ((i KeyIx)) (node (nb Bytes)))`, `node` kept, its field ⚑ *2026-11-22, from the `E216` SPEC audit: no type here holds a node at 32 B; derived nodes are 32 B only because `derive` reads 32 B, and `with-root` takes root `Bytes` of any length. The 32 B hold is owed, shared with `E206` step 5's wait.*
    `Key`'s field type, which `KC17` replaces for both.
 
 2. **The import direction.** `crypto/keccak-sponge` holds the SHAKE256 call as
@@ -494,7 +494,7 @@ through the resolve-and-compile script in the session scratchpad's
    ```
 
    - **One step is FARFREKEY:78's two inputs.** `ratchet` reads the parent's
-     bytes `k` once per child: the step's node `SHAKE256(enc(d-ratchet 0) ‖ k)`
+     bytes `k` once per child: the step's node `SHAKE256(enc(d-ratchet 0) ‖ k)` ⚑ *2026-11-22: `E207` spells the positions `rs-node` (0, the step's key) and `rs-next` (1, the successor); read `d-ratchet 0` and `d-ratchet 1` so throughout this section.*
      and the successor `SHAKE256(enc(d-ratchet 1) ‖ k ‖ x)`, each 32 B through
      the sponge's key-free `derive` (§7 item 2). The step's node goes to `work`,
      the successor to `go` with `work`'s result. A `Ratchet` derives and never
