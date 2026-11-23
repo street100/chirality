@@ -1,0 +1,6 @@
+; n3.chiral -- E383 shared-name fixture, Phase 177 row N3
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4): a data type over an imported porttype.
+(import "prelude/prelude")
+(import "capability/secret")
+(data Pty () (mk))
+(def f (=> I64 I64) (lam (n) n))

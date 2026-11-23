@@ -31,34 +31,6 @@
 ; Qty -> the I64 quantity code lower.Core uses (inverse of kernel i->qty).
 (def qty->i (-> Qty I64) (lam (q) (case q ((q0) 0) ((q1) 1) ((qw) 2))))
 
-; ---- E123: the word-carried handle porttypes --------------------------------
-; A nullary `(porttype X)` loads as `t-primty "X"`. The six fd/handle caps below
-; each carry ONE machine word (an fd or handle token), so they erase to nt-i64 at
-; the front peel -- WITHOUT this, term->ntalty drops to (none) and any def whose
-; arg/return/data-field is one of them is silently dropped (no entry label). This
-; is a single closed set (boundary-sums: the carrier classification parsed ONCE),
-; NOT a scattered which-of-N sentinel -- every member shares the one carrier.
-; `Pool n` is indexed (t-tcon, a cell carrier) and is deliberately NOT here (E122).
-(declare porttype-word? (-> Str Bool))
-(def porttype-word? (lam (n)
-  (case (str-eq n "Sock")  (true true)
-  (false (case (str-eq n "LSock") (true true)
-  (false (case (str-eq n "Fd")    (true true)
-  (false (case (str-eq n "Clock") (true true)
-  (false (case (str-eq n "Timer") (true true)
-  (false (case (str-eq n "Env")   (true true)
-  (false false))))))))))))))
-
-; E144: non-word (Str-carried) porttypes — the handle IS a pointer/string at
-; runtime (nt-str), reached by an nb-id identity peel (like adopt-fd for words).
-; STOPGAP: an explicit name list mirroring porttype-word?; the general
-; carrier registry (a per-porttype declared carrier, consulted like `latoms`)
-; is the E123 §6 deferred refinement. `Backend` is the first client (E137).
-(declare porttype-str? (-> Str Bool))
-(def porttype-str? (lam (n)
-  (case (str-eq n "Backend") (true true)
-  (false false))))
-
 ; ---- a type Term -> a ground NTalTy (or none: stays upper) --------------------
 ; LE34 (shape F): the KIND MAP.  A data name -> one flag per declared parameter,
 ; false (an erased index, the uniform word whatever term fills it) ONLY where the
@@ -84,6 +56,15 @@
 (declare kmap-get (-> (List (Pair Str (List Bool))) Str (List Bool)))
 (def kmap-get (lam (m g) (case m (nil nil)
   ((cons e r) (case e ((pair k v) (case (str-eq k g) (true v) (false (kmap-get r g)))))))))
+; E383: a latom, a nullary `(porttype X)`, is a zero-parameter nominal type: it
+; enters the map with no flags and term->ntalty carries it as nt-data X nil.
+(declare kmap-latoms (-> (List Str) (List (Pair Str (List Bool))) (List (Pair Str (List Bool)))))
+(def kmap-latoms (lam (ls m) (case ls (nil m) ((cons l r) (cons (pair l nil) (kmap-latoms r m))))))
+(declare kmap-of-sig (-> Sig (List (Pair Str (List Bool)))))
+(def kmap-of-sig (lam (s) (kmap-latoms (sig-latoms s) (kmap-of (sig-datas s)))))
+(declare kmap-has? (-> (List (Pair Str (List Bool))) Str Bool))
+(def kmap-has? (lam (m g) (case m (nil false)
+  ((cons e r) (case e ((pair k v) (case (str-eq k g) (true true) (false (kmap-has? r g)))))))))
 (declare term->ntalty      (-> (List (Pair Str (List Bool))) Term (Maybe NTalTy)))
 (declare term->ntalty-list (-> (List (Pair Str (List Bool))) (List Term) (Maybe (List NTalTy))))
 (declare term->ntalty-targs (-> (List (Pair Str (List Bool))) (List Bool) (List Term) (Maybe (List NTalTy))))
@@ -93,8 +74,7 @@
       (case (str-eq n "I64") (true (some (nt-i64)))
         (false (case (str-eq n "Str") (true (some (nt-str)))
           (false (case (str-eq n "Bytes") (true (some (nt-bytes)))
-            (false (case (porttype-str? n) (true (some (nt-str)))
-              (false (case (porttype-word? n) (true (some (nt-i64))) (false (none))))))))))))
+            (false (case (kmap-has? km n) (true (some (nt-data n nil))) (false (none))))))))))
     ((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))
     ((t-refine base atoms) (term->ntalty km base))  ; E125: a refinement is proof-irrelevant / erased at runtime — lower as its base (e.g. (refine I64 (>0)) -> I64), so refine-typed extern args (sock-recv's n) lower
     ((t-var i) (some (nt-word)))   ; B1: an erased type variable in a KEPT position
@@ -395,8 +375,8 @@
       (case (ctors->n km ctors)
         (none      (datas->n-k km rest))
         ((some ncs) (cons (ndata dn ncs) (datas->n-k km rest))))))))))
-(declare datas->n (-> (List DataDecl) (List NData)))
-(def datas->n (lam (ds) (datas->n-k (kmap-of ds) ds)))
+(declare datas->n (-> Sig (List NData)))
+(def datas->n (lam (s) (datas->n-k (kmap-of-sig s) (sig-datas s))))
 
 ; ---- membership: is the entry among the peeled defs? -------------------------
 (declare has-def (-> (List NDef) Str Bool))
@@ -484,7 +464,7 @@
     (case cc ((ccout sig sp dsk)
     (case (glookup (sig-globals sig) name)
       (none (fr-err (str-cat "no such def: " name)))
-      ((some tb) (let (km (kmap-of (sig-datas sig))) (case (peel-globals km (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)) ((pair defs peel-recs)
+      ((some tb) (let (km (kmap-of-sig sig)) (case (peel-globals km (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)) ((pair defs peel-recs)
         (case (has-def defs name)
           (false (fr-err (str-cat "the entry def does not lower: " (str-cat name (format-causes peel-recs)))))
           (true  (fr-ok defs (datas->n-k km (sig-datas sig)) (prims->n km (sig-prims sig))

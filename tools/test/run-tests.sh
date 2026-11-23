@@ -442,6 +442,7 @@ run_phase 66 "tail calls past the argument registers (E266)"   tail-stack.sh
 run_phase 112 "a label the lowering invents is one no source name spells (E310)" label-space.sh
 run_phase 163 "the constant envs copy only on a hit, the prune walks once (E362)" env-prune.sh
 run_phase 165 "the singleton prune keeps every global its Sig names (E364)" prune-closed.sh
+run_phase 177 "every porttype is carried as its own name (E383)" porttype-carrier.sh
 run_phase 191 "the clock, socket and environment routines (E392)" host-routines.sh
 
 # ---- registration: the witness for every dispatch line above ----------------

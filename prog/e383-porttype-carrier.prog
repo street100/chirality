@@ -1,0 +1,195 @@
+; e383-porttype-carrier.prog -- E383's generator, suite phase 177
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4). It
+; imports what it measures, judges nothing, and prints lines for
+; prog/gate-porttype-carrier.chiral to judge. tools/test/porttype-carrier.sh
+; resolves it through tools/test/judge.sh's `judge_blob` with
+; e383-porttype-carrier-main as compile-main, over lib/ and over each mutant's
+; scratch lib/; the judge compiles it with the compiler under test and hands it a
+; fixture's blob on stdin.
+;
+; One `front-load`, then `front-round` at compile-main for the bridge's FR, and
+; `closconv-sig` for the Sig that `datas->n` reads. Each line is prefixed
+; `==E383== `:
+;
+;   load ok | load err <msg>   the front-load's verdict; on err nothing follows
+;   latoms <names>             the loaded Sig's porttype atoms
+;   dn <n>                     per datas->n entry
+;   def <n>                    per peeled NDef
+;   skip <def>: <cause>        per record FR carries
+;   low <n> ok | low <n> skip <msg>    per compile-fn
+;   prim <n> <params> -> <ret> per NPrim; a type is i64, str, bytes, word,
+;                              (data <dn>) or (data <dn> <args>)
+;   data <n>                   per bridge NData
+;   count prims <sig> <lowered> datas <sig> <lowered>
+;   floor <row> ok | floor <row> err <msg> | floor <row> absent <prim>
+;   front err <msg>            when the bridge refused the entry
+;
+; The floor rows F0 to F5 are hand TFns checked by ck-fn under a CEnv of
+; nprims->table over the fixture's prims with prim-table, and ndatas->ddatas over
+; its data; each slot type is read from the extern's TalSig, so the slot is what
+; term->ntalty made of the extern:
+;
+;   F0  tok-mint's result returned at its own type
+;   F1  an I64 constant passed to tok-burn
+;   F2  an i-con annotated at secret-reveal's slot type
+;   F3  an i-bget through a parameter typed at secret-reveal's slot
+;   F4  an I64 constant passed to fd-close
+;   F5  a parameter typed tt-word passed to secret-reveal
+;
+; It asserts nothing and exits 0. The checker stays outside the compiler
+; closure (PRB-70); this generator imports it as prog/e259-region-buffer.prog
+; does.
+(import "prelude/prelude")
+(import "lowering/compile-front")
+(import "lowering/compile-back")
+(import "lowering/tal/check")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def pk-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (pk-read-go fd (bcat acc chunk)))))))
+
+(def pk-say (=> Str Unit) (lam (s) (put (str-cat "==E383== " (str-cat s "\n")))))
+(def pk-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare pk-words (-> (List Str) Str))
+(def pk-words (lam (xs) (case xs (nil "") ((cons x r) (case r (nil x) (_ (pk-c3 x " " (pk-words r))))))))
+
+; ---- a lowered type, as the rows spell it -----------------------------------
+(declare pk-ty  (-> NTalTy Str))
+(declare pk-tys (-> (List NTalTy) Str))
+(def pk-ty (lam (t)
+  (case t
+    ((nt-i64) "i64") ((nt-str) "str") ((nt-bytes) "bytes") ((nt-word) "word")
+    ((nt-data dn as) (case as
+      (nil (pk-c3 "(data " dn ")"))
+      (_ (pk-c3 "(data " dn (pk-c3 " " (pk-tys as) ")"))))))))
+(def pk-tys (lam (ts) (case ts (nil "") ((cons x r) (case r (nil (pk-ty x)) (_ (pk-c3 (pk-ty x) " " (pk-tys r))))))))
+
+; ---- the per-name lines -------------------------------------------------------
+(declare pk-dns (=> (List NData) Unit))
+(def pk-dns (lam (ds) (case ds (nil unit)
+  ((cons d r) (case d ((ndata dn cs) (do (pk-say (str-cat "dn " dn)) (pk-dns r))))))))
+(declare pk-datas (=> (List NData) Unit))
+(def pk-datas (lam (ds) (case ds (nil unit)
+  ((cons d r) (case d ((ndata dn cs) (do (pk-say (str-cat "data " dn)) (pk-datas r))))))))
+(declare pk-defs (=> (List NDef) Unit))
+(def pk-defs (lam (ds) (case ds (nil unit)
+  ((cons d r) (case d ((ndef nm ps ret er b) (do (pk-say (str-cat "def " nm)) (pk-defs r))))))))
+(declare pk-skips (=> (List SkRec) Unit))
+(def pk-skips (lam (rs) (case rs (nil unit)
+  ((cons s r) (do (pk-say (pk-c3 "skip " (skrec-name s) (str-cat ": " (skwhy-detail (skrec-why s))))) (pk-skips r))))))
+(declare pk-prims (=> (List NPrim) Unit))
+(def pk-prims (lam (ps) (case ps (nil unit)
+  ((cons p r) (case p ((nprim nm params ret)
+    (do (pk-say (pk-c3 "prim " nm (pk-c3 (case params (nil "") (_ (str-cat " " (pk-tys params)))) " -> " (pk-ty ret))))
+        (pk-prims r))))))))
+
+(declare pk-lower (=> CEnv (List NDef) Unit))
+(def pk-lower (lam (ce ds)
+  (case ds
+    (nil unit)
+    ((cons d r) (case d ((ndef name params ret erased body)
+      (do (case (compile-fn ce name (ncore->core body) (ntalty->talty-list params) erased (ntalty->talty ret))
+            ((le-skip er) (pk-say (pk-c3 "low " name (str-cat " skip " er))))
+            ((le-ok main extra) (pk-say (pk-c3 "low " name " ok"))))
+          (pk-lower ce r))))))))
+
+(declare pk-len-p (-> (List NPrim) I64))
+(def pk-len-p (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (pk-len-p r))))))
+(declare pk-len-d (-> (List NData) I64))
+(def pk-len-d (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (pk-len-d r))))))
+(declare pk-len-sp (-> (List (Pair Str Term)) I64))
+(def pk-len-sp (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (pk-len-sp r))))))
+(declare pk-len-sd (-> (List DataDecl) I64))
+(def pk-len-sd (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (pk-len-sd r))))))
+
+; ---- the floor rows -----------------------------------------------------------
+(def pk-head (-> (List TalTy) TalTy) (lam (ts) (case ts (nil (tt-word)) ((cons t r) t))))
+(def pk-fn (-> Str (List TalTy) (List TalTy) (List Instr) I64 TFn)
+  (lam (nm ps rets is ret-reg) (tfn nm ps rets (block is (t-ret (cons ret-reg nil))) 4)))
+(def pk-ck (=> CEnv Str TFn Unit)
+  (lam (ce row f) (case (ck-fn ce f)
+    ((tck-ok env) (pk-say (pk-c3 "floor " row " ok")))
+    ((tck-err m) (pk-say (pk-c3 "floor " row (str-cat " err " m)))))))
+; the row over the extern's TalSig, or `absent` where the extern did not lower
+(data PkF () (pk-f0r) (pk-f1r) (pk-f2r) (pk-f3r) (pk-f4r) (pk-f5r))
+(declare pk-make (-> PkF TalSig TFn))
+(def pk-row (=> CEnv (List (Pair Str TalSig)) Str Str PkF Unit)
+  (lam (ce pt row prim k) (case (tck-sig-assoc pt prim)
+    ((none) (pk-say (pk-c3 "floor " row (str-cat " absent " prim))))
+    ((some sg) (pk-ck ce row (pk-make k sg))))))
+(def pk-args (-> TalSig (List TalTy)) (lam (sg) (case sg ((talsig as rs) as))))
+(def pk-rets (-> TalSig (List TalTy)) (lam (sg) (case sg ((talsig as rs) rs))))
+; F0: tok-mint's result at its own type, the well-formed twin
+(def pk-f0 (-> TalSig TFn) (lam (sg)
+  (pk-fn "f0" (cons (tt-i64) nil) (pk-rets sg) (cons (i-prim 1 "tok-mint" (cons 0 nil) (pk-head (pk-rets sg))) nil) 1)))
+; F1 and F4: an I64 constant in the extern's first slot
+(def pk-const-to (-> Str Str TalSig TFn) (lam (nm prim sg)
+  (pk-fn nm nil (pk-rets sg)
+    (cons (i-const 0 (tt-i64) 7) (cons (i-prim 1 prim (cons 0 nil) (pk-head (pk-rets sg))) nil)) 1)))
+; F2: a constructor annotated at the slot's type
+(def pk-f2 (-> TalSig TFn) (lam (sg)
+  (pk-fn "f2" nil (cons (pk-head (pk-args sg)) nil)
+    (cons (i-con 0 "Secret" "secret" nil (pk-head (pk-args sg))) nil) 0)))
+; F3: a byte read through a parameter typed at the slot
+(def pk-f3 (-> TalSig TFn) (lam (sg)
+  (pk-fn "f3" (cons (pk-head (pk-args sg)) nil) (cons (tt-i64) nil)
+    (cons (i-const 1 (tt-i64) 0) (cons (i-bget 2 0 1) nil)) 2)))
+; F5: a tt-word register in the slot, the wildcard E345 narrows
+(def pk-f5 (-> TalSig TFn) (lam (sg)
+  (pk-fn "f5" (cons (tt-word) nil) (pk-rets sg) (cons (i-prim 1 "secret-reveal" (cons 0 nil) (pk-head (pk-rets sg))) nil) 1)))
+
+(def pk-make (lam (k sg)
+  (case k
+    ((pk-f0r) (pk-f0 sg))
+    ((pk-f1r) (pk-const-to "f1" "tok-burn" sg))
+    ((pk-f2r) (pk-f2 sg))
+    ((pk-f3r) (pk-f3 sg))
+    ((pk-f4r) (pk-const-to "f4" "fd-close" sg))
+    ((pk-f5r) (pk-f5 sg)))))
+
+(def pk-floor (=> (List NPrim) (List NData) Unit)
+  (lam (prims datas)
+    (let (pt (nprims->table prims))
+    (let (ce (cenv (app-ts pt prim-table) nil (ndatas->ddatas datas) nil))
+      (do (pk-row ce pt "F0" "tok-mint" (pk-f0r))
+      (do (pk-row ce pt "F1" "tok-burn" (pk-f1r))
+      (do (pk-row ce pt "F2" "secret-reveal" (pk-f2r))
+      (do (pk-row ce pt "F3" "secret-reveal" (pk-f3r))
+      (do (pk-row ce pt "F4" "fd-close" (pk-f4r))
+          (pk-row ce pt "F5" "secret-reveal" (pk-f5r)))))))))))
+
+(def pk-bridge (=> Sig Sig Unit)
+  (lam (sig sig2)
+    (case (front-round sig "compile-main" nil)
+      ((fr-err m) (pk-say (str-cat "front err " m)))
+      ((fr-ok defs datas prims ports dsk)
+        (do (pk-defs defs)
+        (do (pk-skips dsk)
+        (do (let (prs (app-ts (nprims->table prims) prim-table))
+              (pk-lower (cenv prs (def-sigs defs) (ndatas->ddatas datas) (program-lits defs)) defs))
+        (do (pk-prims prims)
+        (do (pk-datas datas)
+        (do (pk-say (pk-c3 "count prims " (i64->str (pk-len-sp (sig-prims sig2)))
+                      (pk-c3 " " (i64->str (pk-len-p prims))
+                        (pk-c3 " datas " (i64->str (pk-len-sd (sig-datas sig2)))
+                          (str-cat " " (i64->str (pk-len-d datas)))))))
+            (pk-floor prims datas)))))))))))
+
+(def e383-porttype-carrier-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (pk-read-go 0 (str->bytes ""))))
+      (case (front-load src)
+        ((fl-err m) (do (pk-say (str-cat "load err " m)) 0))
+        ((fl-ok sig)
+          (do (pk-say "load ok")
+          (do (pk-say (str-cat "latoms " (pk-words (sig-latoms sig))))
+            (case (closconv-sig sig)
+              ((ccout sig2 st dsk2)
+                (do (pk-dns (datas->n sig2))
+                  (do (pk-bridge sig sig2) 0)))))))))))

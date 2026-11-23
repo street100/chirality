@@ -7,8 +7,8 @@
 ;   - OLD B1 (pre-E123): `Fd` is a `t-primty "Fd"` that term->ntalty maps to
 ;     (none) -> the porttype-typed defs drop -> the entry has no callee label ->
 ;     B1 fails at emit with `no emitted label for entry compile-main` (exit 1).
-;   - NEW B1 (post-E123): `Fd` -> nt-i64 (the erased fd word) -> the defs peel,
-;     the crossings lower via crossing-wraps, the ELF runs -> exit 42.
+;   - NEW B1 (post-E383): `Fd` -> nt-data "Fd" nil through the latom map, one
+;     word at erase -> the defs peel, the crossings lower, the ELF runs -> exit 42.
 ;
 ; It touches ONLY committed crossings: `open-rw` (-> nb-sys-open-rw) and `close`
 ; (-> nb-sys-close), both in crossing-wraps.chiral at HEAD. It does NOT use

@@ -1,0 +1,6 @@
+; n2.chiral -- E383 shared-name fixture, Phase 177 row N2 and N8
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4): a data type, then a porttype of its name.
+(import "prelude/prelude")
+(data X () (mk))
+(porttype X)
+(def f (=> I64 I64) (lam (n) n))

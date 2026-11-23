@@ -1,0 +1,443 @@
+; gate-porttype-carrier.chiral -- E383's native judge, suite phase 177
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4). A raw
+; entry module (records/author-calls.md:698), its entry
+; `gate-porttype-carrier-main`, built by tools/test/judge.sh's `judge_build`
+; with the promoted binary and run last by tools/test/porttype-carrier.sh, which
+; hands it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF and every generator run goes
+;   fix <blob>            tools/test/samples/e383/carrier.chiral resolved
+;   n1 <blob> .. n7 <blob>  the seven shared-name fixtures resolved
+;   n2c <blob>, n4c <blob>  n2 and n4 with a trivial compile-main appended
+;   s1 <blob>, s2 <blob>  prog/samples/e123_porttype_carrier.prog and
+;                         prog/scriba/samples/t7_pty_cap.prog resolved
+;   gen <blob>            prog/e383-porttype-carrier.prog resolved over lib/
+;   mut <label> <base-src> <mut-src> <blob>   the generator over a scratch lib/
+;                         with one edit, the file it edited, and the edited copy
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generator imports the front half, the back half, the floor checker and the
+; loader, compiled by the compiler under test and run as a child in a directory
+; of its own, once per fixture; this file reads its `==E383== ` lines. Every
+; deadline is here.
+;
+; The rows, SPEC §4:
+;   L1      tok-pass, tok-boxed, secret-pass, pty-pass, fd-pass, pool-pass and
+;           compile-main each peeled and lowered by compile-fn
+;   L2      sixteen extern lines, each pinned whole: Tok, Pty, Secret and Fd at
+;           their own names, one extern each for Sock, LSock, Clock, Timer, Env,
+;           and the control pool-close at (data Pool word)
+;   L3      TokBox, PtyAcqR, PtyReadR and the control RevealR among the bridge's data
+;   L4      TokBox, PtyAcqR, PtyReadR among datas->n's
+;   L5      no skip record whose cause ends `<X> has no runtime carrier` for a latom X
+;   F0..F5  the floor rows: ok, three mismatches, an unknown data, and the
+;           tt-word wildcard pinned open (E345's)
+;   S1, S2  e123_porttype_carrier and t7_pty_cap compiled and run: exit 42
+;   N1..N7  the generator over n1..n7: the loader's type-name refusal
+;   N8      n2 and n4 compiled by the compiler under test: refused with N2's
+;           and N4's message
+;   M0      the eight mutant labels, each once, in order
+;
+; The mutants, each the generator over a scratch lib/ with one edit, its source
+; asserted to differ from the base and its whole red set pinned:
+;   MN  the latom arm answers none                L1 L2 L3 L4 L5 F0 F1 F2 F3 F4 F5
+;   MK  the bridge's map without the latoms       L1 L2 L3 L5 F0 F1 F2 F3 F4 F5
+;   MD  datas->n's map without the latoms         L4
+;   MI  a latom carried as a word                 L2 F1 F2 F4
+;   MB  a latom carried as bytes                  L2 F2 F3
+;   MG  grp-add's type-name check gone            N1 N2 N3 N4 N7
+;   ML  load-data's type-name check gone          N5
+;   MA  load-atom's type-name check gone          N6
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gq-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gq-get key r)))))))
+
+(def gq-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gq-all key r)))
+          (false (gq-all key r)))))))
+
+(def gq-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gq-nth (-> I64 (List Str) Str))
+(def gq-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gq-nth (- i 1) r)))))))
+
+(def gq-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gq-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def gq-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(def gq-ends (-> Str Str Bool)
+  (lam (s suf) (let (n (str-len s)) (let (k (str-len suf))
+    (case (<i n k) (true false) (false (str-eq (str-sub s (- n k) n) suf)))))))
+
+(declare gq-mem (-> (List Str) Str Bool))
+(def gq-mem (lam (xs y) (case xs (nil false) ((cons x r) (case (str-eq x y) (true true) (false (gq-mem r y)))))))
+
+; ---- compiles and runs ------------------------------------------------------
+(def gq-cdeadline Deadline (dl-ms 300000))
+(def gq-gdeadline Deadline (dl-ms 300000))
+
+(def gq-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -s unlimited && \"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gq-cdeadline gr-none)))
+
+; a program runs in a directory of its own, its stdin the named file
+(def gq-gen-run (=> Str Str Str GjRunR)
+  (lam (elf dir input)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "mkdir -p \"$1\" && cd \"$1\" && ulimit -s unlimited && exec \"$0\" <\"$2\""
+                   (cons elf (cons dir (cons input nil))))))
+      gq-gdeadline gr-none)))
+
+(def gq-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; a compile: ok with the ELF's path, or the reason
+(data GqElf () (gq-elf (ok Bool) (why Str)))
+(def gq-build (=> Str Str Str GqElf)
+  (lam (cc blob elf)
+    (case (=i (blen (gq-read blob)) 0)
+      (true (gq-elf false "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (gq-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gq-exit x) 0)
+                (false (gq-elf false (gq-c3 "compile exit " (i64->str (gq-exit x)) (str-cat ": " (gq-head (gj-obs-text e))))))
+                (true (gq-elf true ""))))
+            (_ (gq-elf false (str-cat "the compile " (gj-run-show r))))))))))
+
+; the generator's `==E383== ` lines over one input, or the reason there are none
+(data GqOut () (gq-out (ok Bool) (lines (List Str)) (why Str)))
+
+(def gq-pfx Str "==E383== ")
+(declare gq-strip (-> (List Str) (List Str)))
+(def gq-strip (lam (ls)
+  (case ls (nil nil)
+    ((cons l r) (case (str-starts-with gq-pfx l)
+      (true (cons (str-sub l (str-len gq-pfx) (str-len l)) (gq-strip r)))
+      (false (gq-strip r)))))))
+
+(def gq-gen1 (=> GqElf Str Str Str GqOut)
+  (lam (b elf dir input)
+    (case b
+      ((gq-elf ok why)
+        (case ok
+          (false (gq-out false nil why))
+          (true
+            (let (r (gq-gen-run elf dir input))
+              (case r
+                ((gj-ran x o e)
+                  (case (=i (gq-exit x) 0)
+                    (true (gq-out true (gq-strip (str-split "\n" (gj-obs-text o))) ""))
+                    (false (gq-out false nil (gq-c3 "the generator exited " (i64->str (gq-exit x)) (str-cat ": " (gq-head (gj-obs-text e))))))))
+                (_ (gq-out false nil (str-cat "the generator " (gj-run-show r))))))))))))
+
+; one variant: the generator compiled once, then run over the fixture and n1..n7
+(data GqVar () (gq-var (fix GqOut) (ns (List GqOut))))
+(declare gq-gen-ns (=> GqElf Str Str (List Str) I64 (List GqOut)))
+(def gq-gen-ns (lam (b elf dir ins k)
+  (case ins (nil nil)
+    ((cons i r) (let (o (gq-gen1 b elf (gq-c3 dir "/n" (i64->str k)) i))
+      (cons o (gq-gen-ns b elf dir r (+ k 1))))))))
+(def gq-variant (=> Str Str Str Str (List Str) Str GqVar)
+  (lam (cc tmp fix tag ns blob)
+    (let (dir (gq-c3 tmp "/" tag))
+      (let (elf (str-cat dir ".gen"))
+        (let (b (gq-build cc blob elf))
+          (let (f (gq-gen1 b elf (str-cat dir "/fix") fix))
+            (gq-var f (gq-gen-ns b elf dir ns 1))))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GqRow () (gq-row (label Str) (ok Bool) (why Str)))
+
+(def gq-want (-> Str Str Str GqRow)
+  (lam (lab want got)
+    (case (str-eq got want)
+      (true (gq-row lab true ""))
+      (false (gq-row lab false (gq-c3 "got \"" got (gq-c3 "\", want \"" want "\"")))))))
+
+(declare gq-mem-key (-> (List Str) Str Bool))
+(def gq-mem-key (lam (ls id) (case ls (nil false)
+  ((cons l r) (case (str-starts-with (str-cat id " ") l) (true true) (false (gq-mem-key r id)))))))
+
+; the value of the line keyed id, against want
+(def gq-eq-row (-> GqOut Str Str Str GqRow)
+  (lam (o id lab want)
+    (case o
+      ((gq-out ok ls why)
+        (case ok
+          (false (gq-row lab false (str-cat "the generator: " why)))
+          (true (case (gq-mem-key ls id)
+            (false (gq-row lab false (gq-c3 "no " id " line")))
+            (true (gq-want lab want (gq-get id ls))))))))))
+
+; every wanted line present, whole
+(declare gq-missing (-> (List Str) (List Str) Str))
+(def gq-missing (lam (ls ws) (case ws (nil "")
+  ((cons w r) (case (gq-mem ls w) (true (gq-missing ls r)) (false (gq-c3 "[" w (str-cat "] " (gq-missing ls r)))))))))
+(def gq-need (-> GqOut Str (List Str) GqRow)
+  (lam (o lab ws)
+    (case o
+      ((gq-out ok ls why)
+        (case ok
+          (false (gq-row lab false (str-cat "the generator: " why)))
+          (true (let (m (gq-missing ls ws))
+            (case (=i (str-len m) 0)
+              (true (gq-row lab true ""))
+              (false (gq-row lab false (str-cat "missing " m)))))))))))
+
+(def gq-l1-names (List Str)
+  (cons "tok-pass" (cons "tok-boxed" (cons "secret-pass" (cons "pty-pass" (cons "fd-pass" (cons "pool-pass" (cons "compile-main" nil))))))))
+(declare gq-l1-want (-> (List Str) (List Str)))
+(def gq-l1-want (lam (ns) (case ns (nil nil)
+  ((cons n r) (cons (str-cat "def " n) (cons (gq-c3 "low " n " ok") (gq-l1-want r)))))))
+
+(def gq-l2-want (List Str)
+  (cons "prim tok-mint i64 -> (data Tok)"
+  (cons "prim tok-burn (data Tok) -> (data Unit)"
+  (cons "prim adopt-pty i64 -> (data Pty)"
+  (cons "prim pty-read (data Pty) i64 -> (data PtyReadR)"
+  (cons "prim pty-close (data Pty) -> (data Unit)"
+  (cons "prim secret-seal bytes -> (data Secret)"
+  (cons "prim secret-reveal (data Secret) -> (data RevealR)"
+  (cons "prim secret-wipe (data Secret) -> (data Unit)"
+  (cons "prim adopt-fd i64 -> (data Fd)"
+  (cons "prim fd-close (data Fd) -> (data Unit)"
+  (cons "prim sock-send (data Sock) bytes -> (data SendR)"
+  (cons "prim sock-accept (data LSock) -> (data AccR)"
+  (cons "prim time-mono (data Clock) -> (data TimeR)"
+  (cons "prim sleep-ms (data Timer) i64 -> (data SleepR)"
+  (cons "prim env-view (data Env) str -> (data EnvR)"
+  (cons "prim pool-close (data Pool word) -> (data Unit)"
+    nil)))))))))))))))))
+
+(def gq-l3-want (List Str)
+  (cons "data TokBox" (cons "data PtyAcqR" (cons "data PtyReadR" (cons "data RevealR" nil)))))
+(def gq-l4-want (List Str)
+  (cons "dn TokBox" (cons "dn PtyAcqR" (cons "dn PtyReadR" nil))))
+
+; L5: the skip causes that end at a latom's missing carrier
+(declare gq-carrierless (-> (List Str) Str Bool))
+(def gq-carrierless (lam (las s) (case las (nil false)
+  ((cons x r) (case (gq-ends s (str-cat x " has no runtime carrier")) (true true) (false (gq-carrierless r s)))))))
+(declare gq-l5-bad (-> (List Str) (List Str) Str))
+(def gq-l5-bad (lam (las ls) (case ls (nil "")
+  ((cons l r) (case (and (str-starts-with "skip " l) (gq-carrierless las l))
+    (true (gq-c3 "[" l (str-cat "] " (gq-l5-bad las r))))
+    (false (gq-l5-bad las r)))))))
+(def gq-l5 (-> GqOut Str GqRow)
+  (lam (o lab)
+    (case o
+      ((gq-out ok ls why)
+        (case ok
+          (false (gq-row lab false (str-cat "the generator: " why)))
+          (true (case (gq-mem-key ls "latoms")
+            (false (gq-row lab false "no latoms line"))
+            (true (let (bad (gq-l5-bad (gq-words (gq-get "latoms" ls)) ls))
+              (case (=i (str-len bad) 0)
+                (true (gq-row lab true ""))
+                (false (gq-row lab false (str-cat "carrierless " bad)))))))))))))
+
+(def gq-n-of (-> (List GqOut) I64 GqOut)
+  (lam (ns k) (case ns
+    (nil (gq-out false nil "no such fixture run"))
+    ((cons o r) (case (=i k 1) (true o) (false (gq-n-of r (- k 1))))))))
+
+(def gq-rows (-> GqVar (List GqRow))
+  (lam (v) (case v ((gq-var o ns)
+    (cons (gq-need o "L1 the seven defs peeled and lowered" (gq-l1-want gq-l1-names))
+    (cons (gq-need o "L2 each extern at its porttype's own name, Pool the indexed control" gq-l2-want)
+    (cons (gq-need o "L3 TokBox, PtyAcqR, PtyReadR and the control RevealR among the bridge's data" gq-l3-want)
+    (cons (gq-need o "L4 TokBox, PtyAcqR, PtyReadR among datas->n's: it reads the latoms" gq-l4-want)
+    (cons (gq-l5 o "L5 no skip cause ends at a latom's missing carrier")
+    (cons (gq-eq-row o "floor F0" "F0 tok-mint's result returned at its own type" "ok")
+    (cons (gq-eq-row o "floor F1" "F1 an I64 constant passed to tok-burn" "err argument arity or type mismatch")
+    (cons (gq-eq-row o "floor F2" "F2 an i-con at secret-reveal's slot type" "err con: unknown data type")
+    (cons (gq-eq-row o "floor F3" "F3 an i-bget through a parameter at secret-reveal's slot" "err argument arity or type mismatch")
+    (cons (gq-eq-row o "floor F4" "F4 an I64 constant passed to fd-close" "err argument arity or type mismatch")
+    (cons (gq-eq-row o "floor F5" "F5 a tt-word register passed to secret-reveal: the wildcard E345 narrows, pinned open" "ok")
+    (cons (gq-eq-row (gq-n-of ns 1) "load" "N1 a porttype, then a data type of its name: grp-add refuses" "err load: data redeclared: X")
+    (cons (gq-eq-row (gq-n-of ns 2) "load" "N2 a data type, then a porttype of its name: the same install order" "err load: data redeclared: X")
+    (cons (gq-eq-row (gq-n-of ns 3) "load" "N3 a data type over an imported porttype, across modules" "err load: data redeclared: Pty")
+    (cons (gq-eq-row (gq-n-of ns 4) "load" "N4 a porttype over the prelude's data type" "err load: data redeclared: Unit")
+    (cons (gq-eq-row (gq-n-of ns 5) "load" "N5 a porttype, then an indexed one: load-data refuses" "err load: data redeclared: X")
+    (cons (gq-eq-row (gq-n-of ns 6) "load" "N6 an indexed porttype, then a nullary one: load-atom refuses" "err load: atom type redeclared: X")
+    (cons (gq-eq-row (gq-n-of ns 7) "load" "N7 a data type over a core atom" "err load: data redeclared: I64")
+      (the (List GqRow) nil)))))))))))))))))))))))
+
+; ---- the compiler under test's own rows ---------------------------------------
+; S1, S2: a sample compiled and run, exit 42
+(def gq-sample (=> Str Str Str Str Str GqRow)
+  (lam (cc tmp tag lab blob)
+    (let (elf (gq-c3 tmp "/" (str-cat tag ".elf")))
+      (case (gq-build cc blob elf)
+        ((gq-elf ok why)
+          (case ok
+            (false (gq-row lab false why))
+            (true (let (r (gq-gen-run elf (gq-c3 tmp "/" (str-cat tag ".d")) "/dev/null"))
+              (case r
+                ((gj-ran x o e) (case (=i (gq-exit x) 42)
+                  (true (gq-row lab true ""))
+                  (false (gq-row lab false (str-cat "exit " (i64->str (gq-exit x)))))))
+                (_ (gq-row lab false (gj-run-show r))))))))))))
+; N8: the check composition refused, the message on stderr
+(def gq-refused (=> Str Str Str Str Str)
+  (lam (cc tmp tag blob)
+    (case (=i (blen (gq-read blob)) 0)
+      (true (str-cat tag ": the blob is empty "))
+      (false
+        (let (r (gq-compile cc blob (gq-c3 tmp "/" (str-cat tag ".elf"))))
+          (case r
+            ((gj-ran x o e) (case (=i (gq-exit x) 0)
+              (true (str-cat tag ": compiled "))
+              (false (gq-head (gj-obs-text e)))))
+            (_ (str-cat tag (str-cat ": " (gj-run-show r))))))))))
+(def gq-n8 (=> Str Str Str Str GqRow)
+  (lam (cc tmp b2 b4)
+    (let (lab "N8 n2 and n4 refused by the compiler under test, not only the generator's loader")
+      (let (e2 (gq-refused cc tmp "n2c" b2))
+        (let (e4 (gq-refused cc tmp "n4c" b4))
+          (case (and (str-contains e2 "load: data redeclared: X") (str-contains e4 "load: data redeclared: Unit"))
+            (true (gq-row lab true ""))
+            (false (gq-row lab false (gq-c3 "n2: \"" e2 (gq-c3 "\", n4: \"" e4 "\""))))))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare gq-reds (-> (List GqRow) Str))
+(def gq-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gq-row l ok w)
+            (case ok
+              (true (gq-reds q))
+              (false (gq-c3 (gq-nth 0 (gq-words l)) " " (gq-reds q))))))))))
+
+(declare gq-print (=> GjCount (List GqRow) GjCount))
+(def gq-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gq-row l ok w)
+            (case ok
+              (true (gq-print (gj-ok c l) q))
+              (false (gq-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gq-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN") "L1 L2 L3 L4 L5 F0 F1 F2 F3 F4 F5 ")
+          ((str-eq label "MK") "L1 L2 L3 L5 F0 F1 F2 F3 F4 F5 ")
+          ((str-eq label "MD") "L4 ")
+          ((str-eq label "MI") "L2 F1 F2 F4 ")
+          ((str-eq label "MB") "L2 F2 F3 ")
+          ((str-eq label "MG") "N1 N2 N3 N4 N7 ")
+          ((str-eq label "ML") "N5 ")
+          ((str-eq label "MA") "N6 ")
+          (else "?"))))
+
+(def gq-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN") "the latom arm answers none")
+          ((str-eq label "MK") "the bridge's map without the latoms")
+          ((str-eq label "MD") "datas->n's map without the latoms")
+          ((str-eq label "MI") "a latom carried as a word, the old lists' class")
+          ((str-eq label "MB") "a latom carried as bytes, design Shape B's Secret")
+          ((str-eq label "MG") "grp-add's type-name check gone")
+          ((str-eq label "ML") "load-data's type-name check gone")
+          ((str-eq label "MA") "load-atom's type-name check gone")
+          (else "an unknown mutant"))))
+
+(def gq-mut-row (=> GjCount Str Str Str (List Str) Str GjCount)
+  (lam (c cc tmp fix ns line)
+    (let (w (gq-words line))
+      (let (label (gq-nth 0 w))
+        (let (lab (gq-c3 label " " (gq-what label)))
+          (let (base (gq-read (gq-nth 1 w)))
+            (let (mut (gq-read (gq-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (v (gq-variant cc tmp fix label ns (gq-nth 3 w)))
+                    (let (reds (gq-reds (gq-rows v)))
+                      (case (=i (str-len reds) 0)
+                        (true (gj-fail c lab "survived: every row green"))
+                        (false
+                          (case (str-eq reds (gq-pinned label))
+                            (true (gj-ok c (gq-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                            (false (gj-fail c lab (gq-c3 "red set [" reds (gq-c3 "], pinned [" (gq-pinned label) "]"))))))))))))))))))
+
+(declare gq-muts (=> GjCount Str Str Str (List Str) (List Str) GjCount))
+(def gq-muts
+  (lam (c cc tmp fix ns ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gq-muts (gq-mut-row c cc tmp fix ns m) cc tmp fix ns r)))))
+
+(def gq-mut-names Str "MN MK MD MI MB MG ML MA ")
+
+(declare gq-labels (-> (List Str) Str))
+(def gq-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gq-c3 (gq-nth 0 (gq-words m)) " " (gq-labels r))))))
+
+(def gq-ns (-> (List Str) (List Str))
+  (lam (ls)
+    (cons (gq-get "n1" ls) (cons (gq-get "n2" ls) (cons (gq-get "n3" ls) (cons (gq-get "n4" ls)
+    (cons (gq-get "n5" ls) (cons (gq-get "n6" ls) (cons (gq-get "n7" ls) nil)))))))))
+
+(def gate-porttype-carrier-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gq-get "cc" ls))
+        (let (tmp (gq-get "tmp" ls))
+          (let (fix (gq-get "fix" ls))
+            (let (ns (gq-ns ls))
+              (let (v (gq-variant cc tmp fix "base" ns (gq-get "gen" ls)))
+                (let (c1 (gq-print gj-zero (gq-rows v)))
+                  (let (c2 (gq-print c1
+                             (cons (gq-sample cc tmp "S1" "S1 prog/samples/e123_porttype_carrier.prog compiled and run: exit 42" (gq-get "s1" ls))
+                             (cons (gq-sample cc tmp "S2" "S2 prog/scriba/samples/t7_pty_cap.prog compiled and run: exit 42" (gq-get "s2" ls))
+                             (cons (gq-n8 cc tmp (gq-get "n2c" ls) (gq-get "n4c" ls)) nil)))))
+                    (let (ms (gq-all "mut" ls))
+                      (let (c3 (gj-row c2 "M0 the eight mutants SPEC §4 names are each handed in once"
+                                 (ex (obk-given "M0") (ob-bytes (str->bytes gq-mut-names)) (pv-meaning "docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4 Mutants"))
+                                 (ob-bytes (str->bytes (gq-labels ms)))))
+                        (gj-tally "porttype-carrier" (gq-muts c3 cc tmp fix ns ms))))))))))))))

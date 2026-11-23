@@ -1,0 +1,6 @@
+; n6.chiral -- E383 shared-name fixture, Phase 177 row N6
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4): an indexed porttype, then a porttype of its name.
+(import "prelude/prelude")
+(porttype X (n I64))
+(porttype X)
+(def f (=> I64 I64) (lam (n) n))

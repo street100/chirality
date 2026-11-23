@@ -668,11 +668,15 @@
     (case (name-in name (cons "I64" (cons "Str" (cons "Bytes" (cons "Region" (cons "Row" nil))))))
       (true true)
       (false (name-in name (sig-latoms s))))))
+; E383: a type name installs once. A porttype and a data type are both nominal
+; floor types, tt-data X, so neither takes a name the other holds, in any order.
 (def load-atom (-> Sig Str LoadR)
   (lam (s name)
-    (case (atom-taken? s name)
-      (true  (ld-err (r-redeclared (subj-atom name) (dc-none) (dc-none))))
-      (false (ld-ok (sig-add-atom s name))))))
+    (case (sig-data s name)
+      ((some d) (ld-err (r-redeclared (subj-atom name) (dc-data d) (dc-none))))
+      (none (case (atom-taken? s name)
+        (true  (ld-err (r-redeclared (subj-atom name) (dc-none) (dc-none))))
+        (false (ld-ok (sig-add-atom s name))))))))
 
 ; ---- the data driver (kernel.py check_data): params + fields are types, every
 ; field strictly positive in the type, linear-kind judged where concrete --------
@@ -749,7 +753,9 @@
     (case decl ((data-decl dn params ctors)
       (case (sig-data s dn)
         ((some d) (ld-err (r-redeclared (subj-data dn) (dc-data d) (dc-data decl))))
-        (none
+        (none (case (atom-taken? s dn)
+        (true (ld-err (r-redeclared (subj-data dn) (dc-none) (dc-data decl))))
+        (false
           (case (check-dparams s (ctx-nil) params)
             ((bad! m) (ld-err m))
             ((ok!)
@@ -757,7 +763,7 @@
                 (let (pl (pos-plan (sig-datas s2)))           ; E7: components and the table
                   (case (check-dctors s2 (params-ctx (ctx-nil) params) (pos-comp pl dn) (pos-table pl) ctors)
                     ((bad! m) (ld-err m))
-                    ((ok!)    (ld-ok s2)))))))))))))
+                    ((ok!)    (ld-ok s2)))))))))))))))
 
 ; MUTUALLY-RECURSIVE data (mirrors Python check_data_group): add EVERY decl first
 ; so cross-member field references + positivity see the complete group, then check
@@ -771,7 +777,9 @@
       ((cons d rest) (case d ((data-decl dn params ctors)
         (case (sig-data s dn)
           ((some x) (ld-err (r-redeclared (subj-data dn) (dc-data x) (dc-data d))))
-          (none     (grp-add (sig-add-data s d) rest)))))))))
+          (none (case (atom-taken? s dn)
+            (true  (ld-err (r-redeclared (subj-data dn) (dc-none) (dc-data d))))
+            (false (grp-add (sig-add-data s d) rest)))))))))))
 (declare grp-check-go (-> Sig PosPlan (List DataDecl) ChkR))
 (def grp-check-go
   (lam (s pl decls)

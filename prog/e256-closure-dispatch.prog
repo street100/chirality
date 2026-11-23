@@ -76,6 +76,6 @@
         ((ld-ok sig)
           (case (closconv-sig (specialize-singletons sig))
             ((ccout sig2 stated dsk2)
-              (case (e256-find-nd (datas->n (sig-datas sig2)) lbl-clo)
+              (case (e256-find-nd (datas->n sig2) lbl-clo)
                 ((none) (e256-say "absent: no #(clo) in datas->n's output"))
                 ((some nd) (case nd ((ndata dn cs) (e256-say (str-cat "$p" (e256-partials cs))))))))))))))

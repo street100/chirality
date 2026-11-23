@@ -23,8 +23,8 @@
 (extern fd-close (=> (1 f Fd) Unit))
 ; E124: re-type of an already-open raw fd into the linear Fd cap; trusted
 ; (caller vouches the fd is open and theirs, category-C).
-; Fd is already in porttype-word? so the E123 carrier peel (Fd -> nt-i64) applies;
-; lowers to nb-id (identity), runtime no-op -- it issues no syscall.
+; Fd is carried as its own name, nt-data "Fd" nil, through the latom map (E383);
+; adopt-fd lowers to nb-id (identity), runtime no-op -- it issues no syscall.
 ; E159: the arrow is `=>` all the same. It is not the syscall that makes the
 ; arrow, it is the MINT: a linear result only ever enters the q1 context through
 ; a crossing, so a `->` here would hand out an Fd that is duplicable and

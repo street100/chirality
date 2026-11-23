@@ -286,7 +286,7 @@
         ((ld-ok sig)
           (case (closconv-sig (specialize-singletons sig))
             ((ccout sig2 stated dsk2)
-              (case (e186-find-nd (datas->n (sig-datas sig2)) lbl-clo)
+              (case (e186-find-nd (datas->n sig2) lbl-clo)
                 ((none) (do (put (e186-absent "no #(clo) in datas->n's output")) 0))
                 ((some nd)
                   (case (e186-find-dd (sig-datas sig2) lbl-clo)

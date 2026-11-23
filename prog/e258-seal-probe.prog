@@ -58,6 +58,6 @@
         ((fl-ok sig)
           (case (closconv-sig sig)
             ((ccout sig2 stated dsk2)
-              (case (e258-find-nd (datas->n (sig-datas sig2)) lbl-clo)
+              (case (e258-find-nd (datas->n sig2) lbl-clo)
                 ((none) (e258-say "$k 0"))
                 ((some nd) (case nd ((ndata dn cs) (e258-say (str-cat "$k " (i64->str (e258-sites cs)))))))))))))))

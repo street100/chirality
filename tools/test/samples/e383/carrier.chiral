@@ -1,0 +1,22 @@
+; carrier.chiral -- E383's fixture, Phase 177
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4). A
+; porttype of its own (Tok), the two off both of the old carrier lists (Pty,
+; Secret), Fd for the seven that moved, and the indexed Pool as a control.
+; compile-main reaches none of the passes, so a mutant that drops them leaves the
+; entry standing and the generator's rows read what dropped.
+(import "prelude/prelude")
+(import "capability/secret")
+
+(porttype Tok)
+(extern tok-mint (=> I64 Tok))
+(extern tok-burn (=> (1 t Tok) Unit))
+(data TokBox () (tok-box (1 t Tok)))
+
+(def tok-pass    (-> (1 t Tok) Tok)           (lam (t) t))
+(def tok-boxed   (-> (1 t Tok) TokBox)        (lam (t) (tok-box t)))
+(def secret-pass (-> (1 s Secret) Secret)     (lam (s) s))
+(def pty-pass    (-> (1 p Pty) Pty)           (lam (p) p))
+(def fd-pass     (-> (1 f Fd) Fd)             (lam (f) f))
+(def pool-pass   (-> (1 p (Pool 4)) (Pool 4)) (lam (p) p))
+
+(def compile-main (=> I64 I64) (lam (n) n))

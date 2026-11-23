@@ -1,0 +1,5 @@
+; n4.chiral -- E383 shared-name fixture, Phase 177 row N4 and N8
+; (docs/elements/specs/E383-every-porttype-carried-own-name-SPEC.md §4): a porttype over the prelude's data type.
+(import "prelude/prelude")
+(porttype Unit)
+(def f (=> I64 I64) (lam (n) n))
