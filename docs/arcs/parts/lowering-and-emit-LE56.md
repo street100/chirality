@@ -23,7 +23,7 @@ The level is chirality lower (`records/author-calls.md:782`). The roster row
 reads `designed` (`docs/arcs/lowering-and-emit-arc.md:697`) since `5c1ab83a`,
 which also opened owed row (1) as `LE64` (`:705`). Re-measured by the DESIGN
 audit at `5c1ab83a`: `git diff 70bf387f 5c1ab83a -- lib/ prog/` is empty, so
-every `lib/` count below stands at that `HEAD` (§7). ⚑ Re-measured at `c33b7022`, 2026-11-19, after `E338` added six functions: §8. ⚑ Re-measured at `a170c33b`, 2026-11-22, by the DESIGN re-audit after `E199`, `E339` and `E392` added seventeen functions and `E392` built `ti-rget` and `sw8`: §9. `E330` is unbuilt, so the paths still stand under `lib/lowering/tal/`.
+every `lib/` count below stands at that `HEAD` (§7). ⚑ Re-measured at `c33b7022`, 2026-11-19, after `E338` added six functions: §8. ⚑ Re-measured at `a170c33b`, 2026-11-22, by the DESIGN re-audit after `E199`, `E339` and `E392` added seventeen functions and `E392` built `ti-rget` and `sw8`: §9. `E330` is unbuilt, so the paths still stand under `lib/lowering/tal/`. ⚑ Revisited 2026-11-22 at `79d4a83c` against `E410`'s SPEC run, which found a raw address held in memory and the floor porttypes `E383` installed beyond §5a's rules: §10, and the ⚑ marks in §2, §5a, §5b and §6.
 
 ## 1. The obligation
 
@@ -107,6 +107,13 @@ Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included; the `sys
   `nb-pool-zero` as a cell (`:1738-1739`, `:1770`). An integer becomes a cell
   pointer at five functions: `nb-arena-commit`, `nb-arena-grow`,
   `nb-pool-write`, `nb-pool-read`, `nb-pool-close`.
+  ⚑ 2026-11-22 (§10): two of them also hold a raw address in memory and read
+  it back. `nb-pool-create` tests `mmap`'s base against 0 and stores it into
+  the `[base|size]` byte cell (`sys.chiral:1677`, `:1685`), which
+  `nb-pool-write`, `nb-pool-read` and `nb-pool-close` reload as an integer
+  (`:1704`, `:1736`, `:1764`); `nb-arena-commit` publishes the committed end,
+  an address, into the arena's raw slot (`:159`), which `nb-arena-grow`
+  reloads and rounds up to a page by `band` (`:183`, `:194`).
 - **A path crosses unterminated by the routine.** `nb-sys-open-ro` takes "a
   byte cell whose payload MUST be null-terminated by the caller"
   (`sys.chiral:27-29`).
@@ -128,6 +135,15 @@ Counted 2026-11-18 by `grep -o '(<form> '` per file, comments included; the `sys
 The wrappers return what their crossing returned where the upper name's type
 says otherwise: `wrap-put` returns the byte count and "the seam discards it
 and yields the declared Unit" (`sys-linkage.chiral:27-28`).
+
+⚑ 2026-11-22 (§10): 41 of the 92 rows, to 34 blocks, bind an upper name whose
+type holds a constructor-less carrier, a porttype `E383` carries as
+`nt-data X nil` (`compile-front.chiral:59-60`, `:77`) or an empty data such as
+`Buf` (`lib/memory/buf.chiral:34-38`): 19 prim rows and 22 crossing rows. Two
+blocks sit under rows of different carrier types: `nb-id` under six of its
+eight (`I64 => Fd`, `Str => Backend`, `be-base`'s `Backend -> Str` and the
+three seal exits), and `nb-sys-close` under `close`, `sock-close`,
+`lsock-close` and `fd-close` (`crossing-wraps.chiral:30`, `:55-57`).
 
 ### What judges hand code today
 
@@ -387,6 +403,12 @@ and `ir.chiral`:
   `tt-i64`, and the comparisons over one type; no other form reads an address
   as an integer. `nb-argv-fill` needs the first: it adds an offset to a payload
   address and stores the sum (`sys.chiral:1789-1792`).
+  ⚑ 2026-11-22 (§10): `TalTy` also gains `(tt-kres (ok TalTy))`, the word a
+  row of result kind `raw` returns, an `ok` value or an errno, related to
+  itself alone like the other two; and the address arm adds `band` of a
+  `tt-raw` and a `tt-i64` at `tt-raw`, which the arena's round-up to a page
+  needs (`sys.chiral:194`). No `band` reaches a `tt-addr`. A `tt-raw` already
+  takes any offset by `add`, so the arm forges nothing the first did not.
 - `Instr` gains `(i-sys dst nr srcs)`, `(i-bptr dst src)`, `(i-rget dst rty w base
   off)` and `(i-rput w base off val)`, the last two a load and a store at a raw
   address plus `off` scaled by the width, as `ti-sget` scales its index, at `SlotW`'s widths, `sw8` among them (`slot-width.chiral:7-10`), with no length
@@ -396,10 +418,55 @@ and `ir.chiral`:
   carry no `ty`, and the form fixes each result: `i-bptr` is `tt-addr` and `i-sys` the row's result (B4). `i-rget`'s `rty` is `tt-i64`,
   or `tt-raw` at `sw64` from a `tt-raw` base, the one load that mints an address: a pointer the kernel wrote at the initial stack, which `nb-env-scan` reads
   (`sys.chiral:2033`, `E392`), held by B3's category B.
+  ⚑ 2026-11-22 (§10): `i-rput`'s `val` is a `tt-i64` at any width, or a
+  `tt-raw` at `sw64` into a `tt-raw` base, the store that load reads back. The
+  arena publishes its committed end, an address, into its raw slot and reloads
+  it (`sys.chiral:159`, `:183`). Raw memory holds no type per word, so a word
+  stored as an integer reloads as an address; that is the hold the initial
+  stack already rests on, B3's category B, and no new one.
 - `BConv := (bc-own) | (bc-named (c Conv))`, the block's boundary, `Conv` being
   `E334`'s record (`LE54.md:296-301`), built by `conv-rec`, since `kernel.chiral`
   already holds `conv` (`E334-calling-convention-on-functions-type-SPEC.md:49`);
   the field is `bconv` for the same reason.
+- ⚑ 2026-11-22 (§10), **the kernel's value-or-errno word.** `TalTerm` gains
+  `(t-kres src okr ok errr err)`. `src` is a `tt-kres k`; the `ok` block runs
+  with `okr` bound at `k`, and the `err` block with `errr` bound at `tt-i64`
+  to the word as the kernel returned it. The split is the kernel's own: a
+  result in `[-4095, -1]` is an errno, any other word a value (Linux's
+  `MAX_ERRNO`, 4095 by `include/linux/err.h`, unpinned and owed in §10, which the eBPF verifier reads as the floor of a helper's
+  error-or-size result, `LXBPFVERC:10196-10197`, pinned by FD-214). It erases
+  to two compares and two `ti-tcase`s, the shape the probe built
+  (§10). No other form reads a `tt-kres`; a block may return it or pass it
+  unread, so a one-syscall helper hands `mmap`'s word to its caller as it
+  came. The address `mmap` maps exists only inside `ok`, so a failed map
+  never becomes an address.
+- ⚑ 2026-11-22 (§10), **carriers at the floor.** `E383` lowers a porttype `X`
+  to `nt-data X nil`, a nominal type with no constructor
+  (`compile-front.chiral:59-60`, `:77`), and an empty data such as `Buf` was
+  already `nt-data Buf args`. A block names either as that `tt-data`. What
+  word stands behind it is stated once per carrier, beside `LowerBlock`:
+  `(data CarRep () (cr-word (ty TalTy)) (cr-rec (ftys (List TalTy))))` and
+  `(data LowerCarrier () (lower-carrier (name Str) (rep CarRep)))`. A def at
+  `LowerCarrier` is a carrier row, read by Shape A's reader under B1. A
+  representation's types are drawn from `tt-i64`, `tt-str`, `tt-bytes` and
+  `tt-raw`, never `tt-word`, `tt-addr` or `tt-kres`. `Instr` gains
+  `(i-mint dst ty srcs)`, which makes `dst` at `ty`, a `tt-data X targs`
+  whose row types `srcs` (one source for `cr-word`, one per field for
+  `cr-rec`), and `(i-peel dsts src)`, which binds `dsts` at the row's types
+  from a `src` at `tt-data X targs`. A `cr-word` mint or peel erases to a copy,
+  `en-prim dst (op-bor) src src`; a `cr-rec` mint erases to `n-cona dst 0
+  srcs`, and its peel to a one-branch boxed case binding the fields over the
+  rest of the block, the shape `nb-wait` takes today (`sys.chiral:3646`). A
+  record has no store form, so a field reads back what it was minted with.
+  The rows at `79d4a83c`: `Fd`, `Sock` and `LSock` at `cr-word tt-i64`, a
+  descriptor; `Env` at `cr-word tt-raw`, the environment's address
+  (`sys.chiral:2009-2019`); `Backend` at `cr-word tt-str` (`erase.chiral:167-169`);
+  `Buf`, `Bbuf`, `Hbuf`, `Arr` and `Harr` at `cr-word tt-bytes`, the cell
+  `buf-lib` allocates (`bytes.chiral:900-906`); and `Pool` at
+  `cr-rec (tt-raw tt-i64)`, its base and its size, in place of the
+  `[base|size]` byte cell. `Clock`, `Timer`, `Pty` and `Secret` take no row:
+  no library block mints or peels them, and `nb-time-mono` and `nb-sleep-ms`
+  hand back the cap they were given at its own type.
 
 **Admission**, run on every block a compile meets, in this order, each refusal
 naming the block and the rule:
@@ -408,13 +475,15 @@ naming the block and the rule:
 |---|---|---|
 | B1 | the def's term is a closed literal tree (Shape A) | the block is its text |
 | B2 | the module declares a coordinate at the lower altitude | altitude gains its consumer (`kernel.chiral:111`); a block in a module at another altitude, or with none, is refused |
-| B3 | a block holding `i-sys`, `i-bptr`, `i-rget`, `i-rput` or a byte instruction sits in a `(cat B)` or `(cat C)` module | question 7 |
-| B4 | each `i-sys` meets its registry row: the block's label registered with that number (`E76`, now at admission as well as emit), and each argument of the row's kind. Kinds: `int`, a `tt-i64`; `raw`, a `tt-raw`; `path`, a `tt-addr` of the cell `nb-cstr` returns, which appends the terminator and refuses an interior zero byte; `cell e`, a `tt-addr` that is `i-bptr` of a cell `c`, or that plus an offset `o`, where `e` is the extent the kernel reads or writes from it, which the row states as a length argument (`write`, `read`, `getdents64`, `sendto`), a constant (a `timespec`'s 16 for `clock_gettime` and each of `nanosleep`'s, `wait4`'s 4, `pipe`'s and `socketpair`'s 8, a `msghdr`'s 56, and the struct size of each `ioctl` request, `fstat`, `fstatfs`, `rt_sigaction` and `openat2`) or a count argument times a stride (`poll`, 8), and `o + e <= len c` is proved at the `i-sys` by `E346`'s facts (F2 and F3 tie `len c` at `i-blen` and `i-bnew`, F5 reads each branch's comparison, F11 adds under its overflow test), so a length taken by `i-blen` of the same cell, or a cell made at a constant length no smaller than the row's, proves with no further fact; `out-cell e`, a `cell e` whose cell was made by `i-bnew` in the block. A cell, offset or extent arriving as a parameter proves nothing unless the block's entry declares its range, as `E346`'s counted loops do, so a one-syscall helper takes the cell and never its address. The result is `tt-i64`, `tt-raw` where the row says so (`mmap`), and for a row that does not return (`exit_group`) the block's declared result type, since no step after it runs. The census at `a170c33b` (§9): of 55 `ti-sys` sites, 37 pass an address; 13 meet the length tie or the path kind as first designed, and 24 need the extent: 16 fixed-size, 1 counted, 2 slices, 5 helpers handed an address | an address is never an integer; the kernel touches no byte outside the cell it is handed; a path is terminated by a routine |
-| B5 | `ck-fn` accepts the block under the image's environment: lowered signatures; block signatures, the library's one list read off its constants' `TFn` parameters and results, which `E369`'s S walk and `enforcement/N8`'s check read too (`E369 SPEC:86`); the conformer's leaves at the signatures their bytes fix, `nb-heap-allocated` to `tt-i64` and `nb-start-sp` to `tt-raw` (`x64/mach.chiral:572-599`); and the declarations, port types read through `E300`'s pin reader | the block is typed |
+| B3 | a block holding `i-sys`, `i-bptr`, `i-rget`, `i-rput` or a byte instruction sits in a `(cat B)` or `(cat C)` module. ⚑ 2026-11-22 (§10): so does a block holding `t-kres`, or an `i-mint` or `i-peel` of a carrier whose row holds `tt-raw`; a mint or peel at any other row may sit in `(cat A)` | question 7 |
+| B4 | each `i-sys` meets its registry row: the block's label registered with that number (`E76`, now at admission as well as emit), and each argument of the row's kind. Kinds: `int`, a `tt-i64`; `raw`, a `tt-raw`; `path`, a `tt-addr` of the cell `nb-cstr` returns, which appends the terminator and refuses an interior zero byte; `cell e`, a `tt-addr` that is `i-bptr` of a cell `c`, or that plus an offset `o`, where `e` is the extent the kernel reads or writes from it, which the row states as a length argument (`write`, `read`, `getdents64`, `sendto`), a constant (a `timespec`'s 16 for `clock_gettime` and each of `nanosleep`'s, `wait4`'s 4, `pipe`'s and `socketpair`'s 8, a `msghdr`'s 56, and the struct size of each `ioctl` request, `fstat`, `fstatfs`, `rt_sigaction` and `openat2`) or a count argument times a stride (`poll`, 8), and `o + e <= len c` is proved at the `i-sys` by `E346`'s facts (F2 and F3 tie `len c` at `i-blen` and `i-bnew`, F5 reads each branch's comparison, F11 adds under its overflow test), so a length taken by `i-blen` of the same cell, or a cell made at a constant length no smaller than the row's, proves with no further fact; `out-cell e`, a `cell e` whose cell was made by `i-bnew` in the block. A cell, offset or extent arriving as a parameter proves nothing unless the block's entry declares its range, as `E346`'s counted loops do, so a one-syscall helper takes the cell and never its address. The result is `tt-i64`, `tt-raw` where the row says so (`mmap`), and for a row that does not return (`exit_group`) the block's declared result type, since no step after it runs. ⚑ 2026-11-22 (§10): a row of result kind `raw` (`mmap`) answers `tt-kres tt-raw`, read only through `t-kres`, so its sign test is the split and no `tt-raw` is compared with an integer. The census at `a170c33b` (§9): of 55 `ti-sys` sites, 37 pass an address; 13 meet the length tie or the path kind as first designed, and 24 need the extent: 16 fixed-size, 1 counted, 2 slices, 5 helpers handed an address | an address is never an integer; the kernel touches no byte outside the cell it is handed; a path is terminated by a routine |
+| B5 | `ck-fn` accepts the block under the image's environment: lowered signatures; block signatures, the library's one list read off its constants' `TFn` parameters and results, which `E369`'s S walk and `enforcement/N8`'s check read too (`E369 SPEC:86`); the conformer's leaves at the signatures their bytes fix, `nb-heap-allocated` to `tt-i64` and `nb-start-sp` to `tt-raw` (`x64/mach.chiral:572-599`); and the declarations, port types read through `E300`'s pin reader. ⚑ 2026-11-22 (§10): `CEnv` also holds the image's carrier rows, and inside a block's check a `tt-data` with a row stands outside `tt-word`'s wildcard in both directions, as `tt-addr`, `tt-raw` and `tt-kres` do, so no block passes a `Pool` or an `Env` through a `tt-word` seat and reads it back as one; lowered code's own checks keep `tal-ty=?` as `enforcement/N15` leaves it | the block is typed |
 | B6 | the label is new to the image, is no compiler-known name (`E262`'s table), no label the conformer writes (`nb-heap-allocated` and the rest of `x-fin`'s, read off `mach-fin` as `E334` reads them, `E334 SPEC:57`), and not `nb-arena-grow` unless it is the library's block of that name | a program cannot stand in for a library routine or the conformer |
 | B7 | the blocks reachable by calls from `nb-arena-grow`, the one block the emitter's encodings call, hold no `i-bnew` and no boxed `i-con`, and call no block that does | the allocator is never re-entered from inside itself (Shard 5). Holds on today's library: the closure is `nb-arena-commit`, `nb-arena-fail`, `nb-get-u64`, `nb-put-u64`, `nb-put-u32`, `nb-sys-mprotect`, none allocating (the audit's walk, §7) |
 | B8 | the block is single-assignment, or it is declined by `E301`'s allocator and emits under `rd-param` with its name and reason in the refusal list (question 5); every library block is single-assignment after the rewrite, and §6's library row fails on any library block declined or refused | questions 5 and 6 |
 | B9 | `bc-own` is `cv-own`; `bc-named` is `cv-known`, its record judged well formed by `E334`, entered as the label's row in `E334`'s image table, read by every caller's encoder and by `E301`'s checker; the block's `TFn` carries the matching `callconv` (`E334 SPEC:49`), else refused; a `bc-named` block whose certificate is refused fails the compile, since only `cv-own` may reach bytes on slots (C6). `E334` seeds every hand label at `cv-own` by origin (`E334 SPEC:57`) and its J2 refuses a hand label given `cv-known` (`:438`); this rule narrows both to labels with no `bc-named` block, a seat of the last step | a block names its boundary registers, checked through calls |
+| B10 | ⚑ 2026-11-22 (§10): a carrier row names a constructor-less type of B5's declarations, a porttype `E383` installs or an empty data; no two rows across the image name one type, the library's counted first, so a program's row for a carrier a library module declares is refused as B6 refuses a library label; its representation's types are those §5a admits | a carrier has one representation, and a program cannot restate the library's |
+| B11 | ⚑ 2026-11-22 (§10): an `i-mint` at a `cr-word tt-i64` row, a descriptor, takes a source `E346`'s facts prove non-negative at the mint (F5 reading the branch of a compare against 0), and an `i-mint` at a `cr-rec` row takes each `tt-raw` field from a `tt-raw` | an errno is never minted into a handle, and a record's address keeps its provenance; where the mint sits is J's |
 
 **The connector**, J, a judge at emit beside `arity-offender`: for every row
 binding an upper name `u` of type `T` to a block `b`, that is each
@@ -431,6 +500,22 @@ position and both types. Each `cw-entry-fn` entry is built at the crossing's
 lowered type and admitted by B5. With `E262` fixing `T` at load, the join is
 checked at both ends.
 
+⚑ 2026-11-22 (§10): a block's signature names a floor porttype or an empty
+data as the `tt-data X targs` `term->ntalty` gives the upper name
+(`compile-front.chiral:77`), and `tal-ty=?`'s nominal arm compares them
+(`check.chiral:74-75`), so a carrier meets a carrier of its own name and never
+a `tt-i64`. The seam widens by one type: `tt-raw` and `tt-kres k` meet an upper
+`I64` only at a `crossing-wraps` row, which is how `mmap`'s word reaches
+`arena.chiral` and `mprotect`'s address comes back. J also places every mint:
+an `i-mint` at carrier `X` stands only in a block each of whose rows has an
+upper result holding `X`, in its type or in a field of a data its type names,
+followed through the declarations; a block holding a mint that no row binds,
+or bound to a row whose result does not hold `X`, is refused naming the block,
+`X` and the row. A peel forges nothing and needs no row. So a capability is
+made where the upper level declares a crossing that makes it, `E159`'s `=>`
+for a linear one, and a program block may mint only under an extern of its own
+whose result holds the carrier.
+
 **The library rewritten:** every hand function (179 at `a170c33b`) onto `LowerBlock` at its typed
 signature, every literal tag a named constructor, the twelve renumbered
 single-assignment, the five laundering functions onto `tt-raw` and the raw
@@ -440,23 +525,71 @@ lists each mismatch before the rewrite and reads zero after). `sys.chiral` and
 `bytes.chiral` declare `(cat B) (alt lower)`; `nb-id`, which touches no byte,
 moves to an `(cat A)` module of its own. Every block enters `E301`'s label map (question 5).
 
+⚑ 2026-11-22 (§10), the rewrite under the carrier rules and the split:
+
+- **The pool.** `nb-pool-create` reads `mmap`'s word through `t-kres` and
+  mints the `Pool` record from the `ok` base and the size; `nb-pool-write`,
+  `nb-pool-read` and `nb-pool-close` peel it, so the base reaches the raw copy,
+  `nb-pool-zero` and `munmap`'s `raw` argument at `tt-raw`, and the `-8` idiom
+  leaves the witness. The memfd's descriptor is minted `Fd` in the branch its
+  compare proves non-negative. Every failure arm keeps today's code and exit,
+  `nb-arena-fail`'s `exit_group`, which is the reset to safe of
+  `records/author-calls.md:821`: no half-made pool reaches the caller, and the
+  base exists only in the `ok` block. The witness moves from a 16-byte cell to
+  a boxed record, which no code above the floor reads (`Pool` is one word to
+  `E265`'s erasure), so each image that links the pool moves and no program
+  sees it.
+- **The arena.** The committed end is a `tt-raw` loaded and stored at `sw64`
+  in the raw slot, rounded up by the `band` arm, and handed to `mprotect` at
+  its `raw` argument.
+- **The descriptor rows.** `nb-sock-connect`, `nb-sock-connect-in`,
+  `nb-sock-listen`, `nb-sock-accept`, `nb-sys-socketpair`, `nb-sock-recv-fd`
+  and `nb-pool-create` test the kernel's integer as today and mint `Sock`,
+  `LSock` or `Fd` in the branch the compare proves non-negative; each failure
+  arm carries the errno into the port's sum as today. A block handed a
+  descriptor peels it to `tt-i64` for B4's `int` kind and hands the cap back
+  at its own type; `nb-poll2` peels both caps to fill the `pollfd` cell.
+- **`nb-id`'s eight rows** become seven blocks in the `(cat A)` module, each
+  at the one signature J compares: `nb-id` at `tt-bytes` to `tt-bytes` for
+  `str->bytes` and `bytes->str`, which J's one cell admits;
+  `nb-adopt-fd`, the mint of `Fd`; `nb-backend-open` and `nb-be-base`, the mint
+  and the peel of `Backend`; `nb-seal-arr`, `nb-seal-bytes` and
+  `nb-seal-harr`, a peel of the buffer and, for two of them, a mint of the
+  array. Six `prim2lib-table` rows are repointed (`erase.chiral:166`, `:170`,
+  `:200-201`). `nb-adopt-fd` tests its integer, since B11 admits no mint from a
+  word no fact bounds: a negative one takes the reset to safe,
+  `exit_group(-EBADF)` through a non-returning block at `Fd`, where `nb-id`
+  handed the word back as an `Fd`. `E199`'s fixture `send-badfd` adopts `-1` to provoke
+  `EBADF` from `sendmsg` (`tools/test/samples/e199/send-badfd.prog:20`); it
+  moves to an unopened non-negative descriptor, which keeps the row's reading.
+- **The close rows.** `sock-close`, `lsock-close` and `fd-close` each take a
+  block of their own (`nb-sock-close`, `nb-lsock-close`, `nb-fd-close`) that
+  peels its cap and calls `nb-sys-close`, which keeps `close` at `tt-i64`; three
+  `crossing-wraps` rows are repointed (`crossing-wraps.chiral:55-57`). None
+  holds an `i-sys`, so none needs a registry row.
+- **The buffers.** `buf-lib`'s allocating routines mint their carrier from the
+  cell they make, the three grows among them, and peel a carrier they are
+  handed.
+- **`Env`.** `nb-env-open` mints it from the `tt-raw` it computes off
+  `nb-start-sp`; `nb-env-view` peels it for `nb-env-scan`'s loads.
+
 ### 5b. Position sweep
 
 A block builds, indexes and crosses: it reaches registers, memory and the
 kernel. The positions are swept in [[banks/attack-position]]; each class
 below is answered.
 
-**Shard 7, the crossing** (`docs/banks/attack-position.md:224-263`). The shard's classes added since 2026-11-18 (`:240-263`: the socket file, abstract names, accept, error arms, the control's truncation, count and kind, close-on-exec, flags, seals and the peer's sizes and offsets, accept floods, pid reuse, credentials) are each held by the row the bank names (`sys-face/SF5`, `SF15`, `shrednet/SN3`, `SN4`, `SN14`, `SN43`, `E199`, `memory-discipline/M15`); the rewrite moves no routine's behaviour and the gate keeps every phase that runs hand code green, so a block changes none. The classes it reaches:
+**Shard 7, the crossing** (`docs/banks/attack-position.md:224-263`). The shard's classes added since 2026-11-18 (`:240-263`: the socket file, abstract names, accept, error arms, the control's truncation, count and kind, close-on-exec, flags, seals and the peer's sizes and offsets, accept floods, pid reuse, credentials) are each held by the row the bank names (`sys-face/SF5`, `SF15`, `shrednet/SN3`, `SN4`, `SN14`, `SN43`, `E199`, `memory-discipline/M15`); the rewrite moves no routine's behaviour (⚑ 2026-11-22, §10: but `adopt-fd`'s on a negative word) and the gate keeps every phase that runs hand code green, so a block changes none. The classes it reaches:
 
 | class | CWE | today at `file:line` | held by |
 |---|---|---|---|
 | the kernel writes past the cell it was handed | 787, 120 | a length argument is any register (`sys.chiral:18-23` reads `blen` of the cell by convention); 16 sites hand a struct with no length argument, and `nb-sys-poll` takes a count unrelated to its cell (PRB-177) | type: B4's `cell e`, the extent the row states, a length, a constant or a count times a stride, proved inside the cell by `E346`'s facts; the upper seat's size is `M16`'s |
 | the kernel writes into an immutable or shared cell | 471 | PRB-195, `nb-poll` writing a caller's cell | type: B4's `out-cell` kind admits only a cell the block made; the caller's type is `M16`'s |
 | a name declared at a type the routine does not keep | 686, 843 | nothing compares the routine with the name (§2, the routes) | gate: J over every row, both ends with `E262` |
-| a value forged from an integer at an address or handle | 822, 843 | five functions pass an integer as a cell (§2) | type: `tt-addr` only from `i-bptr`, `tt-raw` only from a syscall row or a parameter, neither related to `tt-word`; the handle side is `E262`'s pin and `CK31`'s linearity |
+| a value forged from an integer at an address or handle | 822, 843 | five functions pass an integer as a cell (§2) | type: `tt-addr` only from `i-bptr`, `tt-raw` only from a syscall row or a parameter, neither related to `tt-word`; the handle side is `E262`'s pin and `CK31`'s linearity. ⚑ 2026-11-22 (§10): at the floor a carrier is made only by `i-mint`, in a block J binds to a row whose result holds it, a descriptor from a word proved non-negative (B11), the pool's base from a `tt-raw` into a record no form writes; a carrier with a row stays outside `tt-word` inside a block (B5) |
 | an argument truncated at the crossing | 197, 681 | rows carry a name and a number (`sys-check.chiral:17`) | gate: `SC8`'s width column, read by B4 once it lands |
 | a path without its terminator, or with an interior zero byte | 170, 158 | the caller terminates (`sys.chiral:27-29`) | type: B4's `path` kind admits only `nb-cstr`'s result |
-| a kernel error code read as a value; one exit code carrying two meanings | 393, 252 | `nb-arena-fail` exits with `-22` from the pool (`sys.chiral:1335`) | errors as values, the errors-as-values arc, as the bank states; the rewrite keeps each code and moves none |
+| a kernel error code read as a value; one exit code carrying two meanings | 393, 252 | `nb-arena-fail` exits with `-22` from the pool (`sys.chiral:1335`) | errors as values, the errors-as-values arc, as the bank states; the rewrite keeps each code and moves none. ⚑ 2026-11-22 (§10): at the floor, `mmap`'s errno never becomes an address (`t-kres` binds the address in its `ok` block alone) and no errno becomes a descriptor (B11); `adopt-fd` of a negative word now exits `-EBADF` where it handed back an `Fd` |
 | a value read twice from shared memory | 367 | `pool-create` maps `MAP_SHARED` (`sys.chiral:1356`) | `memory-discipline/M15`, as the bank states |
 | a call the effect row did not grant | 862 | `E76` and H8 at emit | gate: B4 at admission, `E76` at emit, H8; a program block holding a syscall needs a registry row, and who widens the registry is `syscall-custody/SC4`'s |
 | a routine builds a constructor at the wrong tag or field order | 843 | PRB-190 | construction: a typed `i-con` names its constructor; erase reads the tag from the declaration (question 8) |
@@ -472,7 +605,7 @@ reaches:
 | a handle leaked or closed twice | linearity is upper's | limit, `(cat B)`; usage tags are `CM10`'s |
 | a checker bomb | `ck-fn` is one forward walk | construction: no normalization at the lower level, so the check is linear in the block's text |
 | a run that never halts | fuel is upper's | `enforcement/N74` |
-| a construct that triggers an open soundness hole | no program block exists | limit: PRB-74's `tt-word` wildcard (`check.chiral:68-77`) reaches a block, since a parameter declared `tt-word` passes J against any upper type and `ck-fn` against any operand, so a block can read an integer as a byte cell; a block holding a byte instruction is `(cat B)` by B3, the wildcard's repair is `enforcement/N15` (`records/author-calls.md:541`), and `N75`'s detector for PRB-74 covers blocks |
+| a construct that triggers an open soundness hole | no program block exists | limit: PRB-74's `tt-word` wildcard (`check.chiral:68-77`) reaches a block, since a parameter declared `tt-word` passes J against any upper type and `ck-fn` against any operand, so a block can read an integer as a byte cell (⚑ 2026-11-22, §10: not as an address, a kernel word or a carrier with a row, which B5 keeps outside the wildcard inside a block); a block holding a byte instruction is `(cat B)` by B3, the wildcard's repair is `enforcement/N15` (`records/author-calls.md:541`), and `N75`'s detector for PRB-74 covers blocks |
 | a probe for ambient authority | `E76`, H8 | gate: a block reaches the kernel only through an `i-sys` its registry row admits (B4) |
 | a speculative-execution gadget; a cache probe loop; rowhammer patterns | no program block exists | the gadget: limit, as Shard 6 below, until `records/author-calls.md:656` is ruled; the probe loop and rowhammer: construction, no form holds a flush instruction |
 | every other class of the shard (resource growth, flow under a secret, a different answer on a second run, an output that does not parse, a crash at an edge input, a declared property, source that reads differently, a dormant trigger, behaviour under observation, an output bomb, a fault under injection, a platform-dependent result, a well-typed lie) | `N75`'s battery, unbuilt | gate: `N75` runs over the program's image whatever wrote it, so a block changes none of these; secret flow inside a block is question 11 |
@@ -506,9 +639,10 @@ register).
   constrains the others.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **Checked lower-level blocks, the hand library among them**: a def at LowerBlock, a closed literal tree of the lower level's constructors, is a block; admitted on every compile by B1 to B9 (literal text, the lower altitude, category B for any byte, address, raw or syscall form, each syscall argument of its registry row's kind with every extent proved inside its cell, ck-fn under the image's environment, a label no program may take from the library, no allocation beneath the emitter's arena calls, single assignment, a boundary named by a convention record); a connector judge J compares every upper name bound to a block with the block's signature. TalTy gains tt-addr and tt-raw outside tt-word; Instr gains i-sys, i-bptr, i-rget, i-rput; TInstr gains ti-rput. Every hand function in sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as a typed single-assignment block, checked at the compiler's self-compile and carried as data, every block on the allocator, one it refuses on slots with its name and reason gated | primitive | TAL's typed register file (TALTOPLAS); WebAssembly validation at load (WASMVALALG); Jasmin's register naming at boundaries and fixed operands, regalloc2's operand constraints (FD-202); FD-14, FD-175 | PAPER | records/author-calls.md:769's block grain under :776 and :788: the lower level was described as typed and authored while every authored function at it was untyped, and the lowering connector's named failure, an untyped bottom, was the hand library. One route, one checker and one connector for the compiler's blocks and a program's. Designed by lowering-and-emit/LE56 | SH |`
+  `| E<NN> | **Checked lower-level blocks, the hand library among them**: a def at LowerBlock, a closed literal tree of the lower level's constructors, is a block; admitted on every compile by B1 to B11 (literal text, the lower altitude, category B for any byte, address, raw or syscall form, each syscall argument of its registry row's kind with every extent proved inside its cell, ck-fn under the image's environment, a label no program may take from the library, no allocation beneath the emitter's arena calls, single assignment, a boundary named by a convention record, one representation per floor carrier, a descriptor minted only from a word proved non-negative); a connector judge J compares every upper name bound to a block with the block's signature and admits a mint only in a block bound to rows whose result holds the carrier. TalTy gains tt-addr, tt-raw and tt-kres outside tt-word; Instr gains i-sys, i-bptr, i-rget, i-rput, i-mint, i-peel; TalTerm gains t-kres, the kernel's value-or-errno split; a LowerCarrier row gives each porttype or empty data its floor representation, the pool's base kept at tt-raw in a typed record; TInstr gains ti-rput. Every hand function in sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as a typed single-assignment block, checked at the compiler's self-compile and carried as data, every block on the allocator, one it refuses on slots with its name and reason gated | primitive | TAL's typed register file (TALTOPLAS); WebAssembly validation at load (WASMVALALG); Jasmin's register naming at boundaries and fixed operands, regalloc2's operand constraints (FD-202); FD-14, FD-175 | PAPER | records/author-calls.md:769's block grain under :776 and :788: the lower level was described as typed and authored while every authored function at it was untyped, and the lowering connector's named failure, an untyped bottom, was the hand library. One route, one checker and one connector for the compiler's blocks and a program's. Designed by lowering-and-emit/LE56 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Checked blocks: LowerBlock and BConv in ssa.chiral; tt-addr, tt-raw; i-sys, i-bptr, i-rget, i-rput through erased-nf, reify, ir, emit-core and the x64 encoder (ti-rget built by E392, ti-rput added); the block reader in the front half; admission B1 to B9 with check.chiral's sys-face rules, B4's extents on E346's facts; the registry rows' argument kinds and extents in target-linux.manifest; connector judge J at emit; sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as typed blocks at (cat B) (alt lower), nb-id at (cat A), nb-cstr added; ti-conn and ti-ncase retired; blocks into E301's label map and allocator, refusals in its PlRef list, and E334's image table | lowering-and-emit/LE56, records/author-calls.md:769, :776, :788, FD-202 | SH |`
+  `| E<NN> | lower-level | design | Checked blocks: LowerBlock, BConv and LowerCarrier in ssa.chiral; tt-addr, tt-raw, tt-kres; i-sys, i-bptr, i-rget, i-rput, i-mint, i-peel and t-kres through erased-nf, reify, ir, emit-core and the x64 encoder (ti-rget built by E392, ti-rput added); the block and carrier reader in the front half; admission B1 to B11 with check.chiral's sys-face rules, B4's extents and B11's non-negative descriptor on E346's facts; the registry rows' argument kinds and extents in target-linux.manifest; connector judge J at emit, with the mint placement; sys.chiral, bytes.chiral and sys-linkage.chiral rewritten as typed blocks at (cat B) (alt lower), the pool's witness a typed record, nb-id split into seven blocks at (cat A), three close blocks, nb-cstr added; ti-conn and ti-ncase retired; blocks into E301's label map and allocator, refusals in its PlRef list, and E334's image table | lowering-and-emit/LE56, records/author-calls.md:769, :776, :788, FD-202 | SH |`
+- ⚑ 2026-11-22 (§10): both rows above carry the revisit's forms and rules (`tt-kres`, `t-kres`, `i-mint`, `i-peel`, `LowerCarrier`, B10, B11, J's mint placement, the pool's record, `nb-id`'s seven blocks, the three close blocks). The catalog and ledger cells written at the mint carry the earlier text.
 - **Question 5, ruled (a)** (`records/author-calls.md:788`). The catalog row's
   last clause, the ledger row's `E301` clause, the library row's refusal pin,
   the size's `E301` seat and step 6 carry the ruling; nothing in this packet
@@ -543,6 +677,22 @@ register).
   - **Images:** every corpus ELF compared to step 0's; the moves are the
     wrappers' corrected results and the renumbered frames under slot
     emission, each listed; the BUILD RULE converges at `C1 == C2`.
+  - ⚑ 2026-11-22 (§10), **the revisit's rows.** Refused, each naming its
+    rule: a `tt-kres` compared with an integer and one passed at a `raw`
+    argument (B4); a program's carrier row for `Fd`, two rows naming one type,
+    a row naming a data with constructors, a row at `tt-word` (B10); a
+    descriptor minted from a parameter no fact bounds and from a word in a
+    compare's negative branch (B11); a mint in a block bound to a row whose
+    result does not hold the carrier, and one in a block no row binds (J); a
+    `Pool` passed at a `tt-word` seat inside a block (B5). Accepted: the pool
+    round trip (`e120_pool_roundtrip`, 42) and a write past the bound (exit
+    234, `nb-arena-fail`'s `-22`) on typed blocks; `adopt-fd` of `-1` exiting
+    247 (`-EBADF`); `send-badfd` reading `EBADF` with its descriptor moved; a
+    fixture block mapping zero bytes, whose `mmap` answers `-EINVAL`, taking
+    `t-kres`'s `err` arm and exiting 234. Mutants: `t-kres`'s window dropped so
+    every word is `ok` (the zero-length fixture takes `ok`); B11's fact dropped (the negative mint
+    compiles); B5's carrier exclusion dropped (the `tt-word` launder
+    compiles); J's mint placement dropped (the unbound mint compiles).
 - **Size:** about 1,320 lines of compiler code (forms and carriers 140, `ti-rget` already built, the
   encoder 40, the reader 250, admission and the sys-face rules 360 with B4's extents, J 190, the
   manifest's argument kinds, extents and their reader 160 with about 55 row edits,
@@ -557,6 +707,13 @@ register).
   `E301`'s label map and allocator, the refusal pin, and B9's records, after `E301`, with owed rows (5) and (6)'s
   amendments in the same commit. Each step touching `lib/` owes
   the BUILD RULE. The basis is §2's counts.
+  ⚑ 2026-11-22 (§10): about 300 lines more of compiler code (`tt-kres`,
+  `t-kres`, `i-mint` and `i-peel` through every walk 90, the carrier reader
+  and B10 40, B11 on `E346`'s facts 40, J's mint placement 50, the record's
+  erasure 50, the `band` arm and `i-rput`'s value 30), about 70 library lines
+  (`nb-id`'s six new blocks, the three close blocks, `nb-adopt-fd`'s test; the
+  pool's witness 14 lines shorter at the erased form, as the probe's patch
+  reads), and about 150 of gate.
 - **Owed rows**, for the session to open, since this run writes one file:
   **(1)** in this arc, a proof of each index a lower-level byte instruction
   reads or writes, so a block holding one can be category A (question 7, Shard
@@ -865,3 +1022,112 @@ run; the `asm` operand-constraint shapes stay unpinned and owed (§2).
 then the session opens owed rows (5) and (6).
 
 ⚑ *2026-11-22: minted `E410`. Owed after the mint (§6 rows 5 and 6): a `doc-audit` of `docs/implementation/rd-packed-cert.md` appending the `:788` amendment beneath `:40-43`, and a `revisit` of `emitted-speed/X19` against `:788` for `:287` and `:539-542`.*
+
+## 10. Revisit, 2026-11-22: `E410`'s SPEC run
+
+Run by `revisit` at `79d4a83c`. **Trigger**, read first:
+`docs/elements/specs/E410-checked-lower-level-blocks-hand-SPEC.md` §2, status
+blocked, with its walkers in `records/probes/session-5ac3cc62-e410-spec.tar.xz`.
+R1: the pool's `mmap` base is tested against 0, stored into a byte cell and
+read back as an integer, with no typed route back to a raw address. R2:
+`E383` (`4e744209`, after §9's re-audit) carries every porttype as
+`nt-data X nil`, so the library rows whose types hold one cannot type under
+§5a. `git diff a170c33b 79d4a83c -- lib/lowering/tal` is empty; the hand
+library is 179 functions (129, 46, 4 by `grep -c '(ti-fn "'`), the count §5a
+and §9 state; §8's 162 is `c33b7022`'s and is dated there.
+
+**Verdict: AMEND.** Shape A with Shape D2 and questions 1 to 17 hold. The
+forms, B3, B4, B5, J and the library's rewrite are corrected in place under
+`⚑`, B10 and B11 join the admission table, and §5b's Shard 7 and 8 rows and
+§6's packet, gate and size carry the change.
+
+**Measured**, on shredtower through `tools/contain/remote.sh -c HEAD`,
+archived with sources and logs in `records/probes/session-5ac3cc62-le56-rv.tar.xz`:
+
+- **The reach of R2.** 15 constructor-less carriers: ten porttypes, nine
+  under `lib/` and `Backend` at `prog/prapanca/backend.chiral:32`, and the
+  five empty buffer datas of `lib/memory/buf.chiral:34-38`. 41 of the 92 library rows,
+  to 34 blocks, bind an upper name whose type holds one, in a parameter, the
+  result, or a field of the result's data: 19 prim rows and 22 crossing rows.
+  19 of them return a carrier their parameters do not hold, and the three
+  grows return a fresh cell at their carrier. The SPEC counted 15, the rows
+  whose signature names a porttype; the rest are `buf-lib`'s rows, `Backend`'s
+  five and the crossings whose result data holds a porttype (`sock-connect`,
+  `socketpair`, `sock-listen`, `pool-create`). Two blocks sit under rows of
+  different carrier types: `nb-id` and `nb-sys-close` (§2).
+- **The reach of R1.** Two places hold a raw address in memory: the pool's
+  byte cell, and the arena's raw slot, whose committed end is stored at
+  `sys.chiral:159`, reloaded at `:183` and rounded up by `band` at `:194`. §5a
+  as written held a rule for neither the `band` nor the store of an address.
+- **The record witness runs.** `pool-witness.patch` rewrote the four pool
+  routines' erased forms: the witness a boxed two-field record by `ti-cona`,
+  read by a one-branch boxed `ti-tcase`, and `mmap`'s word split at
+  `[-4095, -1]`. The base binary `bin/chirality-bin` (2,302,356 B) and C1, built
+  from the patched blob of `prog/compiler.prog` (2,302,356 B, differing from the
+  base): `e120_pool_roundtrip` exits 42 under both, `e199/send-ok` 42 and 42,
+  `e199/send-closed` 42 and 42, and a write past the bound 234 and 234
+  (`nb-arena-fail`'s `-22`). Each image moved at an equal size. The `mmap`
+  error arm was not provoked.
+
+**R1, the rule chosen: the base kept in a typed record.** `Pool`'s floor
+representation is `cr-rec (tt-raw tt-i64)`: minted from `t-kres`'s `ok` base
+and the size, peeled to a `tt-raw` and a `tt-i64`. A record has no store form
+and stands outside `tt-word` inside a block, so the base read back is the base
+minted, at its type. `mmap` answers `tt-kres tt-raw`, split by `t-kres` on the
+kernel's errno window, so its sign test is the split and the address exists
+only in the `ok` block. The arena's slot is raw memory: `i-rput` stores a
+`tt-raw` at `sw64` there and `i-rget` reloads it, under the category B hold the
+initial stack already rests on, and `band` of a `tt-raw` and a `tt-i64` gives
+its round-up.
+
+**R2, the rules chosen: a carrier row, two retyping forms, and every mint
+placed.** A block names a porttype as `E383` carries it, `tt-data X targs`,
+and J compares that with the upper name by `tal-ty=?`'s nominal arm, so a
+carrier never meets a `tt-i64`. A `LowerCarrier` row states once per image the
+word behind each carrier a block mints or peels (B10). `i-peel` reads that word
+and needs no warrant. `i-mint` makes a carrier only in a block J binds to rows
+whose result holds it, so a capability is made where the upper level declares
+a crossing that makes it, and a descriptor only from a word `E346`'s facts
+prove non-negative (B11), so no errno becomes a handle. `nb-id`'s eight rows
+become seven blocks, one signature each, and the shared close becomes three
+blocks over `nb-sys-close`.
+
+**Weighed and not taken**, from the SPEC's list: a seam under which a carrier
+meets a block's `tt-i64` at a library row would leave every carrier an integer
+inside its block, so a descriptor could be minted from any word and the floor
+would stay untyped where the upper level types; `i-rget` minting `tt-raw` from
+a `tt-addr` base would make every byte cell, written by any `i-bput`, a source
+of addresses; a handle argument kind at a syscall's descriptor is subsumed by
+the peel and `int`, one rule fewer. The value-or-errno kind is taken for the
+`raw` rows alone: a descriptor is an integer, so the compare already gives B11
+its fact.
+
+**The reset to safe** (`records/author-calls.md:821`). Each failure arm these
+rules touch ends in a safe state: `t-kres`'s `err` block holds no address; the
+pool's failures take `nb-arena-fail`'s `exit_group` as today, so no half-made
+pool reaches its caller; the descriptor rows' failures carry the errno into the
+port's sum and mint nothing; `adopt-fd` of a negative word, which B11 refuses
+to mint, exits `-EBADF` where `nb-id` handed it back as an `Fd`. That last is
+the one behaviour that moves, and `E199`'s `send-badfd` fixture moves with it.
+
+**Limit kept.** The pool record's size is tied to the mapped length by the
+block's construction alone, as every raw-region write is, under B3's
+category B; `M15` and `M16` keep their rows.
+
+**Prior art.** FD-214's pin of the Linux eBPF verifier types a helper's
+error-or-size result with `-MAX_ERRNO` as its floor (`LXBPFVERC:10196-10197`),
+a value-or-errno result typed at a verifier, which `t-kres` follows; FD-14's
+TAL types every word of a register file and a heap record, the record witness's
+ground. Queries: `records/findings.md` for `rustix`, `MAX_ERRNO`, `-4095` and
+`value-or-errno` returned nothing, and `.planning/sources/` for `MAX_ERRNO`
+returned only the eBPF verifier's pins. Owed, unpinned: Linux's
+`include/linux/err.h` (`MAX_ERRNO`, `IS_ERR_VALUE`), musl's `__syscall_ret`,
+rustix's owned-descriptor returns and Go's `syscall` errno split.
+
+**Next step.** The `E410` SPEC re-run seats this section: the forms at step 1,
+the carrier reader and B10 at step 2a, B4's `raw` kind and B11 at step 2b, J's
+mint placement at steps 3 and 4c, `nb-id`'s seven blocks at step 4a, the pool,
+the arena, the descriptor rows and the close blocks at steps 4b1 and 4b2, and
+the gate rows of §6. Owed to the session: the catalog and ledger cells, which
+carry the packet's earlier text, and `E199`'s fixture move, which the SPEC
+plans.
