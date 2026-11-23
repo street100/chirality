@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "0e6ad762c1cb374dc328c190ec2ed5f58af517ac392270ae72170c82a5e2b70c")
+    (cond ((str-eq w "@Q@") "de729b1418f0f40c96f4a4e231508ff5db91c45149b323d3f00a21d118b5a08d")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
@@ -554,6 +554,13 @@
                                  (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
                       (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))
 
+; ⚑ Q RE-PINNED BY E406 (2026-11-23). nb-sock-try-send joined sys-lib
+; mid-list, which every image carries, so every image moves from that routine
+; on. q_no_buffer's pin moves from 0e6ad762 under the base binary (c772b85b) to
+; de729b14 under E406's C3 (634e3e72), read by this phase on shredtower, where
+; every MB mutant's red set was its pinned set plus Q until the pin moved. The
+; pin moved in place at :331.
+;
 ; ⚑ Q RE-PINNED BY E392 (2026-11-22). Ten routines joined sys-lib and x-fin
 ; gained nb-start-sp and the startsp cell, which every image carries, and the
 ; entry stub opens with a 13-byte store of the kernel's rsp, so every image moves

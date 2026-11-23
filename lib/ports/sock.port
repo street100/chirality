@@ -49,6 +49,22 @@
 (data LisR ()
   (lis-r (1 l LSock))
   (lis-err (msg Str)))
+; a write that neither blocks nor signals (E406): one sendto under
+; MSG_DONTWAIT and MSG_NOSIGNAL of at most 2240 B, the smallest stream
+; buffer, so it is queued whole or refused. Every arm returns the Sock: the
+; kernel leaves the descriptor valid on each. ts-sent: all of it queued (an
+; empty payload to an open peer too). ts-full: EAGAIN, nothing queued.
+; ts-cut: unreachable under the bound; if it comes, the stream's framing is
+; lost, so close the Sock (sfd-cut's rule). ts-hup: EPIPE or ECONNRESET, the
+; peer is gone. ts-err: the positive errno; 90 (EMSGSIZE) for a payload above
+; 2240 B, with nothing written. Tags in declaration order: ts-sent 0,
+; ts-full 1, ts-cut 2, ts-hup 3, ts-err 4.
+(data TrySendR ()
+  (ts-sent (1 s Sock))
+  (ts-full (1 s Sock))
+  (ts-cut  (n I64) (1 s Sock))
+  (ts-hup  (1 s Sock))
+  (ts-err  (errno I64) (1 s Sock)))
 (data SendR ()
   (send-r (1 s Sock))
   (send-err (msg Str)))
@@ -95,6 +111,7 @@
 (extern sock-accept (=> (1 l LSock) AccR))
 (extern lsock-close (=> (1 l LSock) Unit))
 (extern sock-send (=> (1 s Sock) Bytes SendR))
+(extern sock-try-send (=> (1 s Sock) Bytes TrySendR))
 (extern sock-send-fd (=> (1 s Sock) Bytes (1 f Fd) SendFdR))
 (extern sock-recv-fd (=> (1 s Sock) (refine I64 (> 0)) RecvFdR))
 (extern sock-recv (=> (1 s Sock) (refine I64 (> 0)) RecvR))

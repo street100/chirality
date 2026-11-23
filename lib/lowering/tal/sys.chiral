@@ -1112,6 +1112,82 @@
         nil))
         none))))))
 
+; E406 -- nb-sock-try-send(sock, bytes): the write AR4's delivery issues under
+; records/author-calls.md:816 (d). One sendto(fd, ptr, len, MSG_DONTWAIT |
+; MSG_NOSIGNAL, NULL, 0), nr 44, of a payload no longer than 2240 B, the
+; smallest AF_UNIX stream buffer (LXAFUNIXC:2313-2317 at the SO_SNDBUF floor,
+; LXSOCKCOREC:1328), so a send is one buffer, queued whole or refused. Above
+; it, ts-err 90 (EMSGSIZE, seqpacket's own answer) with no call. r = len is
+; tested first, so an empty payload to an open peer is ts-sent. ts-cut is
+; unreachable under the bound and kept so the split is total. EINTR cannot
+; come back under MSG_DONTWAIT (LXSOCKCOREC:2923-2927) and would be ts-err.
+; No arm closes the descriptor: the kernel leaves it valid on every return.
+; Issues ti-sys 44 -> its own E76 row (nb-sock-try-send->44). TrySendR tags:
+; ts-sent 0, ts-full 1, ts-cut 2, ts-hup 3, ts-err 4.
+(def nb-sock-try-send-t TIFn
+  (ti-fn "nb-sock-try-send" 2 26
+    (t-seq (ti-bptr 2 1)                                ; ptr
+    (t-seq (ti-blen 3 1)                                ; len
+    (t-seq (ti-const 4 2240)                            ; the bound
+    (t-seq (ti-prim 5 (op-lti) 4 3)                     ; 2240 < len ?  (true=tag0=REFUSE)
+      (ti-tcase 5 false
+        (cons (pair (pair 0 nil)                         ; tag0: above the bound, no call
+          (t-seq (ti-const 6 90)                        ; EMSGSIZE
+          (t-seq (ti-cona 7 4 (cons 6 (cons 0 nil)))    ; (ts-err 90 sock)  tag4
+            (ti-ret 7))))
+        (cons (pair (pair 1 nil)                         ; tag1: one buffer at most
+          (t-seq (ti-const 8 16448)                     ; MSG_DONTWAIT|MSG_NOSIGNAL
+          (t-seq (ti-const 9 0)
+          (t-seq (ti-sys 10 44 (cons 0 (cons 2 (cons 3 (cons 8 (cons 9 (cons 9 nil)))))))  ; sendto(fd, ptr, len, flags, NULL, 0)
+          (t-seq (ti-prim 11 (op-eqi) 10 3)             ; r = len ?  (true=tag0=SENT)
+            (ti-tcase 11 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-cona 12 0 (cons 0 nil))      ; (ts-sent sock)  tag0
+                  (ti-ret 12)))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-prim 13 (op-lei) 9 10)       ; 0 <= r ?  (true=tag0=CUT)
+                  (ti-tcase 13 false
+                    (cons (pair (pair 0 nil)
+                      (t-seq (ti-cona 14 2 (cons 10 (cons 0 nil)))   ; (ts-cut r sock)  tag2
+                        (ti-ret 14)))
+                    (cons (pair (pair 1 nil)
+                      (t-seq (ti-const 15 -11)
+                      (t-seq (ti-prim 16 (op-eqi) 10 15)              ; EAGAIN ?
+                        (ti-tcase 16 false
+                          (cons (pair (pair 0 nil)
+                            (t-seq (ti-cona 17 1 (cons 0 nil))        ; (ts-full sock)  tag1
+                              (ti-ret 17)))
+                          (cons (pair (pair 1 nil)
+                            (t-seq (ti-const 18 -32)
+                            (t-seq (ti-prim 19 (op-eqi) 10 18)        ; EPIPE ?
+                              (ti-tcase 19 false
+                                (cons (pair (pair 0 nil)
+                                  (t-seq (ti-cona 20 3 (cons 0 nil))  ; (ts-hup sock)  tag3
+                                    (ti-ret 20)))
+                                (cons (pair (pair 1 nil)
+                                  (t-seq (ti-const 21 -104)
+                                  (t-seq (ti-prim 22 (op-eqi) 10 21)  ; ECONNRESET ?
+                                    (ti-tcase 22 false
+                                      (cons (pair (pair 0 nil)
+                                        (t-seq (ti-cona 23 3 (cons 0 nil))   ; (ts-hup sock)  tag3
+                                          (ti-ret 23)))
+                                      (cons (pair (pair 1 nil)
+                                        (t-seq (ti-prim 24 (op-sub) 9 10)    ; errno = 0 - r
+                                        (t-seq (ti-cona 25 4 (cons 24 (cons 0 nil)))   ; (ts-err errno sock)  tag4
+                                          (ti-ret 25))))
+                                      nil))
+                                      none))))
+                                nil))
+                                none))))
+                          nil))
+                          none))))
+                    nil))
+                    none)))
+              nil))
+              none))))))
+        nil))
+        none)))))))
+
 ; E339 -- sock-recv-fd: one recvmsg (47) with a one-descriptor SCM_RIGHTS slot
 ; under MSG_CMSG_CLOEXEC (docs/arcs/parts/shrednet-SN3.md, Shape A).
 ; nb-sys-recvmsg owns the one ti-sys and its E76 row (nb-sys-recvmsg->47 in
@@ -3686,6 +3762,7 @@
   (cons nb-sock-recv-t
   (cons nb-sock-send-rest-t
   (cons nb-sock-send-fd-t
+  (cons nb-sock-try-send-t
   (cons nb-sys-recvmsg-t
   (cons nb-sock-recv-fd-t
   (cons nb-rfd-count-t
@@ -3704,4 +3781,4 @@
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
           (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t
     (cons nb-time-mono-t (cons nb-sleep-ms-t (cons nb-poll2-t (cons nb-env-open-t (cons nb-env-view-t   ; E392
-    (cons nb-env-scan-t (cons nb-env-key-t (cons nb-env-len-t (cons nb-env-copy-t (cons nb-env-close-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+    (cons nb-env-scan-t (cons nb-env-key-t (cons nb-env-len-t (cons nb-env-copy-t (cons nb-env-close-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

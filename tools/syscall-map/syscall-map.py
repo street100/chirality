@@ -152,6 +152,7 @@ FACE_TO_SYSCALL = {
     "sock-send": ["sendto"], "sock-recv": ["recvfrom"], "sock-close": ["close"],
     "sock-send-fd": ["sendmsg", "sendto"], "poll2": ["poll"],
     "sock-recv-fd": ["recvmsg"],
+    "sock-try-send": ["sendto"],
     "spawn": ["clone", "execve"], "halt": [],
 }
 

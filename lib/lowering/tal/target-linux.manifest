@@ -47,6 +47,7 @@
     (cons (sys-row "nb-sock-send-go"       1)   ; E125: sendall worker issues write (nr 1)
     (cons (sys-row "nb-sock-recv"          0)   ; E125: recv issues read (nr 0)
     (cons (sys-row "nb-sock-send-rest"    44)   ; E199: fd-pass tail, sendto MSG_NOSIGNAL
+    (cons (sys-row "nb-sock-try-send"     44)   ; E406: sock-try-send, sendto MSG_DONTWAIT|MSG_NOSIGNAL
     (cons (sys-row "nb-sys-recvmsg"       47)   ; E339: recvmsg, one SCM_RIGHTS slot, MSG_CMSG_CLOEXEC (LXSYSTBL64:59)
     (cons (sys-row "nb-sys-socketpair"    53)   ; E126: socketpair(AF_UNIX, SOCK_STREAM)
     (cons (sys-row "nb-sys-socket"        41)   ; E127: socket(AF_UNIX, SOCK_STREAM)
@@ -74,4 +75,4 @@
     (cons (sys-row "nb-sys-pidfd-open"   434)   ; E257: pidfd_open, the run's name by its pidfd inode (LXSYSTBL64:361)
     (cons (sys-row "nb-sys-fstat-ino"      5)   ; E257: fstat, the pidfd's st_ino (LXSYSTBL64:17)
     (cons (sys-row "nb-sys-fstatfs-type" 138)   ; E257: fstatfs, the pidfd on pidfs (LXSYSTBL64:150)
-          (nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
