@@ -3,7 +3,7 @@ element: E214
 slug: key-context-index-every-keyed
 title: "**The key-and-context index: every keyed output carries an erased key term and its use label, so an output used under another opened root …"
 design: arcs/parts/crypto-primitives-K36.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -140,7 +140,7 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   phase number: `192` occurs nowhere in `tools/test/run-tests.sh` on
   2026-11-22 (the highest `run_phase` is 165), nor as a phase in another
   SPEC or arc. If a row moves, stop and report it.
-- **Rests on:** `E207`, `N53`/`E331`, `N54`, `LE34`/`E243`. ⚑ *2026-11-23, CP-109: these four, and `E206` step 0 built, are confirmed before step 1b; before step 1a only the compiler-blob count and the anchor grep run (§9, the steps).*
+- **Rests on:** `E207`, `N53`/`E331`, `N54`, `LE34`/`E243`. ⚑ *2026-11-23, CP-109: these four, and `E206` step 0 built, are confirmed before step 1b; before step 1a only the compiler-blob count and the anchor grep run (§9, the steps).* ⚑ *Re-audit 2026-11-23: "the anchor grep" names no check of step 0; before step 1a the compiler-blob count runs alone, with `lib/crypto/keyguar.chiral` confirmed absent (§10).*
 - **Size:** S.
 
 ### Step 1: the index, the key, its reader, the wire and the guarantee
@@ -262,8 +262,8 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   `bo-imports` holds `crypto/keyix` (design `:284` (a)). In each read extent: ⚑ *2026-11-22, CP-99: read each listed file alone; a `crypto/` module is a file keyed `crypto/<p>` by its path, an importer a file whose own top-level forms hold `(import "crypto/keyix")`; no extent and no `bo-imports` is read (§7, the listing).* ⚑ *Re-audit: an importer is a file whose import forms name `crypto/keyix` or any module that carries it under `E331`'s `carry` mark, closed transitively (§8, the reach through `carry`).*
   - an **indexed type** is a `data` whose first parameter's kind is `KeyIx`; ⚑ *CP-99: every parameter kind is also classified by step 6's head rule (§7, item 4).* ⚑ *Re-audit: a `data` with exactly one parameter of kind `KeyIx`, at any position, its index the argument there; two or more such parameters are named (§8, the index at any parameter).*
     a **key** is `Key` or `Node`; an **indexed output** is an indexed type ⚑ *2026-11-22: `E216` step 4 adds `Ratchet` to this key set in the commit that declares it (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md`).*
-    other than a key; ⚑ *2026-11-23, CP-109: other than a key or an **indexed handle**, an indexed type outside the key set whose every field is a porttype or a handle; a handle owes no exit (§9, indexed handles).*
-  - a `def` or `declare` **names a key** when ⚑ *2026-11-23, CP-109: a domain whose indexed types are all handles names no key (§9).* a domain position's type holds
+    other than a key; ⚑ *2026-11-23, CP-109: other than a key or an **indexed handle**, an indexed type outside the key set whose every field is a porttype or a handle; a handle owes no exit (§9, indexed handles).* ⚑ *Re-audit: the key set is read first and holds every indexed type with a field, in any arm, whose type spells a key, closed under that rule; a key field never leaves a type an indexed output (§10, key holders).*
+  - a `def` or `declare` **names a key** when ⚑ *2026-11-23, CP-109: a domain whose indexed types are all handles names no key (§9).* ⚑ *Re-audit: the result rule still reads that def, and each such def it would name is printed as a **reader** beside the exits and pinned by C6 (§10, readers).* a domain position's type holds
     a key or an indexed type anywhere within it (`:284` (c)); ⚑ *CP-99: under any of `->`, `=>`, `->1`, `=>1`, the binder's quantity and name included in the item scanned (§7, items 1 and 2).*
   - such a def's result head is an indexed type, `Unit`, `Wire`, or a binder ⚑ *Re-audit: `Wire` only for a send exit, whose domain holds no key; a binder only when no function argument feeds it (§8, the result rule's two escapes).*
     of its own arrow, which is parametric and cannot carry a key's bytes
@@ -358,14 +358,14 @@ a1 to a3 (`.../scratchpad/K36-revisit/`) fail as CP-82 records.
   refused, M1 to M4 each on their red set; after step 4, the re-run phases
   unchanged; after step 5, C1 to C6 `ok`, M5 and M6 on theirs; after step 6,
   C7 to C9 `ok`, M7 to M9 on theirs; after step 7, F1 and F2 `ok`, M10 on
-  its own. `registration.sh` stays green. ⚑ *CP-99: step 5 adds C13 to C15 with M13 to M15, step 6 adds C11, C12, C16 with M11, M12, M16, M17 (§7); `E216` step 4 adds C10, MK1 and MK2.* ⚑ *Re-audit: step 5 also adds C19, C20 with M18 to M20, M23, M24; step 6 adds C17, C18 with M21, M22 (§8).* ⚑ *2026-11-23, CP-109: step 5 also adds C22 with M26 to M28; step 6 adds C21 with M25 (§9).*
+  its own. `registration.sh` stays green. ⚑ *CP-99: step 5 adds C13 to C15 with M13 to M15, step 6 adds C11, C12, C16 with M11, M12, M16, M17 (§7); `E216` step 4 adds C10, MK1 and MK2.* ⚑ *Re-audit: step 5 also adds C19, C20 with M18 to M20, M23, M24; step 6 adds C17, C18 with M21, M22 (§8).* ⚑ *2026-11-23, CP-109: step 5 also adds C22 with M26 to M28; step 6 adds C21 with M25 (§9).* ⚑ *Re-audit: step 5 also adds M29 to M32, C22 grown to seven fixture modules (§10).*
 - **Named phase:** "the key-and-context index (E214)", `keyix.sh`, at the
   number step 0 claims (192 free on 2026-11-22).
 - **Mutant:** M1 to M10 above, each run by the front end, each reddening
   exactly its pinned set. An unchanged or empty mutant reads red, as
   `prog/gate-shamir.chiral:641-648` does.
 - **Done when:** `tools/test/run-tests.sh` dispatches `keyix.sh`, every row
-  prints `ok`, and all ten mutants run and redden exactly their rows. ⚑ *CP-99: seventeen mutants, M1 to M17.* ⚑ *Re-audit: twenty-four, M1 to M24 (§8).* ⚑ *2026-11-23, CP-109: twenty-eight, M1 to M28 (§9).*
+  prints `ok`, and all ten mutants run and redden exactly their rows. ⚑ *CP-99: seventeen mutants, M1 to M17.* ⚑ *Re-audit: twenty-four, M1 to M24 (§8).* ⚑ *2026-11-23, CP-109: twenty-eight, M1 to M28 (§9).* ⚑ *Re-audit: thirty-two, M1 to M32 (§10).*
 
 ## 5. Residue and links
 
@@ -900,7 +900,7 @@ key spellings only. `lib/crypto/keccak-p.chiral:31` and `:60` pass. A
 | M18 | in the scratch `lib/crypto/`, a file named `prim`, a newline, and a copy of `crypto/prim`'s listing line | {C14} |
 | M19 | `crypto/prim.port` beside `crypto/prim.chiral` in the scratch lib | {C14} |
 | M20 | `crypto/stub.port` in the scratch lib, holding `(extern stub-leak (-> (0 i KeyIx) (=> (Key i) Bytes)))` | {C6}: a non-carrier outside the pin, its extern named |
-| M21 | the feeding test dropped | {C17} |
+| M21 | the feeding test dropped | {C17} ⚑ *re-audit 2026-11-23: {C17, C22}, since C22's `peek-k` stops printing as a reader (§10)* |
 | M22 | `Wire` admitted as a result beside a key | {C18} |
 | M23 | the indexed type read at the first parameter only | {C19} |
 | M24 | the reach cut to direct importers of `crypto/keyix` | {C20} |
@@ -1052,7 +1052,7 @@ module headers carry both clauses for the same reason.
 
 | step | lands | rests on |
 |---|---|---|
-| 0 | nothing | before 1a, the compiler-blob count and the anchor grep; before 1b, `E207`, `N53`/`E331`, `N54` and `E243`'s phase 46 confirmed, and `E206` step 0 built |
+| 0 | nothing | before 1a, the compiler-blob count and the anchor grep ⚑ *re-audit: the count alone, `keyguar.chiral` absent (§10)*; before 1b, `E207`, `N53`/`E331`, `N54` and `E243`'s phase 46 confirmed, and `E206` step 0 built |
 | 1a | `crypto/keyguar` | `prelude/prelude` alone |
 | 1b | `crypto/keyix` over `Bytes32` | 1a; `E206` step 0 (`Bytes32`, which itself rests on 1a, `N54`, `N53`); `E207` built; `N54` for `kr` and `key`; `N53`/`E331`; `E243` |
 | 2 | `with-root` over `Bytes32` | `E216` step 1 (`Node`, after 1b); `N54`; `N53`/`E331`; `LE60`/`E325` ungated; `KC17` for the carrier |
@@ -1128,39 +1128,39 @@ it. The class:
   set whose every field, in every arm, is a porttype declared in a listed
   file or a handle. The set is the least one closed under that rule, so
   `NextR`, `AdmitR` and `FailR` join once their fields' records have, and a
-  type that refers to itself through a field joins only through a
+  type that refers to itself through a field joins only through a ⚑ *re-audit: never joins; the least set grows from the empty one and a self-referring field is never in it first, so the type is an indexed output (§10)*
   non-recursive arm. Fields are read by `parse-field-spec` and `parse`, as
   every field is (§8, one reader). A field of any other type, `Bytes`,
-  `Bytes32`, `I64`, a key, an indexed output or a binder among them, leaves
+  `Bytes32`, `I64`, a key, an indexed output or a binder among them, leaves ⚑ *re-audit: a field spelling a key makes the type a key, read before this rule (§10, key holders)*
   the type an indexed output, which owes exits and is named where it has
   none. The rule errs toward naming.
 - **Exits.** An extent whose indexed types are all handles owes no exit.
 - **What names a key.** A domain whose indexed types are all handles names
-  no key, so the result rule does not read its def: `nonce-take-chacha`
-  passes. Its bytes are public by the field rule, and E414's own census C2
+  no key, so the result rule does not read its def: `nonce-take-chacha` ⚑ *re-audit: it reads the def, and what it would name prints as a reader (§10)*
+  passes. Its bytes are public by the field rule, and E414's own census C2 ⚑ *re-audit: the field rule holds a handle's value free of bytes; bytes a crossing reads off its port are a body effect, and a porttype such as `Pool` takes and returns `Bytes` (`lib/ports/pool.port:27`, `:30`, `PoolReadR` at `:19`). The takes are printed as readers and pinned (§10, readers)*
   reads the module's exports
   (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:404-406`).
-  The census leaves the takes uncounted. `E414`'s §2 asked for a count
+  The census leaves the takes uncounted. `E414`'s §2 asked for a count ⚑ *re-audit: counted, as `E414` asked; the count pins every unindexed result out of a handle, which is the door the class opens (§10)*
   (`:89` there), and a count of readers over a record that holds no key
   bytes would state nothing about key bytes.
 - **Openers.** A handle is no indexed output, so it never satisfies the
   opener's same-term test. A def from `(Key i)` and a handle to an
   unindexed result is named.
 - **Results.** A handle is an indexed type, so a def naming a key may return
-  one, as `nonce-admit-*` and `E246`'s indexed verdict do, and a callback
+  one, as `nonce-admit-*` and `E246`'s indexed verdict do, and a callback ⚑ *re-audit: `E246`'s verdict alone (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:544-551`); `nonce-admit-*` take a `FailCap` and no key (`:290-291` there), so they name no key and return an indexed type, no reader (§10)*
   binder of handle type is clean under the feeding rule (§8).
 - **Print.** The judge prints each extent's handles by name, beside its
-  line and exits, so C6 pins the handle set per module.
+  line and exits, so C6 pins the handle set per module. ⚑ *re-audit: and its readers by name (§10)*
 
 | row | fixture | verdict | step |
 |---|---|---|---|
-| C22 | `e214/c22/ports/h.port` declaring `(porttype RawH)`; `e214/c22/hmod` importing `crypto/keyix`, `crypto/keyguar` and it, stating its line, with (a) `(data HTok ((i KeyIx)) (htok (1 h RawH)))`, `(data HR ((i KeyIx)) (hr-live (1 t (HTok i))) (hr-dead))` and `htake (-> (0 i KeyIx) (=> (1 t (HTok i)) Bytes))`; (b) `hleak (-> (0 i KeyIx) (=> (Key i) (1 t (HTok i)) Bytes))`; (c) `(data HB ((i KeyIx)) (hb (1 h RawH) (b Bytes)))` and `hbr (-> (0 i KeyIx) (=> (HB i) Bytes))` | (a) prints handles `HTok HR`, no exit owed, `htake` not named; (b) named; (c) `HB` an indexed output, the module named for its missing exits, `hbr` named | 5 |
+| C22 | `e214/c22/ports/h.port` declaring `(porttype RawH)`; `e214/c22/hmod` importing `crypto/keyix`, `crypto/keyguar` and it, stating its line, with (a) `(data HTok ((i KeyIx)) (htok (1 h RawH)))`, `(data HR ((i KeyIx)) (hr-live (1 t (HTok i))) (hr-dead))` and `htake (-> (0 i KeyIx) (=> (1 t (HTok i)) Bytes))`; (b) `hleak (-> (0 i KeyIx) (=> (Key i) (1 t (HTok i)) Bytes))`; (c) `(data HB ((i KeyIx)) (hb (1 h RawH) (b Bytes)))` and `hbr (-> (0 i KeyIx) (=> (HB i) Bytes))` | (a) prints handles `HTok HR`, no exit owed, `htake` not named; (b) named; (c) `HB` an indexed output, the module named for its missing exits, `hbr` named ⚑ *re-audit: (a) "no exit owed" and (c) "named for its missing exits" cannot both hold of one module; the fixtures sit in modules of their own, (a) also prints `htake` as a reader, (c) gains `HO`, and (d) to (f) join (§10, C22)* | 5 |
 
 | mutant | the edit | red set |
 |---|---|---|
 | M26 | the handle class dropped, every indexed type outside the key set an output | {C22}: (a)'s module named for its exits and `htake` named. Once `crypto/nonce-cell` lands, the commit landing second pins {C6, C22} |
 | M27 | a handle accepted as the opener's indexed output | {C22}: (b) passes |
-| M28 | the field rule reads each arm's first field only | {C22}: (c)'s `HB` reads as a handle and `hbr` passes. Every indexed output in the tree's SPECs holds `Bytes` first (`FCt` at `:203`, `DuplexOut` at `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:709-710`, `DomCommit` at `docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:308`, C19's `KO`), so no other row moves |
+| M28 | the field rule reads each arm's first field only | {C22}: (c)'s `HB` reads as a handle and `hbr` passes. Every indexed output in the tree's SPECs holds `Bytes` first (`FCt` at `:203`, `DuplexOut` at `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:709-710`, `DomCommit` at `docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:308`, C19's `KO`), so no other row moves ⚑ *re-audit: `DomCommit` is at `:346` there; `DomMatched` (`:369` there) holds a `DomCommit` first and `OtkR` an `Otk` first (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:268`), neither a porttype nor a handle, so the conclusion holds; under M28 (c)'s `HO` also moves (§10)* |
 
 ### C6, the rows this revisit adds
 
@@ -1171,8 +1171,8 @@ census's or the module's.
 |---|---|---|
 | `crypto/keyguar` | `empty` | step 1a; the existing C6 list (`:290`) |
 | `crypto/keccak-sponge` | `empty` | `E206` step 0 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:349`), replacing `:634`'s step 3 |
-| `crypto/nonce-cell` | `g-brand`; handles `NonceCell NonceTok CellDead FailCap CapDead NextR AdmitR FailR`; no exit | `E414` step 2 (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:262`, `:295`) |
-| `crypto/commit` | `empty`; exits `dom-commit-wire` and `dom-commit-parse` | `E417` steps 1 and 5 (`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:165-174`, `:319-320`), under the finding below |
+| `crypto/nonce-cell` | `g-brand`; handles `NonceCell NonceTok CellDead FailCap CapDead NextR AdmitR FailR`; no exit ⚑ *re-audit: readers `nonce-take-chacha nonce-take-duplex` (§10)* | `E414` step 2 (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:262`, `:295`) |
+| `crypto/commit` | `empty`; exits `dom-commit-wire` and `dom-commit-parse` | `E417` steps 1 and 5 (`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:165-174`, `:319-320`), under the finding below ⚑ *re-audit: read in the working tree, the line at `:180-189` there and the exits at `:348-353`; `dom-commit-parse` takes `Wire` alone (§10)* |
 | `crypto/record` | its line, from its SPEC | `E415`, minted and unspecced; the design names `lib/crypto/record.chiral` (`docs/arcs/parts/crypto-primitives-K63.md:352`) and a line is owed by the census's reach over every `crypto/` file (`:262`) |
 
 ### Found outside this trigger's reach and left as written
@@ -1186,7 +1186,7 @@ census's or the module's.
   step 0 stops on exactly this reading
   (`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:186-189`).
   Owed: a revisit of this SPEC with `E417` as trigger, on whether an indexed
-  output beside `Wire` that fixes the result's index may stand in a receive
+  output beside `Wire` that fixes the result's index may stand in a receive ⚑ *re-audit: decided; the census rule stands and `E417`'s signature was wrong. Its own §2 refused the argument (`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:92`, `:102-108`), and its step 5 in today's working tree reads `(-> (0 i KeyIx) Wire (Maybe (DomCommit i)))` (`:348-351` there). No revisit is owed here (§10)*
   exit.
 - **`K63`'s sealing call in `keyix`.** The audit-record design puts `KC81`'s
   sealing call in `keyix`, reading `rb` and returning a sealed carrier beside
@@ -1199,7 +1199,7 @@ census's or the module's.
 ### Rows and mutants
 
 Rows C21 (step 6) and C22 (step 5). Mutants M25 (step 6), M26 to M28 (step
-5): twenty-eight in all, M1 to M28, each with its red set above.
+5): twenty-eight in all, M1 to M28, each with its red set above. ⚑ *Re-audit: M29 to M32 at step 5, thirty-two in all (§10).*
 
 ### Prior art
 
@@ -1218,17 +1218,17 @@ module grammar and the build order are this tree's own.
   follows.
 - `docs/elements/specs/E206-keccak-sponge-SPEC.md:1211-1212`: row 9's waits
   are 1b's; 1a rests on `prelude/prelude` alone; row 8's `E243` is 1b's. No
-  row moves.
+  row moves. ⚑ *Re-audit: the lines are `:1212` (row 9) and `:1214` (row 11), whose 1b gains `E207`, `N53`, `N54` and `E243` through its step 0; text in §10.*
 - `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:175-178`:
   `E217` step 1 rests on `E214` step 1a, which rests on the prelude alone;
   `N54` and `N53` drop out of that wait.
 - `docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:84`
   and `:130`: the split it asks for is made; `crypto/keyguar` lands free of
-  `N54` and `N53`.
+  `N54` and `N53`. ⚑ *Re-audit: in today's working tree the ask is at `:613-615` there, beside `:84`.*
 - `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:89` and
   `:570-571`: the class is indexed handles (§9); `crypto/nonce-cell`'s C6
   row prints its line, its eight handles and no exit; the takes are not
-  counted.
+  counted. ⚑ *Re-audit: the takes are counted, printed as readers, as `E414` asked (§10).*
 - `docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:18`:
   `keccak-state-guar`, `nil`, in step 1, resting on `E214` step 1a.
 - `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:161-162`:
@@ -1237,3 +1237,239 @@ module grammar and the build order are this tree's own.
 - `docs/arcs/parts/crypto-primitives-K36.md:284`: the indexed type's reading
   gains the handle class.
 - `records/crypto-primitives.md`: CP-109.
+
+## 10. Bounded SPEC re-audit of §9, 2026-11-23
+
+**AUDITED**, no FLAG. Eleven FIXes, each marked ⚑ on the line it corrects.
+Bound: §9 (`:974-1239`), the ⚑ lines it put on `:48` to `:639`, and what
+earlier §9 contradicts. Read at `3c99e2b7`; `E417` read in the working tree,
+where its own audit is editing it today. Probes 1 and 2 re-ran from this
+run's scratch folder `e214-reaudit2/` and reproduced: exit 1 with the
+`k-shape` message (`lib/surface/parse.chiral:1210`), and exit 7. No other
+probe ran. Every row below reads signatures, and a signature the census
+names need not load (`:99`).
+
+### The handle class under attack
+
+| attack | the rule's reading | row, mutant |
+|---|---|---|
+| a porttype field beside a `Bytes` field | an indexed output, owing exits | C22 (c) `HB`, M28 |
+| a porttype field in one arm, `Bytes` in a second constructor | an indexed output: every field of every arm is read | C22 (d) `HS`, M29 |
+| a sum with a handle arm and a byte arm | the same reading | C22 (d), M29 |
+| a handle field beside an indexed output's field | an indexed output | C22 (c) `HO`, M32 |
+| a handle in a handle in a record holding a key | the two inner types are handles; the record is a key holder | C22 (e), M30 |
+| a porttype whose crossings take and return `Bytes`: `pool-write` and `pool-read` (`lib/ports/pool.port:27`, `:30`) | a handle by the field rule; the door it opens is closed on the read side | C22 (f), M31 |
+
+**Key holders.** §9 listed a key among the field types that leave a type an
+indexed output (`:1134`). An indexed output owes a send exit, and a send
+exit's domain holds no key (`:268` ⚑), but a domain item `(HK i)` spells no
+key, so a record holding `(Key i)` left through its own send exit as a
+`Wire`. The same reading names `crypto/otk` for two exits it does not hold
+once `E246` step 6 declares `OtkR`, whose `otk-ok` arm holds an `Otk`
+(`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:268`), and again
+at step 4's `OtkC0R` (`:232` there). The rule: the key set is the least set
+holding `Key`, `Node`, `Ratchet`, `Otk` and every indexed type one of whose
+fields, in any arm, spells a member anywhere in its type, read as "names a
+key" reads a domain item (`:266-267`). It is read before the handle class. A
+holder owes no exit, a def from it alone to `Bytes` is named, and its send
+exit is named by `:268`'s ⚑. A porttype applied to a key, `(Box (Key i))`,
+makes a holder. C19's `KO` holds `Bytes` and stays an output.
+
+**Readers.** The field rule keeps bytes out of a handle's value. A handle's
+port is reached through crossings, which are body effects, the limit §8
+states for the linked program (`:873`). `Pool` shows the door. `stash`, from
+`(Key i)` and `(HP i)` to `(HP i)`, can write the key's bytes into the pool
+and passes, its result an indexed type. `peek`, from `(HP i)` to `Bytes`,
+names no key under §9 and went unread; before §9 it was named, since `HP`
+read as an indexed output (`:263-265`). A rule over a porttype's crossings
+would refuse `nonce.port`'s `RawCap`, which takes `I64`s at `fail-cap-new`
+and beside the cap at `fail-cap-admit`
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:205-206`), so
+the census reads the read side. In a def whose domain's indexed types are
+all handles, the result rule runs with the feeding rule (§8), and each def
+it would name is a **reader**, printed by name beside the module's exits.
+C6 pins the readers per module, so an unindexed result out of a handle lands
+only in a commit that edits C6's expected print. That is the count `E414`
+asked for (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:89`).
+A def from handles to an indexed type is outside the print, as a keyed
+module's body that builds an output from a key's bytes is outside the census
+(`:315-317`).
+
+The class as it now reads: an indexed handle is an indexed type outside the
+key set, every field of every arm a porttype declared in a listed file or a
+handle, the least such set; it owes no exit, a domain of handles alone names
+no key, and every def the result rule would name in such a domain is printed
+as a reader and pinned by C6.
+
+### The closed hole and the tree's seals
+
+C22 (b)'s `hleak`, from `(Key i)` and `(HTok i)` to `Bytes`, is named: its
+result is outside the admitted set, and the opener's exception needs an
+indexed output, which a handle is not (`:313` ⚑). M27 reddens it. Every entry
+the tree's SPECs give a key and a token returns an indexed type and passes
+the result rule outright:
+
+| entry | signature | reading |
+|---|---|---|
+| `E244`'s `seal` | `(Key i)`, `(NonceTok i nm-duplex)` and the message to `(DuplexOut i (x-seal t))` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:197`, `:709-713`; `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:561`) | indexed result; out through `duplex-out-wire`, the counted send exit |
+| `E244`'s `start` | `(Key i)`, the token and the label to a session | indexed result |
+| `E246`'s `otk-chacha0` | `(Key j)` and `(NonceTok j nm-chacha)` to `OtkC0R` holding `(Otk s-chacha0 32 j)` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:536-541`) | indexed result, a key holder |
+| `E246`'s `otk-chacha0-open` | `(Key j)`, `(FailCap j nm-chacha)` and bytes to the verdict whose every arm holds a `FailCap` or a `CapDead` (`:544-551` there) | a handle result, admitted |
+| `E414`'s opens | `(Node i)`, an `Epoch` and a callback over `(Key j)` and `(NonceCell j m)` to `R` (`:284-286` there) | `R` unfed: the callback's binders are quantity 0, a key and a handle |
+
+None is named.
+
+### The split and the order
+
+Step 1a's file imports `prelude/prelude` alone and holds a nullary sum and
+a `(List KeyGuar)` def holding `nil`, both from the prelude; probe 2 loads
+that form with both clauses. It keeps nothing, so `N54` has nothing to keep,
+and it names nothing of `keyix`, so `N53`, `E207` and `E243` bear on nothing
+in it. Against `docs/elements/specs/E206-keccak-sponge-SPEC.md:1204-1228`
+every step sits after what it rests on; 1a may land at row 1. `E206` step 0
+rests on `E214` 1a, `N53`, `N54` and `E208` (`:1040` there), so it still waits
+at row 10 on rows 6 and 7. Step 0's "anchor grep" named no check, and is cut
+to the compiler-blob count (FIX at `:143`, `:1055`). The hash SPEC owes two
+lines, neither moving a row:
+
+- `docs/elements/specs/E206-keccak-sponge-SPEC.md:1212`, row 9, right-hand
+  column: "`prelude/prelude` alone, and its step 0's compiler-blob count
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1055-1056`)".
+- `docs/elements/specs/E206-keccak-sponge-SPEC.md:1214`, row 11: `E214` 1b on
+  row 10 and on `E207`, `N53`, `N54` and `E243` (rows 1, 6, 7, 8) through its
+  step 0 (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1055`,
+  `:1057`). Row 8's citation at `:1211` there reads `:1055` for 1b's step 0.
+
+### `E417`'s receive exit
+
+The census rule stands, and `E417`'s signature was the side in error. A
+receive exit is where untrusted wire becomes an indexed output at an index
+the receiving code names, and the receiving module's tag refuses wrong bytes
+at run time (`:161-163`). An indexed argument constrains nothing there:
+`wire-duplex-out` hands any caller a `(DuplexOut i x-name)` at any `i`
+(`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:722-723`),
+which `E417`'s own §2 measured
+(`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:92`).
+Admitted, an indexed argument would let a receive exit read an output's bytes
+beside the wire, an exit and a reader in one def. `E417`'s working tree
+already agrees: its step 5 takes `Wire` alone (`:348-351` there) and its §2
+refusal says why (`:102-108` there). This SPEC gains no case, and `E417`'s
+next touch owes nothing on this point.
+
+### Guarantee lines
+
+| module | line | where | state |
+|---|---|---|---|
+| `crypto/keccak-state` | `keccak-state-guar`, `nil` | `E251` step 1 | owed. `E251` sits at row 17, before step 5 at row 25, so without it C6 names the module on step 5's first run |
+| `crypto/commit` | `commit-guar`, `nil` | `docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:180-189` | held, at step 1 or 2 |
+| `crypto/nonce-cell` | `nonce-cell-guar`, `g-brand` | `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:295` | held |
+| `crypto/record` | from its SPEC | `E415`, unspecced; the file at `docs/arcs/parts/crypto-primitives-K63.md:352` | owed by `E415`'s SPEC |
+| `crypto/keccak-sponge` | `empty` | `docs/elements/specs/E206-keccak-sponge-SPEC.md:349` | held, at step 0 |
+
+### C22 as it now reads
+
+Fixtures under `tools/test/samples/e214/c22/`. Each module `m<x>` declares
+`(cat A) (alt upper)`, imports `crypto/keyix`, `crypto/keyguar` and
+`ports/h`, and states its line. Step 5.
+
+| fixture | holds | verdict |
+|---|---|---|
+| `ports/h.port` | `(porttype RawH)`, `(porttype RawP)`, `(extern rawp-put (=> (1 p RawP) Bytes RawP))`, `(extern rawp-get (=> (1 p RawP) Bytes))` | unread, being outside `crypto/` and importing no `keyix`; its porttypes are declared in a listed file |
+| (a) `ma` | `HTok`, `HR` and `htake` as at `:1157` | handles `HTok HR`; no exit owed; reader `htake`; nothing named |
+| (b) `mb`, importing `ma` | `hleak` as at `:1157` | `hleak` named |
+| (c) `mc`, importing `ma` | `HB` and `hbr` as at `:1157`; `(data HO ((i KeyIx)) (ho (1 t (HTok i)) (o (HB i))))`, `hor (-> (0 i KeyIx) (=> (HO i) Bytes))` | `HB` and `HO` indexed outputs; `mc` named for its missing exits; `hbr` and `hor` named |
+| (d) `md` | `(data HS ((i KeyIx)) (hs-h (1 h RawH)) (hs-b (b Bytes)))`, `hsr (-> (0 i KeyIx) (=> (HS i) Bytes))` | `HS` an indexed output; `md` named for its missing exits; `hsr` named |
+| (e) `me`, importing `ma` | `(data HN ((i KeyIx)) (hn (1 t (HTok i))))`, `(data HK ((i KeyIx)) (hk (1 n (HN i)) (k (Key i))))`, `hkr (-> (0 i KeyIx) (=> (HK i) Bytes))` | handle `HN`; `HK` a key holder, no exit owed; `hkr` named |
+| (f) `mf` | `(data HP ((i KeyIx)) (hp (1 p RawP)))`, `stash (-> (0 i KeyIx) (=> (Key i) (1 h (HP i)) (HP i)))`, `peek (-> (0 i KeyIx) (=> (1 h (HP i)) Bytes))`, `peek-k (-> (0 R (type 0)) (0 i KeyIx) (=> (1 h (HP i)) (-> Bytes R) R))` | handle `HP`; `stash` passes; readers `peek peek-k`; nothing named |
+
+| mutant | the edit | red set |
+|---|---|---|
+| M26 | as at `:1161` | {C22}: `ma` and `mf` named for their exits, `htake` and `peek` named |
+| M27 | as at `:1162` | {C22}: `hleak` passes |
+| M28 | as at `:1163` | {C22}: `HB` and `HO` read as handles, `hbr` and `hor` print as readers |
+| M29 | the field rule reads each type's first arm only | {C22}: `HS` reads as a handle, `md` owes no exit, `hsr` prints as a reader |
+| M30 | the holder rule dropped, a key field leaving an indexed output | {C22}: `me` named for its missing exits. Once `E246` step 6 lands `OtkR`, the commit landing second pins {C6, C22} |
+| M31 | no reader printed: the result rule left unread in a domain of handles alone | {C22}: `ma` and `mf` print no reader. Once `crypto/nonce-cell` lands, the commit landing second pins {C6, C22} |
+| M32 | the field rule admits any indexed type outside the key set in place of a handle | {C22}: `HO` reads as a handle, `hor` prints as a reader |
+
+### Gate soundness
+
+- Each mutant M25 to M32 names its row, and no two share a red verdict:
+  M28 moves `HB` and `HO`, M29 `HS`, M32 `HO` alone, M30 `me`'s exits alone,
+  M31 the reader prints alone. `HR`'s nullary arm and its first arm being a
+  handle keep M29 off (a), and the holder rule read first keeps M28 and M32
+  off (e).
+- M21's red set grows to {C17, C22}, since `peek-k`'s `R` is fed by `Bytes`
+  and stops printing as a reader (FIX at `:903`). No other earlier mutant
+  reaches C22: its types take `KeyIx` first (M23), hold no `Node` (M7),
+  return no `Wire` (M22) and no `Bytes32` (M25), and a handle is no indexed
+  output, so M8 leaves `hleak` named.
+- No row rests on a load. Every verdict is a reading of text, a mutant edits
+  the judge or a scratch fixture, and a fixture module that would fail to
+  load still prints its verdict, as C9's does (`:327-328`).
+- No row passes on reading nothing: C22's passing modules `ma` and `mf`
+  print their handles and readers, and C21 prints both named defs.
+- C21 and M25 hold as §9 wrote them. Under M25 nothing in today's or the
+  SPECs' tree returns `Bytes32` from a key outside `keyix`, so C6 does not
+  move until `E216`'s C10 twin lands, as §9 states.
+
+### Charter
+
+- **Citation truth.** FIX: `:1150` gave `nonce-admit-*` as key-naming defs;
+  they take a `FailCap` alone. FIX: `E417`'s lines moved under its audit
+  (`:1163`, `:1175`, `:1189`, `:1227`). FIX: the hash SPEC's owed line
+  missed row 11 (`:1221`). §9's lines into `lib/surface/parse.chiral`,
+  `lib/crypto/keccak-p.chiral:14`, `lib/prelude/prelude.chiral:15`,
+  `docs/definitions/axis-typeability.md:17-18`, K35 §10 and §11, the `E206`
+  order and the `E414` spans hold.
+- **Code-forces honesty.** Probes 1 and 2 reproduce. FIX: "public by the
+  field rule" (`:1140`) is false for a porttype whose crossings move bytes,
+  measured at `lib/ports/pool.port:27`, `:30`. FIX: a self-referring type
+  never joins a least set (`:1131`).
+- **Plan sizing.** Step 1a is one file of about 6 lines; 1b holds `keyix`.
+  Step 5 grows by the holder rule, the reader print and four fixture modules,
+  and stays one commit outside the compiler's closure.
+- **Gate soundness.** FIX: C22's one module held two contradictory verdicts
+  (`:1157`). FIX: the holder rule, the reader print, M29 to M32, and M21's
+  set; §4 reads thirty-two mutants.
+- **Residue.** Every `E#` named is minted: `E206`, `E207`, `E216`, `E217`,
+  `E243`, `E244`, `E246`, `E251`, `E331`, `E407`, `E414`, `E415`, `E417`.
+
+### Found outside this bound and left as written
+
+- `E246`'s `otk-mac` returns an unindexed `TagR` from an `Otk`
+  (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:235`), and
+  `Otk` is a key since §8, so the result rule names it. Owed to `E246`: an
+  indexed tag, or a revisit of this SPEC with `E246` as trigger.
+- `E417` hands this SPEC the reading of `dom-commit-eq`, a `Bool` from two
+  indexed outputs and no key, and expects C6 to print it among "named sites"
+  (`docs/elements/specs/E417-collision-commitment-shake256-g-commit-SPEC.md:92`,
+  `:609-612`). By `:268-271` and `:311-314` such a def names a key and its
+  `Bool` meets no key's index, so it is named; §7's C6 row for `crypto/keyak`
+  (`:631`) prints no named def beside `E244`'s `duplex-out-eq`, and C6 names
+  no extent (`:293`). Owed: a revisit of this SPEC with `E417` as trigger, on
+  an equality over indexed outputs.
+
+### Prior art
+
+`E414`'s design asked for the readers' count before this run did. A handle
+holding an index and no secret stays `runST`'s `STRef s` under FD-62
+(`records/findings.md:1964`). The any-field reading for holders and the
+all-fields reading for handles are this census's own; no outside query ran.
+
+### Owed outside this SPEC
+
+- `docs/elements/specs/E206-keccak-sponge-SPEC.md:1212` and `:1214`: the two
+  lines of the order section above.
+- `docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:18` and `:62`:
+  `keccak-state-guar` holding `nil`, `(import "crypto/keyguar")`, and step 1
+  resting on `E214` step 1a.
+- `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:89` and
+  `:570-571`: the takes are counted as readers, and `crypto/nonce-cell`'s C6
+  row prints them.
+- `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:235`: `otk-mac`'s
+  result, above. `OtkR` (`:268` there) and `OtkC0R` (`:232` there) are key
+  holders and owe no exits.
+- `docs/arcs/parts/crypto-primitives-K36.md:284`: the key set's holders and
+  the readers beside the handle class.
+- `records/crypto-primitives.md`: a row for this re-audit after CP-109.

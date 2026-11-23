@@ -1209,9 +1209,9 @@ finishes (§6 item 5).
 | 6 | `E331` 1a, 1b, 2, 3 (`N53`) | row 5 |
 | 7 | `N54`, designed and built | `N53` (`docs/arcs/enforcement-arc.md:608`, its blocking condition) |
 | 8 | `E243` | `E214` step 0's precondition, phase 46 committed and green (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:131-141`) |
-| 9 | `E214` 1a, `crypto/keyguar` | `E207` built, `N54`, `N53` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:174-175`), and its step 0, so row 8 |
+| 9 | `E214` 1a, `crypto/keyguar` | `E207` built, `N54`, `N53` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:174-175`), and its step 0, so row 8 | ⚑ *2026-11-23, from `E214`'s re-audit (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1241-1475`): `E214` 1a rests on `prelude/prelude` alone and can land first of everything on this path.*
 | 10 | `E206` 0 | rows 9, 6, 7; `E208` |
-| 11 | `E214` 1b, `E216` 1, `E214` 2 | off this element's path, and no `E206` step rests on them: `E214` 1b on row 10 (`docs/arcs/parts/crypto-primitives-K35.md:1076`), `E216` 1 on `E214` 1b (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:167`), `E214` 2 on `E216` 1 and what its own SPEC names (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:188-191`) |
+| 11 | `E214` 1b, `E216` 1, `E214` 2 | off this element's path, and no `E206` step rests on them: `E214` 1b on row 10 (`docs/arcs/parts/crypto-primitives-K35.md:1076`), `E216` 1 on `E214` 1b (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:167`), `E214` 2 on `E216` 1 and what its own SPEC names (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:188-191`) | ⚑ *2026-11-23, same source: `E214` 1b's waits are 1a, this SPEC's step 0, `E207`, `N53`, `N54` and `E243`.*
 | 12 | `E247` 1, 2, 3 | `E245` 4 (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:115-119`), each on the one before |
 | 13 | `E248` 2, 3, 4 | step 2 on `E245` 2 and 4 and `E247` 2 and 3; step 3 on step 2, `E245` 3 and `E247` 3; step 4 on step 3 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:128`, `:147`, `:211`) |
 | 14 | `E212` 1 | `E207` built (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:102`) |
