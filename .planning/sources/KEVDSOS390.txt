@@ -1,0 +1,103 @@
+<!-- MHonArc v2.6.19 -->
+<!--X-Subject: Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation -->
+<!--X-From-R13: Vrvxb Qnefgraf &#60;upnNyvahk.voz.pbz> -->
+<!--X-Date: Fri, 13 Sep 2024 10:17:08 &#45;0400 (EDT) -->
+<!--X-Message-Id: 20240913141651.30385&#45;A&#45;hca@linux.ibm.com -->
+<!--X-Content-Type: text/plain -->
+<!--X-Reference: 20240913130544.2398678&#45;1&#45;hca@linux.ibm.com -->
+<!--X-Reference: 20240913130544.2398678&#45;8&#45;hca@linux.ibm.com -->
+<!--X-Reference: ZuRD58DrEzzcXKZg@zx2c4.com -->
+<!--X-Head-End-->
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN"
+                      "http://www.w3.org/TR/REC-html40/loose.dtd">
+<html lang=en>
+<head>
+<meta HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=iso-8859-2">
+<title>Linux-Kernel Archive: Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation</title>
+<meta NAME="Author" CONTENT="Heiko Carstens &lt;hca@xxxxxxxxxxxxx&gt;">
+<meta NAME="Subject" CONTENT="Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation">
+</head> 
+<body BGCOLOR="#FFFFFF" TEXT="#000000">
+
+<!--X-Body-Begin-->
+<!--X-User-Header-->
+<!--X-User-Header-End-->
+<!--X-TopPNI-->
+
+
+<!--X-TopPNI-End-->
+<!--X-MsgBody-->
+<!--X-Subject-Header-Begin-->
+<h1>Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation</h1>
+<strong>From: </strong>Heiko Carstens
+<br><strong>Date: </strong> Fri Sep 13 2024 - 10:17:08 EST
+<p>
+<ul>
+<li><strong>Next message: </strong> <a href="08360.html"> Borislav Petkov: "Re: [RFC PATCH 27/34] x86/bugs: Add attack vector controls for spectre_v1"</a>
+
+<li><strong>Previous message: </strong> <a href="08358.html"> Boris Brezillon: "Re: [PATCH v6 5/5] drm/panthor: add sysfs knob for enabling job profiling"</a>
+
+<li><strong>In reply to: </strong> <a href="08298.html"> Jason A. Donenfeld: "Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation"</a>
+
+<li><strong>Next in thread: </strong> <a href="08417.html"> Jason A. Donenfeld: "Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation"</a>
+
+<li><strong>Messages sorted by: </strong><a href="date.html#08359">[ date ]</a> <a href="index.html#08359">[ thread ]</a> <a href="subject.html#08359">[ subject ]</a> <a href="author.html#08359">[ author ]</a>
+</ul>
+
+<!--X-Subject-Header-End-->
+<!--X-Head-of-Message-->
+<!--X-Head-of-Message-End-->
+<!--X-Head-Body-Sep-Begin-->
+<hr NOSHADE>
+<!--X-Head-Body-Sep-End-->
+<!--X-Body-of-Message-->
+On Fri, Sep 13, 2024 at 03:53:43PM +0200, Jason A. Donenfeld wrote:<br>
+&gt;<i> On Fri, Sep 13, 2024 at 03:05:43PM +0200, Heiko Carstens wrote:</i><br>
+&gt;<i> &gt; The vdso testcases vdso_test_getrandom and vdso_test_chacha pass.</i><br>
+&gt;<i> </i><br>
+&gt;<i> I'd be curious to see the results of ./vdso_test_getrandom bench-single</i><br>
+&gt;<i> and such.</i><br>
+<br>
+It looks like this with two layers of hypervisors in between, but that<br>
+shouldn't matter too much for this type of workload:<br>
+<br>
+$ ./vdso_test_getrandom bench-single<br>
+   vdso: 25000000 times in 0.493703559 seconds<br>
+   libc: 25000000 times in 6.371764073 seconds<br>
+syscall: 25000000 times in 6.584025337 seconds<br>
+<br>
+<br>
+
+<!--X-Body-of-Message-End-->
+<!--X-MsgBody-End-->
+<!--X-Follow-Ups-->
+<hr NOSHADE>
+
+
+</ul></li></ul>
+<!--X-Follow-Ups-End-->
+<!--X-References-->
+
+
+
+
+
+<!--X-References-End-->
+<!--X-BotPNI-->
+<ul>
+<li><strong>Next message: </strong> <a href="08360.html"> Borislav Petkov: "Re: [RFC PATCH 27/34] x86/bugs: Add attack vector controls for spectre_v1"</a>
+
+<li><strong>Previous message: </strong> <a href="08358.html"> Boris Brezillon: "Re: [PATCH v6 5/5] drm/panthor: add sysfs knob for enabling job profiling"</a>
+
+<li><strong>In reply to: </strong> <a href="08298.html"> Jason A. Donenfeld: "Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation"</a>
+
+<li><strong>Next in thread: </strong> <a href="08417.html"> Jason A. Donenfeld: "Re: [PATCH 7/7] s390/vdso: Wire up getrandom() vdso implementation"</a>
+
+<li><strong>Messages sorted by: </strong><a href="date.html#08359">[ date ]</a> <a href="index.html#08359">[ thread ]</a> <a href="subject.html#08359">[ subject ]</a> <a href="author.html#08359">[ author ]</a>
+</ul>
+
+<!--X-BotPNI-End-->
+<!--X-User-Footer-->
+<!--X-User-Footer-End-->
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!-- MHonArc v2.6.19 -->
+<!--X-Subject: Re: [PATCH RFC v1] random: implement getrandom() in vDSO -->
+<!--X-From-R13: "Xnfba O. Rbarasryq" &#60;XnfbaNmk2p4.pbz> -->
+<!--X-Date: Sat, 30 Jul 2022 20:24:12 &#45;0400 (EDT) -->
+<!--X-Message-Id: YuXLlUZ8EzvZB43U@zx2c4.com -->
+<!--X-Content-Type: text/plain -->
+<!--X-Reference: 20220729145525.1729066&#45;1&#45;Jason@zx2c4.com -->
+<!--X-Reference: CAHk&#45;=wiLwz=9h9LD1&#45;_yb1+T+u59a2EjTmMvCiGj4A&#45;ZsPN1wA@mail.gmail.com -->
+<!--X-Reference: YuXCpyULk6jFgGV5@zx2c4.com -->
+<!--X-Head-End-->
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN"
+                      "http://www.w3.org/TR/REC-html40/loose.dtd">
+<html lang=en>
+<head>
+<meta HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=iso-8859-2">
+<title>Linux-Kernel Archive: Re: [PATCH RFC v1] random: implement getrandom() in vDSO</title>
+<meta NAME="Author" CONTENT="&quot;Jason A. Donenfeld&quot; &lt;Jason@xxxxxxxxx&gt;">
+<meta NAME="Subject" CONTENT="Re: [PATCH RFC v1] random: implement getrandom() in vDSO">
+</head> 
+<body BGCOLOR="#FFFFFF" TEXT="#000000">
+
+<!--X-Body-Begin-->
+<!--X-User-Header-->
+<!--X-User-Header-End-->
+<!--X-TopPNI-->
+
+
+<!--X-TopPNI-End-->
+<!--X-MsgBody-->
+<!--X-Subject-Header-Begin-->
+<h1>Re: [PATCH RFC v1] random: implement getrandom() in vDSO</h1>
+<strong>From: </strong>Jason A. Donenfeld
+<br><strong>Date: </strong> Sat Jul 30 2022 - 20:24:12 EST
+<p>
+<ul>
+<li><strong>Next message: </strong> <a href="07129.html"> kernel test robot: "[steev:lenovo-x13s-5.19-rc8+suspend 73/134] drivers/clk/qcom/clk-regmap-phy-mux.c:30:15: error: implicit declaration of function 'FIELD_GET'; did you mean 'FOLL_GET'?"</a>
+
+<li><strong>Previous message: </strong> <a href="07127.html"> Phillip Potter: "[PATCH] staging: r8188eu: fix potential uninitialised variable use in rtw_pwrctrl.c"</a>
+
+<li><strong>In reply to: </strong> <a href="07125.html"> Jason A. Donenfeld: "Re: [PATCH RFC v1] random: implement getrandom() in vDSO"</a>
+
+<li><strong>Next in thread: </strong> <a href="07130.html"> Jason A. Donenfeld: "[PATCH RFC v2] random: implement getrandom() in vDSO"</a>
+
+<li><strong>Messages sorted by: </strong><a href="date.html#07128">[ date ]</a> <a href="index.html#07128">[ thread ]</a> <a href="subject.html#07128">[ subject ]</a> <a href="author.html#07128">[ author ]</a>
+</ul>
+
+<!--X-Subject-Header-End-->
+<!--X-Head-of-Message-->
+<!--X-Head-of-Message-End-->
+<!--X-Head-Body-Sep-Begin-->
+<hr NOSHADE>
+<!--X-Head-Body-Sep-End-->
+<!--X-Body-of-Message-->
+On Sun, Jul 31, 2022 at 01:45:43AM +0200, Jason A. Donenfeld wrote:<br>
+&gt;<i> So, anyway, if I do muster a v2 of this (perhaps just to see the idea</i><br>
+&gt;<i> through), the API might split in two to something like:</i><br>
+&gt;<i> </i><br>
+&gt;<i>   void *getrandom_allocate_states([inout] size_t *number_of_states, [out] size_t *length_per_state);</i><br>
+&gt;<i>   ssize_t getrandom(void *state, void *buffer, size_t len, unsigned long flags);</i><br>
+&gt;<i> </i><br>
+&gt;<i> User code will call getrandom_allocate_state(), which will allocate</i><br>
+&gt;<i> enough pages to hold *number_of_states, and return the size of each one</i><br>
+&gt;<i> in length_per_state and the number actually allocated back in</i><br>
+&gt;<i> number_of_states. The result can then be sliced up by that size, and</i><br>
+&gt;<i> passed to getrandom(). So glibc or whatever would presumably allocate</i><br>
+&gt;<i> one per thread, and handle any reentrancy/locking around it.</i><br>
+&gt;<i> </i><br>
+&gt;<i> Or some other variation on that. I'm sure you hate those function</i><br>
+&gt;<i> signatures. Everybody loves to bikeshed APIs, right? There's plenty to</i><br>
+&gt;<i> be tweaked. But that's anyhow about where my thinking is for a potential</i><br>
+&gt;<i> v2.</i><br>
+<br>
+Doing this also doubled performance, perhaps unsurprisingly, as that<br>
+getcpu() operation wasn't free.<br>
+<br>
+For uint32_t generation:<br>
+<br>
+   vdso: 25000000 times in 0.289876265 seconds<br>
+syscall: 25000000 times in 4.296636025 seconds<br>
+<br>
+<br>
+
+<!--X-Body-of-Message-End-->
+<!--X-MsgBody-End-->
+<!--X-Follow-Ups-->
+<hr NOSHADE>
+
+
+</ul></li></ul>
+<!--X-Follow-Ups-End-->
+<!--X-References-->
+
+
+
+
+
+<!--X-References-End-->
+<!--X-BotPNI-->
+<ul>
+<li><strong>Next message: </strong> <a href="07129.html"> kernel test robot: "[steev:lenovo-x13s-5.19-rc8+suspend 73/134] drivers/clk/qcom/clk-regmap-phy-mux.c:30:15: error: implicit declaration of function 'FIELD_GET'; did you mean 'FOLL_GET'?"</a>
+
+<li><strong>Previous message: </strong> <a href="07127.html"> Phillip Potter: "[PATCH] staging: r8188eu: fix potential uninitialised variable use in rtw_pwrctrl.c"</a>
+
+<li><strong>In reply to: </strong> <a href="07125.html"> Jason A. Donenfeld: "Re: [PATCH RFC v1] random: implement getrandom() in vDSO"</a>
+
+<li><strong>Next in thread: </strong> <a href="07130.html"> Jason A. Donenfeld: "[PATCH RFC v2] random: implement getrandom() in vDSO"</a>
+
+<li><strong>Messages sorted by: </strong><a href="date.html#07128">[ date ]</a> <a href="index.html#07128">[ thread ]</a> <a href="subject.html#07128">[ subject ]</a> <a href="author.html#07128">[ author ]</a>
+</ul>
+
+<!--X-BotPNI-End-->
+<!--X-User-Footer-->
+<!--X-User-Footer-End-->
+</body>
+</html>
