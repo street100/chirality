@@ -1,0 +1,6249 @@
+
+Guarded Recursive Datatype Constructors
+Hongwei Xi
+*
+Chiyan Chen
+*
+Gang Chen
++
+Boston University
+{
+hwxi, chiyan, gangchen
+}
+@cs.bu.edu
+ABSTRACT
+We introduce a notion of guarded recursive (g.r.) datatype
+constructors, generalizing the notion of recursive datatypes
+infunctionalprogramminglanguagessuchasMLandHaskell.
+We address both theoretical and practical issues resulted
+from this generalization. On one hand, we design a type
+system to formalize the notion of g.r. datatype construc-
+tors and then prove the soundness of the type system. On
+the other hand, we present some significant applications
+(e.g., implementing objects, implementing staged computa-
+tion, etc.) of g.r. datatype constructors, arguing that g.r.
+datatype constructors can have far-reaching consequences
+in programming. The main contribution of the paper lies
+in the recognition and then the formalization of a program-
+ming notion that is of both theoretical interest and practical
+use.
+Categories and Subject Descriptors
+D.3.2 [
+Programming Languages
+]: Language Classifica-
+tions--
+Applicative Languages
+; D.3.3 [
+Programming Lan-
+guages
+]: LanguageConstructsandFeatures--
+Datatypes and
+Structures
+General Terms
+Languages, Theory
+Keywords
+Guarded Recursive Datatype Constructors
+1. INTRODUCTION
+Although we have since found a variety of applications
+of guarded recursive (g.r.) datatype constructors, we ini-
+tially encountered this notion in a study on run-time type-
+passing. In parametric polymorphism, there is no facility
+
+*
+Partially supported by the NSF Grants No. 0224244 and
+No. CCR-0229480
++
+Partially supported by the NSF Grant No. 9988529.
+Permission to make digital or hard copies of all or part of this work for
+personal or classroom use is granted without fee provided that copies are
+not made or distributed for prot or commercial advantage and that copies
+bear this notice and the full citation on the rst page. Tocopy otherwise, to
+republish, topostonserversortoredistribute tolists,requires priorspecic
+permission and/or a fee.
+POPL03,
+January 1517, 2003, New Orleans, Louisiana, USA.
+.
+for a polymorphic function to inspect its type arguments
+and such a function behaves uniformly on all possible type
+arguments. As a consequence, there is no need for passing
+types at run-time. However, there are numerous occasions
+in practice where we would want polymorphic functions to
+behave differently on different type arguments. This is often
+called ad-hoc polymorphism. For instance, we may want to
+implement a function
+val2string
+for converting run-time val-
+ues into string representations. In order to construct such a
+function, we need to analyze the types of values at run-time.
+With run-time type analysis, we can also support various
+advanced implementation techniques such as flattened data
+representation [10], polymorphic marshaling [16], unboxed
+function arguments [12], tag-free garbage collection [20], etc.
+A (conceptually) simple and direct approach to run-time
+type analysis is to pass types or, more precisely, terms repre-
+senting types at run-time and then inspect the structure of
+such terms. In order to capture the relation between a type
+and its term representation, we can declare a g.r. datatype
+constructor
+TY
+as follows.
+typecon (type) TY =
+(int) TYint
+| {a,b}.(a * b) TYtup of a TY * b TY
+| {a,b}.(a -> b) TYfun of a TY * b TY
+| {a}.(a TY) TYtyp of a TY
+The syntax
+typecon (type) TY
+means that
+TY
+is a type
+constructor of the kind
+*->*
+,thatis,
+TY
+takes one type to
+form another type. There are four value constructors
+TY
+int
+,
+TY
+tup
+,
+TY
+fun
+and
+TY
+typ
+associated with
+TY
+,whichare
+assigned the following types.
+TY
+int
+:(
+int
+)
+TY
+TY
+tup
+:
+forall
+alpha
+forall
+beta.
+(
+alpha
+)
+TY
+*
+(
+beta
+)
+TY
+->
+(
+alpha
+*
+beta
+)
+TY
+TY
+fun
+:
+forall
+alpha
+forall
+beta.
+(
+alpha
+)
+TY
+*
+(
+beta
+)
+TY
+->
+(
+alpha
+->
+beta
+)
+TY
+TY
+typ
+:
+forall
+alpha
+forall
+beta.
+(
+alpha
+)
+TY
+->
+((
+alpha
+)
+TY
+)
+TY
+For instance, the following value,
+TY
+fun
+(
+<
+TY
+tup
+(
+<
+TY
+int,
+TY
+int
+>
+)
+,
+TY
+int
+>
+)
+which has the type (
+int
+*
+int
+->
+int
+)
+TY
+,representsthe
+type
+int
+*
+int
+->
+int
+. In general, a value of the type (
+tau
+)
+TY
+represents the type
+tau
+. Nowwe can implement the
+val2string
+function as follows.
+fun val2string TYint x = int2string x
+| val2string (TYtup (pf1, pf2)) (x1, x2) =
+"(" ^ val2string pf1 x1
+^ "," ^ val2string pf2 x2 ^ ")"
+| val2string (TYfun _) _ = "[a function value]"
+| val2string (TYtyp _) _ = "[a type value]"
+withtype {a}. a TY -> a -> string
+
+
+
+The
+withtype
+clause in the definition is a type annotation,
+which assigns the type
+forall
+alpha.
+(
+alpha
+)
+TY
+->
+alpha
+->
+string
+to the
+defined function
+val2string
+.
+The above idea of using terms to represent types can al-
+ready be found in [6, 22], where a typed calculus
+lambda
+R
+is intro-
+duced to facilitate type-passing. The type constructor
+R
+in
+lambda
+R
+corresponds to
+TY
+, and its associated value constructors
+R
+int
+,R
+*
+,R
+->
+and R
+R
+correspond to
+TY
+int
+,
+TY
+tup
+,
+TY
+fun
+and
+TY
+typ
+, respectively. However, with g.r. datatype con-
+structors, we can also form interesting and useful types that
+cannot be handled in
+lambda
+R
+. For instance, we can declare a g.r.
+datatype constructors
+HOAS
+as follows.
+typecon (type) HOAS =
+{a}. (a)HOASlift of a
+| {a,b}. (a * b)HOAStup of a HOAS * b HOAS
+| {a.b}. (a -> b)HOASlam of a HOAS -> b HOAS
+| {a,b}. (b)HOASapp of (a -> b) HOAS * a HOAS
+| {a,b}. (a)HOASfix of a HOAS -> a HOAS
+This declaration indicates that
+HOAS
+is a unary type con-
+structor, and the value constructors associated with
+HOAS
+are assigned the types in Figure 1. The type constructor
+HOAS
+, which is intended to construct types for a form of
+higher-order abstract syntax trees [4, 18],
+cannot
+be induc-
+tively defined because of the type of the value constructor
+HOASx
+.Givenatype
+tau
+,(
+tau
+)
+HOAS
+is the type for higher-
+order abstract syntax trees representing monomorphically
+typed expressions of the type
+tau
+. For instance, the following
+expression in ML, which has thetype(
+int
+->
+int
+)
+->
+int
+->
+int
+,
+fn (x:int -> int) => fn (y:int) => x(y)
+can be represented as follows:
+HOASlam(fn (x:(int -> int) HOAS) =>
+HOASlam (fn (y:int HOAS) => HOASapp (x, y)))
+Notethatthetypeoftheaboveexpressionis((
+int
+->
+int
+)
+->
+int
+->
+int
+)
+HOAS
+. Furthermore, we can implement the
+following function
+eval
+for evaluating higher-order abstract
+syntax trees.
+fun eval (HOASlift v) = v
+| eval (HOAStup (e1, e2)) = (eval e1, eval e2)
+| eval (HOASlam f) = fn x => eval (f (HOASlift x))
+| eval (HOASapp (e1, e2)) = (eval e1) (eval e2)
+| eval (e as HOASfix f) = eval (f e)
+withtype {a}. a HOAS -> a
+Note
+eval
+is assigned the type
+forall
+alpha.
+(
+alpha
+)
+HOAS
+->
+alpha
+, indicat-
+ing that the evaluation of higher-order abstract syntax trees
+is type-preserving. Later, we will show that the type con-
+structor
+HOAS
+can play a key r<circumflex>
+ole in implementing staged
+computation [7, 19].
+The introduction of g.r. datatype constructors raises a
+number of theoretical and practical issues. We briefly out-
+line our results and design decisions.
+Thefirstandforemost issuethatarises istheformalization
+of g.r. datatype constructors in type theory. We showhow
+fixed-point operators over type constructors of higher kinds
+can beused toformally defineg.r. datatypeconstructors. In
+particular, weshowhowthestandard fold/unfold operations
+(for recursivetypes)andinjection operations (for sumtypes)
+can be used to define the value constructors associated with
+a declared g.r. datatype constructor.
+The second issue is the decidability and practicality of
+type-checking in the presence of g.r. datatype constructors.
+We address this question in two steps. We first present an
+explicitly typed(andoverly verbose)internallanguage
+lambda
+2
+,Gmu
+in which type-checking can be handled straightforwardly.
+We next present an external language ML
+2
+,Gmu
+, a slightly
+extended fragment of ML, and then mention an elaboration
+process from ML
+2
+,Gmu
+to
+lambda
+2
+,Gmu
+that preserves the standard
+operational semantics. When programming in ML
+2
+,Gmu
+,the
+programmer may omit writing types at various occasions
+(determined by the elaboration process).
+The third issue is the usefulness of g.r. datatype construc-
+tors in practice. We present various examples to illustrate
+some interesting applications of g.r. datatype constructors
+in capturing program invariants. Inparticular, we show that
+g.r. datatypeconstructorscanbecombinedwith arestricted
+form of dependent types [25, 23] to type programming ob-
+jects, overcoming some significant deficiencies in many ex-
+isting type systems for object-oriented programming [2].
+In summary, we present a generalization of the notion of
+recursive datatypes, allowing the programmer to form g.r.
+datatype constructors. The most significant contribution of
+the paper lies in the recognition of such a simple and nat-
+ural generalization that can have far-reaching consequences
+in programming. We formalize the notion of g.r. datatype
+constructors in a type system and then establish the type
+soundness of the type system, which constitutes the main
+technical contribution of the paper. We also present various
+realistic and interesting examples in support of the intro-
+duction of g.r. datatype constructors into a programming
+language.
+We organize the rest of the paper as follows. In Section 2,
+we introduce an internal language
+lambda
+2
+,Gmu
+to formalize the
+notion of g.r. datatype constructors, presenting both static
+anddynamicsemantics for
+lambda
+2
+,Gmu
+andprovingitstypesound-
+ness. We next form an external language ML
+2
+,Gmu
+in Sec-
+tion 3andthenmentionanelaboration process from ML
+2
+,Gmu
+to
+lambda
+2
+,Gmu
+to support unobtrusiveprogramming. We use some
+interesting examples in Section 4 to illustrate various appli-
+cations of g.r. datatype constructors. Lastly, we mention
+some future research directions and related works.
+There is a full version of the paper on-line [24], where
+various omitted details can be found.
+2. THE LANGUAGE
+lambda
+2
+,G
+We present a language
+lambda
+2
+,Gmu
+based on the explicitly typed
+second-orderpolymorphic
+lambda
+-calculus. Wepresentbothstatic
+and dynamic semantics for
+lambda
+2
+,Gmu
+and then showthat the
+type system of
+lambda
+2
+,Gmu
+, which supports g.r. datatype con-
+structors, is sound.
+The language
+lambda
+2
+,Gmu
+is designed to bean internal language.
+Later, we will also present an external language ML
+2
+,Gmu
+and mention an elaboration process from ML
+2
+,Gmu
+to
+lambda
+2
+,Gmu
+.
+When programming in ML
+2
+,Gmu
+, the programmer may omit
+writing certain types, which can be reconstructed through
+the elaboration process.
+2.1 Syntax
+We present the syntax for
+lambda
+2
+,Gmu
+in Figure 2, which is
+mostly standard. We use
+alpha
+for type variables,
+1
+for the
+unit type and
+^
+tau
+for a (possibly empty) sequence of types
+tau
+1
+,...,tau
+n
+. We have two kinds of expression variables:
+x
+for
+lam-variables and
+f
+for fix-variables. We use
+xf
+for either
+a lam-variable or a fix-variable. We can only form a
+lambda
+-
+abstraction over a lam-variable and a fixed-point expression
+over a fix-variable. Note that a lam-variable is a value but
+a fix-variable is not. We use
+c
+for constructors and assume
+that every constructor is unary.
+1
+Also, we require that the
+
+1
+For a constructor taking no argument, we can treat it as a
+
+
+
+HOASlift
+:
+forall
+alpha.alpha
+->
+(
+alpha
+)
+HOAS
+HOAStup
+:
+forall
+alpha
+forall
+beta.
+(
+alpha
+)
+HOAS
+*
+(
+beta
+)
+HOAS
+->
+(
+alpha
+*
+beta
+)
+HOAS
+HOASlam
+:
+forall
+alpha
+forall
+beta.
+((
+alpha
+)
+HOAS
+->
+(
+beta
+)
+HOAS
+)
+->
+(
+alpha
+->
+beta
+)
+HOAS
+HOASapp
+:
+forall
+alpha
+forall
+beta.
+(
+alpha
+->
+beta
+)
+HOAS
+*
+(
+alpha
+)
+HOAS
+->
+(
+beta
+)
+HOAS
+HOASx
+:
+forall
+alpha.
+((
+alpha
+)
+HOAS
+->
+(
+alpha
+)
+HOAS
+)
+->
+(
+alpha
+)
+HOAS
+Figure 1: The value constructors associated with
+HOAS
+and their types
+types
+tau
+::=
+alpha
+|
+1
+|
+tau
+1
+*
+tau
+2
+|
+tau
+1
+->
+tau
+2
+|
+(
+^
+tau
+)
+T
+|forall
+alpha.tau
+patterns
+p
+::=
+x
+|<>|<
+p
+1
+,p
+2
+>|
+c
+[
+^
+alpha
+](
+p
+)
+clauses
+ms
+::= (
+p
+1
+=>
+e
+1
+|...|
+p
+n
+=>
+e
+n
+)
+expressions
+e
+::=
+x
+|
+f
+|
+c
+[
+^
+tau
+](
+e
+)
+<> | <
+e
+1
+,e
+2
+>|
+fst
+(
+e
+)
+|
+snd
+(
+e
+)
+|
+lambdax
+:
+tau.e
+|
+e
+1
+(
+e
+2
+)
+|
+<Lambda>
+alpha.v
+|
+e
+[
+tau
+]
+|
+x
+f
+:
+tau.v
+|
+case
+e
+of
+ms
+|
+let
+x
+=
+e
+1
+in
+e
+2
+end
+values
+v
+::=
+x
+|
+c
+[
+^
+tau
+](
+v
+)
+|<>|<
+v
+1
+,v
+2
+>|
+lambdax
+:
+tau.e
+|
+<Lambda>
+alpha.v
+exp. var. ctx. <Gamma> ::=
+.|
+<Gamma>
+,x
+:
+tau
+typ. var. ctx. <Delta> ::=
+.|
+<Delta>
+,alpha
+|
+<Delta>
+,tau
+1
+==
+tau
+2
+Figure 2: Syntax for the internal language
+lambda
+2
+,Gmu
+body of either <Lambda> or
+x
+be a value. The syntax for patterns
+is to be explained in Section 2.3.
+We use <Theta> for substitutions mapping type variables to
+types and
+dom
+(<Theta>) for the domain of <Theta>. Note that <Theta>[
+alpha
+|->
+->
+tau
+], where we assume
+alpha
+/
+ in
+dom
+(<Theta>), extends <Theta> with a map-
+ping from
+alpha
+to
+tau
+. Similar notations are also used for sub-
+stitutions
+theta
+mapping variables
+xf
+to expressions. We write
+*
+[<Theta>] (
+*
+[
+theta
+]) for the result of applying <Theta> (
+theta
+)to
+*
+,where
+*
+can be a type, an expression, a type variable context, an
+expression variable context, etc.
+Weuse<Delta>fortypevariablecontextsin
+lambda
+2
+,Gmu
+.Asusual,
+we can declare a type variable
+alpha
+in a type variable context
+<Delta>. We use <Delta>
+|-
+tau
+:
+*
+to mean that
+tau
+is a well-formed
+type in which every type variable is declared in <Delta>. All type
+formation rules are standard and thus omitted. We can also
+declare a type equality
+tau
+1
+==
+tau
+2
+in <Delta>. Intuitively, when
+deciding type equality under <Delta>, we assume that the types
+tau
+1
+and
+tau
+2
+are equal if
+tau
+1
+==
+tau
+2
+is declared in <Delta>.
+Given two types
+tau
+1
+and
+tau
+2
+,wewrite
+tau
+1
+=
+tau
+2
+to mean that
+tau
+1
+is
+alpha
+-equivalent to
+tau
+2
+. The following rules are for deriving
+judgments of the form
+|-
+<Theta> : <Delta>, which roughly means that
+<Theta>matches<Delta>.
+
+|-
+[] :
+.
+|-
+<Theta>:<Delta>
+|-
+tau
+:
+*
+
+|-
+<Theta>[
+alpha
+|->
+->
+tau
+]:<Delta>
+,alpha
+|-
+<Theta>:<Delta>
+tau
+1
+[<Theta>] =
+tau
+2
+[<Theta>]
+
+|-
+<Theta>:<Delta>
+,tau
+1
+==
+tau
+2
+We use <Delta>
+|
+=
+tau
+1
+==
+tau
+2
+for a type constraint; this constraint
+is satisfied if we have
+|-
+tau
+1
+[<Theta>]
+==
+tau
+2
+[<Theta>] for every <Theta> such that
+|-
+<Theta> : <Delta> is derivable. As can be expected, we have the
+following proposition.
+Proposition
+2.1.
+*
+If
+<Delta>
+|-
+tau
+:
+*
+is derivable, then
+<Delta>
+|
+=
+tau
+==
+tau
+holds.
+*
+If
+<Delta>
+|
+=
+tau
+1
+==
+tau
+2
+holds, then
+<Delta>
+|
+=
+tau
+2
+==
+tau
+1
+also holds.
+*
+If
+<Delta>
+|
+=
+tau
+1
+==
+tau
+2
+and
+<Delta>
+|
+=
+tau
+2
+==
+tau
+3
+hold, then
+<Delta>
+|
+=
+tau
+1
+==
+tau
+3
+also holds.
+
+constructor taking the unit
+<>
+as its argument.
+
+Pattern typing rules <Delta>
+0
+|-
+p
+v
+tau
+=>
+(<Delta>;<Gamma>)
+<Delta>
+0
+|-
+tau
+:
+*
+
+<Delta>
+0
+|-
+x
+v
+tau
+=>.
+;
+x
+:
+tau
+(pat-var)
+
+<Delta>
+0
+|-<>v
+1
+=>.
+;
+.
+(pat-unit)
+<Delta>
+0
+|-
+p
+1
+v
+tau
+1
+=>
+<Delta>
+1
+;<Gamma>
+1
+<Delta>
+0
+|-
+p
+2
+v
+tau
+2
+=>
+<Delta>
+2
+;<Gamma>
+2
+
+<Delta>
+0
+|-<
+p
+1
+,p
+2
+>v
+tau
+1
+*
+tau
+2
+=>
+<Delta>
+1
+,
+<Delta>
+2
+;<Gamma>
+1
+,
+<Gamma>
+2
+(pat-tup)
+<Sigma>(
+c
+)=
+forall
+^
+alpha.tau
+->
+(
+^
+tau
+1
+)
+T
+<Delta>
+0
+,^
+alpha,^
+tau
+1
+==
+^
+tau
+2
+|-
+p
+v
+tau
+=>
+<Delta>;<Gamma>
+
+<Delta>
+0
+|-
+c
+[
+^
+alpha
+](
+p
+)
+v
+(
+^
+tau
+2
+)
+T
+=>
+^
+alpha,^
+tau
+1
+==
+^
+tau
+2
+,
+<Delta>;<Gamma>
+(pat-cons)
+
+Clause typing rule <Delta>;<Gamma>
+|-
+p
+=>
+e
+:
+tau
+1
+=>
+tau
+2
+<Delta>
+|-
+p
+v
+tau
+1
+=>
+(<Delta>
+'
+;<Gamma>
+'
+)<Delta>
+,
+<Delta>
+'
+;<Gamma>
+,
+<Gamma>
+'
+|-
+e
+:
+tau
+2
+
+<Delta>;<Gamma>
+|-
+p
+=>
+e
+:
+tau
+1
+=>
+tau
+2
+
+Clauses typing rule <Delta>;<Gamma>
+|-
+ms
+:
+tau
+1
+=>
+tau
+2
+<Delta>;<Gamma>
+|-
+p
+i
+=>
+e
+i
+:
+tau
+1
+=>
+tau
+2
+for
+i
+=1
+,...,n
+
+<Delta>;<Gamma>
+|-
+(
+p
+1
+=>
+e
+1
+|...|
+p
+n
+=>
+e
+n
+):
+tau
+1
+=>
+tau
+2
+Figure 3: Pattern typing rules
+
+
+
+Expression typing rules <Delta>;<Gamma>
+|-
+e
+:
+tau
+<Delta>
+|
+=
+tau
+1
+==
+tau
+2
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+1
+
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+2
+(ty-eq)
+<Gamma>(
+xf
+)=
+tau
+
+<Delta>;<Gamma>
+|-
+xf
+:
+tau
+(ty-var)
+<Sigma>(
+c
+)=
+forall
+^
+alpha.tau
+1
+->
+tau
+2
+<Delta>
+|-
+^
+tau
+:
+^
+*
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+1
+[
+^
+alpha
+|->
+->
+^
+tau
+]
+
+<Delta>;<Gamma>
+|-
+c
+[
+^
+tau
+](
+e
+):
+tau
+2
+[
+^
+alpha
+|->
+->
+^
+tau
+]
+(ty-cons)
+
+<Delta>;<Gamma>
+|-<>
+:
+1
+(ty-unit)
+<Delta>;<Gamma>
+|-
+e
+1
+:
+tau
+1
+<Delta>;<Gamma>
+|-
+e
+2
+:
+tau
+2
+
+<Delta>;<Gamma>
+|-<
+e
+1
+,e
+2
+>
+:
+tau
+1
+*
+tau
+2
+(ty-tup)
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+1
+*
+tau
+2
+
+<Delta>;<Gamma>
+|-
+fst
+(
+e
+):
+tau
+1
+(ty-fst)
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+1
+*
+tau
+2
+
+<Delta>;<Gamma>
+|-
+snd
+(
+e
+):
+tau
+2
+(ty-snd)
+<Delta>;<Gamma>
+,x
+:
+tau
+1
+|-
+e
+:
+tau
+2
+
+<Delta>;<Gamma>
+|-
+lambdax
+:
+tau
+1
+.e
+:
+tau
+1
+->
+tau
+2
+(ty-lam)
+<Delta>;<Gamma>
+|-
+e
+1
+:
+tau
+1
+->
+tau
+2
+<Delta>;<Gamma>
+|-
+e
+2
+:
+tau
+1
+
+<Delta>;<Gamma>
+|-
+e
+1
+(
+e
+2
+):
+tau
+2
+(ty-app)
+<Delta>
+,alpha
+;<Gamma>
+|-
+e
+:
+tau
+
+<Delta>;<Gamma>
+|-
+<Lambda>
+alpha.e
+:
+forall
+alpha.tau
+(ty-tlam)
+<Delta>;<Gamma>
+|-
+e
+:
+forall
+alpha.tau
+<Delta>
+|-
+tau
+1
+:
+*
+
+<Delta>;<Gamma>
+|-
+e
+[
+tau
+1
+]:
+tau
+[
+alpha
+|->
+->
+tau
+1
+]
+(ty-tapp)
+<Delta>;<Gamma>
+,f
+:
+tau
+|-
+e
+:
+tau
+
+<Delta>;<Gamma>
+|-
+x
+f
+:
+tau.e
+:
+tau
+(ty-x)
+<Delta>;<Gamma>
+|-
+e
+1
+:
+tau
+1
+<Delta>;<Gamma>
+,x
+:
+tau
+1
+|-
+e
+2
+:
+tau
+2
+
+<Delta>;<Gamma>
+|-
+let
+x
+=
+e
+1
+in
+e
+2
+end
+:
+tau
+2
+(ty-let)
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+1
+<Delta>;<Gamma>
+|-
+ms
+:
+tau
+1
+=>
+tau
+2
+
+<Delta>;<Gamma>
+|-
+case
+e
+of
+ms
+:
+tau
+2
+(ty-case)
+Figure 4: Typing rules for expressions
+At this moment, there is no need to be concerned with how
+type constraints can be solved; we may simply assume the
+existence of an oracle for doing this. In Section 3, we will
+present a complete procedure for solving type constraints.
+2.2 G.R.Datatype Constructors
+We use
+*
+as the kind for types and (
+*
+,...,
+*
+)
+->*
+as the
+kind for type constructors of arity
+n
+,where
+n
+the number
+of the occurrences of
+*
+in (
+*
+,...,
+*
+). We use
+T
+for a recur-
+sive type constructor of arity
+n
+and associate with
+T
+a list
+of (value) constructors
+c
+1
+,...,c
+k
+;foreach1
+<=
+i
+<=
+k
+,the
+type of
+c
+i
+is of the form
+forall
+^
+alpha
+i
+.tau
+i
+->
+(
+^
+tau
+i
+)
+T
+,where
+^
+tau
+i
+is for a
+sequence of types
+tau
+i
+1
+,...,tau
+i
+n
+i
+,and
+forall
+^
+alpha
+i
+stands for a (possi-
+bly empty) sequence of quantifiers
+forall
+alpha
+i
+1
+...
+forall
+alpha
+i
+m
+i
+(assuming
+^
+alpha
+i
+=
+alpha
+i
+1
+,...,alpha
+i
+m
+i
+). In our concrete syntax,
+T
+can be de-
+clared as follows.
+typecon
+(
+type,...,type
+)
+T
+=
+{
+^
+alpha
+1
+}
+.
+(
+^
+tau
+1
+)
+c
+1
+of
+tau
+1
+|{
+^
+alpha
+2
+}
+.
+(
+^
+tau
+2
+)
+c
+2
+of
+tau
+2
+|
+...
+|{
+^
+alpha
+k
+}
+.
+(
+^
+tau
+n
+)
+c
+k
+of
+tau
+k
+We write
+exists
+<Delta>
+.tau
+for aguardedtype, where<Delta>is atypevariable
+context that may contain some type equalities. We use the
+name
+guard
+for such a type equality. For instance,
+exists
+<Delta>
+1
+.tau
+is
+a guarded type, where <Delta>
+1
+=(
+alpha
+1
+,alpha
+2
+,alpha
+1
+*
+alpha
+2
+==
+int
+*
+bool
+)
+and
+tau
+=
+alpha
+1
+*
+alpha
+1
+;thistypeisequivalentto
+int
+*
+int
+since
+wemustmap
+alpha
+1
+to
+int
+in order to satisfy the type equality
+alpha
+1
+*
+alpha
+2
+==
+int
+*
+bool
+.Thetype
+exists
+<Delta>
+2
+.tau
+is also a guarded type,
+where <Delta>
+2
+=(
+alpha
+1
+,alpha
+2
+,alpha
+1
+*
+alpha
+2
+==
+int
+); this type is equivalent
+to the type
+void
+, i.e., the type in which there is no element,
+since the type equality
+alpha
+1
+*
+alpha
+2
+==
+int
+cannot be satisfied.
+For <Delta> = (
+alpha
+1
+,alpha
+2
+,alpha
+1
+*
+alpha
+2
+==
+alpha
+), we observe that the type
+constructor
+lambdaalpha
+exists
+<Delta>
+.tau
+has the following interesting feature:
+when applied to a type
+tau
+0
+, the type constructor forms a
+type that is equivalent to
+tau
+1
+*
+tau
+1
+if
+tau
+0
+is of the form
+tau
+1
+*
+tau
+2
+,
+or
+void
+otherwise.
+We showthat the type constructor
+T
+can be formally
+defined as
+mut.sigma
+,where
+sigma
+is the following sum of guarded
+types. Therefore, we call
+T
+a
+guarded recursive datatype
+constructor
+.
+mut.lambda^
+alpha.
+(
+exists{
+^
+alpha
+1
+,^
+tau
+1
+==
+^
+alpha
+}
+.tau
+1
++
+...
++
+exists{
+^
+alpha
+k
+,^
+tau
+k
+==
+^
+alpha
+}
+.tau
+k
+)
+Note that for
+i
+=1
+,...,k
+,
+^
+alpha
+=
+alpha
+1
+,...,alpha
+n
+and
+^
+alpha
+i
+are as-
+sumed to share no common type variables, and the
+T
+'s in
+^
+tau
+i
+and
+tau
+i
+have been replaced with
+t
+'s.
+Given a type variable context <Delta>, we define
+|
+<Delta>
+|
+as follows.
+|.|
+=
+.|
+<Delta>
+,alpha
+|
+=
+|
+<Delta>
+|
+,alpha
+|
+<Delta>
+,tau
+1
+==
+tau
+2
+|
+=
+|
+<Delta>
+|
+For a type substitution <Theta> and a sequence of type variables
+^
+alpha
+=
+alpha
+1
+,...,alpha
+n
+,wewrite<Theta>(
+^
+alpha
+)for<Theta>(
+alpha
+1
+)
+,...,
+<Theta>(
+alpha
+n
+). The
+introduction and elimination rules for guarded types can be
+formed as follows.
+<Delta>
+1
+;<Gamma>
+|-
+e
+:
+tau
+[<Theta>] <Delta>
+1
+|-
+<Theta>:<Delta>
+2
+
+<Delta>
+1
+;<Gamma>
+|-<
+<Theta>(
+|
+<Delta>
+2
+|
+)
+|
+e
+>
+:
+exists
+<Delta>
+2
+.tau
+(
+exists
+-intro)
+<Delta>
+1
+;<Gamma>
+|-
+e
+1
+:
+exists
+<Delta>
+2
+.tau
+1
+<Delta>
+1
+,
+<Delta>
+2
+;<Gamma>
+,x
+:
+tau
+1
+|-
+e
+2
+:
+tau
+2
+
+<Delta>
+1
+;<Gamma>
+|-
+open
+e
+1
+as
+<|
+<Delta>
+2
+||
+x
+>
+in
+e
+2
+:
+tau
+2
+(
+exists
+-elim)
+Note that a judgment of the form <Delta>
+1
+|-
+<Theta>:<Delta>meansthat
+dom
+(<Theta>) =
+dom
+(<Delta>
+2
+)and<Delta>
+1
+|
+=
+tau
+1
+[<Theta>]
+==
+tau
+2
+[<Theta>] for each type
+equality
+tau
+1
+==
+tau
+2
+in <Delta>
+2
+. In the elimination rule, we require
+that
+tau
+2
+contain no type variable in
+dom
+(<Delta>
+2
+).
+Given types
+tau
+1
+,...,tau
+k
+and 1
+<=
+i
+<=
+k
+,weuse
+inj
+tau
+1
++
+...
++
+tau
+k
+i
+for the
+i
+thinjection thatinjects valuesof thetype
+tau
+i
+intoval-
+uesofthetype
+tau
+1
++
+...
++
+tau
+k
+. Inaddition, weuse
+unfold
+((
+^
+tau
+)
+T
+)
+for the expansion of (
+^
+tau
+)
+T
+to
+sigma
+[
+t
+|->
+->
+T
+][
+^
+alpha
+|->
+->
+^
+tau
+], where
+^
+tau
+is a
+
+
+
+^
+alpha
+i
+;
+x
+:
+tau
+i
+|-
+x
+:
+tau
+i
+^
+alpha
+i
+|-
+[
+^
+beta
+i
+|->
+->
+^
+alpha
+i
+]:
+^
+beta
+i
+,^
+tau
+i
+[
+^
+alpha
+i
+|->
+->
+^
+beta
+i
+]
+==
+^
+tau
+i
+
+^
+alpha
+i
+;
+x
+:
+tau
+i
+|-<
+^
+alpha
+i
+|
+x
+>
+:
+exists{
+^
+beta
+i
+,^
+tau
+i
+[
+^
+alpha
+i
+|->
+->
+^
+beta
+i
+]
+==
+^
+tau
+i
+}
+.tau
+i
+[
+^
+alpha
+i
+|->
+->
+^
+beta
+i
+]
+(
+exists
+-intro)
+
+^
+alpha
+i
+;
+x
+:
+tau
+i
+|-
+inj
+unfold
+((
+^
+tau
+i
+)
+T
+)
+i
+(
+<
+^
+alpha
+i
+|
+x
+>
+):
+unfold
+((
+^
+tau
+i
+)
+T
+)
+(
++
+-intro)
+
+^
+alpha
+i
+;
+x
+:
+tau
+i
+|-
+inj
+unfold
+((
+^
+tau
+i
+)
+T
+)
+i
+(
+<
+^
+alpha
+i
+|
+x
+>
+):(
+^
+tau
+i
+)
+T
+(fold)
+
+^
+alpha
+i
+;
+.|-
+lambdax
+:
+tau
+i
+.
+inj
+unfold
+((
+^
+tau
+i
+)
+T
+)
+i
+(
+<
+^
+alpha
+i
+|
+x
+>
+):
+tau
+i
+->
+(
+^
+tau
+i
+)
+T
+(
+->
+-intro)
+
+.
+;
+.|-
+<Lambda>
+^
+alpha
+i
+.lambdax
+:
+tau
+i
+.
+inj
+unfold
+((
+^
+tau
+i
+)
+T
+)
+i
+(
+<
+^
+alpha
+i
+|
+x
+>
+):
+forall
+^
+alpha
+i
+.tau
+i
+->
+(
+^
+tau
+i
+)
+T
+(
+forall
+-intro)
+Figure 5: Dening value constructors associated with
+T
+sequence of
+n
+types. Then we can construct a typing deriva-
+tion in Figure 5, where all theapplied rules are standard. By
+the derivation, we can define
+c
+i
+as follows for
+i
+=1
+,...,k
+:
+<Lambda>
+^
+alpha
+i
+.lambdax
+:
+tau
+i
+.
+inj
+unfold
+((
+^
+tau
+i
+)
+T
+)
+i
+<
+^
+alpha
+i
+|
+x
+>
+Therefore, we have justified the notion of g.r. datatype con-
+structors in terms of standard type-theoretical concepts.
+We nowpresent some simple examples of g.r. datatype
+constructors so as tofacilitate the understandingof thiscon-
+cept.
+Example 1
+The following syntax
+typecon TOP = Top of a
+declares a value constructor
+Top
+of the type
+forall
+alpha.alpha
+->
+TOP
+;
+TOP
+is defined as
+mut.
+exists{
+alpha
+}
+.alpha
+, which is equivalent to
+exists
+alpha.alpha
+.
+The type
+TOP
+is called an abstract datatype in [11]. In
+general, the the notion of abstract datatypes is subsumed
+by the notion of g.r. datatype constructors.
+Example 2
+The following syntax
+typecon (type) list =
+(a) nil | (a) cons of a * a list
+declares two constructors
+nil
+and
+cons
+of the types
+forall
+alpha.
+1
+->
+(
+alpha
+)
+list
+and
+forall
+alpha.alpha
+*
+(
+alpha
+)
+list
+->
+(
+alpha
+)
+list
+, respectively; the type
+constructor
+list
+isdefineasfollows, whichisessentially equiv-
+alent to the type constructor
+mut.lambdaalpha.
+1
++
+alpha
+*
+(
+alpha
+)
+t
+.
+mut.lambdaalpha.
+exists{
+alpha
+1
+,alpha
+1
+==
+alpha
+}
+.
+1
++
+exists{
+alpha
+2
+,alpha
+2
+==
+alpha
+}
+.alpha
+2
+*
+(
+alpha
+2
+)
+t
+Note that the usual list type constructor in ML is defined
+as
+lambdaalpha.mut.
+1
++
+alpha
+*
+t
+.
+In the rest of the paper, we are no longer in need of
+guarded types of the form
+exists
+<Delta>
+.tau
+directly. The typing rules
+(
+exists
+-intro)
+and
+(
+exists
+-elim)
+are to be absorbed into the typing
+rules
+(ty-cons)
+and
+(ty-case)
+, respectively. Similarly, we
+we will make no use of expressions of the form
+<
+^
+tau
+|
+e
+>
+or the
+form
+open
+e
+1
+as
+<
+^
+alpha
+|
+x
+>
+in
+e
+2
+directly.
+2.3 Pattern Matching
+We use
+p
+for patterns. As usual, a type (value) variable
+may occur at most once in each pattern. We use a judgment
+of the form
+v
+v
+p
+|-
+(<Theta>;
+theta
+)tomeanthatmatchingavalue
+v
+against a pattern
+p
+yields substitutions <Theta> and
+theta
+for the
+type and value variables in
+p
+. The rules for deriving such
+judgments are listed as follows.
+
+v
+v
+x
+=>
+([];[
+x
+|->
+->
+v
+])
+
+<> v <> =>
+([];[])
+v
+1
+v
+p
+1
+=>
+(<Theta>
+1
+;
+theta
+1
+)
+v
+2
+v
+p
+2
+=>
+(<Theta>
+2
+;
+theta
+2
+)
+
+<
+v
+1
+,v
+2
+>v<
+p
+1
+,p
+2
+>=>
+(<Theta>
+1
+U
+<Theta>
+2
+;
+theta
+1
+U
+theta
+2
+)
+v
+v
+p
+=>
+(<Theta>;
+theta
+)
+
+c
+[
+^
+tau
+](
+v
+)
+v
+c
+[
+^
+alpha
+](
+p
+)
+=>
+([
+^
+alpha
+|->
+->
+^
+tau
+]
+U
+<Theta>;
+theta
+)
+Given a type variable context <Delta>
+0
+, a pattern
+p
+and a type
+tau
+, we can use the rules in Figure 3 to derive a judgment of
+the form <Delta>
+0
+|-
+p
+v
+tau
+=>
+(<Delta>;<Gamma>), whose meaning is formally
+captured by Lemma 2.3.
+2.4 Static and Dynamic Semantics
+We present the typing rules for
+lambda
+2
+,Gmu
+in Figure 4. We
+assume the existence of a signature <Sigma> in which the types of
+constructors are declared.
+Most of the typing rules are standard. The rule
+(ty-eq)
+indicates that thetype equality in
+lambda
+2
+,Gmu
+is modulo typecon-
+straint solving. Please notice the great difference between
+the rules presented in Figure 3 for typing clauses and the
+"standard" ones in [14].
+We form the dynamic semantics of
+lambda
+2
+,Gmu
+through the use
+of evaluation contexts, which are defined below.
+Evaluation context
+E
+::=
+[]
+|
+fst
+(
+E
+)
+|
+snd
+(
+E
+)
+|<
+E,e
+>|<
+v,E
+>|
+E
+(
+e
+)
+|
+v
+(
+E
+)
+|
+E
+[
+tau
+]
+|
+let
+x
+=
+E
+in
+e
+end
+|
+case
+E
+of
+ms
+Definition
+2.2.
+A redex is dened as follows.
+*
+fst
+(
+<
+v
+1
+,v
+2
+>
+)
+is a redex that reduces to
+v
+1
+.
+*
+snd
+(
+<
+v
+1
+,v
+2
+>
+)
+is a redex that reduces to
+v
+2
+.
+*
+(
+lambdax
+:
+tau.e
+)(
+v
+)
+is a redex that reduces to
+e
+[
+x
+|->
+->
+v
+]
+.
+*
+(<Lambda>
+alpha.v
+)[
+tau
+]
+is a redex that reduces to
+v
+[
+alpha
+|->
+->
+tau
+]
+.
+*
+let
+x
+=
+v
+in
+e
+end
+is a redex that reduces to
+e
+[
+x
+|->
+->
+v
+]
+.
+*
+x
+f
+:
+tau.v
+is a redex that reduces to
+v
+[
+f
+|->
+->
+x
+f
+:
+tau.v
+]
+.
+*
+case
+v
+of
+ms
+is a redex if
+v
+v
+p
+=>
+(<Theta>;
+theta
+)
+is derivable
+for some clause
+p
+=>
+e
+in
+ms
+, and the redex reduces
+to
+e
+[<Theta>][
+theta
+]
+. Note that there may be certain amount of
+nondeterminism in the reduction of
+case
+v
+of
+ms
+as
+v
+may match the patterns in several clauses in
+ms
+.
+Given a redex
+e
+1
+,wewrite
+e
+1
+<-
+->
+e
+2
+if
+e
+1
+reduces to
+e
+2
+.If
+e
+'
+i
+=
+E
+[
+e
+i
+]for
+i
+=1
+,
+2and
+e
+1
+is a redex reducing to
+e
+2
+,then
+wewrite
+e
+'
+1
+<-
+->
+e
+'
+2
+and say that
+e
+'
+1
+reduces to
+e
+'
+2
+in one step.
+
+
+
+Let
+<-
+->
+*
+be the reflexive and transitive closure of
+<-
+->
+.Wesay
+that
+e
+1
+reduces to
+e
+2
+(in many steps) if
+e
+1
+<-
+->
+*
+e
+2
+holds.
+Givenaclosedwell-typedexpression
+e
+in
+lambda
+2
+,Gmu
+,weuse
+|
+e
+|
+for the type erasure of
+e
+, that is, the expression obtained
+from erasing all types in
+e
+. We can then evaluate
+|
+e
+|
+in a un-
+typed
+lambda
+-calculus extended with pattern matching. Clearly,
+e<-
+->
+*
+e
+'
+holds if and only if
+|
+e
+|
+evaluates to
+|
+e
+'
+|
+.Inother
+words,
+lambda
+2
+,Gmu
+supports type-erasure semantics.
+2.5 Type Soundness
+Given an expression variable context <Gamma> such that <Gamma>(
+x
+)is
+aclosedtypeforeach
+x
+ in
+dom
+(<Gamma>), we write
+theta
+:<Gamma>if
+.
+;
+.|-
+theta
+(
+x
+):<Gamma>(
+x
+) is derivable for each
+x
+ in
+dom
+(
+theta
+)=
+dom
+(<Gamma>).
+In general, we write (<Theta>;
+theta
+):(<Delta>;<Gamma>)tomeanthat
+|-
+<Theta>:
+<Delta> is derivable and
+theta
+: <Gamma>[<Theta>] holds. The following lemma
+essentially verifies that the rules for deriving judgments of
+the form
+p
+v
+tau
+=>
+(<Delta>;<Gamma>) are properly formed.
+Lemma
+2.3.
+Assume that
+<Delta>
+0
+|-
+p
+v
+tau
+=>
+(<Delta>;<Gamma>)
+is deriv-
+able and
+<Theta>
+0
+:<Delta>
+0
+holds. If
+v
+isaclosedvalueofthetype
+tau
+[<Theta>
+0
+]
+, that is,
+.
+;
+.|-
+v
+:
+tau
+[<Theta>
+0
+]
+is derivable, and we have
+v
+v
+p
+=>
+(<Theta>
+,theta
+)
+for some
+<Theta>
+and
+theta
+,then
+(<Theta>;
+theta
+):(<Delta>[<Theta>
+0
+];<Gamma>[<Theta>
+0
+])
+holds.
+Proof
+By structural induction on a derivation of <Delta>
+0
+|-
+p
+v
+tau
+=>
+(<Delta>;<Gamma>)
+
+As usual, we need the following substitution lemma to es-
+tablish the subject reduction theorem for
+lambda
+2
+,Gmu
+.
+Lemma
+2.4.
+Assume that
+<Delta>;<Gamma>
+|-
+e
+:
+tau
+is derivable. If
+|-
+(<Theta>;
+theta
+):(<Delta>;<Gamma>)
+holds, then
+.
+;
+.|-
+e
+[<Theta>][
+theta
+]:
+tau
+[<Theta>]
+is derivable.
+Proof
+By structural induction on a derivation of <Delta>;<Gamma>
+|-
+e
+:
+tau
+.
+
+Theorem
+2.5.
+(Subject Reduction) Assume that
+.
+;
+.|-
+e
+:
+tau
+is derivable. If
+e<-
+->
+e
+'
+holds, then
+.
+;
+.|-
+e
+'
+:
+tau
+is also
+derivable.
+Proof
+Assume that
+e
+=
+E
+[
+e
+1
+]and
+e
+'
+=
+E
+[
+e
+2
+]forsomeredex
+e
+1
+that reduces to
+e
+2
+. The proof follows from structural in-
+duction on
+E
+. In the case where
+E
+= [], the proof proceeds
+by induction on the height of a derivation of
+.
+;
+.|-
+e
+:
+tau
+,han-
+dling various cases through the use of Lemma 2.4. For han-
+dling the typing rule
+(ty-case)
+, Lemma 2.3 is also needed.
+
+However, we
+cannot
+prove that if
+e
+is a well-typed non-
+value expression then
+e
+must reduce to another well-typed
+expression. In the case where
+e
+=
+E
+[
+e
+1
+]forsome
+e
+1
+=
+case
+v
+of
+ms
+that is not a redex (because
+v
+does not match
+any pattern in
+ms
+), the evaluation of
+e
+becomes stuck. This
+is so far the only reason for the evaluation of an expression
+to become stuck. As is the case for the usual datatypes
+in ML, it can also be checked whether pattern matching is
+exhaustive with respect to types of the form (
+^
+tau
+)
+T
+for g.r.
+datatype constructors
+T
+.
+3. ELABORATION
+We have presented an explicitly typed language
+lambda
+2
+,Gmu
+.
+Since a programmer may be quickly overwhelmed with the
+need for writing types in such a setting, it becomes appar-
+ent that we need to provide an external language ML
+2
+,Gmu
+together with an elaboration process from ML
+2
+,Gmu
+to
+lambda
+2
+,Gmu
+that preserves dynamic semantics.
+SomeofthesyntaxforML
+2
+,Gmu
+ispresentedinFigure6and
+it should be straightforward to relate the concrete syntax
+patterns
+p
+::=
+x
+|<>|<
+p
+1
+,p
+2
+>|
+c
+(
+p
+)
+clauses
+ms
+::= (
+p
+1
+=>
+e
+1
+|...|
+p
+n
+=>
+e
+n
+)
+expressions
+e
+::=
+x
+|
+f
+|
+c
+|
+<> | <
+e
+1
+,e
+2
+>|
+fst
+(
+e
+)
+|
+snd
+(
+e
+)
+|
+lambdax.e
+|
+lambdax
+:
+tau.e
+|
+e
+1
+(
+e
+2
+)
+|
+x
+f.v
+|
+x
+f
+:
+tau.v
+|
+case
+e
+of
+ms
+|
+let
+x
+=
+e
+1
+in
+e
+2
+end
+|
+(
+e
+:
+tau
+)
+values
+v
+::=
+x
+|
+c
+|<>|<
+v
+1
+,v
+2
+>|
+lambdax.e
+|
+lambdax
+:
+tau.e
+Figure 6: Syntax for the external language ML
+2
+,Gmu
+^
+alpha
+|-
+tau
+:
+*
+
+^
+alpha
+|-
+tau
+==
+tau
+T
+is not
+T
+'
+
+^
+alpha,
+(
+^
+tau
+1
+)
+T
+==
+(
+^
+tau
+2
+)
+T
+'
+,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+^
+alpha,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+
+^
+alpha,alpha
+==
+alpha,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+tau
+contains a free occurrence of
+alpha
+but is not
+alpha
+
+^
+alpha,alpha
+==
+tau,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+tau
+contains a free occurrence of
+alpha
+but is not
+alpha
+
+^
+alpha,tau
+==
+alpha,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+^
+alpha,
+<Delta>[
+alpha
+|->
+->
+tau
+]
+|-
+tau
+1
+[
+alpha
+|->
+->
+tau
+]
+==
+tau
+2
+[
+alpha
+|->
+->
+tau
+]
+alpha
+has no free occurrences in
+tau
+
+^
+alpha,alpha
+==
+tau,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+^
+alpha,
+<Delta>[
+alpha
+|->
+->
+tau
+]
+|-
+tau
+1
+[
+alpha
+|->
+->
+tau
+]
+==
+tau
+2
+[
+alpha
+|->
+->
+tau
+]
+alpha
+has no free occurrences in
+tau
+
+^
+alpha,tau
+==
+alpha,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+^
+alpha,^
+tau
+1
+==
+^
+tau
+2
+|-
+tau
+1
+==
+tau
+2
+
+^
+alpha,
+(
+^
+tau
+1
+)
+T
+==
+(
+^
+tau
+2
+)
+T,
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+^
+alpha,tau
+'
+1
+[
+alpha
+1
+|->
+->
+(
+^
+alpha
+)
+A
+]
+==
+tau
+'
+2
+[
+alpha
+2
+|->
+->
+(
+^
+alpha
+)
+A
+]
+|-
+tau
+1
+==
+tau
+2
+A
+is a fresh skolemized constant
+
+^
+alpha,
+forall
+alpha
+1
+.tau
+'
+1
+==forall
+alpha
+2
+.tau
+'
+2
+|-
+tau
+1
+==
+tau
+2
+Figure 7: The rules for solving type constraints
+in the examples we present to that of ML
+2
+,Gmu
+.Thetypes
+in ML
+2
+,Gmu
+are the same as in
+lambda
+2
+,Gmu
+.Thesyntaxfortype
+ascription is (
+e
+:
+tau
+), which basically means the expression
+e
+is required to be of the type
+tau
+. Also, the types for bound
+variables in ML
+2
+,Gmu
+maybeomitted. Notethatthelanguage
+ML
+2
+,Gmu
+is not a conservative extension of ML as there are
+strictly more programs that are typable in ML
+2
+,Gmu
+than in
+ML.
+During the elaboration of a program, type constraints of
+the form <Delta>
+|-
+tau
+1
+==
+tau
+2
+are generated. We present a set of
+rules for solving such type constraints in Figure 7, where
+weuse
+T
+to range over all type constructors, either built-
+ins (
+*
+and
+->
+), user-defined g.r. datatype constructors, or
+skolemized constants (introduced by applying the last rule
+in Figure 7)
+Definition
+3.1.
+Given a type
+tau
+, the size
+[
+tau
+]
+of
+tau
+is de-
+ned as follows.
+[
+alpha
+]=1 [(
+tau
+1
+,...,tau
+n
+)
+T
+]=1+[
+tau
+1
+]+
+...
++[
+tau
+n
+]
+Furthermore, given a type equality
+tau
+1
+==
+tau
+2
+, its size is dened
+as
+[
+tau
+1
+]+[
+tau
+2
+]
+; given a type variable context
+<Delta>
+, its size is the
+
+
+
+sum of the sizes of the type equalities in
+<Delta>
+.
+Note that for each rule in Figure 7 of the following form:
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+
+<Delta>
+'
+|-
+tau
+'
+1
+==
+tau
+'
+2
+,
+wehave[<Delta>]
+<
+[<Delta>
+'
+]. This observation is needed to justify
+the soundness and the completeness of the rules for solving
+type constraints.
+Theorem
+3.2. <Delta>
+|
+=
+tau
+1
+==
+tau
+2
+holds if and only if
+<Delta>
+|-
+tau
+1
+==
+tau
+2
+is derivable.
+Proof
+Assume that <Delta> =
+^
+alpha,
+<Delta>
+'
+for some <Delta>
+'
+that does not
+begin with atypevariable. The proof follows from induction
+on the lexicographic ordering (
+n
+1
+,n
+2
+,n
+3
+), where
+n
+1
+is the
+number of free type variables in <Delta>
+'
+,
+n
+2
+is the number of
+occurrences of
+forall
+in <Delta>
+'
+and
+n
+3
+is the size of <Delta>
+'
+.
+
+Therefore, the rules in Figure 7 for solving type constraints
+are both sound and complete.
+The elaboration process for ML
+2
+,Gmu
+is similar to the one
+for DML [25, 23], following essentially the same strategy.
+Given<Delta>
+,
+<Gamma>and
+e
+,asynthesizingjudgment<Delta>;<Gamma>
+|-
+e
+^
+tau
+=>
+e
+*
+means that
+e
+can be elaborated into
+e
+*
+with type
+tau
+such
+that <Delta>;<Gamma>
+|-
+e
+*
+:
+tau
+is derivable and
+|
+e
+|
+and
+|
+e
+*
+|
+are opera-
+tionally equivalent, where
+|
+e
+|
+and
+|
+e
+*
+|
+are the erasures of
+e
+and
+e
+*
+, respectively. Given <Delta>
+,
+<Gamma>
+,e
+and
+tau
+, a checking judg-
+ment <Delta>;<Gamma>
+|-
+e
+v
+tau
+=>
+e
+*
+means that
+e
+can be elaborated
+into
+e
+*
+such that <Delta>;<Gamma>
+|-
+e
+*
+:
+tau
+is derivable and
+|
+e
+|
+and
+|
+e
+*
+|
+are operationally equivalent. We have formulated a list of
+rules for derivingboth synthesizing and checkingjudgments.
+Please refer to [24] for these rules plus other details on the
+issue of elaboration in ML
+2
+,Gmu
+.
+4. APPLICATIONS
+In this section, we showhowg.r. datatype constructors
+can be used to handle some realistic and interesting exam-
+plesthatinvolveavarietyof programmingfeatures. Wehave
+finished a prototype implementation that supports most of
+the main features in the core of ML (e.g., pattern matching,
+polymorphism, effects, etc.) plusg.r. datatypeconstructors.
+The implementation, written in Objective Caml, is available
+at [24], where we have also presented many other examples
+in addition to the following ones, including an implementa-
+tion of queue in message-passing style, an implementation
+of polymorphic marshaling as is described in [16], etc.
+4.1 Polymorphic Generic Functions
+The notion of polymorphic generic functions is introduced
+in [8], which allows the programmer to define polymorphic
+functions that may behave differently on different type ar-
+guments. We use an example to showthat generic functions
+can be readily handled through the use of g.r. datatype
+constructors.
+In the C programming language,
+sprintf
+is a function that
+takes a format string and a list of arguments, and then re-
+turns a string representation of the arguments according to
+the format string. Let us declare the type
+FORMAT
+as
+follows.
+typecon (type) FORMAT =
+(int -> a) I of a FORMAT
+| (char -> a) C of a FORMAT
+| (a) S_ of string * a FORMAT
+| (string) S0 of string
+fun sprintf fmt = let
+fun aux pre (I fmt) =
+(fn i => aux (pre ^ int2string i) fmt)
+| aux pre (C fmt) =
+(fn c => aux (pre ^ char2string c) fmt)
+| aux pre (S_ (s, fmt)) = aux (pre ^ s) fmt
+| aux pre (S0 s) = pre ^ s
+withtype string -> a FORMAT -> a
+in aux "" fmt end
+withtype a FORMAT -> a
+Figure 8: An implementation of the sprintf function
+When applied to a format of the type (
+tau
+1
+->
+...
+->
+tau
+n
+->
+string
+)
+FORMAT
+,the
+sprintf
+function expects that the
+n
+arguments following the format have the types
+tau
+1
+,...,tau
+n
+,
+respectively. We give an implementation of
+sprintf
+in Fig-
+ure 8. We can make a format expression more readable by
+defining an infix operator
+$
+for application and currying
+S
+
+into
+S
+.
+infixr $
+fun f $ x = f (x)
+fun S s fmt = S_ (s, fmt)
+For instance, the following expression binds
+fmt
+with a for-
+mat of the type (
+int
+->
+char
+->
+string
+)
+FORMAT
+.
+val fmt = S "int i = " $ I $
+S " and char c = " $ C $ S0 ""
+As can be expected,
+sprintf
+(
+fmt
+) returns a function of the
+type
+int
+->
+char
+->
+string
+, which yields the following
+string
+"int i = 1 and char c = a"
+when applied to the integer 1 and the character
+a
+.
+Certainly, afunctionslike
+sprintf
+canalso beimplemented
+throughtheuseoftypeclasses (ortheirvariants). Theabove
+implementation of
+sprintf
+is actually adopted from [15]. In
+this case, the format argument of the
+sprintf
+function is
+most likely to be provided by the user instead of being
+automatically synthesized and the very issue of overload-
+ing addressed by type classes does not really seem to exist
+here. Therefore, we feel the above implementation of
+sprintf
+through g.r. datatype constructors is more natural and di-
+rect.
+4.2 Implementing Staged Computation
+We outline an implementation of staged computation [7,
+19] through the use of higher-order abstract syntax. We
+first associate a fewmore value constructors with the g.r.
+datatype constructor
+HOAS
+defined in Section 1.
+typecon (type) HOAS =
+... ...
+| {a}. (a) HOASvar of string
+| {a}. (a) HOASif of
+bool HOAS * a HOAS * a HOAS
+Obviously,
+HOASif
+is introduced for forming h.o.a.s trees to
+represent conditional expressions. In general, many more
+language constructs can be readily handled by properly as-
+sociating some value constructors with
+HOAS
+.Theonly(ad
+hoc and ugly) use of
+HOASvar
+is shown in Figure 9, where
+a translation from higher-order abstract syntax (h.o.a.s.) to
+
+
+
+typecon FOAS =
+FOASvar of string
+| {a}. FOASlift of a
+| FOAStup of FOAS * FOAS
+| FOASlam of string * FOAS
+| FOASapp of FOAS * FOAS
+| FOASfix of string * FOAS
+| FOASif of FOAS * FOAS * FOAS
+(* new_name() produces a fresh name *)
+val new_name: unit -> string
+fun h2f (HOASvar name) = FOASvar name
+| h2f (HOASlift v) = FOASlift v
+| h2f (HOAStup (e1,e2)) = FOAStup(h2f e1,h2f e2)
+| h2f (HOASlam f) = let
+val name = new_name ()
+in
+FOASlam (name, h2f (f (HOASvar name)))
+end
+| h2f (HOASapp (e1,e2)) = FOASapp(h2f e1,h2f e2)
+| h2f (HOASfix f) = let
+val name = new_name ()
+in
+FOASfix (name, h2f (f (HOASvar name)))
+end
+| h2f (HOASif (e1, e2, e3)) =
+FOASif (h2f e1, h2f e2, h2f e3)
+withtype {a}. a HOAS -> FOAS
+Figure 9: A translation from h.o.a.s to f.o.a.s
+first-order abstract syntax (f.o.a.s.) is given. For instance,
+the translation of
+HOASlam
+(
+fn x
+=>
+x
+)) is simply
+FOASlam
+("
+x
+"
+,
+FOASvar
+("
+x
+"))
+(assuming "
+x
+" is the freshly generated name for the bound
+variable
+x
+).
+Also, we assume a built-in function
+compile
+of the type
+forall
+alpha.
+(
+alpha
+)
+HOAS
+->
+alpha
+that compiles h.o.a.s. trees. For instance,
+compile
+can be implemented in such a manner: Given a
+h.o.a.s tree
+e
+,wetranslate
+e
+intoaf.o.a.s tree
+h2f
+(
+e
+)andthen
+compile thef.o.a.s. treewithastandardapproach(asisdone
+in Scheme). Note that the function
+compile
+corresponds to
+the function
+run
+in MetaML [19].
+As an example, we stage the usual power function as fol-
+lows, where the bloated syntax is soon to be replaced with
+some syntactic sugar.
+fun power1 n =
+if n = 0 then HOASlam (fn x => HOASlift 1)
+else HOASlam (fn (x: int HOAS) =>
+HOASapp (HOASlift *,
+HOAStup (x, HOASapp (power1 (n-1), x))))
+withtype int -> (int -> int) HOAS
+Then we can define the square function as follows.
+val square1: int -> int = compile (power1 2)
+It can be readily verified that the f.o.a.s. tree translated
+from (
+power1
+2) represents the following program:
+(fn x2 => x2 * (fn x1 => x1 * (fn x0 => 1) x1) x2)
+Now suppose we stage the power function as follows.
+'(
+xf
+)=
+HOASlift
+(
+xf
+)
+'(
+c
+)=
+HOASlift
+(
+c
+)
+'(
+<>
+)=
+HOASlift
+(
+<>
+)
+'(
+<
+e
+1
+,e
+2
+>
+)=
+HOAStup
+('(
+e
+1
+)
+,
+'(
+e
+2
+))
+'(
+if
+(
+e
+1
+,e
+2
+,e
+2
+)) =
+HOASif
+('(
+e
+1
+)
+,
+'(
+e
+2
+)
+,
+'(
+e
+3
+))
+'(
+lambdax.e
+)=
+HOASlam
+(
+lambdax.
+'(
+e
+[
+x
+|->
+->
+<circumflex>(
+x
+)]))
+'(
+lambdax
+:
+tau.e
+)=
+HOASlam
+(
+lambdax
+:
+<
+tau
+>
+.
+'(
+e
+[
+x
+|->
+->
+<circumflex>(
+x
+)]))
+'(
+e
+1
+(
+e
+2
+)) =
+HOASapp
+('(
+e
+1
+)
+,
+'(
+e
+2
+))
+'(
+x
+f.v
+)=
+HOASx
+(
+lambdaf.
+'(
+v
+[
+f
+|->
+->
+<circumflex>(
+f
+)]))
+'(
+x
+f
+:
+tau.v
+)=
+HOASx
+(
+lambdaf
+:
+<
+tau
+>
+.
+'(
+v
+[
+f
+|->
+->
+<circumflex>(
+f
+)]))
+'(
+e
+:
+tau
+)=('(
+e
+):
+<
+tau
+>
+)
+'(<circumflex>(
+e
+)) =
+e
+Figure 10: Syntactic sugar for staged computation
+.
+fun power2 n x =
+if n = 0 then (HOASlift 1)
+else HOASapp (
+HOASlift *, HOAStup (x, power2 (n-1) x))
+withtype int -> (int) HOAS -> (int) HOAS
+Then the square function can be define as:
+val square2: int -> int =
+compile(HOASlam(fn (x: int HOAS) => power2 2 x))
+This time, the f.o.a.s. tree translated from the following
+h.o.a.s tree
+HOASlam (fn (x: int HOAS) => power2 2 x)
+is
+(fnx=>x*(x*1))
+.
+In Figure 10, we introduce some syntactic sugar to facil-
+itate staged computation. Note that we now write
+<
+tau
+>
+for
+(
+tau
+)
+HOAS
+. Essentially, '(
+e
+) corresponds to
+<
+e
+>
+in the syn-
+tax of MetaML, and <circumflex>(
+e
+) corresponds to <tilde>(
+e
+). For instance,
+in our concrete syntax, the code
+(fn (x: int) => x * x)
+expands into the following code, which has the type
+<
+int
+->
+int
+>
+.
+HOASlam (fn (x: <int>) =>
+HOASapp (HOASlift *, HOAStup (x, x)))
+We reject code in which some syntactic sugar cannot be
+removed. For instance,
+^x + 1
+is ill-formed since the symbol
+^
+can not be translated away. However,
+(^x+1)
+is well-
+formed, which translates into:
+HOASapp(HOASlift +, HOAStup(x, HOASlift 1))
+Therefore, ill-formedness is context-sensitive.
+The above functions
+power1
+,
+square1
+,
+power2
+and
+square2
+cannow bewrittenasfollows.
+fun power1 n =
+if n = 0 then (fn x => 1)
+else (fn x => x * ^(power1 (n-1)) x)
+withtype int -> <int -> int>
+val square1 = compile (fn x => ^(power1 2) x)
+fun power2 n x =
+if n = 0 then 1 else (^x * ^(power2 (n-1) x))
+val square2 = compile (fn x => ^(power2 2 x))
+Generally speaking, we expect the following. Assume that
+e
+is an expression of type
+tau
+in MetaML. Let
+e
+*
+be the ex-
+pression obtained from replacing each
+<.>
+in
+e
+with '(
+.
+)and
+
+
+
+each <tilde> with <circumflex> and then translating away the syntactic sugar.
+Then
+e
+*
+should have the same type
+tau
+(if we identify the type
+constructor
+<.>
+in MetaML with
+HOAS
+).
+Unfortunately,theoutlinedimplementationofstagedcom-
+putationcontainsanannoyingproblem, whichisoften called
+open code extrusion
+. For instance, the following program:
+(fn x: int HOAS => ^(compile (x)))
+translates into the following h.o.a.s. tree
+t
+:
+HOASlam (fn x: (int HOAS) HOAS => compile (x))
+Suppose we want to compile
+t
+; then we need to turn
+t
+into
+a f.o.a.s tree by applying the function
+h2f
+to
+t
+; clearly, eval-
+uating
+h2f
+(
+t
+)leadstoacallof
+compile
+on
+HOASvar
+("
+x
+")
+(assuming "x" is the freshly generated name for the bound
+variable
+x
+); but this call leads to a run-time error as there
+is no way to compile a variable.
+It is of great difficulty to properly address the problem
+with open code extrusion. For an approach to implement-
+ing staged computation that can prevent open code extru-
+sion, please refer to [3], where a g.r. datatype constructor is
+formed for representing typed code via deBruijn indices.
+In [7], a language Mini-ML
+
+e
+with a type system based
+on the modal logic S4 is presented for studying staged com-
+putation. There, the type constructor
+
+is intended to
+capture the closedness of code. Since h.o.a.s. trees (with no
+use of
+HOASvar
+) can only represent closed expressions, we
+naturally expect a relation between
+
+and
+HOAS
+.Thisis
+to be studied in future.
+4.3 Implementing Programming Objects
+We briefly outline an approach to implementing objects
+through the use of g.r. datatype constructors. When com-
+pared with various existing approaches in the literature,
+this approach addresses many difficult issues in objected-
+oriented programming (e.g., parametric polymorphism, bi-
+narymethods, theselftype, etc.) inapurelytype-theoretical
+manner, which we feel is both natural and satisfactory. In
+the following presentation, we take a view of objects in the
+spirit of Smalltalk [9, 13], suggesting to conceptualize an ob-
+ject as a little intelligent being that is capable of performing
+actions according to the messages it receives.
+We assume the existence of a guarded recursive datatype
+constructor
+MSG
+that takes a type
+tau
+and forms a message
+type (
+tau
+)
+MSG
+.
+2
+Also, we require that
+MSG
+be extensible
+(like the exception type in ML). After receiving a message
+of type (
+tau
+)
+MSG
+, an object is expected to return a value of
+type
+tau
+. Therefore, we assign an object the following type
+OBJ
+:
+OBJ
+=
+forall
+alpha.
+(
+alpha
+)
+MSG
+->
+alpha
+Suppose that we have declared through some syntax that
+MSGgetfst
+,
+MSGgetsnd
+,
+MSGsetfst
+and
+MSGsetsnd
+aremes-
+sage constructors of the following types, where
+1
+stands for
+the unit type.
+MSGgetfst
+:(
+int
+)
+MSG
+MSGgetsnd
+:(
+int
+)
+MSG
+MSGsetfst
+:
+int
+->
+(
+1
+)
+MSG
+MSGsetsnd
+:
+int
+->
+(
+1
+)
+MSG
+In Figure 11, we implement integer pairs in a message-
+passing style, where the
+withtype
+clause is a type annota-
+tion that assigns the type
+int
+->
+int
+->
+OBJ
+to the defined
+
+2
+Inthefollowing presentation, when theargumentsof acon-
+structor are types, we always write the arguments in front
+of the constructor.
+fun newIntPair x y = let
+val xref = ref x and yref = ref y
+fun dispatch MSGgetfst = !xref
+| dispatch MSGgetsnd = !yref
+| dispatch (MSGsetfst x) = (xref := x)
+| dispatch (MSGsetsnd y) = (yref := y)
+| dispatch msg = raise UnknownMessage
+in dispatch end
+withtype int -> int -> OBJ
+Figure 11: An implementation of integer pairs
+function
+newIntPair
+. We point out it is solely for illustra-
+tion purpose that we use the prefix
+MSG
+inthenameof
+each message constructor. Given integers
+x
+and
+y
+,wecan
+form an integer pair
+anIntPair
+by calling
+newIntPair
+(
+x
+)(
+y
+);
+we can then send the message
+MSGgetfst
+to the pair to
+obtain its first component:
+anIntPair
+(
+MSGgetfst
+); we can
+also reset its first component to
+x
+'
+by sending the message
+MSGsetfst
+(
+x
+'
+) to the pair:
+anIntPair
+(
+MSGsetfst
+(
+x
+'
+)); oper-
+ations onthesecondcomponentof thepaircanbeperformed
+similarly. Note that an exception is raised at run-time if
+anIntPair
+cannot interpret a message sent to it.
+Classes
+Obviously, there exist some serious problems with
+the above approach to implementing objects. Since every
+object is currently assigned the type
+OBJ
+, we cannot use
+types to differentiate objects. For instance, suppose that
+MSGfoo
+is another declared message constructor of the type
+(
+1
+)
+MSG
+;then
+anIntPair
+(
+MSGfoo
+) is well-typed, but its ex-
+ecution leads to an uncaught exception
+UnknownMessage
+at
+run-time. This is clearly undesirable:
+anIntPair
+(
+MSGfoo
+)
+shouldberejectedatcompile-time asanill-typedexpression.
+We address this problem by providing the type constructor
+MSG
+with another parameter. Given a type
+tau
+and a class
+C
+,
+(
+tau
+)
+MSG
+(
+C
+) is a type; the intuition is that a message of the
+type (
+tau
+)
+MSG
+(
+C
+) should only be sent to objects in the class
+C
+, to which we assign the type
+OBJ
+(
+C
+) defined as follows:
+OBJ
+(
+C
+)=
+forall
+alpha.
+(
+alpha
+)
+MSG
+(
+C
+)
+->
+alpha
+First and foremost, we emphasize that a class is
+not
+atype;
+it is really a tag used to differentiate messages. For instance,
+wemaydeclareaclass
+IntPairClass
+andassociate with itthe
+following message constructors of the corresponding types:
+MSGgetfst
+:(
+int
+)
+MSG
+(
+IntPairClass
+)
+MSGgetsnd
+:(
+int
+)
+MSG
+(
+IntPairClass
+)
+MSGsetfst
+:
+int
+->
+(
+1
+)
+MSG
+(
+IntPairClass
+)
+MSGsetsnd
+:
+int
+->
+(
+1
+)
+MSG
+(
+IntPairClass
+)
+The function
+newIntPair
+cannowbegiventhetype
+int
+->
+int
+->
+OBJ
+(
+IntPairClass
+); since
+anIntPair
+has the type
+OBJ
+(
+IntPairClass
+),
+anIntPair
+(
+MSGfoo
+) becomes ill-typed
+if
+MSGfoo
+has a type (
+1
+)
+MSG
+(
+C
+) for some class
+C
+that is
+not
+IntPairClass
+. Following Dependent ML [25, 23], we use
+class
+as the sort for classes.
+Parameterized Classes
+There is an immediate need for
+class tags parameterizing over types. Suppose we are to gen-
+eralize the monomorphic function
+newIntPair
+into a poly-
+morphic function
+newPair
+, which can take arguments
+x
+and
+y
+of any types and then return an object representing the
+pair whose first and second components are
+x
+and
+y
+,respec-
+tively. We need a class constructor
+PairClass
+that takes
+two given types
+tau
+1
+and
+tau
+2
+, to form a class (
+tau
+1
+,tau
+2
+)
+PairClass
+.
+We may use some syntax to declare such a class construc-
+
+
+
+fun newPair x y = let
+val xref = ref x and yref = ref y
+fun dispatch MSGgetfst = !xref
+| dispatch MSGgetsnd = !yref
+| dispatch (MSGsetfst x) = (xref := x)
+| dispatch (MSGsetsnd y) = (yref := y)
+| dispatch msg = raise UnknownMessage
+in dispatch end
+withtype {a,b}. a -> b -> OBJ((a,b)PairClass)
+fun newColoredPair c x y = let
+val cref = ref c
+and xref = ref x and yref = ref y
+fun dispatch MSGgetcolor = !cref
+| dispatch (MSGsetcolor c) = (cref := c)
+| dispatch MSGgetfst = !xref
+| dispatch MSGgetsnd = !yref
+| dispatch (MSGsetfst x) = (xref := x)
+| dispatch (MSGsetsnd y) = (yref := y)
+| dispatch msg = raise UnknownMessage
+in dispatch end
+withtype {a,b} color ->
+a -> b -> OBJ ((a,b)ColoredPairClass)
+Figure 12: Functions for constructing objects in the
+classes
+PairClass
+and
+ColoredPairClass
+tor and associate with it the following polymorphic message
+constructors:
+MSGgetfst
+:
+forall
+alpha.
+forall
+beta.
+(
+alpha
+)
+MSG
+((
+alpha,beta
+)
+PairClass
+)
+MSGgetsnd
+:
+forall
+alpha.
+forall
+beta.
+(
+beta
+)
+MSG
+((
+alpha,beta
+)
+PairClass
+)
+MSGsetfst
+:
+forall
+alpha.
+forall
+beta.alpha
+->
+(
+1
+)
+MSG
+((
+alpha,beta
+)
+PairClass
+)
+MSGsetsnd
+:
+forall
+alpha.
+forall
+beta.beta
+->
+(
+1
+)
+MSG
+((
+alpha,beta
+)
+PairClass
+)
+The function
+newPair
+for constructing pair objects is im-
+plemented in Figure 12.
+Subclasses
+Inheritance is a major issue in object-oriented
+programming as it can significantly facilitate code organiza-
+tion and reuse. We approach the issue of inheritance by
+introducing a predicate
+<=
+on the sort
+class
+;giventwo
+classes
+C
+1
+and
+C
+2
+,wewrite
+C
+1
+<=
+C
+2
+to mean that
+C
+1
+is a subclass of
+C
+2
+. The type of a message constructor
+mc
+is nowof the general form
+forall
+^
+alpha.
+<Pi>
+a
+~>
+C.
+(
+tau
+)
+MSG
+(
+a
+)or
+forall
+^
+alpha.
+<Pi>
+a
+~>
+C.tau
+1
+->
+(
+tau
+2
+)
+MSG
+(
+a
+), where
+a
+~>
+C
+means that
+a
+is of the subset sort
+{
+a
+:
+class
+|
+a
+<=
+C
+}
+, i.e., the sort
+for all subclasses of the class
+C
+; for a sequence of types
+^
+tau
+that is of the same length as
+^
+alpha
+,
+mc
+[
+^
+tau
+] becomes a mes-
+sage constructor that is polymorphic on all subclasses of
+C
+0
+=
+C
+[
+^
+alpha
+|->
+->
+^
+tau
+]; therefore,
+mc
+canbeusedtoconstructa
+message for any object tagged by a subclass of
+C
+0
+.Forin-
+stance, thetypesofthemessageconstructorsassociated with
+PairClass
+are nowlisted in Figure 13. Supposewe introduce
+another class constructor
+ColoredPairClass
+,whichtakestwo
+types to form a class, and assume the following holds, i.e.,
+(
+tau
+1
+,tau
+2
+)
+ColoredPairClass
+is a subclass of (
+tau
+1
+,tau
+2
+)
+PairClass
+for any types
+tau
+1
+and
+tau
+2
+:
+forall
+alpha
+forall
+beta.
+(
+alpha,beta
+)
+ColoredPairClass
+<=
+(
+alpha,beta
+)
+PairClass
+We then associate with
+ColoredPairClass
+the message con-
+structors
+MSGgetcolor
+and
+MSGsetcolor
+,whosetypesare
+given in Figure 13. Note that
+color
+is just some already
+defined type for colors.
+We can then implement the function
+newColoredPair
+in
+Figure 12 for constructing colored pairs. Clearly, the im-
+plementation of
+newColoredPair
+shares a lot of common
+code with that of
+newPair
+. We plan to provide some syn-
+tactic support for the programmer to effectively reuse the
+code in the implementation of
+newPair
+when implementing
+newColoredPair
+.
+Binary Methods
+Our approach to typed object-oriented
+programmingoffersacleansolutiontohandlingbinarymeth-
+ods. For instance, we can declare a class
+EqClass
+and asso-
+ciate with it two message constructors
+MSGeq
+and
+MSGneq
+which are assigned the following types:
+MSGeq
+:<Pi>
+a
+~>
+EqClass
+.
+OBJ
+(
+a
+)
+->
+(
+bool
+)
+MSG
+(
+a
+)
+MSGneq
+:<Pi>
+a
+~>
+EqClass
+.
+OBJ
+(
+a
+)
+->
+(
+bool
+)
+MSG
+(
+a
+)
+Suppose
+self
+is an object of type
+OBJ
+(
+C
+)forsome
+C
+<=
+Eq
+.
+If we pass a message
+MSGeq
+(
+other
+)to
+self
+,
+other
+is required
+to have the type
+OBJ
+(
+C
+)inorderfor
+self
+(
+MSGeq
+(
+other
+))
+to be well-typed. Therefore,
+self
+and
+other
+must be two
+objects belonging to the same class.
+The Self Type
+Our approach also offers a clean solution
+to handling the notion of
+self type
+, namely, the type for
+the receiver of a message. Suppose we want to support a
+message
+MSGcopy
+that can be sent to any object to obtain a
+copy of the object.
+3
+We may assume
+MSGcopy
+is a message
+constructor associated with some class
+ObjClass
+and
+C
+<=
+ObjClass
+holds for any class
+C
+. We can assign
+MSGcopy
+the following type to indicate that the returned object is in
+the same class as the object to which the message is sent,
+since
+self
+(
+MSGcopy
+)hasthetype
+OBJ
+(
+C
+) whenever
+self
+is
+an object of type
+OBJ
+(
+C
+) for some class
+C
+.
+MSGcopy
+:<Pi>
+a
+~>
+ObjClass
+.
+(
+OBJ
+(
+a
+))
+MSG
+(
+a
+)
+If this is done in Java, all we can state in the type system
+of Java is that an object is to return another object after
+receiving the message
+MSGcopy
+.Thisisimpreciseandisa
+rich source for the use of type downcasting.
+Inheritance
+Inheritance is handled in a Smalltalk-like
+manner, but there is some significant difference. For those
+who are familiar with exceptions in Standard ML, we point
+out that the way that method lookup is implemented re-
+sembles howexceptions are handled by exception handlers.
+We nowuse a concrete example to illustrate howinheritance
+can be implemented. This is also a proper place for us to
+introduce some syntax that is designed to facilitate OOP.
+We use the following syntax:
+class ObjClass { MSGcopy: selfType => self; }
+to declare a class tag
+ObjClass
+and a message constructor
+MSGcopy
+of the type:
+<Pi>
+a
+~>
+ObjClass
+.
+(
+OBJ
+(
+a
+))
+MSG
+(
+a
+)
+Note
+selfType
+is merely syntactic sugar here. In addition,
+the syntax also
+automatically
+induces the definition of a
+function
+superObj
+, which is written as follows in ML-like
+syntax.
+(* self is just an ordinary variable *)
+fun superObj self = let
+fun dispatch MSGcopy = self
+| dispatch msg = raise UnknownMessage
+in dispatch end
+withtype {a <: ObjClass} OBJ(a) -> OBJ(a)
+
+3
+It is up to the actual implementation as to howsuch a copy
+can be constructed.
+
+
+
+MSGgetfst
+:
+forall
+alpha.
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+PairClass.
+(
+alpha
+)
+MSG
+(
+a
+)
+MSGgetsnd
+:
+forall
+alpha.
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+PairClass.
+(
+beta
+)
+MSG
+(
+a
+)
+MSGsetfst
+:
+forall
+alpha.
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+PairClass.alpha
+->
+(
+1
+)
+MSG
+(
+a
+)
+MSGsetsnd
+:
+forall
+alpha.
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+PairClass.beta
+->
+(
+1
+)
+MSG
+(
+a
+)
+MSGgetcolor
+:
+forall
+alpha
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+ColoredPairClass
+.
+(
+color
+)
+MSGgetcolor
+(
+a
+)
+MSGsetcolor
+:
+forall
+alpha
+forall
+beta.
+<Pi>
+a
+~>
+(
+alpha,beta
+)
+ColoredPairClass
+.
+color
+->
+(
+1
+)
+MSGsetcolor
+(
+a
+)
+Figure 13: Some message constructors and their types
+The function
+superObj
+we present here is solely for explain-
+ing howinheritance can be implemented; such a function is
+not to occur in a source program. The type of the func-
+tion <Pi>
+a
+~>
+ObjClass
+.
+OBJ
+(
+a
+)
+->
+OBJ
+(
+a
+) indicates this is a
+function that takes an object tagged by a subclass
+C
+of
+ObjClass
+and returns an object tagged by the same class.
+In general, for each class
+C
+, a "super" function of the type
+<Pi>
+a
+~>
+C.
+OBJ
+(
+a
+)
+->
+OBJ
+(
+a
+) is associated with
+C
+. It should
+soon be clear that such a function holds the key to imple-
+menting inheritance. Nowwe use the following syntax to
+declare classes
+Int1Class
+and
+ColoredInt1Class
+as well as
+some message constructors associated with them.
+class Int1Class inherits ObjClass {
+MSGget_x: int;
+MSGset_x (int): unit;
+MSGdouble: unit =>
+self(MSGset_x(2 * self(MSGget_x));
+}
+class ColoredInt1Class inherits Int1Class {
+(* color is just some already defined type *)
+MSGget_c: color;
+MSGset_c (color): unit;
+}
+The "super" functions associated with the classes
+Int1Class
+and
+ColoredInt1Class
+are automatically induced as follows.
+fun superInt1 self = let
+fun dispatch MSGdouble =
+self(MSGset_x(2 * self(MSGget_x)))
+| dispatch msg = superObj self msg
+in dispatch end
+withtype {a <: Int1Class} OBJ(a) -> OBJ(a)
+fun superColoredInt1 self = let
+fun dispatch msg = superInt1 self msg
+in dispatch end
+withtype {a <: ColoredInt1Class} OBJ(a) -> OBJ(a)
+Thefunctionsforconstructingobjectsintheclasses
+Int1Class
+and
+ColoredInt1Class
+are implemented in Figure 14. There
+issomethingreallyinterestinghere. Supposeweuse
+newInt1
+and
+newColoredInt1
+to construct objects
+o
+1
+and
+o
+2
+that are
+tagged with
+Int1Class
+and
+ColoredInt1Class
+, respectively.
+If we send the message
+MSGcopy
+to
+o
+1
+,thenacopyof
+o
+1
+(not
+o
+1
+itself) is returned. If we send
+MSGdouble
+to
+o
+2
+,
+then the integer value of
+o
+2
+is doubled as it inherits the
+corresponding method from the class
+Int1Class
+.Whatis
+remarkable is that the object
+o
+2
+itself is returned if we send
+the message
+MSGcopy
+to
+o
+2
+. The reason is that no copying
+method is defined for
+o
+2
+; searching for a copying method,
+o
+2
+eventually finds the one defined in the class
+ObjClass
+(as there is no such a method defined in either the class
+ColoredInt1Class
+or the class
+Int1Class
+). This is a desir-
+able consequence: if
+o
+2
+were treated as an object in the
+class
+Int1Class
+, the returned object would be in the class
+fun newInt1 (x0: int) = let
+val x = ref x0
+fun dispatch MSGget_x = !x
+| dispatch (MSGset_x x) = (x := x)
+| dispatch MSGcopy = newInt1 (!x)
+| dispatch msg = superInt1 dispatch msg
+in dispatch end
+withtype int -> OBJ(Int1Class)
+fun newColoredInt1 (c0: color, x0: int) = let
+val c = ref c0 and x = ref x0
+fun dispatch MSGget_c = !c
+| dispatch (MSGset_c c) = (c := c)
+| dispatch MSGget_x = !x
+| dispatch (MSGset_x x) = (x := x)
+| dispatch msg = superColoredInt1 dispatch msg
+in dispatch end
+withtype int -> OBJ(ColoredInt1Class)
+Figure 14: Functions for constructing objects in
+Int1Class
+and
+ColoredInt1Class
+Int1Class
+, not in the class
+ColoredInt1Class
+,asitwould
+be generated by
+newInt1
+(
+o
+2
+(
+MSGget
+
+x
+)), making the type
+system unsound. We are currently not aware of any other
+approach to correctly typing this simple example. Note that
+the function
+newInt
+becomes ill-typed if we employ the no-
+tion
+MyType
+here.
+Subtypes
+There is not an explicit subtyping relation in
+our approach. Instead, we can use existentially quantified
+dependent types to simulate subtyping. For instance, given
+aclasstagC,thetype
+OBJECT
+(
+C
+)=<Sigma>
+a
+~>
+C.
+OBJ
+(
+a
+)is
+the sum of all types
+OBJ
+(
+a
+) satisfying
+a
+<=
+C
+.Hence,for
+each
+C
+1
+<=
+C
+,
+OBJ
+(
+C
+1
+) can be regarded as a subtype of
+OBJECT
+(
+C
+) as each value of the type
+OBJ
+(
+C
+1
+)canbeco-
+erced into a value of the type
+OBJECT
+(
+C
+). As an example,
+the type
+OBJ
+((
+OBJECT
+(
+Int1Class
+)
+,
+OBJECT
+(
+Int1Class
+))
+PairClass
+)
+is for pair objects whose both components are objects in
+some subclasses of
+Int1Class
+.
+5. RELATED WORKAND CONCLUSION
+Our work is related to both intentional polymorphism and
+type classes.
+There have already been a rich body of studies in the
+literature on passing types at run-time in a type-safe man-
+ner [6, 5, 21]. Many of such studies followthe framework
+in [10], which essentially provides a construct
+typecase
+at
+term level to perform type analysis and a primitive recursor
+Typerec
+over type names at type level to define newtype
+
+
+
+constructors. However, in the presence of
+Typerec
+,itbe-
+comes rather difficult to define a proper equality on types.
+For instance, the type equality defined in [10] is not closed
+under substitution.
+The language
+lambda
+ML
+i
+in [10] is subsequently extended to
+lambda
+R
+in [6] to support type-erasure semantics. The type con-
+structor
+R
+in
+lambda
+R
+can be seen as a special g.r. datatype
+constructor.
+The system of type classes in Haskell provides a pro-
+gramming methodology that is of great use in practice. A
+common approach to implementing type classes is through
+dictionary-passing, where a dictionary is essentially a record
+of the member functions for a particular instance of a type
+class [1]. We encountered the notion of g.r. datatype con-
+structorswhenseekinganalternativeimplementationoftype
+classes through intensional polymorphism. An approach to
+implementing type classes through the use of g.r. datatype
+constructors can be found at [24].
+The dependent datatypes in DML [25, 23] also shed some
+light on g.r. datatype constructors. For instance, we can
+have the following dependent datatype declaration in DML.
+datatype a list with nat =
+nil(0) | {n:nat} cons(n+1) of a * a list(n)
+The syntax introduces a type constructor
+list
+that takes a
+type and a type index of sort
+nat
+to form a list type. The
+constructors
+nil
+and
+cons
+are assigned the following types.
+nil
+:
+forall
+alpha.
+(
+alpha
+)
+list
+(0)
+cons
+:
+forall
+alpha.alpha
+*
+(
+alpha
+)
+list
+(
+n
+)
+->
+(
+alpha
+)
+list
+(
+n
++1)
+Given a type
+tau
+and natural number
+n
+,thetype(
+tau
+)
+list
+(
+n
+)is
+for lists with length
+n
+in which each element has the type
+tau
+.
+Formally, the type constructor
+list
+can be defined as follows:
+lambdaalpha.mut.lambdaa
+:
+nat
+.
+exists{
+0=
+a
+}
+.
+1
++
+exists{
+a
+'
+:
+nat
+,a
+'
++1=
+a
+}
+.alpha
+*
+t
+(
+a
+'
+)
+Clearly, this is also a form of guarded datatype constructor,
+where the guards are constraints on type index expressions
+(rather than on types).
+Although we initially met the notion of g.r. datatype
+constructors during a study on run-time type-passing, we
+have since found a variety applications of this notion be-
+yond type-passing (e.g., implementing staged computation
+and implementing programming objects). Currently, we are
+particularly interested in implementing a CLOS-like object
+system on the top of DML extended with g.r. datatype con-
+structors, facilitating object-oriented programming styles in
+a typed functional programming setting.
+6. REFERENCES
+[1] L. Augustsson. Implementing Haskell overloading. In
+Functional Programming Languages and Computer
+Architecture
+,93.
+[2]K.B.Bruce.
+Foundations of Object-Oriented Languages
+.
+The MIT Press, Cambridge, MA, 2002.
+[3] C. Chen and H. Xi. Implementing typed
+meta-programming. Available at
+http://www.cs.bu.edu/~hwxi/academic/papers/TMP.ps
+,
+November 2002.
+[4] A. Church. A formulation of the simple type theory of
+types.
+Journal of Symbolic Logic
+, 5:5668, 1940.
+[5] K. Crary and S. Weirich. Flexible Type Analysis. In
+Proceedings of International Conference on Functional
+Programming (ICFP 99)
+, Paris, France, 1999.
+[6] K. Crary, S. Weirich, and G. Morrisett. Intensional
+polymorphism in type-erasure semantics. In
+Proceedings of
+the International Conference on Functional Programming
+(ICFP 98)
+, pages 301312, Baltimore, MD, September
+1998.
+[7] R. Davies and F. Pfenning. A Modal Analysis of Staged
+Computation.
+Journal of ACM
+, 2002.
+[8] C. Dubois, F. Rouaix, and P. Weis. Generic Polymorphism.
+In
+Proceeding of the 22th ACM Symposium on Principles
+of Programming Languages (POPL 95)
+, pages 118129,
+London, UK, January 1995.
+[9] A. Goldenberg and D. Robson.
+Smalltalk-80: The
+Language and Its Implementation
+. Addison Wesley, 1983.
+[10] R. W. Harper and G. Morrisett. Compiling polymorphism
+using intensional type analysis. In
+Conference Record of
+POPL 95: 22nd ACM SIGPLAN Symposium on
+Principles of Programming Languages
+, pages 130141, San
+Francisco, 1995.
+[11] K. L
+aufer and M. Odersky. Ploymorphic Type Inference
+and Abstract Data Types.
+ACM Transactions of
+Programming Languages and Systems (TOPLAS)
+,
+16(5):14111430, September 1994.
+[12] X. Leroy. Unboxed objects and polymorphic typing. In
+Conference Record of the Nineteenth Annual ACM
+SIGPLAN Symposium on Principles of Programming
+Languages
+, pages 177188, Albuquerque, New Mexico,
+January 1992.
+[13] C. Liu.
+Smalltalk, Objects, and Design
+. Manning
+Publications Co., Greenwich, CT 06830, 1996.
+[14] R. Milner, M. Tofte, R. W. Harper, and D. MacQueen.
+The
+Definition of Standard ML (Revised)
+. MIT Press,
+Cambridge, Massachusetts, 1997.
+[15] M. Neubauer, P. Thiemann, M. Gasbichler, and
+M. Sperber. A Functional Notation for Functional
+Dependencies. In
+Proceedings of 2001 Haskell Workshop
+,
+pages 101120, Florence, Italy, September 2001.
+[16] A. Ohori and K. Kato. Semantics for communication
+primitives in a polymorphic language. In
+Conference
+Record of the Twentieth Annual ACM SIGPLAN
+Symposium on Principles of Programming Languages
+,
+pages 99112, Charleston, SC, January 1993.
+[17] S. Peyton Jones et al. Haskell 98  A non-strict, purely
+functional language. Available at
+http://www.haskell.org/onlinereport/
+, Feb. 1999.
+[18] F. Pfenning.
+Computation and Deduction
+. Cambridge
+University Press, 2002.
+[19] W. Taha and T. Sheard. MetaML and multi-stage
+programming with explicit annotations.
+Theoretical
+Computer Science
+, 248(1-2):211242, 2000.
+[20] A. Tolmach. Tag-free garbage collection using explicit type
+parameters. In
+Proceedings of ACM Conference on LISP
+and Functional Programming
+, pages 111, Orlando, FL,
+June 1994.
+[21] V. Trifonov, B. Saha, and Z. Shao. Fully Reflexive
+Intensional Type Analysis. In
+Proceedings of the
+International Conference on Functional Programming
+,
+September 1999.
+[22] S. Weirich. Encoding intensional type analysis. In D. Sands,
+editor,
+Programming Languages and Systems: 10th
+European Symposium on Programming, ESOP 2001 Held
+as Part of the Joint European Conferences on Theory and
+Practice of Software, ETAPS 2001 Genova, Italy, April
+2-6, 2001
+, volume 2028 of
+Lecture Notes in Computer
+Science
+, pages 92106. Springer, 2001.
+[23] H. Xi.
+Dependent Types in Practical Programming
+.PhD
+thesis, Carnegie Mellon University, 1998. pp. viii+189.
+Available as
+http://www.cs.cmu.edu/~hwxi/DML/thesis.ps
+.
+[24] H. Xi, C. Chen, and G. Chen. Guarded Recursive Datatype
+Constructors, 2002. Available at
+http://www.cs.bu.edu/~hwxi/GRecTypecon/
+.
+[25] H. Xi and F. Pfenning. Dependent types in practical
+programming. In
+Proceedings of ACM SIGPLAN
+Symposium on Principles of Programming Languages
+,
+pages 214227, San Antonio, Texas, January 1999.
