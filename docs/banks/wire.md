@@ -265,7 +265,7 @@ data layer to a compositor.
   (`docs/arcs/crypto-primitives-arc.md:161`).
 - **Home.** The parcel budget tables at the end of this file, `E355`'s authority (`docs/arcs/parts/shrednet-SN11.md` decision 2); the pricing stays in `.planning/REACH-MODEL.md` §12, gated by crypto-primitives
   requirement 7 under `records/author-calls.md:628`.
-- **Build-state.** The parcel budget check is `E355`, designed (`shrednet/SN11`); requirement 7's gate is `crypto-primitives/K77`, opened 2026-11-19. Every size is derived from the field set
+- **Build-state.** The parcel budget check is `E355`, designed (`shrednet/SN11`); requirement 7's gate is `crypto-primitives/K77`, opened 2026-11-19. Every size is derived from the field set ⚑ *2026-11-22: `K77` minted as `E407`; its SPEC is `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md`.*
   or recalled, and §11's sizes carry the reach model's own VERIFY caveat
   (`.planning/REACH-MODEL.md:528-530`). The table holds no line for an erased
   field, a cache entry, a batch's tag or a plaintext size class
