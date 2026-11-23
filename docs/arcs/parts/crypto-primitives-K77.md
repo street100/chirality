@@ -5,7 +5,7 @@ title: "the output budget check: a native judge holds every primitive output to 
 kind: tool
 origin: new
 req: 7
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -81,13 +81,13 @@ are not judged under a red first row (decision 12, `:217`).
 |---|---|---|---|
 | the three label sums and their `L`: `DigestUse` `g-commit` 512, `g-seam-name` 192; `DeriveUse` `d-link`, `d-route`, `d-slice a` (three), `d-epoch`, `d-commit` 256 each; `DuplexUse` `x-seal t`, `x-tag t` at `tag-bits t` (64 or 128), `x-keystream` 0, `x-wrap` 128, `x-name` 128 | sixteen values | `digest-bits`, `derive-bits`, `duplex-bits` by total `case`, `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:102-104` | `E207` SPEC `audited`, unbuilt (`:6`) |
 | the same sixteen values held against the rulings, as the judge's expected column | `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:121-133`; the witness `table.chiral` printing `<arm> <L>`, `:109-114`, and `cover.chiral`'s total case per sum, `:115-120` | `E212` SPEC `audited` (`:6`), unbuilt |
-| the sites per label: the per-hop check on a packet `x-seal t64`; a parcel's payload end to end `x-seal t128`; a wrapped key `x-wrap`; a keyed name `x-name`; the seam name `g-seam-name`; the commitment `g-commit`; derived keys and the key-committing block `d-*`; memory and inter-piece sites `x-tag t64`, `x-tag t128`; a keystream | | `docs/arcs/parts/crypto-primitives-K27.md:139-154` | specced as `E212` |
+| the sites per label: the per-hop check on a packet `x-seal t64`; a compartment, a disk block and the record `x-seal t128`, and a parcel's payload end to end under it too, the row `records/author-calls.md:696` contradicts (drift 5); a wrapped key `x-wrap`; a keyed name `x-name`; the seam name `g-seam-name`; the commitment `g-commit`; derived keys and the key-committing block `d-*`; memory and inter-piece sites `x-tag t64`, `x-tag t128`; a keystream | | `docs/arcs/parts/crypto-primitives-K27.md:139-154` | specced as `E212` |
 | the seam name 24 B and the keyed name 16 B, parsed at exactly those lengths | 24 B, 16 B | `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:56`; ruled `records/author-calls.md:638` | `E217` SPEC `blocked` (`:6`, `:16`) on a design revisit |
 | the commitment, held once per published value in the signed publication record | 64 B | `records/author-calls.md:638`; `docs/banks/wire.md:313-318`; `crypto-primitives/K50` (`docs/arcs/crypto-primitives-arc.md:848`) | designed, unminted |
 | the duplex's tags, `τ/8` bytes from the label | 8 or 16 B | `docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:122` | `E244` SPEC `audited` (`:6`), unbuilt |
 | the key-committing block at the lock and compartment seals alone | 32 B | `docs/arcs/parts/crypto-primitives-K19.md:204-206`, ruled `records/author-calls.md:701` | designed |
-| the built pair: the seal appends a 16-byte tag; the open strips 16 | 16 B | `lib/crypto/poly1305.chiral:212`, `:217`, `:250`; RFC 8439's rows in `E254`'s gate | IMPLEMENTED, Phase 31 (`tools/test/run-tests.sh:367`) |
-| the pair's nonce, an input of 12 bytes, carried by no parcel field | 12 B | `lib/crypto/poly1305.chiral:4`; the parcel's six arms (`docs/banks/wire.md:833-840`); erased by `K47` (`docs/arcs/crypto-primitives-arc.md:703`) | IMPLEMENTED; no wire output |
+| the built pair: the seal appends a 16-byte tag; the open strips 16 | 16 B | `lib/crypto/poly1305.chiral:212`, `:217`, `:250`; RFC 8439's rows in `E254`'s gate | IMPLEMENTED, Phase 31 (`tools/test/run-tests.sh:376`) |
+| the pair's nonce, an input of 12 bytes the seal takes from its caller, carried by no parcel field | 12 B | `lib/crypto/poly1305.chiral:4`, `:217-218`; the parcel's six arms (`docs/banks/wire.md:833-840`); kept off the wire as a counter both ends hold by `K47`, `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:703`), its counter `K30`'s | IMPLEMENTED; an input, no output of the pair |
 | the KEM: ciphertext and public key | unruled; ML-KEM-768's 1088 B and 1184 B pinned as one candidate | `crypto-primitives/K7` and `K10` rows, state `open`; `records/findings.md:1087` (FD-50) | no module |
 | the signature | unruled; `~3.3 KB` from memory, family open | `crypto-primitives/K8`, `K9`, state `open`; `.planning/REACH-MODEL.md:522` | no module |
 | the PAKE's messages | unruled; construction open | `crypto-primitives/K12`, `designed` | no module |
@@ -254,8 +254,8 @@ same witness sealing a fixed message under the pair and printing the expansion;
 | 4 | an output's stated size: `L/8` for a label value, read from `E207` through the witness; for an unlabelled output, the map row's `<n> B` with its basis, which the judge holds equal to the measured output | RESOLVED | §4 settled fork; requirement 7, *"a stated number … rather than read off the implementation"* (`:150-154`) |
 | 5 | the enumeration is read from outside the map: every label value the witness prints, every `crypto/` extent. Each label value named by exactly one label row; each extent named by at least one module row; a row naming a value or extent that is gone is red | RESOLVED | the row's *"failing on an output with no line"*; SN11 decisions 4, 5 (`shrednet-SN11.md:209-210`) |
 | 6 | a row's line is one field row's `field` cell exactly, or `none (<reason>)`. A `none` row is an output with no wire site, a reviewed declaration with its reason, as SN11's `none (<owner>)` rows are. An output the tree places on the wire is never `none` | RESOLVED | `shrednet-SN11.md:210`, `:221` |
-| 7 | placement follows the ruled site, before its consumer builds: `x-seal t64` on the per-hop check (`K27:142`; `:696`); the pair's tag on the end-to-end tag (`:696`; Shard 7); `x-seal t128` on the end-to-end tag (`K27:147`), the size equal either way, the conflict reported (drift 5); `g-seam-name` on the seam name; `x-name` on the keyed name; `g-commit` on the commitment | RESOLVED | the sites at `docs/arcs/parts/crypto-primitives-K27.md:139-154`; `records/author-calls.md:638`, `:696` |
-| 8 | `none` rows at the start: `d-link`, `d-route`, `d-slice a` ×3, `d-epoch` (a derived key leaves only through `derive`'s key type, `docs/elements/catalog.md:656`); `d-commit` (the lock and compartment seals, storage, `K19:204-206`); `x-tag t64`, `x-tag t128` (memory and inter-piece sites, `K27:141-146`); `x-keystream` (a stream, `L` 0); `x-wrap` (no wire site ruled; per-hop key material's filler is `shrednet/SN30`'s and `SN31`'s); modules `chacha` (length-preserving), `keccak-p`, `prim` (internal), `shamir`, `shamir-refresh` (shares go to holders; `crypto-primitives/K40` places them on routes), `domain`, and once built `keyix`, `keyguar` | RESOLVED | the citations in the cell |
+| 7 | placement follows the ruled site, before its consumer builds: `x-seal t64` on the per-hop check (`K27:142`; `:696`); the pair's tag on the end-to-end tag (`:696`; Shard 7); `x-seal t128` on no line, since `:696` gives the parcel's end-to-end site to the pair alone and its other sites, a compartment, a disk block and the record (`K27:145`), are storage; `K27:147`'s parcel row and `E212`'s site row are the drift (drift 5), and the map does not restate them; `g-seam-name` on the seam name; `x-name` on the keyed name; `g-commit` on the commitment | RESOLVED | the sites at `docs/arcs/parts/crypto-primitives-K27.md:139-154`; `records/author-calls.md:638`, `:696` |
+| 8 | `none` rows at the start: `d-link`, `d-route`, `d-slice a` ×3, `d-epoch` (a derived key leaves only through `derive`'s key type, `docs/elements/catalog.md:656`); `d-commit` (the lock and compartment seals, storage, `K19:204-206`); `x-tag t64`, `x-tag t128` (memory and inter-piece sites, `K27:141-146`); `x-seal t128` (storage sites, decision 7); `x-keystream` (a stream, `L` 0); `x-wrap` (no wire site ruled; per-hop key material's filler is `shrednet/SN30`'s and `SN31`'s); modules `chacha` (length-preserving), `keccak-p`, `prim` (internal), `shamir`, `shamir-refresh` (a share is an in-memory value with no encoding, `lib/crypto/shamir.chiral:31-33`, and no wire site is ruled; `crypto-primitives/K40`, `designed`, would carry shares over disjoint routes, and its row moves this one when it lands), `domain`, and once built `keyix`, `keyguar`, whose build adds their two rows in the same change, since W4 reds an extent with none | RESOLVED | the citations in the cell |
 | 9 | the two missing lines, both from ruled numbers: a keyed-name row at 16 B, from `.planning/REACH-MODEL.md:626`'s own text and `:638`; a commitment line at 64 B in the publication record, from `:638`, written into the reach model §12 at the file's end as `:860` was, then its bank row. Neither sets a new bar; each restates a ruled size as its line | RESOLVED; the edits are owed before the SPEC | `records/author-calls.md:638`; `docs/banks/wire.md:313-318`; requirement 7, *"until the reach model writes one"* (`:161`) |
 | 10 | the `none` rows this gate reads carry `admits` in grammar form: the seam name `24 B`, the keyed name `16 B`, the commitment `64 B`, the blinding element `32 B`, provenance moved to `line`. `E355` does not read `none` rows (`docs/banks/wire.md:861-863`), so no `E355` verdict moves | RESOLVED | `E355`'s grammar |
 | 11 | an output whose size nobody has ruled (the KEM, the signature, the PAKE, the wide-block peel, `K47`'s identifier) has no module or label today, so it is no subject. The day its module or label lands, the census or the witness's `case` reddens until a row names it; a row on the blinding element at 32 B then fails any ML-KEM ciphertext (FD-50), which is the PQ wall reported by the gate. Moving that line is the reach model's and the author's, never this gate's | RESOLVED | requirement 7 (`:161`); `records/findings.md:1087` |
@@ -278,7 +278,12 @@ doc audit sees it; decision 14 names the structural home.
 The judge `prog/gate-output-budget.chiral`, built by `judge_build` and run by
 `tools/test/output-budget.sh`, which hands it on stdin `cc`, `tmp`, `budget
 <path>` (the bank), `blob <path>` (a resolved blob of `lib/crypto/`), the
-witness, and the mutant lines. Rows:
+witness, and the mutant lines. A blob reaches only what its root imports, so
+the front end writes the blob's root from `ls lib/crypto/*.chiral`, one import
+per file, and a new file joins it unasked: `E214`'s census root, the same
+listing (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:100`).
+That listing is the module enumeration W4 reads through `blob-owner`, and MO6
+reaches W4 only through it. Rows:
 
 - **W1** the field table and the output map found by their header rows, at
   least one map row, the witness compiled and ran, at least one label value and
@@ -320,8 +325,10 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
   splits off.
 - **Band:** `UNASSIGNED`. The arc holds none
   (`docs/arcs/crypto-primitives-arc.md`, bundle header).
-- **Build order:** after `E207` built with `K19`'s revisit (`x-seal` at
-  `TagLen`, `d-commit`), and `E208`'s floor (built). The shared reader lands
+- **Build order:** after `E207` built, whose SPEC carries `K19`'s revisit
+  (`x-seal` at `TagLen`, `d-commit`) since CP-83
+  (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:322`), and
+  `E208`'s floor (built). The shared reader lands
   with whichever of `E355` and this element builds first. `E217`, `E244`,
   `E212` are not waits: the gate reads `L` from `E207` and the pair from
   `lib/crypto/poly1305.chiral`.
@@ -336,7 +343,7 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
      | output | stated | line |
      |---|---|---|
      | `x-seal t64` | label | per-hop check |
-     | `x-seal t128` | label | the end-to-end tag |
+     | `x-seal t128` | label | none (a compartment, a disk block, the record: storage, `crypto-primitives-K27.md:145`; the parcel's end-to-end site is the pair's, `records/author-calls.md:696`) |
      | `x-tag t64` | label | none (memory and inter-piece sites, `docs/arcs/parts/crypto-primitives-K27.md:141`, `:143`) |
      | `x-tag t128` | label | none (memory, cached verdict and converted signature sites, `crypto-primitives-K27.md:144`, `:146`) |
      | `x-keystream` | label | none (a stream, length-preserving) |
@@ -355,15 +362,16 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
      | `crypto/chacha` | none | none (a keystream, length-preserving) |
      | `crypto/keccak-p` | none | none (the permutation, internal) |
      | `crypto/prim` | none | none (field arithmetic, internal) |
-     | `crypto/shamir` | none | none (shares go to holders; `crypto-primitives/K40` places them on routes) |
+     | `crypto/shamir` | none | none (a share is an in-memory value with no encoding and no wire site is ruled; `crypto-primitives/K40` moves this row when it lands) |
      | `crypto/shamir-refresh` | none | none (as `crypto/shamir`) |
      | `crypto/domain` | none | none (labels are absorbed, never sent) |
 
      **The grammar the output budget check reads.** The map is found by its header row, exactly as printed. `output` is a backticked label value as the witness prints it, or a backticked `crypto/<module>`. `stated` is `label` on a label row; on a module row it is `<n> B` with its basis in parentheses, or `none`. `line` is one field row's `field` cell exactly, or `none (<reason>)`. On a field row a map row names, `admits` is `<a> B`, `<a> to <b> B` or `<a> or <b> B`, read on `none` rows too.
      ```
 
-     The label values are `E207`'s at step 1 with `K19`'s revisit; a value
-     added there takes its row in the same change.
+     The label values are `E207`'s step 1 as its SPEC reads since CP-83; a
+     value added there takes its row in the same change, and so does a new
+     `crypto/` module (`keyix` and `keyguar` at `E214`'s build).
   2. Shard 6's field table: the mark row (`docs/banks/wire.md:841`) becomes
      ``| a seam name | none (`shrednet/SN16`, inside the payload) | 24 B | `.planning/REACH-MODEL.md:626`; `records/author-calls.md:638`; `E385` |``,
      and two rows follow it:
@@ -372,9 +380,15 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
      ``| the commitment | none (`crypto-primitives/K50`, the signed publication record) | 64 B | `.planning/REACH-MODEL.md:<the new line>`; `records/author-calls.md:638` |``.
      The blinding element's `admits` (`:838`) becomes `32 B`, `classical`
      moving to `line`. The two added rows move the profile table and grammar
-     down two lines; the citations into `:843-867`
-     (`docs/arcs/parts/shrednet-SN11.md:500-501`, the `E355` SPEC's `:71`) are
-     re-pointed in the same edit.
+     down two lines, and every citation into `docs/banks/wire.md:842` and
+     below is re-pointed in the same edit. Grepped 2026-11-22 (audit): the
+     `E355` SPEC's `:33`, `:71`, `:72`, `:1572`, `:1574`, `:1626`, `:1656`,
+     `:1677`; the `E354` SPEC's `:1005`; `docs/arcs/parts/shrednet-SN10.md:582`;
+     `docs/arcs/parts/shrednet-SN11.md:500-501`. All but this file are the
+     shrednet lane's, so the edit is homed there with a queue line; the grep is
+     re-run at edit time. `E355`'s bank needles (`| 16 to 32 B |`,
+     ``| the end-to-end tag | `pf-tag` |``) occur once after the edit, since no
+     added row carries either.
   3. `.planning/REACH-MODEL.md`: the commitment's line, 64 B, once per
      published value in the signed publication record, appended at the file's
      end beside `:860`, the §12 heading's pointer extended on its own line.
@@ -383,11 +397,22 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
      departure (decision 3), and this row's citation `:155-161` widened to
      `:145-161`.
   5. A revisit of `E355`'s SPEC moving the field-table parser into
-     `lib/evidence/budget-table.chiral` (decision 2).
+     `lib/evidence/budget-table.chiral` (decision 2). `E355` is the shrednet
+     lane's: the orchestrating session homes the revisit there with a queue
+     line and does not dispatch it.
   6. A revisit of `crypto-primitives/K27` and `E212`'s site row against
      `records/author-calls.md:696`: *"a parcel's payload end to end"* sits
      under `x-seal t128` at `docs/arcs/parts/crypto-primitives-K27.md:147`
-     while `:696` gives that site to the pair (drift 5).
+     while `:696` gives that site to the pair (drift 5). A `revisit` stage in
+     this lane. It is no wait of this element: the map already reads `:696`
+     (decision 7).
+  7. `.planning/REACH-MODEL.md:517`'s hash row restated against `:638` (24 B
+     seam name, 16 B keyed name, 64 B commitment), drift 4, by the
+     orchestrating session beside item 3. No row of this gate reads `:517`.
+
+  Items 1 to 3 and 7 are the orchestrating session's edits; 4 and 6 are
+  `revisit` stages in this lane; 5 and item 2's re-points are the shrednet
+  lane's, homed there.
 - **Drift found, reported:**
   1. requirement 7 names the reach model's table (`:161`); the budget moved to
      the bank (`docs/banks/wire.md:266-267`);
@@ -399,7 +424,10 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
      under the duplex; `:696`, Shard 7 (`docs/banks/wire.md:276-282`) and
      `shrednet/SN30` put it under the pair;
   6. the bank's mark row admits 24 B only (`docs/banks/wire.md:841`); the keyed
-     name has no line.
+     name has no line;
+  7. found at audit: Shard 7's Build-state cites Phase 31 at
+     `tools/test/run-tests.sh:367` (`docs/banks/wire.md:298`); the line is
+     `:376`. A doc-tier fix for the bank's next `doc-audit`.
 - **Catalog row:**
   `| E<NN> | **The output budget check: every primitive output is held to its line in the wire budget, every output has a row, and an output with no wire site says so.** A native judge, prog/gate-output-budget.chiral on E208's floor, joins four homes each read once: every value of E207's DigestUse, DeriveUse and DuplexUse with its L, from a witness compiled by the compiler under test with a total case per sum; every crypto/ module as blob-owner reads the resolved blob; the pair's measured seal expansion from the same witness; and the field table and output map in the wire bank's Shard 6, the field table read through lib/evidence/budget-table.chiral, the reader E355 shares; red on a size outside its line, a label value or module with no row, a row whose output is gone, a line naming no field row, a measured output departing from its stated size, and on reading no rows | tool | none pinned; compile-time layout assertions (C11 _Static_assert, Linux BUILD_BUG_ON, Rust const asserts) and width-once format languages (Kaitai Struct, ASN.1 PER), owed research | internal | requirement 7 of the crypto-primitives arc: each primitive's wire output a stated number checked against the budget table, the table one statement in the human tier read by this gate and E355 (decisions/decision-ai-tier), the sizes E207's, the gate native by records/author-calls.md:546 and its judge importing nothing it judges by :545 | SH |`
 - **Ledger row:**
@@ -416,5 +444,99 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
 - **Related:** [[banks/wire]], [[arcs/shrednet-arc]] (`SN11`, `SN30`),
   `crypto-primitives/K27`, `K33`, `K50`.
 - **Next step:** `pipeline-audit` at DESIGN level, then the mint
-  (`pack.py crypto-primitives/K77 --mint`) by the orchestrating session; items
-  1 to 5 before the SPEC.
+  (`pack.py crypto-primitives/K77 --mint`); items 1 to 5 and 7 before the
+  SPEC.
+
+## 7. The DESIGN audit, 2026-11-22
+
+**PASS, 9 fixes, no FLAG.** Run at `78ac742e` on the bundle of
+`pack.py crypto-primitives/K77 --audit design`, text-level: no probe, no
+compiler, no suite, no lint. The mint ran in the same run.
+
+- **Citation truth.** Every `file:line` in §2 and §5 read in place: the bank
+  (`docs/banks/wire.md:245-268`, `:275-330`, `:828-867`), `E207`'s SPEC
+  (`:96-98`, `:102-104`, `:274-282`), `E212`'s (`:45-46`, `:57`, `:109-133`,
+  `:162-164`), `E214`'s (`:24-28`, `:99-100`, `:161-162`, `:206-207`),
+  `E355`'s (`:6`, `:71-77`, `:1515-1535`, `:1554-1590`), `E217`'s, `E244`'s
+  `:122`, `K27:139-154`, `K19:204-206`, `records/author-calls.md:545-547`,
+  `:628`, `:637`, `:638`, `:696`, `:698`, `:701`, the arc's `:145-161`, `:703`,
+  `:848`, `:1458`, SN11's twenty-five cited lines, the ledger rows and the
+  free names (`gob-`, `obw-`, `wbt-`, `output-budget`, `budget-table`: no hit
+  in `lib/`, `prog/`, `tools/`, `docs/elements/`). FIX: Phase 31 is
+  `tools/test/run-tests.sh:376`, not `:367` (§2; the bank's Shard 7 carries
+  the same stale line, drift 7). FIX: the pair's nonce is an input the seal
+  takes from its caller (`lib/crypto/poly1305.chiral:217-218`), and `K47`,
+  which keeps it off the wire, is `designed` and unminted; §2 read "erased by
+  `K47`" as though built. FIX: §2's site row restated `K27:147` without
+  naming the ruling against it.
+- **Does a gate read a bank.** Nothing in `docs/decisions/decision-ai-tier.md`,
+  `docs/decisions/decision-census-gates.md` or
+  `docs/definitions/testing-floors.md` bars a gate from reading a `docs/`
+  file as data, and `E355`, SPEC `audited`, is the precedent: its judge reads
+  both Shard 6 tables through `gj-read-path` and `pin-lines`
+  (`E355` SPEC `:71`, `:74`), its parser inline in the judge (SPEC §3, the
+  judge text from `:320`). The design's account of that reader holds. The
+  citations into `.planning/REACH-MODEL.md` are the object the bank names as
+  the pricing home (`docs/banks/wire.md:266-267`) and the drift reported in
+  it; no figure the gate reads rests on `.planning/` alone.
+- **The recount.** `E207`'s SPEC: twelve arms, sixteen values (`DigestUse` 2,
+  `DeriveUse` 7 with `d-slice` ×3, `DuplexUse` 7 with `x-seal` and `x-tag` ×2
+  each). With the pair's 16 B tag, 17 outputs carry a ruled size. FIX
+  (decision 7, decision 8, the map): `x-seal t128` sat on the end-to-end tag
+  from `K27:147`, a row `records/author-calls.md:696`, ruled, contradicts by
+  giving that site to the pair alone; its other sites (`K27:145`) are
+  storage. It is now `none`, so the map no longer restates drift 5. The count
+  is **3 with a line** (`x-seal t64` on the per-hop check, the duplex's 8 B
+  check of `E244:122`; `g-seam-name` on the seam name; the pair's tag on the
+  end-to-end tag), **2 that travel with no line** (`x-name` 16 B, `g-commit`
+  64 B), **12 with no wire site** (`x-seal t128`, `x-tag` ×2, `x-keystream`,
+  `x-wrap`, the seven `d-*`), 17 in all. The 12 B nonce is an input and no
+  output. Five have no ruled size (KEM, signature, PAKE, the peel, `K47`'s
+  identifier), each with no module or label today (decision 11). FIX: the
+  `crypto/shamir` reason said `K40` *"places them on routes"* while marking
+  it `none`, against decision 6; a share has no encoding
+  (`lib/crypto/shamir.chiral:31-33`) and `K40` is `designed`, so the reason
+  now says so and names `K40` as the row that moves it.
+- **Phantom feature.** None. `E355` holds parcel field widths, `E212` holds
+  each `L` to its ruling, and `E214`'s census states a guarantee line per
+  module; none maps an output to a line or fails an output with no row.
+- **The enumeration mechanism.** FIX: the gate said `blob <path>` (a resolved
+  blob of `lib/crypto/`) with no root, and a blob reaches only what its root
+  imports, so MO6's new file would never be read. The front end now writes
+  the root from `ls lib/crypto/*.chiral`, `E214`'s census root
+  (`E214` SPEC `:100`), which is the module enumeration; label values come
+  from the witness's total `case` per sum (MO4, MO5). Every W row has a
+  mutant.
+- **Shape honesty.** Four shapes, each a different placement of the budget's
+  statement; the gate form and the size source are settled by cited rulings.
+- **Decision discipline.** Each RESOLVED cites a settled doc or ruling;
+  decisions 13 and 14 defer to existing rows. Decision 3 widens requirement
+  7's *"exceeds"* to the row's *"departure"* by `E355`'s audited reading of
+  `admits`, and item 4 owes the requirement's text; no author call is taken.
+  No figure is invented: 16 B and 64 B are `:638`'s, 24 B `:638`'s and
+  `E385`'s, 8 and 16 B `:637`'s, 32 B the bank's own row from
+  `.planning/REACH-MODEL.md:624`.
+- **Mint-packet soundness.** One element, band `UNASSIGNED` (the arc holds
+  none; `docs/decisions/decision-lane-split.md` mints next free tree-wide),
+  both rows complete, no unminted `E#`. FIX: the build order waited on
+  `E207` "with `K19`'s revisit", which `E207`'s SPEC already carries (CP-83).
+  FIX: item 2 named two of the eleven citations its two-line insert moves;
+  it now lists them, and the shrednet lane owns all but this file. FIX: the
+  packet named no owner per item and left drift 4 unowed; items now carry
+  their owner and item 7 owns drift 4. Minting before the bank edits is the
+  SN11 precedent (`E355` minted, its §6 item 1 landed before its SPEC,
+  `E355` SPEC `:33`); the bank items are owed before this SPEC.
+- **Position sweep.** Not applicable, as the design states: the judge reads
+  tracked text, a resolved blob and a child's output.
+- **Drift confirmed at source.** Requirement 7 names
+  `.planning/REACH-MODEL.md:616-650` and says *"exceeds"*
+  (`docs/arcs/crypto-primitives-arc.md:161`); the row cites `:155-161` and the
+  requirement opens at `:145`; `.planning/REACH-MODEL.md:517` reads `32 B out`;
+  `K27:147` and `E212` SPEC `:130` (citing `K27:144-147`) seal the parcel
+  payload under `x-seal t128` against `:696` and Shard 7
+  (`docs/banks/wire.md:276-282`) and `shrednet/SN30`
+  (`docs/arcs/shrednet-arc.md:198`); the mark row admits 24 B only
+  (`docs/banks/wire.md:841`). New: drift 7.
+- **For the SPEC.** The map's line cells repeat field cells (`per-hop check`,
+  `the end-to-end tag`), so this gate's bank needles must be spelled with
+  their row context to occur once, as `E355`'s are.
