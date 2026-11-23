@@ -3110,3 +3110,12 @@
 - reach:    every reader of extents through `bo-read`: `E219` (built), and the censuses of `E214` and `E407` (specced, unbuilt).
 - checked:  2026-11-22
 - owner:    `crypto-primitives/K76`; where the extent boundary is held is `records/author-calls.md:830`
+
+### PRB-236 the resolver reads imports with a grep and the loader with the parser, and the two disagree
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-22, by the SPEC audit of `E215` (probe Q4, `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md`)
+- measured: an `(import …)` split over two lines passes `check` and loads, and `chirality_imports` (`bin/chirality-resolve.sh:108`) does not list it; it also misses `E331`'s `carry` form. Any gate that takes a module's import edges from the resolver's listing is unsound for those two spellings. `E215`'s judge now parses imports itself with `read-all-str`, as `prog/gate-dep-seat.chiral:427` does. The class is the one PRB-235 names: two readers of one input.
+- checked:  2026-11-22
+- owner:    `enforcement/N92`
