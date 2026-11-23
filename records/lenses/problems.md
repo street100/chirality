@@ -3101,7 +3101,7 @@
 - owner:    `alarm-response/AR6` (`docs/arcs/alarm-response-arc.md`)
 - from:     none
 
-### PRB-235 a module's extent is told by an in-band marker the module can write, so every census over `bo-read` can be routed around
+### PRB-235 a module's extent is told by an in-band marker the module can write, so every census over `bo-read` can be routed around ⚑ *2026-11-22, widened by the adversarial check on `records/author-calls.md:830`: one author holding two adjacent modules swallows the boundary. Module A ends inside an open `(import "prelude/prelude"`, which the loader accepts whatever its arguments (`lib/surface/parse.chiral:1408`); the provider's closer and the next opener become data; module B closes the list. It loads through the real loader today and files B's `User -> I64` def under A's key. A marker nested in a datum on its own line also loads, and the `sed` readers in `shape-census.sh` and `registration.sh` count it as a key no module has.*
 
 - state:    OPEN
 - author:   unreviewed
