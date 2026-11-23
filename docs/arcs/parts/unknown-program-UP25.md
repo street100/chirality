@@ -877,3 +877,5 @@ before the battery has finished with it. Verdict **PASS** for the scope.
 ### Next step
 
 `python3 tools/pack/pack.py unknown-program/UP25 --mint`.
+
+⚑ *2026-11-22: question 16 ruled by the author, (b) (`records/author-calls.md:802`).*
