@@ -3,7 +3,7 @@ element: E346
 slug: checked-proof-each-index-at
 title: **A checked proof of each index at chirality lower**
 design: arcs/parts/lowering-and-emit-LE64.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -26,7 +26,7 @@ file differs from `1058da75`. Re-read by the SPEC audit at `f9719f04`: `git stat
 lib/` is empty, the other sessions' edits named above landed with `E338` (`bd99aa28`), and
 `git diff 1058da75 f9719f04 -- lib/` touches only `sys.chiral` (six functions added, no byte
 access among them), `crossing-wraps.chiral`, `target-linux.manifest` and
-`lib/ports/sock.port`, none at a line this file cites. Q15, F4, F11, their gate rows and the order lines were re-read at HEAD `0cd6e301` against `E410`'s audited SPEC and `E411`'s (revisit LE-50, `records/lowering-and-emit.md`), so the SPEC stands at `draft` for a bounded re-audit of those parts; every changed line keeps its number.
+`lib/ports/sock.port`, none at a line this file cites. Q15, F4, F11, their gate rows and the order lines were re-read at HEAD `0cd6e301` against `E410`'s audited SPEC and `E411`'s (revisit LE-50, `records/lowering-and-emit.md`), so the SPEC stands at `draft` for a bounded re-audit of those parts; every changed line keeps its number. The re-audit (§7, 2026-11-22) passed them with seven FIXes, each made on its own line.
 
 ## 1. Deliverable
 
@@ -144,9 +144,9 @@ of 40, `check.chiral` growing from 370 lines to about 930. ⚑ *2026-11-22: read
 - **Dependencies, each with its lane:**
   - **`E330`** (lowering-and-emit, SPEC `audited`, unbuilt): lands first (design question
     12, `:385`). Every path and stem in §2 and §3 is re-read under `lib/lowering/lower/` and `Lower` once it has.
-  - **`E411`** (checker-core, SPEC `audited`, unbuilt): **commits 2a and 2b wait on its step 2.** F4 reads `ar-cl`, `ar-of-c`, `ar-bt` and `ar-c`, F11 `ar-of-c`, `ar-add`, `ar-sub`, `ar-mul`, `ar-word` and `ar-min`, all from `typing/refine`, where `E411`'s step 2 puts them and retires the `bt-nn` and `bt-ceil-c` F4 read (§2).
+  - **`E411`** (checker-core, SPEC `audited`, unbuilt): **commits 2a and 2b wait on its step 2.** F4 reads `ar-cl`, `ar-of-c`, `ar-bt` and `ar-c`, F11 `ar-of-c`, `ar-add`, `ar-sub`, `ar-mul`, `rng`, `ar-c`, `ar-word` and `ar-min`, all from `typing/refine`, where `E411`'s step 2 puts them and retires the `bt-nn` and `bt-ceil-c` F4 read (§2).
     Step 1 reads no `refine.chiral` name and lands in either order with it; `E411` waits on nothing here (`E411 SPEC` §3, Order).
-  - **`LE56`**, minted as `E410` (lowering-and-emit, SPEC `audited` 2026-11-22, unbuilt): **step 5 waits on `E410`'s step 5, and step 6 on step 5** (`E410 SPEC` §3, the order paragraph). `E410`'s steps 2b and 4 wait on this element's steps 1 and 2, since B4 and B11 read the walk's facts, and its J result arm (its step 3) and step 4a, which declares `nb-unpack32`'s closed `tt-rng [0, 4294967295]` result, wait on Q15 as step 5 narrows it (LE-50) and on `LE56`'s J revisit; step 3 here is read by none of its steps. ⚑ *2026-11-22: read "`LE56` (designed, its DESIGN audit blocked on `records/author-calls.md:788`, unminted): steps 5 and 6 wait on its element" (LE-50).*
+  - **`LE56`**, minted as `E410` (lowering-and-emit, SPEC `audited` 2026-11-22, unbuilt): **step 5 waits on `E410`'s step 5, and step 6 on step 5** (`E410 SPEC` §3, the order paragraph). `E410`'s steps 2b and 4 wait on this element's steps 1 and 2, since B4 and B11 read the walk's facts, and its J result arm (its step 3) and step 4a, which declares `nb-unpack32`'s closed `tt-rng [0, 4294967295]` result, wait on Q15 as narrowed in step 5's text (LE-50) and on `LE56`'s J revisit, never on step 5's build, which follows `E410`'s step 5; J's result arm reads `tal-sub?` (commit 2a) and lands with whichever of `E410`'s steps 3 and 2b comes second (`E410 SPEC` §3, step 3); step 3 here is read by none of its steps. ⚑ *2026-11-22: read "`LE56` (designed, its DESIGN audit blocked on `records/author-calls.md:788`, unminted): steps 5 and 6 wait on its element" (LE-50).*
     Step 5's B3 arm narrows a rule `LE56` builds, its Q15 refusal sits in `LE56`'s connector J,
     and E1's admitted set is B5's; step 6 marks a library `LE56` makes typed. **Steps 1 to
     4 land on today's tree without it,** design question 12 (`:385`): step 1 adds
@@ -250,8 +250,8 @@ Two commits, 2a then 2b, each under the build rule.
     `records/author-calls.md:775` keeps, with no fixpoint and no widening (design
     questions 1 and 6, `:374`, `:379`).
 - **Gate:** commit 2a registers Phase 143, with `tools/test/index-proof.sh` behind
-  `prog/gate-index-proof.chiral` and §4's step-2 rows P1 to P11c, R1 to R20, R19b and
-  R20b, with their mutants; commit 2b adds rows P12 to P21 and R21 to R32 with theirs.
+  `prog/gate-index-proof.chiral` and §4's step-2 rows P1 to P11c, R1 to R20, R19b,
+  R20b and R20c, with their mutants; commit 2b adds rows P12 to P21 and R21 to R32 with theirs.
 - **Size:** commit 2a about 345 lines into the trusted checker (types, relation and
   signature 110, the walk 230 of the design's 260, F9's 30 landing in step 4, F2's
   widened source and the `"blen"` tie 5); commit 2b about 95 (F11 and the weakening 85, F12 10; read 120 and 110 before `E411` held F11's tests, LE-50).
@@ -295,10 +295,10 @@ Two commits, 2a then 2b, each under the build rule.
     redefined since (killed by F8), or a `Buf`, `Hbuf` or `Bbuf` register its face admits;
     every `i-sput` index entails `lo >= 0`; an `i-prim "bget"` counts as an open `i-bget`
     (§2). `i-sys`, `i-bptr`, `i-rget`, `i-rput` keep the refusal.
-  - Q15 (`:388`) in J: a block J binds to an upper name declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` (a `Constraint` holding a symbolic fact) at a result, refused naming the upper name, the block and the position. A closed `tt-rng` result stands: F10 proved it at the block's `t-ret` and B5 admits only a checked block, so the fact holds for every caller, a lowered caller meeting it at its upper `I64` by `tal-sub?` and forgetting it, a block caller installing it by F7 unsubstituted; Q15's reason is a parameter's, where a lowered caller holds a `tt-i64` that meets no refined seat (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result"). J meets a result position by `tal-sub?` and a parameter position by `tal-ty=?` (`LE56`'s J, as its revisit against `E410`'s audit amends it). The result half is the signature check's (`tck-sig-wf`, step 2a) until `E363`'s F10e admits a symbolic result (`LE68.md:448`), and Q15 keeps refusing that at J. `E410`'s `nb-unpack32`, at `tt-rng [0, 4294967295]`, is the first closed result (`E410 SPEC` §2, R3).
+  - Q15 (`:388`) in J, built by `E410`'s step 3 and run here: step 5 writes no second refusal, since `E410`'s J refuses each case below first and a copy here would leave B5's and B9's mutants with nothing to redden (§7). A block J binds to an upper name declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` (a `Constraint` holding a symbolic fact) at a result, refused naming the upper name, the block and the position. A closed `tt-rng` result stands: F10 proved it at the block's `t-ret` and B5 admits only a checked block, so the fact holds for every caller, a lowered caller meeting it at its upper `I64` by `tal-sub?` and forgetting it, a block caller installing it by F7 unsubstituted; Q15's reason is a parameter's, where a lowered caller holds a `tt-i64` that meets no refined seat (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result"). J meets a result position by `tal-sub?` and a parameter position by `tal-ty=?` (`LE56`'s J, as its revisit against `E410`'s audit amends it). The result half is the signature check's (`tck-sig-wf`, step 2a) until `E363`'s F10e admits a symbolic result (`LE68.md:448`), and Q15 keeps refusing that at J. `E410`'s `nb-unpack32`, at `tt-rng [0, 4294967295]`, is the first closed result (`E410 SPEC` §2, R3).
     ⚑ *2026-11-22: read "no `tt-rng` or `tt-len` at a parameter or result"; `E410`'s SPEC audit (R3, FIXes 1 and 2) needs a closed result on a J-bound block (LE-50).*
   - E1's second argument: the labels B5 admitted.
-- **Size:** about 70 lines, with `tck-fn-acc`'s lines moved out of commit 2a's walk count;
+- **Size:** about 70 lines, with `tck-fn-acc`'s lines moved out of commit 2a's walk count, Q15's few lines `E410`'s;
   rows in `(cat A)` modules through `LE56`'s surface.
 
 ### Step 6: the library's marks and the census (after `LE56`)
@@ -334,7 +334,7 @@ Two commits, 2a then 2b, each under the build rule.
 - **Fixtures.** Hand-built `TFn` and `CEnv` values; `ck-fn` prints a verdict per
   function, compared in the judge. Mutants run on a scratch `lib/` (§2), each refused when
   the substitution left the file byte-identical (`cmp -s`).
-- **Step 2 rows** (facts observed at boundaries; P12 to P21 and R21 to R31 land with commit
+- **Step 2 rows** (facts observed at boundaries; P12 to P21 and R21 to R32 land with commit
   2b, the rest with 2a):
   - Accept. P1 a constant returned at `tt-rng [0, 255]` (F1, F10); P2 `(band x 255)` of an
     unrefined parameter at `[0, 255]` (F4); P3 `(shr x 4)`, `x` at `[0, 4095]`, at
@@ -383,7 +383,7 @@ Two commits, 2a then 2b, each under the build rule.
     register `w`, `w` and the length passed to `(p tt-bytes, n tt-len 0)` (F2 ties no
     `tt-word` source); R20 `(shr x b)` with `b` at `[1, 63]`, returned at `[0, 511]` (F4
     shift amount); R20b `(bxor x 15)`, `x` at `[0, 255]`, returned at `[0, 15]` (F4's
-    `bxor` on `bt-bor`'s ceiling, 255, since `16 bxor 15` is 31).
+    `bxor` on `bt-bor`'s ceiling, 255, since `16 bxor 15` is 31); R20c `(bor x 1)`, `x` at `[-5, 3]`, returned at `[0, 7]` (F4 reads an operand with a negative floor as no ceiling, by `ar-cl`, since `-5 bor 1` is -5).
   - Refuse, commit 2b. R21 `a - b`, both at `[0, 10]`, returned at `[0, 10]` (F11 `-`'s
     ends crossed); R22 `x * y`, both at `[0, 10]` and neither constant, returned at
     `[0, 100]` (F11 `*` by a constant only); R23 `x * k`, `k` the constant -2, `x` at
@@ -402,15 +402,15 @@ Two commits, 2a then 2b, each under the build rule.
     `(x (s-gt, 1), y tt-i64)` (F11's shift at `s = -1` makes `(s-gt, r)` `(s-ge, r)`); R32 `j := i + 1`, `i` declared `(s-gt, 1)` with no ceiling and `m` at position 1, `j` and `m` passed to the same callee (F11's `ar-word` answer moves no symbolic fact: the sum may wrap to -2^63).
   - Mutants, each convicted on its bracket: F1 dropped [P1]; F2's tie dropped [P8]; F3's
     tie dropped [P8b]; F4's `band` rule dropped [P2]; F4's `shr` rule dropped [P3]; F4
-    reading `bxor` by `bt-band` [R20b]; F4's shift amount read from `b`'s ceiling [R20]; F5's `<i` and `<=i` facts swapped [R2, P9]; the false branch given the
+    reading `bxor` by `bt-band` [R20b]; F4's shift amount read from `b`'s ceiling [R20]; `ar-cl`'s floor test dropped, `E411`'s MT1 needle, on the scratch tree [R20c]; F5's `<i` and `<=i` facts swapped [R2, P9]; the false branch given the
     true facts [R3]; the default given the true facts [R4]; F6 unseeded [P6, P8]; F7's tie
     check dropped [R11]; F7's substitution dropped [P9]; F7's result facts dropped [P7];
     F8's fact kill dropped [R5]; its length-side tie kill dropped [R6]; its cell-side tie
     kill dropped [R7]; its record kill dropped [R8]; F8 skipped at branch binds [R9]; its
     symbolic kill dropped [R10]; kill before compute [P10]; F10 dropped, a `tt-rng` result
-    read as `tt-i64` [R1]; F10 reading `tal-ty=?` [P1, P2]; `entails` skipped [R13];
+    read as `tt-i64` [R1; at step 5, B11]; F10 reading `tal-ty=?` [P1, P2]; `entails` skipped [R13];
     `tt-word` meeting `tt-rng` [R14]; `tt-i64` meeting `tt-rng` [R12]; each signature
-    clause dropped [R15, R16, R17, R18]; `i-blen` admitting any source [R19]; `i-blen`'s
+    clause dropped [R15, R16, R17, R18; the `tt-len` result clause at step 5, B10]; `i-blen` admitting any source [R19]; `i-blen`'s
     carrier widening dropped [P11]; the `"blen"` prim making no tie [P11b]; F2 tying a
     `tt-word` source [R19b]; `ck-args` reading a register's fact at every seat [P11c].
   - Mutants, commit 2b: F11's `+` rule dropped [P12]; its `-` rule dropped [P13]; its `-`
@@ -467,9 +467,9 @@ Two commits, 2a then 2b, each under the build rule.
   `tck-trapped` is empty; B2 a write into a `tt-bytes` parameter; B3 a width-2 slot write
   at index `-2` with a hole at `-1` and no floor; B4 an `i-prim "bget"`; B5 a block bound
   by a `prim2lib-table` row with a `tt-rng` parameter (Q15); B6 a proved access in a block
-  B5 did not admit (E1); accept B7 the same block admitted; accept B8 a block bound by a `prim2lib-table` row declaring a closed `tt-rng [0, 255]` result, F10 proving it from `band` with 255, run, exit 42 (Q15's closed result); refuse B9, where `E363`'s F10e has landed, a block bound by a `prim2lib-table` row declaring a `tt-rng` result holding `(s-le, 0)` (Q15's result half). Mutants: the write-target
+  B5 did not admit (E1); accept B7 the same block admitted; accept B8 a block bound by a `prim2lib-table` row declaring a closed `tt-rng [0, 255]` result, F10 proving it from `band` with 255, run, exit 42 (Q15's closed result); refuse B9, where `E363`'s F10e has landed, a block bound by a `prim2lib-table` row declaring a `tt-rng` result holding `(s-le, 0)` (Q15's result half); refuse B10 the same row's block declaring a `tt-len 0` result, pinned on `tck-sig-wf`'s diagnostic at admission (Q15's `tt-len` result); refuse B11 B8's block returning its unrefined parameter at the declared `tt-rng [0, 255]`, pinned on F10's refusal at admission, so a closed result is proved by the block and never taken from its declaration. Mutants: the write-target
   clause dropped [B2]; the slot floor narrowed to a test for `-1` [B3]; `tck-trapped`
-  holding `i-bget` [B1]; `i-prim "bget"` uncounted [B4]; Q15 dropped [B5]; Q15 refusing a closed result [B8]; Q15's result half dropped [B9]; E1's admitted
+  holding `i-bget` [B1]; `i-prim "bget"` uncounted [B4]; J meeting parameter positions by `tal-sub?`, `E410`'s MQ [B5]; J's result arm meeting by `tal-ty=?`, `E410`'s MJR [B8]; J's result arm admitting a symbolic `tt-rng` [B9]; E1's admitted
   set holding every label [B6].
 - **Step 6 rows:** the census printed and compared with `census.tsv`, the constant accesses
   among the proved. Mutants: the census counting a proved access as open [census]; one
@@ -478,7 +478,7 @@ Two commits, 2a then 2b, each under the build rule.
 - **Images:** no emitted byte of any program moves at any step; every build converges at
   `C1 == C2`; Phase 58 moves only on re-pinned rows.
 - **Done when:** Phase 143 is green with each landed step's rows, every mutant above
-  convicted on its row, and the steps' pins unchanged elsewhere. Rows 99 and mutants 82. ⚑ *2026-11-22: read 96 rows and 80 mutants, R30 returned at ceiling 0, and F11's own `-` formula, `+`, `-` and product tests and `k = 0` quotient as mutants; F11 reads `E411`'s rules, so those mutants edit `refine.chiral` on the scratch tree, the two product tests are one, R30 meets the floor its mutant reddens, and R32, B8 and B9 join with three mutants (LE-50).*
+  convicted on its row, and the steps' pins unchanged elsewhere. Rows 102 and mutants 83 (§7: R20c, B10, B11 and MT1's needle). ⚑ *2026-11-22: read 96 rows and 80 mutants, R30 returned at ceiling 0, and F11's own `-` formula, `+`, `-` and product tests and `k = 0` quotient as mutants; F11 reads `E411`'s rules, so those mutants edit `refine.chiral` on the scratch tree, the two product tests are one, R30 meets the floor its mutant reddens, and R32, B8 and B9 join with three mutants (LE-50).*
 
 ## 5. Residue and links
 
@@ -522,7 +522,7 @@ element after `LE56`, and FLAG (2), F2 over an `i-blen` that refuses every carri
 design's revisit LE-19 amended question 12 (`:385`) to land steps 1 to 4 on today's tree
 and F2 (`:424`) to the five carriers, so both close.*
 
-Next step: a bounded re-audit of the LE-50 parts; step 1 once `E330` has landed, 2a, 2b and 3 once `E411`'s step 2 has too; step 4 after `E319`; step 5 after `E410`'s step 5,
+Next step: implement (the LE-50 parts re-audited, §7); step 1 once `E330` has landed, 2a, 2b and 3 once `E411`'s step 2 has too; step 4 after `E319`; step 5 after `E410`'s step 5,
 and step 6 after it. ⚑ *2026-11-19: read "`pipeline-audit` at SPEC level"; §6 ran it.*
 
 ⚑ *2026-11-18, the session: `E218`'s SPEC claimed Phase 142 at `3238c470`, before this SPEC landed, so this gate takes Phase 143, free across `docs/`, `records/`, `tools/`, `prog/` and `.planning/` at `605c9b47` (the first-free rule, `records/author-calls.md:73`).*
@@ -622,3 +622,73 @@ operand, skips the test. No other fork is new here; FD-214 holds the rest (§2).
 **FLAGs.** None.
 
 ⚑ *2026-11-19, from `lowering-and-emit/LE71`'s design (R4): `E345`'s cast order has no arm for `tt-rng`, `tt-ix` or `tt-ghost`, so an `i-cast` whose target holds one at the top level would make a range, capacity or ghost fact unchecked. Whichever of `E345` and this element (or `E363`) lands second refuses that cast, as `LE71`'s C-el does for an element fact.*
+
+## 7. SPEC re-audit, 2026-11-22 (bounded, after revisit LE-50)
+
+Run by `pipeline-audit` at SPEC level on the bundle of `tools/pack/pack.py E346 --audit spec`,
+at HEAD `9f5c4152`, over the parts LE-50 changed (`records/lowering-and-emit.md`, LE-50): Q15
+and its rows, F4 and F11 against `E411`'s functions as its audited SPEC defines them, and the
+order. Verdict: **PASS**, seven FIXes, no FLAG.
+
+**What held.**
+
+- **F4 and F11 against `E411`.** `E411`'s step 2 appends its archive's `refine.chiral:192-254`
+  (`E411 SPEC` §3, step 2), and its audit changed none of those lines (§7 there). `ar-cl` of
+  `ar-of-c` answers as `bt-nn` (`lib/typing/refine.chiral:177-185`) everywhere but an empty
+  interval, which it reads as the word, and `ar-c` of `ar-bt (some h)` is `bt-ceil-c h`
+  (`:203`), so F4 moves no verdict but there; the kernel's walk reads the same way (`bt-op`,
+  the archive's `kernel.chiral:1927-1943`). `ar-of-c` reads a missing floor as `ar-min`, a
+  missing ceiling as `bt-top`, an empty interval as `ar-word` and no hole, as F11's reading
+  says; `ar-add`, `ar-sub` and `ar-mul` answer `ar-word` exactly when a test fails;
+  `ar-mul-ok` passes a zero factor before any quotient, so P21 holds at `ar-min` times 0.
+  The 21 names collide with nothing under `lib/` or `prog/`.
+- **The probe.** A model of F4, F11 and step 5's boundary, written as this SPEC states them,
+  over `E411`'s text verbatim and `refine.chiral`'s `entails` at HEAD for every seat, run on
+  shredtower through `tools/contain/remote.sh -n e346ra -c HEAD` (`24dbd211`, promoted
+  `5682ca7b0891c5de`, rc 0, peak 231 MB under 3072): 30 rows (P2, P3, R20, R20b, R20c, P12 to
+  P16b, P20, P21, R21 to R26, R28 to R32, X10, B5, B8 to B11) read as §4 wants them, and each
+  of 28 mutants, one needle replaced exactly once, moves every row of its bracket. Dropping
+  `ar-mul-ok`'s zero test kills the program on `bt-top / 0` (exit 132, `ud2`), the red P21's
+  bracket names. `E411`'s M1, M3 and MT1 needles ran on its own text. Archive, sources and
+  log, no ELF: `records/probes/session-5ac3cc62-e346-reaudit.tar.xz`.
+- **Q15.** A closed result is proved and never assumed: F10 meets it at the block's `t-ret`
+  and admission refuses the block otherwise (row B11, mutant "F10 dropped"); a lowered caller
+  forgets the fact at its `I64` and a block caller installs it by F7. A refined parameter is
+  refused by J's `tal-ty=?`, a `tt-len` result by `tck-sig-wf` (B10), a symbolic result by
+  `tck-sig-wf` until `E363`'s F10e and by J's result arm after it (B9).
+- **Under the standing direction** (`docs/arcs/lowering-and-emit-arc.md`, last section). No
+  changed row proves a value by a mask or a dropped fact: F4's `none` answer and F11's
+  `ar-word` answer install nothing, so a lost fact refuses; `ar-mul-ok`'s refusal of a product
+  equal to -2^63 drops a fact no index (`lo >= 0`) reads. B8's `band` with 255 is F4's rule
+  over a fixture, as `E410`'s J7; `nb-unpack32`'s real result is proved by F12, F11 and F10
+  (`E410 SPEC` ML9).
+- **The order.** `E411` step 2, then commits 2a and 2b (after `E330`; step 1 in either order
+  with `E411`); `E410`'s steps 2b and 4 after this element's steps 1 and 2, as `E410 SPEC`
+  §3 (the order paragraph) reads; `E410`'s J result arm and step 4a after the two revisits;
+  `E410`'s step 5, then step 5 here, then step 6.
+
+**FIXes.**
+
+1. Step 5: Q15 is `E410`'s J (step 3: results by `tal-sub?` with the `tt-len` and symbolic
+   arms, parameters by `tal-ty=?`), which refuses every Q15 case before step 5 runs; a second
+   refusal here would leave "Q15 dropped" [B5] and "Q15's result half dropped" [B9] with
+   nothing to redden. Step 5 writes none; its mutants become J's (`E410`'s MQ, MJR, and the
+   symbolic arm), and its size names Q15's lines as `E410`'s.
+2. Step 5 rows: B10 (a `tt-len` result) and B11 (a closed result the body does not prove), the
+   scope's two missing refusals, each on an existing mutant (the signature clause, F10).
+3. Step 0: `E410`'s J result arm and step 4a read as waiting on step 5's build, which follows
+   `E410`'s step 5, a cycle; they wait on Q15's text and `LE56`'s J revisit.
+4. Step 0: F11's names gain `rng` and `ar-c`, which it calls.
+5. §4: commit 2b's range reads R21 to R32, as step 2's gate line does.
+6. §4: row R20c and the mutant `E411`'s MT1 needle on it. F4 now reads its operands through
+   `ar-cl`, and no row reddened if a negative floor were read as a ceiling.
+7. §4, Done when: 102 rows and 83 mutants.
+
+**Prior art.** No fork is new. One rule read by every pass is Go's (`GOPROVE:1756`, FD-234,
+FD-255) and the full range on overflow eBPF's (FD-214 §3), both cited in §2.
+
+**FLAGs.** None.
+
+**Owed outside this file** (the session's): `E411 SPEC` §3, its Order line "Neither waits on
+`E411` and `E411` waits on neither", now reads against step 0 here; `LE56`'s J revisit
+(`E410 SPEC` step 0); `docs/elements/catalog.md:777`, as §5 says.

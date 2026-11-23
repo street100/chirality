@@ -238,7 +238,7 @@ land copies exactly a step's paths into the shared tree and commits them by path
   `E346`'s `check.chiral` imports `typing/refine` and restates the word limit and the
   overflow tests (F11); built after `E411`, it reads them from `typing/refine`, which a revisit
   of its SPEC settles (§5). `E363` reads `fold-atoms` (`kernel.chiral:1783`), above the walk, and
-  cites no line the walk moves. Neither waits on `E411` and `E411` waits on neither.
+  cites no line the walk moves and does not wait on `E411`. ⚑ *2026-11-22: `E346` now waits on `E411`: its F11 and F4 call `E411`'s `ar-` functions (record LE-50), so `E411` step 2 lands before `E346` commits 2a and 2b.*
 - One lib-touching build in flight at a time: whichever of the three lands after another is
   re-run on the new `HEAD` before it promotes.
 
