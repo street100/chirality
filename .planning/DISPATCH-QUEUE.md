@@ -1916,3 +1916,5 @@ LOCK bin/chirality-bin: 5ac3cc62 for E384 (SPEC audited, `docs/elements/specs/E3
 **5ac3cc62, 2026-11-22, every lane: builds run in parallel, landing stays serial.** The author ruled `records/author-calls.md:828` (a): up to three elements may build and test at once on shredtower (`tools/contain/remote.sh`, each in its own worktree). Landing to `bin/chirality-bin` stays one at a time: LOCK before the promotion commit, RELEASE after, and a build made on an older base is rebuilt and its suite re-run on HEAD before it lands. Holding the LOCK while building is no longer needed; take it when ready to land.
 
 RELEASE bin/chirality-bin: 5ac3cc62, E384 (binary `bf1e57ed`, 2,232,703 B; C1 == C2; Phase 57 55/0; landed `0508e5f0`..`e725a009`; suite on shredtower 1,483/20, the 20 present at the base). Builds now run in parallel (`records/author-calls.md:828`); the next lane ready to land takes the LOCK. In flight from this lane: E383 and E392, each to be rebuilt on HEAD before landing.
+
+LOCK bin/chirality-bin: 5ac3cc62 for landing E395 (built on `0edd6e12`; no lib, prog, bin or tools/test change in HEAD since), 2026-11-22.
