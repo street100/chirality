@@ -4,7 +4,7 @@ slug: verbs-destinations-payload-reads-ask
 title: "**The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by …"
 design: arcs/parts/shrednet-SN17.md
 status: audited
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # E391 SPEC: **The verbs: a destination's payload reads as an ask or a give, an asker assembles a give bounded by its own mark and judges it by …
@@ -30,7 +30,7 @@ other reading stops the build and returns to the session.
   connection and a mark of at most 2 MiB, accepts a part only from the entry's link and at its
   cursor with its count `min(n - 33, size - cursor)` taken from the asker's
   own mark, joins the parts once into one `Bbuf` of `mark-size` and answers
-  an `AskerView` carrying `E385`'s `mark-check` verdict, on `mc-mismatch` alone writing `E381`'s record by `hop-table-fail` over the entry's mark and the route it was put by (§15), and at `asker-expire`
+  an `AskerView` carrying `E385`'s `mark-check` verdict, on `mc-mismatch` alone writing `E381`'s record by `hop-table-fail` over the entry's mark, the route it was put by (§15) and the lane's view, 0 off a bus; on a bus joining one view's parts per entry, a recorded view's passed by, a lying or silent lane replaced in the entry by a spare view that answered offset 0, re-reading from offset 0 (⚑ §17), and at `asker-expire`
   puts the asks from a cursor older than the bound again and ends an entry with
   no part landed within it, the bound 1000 beats of the entry's link and never under 4000 ms; `lib/protocol/shrednet/holder.chiral` answers each
   ask with the one part at its offset from the hold, on the link it heard the
@@ -78,7 +78,7 @@ the same day, hands this element destination entries. Every row is a reading of 
 | `unpack-u32`, `pack-u32`, `lib/prelude/prelude.chiral:101-102`; `E385`'s byte order (`:70`) | the offset one 8 B little-endian word (decision 3, `:235`) | `pack-u32` writes the low byte first, as `E385`'s digest word measured against RFC 9923's vectors; `unpack-u32`'s sign is unstated in the tree | **constrains:** the offset reads as `unpack-u32 b 29` (the high word), refused when at or above `2^31`, then `(bor (shl hi 32) (unpack-u32 b 25))`; probe P6 measures `unpack-u32` over `255 255 255 255` as 4294967295 before Step 2 |
 | `%`, `lib/prelude/prelude.chiral:63` | the offset tested a multiple of the room | the remainder is an extern over `I64` | agrees: `(=i (% off room) 0)` after the non-negative test |
 | the offset's refinement `(refine I64 (>= 0))` in `HolderView` and `reach-give` | the decoded offset fills the field | the checker proves a refinement through a guard (`E354`'s `slot-id-of`, `:255-262`) | **constrains:** the decoder guards `(<i off 0)` before building either arm |
-| `E357`'s `connection-open`, `connection-put`, `ConnectionPutR`, the `Heard` arms (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198`, §8 `:731-751`) | one connection per (link, row), opened on first use; a destination heard as its row's `Heard` arm | `connection-open`, generic in the table's `B r v k g`, takes `(0 c) (w n) (w h)`, a `(Route I64)`, two `(SkeletonField c (Party k))` at the table's `k`, a `(Maybe Bytes)` service and the table, and answers `ConnectionOpenR` with four refusal arms; a sum carrying a connection beside the table binds the connection's party part as the table's `k` (`:195`, `:1060-1062`); `connection-put` answers `connection-queued`, `connection-full (body)` or `connection-gone (body)`, each with the connection and the table; `connection-hear` pops one table-wide queue | **constrains:** both roles open with `sf-opaque`, `sf-opaque`, `none` (`E357` Q12 at `:777`; `E394`'s call form), so each stored connection reads `(Connection l party-crypto-form socket-crypto-form n h)` at the table's `l`, and each role's table is at `k` = `party-crypto-form`; the caller pops `connection-hear` (or takes the destination entry `E397`'s `forwarding-heard` answers back untouched as `forwarding-mine`, `docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:25-26`, `:173`, `:180`), decodes the body once with `reach-verb` at the arm's row, and hands a `reach-give` to `asker-hear` and a `reach-ask`'s view to `holder-hear`. Neither role pops the queue |
+| `E357`'s `connection-open`, `connection-put`, `ConnectionPutR`, the `Heard` arms (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189-198`, §8 `:731-751`) | one connection per (link, row), opened on first use; a destination heard as its row's `Heard` arm | `connection-open`, generic in the table's `B r v k g`, takes `(0 c) (w n) (w h)`, a `(Route I64)`, two `(SkeletonField c (Party k))` at the table's `k`, a `(Maybe Bytes)` service and the table, and answers `ConnectionOpenR` with four refusal arms; a sum carrying a connection beside the table binds the connection's party part as the table's `k` (`:195`, `:1060-1062`); `connection-put` answers `connection-queued`, `connection-full (body)` or `connection-gone (body)`, each with the connection and the table; `connection-hear` pops one table-wide queue | **constrains:** both roles open with `sf-opaque`, `sf-opaque`, `none` (`E357` Q12 at `:777`; `E394`'s call form), so each stored connection reads `(Connection l party-crypto-form socket-crypto-form n h)` at the table's `l`, and each role's table is at `k` = `party-crypto-form`; the caller pops `connection-hear` (or takes the destination entry `E397`'s `forwarding-heard` answers back untouched as `forwarding-mine`, `docs/elements/specs/E397-forwarding-heard-hop-sent-on-SPEC.md:25-26`, `:173`, `:180`), decodes the body once with `reach-verb` at the arm's row, and hands a `reach-give` to `asker-hear` with the arm's `peer` (⚑ §17) and a `reach-ask`'s view to `holder-hear`. Neither role pops the queue |
 | `E357`'s revisit SN-23 (§10, a source per inbound link for forwards) | none named | forwards take source `(- 0 inbound)`, below 0; connections take `next-source` from 1 upward (`:191`) | agrees: each role's connection is its own source; Step 0 re-reads the faces above at their landed text |
 | a connection inside a record; `checker-core/CK35` (`docs/definitions/status-ledger.md:199`, `:210`) | `Asked` and `Giving` hold their connections linear (design `:272-282`) | a type variable carries no linearity, so a `List` of connections is unchecked; `E357` holds its linear links in a monomorphic vector, `NodeLinkVec`, and a connection's `(n h)` differs by row | **constrains:** each role holds a monomorphic linear vector with one arm per row, `AskedVec` and `GivingVec` on `NodeLinkVec`'s pattern, each arm `(link I64)`, the row's connection `(1 c …)` and `(1 tl …)`; a walk threads a one-field result sum per outcome, `E357`'s row O, those sums named at implement time under Phase 139 |
 | the linear records' life | `Asked` and `Giving` (design `:272-282`) | a linear value must be consumed; the face names no introduction and no elimination | **constrains:** `asker-new` and `holder-new` make the empty records, `asker-close` and `holder-close` close every connection by `connection-close` through the table and answer it, the asks still queued discarded; four defs beyond the face |
@@ -138,7 +138,7 @@ Bitswap's duplicate-block measurement stays unpinned; the spec states none.
   text: `HopTable`'s parameters, `connection-open`, `connection-put`, `connection-close`,
   `ConnectionOpenR`, `ConnectionPutR`, the `Heard` arms, `node-link-plan-local`,
   `node-link-frame`, `node-link-tail`, `node-link-hear`, `hop-table-wake`,
-  `hop-table-link`, `HopTableLinkR`, `beat-span`, `beat-canon-local`, `hop-route-links`, `hop-route-pair`, `parcel-copy`, `parcel-nonzero-at`,
+  `hop-table-link`, `HopTableLinkR`, `beat-span`, `beat-canon-local`, `hop-route-links`, `hop-route-pair`, `parcel-copy`, `parcel-nonzero-at`, `hop-table-fail` with its view argument, `hop-table-view-failed`, `HopTableViewFailedR`, `hop-table-view-live`, `HopTableViewLiveR` (⚑ §17),
   `payload-make`, `payload-bytes`, `mark-digest-of`, `mark-digest-bytes`,
   `mark-check`. Re-run §2's name grep; confirm the three modules,
   `tools/test/samples/e391/`, `prog/gate-reach-verb.chiral` and
@@ -239,7 +239,7 @@ inside the chosen shape.
     `asker-room` 16 (entries per connection), `asker-size-limit` 2097152
     (Bitswap's block, FD-241).
   - `(data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))`.
-  - `AskedEntry ((l CryptoForm) (r CryptoForm))`, one record: `mark (Mark l)`, `route (Route (Hop r))` (the route it was put by, §15), `link`, `span` (its link's beat in ms), `n`,
+  - `AskedEntry ((l CryptoForm) (r CryptoForm))`, one record: `mark (Mark l)`, `route (Route (Hop r))` (the route it was put by, §15), `link`, `view` (the lane's view: 0 off a bus, -1 on a bus until a lane opens), `spares (List I64)` (spare views in arrival order) and `shed (List I64)` (views this entry shed) (⚑ §17), `span` (its link's beat in ms), `n`,
     `h`, `seq` (its put order on the connection), `cursor`, `next` (the
     lowest offset never asked), `out (List (Pair I64 I64))` (each ask out as
     offset and the instant it was put), `landed` (the instant a part last
@@ -248,7 +248,7 @@ inside the chosen shape.
   - `AskedVec ((l CryptoForm) (p CryptoForm))`: `asked-vec-nil` and one arm
     per row, `asked-vec-local`, `asked-vec-tether`, `asked-vec-radio`, each
     `(link I64) (turn I64) (1 c (Connection l party-crypto-form socket-crypto-form <row>)) (1 tl (AskedVec l p))`.
-  - `Asked ((l CryptoForm) (p CryptoForm) (r CryptoForm))`: `(asked (1 links (AskedVec l p)) (entries (Map (MarkDigest mark-crypto-form) (AskedEntry mark-crypto-form r))) (seq I64) (duplicate I64) (gap I64) (unmatched I64) (row I64) (link I64) (tail I64) (refused I64) (full I64) (gone I64) (unrecorded I64))`, its `r` the table's (§15). ⚑ *Said until 2026-11-22: `Asked` and `AskedEntry` without `r`, the entry without its route, no `unrecorded`; SN51, §15*
+  - `Asked ((l CryptoForm) (p CryptoForm) (r CryptoForm))`: `(asked (1 links (AskedVec l p)) (entries (Map (MarkDigest mark-crypto-form) (AskedEntry mark-crypto-form r))) (seq I64) (duplicate I64) (gap I64) (unmatched I64) (row I64) (link I64) (tail I64) (refused I64) (full I64) (gone I64) (unrecorded I64) (suspects (List (Pair I64 I64))) (passed I64) (spare I64) (stalled I64))`, its `r` the table's (§15). ⚑ *Said until 2026-11-22: `Asked` and `AskedEntry` without `r`, the entry without its route, no `unrecorded`; SN51, §15* ⚑ *Said until 2026-11-23: no `suspects`, `passed`, `spare` or `stalled`, and no `view`, `spares` or `shed` on the entry; §17*
   - Result sums, each carrying `Asked` and the table on every arm:
     `AskerPutR` (`asker-put-queued`; refusals `asker-put-held`,
     `asker-put-long`, `asker-put-over`, `asker-put-asked`,
@@ -280,11 +280,11 @@ inside the chosen shape.
     put answers (decision 10), `next` advanced by the room, `turn` set to its
     `seq`. `connection-full` adds to `full`; `connection-gone` adds to `gone`
     and allots no further slot on that connection.
-  - `asker-hear`, `(w n I64) (w h I64)`, the heard link, a
+  - `asker-hear`, `(w n I64) (w h I64)`, the heard link, the heard `view` (`Heard`'s `peer`, ⚑ §17), a
     `(ReachVerb mark-crypto-form p n h)`, `now`, `Asked`, the table at `(HopTable node-link-crypto-form parcel-crypto-form B r mark-crypto-form party-crypto-form g)`, generic in `B r g` (§15). Any arm
     but `reach-give` adds to `refused`. For `reach-give d off room`: no entry
     at `d` adds to `unmatched` (A3); an entry whose `(n h)` differs adds to
-    `row` (A4); a heard link other than the entry's `link` adds to `link` (A10); `off` below `cursor` adds to `duplicate`, above it to `gap`,
+    `row` (A4); a heard link other than the entry's `link` adds to `link` (A10); ⚑ §17: a nonzero `view` that `hop-table-view-failed` answers recorded on `link`, or one in `shed`, adds to `passed`; at an entry `view` of -1, a part at offset 0 from a view not in `suspects` opens the lane on it; any other view than the entry's adds to `spare`, at offset 0 enrolling it in `spares` once; then, for the lane's view, `off` below `cursor` adds to `duplicate`, above it to `gap`,
     the ask staying out (A2); `c = min(reach-room n, size - cursor)`, and a
     nonzero byte of `room` at or past `c` (`parcel-nonzero-at room c (blen room)`)
     adds to `tail` (A5). Else the part lands: `(off, room)` onto `parts`, the
@@ -295,16 +295,16 @@ inside the chosen shape.
     join loop, then `(asker-view mark (mark-check mark-crypto-form mark bytes))`
     answered in `done`. The size's refinement guard's false arm, unreachable
     after `asker-put`'s ceiling, joins the empty bytes, which `mark-check`
-    answers `mc-short`. No `bcat` over parts. The verdict is cased before the view leaves: on `mc-mismatch` alone, `(hop-table-fail mark route t)` over the removed entry's `mark` and `route` and the table, its three arms cased back to the table, `hop-table-fail-none` and `hop-table-fail-full` each adding one to `unrecorded`, `hop-table-fail-recorded` adding nothing; every other verdict calls nothing; the view answered unchanged (§15, R1 to R3). Then the connection's free
+    answers `mc-short`. No `bcat` over parts. The verdict is cased before the view leaves: on `mc-mismatch` alone, `(hop-table-fail mark route view t)` over the entry's `mark` and `route`, the lane's `view` and the table, its three arms cased back to the table, `hop-table-fail-none` and `hop-table-fail-full` each adding one to `unrecorded`, `hop-table-fail-recorded` adding nothing; every other verdict calls nothing; the view answered unchanged (§15, R1 to R3). ⚑ §17: after the call, a promotable spare takes the lane and the entry stays, unanswered; with none it is removed and answered as stated; on `mc-held` the lane's (link, view) leaves `suspects`. *Said until 2026-11-23: `(hop-table-fail mark route t)`, the entry always removed.* Then the connection's free
     slots are allotted.
   - `asker-expire`, `now`, `Asked`, the table: each entry with `now - landed`
-    above its bound, `(* (/ asker-bound s0) (max span s0))` with `s0` the span of `beat-canon-local`'s beat (4000 ms at a span of 4 or less, 1000 beats above it), is removed and its mark answered in `ended`; each
+    above its bound, `(* (/ asker-bound s0) (max span s0))` with `s0` the span of `beat-canon-local`'s beat (4000 ms at a span of 4 or less, 1000 beats above it), is removed and its mark answered in `ended`, unless it holds a promotable spare, when its lane's view, if set, joins `shed` and `suspects`, `stalled` counts it, and the spare takes the lane (⚑ §17); each
     other entry whose ask at `cursor` is out with `now - put` above
     that bound has every ask in `out` put again in offset order on the entry's own connection, its `link` unchanged, each
     instant set to `now`. Then every connection's free slots are allotted.
-    The comparison is strict: at exactly the bound nothing moves (A7). No expiry calls `hop-table-fail` (§15).
+    The comparison is strict: at exactly the bound nothing moves (A7). No expiry calls `hop-table-fail` (§15). ⚑ §17: last, `suspects` is pruned of every pair whose view `hop-table-view-live` answers closed.
 - **Check:** P5 for the module; Phases 138 and 139 by hand.
-- **Size:** L, about 220 lines, about 245 with §15's report.
+- **Size:** L, about 220 lines, about 245 with §15's report, about 305 with §17's lane and spares.
 
 ### Step 4: the holder
 
@@ -371,7 +371,7 @@ inside the chosen shape.
     with it.
   - `n2-bcat.chiral`: the asker's join with a `bcat` fold over parts, read
     only by the census walk under mutant K9, never compiled.
-- **Size:** M, about 200 lines over ten files and fifteen golden files, twenty-three with §9's.
+- **Size:** M, about 200 lines over ten files and fifteen golden files, twenty-three with §9's; ⚑ about 230 with §15's rows, and about 380 over eleven files with §17's `bus.chiral`, still one commit.
 
 ### Step 6: the judge
 
@@ -392,7 +392,7 @@ inside the chosen shape.
   `asker.chiral`'s forms by `read-all-forms` and counts `bcat` atoms in it:
   zero. One line per row and per mutant; exit 0 only when every row is ok
   and every red set matches.
-- **Size:** L, about 320 lines.
+- **Size:** L, about 320 lines; ⚑ about 380 with §15's and §17's rows.
 
 ### Step 7: the front end
 
@@ -476,16 +476,16 @@ inside the chosen shape.
   |---|---|---|---|
   | K1 | `reach-verb`: the kind-0 refusal dropped (kind 0 read as an ask) | a zero payload read as an ask | D1 |
   | K2 | `reach-verb`: the ask-tail test dropped | trailing data | D4 |
-  | K3 | `asker-hear`: the count taken as `reach-room n` without `size` | the short last part | A1, A5, W1, R1, R2, R3 (`R`'s 7 B last part never brings the cursor to `size`, so W1 ends with no verdict and R1 to R3 with no call; §15, §16) |
-  | K4 | `asker-hear`: the cursor test dropped | duplicates and gaps accepted | A2, W2 |
+  | K3 | `asker-hear`: the count taken as `reach-room n` without `size` | the short last part | A1, A5, W1, R1, R2, R3 (`R`'s 7 B last part never brings the cursor to `size`, so W1 ends with no verdict and R1 to R3 with no call; §15, §16), ⚑ R4 to R7 (each holds an `R` entry, which ends with no verdict; §17) |
+  | K4 | `asker-hear`: the cursor test dropped | duplicates and gaps accepted | A2, W2, ⚑ R4, R6 (a promoted spare's earlier answer lands above its new cursor; §17) |
   | K5 | `asker-hear`: the zero test past the count dropped | a storage channel in the tail | A5 |
-  | K6 | `holder-hear`: every part from the view's offset put | amplification | S2, S3 |
+  | K6 | `holder-hear`: every part from the view's offset put | amplification | S2, S3, ⚑ R4, R5, R7 (one ask draws every part: R4's counts move, and R5's and R7's silent member serves the whole value from its one answer; §17) |
   | K7 | the allotment's `asker-window` test dropped | the window | A9 |
   | K8 | `asker-expire`: `>` made `>=` at the re-put | the bound's edge | A7 |
   | K9 | the walk list gains `n2-bcat.chiral` | a quadratic join | N2 |
   | K10 + | `reach-verb`: the high-bit test on the offset dropped | a negative offset | D3 |
   | K11 + | `reach-verb`: the length test dropped | a read past a short payload | D5 |
-  | K12 + | `enc-ask` and `enc-give`: the offset's two words swapped | byte order | C1, C2, W1 (its ask at one room reads `room · 2^32`, past the size, and the holder is silent), R1, R2, R3 (the same silence: no verdict, no call; §15) |
+  | K12 + | `enc-ask` and `enc-give`: the offset's two words swapped | byte order | C1, C2, W1 (its ask at one room reads `room · 2^32`, past the size, and the holder is silent), R1, R2, R3 (the same silence: no verdict, no call; §15), ⚑ R4 to R7 (the same silence; §17) |
   | K13 + | `enc-give`: the test against `mark-size` dropped | an offset outside the value | E2, S1 |
   | K14 + | `asker-expire`: the no-progress end dropped | an ask that draws nothing never ends | A7 |
   | K15 + | `asker-put`: the ceiling test dropped | the mark cap | A8 |
@@ -495,13 +495,13 @@ inside the chosen shape.
   | K19 + | `enc-ask`: the room-multiple test dropped | an ask no holder answers | E1 |
   | K20 + | `asker-hear`: the `unmatched` count dropped | a give with no entry dropped uncounted | A3 |
   | K21 + | `asker-hear`: the row test dropped | a part at another row joins the entry | A4 |
-  | K22 + | `asker-hear`: `(mark-check mark-crypto-form mark bytes)` → `(mark-check mark-crypto-form (mark-of bytes) bytes)` | the verdict not bound to the asker's own mark | A6, W3, R1, R2, R3 (every verdict `mc-held`, so no call; §15) |
+  | K22 + | `asker-hear`: `(mark-check mark-crypto-form mark bytes)` → `(mark-check mark-crypto-form (mark-of bytes) bytes)` | the verdict not bound to the asker's own mark | A6, W3, R1, R2, R3 (every verdict `mc-held`, so no call; §15), ⚑ R4, R6 (the liar's lane `mc-held`, no promotion; §17) |
   | K23 + | `asker.chiral`: `asker-window` 16 → 15 | the window drifts from the depth | X1, A9 |
   | K24 + | `asker.chiral` gains `(import "protocol/shrednet/holder")` | the import narrowing | N1 |
 
   Each needle is written once in Steps 2 to 4's text so `edit` applies; a needle matching other than once is fixed in the step before Step 7.
 - **Named phase:** Phase 178, `tools/test/reach-verb.sh`, judged by `prog/gate-reach-verb.chiral`.
-- **Mutant:** K1 to K24 above, K25 and K26 (§7), K27 to K38 (§9), K39 (§11), K40 to K43 (§15), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
+- **Mutant:** K1 to K24 above, K25 and K26 (§7), K27 to K38 (§9), K39 (§11), K40 to K43 (§15), K44 to K52 (§17), each run by the phase; K9 over the walk, the rest over a scratch `lib/`.
 - **Done when:** the suite is green with Phase 178 reading every row ok and every red set matching the table as P8 measured it,
   and Phases 116, 138, 139, 159 and 174 unchanged in verdict (138's and 139's counts move by the three modules; 174's exempt literal moves to 12 by §9's Step 2a).
 
@@ -1235,14 +1235,14 @@ value W1 already uses.
 | row | form | expected |
 |---|---|---|
 | R1 + | two tables over a dialed stream `L`, P heard on `L`; `R` put on the route `[w-peer P]` answered; one byte of one part wrong (W3's relay) | the view `mc-mismatch`; `hop-table-route` over `[w-peer P]` then `none` for `R`'s mark and for `mark-of "foobar"` (a one-step stream route, link-wide); `unrecorded 0` |
-| R2 + | the same over a bus link `B` in place of the stream, `R` put on the route `[w-bus B]` answered | the view `mc-mismatch`; `[w-bus B]` `none` for `R`'s mark and the bus for `mark-of "foobar"`; `unrecorded 0` |
+| R2 + | the same over a bus link `B` in place of the stream, `R` put on the route `[w-bus B]` answered | ⚑ §17: one member V joined to `B` as `E381`'s P10 joins it (E381 SPEC `:1531-1538`), in `bus.chiral`; the view `mc-mismatch`; `hop-table-view-failed` for (B, V) `true`; `[w-bus B]` the bus for `R`'s mark and for `mark-of "foobar"`; `unrecorded 0`. *Said until 2026-11-23: no member joined, and `[w-bus B]` `none` for `R`'s mark* |
 | R3 + | on fresh tables as R1's: `R` given whole (A1's form); a mark the holder does not hold, its entry ended by `asker-expire` past its bound (A7's form); `R` again with one byte of its last part wrong, that part popped and held while the holder's end closes and the wake closes `L`, then handed to `asker-hear` on `L` | after each of the first two, `[w-peer P]` still serves `R`'s mark; the third `mc-mismatch` with `unrecorded 1` (`hop-table-fail-none`, the first link gone) |
 
 | mutant | edit | breaks | red set (predicted) |
 |---|---|---|---|
-| K40 + | `asker-hear`: the mismatch arm's call dropped, the table passed through (SN51's U1) | a liar asked again | R1, R2, R3 (its `unrecorded` stays 0) |
-| K41 + | `asker-hear`: the call made on every verdict (U2) | a held value records against an honest holder | R3 |
-| K42 + | `(hop-table-fail mark route t)` → `(hop-table-fail mark (route-of (hop-peer link) nil) t)`, `link` the removed entry's (U3) | a bus liar goes unrecorded: a `hop-peer` hop over a bus link is of another arm, `hop-table-fail-none` (E381 SPEC `:1176-1179`), counted in `unrecorded`; on a stream the rebuilt route equals the put one | R2 |
+| K40 + | `asker-hear`: the mismatch arm's call dropped, the table passed through (SN51's U1) | a liar asked again | R1, R2, R3 (its `unrecorded` stays 0), ⚑ R4, R6 (the liar's pair `false`; §17) |
+| K41 + | `asker-hear`: the call made on every verdict (U2) | a held value records against an honest holder | R3, ⚑ R4, R5, R7 (each passing view recorded; §17) |
+| K42 + | `(hop-table-fail mark route view t)` → `(hop-table-fail mark (route-of (hop-peer link) nil) view t)`, `link` the removed entry's (U3; ⚑ §17, the needle carries the view) | a bus liar goes unrecorded: a `hop-peer` hop over a bus link is of another arm, `hop-table-fail-none` (E381 SPEC `:1176-1179`), counted in `unrecorded`, and (B, V) reads `false`; on a stream the rebuilt route equals the put one | R2, R4, R6 (⚑ §17) |
 | K43 + | `asker-expire`: `hop-table-fail` called with each ended entry's mark and route (U4) | a silent holder recorded as a liar | R3 |
 
 Every row is in a red set: R1 in K3, K12, K22 and K40; R2 in those and K42;
@@ -1342,3 +1342,281 @@ has nothing to move.
 
 Nothing under `lib/` or `prog/` changed. Next: implement, once Step 0's base
 has landed.
+
+## 17. ⚑ Revisit SN-82, 2026-11-23: on a bus, one view's parts per entry, and a spare for a lying or silent lane (`records/author-calls.md:833`)
+
+**AMEND.** Trigger: the ruling at `records/author-calls.md:833`, *"Do
+everything we can to kill the lie and let system run normal but take no
+shortcuts to not leave holes"*, read as (b) carried in full. SN-80 carries it
+through `SN18` §23 and §24 (`docs/arcs/parts/shrednet-SN18.md:1982-2239`) and
+`E381`'s SPEC §19 and §20 (`:1479-1649`), and SN-81 through `E357`'s SPEC §19
+and §20 (`:1886` on), with FD-258 (`records/findings.md:7076`). `SN18` §23's
+owed item 2 (`:2118-2127`) names this element's part. Design §21
+(`docs/arcs/parts/shrednet-SN17.md:1644` on) weighs three shapes and takes
+S3: one lane per entry, and spares. This section carries it. V1, G1, H1, L2,
+B1, Steps 0 to 8, every row and mutant not named below, and every stream and
+tether reading hold.
+
+### Against the SPEC as it stands (SN-68, §15)
+
+Each item was read at its line before this section was written.
+
+1. **The view to `hop-table-fail`.** Absent. `asker-hear` took the heard link
+   and no view (`:283`), and its call was `(hop-table-fail mark route t)`
+   (`:298`). `E381`'s face takes `(view I64)` after the route. Its step 2b
+   refuses a `hop-bus` route at a view `hop-table-view-live` does not answer
+   live, and a stream or tether route at a nonzero view (E381 SPEC
+   `:1505-1509`). Every caller now passes `Heard`'s `peer`, 0 on a stream or
+   tether (E357 SPEC `:189`).
+2. **One view's parts per entry.** Absent. A part at the cursor from any
+   member of the entry's bus link joined it (`:285-292`), so an `mc-mismatch`
+   named no sole sender.
+3. **A recorded view passed by.** Absent. `hop-table-view-failed` (E381 SPEC
+   `:1518-1521`) had no caller here.
+4. **The stall.** Real. Fixing the view at the first part leaves a member that
+   sends one part and stops holding the entry until `asker-expire` ends it
+   (`:300-305`), with nothing recorded, and the caller's retry meets the same
+   race. Design §21 item 5.
+5. **R2 and K42.** R2 (`:1238`) read `[w-bus B]` `none` for `R`'s mark, but
+   `hop-route-failed` answers `false` for a views entry (E381 SPEC
+   `:1502-1504`), so the bus serves. R2's relay opened its bus by
+   `pool-bus-open` alone, so it held no live view, and step 2b would answer
+   `hop-table-fail-none`. R2 needs a joined member. K42 (`:1245`) still reds
+   R2.
+
+### What moves, in place
+
+Lines 1 to 1344 still number 1344: `:7`; §1 `:33`; §2's caller row `:81`;
+Step 0's re-read list `:141`; Step 3's `AskedEntry` `:242`, `Asked` `:251`,
+`asker-hear` `:283`, `:287` and `:298`, `asker-expire` `:301` and `:305`, its
+size `:307`; Step 5's size `:374`; Step 6's size `:395`; K3 `:479`, K4
+`:480`, K6 `:482`, K12 `:488`, K22 `:498`; §4's mutant line `:504`; R2 `:1238`; K40 `:1243`, K41
+`:1244`, K42 `:1245`. Each carries a ⚑.
+
+### Step 3, the rules
+
+- **The entry.** `asker-put` sets `view` to -1 when the route's first hop is
+  `hop-bus` and to 0 otherwise, with `spares` and `shed` both `nil`. View ids
+  start at 65535 and none is issued twice (E357 SPEC `:187`, `:191`), so -1
+  names no view, and `peer` alone names one member across every link
+  (`:2033-2034`).
+- **`asker-hear`'s order** for `reach-give d off room` on link `L` at view
+  `w`. The digest, row and link tests come first, as stated (`:285-287`).
+  Then:
+  1. `w` nonzero and `(hop-table-view-failed L w t)` answering `true`, or `w`
+     in `shed`: `passed` + 1, dropped.
+  2. The entry's `view` at -1, `off` 0 and `(L, w)` not in `suspects`: the
+     entry's `view` becomes `w` and the part goes on to the lane's tests.
+  3. `w` other than the entry's `view`: `spare` + 1, dropped. At `off` 0 it
+     enrolls `w` at the tail of `spares` unless `w` is there.
+  4. The lane's view: the cursor, tail and landing tests as stated
+     (`:287-292`).
+  Off a bus every part carries `w` 0 and the entry's `view` is 0, so steps 1
+  to 3 never fire.
+- **The verdict.** At the cursor's end the join and `mark-check` run as
+  stated. On `mc-mismatch`, the call at `:298` runs with the entry's `view`,
+  counted as §15 counts it. Then `asker-promote` runs (below). When it answers
+  a view, the entry stays with that `view`, cursor 0, `parts` `nil`, `out`
+  `nil`, `next` 0 and `landed` `now`, and `done` is `none`. When it answers
+  none, the entry is removed and the view answered, as §15 states. On
+  `mc-held` the entry is removed, the view answered, and `(L, view)` leaves
+  `suspects`. Every other verdict ends the entry as stated. The allotment that
+  follows each hear puts the asks from offset 0 for a promoted lane, since its
+  `out` is empty.
+- **`asker-promote`**, one def: the entry's link, its `spares` and the table.
+  It walks `spares` from the head, threading the table through
+  `(hop-table-view-live L w t)` (E357 SPEC `:2010-2018`) and
+  `(hop-table-view-failed L w t)`. A spare is dropped when the first answers
+  `false` or the second `true`. The first spare kept is answered with the
+  spares after it. Its result sums are one field per outcome, row O's form,
+  named at implement under Phase 139 as Step 3's other sums are (`:252`).
+- **`asker-expire`.** An entry with `now - landed` above its bound first runs
+  `asker-promote`. When it answers a view, the entry's `view`, if not -1, is
+  added to `shed` and, when nonzero, `(link, view)` to `suspects` unless
+  present, and `stalled` + 1 when a view was shed. The entry is then reset to
+  the promoted view as the verdict's arm resets it. When it answers none, the
+  entry ends in `ended`, as stated. After every entry is handled, `suspects`
+  is pruned of each pair whose view `hop-table-view-live` answers `false`.
+- **Types.** `hop-table-view-failed` is generic in the table's seven
+  parameters and `hop-table-view-live` in `B r v k g` at
+  `node-link-crypto-form` and `parcel-crypto-form`, so both take `asker-hear`'s
+  table at `v` = `mark-crypto-form` and `asker-expire`'s generic table.
+  `Pair` and the counters are unrestricted. Neither reader adds an import,
+  since the asker imports `protocol/shrednet/hop-table` (`:234-235`), and
+  neither name is a whole `hop-table` token for `E357`'s C3 (its SPEC
+  `:1094-1097`).
+- **Names.** `asker-promote`, `suspects`, `spares`, `shed`, `passed`, `spare`
+  and `stalled` have no def or field site under `git grep -w` over tracked
+  `.chiral`, `.prog`, `.port`, `.sh`, `.profile` and `.manifest` at
+  `d6c189e0`. `passed` occurs in comments under `lib/evidence/` alone. Step 0
+  re-greps them.
+- **Memory.** One lane's parts per entry, as before, so P2 (`:162`) reads as
+  written. A spare is one `I64` in its entry and a suspect one pair in
+  `Asked`, each pruned when its view closes, at promotion or at
+  `asker-expire`. Both are bounded by the live views of the asker's buses,
+  which no room bounds (E357 SPEC `:2170-2178`). Design §21's table weighs
+  the shapes: a lane per view at 2 GiB per entry at 1024 views, two lanes at
+  about 96 MiB per connection, and this one at about 64 MiB and 128 KiB.
+
+### Step 1, Step 5 and Step 6, added
+
+| # | probe | expected |
+|---|---|---|
+| P14 | `bus.chiral`'s subject alone: the asker's table and three member tables in one process, each `pool-bus-open`ed and joined by `bus-offer` with `now` and `pool-bus-step` on both sides, `E381`'s P10 form (E381 SPEC `:1531-1538`), each member holding `R` and answering by `holder-hear` on its own table | each member reaches `pv-live` on the asker's side; each member's give reaches the asker's `heard` with `peer` its view's id, read from the `Heard`, never assumed; a refusal stops the run, a `revisit` with this SPEC as trigger, as `E381`'s P10 states |
+| P15 | R2 and R4 to R7, then K44 to K52 and K3, K4, K6, K12, K22, K40, K41, K42 over them | the readings and red sets below; the measured sets replace the predictions before Step 7 |
+
+Step 5 gains `bus.chiral`, about 150 lines. R2 moves there from
+`relay.chiral`, which keeps W2 and W3. Each reading holds a member's frames
+or hands them, as the row says, and every subject instant is chosen. Step 6
+reads R4 to R7, about 45 lines more.
+
+### Gate rows
+
+`R` is W1's three-part value. `R40` is A9's value of 40 parts. `T` is each
+put's instant, at the bus's span of 4 ms and so a bound of 4000 ms. "Asked
+twice" means the asker's bus outbox, read by `node-link-frame`, holds two asks
+at offset 0 for that entry.
+
+| row | form | expected |
+|---|---|---|
+| R2 + | §15's form, re-read at `:1238` | as `:1238` reads |
+| R4 + | members V and V2 hold `R`, V with one byte of its last part wrong; every ask is answered by both, V's frame handed first; then `R` put again, both answering | the first entry: V's lane `mc-mismatch` writes (B, V); V2 promoted, offset 0 asked twice; V2's re-read `mc-held`, the view's digest the put mark's; `spare 2` and `gap 1` (V2's answer to the third ask arrives after the promotion, above the new lane's cursor); `passed 3` (V's answers to the re-put asks); `unrecorded 0`; `hop-table-view-failed` (B, V) `true`, (B, V2) `false`; `[w-bus B]` the bus for `R`'s mark. The second entry: V's three parts `passed`, 6 in all; V2's part at offset 0 opens the lane; `mc-held`, offset 0 asked once |
+| R5 + | members V and V2 hold `R40`; V answers its first ask at `T + 10` and no other; V2 answers all, its frames handed as its source drains; `asker-expire` at `T + 4011`. Then `R` put, V again answering its first ask, first, and no other, V2 answering all. Then V closes its join `Sock` end, one `pool-bus-step` closes V's view (E357 decision 17), and one `asker-expire` runs | `R40`: at `T + 4011` `stalled 1`, V2 promoted, offset 0 asked twice; V2 `mc-held`; (B, V) `false`. `R`: V's part at offset 0 is `spare` and V2's opens the lane; `mc-held` before `T + 4000`, offset 0 asked once. After V's close: `suspects` empty |
+| R6 + | members V1, V2 and V3 hold `R`, V1 with one byte of its last part wrong; each ask is answered in the order V1, V2, V3; after V1's second part, V2 closes its join end and one `pool-bus-step` closes V2's view | V1's lane `mc-mismatch`, (B, V1) `true`; V2 skipped, V3 promoted, offset 0 asked twice; V3 `mc-held` before `T + 4000`; `unrecorded 0` |
+| R7 + | members V3 and V4 hold `R40`; V3 as R5's V, V4 as R5's V2, through `T + 4011`. Then V4 closes as R5's V does. Then `R` put, V3 answering every ask. Then `R` put again | `R40` as R5's. The first `R`: V3's part at offset 0 is `spare`, no lane opens; at `T + 4000` no promotion; at `T + 4001` V3 promoted with no view shed, `stalled` still 1; V3 `mc-held`; `suspects` empty. The second `R`: V3's part at offset 0 opens the lane; `mc-held` before `T + 4000`, offset 0 asked once |
+
+| mutant | edit | breaks | red set (predicted) |
+|---|---|---|---|
+| K44 + | `(hop-table-fail mark route view t)` → `(hop-table-fail mark route 0 t)` | a bus lie never recorded: step 2b refuses view 0 on a bus route (E381 SPEC `:1505-1509`) | R2, R4, R6 (`unrecorded 1`, the liar's pair `false`) |
+| K45 + | `asker-hear`: the `hop-table-view-failed` test dropped | a recorded liar takes the lane again | R4 (`passed 0`, V's answers to the re-put asks counted `spare`; the second entry: V opens the lane again, offset 0 asked twice) |
+| K46 + | `asker-hear`: `asker-promote` not run on `mc-mismatch`, the entry always removed and answered | a lie ends the fetch while an honest spare stands | R4, R6 (the view `mc-mismatch`, no `mc-held`) |
+| K47 + | `asker-expire`: `asker-promote` not run, every entry past its bound ended | the stall: a silent lane holds the entry to its bound | R5, R7 (`R40` in `ended`, no `mc-held`) |
+| K48 + | `asker-expire`: the shed view never added to `suspects` | a staller holds every later entry for a bound | R5 (V opens the lane for `R`; no `mc-held` before `T + 4000`), R7 (V3 opens the lane for the first `R`, `mc-held` before `T + 4001`) |
+| K49 + | `asker-hear`: `mc-held` leaves `suspects` as it is | a suspect never withdrawn | R7 (the second `R`: V3 enrolls as a spare, no `mc-held` before `T + 4000`) |
+| K50 + | `asker-promote`: the `hop-table-view-live` test dropped | a closed spare promoted, a bound lost | R6 (V2 promoted, no `mc-held` before `T + 4000`) |
+| K51 + | `asker-hear`: step 3's view test dropped, any view's part at the cursor going on to the lane's tests | one entry joins two members' parts | R4 (V2's parts counted `duplicate`, never enrolled, so the lie ends the entry `mc-mismatch`), R5 (V2's parts land after V's first, `stalled 0`) |
+| K52 + | `asker-expire`: the prune of `suspects` dropped | a closed view's pair kept | R5 (`suspects` holds (B, V)) |
+
+Each pin, traced. Under K42, whose needle now carries `view`, R4's lie
+records nothing: (B, V) `false`, `unrecorded 1`. K3 and K12 leave every R4 to
+R7 entry without a verdict, as they leave R1 to R3 (§15). K22 turns R4's and
+R6's lies into `mc-held` from V and V1, with no promotion. K40 leaves the
+liar's pair unrecorded, red R4 and R6. K41 records each passing view: (B, V2)
+`true` in R4, and the later entries of R5 and R7 find their honest member
+passed by, with no `mc-held` before `T + 4000`. K43 leaves R4 to R7, since no
+entry in them ends at an expiry. K16 leaves them, since every part comes on
+the entry's link. K4 reds R4 and R6, where the promoted spare's answer to the
+first round's third ask lands above the new lane's cursor, and leaves R5 and
+R7, whose spares' first answers all arrive before the promotion. K6 reds R4,
+R5 and R7: one ask draws every part, so R4's counts move and R5's and R7's
+silent member serves the whole value from its one answer. K14's needle is the
+end arm alone, taken when `asker-promote` answers none, so it leaves R4 to R7.
+K39 leaves them, since every view they read the mark of is `mc-held`, where
+`mark-of` over the bytes is the put mark. A1 to A10, W1 to W3, R1 and
+R3 run on streams at view 0, so K44 to K52 leave them. Every new row sits in
+a red set: R4 (K44, K45, K46, K51, K42, K4, K6), R5 (K47, K48, K51, K52,
+K6), R6 (K44, K46, K50, K42, K4), R7 (K47, K48, K49, K6). The predicted sets
+of K3, K4, K6, K12, K22, K40, K41 and K42 gain these rows in place (`:479`,
+`:480`, `:482`, `:488`, `:498`, `:1243`, `:1244`, `:1245`). K44's needle is K42's, written once at `:298`;
+K45 to K52 are prose edits whose needles are written once in Step 3's text,
+§4's rule (`:502`).
+
+### The position
+
+Design §21's sweep, at the asker. The bank's row *"a member holding an
+asker's entry with one part"* (`docs/banks/attack-position.md`, the SN-80
+section's last row) is held by construction: R5, K47. A lie charged to its
+one sender: R4, K51, K44. A recorded liar asked again: R4, K45. A spare's
+member overflowed by the lane's window: construction, the promoted spare
+re-reading from offset 0 (R4, R6). Spares and suspects held per view: pruned
+by liveness (R5, K52; R6, K50), a limit at the bus's view room. A suspicion
+holding an honest member back: withdrawn on a pass (R7, K49). The floor and
+views racing for the lane: named limits, design §21.
+
+### Prior art
+
+Design §21's. libtorrent's parole mode, one sender per judged piece
+(LTSETTINGSH:453-458), and its smart ban, a digest per block per peer in
+place of the bytes (LTSMARTBAN:225-248), both under FD-249
+(`records/findings.md:6945`). PeerReview's suspicion, withdrawn on an answer
+(PEERREVIEW07:46, :117, FD-258). This stage's forks are the tree's own: a
+helper in row O's form, and two readers threaded through the table.
+
+### Residue
+
+1. Step 0 now waits on `E381`'s §19 build (`hop-table-fail`'s view,
+   `hop-table-view-failed`) and on `E357`'s §19 build (view ids,
+   `hop-table-view-live`), each at its landed text. Both elements are already
+   in Step 0's base (`:132-135`).
+2. P14 leans on `E381`'s P10. If P10 measures the two-process fallback
+   (E381 SPEC `:1537-1538`), `bus.chiral` takes the same form, decided at
+   this SPEC's next revisit.
+3. `E402`'s own signpost asker is `SN18` §23 owed item 3, its revisit.
+4. `docs/elements/catalog.md:822` names the cursor rule alone. This is for the
+   session's next catalog pass, with design §21 residue 3.
+5. The floor, until `SN32`, and the bus's view room, `E357`'s residue 3, are
+   named limits (design §21).
+6. P14 and P15 are owed with P9 to P13.
+7. Nothing under `lib/` or `prog/` changed.
+
+Next: `pipeline-audit` at SPEC level on this section.
+
+## 18. SPEC re-audit of §17, 2026-11-23
+
+**PASS, text-level, after seven FIXes**, each in §17's rows or traces or in an
+existing mutant's cell, so lines 1 to 1344 still number 1344 and every
+citation into them holds. No author-tier FLAG; the status `:6` stays
+`audited`. The audit read §17 against design §21 and its re-audit §22
+(`docs/arcs/parts/shrednet-SN17.md:1644` on), `E381`'s SPEC §19, `E357`'s
+SPEC §19 and residue 3, and this file's Steps 3, 5 and 6 and §4. No probe, no
+compiler, no `contain.sh`, no `pack.py` bundle.
+
+- **Citation truth.** Each reads as §17 uses it: `SN18` `:1982-2239`,
+  `:2118-2127`; E381 SPEC `:1479-1649`, `:1502-1504`, `:1505-1509`,
+  `:1518-1521`, `:1531-1538`, `:1537-1538`; E357 SPEC `:187`, `:189`, `:191`,
+  `:1094-1097`, `:1886`, `:2010-2018`, `:2033-2034`, `:2170-2178`;
+  `records/findings.md:6945`, `:7076`; LTSETTINGSH:453-458, LTSMARTBAN:225-248,
+  PEERREVIEW07:46, :117; `docs/elements/catalog.md:822`; this file's `:132-135`,
+  `:162`, `:234-235`, `:252`, `:283`, `:285-292`, `:298`, `:300-305`, `:502`,
+  `:1238`, `:1245`. Every in-place line §17 lists carries its ⚑.
+- **Code-forces honesty.** Two targets §17 calls are SPEC text and unbuilt,
+  `hop-table-view-failed` (`E381`) and `hop-table-view-live` (`E357`); Step 0
+  re-reads both at their landed text (`:141`) or stops. Their parameters were
+  read where they are stated, generic in the seven and in `B r v k g`. No shape
+  is re-decided: S3, the lane and spares, is design §21's, re-audited at §22.
+- **Plan sizing.** Steps 3, 5 and 6 grow inside their one commit each (`:307`,
+  `:374`, `:395`). No step is added, and the build rule note at `:422-432`
+  covers them as before.
+- **Gate soundness.** Every new row sits in a predicted red set, and every new
+  mutant is listed at `:504` and run by the phase. The existing mutants were
+  walked over R4 to R7, and each set that moves is re-pinned in place. Seven
+  FIXes:
+  1. R4 read `spare 3`. V2's answer to the first round's third ask follows V's
+     lying part, so it arrives after the promotion, above the new lane's
+     cursor. It now reads `spare 2` and `gap 1`.
+  2. K4's set omitted R4 and R6, where that late answer is a gap the dropped
+     cursor test would accept. Added at `:480`, with the trace.
+  3. K6's set omitted R4, R5 and R7. One ask drawing every part moves R4's
+     counts and lets R5's and R7's silent member serve the whole value. Added
+     at `:482`, with the trace, and both added to P15.
+  4. K45's R4 reading said `passed` stays 3. With the test dropped, V's
+     answers after its record are not passed by either, so it reads `passed 0`.
+  5. K51's R4 reading said `spare 0` alone. Under it V2 never enrolls, so the
+     lie ends the entry `mc-mismatch`, which is the red reading.
+  6. R5's second value had V answer every ask. Under K48 V would then open the
+     lane and serve honestly, and under K41 nothing would move, so neither
+     mutant could red R5. V now answers its first ask and no other.
+  7. R7's *"at `T + 4000` nothing"* would move under K8, whose re-put at the
+     edge adds an ask to the outbox. It now reads *"no promotion"*, which K8
+     does not touch. K14's needle is pinned to the end arm alone, so it leaves
+     R4 to R7, and K39's trace now names why it leaves them.
+- **Residue.** Every `E#` named is minted: `E357`, `E381`, `E391`, `E402`.
+  `SN32` and `SN33` are roster rows. The catalog follow-on and the view room
+  fork are named for the session.
+- **Prior art.** Design §21's pins, FD-249 and FD-258, read at the lines
+  cited. No fork at this stage beyond the tree's own forms.
+
+Owed before any edit lands: P1 to P15, `E381`'s and `E357`'s §19 builds at
+Step 0, and P14's reading of `E381`'s P10 form.
+
+Next: implement, once Step 0's base has landed.

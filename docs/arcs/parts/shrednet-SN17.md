@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 4, 5
 status: audited
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # shrednet/SN17: the verbs as parcel kinds, ask and give between adjacent nodes, and R5
@@ -233,17 +233,17 @@ profile line restores `have`.
 | 1 | R5, whether `have` exists | RESOLVED: no; two verbs, silence on a miss. Kinds 3 and 4 are `SN21`'s signpost ask and answer, not `have`, decoded by this codec (§14) | the four statements above; `.planning/REACH-MODEL.md:51`, `:361`, `:390`, `:396-399`, `:752`; `docs/arcs/parts/shrednet-SN9.md:305` |
 | 2 | What of a mark crosses in an ask (`SN16` question 13) | RESOLVED: the 24 B digest alone | §4 settled; `.planning/REACH-MODEL.md:64-72`, `:626`; `docs/arcs/parts/shrednet-SN16.md:391` |
 | 3 | The payload grammar | RESOLVED: byte 0 the kind, 1 for an ask and 2 for a give, 3 and 4 `SN21`'s signpost ask and answer in its layout (`docs/arcs/parts/shrednet-SN21.md:282`, §14), every other value refused; then the digest's 24 B as `mark-digest-bytes` writes them; then the offset as one 8 B little-endian word, 33 B of header in both kinds. An ask is those 33 B and zeros to `n`. A give part adds `n - 33` bytes of room. Kind 0 is refused so a zero payload never reads as an ask for the all-zero digest, which `mark-digest-of` accepts. ⚑ *Said until 2026-11-22 that an ask is 25 B, the kind and the digest, the offset a give's alone; FD-241 moved it (§8)* ⚑ *Said until 2026-11-22 that 1 and 2 are the only kinds; `SN21`'s kinds 3 and 4 land in this codec at its own build (§14)* | little-endian per `E354`'s decision 2 and `E385`'s byte order; the smallest row's 256 B holds 33 B of header and 223 B of room. The header sits inside the payload's `n` bytes, which `E354`'s frame places between the slots and the 16 B tag (`docs/elements/specs/E354-parcel-codec-every-parcel-header-SPEC.md:151`) and `E355`'s budget holds at `n` per row; the field table's digest row is a `none` row, read by no check (`docs/banks/wire.md:841`, `:863`) |
-| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1, one part per ask (§8). An ask names the offset of the one part it draws; the asker keeps at most 16 asks out per connection from its cursor and puts the next as each part lands. The asker accepts a part only from the link its entry's asks went out on, on a bus the bus link, and only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part from another link, one below the cursor (a duplicate) and one above it (a gap) are each dropped and counted; the asks from the cursor on are put again when the cursor's ask passes the bound (decision 10). ⚑ *Said until 2026-11-22 that one ask draws every part and a lost part fails a whole mark, which re-asks whole; FD-241 found no precedent for one ask drawing a run of parts (§8)* ⚑ *Said until 2026-11-22 that a part at the cursor is accepted from any link (§10)* | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable across holders; per-part verification is `SN32`'s chunked mark); FD-241 (`records/findings.md:6827`); FD-249 (`records/findings.md:6945`) item 5(a), (b): the link rule is libtorrent's parole mode (LTSETTINGSH:455-456), stricter than its default, which takes an unrequested block from any peer, and than Bitswap's and NFD's, which accept a unit verified alone; drop-and-count, no ban, agrees with all three |
+| 4 | The give across parcels (`SN16` question 12) | RESOLVED: G1, one part per ask (§8). An ask names the offset of the one part it draws; the asker keeps at most 16 asks out per connection from its cursor and puts the next as each part lands. The asker accepts a part only from the link its entry's asks went out on, on a bus the bus link, and only at an offset equal to its cursor, takes `min(n - 33, size - cursor)` bytes, requires the rest zero, and seals the whole at `mark-size` in one `Bbuf` fill when the cursor reaches `size`; a value of size 0 is one part at offset 0. A part from another link, one below the cursor (a duplicate) and one above it (a gap) are each dropped and counted; the asks from the cursor on are put again when the cursor's ask passes the bound (decision 10). ⚑ *Said until 2026-11-22 that one ask draws every part and a lost part fails a whole mark, which re-asks whole; FD-241 found no precedent for one ask drawing a run of parts (§8)* ⚑ *Said until 2026-11-22 that a part at the cursor is accepted from any link (§10)* ⚑ *Said until 2026-11-23 that on a bus a part at the cursor is accepted from any member; on a bus the entry joins one view's parts, its lane, a part from another view dropped and counted and, at offset 0, enrolling that view as a spare (§21)* | `docs/arcs/parts/shrednet-SN16.md:390` (the bound); `.planning/REACH-MODEL.md:76-82` (a whole mark is not resumable across holders; per-part verification is `SN32`'s chunked mark); FD-241 (`records/findings.md:6827`); FD-249 (`records/findings.md:6945`) item 5(a), (b): the link rule is libtorrent's parole mode (LTSETTINGSH:455-456), stricter than its default, which takes an unrequested block from any peer, and than Bitswap's and NFD's, which accept a unit verified alone; drop-and-count, no ban, agrees with all three |
 | 5 | The modules | RESOLVED: L2. `lib/protocol/shrednet/reach-verb.chiral`, the codec; `asker.chiral`; `holder.chiral`. Every data `CryptoForm`-first per `E341`; the codec owns `reach-verb-crypto-form` | `docs/arcs/parts/shrednet-SN13.md:377`; Shard 4's one-decoder row (`docs/banks/attack-position.md:347`) |
 | 6 | The row of a give | RESOLVED: the row the ask was heard at, carried as the type indices of `HolderView` and the give part, so a give is built at the ask's row by type | `records/author-calls.md:814`; `docs/arcs/parts/shrednet-SN18.md:373`; `E357`'s `Heard` arm per row (`docs/elements/specs/E357-connection-type-over-hop-table-SPEC.md:189`) |
 | 7 | The boundary with `SN49` | RESOLVED: B1. `asker-put` refuses a route whose `route-next` leaves onward steps, and one whose first hop is `hop-held`, which `hop-route-links` answers `none` for since the value is in the hold (`docs/arcs/parts/shrednet-SN18.md:356-359`); the holder answers over `(route-of link nil)` on the heard link. `SN49` owns the reply block, the field it occupies after the ask's offset (zero and refused nonzero until then, so its design widens the ask's grammar in this codec alone), and the holder's answer over it. `SN12`'s ordering note (`:262`) assumed every give needs a way back; adjacency needs none, so this row designs first | `docs/arcs/shrednet-arc.md:216`; `.planning/REACH-MODEL.md:34` |
 | 8 | Where the hold lives | RESOLVED here: H1; carried out as a revisit of `E381`'s design before its SPEC (residue 1), whose trigger is this design; landed as revisit SN-24 (`docs/arcs/parts/shrednet-SN18.md:309`, `:348`) | one account of what is held; `.planning/REACH-MODEL.md:288`'s `Table` holds *"marks it holds"*, and `:286`'s `Hop` names *"the local hold"* |
 | 9 | A total order over `MarkDigest` | DEFERRED(`E385`), through a revisit adding `mark-digest-cmp` over the 24 B to the mark module, which alone knows the layout; landed as revisit SN-25 (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:610`), and SN-24 left `SN18` no comparator over `Mark`, its inputs naming this one (`docs/arcs/parts/shrednet-SN18.md:448`) | residue 2 |
-| 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first; a part lands when it is accepted at the cursor, and a part from another link, a duplicate or a gap dropped lands nothing. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, on the entry's own connection, so its link holds for its life, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`) as a new entry on that way's link. The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 1000 beats of the entry's link and never under 4000 ms, NDN's default Interest lifetime, which is 1000 beats at the canonical local beat of 4 ms, the beat read from the link's plan at the put and a free schedule's taken as that local beat; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* ⚑ *Said until 2026-11-22 that the bound is 4000 ms on every link, which a tether's ask passes at 4 sources sharing the holder's outbox (§12)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69-70), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
+| 10 | Ending an ask that draws nothing | RESOLVED: each ask records the instant it was put, an ask its own put refuses included, and each entry the instant a part last landed, its put at first; a part lands when it is accepted at the cursor, and a part from another link, a duplicate or a gap dropped lands nothing. `asker-expire` at `now` puts again the asks from the cursor of an entry whose cursor's ask is older than the bound, on the entry's own connection, so its link holds for its life, and ends an entry with no part landed within the bound and answers its mark, so the caller tries its router's next way (`docs/arcs/parts/shrednet-SN18.md:327-328`) as a new entry on that way's link. The values are defs in the modules, as `E347` holds its canonical values (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:67`): the bound 1000 beats of the entry's link and never under 4000 ms, NDN's default Interest lifetime, which is 1000 beats at the canonical local beat of 4 ms, the beat read from the link's plan at the put and a free schedule's taken as that local beat; 16 asks out per connection, `E347`'s canonical depth, which is the holder's queue for that connection's source, past which its put answers `connection-full`; 16 entries per connection, the window shared round robin, so every entry holds an ask out; a mark of at most 2 MiB, Bitswap's block ceiling, a larger value being `SN32`'s chunked mark. The holder keeps no give in progress, so it has no room and nothing to expire. ⚑ *Said until 2026-11-22: the bound, the asker's rooms, its byte budget and the holder's room of gives, one per link, values left to the SPEC (§8)* ⚑ *Said until 2026-11-22 that the bound is 4000 ms on every link, which a tether's ask passes at 4 sources sharing the holder's outbox (§12)* ⚑ *Said until 2026-11-23 that an entry with no part landed within the bound always ends; on a bus, when a spare stands ready, the silent lane's view is shed for the entry and suspected, and the spare re-reads from offset 0 (§21)* | silence on a miss (question 1) makes expiry the asker's only end for a miss; FD-241 (`records/findings.md:6827`): NDN's 4000 ms (NDNINTEREST:109), Bitswap's 2 MiB (BITSWAP12:69-70), no spec-stated count in the three; `E347`'s depth 16 (`docs/elements/specs/E347-emission-discipline-connection-put-enqueues-SPEC.md:162`) |
 | 11 | Duplicate asks at a holder | RESOLVED: each ask draws its one part and the holder keeps nothing between asks; two asks for one part draw two parts, one parcel for one, and an ask heard while the connection's source is full puts nothing, counted. ⚑ *Said until 2026-11-22: one give in progress per (digest, link, row), an ask matching one answered by it, a new give past the room not started (§8)* | the position, Shard 11 continued; FD-241's NFD joins a duplicate Interest at the forwarder's PIT (`NFDFWD:139`), a forwarder's question and `SN49`'s |
 | 12 | Names | RESOLVED for the SPEC's gate: `ReachVerb` on `ReachRule`'s pattern (`docs/arcs/parts/shrednet-SN41.md:254`), arms `reach-ask`, `reach-give`, `reach-kind`, `reach-digest`, `reach-offset`, `reach-tail`, and `SN21` decision 20's `reach-ask-signpost`, `reach-give-signpost`, `reach-mark` (§14); `HolderView`, `AskerView` as `SN41` spells them; `Asked` and `Giving`, the asker's and holder's records named by the verbs; the codec `enc-ask`, `enc-give`, `reach-verb`, and §14's encoders of kinds 3 and 4, `enc-ask-signpost` and `enc-give-signpost`. Each is free by `git grep -w` over `.chiral`, `.prog` and `.port` (2026-11-22); `E342`'s gate judges them at the SPEC | `records/author-calls.md:798`: every word is the reach model's or `SN41`'s |
 | 13 | Gated holdings | DEFERRED(`shrednet/SN27`, `shrednet/SN22`): the hold serves every value put in it to any adjacent asker, so a value is held only when it is put up open; the rule naming a value's reachability is `SN27`'s, and the gated endpoint never on an open route is `SN22`'s | `.planning/REACH-MODEL.md:111-113` (the gate at route formation); `docs/arcs/shrednet-arc.md:195` |
-| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. The record that keeps a later fetch off the lying way is DEFERRED(`shrednet/SN18`), the router, which alone chooses ways: the asker keeps nothing past an entry's life, its `AskerView` answers its own mark with the verdict, and the asker, at the join, hands the entry's mark and the route `HopTableRouted` answered for it, the route the entry was put by and keeps beside its link, to the router's `hop-table-fail` over the table it already takes, on an `mc-mismatch` alone, counting a `none` or `full` answer in one counter, after which the three routers answer `none` for a way whose route the record covers and the fold goes on (§16; `docs/arcs/parts/shrednet-SN18.md` §19). ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* ⚑ *Said until 2026-11-22 that nothing is kept against the liar beyond the move to the next way, so a router returning to that way meets it again (FD-249 item 5(f), §16)* ⚑ *Said until 2026-11-22 that the program hands the router the way it routed that mark by; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18* ⚑ *Said until 2026-11-22 that the program, holding the route it put by in a map of its own, makes the call; `docs/arcs/parts/shrednet-SN51.md` Shape B seats it in the asker, whose entry keeps the route (SN-66, SN-67), §19* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*); FD-249 (`records/findings.md:6945`): libtorrent bans the one peer that sent a whole failed piece at the first failure (LTTORRENT:4771-4774, :4850-4851) and a peer of a shared piece by trust points and smart ban (LTTORRENT:4839-4850, LTSMARTBAN:225-248) |
+| 14 | A liar on the entry's link | named limit until `shrednet/SN32`: a holder sending wrong bytes ends the give `mc-mismatch`, never accepted; a whole mark cannot tell which part lied, so one liar denies a whole fetch on the entry's link until the asker's next way: the one holder on a stream or tether, any member on a bus, a part from every other link dropped (decision 4). `SN32`'s chunked mark verifies each part alone. The record that keeps a later fetch off the lying way is DEFERRED(`shrednet/SN18`), the router, which alone chooses ways: the asker keeps nothing past an entry's life, its `AskerView` answers its own mark with the verdict, and the asker, at the join, hands the entry's mark and the route `HopTableRouted` answered for it, the route the entry was put by and keeps beside its link, to the router's `hop-table-fail` over the table it already takes, on an `mc-mismatch` alone, counting a `none` or `full` answer in one counter, after which the three routers answer `none` for a way whose route the record covers and the fold goes on (§16; `docs/arcs/parts/shrednet-SN18.md` §19). ⚑ *Said until 2026-11-22 that the liar's reach is its bus, while decision 4 named no link and let it reach every adjacent link (§10)* ⚑ *Said until 2026-11-22 that nothing is kept against the liar beyond the move to the next way, so a router returning to that way meets it again (FD-249 item 5(f), §16)* ⚑ *Said until 2026-11-22 that the program hands the router the way it routed that mark by; the routed data hands back the route and never the serving way (`docs/arcs/parts/shrednet-SN18.md:313-314`), SN-62, §18* ⚑ *Said until 2026-11-22 that the program, holding the route it put by in a map of its own, makes the call; `docs/arcs/parts/shrednet-SN51.md` Shape B seats it in the asker, whose entry keeps the route (SN-66, SN-67), §19* ⚑ *Said until 2026-11-23 that on a bus any member denies the fetch and that the asker keeps nothing past an entry's life: on a bus the liar is the lane's one view, recorded by its view (`docs/arcs/parts/shrednet-SN18.md` §23), its later parts passed by, and a spare re-reads in the same entry; past an entry the asker keeps its suspects alone, a view id each, ended with the view (§21)* | `.planning/REACH-MODEL.md:76-82`, `:51` (*"a lie costs one retry"*); FD-249 (`records/findings.md:6945`): libtorrent bans the one peer that sent a whole failed piece at the first failure (LTTORRENT:4771-4774, :4850-4851) and a peer of a shared piece by trust points and smart ban (LTTORRENT:4839-4850, LTSMARTBAN:225-248) |
 | 15 | The `insecure` form | named limit, carried in the type: the payload is readable on the wire until `SN30` seals the end-to-end slot; the grammar is inside the payload, so the seal wraps it unchanged. The digest is FNV-1a-64 until `SN32`, both widths 24 B (`docs/arcs/parts/shrednet-SN16.md:57`), so the grammar holds across it; `SN32`'s chunked mark adds the sibling path a give carries (`.planning/REACH-MODEL.md:584`) as its own revisit of this codec | requirement 5 |
 | 16 | Constructors open until `enforcement/N54` | named limit, `E357`'s and `E358`'s: an importer can build a `HolderView` or a give part by hand; after `N54` the codec keeps both constructors | `docs/arcs/parts/shrednet-SN12.md:256` |
 
@@ -269,13 +269,13 @@ enc-give   : (0 l) (0 p) (w n) (w h) (Mark l) Bytes (refine I64 (>= 0)) -> (Mayb
 
 ; asker.chiral
 (data AskerView ((l CryptoForm)) (asker-view (mark (Mark l)) (verdict (MarkChecked l))))
-Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark, the route it was put by (§19),
+Asked     ; linear: entries keyed by digest (E27, mark-digest-cmp), each the mark, the route it was put by (§19), the lane's view, its spares and the views it shed (§21),
           ; the link, its beat, the row, the cursor, the asks out with their instants, the last landing
           ; and the parts so far; one connection per (link, row), opened on first use;
           ; 16 asks out and 16 entries per connection, a mark of at most 2 MiB, the bound of 1000 beats, never under 4000 ms
 asker-put    : a mark, its one-step route, the table, Asked -> queued, its first asks put | refused (with reason)
-asker-hear   : a Heard destination's ReachVerb at its row and link, Asked, the table -> Asked, the entry's next ask put, with an AskerView when a give completes; on mc-mismatch alone, hop-table-fail of the entry's mark and route (§19)
-asker-expire : now, Asked -> Asked, the asks from a stale cursor put again, with the marks ended
+asker-hear   : a Heard destination's ReachVerb at its row, link and view, Asked, the table -> Asked, the entry's next ask put, with an AskerView when a give completes; on mc-mismatch alone, hop-table-fail of the entry's mark, route and the lane's view (§19, §21), then a spare takes the lane on a bus; a recorded view's parts passed by (§21)
+asker-expire : now, Asked -> Asked, the asks from a stale cursor put again, with the marks ended; on a bus a silent lane shed for a standing spare and its view suspected (§21)
 
 ; holder.chiral
 Giving    ; linear: one connection per (link, row), opened on first use; no give
@@ -334,7 +334,7 @@ today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | wrong byte order | 198 (`:173`) | gate: little-endian; golden rows with an offset whose eight bytes differ |
 | trailing data accepted | 349 (`:307`) | construction: an ask's bytes after the offset and a part's bytes after its count must be zero |
 | two readers of one payload disagree | 436 (`:376`), 115 (`:98`) | construction: one decoder in the codec; the two roles read `ReachVerb` and never the bytes |
-| authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for integrity: a give is judged by `mark-check` against the asker's own mark, the address being the proof (`.planning/REACH-MODEL.md:38-40`); a part is accepted only from its entry's link, so no party on another link places a byte at the cursor; the holder is never authenticated, which an immutable fetch needs none of; the `insecure` mark is the limit, refused where `secure` is named (`SN44`); limit until `SN18` carries it: a holder whose give failed is asked again on a later fetch, the router's record (decision 14, §16) |
+| authenticity not verified | 345 (`:303`), 347 (`:305`) | construction for integrity: a give is judged by `mark-check` against the asker's own mark, the address being the proof (`.planning/REACH-MODEL.md:38-40`); a part is accepted only from its entry's link, so no party on another link places a byte at the cursor, and on a bus only from its lane's view, so one sender's bytes are judged (⚑ §21); the holder is never authenticated, which an immutable fetch needs none of; the `insecure` mark is the limit, refused where `secure` is named (`SN44`); limit until `SN18` carries it: a holder whose give failed is asked again on a later fetch, the router's record (decision 14, §16) |
 | a payload read at a weaker form than written | 757 (`:610`) | construction: the form is the type's index; `mark-digest-of` refuses a nonzero tail, so a secure name never parses as an insecure one |
 | a replayed payload accepted | 294 (`:254`) | construction for gives: a replayed part is a duplicate below the cursor, a replayed give for an ended ask matches no entry. Limit for asks: a replayed ask draws its one part again, one parcel for one (question 11, Shard 11 continued) |
 | decode cost driven by the sender | 400 (`:345`) | construction: linear in `n`, at most 2048, with no allocation chosen by content |
@@ -363,7 +363,7 @@ today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | class | CWE | held by |
 |---|---|---|
 | a key set chosen to collide | 407 (`:352`) | construction: both are `E27` maps under `mark-digest-cmp`, `O(log k)` with no hash |
-| memory consumed by inserts | 400 (`:345`) | construction: a digest from the wire is only looked up, never inserted; the hold grows by the instance's own puts (R19, `docs/arcs/parts/shrednet-SN18.md:406`); `Asked` is bounded by its rooms, and `Giving` holds connections alone |
+| memory consumed by inserts | 400 (`:345`) | construction: a digest from the wire is only looked up, never inserted; the hold grows by the instance's own puts (R19, `docs/arcs/parts/shrednet-SN18.md:406`); `Asked` is bounded by its rooms, and `Giving` holds connections alone; ⚑ an entry's spares and the asker's suspects are a view id each, pruned when the view closes, bounded by the bus's live views (§21) |
 | lookup time revealing a key or its presence | 208 (`:182`) | limit: not constant time, and the keys are public names |
 
 ### Shard 11, continued: a lookup whose answer returns to the party that chose the key
@@ -1640,3 +1640,311 @@ read §19 and the lines it moved, text-level, beside `SN51` §5 to §7,
 
 Nothing under `lib/` or `prog/` changed. Next: `E391`'s implementation, once
 its Step 0 base has landed.
+
+## 21. ⚑ Revisit SN-82, 2026-11-23: on a bus, one view's parts per entry, and a spare for a lying or silent lane (`records/author-calls.md:833`)
+
+**AMEND.** Trigger: the ruling at `records/author-calls.md:833`, *"Do
+everything we can to kill the lie and let system run normal but take no
+shortcuts to not leave holes"*, read as (b) carried in full, as SN-80 carries
+it (`records/shrednet.md`; `docs/arcs/parts/shrednet-SN18.md` §23 and §24,
+`:1982-2239`; `E381`'s SPEC §19 and §20) and SN-81 carries it into `E357`
+(its SPEC §19 and §20), with FD-258 (`records/findings.md:7076`). A bus record
+is keyed by the bus link and the answering view and is read at the asker's
+hear. `SN18` §23's owed item 2 (`:2118-2127`) names what this row owes: the
+judged view handed to `hop-table-fail`, 0 off a bus; one view's parts per
+entry, since attribution needs a sole sender; a recorded view's parts passed
+by through `hop-table-view-failed`, counted; and a weighing of the stall that
+a view fixed at the entry's first part allows. SN-81 supplies what the
+weighing leans on. A view's id is issued once in the table's life, so
+`Heard`'s `peer` names one member alone (E357 SPEC `:187`, `:189`, `:2033-2034`),
+and `hop-table-view-live` reads whether a view still lives (`:2010-2018`).
+The shape, R5, G1, H1, L2, B1, decisions 1 to 3, 5 to 9, 11 to 13, 15 and 16,
+and every stream and tether reading stand.
+
+**Read against `E391`'s SPEC as SN-68 left it.** Each item SN-80 names is
+absent there, and the stall is real.
+
+1. `asker-hear` takes the heard link and no view (E391 SPEC `:283`) and calls
+   `hop-table-fail` over the mark, the route and the table (`:298`). `E381`'s
+   face now takes the view after the route and refuses a bus route at a view
+   not live (E381 SPEC `:1505-1509`).
+2. An entry accepts a part at its cursor from any member of its bus link
+   (`:285-292`, decision 4 at `:236`), so its parts may be two members' and an
+   `mc-mismatch` names no sender.
+3. Nothing reads a recorded view.
+4. R2 (`:1238`) reads `[w-bus B]` `none` for `R`'s mark after the lie.
+   `hop-route-failed` now answers `false` for a views entry and the bus serves
+   (E381 SPEC `:1502-1504`). K42 (`:1245`) still reds R2, for a reason
+   `E391`'s SPEC §17 re-reads.
+5. With the view fixed at the entry's first part and every other view's part
+   dropped, a member that sends one part and stops holds the entry to its
+   bound. The entry then ends (decision 10) with nothing recorded, since
+   silence writes nothing (`SN18` §23 item 4), and the caller's retry meets
+   the same race. The hole is open in every shape that keeps one view and
+   ends at the bound.
+
+### The fork: how many views' parts an entry keeps
+
+Asks on a bus are not addressed. Every member hears each ask and each give
+(B1, `:190-192`), and every member holding the value answers.
+
+- **S1. Every view's parts kept apart, a lane each, each judged as it
+  completes.** A lane holds up to `mark-size` of rooms, 2 MiB and one room, so
+  an entry holds that much per answering view. No room bounds a bus's views
+  (E357 SPEC `:2009`, its residue 3 at `:2170-2178`). At the 1024 descriptors
+  that residue reads, that is 2 GiB per entry and 32 GiB for one connection's
+  16 entries. Refused: the joiners would choose the asker's memory.
+- **S2. A fixed number of lanes, two, sharing the entry's one ask stream.**
+  Twice the mark per entry. Everything turns on when an ask leaves the window.
+  (a) When any lane lands it: a member answering at once moves the window past
+  an honest member's source depth of 16 (decision 10). That member's holder
+  drops parts (`connection-full`, decision 11), and its lane holds gaps that no
+  re-put fills, since another lane landed those asks. When the fast lane stops
+  one part short, the entry ends at its bound with nothing recorded, which is
+  item 5 again by another road. (b) When every lane lands it: no honest source
+  overflows, but an all-honest bus is paced by its slower lane, at worst the
+  bound's floor of 16 parts per bound (§12), where today the first arrival
+  lands. Refused: (a) reopens the hole and (b) slows honest buses.
+- **S3. One lane, and spares.** The entry joins one view's parts, its lane.
+  Every other view whose part at offset 0 arrives becomes a spare, kept as its
+  view id alone. A lane that lies is recorded, and a spare re-reads from offset
+  0 in the same entry. A lane silent for the bound is shed for the entry and
+  suspected, and a spare takes its place. The memory is today's plus a view id
+  per spare, and the window follows one member, as on a stream. Taken.
+
+S3 costs a lie one re-read by the next spare, where S1 and S2 (b) cost none.
+It costs silence one bound per view that took the lane ahead of an honest one,
+where S2 (b) costs at most one bound and nothing for a value of 16 parts or
+fewer. It keeps a stream's memory and a stream's pace.
+
+### The call: S3
+
+(a) **The lane.** `AskedEntry` gains `view`. It is 0 off a bus, set at the
+put, since `Heard` carries `peer` 0 on a stream or tether (E357 SPEC `:189`).
+On a bus it is -1 until a lane opens, below every view id, since view ids
+start at 65535 (`:191`). Decision 4's rules hold for the lane's view: the
+cursor, the count, the zero tail, the link, the window and the re-put.
+
+(b) **Opening.** On a bus with no lane, a part at offset 0 opens the lane on
+its view and lands, if the view is not recorded, not shed in this entry and
+not a suspect. The first such part wins, which is the race decision 4's
+cursor already runs.
+
+(c) **Spares.** A part from any view but the lane's is dropped and counted.
+At offset 0 it enrolls its view at the tail of the entry's spares, once, and
+none of its bytes are kept. A suspect's part at offset 0 enrolls it whether or
+not a lane is held.
+
+(d) **Passed by.** After the digest, row and link tests, a part is dropped
+and counted before any other test if its view is one `hop-table-view-failed`
+answers recorded on the entry's link (`SN18` §23 item 2) or one shed in this
+entry. Off a bus the view is 0 and the test is skipped.
+
+(e) **Judged.** At the cursor's end the join and `mark-check` run as today.
+On `mc-mismatch`, `hop-table-fail` runs over the entry's mark, its route and
+the lane's view, its outcomes counted as §19 counts them. Then the first
+promotable spare takes the lane: one that `hop-table-view-live` answers live
+on the entry's link and `hop-table-view-failed` answers unrecorded. The lane
+restarts at cursor 0, with no parts, no asks out, `next` 0 and `landed` now,
+so the asks from offset 0 go out again. The spares before it are dropped, and
+no view is answered. With no promotable spare the entry ends and its view is
+answered, as today. On `mc-held` the view is answered and the lane's view
+leaves the suspects.
+
+(f) **Silence.** At `asker-expire`, an entry with no part landed within its
+bound that holds a promotable spare sheds the lane's view, if one is set. The
+view is shed for the entry and added to the suspects, and the shedding is
+counted. The spare is then promoted as in (e). With no promotable spare the
+entry ends, as decision 10 states. The re-put holds.
+
+(g) **Suspects.** `Asked` keeps the (bus link, view) pairs shed for silence
+past an entry's life. A suspect never opens a lane (b). It enrolls as a spare
+(c), so it holds no later entry while another view answers, and it still
+serves when it alone answers, promoted at the bound. It leaves the list when a
+lane on its view passes, and `asker-expire` prunes it when
+`hop-table-view-live` answers its view closed. This is PeerReview's suspicion
+of a node that has not answered, withdrawn once it does (PEERREVIEW07:46,
+:117; FD-258), and it is not a record. It is written only on silence while a
+spare stood ready, it orders lanes and never refuses one, and no router reads
+it (`SN18` §23 item 4).
+
+(h) **Off a bus** every part carries view 0. No spare enrolls, no suspect is
+written, and every rule reads as decisions 4 and 10 state.
+
+### What it bounds, and what stays a limit
+
+- **The stall** SN-80 named costs one bound per view that took the lane ahead
+  of an honest one, and never again while that view lives. The entry goes on
+  to the spare, so no caller retry meets the race. A fresh view costs one more
+  bound, at the join pace `E357` fixes, one view per 4,096 ms after the first
+  eleven (E357 SPEC `:1972-1977`). That is the rejoin limit of `SN18` §23 item
+  6 (ii), which `SN33`'s key lifts.
+- **A lie** costs one re-read from offset 0 by the next spare in the same
+  entry, the retry `SN18` §23 item 6 (ii) accepts. Its view's later parts are
+  passed by.
+- **The floor.** A member that answers each ask just inside the bound paces
+  its lane at 16 parts per bound, the slowest pace §12 admits for an honest
+  holder (`:883-1036`). It is not shed, and it is judged only when its parts
+  complete. A named limit until `SN32`, whose per-part check lets the first
+  verified part at each offset land from any view.
+- **Spares ahead of an honest one.** Views whose part at offset 0 arrives
+  first are promoted first. Each that stalls costs a bound, and each that lies
+  costs a re-read. Their number is the views whose part at offset 0 arrived
+  before the honest one's, since a later view enrolls at the tail, and it is
+  bounded only by the bus's view room, which is `E357`'s residue 3
+  (`:2170-2178`), a fork for `records/author-calls.md`.
+- **A spare's member** hears the lane's asks too and may drop answers when its
+  source is full. That costs nothing, since a promoted spare re-reads from
+  offset 0 at its own pace.
+
+### Memory, under the 2 MiB mark
+
+| shape | parts kept per entry | per entry at 1024 views | per connection, 16 entries, counted as `E391`'s P2 counts |
+|---|---|---|---|
+| S1 | one lane per answering view, each up to `mark-size` and one room | 2 GiB | 32 GiB |
+| S2 | two lanes | 4 MiB, and a join | about 96 MiB |
+| S3, taken | one lane, as today, and 8 B per spare | 2 MiB and 8 KiB, and a join | about 64 MiB, unchanged, and 128 KiB of spares |
+
+P2 (E391 SPEC `:162`) counts each entry at its join, the parts beside one
+`Bbuf` of `mark-size`. The suspects are 16 B per pair, kept by the asker and
+not per entry, and are pruned when their view closes. Spares and suspects are
+therefore bounded by the live views of the asker's buses, 24 B each where S1
+costs 2 MiB each. Those views have no room of their own (residue 5).
+
+### The face, for the SPEC
+
+`asker-hear` takes `(view I64)` after the heard link, `Heard`'s `peer`.
+`AskedEntry` gains `view`, `spares (List I64)` and `shed (List I64)`. `Asked`
+gains `suspects (List (Pair I64 I64))` and three counters, `passed`, `spare`
+and `stalled`. `asker-hear` and `asker-expire` call `hop-table-view-failed`
+(E381 SPEC `:1518-1521`) and `hop-table-view-live` (E357 SPEC `:2010-2018`).
+One helper finds the promotable spare. The new names are free by `git grep -w`
+over tracked `.chiral`, `.prog`, `.port`, `.sh`, `.profile` and `.manifest`
+at `d6c189e0`.
+
+### Gate rows and mutants, for the SPEC
+
+R2 moves onto a bus with a joined member, since `hop-table-fail` refuses a
+bus route at a view not live (E381 SPEC `:1505-1509`), and reads `(B, V)`
+recorded with the bus still serving `R`'s mark. R4: a lying lane recorded and
+an honest spare promoted, re-reading from offset 0, then the liar's parts
+passed by. R5: a silent lane shed at its bound for a spare, its view
+suspected, a suspect's part at offset 0 enrolled as a spare, and the suspect
+pruned when its view closes. R6: a closed spare skipped at promotion. R7: a
+suspect promoted when it alone answers, then withdrawn. Mutants: the view
+passed as 0, the recorded-view test dropped, promotion on a lie dropped,
+promotion at silence dropped, suspicion dropped, withdrawal dropped, the live
+test at promotion dropped, the lane's view test dropped, pruning dropped.
+`E391`'s SPEC §17 fixes the rows' forms and their red sets.
+
+### Position
+
+[[banks/attack-position]]'s last row, *"a member holding an asker's entry
+with one part"*, moves from owed to construction, in place. Five classes are
+appended at the bank's end: a fast member's answers moving an entry's window
+past an honest member's source depth (S2 (a), held by the one lane); spares
+and suspects held per view (CWE 770, bounded by the live views, which no room
+bounds); a suspicion holding an honest member back (CWE 346, written only on
+silence while a spare stood ready, ordering and never refusing, withdrawn on a
+pass, ended with the view); the floor (a limit until `SN32`); and views racing
+for an entry's lane to stall or lie (CWE 799, one bound once per view life or
+one re-read per recorded lie, at `E357`'s join pace, `SN33`'s key).
+
+### Prior art
+
+libtorrent's parole mode holds a peer that shared a failed piece to whole
+pieces of its own, so a failure names it alone (LTSETTINGSH:453-458, FD-249,
+`records/findings.md:6945`). That is S3's lane. Its smart ban keeps, per block,
+a digest of what each peer sent, never the bytes, to find which peer lied
+(LTSMARTBAN:225-248), and S3 keeps a spare as its id alone. PeerReview
+suspects a node that has not answered and withdraws the suspicion once it
+does (PEERREVIEW07:46, :117, FD-258), which is (g). No pin speaks to pacing
+one unaddressed ask stream across several senders. Queries of
+`records/findings.md` on 2026-11-23 for `endgame`, `content poisoning`,
+`multi-access` and `slowloris` matched nothing. NDN's content poisoning
+(Gasti et al.) stays owed research (§16 residue 3), as does the ARQ
+precedent (§8).
+
+### Edits
+
+In place, lines 1 to 1642 still numbering 1642: the frontmatter `:9`,
+decision 4 `:236`, decision 10 `:242` and decision 14 `:246` (each a ⚑), the
+face `:272`, `:277` and `:278`, Shard 4's CWE 345 row `:337`, and Shard 11's
+CWE 400 row `:366`. §6 is unchanged.
+
+### Residue
+
+1. `E391`'s SPEC carries the call, the rows and the mutants through its own
+   revisit, filed as the same record row (SN-82), its §17.
+2. `E402`'s signpost asker is `SN18` §23's owed item 3, its own revisit.
+   `E402`'s fetch puts through `asker-put` (E391 SPEC §15), so it inherits
+   this asker unchanged.
+3. `docs/elements/catalog.md:822` reads *"asker-hear accepting a part only at
+   the cursor"*. On a bus it now accepts only from the lane's view. This is for
+   the session's next catalog pass.
+4. The floor is a named limit until `SN32`.
+5. The views ahead of an honest one, and the memory of spares and suspects,
+   are bounded by the bus's view room, `E357`'s residue 3 (`:2170-2178`), a
+   fork the session registers in `records/author-calls.md`.
+6. Nothing under `lib/` or `prog/` changed.
+
+Next: `pipeline-audit` at DESIGN level on this section, then `E391`'s SPEC §17
+and its re-audit.
+
+## 22. Design re-audit of §21, 2026-11-23
+
+**PASS**, one FIX, no author-tier FLAG. `E391` is already minted, so nothing
+mints and `pack.py --mint` is not run. The status `:8` stays `audited`.
+Text-level: the audit read §21 and the lines it moved beside `SN18` §23 and
+§24, `E381`'s SPEC §19, `E357`'s SPEC §19 and residue 3, and `E391`'s SPEC as
+SN-68 left it. No `pack.py` bundle was built and nothing was compiled or run.
+Lines 1 to 1642 still number 1642.
+
+- **Citation truth.** Each of these reads as §21 uses it:
+  `records/author-calls.md:833`; `SN18` `:1982-2239` and `:2118-2127`, and its
+  item 4 and item 6 (ii); E357 SPEC `:187` and `:191` (view ids from
+  `next-local`, 65535 up), `:189` (`peer` 0 off a bus), `:1972-1977` (the join
+  pace), `:2009`, `:2010-2018` (`hop-table-view-live`), `:2033-2034` (a view
+  unique across the table) and `:2170-2178` (no room bounds a bus's views, the
+  1024 descriptors); E381 SPEC `:1502-1504`, `:1505-1509` and `:1518-1521`;
+  E391 SPEC `:162`, `:283`, `:285-292`, `:298`, `:1238` and `:1245`; this
+  file's `:190-192`, `:236`, `:242`, `:246` and `:883-1036`; LTSETTINGSH:453-458
+  and LTSMARTBAN:225-248 under FD-249 (`records/findings.md:6945`);
+  PEERREVIEW07:46 and :117 under FD-258 (`:7076`); `docs/elements/catalog.md:822`.
+  The memory table recomputes: 1024 × 2 MiB = 2 GiB, and 16 × 2 GiB = 32 GiB;
+  16 × (2 × 2 + 2) MiB = 96 MiB; 1024 × 8 B = 8 KiB, and 16 × 8 KiB = 128 KiB.
+  FIX: item 4 said K42's reason is *"re-read below"*, but no later paragraph of
+  §21 re-reads it. It now names `E391`'s SPEC §17, which does.
+- **Phantom feature.** No asker exists in the tree: `lib/protocol/` holds no
+  `shrednet/` directory, and `hop-table-view-failed` and `hop-table-view-live`
+  are SPEC text, named in no source file and called by no SPEC but `E381`'s
+  and `E357`'s before §21. The
+  lane, the spares and the suspects are new work, which `E391`'s SPEC §17
+  carries.
+- **Shape honesty.** Three shapes, each with its cost and its memory at 1024
+  views. S1 and S2 are not one shape twice: S2 bounds the lanes and has to
+  pick a pacing rule, and both of its readings are weighed. S3's two new costs,
+  a re-read per lie and a bound per stalling view, are stated beside the
+  costs S2 (b) would carry.
+- **Decision discipline.** Decisions 4, 10 and 14 change by ⚑, each citing
+  §21. Decision 14 stays a named limit until `SN32`, and its record stays
+  DEFERRED to `shrednet/SN18`, minted as `E381`. No NEEDS-AUTHOR opens. The
+  suspects are a choice made by principle and pinned precedent (PeerReview's
+  withdrawable suspicion), never a record of silence, which `SN18` §23 item 4
+  forbids. The bus's view room is `E357`'s registered residue, cited and not
+  answered here.
+- **Mint packet.** §6 is unchanged. `docs/elements/catalog.md:822` still reads
+  the cursor rule alone, a doc-tier follow-on named in residue 3.
+- **Position.** The bank's SN-80 row on an entry held with one part moves to
+  construction in place with a ⚑, and five classes are appended at its end.
+  Each is answered by construction or by a named limit: the floor until
+  `SN32`, the view room at `E357`'s residue 3, and the race at the join pace
+  and `SN33`'s key.
+- **Tier.** §21 cites pins by tag only, and no `.planning/` path.
+
+**Prior art**, as §21 states it: libtorrent's parole mode and smart ban under
+FD-249, and PeerReview's suspicion under FD-258. The pacing of one unaddressed
+ask stream across several senders has no pin, and the queries are recorded.
+
+Nothing under `lib/` or `prog/` changed. Next: `E391`'s SPEC §17 re-audit,
+then its implementation once its Step 0 base has landed.
