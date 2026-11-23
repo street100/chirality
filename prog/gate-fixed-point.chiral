@@ -1,0 +1,536 @@
+; gate-fixed-point.chiral -- E409's native judge
+; (docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md
+; §3 step 4, §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-fixed-point-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/fixed-point.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written
+;   set base <dir>        the base set, resolved over lib/
+;   mut <M> <dir>         M1 to M23: a set resolved over a scratch lib/ that
+;                         carries SPEC §4's edit
+;   mode full             run the mutant rows
+;
+; A set directory holds <name>.blob for each sample of tools/test/samples/e409/
+; resolved over that set's lib/ (round, cmp, disp, affine, heap, x01 to x11,
+; t2, t3), sprite.blob (prog/samples/e409-fixed-sprite.prog), fixed.chiral (the
+; prelude/fixed.chiral the set was resolved over) and closure.txt (the
+; `end-module` keys of prog/compiler.prog's blob under that set's lib/, one per
+; line).
+;
+; Each blob compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob and the exit code and stderr are the
+; compiler's. A printing sample's ELF then runs as a child. A printing sample
+; (round, cmp, disp, affine, heap) that fails to compile, exits non-zero, writes
+; to stderr or prints no last line `end` reds each of its rows; the root
+; (sprite) is held to the same but `end`, which it does not print. Every golden
+; is a literal of SPEC §4; the judge computes none.
+;
+;   O1-O12, O15-O24   round: fix-round at 64, 1, 3, 60; fix-floor; fix-of-int;
+;                     both rescales
+;   O25-O29           cmp: fix-lt, fix-le, fix-eq, fix-min, fix-max
+;   O30-O33, O36-O39  disp: fix-add, fix-sub, fix-neg, fix-scale, fix-divmod
+;   O34, O35, O40     affine: fix-padd, fix-psub at 64 and at 1
+;   C1-C4             the root: `p<i> <numerator> <row>` and the 32 frame bytes
+;   H1                heap: `h1 a b c s1 s2 s3`, a = b = c, each sum 500500
+;   X1-X11            refused, no non-empty ELF, the last stderr line pinned
+;   T2                the guarded count compiles and exits 42
+;   T3                the unguarded count is refused on the refinement
+;   F1                fixed.chiral: one import, prelude/prelude's; no extern, no
+;                     porttype, no F64, F32 or float on a code line
+;   F2                closure.txt non-empty, and no key is prelude/fixed
+;   MX                the twenty-three mutant lines are each handed in once
+;   M1-M23            each set asserted to differ from the base in fixed.chiral
+;                     or closure.txt, then judged by the same rows, its whole red
+;                     set pinned (SPEC §4)
+;
+; H1 has no mutant, declared in SPEC §4: an edit that adds a word to Fix changes
+; its constructor or its arms and refuses every sample.
+;
+; The judge imports neither prelude/fixed nor any typing/ module, and declares
+; no extern and no porttype (records/author-calls.md:545).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gfp-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(def gfp-head (-> (List Str) Str)
+  (lam (ws) (case ws (nil "") ((cons h t) h))))
+
+(def gfp-tail (-> (List Str) (List Str))
+  (lam (ws) (case ws (nil (the (List Str) nil)) ((cons h t) t))))
+
+; a line's words after its first, joined back
+(def gfp-rest (-> Str Str) (lam (l) (str-join " " (gfp-tail (gfp-words l)))))
+
+(declare gfp-get (-> Str (List Str) Str))
+(def gfp-get
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-eq (gfp-head (gfp-words l)) key)
+          (true (gfp-rest l))
+          (false (gfp-get key r)))))))
+
+(declare gfp-all (-> Str (List Str) (List Str)))
+(def gfp-all
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-eq (gfp-head (gfp-words l)) key)
+          (true (cons (gfp-rest l) (gfp-all key r)))
+          (false (gfp-all key r)))))))
+
+(declare gfp-nth (-> I64 (List Str) Str))
+(def gfp-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gfp-nth (- i 1) r)))))))
+
+(def gfp-read (=> Str Str)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true "")
+      (false (case (gj-read-path p) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) ""))))))
+
+(def gfp-size (=> Str I64)
+  (lam (p)
+    (case (gj-read-path p) ((gj-read-ok b) (blen b)) ((gj-read-err q n) 0))))
+
+(def gfp-in (-> Str Str Str) (lam (dir f) (str-cat dir (str-cat "/" f))))
+
+(def gfp-blob (-> Str Str Str) (lam (dir id) (gfp-in dir (str-cat id ".blob"))))
+
+(def gfp-elf (-> Str Str Str Str)
+  (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; the last line of s that is not blank, or ""
+(declare gfp-last-go (-> (List Str) Str Str))
+(def gfp-last-go
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r) (gfp-last-go r (case (=i (str-len (str-trim l)) 0) (true acc) (false l)))))))
+
+(def gfp-last-line (-> Str Str) (lam (s) (gfp-last-go (str-split "\n" s) "")))
+
+; ---- one compile, one run --------------------------------------------------
+(def gfp-deadline Deadline (dl-ms 120000))
+
+(def gfp-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) gfp-deadline gr-none)))
+
+(def gfp-exit0? (-> GjRunR Bool)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (case x ((ob-exit c) (=i c 0)) (_ false)))
+      (_ false))))
+
+(def gfp-err (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x o e) (gj-obs-text e)) (_ ""))))
+
+(def gfp-out (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x o e) (gj-obs-text o)) (_ ""))))
+
+; why a run did not end clean: its outcome and its last stderr line
+(def gfp-why (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (str-cat (obs-show x) (str-cat ", " (gfp-last-line (gj-obs-text e)))))
+      (_ (gj-run-show r)))))
+
+; a compile that must be refused, observed: its last stderr line when it was
+; refused and left no ELF, or why not
+(def gfp-refused (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (r (gfp-compile cc blob elf))
+      (case (gfp-exit0? r)
+        (true "compiled")
+        (false
+          (case (<i 0 (gfp-size elf))
+            (true "refused, but left a non-empty ELF")
+            (false (case r ((gj-ran x o e) (gfp-last-line (gj-obs-text e))) (_ (gj-run-show r))))))))))
+
+; a compile that must build, observed: `built`, or why not
+(def gfp-builds (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (r (gfp-compile cc blob elf))
+      (case (gfp-exit0? r)
+        (false (str-cat "did not compile: " (gfp-why r)))
+        (true (case (<i 0 (gfp-size elf)) (true "built") (false "compiled, ELF empty")))))))
+
+; a sample built and run to exit 0 with stderr empty, its last line `end` when
+; `want-end`: its stdout, or why it gave none
+(data GfpRun () (gfp-ran (text Str)) (gfp-bad (reason Str)))
+
+(def gfp-run (=> Str Str Str Str Bool GfpRun)
+  (lam (cc id blob elf want-end)
+    (let (b (gfp-builds cc blob elf))
+      (case (str-eq b "built")
+        (false (gfp-bad (str-cat id (str-cat " " b))))
+        (true
+          (let (r (gj-run elf gfp-deadline gr-none))
+            (case (gfp-exit0? r)
+              (false (gfp-bad (str-cat id (str-cat " ran, " (gfp-why r)))))
+              (true
+                (case (=i (str-len (gfp-err r)) 0)
+                  (false (gfp-bad (str-cat id (str-cat " wrote to stderr: " (gfp-last-line (gfp-err r))))))
+                  (true
+                    (case (or (not want-end) (str-eq (gfp-last-line (gfp-out r)) "end"))
+                      (true (gfp-ran (gfp-out r)))
+                      (false (gfp-bad (str-cat id " printed no last line `end`"))))))))))))))
+
+; a sample built and run, its exit code: `exit <n>`, or why it has none
+(def gfp-exit-of (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (b (gfp-builds cc blob elf))
+      (case (str-eq b "built")
+        (false b)
+        (true
+          (let (r (gj-run elf gfp-deadline gr-none))
+            (case r
+              ((gj-ran x o e) (case x ((ob-exit c) (str-cat "exit " (i64->str c))) (_ (obs-show x))))
+              (_ (gj-run-show r)))))))))
+
+; the line of a run whose first word is `key`, or why there is none
+(declare gfp-line-go (-> Str (List Str) Str))
+(def gfp-line-go
+  (lam (key ls)
+    (case ls
+      (nil (str-cat "no line " key))
+      ((cons l r) (case (str-eq (gfp-head (gfp-words l)) key) (true l) (false (gfp-line-go key r)))))))
+
+(def gfp-line (-> Str GfpRun Str)
+  (lam (key run)
+    (case run
+      ((gfp-ran t) (gfp-line-go key (str-split "\n" t)))
+      ((gfp-bad why) why))))
+
+(def gfp-nth-line (-> I64 GfpRun Str)
+  (lam (i run)
+    (case run
+      ((gfp-ran t) (gfp-nth i (str-split "\n" t)))
+      ((gfp-bad why) why))))
+
+; H1's line read: the three heap counts equal, written `a=b=c`, then the sums
+(def gfp-heap (-> GfpRun Str)
+  (lam (run)
+    (let (l (gfp-line "h1" run))
+      (let (ws (gfp-words l))
+        (case (and (str-eq (gfp-nth 1 ws) (gfp-nth 2 ws)) (and (str-eq (gfp-nth 2 ws) (gfp-nth 3 ws)) (<i 0 (str-len (gfp-nth 1 ws)))))
+          (true (str-cat "h1 a=b=c " (str-cat (gfp-nth 4 ws) (str-cat " " (str-cat (gfp-nth 5 ws) (str-cat " " (gfp-nth 6 ws)))))))
+          (false l))))))
+
+; ---- F1 and F2, the source and the closure ---------------------------------
+(declare gfp-code-lines (-> (List Str) (List Str)))
+(def gfp-code-lines
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with ";" (str-trim l))
+          (true (gfp-code-lines r))
+          (false (cons l (gfp-code-lines r))))))))
+
+(declare gfp-count-opens (-> Str (List Str) I64))
+(def gfp-count-opens
+  (lam (pre ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-starts-with pre (str-trim l)) (true 1) (false 0)) (gfp-count-opens pre r))))))
+
+(declare gfp-first-opens (-> Str (List Str) Str))
+(def gfp-first-opens
+  (lam (pre ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (str-starts-with pre (str-trim l)) (true (str-trim l)) (false (gfp-first-opens pre r)))))))
+
+(declare gfp-count-floats (-> (List Str) I64))
+(def gfp-count-floats
+  (lam (ls)
+    (case ls
+      (nil 0)
+      ((cons l r)
+        (+ (case (or (str-contains l "F64") (or (str-contains l "F32") (str-contains l "float"))) (true 1) (false 0))
+           (gfp-count-floats r))))))
+
+(declare gfp-count-eq (-> Str (List Str) I64))
+(def gfp-count-eq
+  (lam (s ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-eq (str-trim l) s) (true 1) (false 0)) (gfp-count-eq s r))))))
+
+(def gfp-source (-> Str Str)
+  (lam (src)
+    (let (ls (gfp-code-lines (str-split "\n" src)))
+      (str-cat "imports " (str-cat (i64->str (gfp-count-opens "(import" ls))
+        (str-cat " [" (str-cat (gfp-first-opens "(import" ls)
+          (str-cat "] crossings " (str-cat (i64->str (+ (gfp-count-opens "(extern" ls) (gfp-count-opens "(porttype" ls)))
+            (str-cat " floats " (i64->str (gfp-count-floats ls))))))))))))
+
+(def gfp-closure (-> Str Str)
+  (lam (txt)
+    (let (ks (gj-drop-empty (str-split "\n" txt)))
+      (str-cat (case ks (nil "empty") ((cons k r) "nonempty"))
+        (str-cat " prelude/fixed " (i64->str (gfp-count-eq "prelude/fixed" ks)))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GfpRow () (gfp-row (label Str) (e Expect) (got Obs)))
+
+(def gfp-mk (-> Str Str Str Str Str GfpRow)
+  (lam (id title law want got)
+    (gfp-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes want)) (pv-meaning law))
+      (ob-bytes (str->bytes got)))))
+
+(def gfp-o-law Str "probe 10's literal, the design's formula worked by hand (SPEC §4; design §5 q5, §7)")
+
+; an O row: `want`'s first word is the line's key in `run`
+(def gfp-o (-> Str Str Str GfpRun GfpRow)
+  (lam (id title want run) (gfp-mk id title gfp-o-law want (gfp-line (gfp-head (gfp-words want)) run))))
+
+(def gfp-mismatch Str "load: type mismatch")
+(def gfp-unproven Str "load: cannot prove refinement")
+
+(def gfp-x (=> Str Str Str Str Str Str Str GfpRow)
+  (lam (cc scratch tag dir id sample title)
+    (gfp-mk id title "the kind or the scale rides the type, so the misuse is refused at check (SPEC §4)" gfp-mismatch
+      (gfp-refused cc (gfp-blob dir sample) (gfp-elf scratch tag sample)))))
+
+(def gfp-r (=> Str Str Str Str Str Str Str GfpRow)
+  (lam (cc scratch tag dir id sample title)
+    (gfp-mk id title "the refinement on the denominator or the count refuses it (SPEC §4)" gfp-unproven
+      (gfp-refused cc (gfp-blob dir sample) (gfp-elf scratch tag sample)))))
+
+(def gfp-c-law Str "the row is the numerator over 64 rounded half away from zero; coverage 255 replaces, 0 keeps (SPEC §4 C rows)")
+
+; every row, in SPEC §4's order, over one set compiled by `cc`
+(def gfp-rows (=> Str Str Str Str (List GfpRow))
+  (lam (cc scratch tag dir)
+    (let (rd (gfp-run cc "round" (gfp-blob dir "round") (gfp-elf scratch tag "round") true))
+    (let (cm (gfp-run cc "cmp" (gfp-blob dir "cmp") (gfp-elf scratch tag "cmp") true))
+    (let (dp (gfp-run cc "disp" (gfp-blob dir "disp") (gfp-elf scratch tag "disp") true))
+    (let (af (gfp-run cc "affine" (gfp-blob dir "affine") (gfp-elf scratch tag "affine") true))
+    (let (hp (gfp-run cc "heap" (gfp-blob dir "heap") (gfp-elf scratch tag "heap") true))
+    (let (sp (gfp-run cc "sprite" (gfp-blob dir "sprite") (gfp-elf scratch tag "sprite") false))
+      (cons (gfp-o "O1" "fix-round at 64: -32/64 is -1, the tie away from zero" "o1 -1" rd)
+      (cons (gfp-o "O2" "fix-round at 64: 32/64 is 1" "o2 1" rd)
+      (cons (gfp-o "O3" "fix-round at 64: -96/64 is -2" "o3 -2" rd)
+      (cons (gfp-o "O4" "fix-round at 64: -31/64 is 0" "o4 0" rd)
+      (cons (gfp-o "O5" "fix-round at 64 over a displacement: 33/64 is 1" "o5 1" rd)
+      (cons (gfp-o "O6" "fix-round at 1: -1 is -1" "o6 -1" rd)
+      (cons (gfp-o "O7" "fix-round at 1: 1 is 1" "o7 1" rd)
+      (cons (gfp-o "O8" "fix-round at 3: -1/3 is 0" "o8 0" rd)
+      (cons (gfp-o "O9" "fix-round at 3: -2/3 is -1" "o9 -1" rd)
+      (cons (gfp-o "O10" "fix-round at 3: 2/3 is 1" "o10 1" rd)
+      (cons (gfp-o "O11" "fix-round at 60: -30/60 is -1, the tie away from zero" "o11 -1" rd)
+      (cons (gfp-o "O12" "fix-round at 60: -29/60 is 0" "o12 0" rd)
+      (cons (gfp-o "O15" "fix-floor at 64: -96/64 is -2" "o15 -2" rd)
+      (cons (gfp-o "O16" "fix-floor at 64 over a displacement: -32/64 is -1" "o16 -1" rd)
+      (cons (gfp-o "O17" "fix-of-int fpos 64 3 is the numerator 192" "o17 192" rd)
+      (cons (gfp-o "O18" "fix-rescale-floor 64 to 256: -96 is -384" "o18 -384" rd)
+      (cons (gfp-o "O19" "fix-rescale-floor 256 to 64: -1 is -1" "o19 -1" rd)
+      (cons (gfp-o "O20" "fix-rescale-round 256 to 64: -1 is 0" "o20 0" rd)
+      (cons (gfp-o "O21" "fix-rescale-round 256 to 64: -2 is -1, the tie away from zero" "o21 -1" rd)
+      (cons (gfp-o "O22" "fix-rescale-round 256 to 64: 2 is 1, the tie away from zero" "o22 1" rd)
+      (cons (gfp-o "O23" "fix-rescale-round 64 to 1: -32 is -1" "o23 -1" rd)
+      (cons (gfp-o "O24" "fix-rescale-floor 64 to 60: 64 is 60" "o24 60" rd)
+      (cons (gfp-o "O25" "fix-lt: 1 < 2" "o25 true" cm)
+      (cons (gfp-o "O26" "fix-le at equal" "o26 true" cm)
+      (cons (gfp-o "O27" "fix-eq over displacements" "o27 true" cm)
+      (cons (gfp-o "O28" "fix-min of 7 and -3" "o28 -3" cm)
+      (cons (gfp-o "O29" "fix-max of 7 and -3" "o29 7" cm)
+      (cons (gfp-o "O30" "fix-add 40 + 2" "o30 42" dp)
+      (cons (gfp-o "O31" "fix-sub 40 - 2" "o31 38" dp)
+      (cons (gfp-o "O32" "fix-neg 40" "o32 -40" dp)
+      (cons (gfp-o "O33" "fix-scale 7 by 3" "o33 21" dp)
+      (cons (gfp-o "O34" "fix-padd: position 40 plus displacement 2" "o34 42" af)
+      (cons (gfp-o "O35" "fix-psub: position 10 minus position 8" "o35 2" af)
+      (cons (gfp-o "O36" "fix-divmod -7 by 2: the quotient floored, -4" "o36 -4" dp)
+      (cons (gfp-o "O37" "fix-divmod -7 by 2: the remainder, 1" "o37 1" dp)
+      (cons (gfp-o "O38" "fix-divmod 7 by 3: the quotient, 2" "o38 2" dp)
+      (cons (gfp-o "O39" "fix-divmod 7 by 3: the remainder, 1" "o39 1" dp)
+      (cons (gfp-o "O40" "fix-psub at d = 1: 9 minus 4" "o40 5" af)
+      (cons (gfp-mk "C1" "the root places y = 1 + 95/64 on row 2" gfp-c-law
+              "p1 159 2 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 200 100 50 255 10 20 30 40 10 20 30 40 10 20 30 40"
+              (gfp-nth-line 0 sp))
+      (cons (gfp-mk "C2" "the root places y = 1 + 96/64 on row 3, the tie away from zero" gfp-c-law
+              "p2 160 3 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 200 100 50 255 10 20 30 40"
+              (gfp-nth-line 1 sp))
+      (cons (gfp-mk "C3" "the root places y = -32/64 on row -1, outside the frame, and draws nothing" gfp-c-law
+              "p3 -32 -1 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40"
+              (gfp-nth-line 2 sp))
+      (cons (gfp-mk "C4" "the root places y = 32/64 on row 1" gfp-c-law
+              "p4 32 1 10 20 30 40 10 20 30 40 200 100 50 255 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40 10 20 30 40"
+              (gfp-nth-line 3 sp))
+      (cons (gfp-mk "H1" "a Fix list costs what an I64 list costs: neither index adds a word"
+              "a Fix is its numerator's word (E265); gated and unproven, no mutant (records/author-calls.md:549)"
+              "h1 a=b=c 500500 500500 500500" (gfp-heap hp))
+      (cons (gfp-x cc scratch tag dir "X1" "x01-pos-plus-pos" "a position plus a position through fix-padd is refused")
+      (cons (gfp-x cc scratch tag dir "X2" "x02-add-positions" "fix-add over positions is refused")
+      (cons (gfp-x cc scratch tag dir "X3" "x03-scale-position" "a scaled position is refused")
+      (cons (gfp-x cc scratch tag dir "X4" "x04-neg-position" "a negated position is refused")
+      (cons (gfp-x cc scratch tag dir "X5" "x05-lt-pos-disp" "a comparison across kinds is refused")
+      (cons (gfp-x cc scratch tag dir "X6" "x06-divmod-position" "a divided position is refused")
+      (cons (gfp-r cc scratch tag dir "X7" "x07-divmod-by-zero" "a divide by the literal 0 is refused")
+      (cons (gfp-x cc scratch tag dir "X8" "x08-mixed-scale" "an add across denominators 64 and 256 is refused")
+      (cons (gfp-x cc scratch tag dir "X9" "x09-psub-disp" "fix-psub from a displacement is refused")
+      (cons (gfp-x cc scratch tag dir "X10" "x10-psub-as-pos" "fix-psub's result taken as a position is refused")
+      (cons (gfp-r cc scratch tag dir "X11" "x11-den-zero" "a signature naming (Fix fpos 0) is refused")
+      (cons (gfp-mk "T2" "a runtime count under (case (<i 0 k) ...) reaches fix-divmod, compiles and exits 42"
+              "E10's occurrence typing proves the count's refinement (lib/typing/refine.chiral)" "exit 42"
+              (gfp-exit-of cc (gfp-blob dir "t2-count-guarded") (gfp-elf scratch tag "t2-count-guarded")))
+      (cons (gfp-r cc scratch tag dir "T3" "t3-count-unguarded" "a runtime count with no guard is refused")
+      (cons (gfp-mk "F1" "fixed.chiral imports prelude/prelude alone and holds no extern, porttype or float"
+              "no import but prelude/prelude, no crossing, no float (arc requirement 6; SPEC §4 F1)"
+              "imports 1 [(import \"prelude/prelude\")] crossings 0 floats 0"
+              (gfp-source (gfp-read (gfp-in dir "fixed.chiral"))))
+      (cons (gfp-mk "F2" "no module of the compiler's closure imports prelude/fixed"
+              "the element is a leaf and owes no fixpoint (design §5 q10; working-discipline.md:23)"
+              "nonempty prelude/fixed 0"
+              (gfp-closure (gfp-read (gfp-in dir "closure.txt"))))
+            (the (List GfpRow) nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+(def gfp-pass? (-> GfpRow Bool)
+  (lam (r) (case r ((gfp-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(declare gfp-reds (-> (List GfpRow) Str))
+(def gfp-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gfp-pass? r)
+          (true (gfp-reds q))
+          (false (case r ((gfp-row l e g) (str-cat (gfp-head (gfp-words l)) (str-cat " " (gfp-reds q)))))))))))
+
+(declare gfp-print (=> GjCount (List GfpRow) GjCount))
+(def gfp-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gfp-row l e g) (gfp-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, in the rows' order.
+(def gfp-d Str "O30 O31 O32 O33 O36 O37 O38 O39 ")
+(def gfp-a Str "O34 O35 O40 ")
+
+(def gfp-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "O1 O3 O11 C3 ")
+          ((str-eq label "M2") "O6 O8 ")
+          ((str-eq label "M3") "O2 O4 O5 O8 O10 O12 C2 C4 ")
+          ((str-eq label "M4") "O15 O16 ")
+          ((str-eq label "M5") "O17 C1 C2 ")
+          ((str-eq label "M6") "O18 O19 O24 ")
+          ((str-eq label "M7") "O20 O22 ")
+          ((str-eq label "M8") "O25 O26 O27 O28 O29 X5 ")
+          ((str-eq label "M9") (str-cat gfp-d "X2 "))
+          ((str-eq label "M10") (str-cat gfp-d "X8 "))
+          ((str-eq label "M11") (str-cat gfp-d "X4 "))
+          ((str-eq label "M12") (str-cat gfp-d "X3 "))
+          ((str-eq label "M13") (str-cat gfp-d "X6 X7 T2 T3 "))
+          ((str-eq label "M14") "X7 T3 ")
+          ((str-eq label "M15") "T2 ")
+          ((str-eq label "M16") "O36 O38 ")
+          ((str-eq label "M17") "O37 O39 ")
+          ((str-eq label "M18") (str-cat gfp-a "C1 C2 C3 C4 X1 "))
+          ((str-eq label "M19") (str-cat gfp-a "X10 "))
+          ((str-eq label "M20") (str-cat gfp-a "X9 "))
+          ((str-eq label "M21") "X11 ")
+          ((str-eq label "M22") "F1 ")
+          ((str-eq label "M23") "F2 ")
+          (else "?"))))
+
+(def gfp-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the tie rule: the naive form Pango publishes")
+          ((str-eq label "M2") "the tie rule before the odd-d correction")
+          ((str-eq label "M3") "rounding replaced by the floor")
+          ((str-eq label "M4") "the floor rounds up")
+          ((str-eq label "M5") "whole units taken as numerators")
+          ((str-eq label "M6") "the rescale inverted")
+          ((str-eq label "M7") "the rounding rescale floors")
+          ((str-eq label "M8") "a comparison across kinds")
+          ((str-eq label "M9") "positions added")
+          ((str-eq label "M10") "the second scale apart from the first")
+          ((str-eq label "M11") "a position negated")
+          ((str-eq label "M12") "a position scaled")
+          ((str-eq label "M13") "a position divided")
+          ((str-eq label "M14") "the count unrefined: a divide by zero constructible")
+          ((str-eq label "M15") "the count's bound past what the guard proves")
+          ((str-eq label "M16") "the quotient rounds up")
+          ((str-eq label "M17") "the remainder dropped")
+          ((str-eq label "M18") "position plus position")
+          ((str-eq label "M19") "a difference typed a position")
+          ((str-eq label "M20") "a displacement minus a position")
+          ((str-eq label "M21") "a denominator of 0 constructible")
+          ((str-eq label "M22") "the module's one import joined by prelude/list")
+          ((str-eq label "M23") "the element in the compiler's closure")
+          (else "an unknown mutant"))))
+
+(def gfp-mut-row (=> GjCount Str Str Str Str Str GjCount)
+  (lam (c cc scratch basesrc baseclo entry)
+    (let (label (gfp-head (gfp-words entry)))
+      (let (dir (gfp-rest entry))
+        (let (lab (str-cat label (str-cat " " (gfp-what label))))
+          (let (msrc (gfp-read (gfp-in dir "fixed.chiral")))
+            (let (mclo (gfp-read (gfp-in dir "closure.txt")))
+              (case (or (=i (str-len msrc) 0) (and (str-eq msrc basesrc) (str-eq mclo baseclo)))
+                (true (gj-fail c lab "unapplied: the mutant source is empty, or it and the closure equal the base's"))
+                (false
+                  (let (reds (gfp-reds (gfp-rows cc scratch label dir)))
+                    (case (=i (str-len reds) 0)
+                      (true (gj-fail c lab "survived: every row green"))
+                      (false
+                        (case (str-eq reds (gfp-pinned label))
+                          (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                          (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gfp-pinned label) "]")))))))))))))))))))
+
+(declare gfp-muts (=> GjCount Str Str Str Str (List Str) GjCount))
+(def gfp-muts
+  (lam (c cc scratch basesrc baseclo ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gfp-muts (gfp-mut-row c cc scratch basesrc baseclo m) cc scratch basesrc baseclo r)))))
+
+(def gfp-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 M23 ")
+
+(declare gfp-labels (-> (List Str) Str))
+(def gfp-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gfp-head (gfp-words m)) (str-cat " " (gfp-labels r)))))))
+
+(def gate-fixed-point-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gfp-get "cc" ls))
+        (let (scratch (gfp-get "scratch" ls))
+          (let (base (gfp-get "base" (gfp-all "set" ls)))
+            (let (c1 (gfp-print gj-zero (gfp-rows cc scratch "base" base)))
+              (let (c2 (case (str-eq (gfp-get "mode" ls) "full")
+                         (true
+                           (let (ms (gfp-all "mut" ls))
+                             (gfp-muts
+                               (gj-row c1 "MX the twenty-three mutant lines SPEC §4 names, M1 to M23, are each handed in once"
+                                 (ex (obk-given "MX") (ob-bytes (str->bytes gfp-mut-names)) (pv-meaning "docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md §4"))
+                                 (ob-bytes (str->bytes (gfp-labels ms))))
+                               cc scratch (gfp-read (gfp-in base "fixed.chiral")) (gfp-read (gfp-in base "closure.txt")) ms)))
+                         (false c1)))
+                (gj-tally "fixed-point" c2)))))))))

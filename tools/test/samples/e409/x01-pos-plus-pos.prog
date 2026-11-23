@@ -1,0 +1,10 @@
+; x01-pos-plus-pos.prog -- row X1: a position plus a position through fix-padd.
+; Refused at load, last stderr line `load: type mismatch`; judged by prog/gate-fixed-point.chiral (Phase 197, E409).
+(import "prelude/prelude")
+(import "prelude/fixed")
+(def un (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) I64) (lam (k d x) (case x ((fix v) v))))
+(def mkp (-> (0 d (refine I64 (> 0))) I64 (Fix fpos d)) (lam (d v) (fix v)))
+(def mkd (-> (0 d (refine I64 (> 0))) I64 (Fix fdisp d)) (lam (d v) (fix v)))
+(def qof (-> (0 d (refine I64 (> 0))) (Pair (Fix fdisp d) (Fix fdisp d)) I64) (lam (d p) (case p ((pair q r) (un fdisp d q)))))
+(def rof (-> (0 d (refine I64 (> 0))) (Pair (Fix fdisp d) (Fix fdisp d)) I64) (lam (d p) (case p ((pair q r) (un fdisp d r)))))
+(def compile-main (-> I64 I64) (lam (n) (un fpos 64 (fix-padd 64 (mkp 64 40) (mkp 64 2)))))

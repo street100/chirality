@@ -1,0 +1,11 @@
+; t2-count-guarded.prog -- row T2: a runtime count under (case (<i 0 k) ...) reaches fix-divmod;
+; compiles and exits 42; judged by prog/gate-fixed-point.chiral (Phase 197, E409).
+(import "prelude/prelude")
+(import "prelude/fixed")
+(def un (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) I64) (lam (k d x) (case x ((fix v) v))))
+(def mkp (-> (0 d (refine I64 (> 0))) I64 (Fix fpos d)) (lam (d v) (fix v)))
+(def mkd (-> (0 d (refine I64 (> 0))) I64 (Fix fdisp d)) (lam (d v) (fix v)))
+(def qof (-> (0 d (refine I64 (> 0))) (Pair (Fix fdisp d) (Fix fdisp d)) I64) (lam (d p) (case p ((pair q r) (un fdisp d q)))))
+(def rof (-> (0 d (refine I64 (> 0))) (Pair (Fix fdisp d) (Fix fdisp d)) I64) (lam (d p) (case p ((pair q r) (un fdisp d r)))))
+(def split (-> (0 d (refine I64 (> 0))) (Fix fdisp d) I64 I64) (lam (d e k) (case (<i 0 k) (true (qof d (fix-divmod d e k))) (false 0))))
+(def compile-main (-> I64 I64) (lam (n) (let (z (- n n)) (split 64 (mkd 64 (+ z 84)) (+ z 2)))))

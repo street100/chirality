@@ -444,6 +444,7 @@ run_phase 163 "the constant envs copy only on a hit, the prune walks once (E362)
 run_phase 165 "the singleton prune keeps every global its Sig names (E364)" prune-closed.sh
 run_phase 177 "every porttype is carried as its own name (E383)" porttype-carrier.sh
 run_phase 191 "the clock, socket and environment routines (E392)" host-routines.sh
+run_phase 197 "the fixed-point coordinate: the denominator and the affine kind ride the type (E409)" fixed-point.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

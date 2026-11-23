@@ -1,0 +1,56 @@
+; e409-fixed-sprite.prog -- the E409 consumer: a sprite row placed at a
+; fractional y, rounded to a device row through fix-round, drawn through
+; brepeat and bover.
+;
+; It ASSERTS NOTHING and always exits 0. Every line it prints is recomputed by
+; Phase 197 (`tools/test/fixed-point.sh`, judged by
+; `prog/gate-fixed-point.chiral`), which holds the goldens as literals (rows C1
+; to C4 of the SPEC's §4).
+;
+; The frame is four rows of two pixels. Every row is (brepeat B 2), B the quad
+; 10 20 30 40; the row whose index equals the placed row is instead
+; (bover row (cover (pack-u16 255)) (pix C)), C the opaque quad 200 100 50 255,
+; so pixel 0 is replaced exactly and pixel 1 kept (coverage 255 and 0).
+;
+; A position is (fix-padd 64 (fix-of-int fpos 64 whole) (e409-disp num)), and
+; e409-disp is the one site that writes a (Fix fdisp 64) from a raw numerator.
+; The row is (fix-round fpos 64 p). The frame walks row indices 0 to 3 and
+; compares each with the row, so a row outside the frame draws nothing and no
+; coordinate becomes an index or an offset. Positions travel as arguments and
+; results, never as record fields (checker-core/CK70).
+;
+; Each line is `p<i> <numerator> <row>` then the frame's 32 bytes in decimal,
+; for (whole, num) = (1, 95), (1, 96), (0, -32), (0, 32). Inputs arrive at
+; runtime as (+ z ...), z being (- n n).
+;
+; It imports prelude/prelude, prelude/fixed and ports/stdio only.
+; SPEC docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md,
+; Step 2.
+(import "prelude/prelude")
+(import "prelude/fixed")
+(import "ports/stdio")
+(declare e409-quad (-> I64 I64 I64 I64 Bytes))
+(def e409-quad (lam (b0 b1 b2 b3) (pack-u32 (bor b0 (bor (shl b1 8) (bor (shl b2 16) (shl b3 24)))))))
+(declare e409-bg (-> I64 Bytes))
+(def e409-bg (lam (n) (brepeat (e409-quad 10 20 30 40) 2)))
+(declare e409-row (-> I64 I64 Bytes))
+(def e409-row (lam (i r) (case (=i i r)
+  (true (bover (e409-bg i) (cover (pack-u16 255)) (pix (e409-quad 200 100 50 255))))
+  (false (e409-bg i)))))
+(declare e409-frame (-> I64 I64 Bytes))
+(def e409-frame (lam (i r) (case (=i i 3) (true (e409-row i r)) (false (bcat (e409-row i r) (e409-frame (+ i 1) r))))))
+(declare e409-bytes-go (-> Bytes I64 I64 Str))
+(def e409-bytes-go (lam (b i n) (case (<i i n) (true (str-cat " " (str-cat (i64->str (bget b i)) (e409-bytes-go b (+ i 1) n)))) (false ""))))
+(def e409-disp (-> I64 (Fix fdisp 64)) (lam (num) (fix num)))
+(def e409-place (-> I64 I64 (Fix fpos 64)) (lam (whole num) (fix-padd 64 (fix-of-int fpos 64 whole) (e409-disp num))))
+(def e409-num (-> (Fix fpos 64) I64) (lam (p) (case p ((fix v) v))))
+(def e409-line (-> Str (Fix fpos 64) Str) (lam (tag p)
+  (let (r (fix-round fpos 64 p))
+    (let (f (e409-frame 0 r))
+      (str-cat tag (str-cat " " (str-cat (i64->str (e409-num p)) (str-cat " " (str-cat (i64->str r) (str-cat (e409-bytes-go f 0 (blen f)) "\n"))))))))))
+(def compile-main (=> I64 I64) (lam (n) (let (z (- n n))
+  (do (put (e409-line "p1" (e409-place (+ z 1) (+ z 95))))
+  (do (put (e409-line "p2" (e409-place (+ z 1) (+ z 96))))
+  (do (put (e409-line "p3" (e409-place z (+ z -32))))
+  (do (put (e409-line "p4" (e409-place z (+ z 32))))
+  0)))))))

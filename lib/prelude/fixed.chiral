@@ -1,0 +1,73 @@
+; fixed.chiral -- the fixed-point coordinate (E409): the denominator and the
+; affine kind ride the type.
+; SPEC docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md,
+; design docs/arcs/parts/display-calculus-R10.md §7, ruled
+; records/author-calls.md:815.
+;
+; (Fix k d) is a numerator counting units of 1/d. k says what it measures:
+; fpos a position from the origin of its space, fdisp a displacement, the
+; difference of two positions. d is refined (> 0), so (Fix k 0) and (Fix k -64)
+; are unconstructible. Two denominators have no sum, and a position plus a
+; position, a scaled, negated or divided position, and a comparison across
+; kinds are refused at check. Neither index occurs in the field, so a Fix is its
+; numerator's word (E265).
+;
+; Range: at denominator d the numerator is an I64, so a coordinate spans
+; +-(2^63 - 1)/d whole units. Past an operation's bound below the result wraps
+; and nothing here checks it.
+;
+;   operation          kinds              rounding                   exact when
+;   fix-of-int         either             none                       |n|*d < 2^63
+;   fix-floor          either             toward minus infinity      always
+;   fix-round          either             nearest, ties away from 0  |v| + d/2 < 2^63
+;   fix-rescale-floor  either             toward minus infinity      |v|*d2 < 2^63
+;   fix-rescale-round  either             nearest, ties away from 0  |v|*d2 + d1/2 < 2^63
+;   fix-lt le eq       either, one kind   none                       always
+;   fix-min max        either, one kind   none                       always
+;   fix-add sub        displacement       none                       |x +- y| < 2^63
+;   fix-neg            displacement       none                       v > -2^63
+;   fix-scale          displacement, I64  none                       |v*n| < 2^63
+;   fix-divmod         displacement, n>0  quotient floored, the      always: v = q*n + r,
+;                                         remainder what it drops    0 <= r < n
+;   fix-padd           pos + disp -> pos  none                       |x + y| < 2^63
+;   fix-psub           pos - pos -> disp  none                       |x - y| < 2^63
+;
+; fix-floor is one / because chirality division is Euclidean
+; (lib/lowering/x64/mach.chiral:168-170). fix-round adds d/2 - 1 below zero at
+; even d, FreeType's corrected ROUND_F26DOT6, and (d-1)/2 at odd d. A rescale
+; rounds nothing when d1 divides d2; no refinement can say so yet
+; (enforcement/N93), so both rescales name a rounding. No coordinate times a
+; coordinate: an area is its own type (display-calculus/R11).
+;
+; Limits. The constructor fix is the numerator's raw entry and exit and an
+; importer can build either kind with it; keeping it here is enforcement/N54. A
+; data field cannot name fpos or fdisp (checker-core/CK70), so fix-divmod
+; answers the prelude's Pair.
+;
+; Pure, category A, no extern, no porttype, no import but prelude/prelude, and
+; no compiler module imports it (Phase 197 row F2), so it owes no fixpoint.
+
+(import "prelude/prelude")
+
+(module prelude/fixed (cat A) (alt upper))
+
+(data Affine () (fpos) (fdisp))
+(data Fix ((k Affine) (d (refine I64 (> 0)))) (fix (v I64)))
+
+(def fix-of-int (-> (0 k Affine) (w d (refine I64 (> 0))) I64 (Fix k d)) (lam (k d n) (fix (* n d))))
+(def fix-floor (-> (0 k Affine) (w d (refine I64 (> 0))) (Fix k d) I64) (lam (k d x) (case x ((fix v) (/ v d)))))
+(def fix-round (-> (0 k Affine) (w d (refine I64 (> 0))) (Fix k d) I64) (lam (k d x) (case x ((fix v) (/ (+ v (/ (- d (case (<i v 0) (true 1) (false 0))) 2)) d)))))
+(def fix-rescale-floor (-> (0 k Affine) (w d1 (refine I64 (> 0))) (w d2 (refine I64 (> 0))) (Fix k d1) (Fix k d2)) (lam (k d1 d2 x) (case x ((fix v) (fix (/ (* v d2) d1))))))
+(def fix-rescale-round (-> (0 k Affine) (w d1 (refine I64 (> 0))) (w d2 (refine I64 (> 0))) (Fix k d1) (Fix k d2)) (lam (k d1 d2 x) (case x ((fix v) (let (p (* v d2)) (fix (/ (+ p (/ (- d1 (case (<i p 0) (true 1) (false 0))) 2)) d1)))))))
+(def fix-lt (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) (Fix k d) Bool) (lam (k d a b) (case a ((fix x) (case b ((fix y) (<i x y)))))))
+(def fix-le (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) (Fix k d) Bool) (lam (k d a b) (case a ((fix x) (case b ((fix y) (<=i x y)))))))
+(def fix-eq (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) (Fix k d) Bool) (lam (k d a b) (case a ((fix x) (case b ((fix y) (=i x y)))))))
+(def fix-min (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) (Fix k d) (Fix k d)) (lam (k d a b) (case a ((fix x) (case b ((fix y) (case (<=i x y) (true (fix x)) (false (fix y)))))))))
+(def fix-max (-> (0 k Affine) (0 d (refine I64 (> 0))) (Fix k d) (Fix k d) (Fix k d)) (lam (k d a b) (case a ((fix x) (case b ((fix y) (case (<=i x y) (true (fix y)) (false (fix x)))))))))
+(def fix-add (-> (0 d (refine I64 (> 0))) (Fix fdisp d) (Fix fdisp d) (Fix fdisp d)) (lam (d a b) (case a ((fix x) (case b ((fix y) (fix (+ x y))))))))
+(def fix-sub (-> (0 d (refine I64 (> 0))) (Fix fdisp d) (Fix fdisp d) (Fix fdisp d)) (lam (d a b) (case a ((fix x) (case b ((fix y) (fix (- x y))))))))
+(def fix-neg (-> (0 d (refine I64 (> 0))) (Fix fdisp d) (Fix fdisp d)) (lam (d a) (case a ((fix x) (fix (- 0 x))))))
+(def fix-scale (-> (0 d (refine I64 (> 0))) (Fix fdisp d) I64 (Fix fdisp d)) (lam (d a n) (case a ((fix x) (fix (* x n))))))
+(def fix-divmod (-> (0 d (refine I64 (> 0))) (Fix fdisp d) (refine I64 (> 0)) (Pair (Fix fdisp d) (Fix fdisp d))) (lam (d a n) (case a ((fix x) (pair (fix (/ x n)) (fix (% x n)))))))
+(def fix-padd (-> (0 d (refine I64 (> 0))) (Fix fpos d) (Fix fdisp d) (Fix fpos d)) (lam (d a b) (case a ((fix x) (case b ((fix y) (fix (+ x y))))))))
+(def fix-psub (-> (0 d (refine I64 (> 0))) (Fix fpos d) (Fix fpos d) (Fix fdisp d)) (lam (d a b) (case a ((fix x) (case b ((fix y) (fix (- x y))))))))

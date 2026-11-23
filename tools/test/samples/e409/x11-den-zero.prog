@@ -1,0 +1,6 @@
+; x11-den-zero.prog -- row X11: a signature naming (Fix fpos 0).
+; Refused at load, last stderr line `load: cannot prove refinement`; judged by prog/gate-fixed-point.chiral (Phase 197, E409).
+(import "prelude/prelude")
+(import "prelude/fixed")
+(def z0 (-> I64 (Fix fpos 0)) (lam (v) (fix v)))
+(def compile-main (-> I64 I64) (lam (n) (case (z0 42) ((fix v) v))))
