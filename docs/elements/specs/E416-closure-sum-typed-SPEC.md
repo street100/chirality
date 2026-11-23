@@ -3,7 +3,7 @@ element: E416
 slug: closure-sum-typed
 title: "**The closure sum typed**"
 design: arcs/parts/lowering-and-emit-LE100.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -64,7 +64,7 @@ generation was built.
   - A refined arrow met at a plain one: `E363` (design question 10), under question 9's
     invariance.
   - The refined rows (`clo-widen` and the byte-domain world): step 6, after `E346` commit 2a.
-  - `case-sty`'s word recovery (`lib/lowering/upper/lower.chiral:183-193`): unreached once
+  - `case-sty`'s word recovery (`lib/lowering/upper/lower.chiral:183-191`): unreached once
     no register is `tt-word` (row W2), left in place, its comment `E345`'s.
 
 ## 2. What the code forces
@@ -73,9 +73,9 @@ generation was built.
 |---|---|---|---|
 | `lib/lowering/upper/closconv-driver.chiral:289-294`, `rewrite-ty`, `dom->clo` `:273-279` | an arrow lowers to `Clo` at `term->ntalty`'s arrow arm (`compile-front.chiral:81`, design question 12) | the closure pass rewrites every top-level arrow domain and codomain of a def's type to `(c-tcon #(clo) nil)` before the peel reads it; `term->ntalty`'s `t-tcon` arm then writes `(nt-data #(clo) nil)`, an absent list once `#(clo)` has arity 2. *Probe*: 35 kept positions in 31 compiler defs, 2,793 in 2,613 defs over the 208 roots that install `#(clo)`; 0 arrows left in a kept position of a compiler def (5 in 4 defs over 4 roots, nested under a data argument) | constrains (K1) |
 | `closconv.chiral:983-996` `cap-subst`, `:946-961` `g-subst-go`, `:1053-1067` `spine-args` | an arm binds the constructor's variables (question 5); `E413`'s 8 type arguments are "written as the arm's fresh variables" (question 13) | every erased capture is remapped onto the closure binder `(+ m d)`, so two captured type binders become one index and the arm has no binder for either. *Probe*: 2 compiler sites carry erased fields, both two or more (`m-insert-new`'s closures, `K` and `V`); 93 sites over the roots, 88 with two or more | constrains (K2) |
-| `closconv.chiral:1176-1189` `vars-of-kept`, `:1193-1205` `drop-erased-args`, `:1453-1454` `u-arm`'s partial build; `lib/surface/syntax.chiral:35` `t-con` | "a construction writes its type arguments" (§3 item 3; catalog: `i-con` carries them) | Core's `c-con` and the kernel's `t-con` carry no type argument; the closure pass drops the type-kinded captures and a partial application's erased arguments at every construction (131 in the compiler, *probe*) | constrains (K3) |
+| `closconv.chiral:1176-1188` `vars-of-kept`, `:1192-1203` `drop-erased-args`, `:1453-1454` `u-arm`'s partial build; `lib/surface/syntax.chiral:35` `t-con` | "a construction writes its type arguments" (§3 item 3; catalog: `i-con` carries them) | Core's `c-con` and the kernel's `t-con` carry no type argument; the closure pass drops the type-kinded captures and a partial application's erased arguments at every construction (131 in the compiler, *probe*) | constrains (K3) |
 | `closconv-driver.chiral:120`, `StatedSig`; `compile-front.chiral:21` | the driver states each constructor's scheme (count, index, fields) through `E185`'s channel (questions 3, 11) | `StatedSig` carries `NTalTy`, and the only translator from a type to `NTalTy` is `term->ntalty` in `compile-front`, which imports the driver; the driver cannot call it | constrains (K4): a constructor's scheme is stated as a closed `Term`, lowered by the front |
-| `closconv.chiral:1262-1297` `rw-app-disp`, `:1471-1474` `u-onebyone`, `:1487` `u-apply-ty` | `$applyn<n>` stated polymorphic; "a local head's application is a dispatcher call, instantiated at the head's lowered arrow components" (question 15) | a dispatcher call is `(c-global an)` applied to the head and the arguments, with no type argument; the dispatcher's Core type binds nothing erased (`mk-pi` writes q2 throughout), so `E413`'s transport (K2, `tnc-keep`) finds no type position | constrains (K5): the lowering instantiates a stated dispatcher by matching; Phase 25 R5 stays empty, as question 21 says |
+| `closconv.chiral:1262-1297` `rw-app-disp`, `:1471-1473` `u-onebyone`, `:1487` `u-apply-ty` | `$applyn<n>` stated polymorphic; "a local head's application is a dispatcher call, instantiated at the head's lowered arrow components" (question 15) | a dispatcher call is `(c-global an)` applied to the head and the arguments, with no type argument; the dispatcher's Core type binds nothing erased (`mk-pi` writes q2 throughout), so `E413`'s transport (K2, `tnc-keep`) finds no type position | constrains (K5): the lowering instantiates a stated dispatcher by matching; Phase 25 R5 stays empty, as question 21 says |
 | `closconv.chiral:576-578` `Csite`, `:715-730` `reg-lam` | the literal site keeps its own arrow and its context's type binders (§5 "What of E384 and E395 changes") | `cs-lam` keeps `doms` alone; `reg-lam` holds `aty` and `ctx` in hand and stores neither; `cs-g` keeps `g` and `k`, so its binders are `g`'s telescope, read through `g-param-specs` | agrees, with the fields named in K2 |
 | `lib/lowering/upper/lower.chiral:416-427` `tail-branches`; `:390-401` `tail`, `TailR` `:126` | arm binders take the scheme's field types refined by the arm's matching (§3 item 3) | one `tail-branches` serves every case: it binds the raw `ftys` (`append-binders`, `:208`), which after `E413` step 4 name a declaration's parameters as `tt-var p`, apart from the function's own numbering; `E413` substitutes at `expr-con` only (its K6). `TailR` is `(tr-ok block st)`, no type | constrains (K6, K7) |
 | `lower.chiral:357-365` `expr-case` (B4), `:306-308`, `lib/lowering/upper/optimize.chiral:254` | B4's join, a present list with no expected type, the re-materialized constructor at its register's type (question 17, FIX 2) | as the design reads: the word at `:360`, `(tt-data dn nil)` at `:308`, `(tt-data dn nil)` at `optimize.chiral:254`; the join needs each arm's result type, which `TailR` does not carry | constrains (K7) |
@@ -112,8 +112,11 @@ generation was built.
   `(ovs (List I64))` on both arms (the context indices of the variables, outermost first)
   and `cs-lam` gains `(aty Core)`; `csite-key-eq` reads neither, so families and names
   (`(lbl-k i j)`, `(lbl-p i j t)`) do not move. The front reads the binder count off the
-  scheme (K4): `term->narms` writes `NArm`'s new `(ntb I64)` as `nex` for a `#(clo)`
-  constructor and 0 otherwise, and `E413` K2's scope pushes `(some k)` for those binders,
+  scheme (K4): `term->narms` holds the erased-position map alone
+  (`compile-front.chiral:168-172`), so it writes `NArm`'s new `(ntb I64)` as the count of
+  leading type-sorted positions in K3's `build-emap` entry for the constructor, `nex` for a
+  `#(clo)` constructor and 0 otherwise, and `nvars` stays the Core arm's binder count,
+  `ntb` plus the fields, and `E413` K2's scope pushes `(some k)` for those binders,
   `k` the scope's next numbers, so the 8 type arguments in `#(applyn:1)` (`E413` K2,
   `mk-node`, `rebalance`) lower to the arm's variables and `E413`'s interim `nt-word` there
   goes. `u-tl`'s comment (`closconv.chiral:1393-1397`) is rewritten: the binder is typed
@@ -152,11 +155,18 @@ generation was built.
   fixes every variable, so a closure register with a present list always solves it. The
   default's calls of `#(applyn:1)` (`u-onebyone`) match on the previous call's result, typed
   by the substituted codomain. A failed matching writes no list and the checker refuses the count (`E413`
-  step 2), counted under Phase 141 as this element's defect; no skip site.
+  step 2), counted under Phase 141 as this element's defect; no skip site. `probe-arms`
+  (`compile-back.chiral:392-398`), which compiles each dispatcher arm alone over the
+  dispatcher's stated parameters and return, passes the dispatcher's stated `ntv` to
+  `compile-fn`, so a probe's `TFn` binds the variables its parameters name.
 - **K6, the arm in the lowering.** `tail-branches` reads the constructor's `nex` and `idx`,
   numbers its variables at the scope's next numbers, binds `ntb` placeholder registers
   (the erased binder's placeholder, factored out of `build-binders` `:454-466` into one
-  helper both call), then the fields at their types renamed; it matches the renamed `idx`
+  helper both call), then the fields at their types renamed. The `branch`'s `dsts` are the
+  `nvars - ntb` field registers alone, since `ck-branches` refuses a branch whose `dsts`
+  and fields differ in length (`check.chiral`, `case branch binds the wrong number of
+  fields`) and the value in memory holds the fields alone; the placeholders' `i-const`s
+  open the arm's block; it matches the renamed `idx`
   against the scrutinee's arguments (an absent list read as the word at each position),
   and applies the matching to the env's types, the fields and `expected` inside the arm
   alone. It covers ordinary data too, which `E413` K6 left at `expr-con`. `St`'s count
@@ -164,11 +174,14 @@ generation was built.
   outlined block inside an arm is written at the extended count and called at the identity
   over it. The checker numbers an arm's variables by the same rule (K8).
 - **K7, `B4` and the constructions with no expected type.** `TailR`'s `tr-ok` gains `(ty
-  TalTy)`, the join of the types a block returns (its `t-ret` register's, a case's arms'
+  TalTy)` (two constructions, `lower.chiral:401` and `:413`, and three matches, `:424`,
+  `:431`, `:476`), the join of the types a block returns (its `t-ret` register's, a case's arms'
   join); `expr-case` with no `expected` lowers the arms whose tail is not a construction of
   a declaration with arity above zero first, takes their join (`E345`'s order, `tt-word`
   absent from it), then the construction arms with the join as `expected`, and outlines at
-  the join; arms with no join refuse the def into Phase 141's census, which before `E363`
+  the join; when every arm is such a construction, the arms lower with no expected type by the
+  `expr-con` rule below and their join is taken, a variable none fixes being `LE102`'s;
+  arms with no join refuse the def into Phase 141's census, which before `E363`
   cannot happen (question 17). `expr-con` with no `expected` and a constructor whose
   variables its fields do not all fix from `expected` lowers those arguments with no
   expected type and solves the rest by K5's matching over the fields. `mk-entry`
@@ -177,7 +190,8 @@ generation was built.
 - **K8, the checker.** Every rule is over `E345`'s `tal-ty<=?` and `E413`'s `tck-subst` and
   `tck-wf?` as built (step 0 reads the spellings). `ck-branches`: per branch, fresh
   variables `tt-var (s + j)`, `s` the scope's count, rigid; one first-order unification of
-  the renamed `idx` with the scrutinee's arguments with the occurs check
+  the renamed `idx` with the scrutinee's arguments with the occurs check, an absent list
+  read as the word at each position as K6 and the sink read it
   (`case: the arm's equation does not unify (a dead arm)`); fields bound at the renamed
   types under the unifier; the body checked with the unifier applied to the env and
   `ret`, and `tck-wf?` at `s + nex`. `covers-all?` over the constructors whose equation
@@ -209,7 +223,7 @@ its comment is rewritten.
 (3): construction instantiates the scheme with explicit type arguments (K3); (4): each arm
 binds the constructor's universals fresh and rigid and unifies once (K6, K8); FD-233
 (`:6669`) the explicit type argument at a transfer; FD-232 (`:6650`) the variance meet rule
-for question 9; FD-17 (`:170`) why the cast out of the word is refused, not trusted. The
+for question 9; FD-17 (`:172`) why the cast out of the word is refused, not trusted. The
 dispatcher's instantiation (K5) is first-order matching where POLYDEFUNC's source
 instantiates `apply` by its own type inference; queries run this stage over
 `records/findings.md`: "instantiat" (62 lines, none on a dispatcher), "matching" (none
@@ -236,15 +250,15 @@ indexed parameter); nothing new.
   whether `E330` or `E325` re-spelled `DCtor`, `NDCtor` or `i-con`.
 - G18: `def ck-prog` absent from the compiler blob. Present: step 2 owes build-new and a
   promotion, `C1 == C2`.
-- The phase: 208. `run_phase` lines reach 201 (`tools/test/run-tests.sh:448`); SPECs claim
-  202 (`E414`), 203 (`E412`), 205 (`E413`), 206 (`E418`); 207 left free; `Phase 20[7-9]`
+- The phase: 208. `run_phase` lines reach 201 (`tools/test/run-tests.sh:449`); SPECs claim
+  202 (`E414`), 203 (`E412`), 205 (`E413`), 206 (`E418`), 207 (`E419`); `Phase 20[7-9]`
   occurs nowhere under `docs/`, `.planning/`, `records/`, `tools/`, `prog/` (grep at
   `b50d046e`). Re-spell if taken.
 - Re-take the census (`e416s-census.prog`): 104 constructors, 131 constructions, 28
   dispatcher calls (22 with a variable head), 35 `(c-tcon #(clo) nil)` positions in 31
   defs, 2 sites with erased fields. Count K9's needles. Read that no pass after the
-  closure pass compares a `#(clo)` construction's argument count with its Core declaration
-  (K3).
+  closure pass compares a `#(clo)` construction's argument count or a `#(clo)` arm's binder
+  count with its Core declaration (K2, K3).
 - **Size:** reads only.
 
 ### Step 1: the forms, nothing producing them (order 2)
@@ -252,7 +266,8 @@ indexed parameter); nothing new.
 - **Targets:** `lib/lowering/tal/ssa.chiral` (`DCtor` gains `(nex I64) (idx (List TalTy))`
   after `cn`; `i-con` gains `(targs (List TalTy))` last); `lib/lowering/lowspec.chiral`
   (`NDCtor` the same over `NTalTy`; `NArm` gains `(ntb I64)` after `cn`; `nc-con` gains
-  `(targs (List NTalTy))`); `lib/lowering/upper/lower.chiral` (`LCArm`, `lc-con`);
+  `(targs (List NTalTy))`); `lib/lowering/upper/lower.chiral` (`LCArm` gains `(ntb I64)` after `cn`, `lc-con`
+  `(targs (List TalTy))`);
   `closconv-driver.chiral` (`StatedSig` gains `(ntv I64)` after `name`); every pattern and
   constructor site: `i-con` 14 in `lib/` (optimize 6, erase 3, lower 2, eval, ssa, check),
   `DCtor` 10, `NDCtor` 3, `NArm` 5, `LCArm` 4, `nc-con` 4, `lc-con` 3, `stated-sig` 5; the
@@ -263,7 +278,7 @@ indexed parameter); nothing new.
   `tools/test/samples/e284/op-probe.prog` (`grep -cF` at `b50d046e`).
 - **Change:** the forms. Producers write an ordinary declaration's `nex` as its arity
   (`E413`'s `NData` arity) and `idx` its variables in order; `#(clo)` `nex 0`, `idx nil`
-  (its Core declaration has no parameter until step 3); `targs nil`, `ntb 0`, `ntv 0`.
+  (its scheme is not stated until step 3); `targs nil`, `ntb 0`, `ntv 0`.
   `check` reads `nex` and `idx` nowhere yet; `erase`, `optimize` and `eval` carry `targs`
   and drop it.
 - **The build rule.** All in the closure but `check`: build-new, test, promote, a non-empty
@@ -327,9 +342,9 @@ indexed parameter); nothing new.
   `lib/lowering/compile-back.chiral`, `lib/lowering/tal/check.chiral`; Phase 208's `P` and
   `W` rows with `prog/e416-lower-rows.prog` and `tools/test/samples/e416/p1.prog` to
   `p4.prog`.
-- **Change:** K5 (`emit-call`'s matching, `l-match` beside `E413`'s `l-subst`), K6
-  (`tail-branches`, the placeholder helper, `St`'s scope count), K7 (`TailR`'s type and its
-  six matchers, `expr-case`'s join, `expr-con` with no expected type, `mk-entry`); in
+- **Change:** K5 (`emit-call`'s matching, `l-match` beside `E413`'s `l-subst`, `probe-arms`' count), K6
+  (`tail-branches`, the placeholder helper, `St`'s scope count), K7 (`TailR`'s type at its
+  five sites, `expr-case`'s join, `expr-con` with no expected type, `mk-entry`); in
   `check.chiral` K8's sink at every depth and index invariance, and the empty-`targs`
   reading retired: an `i-con` of a constructor of arity above zero carries its list.
 - **The build rule.** In the closure, emission moved: build-new, test, promote from this
@@ -388,7 +403,7 @@ indexed parameter); nothing new.
   `d6c189e0`, 44 rows in seven modes) gives every row below the wanted verdict and every `T`
   mutant the red set pinned; the `-g` twins, the `F`, `P` and `W` rows and the front and
   lowering mutants need the real forms and are pinned at the build. 63 rows (43 `T`, 7 `R`,
-  6 `F`, 7 `P` and `W`) and 15 mutants.
+  5 `F`, 8 `P` and `W`) and 16 mutants.
 
 | row | step | the attempt | wanted |
 |---|---|---|---|
@@ -428,7 +443,7 @@ indexed parameter); nothing new.
 
 | mutant | step | edit | reddens |
 |---|---|---|---|
-| MQ1 | 2 | the arm unifies the domain component alone: the codomain's equation dropped (model M1) | T-ap2 refuses; T-wrong-ret, T-ex-escape, T-occurs accept |
+| MQ1 | 2 | the arm unifies the domain component alone: the codomain's equation dropped (model M1) | T-ap2 refuses; T-wrong-ret, T-ex-escape, T-occurs accept; T-dead-arm stays refused at `argument arity or type mismatch`, its message moved |
 | MQ2 | 4 | the sink off: the word's downward cast admitted (model M2) | T-peek-arith, T-ex-word-cast and the eight rows of the smuggling line accept |
 | MQ2t | 4 | the sink at the top only, no position inside an argument list read (the design before FIX 1, model `orig`) | the eight rows of the smuggling line accept; T-peek-arith and T-ex-word-cast stay refused |
 | MQ3 | 2 | an arm's variables flexible (model M3) | T-ex-escape, T-ex-arith, T-ex-cross, T-ex-as-univ accept |
@@ -443,6 +458,7 @@ indexed parameter); nothing new.
 | ML2 | 4 | `tail-branches` binds the raw `ftys` | P1, P2 refused |
 | ML3 | 4 | `B4` back to the word | P2, W2 |
 | ML4 | 4 | `mk-entry` writes `(tt-data dn nil)` | P4 (a cast out of an absent list), W1 |
+| ML5 | 4 | `expr-con` with no expected type annotates `(tt-data dn nil)` again (`lower.chiral:308`) | P3 |
 
 - **Done when:** Phase 208 is green with every row of the step reached and every mutant red
   exactly where pinned; Phase 141 accepts what it accepted at step 0 with nothing added to
@@ -478,3 +494,74 @@ indexed parameter); nothing new.
   [[decisions/decision-tal-word-top]], [[banks/erasure]], `records/author-calls.md:546`,
   `:812`, FD-256, FD-232, FD-233, FD-17, `E185`, `E256`, `E325`, `E344`, `E345`, `E346`,
   `E363`, `E384`, `E395`, `E413`, `lowering-and-emit/LE101`, `lowering-and-emit/LE102`.
+
+## 6. SPEC audit, 2026-11-23
+
+**Verdict: PASS after 17 fixes**, no author-tier FLAG; `status: audited`. HEAD read at
+`0e00d187`; no file under `lib/lowering/` differs from `b50d046e`, where the SPEC's
+citations were read. Nothing of this element can build before `E345` steps 1 to 3 and
+`E413` steps 1 and 2, so no row or mutant runs on the real checker, front or lowering yet:
+the `T` rows and `MQ` mutants were run on the design audit's model, and every `F`, `P`
+and `W` row and `MF`, `ML` mutant is pinned at the build, which re-pins any verdict the
+real forms give differently and says so.
+
+**Probes.** The SPEC run's launcher re-run unchanged on shredtower through
+`tools/contain/remote.sh` at HEAD `0e00d187`, under `contain.sh` at 3072 MB, peak 239 MB:
+the model's `orig` and `fix` outputs (308 lines each) are byte-identical to the SPEC run's;
+the compiler census repeats every count (35 positions in 31 defs, 104 constructors, 131
+constructions, 28 dispatcher calls, 22 with a variable head, 2 sites with erased fields)
+save one more peeling def (2,071). Sources and logs in
+`records/probes/session-5ac3cc62-e416-audit.tar.xz`; no ELF.
+
+**The model's red sets beside the mutant table.** `M2-wordcast`, `orig`, `M3-flexex`,
+`M4-covidx` and `M5-deadskip` redden exactly what MQ2, MQ2t, MQ3, MQ4 and MQ5 pin. `M1-nocod`
+also moves `dead-arm`'s message (refused at `argument arity or type mismatch`), which a
+judge holding whole verdicts reddens: MQ1's row now says so. The eight rows of the
+smuggling line are the design audit's seven forgeries and `b4-join-use`, `orig` against
+`fix` differing at exactly those eight; `peek-arith` and `ex-word-cast` are refused under
+both and accept only under `M2-wordcast`.
+
+**W0 today** (`grep` over `lib/lowering`, case patterns and the two declarations
+excepted): eleven constructions of the word in nine defs. Four go in the series:
+`term->ntalty`'s `t-var` arm (`E413`), its `t-pi` arm (K1), `word-ptys` with its caller
+(K4), `expr-case`'s `exty` (K7). The seven left sit in W0's six named defs, `build-binders`'
+two moving into K6's helper, so the count of producers from a value's type reaches 0.
+
+**The seven points the SPEC run raised against the design**, each read against the live
+code and the direction at the end of `docs/arcs/lowering-and-emit-arc.md` (nothing below
+the checker):
+1. K1 holds. `rewrite-ty` recurses through the Pi spine and rewrites domains only, so
+   leaving them arrows moves no parameter count (`ty-kept-doms` reads the same spine), and
+   no pass re-checks the rewritten Sig before `bridge-sig` (`compile-front.chiral:538`). A
+   reference to a kept binder in a codomain refuses as `E413` K1 refuses it, 0 measured.
+2. K2 holds; the front half was unstated: `term->narms` holds the erased-position map alone,
+   so `ntb` is read off K3's entry and `nvars` stays the Core binder count (fix 11). Step 0
+   now reads arms' binder counts beside constructions' (fix 17).
+3. K3 holds: constructions and arms gain the same `nex` leading positions, so any
+   evaluator of the converted Core stays self-consistent.
+4. K4 holds: `compile-front.chiral:21` imports the driver.
+5. K5 holds and leaves nothing below the checker: the matching only proposes a list that
+   `ck-fn` then instantiates and meets. It missed `probe-arms`, which compiles each
+   dispatcher arm over the stated parameters and would write a `TFn` whose parameters name
+   variables it does not bind (fix 12).
+6. K6 holds over ordinary data; it put the placeholders where `ck-branches`' length check
+   (`len=? dsts ftys`) and the value's layout refuse them: the `branch`'s `dsts` are the
+   fields alone (fix 13). K8 reads an absent list as K6 does (fix 16).
+7. K7 holds; it gave no join when every arm is a construction (fix 15), and its "six
+   matchers" are five sites (fix 14). Every inference it adds is met by `ck-fn` after.
+
+**The series slots** match `E413`'s plan (`E413` SPEC `:291-310`) exactly: forms at 2,
+checker at 4, series b at 6, c2 at 7 promoting P2 from c's last commit at `C2 == C3` or
+earlier, the re-aim at 8 beside `E413` step 4b; step 6 needs `E346` commit 2a alone,
+which design audit item 9 settles (`clo-widen`), where `E413`'s order 9 also waits on `E363`.
+
+**Fixes.** 1, `case-sty` `:183-191`. 2, `vars-of-kept` `:1176-1188`, `drop-erased-args`
+`:1192-1203`. 3, `u-onebyone` `:1471-1473`. 4, FD-17 at `:172`. 5, `run_phase` reaches 201
+at `:449`, and 207 is now `E419`'s; 208 stays free. 6, the row split is 5 `F` and 8 `P` and
+`W`. 7, MQ1's `dead-arm` message. 8, ML5 (`expr-con`'s absent list, P3), 16 mutants. 9,
+step 1's `#(clo)` reads "its scheme is not stated", since K3 keeps the Core declaration as
+today. 10, step 1 spells `LCArm`'s `ntb` and `lc-con`'s `targs`. 11 to 17 as listed under
+the seven points.
+
+**Prior art.** Nothing new; the SPEC's FD rows resolve (FD-256 `:7045`, FD-233 `:6669`,
+FD-232 `:6650`, FD-17 `:172`). The design's R6 stays owed.
