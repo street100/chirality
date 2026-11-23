@@ -171,13 +171,13 @@ keeps it. The shapes differ on how a node's use is held and how an edge runs.
 
 - **Form:** FARFREKEY:78's serial method, `ki = F(ki−1, 1)`, where a stage holds
   only its own key, and forward security follows, FARFREKEY:186-187 "the
-  parallel generator does not" provide forward security, "the serial one does".
+  parallel generator does not" provide forward security, "the serial one does". ⚑ *2026-11-22, CP-90: FARFREKEY:78 reads two inputs per step, `Ki = F (ki−1 , 0)` the key used and `ki = F (ki−1 , 1)` the next state; this form quoted the second alone. §8 takes both.*
   In `KeyIx` a step is a fresh root opening, since a run-time count of steps has
   no static path.
 - **Costs:** the row asks for sibling and parent independence, which the
   parallel form already gives; forward security is a further property no arc
   row or design asks for, and `.planning/RUNG2-MICROVM-MAP.md:263` derives each
-  stage's key from the register, in parallel.
+  stage's key from the register, in parallel. ⚑ *2026-11-22, CP-90: `records/author-calls.md:684` is ruled (b), so serial edges are asked for where a profile names them, boot stages first and `K63`'s record (§8).*
 - **Forbids:** a later stage recovering an earlier stage's key.
 
 HKDF's extract step is no shape. It turns a non-uniform secret into a uniform
@@ -192,7 +192,7 @@ key, and the sponge absorbs a secret of sufficient min-entropy as it is
   (`records/findings.md:1428`). Shape B makes that condition a load-time
   refusal at the cost of one derivation per root opening; Shape A leaves it to a
   scan. Shape C answers a question the row does not ask, and goes to the author
-  as one.
+  as one. ⚑ *2026-11-22, CP-90: the author ruled `:684` (b). Shape B carries the serial edge as a third record, `Ratchet`, stepped by `ratchet` (§8); Shape C's fresh root per step is that operation's brand.*
 
 ### The law
 
@@ -235,7 +235,7 @@ A forest: one tree per opened root, each its own brand under `E214`.
 
 | edge | parent | child | label | context | child is | source |
 |---|---|---|---|---|---|---|
-| stage | the device root, register-held | stage key | `d-stage s`, new; `s` a field from the boot chain's stage set | none | `Key` | `.planning/RUNG2-MICROVM-MAP.md:263` |
+| stage | the device root, register-held | stage key | `d-stage s`, new; `s` a field from the boot chain's stage set | none | `Key` | `.planning/RUNG2-MICROVM-MAP.md:263` | ⚑ *2026-11-22, CP-90: this row is the stage edge for a profile that names no serial boot edge. Where one does, the chain starts at the register root by `derive-ratchet` under `d-stage s` for the first stage, and each later stage's key is the successor of the one before by `ratchet`, its context the entered stage's measurement (§8 item 4).*
 | link | a pairing output, a root | link key | `d-link` | none | `Node` under `K30`'s R2, `Key` otherwise | `docs/arcs/parts/crypto-primitives-K23.md:183` |
 | route | a ceremony output, a root | route key | `d-route` | none | `Key` until a row hangs children from it | `:184` |
 | slice | the envelope's key, `R12` | slice key | `d-slice a` | none | `Key` | `:185` |
@@ -267,15 +267,15 @@ or an epoch. No edge's context holds a peer's or a holder's identity.
 | 3 | A key both deriving and keying the duplex | RESOLVED | Shape B, from the row (`docs/arcs/crypto-primitives-arc.md:236`), the experiment's hypothesis at SPONGEFUNCS:2790-2799 and :2803-2807, and the keyed margin at `records/findings.md:1428`. A condition on `K19`: the label-in-associated-data placement (`docs/arcs/parts/crypto-primitives-K23.md:229-230`) is open only for a key that is a leaf | ⚑ *2026-11-22, CP-89: `K19` Q6 resolved P3 (`K19.md:250`), the label in the duplex, so the duplex key is a leaf and the condition holds.*
 | 4 | The fields a derivation's context holds (`K23`'s question 9) | RESOLVED | the rule and the table above; at most 16 B per edge named today |
 | 5 | The new labels | RESOLVED in rule, written by `E207` | `d-stage s` and `d-epoch`, by `K23`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220`). Each stays at 5 B or less: one `T` byte in `0x40` to `0x7F`, three bytes of `left_encode(256)`, and for `d-stage s` one `F` byte, so the stage set holds at most 256 values; the code stays prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-166`) and the context keeps its 98 B (`:173-174`). `d-epoch` lands only if `K30`'s R2 (`records/author-calls.md:682`, open) is ruled | ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
-| 6 | The stage field's closed set | owed, unrostered | the boot chain's stages; no row of this arc holds them |
+| 6 | The stage field's closed set | owed, unrostered | the boot chain's stages; no row of this arc holds them | ⚑ *2026-11-22, CP-90: rostered as `key-custody/KC99` (`docs/arcs/key-custody-arc.md:697`), `open`.*
 | 7 | The epoch edge | DEFERRED(`K30`) | `K30`'s question 2, NEEDS-AUTHOR at `docs/arcs/parts/crypto-primitives-K30.md:275`. This row places the edge under either answer and leans on neither | ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
 | 8 | The root's min-entropy and draw | the draw DEFERRED(`E215`, `docs/arcs/crypto-primitives-arc.md:219`); the floor stated here | the law's 256 bits is this row's statement. `E215`'s design (`docs/arcs/parts/crypto-primitives-K18.md`) states no min-entropy and no root length, measured by grep on 2026-10-04, so a draw meeting the floor is owed by a revisit of `E215`. ⚑ **AMENDED 2026-10-04 against FD-98.** That revisit is CP-27 and CP-30: `E215`'s law 4 (`docs/arcs/parts/crypto-primitives-K18.md:294`) fixes the root at 32 B and states the kernel conditions under which it meets the floor, and the target declares them to `K13`. C1 cites them, and LIM-26 bounds the root at 136 bits under another process's early read |
 | 9 | Where a root opens, and as which record | DEFERRED(`key-custody/KC17`) | `E214`'s question 8 already puts it there (`docs/arcs/parts/crypto-primitives-K36.md:242`); this row adds that it opens as a `Node` |
-| 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it | ⚑ *2026-11-22, CP-89: `:684` is `ruled`, 2026-10-14, option (b): serial edges where a profile names them, boot stages first, offered as a named operation a program calls. This design does not yet carry that operation; §7 item 5.*
+| 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it | ⚑ *2026-11-22, CP-89: `:684` is `ruled`, 2026-10-14, option (b): serial edges where a profile names them, boot stages first, offered as a named operation a program calls. This design does not yet carry that operation; §7 item 5.* ⚑ *2026-11-22, CP-90: RESOLVED by §8: `Ratchet`, `derive-ratchet`, `ratchet` and `ratchet-end` in `keyix`, and the arm `d-ratchet p`; the law and `KeyIx` unchanged.*
 | 11 | Requirement 7's per-layer cost | finding, for a revisit | `docs/arcs/crypto-primitives-arc.md:161` prices deriving the key below "at the keyed round count", against 24 rounds for key derivation at `records/author-calls.md:639` and `docs/translations/keccak-sponge.md:131`. A derivation at 12 rounds breaks C2 |
 
 No NEEDS-AUTHOR question opens on this row's shape. Question 10 is an
-extension, put to the author as a question.
+extension, put to the author as a question. ⚑ *2026-11-22, CP-90: ruled (b), worked in §8.*
 
 ## 6. The mint packet
 
@@ -285,10 +285,10 @@ extension, put to the author as a question.
 - **Band:** `UNASSIGNED`; the arc reserves none
   (`docs/arcs/crypto-primitives-arc.md:14`).
 - **Catalog row:**
-  `| E<NN> | **The derivation hierarchy: a key held by an attacker reveals nothing about a key outside its subtree.** Each edge is one SHAKE256 call at capacity 512 over label, parent key and framed context; under one parent no two children share a label and context; a node that derives is a Node and never keys a keyed module, and a leaf is E214's Key and never derives, both indexed by E214's KeyIx path. A closed-set instance field rides in the label and a run-time one in the context. The bound is the keyed sponge's PRF bound summed over the tree's nodes, under the flat sponge claim; the case of held inner nodes is cited once pinned. | law | OURS | Not built | keyed sponge as PRF, SPONGEFUNCS §3.1.2 and §6.6.3; tree-based re-keying, Abdalla and Bellare, FARFREKEY Theorem 3.1 | SH |`
+  `| E<NN> | **The derivation hierarchy: a key held by an attacker reveals nothing about a key outside its subtree.** Each edge is one SHAKE256 call at capacity 512 over label, parent key and framed context; under one parent no two children share a label and context; a node that derives is a Node and never keys a keyed module, and a leaf is E214's Key and never derives, both indexed by E214's KeyIx path. A closed-set instance field rides in the label and a run-time one in the context. The bound is the keyed sponge's PRF bound summed over the tree's nodes, under the flat sponge claim; the case of held inner nodes is cited once pinned. | law | OURS | Not built | keyed sponge as PRF, SPONGEFUNCS §3.1.2 and §6.6.3; tree-based re-keying, Abdalla and Bellare, FARFREKEY Theorem 3.1 | SH |` ⚑ *2026-11-22, CP-90: replaced by §8 item 7; the minted row at `docs/elements/catalog.md:665` predates the serial edge.*
 - **Ledger row:**
-  `| E<NN> | keytree | design | the derivation hierarchy: Node beside E214's Key over one KeyIx path, derive-node and derive-key, the edge table, the d-stage and d-epoch arms, the context-field rule, and the five conditions with their gate | E206, E207, E214 | SH |`
-- **The gate**, one phase, each check with the mutant it convicts:
+  `| E<NN> | keytree | design | the derivation hierarchy: Node beside E214's Key over one KeyIx path, derive-node and derive-key, the edge table, the d-stage and d-epoch arms, the context-field rule, and the five conditions with their gate | E206, E207, E214 | SH |` ⚑ *2026-11-22, CP-90: replaced by §8 item 7 (`docs/elements/ledger.md:487`).*
+- **The gate**, one phase, each check with the mutant it convicts: ⚑ *2026-11-22, CP-90: checks 7 to 12, the serial edge's, in §8 item 6.*
   1. **reproduce:** a key derived twice from one parent under one label and
      context is byte-identical (requirement 4). Mutant: a counter or a draw
      inside `derive`.
@@ -308,9 +308,9 @@ extension, put to the author as a question.
   GAP-29 for every derivation to lower (P2, P5); GAP-28 and PRB-112 for a
   `Node` to be unforgeable; PRB-113 where a node holds a `Secret`; `E207`'s two
   arms; `key-custody/KC17` for the root as a `Node`; `E215` for C1's draw; `K35-R1` for
-  the held-inner-node bound; `E208` for the gate's floor. ⚑ *2026-11-22, CP-89: PRB-113 FIXED by `E242`; GAP-29's sites lower on the released binary (probe t3, exit 247) and the wait moves to `E243`'s gate (phase 46) landing; `E206` step 5's `derive` is key-free over `Bytes` (§7 item 2).*
+  the held-inner-node bound; `E208` for the gate's floor. ⚑ *2026-11-22, CP-89: PRB-113 FIXED by `E242`; GAP-29's sites lower on the released binary (probe t3, exit 247) and the wait moves to `E243`'s gate (phase 46) landing; `E206` step 5's `derive` is key-free over `Bytes` (§7 item 2).* ⚑ *2026-11-22, CP-90: the serial edge adds `E242` (built), `K35-R2`, and leaves the bytes' erasure to `key-custody/KC18`, `custody-executes/CU4` and `KC17`'s carrier (§8 items 3, 6).*
 - **Size:** S to M. About 40 lines in `lib/crypto/` beside `E214`'s module (the
-  `Node` record and two derivations), by P1's head at about 12 lines; ⚑ *2026-11-22, CP-89: in `E214`'s own file, `lib/crypto/keyix.chiral` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:96`, `:178-179`).* two arms
+  `Node` record and two derivations), by P1's head at about 12 lines; ⚑ *2026-11-22, CP-90: §8 adds about 25 lines for `Ratchet` and its three defs, one arm in `E207`, and six fixtures of about 20 lines;* ⚑ *2026-11-22, CP-89: in `E214`'s own file, `lib/crypto/keyix.chiral` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:96`, `:178-179`).* two arms
   in `E207`'s sum and encoder; a gate of about 120 lines with six fixtures of
   about 20 lines, sized by `E214`'s gate
   (`docs/arcs/parts/crypto-primitives-K36.md:289-294`). A native judge on
@@ -322,7 +322,7 @@ extension, put to the author as a question.
     (FARFREKEY:1195) and the cascade analysis FARFREKEY:540 cites as the first
     sources, both unpinned;
   - [[records/author-calls]]: question 10, whether any edge, the boot stages
-    first, is serial for forward security, since registered at `records/author-calls.md:684`;
+    first, is serial for forward security, since registered at `records/author-calls.md:684`; ⚑ *ruled (b) 2026-10-14; §8*
   - a `revisit` of requirement 7 at `docs/arcs/crypto-primitives-arc.md:161`
     against `records/author-calls.md:639` (question 11);
   - a `revisit` of `E207`'s SPEC for `d-stage s` and `d-epoch`;
@@ -332,7 +332,7 @@ extension, put to the author as a question.
     are unchanged; ⚑ *2026-11-22, CP-89: done; the `E214` SPEC's `with-root` hands a `(Node i)` and its M3 reads `derive-key` from `(Node i)` (`E214` SPEC `:184`, `:229`).*
   - a condition on `key-custody/KC17`: the opened root is a `Node`;
   - a condition on `K19`: a parent never keys the duplex (question 3);
-  - an owner for the boot chain's stage set (question 6). ⚑ *2026-11-22, CP-89: still unrostered; one row is owed, in `key-custody` beside `KC88` (§7 item 3).*
+  - an owner for the boot chain's stage set (question 6). ⚑ *2026-11-22, CP-89: still unrostered; one row is owed, in `key-custody` beside `KC88` (§7 item 3).* ⚑ *CP-90: opened as `key-custody/KC99`.*
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K18`, `K19`,
   `K23` (`E207`), `K30`, `K36` (`E214`), `K44`; [[translations/keccak-sponge]].
 
@@ -442,7 +442,7 @@ scratchpad's `K35-revisit/`.
    the old node's shredding, the profile that names an edge serial, the stage
    edge's shape at `:238` and `K63`'s record are the revisit of this design
    against `:684`. `:829` is not answered here; the operation exists under
-   either answer. **The root.** A root here is the top of one tree, opened
+   either answer. ⚑ *2026-11-22, CP-90: carried in §8.* **The root.** A root here is the top of one tree, opened
    by `with-root` from custody's bytes, one per identity, pairing output,
    ceremony output or unwrapped key (§3 item 4). The design claims no root
    above them and no master secret. Under `records/author-calls.md:599` and
@@ -467,3 +467,231 @@ derivation key whose bytes no caller reads and whose expansion yields a typed
 key is how ring's `hkdf::Prk` and libsodium's `crypto_kdf_derive_from_key`
 present it, both from memory, unpinned, no query run; owed to the SPEC's
 research.
+
+## 8. Revisit, 2026-11-22: against `records/author-calls.md:684` (CP-90)
+
+The trigger is `records/author-calls.md:684`, `ruled` 2026-10-14, option (b),
+the author's words *"Yes needs to be easy access to use in coding in chirality
+too like much of this"*: serial edges where a profile names them, boot stages
+first, and `K63`'s audit record stepping per entry, offered as a named
+operation a program calls. Shape B stands. The serial edge enters it as a third
+record over the same index. Probes ran on the released `bin/chirality-bin`
+through the resolve-and-compile script in the session scratchpad's
+`K35-serial/`, `I64` standing for `Bytes` as in §7's t3.
+
+1. **The record and the operation.** All four sit in `lib/crypto/keyix.chiral`
+   by §7 item 1, constructors kept in `N54`'s form:
+
+   ```
+   (data Ratchet ((i KeyIx)) (rk (rb Bytes) (1 rl RTok)))     ; RTok = (data RTok () (rt)), kept
+   (def derive-ratchet (-> (0 i KeyIx) (-> (w d DeriveUse) (=> (Node i) Bytes (Ratchet (kd i d))))))
+   (def ratchet (-> (0 S (type 0)) (0 R (type 0)) (0 i KeyIx)
+     (=> (1 r (Ratchet i)) Bytes
+         (-> (0 j KeyIx) (=> (Node j) S))                 ; work: this step, under its own brand
+         (-> (0 k KeyIx) (=> (1 n (Ratchet k)) S R))      ; go: the successor, under a fresh brand
+         R)))
+   (def ratchet-end (-> (0 i KeyIx) (=> (1 r (Ratchet i)) Unit)))
+   ```
+
+   - **One step is FARFREKEY:78's two inputs.** `ratchet` reads the parent's
+     bytes `k` once per child: the step's node `SHAKE256(enc(d-ratchet 0) ‖ k)`
+     and the successor `SHAKE256(enc(d-ratchet 1) ‖ k ‖ x)`, each 32 B through
+     the sponge's key-free `derive` (§7 item 2). The step's node goes to `work`,
+     the successor to `go` with `work`'s result. A `Ratchet` derives and never
+     keys a module, and its leaves come only through the step's `Node`, so C4
+     holds with no new clause. The step's `Node` derives the step's leaves by
+     `derive-key`, as any `Node` does.
+   - **Linear by `E242`.** `Ratchet` is linear because its `RTok` field is at
+     quantity 1 (`checker-core/CK31`, `docs/elements/ledger.md:495`). The bytes
+     stay at ω, since a quantity-1 `I64` reaches no ω consumer: probe s3, a
+     quantity-1 field read by `+`, `load: linear binder usage mismatch`, so a
+     linear byte field could not feed the sponge's `derive` at all. Probe u1,
+     the token form, loads and exits 0, and only `keyix` builds or cases `rt`.
+     `KC17` replaces `rb`'s type for `Key`, `Node` and `Ratchet` together (§7
+     item 1). Once that carrier is itself at quantity 1, `rb` carries the
+     linearity and `RTok` goes, and `ratchet` then reads the parent through
+     the carrier's own reader, which is `KC17`'s to state, as it is for
+     `Node`'s many children.
+   - **A chain starts and ends in `keyix`.** `derive-ratchet` is an edge from
+     a `Node`, so a chain hangs from a tree under a caller's label: boot's at
+     the register root, `K63`'s from the ceremony's root (item 4). `ratchet-end`
+     is the only way a chain stops, and dropping one fails to load (item 6,
+     check 11).
+   - **Probe v1** builds the whole surface, a three-step loop whose `go` is a
+     def generic in its brand, each step's `work` deriving two leaves, the
+     chain ended by `ratchet-end`: it loads, lowers and exits 7.
+
+2. **The one call a program writes.** `(ratchet r x work go)`. It consumes the
+   parent `r` and needs no profile edit, no second call and no erase call.
+   Touching `r` after it is refused at load, by one of three messages,
+   depending on how the program reaches for it:
+   - a second use at a quantity-1 binder: `load: linear binder usage mismatch`
+     (probe u2);
+   - the parent captured into the successor's callback: `load: a closure
+     captures a linear value into an arrow at quantity omega -- an arrow that
+     holds one is written ->1 or =>1` (probe m1);
+   - the parent taken at an ω binder so that it may be used twice:
+     `load: function parameter of a linear type at quantity omega -- a linear
+     parameter must be declared (1 x T)` (probe m1c).
+
+   A step's keys cannot reach the next step. `work`'s result type `S` is fixed
+   at the call site, outside `work`'s brand, so it cannot name `j` (`E214`
+   SPEC Q7). Probe m2: `work` returning its own `Key (kd j d-seal)` fails
+   `load: type mismatch`. `go` is a sibling argument and sees nothing `work`
+   bound. A step's bytes leave its scope only through `key-bytes`, `E214`'s
+   counted third exit, as `Bytes` that name no key. The census names that
+   exit, and no type stops a program from carrying those bytes forward.
+
+3. **What "erases" means at each rung.**
+
+   | rung | what holds | carried by |
+   |---|---|---|
+   | the program | the parent cannot be named after the step; a step's `Node` and leaves cannot be named in the successor's scope; a chain cannot be dropped unended | `E242`, the brand (item 2), probes m1, m1c, m2, m3 |
+   | the derivation | the successor is a PRF output of the parent, so past keys are infeasible to derive from the current state: FARFREKEY:184-188, *"the past subkeys will remain computationally infeasible for the adversary to derive even given the current subkey and state"*, for the serial generator, the proof in FARFREKEY:1182's Bellare and Yee | §2 pins 1 and 2, C2; the proof unpinned, `K35-R2` |
+   | the memory | **nothing is claimed.** Under today's carrier `rb` is ω `Bytes` in the heap, and the parent's bytes stay there after the step until something overwrites them. A captor who reads memory reads them | `key-custody/KC18`, the shred through `secret-wipe`, and `custody-executes/CU4`, its body, both `open`; `KC17`'s linear carrier |
+
+   The design claims the first two rows and states the third as custody's.
+   Its condition on `KC18` is that `ratchet` and `ratchet-end` are works that
+   make a key whole, so each zeroes the parent's cells whatever the outcome.
+   Once `KC17`'s carrier is linear, the wipe is the only way the parent's
+   carrier can end inside `ratchet`. Until `KC18` and `CU4` land, a serial
+   edge gives forward security against code that would reuse the key, and
+   none against a captor who reads memory. Beyond the shred, three limits
+   stand under every answer: a snapshot taken before a step holds the parent
+   (`K44`'s snapshot is key material); a restored image replays the chain
+   (the restore case at `docs/arcs/parts/crypto-primitives-K18.md:432`); and
+   flash erasure (`K63`'s stated limit).
+
+4. **Profiles and consumers.**
+   - **How a profile names a serial edge.** It names the edge in its
+     guarantees (`docs/decisions/decision-program-kinds.md:79`), the canonical
+     choices as typed guarantees (`records/author-calls.md:608`), checked by
+     conformance (`docs/decisions/decision-profiles.md:79-85`). None of it is
+     built: the guarantees clause is `KC82`'s U1, the canonical profile U2,
+     conformance subtyping U3 (`docs/arcs/parts/key-custody-KC82.md:310-312`),
+     unrostered (`docs/arcs/key-custody-arc.md:575-577`). The serial edge
+     waits on U1 to U3 for a profile to select it. `E216` reads no profile:
+     its operations exist in `keyix` under every one. Which form a position
+     runs is the consumer's design under its profile. **A profile that names
+     none** gets the parallel tree as §5 designs it, boot's stage keys by the
+     edge at `:238` and `K63`'s record at its own weakest setting.
+   - **Boot stages** (`:238`, `key-custody/KC88`, `KC99`). Where a profile
+     names the boot edge serial:
+     - The chain starts at the register root by `derive-ratchet` under
+       `d-stage s`, `s` the first stage of `KC99`'s set.
+     - Each stage's `work` derives that stage's keys from its `Node`.
+     - Its `go` takes the successor, whose context is the entered stage's
+       measurement. That is `KC88`'s *"each stage's secret from its own and
+       the next stage's measurement"* (`docs/arcs/key-custody-arc.md:614`),
+       a run-time field in the context by the field rule (`:245-250`). An
+       edge with one child per parent carries no field, so the stage index
+       rides in no label after the first.
+     - **The image boundary.** The successor leaves its image to custody, and
+       the next image opens it as a `Ratchet`. That pair is a byte exit
+       `E214`'s census does not count (one reader, `key-bytes`; §7 item 2).
+       It is `KC88`'s seam with `KC17`'s opening (question 9), and this
+       design adds no exit for it. Boot's in-image step is designed here.
+       Its crossing waits on `KC88` naming the seam, on `KC99` and on U1 to
+       U3.
+   - **`K63`'s record** (`docs/arcs/parts/crypto-primitives-K63.md`,
+     `blocked` on N1 at `:285`). N1 is `:684` read for that consumer. The
+     ruled row names *"`K63`'s audit record stepping per entry"*, so N1 is
+     answered (b) and **K63 unblocks**. Its Shape B is chosen without the
+     condition at `:265`. What `K63` must change, by its own revisit:
+     - `A_i` is a `Ratchet`.
+     - `K_i` and `M_i` are leaves of the step's `Node` under `K63`'s own
+       arms, which `E207` owes it.
+     - `A_{i+1}` is the successor, the per-entry work is `work`, and the
+       record's next entry is `go`.
+     - `A_1` comes from the ceremony's root `Node` by `derive-ratchet`.
+       `:198` calls it "a leaf", and under C4 a leaf never derives.
+     - The verifier re-derives `A_1` in its own ceremony from the same root
+       (requirement 4), so no byte exit is needed for it.
+     - The cost is four SHAKE256 calls per entry against `:206`'s three: the
+       step's node is the extra call, and C4 is what it buys.
+     - `:85` and `:133-136` read `:684` as unreviewed, and its question 13 on
+       the step secret as a linear value is answered by `Ratchet`.
+     - A step period of more than one entry is one `work` covering several
+       entries.
+   - **The `:829` consumer.** Under `:829`'s option (a), per-use values come
+     down this tree, and `docs/arcs/parts/crypto-primitives-K18.md:432` notes
+     that taking a held key recomputes past values unless the drawing program
+     ratchets. That ratchet is this operation:
+     - a chain started by `derive-ratchet` under the position's own arm;
+     - each period's values derived in `work`;
+     - the key carried forward by `go`.
+
+     The label differs and the mechanism is the same, so either answer to
+     `:829` costs no new mechanism, and that answer stays the author's. Its
+     restore limit is item 3's.
+
+5. **The label.** One new `DeriveUse` arm, `d-ratchet p`. Its `F` byte `p` is
+   0 for the step's node and 1 for the successor, FARFREKEY:78's two inputs.
+   By question 5's rule the arm is `T`, `left_encode(256)` and one `F` byte,
+   5 B: `70 2 1 0 0` and `70 2 1 0 1` if `E207` takes `0x46`, the next tag
+   after `d-commit` (`docs/elements/specs/E207-domain-separator-SPEC.md:108`).
+   `E207` assigns the tag by revisit. The code stays prefix-free and the
+   context keeps its 98 B. C3 holds under a `Ratchet` parent, because its two
+   children differ in `p`. The arm is written only inside `ratchet`, so the
+   gate's one-kind rule (check 3) extends to three kinds: a label yields a
+   `Node`, a `Key` or a `Ratchet`. `d-epoch` is no serial label: the epoch key
+   is a parallel child per open, with the epoch in its context (`:242`).
+   `d-stage s` keeps its place in item 4.
+
+6. **The gate.** Six checks join §6's six. A functional test cannot show that
+   a parent is unrecoverable. What the gate shows: the type refuses the
+   parent's reuse, the step is the pinned one-way derivation, and the mutant
+   that keeps the parent alive is refused.
+   7. **step:** the parent touched after `ratchet` fails to load in the three
+      forms of item 2 (u2, m1, m1c). Mutant: `RTok`'s field at ω, so the
+      record is not linear. m1c's twin under it, mu1c, loads and exits 136.
+   8. **confinement:** a step's `Node` or leaf named in the successor's scope
+      fails to load (m2). Mutant: one callback handed both the step's node
+      and the successor, under which a fixture where the successor's code
+      derives from the step's node loads. The fixture is to be built.
+   9. **known answer:** the step's node and the successor equal `SHAKE256` of
+      `enc(d-ratchet 0) ‖ k` and of `enc(d-ratchet 1) ‖ k ‖ x`, read to 32 B,
+      against a published vector, and differ from each other and from `k`.
+      Mutants: the identity step (successor bytes equal to the parent's); the
+      `F` byte dropped (node equal to successor); `x` dropped from the
+      successor.
+   10. **reproduce:** a chain of `n` steps from one start, run twice, gives
+       byte-identical sequences (requirement 4, `K63`'s verifier). Mutant: a
+       counter or a draw inside `ratchet`.
+   11. **end:** a `Ratchet` dropped without `ratchet-end` fails to load
+       (probe m3, `load: linear binder usage mismatch`). Mutant: as check 7's.
+   12. **use:** a `Ratchet` at `derive-key` fails to load (probe m4,
+       `load: type mismatch`), and so does a `Node` at `ratchet`. Mutant:
+       `derive-key` widened to take a `Ratchet`.
+
+   Not shown by any check: that the bytes leave memory, which is `KC18`'s
+   gate (a key's cells read zero after each serve); and the serial bound
+   itself, which is `K35-R2`.
+
+7. **The minted element changes.** The catalog sentence
+   (`docs/elements/catalog.md:665`) and the ledger row
+   (`docs/elements/ledger.md:487`) describe a parallel tree only. The
+   replacements:
+
+   `| E216 | **The derivation hierarchy: a key held by an attacker reveals nothing about a key outside its subtree, and a stepped key reveals nothing before its step.** Each edge is one SHAKE256 call at capacity 512 over label, parent key and framed context; under one parent no two children share a label and context; a node that derives is a Node and never keys a keyed module, and a leaf is E214's Key and never derives, both indexed by E214's KeyIx path. A serial edge is a Ratchet, a linear record over the same index: ratchet consumes it and derives, by the two inputs of the d-ratchet arm, this step's Node and the successor, each handed to a callback generic in a fresh brand, so the parent cannot be used after the step and no key of one step is named in the next; a chain starts by derive-ratchet from a Node and ends only by ratchet-end. Zeroing the stepped key's bytes is custody's shred. A closed-set instance field rides in the label and a run-time one in the context. The bound is the keyed sponge's PRF bound summed over the tree's nodes, under the flat sponge claim; the cases of held inner nodes and of the serial generator are cited once pinned. | law | OURS | Not built | keyed sponge as PRF, SPONGEFUNCS §3.1.2 and §6.6.3; tree-based and serial re-keying, Abdalla and Bellare, FARFREKEY Theorem 3.1 and §1 | SH |`
+
+   `| E216 | keytree | design | the derivation hierarchy: Node and Ratchet beside E214's Key over one KeyIx path, derive-node, derive-key, derive-ratchet, ratchet and ratchet-end, the edge table, the d-stage, d-epoch and d-ratchet arms, the context-field rule, and the five conditions with their gate | E206, E207, E214, E242 | SH |`
+
+   The edge table, §6's gate and the size change, so a DESIGN re-audit of
+   items 1 to 7 and the ⚑ lines is owed before `design-to-spec`.
+
+**Prior art.** In tree:
+- FARFREKEY:78, :184-188: the serial re-keying generator and its forward
+  security.
+- FD-75's row at `records/findings.md:2998`, forward secrecy when the ratchet
+  is serial and one-way.
+- FD-108 with SCHNEIERKELSEY99:366, `Aj+1 = hash("Increment Hash"; Aj)`, and
+  :368-370, the old values *"irretrieveably destroyed"*. That is the same two
+  steps, a one-way step and a destruction, the second outside any type.
+
+Owed as research, `K35-R2`: the proof of the serial generator's forward
+security, Bellare and Yee (FARFREKEY:1182), unpinned. Its bound carries the
+derivation row of item 3 once pinned. From memory and unpinned: Strobe's
+`RATCHET`, Xoodyak's `Ratchet` (as `K63` §4 records) and Signal's symmetric
+chain (`.planning/sources/LXSIGNAL*` exist and were not read). No query was
+run.
