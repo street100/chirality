@@ -1931,3 +1931,4 @@ LOCK bin/chirality-bin: 74287982 for E409 (SPEC audited `5527be06`, Phase 197; l
 LOCK bin/chirality-bin: 5ac3cc62 for landing E383 (rebuilt on `a170c33b`; no lib, prog, bin or tools change in HEAD since), 2026-11-22.
 
 RELEASE bin/chirality-bin: 5ac3cc62, E383 (binary `5682ca7b`, 2,302,356 B; C1 == C2; Phase 177 30/0; landed `4e744209`..`c76746ce`; suite on shredtower 1,641/12, the 12 present at the base).
+RELEASE bin/chirality-bin: 74287982, E409 (no compiler change, binary unchanged; Phase 197 82/0 with M1-M23 on their pinned sets; Phase 74 48/0 with C13-C19 accounting the seven new dependent seats; landed `4f2cd231`..`48c7fb97`; suite on shredtower 1,737/12 at `f362a789` plus E409, the 12 present at the base). Note for lanes: the Agent tool's worktree isolation cuts from origin/master, far behind; make build worktrees from HEAD.
