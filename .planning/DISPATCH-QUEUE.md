@@ -1936,3 +1936,4 @@ RELEASE bin/chirality-bin: 74287982, E409 (no compiler change, binary unchanged;
 LOCK bin/chirality-bin: 5ac3cc62 for landing E411 (built on `6cadda4c`, suite re-run on `033b680c` with E409 in: 1,839/12, the 12 present at the base; Phase 197 82/0 under E411), 2026-11-23.
 
 RELEASE bin/chirality-bin: 5ac3cc62, E411 (binary `c772b85b`, 2,310,548 B; C1 == C2; Phase 201 103/0; suite on shredtower 1,839/12 at HEAD with E409, the 12 present at the base). E412 (pack-u8) follows from this lane.
+LOCK bin/chirality-bin: 74287982 for E418 (SPEC audited `e7776865`, Phase 206; lib/prelude/box.chiral, no compiler source) from HEAD, 2026-11-23, built on shredtower through tools/contain/remote.sh.
