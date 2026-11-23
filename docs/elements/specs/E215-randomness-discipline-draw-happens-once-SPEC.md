@@ -3,7 +3,7 @@ element: E215
 slug: randomness-discipline-draw-happens-once
 title: "**The randomness discipline: a draw happens once per identity through one linear cap, and everything below an identity is derived**"
 design: arcs/parts/crypto-primitives-K18.md
-status: blocked
+status: audited
 updated: 2026-11-22
 ---
 
@@ -13,14 +13,14 @@ updated: 2026-11-22
 > `docs/arcs/parts/crypto-primitives-K18.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
 
-**Blocked on a design revisit (§2, R1).** The roster row's notes of 2026-11-18
-(`docs/arcs/crypto-primitives-arc.md:219`) postdate the design (`updated:
-2026-10-04`) and state a primitive the design's call refuses: a seeded generator
-on the hot path, reseeded by the big key (`key-custody/KC96`). The plan below is
-written against the design as audited. Each step says whether it holds under
-both the design and the row's notes, so the revisit can keep the steps that hold
-and amend the rest. Nothing here is implemented before the author's memopts order
-lifts.
+**Restated 2026-11-22 by the SPEC audit (§6) against the design's revisit (CP-84,
+`records/crypto-primitives.md:769`).** R1 is discharged: the roster sentence it
+rested on (`docs/arcs/crypto-primitives-arc.md:219`) quotes no author, and the
+design's Axis 1 holds with the generator below the cap on both rungs
+(`docs/arcs/parts/crypto-primitives-K18.md:211`, `:391-403`). Steps 1 to 4 and 6
+hold under either answer to `records/author-calls.md:829`; step 5 is written for
+both answers and waits on that call, with `K33`. Where §3 and §6 differ, §6
+governs. Nothing here is implemented before the author's memopts order lifts.
 
 ## 1. Deliverable
 
@@ -47,8 +47,8 @@ lifts.
   - the target's kernel conditions and entropy source (law 4's amendment, design
     Q8 and Q9): `crypto-primitives/K13`;
   - custody's per-open draw counts: the `key-custody` rows behind F44;
-  - the randomness-stack document and the big key the row's 2026-11-18 notes owe:
-    this row after the revisit, and `key-custody/KC96`.
+  - the randomness-stack document, a bank owed under `docs/banks/` (design `:418`),
+    the big key at L2 (`key-custody/KC96`), and the four requirements on L3 (`:416`).
 
 ## 2. What the code forces
 
@@ -69,7 +69,7 @@ deleted after:
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `docs/arcs/crypto-primitives-arc.md:219`, the roster row | the row's instruction, "deterministic derivation replaces a draw so `native-protocol/N2`'s crossing is spent once per identity", and Shape B (a userspace generator) improper (`:179-199`) | three notes of 2026-11-18. The first owes a document of the randomness stack as layers: physical noise, conditioning (SP 800-90B), a seeded ChaCha20 DRBG (SP 800-90A/C), each consumer. The second and third record the author asking for "a randomness primitive optimized enough to just be the under the hood", and the session's reading: noise and conditioning feed a seeded generator on the hot path, `KC96` reseeds it on a schedule and on every event that could duplicate state, and routing takes randomness "beforehand" | **refuses** (R1) |
+| `docs/arcs/crypto-primitives-arc.md:219`, the roster row | the row's instruction, "deterministic derivation replaces a draw so `native-protocol/N2`'s crossing is spent once per identity", and Shape B (a userspace generator) improper (`:179-199`) | the author's two passages of 2026-11-18, verbatim, and the session's reading after them, which names "a seeded generator on the hot path". The row's ⚑ of 2026-11-22 (CP-84) marks that reading as quoting no author; the author's words name no generator in the drawing program and no hot path (design §7, `:373-389`) | agrees on Axis 1, the generator below the cap (design `:211`, `:403`); one fork, `records/author-calls.md:829`, which step 5 alone waits on (§6). ⚑ *SPEC audit: this row read **refuses** (R1)* |
 | `lib/ports/clock.port:21-23`, `:32`, the result-sum cap pattern | a draw's crossing threads the cap through `drawn` and `not-ready` | the pattern stands; Q3 shows an omitted arm refused at load | agrees |
 | `lib/typing/kernel.chiral:343`, `is-linear` | cited at `lib/surface/parse.chiral:705-707` (design `:75`) | the body moved to the kernel; a bare `porttype` is linear and relevant (Q2) | agrees; the design's citation drifted |
 | `lib/module/loader.chiral:744`, `E242` | PRB-113: a record with a quantity-1 field lacks linearity (design `:76`, `:116`) | built; a record holding the cap is linear at load (Q1, Q1c) | agrees; the design's PRB-113 rows are stale |
@@ -77,9 +77,9 @@ deleted after:
 | `lib/ports/ports.chiral:31-40`, the façade | law 2 names `ports/file` | `ports/ports` imports `ports/file` (`:35`); a module importing the façade reaches the path crossing | constrains: the check runs over the import closure and names `ports/ports` (step 1) |
 | `lib/crypto/*.chiral` | no crypto module reads entropy | six modules; their imports are `prelude/prelude`, `prelude/list`, `crypto/chacha`, `crypto/prim`, `crypto/shamir`. None reaches `ports/` | agrees; the import check passes today |
 | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`), `exports-of` (`lib/module/loader.chiral:211`) | C2's secret draw is never plain `Bytes`; a public and a secret draw are distinct | every constructor leaves its module. Any module can build a `drawn` value from its own bytes, build custody's carrier from chosen bytes, or case it open | constrains: law 4's refusals hold only once `N54` keeps constructors (step 4) |
-| `lib/capability/secret.chiral:21`, `:36`, `:41` | the secret kind's carrier is `KC17`'s opened key over `Secret` | `secret-seal` and `secret-reveal` are externs any importer calls, and do not lower (P5, unchanged) | constrains: step 4 waits on `KC17` and GAP-31 |
-| `docs/elements/specs/E206-keccak-sponge-SPEC.md`, step 5 `derive` | `E206`'s `derive` at 24 rounds | SPEC `status: blocked`; `lib/crypto/` holds no sponge module | constrains: step 6 waits on `E206` |
-| `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md` | a derived key carries `K36`'s index | SPEC draft; places the index in `lib/crypto/keyix.chiral`; a root enters through `with-root`, its source deferred to `KC17` | agrees; step 6 reads a derived key through it |
+| `lib/capability/secret.chiral:21`, `:36`, `:41` | the secret kind's carrier is `KC17`'s opened key over `Secret` | `secret-seal` and `secret-reveal` are externs any importer calls, and do not lower (P5, unchanged). The module imports `ports/ports` (`:16`), so a crypto module that takes this carrier holds `ports/file` in its closure | constrains: step 4 waits on `KC17` and GAP-31, and on a carrier whose closure is port-free; `E246` step 7's `otk-draw` meets the same conflict from its side (§6) |
+| `docs/elements/specs/E206-keccak-sponge-SPEC.md`, step 5 `derive` | `E206`'s `derive` at 24 rounds | SPEC `status: audited` (§7 there); `lib/crypto/` holds no sponge module. At its step 5 `derive` takes `E207`'s `DeriveUse`, returns 32 B, and takes `keyix`'s `Node`, an import cycle with `E216` that waits on `E216`'s SPEC (`:360`) | constrains: step 6 waits on `E206` step 5 and, through it, on `E216`'s SPEC |
+| `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md` | a derived key carries `K36`'s index | SPEC audited; places the index in `lib/crypto/keyix.chiral`; a root enters through `with-root`, its source deferred to `KC17` | agrees; step 6 reads a derived key through it |
 | `lowering-and-emit/LE34`, `E243` steps 1 and 2 (`aff047bc`, `e81a2950`) | GAP-29: a concrete index does not lower (design `:78`) | landed; a def at a concrete type index lowers on the released binary | agrees; GAP-29 no longer bars `E214`'s index under step 6 |
 | `docs/arcs/native-protocol-arc.md:61`, `N2` | the crossing and the registry exist before the gate binds | `open`, `unminted`, not started | constrains: steps 2 to 4 wait on `N2` |
 | `crypto-primitives/K33`, `K30` (`docs/arcs/crypto-primitives-arc.md`) | `K33`'s position declaration; `K30`'s counter | both `designed`, unminted | constrains: step 5 waits on `K33` |
@@ -89,30 +89,30 @@ deleted after:
 - **Constraints carried into §3:** law 2 is computed over the import closure and
   names `ports/ports` beside `ports/file`; it is a refusal only once `E331` lands.
   Law 4's refusals need `N54`. Steps 2 to 4 wait on `N2`, step 4 on `KC17`, step 5
-  on `K33`, step 6 on `E206`.
-- **Refusals.** **R1: the roster row refuses the design's Axis 1 call.** The
-  design finds a userspace generator improper because it buys nothing at a
-  per-identity rate and repeats under a fork without exec and a restored image
-  (`:197-199`), states "No generator state exists in userspace" (`:209-210`), and
-  has every draw cross to the kernel (law 1, `:282-285`). The row now names a
-  seeded generator on the hot path with reseeds from `KC96` on fork and restore,
-  a routing consumer drawing ahead of use that the consumer table (`:247-264`)
-  lacks and law 3 (`:288-290`) may refuse, and a layered-stack document this row
-  owes and the design does not hold. Under the build rule this SPEC does not pick
-  between them. A `revisit` on `docs/arcs/parts/crypto-primitives-K18.md`, with
-  the row's 2026-11-18 notes as trigger, owes the call. Whether the author's
-  words select a userspace generator on the hot path is a reading of the author,
-  which the revisit or `reconcile` settles and this run does not.
+  on `K33`, step 6 on `E206`. ⚑ *SPEC audit (§6): step 5 also on `:829`, step 6 on `E216`'s SPEC, step 4 on a port-free carrier; step 1 reads imports with the s-expression reader.*
+- **Refusals.** None stands. **R1, discharged 2026-11-22 by the design's revisit
+  (CP-84).** R1 read the roster row's sentence "a seeded generator on the hot
+  path" as refusing Axis 1. That sentence is a session's and quotes no author
+  (design `:380`); the author's words put no generator in the drawing program.
+  The revisit holds Axis 1 with the generator below the cap, the host kernel at
+  rung 1 and chirality's own OS at rung 2 (`:211`, `:285`), and adds the stack as
+  six layers, L0 noise to L5 derivation (`:405-418`). This element holds L4, the
+  cap's crossing, and L5, and judges none of the four requirements it sets on
+  L3 (`:416`), which sits below the cap. One fork is the author's, question 11
+  (`:428-434`), registered at `records/author-calls.md:829`: whether a per-use
+  position draws or derives. It bears on step 5 alone, written for both answers
+  in §6. The routing words, read as `KC96`'s probe selector, sit below the cap;
+  path selection joins the consumer table under both answers (`:420-426`).
 
-**Which steps R1 touches.**
+**Which steps `:829` touches** (R1's table until 2026-11-22; CP-84 cleared its contested cells for steps 2 and 4).
 
-| step | holds under the design and under the row's notes | contested by R1 |
+| step | holds under either answer to `:829` | contested by `:829` |
 |---|---|---|
 | 1, import closure | yes: a crypto module holds no entropy under either | no |
-| 2, cap linearity | yes: a generator's cap is linear for the same reason | the registry's crossing semantics only (kernel per draw, or generator) |
-| 3, `not-ready` | yes: an unseeded generator refuses as the kernel does | no |
-| 4, public and secret kinds | yes, unless the revisit moves the seed's source: the row's third note records the author doubting that the seed must be random bytes | the seed's source |
-| 5, position | no | yes: routing drawing ahead of use, and a generator read on the hot path, meet law 3 |
+| 2, cap linearity | yes: the crossing reaches the host kernel's generator at rung 1 and chirality's at rung 2 (`:285`); the cap is linear under both | no |
+| 3, `not-ready` | yes: L3 refuses before it is seeded, a requirement on L3 (`:416`), and the crossing reports it | no |
+| 4, public and secret kinds | yes: the seed the author's words free from random bytes is `KC96`'s region at L2, below the cap (`:387`) | no |
+| 5, position | written for both: (a) law 3 whole; (b) per-use public draws admitted, secret draws refused (§6) | yes, which deny set lands |
 | 6, derived reproduction | yes | no |
 
 ## 3. Change plan (ordered, commit-sized)
@@ -127,7 +127,7 @@ step. A step whose property is absent waits; none substitutes a weaker check.
 > blob until two consecutive agree, a non-empty check before every `cmp`, a stop
 > at `C4`. A comment-only edit counts.
 
-### Step 1: the gate floor and law 2, the import closure
+### Step 1: the gate floor and law 2, the import closure ⚑ *SPEC audit: restated in §6; the judge parses imports itself and takes no edge from `chirality_imports`*
 - **Rests on:** `E331` built (`enforcement/N53`); `E208`'s judge floor; nothing in `N2`.
 - **Target:** new `tools/test/entropy-law.sh`, new `prog/gate-entropy-law.chiral`
   (entry `gate-entropy-law-main`), `tools/test/run-tests.sh` (one `run_phase` line
@@ -179,8 +179,8 @@ step. A step whose property is absent waits; none substitutes a weaker check.
   KEGETRANDOM2:45).
 - **Size:** M.
 
-### Step 5: law 3, the position rule
-- **Rests on:** `K33`'s position declaration; R1's revisit.
+### Step 5: law 3, the position rule ⚑ *SPEC audit: restated in §6 for both answers to `:829`, path selection added*
+- **Rests on:** `K33`'s position declaration; `records/author-calls.md:829` (`unreviewed`) for which deny set lands.
 - **Target:** the judge; fixtures `per-open.chiral`, `per-parcel.chiral`.
 - **Change:** `per-open` draws from an entry `K33` declares per-open and passes.
   `per-parcel` reaches a draw from an entry declared per-parcel and is refused,
@@ -188,8 +188,8 @@ step. A step whose property is absent waits; none substitutes a weaker check.
   (`:288-290`) unless the revisit amends them.
 - **Size:** M.
 
-### Step 6: law 5, a derived key reproduces
-- **Rests on:** `E206`'s `derive` (SPEC blocked); `E214`'s index.
+### Step 6: law 5, a derived key reproduces ⚑ *SPEC audit: restated in §6; no published vector exists for `derive`*
+- **Rests on:** `E206` step 5's `derive` (SPEC audited, waits on `E216`'s SPEC); `E214`'s index; `E216`'s `Node`.
 - **Target:** the judge; fixture `derive-twice.chiral`.
 - **Change:** derives one key twice from one fixed 32 B key under one label and
   context through `E214`'s index and requires the two byte-identical and equal to
@@ -205,7 +205,7 @@ step. A step whose property is absent waits; none substitutes a weaker check.
   and one row per fixture after each later step. Each row's refusal line is pinned.
 - **Named phase:** `run_phase <next> "The randomness discipline (E215)"
   entropy-law.sh`, numbered at implement time.
-- **Mutants, each run in `mode full` over a scratch `lib/`:**
+- **Mutants, each run in `mode full` over a scratch `lib/`:** ⚑ *SPEC audit: seven added in §6, steps 2 and 4 had none*
   - M-IMP: `crypto/chacha.chiral` imports `ports/file`; E1 goes red (step 1).
   - M-FACADE: it imports `ports/ports`; E1 goes red through the closure (step 1).
   - M-REG: it imports the entropy registry; red (step 2).
@@ -239,18 +239,183 @@ step. A step whose property is absent waits; none substitutes a weaker check.
   - kernel conditions and a target's entropy source: `crypto-primitives/K13`;
   - restored images: `key-custody/KC68`, `KC70`;
   - the big key: `key-custody/KC96`;
-  - the randomness-stack document: this row, after R1's revisit;
+  - the randomness-stack document: a bank under `docs/banks/`, owed (design `:418`); this row holds L4 and L5;
   - requirement 4's text narrowed to derived keys: the arc (design Q10).
-- **Follow-on:** a `revisit` of `docs/arcs/parts/crypto-primitives-K18.md` against the
-  row's 2026-11-18 notes (R1), before this SPEC is audited. Drift for that
+- **Follow-on:** the design's revisit against the row's 2026-11-18 notes ran
+  (CP-84, `records/crypto-primitives.md:769`, AMEND) and discharged R1. Drift for that
   revisit: P3's record row and PRB-113 (design `:76`, `:116`) are closed by `E242`;
   GAP-29 (`:78`) by `E243` steps 1 and 2; `is-linear` moved to
   `lib/typing/kernel.chiral:343`; the mint packet's note that `catalog.md:664`
   carries the old evidence cell (`:362`) is stale, the cell now cites FD-97.
-  Minted elements read: `E206`, `E208`, `E212`, `E214`, `E242`, `E243`, `E331`.
+  Minted elements read: `E206`, `E207`, `E208`, `E212`, `E214`, `E216`, `E242`, `E243`, `E246`, `E331`.
 - **Related:** [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]],
   [[arcs/key-custody-arc]], [[arcs/enforcement-arc]],
   `docs/arcs/parts/crypto-primitives-K18.md`,
   `docs/elements/specs/E206-keccak-sponge-SPEC.md`,
   `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md`,
   `docs/elements/specs/E331-import-scope-SPEC.md`.
+
+## 6. SPEC audit, 2026-11-22
+
+`pipeline-audit` at SPEC level, bundle `pack.py E215 --audit spec`, read in the
+working tree after `b6da9e6b`, against the design as CP-84 amended it
+(`records/crypto-primitives.md:769`). **Verdict: PASS after 17 fixes.** Lines
+1 to 256 keep their numbers: each fix there is restated inside its own lines or
+marked ⚑. The restated steps below govern where §3 differs.
+
+### Restated steps
+
+**Step 1, law 2: the judge reads the imports itself.**
+- **Rests on:** `E331` built (`enforcement/N53`); `E208`'s judge floor; nothing in `N2`.
+- **Target:** as §3: `tools/test/entropy-law.sh`, `prog/gate-entropy-law.chiral`,
+  one `run_phase` line.
+- **Change:** the harness hands the judge `lib <dir>` and no edges. The judge
+  reads every module file under that `lib/` (`.chiral` and `.port`, `MAP.md:11`,
+  `:28`) by its own path, keyed by the root-relative path, and parses each with
+  `read-all-str`, on `prog/gate-dep-seat.chiral:427`'s pattern. It takes the key
+  of every top-level `import` form, with or without `E331`'s `carry`, closes the
+  edges from every module whose key begins `crypto/`, and refuses, naming the
+  module and the path, any closure that holds `ports/file` or `ports/ports`.
+  No edge comes from `chirality_imports` (`bin/chirality-resolve.sh:108-121`):
+  its grep reads only an import written on one line and closed after the key, so
+  it misses a split form (Q4) and `E331`'s `(import "<key>" carry)`. No extent is
+  read through `lib/evidence/blob-owner.chiral`, so PRB-235 does not reach it.
+- **Rows:** E1, the live tree passes with each closure printed. E2, a scratch
+  `lib/` whose `crypto/chacha.chiral` imports `ports/ports`, refused through the
+  façade. E3, the same file with `(import` and `"ports/file")` on two lines,
+  refused. E4, the judge's count of files read equals the harness's count of
+  module files under the `lib/` it handed, and is non-zero, so a judge that read
+  nothing is red.
+- **The `E246` conflict, from this side.** `E246` step 7's `otk-draw` in
+  `crypto/otk` takes custody's carrier, `lib/capability/secret.chiral`, which
+  imports `ports/ports` (`:16`). Once `crypto/otk` imports it, E1 goes red. That
+  red is law 2 holding. E1 is not narrowed to pass it; `key-custody/KC17` owes a
+  carrier whose closure is port-free (`E246` SPEC `:395-397`).
+- **Census:** no step adds a `crypto/` module (fixtures sit under
+  `tools/test/samples/e215/`; E2 and E3 edit a scratch copy), so no guarantee
+  line in `lib/crypto/keyguar.chiral` is owed (`E214` SPEC `:102`).
+- **Size:** M. Judge 70 to 90 lines, harness 20 to 30, unmeasured.
+
+**Step 2** stands as §3, with M-CAPDATA below. **Step 3** stands as §3; its
+judge reads the registry's one file by path, outside `bo-read`. **Step 4**
+stands as §3, and rests also on a custody carrier whose closure is port-free,
+with M-SECPLAIN below.
+
+**Step 5, law 3, written for both answers to `records/author-calls.md:829`.**
+- **Rests on:** `K33`'s position declaration (`designed`, unminted); `:829`
+  (`unreviewed`) for which deny set lands; step 2's registry key.
+- **Target:** the judge; fixtures `per-open.chiral`, `per-parcel.chiral`,
+  `per-ask.chiral` (path selection, design `:426`), and for answer (b)
+  `per-parcel-pub.chiral` and `per-parcel-sec.chiral`.
+- **Reach:** call edges from step 1's per-file parse, each top-level def to the
+  names its body calls; an entry reaches a draw when that closure holds the
+  registry's crossing.
+- **Under (a), derive per use, the design as written:** `per-open` passes;
+  `per-parcel` and `per-ask` each reach a draw and are refused, naming the entry
+  and the path. The deny positions are the design's four (`:288-290`) and the
+  route choice.
+- **Under (b), per-use public draws:** `per-open` and `per-parcel-pub` pass, and
+  `per-ask` passes on a public draw; `per-parcel-sec` reaches a secret draw from a
+  per-parcel entry and is refused. Every per-use draw cases `not-ready` (step 3).
+- **Waits:** the step lands once `:829` is ruled and `K33`'s declaration exists.
+  No interim law 3 is built. If `K33`'s declaration lands as a census read
+  through `bo-read`, the step inherits PRB-235 and waits also on
+  `records/author-calls.md:830`.
+- **Size:** M.
+
+**Step 6, law 5.**
+- **Rests on:** `E206` step 5: `derive` over `E207`'s `DeriveUse`, 32 B, taking
+  `keyix`'s `Node`, which waits on `E216`'s SPEC for the import direction
+  (`E206` SPEC `:360`); `E214`'s index; `E216`'s `Node` and `derive-key`
+  (`E214` SPEC `:178`).
+- **Change:** the fixture enters one fixed root as `E214`'s rows enter one,
+  derives one key twice through `derive-key` from one `Node` under one
+  `DeriveUse` arm and one context, and requires the two byte-identical. Equality
+  to SHAKE256 over the encoded input is `E206`'s check 6 (`E206` SPEC `:368`);
+  this row reads that verdict by name, as outside gates do. §3's "published
+  vector" is withdrawn: `E206` publishes none for `derive`, and its check compares
+  against `sc-root` over literal label bytes and the input.
+- **Size:** S.
+
+### Gate additions
+
+- **Baseline:** Q4 (below) loads, and `chirality_imports` lists only
+  `prelude/prelude` for it.
+- **Mutants added**, each run in `mode full`:
+  - M-SPLIT: `crypto/chacha.chiral` imports `ports/file` split over two lines; E3 red (step 1).
+  - M-CARRY: it imports `(import "ports/ports" carry)`; E1 red (step 1, once `E331` parses `carry`).
+  - M-CAPDATA: the scratch registry declares the cap as a `data` with an ω field; `cap-twice` compiles and its row goes red (step 2).
+  - M-SECPLAIN: the secret crossing returns `Bytes`; `sec-plain` compiles and its row goes red (step 4).
+  - M-ASK: under (a), `per-ask` draws; its row goes red (step 5).
+  - M-SECUSE: under (b), a per-parcel secret draw is admitted; `per-parcel-sec`'s row goes red (step 5).
+  - M-REPRO: the fixture's second `derive-key` takes a second context; the reproduction row goes red, so the row compares bytes (step 6). `derive` is a pure `->` def and no edit to it makes two calls differ; M-DERIVE convicts it through check 6's verdict.
+
+### The charter
+
+1. **Citation truth.** Resolved at source: the design's `:211`, `:282-296`,
+   `:373-389`, `:391-403`, `:405-418`, `:420-426`, `:428-434`; the roster row
+   `docs/arcs/crypto-primitives-arc.md:219`, its CP-84 ⚑ present;
+   `records/author-calls.md:829` (`unreviewed`) and `:830`; CP-84 at
+   `records/crypto-primitives.md:769`; `native-protocol/N2` `open`, not started
+   (`docs/arcs/native-protocol-arc.md:61`); `N53` `specced`, `E331`, and `N54`
+   `open`, unminted (`docs/arcs/enforcement-arc.md:607`, `:608`); `K30` and
+   `K33` `designed`, unminted; `lib/module/loader.chiral:744`, `:211`;
+   `lib/typing/kernel.chiral:343`; `lib/typing/diag.chiral:393`, `:487`;
+   `lib/ports/clock.port:21-23`, `:32`; `lib/ports/ports.chiral:35`;
+   `lib/capability/secret.chiral:16`, `:21`, `:36`, `:41`; FD-94, FD-97, FD-98
+   at `records/findings.md:3600`, `:3665`, `:3680`; `E243` steps 1 and 2 at
+   `aff047bc`, `e81a2950`. Drift fixed: the roster row, `E206`'s and `E214`'s
+   status, `E206`'s `derive` surface and its wait on `E216`'s SPEC, and R1 with
+   its table, the lines CP-84 listed (`:16-23`, `:72`, `:93-105`, `:112`,
+   `:114-115`, `:183`, `:242`, `:245`). `lib/crypto/` now holds `chacha`,
+   `keccak-p`, `poly1305`, `prim`, `shamir`, `shamir-refresh`; their imports are
+   still the five §2 names, and none reaches `ports/`.
+2. **Code-forces honesty.** Re-run on the released binary with `bin/chirality
+   check`: Q1 refused, "function parameter of a linear type at quantity omega";
+   Q1c refused, "linear field fst"; Q2 refused, "linear binder usage mismatch";
+   Q3 refused, "non-exhaustive case". New, **Q4**: a root with `(import` and
+   `"ports/file")` on two lines checks OK, and `chirality_imports` lists only
+   `prelude/prelude` for it. The resolver's grep and the loader's reader disagree
+   on one input, so step 1 takes no edge from the grep (FIX). No shape was
+   re-decided: Axis 1 and C2 stand as the design holds them.
+3. **Plan sizing.** Each step is one commit. Every step touches `prog/` or
+   `tools/test/` and carries the build rule; none touches `lib/` or the
+   compiler's closure. Step 5 is two branch forms of one commit, and one lands.
+4. **Gate soundness.** Steps 2 and 4 named no mutant (FIX, M-CAPDATA and
+   M-SECPLAIN). Step 1's edges came from a reader that misses two import forms
+   (FIX, E3, E4, M-SPLIT, M-CARRY). Step 6 aimed at a vector that does not exist
+   (FIX). Step 5 had no route-choice row (FIX, M-ASK) and no answer-(b) row (FIX,
+   M-SECUSE).
+5. **Residue.** Every `E#` named is minted: `E206`, `E207`, `E208`, `E212`,
+   `E214`, `E216`, `E242`, `E243`, `E246`, `E331`. `N2`, `N53`, `N54`, `K30`,
+   `K33`, `K13`, `KC17`, `KC68`, `KC70` and `KC96` are rows, named as rows.
+
+### Residue added
+
+- The design's law 2 (`:286`) names `ports/file` alone; it owes `ports/ports`
+  beside it (CP-84's owed list). Step 1 checks both.
+- `bin/chirality-resolve.sh:108-121` and the loader read import forms
+  differently (Q4), the attack-position bank's two-readers class. Once `E331`
+  makes an import the scope, a split or carried import is one the blob builder
+  does not follow. No row holds it; it is owed a home.
+- `records/lenses/gaps.md` still reads GAP-29 `open` (`:399`) while §2 records
+  `E243` steps 1 and 2 landed.
+- Step 5's reach is named call edges. A draw reached through a function value
+  passed into a per-use entry is not an edge; whether a closure can hold the
+  quantity-1 cap is unprobed, and the implement run measures it before step 5
+  lands. If one can, the step owes a row for it.
+- Prior art: FD-97, FD-98, FD-212, as the design cites them. No query run.
+  Owed, unpinned: SP 800-90A/B/C, Fortuna, the kernel's key erasure, FD-97 §4.
+
+### The status
+
+`audited`. The `design-to-spec` rule sets `blocked` where the code refuses the
+chosen shape and the design has not answered. CP-84 answered R1, and no
+refusal stands. `records/author-calls.md:829` is an author-tier question, and
+this run does not answer it. It is the design's question 11, registered, and it
+bears on one step. That step is written for both answers, each with its rows and
+its mutant, and lands only once the call is ruled. Five steps hold under either
+answer. Under the audit charter that is a named wait, and no FLAG blocks: the
+same standing `E206` holds with its question 17 open to the author's veto
+(`E206` SPEC §7). A ruling for (a) or (b) selects step 5's branch with no
+re-audit; a ruling that wants another deny set is a revisit trigger here.
