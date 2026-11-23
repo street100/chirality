@@ -846,7 +846,7 @@ SPEC's step 4 (`seal`), `crypto-primitives/K30` and `records/author-calls.md:738
 ### 4. The domain separator (CP-83)
 
 `E207`'s SPEC reads `audited` (`:6`): `x-seal (tlen TagLen)`, `d-commit` in
-`DeriveUse` at `0x45`, thirteen arms and eighteen strings (`:97-98`; ⚑ *2026-11-22: twelve and sixteen until `d-ratchet p` joined `DeriveUse` at `0x46`*); its step 1
+`DeriveUse` at `0x45`, thirteen arms and eighteen strings (`:97-98`; ⚑ *2026-11-22: twelve and sixteen until `d-ratchet p` joined `DeriveUse` at `0x46`*; ⚑ *2026-11-23: eighteen arms and twenty-nine strings, thirteen and eighteen until CP-103, sixteen and twenty-three until CP-108, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*); its step 1
 waits on no element and on the order holding the crypto lane (`:119`), which
 this SPEC's `:65` now carries. Step 4's seals run under `x-seal t`, and
 `wrap-key` under `x-wrap` at 128. Step 5's `derive(d-commit, K, enc(u) ‖ v)`,

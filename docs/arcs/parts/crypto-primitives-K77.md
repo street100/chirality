@@ -45,7 +45,7 @@ DECISION (`docs/banks/wire.md:245`). Its What line names requirement 7's gate
 the end of this file, `E355`'s authority"* with the pricing left in
 `.planning/REACH-MODEL.md` §12 (`:266-267`), and its Build-state names this row
 (`:268`). The tables sit at `:828-867`: the field table, header `:831`, nine
-rows `:833-841`; the profile table, header `:843`; the grammar, `:859-867`. ⚑ *2026-11-22: since §6 items 1 and 2 landed, the field table runs `docs/banks/wire.md:831-843` (twelve rows), the output map `docs/banks/wire.md:871-903` (lead-in `:871`, header `:873`, 25 rows `:875-899`, grammar `:901`, count note `:903`), and the Build-state line `docs/banks/wire.md:268` names `E407`.*
+rows `:833-841`; the profile table, header `:843`; the grammar, `:859-867`. ⚑ *2026-11-22: since §6 items 1 and 2 landed, the field table runs `docs/banks/wire.md:831-843` (twelve rows), the output map `docs/banks/wire.md:871-914` (lead-in `:871`, header `:873`, 25 rows `:875-899`, grammar `:912`, count note `:914`), and the Build-state line `docs/banks/wire.md:268` names `E407`.* ⚑ *2026-11-23: the map holds 36 rows `docs/banks/wire.md:875-910`, the eleven labels of `docs/elements/specs/E207-domain-separator-SPEC.md` §8 and §10 appended at its end.*
 Shard 7 holds the seals per site (`:275-305`), Shard 8 the name and commitment
 (`:307-330`), Shard 1 the position classes requirement 7's other observables
 read (`:107-143`).
@@ -79,8 +79,8 @@ are not judged under a red first row (decision 12, `:217`).
 
 | output | size | where it is stated | rung |
 |---|---|---|---|
-| the three label sums and their `L`: `DigestUse` `g-commit` 512, `g-seam-name` 192; `DeriveUse` `d-link`, `d-route`, `d-slice a` (three), `d-epoch`, `d-commit`, `d-ratchet p` (two) 256 each; `DuplexUse` `x-seal t`, `x-tag t` at `tag-bits t` (64 or 128), `x-keystream` 0, `x-wrap` 128, `x-name` 128 | eighteen values (⚑ *2026-11-22: sixteen until `d-ratchet rs-node` and `rs-next` joined, `docs/elements/specs/E207-domain-separator-SPEC.md:459`*) | `digest-bits`, `derive-bits`, `duplex-bits` by total `case`, `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:102-104` | `E207` SPEC `audited`, unbuilt (`:6`) |
-| the same eighteen values (⚑ *2026-11-22: sixteen until the two `d-ratchet` values*) held against the rulings, as the judge's expected column | `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:121-133`; the witness `table.chiral` printing `<arm> <L>`, `:109-114`, and `cover.chiral`'s total case per sum, `:115-120` | `E212` SPEC `audited` (`:6`), unbuilt |
+| the three label sums and their `L`: `DigestUse` `g-commit` 512, `g-seam-name` 192; `DeriveUse` `d-link`, `d-route`, `d-slice a` (three), `d-epoch`, `d-commit`, `d-ratchet p` (two) 256 each; `DuplexUse` `x-seal t`, `x-tag t` at `tag-bits t` (64 or 128), `x-keystream` 0, `x-wrap` 128, `x-name` 128 ⚑ *2026-11-23: `DigestUse` gains `g-log-link` 512 and `g-log-agg` 128, `DeriveUse` gains `d-log k` (three), `d-epoch-mode m` (three) and `d-child m` (three) at 256, `docs/elements/specs/E207-domain-separator-SPEC.md` §8 (`:694-698`) and §10 (`:1004-1007`)* | eighteen values (⚑ *2026-11-22: sixteen until `d-ratchet rs-node` and `rs-next` joined, `docs/elements/specs/E207-domain-separator-SPEC.md:459`*; ⚑ *2026-11-23: twenty-nine, eighteen until CP-103, twenty-three until CP-108, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*) | `digest-bits`, `derive-bits`, `duplex-bits` by total `case`, `docs/elements/specs/E207-domain-separator-SPEC.md:96-98`, `:102-104` | `E207` SPEC `audited`, unbuilt (`:6`) |
+| the same eighteen values (⚑ *2026-11-22: sixteen until the two `d-ratchet` values*; ⚑ *2026-11-23: twenty-nine, eighteen until CP-103, twenty-three until CP-108*) held against the rulings, as the judge's expected column | `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:121-133`; the witness `table.chiral` printing `<arm> <L>`, `:109-114`, and `cover.chiral`'s total case per sum, `:115-120` | `E212` SPEC `audited` (`:6`), unbuilt |
 | the sites per label: the per-hop check on a packet `x-seal t64`; a compartment, a disk block and the record `x-seal t128`, and a parcel's payload end to end under it too, the row `records/author-calls.md:696` contradicts (drift 5); a wrapped key `x-wrap`; a keyed name `x-name`; the seam name `g-seam-name`; the commitment `g-commit`; derived keys and the key-committing block `d-*`; memory and inter-piece sites `x-tag t64`, `x-tag t128`; a keystream | | `docs/arcs/parts/crypto-primitives-K27.md:139-154` | specced as `E212` |
 | the seam name 24 B and the keyed name 16 B, parsed at exactly those lengths | 24 B, 16 B | `docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:56`; ruled `records/author-calls.md:638` | `E217` SPEC `blocked` (`:6`, `:16`) on a design revisit |
 | the commitment, held once per published value in the signed publication record | 64 B | `records/author-calls.md:638`; `docs/banks/wire.md:313-318`; `crypto-primitives/K50` (`docs/arcs/crypto-primitives-arc.md:848`) | designed, unminted |
@@ -241,7 +241,7 @@ have. B is the form SN11's audit passed, extended by one table and one reader.
 
 The judge joins four homes, each read once: **the labels**, every value of
 `DigestUse`, `DeriveUse` and `DuplexUse` with its `L`, from a witness importing
-`crypto/domain` with one total `case` per sum and no `_` arm (⚑ *2026-11-22: six sums, the three label sums and their field sums `Aud`, `RStep`, `TagLen`, so six total cases, `docs/elements/specs/E207-domain-separator-SPEC.md:93-98`*); **the modules**,
+`crypto/domain` with one total `case` per sum and no `_` arm (⚑ *2026-11-22: six sums, the three label sums and their field sums `Aud`, `RStep`, `TagLen`, so six total cases, `docs/elements/specs/E207-domain-separator-SPEC.md:93-98`*; ⚑ *2026-11-23, CP-108: eight sums, field sums `Aud`, `RStep`, `LogKey`, `NonceMode`, `TagLen`, so eight total cases, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*); **the modules**,
 every `crypto/` extent as `blob-owner` reads them (⚑ *2026-11-22, CP-96: every `.chiral` file under `lib/crypto/`, any depth, as the front end lists it, §8*); **the measured outputs**, the
 same witness sealing a fixed message under the pair and printing the expansion;
 **the budget and the map**, from Shard 6.
@@ -333,7 +333,7 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
   `E212` are not waits: the gate reads `L` from `E207` and the pair from
   `lib/crypto/poly1305.chiral`.
 - **Owed before the SPEC, by the orchestrating session, each outside this
-  run's write surface:** ⚑ *2026-11-22: items 1 and 2 landed (`docs/banks/wire.md:831-843`, `:871-903`); items 3, 4, 5, 6 and 7 remain, measured in §8.*
+  run's write surface:** ⚑ *2026-11-22: items 1 and 2 landed (`docs/banks/wire.md:831-843`, `:871-914`); items 3, 4, 5, 6 and 7 remain, measured in §8.*
   1. [[banks/wire]] Shard 6, appended after `docs/banks/wire.md:869` so no cited
      line moves: the output map and its grammar.
 
@@ -435,7 +435,7 @@ W6 MO1, MO2, MT2, MT7; W7 MO3, MT7.
 - **Size:** about seven files and 500 lines, on `E355`'s plan (judge about 260,
   front end about 60, witness about 40, `shrednet-SN11.md:376-383`): the judge
   about 240 with the table parser moved out; the shared reader about 80, moved
-  from `E355`'s plan; the witness about 60, three total cases and one seal (⚑ *2026-11-22: six total cases, six counting cases and one seal, about 70, as the `E407` SPEC Step 2 sizes it*); one
+  from `E355`'s plan; the witness about 60, three total cases and one seal (⚑ *2026-11-22: six total cases, six counting cases and one seal, about 70, as the `E407` SPEC Step 2 sizes it*; ⚑ *2026-11-23: eight total cases and eight counting cases, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*); one
   mutant witness for MO5, about 60; the front end about 70, thirteen scratch
   copies; the bank edit about 40 lines; one phase line in
   `tools/test/run-tests.sh`, its number taken when the SPEC lands. No compiler
@@ -481,7 +481,7 @@ compiler, no suite, no lint. The mint ran in the same run.
   it; no figure the gate reads rests on `.planning/` alone.
 - **The recount.** `E207`'s SPEC: twelve arms, sixteen values (`DigestUse` 2,
   `DeriveUse` 7 with `d-slice` ×3, `DuplexUse` 7 with `x-seal` and `x-tag` ×2
-  each). With the pair's 16 B tag, 17 outputs carry a ruled size. ⚑ *2026-11-22: thirteen arms, eighteen values since `E207`'s re-audit (`DeriveUse` 9 with `d-ratchet p` ×2), so 19 outputs carry a ruled size and the map holds 25 rows (`docs/banks/wire.md:870-903`).* FIX
+  each). With the pair's 16 B tag, 17 outputs carry a ruled size. ⚑ *2026-11-22: thirteen arms, eighteen values since `E207`'s re-audit (`DeriveUse` 9 with `d-ratchet p` ×2), so 19 outputs carry a ruled size and the map holds 25 rows (`docs/banks/wire.md:870-914`).* ⚑ *2026-11-23: eighteen arms, twenty-nine values since CP-108 (`DigestUse` 4, `DeriveUse` 18, `DuplexUse` 7, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`), so 30 outputs carry a ruled size and the map holds 36 rows (`docs/banks/wire.md:871-914`).* FIX
   (decision 7, decision 8, the map): `x-seal t128` sat on the end-to-end tag
   from `K27:147`, a row `records/author-calls.md:696`, ruled, contradicts by
   giving that site to the pair alone; its other sites (`K27:145`) are
@@ -628,13 +628,13 @@ that `bo-split` assigns, so PRB-235 does not reach W2, W3 or W6. A swallow
 inside that closure makes the swallowed forms an import's ignored arguments
 (`lib/surface/parse.chiral:1408`). `domain`'s sums are then not installed
 and the witness fails to compile, a W1 red, so the attack fails closed.
-Count: `E207` holds six sums, `DigestUse`, `DeriveUse`, `DuplexUse` and the
-field sums `Aud`, `RStep`, `TagLen`, with thirteen arms and eighteen values
+Count: `E207` holds six sums (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*), `DigestUse`, `DeriveUse`, `DuplexUse` and the
+field sums `Aud`, `RStep`, `TagLen`, with thirteen arms and eighteen values (⚑ *2026-11-23: field sums `Aud`, `RStep`, `LogKey`, `NonceMode`, `TagLen`, with eighteen arms and twenty-nine values*)
 (`docs/elements/specs/E207-domain-separator-SPEC.md:93-104`). The witness
-holds six total cases and six counting cases with no `_` arm, as the `E407`
+holds six total cases and six counting cases (⚑ *2026-11-23: eight and eight*) with no `_` arm, as the `E407`
 SPEC Step 2 states.
 
-**Level with today.** The map is 25 rows at `docs/banks/wire.md:871-903` (18
+**Level with today.** The map is 25 rows (⚑ *2026-11-23: 36 rows, 29 labels and 7 modules, 30 with a ruled size and 25 with no wire site, `docs/banks/wire.md:914`*) at `docs/banks/wire.md:871-914` (18
 labels, 7 modules). 19 outputs carry a ruled size: 3 with a line, 2 newly
 lined (`x-name`, `g-commit`), and 14 with no wire site (§7's 12 plus the two
 `d-ratchet` values). Shard 6's Build-state names `E407`

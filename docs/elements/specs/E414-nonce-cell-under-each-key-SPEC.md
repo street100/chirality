@@ -77,7 +77,7 @@ loads with the child open in tail position. Neither failure is this element's.
 | the token's runtime word | a token carries its value | `Fd` is its integer at run time and `adopt-fd` lowers to `nb-id` (`lib/ports/fd.port:26-27`) | agrees: `RawTok` is the counter's word; `next` allocates nothing per token, and the take is the `nb-id` peel |
 | the token index | a record indexed by `KeyIx` and `NonceMode` over a bare porttype (`docs/arcs/parts/crypto-primitives-K30.md:600-614`) | loads, lowers and refuses a cross-index spend (probes 4, 7); refuses a cross-mode spend at a concrete arm (probes 11, 12); refuses a second spend (probes 13, 13b) and an ω binder (probes 10, 14) | agrees |
 | the mode at the open | each open names its mode and puts its byte in `derive`'s context (`:621-630`) | `(w m NonceMode)` carries the mode both at run time and in the cell's type, and a callback at the other arm is refused (probes 21, 22) | agrees: one generic def per sending kind. Where the mode rides in the derivation is the next row's |
-| where the mode rides | in `derive`'s context, after the epoch (`docs/arcs/parts/crypto-primitives-K30.md:627-628`) | `E207`'s SPEC re-audit decided it by the configuration rule (`docs/arcs/parts/crypto-primitives-K23.md:196`): the mode rides in the label, as an arm of its own at the next free `DeriveUse` tag, 72 today, over a mode sum declared in `crypto/domain`, owed by `K30` at `docs/arcs/parts/crypto-primitives-K30.md:627-628`, the arm landing in `E207` by revisit once `K30`'s design writes it (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`). `derive-node` and `derive-key` each make one call of `derive` on the label, the parent's bytes and the context (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-181`), so a parent node and a sealing key opened over one link node and one epoch differ only by the mode's value. The child derivation's label is `K35`'s and requirement 7's, and no row names an arm for it (`docs/elements/specs/E207-domain-separator-SPEC.md:805-808`); both receiving child opens can run over one received parent value, which puts its mode in the label by the same rule | refuses the design's line, reported to `K30`'s revisit. `NonceMode` is declared in `crypto/domain` with three arms; the epoch opens derive under the epoch-mode arm at `m` with the 16 B epoch as the whole context, the child opens under the child arm carrying `m` with the 8 B parent value as the whole context. Both arms are spelled by `K30`'s revisit (the child's with `K35` and requirement 7) and landed in `E207`; step 2 waits on both and is re-audited for their spelling. `nm-parent` is the mode sum's third value, which separates a parent node's bytes from either sealing key's |
+| where the mode rides | in `derive`'s context, after the epoch (`docs/arcs/parts/crypto-primitives-K30.md:627-628`) | `E207`'s SPEC re-audit decided it by the configuration rule (`docs/arcs/parts/crypto-primitives-K23.md:196`): the mode rides in the label, as an arm of its own at the next free `DeriveUse` tag, 72 today, over a mode sum declared in `crypto/domain`, owed by `K30` at `docs/arcs/parts/crypto-primitives-K30.md:627-628`, the arm landing in `E207` by revisit once `K30`'s design writes it (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`; ⚑ *2026-11-23: now `docs/elements/specs/E207-domain-separator-SPEC.md:961-978`*). `derive-node` and `derive-key` each make one call of `derive` on the label, the parent's bytes and the context (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-181`), so a parent node and a sealing key opened over one link node and one epoch differ only by the mode's value. The child derivation's label is `K35`'s and requirement 7's, and no row names an arm for it (`docs/elements/specs/E207-domain-separator-SPEC.md:805-808`; ⚑ *2026-11-23: named since as `d-child m`, tag 73, `docs/elements/specs/E207-domain-separator-SPEC.md:1007`, §10*); both receiving child opens can run over one received parent value, which puts its mode in the label by the same rule | refuses the design's line, reported to `K30`'s revisit. `NonceMode` is declared in `crypto/domain` with three arms; the epoch opens derive under the epoch-mode arm at `m` with the 16 B epoch as the whole context, the child opens under the child arm carrying `m` with the 8 B parent value as the whole context. Both arms are spelled by `K30`'s revisit (the child's with `K35` and requirement 7) and landed in `E207`; step 2 waits on both and is re-audited for their spelling. `nm-parent` is the mode sum's third value, which separates a parent node's bytes from either sealing key's. ⚑ *2026-11-23: the epoch opens derive under `d-epoch-mode m`, tag 72, the child opens under `d-child m`, tag 73, both landed in `docs/elements/specs/E207-domain-separator-SPEC.md` §10 (`:1004-1007`)* |
 | the stopped arms | the stopped arm returns the handle for its close (`:729`) | a dead handle typed apart from a live one is refused at `next` (probe 16); rebuilt as live it loads (probe 17) | constrains: `CellDead` and `CapDead`, kept by `N54` with the rest; the runtime refuses a dead cell as well (§3 step 1), so probe 17's window refuses at run time |
 | the close | the close zeroes the cell (`:729`) | the cell holds a counter and no key byte (`:619-620`, FIX 5); a zeroed counter word reads as a fresh cell at 0 | constrains: close writes the refusing state, −1 into a counter cell and the cap into a failure cell, so a stale handle reaching a routine meets the end. Owed to the design's next revisit |
 | the child open's parent | "a key derived from a parent key with a parent token's value in its derivation context" (`:477-481`) | a `Key` never feeds a derivation: `derive-key` and `derive-node` take a `(Node i)` (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-177`), and `crypto/keyix` keeps `key` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:166-167`), so this module builds no `Key` itself. A parent token must sit at its `Node`'s index, and no open in the design hands out a `Node` beside a cell | constrains: a parent form of the epoch open hands its callback `(Node j)` and a cell at a third arm, `nm-parent`, whose tokens a child open alone accepts (probes 18, 19). The arm keeps a parent's values out of every seal by type. Owed to the design's next revisit |
@@ -103,7 +103,7 @@ loads with the child open in tail position. Neither failure is this element's.
   two arms waited on; the six routines in `E410`'s set and the five registries; W1 to W4
   in step 3's commit; the fourth door and `E262`.
 - **Refusals:** one. The mode rides in the label by `E207`'s decision
-  (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`), where the design puts it in
+  (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`; ⚑ *2026-11-23: now `docs/elements/specs/E207-domain-separator-SPEC.md:961-978`*), where the design puts it in
   the context; reported to `K30`'s revisit, and step 2 waits on it. The parent form and the
   third arm are what `E216`'s rule that only a `Node` derives makes of the design's "parent
   key"; that shape stands, owed to the same revisit.
@@ -251,7 +251,7 @@ until `E262` builds, as this element's does.
 
 ### Step 2: the module, the opens, the fixture rows
 - **Rests on:** step 1; `E207` built (`TagLen`, `DeriveUse`, `d-epoch`) with the
-  epoch-mode arm and the child arm and `NonceMode` in `crypto/domain`, after `K30`'s
+  epoch-mode arm and the child arm and `NonceMode` in `crypto/domain` (⚑ *2026-11-23: `E207` built with `TagLen`, `DeriveUse`, `NonceMode`, `nm-ix`, `d-epoch-mode m` at tag 72 and `d-child m` at tag 73 in `crypto/domain`, spelled by `K30`'s revisit, `docs/arcs/parts/crypto-primitives-K30.md:785-796`, and landed in `docs/elements/specs/E207-domain-separator-SPEC.md` §10*), after `K30`'s
   revisit writes them (§2); `E214` steps 1
   and 2 (`KeyIx`, `Key`, `key-bytes`, `crypto/keyguar`, `with-root`); `E216` step 2
   (`Node`, `derive-key`, `derive-node`); `E206` step 5 (`derive`); `E243`'s gate (probe 12
@@ -297,12 +297,12 @@ until `E262` builds, as this element's does.
   - Bodies. Every open derives through `crypto/keyix` and calls its callback at the
     derived index, whose binder is rigid inside the callback whatever term is passed
     (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:84`): `open-epoch`
-    calls `derive-key` on the link node under the epoch-mode arm at `m` with the epoch's
+    calls `derive-key` on the link node under the epoch-mode arm at `m` (⚑ *2026-11-23: `d-epoch-mode m`*) with the epoch's
     16 B as the context, and passes the callback that key and
     `(ncl (nonce-cell-new unit))`; `open-epoch-parent` the same through `derive-node` at
-    `nm-parent`; `open-child` takes the parent token's 8 B by `nonce-tok-take` and
-    `nonce-le64`, derives under the child arm at `m` with those 8 B as the context, and
-    draws nothing; each receiving open derives the same key from the received bytes and
+    `nm-parent` (⚑ *2026-11-23: under `d-epoch-mode nm-parent`*); `open-child` takes the parent token's 8 B by `nonce-tok-take` and
+    `nonce-le64`, derives under the child arm at `m` (⚑ *2026-11-23: `d-child m`*) with those 8 B as the context, and
+    draws nothing; each receiving open derives the same key from the received bytes (⚑ *2026-11-23: under its sending twin's arm and mode, `recv-epoch-parent` under `d-epoch-mode nm-parent`; both arms are `docs/elements/specs/E207-domain-separator-SPEC.md` §10, `:1004-1007`*) and
     passes `(fcap (fail-cap-new cap lm))`, `lm` −1 for the duplex. Both arms and their
     spelling are `K30`'s revisit's (§2); the mode's value rides in each, so no context
     carries a mode byte. Contexts are 16 B and 8 B, inside the 98 B `derive` admits
@@ -446,7 +446,7 @@ as `E244` pins its row 2 mutant
 | MK2 | `cap-duplex` at 2^63 − 1 | K1, K2 |
 | ME1 | `nonce-le64` writes the high word first | E1, U1, U2 |
 | ME2 | `open-epoch` leaves the epoch out of the context | U3 |
-| ME3 | `open-epoch` derives under the epoch-mode arm at `nm-duplex` whatever `m` | U4 |
+| ME3 | `open-epoch` derives under the epoch-mode arm at `nm-duplex` (⚑ *2026-11-23: `d-epoch-mode nm-duplex`*) whatever `m` | U4 |
 | ME4 | `open-child` leaves the parent value out | U5 |
 | ML1 | `nonce-take-chacha` generic in `(0 m NonceMode)` | L3, U1, and each row whose program calls `nonce-take-chacha` |
 | ML3 | `open-epoch`'s callback at the fixed index of its derivation in place of a binder | L1, L5 (its twin is U1), U1 to U4, and each row whose program calls `open-epoch` |
@@ -624,7 +624,7 @@ nothing (`lib/lowering/tal/sys.chiral:858-859`), so no closed cell's word reache
 **Fixes.**
 
 1. **The mode's position** (§2, §3 step 2, §4 ME3). `E207`'s re-audit decided the label
-   (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`); the SPEC built the
+   (`docs/elements/specs/E207-domain-separator-SPEC.md:923-940`; ⚑ *2026-11-23: now `docs/elements/specs/E207-domain-separator-SPEC.md:961-978`*); the SPEC built the
    design's context form. Now a refusal reported to `K30`'s revisit: `NonceMode` in
    `crypto/domain`, the epoch-mode arm and the child arm, contexts the epoch and the
    parent value alone, `open-child` without a caller's label, step 2 waiting on the arms.

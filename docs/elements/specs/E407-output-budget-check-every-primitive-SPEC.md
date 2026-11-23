@@ -40,7 +40,7 @@ updated: 2026-11-22
   Shape B"), rows W1 to W7 as §5, the audit's §7 and the revisit's §8 state
   them, and mutants MO1 to MO9, MT1 to MT14: the design's thirteen, §8's MO7,
   and nine this SPEC's audit adds against the listing and the reader (§4). The
-  map and its grammar are in the bank today (`docs/banks/wire.md:871-903`). ⚑ *§7: rows W1 to W8, W8 the listing; mutants MO1 to MO13, MT1 to MT14.*
+  map and its grammar are in the bank today (`docs/banks/wire.md:871-914`). ⚑ *§7: rows W1 to W8, W8 the listing; mutants MO1 to MO13, MT1 to MT14.*
 - **Non-goals:** no figure is written by this element: every admitted width is
   the field table's, every `L` is `E207`'s `digest-bits`, `derive-bits` and
   `duplex-bits`, and the one unlabelled size, the pair's `16 B`, is the map's
@@ -72,20 +72,20 @@ rests on that answer.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the bank, `docs/banks/wire.md:828-903` | the field table and the output map with its grammar, appended after the field table's grammar (design §6 items 1, 2) | landed: field table header `docs/banks/wire.md:831`, twelve rows to `docs/banks/wire.md:843` (the mark row now three: a seam name `24 B`, a keyed name `16 B`, the commitment `64 B`; the blinding element `32 B` with `classical` in `line`); the map's lead-in `docs/banks/wire.md:871`, header `docs/banks/wire.md:873`, 25 rows `docs/banks/wire.md:875-899` (18 labels, 7 modules), grammar `docs/banks/wire.md:901`, the count note `docs/banks/wire.md:903` | agrees. The map sits at `docs/banks/wire.md:871-903`; the brief's `870-903` counts the blank line before it |
-| the label values, `docs/elements/specs/E207-domain-separator-SPEC.md:93-98` | three sums, `DigestUse`, `DeriveUse`, `DuplexUse`, one total `case` each in the witness | the sums carry three field sums: `Aud` (`a-hop`, `a-holder`, `a-asker`), `RStep` (`rs-node`, `rs-next`) and `TagLen` (`t64`, `t128`) (`docs/elements/specs/E207-domain-separator-SPEC.md:93-95`). A new `Aud` arm under a total `case` on `DeriveUse` alone would be printed by nobody | **constrains:** the witness holds one total `case` with no `_` arm per sum, six in all, and prints a count from them that W1 holds equal to the label lines printed (Step 2), `E212`'s `cover.chiral` form (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:115-120`). Thirteen arms, eighteen values (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`) |
-| `L` per value, `docs/elements/specs/E207-domain-separator-SPEC.md:102-104` | `digest-bits`, `derive-bits`, `duplex-bits` by total `case` | 512, 192; 256 for each `DeriveUse` arm; `tag-bits t`, `tag-bits t`, 0, 128, 128. `lib/crypto/domain.chiral` does not exist (`ls lib/crypto/` lists six files) | constrains. Every label row waits on `E207` built |
+| the bank, `docs/banks/wire.md:828-914` | the field table and the output map with its grammar, appended after the field table's grammar (design §6 items 1, 2) | landed: field table header `docs/banks/wire.md:831`, twelve rows to `docs/banks/wire.md:843` (the mark row now three: a seam name `24 B`, a keyed name `16 B`, the commitment `64 B`; the blinding element `32 B` with `classical` in `line`); the map's lead-in `docs/banks/wire.md:871`, header `docs/banks/wire.md:873`, 25 rows `docs/banks/wire.md:875-899` (18 labels, 7 modules; ⚑ *2026-11-23: 36 rows `docs/banks/wire.md:875-910`, 29 labels and 7 modules, the eleven labels of `docs/elements/specs/E207-domain-separator-SPEC.md` §8 and §10 appended at the map's end*), grammar `docs/banks/wire.md:912`, the count note `docs/banks/wire.md:914` | agrees. The map sits at `docs/banks/wire.md:871-914`; the brief's `870-903` counts the blank line before it |
+| the label values, `docs/elements/specs/E207-domain-separator-SPEC.md:93-98` | three sums, `DigestUse`, `DeriveUse`, `DuplexUse`, one total `case` each in the witness | the sums carry three field sums: `Aud` (`a-hop`, `a-holder`, `a-asker`), `RStep` (`rs-node`, `rs-next`) and `TagLen` (`t64`, `t128`) (`docs/elements/specs/E207-domain-separator-SPEC.md:93-95`). ⚑ *2026-11-23: five field sums, `LogKey` (`lk-start`, `lk-seal`, `lk-mac`) and `NonceMode` (`nm-duplex`, `nm-chacha`, `nm-parent`) joining, `docs/elements/specs/E207-domain-separator-SPEC.md` §8 (`:694-698`) and §10 (`:1004-1007`).* A new `Aud` arm under a total `case` on `DeriveUse` alone would be printed by nobody | **constrains:** the witness holds one total `case` with no `_` arm per sum, six in all (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*), and prints a count from them that W1 holds equal to the label lines printed (Step 2), `E212`'s `cover.chiral` form (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:115-120`). Thirteen arms, eighteen values (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`; ⚑ *2026-11-23: eighteen arms, twenty-nine values, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*) |
+| `L` per value, `docs/elements/specs/E207-domain-separator-SPEC.md:102-104` | `digest-bits`, `derive-bits`, `duplex-bits` by total `case` | 512, 192; 256 for each `DeriveUse` arm (⚑ *2026-11-23: 512, 192, 512, 128 with `g-log-link` and `g-log-agg`; 256 for each of the nine `DeriveUse` arms, `docs/elements/specs/E207-domain-separator-SPEC.md` §8 (`:694-698`) and §10 (`:1004-1007`)*); `tag-bits t`, `tag-bits t`, 0, 128, 128. `lib/crypto/domain.chiral` does not exist (`ls lib/crypto/` lists six files) | constrains. Every label row waits on `E207` built |
 | the pair, `lib/crypto/poly1305.chiral:217-225` | the witness seals a fixed message and prints the expansion | `aead-seal` takes `key nonce aad pt`, answers `cc-empty` on a bad key or nonce length (`lib/crypto/poly1305.chiral:219-220`), else `ct` followed by the 16-byte tag | **constrains:** the witness seals with a 32 B key and a 12 B nonce, and a zero-length answer is a failed witness under W1 (an empty seal would read as expansion `-len(pt)`) |
 | the module enumeration, `docs/arcs/parts/crypto-primitives-K77.md:561-569` (§8) | the front end lists every `.chiral` file under `lib/crypto/` at any depth and hands the judge one `module crypto/<p>` line per file, `<p>` the path below `lib/crypto/` less `.chiral`; the judge resolves no blob | the key is the root-relative path (`MAP.md:54-64`); every file under `lib/` today has a key of lowercase-led segments of `a-z`, `0-9` and `-` joined by `/` (a `find lib -name '*.chiral'` read at this audit: 0 exceptions); `lib/crypto/` holds six regular files, no subdirectory and no symlink, and `find lib prog -type l` answers nothing | agrees. ⚑ *Was:* the front end wrote a blob root from `ls lib/crypto/*.chiral` and `blob-owner` read the extents (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:100`, `tools/test/registration.sh:48`, `:58`, `lib/evidence/blob-owner.chiral:46`, `:142`); the design's §8 re-keyed it. ⚑ *§7: the importable extensions are three (`MAP.md:28`, `bin/chirality-resolve.sh:65`), so the enumeration lists `.port` and `.manifest` beside `.chiral`; `lib/crypto/` holds six `.chiral` files and neither other kind today* |
 | extent truth, `records/lenses/problems.md:3104` (PRB-235) | no row reads an extent (§8, `docs/arcs/parts/crypto-primitives-K77.md:573-578`) | a module can forge a key or swallow its neighbour's boundary in a blob, never its neighbour's file; the listing comes from the file system | agrees: PRB-235 reaches no row. MO7 is its swallow, green through extents and red from the listing (§4). ⚑ *Was:* "constrains W4 and W1's extent clause", waiting on `records/author-calls.md:830` and `crypto-primitives/K76` |
 | the listing crossing into the judge, `docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:66` | one `module` line per file | the judge reads its stdin as lines; a file name may hold a newline, a space, a leading dash or a dot, and an entry may be a symlink whose target lies outside `lib/crypto/` (or a symlinked directory the resolver walks through) | **constrains:** the front end hands the judge counts beside the lines (Step 4), so a name that splits into two lines changes the line count against a count no name can change, and the judge refuses a key outside the key grammar, a repeated key and any symlink (W1, Step 3; MO8, MO9). ⚑ *§7: the counts are per root tag, the refusals are `evidence/file-listing`'s under row W8, and the front end lists by the shared `fls_list`, so `E214`'s census and this gate take one predicate for what a file is* |
-| the shared reader, `lib/evidence/budget-table.chiral` | one field-table parser both judges import (decision 2); `E355`'s SPEC moves its parser there by a revisit | the file does not exist; `E355`'s SPEC holds no mention of it (`grep -c budget-table` answers 0) and plans its parser inside its judge over `pin-lines` (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:74`, `:77`). `E355` reads no `none` row's `admits`; this gate reads it on every field row a map row names (`docs/banks/wire.md:901`) | **constrains:** the reader parses `admits` on every row into a parsed set or prose, and each judge picks which rows it reads (Step 1). Who creates it, in either build order, is Step 1's |
+| the shared reader, `lib/evidence/budget-table.chiral` | one field-table parser both judges import (decision 2); `E355`'s SPEC moves its parser there by a revisit | the file does not exist; `E355`'s SPEC holds no mention of it (`grep -c budget-table` answers 0) and plans its parser inside its judge over `pin-lines` (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:74`, `:77`). `E355` reads no `none` row's `admits`; this gate reads it on every field row a map row names (`docs/banks/wire.md:912`) | **constrains:** the reader parses `admits` on every row into a parsed set or prose, and each judge picks which rows it reads (Step 1). Who creates it, in either build order, is Step 1's |
 | reading the bank, `lib/evidence/pin-text.chiral:67` | a row splitter over `pin-text`'s line index | `pin-lines` indexes the file in one pass; `str->i64` answers 0 on a non-digit, so `E355` reads a numeral only where its re-render equals the word (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:75`) | constrains. The reader carries that numeral rule once, for both judges |
 | the gate form, `records/author-calls.md:545-547`, `:698`; `tools/test/judge.sh:51` | a native judge on `E208`'s floor, built by `judge_build`, its import closure holding no crypto module | `judge_build` is at `tools/test/judge.sh:51`; `E355`'s judge imports `prelude/prelude`, `prelude/list`, `prelude/string`, `ports/ports`, `runtime/proc`, `evidence/expect`, `evidence/gate-judge`, `evidence/pin-text` (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:77`) | agrees. This judge adds `evidence/budget-table` only; no `crypto/` module enters the closure. ⚑ *Was:* it also added `evidence/blob-owner`, dropped by §8 (`docs/arcs/parts/crypto-primitives-K77.md:565`) |
 | bank needles | a mutant needle spelled with its row context occurs once (audit §7, "For the SPEC") | the map's line cells repeat field cells: `per-hop check` and `the end-to-end tag` each occur in a field row and a map row | constrains. Each MT needle in §4 is a whole map row, a field-row prefix or a header, each occurring once; the front end refuses to run a mutant whose needle count is not 1 |
 | names, decision 16 | `gob-`, `obw-`, `wbt-`, `output-budget`, `budget-table` free | unchanged since the design's grep; the only sites are the bank's map, this element's catalog and ledger rows and this file | agrees. ⚑ *§7: `fl-` is taken (`fl-head`, `fl-tail` at `lib/lowering/compile-front.chiral:272`, `:274`); `fls-`, `fls_list` and `file-listing` are (grep, 0 hits)* |
 
-- **Constraints carried into §3:** six total cases in the witness and a count
+- **Constraints carried into §3:** six total cases (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*) in the witness and a count
   line; the empty-seal guard; the reader parses every row's `admits`; W4 keys
   on the listing of `lib/crypto/` at any depth, handed over with its counts;
   whole-row needles; the build order of Step 1. ⚑ *§7: the listing through `evidence/file-listing` and `fls_list`, all three importable extensions, and the build order of Step 1b.*
@@ -118,7 +118,7 @@ took it.
 ## 3. Change plan (ordered, commit-sized)
 
 Waits outside this element, named once: `E207` built (`lib/crypto/domain.chiral`
-with the six sums and the three `*-bits`); `E208`'s floor, built; the memopts
+with the six sums (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*) and the three `*-bits`); `E208`'s floor, built; the memopts
 track finished (the author's standing order). `E212`, `E214`, `E217`, `E244`
 are no waits (design §6, "Build order"). `E355` is no wait in either order
 (Step 1). ⚑ *§7: nor is `E214` for the shared listing reader, in either order (Step 1b).* ⚑ *Was also:* `records/author-calls.md:830` ruled with
@@ -129,10 +129,10 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
 - **Change:** confirm before Step 1: (a) the bank's two headers,
   `| field | parcel field | admits | line |` and `| output | stated | line |`,
   each occur once in `docs/banks/wire.md` at column 0, each followed by
-  `|---|` separators; (b) the map's rows still number 18 labels and 7 modules,
+  `|---|` separators; (b) the map's rows still number 18 labels and 7 modules (⚑ *2026-11-23: 29 labels and 7 modules, `docs/elements/specs/E207-domain-separator-SPEC.md` §10*),
   or whatever `E207`'s landed sums and the listing of Step 4 (every `.chiral`
   file under `lib/crypto/`, at any depth) then give, with any row the census ⚑ *§7: every `.chiral`, `.port` and `.manifest` file; and (f) whether `lib/evidence/file-listing.chiral` exists, which selects Step 1b's branch* ⚑ *§8: (f) read again on the HEAD a rebuilt step lands on (`records/author-calls.md:828`).*
-  adds landed in the same change as its module (`docs/banks/wire.md:903`);
+  adds landed in the same change as its module (`docs/banks/wire.md:914`);
   (c) whether `lib/evidence/budget-table.chiral` exists, which selects Step
   1's branch; (d) the names of decision 16 still free; (e) the two doc items
   owed by this lane before the build, stated as waits on the orchestrating
@@ -199,13 +199,13 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
 ### Step 2: the witness. Waits on `E207` built
 - **Target:** `tools/test/samples/e407/ob-sizes.chiral`, defs `obw-`.
 - **Change:** imports `prelude/prelude`, `crypto/domain`, `crypto/poly1305`.
-  - Six total `case`s with no `_` arm: `obw-aud-name`, `obw-rstep-name`,
+  - Six total `case`s with no `_` arm: `obw-aud-name`, `obw-rstep-name`, ⚑ *2026-11-23: eight, `obw-logkey-name` and `obw-nmode-name` (grep, 0 hits) joining for `LogKey` and `NonceMode`, `docs/elements/specs/E207-domain-separator-SPEC.md` §10*
     `obw-tlen-name` (each arm to its spelling, `a-hop` and so on), and
     `obw-digest-name`, `obw-derive-name`, `obw-duplex-name`, each arm to its
     spelling, a field arm joined to its field's name by one space
     (`d-slice a-hop`, `d-ratchet rs-node`, `x-seal t64`), the spellings the
     map's `output` cells carry.
-  - Six counting cases, one per sum, no `_` arm, each arm to the number of
+  - Six counting cases (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*), one per sum, no `_` arm, each arm to the number of
     values it contributes (a field arm to its field sum's count), summed into
     `count <n>`, printed first.
   - One line per label value, `label <spelling> <L>`, `<L>` from
@@ -437,7 +437,7 @@ today. ⚑ *Was:* thirteen mutants, MO6 and MT6 alone on W4. ⚑ *§7: MO8 to MO
 - **Neighbours that add files under `lib/crypto/`.** Each must gain a module
   row in the map or W4 is red. The rule: whichever of the element and `E407`
   lands second writes the row, in the same change as its module
-  (`docs/banks/wire.md:903`). Known: `crypto/keyix` and `crypto/keyguar`
+  (`docs/banks/wire.md:914`). Known: `crypto/keyix` and `crypto/keyguar`
   (`E214`); the sponge's two modules (`E206`); `crypto/keyak` and its core
   (`E244`); `crypto/otk` (`E246`); `crypto/chacha-key` and `crypto/chacha-core`
   (`E253`, its step 4); `crypto/mark` (`E217`); `crypto/msg-pad`
@@ -471,7 +471,7 @@ today. ⚑ *Was:* thirteen mutants, MO6 and MT6 alone on W4. ⚑ *§7: MO8 to MO
   ⚑ *Was also:* a revisit of the design against PRB-235, returned by this
   run; it ran as CP-96 and the design's §8 is it.
 - **Drift:** level. The design's §8 places the map at
-  `docs/banks/wire.md:871-903` and counts six sums
+  `docs/banks/wire.md:871-914` and counts six sums (⚑ *2026-11-23: eight, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`*)
   (`docs/arcs/parts/crypto-primitives-K77.md:631-637`). ⚑ *Was:* the design's
   §2 placed the tables at `docs/banks/wire.md:828-867` and named three total
   cases.
@@ -516,7 +516,7 @@ sizing, gate soundness, residue. Text-level; no probe beyond `find` reads of
   (`docs/elements/specs/E207-domain-separator-SPEC.md:102-104`): `x-seal t64`
   8 B in `8 or 16 B`, `x-name` 16 B, `g-seam-name` 24 B, `g-commit` 64 B, the
   pair's 16 B tag (`records/author-calls.md:696`); the SPEC writes no figure.
-  Thirteen arms and eighteen values over six sums. A new arm in `E207` with no
+  Thirteen arms and eighteen values over six sums. ⚑ *2026-11-23: eighteen arms and twenty-nine values over eight sums, `docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`.* A new arm in `E207` with no
   case fails to build the witness (MO4); a label with a case and no row reds
   W2 (MO5); a row for a gone label reds W3 (MT4). No `E#` unminted.
 - **Tier note:** `.planning/REACH-MODEL.md` is cited only as an edit owed to
