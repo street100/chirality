@@ -5,7 +5,7 @@ title: the derivation hierarchy: keys descend from one seed so that a child reve
 kind: law
 origin: new
 req: 4, 6, 8
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
