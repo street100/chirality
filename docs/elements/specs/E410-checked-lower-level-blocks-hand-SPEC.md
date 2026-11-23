@@ -3,7 +3,7 @@ element: E410
 slug: checked-lower-level-blocks-hand
 title: **Checked lower-level blocks, the hand library among them**
 design: arcs/parts/lowering-and-emit-LE56.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -30,9 +30,12 @@ every block §10 names, the callers of `nb-unpack32`, `nb-copy`, `nb-arena-fail`
 `nb-sys-exit-group`, and three fixtures compiled by `bin/chirality-bin` (2,302,356 B) and
 run.
 
-**Status: draft.** §2 re-reads every target the revisit adds and finds no refusal. Four
-places constrain §10 without changing its shape, each carried into §3: the descriptor
-loads B11 meets, the pool's raw copies, `t-kres`'s erasure, and the row repoint's step.
+**Status: audited** (2026-11-22, the audit note at the end). §2 re-reads every target the
+revisit adds. Four places constrain §10, each carried into §3: the descriptor loads B11
+meets, the pool's raw copies, `t-kres`'s erasure, and the row repoint's step. The first
+needs one refusal, R3: B11's fact at the three loaded descriptors is a closed result on
+`nb-unpack32`, which `E346`'s Q15 and `LE56`'s J refuse as written, so step 4a waits on a
+`revisit` of each (step 0).
 
 ## 1. Deliverable
 
@@ -47,9 +50,12 @@ loads B11 meets, the pool's raw copies, `t-kres`'s erasure, and the row repoint'
   carried as data, erased into every image, and placed by `E301`'s allocator. A block the
   allocator declines or `place-check` refuses runs on `rd-param`, with its name, walk index
   and reason in the refusal list, and the gate pins the library's refusals at zero.
-- **One behaviour moves:** `adopt-fd` of a negative word exits `-EBADF` (247) where it
-  handed the word back as an `Fd` (design §10, the reset to safe of
-  `records/author-calls.md:821`). Every other routine keeps its codes and exits.
+- **Three behaviours move,** each to the reset to safe of `records/author-calls.md:821`:
+  `adopt-fd` of a negative word exits `-EBADF` (247) where it handed the word back as an
+  `Fd` (design §10); `pool-read` of a negative length, and `pool-write` at an offset whose
+  sum with the length passes 2^63 - 1, exit through `nb-arena-fail` (234) where HEAD's
+  images die by a signal (135 and 139, the audit's probe, §2). Every other routine keeps
+  its codes and exits.
 - **Chosen shape:** Shape A with Shape D2 (design §5, "Chosen: Shape A with Shape D2"),
   question 5 ruled (a) at `records/author-calls.md:788`, amended at §10 (LE-49). Questions
   1 to 17 are carried as settled.
@@ -79,8 +85,8 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
 | `check.chiral:247` `ck-instr`, `:347` `ck-fn`; `ssa.chiral:54` `CEnv` | `i-sys` typed by its registry row (B4); `i-mint` and `i-peel` by the carrier rows (B5) | `CEnv` holds prims, fns, datas and lits; 26 lines hold `(cenv `, construction and pattern: `compile-back` 2, `check` 5, `ssa` 1, `upper/lower` 4, `upper/optimize` 7, `prog/e259-region-buffer.prog` 2, `prog/e263-n-ary-return.prog` 1, `prog/e383-porttype-carrier.prog` 2, `prog/optimizer-census.prog` 1, `tools/test/tal-check.sh` 1 | constrains: `CEnv` gains two fields, the registry's rows with their argument kinds and result, and the carrier rows; `E346`'s walk state carries the block's label |
 | `kernel.chiral:246`, `:255` `sig-latoms`; `compile-front.chiral:59-64`; `compile-back.chiral:79-81` | B10's row names "a porttype `E383` installs or an empty data" of B5's declarations | a porttype enters `kmap` from the `Sig`'s `latoms` and lowers to `nt-data X nil`, but `ndatas->ddatas` builds `CEnv`'s datas from the front's data declarations, so no porttype is a `DData` | constrains: B10 reads its constructor-less set from `sig-latoms`, the empty datas, and the pinned porttypes `E262` fixes (`Backend` among them, declared in `prog/prapanca/backend.chiral:32` and pinned through `backend-open`), so a library row never names a type the image lacks |
 | `lib/ports/pool.port:13`; `compile-front.chiral:71-96`; `check.chiral:90-95` | `Pool` named as `tt-data Pool targs` | `(porttype Pool (n I64))` enters `kmap` with no flags, so `term->ntalty-targs` reads `n` as a type and the upper name lowers to `tt-data Pool (tt-word)` | agrees: a block names `tt-data "Pool" nil`, which `targs=?`'s empty-list wildcard meets |
-| `sys.chiral:924-958` `nb-sys-socketpair`, `:1255-1330` `nb-sock-recv-fd` | the descriptor rows "test the kernel's integer as today and mint in the branch the compare proves non-negative" (§10) | five of the seven do: `nb-sock-connect` (`:1414`), `nb-sock-connect-in` (`:1458`), `nb-sock-listen` (`:1568`), `nb-sock-accept` (`:1615`) and `nb-pool-create`'s memfd (`:1659`) compare the descriptor against a zero register. `nb-sys-socketpair` compares the syscall's count (`:934`) and reads its two descriptors from the kernel-written cell by `nb-unpack32` (`:943`, `:945`); `nb-sock-recv-fd` compares the byte count (`:1290`) and reads the passed descriptor by `nb-unpack32` (`:1310`). No fact bounds those three words | constrains: each of the three takes `(band w 4294967295)` before its mint, which `E346`'s F4 ranges at `[0, 2^32-1]` (`LE64.md:426`), an identity on `nb-unpack32`'s zero-extended word, so B11 admits the mint. A declared `tt-rng` result on `nb-unpack32` would serve as well, and `E346`'s Q15 refuses it, since J binds `nb-unpack32` to `unpack-u32` (`erase.chiral:183`; `LE64.md:388`). Mutant ML8 |
-| `sys.chiral:1702-1729`, `:1736`, `:1741-1759`; `bytes.chiral:59-61` | the pool's base "reaches the raw copy, `nb-pool-zero` and `munmap`'s `raw` argument at `tt-raw`" (§10) | `nb-pool-write` and `nb-pool-read` pass `base - 8` as a cell to `nb-copy`, a cell-to-cell copier (`bytes.chiral:59-61`); `nb-pool-zero` writes by `ti-bput` at `base - 8`. No typed form turns a `tt-raw` into a `tt-bytes`, and no raw copier exists at HEAD | constrains: two blocks are added, `nb-rcopy-in` (a cell into raw memory, `i-bget` then `i-rput` at `sw8`) and `nb-rcopy-out` (raw memory into a cell, `i-rget` at `sw8` then `i-bput`), and `nb-pool-zero` takes its base at `tt-raw` and stores by `i-rput` at `sw8`. The probe's callers of `nb-copy` other than the pool are untouched |
+| `sys.chiral:924-958` `nb-sys-socketpair`, `:1255-1330` `nb-sock-recv-fd` | the descriptor rows "test the kernel's integer as today and mint in the branch the compare proves non-negative" (§10) | five of the seven do: `nb-sock-connect` (`:1414`), `nb-sock-connect-in` (`:1458`), `nb-sock-listen` (`:1568`), `nb-sock-accept` (`:1615`) and `nb-pool-create`'s memfd (`:1659`) compare the descriptor against a zero register. `nb-sys-socketpair` compares the syscall's count (`:934`) and reads its two descriptors from the kernel-written cell by `nb-unpack32` (`:943`, `:945`); `nb-sock-recv-fd` compares the byte count (`:1290`) and reads the passed descriptor by `nb-unpack32` (`:1310`). No fact bounds those three words. `nb-unpack32` (`bytes.chiral:225-244`) reads four bytes by `ti-bget` and folds them by `* 256` and `+`; the audit's probe reads `4294967295` from four `0xff` bytes, a zero-extended word | **refuses (R3)**, settled in the plan by the typed form. The result is a fact of the read, so it belongs on `nb-unpack32`'s signature: a closed `tt-rng [0, 4294967295]` result, naming no position. `E346` proves it in the block: F12 gives each `i-bget` `[0, 255]` (`LE64.md:434`), F11 each `* 256` by a constant and each `+` with its overflow test passed (`:433`), so the last `+` holds `[0, 2^32 - 1]`, and F10 meets the declared result at `t-ret` (`:432`); F7 installs it at every caller unsubstituted (`:429`), so B11 reads floor 0 at the three mints and every other caller gains the range. A `band` before each mint would make the three words look proved while `nb-unpack32`'s result stayed untyped, the sideways form the direction at the end of `docs/arcs/lowering-and-emit-arc.md` rules out. Two settled texts refuse the closed result: `E346`'s Q15 (`LE64.md:388`; `E346 SPEC:298-299`) bars any `tt-rng` on a block J binds, and `nb-unpack32` is bound to `unpack-u32` (`erase.chiral:183`); `LE56`'s J compares results by `tal-ty=?` (`LE56.md:494-498`), under which `tt-rng` meets no `tt-i64`. Q15's reason is a parameter's, a lowered caller handing a refined seat nothing it proved; a closed result F10 proved under B5 is safe for every caller, which forgets it at a `tt-i64` (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result", and its J and Q15 text). The narrowing: a block J binds declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` at a result; J meets a result position by `tal-sub?`. It needs a `revisit` of `E346` (Q15) and of `LE56` (J) before step 4a. B11 needs no kernel contract: the floor is the read's. Mutants ML8, ML9, MJR, MQ |
+| `sys.chiral:1702-1729`, `:1736`, `:1741-1759`; `bytes.chiral:59-76` | the pool's base "reaches the raw copy, `nb-pool-zero` and `munmap`'s `raw` argument at `tt-raw`" (§10) | `nb-pool-write` and `nb-pool-read` pass `base - 8` as a cell to `nb-copy`, a cell-to-cell copier that stops at `n = 0` alone (`bytes.chiral:63`); `nb-pool-zero` writes by `ti-bput` at `base - 8`. No typed form turns a `tt-raw` into a `tt-bytes`, and no raw copier exists at HEAD. `nb-pool-read` tests `off < 0` and `size < off + len` (`:1736`) and never `len`'s sign; `nb-pool-write` tests `size < off + len` (`:1716-1717`) on a wrapping add. The audit's probe: `pool-read 4096 p 0 -1` dies by SIGBUS (exit 135) and `pool-write 4096 p (2^63 - 1)` of one byte by SIGSEGV (139), where `pool-oob.prog` takes `nb-arena-fail` (234) | constrains: two blocks are added, `nb-rcopy-in (dst tt-raw) (src tt-bytes) (i tt-rng [0, +inf)) (n tt-len 1)` (`i-bget` then `i-rput` at `sw8`) and `nb-rcopy-out (dst tt-bytes) (src tt-raw) (i tt-rng [0, +inf)) (n tt-len 0)` (`i-rget` at `sw8` then `i-bput`), each looping while `i <i n` and recursing at `i + 1`, so a negative count copies nothing and each cell access holds `0 <= i < len` from `E346`'s F6, F5 and F11 (`E346` step 6 marks them); the raw side is the pool's bound, by construction (§10's limit). The pool's tests reset to safe on every arm and never wrap: `off <i 0`, then `len <i 0` (read), then `(size - off) <i len`, each to `nb-arena-fail` at `-22`; with `off >= 0` and `size >= 1` (the create's test) the difference stays inside `I64`. `nb-pool-zero` takes its base at `tt-raw` and stores by `i-rput` at `sw8`. The probe's callers of `nb-copy` other than the pool are untouched. Rows K5, K6; mutants MP1, MP2 |
 | `sys.chiral:133-174`, `:176-205` (the arena); the probe's callers | the committed end a `tt-raw` loaded, stored, rounded by `band` and handed to `mprotect` (§10) | `nb-arena-commit` returns `to`, the committed end (`:160`), and returns `nb-arena-fail`'s result at its own result (`:141-143`); `nb-arena-fail`'s callers are `nb-arena-commit`, `nb-pool-create`, `nb-pool-read` and `nb-pool-write`; `nb-sys-exit-group`'s are `wrap-halt`, `nb-spawn-in-pty` and `nb-cmd-child` | constrains: a non-returning call reaches five result types, `tt-raw` (the commit, where the first run counted `I64`), `PoolR`, `Pool`, `PoolReadR`, and `Fd` (`nb-adopt-fd`'s `-EBADF` exit). One non-returning block per result type, each registered at 231, re-counted at step 4's base with `nb-sys-exit-group`'s. Mutant ML6 |
 | `crossing-wraps.chiral:15-16`, `:55-57` | three close blocks, each peeling its cap and calling `nb-sys-close`; three rows repointed | the comment states the shared wrapper cannot say which crossing a call made; `cw-entry` already names each crossing | agrees: the comment is corrected when the rows are repointed |
 | `erase.chiral:157-202` `prim2lib-table`; `crossing-wraps.chiral:22-80`; `compile-emit.chiral:463-466` | six `prim2lib-table` rows and three `crossing-wraps` rows repointed at the library's rewrite (§10) | program images link the `TIFn` constants until they are deleted, and the nine labels the repointed rows name (`nb-adopt-fd`, `nb-backend-open`, `nb-be-base`, `nb-seal-arr`, `nb-seal-bytes`, `nb-seal-harr`, `nb-sock-close`, `nb-lsock-close`, `nb-fd-close`) have no constant | constrains: the repoint lands at step 5 with the constants' deletion, and J's library rows, which cannot read zero while `nb-id` stands under eight rows, go live there. Until then a new block is admitted and, in the compiler's closure, emitted by question 2's skip |
@@ -88,7 +94,7 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
 | `check.chiral:169-180` `ck-app`; `compile-back.chiral:65-71` `prim-table` | the address arm over `add`, `sub`, the comparisons and `band` | a prim's type is one `TalSig` per name (`tck-sig-assoc`); `<i` is `(I64 I64) -> Bool` | constrains: the address rules are an arm in `ck-instr`'s `i-prim` case, tried before the table when an operand is `tt-addr` or `tt-raw`; no arm reads a `tt-kres` |
 | `check.chiral:270-272` `i-sget` | no load mints an address but `i-rget` at `sw64` from a `tt-raw` base | the arm binds `dst` at its annotation unchecked | constrains: the arm refuses `ty` at `tt-addr`, `tt-raw` or `tt-kres`. Row A17 |
 | `check.chiral:175` `ck-app`'s `tys=?`, `:311-316` `t-ret` | the non-returning `i-sys` takes the block's declared result (B4) | a call to a block is typed at its one declared result | constrains: the twins above |
-| `compile-emit.chiral:463-466` `emit-elf-m`; `compile-back.chiral:425-429` | J at emit; under D2 the constants erased and appended | `emit-elf-m` receives `NFn`s with no types and no data environment; the lowered `TalSig`s and the datas exist in `back-program-x`; the library is prepended (`:466`) | constrains: J and the library's erasure sit in `compile-back`; `emit-elf-m` takes the erased library, and its three callers (`compile-all.chiral:51`, `prog/zero-subject.chiral:96-99`, `prog/e273-i64str-subject.chiral:50-52`) pass it |
+| `compile-emit.chiral:463-466` `emit-elf-m`; `compile-back.chiral:433-437` | J at emit; under D2 the constants erased and appended | `emit-elf-m` receives `NFn`s with no types and no data environment; the lowered `TalSig`s and the datas exist in `back-program-x`; the library is prepended (`:466`) | constrains: J and the library's erasure sit in `compile-back`; `emit-elf-m` takes the erased library, and its three callers (`compile-all.chiral:51`, `prog/zero-subject.chiral:96-99`, `prog/e273-i64str-subject.chiral:50-52`) pass it, with the fourth step 1 adds (`prog/e410-kres-subject.chiral`, row F5) |
 | `compile-all.chiral:34-51` | the reader runs in the front half | `front-load`, `front-round`, `back-program-x`, `emit-elf-m`; admission needs the `Sig`, the `CEnv` and the registry together | constrains: admission is called from `ca-round` and answers the admitted `TFn`s beside the lowered ones |
 | `lib/module/loader.chiral:284-304`; `kernel.chiral:116`, `:251`, `:265` | B2 and B3 extend the crossing refusal | each finished `Sheet` lands in `sig-sheets`; an unannotated module gets none | constrains: B2 and B3 read `sig-sheets` at admission; `loader.chiral` is not edited |
 | `erase.chiral:50-56`, `:93-98`; `E300 SPEC:27-31`, `:41` | B5's datas at their declared field types | `E300`'s `hdecl-dctors` projects every field as `tt-word` | constrains: a reader from `Sexp` to `TalTy` reads the pin text, or one of `E300`'s four internal texts, at its field types where the program lacks the declaration |
@@ -97,7 +103,8 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
 | `compile-back.chiral:236-275` `lower-pool`; `E363 SPEC:78`, `:410` | a block is its text | `lower-pool` folds every `TFn` in its pool; `E363`'s S step rewrites a failed callee seat there | constrains: admitted blocks never enter `lower-pool`. Mutant ML7 |
 | call edges and depths (the probe) | the library rewritten one file per step | `bytes.chiral` calls itself; `sys.chiral` calls `bytes.chiral`, itself and `nb-start-sp`; `sys-linkage.chiral` calls `sys.chiral`. 92 `sys.chiral` functions at depth 1 or less; the pool's `nb-pool-write`, `nb-pool-read`, `nb-pool-close` sit at 1 and `nb-pool-zero` at 0, `nb-pool-create` at 2; the arena's commit at 2 and grow at 3; one mutual pair, `nb-cgw-down` and `nb-cgw-pass` | constrains: the files go `bytes`, `sys`, `sys-linkage`. `sys.chiral` splits by depth with the pool's five together at the deeper step, since the record they share is minted in `nb-pool-create`: 88 functions, then 41 |
 | `erase.chiral:343-349` | each wrapper returns its upper name's type | a `Unit` crossing's call is followed by `(n-con dst 0)` | agrees: the overwrite stays (§5) |
-| `E346 SPEC:142-182` | B4 and B11 rest on `E346`'s facts | `E346` steps 1 to 3 hold F1 to F12 and the weakening (commits 2a and 2b); step 4 waits on `E319`; steps 5 and 6 wait on this element | constrains: steps 2b and 4 of this element follow `E346` steps 1 to 3; `E346` step 5 follows this element's step 5 (its Q15 sits in J's library rows) and its step 6 follows step 5 too |
+| `E346 SPEC:142-182`, `:199-275` | B4 and B11 rest on `E346`'s facts | `E346` step 1 marks every access open; step 2 holds F1 to F12 and the weakening (commits 2a and 2b) and the walk state at every site; step 3 is the access rule and judge E1; step 4 waits on `E319`; steps 5 and 6 wait on this element. B4's extents and B11's floor read the walk's facts at the `i-sys` or `i-mint`, not step 5's per-access summary `tck-fn-acc` (`E346 SPEC:288`), and no block of this element holds a proved access before `E346` step 6 | constrains: steps 2b and 4 of this element follow `E346` steps 1 and 2; step 3's access rule is read by none of them, so it lands in either order. `E346` step 5 follows this element's step 5 (its Q15 sits in J's library rows, narrowed by the revisit R3 names) and `E346` step 6 follows `E346` step 5 |
+
 | B9, `E334 SPEC:157`, `:304-476` | `bc-named` read by `E334`'s image table, encoders and checker | the table is `E334` step 3, encoders step 4, checker step 5 | constrains: until step 6, B9 admits `bc-own` alone and refuses `bc-named` naming the wait (row A25) |
 | `sys.chiral:3444`, `:3516`, `:3646` | every boxed case types | six boxed cases over one-constructor data | agrees: each is exhaustive under `ck-term` once `E300`'s declaration names its type |
 
@@ -105,13 +112,17 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
   the `tt-word` exclusion for the three new types; the register supply through erasure and
   `t-kres`'s one-case erasure; the representation read off the count, and B10's two-field
   floor; the carrier relation over `CEnv`'s names; `CEnv`'s two fields at 26 lines; B10
-  over `sig-latoms`, the empty datas and the pins; the `band` before the three loaded
-  descriptors' mints; the two raw copiers; the five non-returning result types; the
+  over `sig-latoms`, the empty datas and the pins; `nb-unpack32`'s closed result behind
+  the three loaded descriptors' mints, with J's result arm and the revisits of `E346`'s
+  Q15 and `LE56`'s J (R3); the two raw copiers at their typed entries and the pool's
+  overflow-free tests; the five non-returning result types; the
   repoint and J's library rows at step 5; `send-badfd` at `2147483647`; the address arm in
   `i-prim`; `i-sget`'s refusal; J and the library's erasure in `compile-back`; admission
   from `ca-round`; B2 and B3 over `sig-sheets`; B5's typed datas; G18 inverted; the three
   needles kept; blocks outside `lower-pool`; the file order and the depth split with the
-  pool together; `bc-named` refused before step 6.
+  pool together; `bc-named` refused before step 6; `E346` steps 1 and 2 before steps 2b
+  and 4.
+
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -129,37 +140,53 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
 
 - **Built first:** `E330` (every path under `lib/lowering/lower/`, `LowerTy`, `LowerSig`,
   `(alt lower)`); `E334` steps 1 to 3; `E262` (the pins, the compiler-known table); `E300`
-  (`pin-decl`, the four internal texts); `E346` steps 1 to 3 before step 2b, and step 4
-  only where `E319` has landed. Steps 1, 2a and 3 read no fact and may land before
-  `E346`; whichever of step 1 and `E346` step 2 lands second rebases the other's edits to
-  `tal-ty=?` and `ck-args`. Step 6 also waits for `E301` steps 4 and 5 and `E334` steps 4
-  and 5. Built: `E383` (`4e744209`), `E392`.
+  (`pin-decl`, the four internal texts); `E346` steps 1 and 2 (commits 2a and 2b) before
+  steps 2b and 4, and `E346` step 4 only where `E319` has landed. Steps 1, 2a and 3 read no
+  fact and may land before `E346`; whichever of step 1 and `E346` step 2 lands second
+  rebases the other's edits to `tal-ty=?`, `ck-args` and `ck-term`'s `t-kres` arm. Step 6
+  also waits for `E301` steps 4 and 5 and `E334` steps 4 and 5. Built: `E383`
+  (`4e744209`), `E392`.
+- **Revisits before step 4a (R3, §2):** a `revisit` of `E346` against this audit,
+  narrowing Q15 (`LE64.md:388`, `E346 SPEC:298-299`) to parameters and to `tt-len` and
+  symbolic `tt-rng` results, so a closed `tt-rng` result F10 proved stands on a block J
+  binds; its step 5 row B5 and the mutant "Q15 dropped" keep their parameter reading, and
+  a row refusing a symbolic result joins them where `E363`'s F10e has landed. A `revisit`
+  of `LE56` against the same trigger, amending J (`LE56.md:494-498`) to meet a result
+  position by `tal-sub?`, parameters still by `tal-ty=?`. Step 4a, which declares
+  `nb-unpack32`'s closed result, every later step, and J's result arm (step 3) wait on
+  both verdicts; the rest of steps 1 to 3 does not.
+
 - **Either order:** `E319`, `E336`, `E363`, `E393`, `E408`, `E412`, and the element
   `lowering-and-emit/LE99` mints. Whichever lands second adds the other's arms (`tt-lin`,
   `t-cont`, `t-jump`; `tt-sec`; `tt-ghost`, `tt-ix`, `i-ghost`, `i-gcopy`; `tt-var` and
   the type arguments) to the reader and to every walk in §2, and types the other's hand
   functions (`E393`'s four, `nb-pool-zero` among them; `E408`'s crossing routine;
-  `E412`'s `nb-pack8`). If `E363` step 3 has landed, row L9 runs from step 2a.
+  `E412`'s `nb-pack8`). If `E363` step 3 has landed, row L9 also reads its S step.
 - **After this element:** `E346` steps 5 and 6, after step 5 here; `E369` both steps,
   reading step 5's `lib-sigs`.
 - **Re-taken by name at the base:** every target in §2; a moved line is re-pinned, never
   re-decided. The census is re-run with the archived walkers: functions, callees, the
   twelve and their 164 sites, the depths, the non-returning callers and result types, the
   carrier rows (`carriers.py`), the descriptor mints and the facts behind each, and every
-  caller of `adopt-fd`.
+  caller of `adopt-fd`, with every caller of `nb-unpack32` and the register each result
+  reaches.
 - **Phase 199,** re-grepped as `Phase 199`, `phase 199` and `run_phase 199` across
   `tools/test/run-tests.sh`, `docs/elements/specs/`, `docs/arcs/parts/` and `.planning/`.
   At `2d22e083` the highest claim is 198 (`E408`) and 199 is this SPEC's alone. If 199 is
   taken, use the next free number and state it in step 1's commit.
 - **Baselines,** on shredtower at the base: the suite's summary line; Phases 37, 58, 59,
   61, 65, 66, 70, 71, 95, 100, 132, 135, 136, 177 and 191 at their pins;
-  `tools/test/opt-census.sh`'s `1549/353/1196`; every corpus ELF; a per-label listing of
+  `tools/test/opt-census.sh`'s `1549/353/1196`; the audit's two pool fixtures
+  (`pool-read-neg.prog` at 135, `pool-write-wrap.prog` at 139,
+  `records/probes/session-5ac3cc62-e410-audit.tar.xz`), copied to
+  `tools/test/samples/e410/`; every corpus ELF; a per-label listing of
   every library routine through `lib/lowering/listing/mach.chiral`, saved as
   `tools/test/samples/e410/lib-listing.base`; the self-compile's time and peak, and e126's
   compile time; which corpus blobs and which compiler-closure calls reach a row step 5
   repoints; and J's library census before the rewrite, a probe over the converter's
-  faithful typing (step 4) counting rows whose block signature differs from the upper
-  name's lowered type, its count quoted in step 5's commit.
+  faithful typing (step 4) counting rows whose block signature fails J's meet (results by
+  `tal-sub?`, parameters by `tal-ty=?`), its count quoted in step 5's commit.
+
 
 ### Step 1: the forms and their carriers
 
@@ -182,14 +209,20 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
     `i-rget` and `i-rput` (base `tt-raw`, offset `tt-i64`, value `tt-i64` at any width or
     `tt-raw` at `sw64`, `rty` `tt-raw` only at `sw64`); the address arm in `i-prim`
     (`add`, `sub`, the comparisons, `band` of a `tt-raw` and a `tt-i64` at `tt-raw`);
-    `i-mint` and `i-peel` by the carrier rows; `ck-term`'s `t-kres` (`ok` at `k`, `err` at
+    `i-mint` and `i-peel` by the carrier rows, their sources met through `ck-args`, so
+    `E346` step 2's `tal-sub?` reaches a mint whose source holds a fact (§2, the
+    descriptor row); `ck-term`'s `t-kres` (`ok` at `k`, `err` at
     `tt-i64`); the `i-sget` refusal. Its `i-sys` arm answers
     `tck-err "sys: admission's (E410 step 2b)"` until step 2b. The 26 `(cenv ` lines pass
     `nil` for the new field.
   - `upper/optimize.chiral`, `eval.chiral`, `upper/eff-lower.chiral`, `compile-back.chiral`
     and `prog/optimizer-census.prog`: the arms of §2.
+  - `prog/e410-kres-subject.chiral`, row F5's run leg: it erases a hand-built `TFn`
+    taking one word, `t-kres` over it with `ok` returning 1 and `err` 0, and emits it by
+    `emit-elf-m` under an entry that calls it at -4096, -4095, -1 and 0 and exits with
+    `8a + 4b + 2c + d` of the four answers.
 - **Agreement:** `C1 == C2`. Nothing produces the forms, so no emitted byte moves.
-- **Gate:** Phase 199 registered with rows F1 to F7 and mutants MW, MX.
+- **Gate:** Phase 199 registered with rows F1 to F7 and mutants MW, MX, MKE.
 - **Size:** about 460 lines.
 
 ### Step 2a: the reader, admission without the sys face, the program route
@@ -216,29 +249,33 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
     before `first-dup-go`.
   - `tools/test/tal-check.sh`'s G18 inverted.
 - **Agreement:** `C1 == C2`. The compiler's closure holds no block yet.
-- **Gate:** rows A1 to A6, A16 to A25, A28 to A34, A38, A39, P1, L9 where `E363` has landed;
-  mutants M1, M2, M3, M5, M6, M7, M9, M10, MR, MC, MS, ML7.
+- **Gate:** rows A1 to A6, A16 to A23, A25, A28, A29, A31 to A34, A38, A39, P1, L9;
+  mutants M1, M2, M3, M5, M6, M7, M9, M10 (A31 to A33), MR, MC, MS, ML7. A24 waits for
+  step 6, since before it every `bc-named` record takes A25's refusal; A30 waits for
+  step 4b1, the first library row it duplicates.
 - **Size:** about 690 lines.
 
-### Step 2b: the sys face, B4 and B11 (after `E346` steps 1 to 3)
+### Step 2b: the sys face, B4 and B11 (after `E346` steps 1 and 2)
 
 - **Target:**
   - `CEnv`'s registry field, at the 26 lines; `E346`'s walk state carries the label.
   - `ck-instr`'s `i-sys` arm, the result per row: `tt-i64`; `tt-kres tt-raw` for a row of
     result kind `raw` (`mmap`); the block's declared result for `exit_group`.
   - B4's kinds `int`, `raw`, `path`, `cell e` and `out-cell e`, extents judged from the
-    per-site summary by `E346`'s entailment over F2, F3, F5 and F11; a parameter-borne
+    facts `E346`'s walk holds at the `i-sys`, by its entailment over F2, F3, F5 and F11
+    (not `tck-fn-acc`, which is `E346` step 5's); a parameter-borne
     cell, offset or extent proves nothing without a declared entry range; `E76`'s label
     and number at admission. A `tt-kres` meets no kind.
   - B11 in `E346`'s walk: an `i-mint` at a `cr-word tt-i64` row takes a source whose facts
-    hold a floor of 0 at the mint; an `i-mint` at a `cr-rec` row takes each `tt-raw` field
-    from a `tt-raw`.
+    hold a floor of 0 at the mint, from a compare's branch (F5) or a callee's closed
+    result (F7), never from a mask; an `i-mint` at a `cr-rec` row takes each `tt-raw`
+    field from a `tt-raw`.
   - `target-linux.manifest`'s `sys-row` gains its argument kinds, its extent column and its
     result kind, about 55 row edits, `mmap` at `raw`, with `sys-check.chiral`'s reader
     extended; `ck-tiprog` keeps its two bindings at emit.
 - **Agreement:** `C1 == C2`.
 - **Gate:** rows A7 to A15, A26, A27, A35 to A37, B4F2, B4F3, B4F5, B4F11, P2; mutants
-  M4a, M4b, M4F2, M4F3, M4F5, M4F11, M11, MKR.
+  M4a, M4b, M4F2, M4F3, M4F5, M4F11, M11, MKR, MKB.
 - **Size:** about 460 lines.
 
 ### Step 2c: the library modules hold blocks alone
@@ -267,8 +304,16 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
   through the declarations; a mint no extern binds, or bound under a result not holding
   `X`, is refused naming the block, `X` and the row. A mismatch names `u`, the block, the
   position and both types.
+- **J's result arm** (R3; after both revisits of step 0, in whichever of this step and step
+  2b lands second, since `tal-sub?` is `E346` step 2's): a result position is met by
+  `tal-sub?`, so a block's closed `tt-rng` result meets the lowered upper `I64`; a `tt-len`
+  result, or a `tt-rng` whose `Constraint` holds a symbolic fact, is refused naming the
+  position. Parameter positions stay under `tal-ty=?`, which meets no refined type, Q15's
+  parameter half by construction.
 - **Agreement:** `C1 == C2`.
-- **Gate:** rows J1, J3 to J6, P4; mutants MJ, MJM.
+- **Gate:** rows J1, J3 to J6, P4; mutants MJ, MJM; with the result arm, rows J7, J8 and
+  mutants MJR, MQ.
+
 - **Size:** about 170 lines.
 
 ### Step 4: the library typed, beside its constants
@@ -282,12 +327,15 @@ row L3. Written by hand: the twelve renumbered; the five helpers handed an addre
 (`nb-sys-connect`, `nb-sys-bind`, `nb-sys-recvmsg`, `nb-sys-execve`, `nb-sys-execveat`)
 taking their cells; `nb-sys-poll` refusing a count its cell cannot hold; the sendall pair
 declaring `0 <= off <= len`; the environment loads at `i-rget`'s `tt-raw`; the
-non-returning twins; the path callers through `nb-cstr`; and §10's rewrite as §2 constrains
-it. Each module declares `(module ... (cat B) (alt lower))`, `id.chiral` `(cat A)`. Each
+non-returning twins; the path callers through `nb-cstr`; `nb-unpack32`'s closed result; the
+raw copiers and the pool's tests; and §10's rewrite as §2 constrains it.
+ Each module declares `(module ... (cat B) (alt lower))`, `id.chiral` `(cat A)`. Each
 carrier row lands with the first block that mints or peels its carrier.
 
 - **4a: `bytes.chiral` and `id.chiral`.**
-  - Scope: 46 functions; `nb-cstr`; `nb-id` moved to `lib/lowering/lower/id.chiral` and
+  - Scope: 46 functions; `nb-unpack32` declaring its closed result `tt-rng [0,
+    4294967295]`, which F10 proves in the block (§2); `nb-cstr`; `nb-id` moved to
+    `lib/lowering/lower/id.chiral` and
     joined by `nb-adopt-fd` (tests its word, mints `Fd` in the branch `0 <=i w` proves,
     else the non-returning block at `Fd` with `-9`), `nb-backend-open`, `nb-be-base`,
     `nb-seal-arr`, `nb-seal-bytes`, `nb-seal-harr`; the rows `Buf`, `Bbuf`, `Hbuf`, `Arr`
@@ -300,19 +348,21 @@ carrier row lands with the first block that mints or peels its carrier.
     compiler, so Phase 132's row 3 holds on both sides of step 5.
   - Agreement: `C1 == C2`; only the compiler's own layout moves, identically in `C1` and
     `C2`.
-  - Gate: rows L1, L2, L8 over the typed set, K3; mutants ML1, ML2.
+  - Gate: rows L1, L2, L3 and L8 over the typed set, K3; mutants ML1, ML2, ML5, ML9.
   - Size: about 1,290 lines.
 - **4b1: `sys.chiral`, call depth at most 1, the pool apart.**
   - Scope: 88 functions, every one-syscall helper among them (`nb-sys-mmap` handing its
     `tt-kres tt-raw` on unread, `nb-sys-munmap` and `nb-sys-mprotect` at `raw`); the rows
     `Fd`, `Sock`, `LSock` at `cr-word tt-i64` and `Env` at `cr-word tt-raw`; `nb-env-open`
-    minting `Env`; `nb-sys-socketpair` minting both `Sock`s after each load's `band`;
+    minting `Env`; `nb-sys-socketpair` minting both `Sock`s from `nb-unpack32`'s two
+    results, whose closed range gives B11 its floor;
     `nb-sock-connect-in` and `nb-sock-accept` minting in the compare's branch; `nb-poll2`,
     `nb-sock-send`, `nb-sock-recv`, `nb-time-mono`, `nb-sleep-ms` and `nb-env-close`
     peeling or handing back their caps; `nb-sock-close`, `nb-lsock-close`, `nb-fd-close`.
     `nb-sys-winsz`, `nb-sys-tcgets` and `nb-sys-ptsno` renumber.
   - Agreement: `C1 == C2`.
-  - Gate: rows L1, L2 and L8 re-read over the added blocks, K1; mutants MK, ML8.
+  - Gate: rows L1, L2, L3 and L8 re-read over the added blocks, K1, A30 (the `Fd` row
+    now the library's); mutants MK, ML8, M10's A30 leg.
   - Size: about 1,950 lines.
 - **4b2: `sys.chiral`, call depth 2 and over, and the pool.**
   - Scope: 41 functions, `nb-cgw-down` and `nb-cgw-pass` together; the pool's five on the
@@ -321,14 +371,16 @@ carrier row lands with the first block that mints or peels its carrier.
     on its non-returning block; write, read and close peeling it; `nb-pool-zero` by
     `i-rput`); `nb-rcopy-in` and `nb-rcopy-out`; the arena (`nb-arena-commit` and
     `nb-arena-grow` over the raw slot at `sw64`, the round-up by `band`); `nb-sock-connect`,
-    `nb-sock-listen` minting in the compare's branch; `nb-sock-recv-fd` minting `Fd` after
-    the load's `band`; `nb-env-view` peeling `Env`. Six renumber: `nb-argv-fill`,
+    `nb-sock-listen` minting in the compare's branch; `nb-sock-recv-fd` minting `Fd` from
+    `nb-unpack32`'s result; `nb-env-view` peeling `Env`. The raw copiers at the entries §2
+    gives, and the pool's three tests on `off`, `len` and `size - off` before any copy,
+    each failing arm on the non-returning block at its result type. Six renumber: `nb-argv-fill`,
     `nb-scan-nul`, `nb-pkt-argc`, `nb-pollfd-fill`, `nb-pollfd3-fill`, `nb-spawn-in-pty`,
     74 sites in `sys-lib` with 4b1's three.
   - Agreement: `C1 == C2`. The arena is in the compiler's closure, so its own image moves,
     identically in `C1` and `C2`.
-  - Gate: rows L1, L2 and L8 re-read over the added blocks; K4 waits for step 5, when
-    program images first link the typed pool.
+  - Gate: rows L1, L2, L3 and L8 re-read over the added blocks; mutant ML6; K4, K5 and
+    K6 wait for step 5, when program images first link the typed pool.
   - Size: about 2,830 lines.
 - **4c: `sys-linkage.chiral`, and J's library census as a report.**
   - Scope: the four wrappers return their upper names' types; `cw-entry-fn` builds each
@@ -338,7 +390,7 @@ carrier row lands with the first block that mints or peels its carrier.
     every mismatch named and gates nothing; the mismatches are the rows step 5 repoints and
     any the census names.
   - Agreement: `C1 == C2`.
-  - Gate: rows L4, L5; mutant ML6.
+  - Gate: rows L4, L5.
   - Size: about 100 lines.
 
 ### Step 5: the library delivered as checked data, the rows repointed
@@ -362,8 +414,10 @@ carrier row lands with the first block that mints or peels its carrier.
     unchanged.
 - **Agreement:** `C1 == C2` where step 0 found no compiler-closure call to a repointed row;
   otherwise `C2 == C3`, the compiler's own calls moving with the repoint. Program images
-  move; `adopt-fd` of a negative word now exits 247.
-- **Gate:** rows J2, L3, L7, K2, K4, X1; mutant ML5.
+  move; `adopt-fd` of a negative word now exits 247, and the pool's two wrapped or
+  unsigned bounds exit 234.
+- **Gate:** rows J2, L3 over the delivered list, L7, K2, K4, K5, K6, X1; mutants ML5
+  re-read, MP1, MP2.
 - **Size:** about 260 lines changed, about 4,800 deleted.
 
 ### Step 6: the blocks on the allocator (after `E301` steps 4 and 5, `E334` steps 4 and 5)
@@ -376,24 +430,35 @@ carrier row lands with the first block that mints or peels its carrier.
   names owed rows (5) and (6) of the design's §6.
 - **Agreement:** `C2 == C3`: the compiler places its own library, so `C1` differs from
   `C2` for that reason alone.
-- **Gate:** rows P3, L6, A25 flipped to an accept; mutants ML3, ML4, ML2 re-read at L6.
+- **Gate:** rows P3, L6, A24, A25 flipped to an accept; mutants ML3, ML4, ML2 re-read at
+  L6.
+
 - **Size:** about 120 lines.
 
-**Order against `E346`.** `E346` steps 1 to 3, then this element's step 2b, whose B4 reads
-F2, F3, F5 and F11 and whose B11 reads any floor of 0 (F5 at a compare, F4 at the three
-loads' `band`); step 4's library rests on both. This element's step 5, then `E346` steps 5
-and 6. Steps 1, 2a, 2c and 3 read no fact.
+**Order against `E346`.** `E346` steps 1 and 2, then this element's step 2b, whose B4 reads
+F2, F3, F5 and F11 at the `i-sys` and whose B11 reads a floor of 0 at the mint (F5 at a
+compare; F7 installing `nb-unpack32`'s closed result, which F10, F11 and F12 prove); step
+4's library rests on both. `E346` step 3 is read by no step here and lands in either order.
+The revisits of `E346`'s Q15 and `LE56`'s J (step 0) before J's result arm and step 4a.
+This element's step 5, then `E346` step 5 (its Q15 at J, as narrowed), then `E346` step 6.
+Steps 1, 2a, 2c and 3 read no fact; J's result arm in step 3 reads `tal-sub?` and lands
+with whichever of step 3 and step 2b comes second.
 
 **Where it splits.** If the session wants two elements, the cut is after step 3. The first
 holds the forms (`t-kres`, the carrier rows, `i-mint`, `i-peel` among them), the reader,
 admission B1 to B11, the program route and J for program externs with the mint placement,
-gated by fixtures; its step 2b waits on `E346` steps 1 to 3. The second holds steps 4 to 6:
-the library, `send-badfd`'s move, the repoint, J's library rows and `adopt-fd`'s exit. The
-cost is the design's §6 coupling: §10's forms have their only real consumers in the
-library (the pool, the arena, the seven descriptor rows), so the first element ships them
-proved by fixtures alone. Step 0's converter dry run over all 179 functions, typed and
-checked against hand-built `TFn`s, recovers that proof before step 1 lands. Inside the
-element, 4b1 and 4b2 are the largest commits, and each lands alone.
+gated by fixtures, J's result arm among them; its step 2b waits on `E346` steps 1 and 2 and
+its result arm on the two revisits. The second holds steps 4 to 6: the library,
+`nb-unpack32`'s closed result, `send-badfd`'s move, the pool's tests, the repoint, J's
+library rows and the three exits that move. The cost is the design's §6 coupling: §10's
+forms have their only real consumers in the library (the pool, the arena, the seven
+descriptor rows), so the first element ships them proved by fixtures alone. To recover that
+proof before the first element closes, its last commit carries the converter's dry run, on
+a scratch tree holding steps 1 to 3, over all 179 functions: each typed, admitted by B1 to
+B11, its refusals counted and named, the count zero or each refusal a row of the second
+element, the log archived. Before step 3 nothing can type a block, so no earlier dry run
+exists. Inside the element, 4b1 and 4b2 are the largest commits, and each lands alone.
+
 
 ## 4. Conformance gate
 
@@ -403,7 +468,8 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   (E410)": `tools/test/lower-blocks.sh`; the judge `prog/gate-lower-blocks.chiral`, which
   imports `block-read`, `block-admit` and `block-join` and prints one verdict per fixture
   blob; the subject `prog/e410-blocks-subject.chiral`, importing the three library modules
-  and `id.chiral`; fixtures under `tools/test/samples/e410/`. Every name is free at HEAD.
+  and `id.chiral`; the erasure subject `prog/e410-kres-subject.chiral` (F5); fixtures under
+  `tools/test/samples/e410/`. Every name is free at HEAD.
   Every compile the script makes is judged by `bin/chirality-elf.sh`'s
   `chirality_elf_check` (CK72), so an empty output never reads as admitted or run. Mutants
   are substitutions on a scratch copy of `lib/`, each `cmp -s`'d against its base before it
@@ -419,7 +485,9 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
     - F4: `eval`'s `i-sys` halts naming the form.
     - F5: `t-kres` erases to one `n-case` whose five scratch registers are numbered from
       the `TFn`'s `nregs`, the `NFn`'s `nregs` the final count; `eval` sends -4096 and 0
-      to `ok`, -4095 and -1 to `err`.
+      to `ok`, -4095 and -1 to `err`; and the erased form run: `e410-kres-subject`'s image
+      exits 9 (-4096 and 0 to `ok`, -4095 and -1 to `err`), so each edge of the window is
+      read off emitted code.
     - F6: `i-mint` and `i-peel` erase, a one-source `cr-word` to the copy, a two-field
       `cr-rec` to `n-cona` and a one-branch boxed `n-case` over the block's rest.
     - F7: `opt-census.sh` reads `1549/353/1196`.
@@ -436,18 +504,22 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
       `tt-addr` at a `tt-word` seat (B5).
     - A19 to A21: blocks named `nb-sys-write`, `str-cat` and `nb-heap-allocated` (B6).
     - A22: an allocating callee under `nb-arena-grow` (B7).
-    - A23: `cv-own` under `bc-named` (B9). A24: a `bc-named` record with two arguments in
-      one register (B9). A25: before step 6, `bc-named` refused naming the wait.
+    - A23: a `bc-own` block whose `TFn` carries `cv-known` (B9's `callconv` match). A24
+      (step 6): a `bc-named` record with two arguments in one register (B9, `E334`'s
+      judge). A25: before step 6, `bc-named` refused naming the wait.
     - A26: a `tt-kres` compared with an integer (the address arm). A27: a `tt-kres` passed
       at a `raw` argument (B4).
-    - A28: a `t-kres` in `(cat A)` (B3). A29: an `i-mint` of `Env` in `(cat A)` (B3).
-    - A30: a program's carrier row for `Fd` (B10). A31: two rows naming one type (B10).
+    - A28: a `t-kres` in `(cat A)` (B3). A29: an `i-mint` in `(cat A)` of a fixture
+      porttype whose row is `cr-word tt-raw` (B3).
+    - A30 (step 4b1): a program's carrier row for `Fd`, the library's row counted first
+      (B10). A31: two rows naming one type (B10).
       A32: a row naming a data with constructors (B10). A33: a row at `tt-word` (B10).
       A34: a `cr-rec` of one field (B10).
     - A35: a descriptor minted from a parameter no fact bounds (B11). A36: one minted in
       the true branch of `w <i 0` (B11). A37: a `cr-rec` mint whose `tt-raw` field comes
       from `band` of a `tt-addr`, refused at the address arm before B11 reads it.
-    - A38: a `Pool` passed at a `tt-word` parameter and read back inside a block (B5).
+    - A38: a fixture porttype with its own row, passed at a `tt-word` parameter and read
+      back inside a block (B5).
     - A39: `band` of a `tt-addr`, and an `i-rput` of a `tt-raw` at `sw8` (the address arm,
       `i-rput`'s rule).
   - **B4's facts, one accept row each:** B4F2, `write` with its length taken by `i-blen`
@@ -472,6 +544,10 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
     - K3 (step 4a): Phase 132's row 3 at `2147483647` exits 42.
     - K4 (step 5): `e120_pool_roundtrip` exits 42 and the revisit's `pool-oob.prog` exits
       234 on typed blocks.
+    - K5 (step 5): `pool-read-neg.prog` (a length of -1) exits 234, where step 0's
+      baseline reads 135.
+    - K6 (step 5): `pool-write-wrap.prog` (offset 2^63 - 1, one byte) exits 234, where
+      step 0's baseline reads 139.
   - **J:**
     - J1: an extern `(-> Str I64)` over a block taking `tt-i64` refused naming position 0.
     - J2 (step 5): the census over the library's rows prints zero beside the step-0 count.
@@ -480,6 +556,11 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
     - J4: `tt-addr` at any row refused.
     - J5: a mint in a block bound to a row whose result does not hold the carrier.
     - J6: a mint in a block no row binds.
+    - J7 (with the result arm): an extern `(-> I64 I64)` over a block declaring a closed
+      `tt-rng [0, 255]` result, F10 proving it from `band` with 255, admitted and run,
+      exit 42.
+    - J8 (with the result arm): the same extern over a block declaring a `tt-rng [0, 255]`
+      parameter, refused naming position 0 (Q15's parameter half).
   - **L (library):**
     - L1: every library block admitted, the count printed: 179 at HEAD, plus `nb-cstr`,
       the six labels beside `nb-id`, the three close blocks, the two raw copiers, the
@@ -489,7 +570,9 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
     - L3: each label's listing equals `lib-listing.base` except the labels in
       `lib-listing.moves`, each with its cause: renumbered frame, wrapper result, twin,
       cell-taking helper, `nb-cstr`, poll guard, sendall entry, raw form, pool record,
-      raw copy, descriptor `band`, close block, `nb-id`'s split.
+      raw copy, the pool's tests, close block, `nb-id`'s split. From step 4a it reads each
+      added block's erasure beside its constant's base listing; at step 5, the delivered
+      list.
     - L4: B7's closure computed equals the closure read at 4b2's base, each block named:
       today's six (`nb-arena-commit`, `nb-arena-fail`, `nb-get-u64`, `nb-put-u64`,
       `nb-put-u32`, `nb-sys-mprotect`), less the three byte helpers the raw slot's
@@ -502,7 +585,9 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
       100, 132, 135, 136, 177, 191; 199 runs `e103_pty_roundtrip` and `e104_pty` and pins
       their output and exit.
     - L8: the eleven carrier rows admitted by B10, each named with its representation.
-    - L9: a block's declared seat survives `lower-pool` untouched.
+    - L9: a block holding a constant pair `fold` would collapse erases to the erasure of
+      its text, untouched by `lower-pool`; where `E363` step 3 has landed, its declared
+      seat also survives the S step.
   - **X1:** every corpus ELF compared with step 0's; the moves are exactly the labels of
     L3's moves file under slot emission, plus the images that link the pool or call a
     repointed row at step 5; after step 6, every image re-pinned with the placed count.
@@ -520,19 +605,21 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   | M4F3 | no F3 | B4F3 refused |
   | M4F5 | no F5 | B4F5 refused |
   | M4F11 | F11's test skipped | B4F11's refusal compiles |
-  | MKR | the address arm reads `tt-kres k` as `k` | A26, A27 compile |
+  | MKR | the address arm reads `tt-kres k` as `k` | A26 compiles |
+  | MKB | B4's `raw` kind reads `tt-kres tt-raw` as `tt-raw` | A27 compiles |
   | M11 | B11's floor test dropped | A35, A36 compile |
-  | M10 | B10 dropped | A30 to A33 compile |
+  | M10 | B10 dropped | A31 to A33 compile; from step 4b1, A30 |
   | MR | B10's two-field floor dropped | A34 compiles |
   | MK | `t-kres`'s erasure tests no window, every word `ok` | K1 exits 1 where it read 234; F5's `eval` leg stays green, so the conviction is the erasure's |
   | MX | `erase-fn-code` writes the `TFn`'s `nregs` | F5 red, the `NFn`'s count short by five |
+  | MKE | `t-kres`'s erased lower constant -4096 made -4095 | F5's run leg exits 13 where it read 9 |
   | M3 | B3 dropped | A5, A6, A28, A29 compile |
   | M1 | B1 admits a `let` | A1 compiles |
   | M2 | B2 dropped | A3, A4 compile |
   | M6 | B6 dropped | A19 to A21 compile |
   | M7 | B7 dropped | A22 compiles |
   | M9 | B9's `callconv` match dropped | A23 compiles |
-  | MW | `tt-addr` related to `tt-word` | F2 red; A7 and A18 compile |
+  | MW | `tt-addr` related to `tt-word` | F2 red; from step 2a, A18 compiles |
   | MS | `i-sget`'s refusal dropped | A17 compiles |
   | ML1 | one constant altered in a block outside the moves file | L3 red naming it |
   | ML2 | one of the twelve given back one reuse site | L2 red naming block and site; at step 6, L6's pin red |
@@ -540,8 +627,14 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   | ML4 | the refusal list emptied before it is returned | P3 reads no entry |
   | ML5 | the skip dropped | L1's subject fails at `first-dup-go` |
   | ML6 | the twin at `tt-raw` collapsed into `nb-arena-fail` | L1 refused at `nb-arena-commit`'s `t-ret` |
-  | ML7 | admitted blocks routed through `lower-pool` | L9 red |
-  | ML8 | `nb-sys-socketpair`'s first `band` dropped | L1 refused naming B11 at `nb-sys-socketpair` |
+  | ML7 | admitted blocks routed through `lower-pool` | L9 red, the pair folded |
+  | ML8 | `nb-unpack32`'s declared result widened to `tt-i64` | L1 refused naming B11 at `nb-sys-socketpair` (step 4b1) and at `nb-sock-recv-fd` (4b2) |
+  | ML9 | `nb-unpack32`'s declared result narrowed to `tt-rng [0, 2147483647]` | L1 refused naming F10 at `nb-unpack32`'s `t-ret`, so the closed fact is proved, never assumed |
+  | MJR | J's result arm meets by `tal-ty=?` | J7 refused at position 0's result; at step 5, J2 names `unpack-u32` |
+  | MQ | J meets parameter positions by `tal-sub?` too | J8 compiles |
+  | MP1 | `nb-pool-read`'s `len <i 0` test dropped | K5 leaves 234 |
+  | MP2 | the pool's bound written `size <i off + len` | K6 leaves 234 |
+
 
 - **Done when:** Phase 199 is green with every row of the landed steps and every mutant
   convicting its named row; the suite matches its step-0 summary line apart from Phase 199
@@ -564,6 +657,9 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   - a never-returning result type, which would retire the twins: a roster row owed in
     `lowering-and-emit`, for the session to open;
   - lower-level type variables over the library's signatures (`lowering-and-emit/LE99`).
+- **Owed before step 4a (R3):** a `revisit` of `E346`, trigger this SPEC's audit, narrowing
+  Q15 to parameters and to `tt-len` and symbolic `tt-rng` results; a `revisit` of `LE56`,
+  same trigger, J meeting results by `tal-sub?`. Both are the session's to dispatch.
 - **Follow-on:** `E346` steps 5 and 6; `E369`; owed rows (5) and (6) of the design's §6
   (the `rd-packed-cert.md:40-43` amendment, the `emitted-speed/X19` revisit against
   `:788`).
@@ -571,13 +667,22 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   WebAssembly's validation at load), FD-175 (proof-carrying code), FD-202 (Jasmin,
   regalloc2's operand constraints), FD-214 (the eBPF verifier's size argument against its
   memory argument for B4's extents, and its typing of a helper's error-or-size result with
-  `-MAX_ERRNO` as the floor at `LXBPFVERC:10196-10197`, which `t-kres` follows). Queries
+  `-MAX_ERRNO` as the floor at `LXBPFVERC:10196-10197`, which `t-kres` follows, and which
+  is also the precedent for `nb-unpack32`'s closed result: a callee's result range fixed
+  once and installed at every caller). The audit's queries: `records/findings.md` for
+  `refine_retval`, `retval_range` and `zero-extend` found FD-129 (x86's zero-extension of a
+  32-bit write, not a routine's result) and nothing else; a typed result range on a runtime
+  routine in TALx86, DTAL or CompCert's builtins stays owed with `LE77.md`'s R5. Queries
   run again at `2d22e083`: `records/findings.md` for `MAX_ERRNO`, `rustix`,
   `__syscall_ret`, `IS_ERR_VALUE` and `OwnedFd` returned nothing (FD-255 the last row).
   Owed, unpinned, as §10 states: Linux's `include/linux/err.h` (`MAX_ERRNO`,
   `IS_ERR_VALUE`), musl's `__syscall_ret`, rustix's owned-descriptor returns, Go's
-  `syscall` errno split; and the `fs.nr_open` ceiling this SPEC rests `send-badfd`'s
-  descriptor on (`fs/file.c`'s `sysctl_nr_open_max`). The design's `asm`
+  `syscall` errno split; the `fs.nr_open` ceiling this SPEC rests `send-badfd`'s
+  descriptor on (`fs/file.c`'s `sysctl_nr_open_max`); and the kernel's statement that a
+  descriptor it writes into `socketpair`'s `sv` or an `SCM_RIGHTS` array is a non-negative
+  `int`, which B11 does not need (the floor is the read's) and which a tighter descriptor
+  range would. The design's `asm`
+
   operand-constraint shapes stay owed.
 - **Related:** [[arcs/lowering-and-emit-arc]] `LE41` (`E300`), `LE51` (`E330`), `LE52`
   (`E319`), `LE54` (`E334`), `LE55` (`E336`), `LE59`, `LE64` (`E346`), `LE65`, `LE68`
@@ -586,3 +691,82 @@ element, 4b1 and 4b2 are the largest commits, and each lands alone.
   (`E262`), `N74`, `N75`; [[arcs/chirality-machine-arc]] `CM7`, `CM10`, `CM15`;
   [[arcs/syscall-custody-arc]] `SC4`, `SC8`; [[arcs/memory-discipline-arc]] `M15`, `M16`;
   `E199` (`send-badfd`); [[banks/attack-position]]; [[working-discipline]].
+
+## Audit, 2026-11-22 (SPEC level)
+
+Run by `pipeline-audit` at HEAD `6055d016` (`git diff --stat 2d22e083 6055d016 -- lib prog
+tools/test/run-tests.sh` is empty; Phase 199 still unclaimed), against the directions at the
+end of `docs/arcs/lowering-and-emit-arc.md` (`records/author-calls.md:812`) and
+`records/author-calls.md:821`. Probe on shredtower through `tools/contain/remote.sh -c HEAD`
+(rc 0, peak 25 MB under 3072), sources and logs in
+`records/probes/session-5ac3cc62-e410-audit.tar.xz`: `e120_pool_roundtrip` exits 42;
+`pool-read 4096 p 0 -1` dies by SIGBUS (135) in `nb-copy`'s loop, which stops at `n = 0`
+alone; `pool-write 4096 p (2^63 - 1)` of one byte dies by SIGSEGV (139), the end wrapping
+past `size < end`; `unpack-u32` of four `0xff` bytes reads `4294967295`, a zero-extended
+word.
+
+**Verdict: PASS, 19 fixes, no FLAG.** The revisits R3 names are pipeline steps, settled in
+direction by `:812` and `LE77.md` §2's argument, and step 0 orders them before J's result
+arm and step 4a.
+
+Fixes:
+
+1. **The descriptor reads (R3).** The `band` before the three mints made each word look
+   proved and left `nb-unpack32`'s result untyped. Replaced by a closed `tt-rng [0,
+   4294967295]` result on `nb-unpack32`, proved in the block by F12, F11 and F10 and
+   installed at every caller by F7; B11 reads floor 0 from it (§2, steps 2b, 4a, 4b1,
+   4b2, the order paragraph).
+2. **The revisits it needs,** named in step 0 and §5: `E346`'s Q15 (`LE64.md:388`, `E346
+   SPEC:298-299`) narrowed to parameters and to `tt-len` and symbolic `tt-rng` results;
+   `LE56`'s J (`LE56.md:494-498`) meeting results by `tal-sub?`.
+3. **J's result arm** in step 3, with rows J7 (closed result accepted, exit 42), J8
+   (refined parameter refused) and mutants MJR, MQ.
+4. **`i-mint` and `i-peel` sources through `ck-args`** (step 1), so `E346`'s `tal-sub?`
+   reaches a mint whose source holds a fact; under `tal-ty=?` a `tt-rng` source met no
+   `tt-i64` row.
+5. **B11's sources stated:** a compare's branch (F5) or a callee's closed result (F7),
+   never a mask (step 2b). ML8 rewritten to widen `nb-unpack32`'s result; ML9 added,
+   narrowing it so F10 refuses, which shows the fact is proved.
+6. **The raw copiers typed:** `nb-rcopy-in` and `nb-rcopy-out` at entries `(i tt-rng [0,
+   +inf))` and `(n tt-len k)`, looping while `i <i n`, so a negative count copies nothing
+   and each cell access is provable for `E346` step 6.
+7. **The pool's tests reset to safe:** `off <i 0`, `len <i 0` (read), `(size - off) <i
+   len`, each to `nb-arena-fail`, none wrapping; §1's moved behaviours become three; rows
+   K5, K6 against the probe's 135 and 139; mutants MP1, MP2; the fixtures in step 0's
+   baselines.
+8. **`t-kres`'s erasure run at its edges:** F5 gains a run leg through
+   `prog/e410-kres-subject.chiral` (exit 9 over -4096, -4095, -1, 0) and mutant MKE; K1
+   read only -22, mid-window. `emit-elf-m`'s fourth caller named.
+9. **The `E346` order made exact:** steps 2b and 4 need `E346` steps 1 and 2, not step 3,
+   which no step reads; B4 reads the walk's facts at the `i-sys`, not `tck-fn-acc`
+   (`E346` step 5, after this element's step 5); `ck-term`'s `t-kres` arm joins the
+   rebase.
+10. **A23** was a `bc-named` row at step 2a, where A25's wait refusal answers every
+    `bc-named` block, so M9 could never redden it; rewritten to a `bc-own` block carrying
+    `cv-known`.
+11. **A24** moved to step 6 for the same reason.
+12. **A30** needs the library's `Fd` row, which lands at 4b1; moved there, M10's A30 leg
+    with it.
+13. **A29 and A38** named library carriers (`Env`, `Pool`) whose rows land at step 4;
+    rewritten over fixture porttypes so they run at step 2a.
+14. **MKR's A27 leg** read B4's kind test through the address arm, which it does not use;
+    MKB added for A27.
+15. **MW's A7 leg** removed: an integer at a `cell` seat is `tt-i64`, which MW does not
+    touch.
+16. **ML1 reddened L3, which landed at step 5**, after ML1's step 4a; L3 now reads each
+    added block from 4a. ML5 moved to 4a, where the skip first runs, and ML6 to 4b2, where
+    the twin lands.
+17. **L9 and ML7** ran only where `E363` had landed; L9 now holds a pair `fold` collapses,
+    so ML7 convicts on any base.
+18. **The split:** "Step 0's converter dry run ... before step 1 lands" could not run, since
+    nothing types a block before step 3; the dry run moves to the first element's last
+    commit, on a scratch tree.
+19. **Citations:** `compile-back.chiral:425-429` (`probe-pruned`) to `:433-437`
+    (`back-program-x`); `bytes.chiral:59-61` to `:59-76`, the stop test at `:63`.
+
+Prior art: FD-214's eBPF pin is also the precedent for a closed result range fixed at a
+callee and installed at every caller; the queries are in §5, and typed result ranges of
+runtime routines in TALx86, DTAL and CompCert stay owed with `LE77.md`'s R5.
+
+Next step: the session dispatches the two revisits (`E346` Q15, `LE56` J). Steps 1, 2a,
+2c and 3 less its result arm may build before they return.
