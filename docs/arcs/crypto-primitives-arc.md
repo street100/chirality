@@ -1474,3 +1474,11 @@ One research row owed by `crypto-primitives/K63`'s position sweep (`docs/arcs/pa
 | # | question | serves |
 |---|---|---|
 | KG9 | rollback of a store to an older copy of itself with no outside party: the audit record's chain does not detect it, since an older copy is a valid prefix with its own aggregate and a captor reseals the state to match (`docs/arcs/parts/crypto-primitives-K63.md:623`), and FD-108, `KG6`'s answer, settles rewrite and truncation and leaves rollback open (`docs/arcs/parts/crypto-primitives-K63.md:635-638`). What published work says a single holder of a log or a store can and cannot detect of its own rollback | `K63`, `key-custody/KC74` |
+
+## Roster, row added 2026-11-23
+
+Registered by `E412`'s SPEC audit (lowering-and-emit) for this lane to take, appended so no cited line above moves. `E220`'s roster row is `K59`.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K81` | a `revisit` of `E220`'s SPEC with `E412`'s step 4 as its trigger, owed before that step lands (`docs/elements/specs/E412-one-byte-cell-pack-u8-SPEC.md` §2, R11). Step 4 puts the field's values at the byte type and moves GF(2^8) from Q2's masked 0x11B form (`lib/crypto/prim.chiral:3-13`) to FIPS-197's xtime form, the shift masked and the reduction `(band R283 255)`. Measured at the audit (`records/probes/session-5ac3cc62-e412-audit.tar.xz`): for every `R283` with bit 8 set the two forms agree at all 65,536 pairs, so M-11D's and M-101's pinned sets hold; M3 (`R283` to 27) is equivalent under xtime, and every edit that lets a product leave the byte is refused at load, which Phase 42's judge scores as a failed mutant (`prog/gate-shamir.chiral:648-661`), so M3 leaves the mutant list for a refusal row and F2 keeps no mutant. Also owed: steps 6 and 7 name `pm-b1` (M-ALLOC, M-CAT), which step 4 folds into `pack-u8`, and Z2's allocation pins move with a one-byte cell if step 6 lands first; the catalog row's "under 0x11B" and its six mutants follow | combine | decision | new | 3 | open | `E220` |
