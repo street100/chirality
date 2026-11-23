@@ -1,0 +1,10 @@
+# Paused builds, 5ac3cc62, 2026-11-23
+
+The author paused the session ("pause work sub running low"). Two builds were stopped mid-run on shredtower; their uncommitted source changes are saved here as patches (`bin/chirality-bin` excluded, regenerate it).
+
+| patch | element | base | state when stopped |
+|---|---|---|---|
+| `e393-build.patch` | E393, the Pty and Secret routines (SPEC `docs/elements/specs/E393-pty-secret-externs-reach-routines-SPEC.md`, Phase 194) | `b50d046e` | build agent mid-run; agreement, Phase 194 and suite not yet reported; record LE-55 reserved |
+| `e398-build.patch` | E398, a default-only case lowers (SPEC `docs/elements/specs/E398-default-only-case-lowers-default-SPEC.md`, Phase 193) | `ca78647f` | build agent mid-run; not yet reported; record LE-56 reserved |
+
+To resume: a fresh worktree of HEAD, `git apply --3way <patch>`, then run the build rule (`docs/definitions/working-discipline.md`) on shredtower through `tools/contain/remote.sh -w`: the generation sequence, the SPEC's phase with its mutants, the full suite against HEAD's base; land under the queue's LOCK. The agent worktrees `.claude/worktrees/agent-a47f9818b1e1eb8f1` (E393) and `agent-a53a2d3c4470d5dbe` (E398) also still hold the trees, binaries included.

@@ -1,0 +1,637 @@
+diff --git a/lib/lowering/upper/lower.chiral b/lib/lowering/upper/lower.chiral
+index 52afe2ff..6fef6ea1 100644
+--- a/lib/lowering/upper/lower.chiral
++++ b/lib/lowering/upper/lower.chiral
+@@ -189,6 +189,11 @@
+         (case (ctor-data ds cn)
+           ((some dn) (tt-data dn nil))
+           ((none) sty))))))))))
++; E398: a case with no constructor arm dispatches on nothing, so where case-sty
++; finds no data type its default is the whole case (the kernel refused one with
++; neither arm nor default). none: the case on non-data refusal stands.
++(def armless-dflt (-> (List LCArm) (Maybe LCore) (Maybe LCore))
++  (lam (arms dflt) (case arms (nil dflt) (_ (none)))))
+ (def ce-prims (-> CEnv (List (Pair Str TalSig))) (lam (c) (case c ((cenv p f d l) p))))
+ (def ce-fns   (-> CEnv (List (Pair Str TalSig))) (lam (c) (case c ((cenv p f d l) f))))
+ (def ce-datas (-> CEnv (List DData)) (lam (c) (case c ((cenv p f d l) d))))
+@@ -362,7 +367,9 @@
+       ((er-skip r) (er-skip r))
+       ((er-ok src sty instrs2 st2) (case (case-sty (ce-datas ce) sty arms)
+         ((tt-data dn dargs) (outline ce env src (tt-data dn dargs) arms dflt instrs2 exty st2))
+-        (_ (er-skip "case on non-data"))))))))
++        (_ (case (armless-dflt arms dflt)
++          ((some d) (expr ce env d instrs2 expected st2))
++          (none (er-skip "case on non-data"))))))))))
+ 
+ (def outline (lam (ce env src sty arms dflt instrs exty s0)
+   (case s0 ((st nreg extra fns ncase name)
+@@ -411,7 +418,9 @@
+           ((tb-ok branches st3) (case (tail-default ce env dflt expected st3)
+             ((td-skip r) (tr-skip r))
+             ((td-ok default st4) (tr-ok (block instrs2 (tt-case src branches default)) st4))))))))
+-      (_ (tr-skip "case on non-data")))))))
++      (_ (case (armless-dflt arms dflt)
++        ((some d) (tail ce env d expected instrs2 st2))
++        (none (tr-skip "case on non-data")))))))))
+ 
+ (def tail-branches (lam (ce env ctors arms expected st)
+   (case arms
+diff --git a/prog/gate-default-only-case.chiral b/prog/gate-default-only-case.chiral
+new file mode 100644
+index 00000000..850a980f
+--- /dev/null
++++ b/prog/gate-default-only-case.chiral
+@@ -0,0 +1,287 @@
++; gate-default-only-case.chiral -- E398's native judge, suite Phase 193
++; (docs/elements/specs/E398-default-only-case-lowers-default-SPEC.md §3 step 3,
++; §4). A raw entry module, its entry `gate-default-only-case-main`, built by
++; tools/test/judge.sh's `judge_build` with the promoted binary and run last by
++; tools/test/default-only-case.sh, which hands it its inputs on stdin as lines:
++;
++;   chirality <path>        bin/chirality, the front door each fixture is built
++;                           through. A child of gj-run starts with an empty
++;                           environment, so the judge hands the compiler to it
++;                           as CHIRALITY_COMPILE itself
++;   compiler <path>         the compiler under test
++;   scratch <dir>           where the judge writes the fixtures' ELFs
++;   fixture <id> <path>     tools/test/samples/e398/<id>.prog, w1 to w13
++;   h1 <elf>                tools/test/samples/e398/h1.prog built over lib/
++;   mode full               run the mutant rows
++;   mut <name> <base-src> <mut-src> <cc> <h1>   one per mutant, M0 first: the
++;                           compiler built from prog/compiler.prog over a scratch
++;                           lib/ holding its edit, and h1 built over that lib/
++;
++; The rows, 10, each over one compiler and one h1:
++;
++;   R1  w1 (a nested-case scrutinee, tail-case) exits 7, its ELF equal to w8's
++;   R2  w2 (a scrutinee out of a polymorphic field) exits 7
++;   R3  w5 (the scrutinee under the) exits 7, its ELF equal to w8's
++;   R4  w6 (w1 as a let's value, expr-case) exits 7
++;   R5  w7 (an effectful scrutinee, tail-case) prints s, exits 7
++;   R6  w11 (w7 as a let's value, expr-case) prints s, exits 7
++;   R7  w12 (the default reads the parameter k, tail-case) exits 7
++;   R8  w13 (w12 as a let's value, expr-case) exits 7
++;   R9  controls: w8 and w9 exit 7, w10 prints s and exits 7
++;   R10 h1 prints L1 ok, L2 to L3 skip, L4 ok, L5 to L6 skip, one per line
++;
++;   M   the seven mutants are handed in, in the table's order
++;   M0 ... MRt  each mutant's red set over R1-R10 against its pinned set (§4).
++;       A mutant is read only when the compiler under test is green
++;
++; The judge imports the floor it runs on and the preludes, and nothing of what
++; it judges: the fixtures, the compilers and h1 are built by others. It declares
++; no extern and no porttype.
++
++(import "prelude/prelude")
++(import "prelude/list")
++(import "prelude/string")
++(import "ports/ports")
++(import "runtime/proc")
++(import "evidence/expect")
++(import "evidence/gate-judge")
++
++; ---- inputs ----------------------------------------------------------------
++
++(def dc-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
++(def dc-after (-> Str Str Str) (lam (key l) (str-sub l (+ (str-len key) 1) (str-len l))))
++(def dc-get (-> Str (List Str) Str)
++  (lam (key ls)
++    (case ls
++      (nil "")
++      ((cons l r)
++        (case (str-starts-with (str-cat key " ") l)
++          (true (dc-after key l))
++          (false (dc-get key r)))))))
++(def dc-all (-> Str (List Str) (List Str))
++  (lam (key ls)
++    (case ls
++      (nil (the (List Str) nil))
++      ((cons l r)
++        (case (str-starts-with (str-cat key " ") l)
++          (true (cons (dc-after key l) (dc-all key r)))
++          (false (dc-all key r)))))))
++(def dc-nth (-> I64 (List Str) Str)
++  (lam (k ls) (case ls (nil "") ((cons h t) (case (=i k 0) (true h) (false (dc-nth (- k 1) t)))))))
++(def dc-read (=> Str Bytes)
++  (lam (p)
++    (case (=i (str-len p) 0)
++      (true (str->bytes ""))
++      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
++(def dc-flat (-> Str Str) (lam (s) (str-replace s "\n" "|")))
++
++; ---- runs ------------------------------------------------------------------
++
++(def dc-deadline Deadline (dl-ms 60000))
++(def dc-cc-deadline Deadline (dl-ms 300000))
++
++; a run, as how it ended and what it wrote to stdout
++(data DcOut () (dc-out (seen Str) (out Str)))
++(def dc-outcome (-> GjRunR DcOut)
++  (lam (r)
++    (case r
++      ((gj-ran x o e) (dc-out (gj-run-show r) (gj-obs-text o)))
++      ((gj-signaled s o e) (dc-out (gj-run-show r) (bytes->str o)))
++      ((gj-timed-out o e) (dc-out (gj-run-show r) (bytes->str o)))
++      (_ (dc-out (gj-run-show r) "")))))
++(def dc-run (=> Str DcOut)
++  (lam (p)
++    (case (=i (str-len p) 0)
++      (true (dc-out "not built" ""))
++      (false (dc-outcome (gj-run p dc-deadline gr-none))))))
++(def dc-seen (-> DcOut Str) (lam (o) (case o ((dc-out s t) s))))
++(def dc-text (-> DcOut Str) (lam (o) (case o ((dc-out s t) t))))
++
++; `CHIRALITY_COMPILE=CC chirality compile SRC -o OUT`, the paths handed to the shell as arguments
++(def dc-compile (=> Str Str Str Str GjRunR)
++  (lam (bin cc src out)
++    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "rm -f \"$2\"; CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out (cons cc nil)))))))
++      dc-cc-deadline gr-none)))
++; a fixture built; "" when it built, else why not
++(def dc-build (=> Str Str Str Str Str)
++  (lam (bin cc src out)
++    (case (=i (str-len cc) 0)
++      (true "no compiler")
++      (false
++        (let (b (dc-compile bin cc src out))
++          (case b
++            ((gj-ran x o e)
++              (case x
++                ((ob-exit code) (case (=i code 0) (true "") (false (str-cat "did not build: " (dc-flat (gj-obs-text e))))))
++                (_ (str-cat "did not build: " (gj-run-show b)))))
++            (_ (str-cat "did not build: " (gj-run-show b)))))))))
++
++; one fixture under one compiler: why it did not build ("" when it did), its ELF's bytes, its run
++(data DcFx () (dc-fx (built Str) (elf Bytes) (run DcOut)))
++(def dc-fx-of (=> Str Str Str Str Str DcFx)
++  (lam (bin cc scr tag src)
++    (let (out (dc-c3 scr "/" (str-cat tag ".elf")))
++      (let (b (dc-build bin cc src out))
++        (case (=i (str-len b) 0)
++          (true (dc-fx b (dc-read out) (dc-run out)))
++          (false (dc-fx b (str->bytes "") (dc-out "" ""))))))))
++(def dc-fx-built (-> DcFx Str) (lam (f) (case f ((dc-fx b e r) b))))
++(def dc-fx-elf (-> DcFx Bytes) (lam (f) (case f ((dc-fx b e r) e))))
++(def dc-fx-run (-> DcFx DcOut) (lam (f) (case f ((dc-fx b e r) r))))
++
++; why a fixture's run is not exit 7 with stdout `want`; "" when it is
++(def dc-ends (-> DcFx Str Str)
++  (lam (f want)
++    (case (=i (str-len (dc-fx-built f)) 0)
++      (false (dc-fx-built f))
++      (true
++        (let (got (dc-c3 (dc-seen (dc-fx-run f)) ", stdout " (dc-flat (dc-text (dc-fx-run f)))))
++          (let (w (dc-c3 "ran, exit 7" ", stdout " (dc-flat want)))
++            (case (str-eq got w) (true "") (false (dc-c3 got ", want " w)))))))))
++; dc-ends, then the ELF equal to the hand-lowered form's
++(def dc-ends-as (-> DcFx DcFx Str)
++  (lam (f w8)
++    (let (e (dc-ends f ""))
++      (case (=i (str-len e) 0)
++        (false e)
++        (true
++          (case (and (<i 0 (blen (dc-fx-elf w8))) (bytes=? (dc-fx-elf f) (dc-fx-elf w8)))
++            (true "")
++            (false "ran, exit 7, but its ELF is not w8's under the same compiler")))))))
++(def dc-both (-> Str Str Str)
++  (lam (a b)
++    (case (=i (str-len a) 0)
++      (true b)
++      (false (case (=i (str-len b) 0) (true a) (false (dc-c3 a "; " b)))))))
++
++; ---- the rows ----------------------------------------------------------------
++
++(data DcRow () (dc-row (label Str) (title Str) (why Str)))
++
++(def dc-h1-want Str "L1 ok\nL2 skip case on non-data\nL3 skip case on non-data\nL4 ok\nL5 skip case on non-data\nL6 skip case on non-data\n")
++(def dc-r10 (=> Str DcRow)
++  (lam (h1)
++    (let (o (dc-run h1))
++      (let (got (dc-c3 (dc-seen o) ", stdout " (dc-flat (dc-text o))))
++        (let (w (dc-c3 "ran, exit 0" ", stdout " (dc-flat dc-h1-want)))
++          (dc-row "R10" "h1 over the lib/ under test: L1 and L4 lower, L2 L3 L5 L6 skip case on non-data"
++            (case (str-eq got w) (true "") (false (dc-c3 got ", want " w)))))))))
++
++(def dc-fx-path (-> Str (List Str) Str)
++  (lam (id fs)
++    (case fs
++      (nil "")
++      ((cons f r) (case (str-starts-with (str-cat id " ") f) (true (dc-after id f)) (false (dc-fx-path id r)))))))
++
++; fixture ID under the compiler CC, its ELF at SCR/TAG.ID.elf
++(def dc-fx-at (=> Str Str Str Str (List Str) Str DcFx)
++  (lam (bin cc scr tag fs id)
++    (dc-fx-of bin cc scr (dc-c3 tag "." id) (dc-fx-path id fs))))
++
++(def dc-rows (=> Str Str Str Str (List Str) Str (List DcRow))
++  (lam (bin cc scr tag fs h1)
++    (let (w8 (dc-fx-at bin cc scr tag fs "w8"))
++      (let (w9 (dc-fx-at bin cc scr tag fs "w9"))
++        (let (w10 (dc-fx-at bin cc scr tag fs "w10"))
++          (cons (dc-row "R1" "w1, a nested-case scrutinee in tail-case: exit 7, its ELF w8's" (dc-ends-as (dc-fx-at bin cc scr tag fs "w1") w8))
++          (cons (dc-row "R2" "w2, a scrutinee out of a polymorphic field: exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w2") ""))
++          (cons (dc-row "R3" "w5, the scrutinee under the: exit 7, its ELF w8's" (dc-ends-as (dc-fx-at bin cc scr tag fs "w5") w8))
++          (cons (dc-row "R4" "w6, w1 as a let's value in expr-case: exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w6") ""))
++          (cons (dc-row "R5" "w7, an effectful scrutinee in tail-case: prints s, exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w7") "s\n"))
++          (cons (dc-row "R6" "w11, w7 as a let's value in expr-case: prints s, exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w11") "s\n"))
++          (cons (dc-row "R7" "w12, the default reads the parameter k in tail-case: exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w12") ""))
++          (cons (dc-row "R8" "w13, w12 as a let's value in expr-case: exit 7" (dc-ends (dc-fx-at bin cc scr tag fs "w13") ""))
++          (cons (dc-row "R9" "controls: w8 and w9 exit 7, w10 prints s and exits 7"
++                  (dc-both (dc-both (dc-ends w8 "") (dc-ends w9 "")) (dc-ends w10 "s\n")))
++          (cons (dc-r10 h1)
++            (the (List DcRow) nil))))))))))))))))
++
++(declare dc-print (=> GjCount (List DcRow) GjCount))
++(def dc-print
++  (lam (c rs)
++    (case rs
++      (nil c)
++      ((cons r q)
++        (case r
++          ((dc-row l t w)
++            (case (=i (str-len w) 0)
++              (true (dc-print (gj-ok c (dc-c3 l " " t)) q))
++              (false (dc-print (gj-fail c (dc-c3 l " " t) w) q)))))))))
++(declare dc-reds (-> (List DcRow) Str))
++(def dc-reds
++  (lam (rs)
++    (case rs
++      (nil "")
++      ((cons r q)
++        (case r
++          ((dc-row l t w)
++            (case (=i (str-len w) 0) (true (dc-reds q)) (false (dc-c3 l " " (dc-reds q))))))))))
++
++; ---- the mutants -------------------------------------------------------------
++
++(def dc-pinned (-> Str Str)
++  (lam (m)
++    (cond ((str-eq m "M0") "")
++          ((str-eq m "ME") "R6 ")
++          ((str-eq m "MT") "R1 R3 R5 ")
++          ((str-eq m "MA") "R10 ")
++          ((str-eq m "MB") "R7 R8 ")
++          ((str-eq m "MRe") "R4 R6 R8 R10 ")
++          ((str-eq m "MRt") "R1 R2 R3 R5 R7 R10 ")
++          (else "?"))))
++(def dc-what (-> Str Str)
++  (lam (m)
++    (cond ((str-eq m "M0") "an unedited scratch lib/")
++          ((str-eq m "ME") "expr-case's arm lowers the default after instrs, the scrutinee dropped")
++          ((str-eq m "MT") "tail-case's arm lowers the default after instrs, the scrutinee dropped")
++          ((str-eq m "MA") "the guard dropped, armless-dflt arms dflt to dflt at both sites")
++          ((str-eq m "MB") "the default lowered with the scrutinee bound at both sites")
++          ((str-eq m "MRe") "expr-case's arm restored to the refusal")
++          ((str-eq m "MRt") "tail-case's arm restored to the refusal")
++          (else "unlisted"))))
++(def dc-mut-names Str "M0 ME MT MA MB MRe MRt ")
++
++(def dc-mut (=> GjCount Bool Str Str (List Str) Str GjCount)
++  (lam (c green bin scr fs m)
++    (let (w (str-split " " m))
++      (let (l (dc-nth 0 w))
++        (let (label (dc-c3 l " " (dc-what l)))
++          (let (base (dc-read (dc-nth 1 w)))
++            (let (mut (dc-read (dc-nth 2 w)))
++              (case (or (or (=i (blen base) 0) (=i (blen mut) 0))
++                        (case (str-eq l "M0") (true (not (bytes=? base mut))) (false (bytes=? base mut))))
++                (true (gj-fail c label "the mutant source is empty, or equal to the base (unequal for M0)"))
++                (false
++                  (case green
++                    (false (gj-fail c label "the compiler under test is red, so no mutant is read"))
++                    (true
++                      (let (reds (dc-reds (dc-rows bin (dc-nth 3 w) scr l fs (dc-nth 4 w))))
++                        (case (str-eq reds (dc-pinned l))
++                          (true (gj-ok c (dc-c3 label ": RUN, red set [" (str-cat reds "]"))))
++                          (false (gj-fail c label (dc-c3 "red set [" reds (dc-c3 "], pinned [" (dc-pinned l) "]")))))))))))))))))
++(declare dc-muts (=> GjCount Bool Str Str (List Str) (List Str) GjCount))
++(def dc-muts
++  (lam (c g bin scr fs ms)
++    (case ms (nil c) ((cons m r) (dc-muts (dc-mut c g bin scr fs m) g bin scr fs r)))))
++(declare dc-labels (-> (List Str) Str))
++(def dc-labels (lam (ms) (case ms (nil "") ((cons m r) (dc-c3 (dc-nth 0 (str-split " " m)) " " (dc-labels r))))))
++
++(def gate-default-only-case-main (=> I64 I64)
++  (lam (n)
++    (let (ls (gj-stdin-lines unit))
++      (let (bin (dc-get "chirality" ls))
++        (let (cc (dc-get "compiler" ls))
++          (let (scr (dc-get "scratch" ls))
++            (let (fs (dc-all "fixture" ls))
++              (let (rows (dc-rows bin cc scr "cut" fs (dc-get "h1" ls)))
++                (let (green (=i (str-len (dc-reds rows)) 0))
++                  (let (c1 (dc-print gj-zero rows))
++                    (case (str-eq (dc-get "mode" ls) "full")
++                      (false (gj-tally "default-only-case" c1))
++                      (true
++                        (let (ms (dc-all "mut" ls))
++                          (let (c2 (case (str-eq (dc-labels ms) dc-mut-names)
++                                     (true (gj-ok c1 "M the seven mutants are handed in, in the table's order"))
++                                     (false (gj-fail c1 "M the seven mutants are handed in, in the table's order"
++                                              (dc-c3 "got [" (dc-labels ms) (dc-c3 "], want [" dc-mut-names "]"))))))
++                            (gj-tally "default-only-case" (dc-muts c2 green bin scr fs ms))))))))))))))))
+diff --git a/tools/test/default-only-case.sh b/tools/test/default-only-case.sh
+new file mode 100755
+index 00000000..44814634
+--- /dev/null
++++ b/tools/test/default-only-case.sh
+@@ -0,0 +1,130 @@
++#!/usr/bin/env bash
++# default-only-case.sh -- a default-only case lowers to its default (E398),
++# suite phase 193.
++#
++# The front end of a native gate: it builds and judges nothing itself. Every
++# verdict is a row of prog/gate-default-only-case.chiral, built with the
++# promoted binary through tools/test/judge.sh's `judge_build` and run as this
++# file's last command, its inputs handed on stdin as lines. The rows and the
++# mutants are listed in the judge's header and in
++# docs/elements/specs/E398-default-only-case-lowers-default-SPEC.md §4. What is
++# here:
++#
++#   - the eleven fixtures tools/test/samples/e398/w*.prog, handed on by path,
++#     and $CC as the `compiler` line; the judge builds each through bin/chirality
++#     with CHIRALITY_COMPILE set to it;
++#   - h1, tools/test/samples/e398/h1.prog: compile-fn over hand LCore with no
++#     data type in scope, built by $CC over the lib/ under test (the build_raw
++#     LIBDIR idiom, tools/test/tal-check.sh), so it runs that lib/'s walkers;
++#   - M0 and the six mutants of SPEC §4, each a compiler built by
++#     tools/test/mutant.sh's `mutant_build` from prog/compiler.prog over a
++#     scratch lib/ with its edit to lowering/upper/lower.chiral (none for M0),
++#     and h1 built over that same scratch lib/. MB edits two sites, so its first
++#     edit is made on a scratch tree that `mutant_build` then copies.
++#
++# Each edit is refused unless its needle occurs the stated number of times. A
++# refused edit hands in the base source as the mutant's, which the judge reads
++# red. A failed build leaves an empty path, which the judge reads as not built.
++# No `timeout` and no stderr file: every deadline is the judge's, through gj-run
++# (records/author-calls.md:546, :547).
++set -uo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++# a bare run contains itself, as run-tests.sh does; inside the suite this does nothing
++[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$HERE/../contain/contain.sh" -- bash "$HERE/default-only-case.sh" "$@"
++REPO="$(cd "$HERE/../.." && pwd)"
++
++CC="${CHIRALITY_COMPILE:-}"
++[ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
++[ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
++JB_REPO="$REPO"
++# shellcheck disable=SC1091
++. "$HERE/judge.sh"
++# each mutant is a mutated tree (bin/chirality-resolve.sh:80-82)
++export CHIRALITY_NO_CACHE=1
++
++S="$(mktemp -d)"
++trap 'rm -rf "$S"' EXIT
++FX="$HERE/samples/e398"
++K=lowering/upper/lower.chiral
++export CHIRALITY_MUTANT_DIR="$S/mut" CHIRALITY_MUTANT_BASE="$CC"
++mkdir -p "$S/mut" "$S/elf"
++# shellcheck disable=SC1091
++. "$HERE/mutant.sh"
++
++say() { echo "  build $1"; }
++
++# h1 LIB OUT -> h1 built by $CC over LIB; an empty path when it did not build
++h1() {
++  rm -f "$2"
++  ( cd "$REPO" && chirality_blob_file "$1:$REPO/prog" "$FX/h1.prog" ) >"$2.blob" 2>/dev/null \
++    && ( ulimit -s unlimited; "$CC" <"$2.blob" >"$2" 2>/dev/null ) && [ -s "$2" ] && chmod +x "$2" \
++    && { rm -f "$2.blob"; printf '%s' "$2"; return; }
++  rm -f "$2" "$2.blob"; say "h1 over $1 did not build" >&2
++}
++
++LINES="$S/lines"
++{
++  echo "chirality $REPO/bin/chirality"
++  echo "compiler $CC"
++  echo "scratch $S/elf"
++  for f in w1 w2 w5 w6 w7 w8 w9 w10 w11 w12 w13; do echo "fixture $f $FX/$f.prog"; done
++  echo "h1 $(h1 "$REPO/lib" "$S/h1.base")"
++  echo "mode full"
++} >"$LINES"
++
++# mutant NAME WANT OLD NEW -> a `mut` line; NAME M0 makes no edit
++mutant() {
++  local name="$1" want="${2:-}" old="${3:-}" new="${4:-}" cc
++  if [ "$name" = M0 ]; then
++    # not mutant_build: its mut_sub drops the file's last newline, so M0's
++    # source would not equal the base's. The same build, with no substitution.
++    local t="$S/mut/tree-M0"
++    rm -rf "$t"; mkdir -p "$t"; cp -a "$REPO/lib" "$REPO/prog" "$REPO/bin" "$t/"
++    ( cd "$t" && . "$t/bin/chirality-resolve.sh" && chirality_blob_file "lib:prog" prog/compiler.prog ) >"$S/M0.cblob" 2>/dev/null \
++      && ( ulimit -s unlimited; "$CC" <"$S/M0.cblob" >"$S/M0.cc" 2>/dev/null ) && [ -s "$S/M0.cc" ] && chmod +x "$S/M0.cc" \
++      && cc="$S/M0.cc" || cc="FAIL:build"
++    rm -f "$S/M0.cblob"
++  else
++    cc="$(mutant_build "$name" "lib/$K" "$want" "$old" "$new")"
++  fi
++  local tree="$S/mut/tree-$name" src="$S/$name.src" hp=""
++  case "$cc" in
++    FAIL:*) say "$name: $cc"; cc=""; cp "$REPO/lib/$K" "$src"
++            [ "$name" = M0 ] && : >"$src" ;;
++    *) cp "$tree/lib/$K" "$src"; hp="$(h1 "$tree/lib" "$S/h1.$name")" ;;
++  esac
++  echo "mut $name $REPO/lib/$K $src $cc $hp" >>"$LINES"
++  rm -rf "$tree"
++}
++
++E_ARM='(_ (case (armless-dflt arms dflt)
++          ((some d) (expr ce env d instrs2 expected st2))
++          (none (er-skip "case on non-data"))))'
++T_ARM='(_ (case (armless-dflt arms dflt)
++        ((some d) (tail ce env d expected instrs2 st2))
++        (none (tr-skip "case on non-data"))))'
++BENV='(l-snoc (Pair I64 TalTy) env (pair src sty))'
++
++mutant M0
++mutant ME 1 '(expr ce env d instrs2 expected st2)' '(expr ce env d instrs expected st2)'
++mutant MT 1 '(tail ce env d expected instrs2 st2)' '(tail ce env d expected instrs st2)'
++mutant MA 2 '(case (armless-dflt arms dflt)' '(case dflt'
++# MB: the expr-case site on a scratch source tree, the tail-case site by mutant_build
++MBT="$S/mb-src"
++mkdir -p "$MBT"; cp -a "$REPO/lib" "$REPO/prog" "$REPO/bin" "$MBT/"
++if [ "$(mut_count "$MBT/lib/$K" '(expr ce env d instrs2')" = 1 ]; then
++  mut_sub "$MBT/lib/$K" '(expr ce env d instrs2' "(expr ce $BENV d instrs2"
++  CHIRALITY_MUTANT_SRC="$MBT" mutant MB 1 '(tail ce env d expected instrs2' "(tail ce $BENV d expected instrs2"
++else
++  say "MB: refused: the expr-case needle did not match once"
++  echo "mut MB $REPO/lib/$K $REPO/lib/$K" >>"$LINES"
++fi
++rm -rf "$MBT"
++mutant MRe 1 "$E_ARM" '(_ (er-skip "case on non-data"))'
++mutant MRt 1 "$T_ARM" '(_ (tr-skip "case on non-data"))'
++
++# the judge, last
++judge_build "$REPO/prog/gate-default-only-case.chiral" gate-default-only-case-main "$S/judge" \
++  || { echo "  FAIL  the judge did not build"; echo "  default-only-case: 0 passed, 1 failed"; exit 1; }
++( ulimit -s unlimited; "$S/judge" <"$LINES" )
+diff --git a/tools/test/run-tests.sh b/tools/test/run-tests.sh
+index 9abf12cb..14ed24e4 100755
+--- a/tools/test/run-tests.sh
++++ b/tools/test/run-tests.sh
+@@ -445,6 +445,7 @@ run_phase 165 "the singleton prune keeps every global its Sig names (E364)" prun
+ run_phase 177 "every porttype is carried as its own name (E383)" porttype-carrier.sh
+ run_phase 190 "a socket write that neither blocks nor signals (E406)" try-send.sh
+ run_phase 191 "the clock, socket and environment routines (E392)" host-routines.sh
++run_phase 193 "a default-only case lowers to its default (E398)" default-only-case.sh
+ run_phase 197 "the fixed-point coordinate: the denominator and the affine kind ride the type (E409)" fixed-point.sh
+ run_phase 201 "arithmetic transfer functions over the refinement domain (E411)" refine-arith.sh
+ 
+diff --git a/tools/test/samples/e398/h1.prog b/tools/test/samples/e398/h1.prog
+new file mode 100644
+index 00000000..d765f16c
+--- /dev/null
++++ b/tools/test/samples/e398/h1.prog
+@@ -0,0 +1,22 @@
++; h1: in process, compile-fn over hand LCore with no data in scope, so case-sty
++; answers the word for every scrutinee. Prints one line per row; asserts nothing.
++(import "prelude/prelude")
++(import "lowering/upper/lower")
++(import "ports/stdio")
++(def h-ce CEnv (cenv nil nil nil nil))
++(def h-show (-> Str LowE Str) (lam (tag r) (case r
++  ((le-ok m x) (str-cat tag " ok\n"))
++  ((le-skip why) (str-cat tag (str-cat " skip " (str-cat why "\n")))))))
++(def h-run (-> Str LCore Str) (lam (tag body)
++  (h-show tag (compile-fn h-ce tag (lc-lam body) (cons (tt-word) nil) nil (tt-i64)))))
++(def h-arm (List LCArm) (cons (lc-arm "zz" 0 (lc-lit-i 1)) nil))
++(def h-d (Maybe LCore) (some (lc-lit-i 7)))
++(def h-let (-> LCore LCore) (lam (c) (lc-let 1 c (lc-var 0))))
++(def compile-main (=> I64 I64) (lam (n)
++  (let ((_ (put (h-run "L1" (lc-case (lc-var 0) nil h-d)))))
++  (let ((_ (put (h-run "L2" (lc-case (lc-var 0) h-arm h-d)))))
++  (let ((_ (put (h-run "L3" (lc-case (lc-var 0) nil (none))))))
++  (let ((_ (put (h-run "L4" (h-let (lc-case (lc-var 0) nil h-d))))))
++  (let ((_ (put (h-run "L5" (h-let (lc-case (lc-var 0) h-arm h-d))))))
++  (let ((_ (put (h-run "L6" (h-let (lc-case (lc-var 0) nil (none)))))))
++  0))))))))
+diff --git a/tools/test/samples/e398/w1.prog b/tools/test/samples/e398/w1.prog
+new file mode 100644
+index 00000000..5ba12af2
+--- /dev/null
++++ b/tools/test/samples/e398/w1.prog
+@@ -0,0 +1,5 @@
++; w1: b5 verbatim with compile-main exiting f's answer
++(import "prelude/prelude")
++(data KK () (k1 (x I64)) (k2))
++(def f (-> Bool KK I64) (lam (b p) (case (case b (true p) (false p)) (_ 7))))
++(def compile-main (=> I64 I64) (lam (n) (f true (k2))))
+diff --git a/tools/test/samples/e398/w10.prog b/tools/test/samples/e398/w10.prog
+new file mode 100644
+index 00000000..944e32b7
+--- /dev/null
++++ b/tools/test/samples/e398/w10.prog
+@@ -0,0 +1,6 @@
++; w10: control: an effectful scrutinee typed by its data, default only (b6's path, does it run?)
++(import "prelude/prelude")
++(import "ports/stdio")
++(data KK () (k1 (x I64)) (k2))
++(def g (=> Bool KK) (lam (b) (let ((_ (put "s\n"))) (case b (true (k2)) (false (k2))))))
++(def compile-main (=> I64 I64) (lam (n) (case (g true) (_ 7))))
+diff --git a/tools/test/samples/e398/w11.prog b/tools/test/samples/e398/w11.prog
+new file mode 100644
+index 00000000..9cab2bc7
+--- /dev/null
++++ b/tools/test/samples/e398/w11.prog
+@@ -0,0 +1,6 @@
++; w11: w7 in expr-case position: the default-only case is a let's value, its scrutinee an effectful call
++(import "prelude/prelude")
++(import "ports/stdio")
++(data KK () (k1 (x I64)) (k2))
++(def g (=> Bool KK) (lam (b) (let ((_ (put "s\n"))) (case b (true (k2)) (false (k2))))))
++(def compile-main (=> I64 I64) (lam (n) (let (r (case (case true (true (g true)) (false (g false))) (_ 7))) (+ r 0))))
+diff --git a/tools/test/samples/e398/w12.prog b/tools/test/samples/e398/w12.prog
+new file mode 100644
+index 00000000..0c91ea87
+--- /dev/null
++++ b/tools/test/samples/e398/w12.prog
+@@ -0,0 +1,7 @@
++; w12: w2 with the default reading a parameter: the default binds nothing, so k is the caller's 7
++(import "prelude/prelude")
++(data Bx ((A (type 0))) (bx (v A)))
++(data KK () (k1 (x I64)) (k2))
++(def unbx (-> (0 A (type 0)) (Bx A) A) (lam (A b) (case b ((bx v) v))))
++(def f (-> (Bx KK) I64 I64) (lam (b k) (case (unbx KK b) (_ k))))
++(def compile-main (=> I64 I64) (lam (n) (f (bx (k2)) 7)))
+diff --git a/tools/test/samples/e398/w13.prog b/tools/test/samples/e398/w13.prog
+new file mode 100644
+index 00000000..ed6c256d
+--- /dev/null
++++ b/tools/test/samples/e398/w13.prog
+@@ -0,0 +1,7 @@
++; w13: w12 in expr-case position: the default reads a parameter, as a let's value
++(import "prelude/prelude")
++(data Bx ((A (type 0))) (bx (v A)))
++(data KK () (k1 (x I64)) (k2))
++(def unbx (-> (0 A (type 0)) (Bx A) A) (lam (A b) (case b ((bx v) v))))
++(def f (-> (Bx KK) I64 I64) (lam (b k) (let (r (case (unbx KK b) (_ k))) (+ r 0))))
++(def compile-main (=> I64 I64) (lam (n) (f (bx (k2)) 7)))
+diff --git a/tools/test/samples/e398/w2.prog b/tools/test/samples/e398/w2.prog
+new file mode 100644
+index 00000000..78a18bee
+--- /dev/null
++++ b/tools/test/samples/e398/w2.prog
+@@ -0,0 +1,7 @@
++; w2: a scrutinee out of a polymorphic container field, default only
++(import "prelude/prelude")
++(data Bx ((A (type 0))) (bx (v A)))
++(data KK () (k1 (x I64)) (k2))
++(def unbx (-> (0 A (type 0)) (Bx A) A) (lam (A b) (case b ((bx v) v))))
++(def f (-> (Bx KK) I64) (lam (b) (case (unbx KK b) (_ 7))))
++(def compile-main (=> I64 I64) (lam (n) (f (bx (k2)))))
+diff --git a/tools/test/samples/e398/w5.prog b/tools/test/samples/e398/w5.prog
+new file mode 100644
+index 00000000..a4eb585e
+--- /dev/null
++++ b/tools/test/samples/e398/w5.prog
+@@ -0,0 +1,5 @@
++; w5: w1 with the inner case annotated by its data type
++(import "prelude/prelude")
++(data KK () (k1 (x I64)) (k2))
++(def f (-> Bool KK I64) (lam (b p) (case (the KK (case b (true p) (false p))) (_ 7))))
++(def compile-main (=> I64 I64) (lam (n) (f true (k2))))
+diff --git a/tools/test/samples/e398/w6.prog b/tools/test/samples/e398/w6.prog
+new file mode 100644
+index 00000000..e5347467
+--- /dev/null
++++ b/tools/test/samples/e398/w6.prog
+@@ -0,0 +1,5 @@
++; w6: w1 in non-tail position: the default-only case is a let's value
++(import "prelude/prelude")
++(data KK () (k1 (x I64)) (k2))
++(def f (-> Bool KK I64) (lam (b p) (let (r (case (case b (true p) (false p)) (_ 7))) (+ r 0))))
++(def compile-main (=> I64 I64) (lam (n) (f true (k2))))
+diff --git a/tools/test/samples/e398/w7.prog b/tools/test/samples/e398/w7.prog
+new file mode 100644
+index 00000000..bbae2b31
+--- /dev/null
++++ b/tools/test/samples/e398/w7.prog
+@@ -0,0 +1,6 @@
++; w7: a default-only case whose scrutinee is an effectful call: does the scrutinee run?
++(import "prelude/prelude")
++(import "ports/stdio")
++(data KK () (k1 (x I64)) (k2))
++(def g (=> Bool KK) (lam (b) (let ((_ (put "s\n"))) (case b (true (k2)) (false (k2))))))
++(def compile-main (=> I64 I64) (lam (n) (case (case true (true (g true)) (false (g false))) (_ 7))))
+diff --git a/tools/test/samples/e398/w8.prog b/tools/test/samples/e398/w8.prog
+new file mode 100644
+index 00000000..380fdb56
+--- /dev/null
++++ b/tools/test/samples/e398/w8.prog
+@@ -0,0 +1,5 @@
++; w8: hand-lowered form of w1: the scrutinee bound and dropped, the default as body
++(import "prelude/prelude")
++(data KK () (k1 (x I64)) (k2))
++(def f (-> Bool KK I64) (lam (b p) (let (s (case b (true p) (false p))) 7)))
++(def compile-main (=> I64 I64) (lam (n) (f true (k2))))
+diff --git a/tools/test/samples/e398/w9.prog b/tools/test/samples/e398/w9.prog
+new file mode 100644
+index 00000000..02a42757
+--- /dev/null
++++ b/tools/test/samples/e398/w9.prog
+@@ -0,0 +1,5 @@
++; w9: control: w1 with one constructor arm beside the default (case-sty recovers KK)
++(import "prelude/prelude")
++(data KK () (k1 (x I64)) (k2))
++(def f (-> Bool KK I64) (lam (b p) (case (case b (true p) (false p)) ((k1 x) x) (_ 7))))
++(def compile-main (=> I64 I64) (lam (n) (f true (k2))))
