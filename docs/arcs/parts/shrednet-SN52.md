@@ -16,11 +16,12 @@ updated: 2026-11-22
 
 ## 1. The obligation
 
-- **The row:** every answer on the signpost path that an honest holder of the
-  same build cannot give reaches the router's failed-route record, keyed by
-  what the asker chose to ask, so the route by party stops offering that way
-  for that party; and every refusal an honest holder can cause stays
-  unrecorded, with the reason stated.
+- **The row:** every answer on the signpost path that the asker can prove no
+  honest holder of the same build gives reaches the router's failed-route
+  record, keyed by what the asker chose to ask, so the route by party stops
+  offering that way for that party; and every refusal an honest holder can
+  cause stays unrecorded, with the reason stated. A lie the asker cannot
+  prove records nothing and is a named limit (§The position).
 - **Serves:** requirement 4 of [[arcs/shrednet-arc]], "**Reach by identity,
   under rules.** A party is reached by its identity through hops and by no
   global name" (`docs/arcs/shrednet-arc.md:151-152`). Step 0 of the public walk
@@ -232,14 +233,17 @@ about a party. Fork K is which of the `key` arm's two cases record.
 | 11 | The collision arm | RESOLVED: K2. `signpost-judge`, when `mark-check` of the asked party's mark against the key answers anything but `mc-held`, compares the digest of `party-of` the key with the asked party's by `mark-digest-same`: equal answers a new arm, `signpost-checked-collides`, and differing answers `signpost-checked-key` as now. The holder's own judge never reaches either, its party being `party-of` the key | E402 SPEC `:251-256`, `:378-379`; gate K1 already builds both cases (`:537`) |
 | 12 | A2 on the record | RESOLVED: recorded. The answer dropped stays dropped and the entry still ends at its bound; the record is added | E402 SPEC `:327-329`; `signpost-size-least` and `signpost-size-limit` are read from `signpost.chiral` (design decision 13, `docs/arcs/parts/shrednet-SN21.md:283`) |
 | 13 | A threshold or a lapse | DEFERRED(`E381`) | a profile's value inside the write, unbuilt (`docs/arcs/parts/shrednet-SN18.md:1660-1664`) |
-| 14 | The lie set after `SN33` | DEFERRED(`shrednet/SN33`) | `SN33` moves `signpost-crypto-form` and fills the signature (`docs/arcs/parts/shrednet-SN21.md:322-324`): `signed` stops being a lie and an empty signature becomes one, and a key-bound party may let a record follow it across links (`docs/arcs/parts/shrednet-SN18.md:1635-1638`) |
+| 14 | The lie set after `SN33` | DEFERRED(`shrednet/SN33`) | `SN33` moves `signpost-crypto-form` in place, fills the signature and may raise `signpost-size-limit` (`docs/arcs/parts/shrednet-SN21.md:322-324`): `signed` stops being a lie and an empty signature becomes one, and a key-bound party may let a record follow it across links (`docs/arcs/parts/shrednet-SN18.md:1635-1638`). ⚑ Audit 2026-11-22: `SN33` also owes the transition. The frame names no form and no version (`docs/arcs/parts/shrednet-SN10.md:249`), so while two ends differ an upgraded honest holder's signed signpost, or one above the old limit, is recorded by an asker not yet upgraded, for its link's life (§The position, the skew row) |
 | 15 | The collision after `SN32` | DEFERRED(`shrednet/SN32`) | a collision-resistant mark (`docs/arcs/shrednet-arc.md:200`) makes the collides arm unreachable in practice; the arm stays and records nothing |
+| 16 | ⚑ Audit 2026-11-22: how long a bus record lives | NEEDS-AUTHOR (`records/author-calls.md:833`) | `E357`'s wake passes over `nl-bus` and a bus link closes only with the table (E357 SPEC `:214`, `:233`), so a party record on the bus lives for the table's life: one member's lie denies P over the bus to every member, past the liar's own view closing. `SN18` §19 item 3 refused a record of that reach for the relink (`docs/arcs/parts/shrednet-SN18.md:1616-1618`, *"a denial of a declared route for the table's life, which outlasts the forger"*). Each member writes only its own pool and reads the others' read-only (E357 SPEC `:1257-1260`), so the answering member is attributable, against `SN18` item 2's premise that a bus cannot tell which member lied (`:1593-1594`); libtorrent penalizes each sending peer and picks the piece again (LTTORRENT:4776, :4812-4854, FD-249) |
 
-No NEEDS-AUTHOR. Decisions 1 and 2 rest on one principle already applied by
-`SN18` §19 item 3: a record is right when it gives no attacker a denial past
-the link it acted on, and every recorded answer here is one only the
-answering link could have sent, short of a forger on an unsealed link
-(`SN30`'s limit, carried).
+⚑ Said until the audit of 2026-11-22: *"No NEEDS-AUTHOR."* Decisions 1 and 2
+rest on one principle already applied by `SN18` §19 item 3: a record is right
+when it gives no attacker a denial past the link it acted on, and every
+recorded answer here is one only the answering link could have sent, short
+of a forger on an unsealed link (`SN30`'s limit, carried). On a one-step
+stream or tether that holds. On a bus the link outlives every member, so the
+principle's two readings part: decision 16.
 
 ### The face, for the two SPECs
 
@@ -341,7 +345,11 @@ so today's state is absent for every class. CWE lines are `CVCWECSV`'s.
 | a report against a route the answer did not come over | 706 (`:600`) | construction: the route is the kind-3 entry's own, kept in `answered` beside the party, and the answer was accepted only from that route's first link (E402 SPEC `:325-326`); no second map; gate L2's rebuilt-route mutant |
 | the route moved between the answer and the landing | 367 (`:322`) | construction: the write records nothing on a first link gone or of another arm (E381 SPEC `:1176-1179`), counted in `unrecorded`; a relinked tether serves unrecorded (`docs/arcs/parts/shrednet-SN18.md:1622-1640`); gate L4 |
 | a forged answer from another link or for a party not asked | 345 (`:303`), 346 (`:304`) | construction: dropped and counted before any record (E402 SPEC `:325-326`; bank `:629`) |
-| a forged answer on the entry's own link, unsealed | 924 (`:696`), 345 (`:303`) | limit until `shrednet/SN30` seals frames, the bank's row `:641`: on a one-step route the record denies the neighbour every value until its link closes |
+| a forged answer on the entry's own link, unsealed | 924 (`:696`), 345 (`:303`) | limit until `shrednet/SN30` seals frames, the bank's row `:641`: on a one-step route the record denies the neighbour every value until its link closes. ⚑ Audit 2026-11-22: on a bus the party record lives as long as the bus link, which is the table's life; NEEDS-AUTHOR, decision 16 |
+| ⚑ new, audit 2026-11-22: one bus member's lie denying the party through every honest member, past that member's view | 346 (`:304`), 799 (`:651`) | NEEDS-AUTHOR, decision 16: the record is keyed by the bus link, which closes only with the table (E357 SPEC `:214`, `:233`), while the answering member is attributable by its pool (E357 SPEC `:1257-1260`) |
+| ⚑ new, audit 2026-11-22: a lie the asker cannot prove: a signpost forged under the asked party's own key, or a genuine expired or older one replayed | 345 (`:303`), 294 (`:254`) | limit until `shrednet/SN33` signs the signpost: in the `insecure` form anyone can build an unsigned signpost carrying P's key, which judges current, and a replay lands in `expired` or `older`, which an honest holder also gives; nothing records either (`docs/arcs/parts/shrednet-SN21.md:383-384`). The record catches only the lies §3's table proves |
+| ⚑ new, audit 2026-11-22: a liar escaping the record by a second preimage of the party's digest at another key length | 328 (`:286`), 346 (`:304`) | limit until `shrednet/SN32`: such a key answers `signpost-checked-collides`, which K2 leaves unrecorded because an honest holder serving a planted collision gives the same answer; FNV-1a-64 is not built to resist a chosen second preimage |
+| ⚑ new, audit 2026-11-22: an honest holder of another build recorded as a liar | 436 (`:376`), 754 (`:607`) | limit: the frame names no form and no version (`docs/arcs/parts/shrednet-SN10.md:249`), so the lie set holds only between two ends of one signpost layout. A holder whose `signpost-dec` tests, size bounds or form differ, `SN33`'s in-place upgrade among them (`docs/arcs/parts/shrednet-SN21.md:322-324`), answers `unread`, `signed` or an A2 size honestly and is recorded: link-wide on a one-step route, for that link's life, cleared by a relink. Decision 14 owes `SN33`'s transition |
 | one lie reported twice: the fetch's `mc-mismatch` and the landing | 837 (`:673`) | construction: one fetch ends in one view, either `mc-mismatch` (reported by `E391`) or `mc-held` (judged here); a second write of a held record answers recorded, nothing added |
 | new: a bus liar steering the asker's fetch to a value's mark, then poisoning it | 345 (`:303`), 807 (`:655`) | limit, no reach added: the fetch's `mc-mismatch` records that mark on the bus through `E391`, a denial the bus liar reaches by poisoning that value's own fetch (`docs/arcs/parts/shrednet-SN18.md:1586-1601`); the signpost record itself never takes the mark |
 | reports filling the record room | 770 (`:622`) | the bank's row `:640`; and construction for this path: one party entry per party asked over a link, so a liar cannot grow the room by answering fresh marks |
@@ -383,8 +391,9 @@ attacker controls) nor CWE 328 (a weak hash): grep of
      (`:283-284`), the face (`:298-310`), the Shard 11 table (`:375-390`);
      then `E402`'s SPEC Steps 2 and 3 (`:198-204`, `:251-256`, `:289`,
      `:322-351`), gate rows K1 (`:537`) and A2 (`:547`), and its re-audit.
-  4. The bank gains this section's four new rows, and `SN51`'s rows, at its
-     end once both audits pass.
+  4. The bank gains every row §The position marks new, and `SN51`'s rows,
+     at its end once both audits pass. ⚑ Said *"this section's four new
+     rows"* until the audit of 2026-11-22 added four.
 - **Residue, named for homing:**
   1. `E391`'s fetch on a bus records the answered mark through SN-68, which
      a liar can steer; no reach is added (§The position), so nothing is
@@ -393,9 +402,94 @@ attacker controls) nor CWE 328 (a weak hash): grep of
      records the honest neighbour link-wide.
   3. For [[bug-classes]]: CWE 807 and CWE 328.
   4. Nothing under `lib/` or `prog/` changed.
+  5. ⚑ Audit 2026-11-22: `SN18` §19 item 2 records a bus per mark on the
+     premise that the asker cannot tell which member lied
+     (`docs/arcs/parts/shrednet-SN18.md:1593-1594`), and E357 SPEC
+     `:1257-1260` attributes every bus frame to the member whose pool it
+     came from. The mark set on the bus then has decision 16's reach too, and
+     residue 1's "no reach added" holds only while the bus record stands as
+     written. Owed to `SN18`'s next revisit whichever way decision 16 goes.
 - **Related:** [[arcs/shrednet-arc]], [[banks/attack-position]],
   `docs/arcs/parts/shrednet-SN18.md`, `docs/arcs/parts/shrednet-SN21.md`,
   `docs/arcs/parts/shrednet-SN51.md`, `docs/arcs/parts/shrednet-SN17.md`.
 
 Every `E#` named here is minted: `E381`, `E385`, `E391`, `E402`. Rows named
 are `SN22`, `SN30`, `SN32`, `SN33`.
+
+## 7. Design audit, 2026-11-22
+
+**BLOCKED.** One author-tier FLAG, decision 16. Five FIXes, each in place
+and marked ⚑. The row folds into minted elements, so a PASS would mint
+nothing; none of the revisits §6 names is cleared until the FLAG is ruled.
+Text-level, read from the working tree; no probe, no compiler, no `pack.py`.
+Status stays `draft`.
+
+- **Citation truth.** Every `file:line` in §1, §2, §4, §5 and the position
+  reads as claimed: the arc `:151-152`, `:200`; E381 SPEC `:171`, `:228`,
+  `:1145-1196` with step 2 at `:1176-1179` and step 4 at `:1184-1186`,
+  `:1169-1171`; E402 SPEC `:119-143`, `:198-204`, `:213-215`, `:222-238`,
+  `:251-256`, `:285`, `:289`, `:303`, `:306-307`, `:322-351`, `:374`,
+  `:376-394`, gate rows K1 `:537`, A2 `:547`, A8 `:553`; `SN18` `:1558-1563`,
+  `:1569-1671`, `:1586-1601`, `:1602-1659`, `:1660-1664`, `:1673-1706`,
+  `:1704`, `:1708-1740`; `SN17` `:1317-1324`, `:1496-1603`, `:1514-1560`,
+  `:1525-1527`, `:1545`, `:1550-1555`, `:1576-1583`; `SN21` `:279-285`,
+  `:298-310`, `:322-332`, `:375-390`; `SN51` `:153-193`, `:195-217`; the bank
+  `:560-582`, `:629-643`; `docs/banks/wire.md:96`; `records/author-calls.md:605`,
+  `:612`, `:793`; FD-72 `:2742`, FD-249 `:6945`, FD-250 `:6958`; TUFSPEC:182-183,
+  :1439-1446 and LTTORRENT:4755-4774 in their pins; the catalog `:812`,
+  `:833` and the ledger `:634`, `:655`.
+- **Phantom feature.** None. `lib/protocol/shrednet/` does not exist, and
+  `git grep -w` over `.chiral` and `.prog` finds `hop-table-fail-party`,
+  `hop-route-failed-party` and `signpost-checked-collides` nowhere. §2's
+  subtraction is right: the fetch's lie records through `E391` (SN-68),
+  and nothing reaches the landing or A2.
+- **Shape honesty.** Five shapes for fork S and three for fork K, each with
+  what it costs and forbids, none the same shape twice.
+- **Decision discipline.** Decisions 1 to 12 cite settled text; 13 defers to
+  `E381`, minted; 14 and 15 to roster rows. FIX: §1 claimed every answer an
+  honest holder cannot give records. In the `insecure` form an unsigned
+  signpost carrying P's key judges current and a replay lands in an
+  unrecorded verdict, so the obligation now reads as the answers the asker
+  can prove, with the rest a named limit. FIX: decision 14 now owes `SN33`'s
+  transition (the skew row below).
+- **The weighed question: are `signed` and `unread` lies.** Between two ends
+  of one build in the `insecure` form, yes, by construction: `signpost-serve`
+  decodes first and judges before it holds anything, so it never serves an
+  unreadable signpost (E402 SPEC `:376-384`). The judge refuses a nonzero
+  signature, and `signpost-enc` builds none (`:213-215`, `:254-255`). Across
+  builds no: the frame names no form and no version
+  (`docs/arcs/parts/shrednet-SN10.md:249`), and `SN33` changes the form in
+  place, fills the signature and may raise the size limit
+  (`docs/arcs/parts/shrednet-SN21.md:322-324`). An honest holder already
+  upgraded is then recorded by an asker not yet upgraded. FIX: a skew row in
+  the position. The record ends with the link and a relink clears it, so
+  the skew denies nothing past the link, and it is a limit, not a FLAG.
+- **The weighed question: does a party record outlive its link.** No. It sits
+  in `failed-links` under the link's id, no id is issued twice
+  (`docs/arcs/parts/shrednet-SN18.md:1602-1604`), and the drop removes
+  closed links (`:1648-1650`), so it
+  ends exactly as SN-62's record does. On a one-step stream or tether the
+  party write is link-wide, the same record SN-62 writes, and SN-62's limit
+  carries unchanged. On a bus the link is the table's life: `E357`'s wake
+  never closes an `nl-bus` link, only `pool-bus-close` does with the table
+  (E357 SPEC `:214`, `:233`). So one member's lie denies P over the bus to
+  every honest member for the table's life. That outlasts the liar and goes further than dropping could,
+  which is the cost `SN18` §19 item 3 refused for the relink. **FLAG,
+  decision 16**, registered at `records/author-calls.md:833`. `SN18`'s bus mark
+  set shares the reach (§6 residue 5).
+- **Mint packet.** Nothing new is minted, and §6 names only minted
+  elements. FIX: the bank count read four new rows; the position now marks
+  eight new rows, four of them added here. FIX: a second-preimage escape row
+  was added, because K2's *"Forbids: a liar escaping by length"* holds and a
+  liar escaping by collision did not appear anywhere.
+- **Position sweep.** Present. Four rows added: the bus record's reach
+  (NEEDS-AUTHOR), the unprovable lie, the second preimage and the skew (each
+  a named limit with its upgrading row).
+- **Prior art.** §2's TUF and libtorrent pins stand. For decision 16 this
+  audit read further into LTTORRENT: `penalize_peers` charges each sending
+  peer (`:4812-4854`), and the piece is cleared and restored to the picker
+  (`:4782-4800`). The
+  piece is never denied across the swarm. No query was added.
+
+Next: the author rules decision 16. Then this design is re-audited, and §6's
+revisits follow.
