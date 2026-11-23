@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 4, 5
 status: audited
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # shrednet/SN18: the router over `SN42`'s route primitive
@@ -14,7 +14,7 @@ updated: 2026-11-22
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 > `pack.py --start` scaffolded it and moved the roster row to `designed`
-> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it, §12 the revisit after `SN29`'s design audit, §13 the revisit after `E402`'s SPEC draft, §14 the re-audit after §12 and §13, §15 the revisit after `SN20` minted `E405`, §16 the re-audit after it, §17 the revisit after FD-247's prior art, §18 the re-audit after it, §19 the revisit after `SN17`'s SN-60, §20 the re-audit after it.
+> (`docs/arcs/shrednet-arc.md:186`). §7 records the design audit, §8 the revisit after it, §9 the re-audit, §10 the revisit after `E381`'s SPEC audit, §11 the re-audit after it, §12 the revisit after `SN29`'s design audit, §13 the revisit after `E402`'s SPEC draft, §14 the re-audit after §12 and §13, §15 the revisit after `SN20` minted `E405`, §16 the re-audit after it, §17 the revisit after FD-247's prior art, §18 the re-audit after it, §19 the revisit after `SN17`'s SN-60, §20 the re-audit after it, §21 the revisit after `E357`'s SN-75, §22 the re-audit after it, §23 the revisit after the ruling at `records/author-calls.md:833` and FD-258, §24 the re-audit after it.
 
 ## 1. The obligation
 
@@ -309,7 +309,7 @@ to fix:
 ;   held   (Map (MarkDigest v) (Pair (Mark v) Bytes))  the hold: each held value's mark and bytes
 ;   peers-heard (Map (MarkDigest k) I64)               a peer heard, by its party's digest, to its stream link
 ;   joined (Map (MarkDigest k) (Route (Hop r)))        open routes joined, by destination party's digest
-;   joined-gated (Map (MarkDigest k) (List (Pair (Grant g) (Route (Hop r)))))   ; ⚑ §15: and summaries (Map (MarkDigest k) (HoldingsSummary v k)), own-summary (Maybe (Mark v)); ⚑ §19: and failed-links (Map I64 (HopFailed v))
+;   joined-gated (Map (MarkDigest k) (List (Pair (Grant g) (Route (Hop r)))))   ; ⚑ §15: and summaries (Map (MarkDigest k) (HoldingsSummary v k)), own-summary (Maybe (Mark v)); ⚑ §19: and failed-links (Map I64 (HopFailed v)); ⚑ §23: a bus link's entry the answering views, hop-failed-views
 (data HopTableRouted (… l p B r v k g)
   (hop-table-routed (answer (Maybe (Route (Hop r)))) (rest (List (Way r k))) (1 t (HopTable l p B r v k g))))
 ```
@@ -326,7 +326,7 @@ to fix:
     maps `m`'s digest to a present stream link `L`; otherwise `none`. ⚑ §15: first, a summary held at `m`'s digest that does not claim the request's digest answers `none` (decision 8), ⚑ §17: read only when `joined` holds no entry at `m`'s digest. ⚑ *Said until 2026-11-22: a joined party whose first link was absent fell through to `peers-heard`, and the summary check ran ahead of a joined route; FD-247 item 4(b), 4(f) (`records/findings.md:6920`)*
 
   The first way that serves wins, and `rest` holds the ways after it. If none
-  serves, the answer is `none` and `rest` is `nil`. ⚑ §19: in all three routers a way whose answered route `failed-links` records answers `none`, and the fold goes on.
+  serves, the answer is `none` and `rest` is `nil`. ⚑ §19: in all three routers a way whose answered route `failed-links` records answers `none`, and the fold goes on. ⚑ §23: no router denies a bus by a view record; the asker passes a recorded view's parts by, through `hop-table-view-failed`.
 - `hop-table-route-gated`: the same request with `(Grant g)` added, per G1. ⚑ §13: `hop-table-route-party`, a `(Party k)` in place of the mark, `w-held` serving nothing and `w-peer m` only when `m`'s digest equals the party's; it and `hop-table-route` share the bus, tether and peer arms through `hop-table-way-any`.
 - `hop-table-read`: reads declared open routes, rows the program builds while no manifest spells a party (the last item below), and puts them into
   `joined`. It threads the table and either answers it read, or refuses the
@@ -352,7 +352,7 @@ to fix:
   whose link is absent from `links`; an insertion past the room of live
   entries is refused. Since a closed link's id is never issued again
   (decision 11), an entry naming one can never serve, and without the drop
-  closed links would fill the room. `hop-table-join-gated` inserts per G1, and refuses a route on the read's three refusals above (decision 7). ⚑ §19: `hop-table-fail` records, on an `mc-mismatch`, the route the asker followed, into `failed-links`.
+  closed links would fill the room. `hop-table-join-gated` inserts per G1, and refuses a route on the read's three refusals above (decision 7). ⚑ §19: `hop-table-fail` records, on an `mc-mismatch`, the route the asker followed, into `failed-links`. ⚑ §23: it takes the answering view too, on a bus the record's key beside the link.
 - `hop-route-links`: the follower's map from a `(Route (Hop r))` to the
   `(Route I64)` that `connection-open` takes. It walks with `route-next` and
   builds with `route-of`, and answers `none` for a route whose first hop is
@@ -375,7 +375,7 @@ to fix:
 | 8 | Holdings: which holder serves | RESOLVED: a medium or peer way serves whenever its link or route exists, but for one check, `SN20`'s (`E405`) decision 11: in `hop-table-way`'s `w-peer m` arm, the one per-way helper holding the request, a summary held in `summaries` at `m`'s digest that does not claim the request's digest answers `none`, and the fold goes on; with none held the arm calls `hop-table-way-any` as before. ⚑ §17: the check reads `summaries` only when `joined` holds no entry at `m`'s digest, so a summary skips a heard adjacency and never a declared route; a summary's party is self-asserted until `SN33` signs it (`shrednet-SN20.md:486`), and `SN33`'s upgrade may extend the check to joined parties in place. ⚑ *Said until 2026-11-22: the check ran ahead of a joined route, so a heard summary could skip a declaration (FD-247 item 4(f))* No other arm and no other router reads a summary: `w-held`, `w-bus` and `w-tether` (`SN20` decision 11), the route by party, which asks for no value, and the gated router (decision 5). On the canonical setting no node publishes (`records/author-calls.md:817`, ruled (b)), so with no summary heard the arm reads `summaries` and finds nothing. `summaries`, `own-summary`, `hop-table-hear-summary`, `hop-table-publish-summary` and `hop-table-own-summary` are §15's. ⚑ *Said until 2026-11-22: the filter DEFERRED(`shrednet/SN20`), blocked on `:817`, and "SN20 adds one check per arm"* | a wasted ask costs one retry (`.planning/REACH-MODEL.md:51`, `:374`), and F1's `rest` makes the retry mechanical. A summary only skips a way and never moves one ahead (`SN20` R-a), so the way list stays the one order, decision 4's stance. `hop-table-way-any` takes no request (§13), so the check cannot sit there |
 | 9 | Where gated routes come from | RESOLVED: at run time only, through `hop-table-join-gated`. A manifest declares the way list, and open routes once `E163` admits a `Bytes` literal (decision 10), never a grant | a bearer grant is a credential, and a manifest is a module a program imports (`lib/module/resolve.chiral:14-15`; `MAP.md:13`), so it is source compiled into the blob, so a grant in it would be a credential stored in source. The grant's issue is DEFERRED(`shrednet/SN25`) |
 | 10 | The manifest's literal-only check, and what a manifest can spell | DEFERRED(`E163`), the check and the `Bytes` literal a declared party needs. Until it lands a manifest declares the way list alone, and the program builds every `w-peer` way and every joined row by `party-of` and hands the rows to `hop-table-read`. ⚑ *Said until 2026-11-22: the check alone, with the joined rows declared in the manifest* | today the loader type-checks a manifest and does not check its kind (§2). `MAP.md:40-43` holds a manifest's bodies to constructor applications and literals; the literals are `I64` and `Str` (`lib/surface/syntax.chiral:34`); a `Party` holds a `Mark` whose digest is over `Bytes` (E385 SPEC `:195-201`), and only `party-of`, a call that hashes, ties it to a key (`:223-224`). So the dependency for declaring joined routes later is a `Bytes` literal in `E163`: a row then names the party's key bytes and the party is made by `party-of` on the read's side, never in the manifest. `hop-table-read` validates every route row whatever produced it |
-| 11 | Link ids in declared routes, and their reuse | RESOLVED: **no id is reused**, and ids come from two ranges. An id another node's declared route may name as an onward step comes from the slot range, `next-link`, 1 to 65534, the frame slot's range (E357 SPEC `:191`, `:193`): a stream this node dials, at its first open, and a bus it opens. Every other link takes its id from the local range, a second counter in the table starting at 65535 and only rising: a link a listener accepts is always in it, and so is a dialed stream relinked after a drop (`SN50` question 3, `shrednet-SN50.md:277`). No slot carries an id that large, so neither an onward id (`connection-open` refuses one outside 1 to 65534) nor `hop-view-next` (refined to 1 to 65534, `E358` SPEC `:205`) can name a local link. The maker takes the range from its caller: the stream maker an origin of three arms, dial (slot range), redial (local range) and accept (local range), which also sets the stream's record of whether this node dialed it, `true` at dial and redial, the record the hear reads (§17 test 1; E357 SPEC `:193`, §17). ⚑ §21, *said until 2026-11-22: the slot range took "a stream this node dials", and the maker a range alone*. A declared route names its first link by the id its counter gives it, and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`), which applies this rule to its tether opens (§12 residue 6). The router checks the first link's presence and arm at each call. A closed link's id is never issued again in either range, so a joined route, a heard entry, a connection or an asker's entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s. The slot range is spent by this node's own opens alone, 65534 for the table's life; the local range refuses only past `I64`'s largest value, about 1.17 billion years at one accept per 4 ms wake (§12). ⚑ §19: a record of a failed give is keyed by link id and ends with its link; a relink rewrites no record. ⚑ *Said until 2026-11-22: one counter for every link, so a table that had made 65534 links of any origin made no more for its life; `SN29`'s audit found a stranger connecting and closing on a tether listener drains it in about 70 minutes (`shrednet-SN29.md:311`, question 19)* | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it. Recycling the accepted links' ids alone is refused too: a closed link's id stays held by values the table cannot reach, a `Connection`'s `link` (`shrednet-SN7.md:329`), on which `connection-put` answers the link gone (`:345-346`), and `E391`'s asker entry (`shrednet-SN17.md:236`, `:854`), so a recycled id would put a local connection's parcels on a stranger's link (§12). An accepted link's id is fixed by the order peers and strangers connect, which no deployment controls, so no declaration could rely on one; the cost is that no route takes an onward step onto a link this node accepted, and a node a route passes through dials its next step, as `E397`'s ring does (E397 SPEC `:215-220`) |
+| 11 | Link ids in declared routes, and their reuse | RESOLVED: **no id is reused**, and ids come from two ranges. An id another node's declared route may name as an onward step comes from the slot range, `next-link`, 1 to 65534, the frame slot's range (E357 SPEC `:191`, `:193`): a stream this node dials, at its first open, and a bus it opens. Every other link takes its id from the local range, a second counter in the table starting at 65535 and only rising: a link a listener accepts is always in it, and so is a dialed stream relinked after a drop (`SN50` question 3, `shrednet-SN50.md:277`). No slot carries an id that large, so neither an onward id (`connection-open` refuses one outside 1 to 65534) nor `hop-view-next` (refined to 1 to 65534, `E358` SPEC `:205`) can name a local link. The maker takes the range from its caller: the stream maker an origin of three arms, dial (slot range), redial (local range) and accept (local range), which also sets the stream's record of whether this node dialed it, `true` at dial and redial, the record the hear reads (§17 test 1; E357 SPEC `:193`, §17). ⚑ §21, *said until 2026-11-22: the slot range took "a stream this node dials", and the maker a range alone*. A declared route names its first link by the id its counter gives it, and onward ids are as the next nodes declare them. Ids are stable across runs only when links open in the same order, and the program that opens a deployment's tethers from its rows is DEFERRED(`shrednet/SN29`), which applies this rule to its tether opens (§12 residue 6). The router checks the first link's presence and arm at each call. A closed link's id is never issued again in either range, so a joined route, a heard entry, a connection or an asker's entry naming it stops serving and never reaches a newer link; a link re-opened after a drop takes a new id, so a declared route naming the old one stops serving, and mapping a deployment's declared links to the ids they open at is `SN29`'s. The slot range is spent by this node's own opens alone, 65534 for the table's life; the local range refuses only past `I64`'s largest value, about 1.17 billion years at one accept per 4 ms wake (§12). ⚑ §19: a record of a failed give is keyed by link id and ends with its link; a relink rewrites no record. ⚑ §23: on a bus it is keyed by the link id and the answering view's id and ends with that view, so a view id too must never be issued twice, owed by `E357`. ⚑ *Said until 2026-11-22: one counter for every link, so a table that had made 65534 links of any origin made no more for its life; `SN29`'s audit found a stranger connecting and closing on a tether listener drains it in about 70 minutes (`shrednet-SN29.md:311`, question 19)* | onward ids live in other nodes' spaces and the router cannot check them locally; `connection-open` range-checks them. Reuse is refused because the ids that would go stale are not all here: another node's declared route names this node's link ids as its onward steps, and the frame's slot carries the id alone, 1 to 65534 (E357 SPEC §5 `:471-474`; `SN7` `:329-330`), so a reused id would carry that node's traffic to a different neighbour, and no local check can see it. Recycling the accepted links' ids alone is refused too: a closed link's id stays held by values the table cannot reach, a `Connection`'s `link` (`shrednet-SN7.md:329`), on which `connection-put` answers the link gone (`:345-346`), and `E391`'s asker entry (`shrednet-SN17.md:236`, `:854`), so a recycled id would put a local connection's parcels on a stranger's link (§12). An accepted link's id is fixed by the order peers and strangers connect, which no deployment controls, so no declaration could rely on one; the cost is that no route takes an onward step onto a link this node accepted, and a node a route passes through dials its next step, as `E397`'s ring does (E397 SPEC `:215-220`) |
 | 12 | The index | RESOLVED: `Hop`, `Way` and the result data are `CryptoForm`-first; one constant for the route part, owned by this module; `HopTable` takes four parameters beside `l p B`: `r`, `v` the mark part, `k` the party part and `g` the grant part, two for marks because `mark-of` and `party-of` answer at two constants (§The face, the hold); consumers stay polymorphic | `docs/arcs/parts/shrednet-SN1.md:258`, decision 3 at `:255`; `shrednet-SN40.md:336`; `SN31`'s per-hop keys on joined routes are the route part's upgrade (`docs/arcs/shrednet-arc.md:199`) |
 | 13 | Names | RESOLVED: `Hop`, `Way` and the four `w-` arms HOLD (`docs/arcs/parts/shrednet-SN41.md:232`); `HopTable` per `:233`. The routers take `E357`'s prefix, `hop-table-route`, `hop-table-route-gated` and, by §13, `hop-table-route-party` over `hop-table-way-any`, so the bare `route` stays the primitive's (`records/author-calls.md:786`; `docs/arcs/parts/shrednet-SN42.md:297`). The hop arms take `hop-`. The field for the peers heard is `peers-heard`, REACH-MODEL's *"peers it has heard"* (`.planning/REACH-MODEL.md:288`), since `heard` is already `E357`'s queue field in the same data (E357 SPEC `:191`). Every other name is grepped against `E342`'s rules at SPEC time | |
 | 14 | Purity and totality | RESOLVED: every def here is `->`, and each recurses on a list or walks a route by `route-next`. The gate holds no `(total)` profile: `fnv1a-go` is refused under one (`shrednet-SN16.md:134`, probe F1t), and this module imports `mark`, which imports the hash, so G11 is the census alone and the module's totality is a named limit homed at `checker-core/CK22`, as `E350` homed its router's (E350 SPEC `:335`). A `route-next` walk recurses on the onward `route-next` rebuilds (`lib/prelude/route.chiral:30-34`), no case-bound field, and E381 SPEC P8 is the measure that settles it, on a root without the hash: proven, the walk is total as written and only the hash holds the module from `(total)`; refused, the walk joins `CK22`'s limit, whose named promotion is `CK29`'s sized types. ⚑ *Said until 2026-11-22: "Totality is held by `E11`'s classifier under a `(total)` profile in the gate"; `E381`'s SPEC audit found no blob importing `mark` passes one (E381 SPEC row M)* | `SN42` decision 6 leaves a router's arrow to its own declaration; termination checking and sized types, FD-80 (`records/findings.md:3271`) |
@@ -403,12 +403,12 @@ range check and `SN10`'s encoder.
 |---|---|---|---|
 | a key set chosen to collide, the bucket degenerating to a list | 407 | nothing built | construction: every keyed field is an E27 AVL map (`lib/prelude/map.chiral:1-8`), `O(log n)` for any key set, with no hash table: a digest is a key compared whole under `mark-digest-cmp`, never a bucket index |
 | keys sharing long hash prefixes, deepening the trie | 407 | | not reachable: no trie; a digest key is compared whole |
-| memory consumed by inserts | 400 | | `peers-heard` is bounded by its room of live entries, entries naming a closed link dropped first, and an insertion past it is refused (G9, G13), and by §17 only a stream this node dialed admits an entry, one per link; `joined` is bounded by the rows the program reads, one per party (decision 15); `held` and `joined-gated` grow from the instance's own stores and grants, `held` by each value's bytes beside its mark, and a digest from the wire is only looked up, never inserted (`shrednet-SN17.md:366`), R19's unbounded holder storage, a W7 limit (`docs/banks/wire.md:761-763`); ⚑ §19: `failed-links` by `hop-fail-room`, closed links' records dropped first and a record past it refused, every standing record kept |
+| memory consumed by inserts | 400 | | `peers-heard` is bounded by its room of live entries, entries naming a closed link dropped first, and an insertion past it is refused (G9, G13), and by §17 only a stream this node dialed admits an entry, one per link; `joined` is bounded by the rows the program reads, one per party (decision 15); `held` and `joined-gated` grow from the instance's own stores and grants, `held` by each value's bytes beside its mark, and a digest from the wire is only looked up, never inserted (`shrednet-SN17.md:366`), R19's unbounded holder storage, a W7 limit (`docs/banks/wire.md:761-763`); ⚑ §19: `failed-links` by `hop-fail-room`, closed links' records dropped first and a record past it refused, every standing record kept; ⚑ §23: a recorded view counts one, views no longer live are dropped with closed links, and a view not live is never recorded |
 | output order drawn from hash order | none | | construction: the router never iterates a map; order is the way list alone. By §15 the publish walks `held` and the hear walks `summaries` by `m-fold`, ascending under `mark-digest-cmp` (`lib/prelude/map.chiral:160-168`), an order fixed by the key set alone |
 | lookup time revealing a key or its presence | 208 | | limit: the lookups are not constant time. They run in the asker's own process, and an ask leaves only on `E347`'s fixed beat (`SN9`), so lookup time does not reach the wire. The grant compare in G1 is the asker's own grant against its own table; the endpoint's compare is `SN25`'s |
 | recovering the hash or its key to aim the collision | 407, 328 | | not reachable for the map, which has no bucket. The keys are FNV-1a-64 digests, public, and a meet in the middle reaches a chosen digest (FD-238, `records/findings.md:6762`): a crafted value at a held digest is refused by `hop-table-hold`, so it never displaces a held one (G1); a holder elsewhere serving crafted bytes at an asked digest and size passes the asker's check, the insecure mark's limit, `SN32`'s upgrade (`docs/arcs/shrednet-arc.md:200`) |
 
-Three classes outside the shard, and ⚑ §19's four at its position:
+Three classes outside the shard, and ⚑ §19's four and ⚑ §23's six at their positions:
 
 - **Route amplification, a route naming one node more than once** (RFC 5095,
   unpinned per `SN42`'s residue). It is bounded by the seven onward steps the
@@ -483,14 +483,14 @@ question (`docs/elements/catalog.md:479`).
     `none` for `hop-held`.
   - G13: with the room full, closing one heard peer's link and hearing a new
     peer admits the new one; with every entry live, the insertion is refused.
-    A link closed and a new one made never share an id. By §13, the SPEC's G16: `hop-table-route-party` serves no `w-held`, serves `w-peer` only for its own party, a joined route ahead of the adjacency, and the bus and tether ways as `hop-table-route` does. By §15, the SPEC's G17 to G20, `SN20`'s R1 to R7. By §17: G3 and G16 gain a joined party whose first link is absent answering `none` with that party heard on a present dialed stream, the fold going on to the next way; G9 and G13 gain a hear on an accepted stream refused, a second party on a link holding a live entry refused, a party live on one link heard on another refused with its entry unchanged, and that party admitted on a new link once its first closed; the summary rows gain a denying summary held for a joined party leaving its joined route served. By §19: G21 to G25, the record of a failed give (§19, its gate rows).
+    A link closed and a new one made never share an id. By §13, the SPEC's G16: `hop-table-route-party` serves no `w-held`, serves `w-peer` only for its own party, a joined route ahead of the adjacency, and the bus and tether ways as `hop-table-route` does. By §15, the SPEC's G17 to G20, `SN20`'s R1 to R7. By §17: G3 and G16 gain a joined party whose first link is absent answering `none` with that party heard on a present dialed stream, the fold going on to the next way; G9 and G13 gain a hear on an accepted stream refused, a second party on a link holding a live entry refused, a party live on one link heard on another refused with its entry unchanged, and that party admitted on a new link once its first closed; the summary rows gain a denying summary held for a joined party leaving its joined route served. By §19: G21 to G25, the record of a failed give (§19, its gate rows). By §23: G22's bus half keyed by view, and G26, a view record's end and refusals.
 
   Mutants: the fold taking the last serving way (G4 red); `rest` keeping the
   way that served (G4 red); the gated compare dropped (G6 red); the open
   router reading `joined-gated` (G7 red); heard ahead of joined (G3 red); the
   bus-last check dropped (G8 red); `hop-route-pair` taking the widest pair
   (G12 red); the read refusing a mixed route (G8 red); the drop of closed
-  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red); the read's joined test dropped, so the last row for a party stands (G8 red). By §13: the party router serving `w-held`, and its party match dropped (G16 red); heard ahead of joined, now in `hop-table-way-any`, reds G3 and G16. By §15: M25 to M30, the check placed in `hop-table-way-any` (M27) reddening the party route's row. By §17: the fall-through to `peers-heard` restored for a joined party (G3, G16 red); the slot-range test dropped from the hear (G9 red); the one-party-per-link test dropped (G9 red); a party heard again replacing its live entry (G13 red); the summary check reading a joined party (the summary row red). By §19: eleven, listed with its gate rows.
+  links' entries skipped (G13 red); the size test dropped from `w-held` (G1 red); the gated join's refusals dropped (G8 red); the hold replacing a held digest (G1 red); the read's joined test dropped, so the last row for a party stands (G8 red). By §13: the party router serving `w-held`, and its party match dropped (G16 red); heard ahead of joined, now in `hop-table-way-any`, reds G3 and G16. By §15: M25 to M30, the check placed in `hop-table-way-any` (M27) reddening the party route's row. By §17: the fall-through to `peers-heard` restored for a joined party (G3, G16 red); the slot-range test dropped from the hear (G9 red); the one-party-per-link test dropped (G9 red); a party heard again replacing its live entry (G13 red); the summary check reading a joined party (the summary row red). By §19: eleven, listed with its gate rows. By §23: one re-read and five added, listed with its gate rows.
 - **Size:** about eight files and 770 lines. In `hop-table.chiral`, about 345:
   two data and the result data (~45), four fields at the parameters `E357` declares (~10), three routers and the
   per-way arms, `hop-table-way-any` shared (~120), the read (~65), three inserts with the drop and the hold's and join's refusals (~65),
@@ -498,7 +498,7 @@ question (`docs/elements/catalog.md:479`).
   lines and its shell about 110, against `E350`'s 150 and 90 for seven rows
   (`docs/arcs/parts/shrednet-SN42.md:352-358`), scaled to thirteen. Add a sample
   manifest (~30), two refusal fixtures (~15 each), one phase line, and the
-  names in `E342`'s file. It is a leaf, with no compiler generation. `E357`'s SPEC declares `HopTable`'s four parameters (`:191`, SN-27), so this build adds fields and re-types no def naming the table (§11). §15 adds about 180: 80 in `hop-table.chiral`, 60 in the subject, 40 in the judge. §17 adds about 45: 20 in `hop-table.chiral` (the hear's three tests and its refusal arm, the joined test in two arms), 15 in the subject, 10 in the judge. §19 adds about 165: 70 in `hop-table.chiral`, 60 in the subject, 35 in the judge.
+  names in `E342`'s file. It is a leaf, with no compiler generation. `E357`'s SPEC declares `HopTable`'s four parameters (`:191`, SN-27), so this build adds fields and re-types no def naming the table (§11). §15 adds about 180: 80 in `hop-table.chiral`, 60 in the subject, 40 in the judge. §17 adds about 45: 20 in `hop-table.chiral` (the hear's three tests and its refusal arm, the joined test in two arms), 15 in the subject, 10 in the judge. §19 adds about 165: 70 in `hop-table.chiral`, 60 in the subject, 35 in the judge. §23 adds about 95: 35 in `hop-table.chiral`, 40 in the subject (a bus with two live views), 20 in the judge.
 - **Related:** [[arcs/shrednet-arc]], [[banks/wire]],
   [[banks/attack-position]], [[banks/capability]], `E27`, `E163`, `E341`,
   `E342`, `E350`, `E351`, `E354`, `E357`, `shrednet/SN7`, `shrednet/SN8`,
@@ -1591,14 +1591,14 @@ Each of SN-60's six items, read against this file as §17 and §18 left it:
    `:337-338`) also starts on a stream or a tether (decision 7), and its parts
    arrive on that first link through every relay along it, any of which can
    alter a part in the `insecure` form. The asker cannot tell which lied,
-   libtorrent's shared-piece case, as on a bus. Recording that first link for
+   libtorrent's shared-piece case. Recording that first link for
    every mark would let a far holder deny this node's honest neighbour for
    every value, a denial it cannot reach by dropping its own gives. So a
    one-step stream or tether route records its link for every mark,
-   `hop-failed-all`; a bus route, always one step (decision 7), and a route of
-   more than one hop record their first link for the asked mark alone, in
+   `hop-failed-all`; ⚑ §23: a bus route, always one step (decision 7), records the answering member's view for every mark, `hop-failed-views`, and a route of
+   more than one hop records its first link for the asked mark alone, in
    `hop-failed-marks`. One entry per link, so a link-wide record takes the
-   place of that link's set.
+   place of that link's set. ⚑ *Said until 2026-11-23: "as on a bus", and a bus route recorded its link for the asked mark alone; each bus member's frames come from a pool only it writes, so the answering view is known (§23, FD-258 §7)*
 3. **Its end, and the relink.** A record is keyed by a link id and no id is
    issued twice (decision 11, `:378`), so a record on a closed link can never
    deny a newer one: it ends with its link. Whether it follows across
@@ -1675,7 +1675,7 @@ Each of SN-60's six items, read against this file as §17 and §18 left it:
 ```
 (data HopFailed ((v CryptoForm))
   (hop-failed-all)                                        ; a one-step stream or tether route failed: every mark
-  (hop-failed-marks (marks (Map (MarkDigest v) Unit))))   ; a bus, or a route of more than one hop: these marks
+  (hop-failed-marks (marks (Map (MarkDigest v) Unit))) (hop-failed-views (views (Map I64 Unit))))   ; ⚑ §23: marks for a route of more than one hop alone; views for a bus, the answering members' view ids, each for every mark (said until 2026-11-23: "a bus, or a route of more than one hop: these marks", and no views arm)
 ; HopTable gains, after own-summary, unrestricted:
 ;   failed-links (Map I64 (HopFailed v))   keyed by link id under i64-cmp (lib/prelude/ord.chiral:16)
 (data HopTableFailR (… l p B r v k g)
@@ -1691,11 +1691,11 @@ Each of SN-60's six items, read against this file as §17 and §18 left it:
   arm keeps; then item 2's record. A link already `hop-failed-all`, or a
   mark already in its set, answers `hop-table-fail-recorded` with nothing
   added; else a record that would pass the room answers `hop-table-fail-full`;
-  else it is written and answers `hop-table-fail-recorded`.
+  else it is written and answers `hop-table-fail-recorded`. ⚑ §23: it takes the answering view, an `I64`, after the route; on a bus the view must be live there and off a bus it must be 0, else `hop-table-fail-none`; the drop also removes views no longer live; a bus record adds the view to its link's `hop-failed-views`.
 - `hop-route-failed`, pure, over `failed-links`, a `(Maybe (MarkDigest v))`
   and a `(Route (Hop r))`, to `Bool`: false for a first hop `hop-held`; at
   the first link, true for `hop-failed-all`, and true for `hop-failed-marks`
-  when a digest is given and the set holds it.
+  when a digest is given and the set holds it. ⚑ §23: false for `hop-failed-views`; `hop-table-view-failed` reads that arm for the asker.
 - `hop-table-way-any` tests the route it would answer with no mark: a
   joined party's route (decision 4: denied, `peers-heard` unread), a heard
   adjacency, `w-bus`, `w-tether`. `hop-table-way` tests what `hop-table-way-any`
@@ -1715,7 +1715,7 @@ Each of SN-60's six items, read against this file as §17 and §18 left it:
 - **G22** per mark: a failed give over `w-bus` records that bus for the asked
   mark alone, and the bus serves another mark; a failed give over a joined
   route of two hops records its first link for that mark, the route serving
-  another mark; a link-wide failure on that link then denies every mark.
+  another mark; a link-wide failure on that link then denies every mark. ⚑ §23: the bus half reads instead: a failed give over `w-bus` answered by a live view V records V on that bus, the bus serving the asked mark and another, `hop-table-view-failed` true for V and false for another live view; G26 is added (§23).
 - **G23** the joined denial and the other routers: a joined party whose
   one-step route is recorded answers `none` with the party heard on another
   dialed stream, never that adjacency; `hop-table-route-party` passes a
@@ -1734,7 +1734,7 @@ the route by party, since `hop-table-way`'s test with a digest also reads a
 link-wide entry);
 the set test dropped from `hop-table-way` (G22); a one-step route recorded
 for its mark alone (G21); a route of more than one hop recorded link-wide
-(G22); a bus recorded link-wide (G22); a recorded joined party falling through
+(G22); a bus recorded link-wide (G22; ⚑ §23: by its link, for every mark or the asked mark, and five more in §23); a recorded joined party falling through
 to `peers-heard` (G23); the gated router skipping the test (G23); the drop of
 closed links' records skipped (G25); the room test skipped (G25); a full room
 evicting its least key (G25); a route on an absent link recorded (G24).
@@ -1978,3 +1978,262 @@ probe, no compiler, no `pack.py` bundle.
   direction stays owed, cited for no claim.
 
 Next step: `E381`'s SPEC carries §21's list, then its SPEC-level re-audit.
+
+## 23. ⚑ Revisit SN-80, 2026-11-23: a bus record keyed by the answering member's view (`records/author-calls.md:833`, FD-258)
+
+**AMEND.** Trigger: the author's ruling at `records/author-calls.md:833`,
+*"Do everything we can to kill the lie and let system run normal but take no
+shortcuts to not leave holes"*, read as (b) carried in full: every bus record
+is keyed by the member that answered and ends with that member's view, so the
+liar alone is cut off and honest members serve as normal. And FD-258
+(`records/findings.md:7076`), whose §7 reads the bus. §19 item 2 recorded a
+bus link for the asked mark on the premise that the asker cannot tell which
+member lied (`:1593-1594` as written then). The premise is false of the bus.
+Each member writes only a pool it created and sealed, its one writer (`E349`
+SPEC `:20-21`), and reads every other member's pool through a read-only view
+keyed to the join `Sock` that offered it (E357 SPEC `:1257-1260`, `:231-232`).
+`Heard` names that view in `peer` (E357 SPEC `:189`), the `PeerView`'s `id`
+(`:187`). That is seL4's badge (FD-258 §1): an attribution the receiving table
+chose and the sender cannot forge, present under the `insecure` form. The
+premise is withdrawn. R1, F1, G1, P-b, decisions 1 to 10 and 12 to 15, §19
+items 1 and 3 to 6 for a stream or tether route, the room's rule and every
+router's fold stand.
+
+What moves, each read against this file as §22 left it:
+
+1. **The key.** A bus record is keyed by the bus link's id and the answering
+   view's id. The bus link alone would charge every honest member, the key
+   Bitcoin Core refuses to discourage because honest peers share it
+   (BTCNETPROC29:4916-4917, FD-258 §4); a member's uid is shared by honest
+   programs of one user and is refused for the same reason. Keyed by the view,
+   a bus route is one step (decision 7) and its holder is the one member whose
+   pool served every part judged, libtorrent's sole sender (LTTORRENT:4847,
+   FD-258 §5). So item 2's stream-or-tether rule carries over to the view: one
+   record for every mark. A bus link's entry is the set of its recorded views,
+   `hop-failed-views`; `hop-failed-marks` stays for a route of more than one
+   hop alone, whose first link is a stream or a tether (decision 7). The
+   party-keyed record `SN52` designs (`docs/arcs/parts/shrednet-SN52.md` §4
+   Shape D, decision 16 at `:238`) is a bus record too: on a bus it lands on
+   the same view entry, which already covers every ask, so no set keyed by
+   mark or party is kept on a bus. Which signpost verdicts are lies that write
+   it is `SN52`'s revisit (FD-258 §7 (iii)).
+2. **Who reads it.** A bus route names no member. The member that answers is
+   known only from the `Heard` that carries its part, after the route is
+   formed. So no router denies a bus by a view record: `hop-route-failed`
+   answers `false` for a `hop-failed-views` entry and `w-bus b` serves as
+   before, every honest member reachable. The record is read where the view
+   is known, at the asker's hear: `hop-table-view-failed` answers whether bus
+   link `b` holds a record of view `w`, and `E391`'s and `E402`'s askers pass a
+   recorded view's parts by, counted, before they join any entry. The liar's
+   later answers are dropped, an honest member's are taken, and the retry
+   reaches the bus whole. A bus on which only a recorded member holds a value
+   answers that ask as a bus that holds nothing does: the entry ends at its
+   bound and the caller tries its next way (E391 SPEC `:1089-1090`).
+3. **Its end.** A view record ends when that view closes, by decision 17 (its
+   join `Sock` reads bytes or `rs-closed`) or decision 13 (its cursor
+   misbehaves), both in `pool-bus-step` (E357 SPEC `:231`), or with the bus
+   link at `pool-bus-close` (`:233`). `hop-table-fail` drops every recorded
+   view no longer live on its bus, beside closed links' entries, before the
+   room is checked, and refuses a record of a view not live,
+   `hop-table-fail-none`. A member that lies and leaves before the asker
+   judges therefore leaves no record to fill the room, and its id names no
+   live member. This holds only while no view id is issued twice, as decision
+   11 holds for link ids: under reuse a departed member's record, or a frame
+   in flight from it, falls on a newcomer, the hazard seL4's
+   `CancelBadgedSends` exists for (SEL4MAN:3929-3930, FD-258 §1). E357's SPEC
+   gives `pv-pending` an `id` (`:187`) and states no issue rule. Owed by
+   `E357`, below, with the liveness reader the drop needs: `hop-table.chiral`
+   is generic in `B` and no def there cases `buses` (E357 SPEC `:188`).
+4. **Written only on a check no honest member can fail.** A record is written
+   on `mc-mismatch` of parts all served by the one view judged: bytes that
+   member served itself failing `mark-check`. Never on silence, delay or an
+   expiry, which an honest member can cause and for which E391 records
+   nothing (`:1089-1090`), PeerReview's withdrawable suspicion
+   (PEERREVIEW07:117, FD-258 §6); never on staleness, gossipsub's Ignore
+   (GOSSIPSUB11:536). A member that keeps another's pool `Fd` and offers it as
+   its own moves that member's frames under its own view, and only the
+   relayer is charged. No honest member is framed, PeerReview's accuracy
+   (PEERREVIEW07:64).
+5. **The face.** `HopFailed` gains `(hop-failed-views (views (Map I64 Unit)))`,
+   view ids under `i64-cmp`. `hop-table-fail` takes the answering view as an
+   `I64` after the route, `Heard`'s `peer`: on a bus route the view must be
+   live on that bus, else `hop-table-fail-none`; off a bus it must be 0, as
+   `Heard` carries it there, else `hop-table-fail-none`, so a caller's view
+   from another link records nothing. A bus record adds the view to its
+   link's set. `hop-table-view-failed`, generic in the seven, a bus link id, a
+   view id and the table, answers `HopTableViewFailedR`'s one arm, `true` only
+   when that link's entry is `hop-failed-views` holding the view. The room
+   counts one per recorded view.
+6. **The three attacks** (FD-258 §7). (i) A member forging another's pool:
+   closed by `E349`'s seal and `pool-map`'s seal check under every form. It
+   stays closed under `SN30` (`docs/arcs/shrednet-arc.md:198`) only while
+   attribution on a bus stays per member: one key for the bus link proves
+   only that some member sent a frame (RFC9750:1607-1608; RFC9420:5494, set
+   against :5502-5503). Owed by `SN30`. (ii) Leaving and rejoining under a
+   fresh view: one lie per view life, each costing the asker one retry, the
+   cost §19 item 3 (b) accepted for a relink. A relink is this node's own dial
+   and paced (`shrednet-SN29.md:299`); a join is the member's, and `bus-offer`
+   (E357 SPEC `:232`) names no pace. The pace is owed by `E357`; a record that
+   follows a member across views is `SN33`'s key (`docs/arcs/shrednet-arc.md:201`),
+   upgraded in place as §19 item 3 names for links. (iii) A forger framing an
+   honest member: closed by item 4.
+
+### The face, for the SPEC to fix
+
+```
+(data HopFailed ((v CryptoForm))
+  (hop-failed-all)                                        ; a one-step stream or tether route: every mark
+  (hop-failed-marks (marks (Map (MarkDigest v) Unit)))    ; a route of more than one hop: these marks
+  (hop-failed-views (views (Map I64 Unit))))              ; a bus: these answering views, each for every mark
+(data HopTableViewFailedR (… l p B r v k g)
+  (hop-table-view-failed-read (failed Bool) (1 t …)))
+; hop-table-fail: (Mark v) (Route (Hop r)) (view I64) (1 t (HopTable l p B r v k g)) to HopTableFailR
+```
+
+- `hop-table-fail` keeps §19's order and adds two tests. After the arm test, a
+  `hop-bus` first hop takes the view only when `hop-table-view-live` (owed by
+  `E357`) answers it live on that link, and a `hop-peer` or `hop-tether` first
+  hop only when the view is 0; else `hop-table-fail-none`, the table
+  unchanged. The drop removes closed links' entries and, in each
+  `hop-failed-views` entry, every view `hop-table-view-live` answers closed,
+  an emptied entry deleted. A view already in its link's set answers
+  `hop-table-fail-recorded`, nothing added; else the room test; else the view
+  is added.
+- `hop-route-failed` answers `false` for `hop-failed-views`.
+- `hop-table-view-failed`: `m-lookup` of the link in `failed-links`, `true`
+  only for `hop-failed-views` holding the view; the table rebuilt.
+
+### Owed, with their owners
+
+1. **`E357`** (its SPEC; not edited here). (a) A view id is never issued twice
+   in the table's life, as link ids are not (decision 11; E357 SPEC `:193`):
+   one rising counter, so no record or frame in flight from a departed member
+   falls on a newcomer. (b) A pace on joins: `bus-offer` (`:232`) admits a
+   view at most at a rate the SPEC fixes, so the rejoin of item 6 (ii) gains
+   one lie per paced view life, as `SN29` paces a relink. (c) A reader at any
+   `B`, `hop-table-view-live`, a bus link id, a view id and the table,
+   answering `true` only for a `pv-live` view of that id on a live `nl-bus` of
+   that id, as `hop-table-dialed` reads `dialed` (`:198`); `hop-table-fail`'s
+   refusal and drop call it.
+2. **`E391`.** The asker carries the view of the parts it judged and passes it
+   to `hop-table-fail`, 0 off a bus. On a bus it joins to one entry only the
+   parts of one view, since attribution needs a sole sender (item 4), and it
+   passes a recorded view's parts by through `hop-table-view-failed`, counted.
+   Weighed and owed to its revisit: a view fixed at an entry's first part lets
+   a member that sends one part and stops hold the entry to its bound while
+   honest members' parts are dropped, a stall that dropping alone does not
+   give a bus member; keeping each view's parts apart until one view's parts
+   complete and pass does not. Its R2 and K42 readings move with the key
+   (E391 SPEC `:1238`, `:1245`).
+3. **`E402`.** The signpost asker the same: the heard view beside the heard
+   link (E402 SPEC `:322`), a recorded view passed by, and the view handed to
+   whatever write `SN52` settles.
+4. **`SN30`.** Seals kept per member on a bus, or the pool's one writer left
+   as the attribution; one key for the bus link never stands in for it.
+5. **`SN52`.** Its decision 16 is answered by `:833` (b). Its revisit takes the
+   view entry on a bus in place of a party set (item 1).
+6. **`SN33`.** A record that follows a key-bound member across views.
+
+### Gate rows, for the SPEC
+
+- **G22**, its bus half re-read: a failed give over `w-bus` answered by a live
+  view V records V on that bus; `w-bus` serves the asked mark and another;
+  `hop-table-view-failed` answers `true` for V and `false` for another live
+  view V2 and for V on another link; a second failure with V answers
+  recorded, nothing added.
+- **G26** the view's end and the refusals: V closed by `pool-bus-step`, the
+  next failure on that bus with V2 drops V's record and records V2,
+  `hop-table-view-failed` for V then `false`; a failure with V once closed,
+  with view 0 over the bus route, and with V2 over a one-step stream route,
+  each `hop-table-fail-none`; a recorded view counts one toward the room.
+
+Mutants: a bus route recorded by its link, for every mark or for the asked
+mark (G22); `hop-route-failed` answering `true` for a views entry, the bus
+denied (G22); `hop-table-view-failed` ignoring the view, an honest member's
+parts passed by (G22); the drop of closed views skipped (G26); a view not
+live recorded (G26); the view ignored off a bus (G26).
+
+### Position
+
+Six classes, appended to [[banks/attack-position]] at its end, its rows at
+`:636` and `:643` amended in place:
+
+| class | CWE | held by |
+|---|---|---|
+| one member's lie charged to every member of a bus | 346 | construction: the record keyed by the answering view, read at the asker's hear; no router denies the bus (items 1, 2) |
+| an honest member framed: a record on silence, delay, staleness or another member's parts | 345, 346 | construction: written only on `mc-mismatch` of parts one view served, attribution from the pool's one writer (item 4) |
+| a departed member's record falling on a newcomer under a reissued view id | 672 | owed: `E357` issues no view id twice; `E381`'s Step 0 stops without it (item 3) |
+| a lie and a leave filling the room with records of closed views | 770 | construction: a view not live is never recorded, closed views dropped before the room test (item 3) |
+| a liar shedding its record by rejoining under a fresh view | 799 | limit: one lie per view life, each a retry, paced by `E357`'s owed join pace; a record follows a member only by `SN33`'s key (item 6) |
+| a member holding an asker's entry with one part to keep honest answers out | 400 | owed to `E391`'s revisit: parts kept per view until one completes (owed item 2) |
+
+### Edits, and what this run did not touch
+
+Written in place, lines 1 to 1980 still numbering 1980: the frontmatter `:9`, `:17`, the face
+`:312`, the routers `:329`, the inserts `:355`, decision 11 `:378`, the
+memory row `:406`, the count of outside classes `:411`, §6's gate rows
+`:486`, mutants `:493` and size `:501`, §19 item 2 `:1594`, `:1598-1601`,
+§19's face `:1678`, `:1694`, `:1698`, G22 `:1718`, the mutants `:1737`. The
+mint packet's catalog and ledger rows record the mint and name no record.
+
+**What `E381`'s SPEC must carry:** the third arm, the reader and its sum, the
+view argument with its two refusals, the drop of closed views, the router
+test's `false` for views, Step 0's confirmation of `E357`'s owed (a) and (c),
+G22's bus half, G26, the six mutants, and a subject bus with two live views.
+
+**Residue.** The owed list above. Nothing under `lib/` or `prog/` changed.
+
+**Prior art.** FD-258 pins it: seL4's badge and its reuse step, MLS and RFC
+9750 on group keys, gossipsub's per-peer score and Ignore, Bitcoin Core's
+refusal to charge a shared address, libtorrent's sole sender, PeerReview's
+accuracy and CometBFT's signed evidence. Its §8 names what stays unsought,
+and no claim here leans on it: a shared-memory bus with one writer per
+region in a published system, and Linux socket credentials as a cross-view
+key.
+
+Next step: `pipeline-audit` re-audits this design at §23, then `E381`'s SPEC
+carries the list above and is re-audited.
+
+## 24. Design re-audit, 2026-11-23, after SN-80
+
+**PASS.** No author-tier FLAG. `E381` is minted, so nothing mints and the
+roster row stays where it is; status `:8` stays `audited`. Text-level: no
+probe, no compiler, no `pack.py` bundle.
+
+- **Citation truth.** §23 reads in place: `records/author-calls.md:833`
+  (the ruling, quoted verbatim); FD-258 `records/findings.md:7076`; `E349`
+  SPEC `:20-21` (*"so its creator is its one writer"*); E357 SPEC `:187`
+  (`pv-pending (id I64)`), `:188` (*"no def in this module cases them but
+  `node-link-bus`'s cons"*), `:189` (*"`peer` the bus view's id, 0 on a
+  stream or tether"*), `:193`, `:198`, `:231` (decisions 13 and 17),
+  `:232` (`bus-offer`), `:233`, `:1257-1260`; E391 SPEC `:1089-1090`
+  (*"An expiry records nothing"*), `:1238`, `:1245`; E402 SPEC `:322`;
+  `shrednet-SN52.md:238`; `shrednet-SN29.md:299`; the arc's `:198`, `:201`;
+  SEL4MAN:3929-3930, BTCNETPROC29:4916-4917, LTTORRENT:4847,
+  PEERREVIEW07:64, :117, GOSSIPSUB11:536, RFC9750:1607-1608,
+  RFC9420:5494, :5502-5503, each line read in its pin. FIX: `:17` listed
+  sections to §20; it now names §21 to §24.
+- **Phantom feature.** None. No tracked file outside this design names
+  `hop-failed-views`, `hop-table-view-failed` or `hop-table-view-live`
+  (grepped at `f0d54484`); `lib/protocol/shrednet/` does not exist.
+- **Shape honesty.** Three forks, each with what it costs and forbids: the
+  key (the bus link, the uid, the view); where the record is read (the
+  router, which cannot see the answering member, or the asker's hear); how
+  the record ends (a reader of liveness at the drop and the write, or a hook
+  at the view's close, which leaves a record written after the close standing
+  and the room open to a lie and a leave). The per-view assembly fork is
+  `E391`'s and is named as owed, not settled here.
+- **Decision discipline.** The key and its end are the ruling's
+  (`:833`, ruled); the reader's place and the refusal of a closed view follow
+  from item 3's room argument, settled by principle. Every owed item names a
+  minted element (`E357`, `E391`, `E402`) or a roster row (`SN30`, `SN33`,
+  `SN52`, `docs/arcs/shrednet-arc.md:198`, `:201`, `:220`). No NEEDS-AUTHOR.
+- **Mint packet.** Unchanged: band `UNASSIGNED`, every `E#` named minted.
+  §6's gate rows, mutants and size name §23's (`:486`, `:493`, `:501`).
+- **Position sweep.** Six classes, each answered by construction, an owed
+  item with its owner, or a named limit with its upgrading row; appended to
+  the bank at its end, two rows amended in place.
+- **Prior art.** FD-258 covers every fork; its §8's unsought items carry no
+  claim here.
+
+Next step: `E381`'s SPEC carries §23's list, then its SPEC-level re-audit.

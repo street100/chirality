@@ -4,7 +4,7 @@ slug: router-hop-way-fields-hoptable
 title: "**The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or …"
 design: arcs/parts/shrednet-SN18.md
 status: audited
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # E381 SPEC: **The router: Hop and Way, the fields HopTable gains, the read from a .manifest, and two routers, open and gated, each answering a route or …
@@ -19,7 +19,7 @@ updated: 2026-11-22
 > design was read at `96fb855b` after its re-audit (§9), and after SN-30 (§10) at its re-audit (§11); `E357`'s SPEC carries
 > `hop-table-link` and the parameters `r v k g` by its revisit SN-27 (§11) and
 > reads `audited` after its re-audit (§12, `:6`), its seven-parameter form unmeasured
-> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49). ⚑ §13 carries design §17 (SN-55): a joined party never served from `peers-heard` or skipped by a summary, and the hear's three tests. ⚑ §15 carries design §19 (SN-62): the record of a way whose give failed `mark-check`. ⚑ §17 carries design §21 (SN-75): the hear's dialed test reads `E357`'s `hop-table-dialed`.
+> (Q16 owed); `shrednet/SN7` decisions 30 and 31 (`docs/arcs/parts/shrednet-SN7.md:957-958`). ⚑ §11 carries `E405`'s router side (SN-49). ⚑ §13 carries design §17 (SN-55): a joined party never served from `peers-heard` or skipped by a summary, and the hear's three tests. ⚑ §15 carries design §19 (SN-62): the record of a way whose give failed `mark-check`. ⚑ §17 carries design §21 (SN-75): the hear's dialed test reads `E357`'s `hop-table-dialed`. ⚑ §19 carries design §23 (SN-80): a bus record keyed by the answering view, read at the asker.
 
 ## 1. Deliverable
 
@@ -33,7 +33,7 @@ updated: 2026-11-22
   first refused row, a second row for a party already joined among them; `hop-table-join-gated`, `hop-table-hear-peer` and
   `hop-table-hold` fill the other three; `hop-table-held` reads one held
   entry for `E391`'s holder; `hop-route-links` and `hop-route-pair` map a route
-  to `connection-open`'s link ids and to its narrowest pair; `hop-table-hear-summary`, `hop-table-publish-summary`, `hop-table-own-summary` and the `w-peer` skip are `E405`'s router side (⚑ §11); ⚑ §15: `failed-links`, `hop-table-fail` and `hop-route-failed`, the record of a failed give, read by all three routers. Phase 180
+  to `connection-open`'s link ids and to its narrowest pair; `hop-table-hear-summary`, `hop-table-publish-summary`, `hop-table-own-summary` and the `w-peer` skip are `E405`'s router side (⚑ §11); ⚑ §15: `failed-links`, `hop-table-fail` and `hop-route-failed`, the record of a failed give, read by all three routers; ⚑ §19: on a bus keyed by the answering view and read at the asker through `hop-table-view-failed`. Phase 180
   (`tools/test/router.sh`, native judge `prog/gate-router.chiral`) reads its
   rows green and each run mutant at its pinned red set.
 - **Chosen shape:** R1, F1, G1, and P-b by the author's ruling (design §5,
@@ -187,8 +187,8 @@ stay owed (design residue 7, §9).
     `HopTableReadR` (`hop-table-read-ok (1 t …)`, `hop-table-read-refused (row I64) (why (HopRouteRefused r)) (1 t …)`, `hop-table-read-twice (row I64) (1 t …)`, `row` counted from 0);
     `HopTableJoinR` (`hop-table-joined (1 t …)`, `hop-table-join-refused (why (HopRouteRefused r)) (1 t …)`);
     `HopTableHearR` (`hop-table-heard (1 t …)`, `hop-table-hear-full (1 t …)`, `hop-table-hear-refused (1 t …)` ⚑ §13);
-    `HopTableHoldR` (`hop-table-hold-ok (mark (Mark v)) (1 t …)`, `hop-table-hold-refused (mark (Mark v)) (1 t …)`); ⚑ §15: `HopTableFailR` (`hop-table-fail-recorded (1 t …)`, `hop-table-fail-none (1 t …)`, `hop-table-fail-full (1 t …)`).
-    `(data HopRouteRefused ((r CryptoForm)) (hop-route-held) (hop-route-bus (at I64)) (hop-route-long (steps I64)))`. ⚑ §15: `(data HopFailed ((v CryptoForm)) (hop-failed-all) (hop-failed-marks (marks (Map (MarkDigest v) Unit))))`.
+    `HopTableHoldR` (`hop-table-hold-ok (mark (Mark v)) (1 t …)`, `hop-table-hold-refused (mark (Mark v)) (1 t …)`); ⚑ §15: `HopTableFailR` (`hop-table-fail-recorded (1 t …)`, `hop-table-fail-none (1 t …)`, `hop-table-fail-full (1 t …)`); ⚑ §19: `HopTableViewFailedR` (`hop-table-view-failed-read (failed Bool) (1 t …)`).
+    `(data HopRouteRefused ((r CryptoForm)) (hop-route-held) (hop-route-bus (at I64)) (hop-route-long (steps I64)))`. ⚑ §15: `(data HopFailed ((v CryptoForm)) (hop-failed-all) (hop-failed-marks (marks (Map (MarkDigest v) Unit))))`; ⚑ §19: a third arm, `(hop-failed-views (views (Map I64 Unit)))`.
   - `(def peers-heard-room I64 256)`, `NodeLinkPlan`'s `heard-room` the
     precedent (E357 SPEC `:185`; design `:349-350`). ⚑ §15: `(def hop-fail-room I64 256)`, the same value (design §19 item 4).
   - `hop-route-pair`, `(0 r CryptoForm) (Route (Hop r))` to `(Maybe (Pair I64 I64))`:
@@ -245,7 +245,7 @@ stay owed (design residue 7, §9).
     digest; a hit whose bytes compare `eq` by `su-cmp-bytes` answers
     `hop-table-hold-ok` with the table unchanged; a hit with other bytes
     `hop-table-hold-refused`, unchanged; a miss inserts the mark and the bytes
-    and answers `hop-table-hold-ok`. ⚑ §11: `hop-table-hear-summary`, `hop-table-publish-summary` and `hop-table-own-summary`, with their sums. ⚑ §15: `hop-route-failed` and `hop-table-fail`, as §15 writes them.
+    and answers `hop-table-hold-ok`. ⚑ §11: `hop-table-hear-summary`, `hop-table-publish-summary` and `hop-table-own-summary`, with their sums. ⚑ §15: `hop-route-failed` and `hop-table-fail`, as §15 writes them; ⚑ §19: `hop-table-fail` with the view, and `hop-table-view-failed`.
 - **Check:** a scratch root importing the module runs one call of each def
   at `Unit` and prints its arm; Phases 138, 139 and 159 green.
 - **Size:** L, about 440 lines with §11's and §13's. A leaf; no generation. ⚑ §15: about 510.
@@ -353,7 +353,7 @@ stay owed (design residue 7, §9).
     `[hop-peer 1, hop-held]`, `none`.
   - **G11** census over the module source: `Hop`, `Way`, `HopRouteRefused`
     and the nine sums (six, and §11's three) take `CryptoForm` first, and no def of this element is
-    typed `=>`. Totality is `CK22`'s limit (row M, design decision 14), P8 the measure of a `route-next` walk. ⚑ §15: `HopFailed` beside `HopRouteRefused`, and `HopTableFailR`, ten sums.
+    typed `=>`. Totality is `CK22`'s limit (row M, design decision 14), P8 the measure of a `route-next` walk. ⚑ §15: `HopFailed` beside `HopRouteRefused`, and `HopTableFailR`, ten sums; ⚑ §19: and `HopTableViewFailedR`, eleven.
   - **G12** `hop-route-pair`: `(2048 8)` for streams then a bus; `(1024 8)`
     for a stream then a tether and for a tether then a bus; `none` for
     `hop-held`.
@@ -1148,7 +1148,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   `prelude/map` imports (`lib/prelude/map.chiral:11`); Step 0 confirms it
   reaches `hop-table.chiral`, else Step 1 adds `(import "prelude/ord")`.
   `(data HopFailed ((v CryptoForm)) (hop-failed-all) (hop-failed-marks (marks (Map (MarkDigest v) Unit))))`,
-  `v` first, the mark part, as row R requires. Every case of the table binds
+  `v` first, the mark part, as row R requires (⚑ §19: and `(hop-failed-views (views (Map I64 Unit)))`, view ids under `i64-cmp`). Every case of the table binds
   seven (row B), and every built table passes six `mtip` and `none`.
 - **`hop-route-failed`**, `(0 r CryptoForm) (0 v CryptoForm)`, a
   `(Map I64 (HopFailed v))`, a `(Maybe (MarkDigest v))` and a
@@ -1156,7 +1156,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   `hop-held` `false`; else `m-lookup` under `i64-cmp` at the hop's link:
   `none` `false`, `hop-failed-all` `true`, `hop-failed-marks s` `true` only
   when the digest is `some d` and `m-lookup` of `d` in `s` under
-  `(mark-digest-cmp v)` hits. It reads an unrestricted field the per-way
+  `(mark-digest-cmp v)` hits; ⚑ §19: `hop-failed-views` `false`. It reads an unrestricted field the per-way
   helpers already case, so it threads nothing (row G).
 - **The three per-way helpers** (Step 2 `:216`, `:218`, `:223`).
   `hop-table-way-any` tests each route it would answer with `none`: the
@@ -1170,7 +1170,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   calls `hop-table-way-any` alone, so it reads link-wide records and no set
   (design §19, the face).
 - **`hop-table-fail`** (Step 2 `:248`), generic in the seven, a `(Mark v)`,
-  a `(Route (Hop r))` and the table, answering `HopTableFailR` (`:190`):
+  a `(Route (Hop r))` and the table, answering `HopTableFailR` (`:190`) (⚑ §19: an `I64` view after the route, its two tests after step 2, the drop of closed views in step 3, a bus's record in step 4):
   1. a first hop `hop-held` answers `hop-table-fail-none`, the table
      unchanged;
   2. `hop-table-link` of the first hop's link (row C): `hop-table-link-none`,
@@ -1183,7 +1183,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
      `hop-table-link-none`; every later arm keeps the drop;
   4. the kind, by `route-next` of the onward: a one-step `hop-peer` or
      `hop-tether` route is link-wide; a `hop-bus` route or any route with an
-     onward hop is for the asked mark, `mark-digest-get v` of the mark;
+     onward hop is for the asked mark, `mark-digest-get v` of the mark; ⚑ §19: a `hop-bus` route records the view in `hop-failed-views`, and only a route with an onward hop takes the mark (*said until 2026-11-23: a bus for the asked mark*);
   5. already held: the link `hop-failed-all`, or for a set the digest in it,
      answers `hop-table-fail-recorded`, nothing added;
   6. the count of live records, an `m-fold` summing one per
@@ -1198,7 +1198,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   `.sh`, `.manifest`, `.profile` for `HopFailed`, `hop-failed-all`,
   `hop-failed-marks`, `failed-links`, `hop-fail-room`, `hop-route-failed`,
   `hop-table-fail`, `HopTableFailR`, `hop-table-fail-recorded`,
-  `hop-table-fail-none`, `hop-table-fail-full` answers this element alone
+  `hop-table-fail-none`, `hop-table-fail-full` (⚑ §19: and `hop-failed-views`, `hop-table-view-failed`, `HopTableViewFailedR`, `hop-table-view-failed-read`) answers this element alone
   (each free at `a5c4f36c`; `failed` alone is a constructor in
   `prog/prapanca/manas.chiral:24`, and the field takes the compound name);
   `i64-cmp`'s reach as above.
@@ -1224,7 +1224,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
     the bus; A over Q's route recorded, `[w-peer Q]` for A `none`,
     `[w-peer Q, w-tether 4]` for A the tether with `rest` `nil`, `[w-peer Q]`
     for B Q's route; B over `(route-of (hop-peer L2) nil)` recorded and
-    `[w-peer Q]` for C `none`.
+    `[w-peer Q]` for C `none`. ⚑ §19: the bus readings move to G26 at T26, the table holding live views; here A over `(route-of (hop-bus 6) nil)` with view 0 answers `hop-table-fail-none`, and `[w-bus 6]` serves A and B; every other fail here passes view 0.
   - **G23** (T23) R joined on `[hop-peer L3]` and heard on L4, S joined on
     `[hop-peer L5, hop-peer 9]`, G joined under g1 on `[hop-peer L6]`: A
     over R's route recorded, `[w-peer R]` for B `none`, never
@@ -1243,7 +1243,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
     route each recorded, 256 live records; M256 over Q's route
     `hop-table-fail-full`; `[w-peer P]` for A `none`, L1 the least key; L2
     closed by the wake (Step 3's close, E357 SPEC `:214`); A over
-    `(route-of (hop-bus 6) nil)` recorded, the drop having removed L2's 255;
+    `(route-of (hop-bus 6) nil)` recorded, the drop having removed L2's 255 (⚑ §19: A over `(route-of (hop-peer L3) nil)`, view 0, a bus fail needing a live view);
     X heard on a new dialed L7, `[w-peer X]` for A
     `(route-of (hop-peer L7) nil)`.
 - **Mutants:**
@@ -1254,7 +1254,7 @@ row P `:79`, the constraints `:85`, Step 1 `:162`, `:171`, `:174`, Step 2
   | M38 | `hop-table-way` skips `hop-route-failed` | a value served again on the bus or route that failed it | G22 |
   | M39 | a one-step stream or tether route recorded for its mark alone | a sole sender asked again for every other value | G21, G22, G23 |
   | M40 | a route with an onward hop recorded link-wide | a far holder denies the neighbour every value | G22, G23, G25 |
-  | M41 | a `hop-bus` route recorded link-wide | one member's lie denies the bus every value | G22 |
+  | M41 | a `hop-bus` route recorded link-wide (⚑ §19: or for the asked mark, by its link and no view) | one member's lie denies the bus every value | G22 (⚑ §19: G26; T22's bus fail passes view 0 and is refused first) |
   | M42 | `hop-table-way-any` reads `peers-heard` for a joined party whose route is recorded | an announcer captures a party whose route failed | G23 |
   | M43 | `hop-table-way-gated` skips `hop-route-failed` | a gated liar asked again | G23 |
   | M44 | `hop-table-fail` skips the drop of closed links' records | closed links fill the room | G25 |
@@ -1475,3 +1475,175 @@ No FIX, no FLAG. Owed before any edit lands: P1 to P9, `E357`'s Q16 and Q20,
 and step 4's measured cost.
 
 Next: P1 to P9 at implement, after row T.
+
+## 19. ⚑ Revisit SN-80, 2026-11-23: a bus record keyed by the answering view
+
+**AMEND.** Trigger: the ruling at `records/author-calls.md:833`, read as (b)
+carried in full, and FD-258 (`records/findings.md:7076`), through design §23
+(`docs/arcs/parts/shrednet-SN18.md:1982-2195`) and its re-audit §24
+(`:2197-2239`). A bus member writes only its own pool (`E349` SPEC `:20-21`;
+E357 SPEC `:1257-1260`) and `Heard` names its view in `peer` (E357 SPEC
+`:189`), so a bus record is keyed by the bus link and the answering view,
+for every mark, and ends with that view. Design §23's list (`:2179-2182`) was
+read against this SPEC before it was written here: items 1 to 6
+(`:2004-2079`), the face (`:2081-2104`), the owed list (`:2106-2135`), the
+gate rows and mutants (`:2137-2154`). The shape, R1, F1, G1, P-b, steps 0 to
+5, rows G1 to G25 and mutants M1 to M48 stand, but for the readings named
+here. Written in place above, lines held at 1477: the frontmatter `:7`,
+`:22`, `:36`, Step 2 `:190`, `:191`, `:248`, G11 `:356`, §15's data `:1151`,
+`hop-route-failed` `:1159`, `hop-table-fail` `:1173`, its step 4 `:1186`,
+Step 0's names `:1201`, G22 `:1227`, G25 `:1246`, M41 `:1257`.
+
+- **The data and the sum** (Step 2 `:190`, `:191`). `HopFailed` gains
+  `(hop-failed-views (views (Map I64 Unit)))`, view ids under `i64-cmp`, which
+  §15 already reaches. `HopTableViewFailedR`, `v`'s seven after `l`, one arm
+  `(hop-table-view-failed-read (failed Bool) (1 t (HopTable l p B r v k g)))`,
+  `ConnectionSkeletonR`'s one-arm form as `HopTableDialedR` takes it (E357
+  SPEC `:192`).
+- **`hop-route-failed`** answers `false` for `hop-failed-views`, so none of
+  the three routers denies a bus by a view record and `w-bus b` serves as §5
+  of the design has it.
+- **`hop-table-fail`** takes `(view I64)` after the route. Steps 1 and 2 hold.
+  Then, new, step 2b: a `hop-bus` first hop goes on only when
+  `hop-table-view-live` of the link and the view answers `true`; a
+  `hop-peer` or `hop-tether` first hop only when the view is 0; else
+  `hop-table-fail-none`, the table unchanged. Step 3's drop, after closed
+  links, rewrites each `hop-failed-views` entry by the same list-then-thread
+  form (row H): its view ids listed by `m-fold`, each threaded through
+  `hop-table-view-live` at the entry's link, a closed one deleted by
+  `m-delete`, an emptied set's entry deleted. Step 4: a `hop-bus` route
+  records the view. Step 5: the view already in its link's set answers
+  `hop-table-fail-recorded`. Step 6 counts one per view, a set's size by the
+  same nested `m-fold`. Step 7 inserts the view into the link's set, `mtip`
+  to start.
+- **`hop-table-view-failed`**, generic in the seven, a bus link id, a view id
+  and the table: `m-lookup` of the link in `failed-links` under `i64-cmp`;
+  `true` only for `hop-failed-views` whose set holds the view; the table
+  rebuilt into the one arm. It reads an unrestricted field and walks no link.
+- **Step 0 adds:** `hop-table-view-live`, generic in `B r v k g`, a bus link
+  id, a view id and the table, answering `true` only for a `pv-live` view of
+  that id on a live `nl-bus` of that id, and a view-id issue that never
+  repeats in the table's life, each confirmed in `E357`'s SPEC and at the
+  build's HEAD, or the run stops. Neither is in E357's SPEC today (`:187`
+  names a `pv-pending` `id` and no issue rule; `:188` cases `buses` in no def
+  but `node-link-bus`'s cons): design §23 owed item 1, `E357`'s revisit. Row
+  T already orders `E357` first. The four new names join Step 0's grep.
+- **Step 1 adds P10**, measure-first under `tools/contain/contain.sh`: in one
+  process, two member tables, each `pool-bus-open`ed, joined to the subject
+  table's bus over two socketpairs by `bus-offer` both ways and
+  `pool-bus-step` on each side, reach `pv-live` on the subject's side; a
+  frame one member's bus carries reaches the subject's `heard` with `peer`
+  its view's id. A refusal stops the run, a `revisit` with this SPEC as
+  trigger; E357's bus pair runs as two processes (E357 SPEC `:254-255`) and
+  that form is the fallback the revisit weighs.
+- **Step 3 adds** T26: P heard on L1, Q joined on `[hop-peer L2, hop-peer 9]`,
+  bus 6 with members V and V2 joined as P10 joins them, each view's id read
+  from the `peer` of a `Heard` its frame produced, never assumed. Every
+  §15 fail on T21 to T25 passes view 0.
+- **G26** (T26), in order:
+  1. A over `(route-of (hop-bus 6) nil)` with V recorded; `[w-bus 6]` for A
+     the bus, for B the bus; `hop-table-view-failed` for (6, V) `true`, for
+     (6, V2) `false`, for (L1, V) `false`; A again with V, and B with V, each
+     recorded.
+  2. A over the bus route with view 0 `hop-table-fail-none`; A over
+     `(route-of (hop-peer L1) nil)` with V2 `hop-table-fail-none`, and
+     `[w-peer P]` for A then `(route-of (hop-peer L1) nil)`.
+  3. V's member closes its join `Sock` end and the subject runs one
+     `pool-bus-step`, which closes V (E357 decision 17, `:231`); A over the
+     bus route with V `hop-table-fail-none`; A with V2 recorded, the drop
+     having removed V; `hop-table-view-failed` for (6, V) `false`, for
+     (6, V2) `true`.
+  4. M1 to M254 over Q's route each recorded, 255 live records with V2;
+     M255 recorded, 256; M256 `hop-table-fail-full`.
+- **Mutants:**
+
+  | # | edit | breaks | red set |
+  |---|---|---|---|
+  | M49 | `hop-route-failed` answers `true` for `hop-failed-views` | a bus denied to every member for one member's lie | G26 |
+  | M50 | `hop-table-view-failed` ignores the view, `true` for any view of a recorded bus | an honest member's parts passed by | G26 |
+  | M51 | step 3 skips the drop of closed views | a departed member's record kept in the room | G26 |
+  | M52 | step 2b's liveness test dropped | a lie and a leave recorded | G26 |
+  | M53 | step 2b's view-0 test off a bus dropped | a view from another link recorded on a stream | G26 |
+  | M54 | step 6 counts a views entry as zero | records past the room | G26 |
+
+  Each pin traced: M41 (re-read at `:1257`) turns reading 1's `[w-bus 6]`
+  for B, or for A when it keeps the mark; M49 turns reading 1's two bus
+  answers; M50 turns (6, V2) and (L1, V) to `true`, reading 1; M51 leaves
+  (6, V) `true` in reading 3; M52 records A with V after the close and with
+  view 0, readings 2 and 3; M53 records A over L1 with V2, so `[w-peer P]`
+  answers `none`, reading 2; M54 records M256, reading 4. M44 to M47 hold:
+  reading 4 closes no link, and no G26 fail is on an absent link. M38 holds
+  G22 through Q's route; M41 leaves T22, whose bus fail passes view 0 and
+  stops at step 2b.
+- **Size.** About 35 lines in `hop-table.chiral`, 40 in the subject, 20 in
+  the judge: Step 2 to about 545 (`:251`), Step 3 to about 505 (`:276`),
+  the judge to about 365 (`:302`). Reading 4's 256 fails, about 33,000 map
+  steps as §15's G25, inside step 4's measured run.
+- **Residue**, owed with their owners (design §23 `:2106-2135`):
+  1. `E357`: no view id issued twice; a pace on `bus-offer`'s joins;
+     `hop-table-view-live`. Step 0 stops on the first and third.
+  2. `E391`: the asker carries the judged view to `hop-table-fail`, 0 off a
+     bus; joins to an entry only one view's parts on a bus; passes a
+     recorded view's parts by through `hop-table-view-failed`, counted; and
+     weighs, at its revisit, parts kept per view against the stall a view
+     fixed at the first part allows. Its R2 (`:1238`) reads the bus serving
+     `R`'s mark after the record, and K42 (`:1245`) moves with the face.
+  3. `E402`: the heard view beside the heard link (E402 SPEC `:322`), a
+     recorded view passed by, the view handed to `SN52`'s write.
+  4. `SN30`: seals kept per member on a bus. `SN33`: a record following a
+     key-bound member across views. `SN52`: its revisit takes the view entry
+     on a bus.
+- **Prior art.** Design §23's, pinned by FD-258: seL4's badge and its reuse
+  step (SEL4MAN:3929-3930), Bitcoin Core's shared-address refusal
+  (BTCNETPROC29:4916-4917), libtorrent's sole sender (LTTORRENT:4847),
+  PeerReview's accuracy and withdrawable suspicion (PEERREVIEW07:64, :117).
+  This stage's forks are the tree's own: row H's drop over a second level,
+  and a one-arm reader in `HopTableDialedR`'s form. No query added.
+
+Next: `pipeline-audit` at SPEC level on this section.
+
+## 20. SPEC re-audit, 2026-11-23, after SN-80
+
+**PASS, text-level.** No author-tier FLAG; status `:6` stays `audited`. Read
+against design §23 re-audited at its §24; no probe, no compiler, no
+`contain.sh`, no `pack.py` bundle. Lines 1 to 1477 keep their count, so every
+citation into them holds its line. The build is gated by Step 0 on `E357`'s
+owed revisit (§19 Step 0), stated, not hidden.
+
+- **Citation truth.** §19 reads in place: design §23 `:1982-2195`, its items
+  `:2004-2079`, face `:2081-2104`, owed `:2106-2135`, gate `:2137-2154`, list
+  `:2179-2182`, §24 `:2197-2239`; `records/author-calls.md:833`;
+  `records/findings.md:7076`; `E349` SPEC `:20-21`; E357 SPEC `:187`, `:188`,
+  `:189`, `:192` (`HopTableDialedR`'s one arm), `:231`, `:254-255` (the bus
+  pair as two processes), `:1257-1260`; E391 SPEC `:1238`, `:1245`; E402
+  SPEC `:322`; SEL4MAN:3929-3930, BTCNETPROC29:4916-4917, LTTORRENT:4847,
+  PEERREVIEW07:64, :117. Each in-place line §19 names carries its change.
+  FIX: the one-arm sum was cited at E357 SPEC `:195`; `HopTableDialedR` is
+  in the result sums at `:192`. FIX: design §23's items were cited from
+  `:2000`; item 1 opens at `:2004`.
+- **Code-forces honesty.** One target §2 did not open, `hop-table-view-live`,
+  is E357 text owed and not written; Step 0 confirms it or stops, as it
+  confirms `hop-table-dialed`. No shape re-decided: the key, the reader's
+  place and the refusal of a closed view are design §23's. G22's bus half
+  moved to G26 at T26 because a bus fail needs a live view, which only T26
+  holds; the design's readings are all carried there.
+- **Plan sizing.** Unchanged: Steps 1 to 4 one commit each, every `lib/` and
+  `prog/` step a leaf under the build rule; P10 joins Step 1's probes.
+- **Gate soundness.** Every G26 reading class has a mutant: M41 re-read,
+  M49 to M54, each traced through G26's four readings; M38, M41 and M44 to
+  M47 traced through T22 and T25's moved readings. FIX: G25's bus fail
+  passed no view and would answer `hop-table-fail-none` under the new face,
+  so its drop reading stood on nothing; it now fails over a one-step stream
+  route at view 0 (`:1246`). FIX: M41's red set read G22, where the bus
+  fail now stops at step 2b; it reads G26 (`:1257`).
+- **Residue.** Every `E#` named is minted: `E349`, `E357`, `E391`, `E402`.
+  `SN30`, `SN33`, `SN52` are roster rows (`docs/arcs/shrednet-arc.md:198`,
+  `:201`, `:220`).
+- **Prior art.** §19's stands, design §23's FD-258 pins; no fork at this
+  stage beyond the tree's own forms.
+
+Owed before any edit lands: P1 to P10, `E357`'s Q16 and Q20, `E357`'s
+revisit carrying design §23's owed item 1, and step 4's measured cost.
+
+Next: `E357`'s revisit against design §23, then P1 to P10 at implement,
+after row T.

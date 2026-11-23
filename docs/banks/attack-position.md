@@ -633,14 +633,14 @@ Four classes found by FD-249 (`records/findings.md:6945`) against libtorrent, Bi
 
 ### Shard 11, continued: the router's record of a failed give · **swept by `shrednet/SN18`'s revisit SN-62 (2026-11-22), minted `E381`, not built**
 
-Four classes the record itself opens, found by SN-62 against SN-60's list (`docs/arcs/parts/shrednet-SN17.md:1333-1355`) and FD-249's libtorrent pins. The record is keyed by a link id, every mark on a one-step stream or tether route and the asked mark on a bus or a route of several hops, in a bounded room. Held as `docs/arcs/parts/shrednet-SN18.md` §19 states.
+Four classes the record itself opens, found by SN-62 against SN-60's list (`docs/arcs/parts/shrednet-SN17.md:1333-1355`) and FD-249's libtorrent pins. The record is keyed by a link id, every mark on a one-step stream or tether route and the asked mark on a route of several hops, in a bounded room; ⚑ on a bus by the link id and the answering member's view, every mark, ending with that view (`docs/arcs/parts/shrednet-SN18.md` §23; the bank's end). Held as `docs/arcs/parts/shrednet-SN18.md` §19 states. ⚑ *Said until 2026-11-23: "the asked mark on a bus or a route of several hops"*
 
 | class | CWE (`CVCWECSV`) | source | held by |
 |---|---|---|---|
 | one source filling the record room to crowd out later records | 770 (`:622`) | KADEMLIA02:193 (FD-247) | construction: `hop-fail-room` of live records, closed links' records dropped first, a record past it refused and every standing record kept; a full room refuses no service, a later lie costing one retry (`docs/arcs/parts/shrednet-SN18.md` §19 item 4) |
 | a forged part on an unsealed link causing a record against an honest neighbour | 924 (`:696`), 345 (`:303`) | none pinned | limit until `shrednet/SN30` seals frames: on a one-step route the record denies the neighbour every value until its link closes, outlasting the forger (§19 item 6) |
 | a liar clearing its record by closing its own link | 799 (`:651`) | LTTORRENT:2216-2219, :4863-4864, :7352-7354 (an address ban kept across restarts, the departure) | limit: one failed fetch per link life, each a retry; a tether's relinks paced by `shrednet/SN29` question 7 (`docs/arcs/parts/shrednet-SN29.md:299`); a record follows a key-bound party only by `shrednet/SN33`'s upgrade (§19 item 3) |
-| a far holder on a route of several hops denying this node's honest neighbour | 346 (`:304`) | LTTORRENT:4771-4774 (the sole-sender test, which a route of several hops fails) | construction: such a route records its first link for the asked mark alone, as a bus does (§19 item 2) |
+| a far holder on a route of several hops denying this node's honest neighbour | 346 (`:304`) | LTTORRENT:4771-4774 (the sole-sender test, which a route of several hops fails) | construction: such a route records its first link for the asked mark alone (§19 item 2). ⚑ *Said until 2026-11-23: "as a bus does"; a bus records the answering view (§23)* |
 
 ### Shard 4, continued: a persisted record its holder writes, parsed by a verifier with no key and then with one · **swept by `crypto-primitives/K63`'s design (2026-11-22), not minted**
 
@@ -695,3 +695,16 @@ The position `crypto-primitives/K63` designs: `key-custody/KC74`'s audit record,
 | 36 | a head from an outside holder | 20 (`:12`), 345 (`:303`) | new | construction: exactly 80 B, identity and `n` checked; a head past the store reads `short of head`, a differing link `fork at m`; limit: a forged head is its holder's, `KC74` through T1 |
 
 Two classes go to [[bug-classes]], each as a sharpening of the row it extends (`docs/arcs/parts/crypto-primitives-K63.md:1061`). Row 34's is the persisted-write case of "malformed structure, or a physical condition, mishandled" (`docs/definitions/bug-classes.md:515`, CWE-228 and CWE-1384), and what it adds is the commit point that tells a crash's tail from a cut. Row 6's, a field that selects a code path before authentication, is absent as itself, and the register's downgrade row (`docs/definitions/bug-classes.md:661`, CWE-757) is its case where the path selected is a weaker form; it takes a row of its own at the register's end. The two-readers class is at `docs/definitions/bug-classes.md:660`.
+
+### Shard 11, continued: a bus record keyed by the answering member's view · **swept by `shrednet/SN18`'s revisit SN-80 (2026-11-23), minted `E381`, not built**
+
+Six classes the bus record opens once it is keyed by the member that answered, by the ruling at `records/author-calls.md:833` and FD-258 (`records/findings.md:7076`). A bus member writes only its own pool, so `Heard`'s `peer` names the member whose frames these were; the record is keyed by the bus link id and that view id, every mark, read at the asker's hear, ending with the view. Held as `docs/arcs/parts/shrednet-SN18.md` §23 states.
+
+| class | CWE (`CVCWECSV`) | source | held by |
+|---|---|---|---|
+| one member's lie charged to every member of a bus | 346 (`:304`) | BTCNETPROC29:4916-4917 (a shared address not discouraged) | construction: the record keyed by the answering view and read at the asker's hear, so no router denies the bus and honest members serve (§23 items 1, 2) |
+| an honest member framed by a record on silence, delay, staleness or another member's parts | 345 (`:303`), 346 (`:304`) | PEERREVIEW07:64, :117; GOSSIPSUB11:536 | construction: written only on `mc-mismatch` of parts one view served, attribution from the pool's one writer (`E349`) (§23 item 4) |
+| a departed member's record falling on a newcomer under a reissued view id | 672 (`:573`) | SEL4MAN:3929-3930 (badge reuse needs its sends cancelled) | owed by `E357`: no view id issued twice; `E381`'s Step 0 stops without it (§23 item 3) |
+| a lie and a leave filling the record room with records of closed views | 770 (`:622`) | none pinned | construction: a view not live is never recorded, and closed views are dropped before the room test (§23 item 3) |
+| a liar shedding its record by rejoining under a fresh view | 799 (`:651`) | GOSSIPSUB11:212-213 (scores retained across a disconnect); BTCBANMAN29:47-50 | limit: one lie per view life, each a retry, paced by `E357`'s owed join pace; a record follows a member across views only by `shrednet/SN33`'s key (§23 item 6) |
+| a member holding an asker's entry with one part to keep honest answers out | 400 (`:345`) | none pinned | owed to `E391`'s revisit: one view's parts per entry, kept per view until one view's parts complete (§23 owed item 2) |
