@@ -378,3 +378,11 @@ gate runs a positive control plus four poison mutants at
 `tools/test/syscall-manifest.sh:111-121`. **So `SC1`'s state is `built` because
 the element is built, and requirements 1 and 2 record what the build does not
 deliver.** This session ran no phase of `tools/test/run-tests.sh`.
+
+## Roster, row added 2026-11-23
+
+Registered by the lowering-and-emit session from `E406`'s build (record LE-53), for this lane to take.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `syscall-custody/SC11` | `tools/syscall-map/syscall-map.py:122` reads a routine's type with a `TFn` regex that misses the forms the lowering writes today, so a full regeneration of `docs/definitions/syscall-map.md` would demote 13 BUILT rows; `E406` edited its row 44 by hand rather than regenerate. The generator reads the typed form, and a regeneration reproduces the committed table | tool | tool | new | 1 | open | `unminted` |

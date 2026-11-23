@@ -1939,3 +1939,5 @@ RELEASE bin/chirality-bin: 5ac3cc62, E411 (binary `c772b85b`, 2,310,548 B; C1 ==
 LOCK bin/chirality-bin: 74287982 for E418 (SPEC audited `e7776865`, Phase 206; lib/prelude/box.chiral, no compiler source) from HEAD, 2026-11-23, built on shredtower through tools/contain/remote.sh.
 
 LOCK bin/chirality-bin: 5ac3cc62 for landing E406 steps 0-3 (built on `e8e79e6a`; no lib, prog, bin or tools change in HEAD since), 2026-11-23.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E406 steps 0-3 (binary `634e3e72`, 2,322,836 B; C2 == C3; Phase 190 25/0; landed `34bc7e2e`..`f2e383c8`; suite on shredtower 1,864/12, the 12 present at the base; `E185_BASE_REV` now `90c1c7ba`).
