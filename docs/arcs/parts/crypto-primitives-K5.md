@@ -273,12 +273,12 @@ carries the name alone, 24 B or 16 B (`:638`), and `K33` holds the declaration.
 | 6 | Streamed or one-shot name computation | DEFERRED(`records/author-calls.md:675`) | the same fork `K50` carries (`docs/arcs/parts/crypto-primitives-K50.md:200-208`); a value larger than the 4 KB floor streams only under option L ⚑ *Read DEFERRED until 2026-11-22: RESOLVED by `:675`, ruled 2026-10-06. `seam-name-of` is `E206`'s `digest` at `g-seam-name` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:152-160`); a streamed name is the same entries over `E206`'s linear state, which `E206` owns* |
 | 7 | Whether `size` is absorbed into the name | RESOLVED | outside the digest; the bytes alone (`.planning/REACH-MODEL.md:76`) at `E207`'s pinned input (`docs/arcs/parts/crypto-primitives-K23.md:182`); absorbing it adds no binding (`:164-166`), and the check's exact count refuses a false `size` (§4) |
 | 8 | How `K48`'s bound is enforced | RESOLVED | the write's end refined `<= size` (P6, P7, P10); a condition on `K48`: each generator emits through that entry and holds no output of its own (§4) |
-| 9 | The tree root's obligations to the mark | DEFERRED(`K6`) | the root binds the parcel count; fanout, chunk size, labels and node width are `K6`'s (`docs/arcs/crypto-primitives-arc.md:207`) |
+| 9 | The tree root's obligations to the mark | DEFERRED(`K6`) | the root binds the parcel count; fanout, chunk size, labels and node width are `K6`'s (`docs/arcs/crypto-primitives-arc.md:207`) ⚑ *Audit 2026-11-22: `chunked n` leaves with `Chunk` (§7 item 1), so what the root owes it owes `(Chunking l)` and `(Mark l)` at `shrednet/SN32`* |
 | 10 | Which name a sealed value on the open infrastructure carries | DEFERRED(`K22`) | waits on `R24` (`docs/arcs/crypto-primitives-arc.md:223`; `.planning/REACH-MODEL.md:774`) |
 | 11 | Whether a domain-named value also carries a commitment | DEFERRED(`records/author-calls.md:685`) | it changes `K50` and the publication record and leaves the mark unchanged, since the mark never carries the commitment (`:638`) |
 | 12 | `alg`'s migration: what a second arm costs, what a build lacking an arm does | DEFERRED(`K28`) | `docs/arcs/crypto-primitives-arc.md:229`; this row holds one arm per regime ⚑ *2026-11-22: no `alg` sum stays here; the seam arm is `(MarkAlg l)`'s secure arm at `shrednet/SN32` (§7)* |
-| 13 | "The name and its lookup", from `K48` | RESOLVED in part | the name's equality over its bytes is this row's, and a name is public within its regime, so the comparison needs no constant-time form. The store that maps a name to a held value has no row, since goal condition 3 is unopened |
-| 14 | The mark's own wire form | no row | `.planning/REACH-MODEL.md:88-90` puts it in §10's envelope; goal condition 3 holds no arc. A reference carries the name alone (`:638`), so nothing here waits on it |
+| 13 | "The name and its lookup", from `K48` | RESOLVED in part | the name's equality over its bytes is this row's, and a name is public within its regime, so the comparison needs no constant-time form. The store that maps a name to a held value has no row, since goal condition 3 is unopened ⚑ *Audit 2026-11-22: the plain compare holds for the seam name alone; the keyed name's compare reads every byte (§7 item 2, corrected). Goal condition 3 is open as [[arcs/shrednet-arc]], and the holder's lookup is `shrednet/SN17` (`E391`)* |
+| 14 | The mark's own wire form | no row | `.planning/REACH-MODEL.md:88-90` puts it in §10's envelope; goal condition 3 holds no arc. A reference carries the name alone (`:638`), so nothing here waits on it ⚑ *Audit 2026-11-22: the mark's wire form has a row, `shrednet/SN17` (`E391`), which appends `enc-mark` and `dec-mark` to `E385`'s module (`docs/elements/specs/E385-insecure-mark-values-address-typed-SPEC.md:491`)* |
 | 15 | A forged witness, scope by blob order | limit, GAP-28, PRB-112 | the witness holds for values made through the check; owners as `docs/arcs/parts/crypto-primitives-K36.md:240` states ⚑ *2026-11-22: the owners are `enforcement/N54` (GAP-28) and `enforcement/N53`, `E331` (PRB-112)* |
 
 No NEEDS-AUTHOR question opens here.
@@ -297,7 +297,7 @@ No NEEDS-AUTHOR question opens here.
 - **Ledger row:**
   `| E<NN> | mark | design | the mark: SeamName and KName i, SeamMark and DomMark i, seam-name-of over g-seam-name and kname-of over x-name, parses at exactly 24 and 16 bytes, the write bound at size and the check to held, short, over or mismatch | E206, E207, E212, E214, E208 | SH |`
 - **The gate,** one native judge on `E208`'s floor (`records/author-calls.md:546`),
-  each check with the mutant it convicts:
+  each check with the mutant it convicts: ⚑ *Since 2026-11-22 (§7 item 2): 1, 2, 3's seam half, 5 and 7 stay; 4 is re-spelled over `E244`'s `name` output; 3's keyed half and 8 move to `E244`; 6 leaves with `Chunk`.*
   1. `seam-name-of m` equals `E206`'s unlabelled SHAKE256 over `01 01 C0 || m`
      read to 24 B, as `K23`'s rows check their labels
      (`docs/arcs/parts/crypto-primitives-K23.md:308-309`). Mutant: the label's
@@ -327,12 +327,12 @@ No NEEDS-AUTHOR question opens here.
 - **Size:** M. A module `lib/crypto/mark.chiral` of about 150 lines and a gate
   of about 200, on `K50`'s packet as the measure
   (`docs/arcs/parts/crypto-primitives-K50.md:301-306`), plus one phase line;
-  `unmeasured`.
+  `unmeasured`. ⚑ *Since 2026-11-22: what stays is the `E217` SPEC's steps 1 and 2, about 85 module lines (`docs/elements/specs/E217-mark-values-name-at-ruled-SPEC.md:149`, `:176`), still `unmeasured`.*
 - **Rows this run would add, and did not:**
   - a `revisit` of `E207`: the arm `x-name`, `0x84`, 128;
   - a bank for the mark and the name;
-  - the name-to-value store, `K48`'s lookup, which waits on goal condition 3;
-  - the mark's wire form, `.planning/REACH-MODEL.md` §10, which waits on the same;
+  - the name-to-value store, `K48`'s lookup, which waits on goal condition 3; ⚑ *now `shrednet/SN17` (`E391`), audit 2026-11-22*
+  - the mark's wire form, `.planning/REACH-MODEL.md` §10, which waits on the same; ⚑ *now `shrednet/SN17` (`E391`), audit 2026-11-22*
   - a correction to `.planning/REACH-MODEL.md:84`'s "no name".
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K6`, `K19`, `K22`, `K23`
   (`E207`), `K27` (`E212`), `K28`, `K29`, `K33`, `K36` (`E214`), `K48`, `K50`;
@@ -351,7 +351,7 @@ audit PASS, `docs/arcs/parts/shrednet-SN39.md:361-363`), its §6 residue 1
 
 **Verdict: RESCOPE.** The row's boundary moved. Shape A holds for what stays.
 No new row opens: the work that leaves lands in rows that exist, `shrednet/SN16`
-(`E385`), `shrednet/SN32` and `crypto-primitives/K19` (`E244`).
+(`E385`), `shrednet/SN32` and `crypto-primitives/K19` (`E244`). ⚑ *Audit 2026-11-22 (§8): `SN32`'s roster cell (`docs/arcs/shrednet-arc.md:200`) does not yet say it takes the keyed record: it reads the keyed names as arms of `alg` and waits on `E217` for them. `SN39` Q6, Q7 and §6 (`shrednet-SN39.md:280-281`, `:303`) give `SN32` the keyed record, its check and `K6`'s `(DomMark i b)`, and the keyed name now comes from `E244`. `SN39` residue 5 (`shrednet-SN39.md:341-343`) names the cell's amendment and it has not landed; it is owed by the shrednet lane, and should add `E244` step 3 to the cell's waits.*
 
 ### 1. What `E217` builds, and what it hands over
 
@@ -373,7 +373,7 @@ is `lib/protocol/shrednet/mark.chiral` (`E385`, `docs/elements/ledger.md:638`).
 | the name field of the record | handed over: `(MarkDigest l)`, 24 B | `E385` |
 | `(DomMark i)`, `DomAlg`, `K6`'s `(DomMark i b)` (`docs/arcs/parts/crypto-primitives-K6.md:566`) | handed over: the keyed record (`shrednet-SN39.md:280-281`) | `SN32` |
 | the keyed check, its witness and the mark-level keyed check | handed over: built with the keyed record over `E244`'s `name` and `E217`'s write bound and verdict sum | `SN32` |
-| `(KName i)`, `kname-of`, its two exits, its compare | handed over: `E244`'s `name` under `x-name` (item 2) | `crypto/keyak` |
+| `(KName i)`, `kname-of`, its two exits, its compare | handed over: `E244`'s `name` under `x-name` (item 2) ⚑ *audit 2026-11-22: `name` alone is in the `E244` SPEC today; the two exits, the 16 B refusal (check 3b), check 8 and the compare are owed by a revisit of that SPEC (item 2) and are not assumed built* | `crypto/keyak` |
 | the index, `CryptoForm` | never here: `E341` (`docs/elements/ledger.md:594`) | `lib/protocol/shrednet/crypto-form.chiral` |
 
 The keyed check goes with the keyed record because its witness is an indexed
@@ -407,7 +407,7 @@ concrete label `x-name` does not load today (`K36` Q10,
 on `LE34`; and the census reads a type as indexed by its first parameter's kind
 (`E214` SPEC `:263`) while every shrednet `data` carries `CryptoForm`
 (`docs/arcs/parts/shrednet-SN1.md:260`), so the parameter order that keeps the
-keyed record in the census is `SN32`'s to state.
+keyed record in the census is `SN32`'s to state. ⚑ *Audit 2026-11-22: a record generic in its label index takes any duplex output at the same brand in its name field, a 16 B `x-tag t128` tag among them, so under that option the keyed name stays apart from a tag only while the record's constructor is kept in its module (`enforcement/N54`) and the one def that builds it names `x-name` inside; `SN32` states which carrier holds it.*
 
 ### 2. The keyed name has one owner: `E244`
 
@@ -462,7 +462,7 @@ cannot read it, so the carrier, a witnessed label or an exit at the concrete
 label, is the SPEC's to measure (this run's probe of the first did not answer
 inside its time and was dropped). Check 8 and its mutant, `x-name` aliased to
 `x-tag t128`, join step 3 beside row 6. A plain compare of two names at one key
-term (Q13), for the keyed check `SN32` composes.
+term (Q13), for the keyed check `SN32` composes. ⚑ *Corrected at audit 2026-11-22: not plain. Q13's ground, a name public within its regime, holds for the seam name and not here: the keyed check compares a name under the domain key, recomputed over bytes a stranger may serve, against a name a stranger may present, so an early exit read across trials gives up the name of chosen content byte by byte, and `:638` holds that no outsider computes one. The compare reads all 16 bytes and tests once, `tag-eq`'s construction (`lib/crypto/poly1305.chiral:230-239`), as `docs/banks/attack-position.md:519` holds for a grant, with an early-exit mutant; below source it is `crypto-primitives/K54`'s.*
 
 ### 3. Stale cites, marked in place
 
@@ -494,7 +494,7 @@ term (Q13), for the keyed check `SN32` composes.
   type, length, construction or check, and `E217` holds no store (Q13).
 - `docs/decisions/decision-domain-commitment.md:211-212` names the in-domain
   commitment's index type as `(KName i)` beside `SeamName`; under item 2 it is
-  `E244`'s `name` output at `x-name`, which `K50` Q9 reads.
+  `E244`'s `name` output at `x-name`, which `K50` Q9 reads. ⚑ *Audit 2026-11-22: it is not the only reader. `(KName i)` and `E217`'s `KName` also stand at `docs/arcs/parts/crypto-primitives-K6.md:443` (the keyed root), `docs/arcs/parts/crypto-primitives-K22.md:26`, `:56`, `:98`, `:117-142` (Shape A, "Both are `E217` types"), `docs/decisions/decision-domain-commitment.md:98`, `:199` and `docs/banks/custody.md:578`, and `SeamMark` at `docs/arcs/parts/crypto-primitives-K42.md:247`. After the handover no element builds `(KName i)` or `SeamMark`: each reads `E244`'s `name` output at `x-name`, or the name and `size` as fields (`K42`, `SN39` residue 4), at its own revisit or doc audit. `K6` and `K22` are `blocked`.*
 
 ### 5. The minted element changes
 
@@ -502,7 +502,7 @@ The catalog sentence (`docs/elements/catalog.md:666`) and the ledger row
 (`docs/elements/ledger.md:488`) state the keyed name, `KName`, the two mark
 records and `chunked n`'s root as this element's. The replacements:
 
-`| E217 | **The mark's name: a value's seam name at the ruled 24 bytes, and a size no accepted byte passes.** A seam name is SHAKE256 of the g-seam-name label and the value, read to 24 bytes, held as SeamName and made only by seam-name-of or by a parse that refuses every length but 24; a keyed name where a seam name is required fails to load, and neither checks where a commitment is required. Every accepted write's end is refined at or below the stated size, so a write past it has no spelling and a generator emitting through it stops at size, and the check over a name, a size and the bytes returns held, short, over or mismatch. The mark record holding the name, alg, size and chunk is shrednet's (E385), and the seam name is its secure value at shrednet/SN32; the keyed name is E244's name under x-name. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; SP 800-107 §5.1; E112's block-id as the shape's precedent | SH |`
+`| E217 | **The mark's name: a value's seam name at the ruled 24 bytes, and a size no accepted byte passes.** A seam name is SHAKE256 of the g-seam-name label and the value, read to 24 bytes, held as SeamName and made only by seam-name-of or by a parse that refuses every length but 24; a keyed name where a seam name is required fails to load, and neither checks where a commitment is required. Every accepted write's end is refined at or below the stated size, so a write past it has no spelling and a generator emitting through it stops at size, and the check over a name, a size and the bytes returns held, short, over or mismatch. The mark record holding the name, alg, size and chunk is shrednet's (E385), and at shrednet/SN32 the seam name becomes its digest in the secure form; the keyed name is E244's name under x-name. No key enters this element. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; SP 800-107 §5.1; E112's block-id, the FNV-1a-64 name E385 lifts as the insecure arm | SH |` ⚑ *Re-spelled at audit 2026-11-22: "its secure value" read as though a seam name were a record; the key sentence and the prior-art cell follow the rescope.*
 
 `| E217 | mark | design | the seam name: SeamName, seam-name-of over g-seam-name, the parse at exactly 24 bytes, the write bound at size, one verdict sum and the seam check to held, short, over or mismatch; the record is E385's, the keyed name E244's | E206, E207, E212, E214, E208, E244 | SH |`
 
@@ -514,3 +514,127 @@ The record, its `alg` sums and `chunk` are shrednet's (`E385`, `SN32`); this
 row is the seam name, its parse, the write bound and the check, and the keyed
 name is `E244`'s."* The row stays `specced`, its SPEC `blocked` until the
 re-audit and the SPEC's revisit land.
+
+## 8. Design audit, 2026-11-22, after the RESCOPE
+
+**PASS after 11 fixes.** No author-tier FLAG. The row is minted, so `--mint`
+was not run and the frontmatter stays `audited`. The bundle built
+(`pack.py crypto-primitives/K5 --audit design`, 925 lines); §7's claims were
+read at their sources beyond it.
+
+**The charter.**
+
+1. *Citation truth.* §7's cites resolve: `SN39` Q2 to Q7, Q13, residue 1 and
+   the audit (`shrednet-SN39.md:276-281`, `:287`, `:317-325`, `:361-363`); the
+   `E217` SPEC ranges; `E214` SPEC `:36`, `:263`, `:274-275`; `K19` `:250-252`,
+   `:261`; `K36` `:94`, `:236`, `:238`; `E385` SPEC `:494`; ledger `:488`,
+   `:594`, `:638`; FD-99 at `records/findings.md:3695`. One wrong line, fixed:
+   `SN39`'s "`SN32` builds ... the keyed record" is `:303`.
+2. *Phantom feature.* None. `E385` builds the record, its sums, `mark-of`,
+   `mark-check` and `MarkChecked`; nothing §7 keeps in `E217` is built or
+   specced elsewhere. `MarkChecked` and `E217`'s `(Verdict W)` are two types in
+   two modules, `mark-check` mapping one onto the other at `SN32`.
+3. *Shape honesty.* Shape A holds for `SeamName` beside `Commit` and beside
+   `E244`'s output. The ground against Shape B for the keyed name left with
+   the records, as §5's mark says.
+4. *Decision discipline.* Q4 and Q6 resolved by settled artifacts (`K19` Q6 to
+   Q8, `:675`); Q9, Q13 and Q14 carried stale owners, fixed in place (`SN32`,
+   `shrednet/SN17`). Q13's "no constant-time form" was over-broad for the
+   keyed name, fixed (below). No NEEDS-AUTHOR question was answered.
+5. *Mint packet.* §7 item 5's rows are true of the rescoped element; the
+   catalog sentence called the seam name the record's "secure value" and gave
+   a record's precedent for a name, both re-spelled, and it now says no key
+   enters. The gate list and size carry the rescope by inline marks. Band
+   `UNASSIGNED`, every `E#` minted.
+6. *Position sweep.* §2 to §7 carried no class table, though the seam parse
+   reads 24 B from untrusted bytes. Run here at the session's direction,
+   below, from [[banks/attack-position]] Shard 4 and the parcel decoder's
+   table (`docs/banks/attack-position.md:105-108`, `:326-354`).
+
+**The six points put to this audit.**
+
+1. *What `E217` keeps.* Holds. Steps 1 and 2 of the `E217` SPEC import
+   `crypto/keyguar` for the `nil` line and no key; `SeamName`, `SeamHeld`,
+   `(Verdict W)` and `accept-put` declare no `KeyIx` first parameter, so
+   `E214`'s census reads no indexed type and asks for no exit.
+2. *One owner per type.* Every handed-over type has a home in a settled
+   document: `(Mark l)`, `(MarkAlg l)`, `(MarkDigest l)`, `(Chunking l)`,
+   `mark-of` and `mark-check` in the `E385` SPEC (`:193-198`, `:221`, `:273`);
+   the seam arm, `chunked n` and the call into `E217`'s check at `SN32`
+   (`E385` SPEC `:494`); the keyed record, its check and `K6`'s
+   `(DomMark i b)` at `SN32` by `SN39` Q6, Q7 and §6 (`:280-281`, `:303`).
+   One gap in the rows: `SN32`'s roster cell (`docs/arcs/shrednet-arc.md:200`)
+   still reads the keyed names as `alg` arms and waits on `E217` for them.
+   `SN39` residue 5 owes its amendment, marked at §7 `:354`. Readers of
+   `(KName i)` and `SeamMark` outside this file (`K6`, `K22`, `K42`, the
+   domain commitment decision, the custody bank) name types no element
+   builds after the handover; listed at §7 `:497`.
+3. *The keyed name in `E244`.* By type it stays apart from a seam name (two
+   heads, row 4 re-spelled), from any other duplex output (the label index
+   `u` at `x-name`, `K36` Q2, `K19` Q17), and from a name under another domain
+   key (the brand `i`, `K36` Q5), for values made in the program. A name
+   received through the exit is refused at run time only by the keyed check's
+   recompute, `K36` Q4's run-time arm, which is `SN32`'s. Two qualifications,
+   fixed in place: a keyed record generic in its label (one of `SN32`'s two
+   options) loses the tag separation in its field, which then rests on kept
+   constructors and the building def (§7 `:410`); and the keyed compare must
+   read every byte, or timing gives an outsider the name of chosen content,
+   which `:638` rules out (§7 `:465`). Confirmed at the source: the `E244`
+   SPEC states no exit (no `Wire` in it), no 16 B refusal and no check 8
+   (steps and table at `:174-193`, `:260-280`); §7 names all three as owed by a
+   revisit of that SPEC and the table row now says they are not built.
+4. *Collision carriers.* Untouched: 24 B seam name, 16 B keyed name, 64 B
+   commitment, under `:638`, `:670`, `:673`. Nothing here depends on
+   `records/author-calls.md:825`: its three options bear on the permutation,
+   a bound under an assumption, and stores and closed sets, and `E217` holds
+   no store. Not answered.
+5. *Catalog and ledger text.* True and complete after the re-spelling at
+   §7 `:505`; the ledger row's dependencies match the SPEC's steps 1 and 2
+   plus `E244` for row 4.
+6. *The number.* `E217` keeps it. A RESCOPE writes the roster row and a new
+   row only where work divides (`.claude/skills/revisit/SKILL.md:87`;
+   `docs/decisions/decision-design-before-mint.md:166`); here the work lands
+   in rows that exist. The `E#` is the stable key and a row is never
+   renumbered (`docs/decisions/decision-work-ids.md:57-61`). Retiring the
+   number would be a SUPERSEDE, an author call, and the element is still
+   built.
+
+**Position sweep: the seam parse and the seam check, [[banks/attack-position]]
+Shard 4.** The parse is `seam-name-parse : Bytes -> (Maybe SeamName)`; the
+check reads bytes handed in against a stated `size`.
+
+| class | CWE (`CVCWECSV`) | held by |
+|---|---|---|
+| input not validated before use | 20 (`:12`) | construction: the parse and `seam-name-of` are the only ways to a `SeamName`; the length is tested before the value exists; gate row 3a |
+| syntactically invalid input accepted | 1286 (`:874`), 228 (`:197`) | construction: the language is every string of exactly 24 B, no structure; anything else is `none`; row 3a, mutant M3a |
+| fields inconsistent with each other | 1288 (`:876`), 240 (`:209`) | construction: no fields |
+| validated before canonicalized | 180 (`:156`) | construction: one encoding, the bytes themselves; two strings never parse to one name |
+| deserialized into arbitrary objects | 502 (`:432`), 1287 (`:875`) | construction: no byte selects a type or constructor |
+| uncontrolled recursion, entity expansion | 674 (`:575`), 776 (`:628`) | construction: no nesting, no references |
+| data amplification | 409 (`:354`) | construction: the value holds the input's 24 B and nothing more |
+| read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | construction: the parse reads no byte, only the length; the check reads parts handed in whole |
+| a length field inconsistent with the data | 130 (`:113`) | construction: no length field; the name's length is the module constant |
+| a quantity read from the input | 1284 (`:872`) | type: `size` enters as `(refine I64 (>= 0))` handed in by the caller; each write's end is refined `(<= size)` (P6, P7, P10), `over` past it; row 5, mutant M5 |
+| a size claimed by one party drawing a fetch or memory from another | 406 (`:351`), 405 (`:350`), 400 (`:345`) | limit: the check bounds acceptance at the stated size and costs linear in the bytes handed in; a ceiling on a claimed size and the fetch are shrednet's (`E391`, and `SN21`'s ceiling at `docs/banks/attack-position.md:569`) |
+| offset arithmetic overflow | 190 (`:165`) | construction: each end is bound to a variable and guarded `>= 0` and `<= size` before the write (P10, P11); a running count plus one part's length stays far below `2^63` |
+| wrong byte order | 198 (`:173`) | gate: no integer is read; row 1's known answer fixes the bytes |
+| trailing data accepted | 349 (`:307`) | construction: length equality, never a minimum; row 3a at 25 B, the check's `over` |
+| two readers disagree | 436 (`:376`), 115 (`:98`) | construction at `SN32`: `(Mark l)`'s secure digest is made only by `seam-name-of` or this parse (§7 item 1, condition 2); until then `E385`'s insecure parse reads another type |
+| a name read at a weaker form | 757 (`:610`) | construction: an insecure `MarkDigest` is another type (`CryptoForm`); its 24 B handed to this parse yield a `SeamName` whose check fails by recompute |
+| authenticity not verified | 345 (`:303`), 347 (`:305`) | construction: a parsed name is a claim, and only the check's recompute yields `held`; collision on the name alone costs 2^96 (`:638`); the publisher bound is `K50`'s commitment |
+| a compare timed to reveal content | 208 (`:182`) | limit: the seam name is public, anyone computes it, so the plain compare leaks nothing; the keyed name's compare reads every byte (§7 `:465`) |
+| a malformed input crashing the reader | 617 (`:529`), 248 (`:216`) | construction: the parse and the check are total, `none` and an arm per refusal |
+| a forged witness | 345 (`:303`) | limit: `seam-held` is forgeable until `enforcement/N54` and `N53` (`E331`) land (Q15) |
+
+**Prior art.** The compare fix rests on the path rule ct-verif names
+(`AUCTVERIF:48`, FD-88 at `records/findings.md:3486`) and the tree's grant
+row (`docs/banks/attack-position.md:519`). The parse follows the parcel
+decoder's sweep (`:326-354`). No new query was run.
+
+**Owed outside this file, for the session:** the roster cell
+`docs/arcs/crypto-primitives-arc.md:206` with this file's title and H1, one
+line together (§7 item 5); `SN32`'s cell (`SN39` residue 5, shrednet lane);
+the `E217` SPEC's revisit (§7 item 2); a revisit of the `E244` SPEC for the
+two exits, check 3b, check 8 and a compare that reads every byte; the
+readers of `(KName i)` and `SeamMark` (§7 `:497`); the catalog and ledger
+re-spelling from §7 `:505` and `:507`.
