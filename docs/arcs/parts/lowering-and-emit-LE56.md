@@ -492,13 +492,13 @@ against the signature the conformer's own bytes fix, `x64/mach.chiral:572-588`,
 since no block stands behind `nb-heap-allocated`), `nb-arena-grow` at the
 signature its encoding fixes (`:552-566`), and each `(extern u T)` of a program
 whose `u` is a program block's label, the lowered form of `T` by the lowering's
-own translation (`term->ntalty`, `compile-front.chiral:90`) equals `b`'s
-parameters and results in count and, position by position, under `tal-ty=?`
+own translation (`term->ntalty`, `compile-front.chiral:90`) meets `b`'s
+parameters and results in count and, position by position, with `b`'s type on the left, a result under `tal-sub?` and a parameter under `tal-ty=?`,
 with `tt-str` and `tt-bytes` one cell (`ir.chiral:16-19`; the meaning is the
 upper name's, fixed by `E262`). `tt-raw` meets an upper `I64` only at a `crossing-wraps` row, whose upper name binds only outside `(cat A)` (`lib/module/loader.chiral:284-303`), so `mmap`'s base reaches `lib/memory/arena.chiral`, a category C bridge, as an integer; at a `prim2lib-table` row it is refused, and `tt-addr` meets no upper type, a payload address never leaving its block. A mismatch is refused naming `u`, `b`, the
 position and both types. Each `cw-entry-fn` entry is built at the crossing's
 lowered type and admitted by B5. With `E262` fixing `T` at load, the join is
-checked at both ends.
+checked at both ends. ⚑ 2026-11-22 (§11): read "equals `b`'s parameters and results ... under `tal-ty=?`" at every position; `E410`'s SPEC audit (R3) declares `nb-unpack32`'s closed result `tt-rng [0, 4294967295]` on the block bound to `unpack-u32`, which `tal-ty=?` meets with no `tt-i64` (LE-51). A result position holds when `(tal-sub? rb ru)`, the block's result `rb` below the upper name's lowered result `ru`, so a closed `tt-rng` result meets the `tt-i64` that `term->ntalty` gives an upper `I64` (`compile-front.chiral:73-74`, `:79`). Among refined types a result stands only as a `tt-rng` whose `Constraint` holds no symbolic fact: a `tt-len` result and a symbolic `tt-rng` result, each of which `tal-sub?` alone admits at `tt-i64`, are refused naming the position (`E346`'s question 15, `LE64.md:388`). The result rule is sound because the fact runs from the block to its caller: F10 proves it at the block's `t-ret` and B5 admits only a checked block, so it holds on every return; a lowered caller meets it at its upper `I64` and forgets it, losing nothing it had, and a block caller installs it by F7 unsubstituted, a closed fact naming no position. A parameter runs the other way, a lowered caller's `tt-i64` carrying no fact a refined seat could read, so parameters stay under `tal-ty=?`, whose `tt-rng` and `tt-len` arms answer false against every type (`E346`'s commit 2a). `b`'s type is on the left at both relations because `tal-ty=?`'s `tt-word` arm answers true for any right side (`check.chiral:68-77`) and an arrow or a type variable lowers to `tt-word` (`compile-front.chiral:80-81`): with the upper type on the left, a block's `tt-rng` parameter under an upper arrow would pass.
 
 ⚑ 2026-11-22 (§10): a block's signature names a floor porttype or an empty
 data as the `tt-data X targs` `term->ntalty` gives the upper name
@@ -665,7 +665,7 @@ register).
   - **The connector:** a program extern declared `(-> Str I64)` over a block
     taking `tt-i64` refused naming the position; J's census over the
     library's rows printed, zero mismatches, with the count before the rewrite
-    recorded.
+    recorded. ⚑ 2026-11-22 (§11), J's result arm: an extern `(-> I64 I64)` over a block declaring a closed `tt-rng [0, 255]` result, which F10 proves from `band` with 255, admitted and run, exit 42; the same extern over a block declaring a `tt-rng [0, 255]` parameter, refused naming position 0; an extern `(-> (-> I64 I64) I64)` over a block declaring `tt-rng [0, 255]` at position 0, refused naming it (the operand order); after `E363`'s F10e, a symbolic `tt-rng` result refused naming the position (`E346`'s B9). Mutants: the result arm under `tal-ty=?` (the closed result refused); parameters under `tal-sub?` (the refined parameter compiles); `tal-ty=?` read with the upper type on the left (the parameter under the arrow compiles); the closed-only clause dropped (B9's symbolic result compiles).
   - **The library:** every block admitted, the count printed; `LE59`'s walker
     reads zero redefinitions; every phase that runs hand code stays green
     (sockets, pty, pool, run-bounded, cgroup, buffers, environment); after `E301`, Phase
@@ -1131,3 +1131,71 @@ the arena, the descriptor rows and the close blocks at steps 4b1 and 4b2, and
 the gate rows of §6. Owed to the session: the catalog and ledger cells, which
 carry the packet's earlier text, and `E199`'s fixture move, which the SPEC
 plans.
+
+## 11. Revisit, 2026-11-22: `E346`'s question 15 narrowed
+
+Run by `revisit` at `eef3ecd0`, connector J alone. **Trigger**, read first:
+LE-50 (`records/lowering-and-emit.md`), which narrowed `E346`'s question 15
+(`docs/arcs/parts/lowering-and-emit-LE64.md:388`,
+`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:298-299`) so a
+closed `tt-rng` result stands on a block J binds, and `E410`'s audited SPEC
+(`docs/elements/specs/E410-checked-lower-level-blocks-hand-SPEC.md` §2 R3, §3
+step 0 and step 3, rows J7 and J8, mutants MJR and MQ), which declares
+`nb-unpack32`'s result `tt-rng [0, 4294967295]` at step 4a and holds that step
+and J's result arm on this revisit. J read "equals ... under `tal-ty=?`" at
+every position (§5a), and `tal-ty=?` meets a `tt-rng` with nothing.
+
+**Verdict: AMEND.** J's shape holds: one judge at emit over every row and
+extern binding an upper name to a block, the seam for `tt-raw` and `tt-kres`,
+the mint placement. Its position rule is corrected in place under `⚑` in §5a,
+and §6's connector gate carries the rows and mutants. The mint packet's
+catalog and ledger text names no relation and stands.
+
+**The rule.** `b`'s type on the left at every position. A result holds when
+`(tal-sub? rb ru)`, and among refined types only as a `tt-rng` whose
+`Constraint` holds no symbolic fact; a parameter holds when `(tal-ty=? pb pu)`.
+
+**Soundness.** A result fact flows out of the block. F10 meets the declared
+result at the block's `t-ret` and B5 admits only a block `ck-fn` accepts, so
+every return carries the fact. A lowered caller holds the upper name's `I64`
+as `tt-i64` (`compile-front.chiral:73-74`, a refinement dropped to its base at
+`:79`) and forgets the fact, losing nothing it had; a block caller installs it
+by F7 with no substitution, since a closed fact names no position. A
+`tt-len` result and a symbolic `tt-rng` result name a callee position, which
+F7 would have to re-key, so they stay refused at J (question 15's result half)
+though `tal-sub?` would admit either at `tt-i64` (`LE64.md:405-408`). A
+parameter fact would flow in, and a lowered caller's `tt-i64` proves nothing a
+refined seat reads, so parameters keep `tal-ty=?`, whose refined arms answer
+false against every type (`E346`'s commit 2a).
+
+**The operand order**, found in reach of the trigger. `tal-ty=?`'s `tt-word`
+arm answers true for any right side (`lib/lowering/tal/check.chiral:68-77`),
+and `term->ntalty` gives `tt-word` for an arrow and for a type variable
+(`compile-front.chiral:80-81`). With the upper type on the left, an extern
+`(-> (-> I64 I64) I64)` over a block declaring `tt-rng [0, 255]` at position 0
+passes, and question 15's parameter half is not held by construction. With
+`b`'s type on the left the refined arm answers first and refuses it. The same
+order makes `E410`'s MQ redden J8: `(tal-sub? (tt-i64) (tt-rng c))` is false,
+so a mutant reading the upper type first would leave J8 refused and survive.
+`tal-sub?` refuses a refined type against `tt-word` in either direction
+(`LE64.md:407-408`), so the result arm needs no further clause.
+
+**No probe.** Each claim reads `check.chiral:68-77` and
+`compile-front.chiral:71-81` at HEAD; `tal-sub?` and the refined arms are
+`E346`'s commit 2a, unbuilt, so there is nothing yet to run.
+
+**Prior art.** FD-214's pin of the Linux eBPF verifier sets a helper's result
+range on the caller's register from the helper's contract
+(`LXBPFVERC:10194-10197`), a callee's result fact installed at the caller;
+FD-195's Liquid Types reading records input contravariance as the cost a join
+would pay (`CKJLIQ:413`). Queries: `records/findings.md` for "covariant",
+"contravariant" and "S-Arrow" returned FD-195 and FD-65's capability
+subsumption (Hack, Scala) and no pinned statement of function subtyping.
+Owed, unpinned: the standard arrow rule (results covariant, parameters
+contravariant), as in Pierce's *Types and Programming Languages* S-Arrow or
+WebAssembly's function subtyping.
+
+**Next step.** `E410`'s J result arm (step 3) and step 4a may proceed once
+`E346`'s commit 2a lands. Owed to the session, none written here: `E410`'s
+SPEC step 3 and §6 read the operand order, gain the operand-order row and its
+mutant, and state the closed-only clause in one arm.
