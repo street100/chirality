@@ -832,3 +832,5 @@ Next: a bounded `pipeline-audit` at SPEC level of this section and the lines
 it touched (§1's deliverable sentence, §2's exit-code row and census, step 0,
 §4's front end, the M and R1 rows, §8's step 1 and M2 leg); §9's FLAG answered
 by the author.
+
+⚑ *2026-11-23, for the build: `tools/contain/shredtower-seal-root.sh` (`6bf55575`, `records/author-calls.md:839`) refuses to install until Phase 158's `placement.sh` and `observe.py` exist and every file the pinned scripts reach resolves statically: `tools/test/mutant.sh:176` (`bash "$MUT_HERE/$2"`) must take a fixed path or a reviewed entry in the helper's map; a command run by variable path (`$JB_REPO/bin/chirality-bin`) or a subprocess started from Python must start the subject at uid 65534 with groups cleared, never execute a checkout-built file as root. The author installs the helper at the commit that lands this gate.*
