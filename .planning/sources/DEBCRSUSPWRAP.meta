@@ -1,0 +1,7 @@
+id: DEBCRSUSPWRAP
+url: https://salsa.debian.org/cryptsetup-team/cryptsetup/-/raw/320bb948ba332a6aae602b42b87e46f1bcbeaced/debian/scripts/suspend/cryptsetup-suspend-wrapper
+origin: raw
+pinned: 2026-11-23
+sha256: 7f36e99b7e30fc89d5997dbbe8c0364af8db6bf25071b58643127a7ea131e954
+lines: 329
+bytes: 10961

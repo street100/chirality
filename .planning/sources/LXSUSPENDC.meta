@@ -1,0 +1,7 @@
+id: LXSUSPENDC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/kernel/power/suspend.c?h=v6.12
+origin: raw
+pinned: 2026-11-23
+sha256: 52d4d2085285052d4f55c28798a0e797a3812b4d3c93dc7c38da560405c0255b
+lines: 630
+bytes: 15877

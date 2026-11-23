@@ -1,0 +1,7 @@
+id: SDSYSTEMCTL1
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/systemctl.xml
+origin: raw
+pinned: 2026-11-23
+sha256: 634e97e30ba0219a94fe09455cfabba36dd74890995c51665c69328ae46b5301
+lines: 3045
+bytes: 160110

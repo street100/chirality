@@ -1,0 +1,7 @@
+id: SDHOMECTL1
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/homectl.xml
+origin: raw
+pinned: 2026-11-23
+sha256: c1adaacb128a15187df27b5c70f2b4cb32a7195dd652c506d70c7d9c1d21cfcf
+lines: 1601
+bytes: 91924

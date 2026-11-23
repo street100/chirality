@@ -1,0 +1,7 @@
+id: SDLOGINDCONF5
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/logind.conf.xml
+origin: raw
+pinned: 2026-11-23
+sha256: 0590e460b7b8f4fdc4a8a7fd246d72f008dc0eca092f06364a51f7c55e8449ff
+lines: 443
+bytes: 24038

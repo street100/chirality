@@ -1,0 +1,7 @@
+id: DEBCRSUSP7
+url: https://salsa.debian.org/cryptsetup-team/cryptsetup/-/raw/320bb948ba332a6aae602b42b87e46f1bcbeaced/debian/doc/cryptsetup-suspend.xml
+origin: raw
+pinned: 2026-11-23
+sha256: 9ed82765bf50b2f453ae54b045b63b3fb11c9695d63bcf9e93548bd00e53304c
+lines: 120
+bytes: 4739

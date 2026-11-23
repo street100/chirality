@@ -1,0 +1,7 @@
+id: SDSUSPENDSVC8
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/systemd-suspend.service.xml
+origin: raw
+pinned: 2026-11-23
+sha256: b0abbba779eba326ba4c518f1259250a6057d317faf041d1801ff396bc637f6b
+lines: 136
+bytes: 6724

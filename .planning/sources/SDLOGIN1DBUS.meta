@@ -1,0 +1,7 @@
+id: SDLOGIN1DBUS
+url: https://raw.githubusercontent.com/systemd/systemd/v258/man/org.freedesktop.login1.xml
+origin: raw
+pinned: 2026-11-23
+sha256: 1df4bb9b243d607eba956bb249858b8a72367eac36d131d273e76bf6bdb50ef7
+lines: 1686
+bytes: 88233
