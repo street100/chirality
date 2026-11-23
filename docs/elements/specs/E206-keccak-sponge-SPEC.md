@@ -3,7 +3,7 @@ element: E206
 slug: keccak-sponge
 title: "**The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message**"
 design: arcs/parts/crypto-primitives-K4.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -369,7 +369,7 @@ what it rests on or what it builds; "new" is material the step did not carry.
 | 7a | absorb after `pad-tail`, and one state squeezed twice, each on a product record bound with no quantity, P1's form; refused at load on `E242` | **holds.** Mutant: every quantity-1 field of the four state records and of the squeeze results made ω, R1d's form, under which both compile. With the product field alone at ω, `E242`'s P8 refuses the declaration and the row's diagnostic changes, red as well ⚑ *read `finish` until 2026-11-22, CP-91 (§8)* |
 | 7b | a capacity, rate, suffix or round count supplied to an entry, product or core | **holds** (CP-21). Mutant: an entry taking one |
 | 7c | `digest` handed a `DeriveUse` fails to elaborate, the row `E207` hands here (`E207` SPEC `:201-202`) | **new.** Mutant: `digest`'s label parameter typed `DeriveUse`, under which it compiles and its `DigestUse` twin is refused. The mutant is one `edit` over three sites, the parameter and its two reads made `enc-derive` and `derive-bits`, so the module still loads and the row, not a load failure, convicts it (SPEC audit) |
-| 7d | an importer of the sponge builds a `ShakeAbs` from its constructor; one cases a `ShakeSqz` open; each repeated from a module later in the blob that imports neither module | **amended**, waits on `N54` and `N53`. Mutant: the product records' constructors exported, under which all four load ⚑ *2026-11-23, CP-106, **row 7g** beside it, waiting on `N54` and `N53`: an importer of the sponge builds `(b32 b)` and fails to load, and so does a module later in the blob importing neither. Mutant: `b32` exported, under which both load. Lands at step 0 (§10 item 3).* |
+| 7d | an importer of the sponge builds a `ShakeAbs` from its constructor; one cases a `ShakeSqz` open; each repeated from a module later in the blob that imports neither module | **amended**, waits on `N54` and `N53`. Mutant: the product records' constructors exported, under which all four load ⚑ *2026-11-23, CP-106, **row 7g** beside it, waiting on `N54` and `N53`: an importer of the sponge builds `(b32 b)` and fails to load, and so does a module later in the blob importing neither. Mutant: `b32` exported, under which both load. Lands at step 0 (§10 item 3).* ⚑ *SPEC re-audit 2026-11-23: in 7d and 7g alike, a module that imports neither sponge module sees none of their names under `N53`, whatever they export, so its rows are `N53`'s refusals and hold under the export mutants. Under 7d's mutant the two importer rows load and the two non-importer rows stay refused; under 7g's, the importer row loads and the non-importer row stays refused. Each mutant is convicted by its importer rows; the non-importer rows carry no mutant in this SPEC (§11).* |
 | 7e | a product module importing `crypto/keccak-sponge-core` is refused at load; one naming `sc-root` without importing it is refused | **new**, waits on `N91` and `N53`. Mutant: the core's importer list widened to every module, under which the first loads. Positive twins: the fixture root and `crypto/keccak-sponge` load. **SPEC audit:** a third negative row, a root outside the fixture importing the core, refused; its mutant, the list admitting `<root>`, under which that root loads ⚑ *2026-11-22, CP-91: waits also on `N91`'s design giving form (a) or (b); under (b) a fourth negative and its mutant join, under (a) the third covers the fixture (§8 item 3)* |
 | C6 | `E214`'s census prints `empty` for both new extents through step 4 | **new**, `E214`'s row, moved by step 1 for the core and by step 3 for the product ⚑ *CP-91: `empty` for the product through step 5; step 5 moves no pin (§8 item 1)* ⚑ *SPEC re-audit 2026-11-22: C6 reads extents through `bo-read` (`lib/evidence/blob-owner.chiral`), and a module can write its own extent marker (`records/lenses/problems.md` PRB-235, OPEN), so this row's verdict for both extents waits on PRB-235's fix, held at `records/author-calls.md:830`, as `E244`'s rows 16a and 19 do (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:782-793`). No other row here reads `bo-read`: 7d and 7e are load refusals.* ⚑ *SPEC re-audit 2026-11-22, **row 7f, new**, lands at step 1 for the core and grows at step 3 for the product module: the three conditions K35 leans on (§8 item 1). (i) `crypto/keccak-sponge`'s import lines are exactly `prelude/prelude`, `crypto/keccak-sponge-core`, `crypto/domain`, `crypto/keyguar`, and the core's exactly `prelude/prelude`, `crypto/keccak-p`, `crypto/keccak-state`, `crypto/keyguar` (`:324-325`, `:341-342`); (ii) every module in the resolved closure of `crypto/keccak-sponge` carries a `(cat A)` coordinate, so E161's fence refuses a crossing any of them binds (`lib/module/loader.chiral:296-301`) and the closure reaches none, the fence alone being one-directional and per module (`lib/module/loader.chiral:266-273`); (iii) held state: a module that reaches no crossing has no cell that outlives a call, prelude's 38 externs all `->` (`lib/prelude/prelude.chiral:10`), and a nullary def is a fresh value at each reference (`:299-302`), so (ii) carries it, and a precomputed block or memo is a def of no input that cannot hold a caller's bytes. The front end lists the closure's keys and paths from the resolver and the judge reads each file, `prog/gate-route.chiral`'s row R7 form (`prog/gate-route.chiral:284-287`), never `bo-read`, so PRB-235 does not reach it. Mutants: `crypto/keyix` added to the sponge's imports, red on (i); the core's coordinate made `(cat B)` with an `=>` extern added, which loads under the fence and is red on (ii) alone (`tools/test/route.sh:106-107`'s M6 and M7). A later change that breaks any of the three reddens 7f before it reaches K35's argument.* ⚑ *2026-11-23, CP-106: row 7f (i)'s product pin is `prelude/prelude` and `crypto/keyguar` from step 0 and the four lines above from step 3. C6 reads `empty` for the product from step 0, since `Bytes32` has no `KeyIx` parameter and is neither key nor indexed type (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:263-265`). Row 7f (ii) needs `crypto/keyguar` to carry `(cat A)`: it sits in the closure of both modules, and `E214` step 1 declares it `(module crypto/keyguar)` with no coordinate (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:147`), so (ii) reads red on the product at step 0 and on the core at step 1 until that line gains `(cat A) (alt upper)` (§10 item 5).* |
 
@@ -953,7 +953,7 @@ step 0 needs no permutation and no sponge.
   new judge `prog/gate-keccak-sponge.chiral`; one `run_phase 39` line in
   `tools/test/run-tests.sh`. The harness is §6's
   (`docs/elements/specs/E206-keccak-sponge-SPEC.md:376-398`), moved here
-  from step 1; the pin read through `E248` stays step 1's.
+  from step 1; the pin read through `E248` stays step 1's. ⚑ *SPEC re-audit 2026-11-23: at step 0 the judge imports `evidence/gate-judge` and `evidence/expect` alone. `evidence/pin` is `E248` step 4, which lands after step 0 in the hash path's order (§11), so `evidence/pin` and `evidence/pin-text` join the judge's imports at step 1.*
 - **Change:**
   ```
   (data Bytes32 () (b32 (bb Bytes)))                        ; b32 kept, N54's form
@@ -969,7 +969,7 @@ step 0 needs no permutation and no sponge.
   `empty` from this commit, entered by whichever of this step and `E214`
   step 5 lands second
   (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:626-627`).
-  Row 7f (i)'s product pin is `prelude/prelude` and `crypto/keyguar`.
+  Row 7f (i)'s product pin is `prelude/prelude` and `crypto/keyguar`. ⚑ *SPEC re-audit 2026-11-23: row 7f's (i) and (ii) run on the product from this step, and neither of its written mutants can run here: `crypto/keyix` lands at `E214` step 1b, after step 0, so importing it fails to resolve and reddens the build and no row; and the core does not exist. Through step 2 the (i) mutant adds `crypto/domain` (`E207`, built before step 0, `(cat A)`) to the product's imports, red on (i) alone; from step 3, where `crypto/domain` enters the pin, it adds `crypto/keyix` as written. At step 0 the (ii) mutant makes the product's own coordinate `(cat B)` with an `=>` extern added, red on (ii) alone; from step 1 it edits the core as written. The two mutants keep their count.*
 - **Rests on:** `E214` step 1a (`crypto/keyguar`, for `KeyGuar`); `N54` for
   `b32` kept; `N53` (`E331`) for the keep to reach later extents; `E208`,
   built, for the floor. The permutation, the state map and `N91` stay out
@@ -1008,9 +1008,9 @@ guarantee line stays `nil` and C6 stays `empty`
 |---|---|---|---|---|
 | a, the parse | `bytes32-of` over 32 B gives `b32-ok`, read back by `b32-bytes` at 32 B; over 31 B and 33 B gives `b32-len` naming 31 and 33 | 0 | the compare dropped, every input `b32-ok` | probe 6 against probe 7 |
 | b, the result | `derive`'s result, read by `b32-bytes`, is 32 B at every `DeriveUse` arm and over each fixture parent and context | 5 | `derive` squeezing 31 B; `derive` squeezing 33 B | probes 5 and 8 against probe 1 |
-| c, the parameter | a fixture handing a bare `Bytes` to `derive`'s parent fails to load | 5 | the parameter widened to `Bytes`, under which the fixture loads | probe 2 |
+| c, the parameter | a fixture handing a bare `Bytes` to `derive`'s parent fails to load | 5 | the parameter widened to `Bytes`, under which the fixture loads | probe 2 ⚑ *SPEC re-audit 2026-11-23: the mutant is one `edit` over two sites, the parameter typed `Bytes` and the `case` on `b32` dropped so the body reads the bytes bare, under which a 33 B parent loads and the result is 32 B, exit 32 (probe 10 of §11). The parameter alone edited fails the module itself, "load: case scrutinee has a non-data type" (probe 9 of §11), which fails every row and leaves this one reading refused. The row pins its diagnostic, "load: type mismatch", at the fixture's call.* |
 | d, the builders | a signature walk over the sponge's extent finds exactly two defs whose result holds `Bytes32`, `bytes32-of` through `B32Of` and `derive` | 5 | a third def from `Bytes` to `Bytes32` | none run |
-| 7g, the keep | an importer of the sponge builds `(b32 b)` and fails to load; so does a module later in the blob importing neither | 0 | `b32` exported, under which both load | none run; waits on `N54` and `N53` |
+| 7g, the keep | an importer of the sponge builds `(b32 b)` and fails to load; so does a module later in the blob importing neither | 0 | `b32` exported, under which both load | none run; waits on `N54` and `N53` ⚑ *SPEC re-audit 2026-11-23: under the mutant the importer's build loads and the non-importer's does not. A module that imports neither sees no `b32` under `N53` whatever the module exports, so that half is `N53`'s refusal, holds under the mutant, and has no mutant in this SPEC; the importer half alone convicts `b32` exported. The mutant is spelled in `N54`'s form, which has no design, and the row is green only on `N54`: step 0 rests on `N54`, so neither lands before it (§11).* |
 
 Row d reads the extent as `E214`'s census does, by signature, so a body
 building `b32` inside another def is outside it, as bodies are outside the
@@ -1038,13 +1038,13 @@ fourth negative adds one, thirty
 | E206 step | what it rests on here | placed by §11 |
 |---|---|---|
 | 0 | `E214` 1a, `N53`, `N54`, `E208` built | yes |
-| 1 | step 0; `E205` 2 to 5; `E245`; `E250` 2 and 3; `E251` with `E252` and `E176` under it; `E242` built; `N53`, `N54`, `N91` with its design giving form (a) or (b) and the gate-run distinguisher (`docs/elements/specs/E206-keccak-sponge-SPEC.md:720`); `E214` 1a; `E248` steps 1 and 4 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:356`) | all but `E248` steps 1 and 4 |
+| 1 | step 0; `E205` 2 to 5; `E245`; `E250` 2 and 3; `E251` with `E252` and `E176` under it; `E242` built; `N53`, `N54`, `N91` with its design giving form (a) or (b) and the gate-run distinguisher (`docs/elements/specs/E206-keccak-sponge-SPEC.md:720`); `E214` 1a; `E248` steps 1 and 4 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:356`) | all but `E248` steps 1 and 4 ⚑ *SPEC re-audit 2026-11-23: K35 §11 also lacks what `E205` step 2 rests on, its step 1N (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:164`), with `E247` steps 1 to 3 and `E248` steps 2 to 4 beneath it (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:162`); `E248` step 4 waits on its step 3 and step 3 on step 2 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:128`, `:147`, `:211`). The order with every wait is this SPEC's §11.* |
 | 3 | step 1; `E207`; the product `end`'s name, `records/author-calls.md:831`, `unreviewed` | the author call is absent |
 | 2 | step 3; `E207`; `E212` step 1 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:357`); `records/author-calls.md:831` | placed before step 3; `E212` step 1 absent |
 | 4 | steps 1 and 3; `E242`; `N53`, `N54`, `N91`; `E207` | yes |
 | 5 | steps 0 to 3; `E207`; `E212` step 1; `E216`'s design | `E212` step 1 absent |
 
-**Buildable as written: no, at two points.** `E206` 1, 2, 3, 4, 5 puts step
+**Buildable as written: no, at two points.** ⚑ *SPEC re-audit 2026-11-23: at more points than two, and the repaired order below does not build either. It places `E248` 1 and 4 after `E205` 2 to 5, where `E205` step 2 waits on its step 1N and 1N on `E248` step 4; it lists `E248` 1 and 4 where step 4 waits on steps 2 and 3; and it leaves out `E205` 1N, `E247` 1 to 3, `E176` step 1 ahead of `E252` step 2 and `E250` step 3, `E243` ahead of `E214` 1a through `E214` step 0, and `E331`'s own base. The full order, every wait named, is §11's.* `E206` 1, 2, 3, 4, 5 puts step
 2 before step 3, and step 2's `digest` runs over step 3's `initialize`
 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:357`, `docs/elements/specs/E206-keccak-sponge-SPEC.md:400-401`). And three waits are missing from the sequence: `E248` steps 1 and 4
 before step 1, `E212` step 1 before steps 2 and 5, and a ruling on
@@ -1089,14 +1089,14 @@ bytes. Under the ruling, with FD-253's corrections
 this module computes:
 
 - **A fact.** Keccak-p[1600, 24] maps no two states to one; `E249` gives its
-  inverses (`docs/elements/catalog.md:680`).
+  inverses (`docs/elements/catalog.md:680`). ⚑ *SPEC re-audit 2026-11-23: the fact is the published permutation's, each step invertible; `E249` is `audited` and unbuilt (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md:6`), so it is the tree's check of the fact once built and holds nothing today.*
 - **A bound under one assumption.** SHAKE256 at `d` output bits has a
   collision strength of min(d/2, 256) bits (FIPS202:32), on the assumption
   that the permutation behaves as a random one, the model the checked proof
   works in (SHA3JASMIN:1356-1358). At this SPEC's three lengths: `g-commit`'s
   64 B, about 2^256 tries; `derive`'s 32 B, about 2^128; `g-seam-name`'s
   24 B, about 2^96 (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:126-128`).
-  The ruling's "about 2^256" is the 64 B case.
+  The ruling's "about 2^256" is the 64 B case. ⚑ *SPEC re-audit 2026-11-23: each of the three figures holds only under that assumption, and none is proven for the fixed permutation (SHA3JASMIN:1356-1358). The checked proof covers the sponge and SHA3-x; for SHAKE its authors "do not give the details" (SHA3JASMIN:1181), so SHAKE256's figure rests on the sponge theorem and FIPS 202's table and on no checked corollary, FD-253's first correction (`records/findings.md:7002`).*
 - **Impossibility by construction.** It belongs to a store that compares on
   arrival and to a census over a closed set. This module is neither, and
   claims none.
@@ -1122,7 +1122,7 @@ through FD-253. The build order is this tree's own question. No query ran.
 - `docs/arcs/parts/crypto-primitives-K35.md:991-993` and `:904`: `E206`'s
   steps run 1, 3, 2, 4, 5; `E248` steps 1 and 4 and `E212` step 1 join the
   sequence before `E206` 1 and before `E206` 2 and 5; `records/author-calls.md:831`
-  is ruled before `E206` 3 and 2 (item 4).
+  is ruled before `E206` 3 and 2 (item 4). ⚑ *SPEC re-audit 2026-11-23: the order those lines owe is §11's in full, `E205` 1N, `E247` 1 to 3 and `E248` 2 to 4 ahead of `E205` 2, and `E243` ahead of `E214` 1a; this item's order is short of it.*
 - `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:192`:
   `derive` takes a `Bytes32` parent and returns a `Bytes32`.
 - `docs/arcs/parts/crypto-primitives-K63.md:524-526` and `:733`: `derive` is
@@ -1132,3 +1132,210 @@ through FD-253. The build order is this tree's own question. No query ran.
 
 **The status.** `draft`, until a bounded SPEC re-audit of this section and
 the ⚑ lines it names.
+
+## 11. SPEC re-audit, 2026-11-23 (bounded)
+
+`pipeline-audit` at SPEC level, bounded to §10 and the ⚑ lines its opening
+names, and any line of 1 to 908 that §10 contradicts. Bundle
+`pack.py E206 --audit spec`, read in the working tree at `f0d54484`.
+**Verdict: PASS after 10 fixes.** No author-tier FLAG blocks. Lines 1 to
+1134 keep their numbers; every fix is a ⚑ inside its line, at
+`docs/elements/specs/E206-keccak-sponge-SPEC.md:372`, `:956`, `:972`,
+`:1011`, `:1013`, `:1041`, `:1047`, `:1092`, `:1099` and `:1125`. The hash
+path's order is new material and sits here.
+
+**The probes.** Run by `bin/chirality run` at `f0d54484`, 512 MB cap, from
+this run's scratch folder `e206-reaudit/`.
+
+| probe | form | result |
+|---|---|---|
+| 6 | §10's probe 6 re-run: the parse over 31, 32 and 33 B | exits 7, all three answers held |
+| 9 | row c's mutant as §10 wrote it: `derive`'s parameter typed `Bytes`, its body still casing `b32` | the module fails, "load: case scrutinee has a non-data type" |
+| 10 | row c's mutant over two sites: the parameter `Bytes` and the `case` dropped; a 33 B parent handed in | loads, exits 32 |
+
+**The charter.**
+
+1. **Citation truth.** These resolve as §10 states them: K35 `:783-947`,
+   `:886`, `:949-1115`, `:991-993`, `:1060-1105`; `E214` `:147`, `:174-175`,
+   `:263-265`, `:315-317`, `:626-627`; `E216` `:167`; `E207` `:91`,
+   `:102-104`; `E212` `:126-128`; `E251` `:18`; `lib/prelude/prelude.chiral:15`;
+   `lib/crypto/keccak-p.chiral:14`; `docs/elements/catalog.md:680` (`E249`);
+   `records/author-calls.md:825`, `:830`, `:831`; `records/findings.md:7002`;
+   FIPS202:32 (Table 4, "SHAKE256 d min(d/2, 256)"); SHA3JASMIN:1181 and
+   :1356-1358 in their pins; the K23 §7 item 8 pair at
+   `docs/arcs/parts/crypto-primitives-K23.md:411-415`. The grep for
+   `collision`, `collide`, `impossib` and `resistan` returns the five lines
+   §10 item 6 names and §10's own. One line cited true carried a claim it
+   does not support: `E249` "gives" the inverses, and it is unbuilt (FIX at
+   `:1092`).
+2. **Code-forces honesty.** Probe 6 re-run: exit 7. Row c's mutant as
+   written fails the module at load (probe 9), so the row reads refused under
+   it and convicts nothing; over two sites it loads (probe 10). FIX at
+   `:1011`. Row 7g's second half is `N53`'s refusal: `E331` scopes each
+   extent to what it defines and imports (`docs/elements/catalog.md:762`), so
+   a module importing neither module never sees `b32`, exported or kept. FIX
+   at `:1013`, and the same for 7d at `:372`.
+3. **Plan sizing.** Step 0 is one commit with no permutation: the
+   declarations load and lower over `prelude/prelude` (§10 probes 1 and 6).
+   Two step-0 facts were unstated: the judge cannot import `evidence/pin`,
+   `E248` step 4, which lands after step 0 (FIX at `:956`); and row 7f runs on
+   the product from step 0 while neither written mutant can (FIX at `:972`).
+   The hash path's order in §10 item 4 does not build (FIX at `:1041`,
+   `:1047`, `:1125`); the full order follows.
+4. **Gate soundness.** As items 2 and 3. Every row lands with a mutant that
+   runs at its step and turns it red, save the non-importer halves of 7d and
+   7g, which are `N53`'s and carry none here, and C6, which is `E214`'s.
+5. **Residue.** Every `E#` named is minted: `E176`, `E205`, `E207`, `E208`,
+   `E212`, `E214`, `E216`, `E242`, `E243`, `E245`, `E247`, `E248`, `E249`,
+   `E250`, `E251`, `E252`, `E315`, `E328`, `E331`. `N54` and `N91` are rows,
+   `open`, unminted, with no design (`docs/arcs/enforcement-arc.md:608`,
+   `docs/arcs/enforcement-arc.md:1698`).
+
+**The hash path's order.** One serial order in which every row comes after
+everything it rests on. Rows with no wait between them may build in any
+order or at once; what binds is the right-hand column. Built already, and
+waited on by nothing below: `E208` (the floor), `E242` (the linear record),
+`E248` step 1 (`7c3b9a76`), `E205` step 1 (`82f6ce0`). Over all of it, the
+author's standing order holds the crypto lane until the memopts track
+finishes (§6 item 5).
+
+| # | step | rests on, from its own SPEC |
+|---|---|---|
+| 1 | `E207` 1, 2 | no element (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); step 2 on step 1 (`:136`) |
+| 2 | `E245` 1, 2, 2a, 2b, 2c, 2d, 3, 3a, 3b, 4 | each on the one before (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:214`). Step 5 waits on `surface-syntax/SY6`, and nothing below reads it |
+| 3 | `E176` 1 | the promotion lock alone; `E250` step 3 and `E252` step 2 wait on this step only (`docs/elements/specs/E176-str-sub-bounds-SPEC.md:204-205`) |
+| 4 | `E252` 1, 2 | step 1 on nothing outside its file (`docs/elements/specs/E252-range-guard-range-guard-lim-SPEC.md:137`); step 2 on step 1 and `E176` 1 (`:142`) |
+| 5 | `E315`'s remaining steps and `E328` | `E331`'s base, both read `built` before it starts (`docs/elements/specs/E331-import-scope-SPEC.md:144-146`) |
+| 6 | `E331` 1a, 1b, 2, 3 (`N53`) | row 5 |
+| 7 | `N54`, designed and built | `N53` (`docs/arcs/enforcement-arc.md:608`, its blocking condition) |
+| 8 | `E243` | `E214` step 0's precondition, phase 46 committed and green (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:131-141`) |
+| 9 | `E214` 1a, `crypto/keyguar` | `E207` built, `N54`, `N53` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:174-175`), and its step 0, so row 8 |
+| 10 | `E206` 0 | rows 9, 6, 7; `E208` |
+| 11 | `E214` 1b, `E216` 1, `E214` 2 | off this element's path, and no `E206` step rests on them: `E214` 1b on row 10 (`docs/arcs/parts/crypto-primitives-K35.md:1076`), `E216` 1 on `E214` 1b (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:167`), `E214` 2 on `E216` 1 and what its own SPEC names (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:188-191`) |
+| 12 | `E247` 1, 2, 3 | `E245` 4 (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:115-119`), each on the one before |
+| 13 | `E248` 2, 3, 4 | step 2 on `E245` 2 and 4 and `E247` 2 and 3; step 3 on step 2, `E245` 3 and `E247` 3; step 4 on step 3 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:128`, `:147`, `:211`) |
+| 14 | `E212` 1 | `E207` built (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:102`) |
+| 15 | `E250` 1, 2, 3 | step 1 on `E245` 1 to 4 and `E247` 1 to 3; step 2 on step 1 and `E248` 4; step 3 on step 2 and `E176` 1 (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:150-170`) |
+| 16 | `E205` 1N, 2, 3, 4, 5 | 1N on `E248` 4, and through it `E245` and `E247` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:161-162`); 2 on 1N, `E245` 3 and 4, `E247` 2 (`:164`, `:178`); 3, 4, 5 each on the one before (`:180`, `:191`, `:207`) |
+| 17 | `E251` 1, 2 | step 1 on `E205` 2, `E245` 1 to 4, `E247` 1 to 3, `E250` 1 and 2, `E248` 2 and 4, `E252` built and `E176` 1 under it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:62`); step 2 on step 1 and `E250` 3 (`:75`) |
+| 18 | `N91`, designed and built | `N53`, `N54` (`docs/arcs/enforcement-arc.md:1698`); its design gives form (a) or (b) and the distinguisher between a gate run and a product run (`docs/elements/specs/E206-keccak-sponge-SPEC.md:720`) |
+| 19 | `records/author-calls.md:831` ruled | the author |
+| 20 | `E206` 1 | rows 10, 16, 2, 15, 17 (with rows 4 and 3 under it), 12, 13, 6, 7, 18, 9; `E242` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:356`, `:1041`) |
+| 21 | `E206` 3 | row 20; `E207`; row 19 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:358`, `:688`) |
+| 22 | `E206` 2 | row 21; `E207`; row 14; row 19 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:357`) |
+| 23 | `E206` 4 | rows 20 and 21; `E242`; rows 6, 7, 18; `E207` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:359`) |
+| 24 | `E206` 5 | rows 10, 20, 21, 22; `E207`; row 14; `E216`'s design for the context's length (`docs/elements/specs/E206-keccak-sponge-SPEC.md:1000-1001`) |
+| 25 | `E216` 2, then `E214` 3 on | row 24 (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:138-139`) |
+
+In one line: `E207` 1, 2; `E245` 1 to 4 with 2a to 2d, 3a, 3b; `E176` 1;
+`E252` 1, 2; `E315`'s rest, `E328`, `E331` (`N53`); `N54`; `E243`; `E214`
+1a; `E206` 0; (`E214` 1b, `E216` 1, `E214` 2); `E247` 1, 2, 3; `E248` 2, 3,
+4; `E212` 1; `E250` 1, 2, 3; `E205` 1N, 2, 3, 4, 5; `E251` 1, 2; `N91`;
+`:831` ruled; `E206` 1, 3, 2, 4, 5; `E216` 2; `E214` 3 on.
+
+Against K35's order (`docs/arcs/parts/crypto-primitives-K35.md:991-993`)
+this adds `E205` 1N, `E247` 1 to 3, `E248` 2 to 4 ahead of `E205` 2,
+`E176` 1 and `E252` under `E251`, `E243` ahead of `E214` 1a, `E331`'s
+base, `E212` 1, and `:831`, and runs `E206`'s steps 1, 3, 2, 4, 5. The arms
+CP-107 adds to `DeriveUse` read 256 bits
+(`docs/arcs/parts/crypto-primitives-K30.md`, `d-epoch-mode m` and
+`d-child m`), so `derive`'s `Bytes32` result and §10 item 2 stand.
+
+**A hash built ahead of enforcement.** No step moves; each already rests
+on its rows. Read as facts about a build that ignored them:
+
+| step | before `N53` | before `N54` | before `N91` |
+|---|---|---|---|
+| 0 | a module later in the blob that imports neither builds `(b32 b)` | any importer builds `(b32 b)` over any length, so a `Bytes32` need not hold 32 B; 7g's importer row is red | rests on none |
+| 1 | a later module names `sc-root` and the core records without importing the core (R2b's form, exit 5) | a module importing the core builds a `ShakeAbsCore` around any `KeccakSt` and cases a squeezing state open, reading its lanes (R2a's form, exit 39) | any module imports the core and squeezes from `sc-root`, so its output opens with no `E207` label, or with another use's label written as bytes; the fixture door of §8 item 3 stays open |
+| 3, 2 | as step 1, for the product records | a product caller builds or cases a `ShakeAbs` or `ShakeSqz`, so a state comes from somewhere other than `initialize` | as step 1 |
+| 4 | 7d's and 7g's non-importer rows and 7e's second row are red | 7d's and 7g's importer rows are red | 7e's rows are red, and under form (b) its fourth has no form |
+| 5 | as step 0, and the forged value reaches `derive` | a 31 B or 33 B `Bytes32` reaches `derive`, and `derive` over a 33 B parent `p \|\| c0` with context `c1…` equals `derive` over `p` with `c0 c1…`, K23's injectivity lost (`docs/arcs/parts/crypto-primitives-K23.md:411-415`) | as step 1: an unlabelled squeeze over any bytes, a parent's among them |
+
+What holds with none of the three: each def computes SHAKE256's published
+bytes (checks 1 to 6 against the pin and literal label bytes), every output
+has its label's length, a state is never squeezed twice or absorbed after
+`pad-tail` (7a, on `E242`, built), and the source form branches on lengths
+alone (`docs/elements/specs/E206-keccak-sponge-SPEC.md:609`). What fails is
+every claim that the outputs above are the only ones a program in the blob
+can form: the label, the 32 B width and the single entry point all rest on
+the three rows.
+
+**Step 0 alone.** Rows and mutants at this step, none needing a
+permutation:
+
+- **Row a**, the parse: 31 B and 33 B give `b32-len` naming the length, 32 B
+  gives `b32-ok` read back at 32 B. Mutant, the compare dropped: only the 32 B
+  answer holds, exit 2 against 7 (§10 probes 6 and 7; probe 6 re-run).
+- **Row 7g**, the keep: refused only by `N54`, and step 0 rests on `N54`, so
+  the row never runs before it. Its mutant is spelled in `N54`'s form, which
+  has no design; before `N54` there is nothing to edit, and an `edit` that
+  changes nothing refuses the run. The non-importer half is `N53`'s (FIX at
+  `:1013`).
+- **Row 7f** (i) and (ii) on the product, with the step-0 mutants of the FIX
+  at `:972`. (ii) reads red on its first run until `crypto/keyguar` carries
+  `(cat A)`: `E214` declares it `(module crypto/keyguar)`
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:147`),
+  it is in the product's closure from step 0, and `E161`'s fence is per
+  module (`lib/module/loader.chiral:266-273`), so 7f (ii) as stated at
+  `docs/elements/specs/E206-keccak-sponge-SPEC.md:374` is red on the missing
+  coordinate. Confirmed owed in `E214`'s SPEC.
+- **C6** is `E214`'s row and enters at `E214` step 5, after every `E206`
+  step in the order.
+
+**What waits on `:831`.** The spelling of one def, the product module's
+closing entry, and the text that names it: its def line, `digest`'s one call,
+and the fixture lines of checks 4, 5 and 7a that close a product state
+through it. Its body (a forward to `sc-end`), its type, its rows, its
+mutants and every step's content are fixed under all three options. Under
+(b) steps 3 and 2 land as written. Under (a) or (c) the entry takes the name
+the ruling gives in those places alone. The clash fires only in a blob that
+holds `crypto/keyak`'s `end` beside this module's (the probe at
+`docs/elements/specs/E206-keccak-sponge-SPEC.md:439-443`), and `E244` step 5
+waits on the same call. The order keeps steps 3 and 2 after the ruling,
+since landing under a name the ruling may undo is a stand-in; the wait is a
+name and nothing else. Steps 0 and 1 do not wait on it; steps 4 and 5 wait
+through step 3 and name no product `end` of their own beyond 7a's fixture
+lines.
+
+**The collision lines** (§10 item 6) hold against
+`records/author-calls.md:825` as ruled and FD-253: a fact for the
+permutation; a bound under the random-permutation assumption, 2^256 at 64 B,
+2^128 at `derive`'s 32 B and 2^96 at 24 B, min(d/2, 256) of FIPS202:32 at d
+of 512, 256 and 192; impossibility left to stores that compare on arrival
+and to census gates over closed sets. The assumption now reads beside each
+figure, with SHA3JASMIN:1181's limit for SHAKE (FIX at `:1099`).
+
+**Mutants.** Twenty-nine, thirty under `N91`'s form (b), each with its red
+row: ten on checks 1 to 3 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:207-209`,
+`:366`); two on checks 4 and 5 (`:367`); three on check 6, the label left
+unabsorbed by `initialize` (red on the digest rows from step 3) and by
+`derive` (red on the derivation rows at step 5), two edits at two defs, and
+`left-encode` low first (`:368`); eight on 7a to 7f, one each on 7a to 7d,
+two on 7e, two on 7f (`:369-374`); six on rows a to d and 7g. 7a's "product
+field alone at ω" is read as a second red outcome of its one mutant and is
+not counted. Row b's 31 B and 33 B squeezes are two edits, each red on row b
+(§10 probes 5 and 8 against probe 1). None is equivalent: each changes what
+a named row reads, row c's after the FIX at `:1011`.
+
+**Prior art.** None new. The build order is this tree's own question; the
+width-in-type precedents are §10's, pinned through K35 §10; the
+qualified-export precedents stay as §6 records them, unpinned. No query ran.
+
+**FLAGs (author tier).** None blocking. `records/author-calls.md:831` and
+design question 17's veto stay with the author.
+
+**Owed outside this file.**
+
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:147`:
+  `(module crypto/keyguar (cat A) (alt upper))`, or row 7f (ii) is red on
+  its first run at step 0. With it, the 1a and 1b split K35 already lists
+  (`docs/arcs/parts/crypto-primitives-K35.md:1076`).
+- `docs/arcs/parts/crypto-primitives-K35.md:904` and `:991-993`: the order
+  of this section, replacing the line §10 owed at
+  `docs/elements/specs/E206-keccak-sponge-SPEC.md:1122-1125`.
+- `records/crypto-primitives.md`: a row recording this re-audit beside
+  CP-106.
+- `N54`'s design: row 7g's mutant is spelled in its form.
+
+**The status.** `audited`.
