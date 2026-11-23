@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 4, 6, 8
 status: draft
-updated: 2026-10-04
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K35: the derivation hierarchy
@@ -207,7 +207,7 @@ held nodes' subtrees beyond a bound of the form
    draw is `K18`'s. ⚑ **AMENDED 2026-10-04 against FD-98 (`records/findings.md:3680`), as `E215`'s law 4 applies it (`docs/arcs/parts/crypto-primitives-K18.md:294`).** This condition and the law (`:199`) took the root at 256 bits of min-entropy and named no conditions. A seeded 32 B draw carries 256 bits under the canonical profile's kernel conditions, which `E215`'s law 4 states and the target declares to `K13`, on BSI's measurement (KEBSIRNG:4134, :4138-4141, :4385-4396). A profile that relaxes them takes the 256 bits on trust in the CPU, the bootloader or a hardware RNG (KERANDOMC:813-814, KEHWRNGC:46), each credit meant as a bit of min-entropy (KELINMIN:31). LIM-26 (`records/lenses/limits.md:355`) holds what neither profile refuses: another process's early read of the kernel generator lowers the root to 136 bits (KEBSIRNG:3205, :3210), the root's term in the bound reads `q2^−136`, and every node lies below it. RFC9861:1022-1025 still carries the absorption: the sponge takes the root as it is, at whatever min-entropy it has.
 2. **C2, one call per edge.** Each edge is one call of `E206`'s `derive` at 24
    rounds and capacity 512, so the flat sponge claim covers it
-   (KECCAKREF:256-261).
+   (KECCAKREF:256-261). ⚑ *2026-11-22, CP-89: `derive` is key-free, label, key bytes and context in, `Bytes` out, in `crypto/keccak-sponge`; `derive-node` and `derive-key` in `crypto/keyix` read the parent's bytes and wrap the result (§7 item 2).*
 3. **C3, distinct inputs per parent.** Under one parent no two children share
    `(u, x)`, a `Node` child and a `Key` child counted alike, so each label yields one kind (the edge table's last column but one). `E207`'s encoding is prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-168`),
    so distinct pairs give distinct inputs, and SPONGEFUNCS:569-572 makes them
@@ -215,7 +215,7 @@ held nodes' subtrees beyond a bound of the form
    SPONGEFUNCS:592's two placements; it is a fixed public prefix, so by the same
    lines `RO(enc(u) || K || x)` is `RO_u(K || x)`, the key-first form of SPONGEFUNCS:2786 and :2792, and SPONGEFUNCS:577 fixes "the ﬁrst part of the input to a namespace name" in the same way. No pin states the composition; each step is pinned, in the random-oracle model, and reaches the sponge through SPONGEFUNCS:2802-2810 and C2.
 4. **C4, one construction per key.** A node that derives is never a keyed
-   module's key, and a leaf never derives (Shape B).
+   module's key, and a leaf never derives (Shape B). ⚑ *2026-11-22, CP-89: "derives" means yields a child `Node` or `Key`. `E244`'s commitment block, `derive(d-commit, K, enc(u) ‖ v)` under `records/author-calls.md:701`, reads a leaf's bytes through `key-bytes` and yields `Bytes`, never a key, so it is no edge (§7 item 3).*
 5. **C5, keys at 256 bits.** Every `DeriveUse` arm reads 256 bits
    (`docs/arcs/parts/crypto-primitives-K23.md:183-185`), inside
    SPONGEFUNCS:2816's level at `c = 512`.
@@ -240,7 +240,7 @@ A forest: one tree per opened root, each its own brand under `E214`.
 | route | a ceremony output, a root | route key | `d-route` | none | `Key` until a row hangs children from it | `:184` |
 | slice | the envelope's key, `R12` | slice key | `d-slice a` | none | `Key` | `:185` |
 | epoch | the link key | epoch key | `d-epoch`, new | the 16 B epoch | `Key` | `docs/arcs/parts/crypto-primitives-K30.md:197-201`; only if R2 is ruled | ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
-| duplex use | any `Node` whose leaf keys `K19`'s duplex | the duplex key | one arm per use, `K19`'s | none | `Key` | `docs/arcs/parts/crypto-primitives-K23.md:230-231` |
+| duplex use | any `Node` whose leaf keys `K19`'s duplex | the duplex key | one arm per use, `K19`'s | none | `Key` | `docs/arcs/parts/crypto-primitives-K23.md:230-231` | ⚑ *2026-11-22, CP-89: `K19` took P3, the label inside the duplex as each output's `DuplexUse` index (`docs/arcs/parts/crypto-primitives-K19.md:250`), so no `DeriveUse` arm per use exists and this row adds no edge; the duplex key is a `Key` under `d-link`, `d-route` or `d-epoch`.*
 
 **Which instance field rides where.** A field whose values form a closed set
 known at build rides in the label as an `F` byte, so `E214` indexes it and a
@@ -264,14 +264,14 @@ or an epoch. No edge's context holds a peer's or a holder's identity.
 |---|----------|-------------|-------------------|
 | 1 | Is the tree `E214`'s index or something it adds | RESOLVED | the index: a node's path is its `KeyIx` term, P1 shows it ordered, and run-time context is unindexed (`docs/arcs/parts/crypto-primitives-K36.md:237`, P2). Shape B adds a record over the same index and no index |
 | 2 | Where the independence claim rests | RESOLVED for one level and for leaves seen; owed for held inner nodes | §5's law, on SPONGEFUNCS:2783-2816, :569-572, :2052-2053, KECCAKREF:256-261, FARFREKEY:526-532; held inner nodes wait on `K35-R1` |
-| 3 | A key both deriving and keying the duplex | RESOLVED | Shape B, from the row (`docs/arcs/crypto-primitives-arc.md:236`), the experiment's hypothesis at SPONGEFUNCS:2790-2799 and :2803-2807, and the keyed margin at `records/findings.md:1428`. A condition on `K19`: the label-in-associated-data placement (`docs/arcs/parts/crypto-primitives-K23.md:229-230`) is open only for a key that is a leaf |
+| 3 | A key both deriving and keying the duplex | RESOLVED | Shape B, from the row (`docs/arcs/crypto-primitives-arc.md:236`), the experiment's hypothesis at SPONGEFUNCS:2790-2799 and :2803-2807, and the keyed margin at `records/findings.md:1428`. A condition on `K19`: the label-in-associated-data placement (`docs/arcs/parts/crypto-primitives-K23.md:229-230`) is open only for a key that is a leaf | ⚑ *2026-11-22, CP-89: `K19` Q6 resolved P3 (`K19.md:250`), the label in the duplex, so the duplex key is a leaf and the condition holds.*
 | 4 | The fields a derivation's context holds (`K23`'s question 9) | RESOLVED | the rule and the table above; at most 16 B per edge named today |
 | 5 | The new labels | RESOLVED in rule, written by `E207` | `d-stage s` and `d-epoch`, by `K23`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220`). Each stays at 5 B or less: one `T` byte in `0x40` to `0x7F`, three bytes of `left_encode(256)`, and for `d-stage s` one `F` byte, so the stage set holds at most 256 values; the code stays prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-166`) and the context keeps its 98 B (`:173-174`). `d-epoch` lands only if `K30`'s R2 (`records/author-calls.md:682`, open) is ruled | ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
 | 6 | The stage field's closed set | owed, unrostered | the boot chain's stages; no row of this arc holds them |
 | 7 | The epoch edge | DEFERRED(`K30`) | `K30`'s question 2, NEEDS-AUTHOR at `docs/arcs/parts/crypto-primitives-K30.md:275`. This row places the edge under either answer and leans on neither | ⚑ *2026-10-15, CP-72: `records/author-calls.md:682` is ruled (R2 for a wire session), so `d-epoch` lands in E207 step 1; `d-stage s` stays held until a row owns the boot chain's stage set.*
 | 8 | The root's min-entropy and draw | the draw DEFERRED(`E215`, `docs/arcs/crypto-primitives-arc.md:219`); the floor stated here | the law's 256 bits is this row's statement. `E215`'s design (`docs/arcs/parts/crypto-primitives-K18.md`) states no min-entropy and no root length, measured by grep on 2026-10-04, so a draw meeting the floor is owed by a revisit of `E215`. ⚑ **AMENDED 2026-10-04 against FD-98.** That revisit is CP-27 and CP-30: `E215`'s law 4 (`docs/arcs/parts/crypto-primitives-K18.md:294`) fixes the root at 32 B and states the kernel conditions under which it meets the floor, and the target declares them to `K13`. C1 cites them, and LIM-26 bounds the root at 136 bits under another process's early read |
 | 9 | Where a root opens, and as which record | DEFERRED(`key-custody/KC17`) | `E214`'s question 8 already puts it there (`docs/arcs/parts/crypto-primitives-K36.md:242`); this row adds that it opens as a `Node` |
-| 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it |
+| 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it | ⚑ *2026-11-22, CP-89: `:684` is `ruled`, 2026-10-14, option (b): serial edges where a profile names them, boot stages first, offered as a named operation a program calls. This design does not yet carry that operation; §7 item 5.*
 | 11 | Requirement 7's per-layer cost | finding, for a revisit | `docs/arcs/crypto-primitives-arc.md:161` prices deriving the key below "at the keyed round count", against 24 rounds for key derivation at `records/author-calls.md:639` and `docs/translations/keccak-sponge.md:131`. A derivation at 12 rounds breaks C2 |
 
 No NEEDS-AUTHOR question opens on this row's shape. Question 10 is an
@@ -308,9 +308,9 @@ extension, put to the author as a question.
   GAP-29 for every derivation to lower (P2, P5); GAP-28 and PRB-112 for a
   `Node` to be unforgeable; PRB-113 where a node holds a `Secret`; `E207`'s two
   arms; `key-custody/KC17` for the root as a `Node`; `E215` for C1's draw; `K35-R1` for
-  the held-inner-node bound; `E208` for the gate's floor.
+  the held-inner-node bound; `E208` for the gate's floor. ⚑ *2026-11-22, CP-89: PRB-113 FIXED by `E242`; GAP-29's sites lower on the released binary (probe t3, exit 247) and the wait moves to `E243`'s gate (phase 46) landing; `E206` step 5's `derive` is key-free over `Bytes` (§7 item 2).*
 - **Size:** S to M. About 40 lines in `lib/crypto/` beside `E214`'s module (the
-  `Node` record and two derivations), by P1's head at about 12 lines; two arms
+  `Node` record and two derivations), by P1's head at about 12 lines; ⚑ *2026-11-22, CP-89: in `E214`'s own file, `lib/crypto/keyix.chiral` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:96`, `:178-179`).* two arms
   in `E207`'s sum and encoder; a gate of about 120 lines with six fixtures of
   about 20 lines, sized by `E214`'s gate
   (`docs/arcs/parts/crypto-primitives-K36.md:289-294`). A native judge on
@@ -329,11 +329,141 @@ extension, put to the author as a question.
   - a `revisit` of `E214` for consistency: its `derive` from `(Key i)`
     (`docs/arcs/parts/crypto-primitives-K36.md:77-78`) reads from `(Node i)`,
     and its gate check 3's mutant reads the same way; its `seal` and `open`
-    are unchanged;
+    are unchanged; ⚑ *2026-11-22, CP-89: done; the `E214` SPEC's `with-root` hands a `(Node i)` and its M3 reads `derive-key` from `(Node i)` (`E214` SPEC `:184`, `:229`).*
   - a condition on `key-custody/KC17`: the opened root is a `Node`;
   - a condition on `K19`: a parent never keys the duplex (question 3);
-  - an owner for the boot chain's stage set (question 6).
+  - an owner for the boot chain's stage set (question 6). ⚑ *2026-11-22, CP-89: still unrostered; one row is owed, in `key-custody` beside `KC88` (§7 item 3).*
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K18`, `K19`,
   `K23` (`E207`), `K30`, `K36` (`E214`), `K44`; [[translations/keccak-sponge]].
 
 Every `E#` named here is minted. `K35-R1` is a research row owed.
+
+## 7. Revisit, 2026-11-22: against the SPECs this element sits between (CP-89)
+
+The trigger is the audited SPECs on either side of `E216`, carried by CP-82,
+CP-87 and CP-88 (`records/crypto-primitives.md:751`, `:796`, `:805`):
+`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md` §2 `:96`,
+step 1 `:146-179`, step 2 `:181-192`, census `:256-332`;
+`docs/elements/specs/E206-keccak-sponge-SPEC.md` §6 `:248-480` and §7
+`:482-573`; `docs/elements/specs/E207-domain-separator-SPEC.md` `:56`,
+`:96-108`, `:279-280`, `:339`; `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:128`;
+`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:81`,
+`:192`, `:328`. Shape B stands. Probes ran on the released
+`bin/chirality-bin` through a resolve-and-compile script in the session
+scratchpad's `K35-revisit/`.
+
+1. **One file with the index.** `:312` said `Node` sits "beside" `E214`'s
+   module; it sits in it, `lib/crypto/keyix.chiral`. `with-root` builds `kr`
+   and the root `Node` (`E214` SPEC `:96`, `:184`), `N54` lets only the
+   defining module build a kept type, a `Node` module importing `keyix`
+   closes a cycle, and `K36` asks `N54` for no form that lets a kept
+   constructor reach another module (CP-82). `Node` is
+   `(data Node ((i KeyIx)) (node (nb Bytes)))`, `node` kept, its field
+   `Key`'s field type, which `KC17` replaces for both.
+
+2. **The import direction.** `crypto/keccak-sponge` holds the SHAKE256 call as
+   a key-free `derive`: a `DeriveUse`, the parent's bytes and the context in,
+   `derive-bits u / 8` bytes out, 32 B for every arm. `crypto/keyix` imports
+   `crypto/keccak-sponge`; the sponge imports no `keyix`. `derive-node` and
+   `derive-key` each case the parent in `keyix`, make one call, and build the
+   child at `(kd i d)` in `keyix`. The rules in force decide it:
+   - **The child's constructor.** `N54` keeps `node` and `key` in `keyix`, so
+     only `keyix` builds a child. A keyed signature in the sponge or in a third
+     module returning a `Node` or `Key` builds nothing without the friend form
+     `K36` refuses, so `derive-node` and `derive-key` are `keyix`'s under
+     every answer.
+   - **The parent's bytes.** `key-bytes` is the key's one reader, and `E214`
+     step 5 counts exactly one def in `keyix` from a key alone to `Bytes`,
+     where a key is `Key` or `Node` (`E214` SPEC `:264`, `:272-273`). An
+     opaque byte view of a `Node` for the sponge is a second reader: the
+     census names it, and a module exports every def by kind
+     (`lib/module/loader.chiral:198-206`) with no list on `keyix`, so it hands
+     every node's bytes to every `keyix` importer, product code among them,
+     and with them every descendant. A third module is no better: it can
+     neither read a node nor build a child.
+   - **The census lines.** The sponge's extent names no key (`Bytes` is
+     neither a key nor an indexed type, `E214` SPEC `:263-267`), declares no
+     indexed output and owes no exit pair, so `keccak-sponge-guar` stays `nil`
+     through step 5, and `E206` step 5's restated line and C6 move fall away.
+     `keyix`'s line stays `g-brand g-path`; `derive-node` and `derive-key`
+     return indexed heads, which step 5's result rule admits.
+   - **`N91`.** `keyix` imports the labelled module, never the core, so the
+     core's list stays `crypto/keccak-sponge` and `E206`'s fixture, and
+     `enc-derive` is absorbed on every edge.
+
+   A node's bytes stay in `keyix` and leave it only as an argument of the
+   sponge's call; no module importable by product code yields them. A leaf's
+   bytes leave through `key-bytes`, `E214`'s counted third exit, and passed to
+   the sponge's `derive` they yield `Bytes`, never a key. Product code can
+   call that `derive` over bytes it already holds and gains no key. The
+   loader does not decide the direction: probe cy2, two modules each importing
+   the other, each naming the other's def or type, loads and exits 5, since
+   the resolver dedups a key seen again (`bin/chirality-resolve.sh:31-32`);
+   the same cycle under `E331` is unprobed. `N54` and the census decide it.
+
+3. **The labels.** Every edge label is in `E207` with the bytes this design
+   assumes (`E207` SPEC `:56`, `:279-280`): `d-link` `64 2 1 0`, `d-route`
+   `65 2 1 0`, `d-slice a` `66 2 1 0 a`, `d-epoch` `68 2 1 0`, and `d-stage s`
+   held at `67 2 1 0 s`. Question 5's rule holds: a `T` byte in `0x40` to
+   `0x7F` (G4), at most 5 B (G5), 98 B left to the context. Every arm reads
+   256 bits, 32 B, `E212`'s (`E212` SPEC `:128`). `d-commit` at `0x45`
+   (`:339`) is no edge: `E244`'s commitment block is a leaf's bytes in and
+   `Bytes` out (C4's mark). The duplex-use row adds no arm, since `K19` took
+   P3 (its mark). **The stage set:** one row is owed, in `key-custody`
+   beside `KC88`, since the stages are the measured chain's (`KC88` derives
+   down them, `KC93` reads DICE's layered derivation) and the stage edge's
+   parent, the register root, is rung 2 (`records/author-calls.md:600`): a
+   closed sum of boot stages declared at build, at most 256 values, the `F`
+   byte of `d-stage s`. `E207` lands the arm by revisit once the row exists.
+
+4. **Cleared waits.** PRB-113 is FIXED by `E242`. GAP-29: probe t3 holds
+   `KeyIx`, `Node` beside `Key`, `derive-node` and `derive-key` typed
+   `(-> (0 i KeyIx) (=> (w d DU) (Node i) I64 (Node (kd i d))))`, and a
+   result-generic `with-root` handing a `Node`; it lowers and exits 247, two
+   edges' arithmetic. Its twins n1 (a `Node` read by `key-bytes`), n2 (a
+   `Key` handed to `derive-node`) and n3 (the two-label path read in the
+   other order) fail `load: type mismatch`. P2's, P5's and P6's "call target
+   not lowered" is gone, and the wait is `E243`'s gate, phase 46, landing.
+   The label binder is at ω: the body reads `d` for its bytes, and an erased
+   `(0 d …)` binder (`E214`'s audit probe b1) cannot reach `enc-derive`. A
+   record field at a concrete data-term index is not needed: `Node`'s one
+   field is `Bytes`.
+
+5. **Consumers.** `E215` step 6's surface (`DeriveUse`, 32 B, `Node`, `:328`)
+   agrees with item 2, a key reached through `derive-key` and `derive`'s
+   result read as `Bytes` inside `keyix`. **A ratchet** is Shape C's serial
+   edge. This design does not carry it: question 10 read open, and
+   `records/author-calls.md:684` is ruled (b), serial edges where a profile
+   names them, boot stages first, as a named operation a program calls. It is
+   this design's to add, and no other row's. It adds without moving the law
+   or `KeyIx`: a run-time step count has no static path (`:175-176`), so a
+   step hands the successor to a callback generic in a fresh brand,
+   `with-root`'s form, names `kr`, and sits in `keyix` by item 1. Its label,
+   the old node's shredding, the profile that names an edge serial, the stage
+   edge's shape at `:238` and `K63`'s record are the revisit of this design
+   against `:684`. `:829` is not answered here; the operation exists under
+   either answer. **The root.** A root here is the top of one tree, opened
+   by `with-root` from custody's bytes, one per identity, pairing output,
+   ceremony output or unwrapped key (§3 item 4). The design claims no root
+   above them and no master secret. Under `records/author-calls.md:599` and
+   `docs/decisions/decision-ceremony.md:14-15`, a key that would encrypt
+   everything exists whole only inside a ceremony, for one derivation, so
+   such a whole enters `with-root` only there and the callback ends before
+   the ceremony does. Where a root opens is `KC17`'s (question 9); what seeds
+   `KC88`'s chain is `KC88`'s, as its row states. The collision at
+   `docs/goals/README.md:196-199` is the password-manager goal's to state:
+   the step from the person's secret is `K34`'s, its output a root of its own
+   tree, per person per lock, and this design requires no single root.
+
+6. **Extents.** This design's gate reads no extent: checks 1 to 6 are fixture
+   runs and load refusals. `Node`'s census reach is `E214` step 6's C7 and
+   M7, over `lib/evidence/blob-owner.chiral`, and carries PRB-235's wait
+   (`records/lenses/problems.md:3104`; `docs/decisions/decision-extent-boundary-paired.md`,
+   draft). If the SPEC picks a census over `keyix`'s defs as check 3's
+   carrier, that check waits on PRB-235 too.
+
+**Prior art.** In-tree, `K19`'s and `E244`'s core beneath keyed entries. A
+derivation key whose bytes no caller reads and whose expansion yields a typed
+key is how ring's `hkdf::Prk` and libsodium's `crypto_kdf_derive_from_key`
+present it, both from memory, unpinned, no query run; owed to the SPEC's
+research.
