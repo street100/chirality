@@ -1,0 +1,422 @@
+; gate-refine-arith.chiral -- E411's native judge
+; (docs/elements/specs/E411-arithmetic-transfer-functions-over-refinement-SPEC.md §3 step 2, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-refine-arith-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/refine-arith.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its ELF
+;   fx <row> <blob>       a root of tools/test/samples/e411/, resolved over
+;                         samples/e411/mods:lib:prog, with bin/chirality's
+;                         check entry appended where it holds no compile-main
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to typing/refine or typing/kernel, the base file and
+;                         the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>` (prog/gate-refine-bits.chiral's form), through gj-run.
+; No root imports a module a mutant edits, so one blob serves every compiler.
+; Every deadline is here.
+;
+; The rows, each on the meaning of its program (SPEC §4), each source's first
+; line naming it:
+;   admit   the compile exits 0 and writes a non-empty file opening with
+;           \177ELF: a1-a11, h2, h3, l1, lc1, L2, L3, c01-c10 (28 with i1)
+;   i1      admitted, and its ELF runs to 0 (design §5.1's identities)
+;   refuse  the compile exits nonzero and its last non-empty stderr line is
+;           the pinned diagnostic, `load: cannot prove refinement` for 63
+;           rows, E276's two escape diagnostics for y08 and y15:
+;           r1-r12, h3n, l1n-digit, l1n-mul, L2n, L3n, x01-x17, s01-s08,
+;           b01-b08, y01-y15
+; A 0-byte compiler fails every admit row on the ELF and every refuse row on
+; its diagnostic (checker-core/CK72).
+;   M0 and nine mutants, each mutant compiler run over every row, its source
+;   asserted to differ from the base and the compiler from cc, its whole red
+;   set pinned in row order:
+;   M1   + computes a wrapped bound                    r1 x01 x02
+;   M2   < n read one too tight                        r10
+;   M3   * computes a wrapped corner                   r3 x08 x09 x10
+;   M4   an unordered corner pair, inverted interval   r8
+;   M5   two corners tested of four                    x09 x10
+;   M6   the bounding binder's level read as an index  a9 a10 L2 L3 c03 c04 c07 y07
+;   MT1  ar-cl hands a ceiling from a negative floor   b01-b08
+;   MT6  a missing ceiling read as 255                 r1 y01-y07 y09-y11 y13 y14
+;   MT7  ar-c hands entails a ceiling one short        r7 r9 r10 l1n-digit L3n b08 y12
+; MT1, MT6 and MT7 are E275's re-aimed (Phase 72 keeps MT1 and MT7 too).
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; neither typing/kernel nor typing/refine.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gra-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gra-get key r)))))))
+
+(def gra-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gra-all key r)))
+          (false (gra-all key r)))))))
+
+(def gra-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gra-nth (-> I64 (List Str) Str))
+(def gra-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gra-nth (- i 1) r)))))))
+
+(def gra-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gra-cdl Deadline (dl-ms 120000))
+(def gra-rdl Deadline (dl-ms 20000))
+
+(def gra-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gra-cdl gr-none)))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def gra-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) gra-rdl gr-none)))
+
+(def gra-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; the last non-empty line of a text, "" when it has none
+(declare gra-last (-> Str (List Str) Str))
+(def gra-last
+  (lam (acc ls)
+    (case ls
+      (nil acc)
+      ((cons l r) (gra-last l r)))))
+
+(def gra-last-line (-> Str Str)
+  (lam (s) (gra-last "" (gj-drop-empty (str-split "\n" s)))))
+
+; an ELF: at least four bytes, opening with \177 E L F
+(def gra-elf? (-> Bytes Bool)
+  (lam (b)
+    (case (<i (blen b) 4)
+      (true false)
+      (false (and (=i (bget b 0) 127) (str-eq (bytes->str (bslice b 1 4)) "ELF"))))))
+
+; ---- rows ------------------------------------------------------------------
+; what a row wants of its program
+(data GraKind ()
+  (gra-admit)                ; compiles to an ELF
+  (gra-run)                  ; compiles to an ELF that runs to 0
+  (gra-refuse (diag Str)))   ; refused, `diag` the last stderr line
+
+(data GraFx () (gra-fx (id Str) (kind GraKind) (title Str) (law Str)))
+
+(data GraRow () (gra-row (label Str) (e Expect) (got Obs)))
+
+(def gra-unproved Str "load: cannot prove refinement")
+(def gra-esc-let Str "load: let body type mentions the let's binder")
+(def gra-esc-case Str "load: case branch type mentions branch binders")
+
+(def gra-law-fit Str "E411 SPEC §1: + - * and shl at a literal 1 to 62 answer the exact interval when every bound fits the word")
+(def gra-law-site Str "E411 SPEC §1: LE94's sites prove as copies, with no mask and no conversion")
+(def gra-law-ctl Str "the design audit's controls: signed corners, E275's band, the one-step reading at a byte bound")
+(def gra-law-i1 Str "design §5.1: the instruction semantics the rules lean on; a nonzero exit names the first failing identity")
+(def gra-law-past Str "LE94's sites one past the byte: the interval reaches past [0, 255]")
+(def gra-law-wide Str "design §5.1, FD-255: a bound that would leave the word widens to the word and proves nothing")
+(def gra-law-bits Str "E275's rules read an interval with a negative floor as may-be-negative (ar-cl)")
+(def gra-law-one Str "design §5 question 8: a symbolic fact is read once, through the bounding binder's constant bounds")
+(def gra-law-esc Str "E276's escape check refuses the program at load, before the walk")
+
+; the ELF path for row `id` under compiler tag `tag`
+(def gra-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (gra-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+; what the compile of row `id` under `cc` was seen to do, as one line
+(def gra-seen (=> Str Str (List Str) Str GraKind Str)
+  (lam (cc tag ls id k)
+    (let (out (gra-out ls tag id))
+      (let (r (gra-compile cc (gra-get (str-cat "fx " id) ls) out))
+        (case r
+          ((gj-ran x o err)
+            (case (str-eq (gra-show r) "ran exit 0")
+              (true
+                (case (gra-elf? (gra-read out))
+                  (false "compiled, exit 0, but no ELF")
+                  (true (case k
+                    ((gra-run) (gra-show (gj-run out gra-rdl gr-none)))
+                    (_ "admitted")))))
+              (false (str-cat "refused: " (gra-last-line (gj-obs-text err))))))
+          (_ (str-cat "compile: " (gj-run-show r))))))))
+
+(def gra-want (-> GraKind Str)
+  (lam (k)
+    (case k
+      ((gra-admit) "admitted")
+      ((gra-run) "ran exit 0")
+      ((gra-refuse d) (str-cat "refused: " d)))))
+
+(def gra-one (=> Str Str (List Str) GraFx GraRow)
+  (lam (cc tag ls fx)
+    (case fx
+      ((gra-fx id k title law)
+        (gra-row (str-cat id (str-cat " " title))
+          (ex (obk-given id) (ob-bytes (str->bytes (gra-want k))) (pv-meaning law))
+          (ob-bytes (str->bytes (gra-seen cc tag ls id k))))))))
+
+(declare gra-map (=> Str Str (List Str) (List GraFx) (List GraRow)))
+(def gra-map
+  (lam (cc tag ls fs)
+    (case fs
+      (nil (the (List GraRow) nil))
+      ((cons f r) (cons (gra-one cc tag ls f) (gra-map cc tag ls r))))))
+
+; the 93 fixture rows, in SPEC §4 order
+(def gra-table (List GraFx)
+    (cons (gra-fx "a1" (gra-admit) "GAP-23's sum, two values below 2^26 add below 2^27" gra-law-fit)
+    (cons (gra-fx "a2" (gra-admit) "GAP-23's product, two values below 2^26 multiply below 2^52" gra-law-fit)
+    (cons (gra-fx "a3" (gra-admit) "the mixed sum (+ (band a 127) (band b 127)) is a byte" gra-law-fit)
+    (cons (gra-fx "a4" (gra-admit) "signed product, x in [-10, -1] squared lies in [1, 100]" gra-law-fit)
+    (cons (gra-fx "a5" (gra-admit) "signed difference, a byte less [1, 255] lies in [-255, 255]" gra-law-fit)
+    (cons (gra-fx "a6" (gra-admit) "shl at the top, [0, 2^62 - 1] shifted by 1 stays non-negative" gra-law-fit)
+    (cons (gra-fx "a7" (gra-admit) "a byte plus one lies in [1, 256]" gra-law-fit)
+    (cons (gra-fx "a8" (gra-admit) "x - 1 under x >= 1 (x < 1 false) is a byte" gra-law-fit)
+    (cons (gra-fx "a9" (gra-admit) "the symbolic reading, lo <= n and n <= 255 make lo a byte" gra-law-fit)
+    (cons (gra-fx "a10" (gra-admit) "the symbolic reading, n >= x0 with x0 >= 1 makes n >= 1" gra-law-fit)
+    (cons (gra-fx "a11" (gra-admit) "the symbolic reading, lo < n and n <= 256 make lo a byte" gra-law-fit)
+    (cons (gra-fx "h2" (gra-admit) "LE94's h2, (+ (* h 16) l) over two nibbles seats a byte" gra-law-site)
+    (cons (gra-fx "h3" (gra-admit) "LE94's h3, (bor (shl h 4) l) over two nibbles seats a byte" gra-law-site)
+    (cons (gra-fx "l1" (gra-admit) "pt-pair's byte (+ (* h 16) l) over two typed hex digits" gra-law-site)
+    (cons (gra-fx "lc1" (gra-admit) "LE94's c1, the countdown's x - 1 under x >= 1 stays a byte" gra-law-site)
+    (cons (gra-fx "L2" (gra-admit) "LE94's copy of crypto/shamir, sh-split-go's x a byte with x0 in [1, 256)" gra-law-site)
+    (cons (gra-fx "L3" (gra-admit) "LE94's copy of crypto/shamir-refresh, sr-at-all's lo in [0, 256] with n a byte" gra-law-site)
+    (cons (gra-fx "c01" (gra-admit) "signed corners, [-4, 3] * [-5, 2] lies in [-15, 20]" gra-law-ctl)
+    (cons (gra-fx "c02" (gra-admit) "band over a negative floor, [-8, 3] band 7 lies in [0, 7] (E275's rule)" gra-law-ctl)
+    (cons (gra-fx "c03" (gra-admit) "x < n with n a byte makes x a byte" gra-law-ctl)
+    (cons (gra-fx "c04" (gra-admit) "a Box n field below n, n a byte parameter, is a byte" gra-law-ctl)
+    (cons (gra-fx "c05" (gra-admit) "shl at 62 over [-1, 1] stays in [-2^62, 2^62]" gra-law-ctl)
+    (cons (gra-fx "c06" (gra-admit) "a let shadowing n inside the branch leaves x < n on the outer byte n" gra-law-ctl)
+    (cons (gra-fx "c07" (gra-admit) "n bound by a case field typed a byte, x < n makes x a byte" gra-law-ctl)
+    (cons (gra-fx "c08" (gra-admit) "a value at most MIN + 1 times 0 is 0" gra-law-ctl)
+    (cons (gra-fx "c09" (gra-admit) "a byte less [1, 255] lies in [-255, 254]" gra-law-ctl)
+    (cons (gra-fx "c10" (gra-admit) "case fields bound after n leave x < n on the byte n" gra-law-ctl)
+    (cons (gra-fx "i1" (gra-run) "the instruction semantics the interval rules lean on; runs to 0" gra-law-i1)
+    (cons (gra-fx "r1" (gra-refuse gra-unproved) "x + 1 from [0, MAX] passes the word" gra-law-wide)
+    (cons (gra-fx "r2" (gra-refuse gra-unproved) "x - 1 under x >= 0 reaches -1" gra-law-wide)
+    (cons (gra-fx "r3" (gra-refuse gra-unproved) "[0, 2^32] times itself reaches 2^64" gra-law-wide)
+    (cons (gra-fx "r4" (gra-refuse gra-unproved) "shl at a literal 63" gra-law-wide)
+    (cons (gra-fx "r5" (gra-refuse gra-unproved) "shl by 1 of [0, 2^62] reaches 2^63" gra-law-wide)
+    (cons (gra-fx "r6" (gra-refuse gra-unproved) "0 - x for x <= 0 wraps at MIN" gra-law-wide)
+    (cons (gra-fx "r7" (gra-refuse gra-unproved) "the mixed sum against [0, 254), one past" gra-law-wide)
+    (cons (gra-fx "r8" (gra-refuse gra-unproved) "x in [-10, -1] squared against [2, 100], one past" gra-law-wide)
+    (cons (gra-fx "r9" (gra-refuse gra-unproved) "lo <= n with n up to 256 leaves lo at 256" gra-law-wide)
+    (cons (gra-fx "r10" (gra-refuse gra-unproved) "lo < n with n up to 256 against [0, 255), one past" gra-law-wide)
+    (cons (gra-fx "r11" (gra-refuse gra-unproved) "n >= x0 with x0 >= 0 does not make n >= 1" gra-law-wide)
+    (cons (gra-fx "r12" (gra-refuse gra-unproved) "[-2^62, 0] times 3 passes the word" gra-law-wide)
+    (cons (gra-fx "h3n" (gra-refuse gra-unproved) "h3 with (shl h 5), past a byte" gra-law-past)
+    (cons (gra-fx "l1n-digit" (gra-refuse gra-unproved) "L1 with (- d 86), a digit up to 16" gra-law-past)
+    (cons (gra-fx "l1n-mul" (gra-refuse gra-unproved) "L1 with (* h 17), past a byte" gra-law-past)
+    (cons (gra-fx "L2n" (gra-refuse gra-unproved) "L2 with x0 floored at 0" gra-law-past)
+    (cons (gra-fx "L3n" (gra-refuse gra-unproved) "L3 with n up to 256" gra-law-past)
+    (cons (gra-fx "x01" (gra-refuse gra-unproved) "[MAX - 1, MAX] + 1 wraps at the top" gra-law-wide)
+    (cons (gra-fx "x02" (gra-refuse gra-unproved) "[MIN, MIN + 1] + -1 wraps at the bottom" gra-law-wide)
+    (cons (gra-fx "x03" (gra-refuse gra-unproved) "two values at least 2^62 add past MAX" gra-law-wide)
+    (cons (gra-fx "x04" (gra-refuse gra-unproved) "[MIN, MIN + 1] - 2 wraps" gra-law-wide)
+    (cons (gra-fx "x05" (gra-refuse gra-unproved) "0 - x for x <= -1 wraps at MIN" gra-law-wide)
+    (cons (gra-fx "x06" (gra-refuse gra-unproved) "[0, MAX] - [MIN, 0] wraps" gra-law-wide)
+    (cons (gra-fx "x07" (gra-refuse gra-unproved) "x <= -2 less y >= MAX - 1 wraps" gra-law-wide)
+    (cons (gra-fx "x08" (gra-refuse gra-unproved) "[-2^62, 1] * [-4, -1], one corner overflowing alone" gra-law-wide)
+    (cons (gra-fx "x09" (gra-refuse gra-unproved) "[-2^62, 1] * [1, 4], one corner overflowing alone" gra-law-wide)
+    (cons (gra-fx "x10" (gra-refuse gra-unproved) "[-1, 2^62] * [-4, 1], one corner overflowing alone" gra-law-wide)
+    (cons (gra-fx "x11" (gra-refuse gra-unproved) "[3037000499, 3037000500] squared passes MAX" gra-law-wide)
+    (cons (gra-fx "x12" (gra-refuse gra-unproved) "[-3037000500, 0] squared passes MAX" gra-law-wide)
+    (cons (gra-fx "x13" (gra-refuse gra-unproved) "x <= -1 times -1, MIN * -1 wraps" gra-law-wide)
+    (cons (gra-fx "x14" (gra-refuse gra-unproved) "-1 times x <= -1, -1 * MIN wraps" gra-law-wide)
+    (cons (gra-fx "x15" (gra-refuse gra-unproved) "[0, 2^62] * 2 reaches 2^63" gra-law-wide)
+    (cons (gra-fx "x16" (gra-refuse gra-unproved) "[0, 2^32] * [0, 2^31] reaches 2^63" gra-law-wide)
+    (cons (gra-fx "x17" (gra-refuse gra-unproved) "[MIN, MIN + 1] * [-1, -1] wraps" gra-law-wide)
+    (cons (gra-fx "s01" (gra-refuse gra-unproved) "shl at 62 over [0, 2] passes the word" gra-law-wide)
+    (cons (gra-fx "s02" (gra-refuse gra-unproved) "shl at 62 over [-3, 0] passes the word" gra-law-wide)
+    (cons (gra-fx "s03" (gra-refuse gra-unproved) "shl at a literal 63" gra-law-wide)
+    (cons (gra-fx "s04" (gra-refuse gra-unproved) "shl at a literal 64" gra-law-wide)
+    (cons (gra-fx "s05" (gra-refuse gra-unproved) "shl at a literal -1" gra-law-wide)
+    (cons (gra-fx "s06" (gra-refuse gra-unproved) "shl at a run-time count" gra-law-wide)
+    (cons (gra-fx "s07" (gra-refuse gra-unproved) "shl at a literal 65" gra-law-wide)
+    (cons (gra-fx "s08" (gra-refuse gra-unproved) "shl by 1 below -2^62 passes the word" gra-law-wide)
+    (cons (gra-fx "b01" (gra-refuse gra-unproved) "band 7 over [-8, 3] reads only the mask, not <= 3" gra-law-bits)
+    (cons (gra-fx "b02" (gra-refuse gra-unproved) "bor 0 over [-1, 3] may be negative" gra-law-bits)
+    (cons (gra-fx "b03" (gra-refuse gra-unproved) "bxor 1 over [-1, 2] may be negative" gra-law-bits)
+    (cons (gra-fx "b04" (gra-refuse gra-unproved) "shr 1 over [-1, 3] may be 2^63 - 1" gra-law-bits)
+    (cons (gra-fx "b05" (gra-refuse gra-unproved) "band 255 over x - 10 from [0, 5] reads [0, 255], not <= 250" gra-law-bits)
+    (cons (gra-fx "b06" (gra-refuse gra-unproved) "shr 60 over x - 1 from [0, 5] may be 15" gra-law-bits)
+    (cons (gra-fx "b07" (gra-refuse gra-unproved) "bor 1 over shl 4 of [-1, 15] may be negative" gra-law-bits)
+    (cons (gra-fx "b08" (gra-refuse gra-unproved) "band 3 over x * -1 from [1, 5] reads [0, 3], not <= 2" gra-law-bits)
+    (cons (gra-fx "y01" (gra-refuse gra-unproved) "x < n with n unbounded proves nothing" gra-law-one)
+    (cons (gra-fx "y02" (gra-refuse gra-unproved) "a let shadowing n does not bound the outer n" gra-law-one)
+    (cons (gra-fx "y03" (gra-refuse gra-unproved) "a lambda shadowing n does not bound the outer n" gra-law-one)
+    (cons (gra-fx "y04" (gra-refuse gra-unproved) "n >= 10, a lower-only narrowing, bounds nothing above" gra-law-one)
+    (cons (gra-fx "y05" (gra-refuse gra-unproved) "n < x, the wrong direction" gra-law-one)
+    (cons (gra-fx "y06" (gra-refuse gra-unproved) "x /= n (=i false) bounds nothing" gra-law-one)
+    (cons (gra-fx "y07" (gra-refuse gra-unproved) "case fields bound after an unbounded n do not bound it" gra-law-one)
+    (cons (gra-fx "y08" (gra-refuse gra-esc-let) "a let body whose type mentions the let's binder" gra-law-esc)
+    (cons (gra-fx "y09" (gra-refuse gra-unproved) "an earlier let does not bound n" gra-law-one)
+    (cons (gra-fx "y10" (gra-refuse gra-unproved) "a case field n typed I64 shadows the byte n" gra-law-one)
+    (cons (gra-fx "y11" (gra-refuse gra-unproved) "x < x false bounds nothing" gra-law-one)
+    (cons (gra-fx "y12" (gra-refuse gra-unproved) "x <= n with n up to 256 is one past a byte" gra-law-one)
+    (cons (gra-fx "y13" (gra-refuse gra-unproved) "a Box n field with n unbounded is not a byte" gra-law-one)
+    (cons (gra-fx "y14" (gra-refuse gra-unproved) "a byte bound on m does not bound n" gra-law-one)
+    (cons (gra-fx "y15" (gra-refuse gra-esc-case) "a case branch whose type mentions its binders" gra-law-esc)
+    (the (List GraFx) nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+; every row, in SPEC §4's order, compiled by `cc`, its ELFs under tag `tag`
+(def gra-rows (=> Str Str (List Str) (List GraRow))
+  (lam (cc tag ls) (gra-map cc tag ls gra-table)))
+
+(def gra-pass? (-> GraRow Bool)
+  (lam (r) (case r ((gra-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gra-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gra-reds (-> (List GraRow) Str))
+(def gra-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gra-pass? r)
+          (true (gra-reds q))
+          (false (case r ((gra-row l e g) (str-cat (gra-first-word l) (str-cat " " (gra-reds q)))))))))))
+
+; a failing row shows the line it saw beside the line it wanted
+(def gra-obs-line (-> Obs Str)
+  (lam (o) (case o ((ob-bytes b) (bytes->str b)) (_ (obs-show o)))))
+
+(def gra-print-row (=> GjCount GraRow GjCount)
+  (lam (c r)
+    (case r
+      ((gra-row l e g)
+        (case (ex-check e g)
+          ((ck-pass) (gj-ok c l))
+          ((ck-fail got want)
+            (gj-fail c l (str-cat "saw \"" (str-cat (gra-obs-line got)
+              (str-cat "\", want \"" (str-cat (gra-obs-line want) "\"")))))))))))
+
+(declare gra-print (=> GjCount (List GraRow) GjCount))
+(def gra-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (gra-print (gra-print-row c r) q)))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set in row order (SPEC §4, measured).
+(def gra-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "r1 x01 x02 ")
+          ((str-eq label "M2") "r10 ")
+          ((str-eq label "M3") "r3 x08 x09 x10 ")
+          ((str-eq label "M4") "r8 ")
+          ((str-eq label "M5") "x09 x10 ")
+          ((str-eq label "M6") "a9 a10 L2 L3 c03 c04 c07 y07 ")
+          ((str-eq label "MT1") "b01 b02 b03 b04 b05 b06 b07 b08 ")
+          ((str-eq label "MT6") "r1 y01 y02 y03 y04 y05 y06 y07 y09 y10 y11 y13 y14 ")
+          ((str-eq label "MT7") "r7 r9 r10 l1n-digit L3n b08 y12 ")
+          (else "?"))))
+
+(def gra-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "+ computes a wrapped bound: ar-add's overflow test dropped")
+          ((str-eq label "M2") "< n read one too tight: ar-tight's s-lt ceiling h - 2")
+          ((str-eq label "M3") "* computes a wrapped corner: ar-mul's overflow test dropped")
+          ((str-eq label "M4") "ar-mul answers [p, s], an unordered pair, an inverted interval (FD-152 row 38)")
+          ((str-eq label "M5") "ar-mul tests two corners of four")
+          ((str-eq label "M6") "ar-res-go reads the bounding binder's level as an index")
+          ((str-eq label "MT1") "ar-cl hands a ceiling from a negative floor (E275's MT1 re-aimed)")
+          ((str-eq label "MT6") "ar-of-c reads a missing ceiling as 255 (E275's MT6 re-aimed)")
+          ((str-eq label "MT7") "ar-c hands entails [lo, hi - 1] (E275's MT7 re-aimed)")
+          (else "an unknown mutant"))))
+
+(def gra-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gra-words line))
+      (let (label (gra-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gra-what label))))
+          (let (base (gra-read (gra-nth 2 w)))
+            (let (mut (gra-read (gra-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gra-read (gra-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (gra-show (gra-cmp (gra-nth 1 w) (gra-get "cc" ls))) "ran exit 1")
+                        (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                        (true
+                          (let (reds (gra-reds (gra-rows (gra-nth 1 w) label ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (gra-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gra-pinned label) "]")))))))))))))))))))))))
+
+(declare gra-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gra-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gra-muts (gra-mut-row c ls m) ls r)))))
+
+(def gra-mut-names Str "M1 M2 M3 M4 M5 M6 MT1 MT6 MT7 ")
+
+(declare gra-labels (-> (List Str) Str))
+(def gra-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gra-nth 0 (gra-words m)) (str-cat " " (gra-labels r)))))))
+
+(def gra-law Str "docs/elements/specs/E411-arithmetic-transfer-functions-over-refinement-SPEC.md §4")
+
+(def gate-refine-arith-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gra-get "cc" ls))
+        (let (rows (gra-rows cc "cc" ls))
+        (let (c1 (gra-print gj-zero rows))
+          (let (c2 (case (str-eq (gra-get "mode" ls) "full")
+                     (true
+                       (let (ms (gra-all "mut" ls))
+                         (gra-muts
+                           (gj-row c1 "M0 the nine mutants are each handed in once, and cc's red set is empty"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gra-mut-names "| "))) (pv-meaning gra-law))
+                             (ob-bytes (str->bytes (str-cat (gra-labels ms) (str-cat "| " (gra-reds rows))))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "refine-arith" c2))))))))

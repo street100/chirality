@@ -29,17 +29,18 @@
 ;          ceiling, a mask one past a byte, an empty narrowed operand, the
 ;          smear's top bit
 ;   I1     the instruction semantics the rules lean on, run natively, exit 0
-;   M0 and MT1-MT7, each mutant compiler run over every row, its source
-;          asserted to differ from the base, its whole red set pinned. MT1 to
-;          MT5 are SPEC §4's; MT6 and MT7 are the SPEC audit's two probes
-;          (the SPEC's "Holes" list; .planning/DISPATCH-QUEUE.md MO43):
-;   MT1  bt-lit reads a negative literal non-negative             R1
+;   M0 and the six mutants, each mutant compiler run over every row, its
+;          source asserted to differ from the base, its whole red set pinned.
+;          MT1 to MT5 are SPEC §4's; MT7 is the SPEC audit's probe (the SPEC's
+;          "Holes" list; .planning/DISPATCH-QUEUE.md MO43). E411 retired
+;          bt-lit, bt-nn and bt-ceil-c and re-aimed MT1, MT4 and MT7 at their
+;          successors; MT6's re-aim runs in Phase 201 (E411 SPEC §4):
+;   MT1  ar-cl reads a negative floor as a ceiling                R1
 ;   MT2  shr fires at counts 0 and 64                            R3
 ;   MT3  bor and bxor fire with one operand non-negative          R2 R4
-;   MT4  bt-nn drops the negative-ceiling test                    R7
+;   MT4  ar-of-c reads an empty leaf as an inverted interval      R7
 ;   MT5  the smear as one OR of shifts of the original ceiling    R8
-;   MT6  bt-nn reads a missing ceiling as 255                     R5
-;   MT7  bt-ceil-c's ceiling one short                            R6 R8
+;   MT7  ar-c's ceiling one short                                 R6 R8
 ;
 ; The judge declares no extern and no porttype, and its import closure holds
 ; neither typing/kernel nor typing/refine.
@@ -208,19 +209,17 @@
           ((str-eq label "MT3") "R2 R4 ")
           ((str-eq label "MT4") "R7 ")
           ((str-eq label "MT5") "R8 ")
-          ((str-eq label "MT6") "R5 ")
           ((str-eq label "MT7") "R6 R8 ")
           (else "?"))))
 
 (def gbt-what (-> Str Str)
   (lam (label)
-    (cond ((str-eq label "MT1") "a negative literal reads non-negative: bt-lit answers (some k)")
+    (cond ((str-eq label "MT1") "ar-cl reads a negative floor as a ceiling")
           ((str-eq label "MT2") "shr fires at counts 0 and 64, where (shr -1 s) is -1")
           ((str-eq label "MT3") "bor and bxor fire with one operand non-negative")
-          ((str-eq label "MT4") "bt-nn keeps a negative ceiling, so [0, -1] reads non-negative")
+          ((str-eq label "MT4") "ar-of-c reads an empty leaf as an inverted interval")
           ((str-eq label "MT5") "the smear as one OR of shifts of the original ceiling")
-          ((str-eq label "MT6") "bt-nn reads a missing ceiling over a non-negative floor as 255")
-          ((str-eq label "MT7") "bt-ceil-c hands entails [0, h - 1]")
+          ((str-eq label "MT7") "ar-c hands entails [lo, hi - 1]")
           (else "an unknown mutant"))))
 
 (def gbt-mut-row (=> GjCount (List Str) Str GjCount)
@@ -254,7 +253,7 @@
       (nil c)
       ((cons m r) (gbt-muts (gbt-mut-row c ls m) ls r)))))
 
-(def gbt-mut-names Str "MT1 MT2 MT3 MT4 MT5 MT6 MT7 ")
+(def gbt-mut-names Str "MT1 MT2 MT3 MT4 MT5 MT7 ")
 
 (declare gbt-labels (-> (List Str) Str))
 (def gbt-labels
@@ -270,7 +269,7 @@
                      (true
                        (let (ms (gbt-all "mut" ls))
                          (gbt-muts
-                           (gj-row c1 "M0 the seven mutants are each handed in once, and cc's red set is empty"
+                           (gj-row c1 "M0 the six mutants are each handed in once, and cc's red set is empty"
                              (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gbt-mut-names "| "))) (pv-meaning gbt-law))
                              (ob-bytes (str->bytes (str-cat (gbt-labels ms) (str-cat "| " (gbt-reds rows))))))
                            ls ms)))

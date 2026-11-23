@@ -4,7 +4,7 @@
 ; subset, sound-incomplete), emptiness decided FIRST so vacuous truth is
 ; structural. Pure, total. refine.py stays the oracle; this PROVIDES
 ; entails/Constraint to E10 (occurrence typing). Kernel untouched.
-; Non-goal: the full-predicate REFACTOR (solver, inter-variable arith) -> E41. E275's bitwise rules end the file.
+; Non-goal: the full-predicate REFACTOR (solver, inter-variable arith) -> E41. E275's bitwise rules, then E411's interval rules, end the file.
 (import "prelude/prelude")
 
 ; the five predicate operators (refine.py _OPS): >= > <= < <>
@@ -172,17 +172,6 @@
 ; and each rule answers the same way. Every answer is [0, h] with h >= 0, so none is
 ; empty; no rule adds, subtracts or calls c-atom, so none wraps.
 (def bt-top I64 9223372036854775807)
-(def bt-lit (-> I64 (Maybe I64))
-  (lam (k) (case (<i k 0) (true none) (false (some k)))))
-(def bt-nn (-> Constraint (Maybe I64))
-  (lam (c) (case c ((constraint lo hi ex sym)
-    (case lo
-      (none none)
-      ((some l) (case (<i l 0)
-        (true none)
-        (false (case hi
-          (none (some bt-top))
-          ((some h) (case (<i h 0) (true none) (false (some h)))))))))))))
 (def bt-has (-> (Maybe I64) Bool) (lam (a) (case a (none false) ((some x) true))))
 (def bt-c0 (-> (Maybe I64) I64) (lam (a) (case a (none 0) ((some x) x))))
 (def bt-sm (-> I64 I64 I64) (lam (h k) (bor h (shr h k))))
@@ -200,4 +189,66 @@
   (lam (a s) (case (and (<=i 1 s) (<=i s 63))
     (false none)
     (true (case a (none (some (shr -1 s))) ((some h) (some (shr h s))))))))
-(def bt-ceil-c (-> I64 Constraint) (lam (h) (constraint (some 0) (some h) nil nil)))
+; ============================================================ E411: arithmetic transfer rules
+; checker-core/CK71. The walk's carrier widens from E275's ceiling to a
+; signed interval [lo, hi], lo <= hi always; the word [MIN, MAX] is "no range".
+; + - * and shl by a literal 1 to 62 answer the exact interval when every bound
+; they compute is representable, and the word otherwise: a bound that would wrap
+; widens to the word and never wraps. The bitwise rules read an interval with
+; lo >= 0 as their ceiling hi, any other as "may be negative".
+(data Rng () (rng (rlo I64) (rhi I64)))
+(def ar-min I64 (- (- 0 bt-top) 1))
+(def ar-word Rng (rng ar-min bt-top))
+(def ar-c (-> Rng Constraint) (lam (r) (case r ((rng l h) (constraint (some l) (some h) nil nil)))))
+(def ar-of-c (-> Constraint Rng)
+  (lam (c) (case c ((constraint lo hi ex sym)
+    (let (l (case lo (none ar-min) ((some x) x)))
+      (let (h (case hi (none bt-top) ((some x) x)))
+        (case (<i h l) (true ar-word) (false (rng l h)))))))))
+(def ar-cl (-> Rng (Maybe I64)) (lam (r) (case r ((rng l h) (case (<i l 0) (true none) (false (some h)))))))
+(def ar-bt (-> (Maybe I64) Rng) (lam (m) (case m (none ar-word) ((some h) (rng 0 h)))))
+(def ar-mn (-> I64 I64 I64) (lam (a b) (case (<i a b) (true a) (false b))))
+(def ar-mx (-> I64 I64 I64) (lam (a b) (case (<i a b) (true b) (false a))))
+; a + b and a - b do not leave the word
+(def ar-add-ok (-> I64 I64 Bool)
+  (lam (a b) (case (<i b 0) (true (<=i (- ar-min b) a)) (false (<=i a (- bt-top b))))))
+(def ar-sub-ok (-> I64 I64 Bool)
+  (lam (a b) (case (<i b 0) (true (<=i a (+ bt-top b))) (false (<=i (+ ar-min b) a)))))
+(def ar-abs (-> I64 I64) (lam (a) (case (<i a 0) (true (- 0 a)) (false a))))
+; a * b does not leave the word: |a| <= MAX / |b|, MIN as a factor refused
+(def ar-mul-ok (-> I64 I64 Bool)
+  (lam (a b)
+    (case (or (=i a 0) (=i b 0))
+      (true true)
+      (false (case (or (=i a ar-min) (=i b ar-min))
+        (true false)
+        (false (<=i (ar-abs a) (/ bt-top (ar-abs b)))))))))
+(def ar-add (-> Rng Rng Rng)
+  (lam (x y) (case x ((rng a1 b1) (case y ((rng a2 b2)
+    (case (and (ar-add-ok a1 a2) (ar-add-ok b1 b2))
+      (true (rng (+ a1 a2) (+ b1 b2)))
+      (false ar-word))))))))
+(def ar-sub (-> Rng Rng Rng)
+  (lam (x y) (case x ((rng a1 b1) (case y ((rng a2 b2)
+    (case (and (ar-sub-ok a1 b2) (ar-sub-ok b1 a2))
+      (true (rng (- a1 b2) (- b1 a2)))
+      (false ar-word))))))))
+(def ar-mul (-> Rng Rng Rng)
+  (lam (x y) (case x ((rng a1 b1) (case y ((rng a2 b2)
+    (case (and (and (ar-mul-ok a1 a2) (ar-mul-ok a1 b2)) (and (ar-mul-ok b1 a2) (ar-mul-ok b1 b2)))
+      (false ar-word)
+      (true (let (p (* a1 a2)) (let (q (* a1 b2)) (let (r (* b1 a2)) (let (s (* b1 b2))
+        (rng (ar-mn (ar-mn p q) (ar-mn r s)) (ar-mx (ar-mx p q) (ar-mx r s)))))))))))))))
+(def ar-shl (-> Rng I64 Rng)
+  (lam (x s) (case (and (<=i 1 s) (<=i s 62))
+    (false ar-word)
+    (true (let (p (shl 1 s)) (ar-mul x (rng p p)))))))
+; one symbolic fact on a binder, read through the bounding binder's constant bounds
+(def ar-tight (-> Constraint SymOp Constraint Constraint)
+  (lam (c op oc) (case oc ((constraint olo ohi oex osym)
+    (case op
+      (s-le (case ohi (none c) ((some h) (c-atom c (s-le) h))))
+      (s-lt (case ohi (none c) ((some h) (case (<i ar-min h) (true (c-atom c (s-le) (- h 1))) (false c)))))
+      (s-ge (case olo (none c) ((some l) (c-atom c (s-ge) l))))
+      (s-gt (case olo (none c) ((some l) (case (<i l bt-top) (true (c-atom c (s-ge) (+ l 1))) (false c)))))
+      (s-ne c))))))

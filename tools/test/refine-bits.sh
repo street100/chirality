@@ -11,7 +11,10 @@
 #   - the fifteen sources tools/test/samples/e275/*.chiral, each importing
 #     prelude/prelude only, resolved under lib:prog and NOT appended: each
 #     defines its own compile-main, and a second one fails `duplicate label`;
-#   - the seven mutants MT1-MT7 (SPEC §4's five and the SPEC audit's two),
+#   - the six mutants MT1-MT5 and MT7 (SPEC §4's five and the SPEC audit's
+#     MT7; MT1, MT4 and MT7 re-aimed by E411 at the interval rules' floor,
+#     emptiness and ceiling tests, and MT6's re-aim moved to Phase 201,
+#     docs/elements/specs/E411-arithmetic-transfer-functions-over-refinement-SPEC.md §4),
 #     each a compiler built from prog/compiler.prog over a scratch lib/ with
 #     one edit to typing/refine. The sources import only prelude and the
 #     mutants edit only the compiler, so one set of blobs serves the base and
@@ -85,14 +88,13 @@ mutant() {
   rm -rf "$L" "$S/$name.cblob"
 }
 
-mutant MT1 '(case (<i k 0) (true none) (false (some k)))' '(some k)'
+mutant MT1 '(case (<i l 0) (true none) (false (some h)))' '(some h)'
 mutant MT2 '(case (and (<=i 1 s) (<=i s 63))' '(case (and (<=i 0 s) (<=i s 64))'
 mutant MT3 '(case (and (bt-has a) (bt-has b))' '(case (or (bt-has a) (bt-has b))'
-mutant MT4 '((some h) (case (<i h 0) (true none) (false (some h))))' '((some h) (some h))'
+mutant MT4 '(case (<i h l) (true ar-word) (false (rng l h)))' '(rng l h)'
 mutant MT5 '(bt-sm (bt-sm (bt-sm (bt-sm (bt-sm (bt-sm h 1) 2) 4) 8) 16) 32)' \
   '(bor h (bor (shr h 1) (bor (shr h 2) (bor (shr h 4) (bor (shr h 8) (bor (shr h 16) (shr h 32)))))))'
-mutant MT6 '(none (some bt-top))' '(none (some 255))'
-mutant MT7 '(constraint (some 0) (some h) nil nil)' '(constraint (some 0) (some (- h 1)) nil nil)'
+mutant MT7 '(constraint (some l) (some h) nil nil)' '(constraint (some l) (some (- h 1)) nil nil)'
 
 # the judge, last
 judge_build "$REPO/prog/gate-refine-bits.chiral" gate-refine-bits-main "$S/judge" \
