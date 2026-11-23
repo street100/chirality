@@ -1,0 +1,5 @@
+; E411 y13: a Box n field with n unbounded is not a byte; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(data Box ((n I64)) (box (k (refine I64 (>= 0) (< n)))))
+(def f (-> (refine I64 (>= 0) (< 256)) (w n I64) (Box n) I64) (lam (m n b) (case b ((box k) (sink k)))))

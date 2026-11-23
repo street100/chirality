@@ -1,0 +1,6 @@
+; E411 r10: lo < n with n up to 256 against [0, 255), one past; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def sink1 (-> (refine I64 (>= 1)) I64) (lam (x) x))
+(def sink2 (-> (refine I64 (>= 0) (< 255)) I64) (lam (x) x))
+(def f (-> I64 (refine I64 (>= 0) (< 257)) I64) (lam (n lo) (case (<=i n lo) (true 0) (false (case (<i 256 n) (true 0) (false (sink2 lo)))))))

@@ -1,0 +1,5 @@
+; E411 c07: n bound by a case field typed a byte, x < n makes x a byte; admitted
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(data Bb () (bb (k (refine I64 (>= 0) (< 256)))))
+(def f (-> (refine I64 (>= 0)) I64 Bb I64) (lam (x n q) (case q ((bb n) (case (<i x n) (true (sink x)) (false 0))))))

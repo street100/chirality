@@ -1,0 +1,38 @@
+; E411 I1: the instruction semantics the interval rules lean on (design §5.1):
+; add, sub and imul wrap modulo 2^64, shl at a literal 1 to 62 is a product by 2^s,
+; a count outside 0 to 63 is masked to six bits, and the overflow tests' own
+; subtractions and quotient stay in the word. A nonzero exit names the first
+; failing identity.
+(import "prelude/prelude")
+
+(def iq (-> I64 I64 I64 I64 I64)
+  (lam (i got want rest) (case (=i got want) (true rest) (false i))))
+
+(def ids (-> I64 I64)
+  (lam (n)
+    (let (z (- n n))
+    (let (mx (+ z 9223372036854775807))
+    (let (mn (- (- z 9223372036854775807) 1))
+    (let (one (+ z 1))
+    (let (m1 (- z 1))
+    (let (c64 (+ z 64))
+    (let (q (+ z 3037000500))
+      (iq 1 (+ mx one) mn
+      (iq 2 (- mn one) mx
+      (iq 3 (* q q) -9223372036709301616
+      (iq 4 (shl one 62) 4611686018427387904
+      (iq 5 (shl one 63) mn
+      (iq 6 (shl (- z 3) 1) -6
+      (iq 7 (shl (- z 3) 62) 4611686018427387904
+      (iq 8 (shl one c64) 1
+      (iq 9 (shl one (+ z 65)) 2
+      (iq 10 (* m1 mn) mn
+      (iq 11 (- z mn) mn
+      (iq 12 (- mx (+ z 5)) 9223372036854775802
+      (iq 13 (- mn m1) -9223372036854775807
+      (iq 14 (+ mn mx) -1
+      (iq 15 (/ mx (+ z 3)) 3074457345618258602
+      (iq 16 (* (- z 3037000499) q) -9223372033963249500
+        0)))))))))))))))))))))))))
+
+(def compile-main (=> I64 I64) (lam (n) (ids n)))

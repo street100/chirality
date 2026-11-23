@@ -1,0 +1,78 @@
+; E411 module: LE94's copy of crypto/prim, GF(256), imported by L2 and L3
+; crypto/prim (E220 step 1): GF(256), the AES field, under x^8 + x^4 + x^3 + x + 1.
+;
+; THE FORM, masked (E220 SPEC §1, Q2). The multiply runs eight steps on a
+; decreasing public counter and has no branch on a, b or acc:
+;   acc1 = acc xor (a and -(b and 1))
+;   hi   = (a >> 7) and 1
+;   a3   = (a << 1) xor (-(hi) and R283)
+; There is no `band 255` on the shift, so it is bit 8 of R283 that clears the
+; bit the shift pushes out. Measured 2026-10-04 (SPEC §2, probe W): at 283 this
+; equals the peasant form on all 65,536 pairs with every product under 256; at
+; 27 (M3) some product leaves the byte while every low byte matches, so M3 is
+; visible only in the unclipped product. The table form is refused (K54's
+; cell) and the peasant form branches on secret bits.
+;
+; The inverse is a^254 by square-and-multiply over the public exponent 254, so
+; its branch reads only public bits. `gf-inv 0` is 0: every caller refuses a
+; colliding or zero x as a value before it inverts (lib/crypto/shamir.chiral).
+;
+; Pure, category A. Binds no extern of its own -- prelude i64/bytes ops only --
+; so the crossings row is empty by derivation (the chacha header idiom).
+
+(import "prelude/prelude")
+
+(import "e411/u8")
+(module e411/prim (cat A) (alt upper))
+
+; ─── byte helpers ───────────────────────────────────────────────────────────
+; the guarded byte read: 0 outside the buffer (the cc-at shape,
+; lib/crypto/chacha.chiral:33-37)
+(def pm-at (-> Bytes I64 (refine I64 (>= 0) (< 256)))
+  (lam (bs i)
+    (cond ((<i i 0) (the (refine I64 (>= 0) (< 256)) 0))
+          ((<i i (blen bs)) (the (refine I64 (>= 0) (< 256)) (band (bget bs i) 255)))
+          (else 0))))
+
+; one byte as a Bytes of length 1: the low byte of b
+(def pm-b1 (-> (refine I64 (>= 0) (< 256)) Bytes) (lam (b) (seat-u8 b)))
+
+; the empty Bytes
+(def pm-empty Bytes (bslice (pack-u32 0) 0 0))
+
+; ─── GF(256) ────────────────────────────────────────────────────────────────
+; 283 = 0x11B in decimal (hex does not lex, chacha.chiral:21)
+(def R283 I64 283)
+
+; addition is xor; characteristic 2 makes it subtraction too
+(def gf-add (-> (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256))) (lam (a b) (bxor a b)))
+
+(declare gf-mul-go (-> (refine I64 (>= 0) (< 256)) I64 (refine I64 (>= 0) (< 256)) I64 (refine I64 (>= 0) (< 256))))
+(def gf-mul-go
+  (lam (a b acc n)
+    (case (<i 0 n)
+      (true
+        (let ((acc1 (the (refine I64 (>= 0) (< 256)) (bxor acc (band a (- 0 (band b 1))))))
+              (hi   (band (shr a 7) 1))
+              (a3   (the (refine I64 (>= 0) (< 256)) (bxor (band (shl a 1) 255) (band (- 0 hi) 27)))))
+          (gf-mul-go a3 (shr b 1) acc1 (- n 1))))
+      (false acc))))
+
+(def gf-mul (-> (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256))) (lam (a b) (gf-mul-go a b 0 8)))
+
+; square-and-multiply, high bit first, over an 8-bit PUBLIC exponent e: the
+; branch reads e's bits only.
+(declare gf-pow-go (-> (refine I64 (>= 0) (< 256)) I64 (refine I64 (>= 0) (< 256)) I64 (refine I64 (>= 0) (< 256))))
+(def gf-pow-go
+  (lam (a e acc n)
+    (case (<i 0 n)
+      (true
+        (let ((sq (gf-mul acc acc))
+              (bit (band (shr e (- n 1)) 1)))
+          (gf-pow-go a e (case (=i bit 1) (true (gf-mul sq a)) (false sq)) (- n 1))))
+      (false acc))))
+
+(def gf-pow (-> (refine I64 (>= 0) (< 256)) I64 (refine I64 (>= 0) (< 256))) (lam (a e) (gf-pow-go a e 1 8)))
+
+; Fermat: the multiplicative group has order 255, so a^-1 = a^254; 0 maps to 0
+(def gf-inv (-> (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256))) (lam (a) (gf-pow a 254)))

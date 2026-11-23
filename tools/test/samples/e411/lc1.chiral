@@ -1,0 +1,6 @@
+; E411 lc1: LE94's c1, the countdown's x - 1 under x >= 1 stays a byte; admitted
+(import "prelude/prelude")
+(import "e411/u8")
+(declare go (-> (refine I64 (>= 0) (< 256)) Bytes Bytes))
+(def go (lam (x acc) (case (<i x 1) (true acc) (false (go (- x 1) (bcat acc (seat-u8 x)))))))
+(def main (-> I64 I64) (lam (n) (blen (go 255 (str->bytes "")))))

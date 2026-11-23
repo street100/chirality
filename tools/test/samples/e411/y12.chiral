@@ -1,0 +1,5 @@
+; E411 y12: x <= n with n up to 256 is one past a byte; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def sink2 (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) (refine I64 (>= 0) (<= 256)) I64) (lam (x n) (case (<=i x n) (true (sink2 x)) (false 0))))

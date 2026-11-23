@@ -1,0 +1,3 @@
+; E411 b05: band 255 over x - 10 from [0, 5] reads [0, 255], not <= 250; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= 0) (<= 5)) (refine I64 (<= 250))) (lam (x) (band (- x 10) 255)))

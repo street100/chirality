@@ -1,0 +1,4 @@
+; E411 c03: x < n with n a byte makes x a byte; admitted
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) (refine I64 (>= 0) (< 256)) I64) (lam (x n) (case (<i x n) (true (sink x)) (false 0))))

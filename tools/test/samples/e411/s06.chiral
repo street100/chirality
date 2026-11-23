@@ -1,0 +1,3 @@
+; E411 s06: shl at a run-time count; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= 1) (<= 1)) (refine I64 (>= 0) (<= 70)) (refine I64 (>= 0))) (lam (x s) (shl x s)))

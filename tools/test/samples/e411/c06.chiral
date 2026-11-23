@@ -1,0 +1,4 @@
+; E411 c06: a let shadowing n inside the branch leaves x < n on the outer byte n; admitted
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) (refine I64 (>= 0) (< 256)) I64) (lam (x n) (case (<i x n) (true (let (n (the (refine I64 (>= 0) (< 10)) 5)) (sink x))) (false 0))))

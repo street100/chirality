@@ -1,0 +1,5 @@
+; E411 c04: a Box n field below n, n a byte parameter, is a byte; admitted
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(data Box ((n I64)) (box (k (refine I64 (>= 0) (< n)))))
+(def f (-> (refine I64 (>= 0) (< 256)) (w n (refine I64 (>= 0) (< 256))) (Box n) I64) (lam (m n b) (case b ((box k) (sink k)))))

@@ -1,0 +1,6 @@
+; E411 a10: the symbolic reading, n >= x0 with x0 >= 1 makes n >= 1; admitted
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def sink1 (-> (refine I64 (>= 1)) I64) (lam (x) x))
+(def sink2 (-> (refine I64 (>= 0) (< 255)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) (refine I64 (>= 1) (< 256)) I64) (lam (n x0) (case (<i n x0) (true 1) (false (sink1 n)))))

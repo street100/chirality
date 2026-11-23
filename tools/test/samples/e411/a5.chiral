@@ -1,0 +1,3 @@
+; E411 a5: signed difference, a byte less [1, 255] lies in [-255, 255]; admitted
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= 0) (< 256)) (refine I64 (>= 1) (< 256)) (refine I64 (>= -255) (< 256))) (lam (x y) (- x y)))

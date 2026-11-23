@@ -1,0 +1,5 @@
+; E411 y10: a case field n typed I64 shadows the byte n; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(data Bx () (bx (k I64)))
+(def f (-> (refine I64 (>= 0)) (refine I64 (>= 0) (< 256)) Bx I64) (lam (x n q) (case q ((bx n) (case (<i x n) (true (sink x)) (false 0))))))

@@ -1,0 +1,4 @@
+; E411 module: seat-u8, the byte seat at E412's pack-u8 type, imported by h2 h3 h3n lc1 and prim
+(import "prelude/prelude")
+; LE94's byte seat at E412's type, defined here until E412's pack-u8 replaces its body
+(def seat-u8 (-> (refine I64 (>= 0) (< 256)) Bytes) (lam (b) (bslice (pack-u32 b) 0 1)))

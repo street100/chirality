@@ -1,0 +1,6 @@
+; E411 y08: a let body whose type mentions the let's binder; refused at load (E276)
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(extern ltn (-> (w n I64) (refine I64 (>= 0) (< n))))
+(def sink4 (-> (refine I64 (>= 0) (<= 3)) I64) (lam (x) x))
+(def f (-> I64 I64) (lam (u) (let (z (let (a 0) (let (n 1000) (ltn n)))) (let (w (the (refine I64 (>= 0) (<= 3)) 3)) (sink4 z)))))

@@ -1,0 +1,4 @@
+; E411 y04: n >= 10, a lower-only narrowing, bounds nothing above; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) I64 I64) (lam (x n) (case (<i n 10) (true 0) (false (case (<i x n) (true (sink x)) (false 0))))))

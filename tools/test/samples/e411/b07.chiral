@@ -1,0 +1,3 @@
+; E411 b07: bor 1 over shl 4 of [-1, 15] may be negative; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= -1) (<= 15)) (refine I64 (>= 0))) (lam (x) (bor (shl x 4) 1)))

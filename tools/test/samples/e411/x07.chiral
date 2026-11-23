@@ -1,0 +1,3 @@
+; E411 x07: x <= -2 less y >= MAX - 1 wraps; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (<= -2)) (refine I64 (>= 9223372036854775806)) (refine I64 (<= 0))) (lam (x y) (- x y)))

@@ -1,0 +1,3 @@
+; E411 r7: the mixed sum against [0, 254), one past; refused
+(import "prelude/prelude")
+(def f (-> I64 I64 (refine I64 (>= 0) (< 254))) (lam (a b) (+ (band a 127) (band b 127))))

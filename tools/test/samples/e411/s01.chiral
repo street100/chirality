@@ -1,0 +1,3 @@
+; E411 s01: shl at 62 over [0, 2] passes the word; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= 0) (<= 2)) (refine I64 (>= 0))) (lam (x) (shl x 62)))

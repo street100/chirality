@@ -1,0 +1,4 @@
+; E411 h2: LE94's h2, (+ (* h 16) l) over two nibbles seats a byte; admitted
+(import "prelude/prelude")
+(import "e411/u8")
+(def pb (-> (refine I64 (>= 0) (< 16)) (refine I64 (>= 0) (< 16)) Bytes) (lam (h l) (seat-u8 (+ (* h 16) l))))

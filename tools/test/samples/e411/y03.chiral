@@ -1,0 +1,4 @@
+; E411 y03: a lambda shadowing n does not bound the outer n; refused
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(def f (-> (refine I64 (>= 0)) I64 I64) (lam (x n) (case (<i x n) (true (let (g (the (-> (refine I64 (>= 0) (< 10)) I64) (lam (n) (sink x)))) (g 3))) (false 0))))

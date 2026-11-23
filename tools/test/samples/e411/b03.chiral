@@ -1,0 +1,3 @@
+; E411 b03: bxor 1 over [-1, 2] may be negative; refused
+(import "prelude/prelude")
+(def f (-> (refine I64 (>= -1) (<= 2)) (refine I64 (>= 0))) (lam (x) (bxor x 1)))

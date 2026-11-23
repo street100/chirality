@@ -1,0 +1,6 @@
+; E411 y15: a case branch whose type mentions its binders; refused at load (E276)
+(import "prelude/prelude")
+(def sink (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+(data Bx () (bx (k I64)))
+(extern ltn (-> (w n I64) (refine I64 (>= 0) (< n))))
+(def f (-> I64 (refine I64 (>= 0) (< 256)) I64) (lam (u m) (let (z (case (bx 1000) ((bx k) (ltn k)))) (sink z))))
