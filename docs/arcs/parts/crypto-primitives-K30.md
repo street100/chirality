@@ -7,7 +7,7 @@ origin: new
 req: 4, 9
 status: audited
 needs-author: []
-updated: 2026-11-22
+updated: 2026-11-23
 ---
 
 # crypto-primitives/K30: the nonce discipline
@@ -319,22 +319,22 @@ NEEDS-AUTHOR sets `status: blocked`. Q2 and Q3 earn rows in
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
-- **Catalog row:** ⚑ *audit 2026-11-22: the audited row, the one `pack.py --mint` reads, since it reads §6 alone; it replaces both the 2026-10-04 row and §7 item 10's (§8, FIX 10)*
+- **Catalog row:** ⚑ *audit 2026-11-22: the audited row, the one `pack.py --mint` reads, since it reads §6 alone; it replaces both the 2026-10-04 row and §7 item 10's (§8, FIX 10)* ⚑ *2026-11-23, CP-107: minted as `E414` (`docs/elements/catalog.md:845`); the row is history*
   `| E<NN> | **The nonce cell: under each key either keyed mode seals with, the session value is handed out once and no seal names it.** A port holds a per-open counter cell in the runtime and no key bytes; a crossing advances it and returns a linear token, a record indexed by its open and its mode over a bare porttype with its constructor kept, which that mode's seal consumes in place of a nonce: the counter as 8 B little-endian in the duplex's N, and a 12 B ChaNonce of four zero bytes then the counter as 8 B little-endian for ChaCha20-Poly1305. A sending open on a long-lived key takes a 16 B epoch its one caller draws through E215's cap and derives the epoch key; a sending open on a derived key spends a parent token in its context and draws nothing; a receiving open takes received bytes and gives a failure-cap handle and no cell. Each key carries a 64-bit range and a cap on failed verifications from 2^-50 per key, and stops at either. | Not built | Keyak v2 Motorist nonce requirement and misuse leakage (KEYAKV2); RFC 8439 nonce rule and byte order (RFC8439); keyed-duplex tag bound and deployed failure caps (FD-95); ChaCha20-Poly1305 forgery bound (FD-102) (\`SPEC\`) | SH |`
-- **Ledger row:** ⚑ *audit 2026-11-22: the audited row, read by `pack.py --mint` as the catalog row above is*
+- **Ledger row:** ⚑ *audit 2026-11-22: the audited row, read by `pack.py --mint` as the catalog row above is* ⚑ *2026-11-23, CP-107: minted as `E414` (`docs/elements/ledger.md:667`); the row is history*
   `| E<NN> | nonce-cell | design | a per-open counter cell behind a crossing, handing out linear tokens indexed by open and mode, each a record over a bare porttype with its constructor kept; a sending open by a caller-drawn epoch on a long-lived key or by a parent token on a derived key, a receiving open with no cell; a range and a failure cap per mode | E206, E214, E215, E242, E243, K47, N2, N54, N91 | SH |`
 - **Size:** one `.port` file of about 30 lines, on the basis of
   `lib/ports/pool.port`'s 31; three or four TAL functions in
   `lib/lowering/tal/sys.chiral`, about 100 to 160 lines, on the basis of the
   pool crossings beside `:1014`; one module of 60 to 100 lines for the epoch
-  derivation and the budget; a gate of 80 to 120 lines. All `unmeasured`. The
+  derivation and the budget; a gate of 80 to 120 lines. All `unmeasured`. ⚑ *2026-11-23, CP-107: history since the mint. The tree holds no C runtime, so the cell's far side is hand-TAL `TIFn`s below the checker until `E410` types them; `E414`'s SPEC measures seven crossings, six `TIFn`s and one `nb-id` peel, about 330 lines in step 1 and 520 in step 2, and step 3 small (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:73-74`, `:249`, `:321`, `:345`)* The
   gate carries two tokens from one cell differing, a duplicated handle still
   yielding distinct values ⚑ *audit 2026-11-22: read "a cell used twice refused at load"; a handle cannot be duplicated (§8, probe 10)*, two opens of one link key yielding distinct epoch
   keys, the range refused at its top, the failure cap stopping the key, and
   three mutants: a `next` that returns before it advances, an open that skips
   the epoch draw, and a cap compared off by one.
 - **Waits on:** Q2 and Q3; `native-protocol/N2`'s entropy crossing and `K18`;
-  `K19`'s seal entry; `K4`'s derivation at 24 rounds. ⚑ *2026-11-22, CP-101: Q2 and Q3 are ruled; `K18` is `E215`, `K19` is `E244`, and `K4`'s derivation is `E206`'s `derive` under `E207`'s `d-epoch` (`docs/elements/specs/E207-domain-separator-SPEC.md:279`); the waits in full are §7 item 10*. ⚑ *audit 2026-11-22: and `enforcement/N54` for the token's and the cell's kept constructors, `enforcement/N91` for the raw port's importer list and the epoch open's one caller, `E242` (built) for the linear records, and `E243`'s gate for an entry naming a concrete mode index (§8)*
+  `K19`'s seal entry; `K4`'s derivation at 24 rounds. ⚑ *2026-11-22, CP-101: Q2 and Q3 are ruled; `K18` is `E215`, `K19` is `E244`, and `K4`'s derivation is `E206`'s `derive` under `E207`'s `d-epoch` (`docs/elements/specs/E207-domain-separator-SPEC.md:279`); the waits in full are §7 item 10*. ⚑ *2026-11-23, CP-107: the opens derive under `d-epoch-mode m` and `d-child m`, two `DeriveUse` arms `E207` gains by revisit (§9); `d-epoch` stays the compartment's* ⚑ *audit 2026-11-22: and `enforcement/N54` for the token's and the cell's kept constructors, `enforcement/N91` for the raw port's importer list and the epoch open's one caller, `E242` (built) for the linear records, and `E243`'s gate for an entry naming a concrete mode index (§8)*
 - **Related:** [[arcs/crypto-primitives-arc]], [[records/findings]] FD-86,
   FD-94 and FD-95, [[definitions/open-edges]] edge 20.
 
@@ -394,7 +394,7 @@ gives the tie, and `E246` step 4 owes the key's index.
 ### 3. The token carries its open's index
 
 Two opens of one link key derive two epoch keys under one `E214` index term,
-`kd i d-epoch` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:156-158`;
+`kd i d-epoch` ⚑ *2026-11-23, CP-107: `kd i (d-epoch-mode m)`, the mode now in the term; two opens in one mode still share it (§9)* (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:156-158`;
 `docs/elements/specs/E207-domain-separator-SPEC.md:279`), and each cell counts
 from zero. A token indexed by that term spends under the other open's key at a
 value that key's cell also hands out. So each open introduces a fresh erased
@@ -440,7 +440,7 @@ the mode's per-attempt forgery bound.
 | mode and tag | forgery bound per key | cap |
 |---|---|---|
 | duplex, 8 B | `S/2^64`, FD-95 §1 (`records/findings.md:3633`) | 2^14 |
-| duplex, 16 B | `S/2^128`, the same | 2^78 |
+| duplex, 16 B | `S/2^128`, the same | 2^78 ⚑ *2026-11-23, CP-107: 2^14 at both tags. `FailCap` carries no tag length and no type ties the open's τ to the verifier's `x-seal t`, so every duplex cap is the 8 B tag's, 2^-114 at 16 B, and it binds per receiving open (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:85`, `:678`; §9 item 5)* |
 | ChaCha20-Poly1305, 16 B | `q_v(ℓ+1)/2^103` plus ChaCha20's PRF advantage, FD-102 §3 (`records/findings.md:3760`), `ℓ` a query's length in 16 B blocks ⚑ *audit 2026-11-22: the associated data and the ciphertext, each padded to 16 B, before the one length block that makes `ℓ + 1` (RFC8439:1131-1153; FD-102 §3, `records/findings.md:3768`)* | `2^53/(ℓ_m+1)`, `ℓ_m` the profile's longest accepted message |
 
 At a payload of at most 16 KiB, `ℓ_m + 1 ≤ 1025` and the cap is about 2^43 ⚑ *audit 2026-11-22: with no associated data; `⌊2^53/1025⌋`, just under 2^43*, by
@@ -473,15 +473,15 @@ therefore admits two opens.
 
 - **An epoch open,** on a long-lived key at a per-open or per-pairing position:
   R2 as ruled, one public draw of 16 B ⚑ *audit 2026-11-22: taken as an argument from its one caller, which draws it through `E215`'s cap; the open's reach is that caller alone, by `enforcement/N91`'s importer list or `N54`'s kept def as `E246` keeps its kernel (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:86`), and a gate row convicts a path to the open that spends no draw* and the epoch key derived under
-  `d-epoch`.
+  `d-epoch`. ⚑ *2026-11-23, CP-107: under `d-epoch-mode m`, tag 72, the mode in the label and the 16 B epoch the whole context; `d-epoch` stays the compartment epoch key's, which has no mode (`docs/arcs/parts/crypto-primitives-K64.md:186`); §9 item 1*
 - **A child open,** on a key derived from a parent key with a parent token's
   value in its derivation context. The parent's cell hands each value out once,
   so each child key is fresh and its cell starts at zero. It spends the
   parent's token and draws nothing. KEYAKV2:101 is the precedent: a key unique
-  to its session needs no nonce.
+  to its session needs no nonce. ⚑ *2026-11-23, CP-107: the parent is a `(Node p)`, since only a `Node` derives (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-177`); the epoch open's parent form hands it out beside a cell at `nm-parent`, and the child derives under `d-child m`, tag 73, with the parent token's 8 B as the whole context (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:83`); §9 items 1 and 2*
 
 An open of any other kind does not exist in the port. ⚑ *audit 2026-11-22: item 5's receiving open is the third kind: it takes received bytes (an epoch from `K47`'s frame, or a received parent value), derives the same key and gives `(Key j)` and `(FailCap j)` and no cell, so no token at its `j` exists and no seal entry accepts its key. Each open names its mode (§8, FIX 6).* Which key seals the
-payload and which parent derives it is `K35`'s and requirement 7's.
+payload and which parent derives it is `K35`'s and requirement 7's. ⚑ *2026-11-23, CP-107: the two arms' names, tags and field are this design's (§9 item 3); which node of the tree feeds the parent form stays `K35`'s and requirement 7's*
 
 ### 8. Where the counter lives across a restart
 
@@ -525,7 +525,7 @@ step 4 and `enforcement/N91`, and is owed there.
 ### 10. Waits and the packet
 
 - **Waits on:** `native-protocol/N2`'s crossing through `E215` (SPEC
-  `audited`); `E206`'s `derive` under `E207`'s `d-epoch` (both SPECs
+  `audited`); `E206`'s `derive` under `E207`'s `d-epoch` ⚑ *2026-11-23, CP-107: under `d-epoch-mode m` and `d-child m`, which `E207` gains by revisit (§9)* (both SPECs
   `audited`); `E214`'s `KeyIx` and its callback form (SPEC `audited`); `K47`
   for the epoch's frame, the window and the receiver's recovery. `E244` step 4
   and `E246` steps 4 and 5 consume the token and the handle and wait on this
@@ -621,11 +621,11 @@ environment before it collects any `data` (`lib/module/load-batch.chiral:103-108
 6. **One open, one mode** (`:405`, `:483`). `E214`'s `(Key j)` is one type for
    both modes, so a key's tokens could feed the duplex's `start` and
    `otk-chacha0` alike, one key under two byte forms. Each open names its mode
-   from `(data NonceMode () (nm-duplex) (nm-chacha))`; the token and the cell
+   from `(data NonceMode () (nm-duplex) (nm-chacha))` ⚑ *2026-11-23, CP-107: three arms, `nm-parent` the third, declared in `crypto/domain` so the label's encoder cases over it (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:265`); §9 item 1*; the token and the cell
    carry it, and each mode's entry names its own arm, a concrete index that
    lowers since `E243` steps 1 and 2 (`docs/arcs/parts/crypto-primitives-K36.md:68`).
    The epoch open puts the mode byte in `derive`'s context, so two modes never
-   share key bytes. Named limit: `E244`'s tokenless `tag` and `name` take a key
+   share key bytes. ⚑ *2026-11-23, CP-107: the mode rides in the label, `d-epoch-mode m` and `d-child m`, by the configuration rule (`docs/arcs/parts/crypto-primitives-K23.md:196`), as `docs/elements/specs/E207-domain-separator-SPEC.md:961-978` decided; the context holds the epoch or the parent value alone; §9* Named limit: `E244`'s tokenless `tag` and `name` take a key
    with no token, and the key's mode is in no type; that is `E214`'s and
    `E244`'s to state.
 7. **Byte forms** (`:418`, `:419`). `docs/arcs/parts/crypto-primitives-K19.md:191`
@@ -726,7 +726,7 @@ clear (`K47`) and no key byte.
 | an error read as a value | 393, 252 | the range's end and the cap's stop are sum arms; no exit code or errno carries them |
 | a result built at the wrong tag | 843 | `lowering-and-emit/LE41`: tags read from the declaration at emit |
 | a call the effect row did not grant | 862 | each crossing is `=>` (`E39`) |
-| an error arm consuming a handle without closing it | 772, 775 | the stopped arm returns the cell or `FailCap` handle for its close crossing, which zeroes the cell |
+| an error arm consuming a handle without closing it | 772, 775 | the stopped arm returns the cell or `FailCap` handle for its close crossing, which zeroes the cell ⚑ *2026-11-23, CP-107: which writes the refusing state, −1 into a counter cell and the cap into a failure cell, so a stale or forged handle meets the end; a zeroed counter would read as a fresh cell at 0. The stopped arms carry `CellDead` and `CapDead`, typed apart from live handles (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:81-82`)* |
 | a value read twice from shared memory | 367 | the cell is private runtime memory, never `pool-create`'s `MAP_SHARED` mapping; the SPEC states the allocation |
 | the kernel writing past or into a cell; a string's terminator; every descriptor row | 787, 471, 170, 772 | not reached: no syscall, string or descriptor crosses this port |
 
@@ -758,3 +758,244 @@ bare `porttype` is the tree's own form, so nothing new is owed.
   little-endian.
 - `docs/arcs/enforcement-arc.md:1698` (`N91`) and `:608` (`N54`): `K30` as a
   consumer.
+
+## 9. Revisit against the domain separator SPEC's re-audit, 2026-11-23
+
+`revisit`, CP-107. **Trigger:** `docs/elements/specs/E207-domain-separator-SPEC.md:961-978`,
+inside that SPEC's §9 (`:874-994`), `audited`. It decided by the configuration
+rule (`docs/arcs/parts/crypto-primitives-K23.md:196`) that the nonce cell's mode
+rides in the derivation label, since both modes run over one link key and one
+epoch under `derive`; that `:627-628` here loses; and, by the extension rule
+(`docs/arcs/parts/crypto-primitives-K23.md:211-214`), that the mode takes an arm
+of its own at tag 72 (`0x48`), leaving `d-epoch`'s bytes to its modeless
+consumer (`docs/arcs/parts/crypto-primitives-K64.md:186`). Read beside
+`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md` (`audited`), whose
+§2 row (`:80`) and §6 fix 1 (`:626-630`) record the same refusal: `NonceMode` in
+`crypto/domain` with a third value `nm-parent`, an epoch-mode arm and a child
+arm spelled here, contexts the epoch and the parent value alone, step 2 waiting
+on both.
+
+**Verdict: AMEND.** Shape C with R2, the three kinds of open and the one element
+stand. The mode leaves the context for the label as two `DeriveUse` arms, item 1.
+The parent form, the refusing close, the duplex cap and the size come level with
+the audited SPEC, ⚑ on their lines. The receiving cap's per-open reading is
+stated with its owner, item 4. `status: audited` stays: the call and the shape
+are unchanged, and the arms follow from the separator's rules with no fork.
+
+### 1. The two arms
+
+The field is `(data NonceMode () (nm-duplex) (nm-chacha) (nm-parent))`, declared
+in `crypto/domain`, which imports `prelude/prelude` alone
+(`docs/elements/specs/E207-domain-separator-SPEC.md:91-92`). Its index `nm-ix`
+follows declaration order, and it is encoded as `RStep` and `LogKey` are, one `F`
+byte (`docs/elements/specs/E207-domain-separator-SPEC.md:93`, `:107`).
+
+| sum | arm | T | L | F | bytes, decimal | hex | made by | consumer |
+|---|---|---|---|---|---|---|---|---|
+| `DeriveUse` | `d-epoch-mode m` | 72 (`0x48`) | 256 | `m : NonceMode`, `nm-duplex` 0, `nm-chacha` 1, `nm-parent` 2 | `72 2 1 0 0`, `72 2 1 0 1`, `72 2 1 0 2` | `48 02 01 00 00`, `48 02 01 00 01`, `48 02 01 00 02` | `E414`'s `open-epoch` at `m`, `open-epoch-parent` at `nm-parent`, and their receiving twins `recv-epoch-duplex`, `recv-epoch-chacha`, `recv-epoch-parent` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:284-289`) | the epoch key, `derive-key` over the link `Node` with the 16 B epoch as the whole context; the parent node, `derive-node` the same at `nm-parent` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:300-303`) |
+| `DeriveUse` | `d-child m` | 73 (`0x49`) | 256 | `m`, the same sum and index | `73 2 1 0 0`, `73 2 1 0 1`, `73 2 1 0 2` | `49 02 01 00 00`, `49 02 01 00 01`, `49 02 01 00 02` | `open-child` at `m`, `recv-child-duplex`, `recv-child-chacha` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:286-288`) | the child key, `derive-key` over the parent form's `(Node p)` with the parent token's 8 B, `nonce-le64` of its word, as the whole context (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:303-305`) |
+
+The three derivations land so: an epoch open under a mode is
+`d-epoch-mode nm-duplex` or `nm-chacha`; the parent form is
+`d-epoch-mode nm-parent`; a child open is `d-child nm-duplex` or `nm-chacha`.
+`d-child nm-parent` is written and no open reaches it. It is the label a
+second-level parent form would derive under, the deeper chain `E414` leaves to
+`K35` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:506-508`).
+`open-child` called at `nm-parent` hands out a `Key` and a cell whose tokens no
+open spends, since a child open takes a `Node` and none exists at that index, so
+no repeat follows from it.
+
+- **The tags.** `DeriveUse` writes 64 to 66 and 68 to 71, with 67 held for
+  `d-stage s` (`docs/elements/specs/E207-domain-separator-SPEC.md:108`), so 72
+  and 73 are the next two free. Both sit in 64 to 127, and the held set, 2 to 4
+  and 67, is untouched. A grep of `docs/`, `records/` and `.planning/` on
+  2026-11-23 finds `0x48` once, at
+  `docs/elements/specs/E207-domain-separator-SPEC.md:975`, naming it for this
+  arm, and `0x49` nowhere. `K45`'s cache key names a new `DeriveUse` edge with no
+  tag (`docs/arcs/parts/crypto-primitives-K45.md:211`), so it takes the next free
+  tag after these.
+- **Injectivity.** Each label fixes `F` at one byte, so `enc(u)` delimits itself
+  (`docs/arcs/parts/crypto-primitives-K23.md:164-167`). The 32 B parent follows,
+  its width a type since CP-104 (`Bytes32`,
+  `docs/arcs/parts/crypto-primitives-K35.md:783-947`), then the context, one field
+  and last: an `Epoch` of exactly 16 B or a `PVal` of exactly 8 B, each length
+  checked once by `epoch-of` and `pval-of`
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:84`). Both fit
+  the 98 B `derive` admits (`docs/elements/specs/E206-keccak-sponge-SPEC.md:360`).
+- **The configuration rule**
+  (`docs/arcs/parts/crypto-primitives-K23.md:196`). Two mode values run over one
+  input under `derive` and one parent: `open-epoch` at `nm-duplex` and at
+  `nm-chacha` over one link node and one `Epoch`, which is ω and passes twice
+  inside `E414`'s window
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:152`);
+  `recv-epoch-duplex` and `recv-epoch-chacha` over one received epoch;
+  `recv-child-duplex` and `recv-child-chacha` over one received parent value.
+  `open-epoch-parent` beside `open-epoch` over one node and one epoch makes the
+  same bytes from one label, parent and context, since `derive-node` and
+  `derive-key` each make one call of `derive`
+  (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-181`),
+  so `nm-parent` is the value that keeps a parent node apart from either sealing
+  key. The mode rides in the label in both arms. `NonceMode` is a closed set
+  known at build, the reading `docs/arcs/parts/crypto-primitives-K35.md:245-248`
+  gives, and the two agree.
+- **The extension rule**
+  (`docs/arcs/parts/crypto-primitives-K23.md:209-214`). Each is a use with a field
+  of its own, one arm in `DeriveUse`, the sum of the entry it calls, and N2
+  refuses the module until each is cased. A field on `d-epoch` would move
+  `68 2 1 0` under the compartment epoch key, which has no mode to give. The
+  child is its own use: its parent is a nonce parent node where the epoch's is a
+  link node, its context is a token's value where the epoch's is a draw, and
+  `E214`'s index term `kd p (d-child m)` then names that edge, since `kd` carries
+  the label value (`docs/arcs/parts/crypto-primitives-K36.md:74`). The same
+  reading puts the mode into the epoch key's term, `kd i (d-epoch-mode m)`.
+- **Measured.** A scratch enumeration of every string from AUSP800185:458-466,
+  on `docs/elements/specs/E207-domain-separator-SPEC.md` §8's script with the two
+  arms added: `DigestUse` 4 arms and 4 strings, `DeriveUse` 9 and 18, `DuplexUse`
+  5 and 7; eighteen arms, twenty-nine strings, 29 × 28 = 812 ordered pairs, none
+  equal and none a prefix of another, 3 to 5 B, every tag in its quarter, none at
+  a held tag. With `d-stage s` at 256 values, nineteen arms and 285 strings; with
+  `K6`'s three `DigestUse` arms at a 64 B chaining value, twenty-one arms and 32
+  strings; both clean. The sums are eight: three use sums and five field sums,
+  `Aud`, `RStep`, `LogKey`, `TagLen` and `NonceMode`. Probes one to four, at
+  `6b0b6c86`, through `bin/chirality run` at 512 MB, peak 20 MB, over a scratch
+  module of `RStep`, `LogKey`, `NonceMode`, five `DeriveUse` arms and a total
+  `case` returning the tag plus the field index: probe one, `(d-child nm-parent)`,
+  exits 75, which is 73 plus 2; probe two, `(d-epoch-mode 2)`, fails
+  `load: type mismatch`; probe three, `(d-child lk-mac)`, fails
+  `load: lk-mac checked against a different data type`; probe four,
+  `(d-epoch-mode nm-chacha)`, exits 73, which is 72 plus 1. No def or data under
+  `lib/`, `prog/` or `tools/` is named `NonceMode`, `nm-duplex`, `nm-chacha`,
+  `nm-parent`, `nm-ix`, `d-epoch-mode` or `d-child` (word grep, 2026-11-23).
+- **Mutants the separator SPEC can take,** each one token, from the same
+  enumeration: `d-child`'s tag 73 made 72 prints three strings equal to
+  `d-epoch-mode`'s, so a child key and an epoch key over one parent and one
+  context length meet (G3 and G1); `nm-ix`'s `nm-parent` case returning 0 makes
+  the parent node equal the duplex sealing key in both arms, two equal pairs
+  (G3 and G1); `d-child`'s tag made 68 puts `d-epoch`'s `68 2 1 0` at the head of
+  all three `d-child` strings, three prefix pairs, the first mutant that reddens
+  G3's prefix half over a field-free arm (G3 and G1); the field declared `I64`,
+  M20's form, scored on N3 alone.
+
+### 2. The parent form
+
+A `Key` never feeds a derivation: `derive-key` and `derive-node` take a
+`(Node i)` (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-177`),
+and `crypto/keyix` keeps `key`. The design's "parent key" (`:477-478`) is
+therefore the parent form of the epoch open, which hands its callback a
+`(Node j)` and a cell at `nm-parent`, whose tokens a child open alone accepts
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:83`, probes 18
+and 19 there). The design takes that shape; `nm-parent` keeps a parent's
+values out of every seal by type, and its label value keeps a parent node's
+bytes apart from a sealing key's (item 1).
+
+### 3. Who owns which arm
+
+Both arms are this design's. Each is made by an open of `E414` and nowhere else,
+its field is this design's mode sum, and the separator SPEC hands the epoch arm
+to `K30` by name (`docs/elements/specs/E207-domain-separator-SPEC.md:973-978`).
+The child derivation is an edge of the hierarchy, a `derive-key` from a `Node`,
+so `K35`'s edge table lists it, as it lists the duplex-use edge with its arms
+owned by `K19` (`docs/arcs/parts/crypto-primitives-K35.md:243`). Which node of the
+tree the parent form opens on, and which key seals a parcel, stay `K35`'s and
+requirement 7's (`:483-484`). `E414`'s "the child's with `K35` and requirement 7"
+reads so: `K35` owes the rows, item 6, and the bytes are here.
+
+### 4. The receiving side
+
+**The limit.** Each receiving open starts a failure count at zero
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:314-315`), so two
+receiving opens over one received epoch or parent value count apart under one
+key, a replayed frame among the ways. The ruled 2^-50 per key
+(`records/author-calls.md:683`) holds per receiving open. Over `r` receiving
+opens under one key the bound is `r · 2^-50`, and at an 8 B duplex tag each
+replay of an epoch frame grants a forger 2^14 further attempts. Owner: `K47`,
+whose window accepts each value once
+(`docs/arcs/parts/crypto-primitives-K47.md:195`), with the epoch's frame and
+the receiver's recovery (Q7 and Q8 at `:292-293`).
+
+**This design cannot close it with what the language carries.** Linearity binds
+a program value, and a received epoch is ω bytes off the air. Probe five, a
+linear `(data REpoch () (repoch (1 eb Bytes)))` minted twice from one received
+`Bytes` and opened twice, loads and runs, exit 4; probe six, one such value
+opened twice, fails `load: let binds a linear value at quantity omega -- a
+linear value must be bound at 1`. A linear receiving open refuses a second open
+of one wrapper and admits a second wrapper over the same bytes. Keeping the
+wrapper's constructor to the frame decoder by `N54` moves the door to the
+decoder, and a replayed frame decodes twice. The refusal needs a memory of the
+epochs and parent values a link key has accepted that outlives each receiving
+open and the receiver's restart, which is window state. A table here keyed by
+the link key is the R1 table this design refused on the sending side
+(`:187-188`), and a restart empties it.
+
+**What `K47` owes.** The receiver accepts each epoch and each parent value at
+most once per link key, across its own restart. Once that window exists, the
+receiving opens can take its linear acceptance in place of an ω `Epoch` or
+`PVal`, the acceptance's constructor kept by `N54`, so each accepted value opens
+once by type; that is a revisit of `E414` against `K47`'s design.
+
+**Prior art.** QUIC counts received packets that fail authentication "within the
+connection, across all keys" against one integrity limit (RFC9001:1821-1825),
+read under FD-75 (`records/findings.md:2910`, the row at `:2960`): the count
+lives in the connection's state, which outlives each key, as `K47`'s link state
+does here.
+
+### 5. The cap per tag
+
+`E414` caps every duplex receiving open at 2^14: `FailCap` carries no tag length
+and no type ties the open's τ to the verifier's `x-seal t`
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:85`). At a 16 B tag
+2^14 bounds forgery at 2^-114 per receiving open, stricter than the ruling asks,
+and admits no forgery the bound does not. The design took 2^78 at 16 B (`:443`,
+⚑). The higher cap returns only when a type ties τ to the verifier
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:516-517`).
+
+### 6. Owed in other files, left unedited
+
+- `docs/elements/specs/E207-domain-separator-SPEC.md`: two arms and one field sum
+  by revisit, with item 1's table, strings and checks. Step 1: `:93`, a fifth
+  field sum `NonceMode` with `nm-ix` giving 0, 1, 2; `:95-97`, `DeriveUse` gains
+  `d-epoch-mode (m NonceMode)` and `d-child (m NonceMode)`; `:103`, nine 256s for
+  `derive-bits`; `:107`, one byte of `nm-ix` for each; `:108`, tags 72 and 73
+  written; `:111` and `:22`, twenty-nine blocks. Gate: `:150`, G1 over
+  twenty-nine; `:152`, G3 over twenty-nine and 812 ordered pairs; `:156` and
+  `:131-134`, N2 at 4 + 18 + 7 = 29, N3 gaining the two arms' programs; `:181`,
+  M8's block count twenty-nine; `:190`, twenty-eight mutants with the four of
+  item 1. Counts after: eighteen
+  arms, twenty-nine strings, eight sums.
+- `docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md`: on
+  top of CP-103's five values, which take it from eighteen to twenty-three,
+  twenty-nine values. `:110-113`, the list gains `d-epoch-mode nm-duplex`,
+  `nm-chacha`, `nm-parent` and `d-child nm-duplex`, `nm-chacha`, `nm-parent`;
+  `:128`, the derived-key row gains those six at 256, a derived key or node held
+  as `Bytes32`, basis this section; `:200` and `:202`, G1's lines and G3's total
+  at 29; `:55` and `:314`, the counts; `:115`, no `NonceMode` case, since the
+  `DeriveUse` case returns 3 for each new arm as for `d-slice` and `d-log`.
+- `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md`: `:253-254`,
+  step 2 rests on `d-epoch-mode m` and `d-child m` with `NonceMode` and `nm-ix`;
+  `:300-305`, the bodies name `d-epoch-mode m` for `open-epoch`, `d-epoch-mode
+  nm-parent` for `open-epoch-parent` and `recv-epoch-parent`, `d-child m` for
+  `open-child`, and each receiving open the arm and mode of its sending twin;
+  `:449`, ME3 names `d-epoch-mode nm-duplex`; `:80`, `:106` and `:627`, the
+  citation `docs/elements/specs/E207-domain-separator-SPEC.md:923-940` reads
+  `:961-978`; `:578-583`, the owed line to this design is met; step 2's
+  re-audit for the spelling, its standing trigger.
+- `docs/arcs/parts/crypto-primitives-K35.md:242`: the epoch row's label column
+  reads `d-epoch-mode m`, tag 72, `m : NonceMode` an `F` byte; its child column
+  `Key` at `nm-duplex` and `nm-chacha`, `Node` at `nm-parent`; its context the
+  16 B epoch alone. A child edge row beside it: parent the parent form's `Node`,
+  child the child key, label `d-child m`, tag 73, context the parent token's 8 B,
+  child `Key`. `d-epoch` stays an edge for the compartment epoch key alone
+  (`docs/arcs/parts/crypto-primitives-K64.md:186`).
+
+**Prior art.** TLS 1.3 derives with `HKDF-Expand-Label(Secret, Label, Context,
+Length)`, the label and the context separate fields (RFC8446:5053-5060), and
+takes a sender's write key and write IV from one secret under the labels "key"
+and "iv" with an empty context (RFC8446:5285-5286): the purpose rides in the
+label, as the mode does here. RFC8446 is pinned and read by FD-75
+(`records/findings.md:2960`). NIST SP 800-108's label and context, named by the
+separator SPEC from memory, stay unpinned and owed to `research`. Query run over
+`records/findings.md` for `800-108`, `HKDF` and `5869`: FD-75's TLS 1.3 line and
+FD-120's combiner, which prices no label.
+
+Lines 1 to 760 keep their numbers; `:10` carries the date. ⚑ in place at `:322`, `:324`, `:330`,
+`:337`, `:397`, `:443`, `:476`, `:481`, `:484`, `:528`, `:624`, `:628`, `:729`.
