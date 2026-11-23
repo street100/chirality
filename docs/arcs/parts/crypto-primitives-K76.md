@@ -5,7 +5,7 @@ title: "the blob reader reads names where the parser binds and resolves them: on
 kind: law
 origin: new
 req: 6
-status: draft
+status: blocked
 updated: 2026-11-22
 ---
 
@@ -76,11 +76,11 @@ name, and a binder named like a type shadows the type.
 | `lam` parameters | `syms->names`, symbols only (`parse.chiral:236-251`, `:124-132`) | the body | `bo-syms-onto` (`blob-owner.chiral:97-98`) | none; a non-symbol item binds `""` and its symbols are never walked |
 | `let` `(x v)`, `(q x v)`, single or list | `parse-let`, `parse-lbind` (`parse.chiral:255-282`) | sequential (`surface.chiral:367-376`) | `bo-w-let`, `bo-w-binds`, sequential (`blob-owner.chiral:255-273`) | none |
 | `case` arm `(ctor x ...)` | `parse-arm`, symbols only (`parse.chiral:318-337`) | the arm's body | `bo-w-arm` (`blob-owner.chiral:277-286`) | none; a non-symbol variable binds `""` |
-| `do` `(<- x e)` | `try-do-bind` (`parse.chiral:100-121`) | later statements | `bo-w-do` (`blob-owner.chiral:296-305`) | none |
+| `do` `(<- x e)` | `try-do-bind`, a symbol `x` and exactly three items, else the statement is parsed as a plain expression (`parse.chiral:100-121`, `:349-353`) | later statements | `bo-w-do` binds item 1 whenever the head is `<-` and there are three items, and walks item 2 alone (`blob-owner.chiral:296-305`) | *(audit FIX, 2026-11-22)* a non-symbol item 1 is an application of a `<-` the module defines, and the reader never walks it (audit probe X1): **false negative** |
 | `data` parameter `(P kind)` | `build-params`, each kind elaborated with the earlier parameters in scope (`parse.chiral:577-595`) | later kinds and every field type | names bound for field types; **the kinds are never walked** (`blob-owner.chiral:342-356`) | a type named in a kind is not read (P6): **false negative** |
 | indexed `porttype` `(porttype N (n ty) ...)` | the same `build-params` (`parse.chiral:793-822`, the indexed arm at `:806`) | later kinds | `bo-ws` over items 2 on (`blob-owner.chiral:366`) | the index name reads as a reference (P7) |
-| `target` `(target name (require dname ty) ...)` | `name` and `dname` are stored, never resolved; `ty` elaborated in an empty local scope (`parse.chiral:882-954`) | none | generic walk | `name`, `dname`, `require` read as references (P9) |
-| `profile` `(profile name (ports p...) (target t) ...)` | `name` and the clause heads stored; `p` and `t` read by name (`parse.chiral:956-962`) | none | generic walk | `name` and the clause heads read as references |
+| `target` `(target name (require dname ty) ...)` | `dname` is stored, never resolved; `ty` elaborated in an empty local scope (`parse.chiral:888-954`). *(audit FIX)* `name` is a definition: a second one is refused (`:946-947`) and a profile's `(target t)` resolves it (`:1082`) | none | generic walk; `bo-defined` lists no target (`blob-owner.chiral:175-193`), so the owner of a target name is `""` and the census skips it (`user-refusal.chiral:153-154`) | `dname`, `require` read as references (P9); a profile naming a target defined above custody passes (X2), and the word list never sees a target's or a requirement's name (X3): **false negatives** |
+| `profile` `(profile name (ports p...) (target t) ...)` | `name` and the clause heads stored; `p` resolved against the externs, `t` against the targets (`parse.chiral:960-962`, `:1030-1040`, `:1065-1104`) | none | generic walk | `name` and the clause heads read as references; `t` has no owner (row above) |
 | row labels | a fixed label table, and a bare row symbol resolves only against locals (`surface.chiral:504-520`) | none | generic walk | labels read as references; no blob def can own one |
 | `field` `(name ty)`, `(q name ty)` | stored; field names are in no scope (`parse.chiral:599-622` elaborate every field under the parameter context alone) | none | not bound (`blob-owner.chiral:347-349`) | none |
 
@@ -160,9 +160,14 @@ The common practice, computing a term's free names over the parsed tree, is
 unpinned and owed as research if the audit asks for it. Shape C below is that
 practice.
 
-**Position sweep.** Not an exposed position: the reader parses the tree's own
-resolved blobs inside a gate, and no input crosses from outside custody
-([[banks/attack-position]] names positions on the attack surface).
+**Position sweep.** *(audit, 2026-11-22: this paragraph does not hold.)* The
+design read the reader as no exposed position: the reader parses the tree's own
+resolved blobs inside a gate, and no input crosses from outside custody. The
+gate's adversary is the author of the crypto module under judgment, and the
+blob carries that module's text, so the reader is a second reader of untrusted
+source beside the loader: [[banks/attack-position]] Shard 4, class "two readers
+of one frame disagree" (CWE 436, 115). Every false negative in this design is
+that class. The sweep is owed; §7 lists what the audit found.
 
 ## 3. The delta
 
@@ -257,7 +262,7 @@ negative in a built gate (item 3).
 | 3 | Does a parameter kind belong to requirement 6 | RESOLVED: yes | a crypto `data` indexed by a `User` value carries a `User`-indexed type, which requirement 6's observable refuses (`docs/arcs/crypto-primitives-arc.md`, requirement 6) |
 | 4 | Row labels and refinement operators: skip or keep | RESOLVED: keep them read | they over-report only, no blob def can own a label (`surface.chiral:504-520`), and dropping a position is the direction that hides; only stored names that resolve nothing (`target`, `profile`) are dropped |
 | 5 | Does `E214`'s census wait on this row | RESOLVED: yes | its steps 5 and 6 read arrow heads and parameter kinds by their own walk (E214 SPEC `:259-273`, `:318-323`), and should take the arrow role and the kind walk from this row's table; owed to `E214`'s SPEC as a revisit, outside this run's write surface |
-| 6 | Does `E407` wait | RESOLVED: no | it reads extents only (`crypto-primitives-K77.md:241-246`) |
+| 6 | Does `E407` wait | RESOLVED: no. *(audit: reopened.)* | it reads extents only (`crypto-primitives-K77.md:241-246`). The audit's probe X4 moves a crypto module's forms out of its extent with a forged `(end-module ...)`, so the extent split is a defect `E407` shares (§7) |
 | 7 | `E277`'s census C0 shares the head list | DEFERRED(`E277`) | `prog/gate-dep-seat.chiral:357`; no live miss today (§2); its lane owns the row |
 
 ### The gate this element adds to Phase 44
@@ -285,6 +290,8 @@ under `tools/test/samples/e219-roots/`, loaded by F0 as the twelve are.
 | MU14 | the `=>1` row dropped from the table | H1, A5 |
 | MU15 | a bound triple's type skipped | G9 |
 | MU16 | `bo-syms-onto` binding `""` for a list item, today's `:98` | U1 |
+| MU17 | *(audit FIX)* the parser path handed to H1 is a scratch copy of `lib/surface/parse.chiral` with one clause `((str-eq h "->2") (parse-arrow rest 0 2))` added to `parse-list`: the parser-side mutant, which the `evidence/`-only `mutant` helper (`tools/test/user-refusal.sh:84-101`) cannot express | H1 |
+| MU18 | *(audit FIX)* a table row for a head the parser does not dispatch | H1 |
 
 The live rows stay as they are: L1's zero refusals over every live root are
 re-read after the change, and no crypto module holds a parameter, a marked
@@ -317,3 +324,124 @@ arrow, a row or a manifest form today (§2), so the reading is expected to stay
   [[arcs/parts/crypto-primitives-K77]], `records/lenses/problems.md` PRB-225.
 
 Every `E#` named here is already minted.
+
+## 7. Design audit, 2026-11-22
+
+`pipeline-audit` at DESIGN level, at `2b55eb5c`. **Verdict: BLOCKED.** Nothing
+was minted. The status is `blocked` until the session redesign below lands and
+a re-audit passes. The design found a real hole (P6) and a sound shape for the
+expression heads, but the class it names is wider than its table, its own gate
+would miss three of the four holes the audit found, and the position sweep
+was skipped.
+
+### What holds
+
+- **The head count.** `parse-list` dispatches 13 heads (`parse.chiral:182-194`)
+  and `load-form` 10 (`:1381-1408`), 23 in all, as §2 says. `load-batch`
+  reuses `load-form` (`lib/module/load-batch.chiral:57`), the two hoist tests
+  (`:1434`, `:1502`) name heads already in `load-form`, and the reader
+  (`lib/surface/sexp.chiral`) has no sugar that writes a head. No second front
+  end dispatches a top-level head in `lib/`.
+- **Elab adds no binder the parser does not mark.** `resolve` takes a local,
+  then atoms, constructors, data, globals and prims (`surface.chiral:207-221`);
+  refinement operators and row labels are strings (`:52-53`, `:504-520`).
+  `parse-lam`, `parse-let`, `parse-arms` and `parse-the` refuse any arity
+  beyond their form (`parse.chiral:222-316`), and `handle-def`, `-declare` and
+  `-extern` do the same (`:648-785`), so the reader's fixed positions skip no
+  position the parser elaborates in those heads.
+- **P6, re-run.** The design's `crypto/k76-dpar` loads with `compile-main`
+  appended and the census reads empty. A control naming an unknown name does
+  not load.
+- **Shape C's rejection is forced.** E219's SPEC names the rule: no `module/`,
+  `lowering/`, `typing/` or `crypto/` in the reader's closure (`:202`), "No step
+  touches the compiler's closure" (`:163`), and the risk recorded at
+  `:137-142`. `surface/surface` imports `typing/effect-row`
+  (`surface.chiral:23`), so C crosses `:202` by name, and C still leaves the
+  top-level heads hand-read.
+- **Option C of `records/author-calls.md:732` opens no route.** Owners are read
+  over the whole blob (`blob-owner.chiral:23-27`), so a name carried onward
+  through an import keeps its defining module as owner. No `(import ...)` with
+  more than its key exists in `lib/` or `prog/`, and the resolver reads only
+  `(import "<k>")` (`bin/chirality-resolve.sh:116`).
+- **Mutants MU11 to MU16** each redden a named row as the table says.
+
+### False negatives the design does not cover
+
+Probes on the promoted `bin/chirality-bin`, resolved as Phase 44 resolves its
+fixtures, each loaded with `compile-main` appended (F0), each read by the
+design's probe judge. Each passes the built gate with zero refusals, and each
+passes Shape B as designed.
+
+| # | the crypto module | census | why the reader misses it |
+|---|---|---|---|
+| X1 | `(def <- (-> I64 I64 I64) (lam (a b) b))` and `(def dob-f (=> I64 I64) (lam (n) (do (<- (who-of (user 1)) n))))` | empty | `try-do-bind` wants a symbol in slot 1 and parses anything else as a plain call of `<-` (`parse.chiral:100-121`, `:349-353`); `bo-w-do` binds `""` and walks only slot 2 (`blob-owner.chiral:302-304`). `who-of` and `user` are unread. Item 5's fix reaches `bo-syms-onto` and not this slot |
+| X2 | `(profile pp (ports) (target UserT))`, where a module outside custody holds `(target UserT (require u User))` | empty | a target name is a definition the profile resolves (`parse.chiral:946-952`, `:1082`), but `bo-defined` lists none (`blob-owner.chiral:175-193`), so `UserT`'s owner is `""` and the census skips it (`user-refusal.chiral:153-154`). Shape B reads `UserT` and still finds no owner |
+| X3 | `(target user-gate (require principal (type 0)))` | empty | the word list reads `bo-defined` and `bo-fields` (`user-refusal.chiral:137-140`); neither holds a target name or a requirement name |
+| X4 | `(def forge-f (-> User I64) (lam (u) (who-of u)))`, then `(end-module "k76h/forged")`, then `(def forge-ok I64 0)` | empty | `bo-split` keys every form before an `end-module` by its string (`blob-owner.chiral:126-137`). With no `(module ...)` open the loader treats the marker as a no-op (`parse.chiral:1336-1363`), so a module writes its own marker and its forms land in an extent of any key it names. This breaks `E219`'s census whole, and every consumer of `bo-read`: `E214` steps 4 to 6 and `E407` |
+
+**The routes around H1.** H1 reads two dispatch tables, and a binder or a
+resolved name can enter the parser elsewhere. X1 already does: `<-` is a keyword
+inside `do`, not a head. The parser compares `str-eq` literals in sub-positions
+at `:55` (`w`), `:108` (`<-`), `:322` (`_`), `:372` (`else`), `:425` (`row`, an
+arrow's first item), `:474` (`top`), `:896` (`require`), `:961-962` and `:978`
+(the profile clauses), `:554` (`Region`) and `:1230-1239` (the coordinate
+letters), and through other idioms at `:1048` (`name-in`) and in
+`k-clause-of`. A new binding shape added in any of these escapes H1. X2 to X4
+show that `bo-defined` and `bo-split` are head lists too, and H1 does not hold
+them.
+
+### FIXes applied in place
+
+1. §2's `do` row said the reader misreads nothing. It now records X1.
+2. §2's `target` row said a target's name is never resolved. It is a
+   definition the profile resolves. The row now records X2 and X3, and the
+   `profile` row's citations are corrected to `:960-962`, `:1030-1040` and
+   `:1065-1104`.
+3. §2's position-sweep paragraph is marked as not holding, with the class it
+   belongs to.
+4. §5 Q6 (`E407` does not wait) is marked reopened by X4.
+5. Mutants MU17 (a parser-side head, the mutant H1 exists for, which the
+   `evidence/`-only helper cannot express) and MU18 (a table row the parser
+   lacks) are added, so H1 is convicted in both directions.
+
+### FLAGs, each owed before a re-audit
+
+1. **The position sweep (charter check 6).** The reader is a second reader of
+   untrusted source beside the loader, [[banks/attack-position]] Shard 4. Shard
+   4 lists CWE 20, 1286, 1288, 180, 502, 674, 409 and 776, and its parcel table
+   adds 436 and 115, "two readers of one frame disagree". The design carries no
+   class table. It goes back to the session for inline research and an answer
+   per class.
+2. **Where the extent boundary is held (X4).** In plain words: the reader
+   believes any `(end-module "<k>")` it sees, and a module can write one.
+   Options: (a) the resolver refuses a module file whose text holds an
+   `(end-module` form, so only the resolver writes markers, which holds it for
+   every reader of a blob, but `bin/chirality-resolve.sh` is outside `E219`'s
+   surface; (b) the gate's front end hands the judge the resolver's ordered key
+   list and the judge requires the extent keys to equal it, which keeps the
+   closure rule but holds it for this judge alone, so `E214` and `E407` would
+   each repeat it; (c) the loader refuses a marker whose key is not the module
+   being read, which changes R9's no-op (`parse.chiral:1338-1341`) inside the
+   compiler's closure. Recommended: (a), the invariant held where the marker is
+   written (PRINCIPLES §5), with (b)'s check as the gate row that convicts its
+   mutant. The session or the author picks.
+3. **The class the role table holds.** The table must carry, per head, what it
+   defines (X2, X3: `target`, and `profile` if its name is to be resolved),
+   what it binds and what it references. `bo-defined`, `bo-refs` and `bo-w`
+   dispatch through it, and the word list reads its definitions. Every
+   sub-position keyword in the parser (the list above) must also be classified
+   or provably inert, either in H1's scan or in a second census row over every
+   `str-eq` literal in `parse.chiral`, with a mutant for each. Shape B is
+   still the right shape; its table and its census row are too narrow.
+4. **The gate rows the redesign owes**, at minimum: G10 for X1, G11 for X2, W3
+   for X3 and G12 for X4, each with the mutant that restores today's reading.
+   `E214`'s and `E407`'s waits are restated against X4.
+
+**Prior art.** No `FD` row pins parser differentials. LangSec's demand that two
+parsers of one input agree is cited in the bank at `LSCALI23:11` (Shard 4,
+the parcel table). This audit ran no web research and pinned nothing new. A
+`research` run on parser-differential defences (one parser shared or a checked
+equivalence) is owed with the sweep.
+
+**Next step:** `element-design` re-run on `crypto-primitives/K76`, in
+session, with the position sweep and FLAGs 2 to 4, then a DESIGN re-audit.

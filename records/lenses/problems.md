@@ -3100,3 +3100,13 @@
 - checked:  2026-11-22
 - owner:    `alarm-response/AR6` (`docs/arcs/alarm-response-arc.md`)
 - from:     none
+
+### PRB-235 a module's extent is told by an in-band marker the module can write, so every census over `bo-read` can be routed around
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-22, by the DESIGN audit of `crypto-primitives/K76` (probes X1 to X4, `records/crypto-primitives.md` and the part's §7)
+- measured: a crypto module that writes its own `(end-module "k76h/forged")` loads, because with no `(module ...)` open the loader treats the marker as a no-op (`lib/surface/parse.chiral:1336-1363`, R9). `bo-split` (`lib/evidence/blob-owner.chiral`) then files every form before the marker under the forged key, so `forge-f : User -> I64` in a `crypto/` module is unseen and `E219`'s census (Phase 44) reports 0. Three more forms pass with a census of 0: a `do` slot holding a call where the module defines `<-` (X1, `bo-w-do` binds `""` and never walks the slot); a `profile` naming a `target` defined outside custody that requires `User` (X2, `bo-defined` lists no targets); a `target`'s own name and requirement names (X3, never in the word list). The class is the attack-position bank's Shard 4, two readers of one input disagreeing. No live module uses any of the four forms.
+- reach:    every reader of extents through `bo-read`: `E219` (built), and the censuses of `E214` and `E407` (specced, unbuilt).
+- checked:  2026-11-22
+- owner:    `crypto-primitives/K76`; where the extent boundary is held is `records/author-calls.md:830`
