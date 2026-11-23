@@ -1,11 +1,13 @@
 ; e256_through_disp.prog -- E256 Phase 57, row R25, the revisit's h6: an arm whose callee fails only through the dispatcher, exit 4
 ; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+; E395: use41's arm stays out because it calls sh (prog/samples/e315/e256-callee-sh), whose body is not a lambda chain (E323, E390); an arm applying its supplied g now lowers.
 (import "prelude/prelude")
+(import "samples/e315/e256-callee-sh")
 (def inc (-> I64 I64) (lam (x) (+ x 1)))
 (def other (-> I64 I64) (lam (x) (* x 3)))
 (def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
 (def appa (-> (0 A (type 0)) (-> A I64) A I64) (lam (A f a) (f a)))
-(def use41 (-> (-> I64 I64) I64) (lam (g) (g 41)))
+(def use41 (-> (-> I64 I64) I64) (lam (g) (+ (g 41) (sh 0 0))))
 (def via (-> (-> (-> I64 I64) I64) I64) (lam (h) (appa (-> I64 I64) h inc)))
 (def unused (-> I64 I64) (lam (n) (via use41)))
 (def hk (-> I64 I64) (lam (x) (+ x (app I64 other 1))))

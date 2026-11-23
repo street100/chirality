@@ -1,5 +1,5 @@
-; e256_exact_out.prog -- E256 Phase 57, row R27: g9's defs with compose applied at three, exit 25
-; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+; e256_exact_out.prog -- g9's defs with compose applied at three, exit 25. No Phase 57 row holds it since E395 retired R27: compose's exact arm at #(applyn:3) lowers and the root compiles in round one. E344's SPEC names it in its mutant subset.
+; It stays in the tree for E344; tools/test/closure-dispatch.sh no longer hands it on.
 (import "prelude/prelude")
 (import "prelude/list")
 (def inc (-> I64 I64) (lam (x) (+ x 1)))

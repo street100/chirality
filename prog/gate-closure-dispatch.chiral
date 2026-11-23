@@ -1,7 +1,9 @@
 ; gate-closure-dispatch.chiral -- E256's native judge, suite phase 57
 ; (docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md §3 step 4,
 ; §4), extended by E384
-; (docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md §3 step 3). A raw entry module (records/author-calls.md:698), its entry
+; (docs/elements/specs/E384-every-arrow-typed-head-applies-SPEC.md §3 step 3) and
+; by E395 (docs/elements/specs/E395-dispatcher-arm-types-arguments-dispatcher-SPEC.md
+; §3 step 2). A raw entry module (records/author-calls.md:698), its entry
 ; `gate-closure-dispatch-main`, built by tools/test/judge.sh's `judge_build`
 ; with the promoted binary and run last by tools/test/closure-dispatch.sh, which
 ; hands it its inputs on stdin as lines:
@@ -13,9 +15,11 @@
 ;   fx <name> <blob>     a fixture tools/test/samples/<name>.prog resolved
 ;                        once under lib:prog; one blob set serves every
 ;                        compiler, since the fixtures import only modules
-;                        under prelude/ and ports/stdio and no mutant edits
-;                        either (e364 is tools/test/samples/e364/le73-probe.chiral,
-;                        which imports nothing)
+;                        under prelude/, ports/stdio and
+;                        prog/samples/e315/e256-callee-sh, and no mutant
+;                        edits any of them (e364 is
+;                        tools/test/samples/e364/le73-probe.chiral, which
+;                        imports nothing)
 ;   probe <label> <blob> prog/e256-closure-dispatch.prog resolved over the
 ;                        lib/ of `base` or of mutant <label>, compiled here
 ;                        with `cc`
@@ -35,14 +39,15 @@
 ;
 ; The rows, SPEC §4, each on the meaning of its program:
 ;   R1-R14  each fixture runs to the value its source states
-;   R15 R22 R24 R25 R26  the admission rows, read from the lowering
-;   R16 R17 R28  refused, the cause segment naming the site
+;   R15 R22 R24 R25 R26  the admission rows, read from the lowering; R15, R22,
+;        R25 and R26 hold use41's arm out through its call of sh (E395)
+;   R16  E395: d4, an arm applying the arrow its dispatcher supplied, runs to 45
+;   R17 R28  refused, the cause segment naming the site
 ;   R18  E384: applied above every closure's arity, runs through
 ;        #(applyn:2)'s default to 4
 ;   R19  refused, the skip chain naming the site
 ;   R20  the probe: the stored field of add2's partial application is nt-i64
 ;   R21  the pre-change binary reaches each defect (base only)
-;   R27  an exact arm out of #(applyn:3) leaves its site in the sum
 ;   R29  a closure with an erased stored domain, held unused, runs (step 3's
 ;        build note, x1)
 ;   R30 R31  E384, kind 3: the skip probe's whole output over prelude/list and
@@ -51,13 +56,21 @@
 ;   R32-R35  E384: e364's root, an annotated variable head, an annotated
 ;        global head, and an annotated head applied above its family's arity,
 ;        each runs to the value its source states
+;   R36-R38  E395: an arm applies a supplied arrow at two, scrutinizes a
+;        supplied Pick and applies the arrow it holds, and applies a closure of
+;        its own site through a supplied argument, each to its stated value
+;   R39  E395, kind 3: the skip probe's whole output over g9 (e256_foldl) is
+;        its end line, compose's exact arm at three lowered
+;   R27  retired by E395: the exact arm and the #(applyn:1) arm at t = m-1
+;        rewrite one term, so no entry takes the exact arm out alone
 ; The cause segment is the text after the first `defunctionalization refused: `
 ; of the stderr, empty when absent (tools/test/defunc-blame.sh's cut).
 ;
 ;   M0  the nineteen mutant labels are each handed in once, in order
-;   M1-M19  each mutant compiler runs every row but R21, the probes resolved
+;   M1-M12 M14-M20  each mutant compiler runs every row but R21, the probes resolved
 ;        over its lib/, its source asserted to differ from the base, its whole
-;        red set pinned (M16-M19 are E384's). A mutant whose red set is empty fails, and one whose
+;        red set pinned (M16-M19 are E384's, M20 is E395's; M13 retired with
+;        R27). A mutant whose red set is empty fails, and one whose
 ;        set misses its pin prints each red row's observation beneath it, so a
 ;        red a host fault caused shows its reason (PRB-126).
 ;
@@ -222,9 +235,9 @@
   (cons (gcd-row "R14" "e256_foldl" 0 "exit 13" "g9: foldl composing functions runs to 13"
           "inc then dbl then inc of 5: 6, 12, 13")
   (cons (gcd-row "R15" "e256_unreached_arm" 0 "exit 3" "h3: a closure whose arm does not lower refuses only what uses it, 3"
-          "compile-main is other 1; use41's arm belongs to a def it never reaches")
-  (cons (gcd-row "R16" "e256_dispatch_args" 1 "use41: its arm does not lower: higher-order application" "d4: refused, the cause naming use41's arm"
-          "an arm reading its dispatcher arguments at the site's domains is not built (SPEC §1 non-goals)")
+          "compile-main is other 1; use41's arm calls sh and belongs to a def it never reaches")
+  (cons (gcd-row "R16" "e256_dispatch_args" 0 "exit 45" "d4: an arm applying the arrow its dispatcher supplied runs to 45"
+          "via use41 is use41 inc: inc 41 through #(applyn:1) from use41's own arm, 42, plus other 1, 3")
   (cons (gcd-row "R17" "e256_short_chain" 1 "pick: lambda chain shorter than its type" "f5: refused, the cause naming pick's short chain"
           "a def lowered at its lambda depth is not built; the structural cause stays in synthesis (SPEC §3 step 3(f))")
   (cons (gcd-row "R18" "e256_above_max" 0 "exit 4" "h1: ground's application above every constructor's arity runs to 4"
@@ -232,17 +245,15 @@
   (cons (gcd-row "R19" "e256_erased_arg" 2 "usep does not lower" "h2: refused, usep named"
           "a closure applied to an erased argument is refused before the closure pass (SPEC §3 step 3(e))")
   (cons (gcd-row "R22" "e256_lam_names_refused" 0 "exit 3" "h3c: a lambda literal whose arm names a refused global stays upper, 3"
-          "compile-main is other 1; the literal's owner is never reached")
+          "compile-main is other 1; the literal's arm names use41, whose arm calls sh; the literal's owner is never reached")
   (cons (gcd-row "R23" "e256_triple" 0 "exit 46" "g12: add3 one argument at a time and short through #(applyn:2)'s default, 46"
           "add3 1 2 3 + add3 1 2 3 - 200 = 123 + 123 - 200")
   (cons (gcd-row "R24" "e256_callee_fails" 0 "exit 3" "h3b: an arm calling a def that does not lower stays out, 3"
           "compile-main is other 1; hh calls sh, whose body is not a lambda chain")
   (cons (gcd-row "R25" "e256_through_disp" 0 "exit 4" "h6: an arm whose callee fails only through the dispatcher stays in, 4"
-          "hk 1 = 1 + other 1")
+          "hk 1 = 1 + other 1; use41's arm stays out through its call of sh")
   (cons (gcd-row "R26" "e256_shared" 0 "exit 45" "h7: a closure dispatched beside an arm that does not lower keeps its arm, 45"
-          "f1's sum beside h3's unreached arm")
-  (cons (gcd-row "R27" "e256_exact_out" 0 "exit 25" "an exact arm out of #(applyn:3) leaves its site in the sum, 25"
-          "g9's 13 plus compose inc dbl 5 = 12, through the default to #(applyn:1)")
+          "f1's sum beside use41's arm, out through its call of sh")
   (cons (gcd-row "R28" "e256_chain_blame" 1 "hh: its arm calls mid <- sh: extern does not lower: body is not a lambda chain"
           "h3b's route two calls down, used: refused with the whole chain below the arm"
           "a pruned probe is blamed on blame-chain from its first missing callee (SPEC §3 step 3(f))")
@@ -260,7 +271,15 @@
           "inc 41 as a direct call, the annotation stripped where expr-app reads the head")
   (cons (gcd-row "R35" "e384_ann_above" 0 "exit 4" "E384: R18's application through an annotated head, 4"
           "k1 inc 2 3 is inc 3; M is raised to 2 only by the arity collect reads off the stripped head")
-        (the (List GcdRow) nil)))))))))))))))))))))))))))))))))))
+  (cons (gcd-row "R36" "e395_apply_two" 0 "exit 38" "E395: an arm applies a supplied arrow at two, 38"
+          "use2's arm applies g to 40 and 2 through #(applyn:2)'s exact arm for sub2: 40 - 2; a swapped operand gives 218")
+  (cons (gcd-row "R37" "e395_data_arg" 0 "exit 42" "E395: an arm scrutinizes a supplied Pick and applies the arrow it holds, 42"
+          "hp (some inc) + hp none = inc 41 + 0; Pick shares Maybe's constructor names, so arm-dn types hp's case, and f in it, only from the scrutinee's domain in the arm's context")
+  (cons (gcd-row "R38" "e395_own_site" 0 "exit 13" "E395: ap1's arm applies a closure of its own site through a supplied argument, two and three deep, 13"
+          "run1 applies ap1 inc to ap1 5, 6; lvl2 applies ap1 (ap1 6) to ap1 inc, 7")
+  (cons (gcd-row "R39" "e256_foldl" 3 "==E384== end\n" "E395: compose's exact arm at three lowers: the round's skip list is empty"
+          "#(applyn:3)'s arm applies f and g, both supplied, through #(applyn:1); on the base it was the C6b record #(applyn:3) | higher-order application")
+        (the (List GcdRow) nil))))))))))))))))))))))))))))))))))))))
 
 ; one row's observation under `cc`, the probe rows aside
 (def gcd-obs (=> Str (List Str) Str Str GcdRow Str)
@@ -409,8 +428,9 @@
 ;       R16, R17 and R28 hold: their fixtures refuse with the same cause.
 ;   M10 adds R8 R9 R12 R13 R23 R28: each applies a partial application through
 ;       `#(applyn:1)`, and none refuses; each computes another value (16 -> 43,
-;       33 -> 14, 29 -> 150, 60 -> 8, 46 -> 96), and R28's fixture, refused
-;       on the base, runs to 11.
+;       33 -> 14, 29 -> 150, 60 -> 8, 46 -> 96). R28's fixture, refused on
+;       the base, ran to 11 until E395 deleted the exact-arm exclusion; it now
+;       refuses with the skip chain and no cause segment, so R28 stays red.
 ;   M12 adds R28: `hh`'s probe lowers and is blamed, so the cause segment reads
 ;       `hh: its arm lowers` and not the chain (R28 is newer than A2's run).
 ; Re-measured 2026-11-22 on E384's promoted binary, every pin M1 to M19. M16 to
@@ -423,27 +443,39 @@
 ;   M9  adds R31, R33 and R35: R33 and R35 refuse at `reference stays upper:
 ;       inc` as R18 does, and m-insert-new's lambda stays upper in R31's list.
 ;   M10 holds: R18 and R35 reach #(applyn:2) and no partial application there.
+; Re-measured 2026-11-22 on E395's promoted binary, every pin M1 to M12 and M14
+; to M20. R27 and M13 are retired (E395 SPEC §4), so every pin that named R27
+; loses it (M2, M3, M4, M6, M9, M10). M20 equals E395 SPEC §4's prediction,
+; and the others move as §4 allowed:
+;   M1  adds R36: use2's arm applies sub2 through #(applyn:2)'s exact arm,
+;       which under M1 reads 2 and 40: 2 - 40 is 218.
+;   M6  and M7 lose R16: d4 emits in round one, so neither the re-run nor the
+;       per-site record reaches it.
+;   M9  adds R16 and R36 to R39: each refuses at `reference stays upper` (use41,
+;       use2, hp, inc), and R39's probe reads `reference stays upper: compose`.
+;   M10 adds none of R36 to R39: R38's partial applications reach #(applyn:1)
+;       with t = 0 constructors alone.
 (def gcd-pinned (-> Str Str)
   (lam (label)
-    (cond ((str-eq label "M1") "R11 ")
-          ((str-eq label "M2") "R14 R23 R27 ")
-          ((str-eq label "M3") "R11 R18 R23 R27 R35 ")
-          ((str-eq label "M4") "R8 R11 R14 R18 R23 R27 R35 ")
+    (cond ((str-eq label "M1") "R11 R36 ")
+          ((str-eq label "M2") "R14 R23 ")
+          ((str-eq label "M3") "R11 R18 R23 R35 ")
+          ((str-eq label "M4") "R8 R11 R14 R18 R23 R35 ")
           ((str-eq label "M5") "R9 ")
-          ((str-eq label "M6") "R15 R16 R22 R24 R25 R26 R27 R28 ")
-          ((str-eq label "M7") "R16 R17 R28 ")
+          ((str-eq label "M6") "R15 R22 R24 R25 R26 R28 ")
+          ((str-eq label "M7") "R17 R28 ")
           ((str-eq label "M8") "R20 ")
-          ((str-eq label "M9") "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R18 R22 R23 R24 R25 R26 R27 R29 R31 R33 R35 ")
-          ((str-eq label "M10") "R4 R5 R6 R7 R8 R9 R11 R12 R13 R14 R23 R27 R28 ")
+          ((str-eq label "M9") "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R18 R22 R23 R24 R25 R26 R29 R31 R33 R35 R36 R37 R38 R39 ")
+          ((str-eq label "M10") "R4 R5 R6 R7 R8 R9 R11 R12 R13 R14 R23 R28 ")
           ((str-eq label "M11") "R25 ")
           ((str-eq label "M12") "R15 R22 R24 R25 R26 R28 ")
-          ((str-eq label "M13") "R27 ")
           ((str-eq label "M14") "R28 ")
           ((str-eq label "M15") "R29 ")
           ((str-eq label "M16") "R18 R30 R31 R35 ")
           ((str-eq label "M17") "R30 ")
           ((str-eq label "M18") "R33 R35 ")
           ((str-eq label "M19") "R32 R34 ")
+          ((str-eq label "M20") "R16 R36 R37 R38 R39 ")
           (else "?"))))
 
 (def gcd-what (-> Str Str)
@@ -460,13 +492,13 @@
           ((str-eq label "M10") "#(applyn:1) holds only the constructors with t = 0")
           ((str-eq label "M11") "the probe's prune takes no #(applyn:n) name as present")
           ((str-eq label "M12") "a probe that lowers is blamed as well")
-          ((str-eq label "M13") "an entry at n > 1 takes its whole site out")
           ((str-eq label "M14") "a pruned probe's cause names its first missing callee alone")
           ((str-eq label "M15") "u-stfields stores an erased domain: (field-erased? p) read as false")
           ((str-eq label "M16") "E384 MA: M from the kept families alone, (u-maxar fams 0)")
           ((str-eq label "M17") "E384 MB: no synthesis without a kept family")
           ((str-eq label "M18") "E384 MC, closure conversion: app-head-x reads the head unstripped")
           ((str-eq label "M19") "E384 MC, lowering: expr-app reads the head unstripped")
+          ((str-eq label "M20") "E395: u-tl types a supplied argument unknown, today's context restored at the call")
           (else "an unknown mutant"))))
 
 (def gcd-mut-row (=> GjCount (List Str) Str Str GjCount)
@@ -498,7 +530,7 @@
       (nil c)
       ((cons m r) (gcd-muts (gcd-mut-row c ls tmp m) ls tmp r)))))
 
-(def gcd-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 ")
+(def gcd-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M14 M15 M16 M17 M18 M19 M20 ")
 
 (declare gcd-labels (-> (List Str) Str))
 (def gcd-labels

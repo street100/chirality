@@ -1,0 +1,11 @@
+; e395_own_site.prog -- E395 Phase 57, row R38, the LE83 audit's p4_self1: ap1's arm applies a closure of its own site through a supplied argument, exit 13
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def ap1 (-> (0 A (type 0)) (0 B (type 0)) A (-> A B) B) (lam (A B x f) (f x)))
+(def run1 (-> (-> (-> (-> I64 I64) I64) I64) (-> (-> I64 I64) I64) I64) (lam (o i) (o i)))
+(def lvl2 (-> (-> (-> (-> (-> I64 I64) I64) I64) I64) I64)
+  (lam (o2) (o2 (ap1 (-> I64 I64) I64 inc))))
+(def compile-main (-> I64 I64) (lam (n)
+  (+ (run1 (ap1 (-> I64 I64) I64 inc) (ap1 I64 I64 5))
+     (lvl2 (ap1 (-> (-> I64 I64) I64) I64 (ap1 I64 I64 6))))))

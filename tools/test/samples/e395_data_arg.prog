@@ -1,0 +1,8 @@
+; e395_data_arg.prog -- E395 Phase 57, row R37, the E395 SPEC audit's p_r37c: an arm scrutinizes a supplied Pick and applies the arrow it holds, exit 42
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral. Pick shares Maybe's constructor names, so hp's case, and f in it, type only from the scrutinee's domain in the arm's context.
+(import "prelude/prelude")
+(data Pick () (some (f (-> I64 I64))) (none))
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def hp (-> Pick I64) (lam (p) (case p ((none) 0) ((some f) (f 41)))))
+(def appa (-> (0 A (type 0)) (-> A I64) A I64) (lam (A f a) (f a)))
+(def compile-main (-> I64 I64) (lam (n) (+ (appa Pick hp (some inc)) (appa Pick hp none))))

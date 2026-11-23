@@ -1,0 +1,8 @@
+; e395_apply_two.prog -- E395 Phase 57, row R36: an arm applies a supplied arrow at two, exit 38
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def sub2 (-> I64 I64 I64) (lam (x y) (- x y)))
+(def appa (-> (0 A (type 0)) (-> A I64) A I64) (lam (A f a) (f a)))
+(def use2 (-> (-> I64 I64 I64) I64) (lam (g) (g 40 2)))
+(def via2 (-> (-> (-> I64 I64 I64) I64) I64) (lam (h) (appa (-> I64 I64 I64) h sub2)))
+(def compile-main (-> I64 I64) (lam (n) (via2 use2)))

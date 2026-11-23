@@ -1,4 +1,4 @@
-; e256_dispatch_args.prog -- E256 Phase 57, row R16, the design's d4: an arm reading its dispatcher arguments, refused naming use41
+; e256_dispatch_args.prog -- E256 Phase 57, row R16, the design's d4: an arm applying the arrow its dispatcher supplied, exit 45 since E395 (refused naming use41 before it)
 ; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
 (import "prelude/prelude")
 (def inc (-> I64 I64) (lam (x) (+ x 1)))
