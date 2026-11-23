@@ -3,7 +3,7 @@ element: E253
 slug: chacha20-held-requirements-2-3
 title: "**ChaCha20 held to requirements 2 and 3: entry points take a 32-byte key, a 12-byte nonce and a counter in [0, 2^32), refuse a stream that …"
 design: arcs/parts/crypto-primitives-K57.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -63,7 +63,7 @@ the kernel's text, and §4 names each claim a step's first run measures.
 | # | target | the design assumed | the file admits | verdict |
 |---|---|---|---|---|
 | R1 | `lib/crypto/poly1305.chiral:209-210` (`pl-otk`), `:217-225` (`aead-seal`), `:245-259` (`aead-open`) | the three chacha calls and the signatures at `:217`, `:245` are `K58`'s edit, landing after this element and `E246`, "no cost here" (`K57.md:264`) | each applies `chacha-block` or `chacha-xor` to `Bytes` and an `I64` counter, and `:219` and `:247` apply `cc-args-ok`. Once step 1 retypes the entries and removes `cc-args-ok`, `crypto/poly1305` fails to load (`type mismatch`, `unknown name`), and phase 31's G3 to G6 go red with it | **constrains**, settled (ii) by CP-76 (`records/crypto-primitives.md:706-714`): step 1 edits the three bodies, `pl-otk` onto `cha-block0` (§6). ⚑ *was "**refuses** the landing as costed. §3 step 1 holds until the revisit below"; CP-94, 2026-11-22* |
-| R2 | the entries `chacha-block` (`chacha.chiral:150-155`) and `chacha-xor` (`:195-197`) | typed key, nonce and counter (p5, p6, p7, p9, p10, `K57.md:146-149`) | `t-refine` is a kernel type (`lib/typing/kernel.chiral:33`, `:699`), written `(refine I64 (>= 0) (< n))` as `lib/crypto/keccak-p.chiral:31` writes it; a refined value forgets to its base at `I64` (`kernel.chiral:815-817`) | agrees |
+| R2 | the entries `chacha-block` (`chacha.chiral:150-155`) and `chacha-xor` (`:195-197`) | typed key, nonce and counter (p5, p6, p7, p9, p10, `K57.md:146-149`) | `t-refine` is a kernel type (`lib/typing/kernel.chiral:33`, `:699`), written `(refine I64 (>= 0) (< n))` as `lib/crypto/keccak-p.chiral:31` writes it; a refined value forgets to its base at `I64` (`kernel.chiral:815-817`) (⚑ *audit 2026-11-22: the kernel moved; the value form is now `lib/typing/kernel.chiral:34`, its evaluation `:795-797`, the forgetting arm `:1033-1035`*) | agrees |
 | R3 | the stream's refusal, per block or as `ctr + ⌈len/64⌉ ≤ 2^32` (`K57.md:240-247`, "the SPEC picks") | either form | a guard proves a refinement only when the case scrutinee is one comparison of a variable with a variable or a literal (`kernel.chiral:1457-1467`): `M32` is a global and narrows nothing, and an `and` narrows nothing | constrains: the per-block form, two nested cases on `(<=i 1 n)` and `(<i n 4294967296)`, each with its literal (⚑ *the first guard was `(<=i 0 n)`; the counter has no value 0, `docs/arcs/parts/crypto-primitives-K57.md` §8 item 2, probe 12 exit 8 and its control at 1 exit 1, re-run 2026-11-22. The guard rule now sits at `lib/typing/kernel.chiral:1931-1999` (`oper-of` to `narrow-branch`); `:1457-1467` is `con-check` since 2026-11-18; CP-94*), discharging `chacha-block`'s counter at the call. It is the form the catalog's mutants name (the bound off by one, the test dropped, the step wrapped) and needs no division. The test cannot be dropped and still load, which pushes the wrap refusal into the type |
 | R4 | `block-init`'s counter | refined, as the entries' | `entails` reads inclusive integer intervals (`lib/typing/refine.chiral:13-18`, `:93-104`), so a wider entry bound cannot prove a narrower one below it | constrains: `block-init` takes a plain `I64`, an internal under `:708` (a), and its `trunc` keeps bits 0 to 31. The entries alone carry the refinement, so the mutant widening the block entry's bound loads and is convicted by its row (§4, M-CTRW) |
 | R5 | `cx-blocks`' recursion (`chacha.chiral:182-190`) | unchanged in form | it recurses under `(<i base (blen msg))` with `(+ base 64)`, the symbolic-bound shape the numeric measure proves (`:166-167`) | constrains: the per-block test sits inside the same def and no step helper is split out, so no mutual recursion reaches the totality check |
@@ -72,7 +72,7 @@ the kernel's text, and §4 names each claim a step's first run measures.
 | R8 | `St` (`chacha.chiral:66`) | renamed `ChaSt`, constructor `cha-st`, with the words move (`K57.md:417-424`) | `St`/`st` is also declared at `lib/lowering/upper/lower.chiral:124` and `prog/demo/tomodachi.chiral:47` (PRB-121); `ChaSt`, `cha-st`, `ChaKey`, `cha-key`, `ChaNonce`, `cha-nonce`, `kr-ok`, `kr-len`, `nr-ok`, `nr-len`, `cx-ok`, `cx-wrap` and `cha-w` match nothing under `lib/`, `prog/` or `tools/` (grep, 2026-10-15) | agrees. The rename waits on nothing, so it moves to step 1, beside the retype of every def that names the state |
 | R9 | `M32` (`chacha.chiral:22`) | kept for the counter bound and Poly1305 (`K57.md:386-387`) | Poly1305 imports it (`poly1305.chiral:21`, `:170-179`, `:190`); the counter bound is written as a literal (R3) | agrees: `M32` stays for Poly1305 alone |
 | R10 | the words (`K57.md:384-416`) | `(Bits 32)` fields, `add`, `bxor`, `rotl` at literals, `trunc` over `i64->bits`, `load-le 32`, `store-le` | E245's C3, C4, C7, C8 and C10 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:156-163`), its R7 refusing `rotl32` over its parameter (`:177`), E247 step 3 admitting 32 and `trunc 64 32`, E250 §1 (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:16-29`) | agrees |
-| R11 | the pin rows read in place (`K57.md:248-262`) | `E248`'s `pin-open` and its parsers | built: `pin-dump` reads RFC hexdumps (`lib/evidence/pin-text.chiral:294-321`), `pin-colon` a colon run that is a line's last word (`:326-347`), `pin-hex` a hex string (`:157`). `pin-colon` refuses `RFC8439:528-529`, one run across two lines with a trailing colon, and `:533` and `:655`, in parentheses with a period. No parser reads `RFC8439:307-310`'s `a = 0x…` lines or `:352-355`'s starred state rows. No hexdump in `RFC8439:500-1980` crosses a page break (awk over the pin, 2026-10-15). `pin-open` is `E248` step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211-221`), unbuilt | constrains: the fixture reads those fields by its own normalizer, the hex digits after `=` or between quotes kept and handed to `pin-hex`, and a word as `pin-hex` of its eight digits combined most significant first on `I64` by `*` and `+`. The judge compares the expected side by its own normalization of the span, E248's render-law form (`E248 SPEC:117-122`). No `E248` edit is owed |
+| R11 | the pin rows read in place (`K57.md:248-262`) | `E248`'s `pin-open` and its parsers | built: `pin-dump` reads RFC hexdumps (`lib/evidence/pin-text.chiral:294-321`), `pin-colon` a colon run that is a line's last word (`:326-347`), `pin-hex` a hex string (`:157`). `pin-colon` refuses `RFC8439:528-529`, one run across two lines with a trailing colon, and `:533` and `:655`, in parentheses with a period. No parser reads `RFC8439:307-310`'s `a = 0x…` lines or `:352-355`'s starred state rows (⚑ *audit 2026-11-22: the input state is `RFC8439:353-356`, the starred output `RFC8439:364-367`*). No hexdump in `RFC8439:500-1980` crosses a page break (awk over the pin, 2026-10-15). `pin-open` is `E248` step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211-221`), unbuilt | constrains: the fixture reads those fields by its own normalizer, the hex digits after `=` or between quotes kept and handed to `pin-hex`, and a word as `pin-hex` of its eight digits combined most significant first on `I64` by `*` and `+`. The judge compares the expected side by its own normalization of the span, E248's render-law form (`E248 SPEC:117-122`). No `E248` edit is owed |
 | R12 | the mutants' build | a fixture over a scratch `lib/` with one edit (`K57.md:262`, E205 SPEC `:130-136`) | `crypto/chacha` is outside the compiler's closure (`tools/test/crypto.sh:51-61`), so a mutant edits the module and the tracked `bin/chirality-bin` compiles each fixture, its blob resolved over the mutant's `JB_LIB` (`judge_blob`, `tools/test/judge.sh:35-39`) | agrees: no compiler mutant. Every step's build is the cycle, `C1 == C2` |
 | R13 | phase 31 (`tools/test/run-tests.sh:367`, `tools/test/crypto.sh`) | `enforcement/N39` keeps phase 31's G1, G2 and M1 (`K57.md:173`); M1's needle follows (`K57.md:470-472`) | one gate per module: `crypto-primitives/K16`'s Shape A forbids a second gate over a module and its mutants split across two phases (`docs/arcs/parts/crypto-primitives-K16.md:183-186`), the form `E205` took (E205 SPEC `:134`) | constrains: phase 54 is the gate over `crypto/chacha`. Phase 31's slice 1 (its fixture's ChaCha20 half, G1, G2 and M1, `crypto.sh:26-33`, `:94-138`, `:268-311`) follows the types at step 1 and leaves `crypto.sh` at step 2, in the commit whose rows read §2.3.2 and §2.4.2 in place and hold M-ROT. It cannot leave earlier: §2.3.2 and §2.4.2 would run nowhere until `pin-open` lands. Phase 31 keeps slice 2, Poly1305 and the AEAD |
 | R14 | phase number | a new phase | `run_phase` lines read up to 46 and 50 (`run-tests.sh:367-402`, 46 uncommitted); 47 to 49 are claimed by `E245`, `E244`, `E247`, 51 by `E250`, 52 by `E251` (its SPEC `:61`), 53 by `E252` (its SPEC `:157`) | 54, the first number unclaimed in `run-tests.sh`, `docs/`, `records/` and `.planning/` (grep, 2026-10-15) |
@@ -105,7 +105,7 @@ took (ii) (⚑ *was "none taken here"*):
   stand-in: requirement 2's entries would not be the only entries.
 
 **Settled:** (ii), since it keeps the AEAD's behaviour, takes no
-signature `K58` owns, and keeps the typed entry off GAP-28's wait. ⚑ *was "The session's lean"; CP-76 chose (ii) and refused (iii) as a stand-in (`.planning/protocol/reconcile.md:119-124`).*
+signature `K58` owns, and keeps the typed entry off GAP-28's wait. ⚑ *was "The session's lean"; CP-76 chose (ii) and refused (iii) as a stand-in (`records/crypto-primitives.md:706-714`; ⚑ audit 2026-11-22: a citation into `.planning/protocol/reconcile.md` was dropped here, the agent tier).*
 
 **Prior art.** libsodium's IETF entry types the counter as `uint32_t ic`
 (`SODIUMCHACHA20REF:286-289`) and the key and nonce as buffers of a fixed
@@ -222,7 +222,7 @@ phase 54 that name `band`, `bor`, `bxor`, `shl` or `shr` move with step 2b as
     a short buffer and call `block-init` or `chacha-block` on it
     (`records/author-calls.md:708` (a)), and such a call reads through
     `cc-u32`, whose bytes past the end read 0, so it reads no byte past the
-    buffer and its keystream is wrong by contract.
+    buffer and its keystream is wrong by contract. (⚑ *audit 2026-11-22: a window with its end. It is today's class, since `block-init` is exported on `Bytes` and reads through `cc-u32` now (`lib/crypto/chacha.chiral:113-122`); step 1 lets `chacha-block` reach it through a forged record. It ends at step 3, where the same call ends through `E176`'s fail routine, rows F1 and F2, never a silent short read; it becomes a load refusal at `enforcement/N54`. No row pins the zero fill before step 3.*)
   - `poly1305.chiral`, resolution (ii): `pl-otk (-> ChaKey ChaNonce Bytes)` is `(lam (key nonce) (bslice (cha-block0 key nonce) 0 32))`, since `chacha-block` at 0 no longer loads (§6);
     `aead-seal` and `aead-open` keep their types, parse `key` and `nonce` where
     `cc-args-ok` stood, and read `cx-ok` and `cx-wrap` where they compared
@@ -365,7 +365,7 @@ reads them.
 |---|---|---|---|
 | A1 | three programs ascribe `chacha-block` to `(-> ChaKey ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes)`, `chacha-xor` to `(-> ChaKey ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes ChaXorR)` and `cha-block0` to `(-> ChaKey ChaNonce Bytes)` by `the`; each loads and exits 0. ⚑ *was two programs at `(>= 0)`; CP-94* | none | 1 |
 | N1 | `(chacha-xor b n 1 m)` with `b : Bytes`, refused at load, `type mismatch`. ⚑ *was counter 0, which the floor of §6 refuses on its own, so M-KTY would stay refused there; CP-94* | none | 1 |
-| N2 | `(chacha-block k n 4294967296)` and `(chacha-block k n -1)`, written `(- 0 1)`, refused, `cannot prove refinement` (`lib/typing/diag.chiral:456`) | none | 1 |
+| N2 | `(chacha-block k n 4294967296)` and `(chacha-block k n -1)`, written `(- 0 1)`, refused, `cannot prove refinement` (`lib/typing/diag.chiral:456`; ⚑ *audit 2026-11-22: now `lib/typing/diag.chiral:495`*) | none | 1 |
 | N3 | `(chacha-xor k n 1 m 10)`, an entry given a round count, refused at load; the reason as measured. ⚑ *was counter 0, for the reason N1's ⚑ gives, M-NR in its place; CP-94* | none | 1 |
 | P1 | `cha-key-of` over 31 bytes is `kr-len 31`, over 32 `kr-ok`; `cha-nonce-of` over 11 is `nr-len 11`, over 12 `nr-ok` | none | 1 |
 | S1 | `chacha-xor` at counter 4294967295 over 64 zero bytes is `cx-ok`, its 64 bytes equal to `chacha-block` at 4294967295 | none | 1 |
@@ -374,10 +374,10 @@ reads them.
 | L2 | the counter law: for `j` from 0 to 31, `chacha-block` at `2^j` differs from `cha-block0` (⚑ *was "from it at 0"; CP-94*), under key `00..1f` and nonce `000000090000004a00000000`, declared in the fixture | none | 1 |
 | AL | `heap-allocated` (`lib/ports/process.port:36`) read around N and 2N chained `chacha-block` calls, nothing else between: the delta per added call is 5,776 B, pinned exact with 0 the stated target (`docs/arcs/parts/crypto-primitives-K20.md:53`, `:205`); a figure other than its pin is red, either sign | none | 1 |
 | V1 | §2.1.1: `qround` on `RFC8439:307-310` equals `:314-317` | `RFC8439` | 2 |
-| V2 | §2.2.1: `qround` on words 2, 7, 8 and 13 of `:352-355`, the state rebuilt, equals `:362-365`, its marks dropped | `RFC8439` | 2 |
+| V2 | §2.2.1: `qround` on words 2, 7, 8 and 13 of `:352-355`, the state rebuilt, equals `:362-365`, its marks dropped (⚑ *audit 2026-11-22: the rows are `RFC8439:353-356` and `RFC8439:364-367`; `:352` is blank and `:362` the caption*) | `RFC8439` | 2 |
 | V3 | §2.3.2: key `:528-529`, nonce `:533`, count `:535`; `chacha-block`'s 64 bytes equal `:577-580` | `RFC8439` | 2 |
 | V4 | §2.4.2: key `:652-653`, nonce `:655`, counter `:657`; `chacha-xor` of `:680-687` is `cx-ok` of `:746-753`'s 114 bytes | `RFC8439` | 2 |
-| V5 to V9 | A.1 #1 to #5 (`:1638-1660`, `:1662-1691`, `:1693-1715`, `:1717-1747`, `:1749-1771`): key, nonce and counter read from the vector; `chacha-block` equals its keystream dump, and at V5 and V9, counter 0, `cha-block0` does (⚑ *CP-94*) | `RFC8439` | 2 |
+| V5 to V9 | A.1 #1 to #5 (`:1638-1660`, `:1662-1691`, `:1693-1715`, `:1717-1747`, `:1749-1771`): key, nonce and counter read from the vector; `chacha-block` equals its keystream dump, and at V5 and V9, counter 0, `cha-block0` does (⚑ *CP-94; audit 2026-11-22, read: V6 to V8 at counters 1, 1, 2 (`RFC8439:1672`, `:1703`, `:1727`) through `chacha-block`, V5 and V9 at counter 0 (`RFC8439:1648`, `:1759`) through `cha-block0` alone*) | `RFC8439` | 2 |
 | V10 to V12 | A.2 #1 to #3 (`:1801-1823`, `:1825-1935`, `:1937-1975`): `chacha-xor` of the plaintext under the vector's key, nonce and initial counter is `cx-ok` of its ciphertext; at V10, initial counter 0 and 64 bytes, `cha-block0`'s 64 bytes XORed with the plaintext in the fixture equal it (⚑ *CP-94*) | `RFC8439` | 2 |
 | V13 | libsodium: key, nonce and counter 0xfeffffff (`SODIUMCHACHA20:106-108`); `chacha-xor` over 160 zero bytes is `cx-ok` of `SODIUMCHACHA20EXP:38`'s bytes, three blocks crossing 0xff000000 | `SODIUMCHACHA20`, `SODIUMCHACHA20EXP` | 2 |
 | V14 | five blocks minted by OpenSSL 3.0.20 under V13's key and nonce, counters 0xAAAAAAAA, 0xCCCCCCCC, 0xF0F0F0F0, 0xFF00FF00, 0xFFFF0000: `chacha-block` at each equals the pinned 64 bytes | the minted pin (§5) | 2, once pinned |
@@ -417,7 +417,7 @@ both.
 | M-NONCE11 | the nonce parse accepting 11: `(=i (blen b) 12)` → `(or (=i (blen b) 12) (=i (blen b) 11))` | 1 | P1's 11-byte case |
 | M-NR | an entry taking a round count: `Bytes ChaXorR) (lam (key nonce ctr msg)` → `Bytes I64 ChaXorR) (lam (key nonce ctr msg nr)`, on `chacha-xor`'s line. The count reaches no round; the requirement is the entry's type, and the rows read the type (R7) | 1 | A1's `chacha-xor`, N3 (it loads), and every row of the stream fixture, whose applications no longer type: S1, S2; from step 2, V4, V10 to V13 |
 | M-KTY | the key typed `Bytes` at an entry, PRB-115's class: `(-> ChaKey ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes ChaXorR) (lam (key nonce ctr msg) (cx-blocks key` → `(-> Bytes ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes ChaXorR) (lam (key nonce ctr msg) (cx-blocks (cha-key key)` (⚑ *was `(>= 0)` on both sides; CP-94*) | 1 | N1 (it loads); A1's `chacha-xor`; the stream fixture's rows, as M-NR's |
-| M-CTRW | the block entry's bound widened: `(< 4294967296)) Bytes)` → `(< 4294967297)) Bytes)` | 1 | N2's 2^32 case (it loads); A1's `chacha-block`, `conv` reading the constraints equal (`kernel.chiral:741-742`) |
+| M-CTRW | the block entry's bound widened: `(< 4294967296)) Bytes)` → `(< 4294967297)) Bytes)` | 1 | N2's 2^32 case (it loads); A1's `chacha-block`, `conv` reading the constraints equal (`kernel.chiral:741-742`). ⚑ *Audit 2026-11-22: N2 alone. `the` checks by subtyping, the domain contravariant (`lib/typing/kernel.chiral:1033-1034`, `entails` on the constraints): a def at `(< 4294967297)` ascribed at `(< 4294967296)` loads (probe 27, scratch `E253-audit/`), one at floor 2 ascribed at floor 1 is refused (probe 29). A1 stays green under this mutant* |
 | M-CUT16 | the counter word cut to 16 bits: step 1 `(band ctr M32)` → `(band ctr 65535)`; step 3 `(i64->bits ctr)` → `(i64->bits (bandi ctr 65535))` | 1 | L2 at `j` = 16 to 31; from step 2, V13, V14 |
 | M-BIT31 | its bit 31 dropped: the same needles, `2147483647` for the mask | 1 | L2 at `j` = 31; from step 2, V13, V14 (every minted counter has bit 31 set) |
 | M-SWAP67 | its bits 6 and 7 swapped: step 2 `(band ctr M32)` → `(bor (band ctr 4294967103) (bor (shl (band ctr 64) 1) (shr (band ctr 128) 1)))`; step 3 `(i64->bits ctr)` → `(i64->bits (bori (bandi ctr 4294967103) (bori (shli (bandi ctr 64) 1) (shri (bandi ctr 128) 1))))` | 2, with V14 | V14 at 0xAAAAAAAA alone. Green at L2 (2^6 and 2^7 trade places and each still differs from block 0), at V13 (bits 6 and 7 are equal in each of its three counters) and at the RFC rows (counters 0, 1, 2 and 42) |
@@ -431,7 +431,7 @@ counter mask removed at step 1, since the entries' refinement and the walk's
 test keep every counter `block-init` sees from an entry below 2^32
 (`K57.md:260-262`); `rotr` for `rotl` at 16 (`K57.md:450-458`).
 
-**Every row has a killer.** A1 by M-NR, M-KTY, M-CTRW, M-ZERO, M-ZERO-B; N1 by M-KTY; N2 by
+**Every row has a killer.** A1 by M-NR, M-KTY, M-CTRW, M-ZERO, M-ZERO-B (⚑ *audit 2026-11-22: A1 by M-NR, M-KTY, and by M-CTRTEST and M-WALK0, which stop the module loading; a widened bound or floor passes `the`'s contravariant check, probes 26, 27 and 30, so M-CTRW, M-ZERO and M-ZERO-B are N2's and N4's alone*); N1 by M-KTY; N2 by
 M-CTRW; N3 by M-NR; N4 by M-ZERO, M-ZERO-B (⚑ *N4 and the A1 killers joined 2026-11-22; L2 also by M-ZLIT, V5, V9, V10 also by M-ZLIT; CP-94, §6*); P1 by M-KEY31, M-NONCE11; S1 by M-BOUND; S2 by M-STEP8;
 L1 by M-ROT; L2 by M-CUT16, M-BIT31; AL by M-R8, M-R12, M-FF; V1 and V2 by
 M-ROT; V3 to V12 by M-ROT, M-DIAG, M-C0, M-R8, M-R12, M-FF; V13 by those and
@@ -477,7 +477,7 @@ then read eighteen (§5, owed); twenty-two after CP-94.
     here; `K20`'s law owns it;
   - constant time (`crypto-primitives/K54`): the move adds branches on public
     values only, the parses on a buffer's length, the walk's two compares on
-    the counter, `cha-w`'s guard on an offset and a length;
+    the counter, `cha-w`'s guard on an offset and a length; (⚑ *audit 2026-11-22: a claim on the source form alone. No step branches or indexes on a key, nonce or message byte; what the emitted code does waits on `crypto-primitives/K54`, designed and unbuilt*)
   - the keystream's index (`E214`); P_MAX at the AEAD (`K58`); the inverse
     quarter round as a `lib/evidence/` module (`crypto-primitives/K72`).
 - **Owed outside this file:**
@@ -494,8 +494,8 @@ then read eighteen (§5, owed); twenty-two after CP-94.
     already on the parses, and its m12 and m14, the seal's and the open's
     `cc-args-ok` tests dropped (`docs/arcs/parts/crypto-primitives-K58.md:234`,
     `:236`), leave with step 1; its Q7 (`:543`) reads the three call sites as
-    the revisit settles them (⚑ *settled (ii), CP-76; (i) not taken*). Under (i), its part 5 carries step 1's
-    `poly1305.chiral` edit and lands with it.
+    the revisit settles them (⚑ *settled (ii), CP-76; (i) not taken*). ⚑ *Superseded by CP-76, kept as written: "Under (i), its part 5 carries step 1's
+    `poly1305.chiral` edit and lands with it."*
   - **The catalog and ledger rows** (`docs/elements/catalog.md:684`,
     `docs/elements/ledger.md:506`): twenty-two mutants, M-KTY and M-CTRW added, and M-ZERO, M-ZERO-B, M-WALK0, M-ZLIT (⚑ *was eighteen; CP-94*), the counter `[1, 2^32)` and `cha-block0` in the title;
     the ledger's "sixteen named mutants" likewise.
@@ -582,7 +582,7 @@ The counter is a refined `I64` at the entries, as the design writes it
   in these words: "Until enforcement/N91 is built and E253's step 4 names
   crypto/chacha-core's importers, a module that imports crypto/chacha can apply
   cha-block0, or block-init at 0, and so compute block 0, the Poly1305 key,
-  under any session key it holds. The entries refuse counter 0 at load."
+  under any session key it holds. The entries refuse counter 0 at load." (⚑ *audit 2026-11-22: the reach is wider, and the header names it: until `enforcement/N54` the importer can also build a `ChaSt` with word 12 at 0 by `cha-st` and apply `cha-run`, or `rounds`, `st-add` and `st-bytes`. Step 4 moves all of these into the core, so the window's end is unchanged*)
 - Size: about 6 module lines more than §3 step 1 states.
 
 ### Step 3's header, replacing the block in §3 step 3
@@ -606,7 +606,7 @@ The counter is a refined `I64` at the entries, as the design writes it
 ; the buffer: the first word that would leave it ends the program through
 ; the bounds class's fail routine (E250, E176). Until enforcement/N91 is
 ; built and E253's step 4 names crypto/chacha-core's importers, a module that
-; imports this one can apply cha-block0, or block-init at 0, and so compute
+; imports this one can apply cha-block0, block-init at 0, or cha-run over a state built by cha-st, and so compute
 ; block 0 under any session key it holds.
 ```
 
@@ -618,8 +618,8 @@ The counter is a refined `I64` at the entries, as the design writes it
 
 | # | the edit, needle → replacement | lands | red at |
 |---|---|---|---|
-| M-ZERO | `chacha-xor`'s floor read as 0: `(>= 1) (< 4294967296)) Bytes ChaXorR)` → `(>= 0) (< 4294967296)) Bytes ChaXorR)` | 1 | N4's stream case (it loads); A1's `chacha-xor` |
-| M-ZERO-B | `chacha-block`'s floor read as 0: `(>= 1) (< 4294967296)) Bytes)` → `(>= 0) (< 4294967296)) Bytes)`. `cx-blocks` still proves the narrower floor, so the module loads | 1 | N4's block case (it loads); A1's `chacha-block` |
+| M-ZERO | `chacha-xor`'s floor read as 0: `(>= 1) (< 4294967296)) Bytes ChaXorR)` → `(>= 0) (< 4294967296)) Bytes ChaXorR)` | 1 | N4's stream case (it loads); A1's `chacha-xor` (⚑ *audit 2026-11-22: N4's stream case alone; A1 passes a floor of 0 ascribed at 1, probes 26 and 30*) |
+| M-ZERO-B | `chacha-block`'s floor read as 0: `(>= 1) (< 4294967296)) Bytes)` → `(>= 0) (< 4294967296)) Bytes)`. `cx-blocks` still proves the narrower floor, so the module loads | 1 | N4's block case (it loads); A1's `chacha-block` (⚑ *audit 2026-11-22: N4's block case alone, as M-ZERO's*) |
 | M-WALK0 | the walk's first guard read from 0: `(<=i 1 n)` → `(<=i 0 n)` | 1 | the module fails to load, `chacha-block`'s counter unproven at `cx-blocks` (probe 14): every run row, A1, and each compile row whose pinned reason differs, as M-CTRTEST |
 | M-ZLIT | `cha-block0`'s literal read as 1: `(block-init key nonce 0)` → `(block-init key nonce 1)` | 1 | L2 at `j` = 0 (block 1 equals `cha-block0`); from step 2, V5, V9, V10 |
 
@@ -643,12 +643,12 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
   `block-init`, `st-add`, `st-bytes`, `cha-run`, `cha-block0`, and the typed
   block `cha-block-at (-> ChaKey ChaNonce (refine I64 (>= 1) (< 4294967296)) Bytes)`,
   today's `chacha-block` body. Its importers are named: `crypto/chacha`,
-  `crypto/otk`, and the gate identities of `E253` and `E246`, never `<root>`.
+  `crypto/otk`, and the gate identities of `E253` and `E246`, never `<root>`. (⚑ *audit 2026-11-22: the gate identities are `N91`'s form, which its row says cannot be built as stated until its design tells a gate run from a product run; this list waits on that design with the rest of the step*)
   `lib/crypto/chacha.chiral` keeps `ChaXorR`, `chacha-block` as the one-line
   application of `cha-block-at`, `cx-blocks`, `cx-run` and `chacha-xor`, and
   defines no def that applies `cha-block0` or `block-init`. `crypto/otk`'s
   `otk-c0-bytes` imports the core. The gate's fixtures carry `N91`'s identity
-  for `E253`. The bench (`tools/bench/crypto-kernel.sh:79`, `:251`, and its loops
+  for `E253`. (⚑ *audit 2026-11-22: so do A1's `cha-block0` program, which imports `crypto/chacha-core` from this step, since N5's second case refuses it through `crypto/chacha`, and the fixtures of L2, V5, V9 and V10*) The bench (`tools/bench/crypto-kernel.sh:79`, `:251`, and its loops
   over `block-init`, `rounds` and `st-add`) is no gate: it moves onto the
   entries and `cha-block0` under an identity `N91` gives it, or onto the
   entries alone.
@@ -663,7 +663,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
   keyed `crypto/` module outside the index reddens C6
   (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:286-294`);
   every `crypto/` module states a guarantee line, a def typed `(List KeyGuar)`
-  over `lib/crypto/keyguar.chiral` (`:28-31`, `:102`). Both new modules name
+  over `lib/crypto/keyguar.chiral` (`:28-31`, `:102`). (⚑ *audit 2026-11-22: the two line numbers are `E214`'s SPEC's; `lib/crypto/keyguar.chiral` is a file `E214` adds and has not built*) Both new modules name
   `ChaKey`, so neither takes the empty line. Owed to whichever of step 4 and
   `E214`'s census lands second, in that commit: `crypto/chacha-key` and
   `crypto/chacha-core` join C6's pin beside `K57`; or, if ChaCha20's key is on
@@ -688,7 +688,7 @@ counter `block-init` sees is below 2^32, `cha-block0`'s 0 included.
 | commit | what lands | the premise "the session key reaches counter 0 only through the one-time-key generator" |
 |---|---|---|
 | today | `pl-otk` applies `chacha-block` at 0; the entries admit 0 | false |
-| 1 | `E253` step 1: the entries at `[1, 2^32)`, `cha-run`, `cha-block0`, `pl-otk` on `cha-block0` | false against a module that imports `crypto/chacha` and applies `cha-block0`, or `block-init` at 0; the entries hold |
+| 1 | `E253` step 1: the entries at `[1, 2^32)`, `cha-run`, `cha-block0`, `pl-otk` on `cha-block0` | false against a module that imports `crypto/chacha` and applies `cha-block0`, or `block-init` at 0 (⚑ *or `cha-run` over a state built by `cha-st`; audit 2026-11-22*); the entries hold |
 | 2 | `E246` steps 4 and 5: `otk-c0-bytes`, the file's one counter-0 call, applies `cha-block0` (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:222-231`, `:254`); that SPEC's touch is owed to it | as at 1 |
 | 3 | `crypto-primitives/K58` part 5: `aead-seal` and `aead-open` onto `E246`'s record, `pl-otk` gone | as at 1 |
 | 4 | `enforcement/N53` (`E331`), `N54`, `N91` built | as at 1 |
@@ -733,7 +733,7 @@ those rows' to hold.
   the catalog and ledger rows at twenty-two mutants, the counter and
   `cha-block0`; `enforcement/N91`'s consumers and the conditions above;
   `K58` reading its half against the rule; the pin for the five minted blocks
-  (§5). The pending SPEC audit covers all of this file, §1 to §6: it has never
+  (§5). (⚑ *audit 2026-11-22: and the wire bank's output map. `docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:24-27` (draft) reddens on a file under `lib/crypto/` that no map row names; the map holds `crypto/chacha` at `docs/banks/wire.md:894`. Step 4's two files owe a row each, `crypto/chacha-key` and `crypto/chacha-core`, written in that commit if `E407` has landed, or by `E407`'s commit if step 4 lands first*) The pending SPEC audit covers all of this file, §1 to §6: it has never
   passed one.
 
 **Prior art.** No `FD` row pins how a library keeps an AEAD key from raw
@@ -743,3 +743,81 @@ queried there, 0 rows). RFC 8439's AEAD starts the stream at 1
 memory and unpinned, takes any initial counter over the same key as its IETF
 AEAD, leaving the separation to the caller, the form this rule refuses. Owed
 research, as the design owes it.
+
+## 7. SPEC audit, 2026-11-22
+
+`pipeline-audit`, SPEC level, the whole file, §1 to §6. Bundle
+`python3 tools/pack/pack.py E253 --audit spec`. Probes in this audit's scratch
+`E253-audit/`, `bash run.sh <name>` on the released binary. **Verdict: PASS after
+twenty fixes, each a ⚑ on its line, no line moved. No FLAG.**
+
+**The counter rule.** Probes 11, 12 and 14 re-run: `cannot prove refinement`,
+exit 8, `cannot prove refinement`, as §6 records them.
+(a) The walk at the top: `n` is a plain `I64` in `cx-blocks`, so `(+ n 1)` reaches
+2^32 and never wraps; the guards sit before the one block call, and 2^32 − 1 is
+made (probe 24: the walk at 4294967295 reaches the refined def, at 4294967296
+takes the upper guard's false arm, exit 9). Block 2^32 − 1 is the last of the
+2^32 − 1 blocks `RFC8439:1212-1213` allows from 1; S1 reads it, S2 the wrap.
+(b) A refinement on `I64` is checked at load only and no run-time check exists:
+a computed counter is refused at load (probe 20, `(+ x 1)`; probe 25, `c + 1` from
+a refined `c`), `the` checks rather than casts (probe 21), and neither a def
+typed at the base (probe 22, `type mismatch`) nor a wrapper (probe 23) launders
+the refinement. The type half holds from step 1 with nothing unchecked.
+(c) The window: `cha-block0` is an exported top-level def from step 1. §6 states
+the window and its end at step 4 in plain words (`:580-585`, `:697-705`), N5
+and M-LIST land at step 4 alone, and no earlier row claims confinement. The
+reach also covers `cha-run` over a state built by `cha-st`, now named at `:585`,
+`:609` and `:691`.
+
+**Vectors.** Phase 31 runs two ChaCha20 vectors today, §2.3.2 and §2.4.2 at
+counter 1 (`tools/test/crypto.sh:26-30`), and V3 and V4 carry both. The twelve
+RFC rows are V1 to V12; the three at counter 0 (`RFC8439:1648`, `:1759`,
+`:1811`) run through `cha-block0` at V5, V9 and V10, none dropped. N1 and N3 at
+counter 1 are right: at 0, N4's refusal would mask M-KTY and M-NR. V14's five
+OpenSSL blocks are stated as owed a pin (`:157-162`, `:488-492`) and V14 lands
+only once pinned.
+
+**Mutants.** Eighteen at step 1, twenty-one at step 2, twenty-two at step 3,
+twenty-three with M-LIST, counted from §3 and §6. Killers: M-ZERO by N4's
+stream case, M-ZERO-B by N4's block case, M-WALK0 by the load failure (probe 14),
+M-ZLIT by L2 at `j` = 0 and from step 2 V5, V9, V10, and M-LIST by N5's first
+case. `(rounds s0 10)` sits once, in `cha-run`, which both `chacha-block` and
+`cha-block0` apply, so no one-line edit changes the round count on one path
+only; an edit to `cha-block0`'s line alone is convicted by M-ZLIT's rows, and at
+step 1 also by phase 31's G4, whose seal keys Poly1305 through `pl-otk`.
+**Fixed:** `the` checks an ascription by subtyping with a contravariant domain
+(`lib/typing/kernel.chiral:1033-1034`). A def at a wider floor or bound
+ascribed at the narrower type loads (probes 26, 27, and probe 30, which runs it),
+and the reverse is refused (probe 29). A1 does not convict M-CTRW, M-ZERO or
+M-ZERO-B, and their red sets and A1's killers are fixed at `:420`, `:434`,
+`:621` and `:622`. Each still has its killer, N2 or N4.
+
+**R1.** CP-76 (`records/crypto-primitives.md:706-714`) took (ii); it is applied
+at `:16-22`, `:65`, `:81-107`, `:136-139`, `:154-156`, `:178`, `:484-487` and
+`:496`. One remnant of (i) stood outside a ⚑ at `:497-498` and is now under one.
+
+**Other fixes.** Tier: `:108` cited `.planning/protocol/reconcile.md`, now CP-76.
+Citations: `kernel.chiral` lines at `:66` and `:420`, `diag.chiral:456` to
+`:495` at `:368`, the RFC state rows `:353-356` and `:364-367` at `:75` and
+`:377`, V5 to V9's counters at `:380`. Forged key: `:225` states the zero-fill
+window from step 1 to step 3 with its end, rows F1 and F2 then, and N54 after.
+Timing: `:480` claims the source form alone and names `K54` for emitted code.
+Neighbours: `:646` says the gate identities inherit `N91`'s unbuilt-as-stated
+form; `:651` moves A1's `cha-block0` program and the counter-0 fixtures under
+step 4's identity; `:666` says `keyguar` is unbuilt; `:736` owes the wire map's
+two rows to `E407`.
+
+**Held.** `K78`'s fold: no value-level refusal and no sum on `chacha-block`,
+PRB-115 closing at step 1 (`:709-716`). `E84`'s respelling is owed to whichever
+lands second (`:717-726`). Order and waits (`:150-170`, `:686-697`): step 1 waits
+on no build, and step 3 alone carries the `Bits` move. No step branches on a
+key, nonce or message byte (`lib/crypto/chacha.chiral:35-50`, `:168-176`). The
+bench never reaches counter 0 (`tools/bench/crypto-kernel.sh:78`, `(<i 0 i)`),
+so `:575-576` holds.
+
+**Prior art.** Unchanged from §2 and §6: no `FD` row pins how a library keeps
+an AEAD key from raw ChaCha20 at counter 0, and the libsodium and Wycheproof
+`FD` row stays owed. This run did no web research.
+
+**Next:** implementation of step 1, after the memopts track finishes. The
+owed list of §6 (`:732-737`) stands, plus the wire map's rows.
