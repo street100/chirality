@@ -3,8 +3,8 @@ element: E246
 slug: one-time-key-key-material
 title: "**The one-time key: key material one consumer spends, built only by a named generator that itself spends an unrepeatable input**"
 design: arcs/parts/crypto-primitives-K55.md
-status: audited
-updated: 2026-11-22
+status: draft
+updated: 2026-11-23
 ---
 
 # E246 SPEC: **The one-time key: key material one consumer spends, built only by a named generator that itself spends an unrepeatable input**
@@ -37,7 +37,7 @@ updated: 2026-11-22
 - **Non-goals:**
   - rewiring `aead-seal` and `aead-open` onto the record: `crypto-primitives/K58`
     (`records/author-calls.md:714`, option (a));
-  - the nonce token, the failure cap and the replay window: `crypto-primitives/K30`,
+  - the nonce token, the failure cap and the replay window: `crypto-primitives/K30`, ⚑ *2026-11-23, CP-112: `K30` is `E414`, SPEC `audited`; §9*
     `K47`;
   - the export control itself, and its kept def: `enforcement/N54`; import scope:
     `enforcement/N53` (`E331`); a module naming its importers:
@@ -45,7 +45,7 @@ updated: 2026-11-22
   - the session key's counter-0 confinement, the premise steps 4 and 5 rest
     on (§2): `crypto-primitives/K58` with `K57`'s typed entry `E253`
     (`docs/arcs/crypto-primitives-arc.md:1223`, the ⚑ of 2026-11-22); ⚑ *2026-11-22, CP-97: homed in `E253`, its step 1 for the entries and its step 4 for `cha-block0`'s reach (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:550`, `:629-646`), with `K58` part 5 removing `pl-otk`; §7*
-  - the tag's own index: `K56` (`E254`), design Q7;
+  - the tag's own index: `K56` (`E254`), design Q7; ⚑ *2026-11-23, CP-112: `E214`'s census names an unindexed tag out of an `Otk` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1440-1443`), so the tag's index lands here, `(OtkOut i ou-tag)` from step 2; §9*
   - wiping a spent key's bytes: `key-custody/KC17`, design Q8;
   - the Poly1305 and ChaCha20 kernels. Each is a primitive in its own right with
     its own element (`E254`, `E253`); this element changes neither.
@@ -86,9 +86,9 @@ forgery and the bare-kernel repeat that hold until `enforcement/N53` and
 | the kept kernel, `K55.md:184`; `poly1305-mac` at `lib/crypto/poly1305.chiral:183-185` | kept by N54's question (2), a kept def, or by typing the kernel's key at `Kb` "with `pl-otk` returning a `Kb`"; "either closes O1" | the kernel casing a `Kb` needs `Kb`'s constructor in the kernel's module. Then `crypto/otk` cannot build a `Kb` for a drawn, derived or password key without an exported maker, which is a forgery route. With `Kb` in `crypto/otk`, `poly1305-mac` cannot case it | constrains. The `Kb` route holds only with the record, its four generators and the kernel in one module. This SPEC puts the record in its own module (the ledger's module key `otk`, `docs/elements/ledger.md:499`) and keeps the kernel to named importers. Two forms give that reach: `enforcement/N91` on `crypto/poly1305`, the module naming `crypto/otk`, phase 31's G3 fixture root, `E254`'s judge and, after `K58`, the AEAD's own module (`docs/arcs/enforcement-arc.md:1698`, `open`, `E246` among its consumers); or N54's question (2) giving a kept def with that reach. The design takes the same reading since CP-85 (`K55.md:184`, §8 point 4, `:583-598`), and which form holds is N91's and N54's design. An answer giving neither reach triggers a `revisit` of this SPEC, with the record's module as its subject. ⚑ *2026-11-22, CP-97: "phase 31's G3 fixture root" and `E254`'s judge go on N91's list as module identities, never `<root>`, which every root loads as; a fixture module on the list is a door; the identity form waits on N91's design saying what tells a gate run from a product run (`docs/arcs/enforcement-arc.md:1698`); §7* |
 | the kernel's other callers | the gate reaches the kernel from phase 31's G3 alone (`K55.md:414`) | G3 calls `poly1305-mac` at `tools/test/crypto.sh:212`, and `E254`'s audited gate calls `poly1305-mac`, `f-mul`, `f-final` and `f5` from outside the module (`E254` SPEC §2, `:51`; `K56.md:507`, Q19). `pl-otk` has no caller outside `crypto/poly1305`. Nothing under `lib/` or `prog/` imports `crypto/poly1305`; `tools/test/crypto.sh:152` does | constrains. The kernel-keeping step keeps phase 31 and `E254`'s phase green through the same named-importer reach. The design names `E254`'s gate since CP-85 (`K55.md:414`, `:431`) |
 | `otk-chacha0`'s session key, `K55.md:393-395` | `K57`'s block entry takes `ChaKey` and `ChaNonce` and refuses `Bytes` | `E253` SPEC step 1 defines them (`:194-215`), `status: blocked` on its R1 (`:16-17`, `:65`): the AEAD's three calls in `poly1305.chiral` are `K58`'s | constrains. `otk-chacha0` calls `chacha-block` at counter 0 on `E253`'s typed entry and slices bytes 0 to 31 itself, as `pl-otk` does at `poly1305.chiral:209-210`. `pl-otk` stays with the AEAD until `K58` rewires it. `E253` step 1's counter type is owed an amendment from the counter-0 home below (`docs/arcs/parts/crypto-primitives-K78.md:132-141`): a narrower refinement, entry reach or key type, never a value-level refusal, which would refuse this generator's own call. Steps 4 and 5 call counter 0 in whatever form that amendment gives. ⚑ *2026-11-22, CP-97: the `E253` SPEC is `audited`, R1 settled at (ii) (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:6`, `:16-22`); its amendment gave the entries `(refine I64 (>= 1) (< 4294967296))` and block 0 one total def, `cha-block0` (`:205`, `:215`, `:573`), so `otk-c0-bytes` applies `cha-block0` and slices bytes 0 to 31 (step 4, §7)* |
-| the nonce `otk-chacha0` hands back, owed by the audit as `K58`'s A1 (`K55.md:537-540`) | unstated in rule 1 | `K30`'s token is a bare linear `porttype` the seal reads its value from (`docs/arcs/parts/crypto-primitives-K30.md:161-168`); the seal still needs the nonce for counter 1 and for the wire | constrains. `otk-chacha0` spends the token and returns a linear result record holding the key and the token's nonce as a `ChaNonce` (step 4). The token read is a crossing, so `otk-chacha0` is an effect (`=>`), and `crypto/otk`'s `(module …)` form restates its category at that step under the form `K30`'s SPEC gives the crossing |
+| the nonce `otk-chacha0` hands back, owed by the audit as `K58`'s A1 (`K55.md:537-540`) | unstated in rule 1 | `K30`'s token is a bare linear `porttype` the seal reads its value from (`docs/arcs/parts/crypto-primitives-K30.md:161-168`); the seal still needs the nonce for counter 1 and for the wire | constrains. `otk-chacha0` spends the token and returns a linear result record holding the key and the token's nonce as a `ChaNonce` (step 4). The token read is a crossing, so `otk-chacha0` is an effect (`=>`), and `crypto/otk`'s `(module …)` form restates its category at that step under the form `K30`'s SPEC gives the crossing. ⚑ *2026-11-23, CP-112: the token is `(NonceTok j nm-chacha)`, a linear record over the bare `RawTok`, its constructor kept by `N54`, read by `nonce-take-chacha` as 8 B (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:279`); the crossings bind in `ports/nonce`, so `crypto/otk` keeps `(cat A)` and restates nothing (`:87` there); `otk-chacha0` returns `(OtkC0R s-chacha0 32 j)`; §9* |
 | `otk-draw`'s input, `K55.md:234-235` | "E215's cap, the secret draw going into custody's carrier" | E215's law 2 bars a crypto module from importing the entropy registry (`docs/arcs/parts/crypto-primitives-K18.md:286-287`), and E215 step 1 refuses a crypto module whose closure reaches `ports/ports` or `ports/file` (`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:135-141`). `lib/capability/secret.chiral:16` imports `ports/ports` | constrains. The caller's draw spends E215's cap. `otk-draw` takes the draw's result in custody's linear carrier, which law 2's "arrives as an argument or through custody" admits, and spends it. The step waits on `KC17`'s carrier having a closure with no port in it. The design takes this reading since CP-85 (`K55.md:235`, §8 point 8), and the randomness design's revisit (CP-84, `records/crypto-primitives.md:769`) keeps its Axis 1: every draw crosses the cap to the generator below it |
-| E214's census, `E214` SPEC step 5 | the record takes E214's key term (`K55.md:182`, Q7) | every importer of `crypto/keyix` states one `(List KeyGuar)` line (`E214` SPEC `:25-31`, `:152-166`). An extent declaring an indexed output holds exactly one send exit and one receive exit (`:274-275`). C6 prints the tree's lines (`:290-293`) | constrains. `crypto/otk` states `otk-guar` holding `g-brand` and `g-path`, as `keyix`'s line does (`:164`), and declares no indexed output (the tag's index is `K56`'s), so the exit count does not read it. If E214 lands first, C6's expected print gains `otk` in step 1's commit |
+| E214's census, `E214` SPEC step 5 | the record takes E214's key term (`K55.md:182`, Q7) | every importer of `crypto/keyix` states one `(List KeyGuar)` line (`E214` SPEC `:25-31`, `:152-166`). An extent declaring an indexed output holds exactly one send exit and one receive exit (`:274-275`). C6 prints the tree's lines (`:290-293`) | constrains. `crypto/otk` states `otk-guar` holding `g-brand` and `g-path`, as `keyix`'s line does (`:164`), and declares no indexed output (the tag's index is `K56`'s), so the exit count does not read it. If E214 lands first, C6's expected print gains `otk` in step 1's commit. ⚑ *2026-11-23, CP-112: `Otk` is in the key set (`E214` §8, §10), so `otk-mac` and `otk-xor` returning unindexed results out of an `Otk` are named; from step 2 `crypto/otk` declares the indexed output `(OtkOut i u)` and holds exactly one send exit, `otk-out-wire`, and one receive exit, `wire-otk-out`; §9* |
 | the census carrier, `K55.md:354-357` | a source scan or a signature walk, the SPEC's | `E214` SPEC builds its census on `lib/evidence/blob-owner.chiral` over every `crypto/` extent, its type heads resolved (`:102-109`) | constrains. C1 and R1 are a signature walk over `crypto/otk`'s extent on the same instrument |
 | the export map | every def and constructor leaves its module | `exports-of` (`lib/module/loader.chiral:211`) maps each through `def->export` (`:202`) | agrees: q6 and q7. N54 changes it |
 
@@ -153,7 +153,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   constructor (`open`); `E208`'s judge floor (built).
 - **Target:** new `lib/crypto/otk.chiral`, `(module crypto/otk (cat A) (alt upper))`
   on `poly1305.chiral:22`'s precedent, importing `prelude/prelude`,
-  `crypto/keyix`, `crypto/keyguar`; new `tools/test/otk.sh`, new
+  `crypto/keyix`, `crypto/keyguar` (⚑ *2026-11-23, CP-112: and from step 6, the first step that applies `b32-bytes`, `crypto/keccak-sponge` (`docs/arcs/parts/crypto-primitives-K35.md:1102`); step 4 adds `crypto/nonce-cell`, `crypto/domain` and `crypto/chacha`; §9*); new `tools/test/otk.sh`, new
   `prog/gate-otk.chiral` (entry `gate-otk-main`, a raw entry module importing
   `evidence/gate-judge` and `evidence/expect` and never `crypto/otk`, no
   `extern`, no `porttype`), fixtures under `tools/test/samples/e246/`;
@@ -186,12 +186,12 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   `native-protocol/N6` (`open`) is the word op's later home and is no wait: the
   op is the same `bxor` when N6 gathers it.
 - **Target:** `lib/crypto/otk.chiral`: `PadR`, `otk-xor`, a run helper.
-- **Change:** `(data PadR () (pad-ok (out Bytes)) (pad-len (want I64) (got I64)))`.
+- **Change:** `(data PadR () (pad-ok (out Bytes)) (pad-len (want I64) (got I64)))`. ⚑ *2026-11-23, CP-112: `(data PadR ((i KeyIx) (u OtkUse)) (pad-ok (out (OtkOut i u))) (pad-len (want I64) (got I64)))`, and `otk-xor` returns `(PadR i ou-pad)`: `E214`'s census names an unindexed result out of an `Otk`. This step also declares `OtkUse`, `OtkOut`, `otk-out-wire` and `wire-otk-out`; §9*
   `otk-xor (-> (0 s Src) (0 n I64) (0 i KeyIx) (=> (1 k (Otk s n i)) Bytes PadR))`
   cases `k`, cases `kb` inline, and returns `pad-len` when `(blen msg)` differs
   from `(blen b)` (q9), else the XOR in one accumulator `bcat` per 64-byte run,
   on `cx-run`'s shape (`chacha.chiral:168-175`). Generic in `Src`: the pad takes
-  all four classes (rule 3). Rows added: N2, N3, A2. Mutant: M-P.
+  all four classes (rule 3). Rows added: N2, N3, A2. Mutant: M-P. (⚑ *CP-112: and T3, mutant M-T3; §9*)
 - **Size:** S, about 20 lines.
 
 ### Step 3: the kernel kept
@@ -212,7 +212,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
 - **Size:** S, a few lines, by N91's or N54's form.
 
 ### Step 4: `otk-chacha0` and the MAC consumer
-- **Rests on:** `crypto-primitives/K30`'s token (`designed`, `unminted`, blocked on
+- **Rests on:** `crypto-primitives/K30`'s token (`designed`, `unminted`, blocked on ⚑ *2026-11-23, CP-112: `K30` is `E414`; the token's names land at its step 2 and its claim at its step 3, which lands before this step; Q2 and Q3 are ruled (`records/author-calls.md:682`, `:683`); also `E253`'s `cha-key-b32`, landing in this step's commit; §9*
   its Q2 and Q3); `E253`'s `ChaKey`, `ChaNonce` and typed `chacha-block` (SPEC
   `blocked`, R1), with its counter type in the form the counter-0 home's
   amendment gives (§2); `E243`'s gate (SPEC audited; q1 lowers today); step 3,
@@ -220,44 +220,44 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   claim rests on the counter-0 premise (§2), homed on `K58`'s row with `E253`;
   the step builds before it holds and does not claim it. ⚑ *2026-11-22, CP-97: the `E253` wait is its step 1 (SPEC `audited`, R1 settled (ii)), which defines `ChaKey`, `ChaNonce` and `cha-block0`; was "typed `chacha-block` (SPEC `blocked`, R1), with its counter type in the form the counter-0 home's amendment gives". The premise's home is `E253` step 4; §7*
 - **Target:** `lib/crypto/otk.chiral`: `otk-c0-bytes`, `OtkC0R`, `otk-chacha0`,
-  `TagR`, `otk-mac`.
+  `TagR`, `otk-mac`. ⚑ *CP-112: no `TagR`; `otk-mac` returns step 2's `(OtkOut i ou-tag)`; §9*
 - **Change:**
   - `otk-c0-bytes (-> ChaKey ChaNonce Bytes)`, kept in the module, is
     `(bslice (cha-block0 key nonce) 0 32)`: the file's one counter-0 call,
     `cha-block0` applied and the slice each written once, and the def both entries ⚑ *2026-11-22, CP-97: was `(bslice (chacha-block key nonce 0) 0 32)` and "the literal 0"; `chacha-block` at 0 does not load from `E253` step 1 (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:205`, `:539-541`) and block 0 is `cha-block0` alone (`:573-576`); §7*
     call (step 5), so M-1 and M-2 edit one site and V1 convicts both.
-  - `otk-chacha0` takes the session key as `E253`'s `ChaKey` under its index
+  - `otk-chacha0` takes the session key as `E253`'s `ChaKey` under its index ⚑ *2026-11-23, CP-112: `otk-chacha0 (-> (0 j KeyIx) (=> (Key j) (1 t (NonceTok j nm-chacha)) (OtkC0R s-chacha0 32 j)))`. The `ChaKey` is `(cha-key-b32 (key-bytes k))`, one conversion and no parse; the nonce is `cha-nonce-of` over four zero bytes and `nonce-take-chacha`'s 8 B, its one parse; `OtkC0R` takes its class, length and index as parameters, since a field at a concrete index does not load (probe 5); §9*
     `i` and spends one `K30` token. It reads the token's nonce, which consumes the
     token, applies `otk-c0-bytes` and returns
     `(otk-c0-r (1 k (Otk s-chacha0 32 i)) (nonce ChaNonce))`. That record is
     linear by E242. It is an effect (`=>`), and the module's category line is
-    restated under `K30`'s crossing form.
-  - `otk-mac (-> (0 i KeyIx) (=> (1 k (Otk s-chacha0 32 i)) Bytes TagR))` cases
-    `k` and `kb` inline and returns `(tag-r (poly1305-mac b msg))` (O12, q1).
+    restated under `K30`'s crossing form. ⚑ *CP-112: `(cat A)` stands and nothing is restated (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:87`)*
+  - `otk-mac (-> (0 i KeyIx) (=> (1 k (Otk s-chacha0 32 i)) Bytes TagR))` cases ⚑ *2026-11-23, CP-112: `(=> (1 k (Otk s-chacha0 32 i)) Bytes (OtkOut i ou-tag))`, out through `otk-out-wire`. The census names `TagR` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1440-1443`) and admits a `Wire` result only where the domain holds no key (`:268` there); §9*
+    `k` and `kb` inline and returns `(tag-r (poly1305-mac b msg))` (O12, q1). ⚑ *CP-112: `(otk-out (poly1305-mac b msg))`*
     Its domain names `s-chacha0` and 32 alone. `:696` is ruled (a): the pair sits
     at one site, `K58`'s, and no bare Poly1305 site comes, so rule 3 holds.
   - Guarantee line beside it, rule 3's tier: uniform up to ChaCha20's PRF
     advantage (FD-102 §2 to §4). Its one-use reading is true only once the
     counter-0 premise holds (§2). ⚑ *2026-11-22, CP-97: from `E253` step 4's commit; §7*
-  - Rows added: A1, N1, I1. Mutants: M-N, M-I.
+  - Rows added: A1, N1, I1. Mutants: M-N, M-I. ⚑ *CP-112: and I2, I3, E2; mutants M-J, M-E; §9*
 - **Size:** S to M, about 25 lines.
 
 ### Step 5: the receiver's entry
 - **Rests on:** step 4, and through it `E253` step 1 (⚑ *2026-11-22, CP-97*) and the counter-0 premise for its claim, N91
-  or N54's kept def, N53 and N54; `K30`'s failure cap (`K30` Q3, `NEEDS-AUTHOR`), which the
+  or N54's kept def, N53 and N54; `K30`'s failure cap (`K30` Q3, `NEEDS-AUTHOR`), which the ⚑ *2026-11-23, CP-112: Q3 is ruled, 2^-50 per key on the canonical profile, set per profile (`records/author-calls.md:683`); the handle is `(FailCap j nm-chacha)` from `recv-epoch-chacha` or `recv-child-chacha`, `E414` step 2, its claim from step 3; §9*
   entry's signature takes once `K30`'s SPEC fixes its form; `K47`'s replay window
   (FD-102's `q_v`); `E248`'s `pin-open` and pin reader (SPEC audited) for V0 to V2.
 - **Target:** `lib/crypto/otk.chiral`: `otk-chacha0-open`, its verdict sum.
-- **Change:** `otk-chacha0-open` takes the session key, a received `ChaNonce`,
+- **Change:** `otk-chacha0-open` takes the session key, a received `ChaNonce`, ⚑ *2026-11-23, CP-112: `otk-chacha0-open (-> (0 j KeyIx) (=> (Key j) ChaNonce Bytes I64 I64 (OtkOut j ou-tag) (1 f (FailCap j nm-chacha)) (OtkV j nm-chacha)))`: the key, the received nonce, the MAC input, the associated data's length, the ciphertext's length without its tag, the received tag, the cap. `nonce-admit-chacha` runs before the MAC and `nonce-fail` on a mismatch; §9*
   the MAC input, the received tag and `K30`'s failure-cap handle, and returns
-  `(data OtkV () (otk-match) (otk-mismatch))`. It builds the counter-0 key
+  `(data OtkV () (otk-match) (otk-mismatch))`. ⚑ *CP-112: `(data OtkV ((i KeyIx) (m NonceMode)) (otk-match (1 f (FailCap i m))) (otk-mismatch (1 f (FailCap i m))) (otk-long (1 f (FailCap i m))) (otk-stopped (1 d (CapDead i m))))`, every arm carrying the cap or its `CapDead` (probe 1); §9* It builds the counter-0 key
   through step 4's `otk-c0-bytes`, the second planned counter-0 caller and no
   second call site, and spends it inside: `otk-mac`, then the 16-byte compare that reads
   every byte (`te-fold`'s shape, `poly1305.chiral:232-239`). No key and no key
   byte leaves it (rule 2). Rows added: R1, V0, V1, V2, read from `RFC8439` through
   `pin-open` under `pv-fixed`: the key RFC8439:1276-1278, the nonce from the
   fixed-common part and IV at RFC8439:1280-1284, the MAC input RFC8439:1351-1361,
-  the tag RFC8439:1366-1367. Mutants: M-R, M-1, M-2.
+  the tag RFC8439:1366-1367. Mutants: M-R, M-1, M-2. ⚑ *2026-11-23, CP-112: the RFC's key cannot become a `(Key j)`, which only a derivation builds (`key` kept, `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:166`); V0 to V2 run under `recv-epoch-chacha`'s key with the RFC's nonce and MAC input and a minted tag. Rows also T1, T2, V3, V4; mutants M-T1, M-T2, M-A, M-F; §9*
 - **Size:** S to M, about 20 lines module, about 50 judge.
 
 ### Step 6: `otk-derive`
@@ -267,7 +267,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
 - **Target:** `lib/crypto/otk.chiral`: `OtkR`, `otk-derive`.
 - **Change:** `(data OtkR ((s Src) (n I64) (i KeyIx)) (otk-ok (1 k (Otk s n i))) (otk-short (want I64) (got I64)))`.
   `otk-derive` takes `(w n I64)` and the derived child `(Key (kd p d))` that
-  `E216`'s edge returns, reads it through `key-bytes`, and returns an
+  `E216`'s edge returns, reads it through `key-bytes` (⚑ *2026-11-23, CP-112: and `b32-bytes`, `key-bytes` returning `Bytes32`; the compare at `n` stays, `docs/arcs/parts/crypto-primitives-K35.md:1103`*), and returns an
   `(Otk s-prf n (kd p d))`, or `otk-short` when its length differs from `n`.
   Tier: the keyed sponge's PRF bound (`docs/elements/catalog.md:665`). Rows
   added: S2. Mutant: M-S, red S2 at this step.
@@ -316,7 +316,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   on shredtower against base 1,473 and 20 (`e725a009`). The implement wave
   re-takes its baseline at its own base.
 - **Expected:** one new phase, `otk.sh` judged by `prog/gate-otk.chiral`, every
-  row green and twelve mutants each killed on its pinned red set. Phase 31,
+  row green and twelve mutants each killed on its pinned red set. (⚑ *CP-112: thirty rows and nineteen mutants; §9*) Phase 31,
   `E254`'s phase and E214's phase stay green. The suite moves by that phase alone.
 - **Named phase:** the `run_phase` line step 1 adds, at the next free number.
 - **Rows** (needles are the measured messages, design O13 to O24 and q1 to q9):
@@ -326,10 +326,10 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   - A1 the MAC over one generator's key, exit 16. A2 the pad over a matching message, its exit (added here: the pad has no accept row in the design, and M-P needs one beside N3).
   - N1 a 16-byte key at `otk-mac`, `type mismatch`; N2 a pad at a consumer of another index, `type mismatch`; N3 a pad over a message of another length, `pad-len`, the fixture's exit naming it.
   - S1 to S3 an `s-drawn`, `s-prf` and `s-pwd` key at `otk-mac`, `type mismatch`.
-  - I1 `otk-chacha0` handed raw nonce bytes, `type mismatch`.
+  - I1 `otk-chacha0` handed raw nonce bytes, `type mismatch`. ⚑ *CP-112: I2, I3, E2, T1 to T3, V3 and V4 are §9's*
   - F1 a constructor built outside, F2 a key cased outside, each importing and not importing `crypto/otk`: N53's and N54's needles, measured at their builds. F3 the `Bytes`-keyed kernel called from a module outside `crypto/poly1305`'s named importers, importing it and not importing it: N91's needle, or N54's kept-def needle if question (2) holds the reach, measured at that build. ⚑ *2026-11-22, CP-97: F3's admitted side, G3 and `E254`'s judge, needs their gate identities, N91's form, which waits on N91's design; a fixture module standing in for one is a door; §7*
   - C1 every export of `crypto/otk` that takes a key is a named consumer, and no export's codomain carries a key's bytes. R1 `otk-chacha0-open`'s codomain carries no key. Both by the signature walk on `blob-owner`.
-  - V0 the fixture's key, nonce, MAC input and tag equal the pin lines; V1 `otk-chacha0-open` over them returns `otk-match`; V2 the tag's last byte changed returns `otk-mismatch`.
+  - V0 the fixture's key, nonce, MAC input and tag equal the pin lines; V1 `otk-chacha0-open` over them returns `otk-match`; V2 the tag's last byte changed returns `otk-mismatch`. ⚑ *CP-112: the key is `recv-epoch-chacha`'s, its bytes pinned, the tag minted; §9*
   - No row tests the counter-0 premise: its refusal is the home's row (`K58` with `E253`, §2), and today a raw call reaches counter 0 (the design's K1 and K2). ⚑ *2026-11-22, CP-97: the home's rows are `E253`'s N4 (step 1, K1's and K2's spellings refused at load) and N5 (step 4, the core's list) (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:617`, `:672-675`); §7*
 - **Mutants**, each actually built and run:
 
@@ -350,7 +350,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
 
   M-1 and M-2 are `pl-otk`'s two mutants, which `E254` hands to this element
   (`E254` SPEC `:33`, `:297`).
-- **Done when:** the phase prints every row green and each of the twelve mutants
+- **Done when:** the phase prints every row green and each of the twelve mutants (⚑ *CP-112: nineteen*)
   matching its pinned red set, phases 31 and `E254`'s and E214's are green, and the
   compiler blob is byte-identical across the build rule's generations.
 
@@ -360,7 +360,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   - the AEAD's two entries on the record: `crypto-primitives/K58`
     (`records/author-calls.md:714`). `K58`'s A2 reads both entries calling the
     MAC consumer; under rule 2 only the seal does (`K55.md:537-540`).
-  - the failure cap's value and the replay window: `K30` Q3, `K47`.
+  - the failure cap's value and the replay window: `K30` Q3, `K47`. ⚑ *2026-11-23, CP-112: Q3 is ruled; the cap is `cap-chacha` at the receiving open's `ℓ_m`, `⌊2^53/(ℓ_m+1)⌋` from 2^-50 (`records/author-calls.md:683`; `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:310-315`), held per receiving open; the replay window, and with it a cap per key, stays `K47`'s; §9*
   - the export form: `enforcement/N54`; the named-importer control:
     `enforcement/N91`. Between them they give step 3 its form, and an answer
     giving neither reach moves the record's module (§2).
@@ -370,7 +370,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
     nothing §2.8.2's tag misses, and reading a key's bytes outside the module is
     what this element forbids.
   - a seal-side vector through `otk-chacha0`: it needs a token at the RFC's
-    nonce, and `K30`'s site table holds no row for this AEAD (`K55.md:541-542`).
+    nonce, and `K30`'s site table holds no row for this AEAD (`K55.md:541-542`). ⚑ *2026-11-23, CP-112: the site table holds the parcel's row (`docs/arcs/parts/crypto-primitives-K30.md:462-464`); the RFC's nonce carries the fixed part `07 00 00 00`, which a token's four zero bytes never give (`:426-429` there), so the limit stands*
   - the pad's allocation figure: `records/author-calls.md:715` (`unreviewed`)
     decides whether the pad XOR falls under requirement 5's zero per block; the
     figure is `crypto-primitives/K20`'s gate.
@@ -397,7 +397,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
     imports `ports/ports` today (`lib/capability/secret.chiral:16`).
   - `crypto-primitives/K56`: if the tag's index lands in `crypto/otk`, E214's
     one-send-exit rule (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:274-275`) meets two outputs there, the tag
-    and the pad.
+    and the pad. ⚑ *2026-11-23, CP-112: it lands here, and one indexed output `(OtkOut i u)` over `OtkUse` carries both, `E244`'s `(DuplexOut i u)` form, so one send exit and one receive exit serve the tag and the pad; §9*
   - the design's two stale items this SPEC found, `records/author-calls.md:696` ruled (a) and `K24`
     as `E248` with `records/author-calls.md:734` dissolved, are closed by the revisit CP-85
     (`records/crypto-primitives.md:778`; `K55.md:271`, `:375`, §8 points 1
@@ -601,11 +601,11 @@ commit 4. This SPEC's waits forbid that: step 1 rests on `N53` and `N54`
 | 3 | this SPEC's steps 1 and 2 | as at 1 |
 | 4 | `N91` built, or `N54`'s question (2) giving the kernel's reach | as at 1 |
 | 5 | this SPEC's step 3 | as at 1 |
-| 6 | this SPEC's steps 4 and 5, `otk-c0-bytes` on `cha-block0` | as at 1 |
+| 6 | this SPEC's steps 4 and 5, `otk-c0-bytes` on `cha-block0` ⚑ *CP-112: after `E414` step 3; §9's table places the nonce cell's three steps* | as at 1 |
 | 7 | `K58` part 5: `aead-seal` and `aead-open` onto the record, `pl-otk` gone | as at 1 |
 | 8 | `E253` step 4, which needs `N91` built even where commit 4 took `N54`'s form | true at the loader |
 
-Steps 4 and 5 name `E253` step 1 as their wait. ⚑ *re-audit 2026-11-22: their other waits, `K30`'s token and failure cap, `K47`'s window, `E243`'s gate and `E248`'s reader (steps 4 and 5), sit outside this table and move none of its rows. Steps 6 to 8 rest on step 1 and their own waits, so they land anywhere after commit 3* Steps 6 to 8 of this SPEC
+Steps 4 and 5 name `E253` step 1 as their wait. ⚑ *re-audit 2026-11-22: their other waits, `K30`'s token and failure cap, `K47`'s window, `E243`'s gate and `E248`'s reader (steps 4 and 5), sit outside this table and move none of its rows. Steps 6 to 8 rest on step 1 and their own waits, so they land anywhere after commit 3* ⚑ *CP-112: `K30`'s token and cap are `E414`'s, inside §9's table* Steps 6 to 8 of this SPEC
 commute with commits 6 to 8. `E253`'s rows 2 and 4 are owed this correction
 outside this file; its rows 3 and 5 stand.
 
@@ -734,3 +734,311 @@ table, `:812` with them, `K58` part 5 added to step 4's waits, and the `E246`
 gate identity dropped from `:646`. The design's text at
 `docs/arcs/parts/crypto-primitives-K55.md:398`, `:649-650` and `K58`'s design,
 as §7 states.
+
+## 9. The nonce cell's token and cap, from the revisit against the E414 SPEC (2026-11-23)
+
+`revisit`, CP-112. **Trigger:** `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md`
+(`status: audited`): its step 2 exports (`:274-295`), the lines it owes this SPEC
+(`:530-558`) and its audit (§6, `:598-692`). Read beside three sources those lines
+reach: `records/author-calls.md:682` and `:683`, both `ruled` 2026-10-14;
+`docs/arcs/parts/crypto-primitives-K35.md` §11 (`:949-1115`), this SPEC's lines at
+`:1102-1104`; and `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md` §10
+(`:1241-1475`), its finding on `:235` at `:1440-1443`. **Verdict: AMEND.** Shape B and
+the eight steps stand. Where this section and §1 to §8 differ, the ⚑ on the earlier
+line points here. No line above this section moved.
+
+### What the token and the cap are
+
+| name | from `E414` step 2 | here |
+|---|---|---|
+| `NonceTok` | `((i KeyIx) (m NonceMode))` over one `RawTok` at quantity 1, `ntk` kept by `N54` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:264-269`, `:332`) | `otk-chacha0`'s token, at `(NonceTok j nm-chacha)` |
+| `nonce-take-chacha` | `(-> (0 i KeyIx) (=> (1 t (NonceTok i nm-chacha)) Bytes))`, 8 B little-endian (`:279`) | the nonce's last 8 B |
+| `FailCap`, `CapDead` | the same two indices, `fcap` and `capdead` kept (`:267-268`) | the opener's cap and its stopped form |
+| `AdmitR`, `nonce-admit-chacha` | `adm-ok` and `adm-long` with the cap, `adm-stopped` with a `CapDead`; the admit takes the associated data's and the ciphertext's lengths (`:270-271`, `:291`) | first in the opener |
+| `FailR`, `nonce-fail` | `fail-live` with the cap, `fail-stopped` with a `CapDead` (`:271-272`, `:292`) | after a mismatch |
+| `recv-epoch-chacha`, `recv-child-chacha` | a callback `(=> (Key j) (1 f (FailCap j nm-chacha)) R)`, `ℓ_m` as `(refine I64 (>= 1))` (`:288`) | the opener's key and cap |
+| `NonceMode`, `nm-chacha` | `crypto/domain` (`:264-266`) | the mode index |
+
+The crossings bind in `ports/nonce`, and a module that calls a crossing binds none
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:87`), so `crypto/otk`
+keeps `(cat A) (alt upper)` and restates nothing (`:89`, `:233-234`).
+
+### `otk-chacha0`
+
+```
+(data OtkC0R ((s Src) (n I64) (i KeyIx))
+  (otk-c0-r (1 k (Otk s n i)) (nonce ChaNonce))
+  (otk-c0-nlen (got I64)))
+(def otk-chacha0
+  (-> (0 j KeyIx) (=> (Key j) (1 t (NonceTok j nm-chacha)) (OtkC0R s-chacha0 32 j))) …)
+```
+
+The body, in order: the `ChaKey` is `(cha-key-b32 (key-bytes k))`; `nonce-take-chacha`
+consumes the token and gives 8 B; the 12 B nonce is `cha-nonce-of` over four zero
+bytes and those 8 B (`docs/arcs/parts/crypto-primitives-K30.md:418-420`);
+`otk-c0-bytes` gives 32 B, and the key is `(otk (kbytes …))` at `s-chacha0`, 32 and
+`j`. A token from another key's cell cannot seal under this key: the key and the token
+share `j` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:387`, row L2).
+
+- **The record's indices are parameters.** `(otk-c0-r (1 k (Otk s-chacha0 32 i)) …)`,
+  as `:232` wrote it and `E414`'s owed line repeats it (`:539` there), does not load:
+  a `data` field naming a constructor as an index fails `load: data-group: unknown name
+  s-chacha0` (probe 5), and `(FailCap i nm-chacha)` in a verdict's field fails the
+  same way. `OtkC0R` takes `s`, `n` and `i` and `otk-chacha0` returns it at
+  `s-chacha0`, 32 and `j`, the form of `E414`'s `(NextR i m)` (`:269` there).
+- **Where `Bytes32` becomes a `ChaKey`.** `key-bytes` returns `Bytes32`
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:158`), its width
+  checked once where the bytes were built, by `bytes32-of` at a root or by `derive`
+  (`docs/arcs/parts/crypto-primitives-K35.md:1017-1026`). `cha-key` is kept from
+  `N54` (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:49`, `:518`),
+  which lands before step 1, so `crypto/otk` builds a `ChaKey` only through ChaCha20's
+  module. `cha-key-of (-> Bytes ChaKeyR)` (`:199` there) would parse 32 B whose width
+  the type already states, with a `kr-len` arm no input reaches: the second parse
+  `docs/arcs/parts/crypto-primitives-K35.md:863` refuses for custody's carrier. The
+  ChaCha20 SPEC owes one total def, `cha-key-b32 (-> Bytes32 ChaKey)`, `(lam (b)
+  (cha-key (b32-bytes b)))`, in `crypto/chacha` importing `crypto/keccak-sponge` for
+  `Bytes32` and `b32-bytes`, and in `crypto/chacha-key` from `E253` step 4. `Bytes32`'s
+  commit, `E206` step 0, lands after `E253` step 1
+  (`docs/arcs/parts/crypto-primitives-K35.md:991`), so the def lands in this SPEC's
+  step 4 commit, as `E253`'s text writes it. `otk-chacha0` and `otk-chacha0-open` each
+  apply it once to `key-bytes`' result: one conversion, with no parse and no arm.
+  `docs/arcs/parts/crypto-primitives-K35.md:1024` and `:1104` read `b32-bytes` of
+  `key-bytes` at this site; `otk-derive` keeps that reading (`:270`).
+- **The nonce.** `nonce-take-chacha` returns `Bytes`, whose width no type states, so
+  `cha-nonce-of` is the value's first and only parse, the count K35's table gives a
+  first width (`docs/arcs/parts/crypto-primitives-K35.md:1025-1026`). Its `nr-len` arm
+  is `otk-c0-nlen`, unreached while `nonce-le64` writes 8 B
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:376`, row E1), the token
+  consumed on both arms. `docs/arcs/parts/crypto-primitives-K30.md:421-422` builds this
+  nonce "by a total def in `crypto/otk`", which needs `cha-nonce`, kept by `N54`; that
+  line is owed. A take typed at its width would remove the arm, and that is `E414`'s
+  to give.
+
+### The tag and the pad under `E214`'s census
+
+`Otk` is in the key set
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1270-1273`). A def
+naming a key returns an indexed type, `Unit`, `Wire` only as a send exit whose domain
+holds no key, or an unfed binder (`:268` there), and an unindexed result passes only
+beside an indexed output at the key's index (`:311-314` there). `otk-mac`'s `TagR`
+(`:235`) and `otk-xor`'s `PadR` (`:189-190`) are unindexed results out of an `Otk`, so
+both are named: `E214`'s finding names the first (`:1440-1443` there), and the second
+falls to the same reading. A send exit is barred, since `otk-mac`'s domain holds the
+key. Both return an indexed type.
+
+```
+(data OtkUse () (ou-tag) (ou-pad))
+(data OtkOut ((i KeyIx) (u OtkUse)) (otk-out (ob Bytes)))
+(data PadR ((i KeyIx) (u OtkUse)) (pad-ok (out (OtkOut i u))) (pad-len (want I64) (got I64)))
+(def otk-out-wire (-> (0 i KeyIx) (0 u OtkUse) (=> (OtkOut i u) Wire)) …)
+(def wire-otk-out (-> (0 i KeyIx) (w u OtkUse) (=> Wire (Maybe (OtkOut i u)))) …)
+```
+
+- `otk-mac` returns `(OtkOut i ou-tag)` and `otk-xor` returns `(PadR i ou-pad)`.
+  `otk-out-wire` and `wire-otk-out` are the extent's one send exit and one receive
+  exit, the count `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:274-275`
+  asks of an extent; `PadR` holds an `OtkOut` and two lengths, and its bytes leave
+  through the same exits once cased. `wire-otk-out` at `ou-tag` returns nothing for a
+  wire other than 16 B. This is `E244`'s `(DuplexOut i u)` over `DuplexUse` with
+  `wire-duplex-out`
+  (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:709-713`,
+  `:722-723`), and it answers the collision §5 owed `K56` (`:398-400`).
+- The use index keeps a pad's output from the opener's tag (probe 3); the key's index
+  keeps another key's tag out (probe 4, its twin exit 3).
+- The census reads `OtkC0R` as a key holder, `OtkV` as an indexed handle, and `OtkOut`
+  and `PadR` as indexed outputs. `crypto/otk`'s C6 row
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:636`) gains the two
+  exits from step 2, in the commit landing second.
+- The four declarations land at step 2, whose `otk-xor` is the first def returning one.
+
+### `otk-chacha0-open`, the receiving side
+
+```
+(data OtkV ((i KeyIx) (m NonceMode))
+  (otk-match (1 f (FailCap i m))) (otk-mismatch (1 f (FailCap i m)))
+  (otk-long (1 f (FailCap i m))) (otk-stopped (1 d (CapDead i m))))
+(def otk-chacha0-open
+  (-> (0 j KeyIx) (=> (Key j) ChaNonce Bytes I64 I64 (OtkOut j ou-tag)
+                      (1 f (FailCap j nm-chacha)) (OtkV j nm-chacha))) …)
+```
+
+- **What it takes on receive.** The key and the cap come from one receiving open,
+  `recv-epoch-chacha` or `recv-child-chacha`, inside its callback at `j`
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:288`). A receiving open
+  hands out no cell and no token (`:24-25`, row C2 at `:404-406`), so the opener spends
+  neither. The nonce is the received `ChaNonce`, which `K58`'s open parses from the
+  wire by `cha-nonce-of`. The MAC input is `Bytes`, its layout `K58`'s, still open
+  between survivors (a) and (g) of `records/author-calls.md:715`
+  (`docs/arcs/parts/crypto-primitives-K58.md:891-896`). The two `I64`s are the
+  associated data's length and the ciphertext's length without its tag, the admit's
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:291`, `:313-314`). The
+  tag arrives through `wire-otk-out` at `j`.
+- **The order.** `nonce-admit-chacha` first: `adm-stopped` answers `otk-stopped` and
+  `adm-long` answers `otk-long`, before any key is built. On `adm-ok`: the key by
+  `otk-c0-bytes` over `(cha-key-b32 (key-bytes k))` and the nonce, `otk-mac`, and the
+  16-byte compare that reads every byte. A match answers `otk-match`; a mismatch calls
+  `nonce-fail`, `fail-live` answering `otk-mismatch` and `fail-stopped` `otk-stopped`.
+  Every arm carries the cap or its `CapDead` back for `cap-close` or `cap-dead-close`,
+  and no key byte leaves (rule 2, R1). `OtkV` is a handle result, which the census
+  admits (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1317`).
+- **The limit it inherits.** The cap counts the failures of one receiving open. Two
+  receiving opens over one received epoch or parent value count apart under one key,
+  so the ruled 2^-50 holds per receiving open; a receiver accepting each value once is
+  `K47`'s (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:518-523`). The
+  cap is `cap-chacha ℓ_m`, sound at any `ℓ_m` because the admit refuses a longer
+  message (`:86` there). The admit holds of the two lengths it is handed. That they are
+  the lengths inside the MAC input is `K58`'s open, which computes all three from one
+  received packet; the row is owed there.
+
+### Rows and mutants
+
+| row | step | program | expected |
+|---|---|---|---|
+| I2 | 4 | a def handing `otk-chacha0` a `(Key a)` and a `(NonceTok b nm-chacha)`, `E414`'s L2 form | `type mismatch` |
+| I3 | 4 | `otk-chacha0` handed a `(NonceTok j nm-duplex)` | `type mismatch` |
+| E2 | 4 | one ChaCha open, three tokens, three `otk-chacha0`; each returned `ChaNonce` set beside `cha-nonce-of` of `000000000000000000000000`, `000000000100000000000000`, `000000000200000000000000`, read through `chacha-block` at counter 1 under `(cha-key-b32 (key-bytes k))` | equal at all three; `otk-c0-nlen` at none |
+| T1 | 5 | `otk-chacha0-open` handed an `(OtkOut a ou-tag)` beside a key and cap at `b` (probe 4) | `type mismatch` |
+| T2 | 5 | an `(OtkOut j ou-pad)` at the opener's tag (probe 3) | `type mismatch` |
+| T3 | 2 | `wire-otk-out` at `ou-tag` over 15, 16 and 17 B | nothing, a tag, nothing |
+| V3 | 5 | V1's inputs under `recv-epoch-chacha` at `ℓ_m` 8, nine blocks offered (12 B and 114 B) | `otk-long` |
+| V4 | 5 | V2's inputs at `ℓ_m` 2^52, a cap of 1 | `otk-stopped` |
+
+**V0 to V2.** The RFC's key cannot become a `(Key j)`: `key` is kept and only a
+derivation builds one
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:166`). The fixture
+opens `recv-epoch-chacha` at `ℓ_m` 16 over a fixed root, link node and epoch,
+`E414`'s fixture form (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:366-367`).
+V0 checks `b32-bytes` of `key-bytes` against its pin, and the nonce (RFC8439:1280-1284),
+the MAC input (RFC8439:1351-1361) and the tag against theirs; V1 reads `otk-match`; V2,
+the tag's last byte flipped, reads `otk-mismatch`. The tag is minted outside the tree
+over the pinned key bytes: block 0 by `openssl enc -chacha20` at counter 0 over 64
+zero bytes, its first 32 B the Poly1305 key, the tag by `openssl mac` with `POLY1305`
+over the MAC input, commands and version in the pin's `.meta`, `E253`'s V14 form
+(`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:383`, `:387`). The
+mint is owed once `E206`, `E216` and `E414` step 2 give the key's bytes, and until
+then V0 to V2 are "once pinned", as V14 is. M-1 and M-2 stay red at V1, since the
+minted tag is computed apart from `crypto/otk`. RFC8439:1366-1367 stays a pin of the
+vector and no row's expected value.
+
+**Reach.** A1 and E2 need a token, so their fixtures call `open-epoch`, whose reach
+`E414` step 3 narrows to the drawing caller and the gate's identities
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:332-336`). `E246`'s gate
+identity joins that reach in `N91`'s form, which waits on `N91`'s design, as F3's does
+(§7). The refusal rows I1 to I3, T1, T2 and N1 take the key and the token as
+parameters and call no open, so the reach never decides them.
+
+| mutant | edit | red set |
+|---|---|---|
+| M-J | `otk-chacha0`'s token at a second index, `(0 b KeyIx)` with `(1 t (NonceTok b nm-chacha))` | I2, the mutant `E414` hands its consumers (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:459-460`) |
+| M-E | the four zero bytes written after the token's 8 B | E2 |
+| M-T1 | the opener's tag at a fresh `(0 a KeyIx)` | T1 |
+| M-T2 | the opener's tag generic in `(0 u OtkUse)` | T2 |
+| M-T3 | `wire-otk-out` without its 16 B test | T3 |
+| M-A | the opener skips `nonce-admit-chacha`, the cap passed straight to the compare | V3 |
+| M-F | a mismatch answered `otk-mismatch` with the cap, `nonce-fail` skipped | V4 |
+
+I3 carries no mutant: `nonce-take-chacha`'s mode refuses a duplex token, `E414`'s L3
+and ML1 (`:388`, `:451` there), and a mode-generic `otk-chacha0` does not load around
+that take. **Rows: thirty**, twenty-two before and eight here. **Mutants: nineteen**,
+twelve before and seven here; §4's and §7's "twelve" read nineteen.
+
+### The order across elements
+
+| commit | what lands | the premise |
+|---|---|---|
+| 1 | `E253` step 1 | false, as §7 |
+| 2 | `N53` (`E331`) and `N54` | as at 1 |
+| 3 | this SPEC's steps 1 and 2 | as at 1 |
+| 4 | `N91` | as at 1 |
+| 5 | this SPEC's step 3 | as at 1 |
+| 6 | `E414` step 3 | as at 1 |
+| 7 | this SPEC's steps 4 and 5, with `cha-key-b32` | as at 1 |
+| 8 | `K58` part 5 | as at 1 |
+| 9 | `E253` step 4 | true at the loader |
+
+`E414` step 1 touches no crypto module
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:139`) and lands any time
+before commit 6. Its step 2 rests on `E214` steps 1 and 2, `E216` step 2, `E206` step 5
+and `E207`'s two mode arms (`:140`, `:253-258`), and `E214` step 1b rests on `N53` and
+`N54` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1338-1341`), so
+`E414` step 2 lands after commit 2 and before commit 6; its "may land before `N53`"
+(`:140`) is owed. Its step 3 waits on `N53`, `N54` and `N91`, lands after commit 4
+beside or before commit 5 (`:141`), and before commit 7, which spends the token and the
+cap. Steps 4 and 5 wait on `E414` step 3 for their claim and on its step 2 for their
+names. Steps 6 to 8 land anywhere after commit 3. `E253`'s rows 2 and 4 (`:692`,
+`:694` there) are owed this order.
+
+### The two author calls
+
+- `records/author-calls.md:682`, the restart rule, `ruled` 2026-10-14: a fresh epoch
+  per open (R2) for a wire session, a derived nonce for a seal at rest. `:215` read
+  it as blocking the token.
+- `records/author-calls.md:683`, the forgery probability per key, `ruled` 2026-10-14:
+  2^-50 per key on the canonical profile, set per profile, a stricter bound owed to a
+  hardened profile after the optimization work. `:215`, `:247` and `:363` read it as
+  open.
+
+### Probes
+
+Five scratch programs, one at a time, `bin/chirality run` at 512 MB, peak 22 MB,
+sources in the session scratch `e246-rev/`, unarchived. Each declares `KeyIx`, `Key`,
+`NonceMode`, `Src`, `Otk`, `OtkUse`, `OtkOut`, `PadR`, `NonceTok`, `FailCap`, `CapDead`,
+`OtkC0R` and `OtkV` in this section's form, `I64` standing in for `Bytes` and `Fd`
+minted by `adopt-fd` for each raw handle, as `E414`'s probes do.
+
+| probe | the program | the loader |
+|---|---|---|
+| 1 | `otk-chacha0` spending a token, `otk-mac`, `otk-chacha0-open` matching, the verdict closed | runs, exit 10 (`otk-match`) |
+| 2 | `otk-xor` to `(PadR j ou-pad)`, cased, out through `otk-out-wire` | runs, exit 8 |
+| 3 | an `(OtkOut j ou-pad)` at the opener's tag | `load: type mismatch` |
+| 4 | an `(OtkOut a ou-tag)` at the opener beside a key and cap at `b`; the twin at one index | `load: type mismatch`; twin exit 3 |
+| 5 | a `data` field `(Otk s-chacha0 32 i)` | `load: data-group: unknown name s-chacha0` |
+
+First drafts: `OtkC0R`, `OtkV` and `PadR` with constructor indices in their fields
+failed as probe 5 does (`s-chacha0`, `nm-chacha`, `ou-pad`). A `<-` binding the take's
+`I64` before a `case` failed `let binder usage mismatch`, the form `E414`'s probe 18 met
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:66-69`), and loads with
+the take returning a record cased at once; step 4's body binds the take's `Bytes` in a
+form that loads, re-measured at the build.
+
+### Prior art
+
+`E244`'s `(DuplexOut i u)` and its two exits are the tree's form for one keyed output
+over a use sum. FD-102 (`records/findings.md:3760`) prices the receiver's `q_v`, the
+reading the cap per receiving open takes. Query run over `records/findings.md`
+headings for `poly1305`, `tag`, `aead`, `one-time` and `nonce`: FD-95, FD-99, FD-101
+and FD-102, none pricing a tag indexed by its key or a verdict that hands its failure
+budget back. How published verifiers return a failure budget beside the verdict is
+unpinned and owed research, beside §5's list.
+
+### Owed outside this file
+
+- `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:194-201`:
+  `cha-key-b32 (-> Bytes32 ChaKey)` beside `cha-key-of`, `crypto/chacha` importing
+  `crypto/keccak-sponge`, landing in `E246` step 4's commit; `:638-640`, in
+  `crypto/chacha-key` from step 4; `:692`, `:694`, the order above.
+- `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:140`: step 2 lands after
+  `N53` and `N54`, through `E214` step 1b. `:536-552`: met, with `OtkC0R` and `OtkV`
+  taking their indices as parameters (probe 5) and the received tag an
+  `(OtkOut j ou-tag)`. `:332-336`: `E246`'s gate identity on the epoch opens' reach.
+- `docs/arcs/parts/crypto-primitives-K30.md:421-422`: the nonce is one `cha-nonce-of`
+  parse in `crypto/otk`, `cha-nonce` being kept by `N54`.
+- `docs/arcs/parts/crypto-primitives-K35.md:1024`, `:1104`: `otk-chacha0` hands
+  `key-bytes`' `Bytes32` to `cha-key-b32`.
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:636`: `crypto/otk`'s
+  C6 row gains `otk-out-wire` and `wire-otk-out` from `E246` step 2; `:1316-1317`:
+  `(OtkC0R s-chacha0 32 j)` and `(OtkV j nm-chacha)`; `:1440-1443`: `otk-xor` falls to
+  the same reading, both answered here.
+- `docs/arcs/parts/crypto-primitives-K58.md:811-818`: the seal's tag is
+  `(OtkOut i ou-tag)` out through `otk-out-wire`; the open builds the received tag by
+  `wire-otk-out`, handles `otk-c0-nlen` and `OtkV`'s four arms, and passes the lengths
+  of the associated data and ciphertext it puts in the MAC input, with a row.
+- `docs/arcs/enforcement-arc.md:1698`: `N91`'s list for the epoch opens gains
+  `E246`'s gate identity.
+- `docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:37`: the tag's index
+  is `E246`'s `OtkOut`.
+
+**Re-audit.** Bounded, SPEC level: the ⚑ lines of CP-112 (`:40`, `:48`, `:89`, `:91`,
+`:156`, `:189`, `:194`, `:215`, `:223`, `:229`, `:234`, `:235-236`, `:242`, `:247`,
+`:251`, `:253`, `:260`, `:270`, `:319`, `:329`, `:332`, `:353`, `:363`, `:373`, `:400`,
+`:604`, `:608`), the status at `:6`, and this section.
