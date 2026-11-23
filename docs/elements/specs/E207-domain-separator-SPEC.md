@@ -3,7 +3,7 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -1013,7 +1013,7 @@ rests step 2 on them. Two `DeriveUse` arms and one field sum join step 1:
   `nm-ix` follows declaration order and is encoded as `rs-ix` and `lk-ix` are,
   one `F` byte (`docs/arcs/parts/crypto-primitives-K23.md:162`). `NonceMode`'s
   value leaves `L` unchanged, so it is `F`, as §7 reads `RStep` against
-  `TagLen`'s exception (`:621-625`). `d-child nm-parent` is written and no open reaches it, the
+  `TagLen`'s exception (`:621-625`). `d-child nm-parent` is written, and no `Node` is derived under it: `open-child` at `nm-parent` derives a `Key` there with a cell whose tokens no open spends (`docs/arcs/parts/crypto-primitives-K30.md:804-806`; ⚑ re-audit, §11). It is the
   label of a deeper chain `E414` leaves to `K35`
   (`docs/arcs/parts/crypto-primitives-K30.md:801-806`).
 - **The tags.** `DeriveUse` writes 64 to 71 with 67 held for `d-stage s`
@@ -1094,7 +1094,7 @@ N3's programs below and M29, M30. Neither step waits on `E414`; `E414`'s step
 **Gate rows and mutants.** G1 and G3 read the six new blocks (`:150`, `:152`).
 N3 gains five programs that must fail to load: `(enc-derive (d-epoch-mode 2))`
 and `(enc-derive (d-child 3))`, `load: type mismatch` (the trigger's probe two,
-probe one here); `(enc-derive (d-child lk-mac))`, `load: lk-mac checked against
+probe one here); `(enc-derive (d-child lk-mac))` and `(enc-derive (d-epoch-mode lk-mac))` (⚑ re-audit, §11, its probe two), `load: lk-mac checked against
 a different data type`; `(enc-derive (d-epoch-mode nm-other))`, `load: unknown
 name nm-other` (probe five). Their twins, `(enc-derive (d-epoch-mode nm-chacha))`
 and `(enc-derive (d-child nm-parent))`, compile. Each mutant changes one token,
@@ -1118,7 +1118,7 @@ and the field mutants one declaration with its case, as M16 and M20 do:
   same two, and the parent's values seal. G3 red on two equal pairs, and G1;
   G4 and G5 hold.
 - **M29** `d-epoch-mode`'s field declared `(m I64)`, its encoder writing `m`
-  through `dm-b1`: `(enc-derive (d-epoch-mode 2))` compiles, so N3 goes red, and
+  through `dm-b1`: `(enc-derive (d-epoch-mode 2))` compiles and the twin `(enc-derive (d-epoch-mode nm-chacha))` fails, `load: nm-chacha checked against a non-data type` (⚑ re-audit, §11, its probe one), so N3 goes red twice, and
   `(d-epoch-mode 3)` prints a fourth string (probe two). Step 1's fixture and
   N2's hand `d-epoch-mode` a `NonceMode` arm and fail to load, so it is scored
   on N3's programs alone, as M16 is.
@@ -1197,3 +1197,142 @@ The SPEC reads `draft` until a bounded SPEC re-audit of this section and the
 `:95`, `:97`, `:103`, `:107`, `:108`, `:111`, `:115`, `:131`, `:133`, `:134`,
 `:150`, `:152`, `:156`, `:181`, `:187`, `:190`, `:300`, `:804`, `:808`,
 `:959`, `:978`. Lines 1 to 994 keep their numbers.
+
+## 11. SPEC re-audit, 2026-11-23: §10 and its in-place lines (CP-108)
+
+**Verdict: PASS after 6 fixes.** Region: §10 (`:996-1199`), the 26 lines its
+last paragraph lists, and the earlier lines §10 could make false. No
+author-tier FLAG.
+
+- **Arithmetic, from the SPEC's text alone.** This audit's own scratch
+  enumeration built each string from the field sums at `:93-95`, the arms at
+  `:96-98`, the lengths at `:103-104`, the tags at `:108` paired with the arms
+  in the order `:97` lists them, and `left_encode` by AUSP800185:458-466.
+  `DigestUse` 4 arms, 4 strings; `DeriveUse` 9 arms, 18 strings; `DuplexUse` 5
+  arms, 7 strings. Eighteen arms, twenty-nine strings, 29 × 28 = 812 ordered
+  pairs, none equal and none a prefix of another, 3 to 5 B, every tag in its
+  quarter, none at a held tag. The list equals the revisit's string for string,
+  so the SPEC states one set. N2 is 4 + 18 + 7 = 29; the sums are eight.
+- **Contexts.** Each new label fixes `F` at one byte, so `enc(u)` delimits
+  itself (`docs/arcs/parts/crypto-primitives-K23.md:164-167`); the parent
+  follows at 32 B, held by `derive`'s `Bytes32`
+  (`docs/elements/specs/E206-keccak-sponge-SPEC.md:360`); the context is one
+  field and last. `d-epoch-mode m` takes the 16 B `Epoch` at all three values,
+  the parent form included: `open-epoch-parent` and `recv-epoch-parent` derive
+  the parent node from the link node over the epoch
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:285`, `:289`,
+  `:302-303`). `d-child m` takes the parent token's 8 B, `nonce-le64` of its
+  word (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:303-305`).
+  A context last in the input needs no length for injectivity, so two
+  distinct (label, parent, context) triples give two distinct strings whatever
+  length a caller of `derive-key` passes; `epoch-of` and `pval-of` fix the
+  lengths the opens use (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:84`).
+- **Three labels that yield a node.** `d-link` makes the link node from a
+  pairing output, no context
+  (`docs/arcs/parts/crypto-primitives-K35.md:239`); `d-ratchet rs-node` makes
+  a chain step's node from a `Ratchet`, written only inside `ratchet`, empty
+  context (`:459`, `docs/arcs/parts/crypto-primitives-K35.md:628-639`);
+  `d-epoch-mode nm-parent` makes a parent node per epoch open from the link
+  node, the epoch its context, its children the `d-child` keys. Tags 64, 70
+  and 72 differ in byte 0, so no two of them share a string under any parent
+  or context. Each is a distinct edge, differing in its parent's kind, its
+  context and what consumes its child, and the extension rule gives a distinct
+  use its own arm (`docs/arcs/parts/crypto-primitives-K23.md:209-214`). `E214`'s
+  index records the label in a derived key's term
+  (`docs/arcs/parts/crypto-primitives-K36.md:170`), so a node from one edge is
+  refused where another edge's is asked; one shared arm would leave the bytes
+  apart through the context alone and the index blind to the edge. FIX: this
+  bullet; §10 named the edges and did not say why the three node labels stand
+  apart.
+- **`d-epoch` beside `d-epoch-mode`.** Who uses which: `d-epoch`, tag 68, is
+  the compartment epoch key's alone, its parent the unwrapped compartment
+  root and its context the 16 B epoch
+  (`docs/arcs/parts/crypto-primitives-K64.md:186`), sealed with the place and
+  version as nonce and no nonce cell; `d-epoch-mode m`, tag 72, is `E414`'s
+  epoch opens' alone; `d-child m`, tag 73, is `E414`'s child opens' alone
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:297-305`). No
+  key is reachable two ways. In bytes, a `d-epoch` key over a link node and an
+  epoch differs from a `d-epoch-mode` key over the same two in byte 0, and M26
+  shows the prefix that a shared lead would open. In type, each open hands its
+  callback the key and the cell at a binder rigid inside the callback
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:297-299`), and
+  a seal handed a key and a token at two indexes fails to load (L2,
+  `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:387`), so a key
+  a caller derives through `derive-key` under either label never meets a
+  cell's token. The rule binds by convention past that point, since every
+  constructor is exported (`:212-215`, GAP-28). FIX: this bullet; §10 stated
+  why `d-epoch` keeps its bytes and named no user of each label.
+- **A `Key` at `nm-parent`.** `open-epoch` is generic in its mode
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:284`), so at
+  `nm-parent` it derives a `Key` whose bytes equal the `Node`
+  `open-epoch-parent` derives over the same link node and epoch, the one-kind
+  limit `E216` pins (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:447-452`,
+  D3 at `:126`). The pair needs one `Epoch` handed to two opens, `E414`'s third
+  door (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:152`),
+  closed at its step 3; alone, that open's cell holds parent tokens and its
+  callback holds no `Node` at the rigid index to spend them. No byte here
+  moves. Owed to `E414`'s next revisit: name the pair beside that door, or
+  keep `open-epoch`'s mode to `nm-duplex` and `nm-chacha`. FIX on the same
+  grounds at `:1016`: it read that no open reaches `d-child nm-parent`, and
+  `open-child` at `nm-parent` does
+  (`docs/arcs/parts/crypto-primitives-K30.md:804-806`).
+- **Gate soundness.** The enumeration recomputed M25 to M28, M31 and M32:
+  M25 three equal pairs with `d-log`, M26 three prefix pairs under `d-epoch`,
+  M27 three equal pairs with `d-epoch-mode`, M28 two equal pairs, M31 and M32
+  a changed block under a tag held alone. Each changes a printed block, so
+  none is equivalent, and each module still loads. M29 and M30 load the
+  module and fail only the fixtures that hand the arm a `NonceMode` value, so
+  each is scored on N3. FIX: `:1095` counted five refusing programs and
+  listed four; the fifth, `(enc-derive (d-epoch-mode lk-mac))`, is now on
+  `:1097`. FIX: M29 (`:1121`) named one red; its twin fails too. N3's new rows
+  are now five refusing programs and two twins, as `:1095-1100` state.
+  Probes, 2026-11-23 at `cd236627`, `bin/chirality run` at 512 MB, over the
+  revisit's scratch module: probe one, M29's module, `(d-epoch-mode nm-chacha)`
+  fails `load: nm-chacha checked against a non-data type`; probe two,
+  `(d-epoch-mode lk-mac)`, fails `load: lk-mac checked against a different
+  data type`; probe three, `(d-child nm-other)`, fails `load: unknown name
+  nm-other`; probe four, `(d-epoch-mode nm-parent)`, exits 74, which is 72
+  plus 2.
+- **Counts on the in-place lines.** `:22`, `:111`, `:150`, `:181` twenty-nine;
+  `:103` nine 256s; `:108` nine `DeriveUse` tags; `:131`, `:156` 29 as
+  4 + 18 + 7; `:152` 812; `:93` five field sums; `:190`, `:959` thirty-two;
+  `:300` 29 + n. Step 1 holds 26 mutants and step 2 holds 6 (`:115`, `:134`,
+  `:187`, `:1133-1135`). All agree with §10 and with each other.
+- **Citation truth.** At source: `docs/arcs/parts/crypto-primitives-K30.md:785-796`,
+  `:801-806`, `:851-868`, `:891-901`, `:952-988`;
+  `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:84`, `:253-254`,
+  `:264-266`, `:284-289`, `:300-305`;
+  `docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:176-181`;
+  `docs/arcs/parts/crypto-primitives-K23.md:162`, `:164-167`, `:175`, `:196`,
+  `:209-214`; `docs/arcs/parts/crypto-primitives-K45.md:211`;
+  `docs/arcs/parts/crypto-primitives-K64.md:186`; FD-75 at
+  `records/findings.md:2960`; RFC8446:5053-5060 and :5285-5286.
+- **Code-forces honesty.** No new target; `NonceMode` takes `LogKey`'s
+  measured form, and the probes above run it.
+- **Plan sizing.** Step 1 gains two arms, one field sum, six blocks and six
+  mutants, one commit outside the compiler's closure; step 2 gains two `case`
+  arms, five programs and two mutants.
+- **Residue.** Every `E#` named is minted; `K6`, `K35`, `K45`, `K47`, `KC99`
+  and `KC100` are named as rows.
+
+**Owed in other files, which this audit leaves unedited.** §10's list
+(`:1137-1184`) holds. FIX: it missed these lines:
+`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:121`
+(eight sums), `:201-203` and `:208` (eight total cases and eight counting
+cases, a name case for `LogKey` and for `NonceMode`), `:474` (eight sums);
+`docs/arcs/parts/crypto-primitives-K77.md:244` and `:438` (eight sums, eight
+total and counting cases), `:631-632` and `:634` (eight sums, eight total and
+counting cases); `docs/arcs/parts/crypto-primitives-K35.md:243` (the duplex key
+also a `Key` under `d-epoch-mode m` and `d-child m`); and every citation into
+`docs/banks/wire.md` past `:883`, which moves when the eleven rows land
+(`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:75`,
+`:82`, `:135`, `:440`, `:474`, `:558`, `:771`, `:820`;
+`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:736`;
+`docs/arcs/parts/crypto-primitives-K63.md:1087`, `:1228`). `E212`'s `:115`
+needs no change: its `DeriveUse` case counts three for each new arm, and
+`NonceMode` leaves `L` unchanged, so it takes no `TagLen`-style case.
+
+**Prior art.** Unchanged from §10; no query run.
+
+The SPEC reads `audited`. Lines edited in place: `:6`, `:1016`, `:1097`,
+`:1121`. Lines 1 to 1199 keep their numbers.
