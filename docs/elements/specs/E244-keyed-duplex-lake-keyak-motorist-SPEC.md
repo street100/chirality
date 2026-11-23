@@ -3,8 +3,8 @@ element: E244
 slug: keyed-duplex-lake-keyak-motorist
 title: "**The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**"
 design: arcs/parts/crypto-primitives-K19.md
-status: audited
-updated: 2026-11-22
+status: draft
+updated: 2026-11-23
 ---
 
 # E244 SPEC: **The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**
@@ -62,9 +62,9 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 | the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 ⚑ *2026-11-22, CP-88: every root loads as `<root>`, so the core's importer list (`enforcement/N91`) never admits a root; the fixture's core calls sit in a keyed fixture module under `tools/test/samples/e244/` that the fixture roots import and the list names, and the allowed set of rows 16 and 16a is that module, `crypto/keyak` and the core's own extents (§9)* |
 | row 16a's census | `E219`'s form at phase 44 (`:248`, `:787-797`) | `ur-census` reads crypto extents and the arc's ports alone (`lib/evidence/user-refusal.chiral:57-58`, `:175`) against an allowed set by prefix (`:45-49`); `evidence/blob-owner` gives each symbol's owner over the whole blob (`:7-11`) | constrains: row 16a is a census of every extent, in this gate's judge over `evidence/blob-owner`. E219's module is unchanged |
 | requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`). ⚑ *2026-10-15, CP-64: R5a's 0 has two accounts beside the core's, E205's permutation and `E251`'s constructions, 208 B a `KeccakSt` (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:30`, `:125`); the zero is the cell remedy's, `emitted-speed/X1` to `X3`, under `crypto-primitives/K20`'s law (§7, §8; read "`crypto-primitives/K20`'s" until the re-audit)* |
-| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit ⚑ *2026-11-22, CP-83, CP-88: the revisit landed and the SPEC was re-audited (`docs/elements/specs/E207-domain-separator-SPEC.md:6`): `x-seal (tlen TagLen)` and `d-commit` in `DeriveUse` at `0x45` (`:97-98`), twelve arms and sixteen strings; step 1 waits on no element and on the order holding the crypto lane (`:119`). Steps 3 to 5 wait on E207 built; read "with that revisit" until this line* |
+| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit ⚑ *2026-11-22, CP-83, CP-88: the revisit landed and the SPEC was re-audited (`docs/elements/specs/E207-domain-separator-SPEC.md:6`): `x-seal (tlen TagLen)` and `d-commit` in `DeriveUse` at `0x45` (`:97-98`), twelve arms and sixteen strings (⚑ *2026-11-23, CP-113: eighteen arms and twenty-nine strings, `docs/elements/specs/E207-domain-separator-SPEC.md` §11, `:1211-1215`*); step 1 waits on no element and on the order holding the crypto lane (`:119`). Steps 3 to 5 wait on E207 built; read "with that revisit" until this line* |
 | the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built ⚑ *2026-11-22, CP-88: both SPECs are audited (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md`, `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md`). E212's steps 2 to 4 wait on this SPEC's steps 3 and 4, so step 3 waits on E212 step 1 alone, the table and the floor; it waits on E214 steps 1 and 2, the key, its reader, `Wire`, the guarantee sum and `with-root` (§9)* |
-| the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build |
+| the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build ⚑ *2026-11-23, CP-113: `K30` is `E414`, SPEC `audited` (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:6`); step 4 waits on its step 3, the keep and the reach, which lands after its steps 1 and 2 (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:137-141`, `:159-162`); the token, the receiving start and the cap are §11* |
 | the duplex sites | `:696` open (Q19 at `:263`) | `records/author-calls.md:696` is `ruled` 2026-10-14: the duplex at every 8 B site, the lock seal, the vault at rest and every other 16 B site ⚑ *2026-11-22, CP-88: every other but the parcel's payload sealed end to end, which the row gives the ChaCha20-Poly1305 pair (`K58`); the duplex carries the parcel's 8 B per-hop check alone (`docs/banks/wire.md` Shard 7)* | agrees: the module is the same either way, as Q19 says |
 | the build rule | outside the compiler's closure | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 (probe, `e244-spec/`, 2026-10-14) | agrees: no generations owed; each step re-runs the count |
 | the gate floor | E208's native judge (`:346`) | E205's form: front end builds, judge observes (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:130-134`); mutants by `edit` over a scratch `lib/` (`tools/test/gate-judge.sh:45-54`) under `JB_LIB` (`:96`) and `CHIRALITY_NO_CACHE=1` (`bin/chirality-resolve.sh:81`); an unchanged or empty mutant reads red (`prog/gate-shamir.chiral:641`), a survivor reads red (`:649`) | agrees |
@@ -194,23 +194,23 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 
 ### Step 4: the token entries. Waits on step 3, K30, and `records/author-calls.md:738`
 - **Target:** `lib/crypto/keyak.chiral`; the fixture and judge.
-- **Change:** `start` (32 B key, token, label) to a session, `wrap`, `unwrap`,
+- **Change:** `start` (32 B key, token, label) to a session, `wrap`, `unwrap`, ⚑ *2026-11-23, CP-113: `start` takes `(Key i)`, `(1 n (NonceTok i nm-duplex))` and the label at run time and returns the session beside the token's 8 B `v` (§11 item 1); `unwrap` runs on a receiving session alone, from `recv-start`, which takes the received `v` and `(1 f (FailCap i nm-duplex))` (§11 item 2); `open` and `open-committed` take the cap; every token entry returns `v`*
   `end`; `seal` and `open` as one-message sessions; `keystream` as the wrap of
   `n` zero bytes under `x-keystream` (Q16); `wrap-key` as `seal` of a 32 B key
   under `x-wrap` at τ 128. Forget false everywhere. The start-tag flag of
   `seal`, `open` and the session pair is `:738`'s, written once as a module
   constant of `crypto/keyak` when the call rules.
 - **Gate rows:** 3, 4 and 10 at the entries; row 2 extended to every entry;
-  row 8's second clause, a second session from one token fails to load.
+  row 8's second clause, a second session from one token fails to load. ⚑ *2026-11-23, CP-113: and rows 20 to 22, the cap, the receiving session and the two indices (§11 item 9)*
   Under `:738` (a), row 3 runs the first fragment at `Rs − 16` (KEYAKV2:799)
   and row 4 gains a flipped T(0) refused at start (`:761-767`).
 - **Size:** M, about 70 module lines and 130 gate lines.
-- **Waits on:** step 3; `crypto-primitives/K30` minted and built;
+- **Waits on:** step 3; `crypto-primitives/K30` minted and built; ⚑ *2026-11-23, CP-113: `E414` step 3 built, after its steps 1 and 2 (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:137-141`); `E207` built gives `nm-duplex` through step 3's wait (§11 item 1)*
   `records/author-calls.md:738`. ⚑ *SPEC re-audit 2026-11-22: and `records/author-calls.md:831`, since this step lands `end` and its name is open there (§9 item 2).*
 
 ### Step 5: the committing pair. Waits on step 4, and on E206 step 5
 - **Target:** `lib/crypto/keyak.chiral`; the fixture and judge.
-- **Change:** `seal-committed` writes `derive(d-commit, K, enc(u) ‖ v)` read
+- **Change:** `seal-committed` writes `derive(d-commit, K, enc(u) ‖ v)` read ⚑ *2026-11-23, CP-113: `K` is `key-bytes`' `Bytes32`, passed to `derive` with no parse, and the 32 B block is `b32-bytes` of `derive`'s `Bytes32` result (`docs/arcs/parts/crypto-primitives-K35.md:1099`; §11 item 4)*
   to 32 B before the cryptogram; `open-committed` recomputes it and refuses
   on a mismatch, naming the commitment, before any session starts (Q14 at
   `:258`). The start-tag flag false. The fixture computes the reference block
@@ -378,7 +378,7 @@ a step that waits is specced and held, and that is no defect at this gate.
   runs here at the core, over N built by `crypto/keyak`'s framing def. Row 2's
   mutant changes `tag`'s arity, so the base fixture no longer loads, and its
   red set is now stated as row 2 and every fixture row.
-- **Step 4: PASS, held** on `crypto-primitives/K30` and on
+- **Step 4: PASS, held** on `crypto-primitives/K30` (⚑ *`E414` since 2026-11-23, §11*) and on
   `records/author-calls.md:738`. The start-tag constant is written once when
   the call rules, and option (a)'s row changes are listed, so the hold is
   clear.
@@ -880,7 +880,7 @@ to 5 wait on it built.
 - **One exit pair.** `crypto/keyak` declares an indexed output and holds one
   send and one receive exit (item 1). The core declares no indexed type and
   holds none.
-- **The key's one reader.** `crypto/keyak` reads `(Key i)` through `key-bytes`
+- **The key's one reader.** `crypto/keyak` reads `(Key i)` through `key-bytes` ⚑ *2026-11-23, CP-113: and `b32-bytes` of its `Bytes32`, so `crypto/keyak` imports `crypto/keccak-sponge` from step 3 (`docs/arcs/parts/crypto-primitives-K35.md:1100`; §11 item 4); read "alone" as no other reader of the key*
   alone and hands the bytes to the core; it cases no `Key`.
 - **Openers.** `unwrap`, `open` and `open-committed` return plaintext with a
   `(DuplexOut i u)` or the session at the same `i` in the domain, the
@@ -1099,3 +1099,343 @@ nothing outside this file cites a line of §9.
 
 **Prior art.** No external query: the forks this run met are the tree's
 own (`K36:238` for the exit, FD-88 for the compare's path rule).
+
+## 11. Revisit against the nonce cell's SPEC, 2026-11-23 (CP-113)
+
+`revisit`, one trigger: `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md`,
+`audited` (its §6 at `:598-692`), the element that supplies the unique session
+value step 4 rests on, written after this SPEC. **Verdict: AMEND.** Shape A, P3
+and K-com stand, and so do steps 1 to 3 and 5 to 7. Step 4's entries gain their
+forms: the token on the sending side, a receiving start carrying the failure
+cap, and a plain statement of what neither guarantees. Status `draft` until a
+bounded SPEC re-audit of this section and the ⚑ lines at `:6-7`, `:65`, `:67`,
+`:197`, `:204`, `:208`, `:213`, `:381` and `:883`. Lines 1 to 1101 keep their
+numbers. In this section a bare `:NNN` cites this SPEC unless its sentence
+names another file.
+
+**Probes,** `bin/chirality run` at 512 MB at `890da273`, one at a time, peak
+22 MB, sources in the session scratchpad's `e244-rev/final/`. Each declares
+`E214`'s `KeyIx` and `Key`, `E414`'s records over an `Fd` minted by `adopt-fd`
+as `E414`'s own probes do
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:46-48`), and a
+label sum with `E207`'s five duplex arms.
+
+| probe | the program | the loader |
+|---|---|---|
+| 1 | the receiving session and its result sums declaring a field `(1 f (FailCap i nm-duplex))`, a concrete mode inside a `data` | `load: data-group: unknown name nm-duplex` |
+| 2 | the same records with the mode a parameter `(m NonceMode)` and the field `(FailCap i m)`, every signature naming `nm-duplex`; `recv-start` refusing a `v` other than 8 B, `unwrap` returning the cap on a failed check, `recv-end` returning it; one receiving start and one unwrap under a generic index | runs, exit 1 |
+| 3 | a receiving session handed to `wrap` | `load: type mismatch` |
+| 3, twin | a session from `start` handed to `wrap`, the `v` returned beside it read for its length | runs, exit 8 |
+| 4 | `start` given `(Key a)` and `(NonceTok b nm-duplex)` | `load: type mismatch` |
+| 5 | `recv-start` given `(FailCap i nm-chacha)` | `load: type mismatch` |
+
+Probe 2's first draft nested the unwrap's `case` inside an arm of the receiving
+start's and failed `load: field binder usage mismatch`; split into two defs it
+loads, the form `E414`'s probe 18 met
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:66-69`). The
+failure is the draft's and no form here depends on it.
+
+### 1. The sending side
+
+```
+start : (-> (0 i KeyIx) (=> (Key i) (1 n (NonceTok i nm-duplex)) (w u DuplexUse) (DuplexStarted i u)))
+(data DuplexStarted ((i KeyIx) (u DuplexUse)) (dx-started (sv Bytes) (1 ss (Riding i u))))
+seal  : (-> (0 i KeyIx) (=> (Key i) (1 n (NonceTok i nm-duplex)) (w t TagLen) Bytes Bytes (DuplexSealed i (x-seal t))))
+(data DuplexSealed ((i KeyIx) (u DuplexUse)) (dx-sealed (sv Bytes) (so (DuplexOut i u))))
+```
+
+`start` spends the token through `nonce-take-duplex`, which yields its value as
+8 B little-endian (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:280`,
+`:282`), and those 8 B are `v` in N = `enc(u) ‖ v` (P3, `:176`). At 5 B of label
+N is 13 B, inside the core's 150 B (Q4, `:120`). The key and the token share the
+index `i`, and a token's index is its open's, so a token from one key's cell
+cannot start a session under another key: probe 4 is refused. That is `E414`'s
+L2 at this consumer, whose convicting mutant lands here as M22a
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:459-460`). The
+session is `(Riding i u)`, the design's name
+(`docs/arcs/parts/crypto-primitives-K19.md:149`); the label is taken at run time,
+as `tag` takes its `TagLen` (`:715`), since the core needs `enc(u)` and τ.
+`seal` takes the plaintext, then the metadata.
+
+**Every token entry returns `v`.** `start` consumes the token and only the take
+reads its value, so a caller handed nothing back could not put `v` on air, and
+`K47`'s erasure needs the sender to hold it as well
+(`docs/arcs/parts/crypto-primitives-K30.md:266`). `E246`'s `otk-chacha0` returns
+its nonce in its result record for the same reason
+(`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:89`). `seal`,
+`wrap-key`, `keystream` and `seal-committed` return `DuplexSealed` at
+`(x-seal t)`, `x-wrap`, `x-keystream` and `(x-seal t)`. `v` is public and
+travels as plain bytes; the output keeps its own exit (§9 item 1).
+
+Names taken: `NonceTok` and `nonce-take-duplex` from `crypto/nonce-cell`,
+`nm-duplex` from `crypto/domain`
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:264-266`), both
+imported by `crypto/keyak` at step 4.
+
+**T(0).** Under `records/author-calls.md:738` (a) the started and sealed records
+also carry T(0), whose bytes travel; under (b) the flag is false and nothing is
+added. The call is open and this SPEC does not choose; the field is written with
+step 4's constant.
+
+### 2. The receiving side
+
+The receiver holds no token. Its key comes from `recv-epoch-duplex` or
+`recv-child-duplex`, which hand a callback `(Key j)` and
+`(1 f (FailCap j nm-duplex))` and no cell
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:287`), and it starts
+from the received `v`:
+
+```
+recv-start : (-> (0 i KeyIx) (=> (Key i) (1 f (FailCap i nm-duplex)) (w u DuplexUse) Bytes (RecvStartR i u nm-duplex)))
+(data RecvRiding ((i KeyIx) (u DuplexUse) (m NonceMode)) (recv-riding (1 rs <the core's session>) (1 rf (FailCap i m))))
+(data RecvStartR ((i KeyIx) (u DuplexUse) (m NonceMode)) (rs-ok (1 s (RecvRiding i u m))) (rs-short (1 f (FailCap i m))))
+unwrap     : (-> (0 i KeyIx) (0 u DuplexUse) (=> (1 s (RecvRiding i u nm-duplex)) Bytes (DuplexOut i u) (UnwrapR i u nm-duplex)))
+(data UnwrapR ((i KeyIx) (u DuplexUse) (m NonceMode)) (uw-ok (pt Bytes) (1 s (RecvRiding i u m))) (uw-bad (1 f (FailCap i m))) (uw-stopped (1 d (CapDead i m))))
+recv-end   : (-> (0 i KeyIx) (0 u DuplexUse) (=> (1 s (RecvRiding i u nm-duplex)) (FailCap i nm-duplex)))
+open       : (-> (0 i KeyIx) (=> (Key i) (1 f (FailCap i nm-duplex)) (w t TagLen) Bytes Bytes (DuplexOut i (x-seal t)) (DuplexOpened i nm-duplex)))
+(data DuplexOpened ((i KeyIx) (m NonceMode)) (dx-plain (pt Bytes) (1 f (FailCap i m))) (dx-bad (1 f (FailCap i m))) (dx-short (1 f (FailCap i m))) (dx-stopped (1 d (CapDead i m))))
+```
+
+What each refuses:
+
+- `recv-start` refuses a `v` other than 8 B as `rs-short`, the cap returned
+  unchanged and no permutation called; no tag was checked, so nothing counts.
+  Under `:738` (a) it also compares T(0), `nonce-admit-duplex` first and
+  `nonce-fail` on a mismatch, with two more arms, `rs-bad` holding the live cap
+  and `rs-stopped` the `CapDead`; under (b) it checks nothing and holds the two
+  arms written.
+- `unwrap` calls `nonce-admit-duplex` before the tag check and `nonce-fail`
+  after a failed one
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:290`, `:292`). A
+  match returns the plaintext and the session. A mismatch ends the session,
+  Motorist's `failed` (`:119`, `:128`), and returns the cap from `fail-live` as
+  `uw-bad` or the `CapDead` from `fail-stopped` as `uw-stopped`; the admit's
+  stopped arm returns its `CapDead` the same way. No plaintext leaves a failed
+  check (row 4; KEYAKV2:689).
+- `recv-end` returns the cap, so the next receiving start under the same
+  receiving open counts on from it. Its name follows the one
+  `records/author-calls.md:831` gives `end`, written with it.
+- `open` is `recv-start`, one `unwrap` and `recv-end`; its arguments are the key,
+  the cap, τ, the received `v`, the metadata and the cryptogram from
+  `wire-duplex-out` (§9 item 1). `open-committed` takes the cap the same way. A
+  commitment mismatch returns the cap uncounted, since a 32 B block is guessed at
+  2^-256 a try and adds nothing beside 2^-50; its session's tag check counts as
+  `open`'s does.
+
+**Records carry the mode as a parameter.** A `data` field naming a concrete mode
+is refused (probe 1). With `(m NonceMode)` a parameter the records load and
+thread the cap (probe 2), the form of `E414`'s `NextR`, `AdmitR` and `FailR`
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:269-271`) and of
+`E246`'s verdict
+(`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:253`). Every
+signature here fixes `nm-duplex`, so a cap at `nm-chacha` is refused (probe 5).
+The received `v` is `Bytes` with a refusal arm; `E414` parses its epoch and
+parent value into types because its opens' results are the callback's `R` and
+leave no arm (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:84`),
+and `recv-start` has one.
+
+**The receiving session unwraps alone.** `wrap` takes `(Riding i u)` and refuses
+a `RecvRiding` (probe 3; its twin runs, exit 8). The published mode exempts only
+such a session from the nonce requirement: *"case of a session that is dedicated
+to unwrapping only, the Motorist session being started"* (KEYAKV2:182) *"does
+not have to impose the nonce requirement to the SUV"* (KEYAKV2:183). A receiver
+that wrapped on a session started from a `v` an attacker replays would run in
+sync with its own earlier reply and leak the first differing block's difference
+(KEYAKV2:1088-1090). A reply therefore goes out in the replier's own sending
+session under its own token, and two-way traffic in one session
+(KEYAKV2:178-181) waits on `K47` accepting each value once. The sending session
+holds no `unwrap`, since no peer wraps into it.
+
+**The cap.** `cap-duplex` is 16384, 2^14, under both tag lengths
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:85`, `:294`;
+`records/author-calls.md:683`). One cap rides through every receiving session
+under one receiving open's key, and two receiving opens under one key count
+apart (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:518-523`). The
+ruled 2^-50 per key holds per receiving open; over `r` receiving opens under one
+key the bound is `r · 2^-50`
+(`docs/arcs/parts/crypto-primitives-K30.md:905-914`). The admit's stopped arm is
+unreachable from typed code: `nonce-fail` hands back a `CapDead` at the cap, so
+no live cap stands at or above it, and `cap-duplex` is above 0. It is kept
+because the admit returns it, is convicted at `E414`'s subject by MC3
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:442`), and carries
+no mutant here.
+
+### 3. Replay
+
+This SPEC guarantees nothing about replay. `recv-start` accepts any 8 B `v` under
+one key any number of times, so a receiver handed a replayed `v` and its
+cryptogram starts the same session, the tag matches, and `unwrap` returns the
+replayed plaintext as genuine. A replayed epoch frame also lets a receiver open
+its key twice and start a second count (§2, the cap). Accepting each received
+value at most once per key, across the receiver's restart, is `K47`'s
+(`docs/arcs/parts/crypto-primitives-K47.md:195`;
+`docs/arcs/parts/crypto-primitives-K30.md:930-934`). Once its window exists the
+receiving start takes its linear acceptance in place of `Bytes`, a revisit of
+this SPEC against `K47`'s design. A consumer that needs replay refused names
+`K47` in its own SPEC; `keyak-guar` claims no replay refusal.
+
+### 4. What the mode requires of the nonce
+
+The pin is KEYAKV2 (`.planning/sources/KEYAKV2.txt`, FD-86):
+
+- the session value: *"Motorist takes as input a string that must be secret and
+  (globally)"* (KEYAKV2:173) unique, *"the secret and unique value (SUV)"*
+  (KEYAKV2:174), whose requirement *"plays at the level of the session"*
+  (KEYAKV2:639);
+- a key unique to its session needs none: *"requires a secret key and possibly
+  a nonce, if the secret key is not unique for this session"* (KEYAKV2:101);
+- the cost of a repeat: *"A nonce-violation on N in general breaks
+  conﬁdentiality of part of the plaintext"* (KEYAKV2:1081); in-sync sessions
+  *"leak equality of input up to the"* first differing block (KEYAKV2:1089) and
+  the *"bitwise diﬀerence of this diﬀering block"* (KEYAKV2:1090); integrity and
+  the key survive, the violation having *"no consequences"* (KEYAKV2:1094)
+  *"for integrity and do not put the key in danger"* (KEYAKV2:1095);
+- the designers' advice, *"respect the nonce requirement on N at all times"*
+  (KEYAKV2:1079).
+
+The mechanism beside it: one token per session start, from a cell that hands each
+value out once under one open's key
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:21-24`), spent by
+`start` at that key's index. The pair (K, N) is unique per key and N alone recurs
+under other keys, the multi-target erosion KEYAKV2:1052-1058 prices and
+*"universal nonce uniqueness"* (KEYAKV2:1060) avoids; at a 32 B key the erosion
+leaves above 128 bits (`docs/arcs/parts/crypto-primitives-K30.md:238`), so the
+tree holds uniqueness per key. Step 4 lands after `E414` step 3, which shuts three
+of the nonce cell's four doors. The fourth, a compiler-known name declared at a
+false type, stays open until `E262` builds, and `keyak-guar`'s line names it until
+then (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:155-163`).
+
+### 5. The key's bytes as `Bytes32`
+
+`key-bytes` returns `Bytes32`
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:158`), and a
+cipher reads `b32-bytes` of it. `crypto/keyak` hands the core `b32-bytes` of
+`key-bytes` (`:883`), and `seal-committed` passes `key-bytes`' `Bytes32` to
+`derive` as the `d-commit` parent with no parse, the block being `b32-bytes` of
+`derive`'s result (`:213`), as
+`docs/arcs/parts/crypto-primitives-K35.md:1023` lists that parent. `b32-bytes`
+lives in `crypto/keccak-sponge`
+(`docs/elements/specs/E206-keccak-sponge-SPEC.md:34`), so `crypto/keyak` imports
+the sponge from step 3, where `name` and `tag` first read a key, beside
+`derive`'s use at step 5; under `E331` a module names only what it defines and
+its imports export, as `crypto/otk` imports the sponge for the same reader
+(`docs/arcs/parts/crypto-primitives-K35.md:967`). Step 3's wait on `E214` steps 1
+and 2 brings `E206` step 0, which holds `Bytes32`, with it.
+
+### 6. Labels
+
+`E207`'s SPEC is `audited` at eighteen arms and twenty-nine strings
+(`docs/elements/specs/E207-domain-separator-SPEC.md:1211-1215`). `:849` states it;
+`:65` read twelve and sixteen and now carries the count. No other line here
+counts arms or strings. `d-commit` stays tag 69 at 256 bits
+(`docs/elements/specs/E207-domain-separator-SPEC.md:339`).
+
+### 7. The census
+
+`E214`'s re-audit reads `seal` and `start` as returning indexed types and passing
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1314-1315`), and
+holds a receive exit to `Wire` alone with no indexed argument
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1343-1356`).
+Against that rule:
+
+| def | domain | result | reading |
+|---|---|---|---|
+| `start`, `seal` | a key, a token, run-time label or τ, bytes | `DuplexStarted`, `DuplexSealed` | indexed result; `seal`'s output leaves through `duplex-out-wire` |
+| `recv-start` | a key, a cap, a run-time label, `Bytes` | `RecvStartR` | indexed result; it takes `Bytes` and no `Wire`, so the census counts no second receive exit |
+| `unwrap`, `recv-end` | a receiving session | `UnwrapR`, a cap | indexed result |
+| `open` | a key, a cap, τ, bytes, a `DuplexOut` from the exit | `DuplexOpened` | indexed result, the opener's case (§9 item 5) |
+| `wire-duplex-out` | `(0 i KeyIx)`, `(w u DuplexUse)`, `Wire` | `(Maybe (DuplexOut i u))` | the one receive exit, unchanged: `Wire` alone and no indexed type |
+
+The receiving records hold a core session or bytes beside their caps, so none is
+an indexed handle; each is an indexed type of `crypto/keyak`'s extent, which holds
+its one exit pair over `DuplexOut` (§9 item 5). `v` is taken as `Bytes` for this
+reason too: a `Wire` beside a key into an indexed result would read as a second
+receive exit.
+
+### 8. A key that seals once (`E415`)
+
+`E415`'s chain seals entry `i` under `K_i`, derived for that entry alone from the
+`Ratchet`'s step under `d-log lk-seal`, and opens it under the same key at verify
+(`docs/arcs/parts/crypto-primitives-K63.md:529-536`; its owed line at `:797-798`).
+KEYAKV2:101 puts such a key outside the nonce requirement. By the nonce design:
+
+- **No tokenless seal.** `Key` holds its bytes at ω
+  (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:95`), so a seal
+  that takes no token takes any key any number of times, and every caller of
+  `seal` could bypass the cell. `seal` keeps its token for every key.
+- **The child open does not fit.** It derives under `d-child m` from a parent
+  token's 8 B and hands a cell that seals many times
+  (`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:286`;
+  `docs/arcs/parts/crypto-primitives-K30.md:475-481`). `K_i` derives from the
+  `Ratchet`'s step (`docs/arcs/parts/crypto-primitives-K63.md:348`) and is owed one
+  seal.
+- **A form of its own, owed by the nonce design.** An open beside the derivation
+  that makes the key, consuming that derivation's linear value and handing its
+  callback `(Key j)` and exactly one `(NonceTok j nm-duplex)` with no cell, and a
+  receiving twin handing `(Key j)` and `(FailCap j nm-duplex)`. Only a linear
+  source keeps the token single: an open over an ω `Key` or `Node` mints a second
+  token on a second call. In `E415`'s use that source is the `Ratchet`, linear by
+  its `RTok` (`docs/elements/specs/E216-derivation-hierarchy-key-held-by-SPEC.md:264`).
+  The entry is `seal` and `open` as items 1 and 2 write them; nothing is added
+  here.
+
+A step rolled back with the writer's state derives `K_i` again, and a second seal
+under it repeats `v`. That is the at-rest fork `records/author-calls.md:736` leaves
+open under `:682`'s direction, and `E415`'s named limit, a rollback of record and
+state together (`docs/arcs/parts/crypto-primitives-K63.md:348`); this SPEC does
+not close it.
+
+### 9. Gate rows, step 4
+
+| row | check | mutant, red set |
+|---|---|---|
+| 20, the cap at the receiving entries | under one `recv-epoch-duplex` at the fixture's root and epoch: `open` with a 7 B and a 9 B `v` returns `dx-short` twice; then 16383 direct `nonce-fail` calls each return `fail-live`; then `open` of a cryptogram with its tag's last bit flipped returns `dx-stopped`. Under a second receiving open: 16382 direct calls, the flipped open returns `dx-bad`, and its cap opens the genuine cryptogram to `dx-plain` with the plaintext. Each line is printed and a missing line reads red | M20a, `unwrap` returning the cap unchanged on a failed tag: the first half reads `dx-bad`, red {20}. M20b, `recv-start`'s length test dropped: the 7 B `v` starts a session whose tag fails and counts, so the 16383rd direct call returns `fail-stopped`, red {20}. M20c, `unwrap` calling `nonce-fail` twice on a failed tag: the second half reads `dx-stopped`, red {20} |
+| 21, the receiving session unwraps alone | a fixture handing `recv-start`'s session to `wrap`: `load: type mismatch` (probe 3); twin, `start`'s session handed to `wrap`, loads and exits (probe 3's twin) | M21, `rs-ok` holding a `(Riding i u)`: the negative loads, red {21} and every row whose program calls `recv-start`, pinned whole |
+| 22, the two indices | `start` given `(Key a)` and a token at `b` (probe 4); `open` given a cap at `nm-chacha` (probe 5's form); `open` given a cap from a second receiving open's index: each `load: type mismatch`; twins, rows 3 and 20 | M22a, `start` taking the token at a second index: the first loads, red {22} and every row calling `start`, pinned whole. M22b, `open` generic in the cap's mode: the second loads, red {22} and every row calling `open`. M22c, `open` taking the cap at a second index: the third loads, red as M22b |
+
+Row 20's run is 32,765 direct calls and four opens, beside `E414`'s K2 at 16385
+(`docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:378`). Rows 3 and 4 at
+the entries now open through `open` with the `v` that `seal` returned.
+
+**The count.** Rows: twenty-four before this section (1 to 19, 16a, R5a, R5p,
+R5a-map, R5b), twenty-seven now. Mutants: forty-five before, by the tables at
+`:262-282` and `:778-780` with row 16 in §9 item 6's form (row 1 eight; 2, 4, 5, 6,
+7, 13, 14, 16a, R5a, R5a-map, R5b, 18 one each; 8, 10 three each; 9 five new; 11,
+15, 16, 17, 19 two each; 12 four; 3 and R5p none), fifty-two now, fifty-three under
+`N91`'s form (b) (§9 item 6). Step 4's own rows are 2 extended, 3, 4, 8's second
+clause, 10, 20, 21 and 22.
+
+### Owed outside this file
+
+- `docs/elements/specs/E414-nonce-cell-under-each-key-SPEC.md:561-569`: answered
+  here; "a receiving start is a form the SPEC does not yet hold" reads as held at
+  this SPEC's §11 item 2, with `unwrap` on the receiving session alone.
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:1314-1315`:
+  `seal` returns `(DuplexSealed i (x-seal t))` and `start` `(DuplexStarted i u)`,
+  each with the 8 B `v`; rows for `recv-start`, `unwrap` and `open`, each an
+  indexed result.
+- `docs/arcs/parts/crypto-primitives-K35.md:966`: `crypto/keyak` imports the sponge
+  from step 3 for `b32-bytes`, and for `derive` at step 5.
+- `docs/arcs/parts/crypto-primitives-K19.md:149`: the session splits into the
+  sending `Riding` and the receiving `RecvRiding`, `unwrap` on the second alone,
+  under KEYAKV2:182-183.
+- `docs/arcs/parts/crypto-primitives-K30.md:264-269` and `:462-485`: a site row for
+  a key derived for one seal, its open the form of item 8, with the rollback limit
+  beside it; already owed by `docs/arcs/parts/crypto-primitives-K63.md:797-798`.
+  `E414` gains the open and its receiving twin by revisit once `K30` writes them.
+- `docs/arcs/parts/crypto-primitives-K63.md:529-536`: `seal` returns
+  `(DuplexSealed j (x-seal t128))` holding `v`; `K_i`'s token comes from item 8's
+  form; the verify's `open` takes `(FailCap j nm-duplex)`.
+- `docs/arcs/parts/crypto-primitives-K47.md:195`: the acceptance replaces
+  `recv-start`'s `Bytes` (item 3), beside the line `E414` already owes there.
+
+**Prior art.** KEYAKV2 as pinned (FD-86) for the requirement, the exemption of an
+unwrap-only session and the cost of a repeat; FD-99 (`records/findings.md:3695`)
+for a nonce fixed per key against the nominal claim, which a key sealing once
+meets. A cap counted per connection across keys is QUIC's (RFC9001:1821-1825
+through FD-75, `docs/arcs/parts/crypto-primitives-K30.md:936-940`), and the cap
+here is per receiving open until `K47`'s link state holds it. Returning the nonce
+beside the output is the tree's own (`E246`). Query run over
+`records/findings.md` headings for `replay`, `receiv`, `unwrap` and `nonce`: no row
+prices a receive-only session or a typed replay refusal; none owed beyond `K47`'s
+`KO4`.
