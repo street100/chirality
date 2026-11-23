@@ -3,7 +3,7 @@ element: E246
 slug: one-time-key-key-material
 title: "**The one-time key: key material one consumer spends, built only by a named generator that itself spends an unrepeatable input**"
 design: arcs/parts/crypto-primitives-K55.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -224,7 +224,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
 - **Change:**
   - `otk-c0-bytes (-> ChaKey ChaNonce Bytes)`, kept in the module, is
     `(bslice (cha-block0 key nonce) 0 32)`: the file's one counter-0 call,
-    `cha-block0` applied and the slice each written once, and the def both entries ⚑ *2026-11-22, CP-97: was `(bslice (chacha-block key nonce 0) 0 32)` and "the literal 0"; `chacha-block` at 0 does not load from `E253` step 1 (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:205`, `:539-540`) and block 0 is `cha-block0` alone (`:573-576`); §7*
+    `cha-block0` applied and the slice each written once, and the def both entries ⚑ *2026-11-22, CP-97: was `(bslice (chacha-block key nonce 0) 0 32)` and "the literal 0"; `chacha-block` at 0 does not load from `E253` step 1 (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:205`, `:539-541`) and block 0 is `cha-block0` alone (`:573-576`); §7*
     call (step 5), so M-1 and M-2 edit one site and V1 convicts both.
   - `otk-chacha0` takes the session key as `E253`'s `ChaKey` under its index
     `i` and spends one `K30` token. It reads the token's nonce, which consumes the
@@ -280,7 +280,7 @@ and its done-when is its rows green and its mutants red on their pinned red sets
   secret kind into custody) and law 2 (step 1), which is why the carrier
   arrives through custody. No step of this SPEC rests on E215's step 5 (law
   3's position rule) or on `records/author-calls.md:829`: no `Otk` generator
-  draws at a per-use position (`K55.md:652-657`). E215's SPEC reads `blocked`
+  draws at a per-use position (`K55.md:652-657`). E215's SPEC reads `blocked` ⚑ *re-audit 2026-11-22: `E215`'s SPEC is `audited` (`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:6`), R1 discharged and CP-84's restatement written (`:16-22`): steps 1 to 4 and 6 hold under either answer to `records/author-calls.md:829`, and step 5 alone waits on it, with `K33`. This step rests on steps 1, 2 and 4, so no wait here moves; "reads `blocked`" and "restatement is owed" below are history*
   on R1 (`:16-23`, `:93-105`). The randomness design's revisit (CP-84,
   `records/crypto-primitives.md:769`) keeps Axis 1, every draw crossing the
   cap to the generator below it, and leaves only E215's step 5 on `:829`; the
@@ -488,7 +488,7 @@ claim. A `revisit` of the design, or `K58`'s design, settles the sequencing. ⚑
 
 **Drift seen, outside this artifact.** `enforcement/N91` at
 `docs/arcs/enforcement-arc.md:1698` is in the working tree and not at `HEAD`.
-`E215`'s SPEC still reads `blocked` on R1 whole (`:16-23`); CP-84's restatement,
+`E215`'s SPEC still reads `blocked` on R1 whole (`:16-23`); CP-84's restatement, ⚑ *re-audit 2026-11-22: done; `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:6` reads `audited` and `:16-22` holds the restatement, step 5 alone waiting on `records/author-calls.md:829`*
 R1 narrowed to step 5 on `:829`, is owed.
 
 **Next step.** `implement`, after the author's memopts order lifts and step 1's
@@ -509,7 +509,7 @@ section moved.
 From `E253` step 1, `chacha-block` and `chacha-xor` take
 `(refine I64 (>= 1) (< 4294967296))`
 (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:205`, `:215`).
-A literal 0 at either is refused at load (probe 11, `:539-540`; row N4, `:617`).
+A literal 0 at either is refused at load (probe 11, `:539-541`; row N4, `:617`).
 Block 0 is `cha-block0 (-> ChaKey ChaNonce Bytes)`, total, and no other def
 passes counter 0 to the block (`:573-576`).
 
@@ -526,7 +526,7 @@ passes counter 0 to the block (`:573-576`).
   block 0 stood: `(cha-block0 key nonce)` → `(chacha-block key nonce 1)`, and
   from `E253` step 4 `(cha-block-at key nonce 1)` from the core, re-sited in
   that commit. A literal 1 meets the floor (`E253`'s probe 13,
-  `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:542`). It
+  `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:542`). ⚑ *re-audit 2026-11-22: probe 13 applies a guarded walk at 1, not a literal at the refined def; a literal 1 applied to a def over `(refine I64 (>= 1) (< 4294967296))` loads and runs, exit 1 (§8, re-audit probe 1)* It
   is red at V1, as before: the key is now block 1's first 32 bytes and the
   RFC tag fails. **M-2's** needle, the slice, sits on the same line, spelled
   `0 32` → `32 64` (`lib/prelude/prelude.chiral:98`, start and end), red at
@@ -605,7 +605,7 @@ commit 4. This SPEC's waits forbid that: step 1 rests on `N53` and `N54`
 | 7 | `K58` part 5: `aead-seal` and `aead-open` onto the record, `pl-otk` gone | as at 1 |
 | 8 | `E253` step 4, which needs `N91` built even where commit 4 took `N54`'s form | true at the loader |
 
-Steps 4 and 5 name `E253` step 1 as their wait. Steps 6 to 8 of this SPEC
+Steps 4 and 5 name `E253` step 1 as their wait. ⚑ *re-audit 2026-11-22: their other waits, `K30`'s token and failure cap, `K47`'s window, `E243`'s gate and `E248`'s reader (steps 4 and 5), sit outside this table and move none of its rows. Steps 6 to 8 rest on step 1 and their own waits, so they land anywhere after commit 3* Steps 6 to 8 of this SPEC
 commute with commits 6 to 8. `E253`'s rows 2 and 4 are owed this correction
 outside this file; its rows 3 and 5 stand.
 
@@ -667,3 +667,70 @@ no query ran.
 `:114`, `:125`, `:132`, `:140`, `:202`, `:211`, `:221`, `:226-227`, `:241`,
 `:246`, `:330`, `:333`, `:344`, `:348-349`, `:368`, `:385`, `:388`, `:394`,
 `:487`, the status at `:6`, and this section.
+
+## 8. SPEC re-audit, 2026-11-22
+
+`pipeline-audit`, SPEC level, bounded to the ⚑ lines of CP-97 and §7, as §7's
+last paragraph names them. Bundle `python3 tools/pack/pack.py E246 --audit spec`,
+read at `7b79e24e` against the working tree. One probe on the released binary,
+scratch `.../scratchpad/E246-reaudit/`, `bash run.sh probe1`: re-audit probe 1,
+a literal 1 applied to a def over `(refine I64 (>= 1) (< 4294967296))`, loads
+and runs, exit 1. **Verdict: PASS after five FIXes, each a ⚑ on its line, no
+line moved. No FLAG.**
+
+- **Citation truth.** The `E253` lines this region cites hold:
+  `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:6`,
+  `:16-22`, `:205`, `:215`, `:550`, `:573-576`, `:585`, `:609-610`, `:617`,
+  `:629-646`, `:645-650`, `:655-658`, `:672-675`, `:688-695`, `:697-705`,
+  `:735`, `:739-745`, and §6 at `:529-745`, §7 from `:747`;
+  `lib/prelude/prelude.chiral:98` (`bslice` takes start and end, as
+  `lib/crypto/poly1305.chiral:158` applies it); `lib/crypto/poly1305.chiral:209-210`.
+  FIX 1: probe 11 spans `:539-541`, at `:227` and `:512`. FIX 2: `:528-529`
+  cited probe 13 for a literal 1 at the floor; probe 13 applies a guarded walk,
+  and re-audit probe 1 is the measurement.
+- **Point 1, the call.** `cha-block0 (-> ChaKey ChaNonce Bytes)`, key then
+  nonce, total, 64 bytes (`E253` SPEC `:573-576`); `otk-c0-bytes` slices its
+  first 32, the one-time key (RFC 8439 §2.6, the zeroth block,
+  `docs/translations/aead-chacha20-poly1305.md:50-52`). Both entries apply it
+  (`:226-228`, `:254`, `:516-519`). No `chacha-block` call with a literal 0
+  stands in the plan: `:117` is K2's spelling, a measurement of today's code
+  (`:537-542`), and `:88` and `:227` carry theirs under ⚑.
+- **Point 2, the mutants.** M-1, block 1 for block 0, is `E254`'s p13
+  (`docs/arcs/parts/crypto-primitives-K56.md:442`), the same fault; a literal 1
+  loads (re-audit probe 1). M-2, bytes 32 to 63, is p14 (`K56.md:443`): RFC 8439
+  §2.6 keeps the first 32 bytes of block 0 and discards the rest, so it is the
+  wrong half. V1 compares the computed tag with the pinned RFC tag
+  (RFC8439:1366-1367 through `pin-open`, V0 checks the fixture against the pin
+  lines), never the module's own output; either wrong key gives another tag.
+  Twelve mutants, each with a named killing row.
+- **Point 3, the window.** No §4 row, no "done when" sentence (`:353-355`) and
+  no guarantee-line text claims the confinement before `E253` step 4: `:132`,
+  `:241` and §7's window (`:572-579`) state the limit and its end.
+- **Point 4, the order.** §7's table is consistent with every wait this SPEC
+  states and with `E253`'s step 1 (no build wait) and step 4 (`N53`, `N54`,
+  `N91`, `:631-637`), `N91` on `N53` and `N54` (`:199`), and `K58` part 5 on
+  this SPEC's steps 4 and 5. FIX 3: `:608` names steps 4 and 5's other waits,
+  which the table leaves out, and that steps 6 to 8 land anywhere after
+  commit 3. `E253` lines that print the other order: `:692` and `:694` (its
+  table), and `:812`, its audit's "Order and waits (`:686-697`)" holding it.
+  `E253` step 4's waits (`:631-637`) also leave out `K58` part 5, which its
+  list forces, since `crypto/poly1305` is not on it.
+- **Point 5, the lists.** `:86`, `:202`, `:211`, `:330`, `:344`, `:385`, `:388`
+  and §7 (`:630-642`) agree: module identities, never `<root>`; a fixture module
+  is a door; G3's and `E254`'s entries wait on `N91`'s design. No row of §4
+  imports `crypto/chacha-core`: A1, N1 and I1 reach block 0 through
+  `otk-chacha0` and V0 to V2 through `otk-chacha0-open`, and M-1's step-4
+  spelling `cha-block-at` sits inside `crypto/otk`, which is on the core's
+  list. `E253` step 4's `E246` gate identity (`:646`) has no consumer here.
+- **Point 6, drift.** FIX 4 at `:283`, FIX 5 at `:491`: `E215`'s SPEC is
+  `audited`; step 7 rests on its steps 1, 2 and 4, which hold under either
+  answer to `records/author-calls.md:829`, and no step here rests on its step 5.
+- **Plan sizing, residue.** No step changed size; every `E#` named in the
+  region is minted.
+- **Prior art.** Unchanged from §6 and §7; no query ran.
+
+**Owed outside this file.** `E253`: `:692` and `:694` to the order of §7's
+table, `:812` with them, `K58` part 5 added to step 4's waits, and the `E246`
+gate identity dropped from `:646`. The design's text at
+`docs/arcs/parts/crypto-primitives-K55.md:398`, `:649-650` and `K58`'s design,
+as §7 states.
