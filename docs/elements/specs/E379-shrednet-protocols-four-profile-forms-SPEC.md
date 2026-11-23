@@ -103,7 +103,7 @@ stand-in holding a close that names `sock-close` alone; and this SPEC's
   binding fixture beside them; `prelude/route` in the target file only if the
   landed table does not reach it; the two result sums with their refused
   arms; no `(module …)` in `stream-link.chiral`; `Unit` sequenced by `case`; the connect at `stream-origin-dial`, the accept at `stream-origin-accept` (⚑ *`slot` `true` and `false` until 2026-11-22, SN-75*); `r v k g` on every type naming the table; no `hop-table` token in the six files;
-  heads as the file table; `ports/sock` imported by every protocol file; no establishment crossing in `tether-protocol` until `E403`;
+  heads as the file table; `ports/sock` imported by every protocol file; no establishment crossing in `tether-protocol` until `E403`, and no `sock-connect-now` or `sock-peer-cred` in any clause until `E408` (§13);
   the round trip judged in-process by exit code, its clock by `:754`'s ruling;
   clause spellings from the landed `.port` files; `spt-` and `gsp-`; no
   `bslice` or `str-sub`, `insecure` only in row L's two subject constants; a native judge; Phase 173; row O's order.
@@ -159,7 +159,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   `hop-table-wake` and `hop-table-close`, `pool-bus.chiral` holding its four
   defs, `run_phase 159` in `tools/test/run-tests.sh`; in `lib/ports/` every
   member of each settled clause, each lowered (its `crossing-wraps` row);
-  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s three crossings absent from `sock.port` (row H); `sock-poll` with `PollSocks` and `PollLSocks` declared in `sock.port` and no `sock-fd-number` (row J, §9). Copy each
+  `clock/TI2`'s read named with its porttype; how `:754` ruled; whether `hop-crypto-form` and `grant-crypto-form` have landed (row L); `E403`'s three crossings absent from `sock.port` (row H); `sock-connect-now` absent from `sock.port` and `stream-dial.chiral` absent, `sock-peer-cred` declared or not (§13); `sock-poll` with `PollSocks` and `PollLSocks` declared in `sock.port` and no `sock-fd-number` (row J, §9). Copy each
   target row's type from the landed head of its def. Re-grep `Phase 173`,
   `run_phase 173`, row K's names, `spt-` and `gsp-`; confirm the six files,
   `tools/test/samples/e379/`, `prog/gate-shrednet-protocol.chiral` and
@@ -212,7 +212,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   connection, `pool-bus` for pool bus and connection; then one
   `(profile <kind>-protocol (ports <the settled clause>) (target base-connection))`.
   No other head. `tether-protocol` lists no establishment crossing and no file lists `nb-sock-connect-in`; `E403`'s build adds `SN29`'s three crossings (start, finish, `csock-close`), `N3`'s listen, `sock-accept` and `lsock-close`
-  to `tether-protocol`, the three and `N3`'s listen to `connection-protocol`, and `tether.chiral` to both files' imports (decision 7 as SN-39 amends it).
+  to `tether-protocol`, the three and `N3`'s listen to `connection-protocol`, and `tether.chiral` to both files' imports (decision 7 as SN-39 amends it). No clause lists `sock-connect-now` or `sock-peer-cred`; `E408`'s build adds both to `stream-protocol` and `connection-protocol` and `stream-dial.chiral` to both files' imports (`shrednet/SN50` question 15, §13).
 - **Check:** a root importing each file alone loads.
 - **Size:** S, four files of about 12 lines.
 
@@ -317,12 +317,12 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   - **C2** crossing census of `stream-link.chiral`: its defs name exactly
     `sock-listen`, `sock-accept`, `sock-connect`, `lsock-close`.
   - **C3** import census: each protocol file's imports under `lib/protocol/shrednet/` are exactly `base-connection` and its kind's modules in
-    `SN13`'s split (`docs/arcs/parts/shrednet-SN13.md:347-356`), as Step 2 lists them; no clause is restated in the judge (`SN15` decision 3), `E403` adding `tether` to two files' rows (§8). ⚑ *Said until the SPEC audit: each profile's `(ports …)` equals the settled clause, as a set*
+    `SN13`'s split (`docs/arcs/parts/shrednet-SN13.md:347-356`), as Step 2 lists them; no clause is restated in the judge (`SN15` decision 3), `E403` adding `tether` to two files' rows (§8), `E408` adding `stream-dial` to `stream-protocol`'s and `connection-protocol`'s (§13). ⚑ *Said until the SPEC audit: each profile's `(ports …)` equals the settled clause, as a set*
   - **S1** `stream-link.chiral` carries no `(module …)` form. **NG1** to **NG8**, **NC1** to **NC3**: `SN15`'s narrowing gate, §7.
 - **Named phase:** Phase 173, `tools/test/shrednet-protocol.sh`, judge
   `prog/gate-shrednet-protocol.chiral`, subjects under
   `tools/test/samples/e379/`.
-- **Mutants, each run** (the design's at `:386-390`, then this SPEC's; SN-39's M9 and M10 in §6, re-read by SN-75 in §11, `SN15`'s M11 to M14 in §7, SN-75's M15 in §11):
+- **Mutants, each run** (the design's at `:386-390`, then this SPEC's; SN-39's M9 and M10 in §6, re-read by SN-75 in §11, `SN15`'s M11 to M14 in §7, SN-75's M15 in §11, M16 in §13 from `E408`'s build):
 
   | # | edit | breaks | red set |
   |---|---|---|---|
@@ -360,7 +360,7 @@ FD-65's Capsicum rows (`:2679`, `:2734`), which say nothing on memory.
   priority classes (`shrednet/SN46`); `N3`'s listener (`native-protocol/N3`);
   `SN43`'s credential read (`shrednet/SN43`); the socket file's removal
   (`sys-face/SF19`, `E149`); the open `hop-table` constructor E2 uses
-  (`enforcement/N54`).
+  (`enforcement/N54`); a dial inside a program's loop: `stream-link-connect` crosses the blocking `sock-connect`, which waits while the listener's queue is full (`LXAFUNIXC:1574`, `:1620-1626`), so it is the one-shot dial before the loop, and a dial in the loop is `E408`'s `stream-dial-step` over `sock-connect-now` (`shrednet/SN50` question 14, §13).
 - **Owed research:** `pledge(2)`, `SN13`'s; nothing new pinned here.
 - **Follow-on:** ⚑ *`SN15`'s DESIGN audit (PASS) and this SPEC's audit over §6 and §7 are done (§8)*; after `SC10` lands, step 0 reads it, no clause patched since none
   gains row C's six; the status leaves `blocked`; then
@@ -571,14 +571,14 @@ NG6's and NG7's twins are F3. `SN15`'s load census is L1, not repeated.
   and SN-47 leave them that is 56 rows (stream 9, tether 5, pool bus 21,
   connection 21), one more per column if `records/author-calls.md:754` rules an
   acquisition crossing; `sock-poll` stands where `sock-fd-number` stood and no column lists `nb-poll` (§9). ⚑ *Said 60 rows (stream 10, tether 6, pool bus 22, connection 22) until 2026-11-22*.
-  `E403`'s, `N3`'s, `SN43`'s and `TI2`'s crossings add rows by editing the
+  `E403`'s, `E408`'s (two each in stream and connection, §13), `N3`'s, `SN43`'s and `TI2`'s crossings add rows by editing the
   files alone (`SN15` decision 7).
 - **NC2 union.** The set of the three kind files' lists equals
   `connection-protocol`'s; a red names each side's surplus.
 - **NC3 no kind module declares a form.** No `(profile` head in
   `hop-table.chiral`, `sock-link.chiral`, `stream-link.chiral` or
   `pool-bus.chiral` (`SN13` decision 11, `:372`), and in `tether.chiral` once
-  `E403` lands it.
+  `E403` lands it and `stream-dial.chiral` once `E408` does (§13).
 
 **Mutants SN-40 adds** to §4, `SN15`'s M1 to M4 in order:
 
@@ -966,3 +966,183 @@ against `E357` SPEC §17 and §18 (`:1683` to the end) and its Step 1 (`:186`,
 Two FIXes, no FLAG. **PASS**; the status stays `blocked` on
 `syscall-custody/SC10` and `--mark audited` is not run. `E357`'s Q20 is owed
 before Step 1's check.
+
+## 13. Revisit SN-78, 2026-11-22: the stream column `E408` adds (`shrednet/SN50` question 15)
+
+The trigger is `E408`'s SPEC
+(`docs/elements/specs/E408-stream-dial-deployments-declared-unix-SPEC.md`,
+committed at `8daccb06`) with `SN50` question 15
+(`docs/arcs/parts/shrednet-SN50.md:289`): `stream-protocol` and
+`connection-protocol` gain `sock-connect-now` and `sock-peer-cred`, and
+`stream-dial.chiral` joins their imports, as `SN29` question 13
+(`docs/arcs/parts/shrednet-SN29.md:305`) did for the tether column. `E408`'s
+step 4 (`:413-421`) applies what this revisit settles and stops until it
+runs; its §2 row (`:97`) reads this SPEC naming neither crossing. Question 14
+(`shrednet-SN50.md:288`) sends the other half of the stream clause here:
+`stream-link-connect` blocks at a full queue, and this revisit names it or
+routes the connect through question 2's crossing. The ruling at
+`records/author-calls.md:827` gives each of `E408`'s dial rows a declared
+`peer-uid`.
+
+**Verdict: AMEND.** Shape A, the six files, the four defs and their sums,
+every clause at this element's build, row C's block on
+`syscall-custody/SC10`, and every row and mutant of §4, §6, §7 and §11 hold.
+The status stays `blocked`.
+
+**What moved, in place with 968 lines held through `:968`:** the
+constraints `:106`; Step 0 `:162`; Step 2 `:215`; §4 C3 `:320`, the mutants'
+lead `:325`; §5 `:363`; NC1 `:574`; NC3 `:581`.
+
+**The column, at which build.** `E408` builds after this element (E408 SPEC
+`:542-544`), and its step 0 stops unless `E379` has landed. At this build
+`sock-connect-now` is undeclared (`E408`'s step 2 lands it in
+`lib/ports/sock.port`), `stream-dial.chiral` does not exist, and
+`sock-peer-cred` is declared if `E386` has landed but named by no def a
+protocol file imports. Taken, §6's rule for the tether column: no clause
+lists either crossing; `E408`'s build adds both to `stream-protocol` and
+`connection-protocol` and `stream-dial.chiral` to both files' imports.
+`pool-bus-protocol` gains neither: `pool-bus.chiral` imports `stream-link`
+and not `stream-dial` (§8 fix 3), so no def it loads names them, and NC2's
+union still holds with both in stream and connection. Weighed and refused:
+listing `sock-peer-cred` now, where `E386` declared it, admits (P5) but pins
+a drop-one row as admitted until `E408`, the exception §6 refused for
+`sock-accept` in the tether column, and grants nothing a program over these
+six files uses.
+
+**What `E408`'s build edits in this gate.** The clauses are read from the
+files (NC1, `SN15` decision 3), but C3's import split, NC3's module list and
+F3's subject live in the gate, so the build that adds the column also edits:
+
+- C3: `stream-dial` in the import rows of `stream-protocol` and
+  `connection-protocol`, in `prog/gate-shrednet-protocol.chiral`.
+- NC3: `stream-dial.chiral` in the list.
+- F3: `spt-connection` calls one def of each module its file imports
+  (Step 3), so it gains one call into `stream-dial`: `stream-dial-uid-pass 0
+  0`, a pure def answering `true`, crossing nothing and holding no party.
+- NC1: four rows more (stream 9 to 11, connection 21 to 23), 60 in all, each
+  dropped crossing refused naming it, since `stream-dial-try` names both
+  (E408 SPEC §3 step 3) and `port-gate` judges every global the composite
+  loads (row C). No row is pinned.
+- M16 in the front end:
+
+| # | edit | breaks | red set |
+|---|---|---|---|
+| M16 | from `E408`'s build, a `lib` copy whose `connection-protocol.chiral` drops its `stream-dial` import | the base form no longer reaching the dial module | NC1's two `connection-protocol` rows for `sock-connect-now` and `sock-peer-cred`, F3 and so NG6's and NG7's twins, C3 |
+
+M16 runs as M13 does, through Step 4's `JB_LIB` with no compiler build, its
+needle the import line, checked once by the front end. NC2 stays green under
+it, since `connection-protocol` still lists both. It is the next free label
+after §11's M15, and it does not run at this element's build, where the
+import does not exist.
+
+**The blocking connect (question 14).** `stream-link-connect` crosses
+`sock-connect`, a blocking connect: `timeo` is the socket's send timeout
+(`LXAFUNIXC:1574`), and on a full queue a nonzero `timeo` waits for the peer
+and restarts (`:1620-1626`). Routing it through `sock-connect-now` would
+build this element on `E408`'s floor (its step 2) while `E408`'s step 0
+requires this element landed, a cycle in the build order, and it would
+change `SN14` decision 8's module past this trigger. Taken: the named limit.
+`stream-link-connect` is the one-shot dial a program makes before its loop;
+a dial inside the loop, every redial included, is `E408`'s
+`stream-dial-step`, which never waits (E408 SPEC §2, K3: the 130th connect
+answers `EAGAIN` in under 0.004 ms). §5's deliberately unbuilt line carries
+it. `E408`'s C1 (`sock-connect-now` named only in `stream-dial-try`) and this
+gate's C2 (`stream-link.chiral` names exactly its four crossings) keep the
+two dials apart.
+
+**The declared uid.** The profile forms gain no uid. A `(profile …)` takes
+`ports`, `target`, `memory` and `total` clauses (`lib/surface/parse.chiral:822`),
+none carrying a value (E347 SPEC `:67`). A protocol is one port set over one
+target per program, and a uid is one per peer: two rows to peers under two
+uids in one program could not share a per-profile uid. The uid is the row's
+datum, `StreamDial`'s `peer-uid` (E408 SPEC §3 step 3), where the prior art
+puts an expected identity: libp2p's dial address carries the peer id
+(P2PADDR:149), go-libp2p refuses an outbound upgrade without one
+(GOP2PUPG:23, :147), and libpq's `requirepeer` is a connection parameter
+(PGLIBPQ:2132-2137), all under FD-251 (`records/findings.md:6971`). `E386`'s
+non-goal, no carrier into a connection, holds (`SN50` question 10).
+
+**Prior art.** FD-251 for where the expected identity lives, above; FD-65
+(`records/findings.md:2114`) for the narrowing set, unchanged. A form growing
+at the build of the module that names its crossings is `SN29` question 13's
+precedent and §6's. How published event loops treat a unix connect's
+`EAGAIN` stays `E408`'s owed survey (E408 SPEC §2). A query of
+`records/findings.md` for `EAGAIN` matches FD-97 (`getrandom`) and FD-125
+(`mkdirat`), and for `libuv` and `nonblocking connect` FD-248, which names
+libuv and Go's poller as not consulted and the completion survey as owed
+(`:6941`, `:6943`); none pins a unix connect's `EAGAIN`. `pledge(2)` stays
+`SN13`'s owed research.
+
+**Probes owed, none run** (text level; nothing compiled on this VM): at
+`E408`'s step 4, Phase 173 with NC1's four new rows, C3's two rows, F3's call
+and M16's red set.
+
+**Residue.**
+
+1. `E408`'s step 4 (`:413-421`) targets the two protocol files alone; it also
+   needs `prog/gate-shrednet-protocol.chiral` (C3, NC3),
+   `tools/test/samples/e379/spt-connection.chiral` (F3) and
+   `tools/test/shrednet-protocol.sh` (M16), its check Phase 173 with M16 at
+   its pin. For `E408`'s audit; this run does not edit that SPEC.
+2. `SN13`'s sets and split (`docs/arcs/parts/shrednet-SN13.md:329-356`) name
+   neither crossing nor `stream-dial.chiral`, and `SN14`'s file table
+   (`docs/arcs/parts/shrednet-SN14.md:259-271`) names no `stream-dial`; a
+   clerical re-spelling for their revisits, as SN-40 took `SN13`'s tether
+   row.
+3. `stream-link-connect` dials with no expected uid, the shape go-libp2p
+   refuses (GOP2PUPG:23) and the position `records/author-calls.md:827`
+   closed for `E408`'s rows. That ruling names the dial rows and their
+   redials, so whether `stream-link-connect` takes a declared uid, or every
+   unix dial a program makes goes through `E408`'s rows, is a fork for the
+   author, to be registered in `records/author-calls.md`. Not taken here.
+4. `SN50` questions 14 and 15 (`:288-289`) still read `E379` as owed; this
+   section answers both.
+5. The catalog row (`docs/elements/catalog.md:810`) gains `E408`'s two
+   crossings and `stream-dial.chiral` beside `E403`'s, and `E408`'s re-pin of
+   the drop-one census. The ledger row (`docs/elements/ledger.md:632`) names
+   no column member and stands.
+6. A `pipeline-audit` SPEC re-audit of this amendment, §14.
+
+## 14. SPEC re-audit, 2026-11-22: SN-78's amendment
+
+`pipeline-audit` at SPEC level, text only, over §13 and the lines it lists,
+against `E408`'s SPEC at `8daccb06` (step 3, step 4 `:413-421`, §2 `:97`,
+`:542-544`, K3), `SN50` questions 10, 14 and 15 (`:284`, `:288-289`),
+`SN29` question 13 (`:305`), §6's tether rule and §7's NC1 to NC3. No probe,
+no `pack.py` bundle, nothing compiled.
+
+- **Citation truth.** Each in-place line carries the change §13 names:
+  `:106`, `:162`, `:215`, `:320`, `:325`, `:363`, `:574`, `:581`. Held on
+  reading: `LXAFUNIXC:1574` (`timeo` from the send timeout) and `:1620-1626`
+  (`-EAGAIN`, then `unix_wait_for_peer` when `timeo` is nonzero);
+  `lib/surface/parse.chiral:822` (the four clauses); E347 SPEC `:67`;
+  P2PADDR:149, GOP2PUPG:23 and :147, PGLIBPQ:2132-2137, FD-251 at
+  `records/findings.md:6971`; §8 fix 3's `pool-bus` importing `stream-link`
+  (`:695`); `SN14`'s file table `:259-271`; the ledger row `:632` naming no
+  crossing. FIX: §13's prior art said the findings queries for `EAGAIN`,
+  `nonblocking connect` and `libuv` matched FD-97 alone; they also match
+  FD-125 and FD-248, neither pinning a unix connect's `EAGAIN`, now said.
+  `E408` SPEC §2's prior art makes the same claim; for its audit.
+- **Code-forces honesty.** No shape re-decided. The column follows `SN50`
+  question 15 and §6's rule; question 14 offered the named limit or the
+  reroute, and the reroute's cost is a build-order cycle readable from
+  `E408`'s step 0 and §5. The uid's home is `SN50` question 10's (the uid in
+  the dial entry or its row) and the parser's clause list.
+- **Plan sizing.** No step of §3 changes size: Step 0 gains two absence
+  checks, Step 2 a sentence. The gate edits fall in `E408`'s step 4, whose
+  target list residue 1 reports short.
+- **Gate soundness.** M16 edits a named file and pins a red set: the import
+  dropped leaves `sock-connect-now` and `sock-peer-cred` listed by
+  `connection-protocol` and named by no def it loads, so their NC1 drop-one
+  rows admit; `spt-connection`'s call into `stream-dial` no longer resolves,
+  so F3 and the twins that are F3 red; C3 reds on the import row. NC2 holds,
+  both crossings staying in both lists. A clause missing either crossing at
+  `E408`'s build is refused at load (row C's `port-gate` over
+  `stream-dial-try`), so L1 and RT1 guard it with no new mutant. M16 runs from
+  `E408`'s build only, stated.
+- **Residue.** `E386`, `E403` and `E408` are minted; no roster row is named
+  that does not exist. Residue 3 is a fork for `records/author-calls.md`,
+  surfaced and not taken.
+
+One FIX, no FLAG. **PASS**; the status stays `blocked` on
+`syscall-custody/SC10` and `--mark audited` is not run.
