@@ -3,7 +3,7 @@ element: E418
 slug: region-value-box-generic-origins
 title: "**The region value: a box generic in its origin's kind, its extents non-negative in every value the checker admits**"
 design: arcs/parts/geometry-GE1.md
-status: draft
+status: audited
 updated: 2026-11-23
 ---
 
@@ -21,7 +21,7 @@ updated: 2026-11-23
   goldens and 2 heap readings. It refuses 3 negative extents, 5 kind and
   denominator misuses and 1 extent passed where a displacement is wanted. It
   checks that the module imports only `prelude/prelude` and `prelude/fixed`
-  and that no compiler module imports it, and it runs eighteen mutants.
+  and that no compiler module imports it, and it runs twenty-one mutants.
 - **Chosen shape:** Shape C, the box generic in its origin's kind with a
   refined extent type (`docs/arcs/parts/geometry-GE1.md:192-199`, rows 1 and 2
   at `:203-204`), the operations of row 8 (`:210`), the module and names of
@@ -33,9 +33,20 @@ updated: 2026-11-23
   else. The design names the consumers as rows of this arc that take a `Box`:
   `geometry/GE2`, `GE4`, `GE10` and `GE12` (`:221-229`, under
   `docs/decisions/decision-primitive-with-consumer.md:100-102`). This SPEC
-  names `geometry/GE2` the first. Its roster cell reads the far edge at the
-  position kind through `fix-lt` (`docs/arcs/geometry-arc.md:115`), and rows B5
-  to B8 and B10 pin that reading. `GE10` follows at `d = 1`
+  names `geometry/GE2` the first. Its design (`docs/arcs/parts/geometry-GE2.md`
+  §5 rows 1, 10 and 11, `draft`) adds `axis-contains` and `box-contains` to
+  this module, its own element, built after E418's build. They read the origin
+  and the extent by the difference form, `x <= p` then `0 <= p - x < w`, and
+  not the far edge, since a raw box's far edge wraps (its probe c03); the
+  roster cell's `fix-lt` against the far edge (`docs/arcs/geometry-arc.md:115`)
+  is rewritten at that row's mint (its row 13). So `GE2` consumes the type, the
+  fields and the extent's refinement, not `box-far-x`. ⚑ *SPEC audit
+  2026-11-23: it read "rows B5 to B8 and B10 pin that reading", the cell's
+  far-edge form, which `GE2`'s design refuses.* The decision asks a primitive
+  for a named consumer (`:100-102`) and joins two halves into one element only
+  where they are unbuildable apart (`:89-92`). `GE2`'s dependence runs one way,
+  so E418 lands alone and `GE2`'s build follows on its HEAD, one lib-touching
+  build at a time. `GE10` follows at `d = 1`
   (`docs/arcs/geometry-arc.md:123`). No consumer root lands here. The design's
   size table holds none (`:254-259`), and any root that draws a box writes
   `GE2`'s containment or `GE10`'s edge snap inline, settling in a sample a
@@ -69,14 +80,29 @@ files push back.
 `tools/contain/remote.sh -n e418spec` at HEAD `cd236627`, `bin/chirality-bin`
 2,310,548 B. Nothing was compiled on the VM. The draft module, Step 1's text
 exactly, sat in an overlay root searched first (`<overlay>:lib:prog`, E409's
-method). Thirteen draft samples, Step 3's, were resolved over it, compiled and
-run under the base set and under each of the eighteen mutants of §4, applied by
+method). Thirteen draft samples, Step 2's, were resolved over it, compiled and
+run under the base set and under each of M1 to M18 of §4, applied by
 `fixed-point.sh`'s `edit`. A second run, `-n e418census`, read Phase 74's
 census with the draft module tracked in a throwaway clone. Sources, runner,
 per-set lines, the evaluator that derives each red set and its output are
 archived at `records/probes/session-74287982-e418spec.tar.xz`, under
 `e418spec/`: `run.sh`, `results.txt`, `reds.py`, `redsets.txt`,
 `census-cmd.sh` and `census.txt`. **Every red set in §4 is measured.**
+
+⚑ *SPEC audit 2026-11-23, re-run `-n e418audit` at HEAD `19412fd4`, the same
+binary.* The draft declared K1, K2 and K4 unmutable because each sample's
+refused seat was its own declaration (`wx`'s parameter, the raw `box`
+constructor's field), which no edit of `prelude/box` reaches. Routed through
+the module's own seats instead, `box-x` for K1, `box-y` for K2 and `box-at`'s
+width for K4 (Step 2's table, which gives each `compile-main`), each is refused
+as before and each has a mutant: M19 to M21 of §4, measured with red sets K1,
+B with K2, and K4. Over the rerouted samples M1 to M18 read exactly the red
+sets of the e418spec run. Two candidates for H1 and H2 were run and refused:
+a nullary second constructor on `Extent` (M22) or on `Box` (M23), which would
+end `E265`'s one-field form and add a tag word, is refused by the module's own
+arms as `load: non-exhaustive case`, so every sample reds and neither H row
+moves alone. The audit's sources are the e418spec archive with those three
+samples and five mutant lines changed, each written out in Step 2 and §4.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -86,14 +112,14 @@ archived at `records/probes/session-74287982-e418spec.tar.xz`, under
 | `box-at`'s wrap test | `x + w < x` per axis (design row 6, `:208`) | measured as written: W1 and W3 answer `none` at `2^63 - 1` plus 1, W2 and W4 answer a box at `2^63 - 1` plus 0, W5 answers a box whose far edge is exactly `2^63 - 1`, and W7 answers `none` at the displacement kind as well | agrees |
 | the extent at zero | design row 3 (`:205`) | `extent-of` of 0 answers an extent (E4), and `box-at` with both extents 0 answers a box whose far edges are its origin (B13, B14) | agrees |
 | `extent-of`'s guard | `(<=i 0 v)` proves the field's `(>= 0)` | Measured. With the guard removed (M4) the module itself is refused, `load: cannot prove refinement`: the kernel holds the bound inside the module as well as at an importer. With the guard written `(<i 0 v)` (M3) the module loads and only zero moves (E4) | agrees |
-| the names | free | No `def`, `declare`, `extern`, `data` or `porttype` head named `Extent`, `extent`, `extent-of`, `extent-disp`, `box-at`, `box-x`, `box-y`, `box-w`, `box-h`, `box-far-x` or `box-far-y` exists under `lib/`, `prog/` or `tools/test/samples/`. `Box` and `box` are local types of 47 fixtures (`grep -rlE '^\(data Box ' lib prog tools/test/samples`), among them `prog/samples/boxed-a.chiral:1`, `tools/test/samples/e256_field.prog:7` and `tools/test/samples/e243/n9_kindann2.prog:4`, none under `lib/`. None imports `prelude/box`. `extent` occurs as a field name at `lib/surface/parse.chiral:1204`. Field names do not collide across a blob: every sample's blob holds `Fix`'s field `v` and `Extent`'s field `v` and compiles | agrees |
+| the names | free | No `def`, `declare`, `extern`, `data` or `porttype` head named `Extent`, `extent`, `extent-of`, `extent-disp`, `box-at`, `box-x`, `box-y`, `box-w`, `box-h`, `box-far-x` or `box-far-y` exists under `lib/`, `prog/` or `tools/test/samples/`. `Box` and `box` are local types of 41 tracked fixtures (`git ls-files lib prog tools/test/samples | xargs grep -lE '^\(data Box '`), among them `prog/samples/boxed-a.chiral:1`, `tools/test/samples/e256_field.prog:7` and `tools/test/samples/e242/P1.chiral:6`, none under `lib/` (⚑ *SPEC audit 2026-11-23: it read 47 and cited `tools/test/samples/e243/`, six untracked files*). None imports `prelude/box`. `extent` occurs as a field name at `lib/surface/parse.chiral:1204`. Field names do not collide across a blob: every sample's blob holds `Fix`'s field `v` and `Extent`'s field `v` and compiles | agrees |
 | an extent where a displacement is wanted | design row 2 (`:204`): `Extent` is no second displacement and has no arithmetic | `(extent-of 64 (extent 2))` is refused with `load: extent checked against a different data type` (K6). The message is `jg-ctor-other-data`, `lib/typing/diag.chiral:499`, not `type mismatch`, so K6's golden is that line | constrains K6's golden |
 | what a `Box` costs | design row 10 (`:212`): by rule, measured by the SPEC | `heap`, base set: 1,000 `(Extent 64)` in a list allocate 24,008 B, as 1,000 `I64` do (H1). 1,000 `(Box fpos 64)` allocate 64,008 B, as 1,000 records of four `I64` fields do (H2). Neither index and neither wrapper adds a word (`E265`) | agrees, measured |
-| Phase 74's census (`E277`, `prog/gate-dep-seat.chiral:45-48`) | not named by the design | It counts every `1` or `w` binder named later in its arrow, over `git ls-files lib prog`. Every binder in Step 1's module is `0`. With the module tracked, C0 reads "exactly the 19 pinned dependent seats … over 408 files", against 407 files at HEAD, and C0a and C0b hold (`census.txt`). The run's `M0` reads red only because the probe cut the MK builds. E418 adds no seat, so `E277`'s gate needs no row, no fixture and no red-set change (`docs/decisions/decision-census-gates.md`). E409's build missed Phase 74 because it added seven `w` seats (`docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md:440-447`) | agrees, and constrains Steps 1 and 4: no `1` or `w` binder named later in its arrow |
+| Phase 74's census (`E277`, `prog/gate-dep-seat.chiral:45-48`) | not named by the design | It counts every `1` or `w` binder named later in its arrow, over `git ls-files lib prog`. Every binder in Step 1's module is `0`. With the module tracked, C0 reads "exactly the 19 pinned dependent seats … over 408 files", against 407 files at HEAD, and C0a and C0b hold (`census.txt`). The run's `M0` reads red only because the probe cut the MK builds. E418 adds no seat, so `E277`'s gate needs no row, no fixture and no red-set change (`docs/decisions/decision-census-gates.md`). E409's build missed Phase 74 because it added seven `w` seats (`docs/elements/specs/E409-fixed-point-coordinate-denominator-affine-SPEC.md:440-447`) | agrees, and constrains Steps 1 and 3: no `1` or `w` binder named later in its arrow |
 | the compiler closure | no compiler module imports the new module (design row 9; E409's F2) | Base set: `prog/compiler.prog`'s blob holds 68 `end-module` keys and none is `prelude/box`. Under M18 it holds 70, among them `prelude/box` and `prelude/fixed` | agrees, and gives F2 its mutant |
 | the build rule | no fixpoint | The module is a leaf, and nothing in the compiler's closure imports it (row F2). `docs/definitions/working-discipline.md:23` scopes generations to the compiler's own sources, and `:72` gives everything else no ceremony | agrees |
 | Phase 7 | no new root | It sweeps every `^(def compile-main` under `lib/` and `prog/` (`tools/test/run-tests.sh:184-185`). The module has no entry and the judge is a raw entry module, so Phase 7 compiles what it compiles today. The samples sit under `tools/test/samples/e418/`, outside that sweep, and none is named `*_reject_*` (`:188`), so Phase 12 does not judge them | agrees |
-| the phase number | design §6 (`:258`): the SPEC takes it | `run_phase` lines reach 201 (`tools/test/run-tests.sh:448`). SPECs claim 198 (`E408`), 199 (`E410`), 202 (`E414`), 203 (`E412`) and 205 (`E413`). 200 and 204 are set aside in tracked text (`docs/elements/specs/E411-arithmetic-transfer-functions-over-refinement-SPEC.md:119`, `docs/elements/specs/E413-lower-level-type-variables-SPEC.md:256`). `E417` takes its number at implement time. `Phase 206` and `run_phase 206` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/` | **Phase 206 claimed** |
+| the phase number | design §6 (`:258`): taken at build time (`records/author-calls.md:73`) | `run_phase` lines reach 201 (`tools/test/run-tests.sh:448`). SPECs claim 198 (`E408`), 199 (`E410`), 202 (`E414`), 203 (`E412`) and 205 (`E413`). 200 and 204 are set aside in tracked text (`docs/elements/specs/E411-arithmetic-transfer-functions-over-refinement-SPEC.md:119`, `docs/elements/specs/E413-lower-level-type-variables-SPEC.md:326`; ⚑ *SPEC audit 2026-11-23: it cited `:256`*). Step 0 re-checks the number at the build's HEAD. `E417` takes its number at implement time. `Phase 206` and `run_phase 206` occur nowhere under `docs/`, `records/`, `tools/` or `.planning/` | **Phase 206 claimed** |
 
 - **Constraints carried into §3:** each def on one line, so every needle in §4
   matches once. The binder names as above. K6's golden is the constructor
@@ -117,7 +143,10 @@ Every build and run below happens on shredtower through
   `records/probes/session-74287982-e418spec.tar.xz`, then run
   `bash e418spec/run.sh e418spec` from the checkout root. Then
   `python3 e418spec/reds.py <its output>`, and compare against
-  `e418spec/redsets.txt`. Any miss or difference stops the run, which returns
+  `e418spec/redsets.txt`. Then replace `e418spec/s/`'s `k01`, `k02` and `k04`
+  by Step 2's texts, add M19 to M21 of §4 to `run.sh` as `mutant` lines, run
+  again, and compare against §4's table: M1 to M18 unchanged, M19 to M21 as
+  pinned. Any miss or difference stops the run, which returns
   to the session with the text. If 206 is taken, use the next number that
   collides with nothing and say so.
 - **Size:** none in the tree.
@@ -218,10 +247,14 @@ Every build and run below happens on shredtower through
   | `r01-extent-neg.prog` | R1 | `(extent -1)` (g04, x2) |
   | `r02-extent-unguarded.prog` | R2 | `(extent m)` over a runtime `m`, no guard (g05, x3) |
   | `r03-box-at-unguarded.prog` | R3 | `box-at` handed `(extent (- 0 n))`: the bound through the box's own path |
-  | `k01-box-den.prog` | K1 | a `(Box fpos 64)` at a `(Box fpos 1)` seat (g11) |
-  | `k02-box-kind.prog` | K2 | a `(Box fdisp 1)` at a `(Box fpos 1)` seat (g12) |
+  | `k01-box-den.prog` | K1 | a `(Box fpos 64)` at `box-x`'s `(Box fpos 1)` seat (g11): the archive's file without `wx`, its `compile-main` `(lam (n) (un fpos 1 (box-x fpos 1 (b64 (- n n)))))` |
+  | `k02-box-kind.prog` | K2 | a `(Box fdisp 1)` at `box-y`'s `(Box fpos 1)` seat (g12): the archive's file without `wx`, its `compile-main` `(lam (n) (un fpos 1 (box-y fpos 1 (rel (- n n)))))` |
   | `k03-box-at-disp-origin.prog` | K3 | `box-at fpos 1` handed a displacement origin (g13 through `box-at`) |
-  | `k04-extent-den.prog` | K4 | an `(Extent 64)` as a field of a `(Box fpos 1)` |
+  | `k04-extent-den.prog` | K4 | an `(Extent 64)` at `box-at`'s width seat at `d = 1`: the archive's file without `b`, its `compile-main` `(lam (n) (case (box-at fpos 1 (mkp 1 n) (mkp 1 n) (e64 n) (extent 1)) ((some bx) 42) (none 0)))` |
+
+  ⚑ *SPEC audit 2026-11-23: K1, K2 and K4 read a seat each sample declared
+  itself, which no module edit reaches; each now meets a seat of the module, so
+  M19 to M21 can redden it (§2, the audit's re-run).*
   | `k05-far-as-disp.prog` | K5 | a position box's `box-far-x` handed to `fix-add` as a displacement |
   | `k06-extent-of-extent.prog` | K6 | `extent-of` handed an `Extent` where a displacement is wanted |
 
@@ -237,7 +270,7 @@ Every build and run below happens on shredtower through
   (`:55-61`): not `prelude/box`, not `prelude/fixed`, and no `typing/` module.
   It has no `extern` and no `porttype`, and no binder that Phase 74 counts.
   Names are prefixed `gbx-`. Inputs arrive on stdin: `cc <path>`,
-  `scratch <dir>`, `set base <dir>`, then `mut <M> <dir>` for M1 to M18, then
+  `scratch <dir>`, `set base <dir>`, then `mut <M> <dir>` for M1 to M21, then
   `mode full`. A set directory holds each sample's blob (`<name>.blob`),
   `box.chiral` (the module source the set was resolved over) and `closure.txt`
   (the `end-module` keys of `prog/compiler.prog`'s blob under that set's lib,
@@ -326,9 +359,10 @@ judge holds them as literals.
 | F2 | the set's `closure.txt` | non-empty, and no line is `prelude/box` |
 
 **The mutants.** Each is an edit of `lib/prelude/box.chiral` in a scratch lib
-unless named otherwise, and each needle matches once in Step 1's text. All
-eighteen ran in probe e418spec, and their red sets are read from `results.txt`,
-not derived. `E` is E1-E9, `B` is B1-B14, `W` is W1-W7, `H` is H1 and H2, and
+unless named otherwise, and each needle matches once in Step 1's text. M1 to
+M18 ran in probe e418spec, and their red sets are read from `results.txt`,
+not derived. All twenty-one ran in the SPEC audit's re-run over Step 2's
+samples, M1 to M18 reading the same sets (§2). `E` is E1-E9, `B` is B1-B14, `W` is W1-W7, `H` is H1 and H2, and
 `K` is K1-K6. A sample that no longer loads reds all its rows.
 
 | # | edit (needle → replacement) | breaks | red set |
@@ -351,18 +385,20 @@ not derived. `E` is E1-E9, `B` is B1-B14, `W` is W1-W7, `H` is H1 and H2, and
 | M16 | `(Fix fdisp d) (Maybe (Extent d))) (lam (d f) (case f ((fix v)` → `(Extent d) (Maybe (Extent d))) (lam (d f) (case f ((extent v)` | `extent-of` taking an extent | E (refused), K6 (compiles) |
 | M17 | `(import "prelude/fixed")` → that line, a newline, `(import "prelude/list")` | the module's imports widened | F1 |
 | M18 | in `lowering/compile-front.chiral`, `(import "surface/parse")` → that line, a newline, `(import "prelude/box")` | the element in the compiler's closure | F2 |
+| M19 | `(def box-x (-> (0 k Affine) (0 d (refine I64 (> 0))) (Box k d) (Fix k d)) (lam (k d bx) (case bx ((box x y w h) x))))` → `(def box-x (-> (0 k Affine) (0 d (refine I64 (> 0))) (Box k 64) (Fix k d)) (lam (k d bx) (case bx ((box x y w h) (case x ((fix a) (fix a)))))))` | `box-x`'s box cut from its answer's denominator | K1 (compiles, exits 0) |
+| M20 | `(def box-y (-> (0 k Affine) (0 d (refine I64 (> 0))) (Box k d) (Fix k d)) (lam (k d bx) (case bx ((box x y w h) y))))` → `(def box-y (-> (0 k Affine) (0 d (refine I64 (> 0))) (Box fdisp d) (Fix k d)) (lam (k d bx) (case bx ((box x y w h) (case y ((fix b) (fix b)))))))` | `box-y`'s box cut from its answer's kind | B (`box` refused), K2 (compiles, exits 0) |
+| M21 | `(Fix k d) (Fix k d) (Extent d) (Extent d) (Maybe (Box k d)))` → `(Fix k d) (Fix k d) (Extent 64) (Extent d) (Maybe (Box k d)))`, and `(some (box x y w h))` → `(some (box x y (extent e) h))` | `box-at`'s width cut from the box's denominator | K4 (compiles, exits 42) |
 
-- **Mutant:** M1 to M18, each run by the front end and judged by its pinned
-  red set. Every row except K1, K2, K4, H1 and H2 is reddened by a mutant aimed
-  at it.
-- **Declared, no mutant.** K1, K2 and K4 are refused by the kernel's equality
-  on a data type's indices at a seat the sample itself declares. No edit of
-  `prelude/box` admits them: dropping or decoupling an index of `Box` or
-  `Extent` changes every signature that writes `(Box k d)` or `(Extent d)`, and
-  every sample is then refused. H1 and H2 rest on `E265`'s one-word rule, which
+- **Mutant:** M1 to M21, each run by the front end and judged by its pinned
+  red set. Every row except H1 and H2 is reddened by a mutant aimed at it.
+- **Declared, no mutant.** H1 and H2 rest on `E265`'s one-word rule, which
   Phase 90 mutates. As with E409's H1, an edit that adds a word changes the
-  constructor or its arms and refuses every sample. Under
-  `records/author-calls.md:549` these five read as gated and unproven. R1 to R3
+  constructor or its arms and refuses every sample: a field added changes the
+  constructor's arity, and a nullary second constructor, which ends the
+  one-field form, is refused at the module's own arms as
+  `load: non-exhaustive case` (measured, §2: on `Extent` and on `Box`, every
+  row red). Under `records/author-calls.md:549` these two read as gated and
+  unproven. R1 to R3
   read green under M2 and M4, because the module's own refusal prints their
   message. Those two mutants are caught by every E, B, W, H and K row, and the
   pinned whole red set tells the two causes apart.
@@ -381,12 +417,12 @@ not derived. `E` is E1-E9, `B` is B1-B14, `W` is W1-W7, `H` is H1 and H2, and
   | placing a relative box at a position, one `fix-padd` per axis | `geometry/GE3`'s design if it keeps children parent-relative (design row 8, `:210`) | owed beside that consumer |
   | the raw `box` and `extent` constructors: an importer builds a box whose far edge wraps | `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`) | rostered |
   | a box field naming `fpos` or `fdisp` | `checker-core/CK70` (`docs/arcs/checker-core-arc.md:688`); nothing here is replaced when it lands (design row 1) | rostered, `unminted` |
-  | a mutant for K1, K2 and K4, which sits in the kernel's index check and not in this module | the checker's own gates; reported gated and unproven (`records/author-calls.md:549`) | declared |
   | how published rectangle types carry a non-negative extent | a `research` run, an `FD` row | owed; not leaned on |
 
 - **Follow-on:** `geometry/GE2`, `GE4`, `GE10` and `GE12` consume the type
-  (`docs/arcs/geometry-arc.md:115-125`). The next pipeline step is the
-  SPEC-level `pipeline-audit` of this file, then the build.
+  (`docs/arcs/geometry-arc.md:115-125`). The SPEC-level `pipeline-audit` ran
+  2026-11-23 (seven fixes, three mutants added and measured); the next pipeline
+  step is the build, with `geometry/GE2`'s build after it on its HEAD.
 - **Related:** [[arcs/parts/geometry-GE1]], [[arcs/geometry-arc]],
   [[arcs/display-calculus-arc]], [[decisions/decision-primitive-with-consumer]],
   [[decisions/decision-census-gates]], [[definitions/working-discipline]],
