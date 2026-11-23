@@ -1929,3 +1929,5 @@ RELEASE bin/chirality-bin: 5ac3cc62, E392 (binary `1fedfb24`, 2,302,356 B; C2 ==
 LOCK bin/chirality-bin: 74287982 for E409 (SPEC audited `5527be06`, Phase 197; lib/prelude/fixed.chiral and a consumer root, no compiler source, so no fixpoint expected) from HEAD, 2026-11-22. Built on shredtower through tools/contain/remote.sh.
 
 LOCK bin/chirality-bin: 5ac3cc62 for landing E383 (rebuilt on `a170c33b`; no lib, prog, bin or tools change in HEAD since), 2026-11-22.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E383 (binary `5682ca7b`, 2,302,356 B; C1 == C2; Phase 177 30/0; landed `4e744209`..`c76746ce`; suite on shredtower 1,641/12, the 12 present at the base).
