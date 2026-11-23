@@ -1,0 +1,10 @@
+; E277 C18: an effectful denominator at fix-rescale-round's w d1 seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "prelude/fixed")
+(import "ports/process")
+(def lo (refine I64 (> 0)) 1)
+(def hi (refine I64 (> 0)) 4000)
+(def rd (=> I64 (refine I64 (> 0)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(def c (=> I64 I64) (lam (t) (case (fix-rescale-round fpos (rd t) 64 (fix 5)) ((fix v) v))))
+(def compile-main (=> I64 I64) (lam (n) 0))

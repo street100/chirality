@@ -7,7 +7,7 @@
 # last command, its inputs handed on stdin as lines. The rows, the census
 # seats and the mutants are listed in the judge's header. What is here:
 #
-#   - the twenty-nine row sources tools/test/samples/e277/*.chiral, resolved
+#   - the thirty-six row sources tools/test/samples/e277/*.chiral, resolved
 #     under lib:prog and NOT appended: each holds its own compile-main. None
 #     imports typing/kernel, which every mutant edits, so one set of blobs
 #     serves the base and every mutant;
@@ -60,6 +60,7 @@ mkdir -p "$S/out"
 for r in R1:r01_t7 R2:r02_m4a R3:r03_c1 R4:r04_c2 R5:r05_c3 R6:r06_c4 R7:r07_a5 R8:r08_m4b \
          R9:r09_d1 R10:r10_d2 R11:r11_w2 R12:r12_w3 \
          C01:c01 C02:c02 C03:c03 C04:c04 C05:c05 C06:c06 C07:c07 C08:c08 C09:c09 C10:c10 C11:c11 C12:c12 \
+         C13:c13 C14:c14 C15:c15 C16:c16 C17:c17 C18:c18 C19:c19 \
          A1:a1_c6 A2:a2_fill A3:a3_t8 A4:a4_nested P1:p1_chain; do
   id="${r%%:*}"; f="$FX/${r#*:}.chiral"
   blob "$REPO/tools/test/samples/e277/mods:$REPO/lib" "$f" "$S/$id.blob" 2>/dev/null || { : >"$S/$id.blob"; say "source $id did not resolve"; }

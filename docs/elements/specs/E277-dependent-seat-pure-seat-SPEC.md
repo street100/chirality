@@ -833,3 +833,36 @@ on point. The `research` run §2 names is still owed.
 
 **Next step:** `pack.py E277 --mark audited` (run with this audit); the build waits on
 `E275` then `E276` landing, then step 0.
+
+## Census amendment, 2026-11-22: E409's seven seats
+
+`E409` added `lib/prelude/fixed.chiral`, whose five operations at either kind
+take the denominator at a `w` seat the arrow names later. C0 reads them: built
+on `04a5baf0`, the census read nineteen seats, and C0, C0a and C0b went red with
+seven seats rowed `none`. Each is accounted the way §4 accounts the first twelve
+(`docs/decisions/decision-census-gates.md`): a C row whose source puts an
+effectful denominator at the seat, refused with `M`. Every C source below holds
+`(import "prelude/prelude")`, `(import "prelude/fixed")`,
+`(import "ports/process")`, `lo` and `hi` as `(refine I64 (> 0))` at 1 and 4000,
+`rd` answering that refinement as `HD`'s does, then
+`(def c (=> I64 I64) (lam (t) BODY))` and `Z`. Measured 2026-11-22 on
+shredtower: each `M` under `cc` and admitted under MK1.
+
+| row | seat | `BODY` | today | MK4 |
+|---|---|---|---|---|
+| C13 | `fix-of-int`, `w d` | `(case (fix-of-int fpos (rd t) 3) ((fix v) v))` | `OK` | `M` |
+| C14 | `fix-floor`, `w d`, named in a later domain alone | `(fix-floor fpos (rd t) (fix 5))` | `OK` | `OK` |
+| C15 | `fix-round`, `w d`, named in a later domain alone | `(fix-round fpos (rd t) (fix 5))` | `OK` | `OK` |
+| C16 | `fix-rescale-floor`, `w d1`, named in a later domain alone | `(case (fix-rescale-floor fpos (rd t) 64 (fix 5)) ((fix v) v))` | `OK` | `OK` |
+| C17 | `fix-rescale-floor`, `w d2` | `(case (fix-rescale-floor fpos 64 (rd t) (fix 5)) ((fix v) v))` | `OK` | `M` |
+| C18 | `fix-rescale-round`, `w d1`, named in a later domain alone | `(case (fix-rescale-round fpos (rd t) 64 (fix 5)) ((fix v) v))` | `OK` | `OK` |
+| C19 | `fix-rescale-round`, `w d2` | `(case (fix-rescale-round fpos 64 (rd t) (fix 5)) ((fix v) v))` | `OK` | `M` |
+
+C0 pins the nineteen seats in the census's file order, so the seven sit
+between `pool-create` and `grid-new`. C0a and C0b now read their counts off
+the pinned list, one more and one fewer than it holds, so the next seat is
+accounted by its list entry and its C row and no count is edited by hand. The
+red sets: MK1 R1 to R12 and C01 to C19; MK4 R2, R8, C09, C14, C15, C16 and
+C18, each of the four a `d` the arrow names only in a later domain, as C09's
+`n`; the other six mutants unchanged. Phase 74 reads 48 passed, 0 failed. The
+gate is 36 rows under 9 compilers.

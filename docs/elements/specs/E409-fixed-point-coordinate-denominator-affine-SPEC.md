@@ -436,3 +436,12 @@ and O40; `G` is O25-O29. A sample that no longer loads reds all its rows.
   [[records/author-calls]] `:815`, `records/findings.md` FD-34, FD-252,
   `E350` (the gate form), `E200` (`bover`), `E265` (the one-word rule), `E243`
   (a literal index lowers).
+
+⚑ 2026-11-22, the build. §2 and §4's "every other phase at its baseline"
+missed Phase 74 (`E277`, `prog/gate-dep-seat.chiral`): its census counts every
+`1` or `w` binder named later in its arrow across `lib` and `prog`, and the five
+operations at either kind add seven (`fix-of-int.d`, `fix-floor.d`,
+`fix-round.d`, `fix-rescale-floor.d1` and `.d2`, `fix-rescale-round.d1` and
+`.d2`). The build accounts them in `E277`'s gate as C13 to C19, MK4's red set
+gaining C14, C15, C16 and C18 (`E277`'s SPEC, census amendment 2026-11-22).
+Phase 74 reads 48/0.

@@ -1,0 +1,10 @@
+; E277 C13: an effectful denominator at fix-of-int's w d seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "prelude/fixed")
+(import "ports/process")
+(def lo (refine I64 (> 0)) 1)
+(def hi (refine I64 (> 0)) 4000)
+(def rd (=> I64 (refine I64 (> 0)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(def c (=> I64 I64) (lam (t) (case (fix-of-int fpos (rd t) 3) ((fix v) v))))
+(def compile-main (=> I64 I64) (lam (n) 0))

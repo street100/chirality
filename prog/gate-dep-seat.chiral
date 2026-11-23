@@ -34,8 +34,8 @@
 ;            domain alone (m4b), R9 a partial application (d1), R10 a closure
 ;            parameter's seat (d2), R11 the row outside a case (w2), R12 the
 ;            row through a case (w3)
-;   C01-C12  each dependent seat the census finds, at an effectful length:
-;            refused with M
+;   C01-C19  each dependent seat the census finds, at an effectful length or
+;            denominator: refused with M
 ;   A1       t7 with the length let-bound: compiles; its ELF exits 49
 ;   A2       a pure non-value at fill's dependent seat: compiles
 ;   A3       an effectful argument at a seat its arrow never names: compiles
@@ -44,20 +44,22 @@
 ;            inside the deadline and the compile's data limit
 ;   C0       the census: every 1 or w binder named later in its arrow, the
 ;            row included, of a top-level extern, declare or four-item def
-;            whose type is -> or =>, over the `src` files. Exactly the twelve
-;            seats below, each with its C row handed in. A file read-all-str
-;            refuses fails the row by name.
+;            whose type is -> or =>, over the `src` files. Exactly the nineteen
+;            seats below, in the census's file order, each with its C row
+;            handed in. A file read-all-str refuses fails the row by name.
 ;   C0a, C0b the census's own mutants, no compiler: the walk again with
-;            `(extern x-dep (=> (w n I64) (Tok n)))` added reads thirteen,
-;            x-dep among them; with bbuf-new's line cut from memory/buf's text
-;            it reads eleven, bbuf-new not among them
+;            `(extern x-dep (=> (w n I64) (Tok n)))` added reads one seat more
+;            than the pinned list holds, x-dep among them; with bbuf-new's line
+;            cut from memory/buf's text it reads one fewer, bbuf-new not among
+;            them. Both counts are read off the pinned list, so a new seat is
+;            accounted by its list entry and its C row alone
 ;   M0 and MK1-MK8, each mutant compiler run over every R, A, C and P row,
 ;            its source asserted to differ from the base, the compiler to
 ;            differ from cc, its whole red set pinned:
-;   MK1  the test answers false: today's rule           R1-R12 C01-C12
+;   MK1  the test answers false: today's rule           R1-R12 C01-C19
 ;   MK2  the test answers true                           A1 A2 A3 A4
 ;   MK3  the rule at w alone                             R5
-;   MK4  ub-at skips every Pi domain                     R2 R8 C09
+;   MK4  ub-at skips every Pi domain                     R2 R8 C09 C14 C15 C16 C18
 ;   MK5  ub-at skips a case's scrutinee and arms         R7 R12
 ;   MK6  the seat row's half dropped                     R11 R12
 ;   MK7  a constructor counted as a value                R7
@@ -67,7 +69,10 @@
 ; The census seats: buf-new n, buf-grow m, buf-from-arr n, hbuf-new n,
 ; hbuf-grow m, hbuf-from-arr n, bbuf-new n, bbuf-grow m, bbuf-fill-from n,
 ; bbuf-from-bytes n (lib/memory/buf.chiral), pool-create n
-; (lib/ports/pool.port), grid-new n (lib/protocol/grid.chiral).
+; (lib/ports/pool.port), fix-of-int d, fix-floor d, fix-round d,
+; fix-rescale-floor d1 and d2, fix-rescale-round d1 and d2
+; (lib/prelude/fixed.chiral, E409), grid-new n (lib/protocol/grid.chiral).
+; C14, C15, C16 and C18 are named in a later domain alone, as C09 is.
 ;
 ; The judge declares no extern and no porttype, and its import closure holds
 ; no typing/ module.
@@ -257,6 +262,13 @@
     (cons (gds-ref cc tag ls "C10" "bbuf-from-bytes's w n seat")
     (cons (gds-ref cc tag ls "C11" "pool-create's w n seat")
     (cons (gds-ref cc tag ls "C12" "grid-new's w n seat, a -> arrow")
+    (cons (gds-ref cc tag ls "C13" "fix-of-int's w d seat")
+    (cons (gds-ref cc tag ls "C14" "fix-floor's w d seat, named in a later domain alone")
+    (cons (gds-ref cc tag ls "C15" "fix-round's w d seat, named in a later domain alone")
+    (cons (gds-ref cc tag ls "C16" "fix-rescale-floor's w d1 seat, named in a later domain alone")
+    (cons (gds-ref cc tag ls "C17" "fix-rescale-floor's w d2 seat")
+    (cons (gds-ref cc tag ls "C18" "fix-rescale-round's w d1 seat, named in a later domain alone")
+    (cons (gds-ref cc tag ls "C19" "fix-rescale-round's w d2 seat")
     (cons (gds-adm cc tag ls "A1" "t7 with the length let-bound (c6)"
             "a let-bound length is a value at the seat (SPEC §1)")
     (cons (gds-adm cc tag ls "A2" "a pure non-value, (+ c 1), at fill's dependent w c seat"
@@ -267,7 +279,7 @@
             "an effectful argument at a non-dependent seat is today's rule (SPEC §1)")
     (cons (gds-adm cc tag ls "P1" "k 40 deep, pure and effectful ambient, inside the deadline"
             "the re-check runs at seat-none, where the ambient test stops it (SPEC §2)")
-          (the (List GdsRow) nil))))))))))))))))))))))))))))))))
+          (the (List GdsRow) nil)))))))))))))))))))))))))))))))))))))))
 
 (def gds-pass? (-> GdsRow Bool)
   (lam (r) (case r ((gds-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
@@ -451,6 +463,13 @@
           ((str-eq s "bbuf-from-bytes.n") "C10")
           ((str-eq s "pool-create.n") "C11")
           ((str-eq s "grid-new.n") "C12")
+          ((str-eq s "fix-of-int.d") "C13")
+          ((str-eq s "fix-floor.d") "C14")
+          ((str-eq s "fix-round.d") "C15")
+          ((str-eq s "fix-rescale-floor.d1") "C16")
+          ((str-eq s "fix-rescale-floor.d2") "C17")
+          ((str-eq s "fix-rescale-round.d1") "C18")
+          ((str-eq s "fix-rescale-round.d2") "C19")
           (else "none"))))
 
 ; `seat=row ` per seat; a row id only when its `fx` line was handed in
@@ -468,7 +487,9 @@
                           (false (case (=i (str-len (gds-get (str-cat "fx " id) ls)) 0) (true "unhanded") (false id)))))
                 (str-cat w (str-cat "=" (str-cat had (str-cat " " (gds-rowed ls r)))))))))))))
 
-(def gds-twelve Str "buf-new.n=C01 buf-grow.m=C02 buf-from-arr.n=C03 hbuf-new.n=C04 hbuf-grow.m=C05 hbuf-from-arr.n=C06 bbuf-new.n=C07 bbuf-grow.m=C08 bbuf-fill-from.n=C09 bbuf-from-bytes.n=C10 pool-create.n=C11 grid-new.n=C12 ")
+; the pinned seats, in the census's file order (`git ls-files` sorts
+; lib/ports before lib/prelude before lib/protocol)
+(def gds-pinned-seats Str "buf-new.n=C01 buf-grow.m=C02 buf-from-arr.n=C03 hbuf-new.n=C04 hbuf-grow.m=C05 hbuf-from-arr.n=C06 bbuf-new.n=C07 bbuf-grow.m=C08 bbuf-fill-from.n=C09 bbuf-from-bytes.n=C10 pool-create.n=C11 fix-of-int.d=C13 fix-floor.d=C14 fix-round.d=C15 fix-rescale-floor.d1=C16 fix-rescale-floor.d2=C17 fix-rescale-round.d1=C18 fix-rescale-round.d2=C19 grid-new.n=C12 ")
 
 (def gds-extra Str "(extern x-dep (=> (w n I64) (Tok n)))")
 
@@ -504,33 +525,35 @@
       (let (seats (gds-census fs))
         (let (refused (gds-refusals fs))
           (let (c1 (case (=i (str-len refused) 0)
-                     (true (gj-row c (str-cat "C0 the census reads exactly the twelve dependent seats, each with its C row, over "
-                                       (str-cat (i64->str (gds-nfiles fs)) " files"))
-                             (ex (obk-given "C0") (ob-bytes (str->bytes gds-twelve)) (pv-meaning gds-law))
+                     (true (gj-row c (str-cat "C0 the census reads exactly the "
+                                       (str-cat (i64->str (gds-n-seats gds-pinned-seats))
+                                       (str-cat " pinned dependent seats, each with its C row, over "
+                                       (str-cat (i64->str (gds-nfiles fs)) " files"))))
+                             (ex (obk-given "C0") (ob-bytes (str->bytes gds-pinned-seats)) (pv-meaning gds-law))
                              (ob-bytes (str->bytes (gds-rowed ls (gds-words seats))))))
                      (false (gj-fail c "C0 the census reads every file" (str-cat "read-all-str refused: " refused)))))
             (let (more (str-cat seats (gds-census (cons (gds-file "x-dep" (read-all-str gds-extra)) nil))))
-              (let (c2 (gj-row c1 "C0a the census mutant: one dependent extern added, the walk reads thirteen, x-dep among them"
-                         (ex (obk-given "C0a") (ob-bytes (str->bytes "13 true")) (pv-meaning gds-law))
+              (let (c2 (gj-row c1 "C0a the census mutant: one dependent extern added, the walk reads one seat more than the pinned list, x-dep among them"
+                         (ex (obk-given "C0a") (ob-bytes (str->bytes (str-cat (i64->str (+ (gds-n-seats gds-pinned-seats) 1)) " true"))) (pv-meaning gds-law))
                          (ob-bytes (str->bytes (str-cat (i64->str (gds-n-seats more))
                                                  (case (gds-has-seat "x-dep.n" more) (true " true") (false " false")))))))
                 (let (less (gds-census (gds-cut-buf fs)))
-                  (gj-row c2 "C0b the census mutant: bbuf-new's line cut from memory/buf, the walk reads eleven, bbuf-new not among them"
-                    (ex (obk-given "C0b") (ob-bytes (str->bytes "11 false")) (pv-meaning gds-law))
+                  (gj-row c2 "C0b the census mutant: bbuf-new's line cut from memory/buf, the walk reads one seat fewer than the pinned list, bbuf-new not among them"
+                    (ex (obk-given "C0b") (ob-bytes (str->bytes (str-cat (i64->str (- (gds-n-seats gds-pinned-seats) 1)) " false"))) (pv-meaning gds-law))
                     (ob-bytes (str->bytes (str-cat (i64->str (gds-n-seats less))
                                             (case (gds-has-seat "bbuf-new.n" less) (true " true") (false " false")))))))))))))))
 
 ; ---- the mutants -----------------------------------------------------------
 ; each pinned on its whole red set, SPEC §4's column.
 (def gds-every-r Str "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 ")
-(def gds-every-c Str "C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 ")
+(def gds-every-c Str "C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 ")
 
 (def gds-pinned (-> Str Str)
   (lam (label)
     (cond ((str-eq label "MK1") (str-cat gds-every-r gds-every-c))
           ((str-eq label "MK2") "A1 A2 A3 A4 ")
           ((str-eq label "MK3") "R5 ")
-          ((str-eq label "MK4") "R2 R8 C09 ")
+          ((str-eq label "MK4") "R2 R8 C09 C14 C15 C16 C18 ")
           ((str-eq label "MK5") "R7 R12 ")
           ((str-eq label "MK6") "R11 R12 ")
           ((str-eq label "MK7") "R7 ")
