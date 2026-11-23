@@ -1,0 +1,421 @@
+; gate-try-send.chiral -- E406's native judge
+; (docs/elements/specs/E406-socket-write-that-neither-blocks-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-try-send-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/try-send.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>              the compiler under test ($CC)
+;   blob <fixture> <path>  each fixture of tools/test/samples/e406/ resolved
+;                          under lib:prog, compiled here only when no ELF was
+;                          handed in, to read why
+;   base <elf> x6          fill24, fill2240, over, big, hup and empty built by
+;                          $CC; an ELF that did not build is named and absent
+;   stage <cc> <base-src> <sb-src> <elf>
+;                          the staged compiler SB (the bound lifted), the file
+;                          it edited and a copy of the edited file, and big
+;                          rebuilt by it
+;   mode full              run the mutant rows
+;   mut <label> <cc> <base-src> <mut-src> <elf> x6, or x1 over SB
+;                          one mutant: the compiler built over a scratch lib/
+;                          holding its edit, the file it edited and a copy of
+;                          the edited file, and the fixtures rebuilt by that
+;                          compiler (the six, or big alone for M10, M11, M16,
+;                          whose base is SB's file)
+;
+; Each fixture ELF runs through gj-run under a 20 s deadline, and a row holds
+; when the run is gj-ran with (ob-exit 42), CUT's with (ob-exit 43). A
+; gj-signaled run is red and names its signal; a gj-timed-out run is red and
+; says the send blocked; a fixture with no ELF is compiled once with its `cc`
+; to show why.
+;
+;   FILL24    24 B frames to ts-full after k > 0 ts-sent, one read, ts-sent on
+;             the returned Sock, (k + 1) * 24 drained
+;   FILL2240  the same at 2240 B, the bound
+;   OVER      2241 B is ts-err 90, then 24 B ts-sent on the returned Sock, 24
+;             drained: nothing written
+;   BIG       400,000 B, as OVER
+;   HUP       the peer closed, default SIGPIPE: ts-hup twice on the threaded
+;             Sock, and the process lives
+;   EMPTY     0 B to an open peer is ts-sent, to a closed one ts-hup
+;   CUT       big under SB: ts-cut n, 0 < n < 400,000, exactly n drained (43)
+;   SB        the staged compiler's source differs from the base
+;   M0        the sixteen mutants SPEC §4 names are each handed in once
+;
+; The stage SB: nb-sock-try-send-t's (ti-const 4 2240) made
+; (ti-const 4 1000000000). It is CUT's peer, not a mutant.
+;
+; The mutants, each a compiler built over a scratch lib/ and each pinned on its
+; whole red set and on what each red row reads (SPEC §4); every edit is in
+; nb-sock-try-send-t unless named:
+;   M1  the "sock-try-send" table row's key renamed "sock-try-send-M1": every
+;       one of the six, no fixture builds, the extern does not lower
+;   M2  flags 16448 made 16384, MSG_DONTWAIT dropped: [FILL24 FILL2240], timed out
+;   M3  flags 16448 made 64, MSG_NOSIGNAL dropped: [HUP EMPTY], signal 13
+;   M4  the bound test (op-lti) 4 3 made (op-lei): [FILL2240], exit 200
+;   M5  the bound 2240 made 2241: [OVER], exit 1
+;   M6  EAGAIN -11 made -12: [FILL24 FILL2240], exit 121
+;   M7  EPIPE -32 made -33: [HUP EMPTY], exits 3 and 11
+;   M8  r = len made r = 0: [FILL24 FILL2240 OVER BIG], exits 11 11 21 21
+;   M9  ts-full built at ts-sent's tag: [FILL24 FILL2240], the cap, exit 109
+;   M10 over SB: the cut's count made 0: [CUT], exit 45
+;   M11 over SB: the cut test (op-lei) 9 10 made (op-lti) 9 9: [CUT], exit 2
+;   M12 ts-sent's Sock the count: [FILL24 FILL2240 OVER BIG EMPTY], exits 119
+;       119, OVER and BIG timed out, EMPTY exit 11
+;   M13 ts-full's Sock the errno: [FILL24 FILL2240], exit 23
+;   M14 ts-hup's Sock the errno: [HUP], exit 10
+;   M15 the refusal's Sock the errno: [OVER BIG], exit 23
+;   M16 over SB: the cut's Sock the count: [CUT], timed out
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gts-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gts-get key r)))))))
+
+(def gts-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gts-all key r)))
+          (false (gts-all key r)))))))
+
+(def gts-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gts-nth (-> I64 (List Str) Str))
+(def gts-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gts-nth (- i 1) r)))))))
+
+(declare gts-drop (-> I64 (List Str) (List Str)))
+(def gts-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil ls) ((cons l r) (gts-drop (- i 1) r)))))))
+
+(def gts-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one fixture run ------------------------------------------
+(def gts-compile-dl Deadline (dl-ms 120000))
+(def gts-run-dl Deadline (dl-ms 20000))
+
+(def gts-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gts-compile-dl gr-none)))
+
+(def gts-exit0? (-> GjRunR Bool)
+  (lam (r) (str-eq (gj-run-show r) "ran, exit 0")))
+
+; a fixture's exit code, or why there is none
+(data GtsFx () (gts-ran (code I64)) (gts-none (why Str)))
+
+(def gts-run (=> Str Str Str GtsFx)
+  (lam (cc elf blob)
+    (case (=i (blen (gts-read elf)) 0)
+      (true
+        (let (c (gts-compile cc blob))
+          (case (gts-exit0? c)
+            (true (gts-none "no ELF was handed in, and its blob compiles"))
+            (false
+              (case c
+                ((gj-ran x out err) (gts-none (str-cat "the fixture did not build: " (gj-obs-text err))))
+                (_ (gts-none (str-cat "the fixture did not build: " (gj-run-show c)))))))))
+      (false
+        (let (r (gj-run elf gts-run-dl gr-none))
+          (case r
+            ((gj-ran x out err)
+              (case x
+                ((ob-exit code) (gts-ran code))
+                (_ (gts-none (str-cat "the fixture " (gj-run-show r))))))
+            ((gj-signaled s o e) (gts-none (str-cat "the fixture was killed by signal " (i64->str s))))
+            ((gj-timed-out o e) (gts-none "the fixture timed out: the send blocked"))
+            (_ (gts-none (str-cat "the fixture " (gj-run-show r))))))))))
+
+(def gts-obs (-> GtsFx Obs)
+  (lam (f)
+    (case f
+      ((gts-ran code) (ob-exit code))
+      ((gts-none why) (ob-stderr (str->bytes why))))))
+
+; what a run read, as the pinned observations are written
+(def gts-text (-> GtsFx Str)
+  (lam (f)
+    (case f
+      ((gts-ran code) (str-cat "exit " (i64->str code)))
+      ((gts-none why) why))))
+
+; ---- rows ------------------------------------------------------------------
+(data GtsRow () (gts-row (key Str) (label Str) (e Expect) (got Obs) (text Str)))
+
+(def gts-mk (-> Str Str Str I64 GtsFx GtsRow)
+  (lam (key what why want f)
+    (gts-row key (str-cat key (str-cat " " what))
+      (ex (obk-given key) (ob-exit want) (pv-meaning why))
+      (gts-obs f) (gts-text f))))
+
+; cc, the six ELF words, and the six blobs in fixture order
+(def gts-six (=> Str (List Str) (List Str) (List GtsRow))
+  (lam (cc w bl)
+    (let (f1 (gts-run cc (gts-nth 0 w) (gts-nth 0 bl)))
+      (let (f2 (gts-run cc (gts-nth 1 w) (gts-nth 1 bl)))
+        (let (f3 (gts-run cc (gts-nth 2 w) (gts-nth 2 bl)))
+          (let (f4 (gts-run cc (gts-nth 3 w) (gts-nth 3 bl)))
+            (let (f5 (gts-run cc (gts-nth 4 w) (gts-nth 4 bl)))
+              (let (f6 (gts-run cc (gts-nth 5 w) (gts-nth 5 bl)))
+                (cons (gts-mk "FILL24" "24 B frames to ts-full after k > 0 ts-sent, one read, ts-sent on the returned Sock, (k + 1) * 24 drained" "MSG_DONTWAIT: a full buffer answers EAGAIN and queues nothing (SPEC §2, the probe)" 42 f1)
+                (cons (gts-mk "FILL2240" "the same at 2240 B, the bound, never cut at the default buffer" "a payload at the bound is one buffer, queued whole or refused (design :210, SPEC §2)" 42 f2)
+                (cons (gts-mk "OVER" "2241 B is ts-err 90, then 24 B ts-sent on the returned Sock, 24 drained" "above the bound the routine answers EMSGSIZE with no call (SPEC §1)" 42 f3)
+                (cons (gts-mk "BIG" "400,000 B is ts-err 90, then 24 B ts-sent, 24 drained" "above the bound the routine answers EMSGSIZE with no call (SPEC §1)" 42 f4)
+                (cons (gts-mk "HUP" "a closed peer under the default SIGPIPE disposition is ts-hup twice on the threaded Sock, and the process lives" "MSG_NOSIGNAL turns the signal into EPIPE (FD-206, records/findings.md:6055)" 42 f5)
+                (cons (gts-mk "EMPTY" "0 B to an open peer is ts-sent, to a closed one ts-hup" "r = len is tested before the cut, and an empty send to a closed peer is EPIPE (design :409, :212)" 42 f6)
+                  (the (List GtsRow) nil)))))))))))))))
+
+; cc, big's ELF and blob under the stage
+(def gts-cut (=> Str Str Str GtsRow)
+  (lam (cc elf blob)
+    (gts-mk "CUT" "big under SB, the bound lifted: ts-cut n, 0 < n < 400,000, exactly n drained" "a send larger than the buffer queues part and answers the count (design :210, the probe's 219,264 class)" 43
+      (gts-run cc elf blob))))
+
+(def gts-pass? (-> GtsRow Bool)
+  (lam (r) (case r ((gts-row k l e got t) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(declare gts-reds (-> (List GtsRow) Str))
+(def gts-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gts-pass? r)
+          (true (gts-reds q))
+          (false (case r ((gts-row k l e g t) (str-cat k (str-cat " " (gts-reds q)))))))))))
+
+(declare gts-print (=> GjCount (List GtsRow) GjCount))
+(def gts-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gts-row k l e g t) (gts-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gts-m1-text Str "extern does not lower: socketpair")
+
+; what row KEY reads under mutant LABEL; "" where the row stays green
+(def gts-want (-> Str Str Str)
+  (lam (label key)
+    (let (k (str-cat label (str-cat "/" key)))
+      (cond ((str-eq k "M1/FILL24") gts-m1-text)
+            ((str-eq k "M1/FILL2240") gts-m1-text)
+            ((str-eq k "M1/OVER") gts-m1-text)
+            ((str-eq k "M1/BIG") gts-m1-text)
+            ((str-eq k "M1/HUP") gts-m1-text)
+            ((str-eq k "M1/EMPTY") gts-m1-text)
+            ((str-eq k "M2/FILL24") "timed out")
+            ((str-eq k "M2/FILL2240") "timed out")
+            ((str-eq k "M3/HUP") "killed by signal 13")
+            ((str-eq k "M3/EMPTY") "killed by signal 13")
+            ((str-eq k "M4/FILL2240") "exit 200")
+            ((str-eq k "M5/OVER") "exit 1")
+            ((str-eq k "M6/FILL24") "exit 121")
+            ((str-eq k "M6/FILL2240") "exit 121")
+            ((str-eq k "M7/HUP") "exit 3")
+            ((str-eq k "M7/EMPTY") "exit 11")
+            ((str-eq k "M8/FILL24") "exit 11")
+            ((str-eq k "M8/FILL2240") "exit 11")
+            ((str-eq k "M8/OVER") "exit 21")
+            ((str-eq k "M8/BIG") "exit 21")
+            ((str-eq k "M9/FILL24") "exit 109")
+            ((str-eq k "M9/FILL2240") "exit 109")
+            ((str-eq k "M10/CUT") "exit 45")
+            ((str-eq k "M11/CUT") "exit 2")
+            ((str-eq k "M12/FILL24") "exit 119")
+            ((str-eq k "M12/FILL2240") "exit 119")
+            ((str-eq k "M12/OVER") "timed out")
+            ((str-eq k "M12/BIG") "timed out")
+            ((str-eq k "M12/EMPTY") "exit 11")
+            ((str-eq k "M13/FILL24") "exit 23")
+            ((str-eq k "M13/FILL2240") "exit 23")
+            ((str-eq k "M14/HUP") "exit 10")
+            ((str-eq k "M15/OVER") "exit 23")
+            ((str-eq k "M15/BIG") "exit 23")
+            ((str-eq k "M16/CUT") "timed out")
+            (else "")))))
+
+; the mutants built over SB, which rebuild big for CUT alone
+(def gts-on-stage? (-> Str Bool)
+  (lam (label) (or (str-eq label "M10") (or (str-eq label "M11") (str-eq label "M16")))))
+
+(def gts-six-keys (List Str)
+  (cons "FILL24" (cons "FILL2240" (cons "OVER" (cons "BIG" (cons "HUP" (cons "EMPTY" (the (List Str) nil))))))))
+
+(def gts-keys (-> Str (List Str))
+  (lam (label)
+    (case (gts-on-stage? label)
+      (true (cons "CUT" (the (List Str) nil)))
+      (false gts-six-keys))))
+
+; the pinned red set: every key whose pinned reading is not ""
+(declare gts-pinned-go (-> Str (List Str) Str))
+(def gts-pinned-go
+  (lam (label ks)
+    (case ks
+      (nil "")
+      ((cons k r)
+        (case (=i (str-len (gts-want label k)) 0)
+          (true (gts-pinned-go label r))
+          (false (str-cat k (str-cat " " (gts-pinned-go label r)))))))))
+
+(def gts-pinned (-> Str Str)
+  (lam (label) (gts-pinned-go label (gts-keys label))))
+
+(def gts-has (-> Str Str Bool)
+  (lam (hay n) (ex-bytes-has-from (str->bytes hay) (str->bytes n) 0)))
+
+; an exit reading is matched whole, any other as a part of what the row read
+(def gts-match? (-> Str Str Bool)
+  (lam (got want)
+    (case (str-starts-with "exit " want)
+      (true (str-eq got want))
+      (false (gts-has got want)))))
+
+; every red row's reading against its pin; "" when all agree
+(declare gts-misreads (-> Str (List GtsRow) Str))
+(def gts-misreads
+  (lam (label rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gts-row k l e g t)
+            (case (gts-pass? r)
+              (true (gts-misreads label q))
+              (false
+                (case (gts-match? t (gts-want label k))
+                  (true (gts-misreads label q))
+                  (false (str-cat k (str-cat " read \"" (str-cat t (str-cat "\", pinned \"" (str-cat (gts-want label k) (str-cat "\"; " (gts-misreads label q)))))))))))))))))
+
+(def gts-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the sock-try-send row's key in crossing-wraps.chiral renamed sock-try-send-M1")
+          ((str-eq label "M2") "flags 16448 made 16384, MSG_DONTWAIT dropped")
+          ((str-eq label "M3") "flags 16448 made 64, MSG_NOSIGNAL dropped")
+          ((str-eq label "M4") "the bound test (op-lti) 4 3 made (op-lei) 4 3")
+          ((str-eq label "M5") "the bound 2240 made 2241")
+          ((str-eq label "M6") "EAGAIN -11 made -12")
+          ((str-eq label "M7") "EPIPE -32 made -33")
+          ((str-eq label "M8") "the whole-send test r = len made r = 0")
+          ((str-eq label "M9") "ts-full built at ts-sent's tag 0")
+          ((str-eq label "M10") "over SB: the cut's count made 0")
+          ((str-eq label "M11") "over SB: the cut test (op-lei) 9 10 made (op-lti) 9 9")
+          ((str-eq label "M12") "ts-sent's Sock field the count")
+          ((str-eq label "M13") "ts-full's Sock field the errno")
+          ((str-eq label "M14") "ts-hup's Sock field the errno")
+          ((str-eq label "M15") "the refusal's Sock field the errno")
+          ((str-eq label "M16") "over SB: the cut's Sock field the count")
+          (else "an unknown mutant"))))
+
+(def gts-mut-rows (=> Str Str (List Str) (List Str) Str (List GtsRow))
+  (lam (label cc elfs bl big)
+    (case (gts-on-stage? label)
+      (true (cons (gts-cut cc (gts-nth 0 elfs) big) (the (List GtsRow) nil)))
+      (false (gts-six cc elfs bl)))))
+
+(def gts-mut-row (=> GjCount Str (List Str) Str GjCount)
+  (lam (c line bl big)
+    (let (w (gts-words line))
+      (let (label (gts-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gts-what label))))
+          (let (base (gts-read (gts-nth 2 w)))
+            (let (mut (gts-read (gts-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gts-read (gts-nth 1 w))) 0)
+                    (true (gj-fail c lab "no compiler was handed in; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (rs (gts-mut-rows label (gts-nth 1 w) (gts-drop 4 w) bl big))
+                        (let (reds (gts-reds rs))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gts-pinned label))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gts-pinned label) "]"))))))
+                                (true
+                                  (let (mis (gts-misreads label rs))
+                                    (case (=i (str-len mis) 0)
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                      (false (gj-fail c lab (str-cat "red set as pinned, but " mis))))))))))))))))))))))
+
+(declare gts-muts (=> GjCount (List Str) (List Str) Str GjCount))
+(def gts-muts
+  (lam (c ms bl big)
+    (case ms
+      (nil c)
+      ((cons m r) (gts-muts (gts-mut-row c m bl big) r bl big)))))
+
+(def gts-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 ")
+
+(declare gts-labels (-> (List Str) Str))
+(def gts-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gts-nth 0 (gts-words m)) (str-cat " " (gts-labels r)))))))
+
+(def gts-blobs (-> (List Str) (List Str))
+  (lam (ls)
+    (cons (gts-get "blob fill24" ls)
+    (cons (gts-get "blob fill2240" ls)
+    (cons (gts-get "blob over" ls)
+    (cons (gts-get "blob big" ls)
+    (cons (gts-get "blob hup" ls)
+    (cons (gts-get "blob empty" ls)
+      (the (List Str) nil)))))))))
+
+; the stage: its source differs from the base, and CUT under it
+(def gts-stage (=> GjCount (List Str) Str GjCount)
+  (lam (c w big)
+    (let (base (gts-read (gts-nth 1 w)))
+      (let (sb (gts-read (gts-nth 2 w)))
+        (let (c1 (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str sb)))
+                   (true (gj-fail c "SB the staged compiler's source differs from the base" "the stage's source is empty or equal to the base: the bound was not lifted"))
+                   (false (gj-ok c "SB the staged compiler's source differs from the base"))))
+          (gts-print c1 (cons (gts-cut (gts-nth 0 w) (gts-nth 3 w) big) (the (List GtsRow) nil))))))))
+
+(def gate-try-send-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bl (gts-blobs ls))
+        (let (big (gts-nth 3 bl))
+          (let (c1 (gts-print gj-zero (gts-six (gts-get "cc" ls) (gts-words (gts-get "base" ls)) bl)))
+            (let (c2 (gts-stage c1 (gts-words (gts-get "stage" ls)) big))
+              (let (c3 (case (str-eq (gts-get "mode" ls) "full")
+                         (true
+                           (let (ms (gts-all "mut" ls))
+                             (gts-muts
+                               (gj-row c2 "M0 the sixteen mutants SPEC §4 names are each handed in once"
+                                 (ex (obk-given "M0") (ob-bytes (str->bytes gts-mut-names)) (pv-meaning "docs/elements/specs/E406-socket-write-that-neither-blocks-SPEC.md §4 Mutants"))
+                                 (ob-bytes (str->bytes (gts-labels ms))))
+                               ms bl big)))
+                         (false c2)))
+                (gj-tally "try-send" c3)))))))))

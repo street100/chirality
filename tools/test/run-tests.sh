@@ -443,6 +443,7 @@ run_phase 112 "a label the lowering invents is one no source name spells (E310)"
 run_phase 163 "the constant envs copy only on a hit, the prune walks once (E362)" env-prune.sh
 run_phase 165 "the singleton prune keeps every global its Sig names (E364)" prune-closed.sh
 run_phase 177 "every porttype is carried as its own name (E383)" porttype-carrier.sh
+run_phase 190 "a socket write that neither blocks nor signals (E406)" try-send.sh
 run_phase 191 "the clock, socket and environment routines (E392)" host-routines.sh
 run_phase 197 "the fixed-point coordinate: the denominator and the affine kind ride the type (E409)" fixed-point.sh
 run_phase 201 "arithmetic transfer functions over the refinement domain (E411)" refine-arith.sh
