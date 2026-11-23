@@ -3,7 +3,7 @@ element: E409
 slug: fixed-point-coordinate-denominator-affine
 title: "**The fixed-point coordinate: the denominator and the affine kind ride the type**"
 design: arcs/parts/display-calculus-R10.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -58,7 +58,13 @@ through the samples of Step 3, so §4's red sets M1 to M21 are measured and not
 derived. Sources, runners and results are archived at
 `records/probes/session-74287982-e409spec.tar.xz`: the first run under
 `e409spec/` (`results.txt`), the second under `e409spec/mut/` (`sum.sh`,
-`results.txt`).
+`results.txt`). In that second run `heap` failed to parse under every set and
+was re-run on the base set alone after a paren fix. The SPEC audit re-ran the
+same archived runner at HEAD `9498177b` (`remote.sh -n e409audit`; its script and output archived at `records/probes/session-74287982-e409audit.tar.xz`): every base
+line and every red set M1 to M21 reproduced, `heap` printed its base line under
+every mutant, M22 (the import edit of §4) moved no sample, and the compiler's
+closure held 68 `end-module` keys with no `prelude/fixed` on the base and 69 with
+it under M23. All 23 red sets are measured.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
@@ -74,7 +80,8 @@ derived. Sources, runners and results are archived at
 | the compiler closure | design §5 question 10: no compiler module imports the new module | `prog/compiler.prog`'s blob lists each module as `(end-module "<key>")` (`bin/chirality-resolve.sh:257`); nothing imports `prelude/fixed` today because it does not exist. Row F2 holds the claim | agrees |
 | the build rule | no fixpoint | The module and the root are leaves: `docs/definitions/working-discipline.md:23` scopes generations to the compiler's own sources, and `:72` gives everything else no ceremony | agrees |
 | Phase 7 | compiles the new root | it sweeps every `compile-main` under `lib/` and `prog/` (`tools/test/run-tests.sh:184`) and skips only `*_reject_*` (`:188`), so the root is compiled with no edit there. Samples under `tools/test/samples/e409/` are outside that sweep, and none is named `*_reject_*`, so Phase 12 does not judge them twice | agrees |
-| the phase number | design `:407`: the SPEC takes the number | `run_phase` lines reach 165 (`tools/test/run-tests.sh:444`); SPECs claim through 196 (`E216` 195, `E399` 196); 197 matches nothing under `docs/`, `records/`, `tools/test/` or the queue | Phase 197 claimed |
+| the refusal samples | design `:407`: the refusals as `*_reject_*` fixtures | a `*_reject_*` fixture is judged by Phase 12 alone, against the tracked lib and its header's exit (`tools/test/test-floor.sh:15-17`, `:110`), so no mutant of this module would reach it. The refusals are judged in Phase 197 under every mutant, named without `_reject_` | departs in the gate's form only; the shape is the design's |
+| the phase number | design `:407`: the SPEC takes the number | `run_phase` lines reach 191 (`tools/test/run-tests.sh:445`); SPECs claim through 196 (`E216` 195, `E399` 196); 197 matches nothing under `docs/`, `records/`, `tools/test/` or the queue | Phase 197 claimed |
 
 - **Constraints carried into §3:** no `b2i` def (the case inline); the root
   keeps positions out of record fields; each def on one line, so every mutant
@@ -227,9 +234,9 @@ Every build and run below happens on shredtower through
 
 - **Target:** `tools/test/samples/e409/`, new, eighteen files: the archive's
   `e409spec/mut/s/` drafts, renamed as below, each with a two-line header
-  naming its rows. Each imports `prelude/prelude` and `prelude/fixed` and
-  carries the helpers `un`, `mkp`, `mkd`, `qof`, `rof` as `r10b/hdr.inc`
-  writes them. The printing samples import `ports/stdio`, take every input at
+  naming its rows. Each imports `prelude/prelude` and `prelude/fixed`, and each
+  but `heap` carries the helpers `un`, `mkp`, `mkd`, `qof`, `rof` as
+  `r10b/hdr.inc` writes them. The printing samples import `ports/stdio`, take every input at
   runtime as `(+ z …)`, print one line per row, `o<k> <value>` (a `Bool` as
   `true` or `false`), then `end`, and exit 0. `k` keeps probe 10's check
   number, so a row traces to `r10b/t1_all_ops.prog`; checks 13 and 14 were the
@@ -241,7 +248,7 @@ Every build and run below happens on shredtower through
   | `cmp.prog` | O25-O29 | `fix-lt`, `fix-le`, `fix-eq`, `fix-min`, `fix-max` |
   | `disp.prog` | O30-O33, O36-O39 | `fix-add`, `fix-sub`, `fix-neg`, `fix-scale`, `fix-divmod` |
   | `affine.prog` | O34, O35, O40 | `fix-padd`, `fix-psub` at 64 and at 1 |
-  | `heap.prog` | H1 | `r1_list_w.prog`'s shape (`tools/test/samples/e265/r1_list_w.prog:19-25`): a `(List (Fix fpos 1))`, a `(List (Fix fdisp 64))` and a `(List I64)` of 1,000 elements, the two `Fix` lists built through the raw constructor at a typed seat (no `fix-of-int`), each built and summed with `heap-allocated` (`lib/ports/process.port:36`) read around it; prints `h1 <a> <b> <c> <s1> <s2> <s3>` |
+  | `heap.prog` | H1 | `r1_list_w.prog`'s shape (`tools/test/samples/e265/r1_list_w.prog:19-25`): a `(List (Fix fpos 1))`, a `(List (Fix fdisp 64))` and a `(List I64)` of 1,000 elements, the two `Fix` lists built through the raw constructor at a typed seat (no `fix-of-int`), each built and summed with `heap-allocated` (`lib/ports/process.port:36`) read around it, so it also imports `ports/process` and carries its own builders in place of the five helpers; prints `h1 <a> <b> <c> <s1> <s2> <s3>`, then `end`. The archived draft prints no `end`, so the build adds that line; without it the judge reds H1 on the base set |
   | `x01-pos-plus-pos.prog` … `x10-psub-as-pos.prog` | X1-X10 | probe 10's `x1` to `x10` `compile-main` lines, unchanged |
   | `x11-den-zero.prog` | X11 | the archive's `s/x11_den_zero.prog` |
   | `t2-count-guarded.prog`, `t3-count-unguarded.prog` | T2, T3 | probe 10's `t2` and `t3` |
@@ -285,8 +292,13 @@ Every build and run below happens on shredtower through
   `JUDGE="$REPO/prog/gate-fixed-point.chiral"` on one line. A `set_of LIB DIR`
   resolves each sample and the root with `chirality_blob_file "$lib:$REPO/prog"`,
   copies `$lib/prelude/fixed.chiral`, and writes `closure.txt` from
-  `chirality_blob "$lib:$REPO/prog" prog/compiler` filtered to its
-  `(end-module "<key>")` lines. The base set resolves over `$REPO/lib`. A
+  `( cd "$REPO" && chirality_blob_file "$lib:$REPO/prog" prog/compiler.prog )`
+  filtered to its `(end-module "<key>")` lines, the form of
+  `tools/test/closure-dispatch.sh:133`. The key form
+  `chirality_blob … prog/compiler` is refused `no module 'prog/compiler'`,
+  since `.prog` is no import extension (`bin/chirality-resolve.sh:65`), and
+  would leave `closure.txt` empty and F2 red on the base set (measured at
+  `9498177b`). The base set resolves over `$REPO/lib`. A
   `mutant LABEL FILE NEEDLE REPL …` helper copies `lib/` to a scratch
   directory (refusing a symlink) and applies each edit to FILE (default
   `prelude/fixed.chiral`) with `route.sh`'s `edit` (`tools/test/route.sh:46-54`:
@@ -358,8 +370,10 @@ holds them as literals and computes none.
 **The mutants**, each an edit of `lib/prelude/fixed.chiral` in a scratch lib
 unless named otherwise, each needle matching once in Step 1's text. M1 to M21
 were run at `bb113bcb` over the drafts (§2) and their red sets are read, not
-derived; M22 and M23 move only what the front end hands the judge, and their
-red sets follow from the row text. `D` is O30-O33 and O36-O39; `A` is O34, O35
+derived; the audit's re-run at `9498177b` reproduced them with `heap` under
+each. M22 and M23 move only what the front end hands the judge: under M22 no
+sample moved and the module holds two non-comment `(import` lines, and under
+M23 the compiler's closure names `prelude/fixed` (§2). `D` is O30-O33 and O36-O39; `A` is O34, O35
 and O40; `G` is O25-O29. A sample that no longer loads reds all its rows.
 
 | # | edit (needle → replacement) | breaks | red set |
