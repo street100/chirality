@@ -1070,9 +1070,9 @@
 ; count. Mirrors closconv.py _arm_body. The remapped body runs through rw so a
 ; fn-value global lifted verbatim (e.g. as-str) lowers first-order.
 ; E256: `tl` types the binders after the m captures, the apply args a_{d-1}
-; down to a_0, innermost first; an entry past its end is unknown.  The
-; per-family path passes nil; closure dispatch passes a stored argument's
-; domain (`u-tl`), so a stored arrow applied in the body routes through a
+; down to a_0, innermost first; an entry past its end is unknown.  Closure
+; dispatch passes every argument's domain at the site, stored or supplied
+; (`u-tl`, E395), so an arrow applied in the body routes through a
 ; dispatcher.
 (def arm-body (-> SigV Csite I64 I64 (List ApplyEnt) (List (Maybe Core)) Core)
   (lam (sig site d m ka tl)
@@ -1364,8 +1364,8 @@
 
 ; the m domains a site is applied to, each with its quantity: g's telescope
 ; from position k for a cs-g site, the literal's arrow for a cs-lam site, whose
-; binders are q2 as its captures are (`mk-fields`).  A stored argument is typed
-; here, in the `lbl-clo` field and in the arm's rewrite context alike.
+; binders are q2 as its captures are (`mk-fields`).  A stored argument's field
+; is typed here, and every argument in the arm's rewrite context (`u-tl`).
 (declare gps-drop (-> I64 (List (Pair I64 Core)) (List (Pair I64 Core))))
 (def gps-drop (lam (k ps) (case (<=i k 0) (true ps) (false (case ps ((nil) nil) ((cons p r) (gps-drop (- k 1) r)))))))
 (def site-dspecs (-> SigV Csite I64 (List (Pair I64 Core)))
@@ -1390,13 +1390,14 @@
 (declare ds-erased? (-> (List (Pair I64 Core)) I64 Bool))
 (def ds-erased? (lam (ds q) (case ds ((nil) false) ((cons p r) (case (<=i q 0) (true (field-erased? p)) (false (ds-erased? r (- q 1))))))))
 
-; step 3(g): arm-body's binders after the captures, innermost first.  Position
-; i holds the site's argument q = m-1-i: stored (q < t) at its domain, supplied
-; unknown, so a dispatcher argument stays unknown.
-(declare u-tl (-> I64 I64 I64 (List Core) (List (Maybe Core))))
-(def u-tl (lam (i m t doms) (case (<i i m) (false nil)
-  (true (cons (case (<i (- (- m 1) i) t) (true (cnth doms (- (- m 1) i))) (false none))
-              (u-tl (+ i 1) m t doms))))))
+; step 3(g), E395: arm-body's binders after the captures, innermost first.
+; Position i holds the site's argument q = m-1-i at the site's domain, stored
+; or supplied alike: the body is the site's, checked under these domains, so a
+; supplied arrow applied in it routes through a dispatcher as in its own def.
+; The binder stays the erased word; only rw reads the type.
+(declare u-tl (-> I64 I64 (List Core) (List (Maybe Core))))
+(def u-tl (lam (i m doms) (case (<i i m) (false nil)
+  (true (cons (cnth doms (- (- m 1) i)) (u-tl (+ i 1) m doms))))))
 
 ; arm-body runs under c captures, then the site's m arguments, then the closure.
 ; In the arm, the case binds c captures and tk = (ds-kept ds t) stored fields,
@@ -1448,30 +1449,29 @@
       (let (tk (ds-kept ds t))
         (carm (gctor-name i j t) (cap-names (+ c tk))
           (case (=i r n)
-            (true (remap (u-subst ds c t m n) (arm-body sig s m c ka (u-tl 0 m t (dspec-doms ds)))))
+            (true (remap (u-subst ds c t m n) (arm-body sig s m c ka (u-tl 0 m (dspec-doms ds)))))
             (false (c-con lbl-clo (gctor-name i j (+ t n))
                           (capp (u-capvars 0 c tk) (capp (u-stvars 0 tk) (u-avars ds 0 t n (+ c (+ tk n)))))))))))))))))
 
 ; step 3(f): the arms the lowering measured as not lowering, (ctor, dispatcher
-; arity, why).  An entry at n = 1 takes its site out of the sum; at n > 1 it
-; takes the site's exact arm out of `(lbl-applyn n)`, and the default carries that
-; constructor through `(lbl-applyn 1)` to the same value.
+; arity, why).  An entry at n = 1 takes its site out of the sum (`ex-site`).  An
+; exact arm at n > 1 runs the body its site's `(lbl-applyn 1)` arm at t = m-1
+; runs, under the same context (`u-tl`, E395), so no entry takes it out alone.
 (declare ex-find (-> (List (Pair Str (Pair I64 Str))) Str I64 (Maybe Str)))
 (def ex-find (lam (ex cn n) (case ex ((nil) none) ((cons e r) (case e ((pair c kw) (case kw ((pair k w)
   (case (and (str-eq c cn) (=i k n)) (true (some w)) (false (ex-find r cn n)))))))))))
-(def u-in? (-> (List (Pair Str (Pair I64 Str))) GCtor I64 Bool)
-  (lam (ex gc n) (case (=i n 1) (true true)
-    (false (case gc ((gctor s m i j t) (and (=i t 0) (and (=i m n)
-      (case (ex-find ex (gctor-name i j 0) n) ((none) true) ((some w) false))))))))))
-(declare u-arms (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) I64 (List ApplyEnt) (List CArm)))
-(def u-arms (lam (sig ex gs n ka) (case gs ((nil) nil) ((cons g r) (case (u-in? ex g n)
-  (true (cons (u-arm sig g n ka) (u-arms sig ex r n ka)))
-  (false (u-arms sig ex r n ka)))))))
+(def u-in? (-> GCtor I64 Bool)
+  (lam (gc n) (case (=i n 1) (true true)
+    (false (case gc ((gctor s m i j t) (and (=i t 0) (=i m n))))))))
+(declare u-arms (-> SigV (List GCtor) I64 (List ApplyEnt) (List CArm)))
+(def u-arms (lam (sig gs n ka) (case gs ((nil) nil) ((cons g r) (case (u-in? g n)
+  (true (cons (u-arm sig g n ka) (u-arms sig r n ka)))
+  (false (u-arms sig r n ka)))))))
 (declare u-onebyone (-> I64 I64 Core Core))
 (def u-onebyone (lam (q n x) (case (<i q n) (false x)
   (true (u-onebyone (+ q 1) n (c-app (c-app (c-global (u-apply-name 1)) x) (c-var (- (- n 1) q))))))))
-(def u-apply-body (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) I64 (List ApplyEnt) Core)
-  (lam (sig ex gs n ka) (mk-lams (+ 1 n) (c-case (c-var n) (u-arms sig ex gs n ka)
+(def u-apply-body (-> SigV (List GCtor) I64 (List ApplyEnt) Core)
+  (lam (sig gs n ka) (mk-lams (+ 1 n) (c-case (c-var n) (u-arms sig gs n ka)
     (case (=i n 1) (true none) (false (some (u-onebyone 0 n (c-var n)))))))))
 
 ; step 3(i): the dispatcher's Core type is `lbl-clo` then n positions and the

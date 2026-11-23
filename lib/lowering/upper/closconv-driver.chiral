@@ -253,10 +253,10 @@
 (declare u-ents (-> I64 I64 (List (Pair Ckey Str)) (List ApplyEnt)))
 (def u-ents (lam (n mx cof) (case (<i mx n) (true nil) (false (cons (apply-ent (u-akey n) lbl-clo (u-apply-name n) cof) (u-ents (+ n 1) mx cof))))))
 ; step 3(i): the statement is `lbl-clo`, n words and the word returned
-(declare u-globs (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) (List ApplyEnt) I64 I64 SynA SynA))
-(def u-globs (lam (sv ex gs ka n mx acc) (case (<i mx n) (true acc) (false (case acc ((syna globs stated)
-  (u-globs sv ex gs ka (+ n 1) mx
-    (syna (cons (pair (u-apply-name n) (pair (core->term (u-apply-ty n)) (core->term (u-apply-body sv ex gs n ka)))) globs)
+(declare u-globs (-> SigV (List GCtor) (List ApplyEnt) I64 I64 SynA SynA))
+(def u-globs (lam (sv gs ka n mx acc) (case (<i mx n) (true acc) (false (case acc ((syna globs stated)
+  (u-globs sv gs ka (+ n 1) mx
+    (syna (cons (pair (u-apply-name n) (pair (core->term (u-apply-ty n)) (core->term (u-apply-body sv gs n ka)))) globs)
           (cons (stated-sig (u-apply-name n) (cons (nt-data lbl-clo nil) (word-ptys n)) (some (nt-word))) stated)))))))))
 
 (declare synth-fams (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 I64 SynR SynR))
@@ -265,7 +265,7 @@
     (let (gs (u-gctors sv ex fams 0))
     (let (mx (u-maxar fams ma))
     (let (ka (u-ents 1 mx (u-cof sv ex fams 0)))
-      (case (u-globs sv ex gs ka 1 mx (syna nil nil)) ((syna globs stated)
+      (case (u-globs sv gs ka 1 mx (syna nil nil)) ((syna globs stated)
         (synr (cons (data-decl lbl-clo nil (u-ctors sv gs)) nil) globs ka stated))))))))
 
 ; ---------------------------------------------------------------- rewrite install
