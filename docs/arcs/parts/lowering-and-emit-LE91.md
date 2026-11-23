@@ -82,10 +82,21 @@ annotated literal passed on, and a quantity-1 let of a linear value. The
 audit's probes are in
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/le89-91-audit/probes/`.
 
-**The census.** The inventory archive's C7 table puts `c9` in no record: it sits
-in a module no root's entry reaches (`e39-c09.chiral:2-4`; Phase 58 compiles it,
-`prog/gate-effect-row.chiral:234`). The refusal appears only when the def is
-reached (`r0`).
+**The census.** `c9` sits in a module no root's entry reaches
+(`e39-c09.chiral:2-4`; Phase 58 compiles it, `prog/gate-effect-row.chiral:234`),
+and the census still carries it: its probe lowers every peeled global of the
+round, reached or not, and reads `LOWER c9 | higher-order application` in P over
+`tools/test/samples/e39/c09_seal_pure.prog`, a root that emits, and in M over
+`tools/test/samples/e39/mods/e39-c09.chiral`, on the base side and on `E384`'s
+alike (`e384-work/census.log:69`, `:313`, `:890`, `:900` in
+`records/probes/session-5ac3cc62-e384-build.tar.xz`). Both classifiers file a
+`higher-order application` record no special rule names as C6a by its reason
+text (`e384-work/classify.py:22-25`), so the record counted under C6a and the
+inventory's C6a and C7 lists name no `c9` (`INVENTORY.md:65`, `:68`). `r0` shows
+the refusal at a reached def; the census record is the unreached one.
+⚑ *This paragraph said the inventory puts `c9` in no record and the refusal
+appears only when the def is reached. `E384`'s census reads a `c9` record in both
+populations (`docs/arcs/parts/lowering-and-emit-LE95.md` §2, §3), 2026-11-22.*
 
 **The ledger rung.** `E258` built; `E323` design, SPEC audited
 (`docs/elements/ledger.md:576`); `LE86` designed, unminted, and edits
@@ -165,7 +176,10 @@ No NEEDS-AUTHOR.
   wraps the result.
 - **`E387`**, **`E384`**, **`E388`**: no shared file. `LE89` and `LE90`: no
   shared mechanism; this row belongs in neither.
-- **`E367`**: no ledger 1 entry, since `c9` is reached by no root.
+- **`E367`**: if its ledger 1 lands before this row builds, it carries `c9` in
+  both roots, `c09_seal_pure.prog` in P and `mods/e39-c09.chiral` in M, owned by
+  this row. ⚑ *This read "no ledger 1 entry, since `c9` is reached by no root";
+  the census records unreached globals (§2, The census), 2026-11-22.*
 
 ## 6. The mint packet
 
@@ -179,9 +193,10 @@ No NEEDS-AUTHOR.
 - **Catalog row:**
   `| E<NN> | **A head seal-erase exposes lowers as a let**: seal-erase's seal arm places a block body that is a lambda under its seal's result type, (the A body), and hands an application headed by it, or by a let over it, to E323's etd-app, so R1 binds each argument by a let at A's quantity and R2 carries each further variable argument in; a non-lambda body, and the three buffer arms, are placed as before | law | GHC CorePrep beta-reduces a lambda argument of runRW# (GHCCOREPREP:1101-1113, FD-143) | IMPL | requirement 8 under the 2026-11-22 direction: c9 after seal-erase (E323 audit probe q1). Designed by lowering-and-emit/LE91 | SH |`
 - **Ledger row:**
-  `| E<NN> | seal | design | A head seal-erase exposes lowers as a let: sle-block wraps a lambda body in (t-ann body A), A passed from sle-redex; sle-rw's t-app arm hands an annotated-lambda head, or a let over one, to etd-app; sle-exit unchanged. Check: fixtures r0 (c9 reached, exit 42), r5 (two binders applied at both, exit 42), r6 (one of two applied, passed on, exit 42), r7 (a linear binder, exit 42); every Phase 60 root and e258/k2 byte-identical to the base compiler's output, or their bytes read and the move stated; mutants: no annotation leaves r0 refused at higher-order application, a let head not handed on leaves r5 refused; the BUILD RULE at C1 == C2. Blocking condition: E323 built; after LE86's build | lowering-and-emit/LE91, E323, E258, LE86 | SH |`
+  `| E<NN> | seal | design | A head seal-erase exposes lowers as a let: sle-block wraps a lambda body in (t-ann body A), A passed from sle-redex; sle-rw's t-app arm hands an annotated-lambda head, or a let over one, to etd-app; sle-exit unchanged. Check: fixtures r0 (c9 reached, exit 42), r5 (two binders applied at both, exit 42), r6 (one of two applied, passed on, exit 42), r7 (a linear binder, exit 42); the census probe (skip-census.prog, e384-work/ in records/probes/session-5ac3cc62-e384-build.tar.xz) over tools/test/samples/e39/c09_seal_pure.prog and tools/test/samples/e39/mods/e39-c09.chiral reads no c9 line, where the base reads a LOWER c9 line at higher-order application in both (r0 shows c9 lowers when reached, the census record is the unreached def); every Phase 60 root and e258/k2 byte-identical to the base compiler's output, or their bytes read and the move stated; mutants: no annotation leaves r0 refused at higher-order application, a let head not handed on leaves r5 refused; the BUILD RULE at C1 == C2. Blocking condition: E323 built; after LE86's build | lowering-and-emit/LE91, E323, E258, LE86 | SH |`
 - **Size:** about 10 lines in `lib/lowering/upper/seal-erase.chiral` and its
-  import of `E323`'s module; gate about 40, four fixtures. Basis:
+  import of `E323`'s module; gate about 40, four fixtures and one census line
+  over the two `c9` roots. Basis:
   `seal-erase.chiral:36-44`, `:92-139`.
 - **Blocking condition:** `E323` built.
 - **Related:** [[arcs/parts/lowering-and-emit-LE57]],
