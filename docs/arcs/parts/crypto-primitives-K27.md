@@ -95,16 +95,16 @@ deleted afterwards. `Tag` is a one-field record over `Bytes`.
 | P3 | two types, `Tag8` and `Tag16`, no index | the twin handed `Tag16` lowers; handed `Tag8`, `load: type mismatch` |
 | P4 | `tag-at : (-> (0 t TagLen) (=> Bytes (Tag t)))` and `tlen : (-> (0 t TagLen) (=> (Tag t) I64))`, called `(tlen t128 (tag-at t128 …))` | lowers and runs, exit 4. `(tlen t128 (tag-at t64 …))`: `load: type mismatch` |
 | P5 | P4's `tlen t128` handed the bare constructor `(tag <4 bytes>)` | lowers and runs, exit 4 |
-| P6 | a record `(data Frame () (frame (tg (Tag t128)) (body Bytes)))` | `load: data-group: unknown name t128`, both twins |
-| P7 | the same record over P1's `(Tag 16)` | handed `(Tag 8)`, `load: type mismatch`; handed `(Tag 16)`, it loads and does not lower: `con: unknown data` |
+| probe 6 | a record `(data Frame () (frame (tg (Tag t128)) (body Bytes)))` | `load: data-group: unknown name t128`, both twins |
+| probe 7 | the same record over P1's `(Tag 16)` | handed `(Tag 8)`, `load: type mismatch`; handed `(Tag 16)`, it loads and does not lower: `con: unknown data` |
 
 So the checker already holds an index over a data term and refuses a
 mismatch at it (P2, P4), which `docs/arcs/parts/crypto-primitives-K23.md:67`
 records as unbuilt: what is unbuilt is its use in `lib/`
 (`docs/arcs/parts/crypto-primitives-K2.md:96-101`). Code generic in a bare index
-lowers (P4), and code generic in a label's field does not (§4, Shape B). A concrete index in a signature does not lower (P1, P2, P7,
+lowers (P4), and code generic in a label's field does not (§4, Shape B). A concrete index in a signature does not lower (P1, P2, probe 7,
 `lib/lowering/upper/lower.chiral:45-49`), and a concrete data-term index in a
-record field does not load (P6). Any importer builds a `Tag` at any index over
+record field does not load (probe 6). Any importer builds a `Tag` at any index over
 any bytes (P5, GAP-28).
 
 ## 3. The delta
@@ -123,7 +123,7 @@ Five things, once §2 is subtracted.
    header. And no arm carries the 16 B keyed name of `:638`. ⚑ **2026-11-22, CP-81:** the second drift is closed, `x-name` at 128 in `E207`'s SPEC (`docs/elements/specs/E207-domain-separator-SPEC.md:278`); the first is settled in design by `K19` Q9 (`docs/arcs/parts/crypto-primitives-K19.md:253`) and still open in `E207`'s SPEC, which writes `x-seal` field-free (`:97-98`).
 4. **The type carrier is half built.** The check holds (P2, P4); a strict
    site cannot be lowered (P1, P2), a wire record cannot name its minimum on a
-   field (P6, P7), and a witness can be forged by construction (P5).
+   field (probe 6, probe 7), and a witness can be forged by construction (P5).
 5. **§12's third offer is gone.** `K47` derives the per-hop key and carries
    none of it (`docs/arcs/parts/crypto-primitives-K47.md:238-242`), so the 16 B
    seed costs no wire byte, and the derived key keeps its 256 bits.
@@ -187,7 +187,7 @@ What carries "a thing tagged at 8 cannot pass where 16 is required".
   `TagLen` term. A strict site names `t128`; a site that accepts either length
   is generic in `(0 t TagLen)`. `K36` later adds its key and domain indices.
 - **Costs:** the lowering of a concrete index (P1, P2) and a record field at
-  one (P6), both owed outside this arc. A tag then carries `t` twice, in its
+  one (probe 6), both owed outside this arc. A tag then carries `t` twice, in its
   length index and inside `K36`'s domain index `(x-tag t)`, and nothing forces
   the two to agree.
 - **Forbids:** a 64-bit witness at a 128-bit site (P2). Composition of two
@@ -248,7 +248,7 @@ dropped.
 | 4 | The floor | RESOLVED | 64 bits, `:637`'s 8 B; `TagLen`'s two arms (`E207` SPEC `:57`) for `x-tag` and `x-seal`, and check 1's table value for `x-wrap` and `x-name` ⚑ **AMENDED 2026-11-22, CP-81:** read `TagLen` for `x-tag` alone and the table value for `x-seal`, `x-wrap` and the keyed name's arm once `K5` adds it |
 | 5 | Evidence for `τ = 64` under `:621` | RESOLVED, with research owed | KEYAKV2:559, :659, :1300; a published analysis at `τ = 64` is a `research` row owed before `K19` gates at 64 ⚑ **2026-11-22, CP-81:** answered by FD-95 (`records/findings.md:3629`, `OPEN`), τ-generic support and no Keccak-p duplex analysed at 64 |
 | 6 | The type carrier | DEFERRED(`K36`) | Shape B; the label as an erased index on keyed output. A condition on `K36`'s design: its domain term is the use label, which `docs/arcs/parts/crypto-primitives-K4.md:283` lists as a type index beside `K36`'s key and context |
-| 7 | Lowering a concrete index in a signature, a concrete term index in a record field, and a constructor over an erased variable as an index, `(Tag (x-tag t))` | rostered: `lowering-and-emit/LE34`, minted `E243`, for the signature forms; the record field is not its | P1, P2, P6, P7, and the audit's probe at §4, Shape B. `docs/arcs/lowering-and-emit-arc.md:311` names `E212`'s strict sites as consumers; `E243` steps 1 and 2 are committed (`aff047bc`, `e81a2950`) and its gate is `run_phase 46` (`tools/test/run-tests.sh:410`), its front end and judge untracked, its ledger row `design` (`docs/elements/ledger.md:496`). The record field at a concrete term index (P6) is out of `E243`'s scope (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:38-40`), homed as a [[arcs/checker-core-arc]] row beside `CK16`; the nearest open row, `checker-core/CK60` (`docs/arcs/checker-core-arc.md:678`), names a global and not a constructor ⚑ **AMENDED 2026-11-22, CP-81:** read "owed, unrostered", with `display-calculus-R10.md:353` owing the literal case and a row in [[arcs/lowering-and-emit-arc]] owed |
+| 7 | Lowering a concrete index in a signature, a concrete term index in a record field, and a constructor over an erased variable as an index, `(Tag (x-tag t))` | rostered: `lowering-and-emit/LE34`, minted `E243`, for the signature forms; the record field is not its | P1, P2, probe 6, probe 7, and the audit's probe at §4, Shape B. `docs/arcs/lowering-and-emit-arc.md:311` names `E212`'s strict sites as consumers; `E243` steps 1 and 2 are committed (`aff047bc`, `e81a2950`) and its gate is `run_phase 46` (`tools/test/run-tests.sh:410`), its front end and judge untracked, its ledger row `design` (`docs/elements/ledger.md:496`). The record field at a concrete term index (probe 6) is out of `E243`'s scope (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:38-40`), homed as a [[arcs/checker-core-arc]] row beside `CK16`; the nearest open row, `checker-core/CK60` (`docs/arcs/checker-core-arc.md:678`), names a global and not a constructor ⚑ **AMENDED 2026-11-22, CP-81:** read "owed, unrostered", with `display-calculus-R10.md:353` owing the literal case and a row in [[arcs/lowering-and-emit-arc]] owed |
 | 8 | A forged witness | limit, GAP-28 | P5; the refusal holds for every value made through the module's check, and an importer that calls the constructor bypasses it, the limit `E207` already carries (SPEC `:59`) |
 | 9 | `E206` step 2's "`K27`'s length index" | RESOLVED | it is `digest-bits` of the label, `E207` SPEC `:102`, at the values in §3; this row adds no index and leans on no answer to `:675` |
 | 10 | §12's 24 B digest | RESOLVED | the seam name at 192, a collision on the name alone at 2^96 (SP800107:497-498); collision is `K50`'s (`:638`) |
@@ -286,7 +286,7 @@ No NEEDS-AUTHOR question opens here.
   `lib/` module, since the label values are `E207`'s.
 - **Rows this run would add, and did not:**
   - [[arcs/lowering-and-emit-arc]]: a concrete value or data-term index in a
-    signature and in a record field, P1, P2, P6, P7, and a constructor over an erased variable as an index, §4's Shape B probe; ⚑ 2026-11-22, CP-81: the signature forms are `LE34` (`E243`), and the record field stays owed in [[arcs/checker-core-arc]] (§5 question 7);
+    signature and in a record field, P1, P2, probe 6, probe 7, and a constructor over an erased variable as an index, §4's Shape B probe; ⚑ 2026-11-22, CP-81: the signature forms are `LE34` (`E243`), and the record field stays owed in [[arcs/checker-core-arc]] (§5 question 7);
   - a `revisit` of `E207` for `x-seal`'s length and the keyed name's arm; ⚑ 2026-11-22, CP-81: the name's arm landed (CP-72), and `x-seal`'s `TagLen` stays owed, as `K19` also owes it (`docs/arcs/parts/crypto-primitives-K19.md:366-367`);
   - a `research` row: the published record on the keyed duplex at `τ = 64`; ⚑ 2026-11-22, CP-81: FD-95;
   - a bank for the output length as a security parameter.

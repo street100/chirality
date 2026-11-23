@@ -78,7 +78,7 @@ Measured 2026-10-03.
 | `E205`, Keccak-p[1600, nr], 25 named 64-bit lanes, minted | `docs/elements/catalog.md:654`, `docs/elements/ledger.md:476` | DESIGNED, specced ⚑ **2026-11-22, DESIGN audit.** Step 1 of 5 is built: `rho-off` and `rc-bit` in `lib/crypto/keccak-p.chiral`, gated by phase 38 (`docs/definitions/status-ledger.md:250`). The state, the five steps, the round and the permutation are steps 2 to 5, unbuilt | nothing yet |
 | the round sum the SPEC measured, `(data Nr () (n12) (n24))` | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:94` | measured in a probe | nothing |
 | the binder form `:671` takes, a quantity-ω binder serving as index and value, on the precedent `(w n I64)` | `lib/protocol/grid.chiral:131` | ENFORCED as a form | `grid-new` |
-| no file under `lib/crypto/` beyond `chacha.chiral` and `poly1305.chiral` ⚑ **2026-11-22, DESIGN audit.** `lib/crypto/` also holds `keccak-p.chiral` (`E205` step 1), `prim.chiral`, `shamir.chiral` and `shamir-refresh.chiral`, none a sponge. A grep for `sponge` and `shake256` under `lib/` and `prog/` finds `E248`'s pin reader, which parses `KATSHAKE256` (`lib/evidence/pin-text.chiral:28-29`), and phase 45's row P7 (`prog/gate-linear-record.chiral:126`), and no pad, absorb or squeeze. The byte layer the sponge runs over is minted as `E251`, the Keccak state map (`docs/elements/ledger.md:504`), specced and unbuilt, and its SPEC moves E206's byte load and read onto it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:171`) | `lib/crypto/` | absent | |
+| no file under `lib/crypto/` beyond `chacha.chiral` and `poly1305.chiral` ⚑ **2026-11-22, DESIGN audit.** `lib/crypto/` also holds `keccak-p.chiral` (`E205` step 1), `prim.chiral`, `shamir.chiral` and `shamir-refresh.chiral`, none a sponge. A grep for `sponge` and `shake256` under `lib/` and `prog/` finds `E248`'s pin reader, which parses `KATSHAKE256` (`lib/evidence/pin-text.chiral:28-29`), and phase 45's probe 7 row (`prog/gate-linear-record.chiral:126`), and no pad, absorb or squeeze. The byte layer the sponge runs over is minted as `E251`, the Keccak state map (`docs/elements/ledger.md:504`), specced and unbuilt, and its SPEC moves E206's byte load and read onto it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:171`) | `lib/crypto/` | absent | |
 
 `docs/arcs/parts/crypto-primitives-K2.md` §The state and the steps carries
 `records/author-calls.md:671`'s one binder, amended under `records/crypto-primitives.md`
@@ -88,7 +88,7 @@ CP-15, and this design follows `:671`.
 
 | carrier | where | rung |
 |---|---|---|
-| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | unbuilt for the record ⚑ **2026-10-03, against `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2.** This cell read ENFORCED. `is-linear` reads a data type as linear only when its name is in `sig-ldatas` (`lib/typing/kernel.chiral:325-330`), the `porttype` path is the one site that adds a name (`lib/surface/parse.chiral:705-707`), and `linear-ty` at `lib/surface/data.chiral:360-383` has no caller, `records/lenses/problems.md` PRB-113. The field binder is linear inside one `case`, and the record itself copies freely: a caller that binds it at ω cases it twice. The precedent shares the gap: a record holding a `porttype` capability in a quantity-1 field, bound at ω and cased twice, passes the one capability to a quantity-1 consumer twice and checks OK, measured 2026-10-03 ⚑ **2026-11-22, against `E242` (`checker-core/CK31`, built 2026-10-10), record CP-80.** ENFORCED for the record: `grp-register` (`lib/module/loader.chiral:739-740`) registers a data type with a quantity-1 field in `sig-ldatas` at load, before its fields are judged, and `linear-ty` is retired. Phase 45 row P7 refuses a sponge record at ω squeezed twice, and a field of linear type at ω is refused at every instantiation (row P8). Probe: P1's caller, its state bound with no quantity, is refused at load, "function parameter of a linear type at quantity omega" |
+| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | unbuilt for the record ⚑ **2026-10-03, against `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2.** This cell read ENFORCED. `is-linear` reads a data type as linear only when its name is in `sig-ldatas` (`lib/typing/kernel.chiral:325-330`), the `porttype` path is the one site that adds a name (`lib/surface/parse.chiral:705-707`), and `linear-ty` at `lib/surface/data.chiral:360-383` has no caller, `records/lenses/problems.md` PRB-113. The field binder is linear inside one `case`, and the record itself copies freely: a caller that binds it at ω cases it twice. The precedent shares the gap: a record holding a `porttype` capability in a quantity-1 field, bound at ω and cased twice, passes the one capability to a quantity-1 consumer twice and checks OK, measured 2026-10-03 ⚑ **2026-11-22, against `E242` (`checker-core/CK31`, built 2026-10-10), record CP-80.** ENFORCED for the record: `grp-register` (`lib/module/loader.chiral:739-740`) registers a data type with a quantity-1 field in `sig-ldatas` at load, before its fields are judged, and `linear-ty` is retired. Phase 45's probe 7 row refuses a sponge record at ω squeezed twice, and a field of linear type at ω is refused at every instantiation (row P8). Probe: P1's caller, its state bound with no quantity, is refused at load, "function parameter of a linear type at quantity omega" |
 | an opaque linear atom with no constructor, `Secret` | `lib/capability/secret.chiral:17-21` | ENFORCED as custody |
 | the category A module, an empty effect row by derivation | `lib/crypto/chacha.chiral:19`, per `docs/translations/keccak-sponge.md:264` ⚑ *read `:15` until the 2026-11-22 DESIGN audit; the `(module crypto/chacha (cat A) …)` line moved, and the translation's cell still reads `:15`* | ENFORCED |
 | the `Bits n` family a lane and a byte string ride on | `records/author-calls.md:626`, per `docs/arcs/parts/crypto-primitives-K2.md:452` | unbuilt ⚑ *2026-11-22, DESIGN audit: minted as `E245` (`docs/elements/ledger.md:498`), unbuilt* |
@@ -399,15 +399,15 @@ after 9 fixes.** The status moves from `draft` to `audited`.
    `lib/surface/parse.chiral:705-707` and `lib/surface/data.chiral:327-328`,
    `:360-383` as they stood before `E242`; they are dated history and stand.
 2. **Phantom feature.** No sponge is built: the grep in §2's `lib/crypto/` row
-   finds `E248`'s `KATSHAKE256` reader and phase 45's P7, neither a pad, an
+   finds `E248`'s `KATSHAKE256` reader and phase 45's probe 7, neither a pad, an
    absorb or a squeeze. One planned overlap: §6's size gave the sponge the
    byte-to-lane load, which `E251` holds, minted and unbuilt (FIX 7). The
    linear record the 2026-10-03 marks call unbuilt is `E242`, and CP-80's marks
    say so; no delta item names it as K4's work.
 3. **Shape honesty.** Two axes, three shapes each, each with its own form and
-   cost. Shape N lapses under `:675` and stays as the record of what was ruled
+   cost. Shape N lapses under `records/author-calls.md:675` and stays as the record of what was ruled
    against. The gate's route to the root has two forms, each cited (question 17).
-4. **Decision discipline.** Question 3 is RESOLVED on `:675`, `ruled`. Every
+4. **Decision discipline.** Question 3 is RESOLVED on `records/author-calls.md:675`, `ruled`. Every
    DEFERRED names a roster row, five of them now minted. The `start` row handed
    the gate's reach to `N54`'s design, whose open questions name the form of a
    kept constructor or def and not a test's way past it, and the kept def would
@@ -415,7 +415,7 @@ after 9 fixes.** The status moves from `draft` to `audited`.
    call was answered.
 5. **Mint packet soundness.** The band reads `UNASSIGNED`, as the arc reserves
    none. `E206` is minted and every `E#` named is minted. The build order
-   predated `:675` and named neither `E242`, `N53`, `N54` nor `E251` (FIX 8);
+   predated `records/author-calls.md:675` and named neither `E242`, `N53`, `N54` nor `E251` (FIX 8);
    §6's closing sentence said the `Bits n` family had no row (FIX 9). The
    catalog row at `docs/elements/catalog.md:655` lacks the packet's clause
    *"built only by `start`, once a record with a quantity-1 field registers as
@@ -442,7 +442,7 @@ the sponge module that builds `(sq (st …))` and cases it open), and
 to fit beside the sessions on the VM (2091 MB free) and was stopped. The
 double-squeeze refusal, the importer's hand-built state and check 7's mutant
 rest on CP-80's probes R1a to R2b at `68b95881`, and `E242`'s phase 45 rows
-P7 and P8. Rerunning both is owed before the E206 SPEC is re-read.
+probe 7 and P8. Rerunning both is owed before the E206 SPEC is re-read.
 
 **FIXes applied in place.**
 

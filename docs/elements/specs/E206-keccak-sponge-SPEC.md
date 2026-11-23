@@ -258,7 +258,7 @@ constructors kept, under `records/author-calls.md:675` option L. Lines 1 to
 
 1. Refusal 1 is discharged. `E242` registers a data type with a quantity-1
    field as linear at load (`lib/module/loader.chiral:739-740`, phase 45
-   rows P7, P8). Re-run at `b620cf4e`: R1a and R1b refused, R1c exit 4, R1d
+   rows probe 7, P8). Re-run at `b620cf4e`: R1a and R1b refused, R1c exit 4, R1d
    (every quantity-1 field at ω) exit 8.
 2. Refusal 2 stands as the design's wait. An importer builds a state from
    the constructors and cases it open (R2a, exit 39); a module that never

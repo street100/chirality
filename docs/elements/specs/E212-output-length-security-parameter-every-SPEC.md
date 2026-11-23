@@ -39,7 +39,7 @@ scratch folder, and were not kept.
     label against length.
   - a meet of two tag lengths. Shape B has none (`:241`).
   - a record field at a concrete data-term index (`docs/arcs/parts/crypto-primitives-K27.md:98`,
-    P6). It is still refused at load (§2), and no check here needs one.
+    probe 6). It is still refused at load (§2), and no check here needs one.
   - a forged witness from a constructor call (P5, GAP-28). The refusal holds for
     values made through the module, and §5 carries the limit.
   - `K47`'s window identifier under its own label at `L = m`. No label for it
@@ -54,7 +54,7 @@ scratch folder, and were not kept.
 | the keyed name | `x-name` at 128 (`:149`), Q3 RESOLVED (`:247`), as amended 2026-11-22 (CP-81) | `E207`'s SPEC holds `x-name`, tag 132, at 128 (`docs/elements/specs/E207-domain-separator-SPEC.md:278`), from `E217` | agrees |
 | arms the design's first table predated | the table at `:139-154`, whose derived-key row now carries `d-epoch` and `d-commit` (`:152`, CP-81) | `E207`'s SPEC adds `d-epoch` at 256 (`docs/elements/specs/E207-domain-separator-SPEC.md:279`); `K19` adds `d-commit` at 256 (`docs/arcs/parts/crypto-primitives-K19.md:204-206`), one of the two arm changes in `E207`'s owed revisit. `E207` holds `d-stage s` at 256 unwritten (`docs/elements/specs/E207-domain-separator-SPEC.md:280`) `K6`'s six arms to `K6`'s mint, and `K45`'s `x-cache` and `K26`'s peel arm to their rows' mints (`:255-268`) | agrees: sixteen values. Each held arm joins the table by a revisit of this SPEC when it lands, and the totality row (§4, G3) reddens until it does |
 | the strict site's lowering | rostered as `lowering-and-emit/LE34`, `E243`, for the signature forms (Q7, `:251`; `:283`) | that row is `lowering-and-emit/LE34`, `E243`. Its steps 1 and 2 are committed (`aff047bc`, `e81a2950`), and its gate, phase 46, is registered at `tools/test/run-tests.sh:410` with its front end and judge untracked in the working tree. `E243`'s ledger row still reads `design` (`docs/elements/ledger.md:496`). Measured with the released binary: `tools/test/samples/e243/p5_ctor_closed.prog`, a strict site at `(Tag (x-tag t128))`, and `s1_twoidx.prog`, two indices, each run and exit 4. A strict site handed a `t64` witness fails `load: type mismatch`. A lax site generic in `(0 t TagLen)` over `(Tag (x-tag t))` runs and exits 4 at `t128` and at `t64` | constrains: step 2's positive twin and its lax rows rest on `E243`, and `E243` is landed whole only when phase 46 is green and its rung moves. Step 2 waits on that, and step 1 does not touch it |
-| a record field at a concrete term index | P6, `data-group: unknown name t128` (`:98`) | still refused at load: `(data Frame () (frame (tg (Tag (x-tag t128))) (body I64)))` reads `load: data-group: unknown name t128`. `E243` puts it out of scope (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:38-40`) and homes it in [[arcs/checker-core-arc]] beside `CK16`; the nearest open row is `checker-core/CK60` (`docs/arcs/checker-core-arc.md:678`), which names a global and not a constructor | agrees: no check here needs it, and §5 names the residue |
+| a record field at a concrete term index | probe 6, `data-group: unknown name t128` (`:98`) | still refused at load: `(data Frame () (frame (tg (Tag (x-tag t128))) (body I64)))` reads `load: data-group: unknown name t128`. `E243` puts it out of scope (`docs/elements/specs/E243-lowering-at-concrete-type-index-SPEC.md:38-40`) and homes it in [[arcs/checker-core-arc]] beside `CK16`; the nearest open row is `checker-core/CK60` (`docs/arcs/checker-core-arc.md:678`), which names a global and not a constructor | agrees: no check here needs it, and §5 names the residue |
 | the carrier for check 3 | `K36`'s label index, `(Tag k (x-tag t128))` (`:198-199`) | `E214`'s SPEC is `draft`, being written 2026-11-22 (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:6`), unaudited and unbuilt. `K36` Q2 fixes the label as the second index on every duplex output, and `E244` indexes each output `(… i u)` under `E214`'s brand and the label (`docs/arcs/parts/crypto-primitives-K19.md` Q17) | constrains: step 2 waits on `E214` built, and its module mutant's needle is written against `E214`'s built text |
 | the tag producer for checks 3 and 4 | `K19`'s tags | `E244` step 3 builds `tag` under `x-tag t` and `name` under `x-name` (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:174-178`), and lists `E212` among its waits (`:174`, `:192-193`) | constrains, and breaks a cycle: what `E244` step 3 reads from this element is `TagLen` and the table, which this SPEC's step 1 lands. Steps 2 and 3 here wait on `E244` step 3. So `E244` step 3's wait on `E212` is met by step 1. `E244`'s text reads "E212 and E214, each owing its SPEC and build" (`:192-193`), which taken whole is a cycle; the narrowing to `E212` step 1 is an owed revisit of `E244` (§5). `seal` is `E244` step 4 (`:195-209`), which waits on `E244` step 3, `crypto-primitives/K30` minted and built, and `records/author-calls.md:738`, `unreviewed`; step 4 here waits on it |
 | the gate's form | `tools/test/crypto.sh`'s shell shape (`:285`) | ruled 2026-10-04: a judge is a `.chiral` raw module with its crossings from a `.port`, built and run natively (`records/author-calls.md:698`). The front end builds and judges nothing, as `tools/test/linear-record.sh:5-26` states | constrains: front end `tools/test/taglen.sh`, judge `prog/gate-taglen.chiral` |
@@ -257,7 +257,7 @@ Mutants. Each is run; each reddens the rows named and holds the rest.
   - a forged witness by direct constructor call: GAP-28, `enforcement/N54`,
     `open`, unminted, after `enforcement/N53` (`E331`, audited, unbuilt). Until
     both land, G4 holds over values made through the modules only.
-  - a record field at a concrete data-term index (P6): the
+  - a record field at a concrete data-term index (probe 6): the
     [[arcs/checker-core-arc]] row `E243` names beside `CK16`; `CK60` covers a
     named global and not a constructor, so the row may be owed.
   - `K47`'s window identifier under its own label: `K47`, unminted, and a new
@@ -295,7 +295,7 @@ handed a `t64` witness reads `load: type mismatch` and its `t128` twin exits
 4; the same strict pair at `x-seal` reads `load: type mismatch`; a site
 generic in `(0 t TagLen)` over `(Tag (x-tag t))` exits 4 at `t64` and at
 `t128`, which is T5's and T8's premise, and handed `t128` with a `t64`
-witness reads `load: type mismatch`; the record field P6 reads
+witness reads `load: type mismatch`; the record field probe 6 reads
 `load: data-group: unknown name t128`.
 
 - **Citation truth.** The design lines, `E207` SPEC `:6`, `:57`, `:63`, `:64`,

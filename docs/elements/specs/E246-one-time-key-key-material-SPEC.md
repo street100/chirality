@@ -111,7 +111,7 @@ AEAD's session key reaches ChaCha20's counter 0 through `otk-chacha0` and
 `otk-chacha0-open` alone, and its stream starts at counter 1. It does not hold
 today. `chacha-block` and `chacha-xor` admit counter 0
 (`lib/crypto/chacha.chiral:150-155`, `:195-197`; `E253` types the counter
-`(refine I64 (>= 0) (< 4294967296))`, `:205`, `:215`). Two probes re-run by this
+`(refine I64 (>= 0) (< 4294967296))`, `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:205`, `:215`). Two probes re-run by this
 SPEC's audit on the released binary show both paths: `chacha-xor` at counter 0
 over 32 zero bytes keys `poly1305-mac` to the tag `pl-otk`'s bytes give, exit 1
 (the design's K1); a tag from `(bslice (chacha-block k n 0) 0 32)` over
@@ -396,10 +396,10 @@ and its done-when is its rows green and its mutants red on their pinned red sets
     a closure free of `ports/ports` and `ports/file`; `capability/secret`
     imports `ports/ports` today (`lib/capability/secret.chiral:16`).
   - `crypto-primitives/K56`: if the tag's index lands in `crypto/otk`, E214's
-    one-send-exit rule (`E214` SPEC `:274-275`) meets two outputs there, the tag
+    one-send-exit rule (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:274-275`) meets two outputs there, the tag
     and the pad.
-  - the design's two stale items this SPEC found, `:696` ruled (a) and `K24`
-    as `E248` with `:734` dissolved, are closed by the revisit CP-85
+  - the design's two stale items this SPEC found, `records/author-calls.md:696` ruled (a) and `K24`
+    as `E248` with `records/author-calls.md:734` dissolved, are closed by the revisit CP-85
     (`records/crypto-primitives.md:778`; `K55.md:271`, `:375`, §8 points 1
     and 2).
 - **Prior art.** FD-102 (`records/findings.md:3760`) prices the receiver's uses

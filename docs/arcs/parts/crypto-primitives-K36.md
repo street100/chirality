@@ -270,7 +270,7 @@ proves no provenance (`docs/arcs/parts/crypto-primitives-K23.md:246-249`).
      output's.
   3. **path:** an output under `(kd i d-link)` opened with the `d-route` key
      fails to load (Q4); the twin under one label runs. Mutant: ⚑ `derive-key`
-     returning `(Key i)` from `(Node i)`. The positive twin waits on GAP-29. A `Node` and a `Key` at one path share the index and both load (`E216`'s P6); `E216`'s check 3 convicts that pair, and this check does not. ⚑ *2026-11-22: the positive twin lowers (Q5) and rests on `E243`'s gate landing.*
+     returning `(Key i)` from `(Node i)`. The positive twin waits on GAP-29. A `Node` and a `Key` at one path share the index and both load (`E216`'s probe 6); `E216`'s check 3 convicts that pair, and this check does not. ⚑ *2026-11-22: the positive twin lowers (Q5) and rests on `E243`'s gate landing.*
   4. **scope:** an output returned out of its root's callback fails to load
      (Q7). Mutant: the callback's result type allowed to name the brand.
   5. **forgery:** a module that imports the keyed module and builds an output

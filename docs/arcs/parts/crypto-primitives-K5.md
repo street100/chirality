@@ -92,7 +92,7 @@ Eleven scratch programs in the scratchpad, compiled and run with
 `(data KeyIx () (kr))`, two one-arm `alg` sums, `(data Chunk () (whole) (chunked (n I64)))`,
 `(data SeamName () (seam-name (sb Bytes)))`, `(data KName ((i KeyIx)) (kname (kb Bytes)))`,
 `SMark` over a `SeamName` and `(DMark i)` over a `(KName i)`, and K36's
-root callback at `kr`. P7 to P9 typed `size` as `(refine I64 (>= 0))` and
+root callback at `kr`. probe 7, P8 and P9 typed `size` as `(refine I64 (>= 0))` and
 `chunked`'s field as `(refine I64 (>= 1))`.
 
 | # | form | result |
@@ -102,8 +102,8 @@ root callback at `kr`. P7 to P9 typed `size` as `(refine I64 (>= 0))` and
 | P3 | a site taking `SeamName` handed a `(KName i)` | `load: type mismatch` |
 | P4 | a record field naming `(DMark kr)` | `load: data-group: unknown name kr` |
 | P5 | `fits : (=> (w n I64) (refine I64 (>= 0) (< n)) I64)`, called at a runtime size under guards `k >= 0` and `k < size` | lowers and runs, exit 4 |
-| P6 | P5 with the guards removed, `k = 40` against size 10 | `load: cannot prove refinement` |
-| P7 | P5's guard against `size` read out of a mark's refined field | lowers and runs, exit 6 |
+| probe 6 | P5 with the guards removed, `k = 40` against size 10 | `load: cannot prove refinement` |
+| probe 7 | P5's guard against `size` read out of a mark's refined field | lowers and runs, exit 6 |
 | P8 | a mark built with `chunked 0` | `load: cannot prove refinement` |
 | P9 | a def building a mark from an unguarded `I64` size | `load: cannot prove refinement` |
 | P10 | an end offset `(refine I64 (>= 0) (<= n))`, a parameter, guarded `e >= 0` and `not (n < e)` | lowers and runs, exit 10 |
@@ -112,8 +112,8 @@ root callback at `kr`. P7 to P9 typed `size` as `(refine I64 (>= 0))` and
 So a keyed name and a seam name are kept apart by two record types today (P3),
 a mark indexed by its own brand lowers (P2) and one naming a concrete brand
 does not load (P4, GAP-29). The size bound holds at each write as a
-refinement over a runtime size, including one read from the mark (P5, P7,
-P10), and an unguarded write past it has no spelling (P6). The guard leaves a
+refinement over a runtime size, including one read from the mark (P5, probe 7,
+P10), and an unguarded write past it has no spelling (probe 6). The guard leaves a
 compound offset unproved (P11): the end is bound to a variable before its guard, a parameter or a `let` (both rerun at audit, exit 10), since path-sensitivity holds over a bare variable alone (`docs/definitions/status-ledger.md:208`). A zero
 parcel size and an unchecked size fail at load (P8, P9).
 
@@ -165,7 +165,7 @@ Three questions. The first takes shapes; the tree settles the other two.
   `(Ct i x-name)`, each reading its length from its label
   (`docs/arcs/parts/crypto-primitives-K27.md:234-241`).
 - **Costs:** every strict site fails to lower or to load (GAP-29;
-  `docs/arcs/parts/crypto-primitives-K50.md:100-103`, P3 and P6), so neither
+  `docs/arcs/parts/crypto-primitives-K50.md:100-103`, P3 and probe 6), so neither
   `K50`'s publication record nor a mark can hold a name as a field until a
   lowering row nobody has rostered lands (`docs/arcs/parts/crypto-primitives-K27.md:251`).
 - **Forbids:** what Shape A forbids, and a name whose length and label drift.
@@ -214,7 +214,7 @@ So `size` stays outside the digest, and acceptance holds it:
 
 - **Each write is bounded.** Bytes enter an accepted value through one entry
   whose end offset is `(refine I64 (>= 0) (<= size))`, `size` read from the
-  mark (P7, P10). A write past it has no spelling (P6). A generator stops at `size` the same way only where it emits through this entry and holds no output of its own: a total generator that returns one `Bytes` builds every byte before a write is guarded, so emitting through the entry is a condition on `K48`'s generators (`docs/arcs/parts/crypto-primitives-K48.md:234-238`), which that design states as a stop and gives no mechanism for.
+  mark (probe 7, P10). A write past it has no spelling (probe 6). A generator stops at `size` the same way only where it emits through this entry and holds no output of its own: a total generator that returns one `Bytes` builds every byte before a write is guarded, so emitting through the entry is a condition on `K48`'s generators (`docs/arcs/parts/crypto-primitives-K48.md:234-238`), which that design states as a stop and gives no mechanism for.
   The bound sits on every write and carries no counter, so a sink used
   twice can overwrite and cannot exceed `size`: PRB-113 does not reach it.
 - **The end is exact.** The check returns a closed sum: `held` with a witness
@@ -272,7 +272,7 @@ carries the name alone, 24 B or 16 B (`:638`), and `K33` holds the declaration.
 | 5 | Which key names a domain's values | DEFERRED(`E216`, `key-custody/KC17`) | the key is reached through `E214`'s brand; its place in the hierarchy is `E216`'s, its opening `KC17`'s (`docs/arcs/parts/crypto-primitives-K36.md:242`) |
 | 6 | Streamed or one-shot name computation | DEFERRED(`records/author-calls.md:675`) | the same fork `K50` carries (`docs/arcs/parts/crypto-primitives-K50.md:200-208`); a value larger than the 4 KB floor streams only under option L ⚑ *Read DEFERRED until 2026-11-22: RESOLVED by `:675`, ruled 2026-10-06. `seam-name-of` is `E206`'s `digest` at `g-seam-name` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:152-160`); a streamed name is the same entries over `E206`'s linear state, which `E206` owns* |
 | 7 | Whether `size` is absorbed into the name | RESOLVED | outside the digest; the bytes alone (`.planning/REACH-MODEL.md:76`) at `E207`'s pinned input (`docs/arcs/parts/crypto-primitives-K23.md:182`); absorbing it adds no binding (`:164-166`), and the check's exact count refuses a false `size` (§4) |
-| 8 | How `K48`'s bound is enforced | RESOLVED | the write's end refined `<= size` (P6, P7, P10); a condition on `K48`: each generator emits through that entry and holds no output of its own (§4) |
+| 8 | How `K48`'s bound is enforced | RESOLVED | the write's end refined `<= size` (probe 6, probe 7, P10); a condition on `K48`: each generator emits through that entry and holds no output of its own (§4) |
 | 9 | The tree root's obligations to the mark | DEFERRED(`K6`) | the root binds the parcel count; fanout, chunk size, labels and node width are `K6`'s (`docs/arcs/crypto-primitives-arc.md:207`) ⚑ *Audit 2026-11-22: `chunked n` leaves with `Chunk` (§7 item 1), so what the root owes it owes `(Chunking l)` and `(Mark l)` at `shrednet/SN32`* |
 | 10 | Which name a sealed value on the open infrastructure carries | DEFERRED(`K22`) | waits on `R24` (`docs/arcs/crypto-primitives-arc.md:223`; `.planning/REACH-MODEL.md:774`) |
 | 11 | Whether a domain-named value also carries a commitment | DEFERRED(`records/author-calls.md:685`) | it changes `K50` and the publication record and leaves the mark unchanged, since the mark never carries the commitment (`:638`) |
@@ -310,7 +310,7 @@ No NEEDS-AUTHOR question opens here.
   4. negative compile: a `KName` handed where `SeamName` is required fails to
      load, its twin compiles (P3). Mutant: one name record for both.
   5. negative compile: an unguarded write past `size` fails to load, its
-     guarded twin compiles (P6, P7, P10). Mutant: the write's end typed as a
+     guarded twin compiles (probe 6, probe 7, P10). Mutant: the write's end typed as a
      plain `I64`.
   6. negative compile: `chunked 0` and a mark built from an unchecked size fail
      to load (P8, P9). Mutant: `n` typed as a plain `I64`.
@@ -614,7 +614,7 @@ check reads bytes handed in against a stated `size`.
 | data amplification | 409 (`:354`) | construction: the value holds the input's 24 B and nothing more |
 | read past the input | 125 (`:108`), 126 (`:109`), 805 (`:653`) | construction: the parse reads no byte, only the length; the check reads parts handed in whole |
 | a length field inconsistent with the data | 130 (`:113`) | construction: no length field; the name's length is the module constant |
-| a quantity read from the input | 1284 (`:872`) | type: `size` enters as `(refine I64 (>= 0))` handed in by the caller; each write's end is refined `(<= size)` (P6, P7, P10), `over` past it; row 5, mutant M5 |
+| a quantity read from the input | 1284 (`:872`) | type: `size` enters as `(refine I64 (>= 0))` handed in by the caller; each write's end is refined `(<= size)` (probe 6, probe 7, P10), `over` past it; row 5, mutant M5 |
 | a size claimed by one party drawing a fetch or memory from another | 406 (`:351`), 405 (`:350`), 400 (`:345`) | limit: the check bounds acceptance at the stated size and costs linear in the bytes handed in; a ceiling on a claimed size and the fetch are shrednet's (`E391`, and `SN21`'s ceiling at `docs/banks/attack-position.md:569`) |
 | offset arithmetic overflow | 190 (`:165`) | construction: each end is bound to a variable and guarded `>= 0` and `<= size` before the write (P10, P11); a running count plus one part's length stays far below `2^63` |
 | wrong byte order | 198 (`:173`) | gate: no integer is read; row 1's known answer fixes the bytes |

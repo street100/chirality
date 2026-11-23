@@ -290,7 +290,7 @@ marked ⚑. The restated steps below govern where §3 differs.
   `crypto/otk` takes custody's carrier, `lib/capability/secret.chiral`, which
   imports `ports/ports` (`:16`). Once `crypto/otk` imports it, E1 goes red. That
   red is law 2 holding. E1 is not narrowed to pass it; `key-custody/KC17` owes a
-  carrier whose closure is port-free (`E246` SPEC `:395-397`).
+  carrier whose closure is port-free (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:395-397`).
 - **Census:** no step adds a `crypto/` module (fixtures sit under
   `tools/test/samples/e215/`; E2 and E3 edit a scratch copy), so no guarantee
   line in `lib/crypto/keyguar.chiral` is owed (`E214` SPEC `:102`).

@@ -86,7 +86,7 @@ carrier question for the keyed snapshot. ⚑ Both read `unreviewed` until 2026-1
 
 ### Probes, scratch compiles (O1 to O10 2026-10-04, O11 to O17 2026-10-14 on E242's checker; deleted after)
 
-Probes are numbered `O1` to `O17`, because ledger-lint check B reads `P6` and `P7` as old-scheme citations. Each probe is a program that imports `crypto/poly1305`, run with
+Probes are numbered `O1` to `O17`, because ledger-lint check B reads a `P` numbered 6 or 7 as an old-scheme citation. Each probe is a program that imports `crypto/poly1305`, run with
 `bin/chirality run` and a `compile-main`. In O1 to O11 `Otk` is a record over one `Bytes` field. In O12 to O17 it is
 `(otk (1 kb Kb))` over `(data Kb () (kbytes (b Bytes)))`. `mac1` takes it at quantity 1, cases it and calls `poly1305-mac`.
 
@@ -577,7 +577,7 @@ seal's own tag, exit 2.
 | 5 | O9's case lowers; E242 refuses a twice-spent `Otk` | O23 lowers on the promoted binary; the wait is E243's gate (`:120`, `:391`) | q1 runs across a module boundary; q4 refused. E243's steps 1 and 2 are committed | HOLDS, marked at `:73` |
 | 6 | the forged key and the bare-kernel repeat still run | Shape B forbids both once N53 and N54 land (`:190-192`) | q6 runs, exit 16. N53 is `E331`, `audited`, unbuilt; N54 `open`. The SPEC's kept def needs a named-importer reach, the row opened today as `enforcement/N91` | HOLDS; N91 joins the build waits (`:398`) |
 | 7 | the counter-0 block is recomputable through `chacha-block` and `chacha-xor` | one use per byte string through `K30`'s token (`:121-125`, `:136-137`, `:233`) | K1, K2 | AMEND, the premise stated; FLAG for its home; see below |
-| 8 | E215's law 2 needs custody's carrier free of ports; `lib/capability/secret.chiral:16` imports `ports/ports` | `otk-draw` takes "E215's cap" (`:138`, `:234-235`) | law 2 keeps the cap out of every crypto module (`docs/arcs/parts/crypto-primitives-K18.md:286-287`). The caller's draw spends the cap and `otk-draw` takes the result in custody's carrier, which law 2 admits as "through custody" | AMEND (`:138`, `:235`); the carrier's closure is `key-custody/KC17`'s, GAP-31 |
+| 8 | E215's law 2 needs custody's carrier free of ports; `lib/capability/secret.chiral:16` imports `ports/ports` | `otk-draw` takes "E215's cap" (`docs/arcs/parts/crypto-primitives-K55.md:138`, `:234-235`) | law 2 keeps the cap out of every crypto module (`docs/arcs/parts/crypto-primitives-K18.md:286-287`). The caller's draw spends the cap and `otk-draw` takes the result in custody's carrier, which law 2 admits as "through custody" | AMEND (`:138`, `:235`); the carrier's closure is `key-custody/KC17`'s, GAP-31 |
 | 9 | `E254`'s gate calls `poly1305-mac` from outside the module | G3 alone in §7's phantom check (`:431`); `K56`'s gate named at `:414` | `E254` SPEC `audited`, its fixture calling `poly1305-mac`, `f-mul`, `f-final` and `f5` (`docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:51`) | AMEND (`:414`, `:431`) |
 
 ### Point 4: how the kernel is kept

@@ -152,8 +152,8 @@ becoming a sum on it. The re-derivation at C1 becomes a case on the counter
 the census verdict's text becomes true. The planned `otk-chacha0` is written
 against that total block (E246 SPEC `:182`).
 
-The fold reads only step 1's `chacha.chiral` clauses (`:194-215`), which no
-outcome of R1 rewrites. Under (ii), settled by CP-76, C2 is `:226`'s `pl-otk`.
+The fold reads only step 1's `chacha.chiral` clauses (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:194-215`), which no
+outcome of R1 rewrites. Under (ii), settled by CP-76, C2 is `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:226`'s `pl-otk`.
 Under (i) `K58`'s part 5 rewrites C2 on the same typed block. (iii) keeps the
 `Bytes` entries and with them the refusal, and CP-76 refuses it as a stand-in.
 

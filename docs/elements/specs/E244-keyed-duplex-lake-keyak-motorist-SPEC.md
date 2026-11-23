@@ -1090,7 +1090,7 @@ one commit as step 1's L is. No step touches the compiler's closure.
 2026-11-22); `wrap` at `lib/lowering/x64/mach.chiral:410` and `finish` at
 `lib/surface/data.chiral:168` are as item 2 states. No line claims the
 parcel's end-to-end seal (item 7). Owed and stated with reasons: `K6`'s
-labels (`:693`), row 16a on F2 with no register row, `:738`, the XKCP
+labels (`records/author-calls.md:693`), row 16a on F2 with no register row, `:738`, the XKCP
 re-pointing.
 
 **Lines moved.** None in 1 to 679. In §9, item 1's added bullet and Extents
