@@ -5,7 +5,7 @@ title: the nonce discipline the keyed modes demand: whether the mode is misuse-r
 kind: law
 origin: new
 req: 4, 9
-status: draft
+status: audited
 needs-author: []
 updated: 2026-11-22
 ---
@@ -63,17 +63,17 @@ Measured 2026-10-04.
 | a forgery releases the keystream of its own path; the receiver accepts each nonce at most once, and a retransmission under a used nonce is byte-identical | FD-95 §3 (`records/findings.md:3637`) | pinned research, OPEN | `K47` |
 | a reconstructed counter enters the AEAD, so a wrong decode is a drop | FD-94 §9 (`records/findings.md:3620`) | pinned research, OPEN | `K47` |
 | the keyed margin, 3 of 12 rounds | FD-54 (`records/findings.md:1409`) | pinned | `K19` |
-| the built AEAD takes its nonce from the caller | `lib/crypto/poly1305.chiral:214`, `:235` | IMPLEMENTED | phase 31 |
+| the built AEAD takes its nonce from the caller | `lib/crypto/poly1305.chiral:214`, `:235` ⚑ *audit 2026-11-22: `aead-seal` at `:217`, `aead-open` at `:245`* | IMPLEMENTED | phase 31 |
 | a session per packet opened from key, direction and counter; the receiver's table is the replay window; the counter starts at zero from pairing | `docs/arcs/parts/crypto-primitives-K47.md:188-195`, `:251-252` | DESIGNED, blocked on `records/author-calls.md:676` | nothing |
 | one nonce per batch; a fresh nonce after the keyed snapshot | arc cells `K19` (`:220`) and `K44` (`:700`) | roster text | nothing |
-| a record with a quantity-1 field lacks linearity | PRB-113, `records/lenses/problems.md:1588` | open problem | every linear state |
+| a record with a quantity-1 field lacks linearity | PRB-113, `records/lenses/problems.md:1588` | open problem ⚑ *audit 2026-11-22: FIXED 2026-10-10 by `E242` (`records/lenses/problems.md:1590`, `:1592`, `:1599`; `docs/elements/ledger.md:495`): every `data` with a quantity-1 field is registered linear at load* | every linear state |
 | a module exports every constructor | GAP-28, `records/lenses/gaps.md:383` | open gap | every guarded type |
-| a `porttype` is linear and opaque: `is-linear` reads `sig-ldatas`, which only the `porttype` path fills | `lib/typing/kernel.chiral:243`, `lib/surface/parse.chiral:705-707`, as PRB-113 measured them | IMPLEMENTED | every port |
+| a `porttype` is linear and opaque: `is-linear` reads `sig-ldatas`, which only the `porttype` path fills | `lib/typing/kernel.chiral:243`, `lib/surface/parse.chiral:705-707`, as PRB-113 measured them ⚑ *audit 2026-11-22: `is-linear` at `lib/typing/kernel.chiral:343`; the indexed `porttype` path at `lib/surface/parse.chiral:803-813`, `sig-add-linear-data` at `:812`; `E242` fills `sig-ldatas` for records too. An indexed `porttype` is installed before any `data` name exists (`lib/module/load-batch.chiral:103`), so its index can only be a built-in type (§8, probe 2)* | IMPLEMENTED | every port |
 | a cap threaded back through a result sum | `lib/ports/clock.port:21-23`, `:32` | IMPLEMENTED | `lib/runtime/supervisor.chiral:117` |
-| mutable state held behind a `porttype` and changed in place by a crossing | `lib/ports/pool.port:27`; `nb-pool-create` at `lib/lowering/tal/sys.chiral:1014` | IMPLEMENTED | `E22` |
-| the native process is single-threaded | `lib/lowering/tal/sys.chiral:683` | IMPLEMENTED | the backend |
-| a fork in the backend, named by no port | `nb-sys-fork` at `lib/lowering/tal/sys.chiral:423`; `lib/ports/process.port` names no fork | IMPLEMENTED, internal | the backend |
-| the durable crossings: open an existing file, create with truncation, read, write | `lib/ports/file.port:14-15`, `lib/ports/fd.port:34-35` | IMPLEMENTED | `prog/scriba/file-io.chiral` |
+| mutable state held behind a `porttype` and changed in place by a crossing | `lib/ports/pool.port:27`; `nb-pool-create` at `lib/lowering/tal/sys.chiral:1014` ⚑ *audit 2026-11-22: at `:1646-1647`* | IMPLEMENTED | `E22` |
+| the native process is single-threaded | `lib/lowering/tal/sys.chiral:683` ⚑ *audit 2026-11-22: at `:858`* | IMPLEMENTED | the backend |
+| a fork in the backend, named by no port | `nb-sys-fork` at `lib/lowering/tal/sys.chiral:423` ⚑ *audit 2026-11-22: at `:476-477`; its one caller, `nb-spawn-in-pty`, runs no surface code in the child and execs or exits (`:854-866`)*; `lib/ports/process.port` names no fork | IMPLEMENTED, internal | the backend |
+| the durable crossings: open an existing file, create with truncation, read, write | `lib/ports/file.port:14-15`, `lib/ports/fd.port:34-35` ⚑ *audit 2026-11-22: `read` and `write-fd` at `:35-36`* | IMPLEMENTED | `prog/scriba/file-io.chiral` |
 | the in-boot monotonic anchor | `time-mono` at `lib/ports/clock.port:32`; `docs/definitions/time-and-clocks.md:32-35` | IMPLEMENTED | the supervisor |
 | cross-boot rollback-proofness, a named hardware tier the CPU and RAM model lacks | open edge 20, `docs/definitions/open-edges.md:631-649` | named limit | `docs/arcs/key-custody-arc.md:517` |
 | a restorer that rolls a device back, refused only by a monotonic counter in hardware | X6 at `.planning/KEY-STALL-DISCUSSION.md:78`, `:98`; `key-custody/KC68` and `KC70` (`docs/arcs/key-custody-arc.md:349`, `:351`) | open rows | nothing |
@@ -102,11 +102,11 @@ No status-ledger rung exists for this row, since it is unminted.
 be copied, and a copy advanced twice repeats a nonce (KEYAKV2:1081). A linear
 record would stop the copy in the program, and PRB-113 leaves a record with a
 quantity-1 field duplicable at ω, measured on the `porttype` precedent at
-`lib/protocol/grid.chiral:28-30` (`records/lenses/problems.md:1599`). A counter
+`lib/protocol/grid.chiral:28-30` (`records/lenses/problems.md:1599`). ⚑ *audit 2026-11-22: PRB-113 is FIXED by `E242`, so a record with a quantity-1 field is linear and cannot be copied (§2's row above)* A counter
 built at zero by any module repeats every nonce, and GAP-28 exports every
 constructor. A cell behind a crossing escapes both: the value lives in the
 runtime, and a duplicated handle reaches the same cell, which advances once per
-crossing on a single-threaded process.
+crossing on a single-threaded process. ⚑ *audit 2026-11-22: a handle cannot be duplicated. A `porttype` or a record holding one is linear, and a parameter taking it at ω is refused at load (§8, probe 10), so the cell's handle threads through each crossing*
 
 ## 3. The delta
 
@@ -142,7 +142,7 @@ it belongs to `KC15`, and its price is stated below.
 ### Axis 1: where the counter lives in the program
 
 **Shape A: the nonce a caller argument.**
-- **Form:** today's built AEAD (`lib/crypto/poly1305.chiral:214`). The seal
+- **Form:** today's built AEAD (`lib/crypto/poly1305.chiral:214`) ⚑ *audit 2026-11-22: `aead-seal` at `:217`*. The seal
   takes a nonce and the caller keeps the counter by convention.
 - **Costs:** nothing new.
 - **Forbids:** nothing. A caller who reuses a value repeats a nonce and the
@@ -153,28 +153,28 @@ it belongs to `KC15`, and its price is stated below.
   the module that installs the key, consumed by the seal and returned advanced.
 - **Costs:** no runtime state. Waits on PRB-113's fix, GAP-28's export control
   and PRB-112's import scope, the same three pieces `records/author-calls.md:675`
-  names for the sponge's state.
+  names for the sponge's state. ⚑ *audit 2026-11-22: PRB-113 is FIXED by `E242`; Shape B waits on `enforcement/N54` (GAP-28) and `N53` (`E331`, PRB-112) alone*
 - **Forbids:** a copy and a hand-built counter, once the three land. A restart
   still needs the record written out and read back, and a record re-read from an
   old file restarts its count.
 
 **Shape C: a counter cell behind a crossing, handing out linear tokens.**
 - **Form:** a port on the pattern of `lib/ports/pool.port`. An open crossing
-  creates a cell in the runtime holding the key's material and a 64-bit counter.
+  creates a cell in the runtime holding the key's material and a 64-bit counter. ⚑ *audit 2026-11-22: the cell holds the counter alone, and a receiving key's cell the failure count; the key stays in `E214`'s `(Key j)`, tied to the cell by the index (§7 item 3), so no key byte is resident twice (Shard 9 of [[banks/attack-position]], §8)*
   A `next` crossing reads and advances the cell in one step and returns a
-  `porttype` token, opaque and linear, bare so no result record carries it. The
+  `porttype` token, opaque and linear, bare so no result record carries it. ⚑ *audit 2026-11-22: the token is a record indexed by its open and its mode over a bare unindexed `porttype`, `(NonceTok j m)`, linear by `E242`, its constructor kept by `enforcement/N54`; an indexed `porttype` cannot take a `KeyIx` index (§8, probe 2)* The
   seal in `K19` takes the token and no nonce; it reads the session's value from
   the token, which consumes it. The cell's handle may be duplicated freely,
-  since every copy advances the same cell. ⚑ *2026-11-22, CP-101: the cell and its tokens carry a fresh index per open, so a token spends only under its own open's key (§7 item 3); the value's byte form per mode is §7 item 4*
+  since every copy advances the same cell. ⚑ *audit 2026-11-22: false; the cell is linear (§8, probe 10) and threads through `next`'s result record, `(NextR j m)`, linear by `E242`.* ⚑ *2026-11-22, CP-101: the cell and its tokens carry a fresh index per open, so a token spends only under its own open's key (§7 item 3); the value's byte form per mode is §7 item 4*
 - **Costs:** three or four crossings in the backend, each a TAL function beside
-  `nb-pool-create` (`lib/lowering/tal/sys.chiral:1014`); one crossing per sealed
+  `nb-pool-create` (`lib/lowering/tal/sys.chiral:1014` ⚑ *audit 2026-11-22: `:1646-1647`*); one crossing per sealed
   message; the cell's bytes resident against requirement 5's floor. Sealing
   becomes an effect (`=>`), which requirement 9 asks the signature to state.
 - **Forbids:** a nonce chosen by the caller, a reuse of a handed-out value, and
   a retransmission resealed under a used value, since no entry seals under a
   value the caller names. A retransmission resends the sealed bytes, which
   FD-95 §3 requires. It does not survive PRB-113 by luck: neither the token nor
-  the cell passes through a record. Its limits: a cell copied with its process,
+  the cell passes through a record. ⚑ *audit 2026-11-22: both now pass through linear records, sound since `E242`; the token's tie and opacity rest on `enforcement/N54` keeping its constructor, the rung `E214`'s own `Key` rests on (§8)* Its limits: a cell copied with its process,
   by a fork or a restored memory image, repeats; a second open under the same
   key starts a second count unless the open itself makes the key fresh, which
   is Axis 2. ⚑ *2026-11-22, CP-101: the forbids hold at the seal entries. ChaCha20's raw stream `chacha-xor` stays open to every importer of `crypto/chacha` and takes a `ChaNonce` that `cha-nonce-of` builds from any 12 B (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:638-649`), so a caller names a nonce there; §7 item 9*
@@ -195,7 +195,7 @@ it belongs to `KC15`, and its price is stated below.
   undetectable without a hardware counter (`docs/definitions/open-edges.md:643-646`).
 
 **Shape R2: an epoch drawn at every open, the counter in RAM only.**
-- **Form:** the open crossing draws a 16 B epoch from the entropy source and
+- **Form:** the open crossing draws a 16 B epoch from the entropy source and ⚑ *audit 2026-11-22: the open takes the 16 B epoch as an argument, drawn by its one caller through `E215`'s cap at a per-open position. `E215`'s law 2 bars a crypto module from importing the entropy registry (`docs/arcs/parts/crypto-primitives-K18.md:286-287`; `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:135-141`), and the open's reach is kept to that caller so no epoch is passed twice (§7 item 7, §8)*
   derives the epoch key from the long-lived link key and the epoch, one call of
   the 24-round derivation `records/author-calls.md:639` assigns. The counter
   starts at zero under the epoch key and never touches disk. A key unique to its
@@ -272,7 +272,7 @@ receiver's table, and the key stops when either reaches its cap.
 
 - **Chosen:** Shape C with R2, recommended to the author for its second half. ⚑ *2026-11-22, CP-101: R2 ruled for a wire session at `records/author-calls.md:682` (2026-10-14)*
   Shape C is the one form the tree builds today that hands each value out once
-  without a linear record or an export control: the cell holds the count, the
+  without a linear record or an export control: the cell holds the count, the ⚑ *audit 2026-11-22: since `E242` both shapes rest on `N54` alone; the call stands on the ground §8 FIX 2 states*
   token is a bare `porttype`, and the seal names no nonce. R2 removes durable
   state from the counter's life, so neither the missing barrier (P2) nor the
   undetectable rollback (open edge 20) reaches it, and it gives each epoch its
@@ -286,8 +286,8 @@ receiver's table, and the key stops when either reaches its cap.
 | 1 | Misuse-resistant mode, or a counter structurally enforced? | RESOLVED | the counter. `records/author-calls.md:639` fixes the mode and KEYAKV2:1081 states its loss on a repeat. ⚑ *2026-11-22, CP-101: read the duplex alone until this line. ChaCha20-Poly1305 seals a parcel's payload (`records/author-calls.md:696`) and is no misuse-resistant mode either: a repeat gives the XOR of the plaintexts and one one-time key twice (RFC8439:1430-1433), so the counter holds for it too; §7 items 4 and 6* |
 | 2 | Across a restart, does the counter rest on an epoch drawn at every open, with the counter in RAM only (R2), or on a reserved mark written to disk (R1)? | RESOLVED ⚑ | R2 puts 16 B of epoch on air per open and needs the entropy crossing; R1 needs a durability barrier the backend lacks (P2) and repeats on any rollback of its file (open edge 20). ⚑ FD-97 §3: R2 repeats its epoch on a VM image restored before the open where the kernel has not reseeded, and R1 repeats on every whole-VM restore, whose image carries the file (the run's reading). Recommended: R2. ⚑ *2026-11-22, CP-101: RESOLVED, read NEEDS-AUTHOR until this line. `records/author-calls.md:682`, ruled 2026-10-14: a wire session takes a fresh epoch per open (R2), its counter within the boot; a seal at rest takes a nonce derived from content and context; a persistent mark only on a hardware tier with a forward-only counter; §7 items 1 and 8* |
 | 3 | What forgery probability per key does the canonical profile accept, which sets the cap on failed verifications? | RESOLVED ⚑ | FD-95 §2: SP 800-232 caps at 2^32 for a 64-bit tag, which is 2^-32 per key; OSCORE caps at 2^14, which is 2^-50, the CFRG draft's target. Recommended: 2^-50 on the canonical profile, set per profile. ⚑ *2026-11-22, CP-101: RESOLVED, read NEEDS-AUTHOR until this line. `records/author-calls.md:683`, ruled 2026-10-14: 2^-50 per key on the canonical profile, set per profile, a harder profile free to set it lower later; §7 item 5* |
-| 4 | The in-program home | RESOLVED | Shape C, the call above; the cell pattern is `lib/ports/pool.port:27` and a bare `porttype` is linear (`lib/surface/parse.chiral:705-707`) |
-| 5 | Does a cell cross a fork? | RESOLVED | no: a child holds no parent cell and opens its own, since a copied cell repeats every value (KEYAKV2:1081). No port names a fork today (`lib/ports/process.port`); the mechanism is the SPEC's |
+| 4 | The in-program home | RESOLVED | Shape C, the call above; the cell pattern is `lib/ports/pool.port:27` and a bare `porttype` is linear (`lib/surface/parse.chiral:705-707` ⚑ *audit 2026-11-22: `:812`; the token is a linear record over a bare `porttype` (§8)*) |
+| 5 | Does a cell cross a fork? | RESOLVED | no: a child holds no parent cell and opens its own, since a copied cell repeats every value (KEYAKV2:1081). No port names a fork today (`lib/ports/process.port`); the mechanism is the SPEC's ⚑ *audit 2026-11-22: and today no cell reaches a child that runs program code: the backend's one forking crossing, `nb-spawn-in-pty`, runs no surface code in the child and execs or exits (`lib/lowering/tal/sys.chiral:854-866`). A port that names a fork owes this rule* |
 | 6 | A memory image restored with its cell, or a VM image restored before the open | DEFERRED(`key-custody/KC68`, `KC70`; the post-restore draw to `K13`) | a named limit under every shape; refused only by a hardware counter (`docs/definitions/open-edges.md:643-646`). ⚑ The row named the first half only. FD-97 §3 adds the second: an open after a restore the kernel has not reseeded draws the first run's epoch (KELWNVMFORK:88-89; KEVMGENID:21-22), and no hardware counter reaches that draw. The target declaration states whether its kernel and hypervisor reseed |
 | 7 | The receiver accepting each nonce at most once | DEFERRED(`K47`) | its table is the replay window (`docs/arcs/parts/crypto-primitives-K47.md:195`); FD-95 §3 states the need |
 | 8 | The epoch's frame on air and a receiver's recovery after its own restart | DEFERRED(`K47`) | how a value crosses the air is `K47`'s (`docs/arcs/parts/crypto-primitives-K47.md:274-277`) |
@@ -319,22 +319,22 @@ NEEDS-AUTHOR sets `status: blocked`. Q2 and Q3 earn rows in
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
-- **Catalog row:** ⚑ *2026-11-22, CP-101: replaced by §7 item 10's row*
-  `| E<NN> | **The nonce cell: under each key the duplex's session value is handed out once and never named by a caller.** A port holds a per-key cell in the runtime; a crossing advances it and returns a linear, opaque token the seal consumes in place of a nonce. Each open draws a 16 B epoch and derives the epoch key from the link key, so the counter lives in RAM and a restart or a rolled-back disk starts a fresh key. Each epoch key carries a 64-bit range and a cap on failed verifications, and stops at either. | Not built | Keyak v2 Motorist nonce requirement and misuse leakage (KEYAKV2); keyed-duplex tag bound and deployed failure caps (FD-95) (\`SPEC\`) | SH |`
-- **Ledger row:** ⚑ *2026-11-22, CP-101: replaced by §7 item 10's row*
-  `| E<NN> | nonce-cell | design | a per-key counter cell behind a crossing, handing out linear tokens, under an epoch key drawn at each open, with a range and a failure cap | K19, K47, N2 | SH |`
+- **Catalog row:** ⚑ *audit 2026-11-22: the audited row, the one `pack.py --mint` reads, since it reads §6 alone; it replaces both the 2026-10-04 row and §7 item 10's (§8, FIX 10)*
+  `| E<NN> | **The nonce cell: under each key either keyed mode seals with, the session value is handed out once and no seal names it.** A port holds a per-open counter cell in the runtime and no key bytes; a crossing advances it and returns a linear token, a record indexed by its open and its mode over a bare porttype with its constructor kept, which that mode's seal consumes in place of a nonce: the counter as 8 B little-endian in the duplex's N, and a 12 B ChaNonce of four zero bytes then the counter as 8 B little-endian for ChaCha20-Poly1305. A sending open on a long-lived key takes a 16 B epoch its one caller draws through E215's cap and derives the epoch key; a sending open on a derived key spends a parent token in its context and draws nothing; a receiving open takes received bytes and gives a failure-cap handle and no cell. Each key carries a 64-bit range and a cap on failed verifications from 2^-50 per key, and stops at either. | Not built | Keyak v2 Motorist nonce requirement and misuse leakage (KEYAKV2); RFC 8439 nonce rule and byte order (RFC8439); keyed-duplex tag bound and deployed failure caps (FD-95); ChaCha20-Poly1305 forgery bound (FD-102) (\`SPEC\`) | SH |`
+- **Ledger row:** ⚑ *audit 2026-11-22: the audited row, read by `pack.py --mint` as the catalog row above is*
+  `| E<NN> | nonce-cell | design | a per-open counter cell behind a crossing, handing out linear tokens indexed by open and mode, each a record over a bare porttype with its constructor kept; a sending open by a caller-drawn epoch on a long-lived key or by a parent token on a derived key, a receiving open with no cell; a range and a failure cap per mode | E206, E214, E215, E242, E243, K47, N2, N54, N91 | SH |`
 - **Size:** one `.port` file of about 30 lines, on the basis of
   `lib/ports/pool.port`'s 31; three or four TAL functions in
   `lib/lowering/tal/sys.chiral`, about 100 to 160 lines, on the basis of the
   pool crossings beside `:1014`; one module of 60 to 100 lines for the epoch
   derivation and the budget; a gate of 80 to 120 lines. All `unmeasured`. The
   gate carries two tokens from one cell differing, a duplicated handle still
-  yielding distinct values, two opens of one link key yielding distinct epoch
+  yielding distinct values ⚑ *audit 2026-11-22: read "a cell used twice refused at load"; a handle cannot be duplicated (§8, probe 10)*, two opens of one link key yielding distinct epoch
   keys, the range refused at its top, the failure cap stopping the key, and
   three mutants: a `next` that returns before it advances, an open that skips
   the epoch draw, and a cap compared off by one.
 - **Waits on:** Q2 and Q3; `native-protocol/N2`'s entropy crossing and `K18`;
-  `K19`'s seal entry; `K4`'s derivation at 24 rounds. ⚑ *2026-11-22, CP-101: Q2 and Q3 are ruled; `K18` is `E215`, `K19` is `E244`, and `K4`'s derivation is `E206`'s `derive` under `E207`'s `d-epoch` (`docs/elements/specs/E207-domain-separator-SPEC.md:279`); the waits in full are §7 item 10*
+  `K19`'s seal entry; `K4`'s derivation at 24 rounds. ⚑ *2026-11-22, CP-101: Q2 and Q3 are ruled; `K18` is `E215`, `K19` is `E244`, and `K4`'s derivation is `E206`'s `derive` under `E207`'s `d-epoch` (`docs/elements/specs/E207-domain-separator-SPEC.md:279`); the waits in full are §7 item 10*. ⚑ *audit 2026-11-22: and `enforcement/N54` for the token's and the cell's kept constructors, `enforcement/N91` for the raw port's importer list and the epoch open's one caller, `E242` (built) for the linear records, and `E243`'s gate for an entry naming a concrete mode index (§8)*
 - **Related:** [[arcs/crypto-primitives-arc]], [[records/findings]] FD-86,
   FD-94 and FD-95, [[definitions/open-edges]] edge 20.
 
@@ -378,12 +378,12 @@ rest under a derived nonce, which is `key-custody/KC15`'s site. `:829`
 | E246 asks | where | this design | reading |
 |---|---|---|---|
 | one token of this row, spent by `otk-chacha0` in `crypto/otk` | `:229-230` | a `next` crossing on the key's cell returns it (`:162-165`) | agrees |
-| a bare linear `porttype` | `:89` | `:165` | agrees; item 3 adds an index, on `lib/ports/pool.port:13`'s indexed form |
+| a bare linear `porttype` | `:89` | `:165` | agrees; item 3 adds an index, on `lib/ports/pool.port:13`'s indexed form ⚑ *audit 2026-11-22: that form takes no `KeyIx` index (§8, probe 2); the token is a linear record over a bare `porttype`, and `E246`'s "bare" owes that* |
 | reading the nonce consumes the token; the read is a crossing, so `otk-chacha0` is an effect | `:89`, `:230-234` | `:166-167`, `:171-172` | agrees |
 | the nonce returned as a `ChaNonce` | `:232` | a 64-bit counter, no byte form | the design was short; item 4 |
 | the receiver takes a received `ChaNonce` and no token | `:250-252` | the receiver's acceptance at most once is `K47`'s (Q7) | agrees |
 | a failure-cap handle `otk-chacha0-open` takes | `:247-252` | the count sat in the receiver's table (`:243-244`) with no handle | the design was short; item 5 |
-| the session key a `ChaKey` "under its index `i`" | `:229-230` | a token named no key (Q10 at `:295`) | both short; item 3 |
+| the session key a `ChaKey` "under its index `i`" | `:229-230` | a token named no key (Q10 at `:295`) | both short; item 3 ⚑ *audit 2026-11-22: `E253`'s `ChaKey` carries no index (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:194`), so `otk-chacha0` takes `E214`'s `(Key j)` and the token at `j`, and builds its `ChaKey` from `key-bytes` inside `crypto/otk`* |
 
 The SPEC is right on the token's linearity, its minter, its consumer and the
 crossing. It is short in one place. `otk-chacha0` takes a `ChaKey` and a token
@@ -402,11 +402,11 @@ index by callback, on `with-root`'s form
 (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:184`): the
 callback receives the key as `(Key j)`, the cell as `(NonceCell j)`, and each
 `next` returns `(NonceTok j)`, with `j` erased and named by nothing outside the
-callback. A seal entry takes `(0 j KeyIx)`, the key at `j` and a token at `j`.
+callback. A seal entry takes `(0 j KeyIx)`, the key at `j` and a token at `j`. ⚑ *audit 2026-11-22: and the token's mode, `(NonceTok j m)`, each mode's entry naming its own arm (§8, FIX 6).*
 A callback generic over an erased `KeyIx` lowers (`records/lenses/gaps.md:447`).
 A `porttype` indexed by a `KeyIx` term loading is `unmeasured`; the tree's one
 indexed `porttype` takes an `I64` (`lib/ports/pool.port:13`). The SPEC probes
-it first. Q10 resolves here: `K36` is `E214`, specced, and uniqueness over
+it first. Q10 resolves here: `K36` is `E214`, specced, and uniqueness over ⚑ *audit 2026-11-22, measured (§8): it does not load. `(porttype NonceTok (i KeyIx))` fails `load: unknown name KeyIx` (probe 2), since `load-source` installs every `porttype` against the base environment before any `data` name exists (`lib/module/load-batch.chiral:103`; `lib/surface/parse.chiral:1552`). The design builds on `(data NonceTok ((i KeyIx) (m NonceMode)) (ntk (1 h RawTok)))` over a bare `(porttype RawTok)`, and the cell the same over `RawCell`: that form loads and runs through a callback generic in `j` (probe 4, exit 3), a token of one index refused under a key of another (probe 7, `load: type mismatch`; its twin, probe 8, exit 3). Rewrapping a token at another index loads (probe 9), so the tie holds once `enforcement/N54` keeps `ntk` and `ncl`, the rung `E214`'s `key` and `kr` already rest on.*
 bytes stays this row's (`:309-312`).
 
 ### 4. The value's byte form in each mode
@@ -415,8 +415,8 @@ The token's value is the 64-bit counter. Each mode's entry encodes it.
 
 | mode | nonce | encoding | source |
 |---|---|---|---|
-| ChaCha20-Poly1305 | `ChaNonce`, exactly 12 B (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:195`, `:200`) | a 4 B fixed part of zero, then the counter as 8 B little-endian | RFC8439:996-1006: the nonce unique per key and never random, a counter named as a good way, and a 32-bit constant ahead of a 64-bit value, per sender where several share a key. Under R2 each sending direction opens its own cell under its own epoch key, so the fixed part separates nothing and is zero |
-| the keyed duplex | `v` in N = `enc(u) ‖ v` | the counter as 8 B | `docs/arcs/parts/crypto-primitives-K19.md:187-191`; the core takes N of 0 to 150 B (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:120`); the SUV must be secret and globally unique (KEYAKV2:173-174) |
+| ChaCha20-Poly1305 | `ChaNonce`, exactly 12 B (`docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:195`, `:200`) | a 4 B fixed part of zero, then the counter as 8 B little-endian | RFC8439:996-1006: the nonce unique per key and never random, a counter named as a good way, and a 32-bit constant ahead of a 64-bit value, per sender where several share a key. Under R2 each sending direction opens its own cell under its own epoch key, so the fixed part separates nothing and is zero ⚑ *audit 2026-11-22: the RFC fixes the constant-first layout and leaves the 64-bit part's byte order to the protocol. Little-endian is this design's choice: ChaCha20 reads nonce words little-endian (RFC8439:424-427), and the AEAD's length fields are 64-bit little-endian (RFC8439:1149-1150)* |
+| the keyed duplex | `v` in N = `enc(u) ‖ v` | the counter as 8 B | `docs/arcs/parts/crypto-primitives-K19.md:187-191` ⚑ *audit 2026-11-22: that span sizes `v` at "a 16 to 24 B value" (`:191`) and fixes no byte order. Under a per-open key the counter alone is `v`: 8 B, little-endian as the ChaCha20 row, so one function encodes the counter for both modes. `K19`'s line owes the correction*; the core takes N of 0 to 150 B (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:120`); the SUV must be secret and globally unique (KEYAKV2:173-174) |
 
 `otk-chacha0` builds the `ChaNonce` from the token's 8 B by a total def in
 `crypto/otk`, so `cha-nonce-of`'s `nr-len` arm is never reached on this path.
@@ -431,7 +431,7 @@ every token, which agrees with `E246` leaving the seal-side vector unbuilt
 ### 5. The failure-cap handle and the cap per mode
 
 The open of a receiving key, under the same callback, also gives
-`(FailCap j)`, a linear `porttype` over a cell in the runtime. A crossing counts
+`(FailCap j)`, a linear `porttype` over a cell in the runtime. ⚑ *audit 2026-11-22: a linear record over a bare `porttype`, as the token (item 3); the stopped arm returns the handle so it can be closed* A crossing counts
 one failed check and returns live or stopped; a stopped key opens nothing more,
 and under R2 the sender's next open draws another epoch. `E246` step 5 takes
 this handle. The cap is `records/author-calls.md:683`'s 2^-50 per key divided by
@@ -441,9 +441,9 @@ the mode's per-attempt forgery bound.
 |---|---|---|
 | duplex, 8 B | `S/2^64`, FD-95 §1 (`records/findings.md:3633`) | 2^14 |
 | duplex, 16 B | `S/2^128`, the same | 2^78 |
-| ChaCha20-Poly1305, 16 B | `q_v(ℓ+1)/2^103` plus ChaCha20's PRF advantage, FD-102 §3 (`records/findings.md:3760`), `ℓ` a query's length in 16 B blocks | `2^53/(ℓ_m+1)`, `ℓ_m` the profile's longest accepted message |
+| ChaCha20-Poly1305, 16 B | `q_v(ℓ+1)/2^103` plus ChaCha20's PRF advantage, FD-102 §3 (`records/findings.md:3760`), `ℓ` a query's length in 16 B blocks ⚑ *audit 2026-11-22: the associated data and the ciphertext, each padded to 16 B, before the one length block that makes `ℓ + 1` (RFC8439:1131-1153; FD-102 §3, `records/findings.md:3768`)* | `2^53/(ℓ_m+1)`, `ℓ_m` the profile's longest accepted message |
 
-At a payload of at most 16 KiB, `ℓ_m + 1 ≤ 1025` and the cap is about 2^43, by
+At a payload of at most 16 KiB, `ℓ_m + 1 ≤ 1025` and the cap is about 2^43 ⚑ *audit 2026-11-22: with no associated data; `⌊2^53/1025⌋`, just under 2^43*, by
 arithmetic; the parcel's payload length is the profile's and `unmeasured` here.
 The PRF term carries no number in any pin, so the cap bounds the hash's share
 alone.
@@ -472,7 +472,7 @@ byte (law 5), so a cell opened on it twice counts from zero twice. The design
 therefore admits two opens.
 
 - **An epoch open,** on a long-lived key at a per-open or per-pairing position:
-  R2 as ruled, one public draw of 16 B and the epoch key derived under
+  R2 as ruled, one public draw of 16 B ⚑ *audit 2026-11-22: taken as an argument from its one caller, which draws it through `E215`'s cap; the open's reach is that caller alone, by `enforcement/N91`'s importer list or `N54`'s kept def as `E246` keeps its kernel (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:86`), and a gate row convicts a path to the open that spends no draw* and the epoch key derived under
   `d-epoch`.
 - **A child open,** on a key derived from a parent key with a parent token's
   value in its derivation context. The parent's cell hands each value out once,
@@ -480,7 +480,7 @@ therefore admits two opens.
   parent's token and draws nothing. KEYAKV2:101 is the precedent: a key unique
   to its session needs no nonce.
 
-An open of any other kind does not exist in the port. Which key seals the
+An open of any other kind does not exist in the port. ⚑ *audit 2026-11-22: item 5's receiving open is the third kind: it takes received bytes (an epoch from `K47`'s frame, or a received parent value), derives the same key and gives `(Key j)` and `(FailCap j)` and no cell, so no token at its `j` exists and no seal entry accepts its key. Each open names its mode (§8, FIX 6).* Which key seals the
 payload and which parent derives it is `K35`'s and requirement 7's.
 
 ### 8. Where the counter lives across a restart
@@ -530,9 +530,9 @@ step 4 and `enforcement/N91`, and is owed there.
   for the epoch's frame, the window and the receiver's recovery. `E244` step 4
   and `E246` steps 4 and 5 consume the token and the handle and wait on this
   row's build.
-- **Catalog row:**
+- **Catalog row:** ⚑ *audit 2026-11-22: superseded by the audited row at §6 (`:323`), which minting reads*
   `| E<NN> | **The nonce cell: under each key either keyed mode seals with, the session value is handed out once and no seal names it.** A port holds a per-key cell in the runtime; a crossing advances it and returns a linear, opaque token indexed by its open, which a seal consumes in place of a nonce: 8 B into the duplex's N, a 12 B ChaNonce for ChaCha20-Poly1305. An open on a long-lived key draws a 16 B epoch and derives the epoch key; an open on a derived key spends a parent token in its context and draws nothing. Each key carries a 64-bit range and a cap on failed verifications from 2^-50 per key, and stops at either. | Not built | Keyak v2 Motorist nonce requirement and misuse leakage (KEYAKV2); RFC 8439 nonce rule (RFC8439); keyed-duplex tag bound and deployed failure caps (FD-95); ChaCha20-Poly1305 forgery bound (FD-102) (\`SPEC\`) | SH |`
-- **Ledger row:**
+- **Ledger row:** ⚑ *audit 2026-11-22: superseded by the audited row at §6 (`:325`)*
   `| E<NN> | nonce-cell | design | a per-key counter cell behind a crossing, handing out linear tokens under a fresh per-open index, opened by an epoch draw on a long-lived key or by a parent token on a derived key, with a range and a failure cap per mode | E206, E214, E215, K47, N2 | SH |`
 - **Gate, added to §6's:** a token of one open refused at load under another
   open's key; a child open without a parent token not constructing; the
@@ -547,3 +547,214 @@ FD-128 (`records/findings.md:4266`) carries the seal at rest and FD-102 the
 cap. The fresh per-open index is the rank-2 region of Launchbury and Peyton
 Jones's state threads, named from memory and unpinned; it is owed as research
 only if the SPEC leans past `E214`'s own form. No query ran.
+
+## 8. Design audit, 2026-11-22
+
+**Verdict: PASS**, fourteen FIXes, no FLAG; `status: audited`. The flip,
+`pack.py crypto-primitives/K30 --mint`, writes the arc's roster row, the
+catalog and the ledger, which this audit's dispatch left to the session holding
+the queue; it is the next step. It reads §6 alone, so the rows it appends are
+`:323` and `:325`.
+
+**Probes.** Ten scratch programs, one at a time, through `bin/chirality run` in
+its contained cgroup at 512 MB, peak 29 MB, at HEAD `9f5c4152`. Each declares
+its own `DU`, `KeyIx` and `Key` in `E214`'s form
+(`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:156-158`).
+Sources stay in the session's scratch, unarchived, since this run writes one
+file.
+
+| probe | the program | the loader |
+|---|---|---|
+| 1 | the cell and the token as `porttype`s indexed by `KeyIx`, a seal and an open in `with-root`'s callback form | `load: unknown name KeyIx` |
+| 2 | `(porttype NonceTok (i KeyIx))` alone, after `KeyIx`'s declaration | `load: unknown name KeyIx` |
+| 3 | the cell and the token as records indexed by `KeyIx` over bare `porttype`s, with unbuilt raw crossings | loads; lowering stops at `extern does not lower`, the crossings this element builds |
+| 4 | probe 3 over `Fd` as the raw handle, minted by `adopt-fd` and spent by `fd-close`, which lower (`lib/ports/fd.port:23`, `:33`): open, `next`, seal, close in a callback generic in `j` | runs, exit 3 |
+| 5 | an outer open's token carried into an inner open's callback and sealed under the inner key | `load: type mismatch` |
+| 6 | probe 5's shape, the inner open sealing its own token | `load: a closure captures a linear value into an arrow at quantity omega` |
+| 7 | a def generic in two indices sealing a key at `a` with a token at `b` | `load: type mismatch` |
+| 8 | probe 7 with the token at `a` | runs, exit 3 |
+| 9 | a token cased and rebuilt at another index | runs, exit 3 |
+| 10 | a cell taken at ω | `load: function parameter of a linear type at quantity omega` |
+
+Probe 6 shows a token cannot reach another open's callback through an ω
+callback at all, so probes 7 and 8 are the clean pair for the index. Probe 2
+is structural: `load-source-batched` installs every `porttype` against the base
+environment before it collects any `data` (`lib/module/load-batch.chiral:103-108`;
+`load-source` the same at `lib/surface/parse.chiral:1552`), so an indexed
+`porttype` takes only a built-in index such as `pool.port`'s `I64`.
+
+**FIXes.**
+
+1. **Citation drift, §2, §4, §5.** Eleven spans moved since 2026-10-04, each
+   corrected on its line (`:66`, `:71`, `:73`, `:74`, `:75`, `:76`, `:145`,
+   `:170`, `:289`, and PRB-113's two lines below).
+2. **PRB-113 is FIXED** by `E242` (`:69`, `:105`, `:156`, `:177`). Shape B now
+   waits on `N54` and `N53` alone, and C's token rests on `N54` too (FIX 3), so
+   §5's ground "without a linear record or an export control" (`:274-275`) no
+   longer separates them. The call stands on what remains: once `N54` lands
+   neither shape admits a repeat the other refuses, C is what `E244` step 4 and
+   `E246` steps 4 and 5 consume (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:89`,
+   `:229-234`), and C keeps the count out of every program value, so no value a
+   program holds or reads back from a file seeds a cell. That is a reading of
+   the tree, and no fork.
+3. **The index form** (`:165`, `:381`, `:405`, `:409`). The indexed `porttype`
+   does not load (probes 1, 2). The token is
+   `(data NonceTok ((i KeyIx) (m NonceMode)) (ntk (1 h RawTok)))` over a bare
+   `(porttype RawTok)`, the cell `NonceCell` the same over `RawCell`, `next`'s
+   result `(NextR j m)` holding both: linear by `E242`, measured to load, lower
+   and refuse a cross-index seal (probes 4, 7, 8). The tree's precedent is a
+   record holding a `porttype` at quantity 1 (`lib/ports/pool.port:15`,
+   `lib/protocol/grid.chiral:28-30`). A token rebuilt at another index loads
+   (probe 9), so `enforcement/N54` keeps `ntk` and `ncl` in the nonce module.
+   That is the rung `E214`'s `key` and `kr` rest on, so the token's tie is
+   never weaker than the key it ties to; a loader change admitting a `KeyIx`
+   index on a `porttype` would buy nothing while `(key b)` can be built at any
+   index. The raw `porttype`s have no constructor, and their crossings are kept
+   to the nonce module by `enforcement/N91`, as `E244`'s core is
+   (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:250-256`).
+4. **The cell is linear** (`:109`, `:168`, `:332`). A handle cannot be
+   duplicated (probe 10); it threads through `next`. The gate row "a duplicated
+   handle still yielding distinct values" becomes "a cell used twice refused at
+   load".
+5. **The cell holds no key** (`:163`). The tie is the index, so the cell holds
+   the counter, and a receiving cell the failure count.
+6. **One open, one mode** (`:405`, `:483`). `E214`'s `(Key j)` is one type for
+   both modes, so a key's tokens could feed the duplex's `start` and
+   `otk-chacha0` alike, one key under two byte forms. Each open names its mode
+   from `(data NonceMode () (nm-duplex) (nm-chacha))`; the token and the cell
+   carry it, and each mode's entry names its own arm, a concrete index that
+   lowers since `E243` steps 1 and 2 (`docs/arcs/parts/crypto-primitives-K36.md:68`).
+   The epoch open puts the mode byte in `derive`'s context, so two modes never
+   share key bytes. Named limit: `E244`'s tokenless `tag` and `name` take a key
+   with no token, and the key's mode is in no type; that is `E214`'s and
+   `E244`'s to state.
+7. **Byte forms** (`:418`, `:419`). `docs/arcs/parts/crypto-primitives-K19.md:191`
+   sizes `v` at 16 to 24 B, and §7 cited it for 8 B. Both modes take the counter
+   as 8 B little-endian: ChaCha20 as `00 00 00 00 ‖ le64(n)`, whose word 13 is
+   zero and words 14 and 15 the counter's halves (RFC8439:424-427,
+   RFC8439:996-1006); the duplex as `v = le64(n)` in `N = enc(u) ‖ v`, inside
+   the core's 0 to 150 B (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:120`).
+   With FIX 6 no key sees both forms. Two keys sharing a counter value is the
+   multi-target case §4 prices at a 32 B key (`:238`).
+8. **The cap's arithmetic** (`:444`, `:446`). Redone from the pins. Duplex:
+   `S/2^τ ≤ 2^-50` gives `S ≤ 2^14` at τ = 64 and `2^78` at τ = 128 (FD-95 §1,
+   `records/findings.md:3633`; the 2^14 is OSCORE's at `.planning/sources/OSCOREKEYLIM.txt:264-266`).
+   ChaCha20-Poly1305: `q_v(ℓ_m+1)/2^103 ≤ 2^-50` gives `q_v ≤ 2^53/(ℓ_m+1)`
+   (FD-102 §3, `records/findings.md:3768`, DGGP's Theorem 4.1 with
+   ε(ℓ) = 2^25(ℓ+1) at t = 128). `ℓ_m` counts the padded associated data and
+   the padded ciphertext in 16 B blocks (RFC8439:1131-1153). At 16 KiB and no
+   associated data the cap is `⌊2^53/1025⌋`, just under 2^43. Every cap has a
+   pinned bound; the PRF term has no number in any pin, a limit §7 item 5
+   already states, so no research is owed for the cap.
+9. **The epoch draw** (`:198`, `:475`). `E215`'s law 2 bars a crypto module
+   from the entropy registry (`docs/arcs/parts/crypto-primitives-K18.md:286-287`;
+   `docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:135-141`),
+   so the open takes its 16 B as an argument. Plain `Bytes` can be passed
+   twice, which would repeat the epoch key and every nonce under it, so the
+   open's reach is its one caller, which draws through `E215`'s cap per open:
+   `enforcement/N91`'s importer list or `N54`'s kept def, the two forms `E246`
+   names for its kernel
+   (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:86`). Gate row:
+   a fixture importing the epoch open from outside that list fails to load;
+   mutant: the list widened.
+10. **The receiving open** (`:434`, `:483`). Item 5 had a receiving key's open
+    and item 7 said two kinds exist. A receiving open with a cell would count
+    from zero under the sender's key. It is the third kind: received bytes in,
+    `(Key j)` and `(FailCap j)` out, no cell, so no token at its `j`
+    exists. Gate row: a seal under a receiving open's key does not construct.
+11. **The restart rule's fourth case.** Below.
+12. **The fork** (`:75`, `:290`). Q5's mechanism today: the backend's one
+    forking crossing runs no surface code in the child
+    (`lib/lowering/tal/sys.chiral:854-866`); a port that names a fork owes the
+    rule.
+13. **The mint packet** (`:322-325`, `:337`, `:533`, `:535`). `pack.py`'s mint
+    reads the first two `| E<NN> |` rows inside §6 (`tools/pack/pack.py:1385-1391`),
+    which were the 2026-10-04 rows; §7 item 10's rows would never have minted.
+    §6 now carries the audited rows, and the waits gain `N54`, `N91`, `E242`
+    and `E243`.
+14. **The position sweep**, check 6. Below.
+
+**Uniqueness, attempted.**
+
+| attempt | refused by |
+|---|---|
+| copy a token | linear record, `E242` (`docs/elements/ledger.md:495`). CWE 323's pinned incident is this case: "reuses a nonce/key pair when an object is cloned" (CVCWECSV:281) |
+| copy the cell | linear (probe 10) |
+| spend a token under another open's key | the index (probe 7; twin probe 8) |
+| carry a token into another open's callback | the ω callback refuses the capture (probe 6) |
+| rebuild a token at another index, or build one | `N54` keeps `ntk`; the raw `porttype` has no constructor and `N91` keeps its crossings. Open today (probe 9) |
+| spend a token under the other mode | the mode index (FIX 6) |
+| two opens of one long-lived key | two draws, kept to the one drawing caller (FIX 9); collision at about 2^64 opens (`:213-214`) |
+| two child opens from one parent value | the child open consumes the parent token |
+| a receiving open seals | no cell (FIX 10) |
+| fork | no port names one (`lib/ports/process.port`); the backend's fork runs no surface code in the child (FIX 12) |
+| restart | nothing durable under R2; every cell starts at zero under a key no earlier cell counted under |
+| a counter that wraps | refused at 2^64 − 1 inside the crossing, at the word's full width (Shard 7 below) |
+| a token outliving its key or its cell | no repeat: its value was handed out once, and no other cell counts under its key; it leaves its callback only beside that key at the same erased `j` |
+| a VM image restored before the open; a memory image with its cell | Q6's limits: `K13`'s target declaration; `key-custody/KC68`, `KC70` |
+| a caller-named nonce at `chacha-xor` | §7 item 9, owed to `E253` step 4 and `enforcement/N91` |
+
+**The restart rule against `records/author-calls.md:682`.** A wire session
+re-keys: the epoch open. A seal at rest takes a derived nonce: `KC15`'s site,
+outside this element (`:269`). A persistent mark only on the forward-only
+hardware tier: no open resumes from a mark, and a hardware-tier open would be
+a fourth kind arriving with `KC68` or `KC70`, as `records/author-calls.md:689`
+option (a) would need. A software counter persisted to a file is refused by the
+port's surface: no crossing sets a cell's count or takes a stored mark, so a
+counter value a program reads off a `ChaNonce` and writes to disk reaches no
+cell. Gate row: the port's census lists every crossing and none takes a count.
+
+**`E215`.** The epoch open sits at a per-open or per-pairing position
+(`docs/arcs/parts/crypto-primitives-K18.md:253`), its draw in the caller, read
+by law 3 against `K33`'s declaration
+(`docs/elements/specs/E215-randomness-discipline-draw-happens-once-SPEC.md:304-320`);
+`records/author-calls.md:695` keeps it legal under both options. The child and
+receiving opens draw nothing (`docs/arcs/parts/crypto-primitives-K18.md:254`).
+No draw sits at a per-parcel or per-hop position. It agrees, after FIX 9.
+
+**Position sweep, check 6.** The row designs a crossing, Shard 7 of
+[[banks/attack-position]] (`docs/banks/attack-position.md:224-263`). Shard 9
+falls away after FIX 5: the cell holds a counter that crosses the air in
+clear (`K47`) and no key byte.
+
+| class | CWE | held by |
+|---|---|---|
+| a nonce reused under one key | 323 | this design: the uniqueness table above |
+| an extern declared at a type other than what its routine does | 686, 843 | `E262`'s fixed-type table for compiler-known names; `enforcement/N70` for the raw crossings |
+| a handle forged from an integer | 822, 843 | the raw `porttype`s have no constructor and no `adopt` crossing; `N91` keeps the crossings; `N54` keeps the wrappers |
+| an argument truncated at the crossing | 197, 681 | the counter crosses at a full 64-bit word, refused at 2^64 − 1 inside the crossing, encoded by `le64` of the word's bits; the SPEC names the width |
+| an error read as a value | 393, 252 | the range's end and the cap's stop are sum arms; no exit code or errno carries them |
+| a result built at the wrong tag | 843 | `lowering-and-emit/LE41`: tags read from the declaration at emit |
+| a call the effect row did not grant | 862 | each crossing is `=>` (`E39`) |
+| an error arm consuming a handle without closing it | 772, 775 | the stopped arm returns the cell or `FailCap` handle for its close crossing, which zeroes the cell |
+| a value read twice from shared memory | 367 | the cell is private runtime memory, never `pool-create`'s `MAP_SHARED` mapping; the SPEC states the allocation |
+| the kernel writing past or into a cell; a string's terminator; every descriptor row | 787, 471, 170, 772 | not reached: no syscall, string or descriptor crosses this port |
+
+**Charter.** 1: every cited span was opened at HEAD; eleven moved (FIX 1) and
+two said other than claimed (`K19:191`, FIX 7; §6's rows, FIX 13). 2: no
+phantom; nothing under `lib/` holds a per-key counter, and no bank names one
+(`:46`). 3: shapes A, B, C and R1, R2 are distinct, and misuse resistance is
+settled by `records/author-calls.md:639`; FIX 2 re-grounds the call. 4: Q2 and
+Q3 cite their rulings; every DEFERRED names a minted element or a roster row.
+5: band `UNASSIGNED`, the arc holding none (`docs/arcs/crypto-primitives-arc.md:14`);
+one element, its parts constraining each other (`:316-318`); the packet can be
+specced now against audited SPECs, and the build waits as listed. 6: swept.
+
+**Prior art.** RFC 8439's counter rule and byte order (RFC8439:996-1006,
+RFC8439:424-427), Keyak's SUV rule (KEYAKV2:173-174, KEYAKV2:101), FD-95 and
+FD-102 for the caps, FD-128 for the seal at rest, and CWE 323 with its pinned
+incident (CVCWECSV:281). Query run over `records/findings.md` headings:
+"nonce" (FD-72, FD-86, FD-95, FD-99, FD-115, FD-127, FD-128, FD-132, FD-133;
+none prices a per-open counter cell beyond those cited). The record over a
+bare `porttype` is the tree's own form, so nothing new is owed.
+
+**Owed in other files.**
+- `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:89`: the token
+  is a linear record over a bare `porttype`, its constructor kept by `N54`.
+- `docs/elements/specs/E246-one-time-key-key-material-SPEC.md:229-230`:
+  `otk-chacha0` takes `(Key j)` and `(NonceTok j nm-chacha)`, building its
+  `ChaKey` from `key-bytes`; and step 5 (`:247-252`) takes `(FailCap j)`.
+- `docs/arcs/parts/crypto-primitives-K19.md:191`: `v` is the counter, 8 B
+  little-endian.
+- `docs/arcs/enforcement-arc.md:1698` (`N91`) and `:608` (`N54`): `K30` as a
+  consumer.
