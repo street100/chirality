@@ -3,7 +3,7 @@ element: E407
 slug: output-budget-check-every-primitive
 title: "**The output budget check: every primitive output is held to its line in the wire budget, every output has a row, and an output with no …"
 design: arcs/parts/crypto-primitives-K77.md
-status: audited
+status: draft
 updated: 2026-11-22
 ---
 
@@ -34,13 +34,13 @@ updated: 2026-11-22
   output map names, on a map row whose output is gone, on a map line that
   names no field row, on the pair's measured seal expansion departing from its
   stated `16 B`, on a listing of `lib/crypto/` that does not read cleanly, and
-  on reading no rows at all.
+  on reading no rows at all. ⚑ *2026-11-22, §7: a file of any of the three importable extensions, `.chiral`, `.port` and `.manifest`, and the listing read through `lib/evidence/file-listing.chiral`, the reader `E214`'s census shares.*
 - **Chosen shape:** Shape B of the design, one budget table and two gates with
   an output map beside it (`docs/arcs/parts/crypto-primitives-K77.md` §5, "Chosen:
   Shape B"), rows W1 to W7 as §5, the audit's §7 and the revisit's §8 state
   them, and mutants MO1 to MO9, MT1 to MT14: the design's thirteen, §8's MO7,
   and nine this SPEC's audit adds against the listing and the reader (§4). The
-  map and its grammar are in the bank today (`docs/banks/wire.md:871-903`).
+  map and its grammar are in the bank today (`docs/banks/wire.md:871-903`). ⚑ *§7: rows W1 to W8, W8 the listing; mutants MO1 to MO13, MT1 to MT14.*
 - **Non-goals:** no figure is written by this element: every admitted width is
   the field table's, every `L` is `E207`'s `digest-bits`, `derive-bits` and
   `duplex-bits`, and the one unlabelled size, the pair's `16 B`, is the map's
@@ -76,19 +76,19 @@ rests on that answer.
 | the label values, `docs/elements/specs/E207-domain-separator-SPEC.md:93-98` | three sums, `DigestUse`, `DeriveUse`, `DuplexUse`, one total `case` each in the witness | the sums carry three field sums: `Aud` (`a-hop`, `a-holder`, `a-asker`), `RStep` (`rs-node`, `rs-next`) and `TagLen` (`t64`, `t128`) (`docs/elements/specs/E207-domain-separator-SPEC.md:93-95`). A new `Aud` arm under a total `case` on `DeriveUse` alone would be printed by nobody | **constrains:** the witness holds one total `case` with no `_` arm per sum, six in all, and prints a count from them that W1 holds equal to the label lines printed (Step 2), `E212`'s `cover.chiral` form (`docs/elements/specs/E212-output-length-security-parameter-every-SPEC.md:115-120`). Thirteen arms, eighteen values (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`) |
 | `L` per value, `docs/elements/specs/E207-domain-separator-SPEC.md:102-104` | `digest-bits`, `derive-bits`, `duplex-bits` by total `case` | 512, 192; 256 for each `DeriveUse` arm; `tag-bits t`, `tag-bits t`, 0, 128, 128. `lib/crypto/domain.chiral` does not exist (`ls lib/crypto/` lists six files) | constrains. Every label row waits on `E207` built |
 | the pair, `lib/crypto/poly1305.chiral:217-225` | the witness seals a fixed message and prints the expansion | `aead-seal` takes `key nonce aad pt`, answers `cc-empty` on a bad key or nonce length (`lib/crypto/poly1305.chiral:219-220`), else `ct` followed by the 16-byte tag | **constrains:** the witness seals with a 32 B key and a 12 B nonce, and a zero-length answer is a failed witness under W1 (an empty seal would read as expansion `-len(pt)`) |
-| the module enumeration, `docs/arcs/parts/crypto-primitives-K77.md:561-569` (§8) | the front end lists every `.chiral` file under `lib/crypto/` at any depth and hands the judge one `module crypto/<p>` line per file, `<p>` the path below `lib/crypto/` less `.chiral`; the judge resolves no blob | the key is the root-relative path (`MAP.md:54-64`); every file under `lib/` today has a key of lowercase-led segments of `a-z`, `0-9` and `-` joined by `/` (a `find lib -name '*.chiral'` read at this audit: 0 exceptions); `lib/crypto/` holds six regular files, no subdirectory and no symlink, and `find lib prog -type l` answers nothing | agrees. ⚑ *Was:* the front end wrote a blob root from `ls lib/crypto/*.chiral` and `blob-owner` read the extents (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:100`, `tools/test/registration.sh:48`, `:58`, `lib/evidence/blob-owner.chiral:46`, `:142`); the design's §8 re-keyed it |
+| the module enumeration, `docs/arcs/parts/crypto-primitives-K77.md:561-569` (§8) | the front end lists every `.chiral` file under `lib/crypto/` at any depth and hands the judge one `module crypto/<p>` line per file, `<p>` the path below `lib/crypto/` less `.chiral`; the judge resolves no blob | the key is the root-relative path (`MAP.md:54-64`); every file under `lib/` today has a key of lowercase-led segments of `a-z`, `0-9` and `-` joined by `/` (a `find lib -name '*.chiral'` read at this audit: 0 exceptions); `lib/crypto/` holds six regular files, no subdirectory and no symlink, and `find lib prog -type l` answers nothing | agrees. ⚑ *Was:* the front end wrote a blob root from `ls lib/crypto/*.chiral` and `blob-owner` read the extents (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:100`, `tools/test/registration.sh:48`, `:58`, `lib/evidence/blob-owner.chiral:46`, `:142`); the design's §8 re-keyed it. ⚑ *§7: the importable extensions are three (`MAP.md:28`, `bin/chirality-resolve.sh:65`), so the enumeration lists `.port` and `.manifest` beside `.chiral`; `lib/crypto/` holds six `.chiral` files and neither other kind today* |
 | extent truth, `records/lenses/problems.md:3104` (PRB-235) | no row reads an extent (§8, `docs/arcs/parts/crypto-primitives-K77.md:573-578`) | a module can forge a key or swallow its neighbour's boundary in a blob, never its neighbour's file; the listing comes from the file system | agrees: PRB-235 reaches no row. MO7 is its swallow, green through extents and red from the listing (§4). ⚑ *Was:* "constrains W4 and W1's extent clause", waiting on `records/author-calls.md:830` and `crypto-primitives/K76` |
-| the listing crossing into the judge, `docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:66` | one `module` line per file | the judge reads its stdin as lines; a file name may hold a newline, a space, a leading dash or a dot, and an entry may be a symlink whose target lies outside `lib/crypto/` (or a symlinked directory the resolver walks through) | **constrains:** the front end hands the judge counts beside the lines (Step 4), so a name that splits into two lines changes the line count against a count no name can change, and the judge refuses a key outside the key grammar, a repeated key and any symlink (W1, Step 3; MO8, MO9) |
+| the listing crossing into the judge, `docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:66` | one `module` line per file | the judge reads its stdin as lines; a file name may hold a newline, a space, a leading dash or a dot, and an entry may be a symlink whose target lies outside `lib/crypto/` (or a symlinked directory the resolver walks through) | **constrains:** the front end hands the judge counts beside the lines (Step 4), so a name that splits into two lines changes the line count against a count no name can change, and the judge refuses a key outside the key grammar, a repeated key and any symlink (W1, Step 3; MO8, MO9). ⚑ *§7: the counts are per root tag, the refusals are `evidence/file-listing`'s under row W8, and the front end lists by the shared `fls_list`, so `E214`'s census and this gate take one predicate for what a file is* |
 | the shared reader, `lib/evidence/budget-table.chiral` | one field-table parser both judges import (decision 2); `E355`'s SPEC moves its parser there by a revisit | the file does not exist; `E355`'s SPEC holds no mention of it (`grep -c budget-table` answers 0) and plans its parser inside its judge over `pin-lines` (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:74`, `:77`). `E355` reads no `none` row's `admits`; this gate reads it on every field row a map row names (`docs/banks/wire.md:901`) | **constrains:** the reader parses `admits` on every row into a parsed set or prose, and each judge picks which rows it reads (Step 1). Who creates it, in either build order, is Step 1's |
 | reading the bank, `lib/evidence/pin-text.chiral:67` | a row splitter over `pin-text`'s line index | `pin-lines` indexes the file in one pass; `str->i64` answers 0 on a non-digit, so `E355` reads a numeral only where its re-render equals the word (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:75`) | constrains. The reader carries that numeral rule once, for both judges |
 | the gate form, `records/author-calls.md:545-547`, `:698`; `tools/test/judge.sh:51` | a native judge on `E208`'s floor, built by `judge_build`, its import closure holding no crypto module | `judge_build` is at `tools/test/judge.sh:51`; `E355`'s judge imports `prelude/prelude`, `prelude/list`, `prelude/string`, `ports/ports`, `runtime/proc`, `evidence/expect`, `evidence/gate-judge`, `evidence/pin-text` (`docs/elements/specs/E355-parcel-budget-check-every-parcel-SPEC.md:77`) | agrees. This judge adds `evidence/budget-table` only; no `crypto/` module enters the closure. ⚑ *Was:* it also added `evidence/blob-owner`, dropped by §8 (`docs/arcs/parts/crypto-primitives-K77.md:565`) |
 | bank needles | a mutant needle spelled with its row context occurs once (audit §7, "For the SPEC") | the map's line cells repeat field cells: `per-hop check` and `the end-to-end tag` each occur in a field row and a map row | constrains. Each MT needle in §4 is a whole map row, a field-row prefix or a header, each occurring once; the front end refuses to run a mutant whose needle count is not 1 |
-| names, decision 16 | `gob-`, `obw-`, `wbt-`, `output-budget`, `budget-table` free | unchanged since the design's grep; the only sites are the bank's map, this element's catalog and ledger rows and this file | agrees |
+| names, decision 16 | `gob-`, `obw-`, `wbt-`, `output-budget`, `budget-table` free | unchanged since the design's grep; the only sites are the bank's map, this element's catalog and ledger rows and this file | agrees. ⚑ *§7: `fl-` is taken (`fl-head`, `fl-tail` at `lib/lowering/compile-front.chiral:272`, `:274`); `fls-`, `fls_list` and `file-listing` are (grep, 0 hits)* |
 
 - **Constraints carried into §3:** six total cases in the witness and a count
   line; the empty-seal guard; the reader parses every row's `admits`; W4 keys
   on the listing of `lib/crypto/` at any depth, handed over with its counts;
-  whole-row needles; the build order of Step 1.
+  whole-row needles; the build order of Step 1. ⚑ *§7: the listing through `evidence/file-listing` and `fls_list`, all three importable extensions, and the build order of Step 1b.*
 - **Refusals:** none. Every target admits the chosen shape. The waits below are
   upstream elements, stated as waits.
 
@@ -121,7 +121,7 @@ Waits outside this element, named once: `E207` built (`lib/crypto/domain.chiral`
 with the six sums and the three `*-bits`); `E208`'s floor, built; the memopts
 track finished (the author's standing order). `E212`, `E214`, `E217`, `E244`
 are no waits (design §6, "Build order"). `E355` is no wait in either order
-(Step 1). ⚑ *Was also:* `records/author-calls.md:830` ruled with
+(Step 1). ⚑ *§7: nor is `E214` for the shared listing reader, in either order (Step 1b).* ⚑ *Was also:* `records/author-calls.md:830` ruled with
 `crypto-primitives/K76` built, for W4; dropped by the design's §8.
 
 ### Step 0: the base check
@@ -131,7 +131,7 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
   each occur once in `docs/banks/wire.md` at column 0, each followed by
   `|---|` separators; (b) the map's rows still number 18 labels and 7 modules,
   or whatever `E207`'s landed sums and the listing of Step 4 (every `.chiral`
-  file under `lib/crypto/`, at any depth) then give, with any row the census
+  file under `lib/crypto/`, at any depth) then give, with any row the census ⚑ *§7: every `.chiral`, `.port` and `.manifest` file; and (f) whether `lib/evidence/file-listing.chiral` exists, which selects Step 1b's branch*
   adds landed in the same change as its module (`docs/banks/wire.md:903`);
   (c) whether `lib/evidence/budget-table.chiral` exists, which selects Step
   1's branch; (d) the names of decision 16 still free; (e) the two doc items
@@ -225,9 +225,9 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
   defs `gob-`.
 - **Change:** imports `prelude/prelude`, `prelude/list`, `prelude/string`,
   `ports/ports`, `runtime/proc`, `evidence/expect`, `evidence/gate-judge`,
-  `evidence/pin-text`, `evidence/budget-table`. Reads on stdin `cc <path>`,
+  `evidence/pin-text`, `evidence/budget-table`. Reads on stdin `cc <path>`, ⚑ *§7: imports `evidence/file-listing` too*
   `tmp <dir>`, `budget <path>`, `witness <path>`, `files <n>`, `links <k>`,
-  the `module crypto/<p>` and `link <p>` lines of Step 4's listing, and the
+  the `module crypto/<p>` and `link <p>` lines of Step 4's listing, and the ⚑ *§7: the listing is `files L <n>`, `links L <k>` and `module L <key> <ext>`, no `link` line*
   mutant lines, `E355`'s stdin form. ⚑ *Was:* `blob <path>` and an import of
   `evidence/blob-owner`, dropped by §8. Compiles the witness with
   `cc` as its child and reads its stdout, every deadline its own through
@@ -243,14 +243,14 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
     one; the listing: `links` 0 (a symlink under `lib/crypto/` is red, whatever
     its target), the `module` lines numbering exactly `files`, at least one,
     each key lowercase-led segments of `a-z`, `0-9` and `-` joined by `/`,
-    and no key repeated. Under a red W1 nothing else is judged.
+    and no key repeated. Under a red W1 nothing else is judged. ⚑ *§7: the listing clause, from `the listing:` to here, leaves W1 and is row W8, judged first through `evidence/file-listing`; W1 keeps the tables, the rows and the witness.*
   - **W2** each `label` line's spelling named by exactly one map row with
     `stated` `label`.
   - **W3** each map row with `stated` `label` names a spelling the witness
     printed.
   - **W4** each listed key `crypto/<p>` named by a module row
     `` `crypto/<p>` ``, and each module row names a listed key.
-    ⚑ *Was:* keyed on the blob's extents keyed `crypto/`.
+    ⚑ *Was:* keyed on the blob's extents keyed `crypto/`. ⚑ *§7: a listed key is any `module L crypto/<p> <ext>` entry, whatever its extension.*
   - **W5** each row's line is `none (<reason>)` or equal to exactly one field
     row's `field` cell, and that row's `admits` is not `wa-prose` and not
     `wa-medium`.
@@ -269,16 +269,16 @@ are no waits (design §6, "Build order"). `E355` is no wait in either order
 - **Change:** builds the judge by `judge_build` (`tools/test/judge.sh:51`);
   lists `$L/crypto` (`$L` the clean or scratch `lib/`) by `find` with no
   option that follows a link, every path handed to `find` absolute and built
-  by the script, so no file name is ever an argument:
+  by the script, so no file name is ever an argument: ⚑ *§7: replaced by one call, `fls_list L "$L" crypto`, the shared emitter in `tools/test/judge.sh`; the three items below are the old predicate*
   - `files <n>`, `n` the NUL count of
-    `find "$L/crypto" ! -type d ! -type l -name '*.chiral' -print0`;
+    `find "$L/crypto" ! -type d ! -type l -name '*.chiral' -print0`; ⚑ *§7: `-type f`, the resolver's test (`bin/chirality-resolve.sh:181`), over each extension of `CHIRALITY_EXTS`; a FIFO is unlisted, as the resolver does not resolve it*
   - `links <k>`, `k` the NUL count of `find "$L/crypto" -type l -print0`;
   - then `module crypto/<p>` per entry of the first listing, printed by
     `-printf 'module crypto/%P\n'` with one trailing `.chiral` dropped from
     each line, and `link <p>` per entry of the second, for the cause line.
 
   A name holding a newline prints more lines than its NUL count, so it reds
-  W1 whatever the lines say; a name holding a space, a leading dash or a dot
+  W1 whatever the lines say; a name holding a space, a leading dash or a dot ⚑ *§7: each listing red here is W8's*
   prints a key outside the grammar; a symlink, to a file or a directory, is
   counted and red. ⚑ *Was:* a blob root written from `ls lib/crypto/*.chiral`
   and resolved with `chirality_blob_file` (`tools/test/registration.sh:48`,
@@ -319,10 +319,10 @@ in the suite, and it waits on all of them. ⚑ *Was also:* Step 5 waited on
 
 | row | holds | convicted by |
 |---|---|---|
-| W1 | tables, rows, witness and listing read; counts agree; no repeat; keys in grammar; no link | MO4, MO8, MO9, MT5, MT8, MT9, MT10, MT11, MT13, MT14 |
+| W1 | tables, rows, witness and listing read; counts agree; no repeat; keys in grammar; no link | MO4, MO8, MO9, MT5, MT8, MT9, MT10, MT11, MT13, MT14. ⚑ *§7: the listing half and MO8, MO9 move to W8* |
 | W2 | every label value has exactly one row | MO5, MT1 |
 | W3 | every label row names a value | MT4 |
-| W4 | every listed `crypto/` file has a module row; every module row has its file | MO6, MO7, MT6 |
+| W4 | every listed `crypto/` file has a module row; every module row has its file | MO6, MO7, MT6. ⚑ *§7: and MO10, a `.port` module* |
 | W5 | every line is `none (…)` or one field row with a parsed `admits` | MT3, MT12 |
 | W6 | every placed size inside its line | MO1, MO2, MT2, MT7 |
 | W7 | the pair's measured expansion equals its stated size | MO3, MT7 |
@@ -355,12 +355,12 @@ in the suite, and it waits on all of them. ⚑ *Was also:* Step 5 waited on
   newline, `module crypto/prim.chiral`, holding one def. It prints the lines
   `module crypto/prim` twice against a `files` count one higher than the six
   real files: the `module` lines number one more than `files`, and the key
-  `crypto/prim` repeats. W1 red. A judge that read the keys as a set would
+  `crypto/prim` repeats. W1 red. A judge that read the keys as a set would ⚑ *§7: W8 red; the second name is `prim`, a newline, and a copy of `crypto/prim`'s listing line, `E214`'s M18 form*
   be green on W4.
 - **MO9** a link out of the tree: in the scratch lib, `lib/crypto/ext.chiral`
   a symlink to a `.chiral` file in the mutant's own `mktemp -d`, outside the
   scratch lib, and `` | `crypto/ext` | none | none (mutant) | `` added to the
-  scratch bank so W4 alone would be green. `links 1`. W1 red.
+  scratch bank so W4 alone would be green. `links 1`. W1 red. ⚑ *§7: `links L 1`, W8 red.*
 - **MT1** the line `` | `x-seal t64` | label | per-hop check | `` dropped. W2 red.
 - **MT2** the needle `` | per-hop check | `pf-check` | 8 or 16 B | `` made
   `` | per-hop check | `pf-check` | 16 B | ``: `x-seal t64`'s `8 B` outside it.
@@ -409,11 +409,11 @@ is total, MO6, MO7 and MT6 that the module enumeration is two-sided, MO8 and
 MO9 that no file name or link steers the listing, and MT8 to MT14 that the
 reader and the map grammar refuse rather than read past. MO1, MO2, MO4 and
 MO5 run on `E207`'s module; MO3, MO6 to MO9, MT6 and MT7 on modules built
-today. ⚑ *Was:* thirteen mutants, MO6 and MT6 alone on W4.
+today. ⚑ *Was:* thirteen mutants, MO6 and MT6 alone on W4. ⚑ *§7: MO8 to MO13 on W8 and W4's listing, twenty-seven in all; MO10 to MO13 run on modules built today.*
 
 - **Named phase:** the phase Step 5 adds to `tools/test/run-tests.sh`, its
   number taken when it lands.
-- **Done when:** the phase is green on the tree, and each of the twenty-three
+- **Done when:** the phase is green on the tree, and each of the twenty-three ⚑ *§7: twenty-seven*
   mutants turns it red on exactly the rows named above with a cause line.
   ⚑ *Was also:* `records/author-calls.md:830`'s ruling landed in the reader
   W4 reads.
@@ -522,3 +522,161 @@ sizing, gate soundness, residue. Text-level; no probe beyond `find` reads of
 - **Tier note:** `.planning/REACH-MODEL.md` is cited only as an edit owed to
   it, never as an authority a row leans on; left as written.
 - **No FLAG.**
+
+## 7. Revisit against E214's listing re-audit, 2026-11-22
+
+**AMEND, `records/crypto-primitives.md` CP-102.** Status `draft`; a bounded
+re-audit of this section and the ⚑ lines it adds follows. Lines 1 to 524 keep
+their numbers. Trigger: `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:697-756`
+(§8, the listing front end and one listing reader), with §7's front-end
+bullet at `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:524-536`
+and the line it says this SPEC owes at
+`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:951-955`.
+Text-level at `a9cf40a4`; no probe beyond plain `find` reads of `lib/`.
+
+### What the trigger reaches
+
+| this SPEC as audited | what moved | here |
+|---|---|---|
+| W1's listing half (`docs/elements/specs/E407-output-budget-check-every-primitive-SPEC.md:243-246`) and Step 4's `find` (`:270-283`), a reader of its own | `E214`'s census reads the same input, and its re-audit puts the judge half in one module, `lib/evidence/file-listing.chiral`, "so `E407`'s W1 and this census read a listing by one function" (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:742-747`). The two front ends also disagree on what a file is: `:274` lists `! -type d ! -type l`, `E214` lists `-type f` (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:710`), so a FIFO named `x.chiral` is a module here and none there. Two readers of one input is `records/lenses/problems.md:3119` (PRB-236) | both halves shared: row W8 reads through the module, Step 4 lists through one emitter, Step 1b lands them |
+| the listing takes `*.chiral` alone (`:274`, `:277`) | the importable extensions are three (`MAP.md:28`, `bin/chirality-resolve.sh:65`), and `E214` returned the other two to this SPEC (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:749-750`) | the listing takes `.port` and `.manifest`; W4 ranges over them; MO10, MO11 |
+| the key grammar, one for the listing (`:245`) | `E214` moved to per-root grammars after 12 `prog/*.chiral` and 45 `.prog` paths missed it (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:699-702`) | this gate lists `lib/crypto/` alone, under tag L, whose grammar is unchanged; green today (below) |
+
+### A `.port` or `.manifest` under `lib/crypto/`
+
+A `.port` file at `lib/crypto/<p>.port` resolves as `crypto/<p>` like any
+module (`bin/chirality-resolve.sh:180-182`), and its kind is declarations
+with at least one `extern` or `porttype` (`MAP.md:11`). An `extern` declares
+a host function by its type alone, as `lib/ports/fd.port:35` declares
+`(extern read (=> I64 I64 Bytes))`, so `(extern kem-encap (=> Bytes Bytes))`
+in `lib/crypto/kem.port` is a primitive output with no body in the tree. A
+`.manifest` holds defs whose bodies are literal values (`MAP.md:42`), which
+can be a constant output such as a fixed digest. Under `E331` either kind
+re-exports a `crypto/` module's names by `carry`
+(`docs/elements/specs/E331-import-scope-SPEC.md:20-22`). W4 is keyed on
+modules, and the map gives a `none` row to a module with no wire output
+(`docs/banks/wire.md:894`, `:896`), so W4 ranges over every module under
+`lib/crypto/` of all three extensions, output or none. Today `lib/crypto/`
+holds neither kind; `lib/` holds nine `.port` files, all under `lib/ports/`,
+and one `.manifest`, `lib/lowering/tal/target-linux.manifest` (`find`). No map
+row changes.
+
+### The listing on today's tree
+
+Measured at `a9cf40a4` with plain `find`, the three extensions, `-type f`:
+`lib/crypto/` lists 6 entries, all `.chiral`, 0 links, 0 keys outside tag L's
+grammar, 0 keys repeated. The whole of `lib/` lists 125 (115 `.chiral`, 9
+`.port`, 1 `.manifest`), 0 links, 0 outside, 0 repeated. W8 is green on the
+tree.
+
+### Step 1b: the shared listing reader and emitter. Rests on nothing outside this element
+
+- **Target:** `lib/evidence/file-listing.chiral`, module
+  `evidence/file-listing` (cat A), defs `fls-`, importing `prelude/prelude`,
+  `prelude/list` and `prelude/string` alone; and the shell function
+  `fls_list` in `tools/test/judge.sh`, which every judge's front end already
+  sources and which already sources the resolver (`tools/test/judge.sh:43`).
+  `fl-` is taken (`lib/lowering/compile-front.chiral:272`, `:274`).
+- **If neither exists** (this element's Step 3 lands before `E214`'s step 5):
+  create both, in one commit, before Step 3.
+  - `fls_list <tag> <root> [<sub>]` lists `<root>/<sub>`, or `<root>`, by
+    `find` with no option that follows a link, every path absolute and built
+    by the script. It prints `files <tag> <n>`, `n` the NUL count of `-type f`
+    entries ending in an extension of the tag's set; `links <tag> <k>`, `k`
+    the NUL count of `-type l`; then one line per entry: `module <tag> <key>
+    <ext>` for tags L and F, the key the path below `<root>` less `<ext>`, and
+    `root <tag> <path>` for tag P, the path below `<root>` with its extension.
+    Tags L and F take `CHIRALITY_EXTS` (`bin/chirality-resolve.sh:65`), read
+    and never restated; tag P takes `.chiral` and `.prog`
+    (`docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:716-717`).
+    It writes each link's path to stderr for the reader and decides nothing.
+  - `evidence/file-listing` holds `(data FlsEnt () (fls-mod (tag Str) (key
+    Str) (ext Str)) (fls-root (tag Str) (path Str)))`, `(data FlsR ()
+    (fls-ok (ents (List FlsEnt))) (fls-no (why Str)))` and `fls-read (-> (List
+    Str) FlsR)` over the listing lines. Per tag present: the entry lines
+    number exactly its `files`, at least one, and its `links` is 0. A tag L
+    or F key is lowercase-led segments of `a-z`, `0-9` and `-` joined by `/`
+    and its `<ext>` one of the three; a tag P path meets
+    `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:718-720`;
+    no key repeats across L and F; any other line is refused. Named
+    refusals: `count <tag> <lines> of <n>`, `empty <tag>`, `links <tag> <k>`,
+    `key <tag> <key>`, `path <tag> <path>`, `repeat <key>`, `line <text>`.
+    About 40 lines, and about 25 for `fls_list`.
+- **If they exist** (`E214`'s step 5 landed them): import the module, call
+  the emitter, and confirm `fls-read` answers tag L with the named refusals.
+  A lack is extended here for tag L alone, `E214`'s tags left as they are.
+- **Who lands it.** Whichever of `E214`'s step 5 and this element's Step 3
+  lands first lands both, in its own commit before that step; the other
+  imports the module and calls the emitter. This agrees with
+  `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:745-747`
+  on the module; that SPEC names no emitter, owed below. The lander writes all
+  three tags from `E214`'s §8 grammars, so the module states each grammar
+  once. Tag L's clauses are convicted by this gate's MO8, MO9 and MO11 to
+  MO13; tags F and P by `E214`'s C14 when that census lands, an uncalled
+  branch until then and never a green row.
+- **Build rule:** `lib/evidence/` is outside the compiler's closure; the
+  registration witness's compiler keys hold no `evidence/file-listing`
+  (`tools/test/registration.sh:58`).
+- **Gate:** none of its own, as Step 1.
+- **Size:** S, about 65 lines.
+
+Step 3 waits on Steps 1, 1b and 2.
+
+### Row W8, the listing
+
+- **W8** `fls-read` answers `fls-ok` on the listing lines; tag L is present;
+  every entry is a `fls-mod` of tag L whose key opens `crypto/`. Judged
+  first; under a red W8 nothing else is judged, W1 included. The cause line
+  is the named refusal.
+- Step 4's listing is one call, `fls_list L "$L" crypto`, for the clean
+  `lib/` and each scratch copy.
+
+| row | holds | convicted by |
+|---|---|---|
+| W8 | the listing read by `evidence/file-listing`: entries per tag equal to its count, at least one, no link, keys in tag L's grammar, no key repeated | MO8, MO9, MO11, MO12, MO13 |
+
+### Mutants added
+
+- **MO10** `lib/crypto/kem.port` in the scratch lib, holding `(import
+  "prelude/prelude")` and `(extern kem-encap (=> Bytes Bytes))`: the listing
+  names `crypto/kem .port` and no module row does. W4 red. The predicate at
+  `:274` would not list it.
+- **MO11** `lib/crypto/prim.port` beside `lib/crypto/prim.chiral` in the
+  scratch lib, holding one `extern`: the key `crypto/prim` twice, the
+  resolver's own collision refusal (`bin/chirality-resolve.sh:183-192`). W8
+  red. `E214`'s M19 on the same module.
+- **MO12** `lib/crypto/kem.v2.chiral` in the scratch lib holding one def, and
+  `` | `crypto/kem.v2` | none | none (mutant) | `` added after the scratch
+  map's `crypto/domain` row, so W4 alone would be green: the key holds a dot.
+  W8 red.
+- **MO13** the six files of the scratch `lib/crypto/` removed, the directory
+  kept: `files L 0`. W8 red alone. Without the at-least-one clause the red
+  set would be {W1}, the witness's import of `crypto/poly1305` gone.
+
+Red sets: MO8 and MO9 move from {W1} to {W8}; MO6, MO7 and MT6 stay {W4};
+no other mutant touches the listing. Twenty-seven mutants, MO1 to MO13 and
+MT1 to MT14. MO10 to MO13 run on modules built today.
+
+### Prior art
+
+`records/findings.md:2308` (FD-67) and `:2546` (FD-70) pin the published rule
+that two readers of one input agree only by one grammar, which W8 meets by
+calling one module and one emitter. The resolver's two providers, pinned
+against each other on one extension list (`bin/chirality-resolve.sh:63-65`),
+are the tree's precedent; `fls_list` reads that list and adds no third copy.
+No outside query ran.
+
+### Owed outside this SPEC
+
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:742-747`:
+  the prefix `fls-`, and the commit holds `fls_list` beside the module, size
+  S about 65 lines.
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:708-723`:
+  the front end calls `fls_list L "$L"`, `fls_list F "$F"` and
+  `fls_list P prog`, with counts per tag (`files <tag> <n>`,
+  `links <tag> <k>`) and `root P <path>`; `:714` cites the module for tag L's
+  grammar in place of `:244-246` here.
+- `docs/elements/specs/E214-key-context-index-every-keyed-SPEC.md:303`: step
+  5 names no shared module; it rests on `evidence/file-listing` and
+  `fls_list`, landed before it unless this element's Step 3 landed them.
+- `records/crypto-primitives.md`: CP-102, after CP-101.
