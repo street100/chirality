@@ -1924,3 +1924,5 @@ RELEASE bin/chirality-bin: 5ac3cc62, E395 (binary `104d54dd`, 2,232,703 B; C1 ==
 **74287982 for other lanes, homed not dispatched (2026-11-22):** `checker-core/CK69` (the kernel reduces a closed arithmetic term inside a type; `(Fix (* 8 8))` does not convert with `(Fix 64)` today, `lib/typing/kernel.chiral:786`) and `enforcement/N93` (a refinement atom that one index divides another, for `display-calculus/R10`'s exact rescale), both from FD-252 and the author's ruling at `records/author-calls.md:815`. R10 is being revised to the fully typed form meanwhile and names both as limits.
 
 LOCK bin/chirality-bin: 5ac3cc62 for landing E392 (rebuilt on `3a0fdd70`; HEAD since adds only the Phase 65 and 90 lines the rebuild carries), 2026-11-22.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E392 (binary `1fedfb24`, 2,302,356 B; C2 == C3; Phase 191 37/0; landed `f6331cef`..`31b4c355`; suite on shredtower 1,611/12, the 12 present at the base; Phase 25's `E185_BASE_REV` now `322af286`). Next from this lane: E383 rebuilt on this HEAD.
