@@ -30,12 +30,12 @@ every block §10 names, the callers of `nb-unpack32`, `nb-copy`, `nb-arena-fail`
 `nb-sys-exit-group`, and three fixtures compiled by `bin/chirality-bin` (2,302,356 B) and
 run.
 
-**Status: audited** (2026-11-22, the audit note at the end). §2 re-reads every target the
+**Status: audited** (2026-11-22, the audit notes at the end). §2 re-reads every target the
 revisit adds. Four places constrain §10, each carried into §3: the descriptor loads B11
 meets, the pool's raw copies, `t-kres`'s erasure, and the row repoint's step. The first
-needs one refusal, R3: B11's fact at the three loaded descriptors is a closed result on
-`nb-unpack32`, which `E346`'s Q15 and `LE56`'s J refuse as written, so step 4a waits on a
-`revisit` of each (step 0).
+needed one refusal, R3: B11's fact at the three loaded descriptors is a closed result on
+`nb-unpack32`, which `E346`'s Q15 and `LE56`'s J refused as written; both revisits returned
+AMEND (LE-50, LE-51), and step 0's wait on them is discharged.
 
 ## 1. Deliverable
 
@@ -85,7 +85,7 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
 | `check.chiral:247` `ck-instr`, `:347` `ck-fn`; `ssa.chiral:54` `CEnv` | `i-sys` typed by its registry row (B4); `i-mint` and `i-peel` by the carrier rows (B5) | `CEnv` holds prims, fns, datas and lits; 26 lines hold `(cenv `, construction and pattern: `compile-back` 2, `check` 5, `ssa` 1, `upper/lower` 4, `upper/optimize` 7, `prog/e259-region-buffer.prog` 2, `prog/e263-n-ary-return.prog` 1, `prog/e383-porttype-carrier.prog` 2, `prog/optimizer-census.prog` 1, `tools/test/tal-check.sh` 1 | constrains: `CEnv` gains two fields, the registry's rows with their argument kinds and result, and the carrier rows; `E346`'s walk state carries the block's label |
 | `kernel.chiral:246`, `:255` `sig-latoms`; `compile-front.chiral:59-64`; `compile-back.chiral:79-81` | B10's row names "a porttype `E383` installs or an empty data" of B5's declarations | a porttype enters `kmap` from the `Sig`'s `latoms` and lowers to `nt-data X nil`, but `ndatas->ddatas` builds `CEnv`'s datas from the front's data declarations, so no porttype is a `DData` | constrains: B10 reads its constructor-less set from `sig-latoms`, the empty datas, and the pinned porttypes `E262` fixes (`Backend` among them, declared in `prog/prapanca/backend.chiral:32` and pinned through `backend-open`), so a library row never names a type the image lacks |
 | `lib/ports/pool.port:13`; `compile-front.chiral:71-96`; `check.chiral:90-95` | `Pool` named as `tt-data Pool targs` | `(porttype Pool (n I64))` enters `kmap` with no flags, so `term->ntalty-targs` reads `n` as a type and the upper name lowers to `tt-data Pool (tt-word)` | agrees: a block names `tt-data "Pool" nil`, which `targs=?`'s empty-list wildcard meets |
-| `sys.chiral:924-958` `nb-sys-socketpair`, `:1255-1330` `nb-sock-recv-fd` | the descriptor rows "test the kernel's integer as today and mint in the branch the compare proves non-negative" (§10) | five of the seven do: `nb-sock-connect` (`:1414`), `nb-sock-connect-in` (`:1458`), `nb-sock-listen` (`:1568`), `nb-sock-accept` (`:1615`) and `nb-pool-create`'s memfd (`:1659`) compare the descriptor against a zero register. `nb-sys-socketpair` compares the syscall's count (`:934`) and reads its two descriptors from the kernel-written cell by `nb-unpack32` (`:943`, `:945`); `nb-sock-recv-fd` compares the byte count (`:1290`) and reads the passed descriptor by `nb-unpack32` (`:1310`). No fact bounds those three words. `nb-unpack32` (`bytes.chiral:225-244`) reads four bytes by `ti-bget` and folds them by `* 256` and `+`; the audit's probe reads `4294967295` from four `0xff` bytes, a zero-extended word | **refuses (R3)**, settled in the plan by the typed form. The result is a fact of the read, so it belongs on `nb-unpack32`'s signature: a closed `tt-rng [0, 4294967295]` result, naming no position. `E346` proves it in the block: F12 gives each `i-bget` `[0, 255]` (`LE64.md:434`), F11 each `* 256` by a constant and each `+` with its overflow test passed (`:433`), so the last `+` holds `[0, 2^32 - 1]`, and F10 meets the declared result at `t-ret` (`:432`); F7 installs it at every caller unsubstituted (`:429`), so B11 reads floor 0 at the three mints and every other caller gains the range. A `band` before each mint would make the three words look proved while `nb-unpack32`'s result stayed untyped, the sideways form the direction at the end of `docs/arcs/lowering-and-emit-arc.md` rules out. Two settled texts refuse the closed result: `E346`'s Q15 (`LE64.md:388`; `E346 SPEC:298-299`) bars any `tt-rng` on a block J binds, and `nb-unpack32` is bound to `unpack-u32` (`erase.chiral:183`); `LE56`'s J compares results by `tal-ty=?` (`LE56.md:494-498`), under which `tt-rng` meets no `tt-i64`. Q15's reason is a parameter's, a lowered caller handing a refined seat nothing it proved; a closed result F10 proved under B5 is safe for every caller, which forgets it at a `tt-i64` (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result", and its J and Q15 text). The narrowing: a block J binds declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` at a result; J meets a result position by `tal-sub?`. It needs a `revisit` of `E346` (Q15) and of `LE56` (J) before step 4a. B11 needs no kernel contract: the floor is the read's. Mutants ML8, ML9, MJR, MQ |
+| `sys.chiral:924-958` `nb-sys-socketpair`, `:1255-1330` `nb-sock-recv-fd` | the descriptor rows "test the kernel's integer as today and mint in the branch the compare proves non-negative" (§10) | five of the seven do: `nb-sock-connect` (`:1414`), `nb-sock-connect-in` (`:1458`), `nb-sock-listen` (`:1568`), `nb-sock-accept` (`:1615`) and `nb-pool-create`'s memfd (`:1659`) compare the descriptor against a zero register. `nb-sys-socketpair` compares the syscall's count (`:934`) and reads its two descriptors from the kernel-written cell by `nb-unpack32` (`:943`, `:945`); `nb-sock-recv-fd` compares the byte count (`:1290`) and reads the passed descriptor by `nb-unpack32` (`:1310`). No fact bounds those three words. `nb-unpack32` (`bytes.chiral:225-244`) reads four bytes by `ti-bget` and folds them by `* 256` and `+`; the audit's probe reads `4294967295` from four `0xff` bytes, a zero-extended word | **refuses (R3)**, settled in the plan by the typed form. The result is a fact of the read, so it belongs on `nb-unpack32`'s signature: a closed `tt-rng [0, 4294967295]` result, naming no position. `E346` proves it in the block: F12 gives each `i-bget` `[0, 255]` (`LE64.md:434`), F11 each `* 256` by a constant and each `+` with its overflow test passed (`:433`), so the last `+` holds `[0, 2^32 - 1]`, and F10 meets the declared result at `t-ret` (`:432`); F7 installs it at every caller unsubstituted (`:429`), so B11 reads floor 0 at the three mints and every other caller gains the range. A `band` before each mint would make the three words look proved while `nb-unpack32`'s result stayed untyped, the sideways form the direction at the end of `docs/arcs/lowering-and-emit-arc.md` rules out. Two settled texts refuse the closed result: `E346`'s Q15 (`LE64.md:388`; `E346 SPEC:298-299`) bars any `tt-rng` on a block J binds, and `nb-unpack32` is bound to `unpack-u32` (`erase.chiral:183`); `LE56`'s J compared results by `tal-ty=?` (`LE56.md:494-498` before LE-51), under which `tt-rng` meets no `tt-i64`. Q15's reason is a parameter's, a lowered caller handing a refined seat nothing it proved; a closed result F10 proved under B5 is safe for every caller, which forgets it at a `tt-i64` (`docs/arcs/parts/lowering-and-emit-LE77.md` §2, "Why `E346` refuses a `tt-len` result", and its J and Q15 text). The narrowing: a block J binds declares no `tt-rng` or `tt-len` at a parameter, and no `tt-len` or symbolic `tt-rng` at a result; J meets a result position by `tal-sub?`. It needed a `revisit` of `E346` (Q15) and of `LE56` (J) before step 4a; both returned AMEND (LE-50; LE-51, J at `LE56.md:495-496`, `:501`, the block's type on the left at every position), so the wait is discharged. B11 needs no kernel contract: the floor is the read's. Mutants ML8, ML9, MJR, MQ |
 | `sys.chiral:1702-1729`, `:1736`, `:1741-1759`; `bytes.chiral:59-76` | the pool's base "reaches the raw copy, `nb-pool-zero` and `munmap`'s `raw` argument at `tt-raw`" (§10) | `nb-pool-write` and `nb-pool-read` pass `base - 8` as a cell to `nb-copy`, a cell-to-cell copier that stops at `n = 0` alone (`bytes.chiral:63`); `nb-pool-zero` writes by `ti-bput` at `base - 8`. No typed form turns a `tt-raw` into a `tt-bytes`, and no raw copier exists at HEAD. `nb-pool-read` tests `off < 0` and `size < off + len` (`:1736`) and never `len`'s sign; `nb-pool-write` tests `size < off + len` (`:1716-1717`) on a wrapping add. The audit's probe: `pool-read 4096 p 0 -1` dies by SIGBUS (exit 135) and `pool-write 4096 p (2^63 - 1)` of one byte by SIGSEGV (139), where `pool-oob.prog` takes `nb-arena-fail` (234) | constrains: two blocks are added, `nb-rcopy-in (dst tt-raw) (src tt-bytes) (i tt-rng [0, +inf)) (n tt-len 1)` (`i-bget` then `i-rput` at `sw8`) and `nb-rcopy-out (dst tt-bytes) (src tt-raw) (i tt-rng [0, +inf)) (n tt-len 0)` (`i-rget` at `sw8` then `i-bput`), each looping while `i <i n` and recursing at `i + 1`, so a negative count copies nothing and each cell access holds `0 <= i < len` from `E346`'s F6, F5 and F11 (`E346` step 6 marks them); the raw side is the pool's bound, by construction (§10's limit). The pool's tests reset to safe on every arm and never wrap: `off <i 0`, then `len <i 0` (read), then `(size - off) <i len`, each to `nb-arena-fail` at `-22`; with `off >= 0` and `size >= 1` (the create's test) the difference stays inside `I64`. `nb-pool-zero` takes its base at `tt-raw` and stores by `i-rput` at `sw8`. The probe's callers of `nb-copy` other than the pool are untouched. Rows K5, K6; mutants MP1, MP2 |
 | `sys.chiral:133-174`, `:176-205` (the arena); the probe's callers | the committed end a `tt-raw` loaded, stored, rounded by `band` and handed to `mprotect` (§10) | `nb-arena-commit` returns `to`, the committed end (`:160`), and returns `nb-arena-fail`'s result at its own result (`:141-143`); `nb-arena-fail`'s callers are `nb-arena-commit`, `nb-pool-create`, `nb-pool-read` and `nb-pool-write`; `nb-sys-exit-group`'s are `wrap-halt`, `nb-spawn-in-pty` and `nb-cmd-child` | constrains: a non-returning call reaches five result types, `tt-raw` (the commit, where the first run counted `I64`), `PoolR`, `Pool`, `PoolReadR`, and `Fd` (`nb-adopt-fd`'s `-EBADF` exit). One non-returning block per result type, each registered at 231, re-counted at step 4's base with `nb-sys-exit-group`'s. Mutant ML6 |
 | `crossing-wraps.chiral:15-16`, `:55-57` | three close blocks, each peeling its cap and calling `nb-sys-close`; three rows repointed | the comment states the shared wrapper cannot say which crossing a call made; `cw-entry` already names each crossing | agrees: the comment is corrected when the rows are repointed |
@@ -113,8 +113,8 @@ The first run's rows, re-read at `2d22e083` with `lib/` unchanged, then the rows
   `t-kres`'s one-case erasure; the representation read off the count, and B10's two-field
   floor; the carrier relation over `CEnv`'s names; `CEnv`'s two fields at 26 lines; B10
   over `sig-latoms`, the empty datas and the pins; `nb-unpack32`'s closed result behind
-  the three loaded descriptors' mints, with J's result arm and the revisits of `E346`'s
-  Q15 and `LE56`'s J (R3); the two raw copiers at their typed entries and the pool's
+  the three loaded descriptors' mints, with J's result arm, the block's type on the left,
+  under the revisited Q15 and J (R3, discharged); the two raw copiers at their typed entries and the pool's
   overflow-free tests; the five non-returning result types; the
   repoint and J's library rows at step 5; `send-badfd` at `2147483647`; the address arm in
   `i-prim`; `i-sget`'s refusal; J and the library's erasure in `compile-back`; admission
@@ -146,15 +146,15 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
   rebases the other's edits to `tal-ty=?`, `ck-args` and `ck-term`'s `t-kres` arm. Step 6
   also waits for `E301` steps 4 and 5 and `E334` steps 4 and 5. Built: `E383`
   (`4e744209`), `E392`.
-- **Revisits before step 4a (R3, §2):** a `revisit` of `E346` against this audit,
-  narrowing Q15 (`LE64.md:388`, `E346 SPEC:298-299`) to parameters and to `tt-len` and
-  symbolic `tt-rng` results, so a closed `tt-rng` result F10 proved stands on a block J
-  binds; its step 5 row B5 and the mutant "Q15 dropped" keep their parameter reading, and
-  a row refusing a symbolic result joins them where `E363`'s F10e has landed. A `revisit`
-  of `LE56` against the same trigger, amending J (`LE56.md:494-498`) to meet a result
-  position by `tal-sub?`, parameters still by `tal-ty=?`. Step 4a, which declares
-  `nb-unpack32`'s closed result, every later step, and J's result arm (step 3) wait on
-  both verdicts; the rest of steps 1 to 3 does not.
+- **Revisits before step 4a (R3, §2), discharged:** `E346`'s revisit (LE-50) narrowed Q15
+  (`LE64.md:388`, `E346 SPEC:298-299`) to parameters and to `tt-len` and symbolic `tt-rng`
+  results, so a closed `tt-rng` result F10 proved stands on a block J binds; its step 5
+  rows B5 and B8 to B11 carry it, B9 (a symbolic result refused at J) where `E363`'s F10e
+  has landed. `LE56`'s revisit (LE-51) amended J (`LE56.md:495-496`, `:501`): the block's
+  type on the left at every position, a result by `tal-sub?` and only a closed `tt-rng`
+  among refined results, a parameter by `tal-ty=?`. Step 4a, every later step and J's
+  result arm (step 3) no longer wait on a verdict; each rests on `E346`'s commit 2a, which
+  builds `tal-sub?` and the refined arms, as steps 2b and 4 already do.
 
 - **Either order:** `E319`, `E336`, `E363`, `E393`, `E408`, `E412`, and the element
   `lowering-and-emit/LE99` mints. Whichever lands second adds the other's arms (`tt-lin`,
@@ -184,8 +184,8 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
   `tools/test/samples/e410/lib-listing.base`; the self-compile's time and peak, and e126's
   compile time; which corpus blobs and which compiler-closure calls reach a row step 5
   repoints; and J's library census before the rewrite, a probe over the converter's
-  faithful typing (step 4) counting rows whose block signature fails J's meet (results by
-  `tal-sub?`, parameters by `tal-ty=?`), its count quoted in step 5's commit.
+  faithful typing (step 4) counting rows whose block signature fails J's meet (the block's
+  type on the left, results by `tal-sub?` closed only, parameters by `tal-ty=?`), its count quoted in step 5's commit.
 
 
 ### Step 1: the forms and their carriers
@@ -295,26 +295,26 @@ names its expected first agreement; where a step expected at `C1 == C2` reads
 
 - **Target:** `lib/lowering/lower/block-join.chiral`, called in `back-program-x`. For each
   `(extern u T)` whose `u` is a program block's label, `T`'s lowered `TalSig` is compared
-  with the block's parameters and results: count first, then position by position under
-  `tal-ty=?`, `tt-str` and `tt-bytes` one cell, a carrier meeting a carrier of its own name
-  alone. `tt-addr` meets no upper type; `tt-raw` and `tt-kres` meet an upper `I64` only at a
+  with the block's parameters and results: count first, then position by position with the block's type on the left, a
+  parameter `pb` against the upper name's `pu` by `(tal-ty=? pb pu)`, `tt-str` and `tt-bytes` one cell, a carrier meeting a carrier of its own name
+  alone. The order is load-bearing: `tal-ty=?`'s `tt-word` arm answers true for any right side (`check.chiral:68-77`) and `term->ntalty` lowers an arrow or a type variable to `tt-word` (`compile-front.chiral:80-81`), so the upper type on the left would pass a refined block parameter under an upper arrow (row J9, mutant MJO). `tt-addr` meets no upper type; `tt-raw` and `tt-kres` meet an upper `I64` only at a
   `crossing-wraps` row, so at a program extern they are refused. The placement: every
   `i-mint` at carrier `X` in a program block stands only where each extern binding the
   block has a result holding `X`, in its type or in a field of a data it names, followed
   through the declarations; a mint no extern binds, or bound under a result not holding
   `X`, is refused naming the block, `X` and the row. A mismatch names `u`, the block, the
   position and both types.
-- **J's result arm** (R3; after both revisits of step 0, in whichever of this step and step
-  2b lands second, since `tal-sub?` is `E346` step 2's): a result position is met by
-  `tal-sub?`, so a block's closed `tt-rng` result meets the lowered upper `I64`; a `tt-len`
-  result, or a `tt-rng` whose `Constraint` holds a symbolic fact, is refused naming the
-  position. Parameter positions stay under `tal-ty=?`, which meets no refined type, Q15's
-  parameter half by construction.
+- **J's result arm** (R3; the revisits of step 0 discharged; lands in whichever of this step and step
+  2b lands second, since `tal-sub?` and the refined arms are `E346`'s commit 2a): a result `rb` holds against the upper name's `ru` when
+  `(tal-sub? rb ru)` and, among refined types, only as a closed `tt-rng`, one whose `Constraint` holds no symbolic fact; so a closed `tt-rng` result meets the lowered upper `I64`, and every other refined result, which `tal-sub?` alone admits at `tt-i64` (`LE64.md:405-408`), is refused naming the position. `tal-sub?` refuses a refined type against `tt-word` in either direction, so a result under an upper arrow needs no further clause.
+  Before `E363`'s F10e, `tck-sig-wf` refuses a `tt-len` or symbolic result at admission first (`E346`'s rows R15, R16, B10), so the clause is reached at J by a symbolic result after F10e, `E346`'s row B9 and its mutant; a `tt-len` result keeps `tck-sig-wf`'s refusal and this clause's behind it.
+  Parameter positions stay under `(tal-ty=? pb pu)`, whose refined arms answer false against every type, Q15's
+  parameter half by construction (rows J8, J9).
 - **Agreement:** `C1 == C2`.
-- **Gate:** rows J1, J3 to J6, P4; mutants MJ, MJM; with the result arm, rows J7, J8 and
-  mutants MJR, MQ.
+- **Gate:** rows J1, J3 to J6, P4; mutants MJ, MJM; with the result arm, rows J7, J8, J9 and
+  mutants MJR, MQ, MJO.
 
-- **Size:** about 170 lines.
+- **Size:** about 180 lines.
 
 ### Step 4: the library typed, beside its constants
 
@@ -439,7 +439,7 @@ carrier row lands with the first block that mints or peels its carrier.
 F2, F3, F5 and F11 at the `i-sys` and whose B11 reads a floor of 0 at the mint (F5 at a
 compare; F7 installing `nb-unpack32`'s closed result, which F10, F11 and F12 prove); step
 4's library rests on both. `E346` step 3 is read by no step here and lands in either order.
-The revisits of `E346`'s Q15 and `LE56`'s J (step 0) before J's result arm and step 4a.
+The revisits of `E346`'s Q15 and `LE56`'s J (step 0) are discharged (LE-50, LE-51).
 This element's step 5, then `E346` step 5 (its Q15 at J, as narrowed), then `E346` step 6.
 Steps 1, 2a, 2c and 3 read no fact; J's result arm in step 3 reads `tal-sub?` and lands
 with whichever of step 3 and step 2b comes second.
@@ -448,7 +448,7 @@ with whichever of step 3 and step 2b comes second.
 holds the forms (`t-kres`, the carrier rows, `i-mint`, `i-peel` among them), the reader,
 admission B1 to B11, the program route and J for program externs with the mint placement,
 gated by fixtures, J's result arm among them; its step 2b waits on `E346` steps 1 and 2 and
-its result arm on the two revisits. The second holds steps 4 to 6: the library,
+its result arm on `E346`'s commit 2a. The second holds steps 4 to 6: the library,
 `nb-unpack32`'s closed result, `send-badfd`'s move, the pool's tests, the repoint, J's
 library rows and the three exits that move. The cost is the design's §6 coupling: §10's
 forms have their only real consumers in the library (the pool, the arena, the seven
@@ -557,10 +557,10 @@ exists. Inside the element, 4b1 and 4b2 are the largest commits, and each lands 
     - J5: a mint in a block bound to a row whose result does not hold the carrier.
     - J6: a mint in a block no row binds.
     - J7 (with the result arm): an extern `(-> I64 I64)` over a block declaring a closed
-      `tt-rng [0, 255]` result, F10 proving it from `band` with 255, admitted and run,
-      exit 42.
-    - J8 (with the result arm): the same extern over a block declaring a `tt-rng [0, 255]`
-      parameter, refused naming position 0 (Q15's parameter half).
+      `tt-rng [0, 255]` result, F10 proving it from `band` with 255, admitted and run, exit 42 (`(tal-sub? rb ru)`, the result closed).
+    - J8 (with the result arm): the same extern over a block declaring a `tt-rng [0, 255]` parameter, refused naming position 0 (Q15's
+      parameter half: `(tal-ty=? pb pu)`'s refined arm answers false).
+    - J9 (with the result arm): an extern `(-> (-> I64 I64) I64)` over a block declaring a `tt-rng [0, 255]` parameter at position 0, refused naming position 0 (the operand order: the arrow lowers to `tt-word`, whose arm answers true from the left).
   - **L (library):**
     - L1: every library block admitted, the count printed: 179 at HEAD, plus `nb-cstr`,
       the six labels beside `nb-id`, the three close blocks, the two raw copiers, the
@@ -630,11 +630,11 @@ exists. Inside the element, 4b1 and 4b2 are the largest commits, and each lands 
   | ML7 | admitted blocks routed through `lower-pool` | L9 red, the pair folded |
   | ML8 | `nb-unpack32`'s declared result widened to `tt-i64` | L1 refused naming B11 at `nb-sys-socketpair` (step 4b1) and at `nb-sock-recv-fd` (4b2) |
   | ML9 | `nb-unpack32`'s declared result narrowed to `tt-rng [0, 2147483647]` | L1 refused naming F10 at `nb-unpack32`'s `t-ret`, so the closed fact is proved, never assumed |
-  | MJR | J's result arm meets by `tal-ty=?` | J7 refused at position 0's result; at step 5, J2 names `unpack-u32` |
-  | MQ | J meets parameter positions by `tal-sub?` too | J8 compiles |
+  | MJR | J's result arm meets by `(tal-ty=? rb ru)` | J7 refused at position 0's result; at step 5, J2 names `unpack-u32` |
+  | MQ | J meets parameter positions by `(tal-sub? pb pu)` too, the block's type still on the left | J8 compiles; read with the upper type on the left it would survive, `(tal-sub? (tt-i64) (tt-rng c))` being false |
+  | MJO | J reads the upper type on the left at every position, `(tal-ty=? pu pb)` and `(tal-sub? ru rb)` | J9 compiles; J7 refused at position 0's result |
   | MP1 | `nb-pool-read`'s `len <i 0` test dropped | K5 leaves 234 |
   | MP2 | the pool's bound written `size <i off + len` | K6 leaves 234 |
-
 
 - **Done when:** Phase 199 is green with every row of the landed steps and every mutant
   convicting its named row; the suite matches its step-0 summary line apart from Phase 199
@@ -657,9 +657,9 @@ exists. Inside the element, 4b1 and 4b2 are the largest commits, and each lands 
   - a never-returning result type, which would retire the twins: a roster row owed in
     `lowering-and-emit`, for the session to open;
   - lower-level type variables over the library's signatures (`lowering-and-emit/LE99`).
-- **Owed before step 4a (R3):** a `revisit` of `E346`, trigger this SPEC's audit, narrowing
-  Q15 to parameters and to `tt-len` and symbolic `tt-rng` results; a `revisit` of `LE56`,
-  same trigger, J meeting results by `tal-sub?`. Both are the session's to dispatch.
+- **Discharged before step 4a (R3):** `E346`'s revisit (LE-50) narrowed Q15 to parameters
+  and to `tt-len` and symbolic `tt-rng` results; `LE56`'s revisit (LE-51) amended J, the block's
+  type on the left, results by `tal-sub?` closed only, parameters by `tal-ty=?`.
 - **Follow-on:** `E346` steps 5 and 6; `E369`; owed rows (5) and (6) of the design's §6
   (the `rd-packed-cert.md:40-43` amendment, the `emitted-speed/X19` revisit against
   `:788`).
@@ -770,3 +770,63 @@ runtime routines in TALx86, DTAL and CompCert stay owed with `LE77.md`'s R5.
 
 Next step: the session dispatches the two revisits (`E346` Q15, `LE56` J). Steps 1, 2a,
 2c and 3 less its result arm may build before they return.
+
+## Audit, 2026-11-22 (SPEC level, the LE-51 rows)
+
+Run by `pipeline-audit` at HEAD `033b680c`, bounded to the rows `LE56`'s J revisit moves
+(LE-51 in `records/lowering-and-emit.md`; design §5a `:495-496`, `:501`, §6 `:668`, §11).
+`git diff --stat 9c4dd147 033b680c -- lib prog tools/test/run-tests.sh` is empty. Every line
+this run changed keeps its number, so the citations into this file from LE-50 and LE-51 hold.
+
+**Verdict: PASS, 9 fixes, no FLAG.** Status stays `audited`.
+
+The charter over the changed rows. Citation truth: `check.chiral:68-77` is `tal-ty=?`, its
+`tt-word` left arm answering true for any right side; `compile-front.chiral:74` lowers `I64`
+to `tt-i64`, `:79` a refinement to its base, `:80-81` a type variable and an arrow to
+`tt-word`; `LE64.md:405-408` is `tal-sub?` (each refined type meets `tt-i64`, `tt-word` meets
+neither); `E346 SPEC:210-214` is `tck-sig-wf` (no `tt-len` result, no symbolic `tt-rng`
+result) and `:470` its rows B8 to B11. Code-forces honesty: the relation is LE-51's, carried
+unchanged. Plan sizing: step 3 grows about ten lines. Residue: `E346`, `E363` minted.
+
+Gate soundness, a modelled run, since `tal-sub?` and `tt-rng` are `E346`'s commit 2a,
+unbuilt: a model of J's position rule (`tal-ty=?` as `check.chiral:68-77` holds it plus
+commit 2a's refined arms, `tal-sub?` as `LE64.md:405-408` states it, upper types as
+`term->ntalty` lowers them) compiled by the promoted `bin/chirality-bin` and run on
+shredtower through `tools/contain/remote.sh -c HEAD` (rc 0, peak 17 MB under 3072): 20 of
+20 checks hold, exit 0; a control expecting J9 admitted exits 4. Under the rule J1, J8 and
+J9 are refused at position 0, J7 and P1 admitted, a `tt-len` and a symbolic result refused at
+the result. MJR refuses J7 at the result; MQ admits J8 and leaves J9 refused; **MJO admits
+J9** and refuses J7, leaving J8 and P1 as they were; the closed-only clause dropped admits both
+refined results; MJ admits J1; MQ read with the upper type on the left leaves J8 refused,
+which is LE-51's finding that MQ would survive that order. Sources and logs, no ELF:
+`records/probes/session-5ac3cc62-e410-j.tar.xz`.
+
+Fixes:
+
+1. **Step 3's target states the operand order:** the block's type on the left, a parameter
+   by `(tal-ty=? pb pu)`, with the reason (`check.chiral:68-77`, `compile-front.chiral:80-81`);
+   size 170 to 180 lines.
+2. **The closed-only clause** in step 3's result arm: one clause admits a refined result only
+   as a closed `tt-rng`, folding the `tt-len` and symbolic refusals; before `E363`'s F10e
+   `tck-sig-wf` refuses both first (`E346`'s R15, R16, B10), so the clause is reached at J
+   by a symbolic result after F10e, `E346`'s B9 and its mutant, which this file does not copy.
+3. **Row J9:** an extern `(-> (-> I64 I64) I64)` over a block with a `tt-rng [0, 255]`
+   parameter at position 0, refused naming it; in step 3's gate.
+4. **Mutant MJO:** the upper type on the left at every position; J9 compiles and J7 is
+   refused; in step 3's gate.
+5. **MQ** names its operands, the block on the left; read the other way it would survive.
+6. **MJR, J7 and J8** state the relation each row meets, by operand.
+7. **Step 0's wait discharged:** both revisits returned AMEND (LE-50, LE-51); step 4a, every
+   later step and J's result arm rest on `E346`'s commit 2a, as steps 2b and 4 already did.
+8. **The texts that carried the wait follow:** the status paragraph, §2's R3 row (its
+   `LE56.md:494-498` marked as the pre-revisit reading, J re-pinned at `:495-496`, `:501`),
+   §2's constraints, the order paragraph, the split paragraph, §5's owed line.
+9. **Step 0's J census** reads the amended relation: the block's type on the left, results
+   by `tal-sub?` closed only, parameters by `tal-ty=?`.
+
+Prior art: FD-214 (`LXBPFVERC:10194-10197`, a helper's result range set on the caller's
+register) for the result arm, FD-195 (`CKJLIQ:413`, input contravariance) for the parameter
+side; the standard arrow subtyping rule stays owed, unpinned, as LE-51 records.
+
+Next step: no stage is owed to this SPEC; J's result arm, J7 to J9 and MJR, MQ, MJO build
+with step 3 or step 2b, whichever lands second after `E346`'s commit 2a.
