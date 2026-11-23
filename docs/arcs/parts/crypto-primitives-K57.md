@@ -7,7 +7,7 @@ origin: bind
 req: 1, 2, 3, 7, 8
 status: draft
 needs-author: []
-updated: 2026-10-15
+updated: 2026-11-22
 ---
 
 # crypto-primitives/K57: ChaCha20 as the stream cipher, the built kernel held to the arc's requirements
@@ -52,7 +52,7 @@ is here a sum of shards, each in its own home, usually mostly built.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| 32-bit lanes in `I64`: `M32`, `add32`, `rotl32` | `lib/crypto/chacha.chiral:18-25` | IMPLEMENTED | every def below |
+| 32-bit lanes in `I64`: `M32`, `add32`, `rotl32` | `lib/crypto/chacha.chiral:18-25` | IMPLEMENTED | every def below ⚑ *2026-11-22, CP-93: this table is the kernel as built, on masked `I64`. The design moves the lanes to `Bits 32` (§6 **The words at `Bits 32`**, CP-70), and `docs/arcs/parts/crypto-primitives-K66.md:235` (decision 2) admits width 32 with ChaCha20 as the consumer row that moves onto it* |
 | `cc-at`, a guarded byte read returning 0 out of range | `:31-35` | IMPLEMENTED | `cx-run` `:148` alone |
 | the quarter round, `qround` | `:50-56` | IMPLEMENTED | `dround` |
 | one double round, four columns then four diagonals | `dround` `:59-72` | IMPLEMENTED | `rounds`; any importer |
@@ -168,7 +168,7 @@ which is P_MAX (`RFC8439:1212-1213`; 4,294,967,295 × 64 = 274,877,906,880).
 | constant time | `K54` (`docs/arcs/crypto-primitives-arc.md:1205`), last in the arc by `records/author-calls.md:672` | open |
 | a type that only its module can build, a def only its module can call | GAP-28 (`records/lenses/gaps.md:383`) | open, unreviewed ⚑ *2026-10-14: rostered by `:708` as `enforcement/N54` (`docs/arcs/enforcement-arc.md:608`), open, after `N53`* |
 | the carrier for one-time key material | `K55`, `status: blocked` on `records/author-calls.md:704` | designed ⚑ *2026-10-14: `:704` ruled (B); `K55` minted as E246 (`docs/elements/catalog.md:677`)* |
-| the counter-0 block as a one-time key, and the nonce's uniqueness | `K55`'s `otk-chacha0` calls `chacha-block` on `K30`'s token (`docs/arcs/parts/crypto-primitives-K55.md:233`; `docs/arcs/parts/crypto-primitives-K30.md:161-180`). This row's key and nonce types carry length only: the long-term key is reused across nonces and is not `K55`'s datum (`K55.md:22-26`), and uniqueness stays `K30`'s. `otk-chacha0` calls the typed entry once both land | designed, blocked ⚑ *2026-10-14: E246, minted; `otk-chacha0` makes the `s-chacha0` class the MAC alone takes (`K55.md:233`, `:245`)* |
+| the counter-0 block as a one-time key, and the nonce's uniqueness | `K55`'s `otk-chacha0` calls `chacha-block` on `K30`'s token (`docs/arcs/parts/crypto-primitives-K55.md:233`; `docs/arcs/parts/crypto-primitives-K30.md:161-180`). This row's key and nonce types carry length only: the long-term key is reused across nonces and is not `K55`'s datum (`K55.md:22-26`), and uniqueness stays `K30`'s. `otk-chacha0` calls the typed entry once both land | designed, blocked ⚑ *2026-10-14: E246, minted; `otk-chacha0` makes the `s-chacha0` class the MAC alone takes (`K55.md:233`, `:245`)* ⚑ *2026-11-22, CP-93: "uniqueness stays `K30`'s" covers the nonce and left the counter-0 path with no owner (CP-85, FLAG K55-F1). The session key reaching counter 0 outside `otk-chacha0` and `otk-chacha0-open` is a reach property of this row's entry, held here: the entries' counter has no value 0, and the block at counter 0 is one def kept to named importers (§8)* |
 | the AEAD, its P_MAX and its one-time key block | `K58` (`docs/arcs/crypto-primitives-arc.md:1223`) | open ⚑ *2026-10-14: designed; `records/author-calls.md:714` ruled (a), so `K58` rewires `aead-seal` and `aead-open` onto E246's record and this row's types* |
 | phase 31's own rows, G1, G2 and M1 | `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`), which keeps the phase | open |
 | the translation | `docs/translations/aead-chacha20-poly1305.md`, `draft`, known-gaps UNRUN (`:22`) | owed by `K58` |
@@ -239,7 +239,7 @@ whether requirement 2 is met while every def exports.
 - **Form:** two parts that constrain each other.
   1. **The entry.** `ChaKey` and `ChaNonce` records made by a length-checked parse
      of exactly 32 and 12 bytes (p5), and the block and stream entries taking
-     them (p6 refuses `Bytes`). The counter refined to `[0, 2^32)` (p7, p9, p10).
+     them (p6 refuses `Bytes`). The counter refined to `[0, 2^32)` (p7, p9, p10). ⚑ *2026-11-22, CP-93: at the entries the counter is refined to `[1, 2^32)`, and the block at counter 0 is `cha-block0`, kept to named importers (§8).*
      `chacha-xor` refuses when `ctr + ⌈len/64⌉ > 2^32`, returning a result sum as
      `aead-open` already does with `op-ok`, in place of wrapping. `chacha-block`
      unrolls its ten double rounds, or keeps `rounds` as an internal, and the
@@ -313,9 +313,9 @@ whether requirement 2 is met while every def exports.
 |---|----------|-------------|-------------------|
 | 1 | Is requirement 2 met at ChaCha20 by typed entry points with the internals (`rounds`, `dround`, `block-init`, the key constructor) exported as a named limit until GAP-28, or does the requirement wait on GAP-28? | **RESOLVED by `records/author-calls.md:708`, ruled 2026-10-06, option (a)**: requirement 2 counts met at the typed entries; the callable internals are a named limit that closes when GAP-28 lands, rostered as `enforcement/N54`; PRB-115 fixed now, `2e20161` | requirement 2's observable (`docs/arcs/crypto-primitives-arc.md:102`) says *"no entry point"*, and GAP-28 (`records/lenses/gaps.md:383`) means every def is one until `N54`. ⚑ *2026-10-14: read **NEEDS-AUTHOR**, "Verbatim below"* |
 | 2 | The cell's mutant set | RESOLVED: the cell's four, plus the feed-forward dropped; under Shape A also the refusal's ceiling read as a floor, each parse accepting one byte short, and an entry taking a round count; the column-order swap and the counter mask removed excluded as equivalent | measured in §2; the mask is equivalent under the entry (§4 Shape A). Requirement 3 (`:107`) records a mutant no check convicts as a finding; m6 computes the same state, so it is not a mutant. Drift in the cell, below. ⚑ *2026-10-14: against the run-time refusal `2e20161` built, the ceiling-as-floor mutant reads as the counter bound off by one, and the counter test dropped joins it (§4 Shape A part 2)* ⚑ *2026-10-15, at `Bits 32` (§6): no mutant joins or leaves the list; a lane mask dropped, the masked-`I64` fault class, has no site, since no word carries a bit above 31* ⚑ *2026-10-15, under `records/author-calls.md:733` dissolved: four join, the counter word cut to 16 bits, its bit 31 dropped, its bits 6 and 7 swapped, and the stream's counter step wrapped at 8 bits, each with its convicting row (§4 Shape A part 2); the counter word sign-extended from bit 31 is excluded as equivalent under `Bits 32`, since `trunc` keeps bits 0 to 31* ⚑ *2026-10-15, DESIGN audit: `cc-u32`'s zero fill kept at `block-init` joins, sixteen, convicted by the forged-record row (§4 Shape A part 2)* |
-| 3 | Which vectors, and how they are read | RESOLVED: §2.1.1, §2.2.1, §2.3.2, §2.4.2, A.1 #1 to #5, A.2 #1 to #3, read in place from `RFC8439` | `K24` Shape B and Q9 (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`, Q9 `:213`); the reader waits on `records/author-calls.md:700`, cited and unanswered. ⚑ *2026-10-14: `:700` dissolved; the reader waits on K24's SHA-256 at `Bits 32` (`records/author-calls.md:734`)* ⚑ *2026-10-15: beside the twelve, `records/author-calls.md:733` dissolved adds libsodium's vector at counter 0xfeffffff (`SODIUMCHACHA20:106-108`, `SODIUMCHACHA20EXP:38`) and five OpenSSL-minted blocks, both read through the same reader, and the counter law over the module's defs (§4 Shape A part 2). The five blocks have no pin in `.planning/sources/` yet* |
+| 3 | Which vectors, and how they are read | RESOLVED: §2.1.1, §2.2.1, §2.3.2, §2.4.2, A.1 #1 to #5, A.2 #1 to #3, read in place from `RFC8439` | `K24` Shape B and Q9 (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`, Q9 `:213`); the reader waits on `records/author-calls.md:700`, cited and unanswered. ⚑ *2026-10-14: `:700` dissolved; the reader waits on K24's SHA-256 at `Bits 32` (`records/author-calls.md:734`)* ⚑ *2026-10-15: beside the twelve, `records/author-calls.md:733` dissolved adds libsodium's vector at counter 0xfeffffff (`SODIUMCHACHA20:106-108`, `SODIUMCHACHA20EXP:38`) and five OpenSSL-minted blocks, both read through the same reader, and the counter law over the module's defs (§4 Shape A part 2). The five blocks have no pin in `.planning/sources/` yet* ⚑ *2026-11-22, CP-93: still none (`ls .planning/sources/` holds no file for them); the pin stays owed before V14 runs. A.1 #1, A.1 #5 and A.2 #1 run at counter 0 (`RFC8439:1636-1975`, "Block Counter = 0", "Initial Block Counter = 0") and read through `cha-block0` (§8)* |
 | 4 | The judge's floor and file kind | DEFERRED(`E208`) | raw `.chiral` plus `.port`, `records/author-calls.md:698`; mutants built by the front end as `crypto.sh:284-311` builds M1. ⚑ *2026-10-14: E208 built 2026-10-08 (`docs/elements/catalog.md:657`); mutants are built by one `edit` each over a scratch `lib/`, E205 SPEC §3's opening (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:130-136`)* |
-| 5 | The counter wrap | RESOLVED: `chacha-xor` refuses `ctr + ⌈len/64⌉ > 2^32`, the counter is refined to `[0, 2^32)` | RFC8439:1186-1188 bounds a key and nonce at 2^32 − 1 blocks; RFC8439:1430-1433 states the loss on reuse. The blocks a call uses are `ctr` to `ctr + ⌈len/64⌉ − 1`, so the bound keeps the last below 2^32 and none returns to block 0. The refusal at the stream covers the AEAD: at counter 1 it admits 2^32 − 1 blocks, P_MAX (`RFC8439:1212-1213`) exactly, and refuses P_MAX + 1. `K58` states P_MAX as that instance and owns `poly1305.chiral:209-216`. The refinement admits counter 0, which `RFC8439` §2.4 allows, so a direct caller at counter 0 under the AEAD's key and nonce reproduces the one-time key block; keeping the AEAD's nonce single-use is `K30`'s, and the generator over it `K55`'s. ⚑ *2026-10-14: the run-time form is built, per block (`chacha.chiral:59`, `:182-190`; §4 Shape A part 1). By `records/author-calls.md:714` (a) `K58` owns `aead-seal` and `aead-open`, now `lib/crypto/poly1305.chiral:217-225` and `:245-259`, and their move onto this row's types. The refusal stays load-bearing: E246's MAC takes `s-chacha0` alone (`docs/arcs/parts/crypto-primitives-K55.md:245`), so ChaCha20's counter-0 block is the only source of a Poly1305 key, and a stream wrapping onto it would hand the key out as keystream* |
+| 5 | The counter wrap | RESOLVED: `chacha-xor` refuses `ctr + ⌈len/64⌉ > 2^32`, the counter is refined to `[0, 2^32)` | RFC8439:1186-1188 bounds a key and nonce at 2^32 − 1 blocks; RFC8439:1430-1433 states the loss on reuse. The blocks a call uses are `ctr` to `ctr + ⌈len/64⌉ − 1`, so the bound keeps the last below 2^32 and none returns to block 0. The refusal at the stream covers the AEAD: at counter 1 it admits 2^32 − 1 blocks, P_MAX (`RFC8439:1212-1213`) exactly, and refuses P_MAX + 1. `K58` states P_MAX as that instance and owns `poly1305.chiral:209-216`. The refinement admits counter 0, which `RFC8439` §2.4 allows, so a direct caller at counter 0 under the AEAD's key and nonce reproduces the one-time key block; keeping the AEAD's nonce single-use is `K30`'s, and the generator over it `K55`'s. ⚑ *2026-10-14: the run-time form is built, per block (`chacha.chiral:59`, `:182-190`; §4 Shape A part 1). By `records/author-calls.md:714` (a) `K58` owns `aead-seal` and `aead-open`, now `lib/crypto/poly1305.chiral:217-225` and `:245-259`, and their move onto this row's types. The refusal stays load-bearing: E246's MAC takes `s-chacha0` alone (`docs/arcs/parts/crypto-primitives-K55.md:245`), so ChaCha20's counter-0 block is the only source of a Poly1305 key, and a stream wrapping onto it would hand the key out as keystream* ⚑ *2026-11-22, CP-93: "The refinement admits counter 0 … keeping the AEAD's nonce single-use is `K30`'s, and the generator over it `K55`'s" left the counter-0 path open (probes 8 and 9, CP-85). The entries' counter is `[1, 2^32)` and counter 0 is `cha-block0`'s alone, kept to named importers; §8 holds the rule, its waits and its window* |
 | 6 | The short-key read, `records/lenses/problems.md` PRB-115 | RESOLVED: closed at the entry by the length in the key and nonce types | RFC8439:1210 fixes K_LEN at 32; the header's own contract (`chacha.chiral:4-6`) promises no read past the buffer. Under GAP-28 an importer can still build a key record around 4 bytes by its constructor (§4 Shape A, Costs), so the types close the over-read at the parse and not at `block-init`. `block-init` reading through `cc-at` is the one-line repair that closes it for a forged record too, its keystream for a short key wrong by contract; whether Shape A carries it rides on Q1. ⚑ *2026-10-14: built at `2e20161` under `:708` (a), through `cc-u32` (`chacha.chiral:43-50`), which falls back on `cc-at` past the end; PRB-115 reads `FIXED` (`records/lenses/problems.md:1616-1619`). Shape A keeps it beneath the types* ⚑ *2026-10-15: beneath the types now sits E250's guard on each `load-le 32` (§6); a forged short record ends through `E176`'s routine, and `cc-u32` goes* |
 | 7 | A second form from §2.1 to §2.4 (Shape B) | **RESOLVED by `docs/decisions/decision-chacha20-second-form.md`**, dissolving `records/author-calls.md:733` on 2026-10-14 to (a), adversarial check held, the author's veto open: no second form; c1, c2, x2 and x3 take three rows in Shape A's gate. ⚑ *2026-10-14: read "held on `records/author-calls.md:702` and `:707`"* ⚑ *2026-10-15: read "**NEEDS-AUTHOR**: `records/author-calls.md:733`, `unreviewed`, its question verbatim there"* | Rule 2 (`docs/definitions/testing-floors.md:115-127`) scores it ✗ at near 1:1, and this run measured no mutant only a second form would catch. `:702` and `:707` were ruled 2026-10-06 for Keccak and Poly1305 alone; `:733` asks whether the ruling reaches ChaCha20 and, widened by `K58`'s Q17, the RFC 8439 composition. **Under (a)** Shape A stands as written: no second form, and no survivor to give a rank-2 vector or a law, since §2's mutants all go red on §2.3.2 or are equivalent. **Under (b)** Shape B is chosen, A plus the second form, and the packet gains the second form, its comparison rows on the fixture's samples and about 110 lines more. Not re-asked. ⚑ *2026-10-15: "this run measured no mutant only a second form would catch" holds for §2's eight; the note's run on the live module found four above bit 5 that no RFC row reaches, so (a) gives them the libsodium vector, the counter law and five minted blocks (§4 Shape A part 2), and the packet moves by those rows. The ground for (a) over (b) is Rule 2 and `docs/decisions/decision-self-verification.md:24-26`, and (d), a live OpenSSL or libsodium leg, is out by `records/author-calls.md:546` and `:547`* |
 | 8 | The keystream indexed by its key's binding (requirement 8) | DEFERRED(`E214`) | `K36`'s cell names ChaCha20's keystream; lowering at a concrete index waits on GAP-29 |
@@ -475,10 +475,10 @@ Both bear on the catalog row, the ledger row and the size below.
   number tree-wide.
 - **Catalog row:**
   `| E<NN> | **ChaCha20 held to requirements 2 and 3: entry points take a 32-byte key, a 12-byte nonce and a counter in [0, 2^32), refuse a stream that would wrap, and take no round count; its words are Bits 32, read by load-le 32 and written by store-le 32; a native judge reproduces RFC 8439's twelve ChaCha20 rows read in place and three rows on the counter word above bit 5, checks the quarter round's inverse and the counter law, and turns red under every named mutant.** Rows: §2.1.1, §2.2.1, §2.3.2, §2.4.2, A.1 #1 to #5, A.2 #1 to #3; libsodium's vector at counter 0xfeffffff, 160 bytes; five blocks minted by OpenSSL 3.0.20 at counters 0xAAAAAAAA, 0xCCCCCCCC, 0xF0F0F0F0, 0xFF00FF00, 0xFFFF0000; each counter bit changes the block; a key or nonce record built short by its constructor ends through E176's routine. Mutants: rotation 16 to 17, diagonal read as column, C0 + 1, 8 rounds, 12 rounds, feed-forward dropped, the counter bound off by one, the counter test dropped, the key parse accepting 31 bytes, the nonce parse accepting 11, an entry taking a round count, the counter word cut to 16 bits, its bit 31 dropped, its bits 6 and 7 swapped, the stream's counter step wrapped at 8 bits, block-init's reads kept through cc-u32's zero fill | tool | RFC 8439 §2.1 to §2.4, A.1, A.2 (RFC8439:268, :1636, :1799); SODIUMCHACHA20:106-108, SODIUMCHACHA20EXP:38 | SPEC | Phase 31 runs two of the twelve rows. PRB-115's short-key read and counter wrap are fixed at run time (2e20161), and this element types the key, nonce and counter over that refusal. The internals stay exported until enforcement/N54 (GAP-28), a named limit by records/author-calls.md:708 (a). No second form, by docs/decisions/decision-chacha20-second-form.md (records/author-calls.md:733 dissolved); the five blocks are minted here and no publication carries them | SH |`
-  ⚑ *2026-10-14: the mutant list read "the refusal's ceiling read as a floor", and the last column read "A short key reads past its end and the counter wraps onto Poly1305's key block, both measured, PRB-115. The internals stay exported under GAP-28, Q1. A second form waits on records/author-calls.md:702 and :707".* ⚑ *2026-10-15: the words clause added (CP-70).* ⚑ *2026-10-15: `:733`'s three rows, four mutants and pins added; the last clause read "A second form is records/author-calls.md:733".* ⚑ *2026-10-15, DESIGN audit: the forged-record row and its mutant added.*
+  ⚑ *2026-10-14: the mutant list read "the refusal's ceiling read as a floor", and the last column read "A short key reads past its end and the counter wraps onto Poly1305's key block, both measured, PRB-115. The internals stay exported under GAP-28, Q1. A second form waits on records/author-calls.md:702 and :707".* ⚑ *2026-10-15: the words clause added (CP-70).* ⚑ *2026-10-15: `:733`'s three rows, four mutants and pins added; the last clause read "A second form is records/author-calls.md:733".* ⚑ *2026-10-15, DESIGN audit: the forged-record row and its mutant added.* ⚑ *2026-11-22, CP-93: owed in the catalog, not written here: the entries' counter reads `[1, 2^32)`, the block at counter 0 is `cha-block0` kept to named importers, the counter-0 refusal rows join, and the mutant count follows §8.*
 - **Ledger row:**
   `| E<NN> | chacha20-gate | design | ChaCha20's typed entry and native gate: key, nonce and counter typed, the wrap refused, no round count at the entry; the words at Bits 32 by load-le 32 and store-le 32; twelve RFC rows read in place, libsodium's vector at 0xfeffffff and five minted blocks, the inverse law and the counter law, a forged short key or nonce ending through E176's routine, sixteen named mutants each with its convicting row; the index is E214's, constant time K54's, P_MAX K58's | E176, E205, E208, E214, E245, E247, E248, E250, crypto-primitives/K54, crypto-primitives/K58 | SH |`
-  ⚑ *2026-10-15: the words clause and E176, E245, E247 and E250 added (CP-70).* ⚑ *2026-10-15: read "the inverse law, eleven named mutants", before `:733`'s rows; the dependencies hold, the new rows reading through `K24`.* ⚑ *2026-10-15, DESIGN audit: read "fifteen named mutants" and "K24, K54, K58"; `K24` is E248, and `K54` and `K58` take the arc prefix the ledger's other rows give a roster row.*
+  ⚑ *2026-10-15: the words clause and E176, E245, E247 and E250 added (CP-70).* ⚑ *2026-10-15: read "the inverse law, eleven named mutants", before `:733`'s rows; the dependencies hold, the new rows reading through `K24`.* ⚑ *2026-10-15, DESIGN audit: read "fifteen named mutants" and "K24, K54, K58"; `K24` is E248, and `K54` and `K58` take the arc prefix the ledger's other rows give a roster row.* ⚑ *2026-11-22, CP-93: owed in the ledger: counter 0 confined to `cha-block0`, and `enforcement/N53`, `N91` and `E246` among the dependencies (§8).*
 - **Size:** the entry about 40 to 60 lines in `lib/crypto/chacha.chiral`
   (p5's record and parse are 5 lines, p9's refined counter 6, and the result
   sum and refusal in `cx-blocks` on `aead-open`'s `op-ok` model), the phase 31
@@ -650,3 +650,212 @@ not execute.
   rewrites the header.
 - The arc cell `docs/arcs/crypto-primitives-arc.md:1222`, already owed by
   CP-73, gains the forged-record row with the rest.
+
+## 8. Revisit against CP-85, 2026-11-22
+
+`revisit`, CP-93. **Trigger:** `records/crypto-primitives.md` CP-85 (`:778`) and
+`docs/arcs/parts/crypto-primitives-K55.md` §8 (`:552-689`): the Poly1305 key of
+RFC 8439's AEAD is ChaCha20's block at counter 0 (`RFC8439:1028-1029`), and the
+one-time-key design's one-use claim rests on a premise no row owned, that the
+session key reaches counter 0 only through `otk-chacha0` and
+`otk-chacha0-open`. Homed on `crypto-primitives/K58`'s row with this row's
+typed entry (`docs/arcs/crypto-primitives-arc.md:1223`, the ⚑ of 2026-11-22).
+**Verdict: AMEND.** Shape A stands: one element, the typed entry and the native
+gate. The counter's refinement at the entries narrows, one def joins, and the
+block at counter 0 gets a reach this design states and the enforcement rows
+hold.
+
+**Probes,** session scratch `K57-revisit/`, `bash run.sh <name>` on the
+released binary. Probe 8 (`chacha-xor` at counter 0 over 32 zero bytes keys
+`poly1305-mac` to `pl-otk`'s tag) exit 1, and probe 9 (a tag from
+`(bslice (chacha-block k n 0) 0 32)` equals `aead-seal`'s) exit 2: both
+reproduce CP-85. Probe 10, a def over `(refine I64 (>= 1) (< 4294967296))`
+applied at 1, exit 1. Probe 11, the same at 0, `load: cannot prove
+refinement`. Probe 12, a walk casing `(<=i 1 n)` then `(<i n 4294967296)` before
+the application, run at 0, exit 8, the first guard's false arm: one comparison
+of a variable with a literal discharges the lower bound, as R3 of the `E253`
+SPEC reads the upper one.
+
+### The counter rule
+
+1. **The entries' counter has no value 0.** `chacha-block` and `chacha-xor`
+   take `(refine I64 (>= 1) (< 4294967296))`. A counter 0 at either does not
+   load (probe 11), so probe 8's and probe 9's spellings lose their form. This
+   is the AEAD's own construction: the key generator sets the counter to zero
+   (`RFC8439:1028-1029`) and the stream starts one block later
+   (`RFC8439:1250`), as the translation reads them
+   (`docs/translations/aead-chacha20-poly1305.md:51-52`).
+2. **The walk starts its guard at 1.** `cx-blocks` cases `(<=i 1 n)` then
+   `(<i n 4294967296)` (probe 12). The walk only adds 1, so it never reaches 0,
+   and the wrap refusal (`cx-wrap`) is unchanged.
+3. **The block at counter 0 is one def.** `cha-block0 (-> ChaKey ChaNonce Bytes)`
+   applies `block-init` at the literal 0 and the same feed-forward and
+   serialization as `chacha-block`. It is total: 64 bytes over the records, no
+   sum. No other def in the tree passes counter 0 to the block.
+4. **Its reach is a module boundary.** At the end state `cha-block0` and every
+   def that builds a block from a raw counter (`block-init`, `rounds`, `dround`,
+   `qround`, `st-add`, `st-bytes`, `ChaSt`) sit in a core module beneath the
+   entries, `crypto/chacha-core`, whose importers are named:
+   `crypto/chacha`, `crypto/otk`, and the gate identities of `E253` and `E246`,
+   never `<root>` (`docs/arcs/enforcement-arc.md:1698`). The records and their
+   parses sit in `crypto/chacha-key`, open to every importer, since both the
+   core and every caller of the entries name `ChaKey` and `ChaNonce`. The
+   entries stay in `crypto/chacha`, which defines no def applying `cha-block0`
+   or `block-init`. The SPEC fixes the cut; the property is that a module
+   outside the list names neither `cha-block0` nor a block internal.
+
+**The candidates, each against what holds and what waits.**
+
+| candidate | holds today | waits on | outcome |
+|---|---|---|---|
+| a run-time refusal at counter 0 in `chacha-block` | builds | nothing | eliminated: the generator's call reads the same key, nonce and counter as a raw call, so it refuses `otk-chacha0` too (`docs/arcs/parts/crypto-primitives-K78.md:136-144`, its question 8 at `:233`) |
+| a kept def (`enforcement/N54`, its question (2)) on `cha-block0` | no | `N54`, open, no design | not chosen: a kept def is kept from `crypto/otk` as well, the problem `docs/arcs/parts/crypto-primitives-K55.md` §8 point 4 met at the Poly1305 kernel; a def-granular importer list is on no row |
+| the counter type with no 0 at the entries, `cha-block0` in a core module kept to named importers | the type half: probes 10 to 12 | the reach half: `enforcement/N53` (`E331`, audited, unbuilt), `N54` (`N91`'s own wait), `enforcement/N91` (open, no design) | **chosen** |
+| a session-key type, refused at counter 0 by the entry | no | `K58`'s key type, `E214`'s index on `ChaKey`, custody of the bytes | not chosen; item 2 below |
+
+**Conditions the chosen form puts on the enforcement designs,** owed to them
+as text: `N53`'s question (1) answered so that an import does not carry the
+imported module's names onward, or `N91` refusing a carried name of a listed
+module, since otherwise every importer of `crypto/chacha` reaches the core's
+names through it; `N91`'s gate identity (its form (a) or (b)) for `E253`'s and
+`E246`'s fixtures; and an identity, or a move onto the entries, for the bench
+(`tools/bench/crypto-kernel.sh:79`, `:251` apply `chacha-block`, and its other
+loops `block-init`, `rounds` and `st-add`), which is no gate.
+
+### Item 2: the bare stream
+
+The census (`grep -rn 'chacha-xor\|chacha-block' lib prog tools`, 2026-11-22):
+`pl-otk` at counter 0 (`lib/crypto/poly1305.chiral:210`); `aead-seal` and
+`aead-open` at 1 (`:222`, `:255`); phase 31's fixture at 1
+(`tools/test/crypto.sh:137-138`); the bench at 1 (`tools/bench/crypto-kernel.sh:181`)
+and at `i` under `(<i 0 i)`, so `i ≥ 1` (`:77-79`, `:251`). No caller that is
+not the AEAD's key generator uses counter 0.
+
+**Decided: counter 0 is forbidden at the entries to every caller.** A rule
+keyed on the key's use label cannot hold while the key is a parse of `Bytes`
+that any module can run: the same 32 bytes parse under a bare-stream label,
+and that label's counter-0 block under the AEAD's nonce is the MAC key. A label
+holds only with custody of the key's bytes, which no rule in force gives
+`ChaKey`: its index is `E214`'s and deferred (§5 Q8), its lowering at a
+concrete index waits on GAP-29, and the AEAD's key type is `K58`'s. **Cost of
+forbidding all:** one key and nonce give the bare stream 2^32 − 1 blocks in
+place of 2^32, 64 bytes less, which is exactly the AEAD's P_MAX
+(`RFC8439:1212-1213`); RFC 8439 §2.4 lets the initial counter be any number
+(`RFC8439:606`), so a stream from 1 is RFC ChaCha20; the three published rows
+at counter 0, A.1 #1, A.1 #5 and A.2 #1 (`RFC8439:1636-1975`), read through
+`cha-block0` from the gate, a listed importer. A protocol that needs keystream
+block 0 under a non-AEAD key has no caller in the tree; one that appears names
+its module on the core's list, an edit a reviewer sees. **Cost of the label
+route:** an index on `ChaKey`, a second key type, custody of the bytes, and it
+still fails against a program that reparses the bytes.
+
+### Item 3: what this changes in the `E253` SPEC
+
+One later SPEC run does both, the R1 clearing CP-76 owes and this amendment.
+Nothing here is edited in the SPEC.
+
+- **R1 clearing**, CP-76 (ii): `docs/elements/specs/E253-chacha20-held-requirements-2-3-SPEC.md:16-21`,
+  `:65`, `:81-107`, `:136-138`, `:155-156`, `:178`, `:485-499`, and `status:
+  blocked` to `draft`.
+- **§1** (`:26-31`): the counter reads `(refine I64 (>= 1) (< 4294967296))`;
+  `cha-block0` joins the deliverable.
+- **§2:** a new row for the counter-0 confinement (CP-85, CP-93); R3 (`:67`)
+  reads the walk's first guard as `(<=i 1 n)`; R4 (`:68`) holds, `block-init`
+  a plain `I64`, which `cha-block0` applies at 0; R7 (`:71`) gains the
+  counter-0 mutant on `chacha-xor`'s line, which loads.
+- **Step 1** (`:178-242`): `chacha-block`'s type (`:205`) and `chacha-xor`'s
+  (`:215`) at `(>= 1)`; `cx-blocks`' guard (`:210`) at `(<=i 1 n)`;
+  `cha-block0` new. `(rounds s0 10)` must still sit once in the file (`:207`,
+  the needle of M-R8, M-R12, M-FF), so the feed-forward and serialization
+  become one def, `cha-run (-> ChaSt Bytes)`, applied by `chacha-block` and by
+  `cha-block0`, and `(block-init key nonce 0)` sits once. `pl-otk` (`:226`)
+  becomes `(bslice (cha-block0 key nonce) 0 32)`, since `chacha-block` at 0 no
+  longer loads. The header text (`:216-225`) states the counter `[1, 2^32)`,
+  block 0 as `cha-block0`, and the window below.
+- **Step 3** header (`:285-302`): the same counter and `cha-block0` lines.
+- **§4 rows:** A1 (`:366`) ascribes both entries at `(>= 1)` and `cha-block0`
+  at `(-> ChaKey ChaNonce Bytes)`. **N4 joins** (step 1): `(chacha-block k n 0)`
+  and `(chacha-xor k n 0 m)` refused at load, `cannot prove refinement`, probe
+  9's and probe 8's spellings. L2 (`:374`) reads the block at 0 through
+  `cha-block0`. V5 and V9 (`:380`, A.1 #1 and #5) apply `cha-block0`; V10
+  (`:381`, A.2 #1, 64 bytes at initial counter 0) is `cha-block0`'s 64 bytes
+  XORed with the plaintext in the fixture. The instruments' caller guard
+  (`:350-352`) reads `(<=i 1 c)`.
+- **§4 mutants**, four join: **M-ZERO**, `chacha-xor`'s `(>= 1)` read as
+  `(>= 0)`, red at N4's stream case and A1; **M-ZERO-B**, the same on
+  `chacha-block`'s line, red at N4's block case and A1; **M-WALK0**, the walk's
+  guard `(<=i 1 n)` read as `(<=i 0 n)`, which fails to load, `chacha-block`'s
+  counter unproven at `cx-blocks`, red at every run row as M-CTRTEST is;
+  **M-ZLIT**, `cha-block0`'s literal 0 read as 1, red at L2's `j` = 0 and, from
+  step 2, V5, V9 and V10. Twenty-two mutants. "Every row has a killer"
+  (`:434-440`) gains N4 by M-ZERO and M-ZERO-B. The exclusions (`:427-432`)
+  hold.
+- **§5:** deliberately unbuilt, the core's importer list and the module cut,
+  until `N91`. Owed: the catalog and ledger rows at twenty-two mutants; `E246`'s
+  steps 4 and 5 calling `cha-block0`.
+- **A follow-on step**, after `N53`, `N54` and `N91` are built: the cut into
+  `crypto/chacha-key`, `crypto/chacha-core` and `crypto/chacha`, the core's
+  list, one reach row (a module outside the list importing the core, refused
+  at load) and one mutant (the list widened by a module, convicted by that
+  row), as F1 and F2 become compile rows when `N54` lands (`:466-469`).
+
+**The `K78` fold holds.** It reads only step 1's `chacha.chiral` clauses: every
+constructible call of `chacha-block` returns 64 bytes
+(`docs/arcs/parts/crypto-primitives-K78.md:96-120`). After this amendment
+`chacha-block` is total over typed records and `[1, 2^32)`, and `cha-block0`
+total over the records. The rule narrows the refinement and the reach, the two
+forms `K78.md:139-144` names, and adds no value-level refusal and no sum, so
+it is no trigger for that part.
+
+### Item 4: the order across `E253`, `E246` and `K58`
+
+| commit | what lands | the premise |
+|---|---|---|
+| today | `pl-otk` applies `chacha-block` at 0 (`lib/crypto/poly1305.chiral:210`); the entries admit 0 | false: probes 8 and 9 |
+| 1 | `E253` step 1: the entries at `[1, 2^32)`, `cha-block0`, `pl-otk` on `cha-block0` | false only against a module that imports `crypto/chacha` and applies `cha-block0` or `block-init` at 0; the entries hold |
+| 2 | `E246` steps 4 and 5: `otk-chacha0` and `otk-chacha0-open` apply `cha-block0` | as at 1 |
+| 3 | `K58` part 5: `aead-seal` and `aead-open` onto `E246`'s record, `pl-otk` gone | as at 1; `crypto/otk` is the one module in `lib/` applying `cha-block0` |
+| 4 | `enforcement/N53` (`E331`), `N54`, `N91` built | as at 1 |
+| 5 | `E253`'s follow-on: the cut and the core's list | **true** at the loader |
+
+`records/author-calls.md:714` lands `K58` after `K55` and `K57`, which commits
+1 to 3 keep. `E253` steps 2 and 3 commute with commits 2 and 3. **The window**
+from today to commit 5 is a limit with its end: until `N91` is built and the
+list declared, a module that imports the ChaCha20 module can compute block 0
+under a session key it holds. From commit 1 the entries close the spellings
+probes 8 and 9 measured. It is the same window `K55.md` §8 states for the bare
+Poly1305 kernel and the forged key, "until N53, N54 and N91". It is no
+interim: the rule is whole and built in `E253` step 1, and its reach half is
+those rows' to hold.
+
+### Item 5: stale lines, fixed in place
+
+- `:55`: the kernel table is masked `I64` as built; the words move at
+  `Bits 32` (§6, CP-70), and `docs/arcs/parts/crypto-primitives-K66.md:235`
+  (decision 2) admits width 32 with this row as its consumer. ⚑ added.
+- `:171`: uniqueness handed to `K30` left the counter-0 path ownerless. ⚑
+  added, pointing here.
+- `:242`, `:318`: the counter `[0, 2^32)` and "the refinement admits counter
+  0". ⚑ added.
+- `:316`: the five OpenSSL-minted blocks still hold no pin in
+  `.planning/sources/`; owed before V14 runs. ⚑ added.
+- `:478`, `:481`: the catalog and ledger rows' owed text. ⚑ added.
+
+**Prior art.** No `FD` row pins how a library keeps an AEAD key away from raw
+ChaCha20 at counter 0; `grep -ci 'xor_ic\|initial counter\|counter 0'
+records/findings.md` returns 0. RFC 8439's own AEAD starts the stream at 1
+(`RFC8439:1250`). From memory and unpinned: libsodium's
+`crypto_stream_chacha20_ietf_xor_ic` takes any initial counter over the same
+key type as its IETF AEAD, so its separation is the caller's contract, the
+form this amendment refuses. Owed research, as `K55.md` §8 already owes it:
+pin that, and whether any typed library separates the two.
+
+**Owed outside this file, none written here:** the `E253` SPEC run of item 3;
+`E246`'s SPEC steps 4 and 5 (`docs/elements/specs/E246-one-time-key-key-material-SPEC.md:176-183`,
+`:200-203`) applying `cha-block0`; `enforcement/N91`'s consumers gaining `E253`,
+with the core's list, and the three conditions above to `N53` and `N91`;
+`K58`'s row and design reading its half against this rule (the stream entry at
+1 is now `E253`'s, the session key's counter-0 path `cha-block0` kept to
+`crypto/otk`); the catalog row (`docs/elements/catalog.md:684`) and ledger row
+(`docs/elements/ledger.md:506`); the `K55` design's §8 "whose stream entry takes
+counter 1 upward" now read as `E253`'s.
