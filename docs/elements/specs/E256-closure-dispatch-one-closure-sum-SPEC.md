@@ -88,7 +88,9 @@ sources are under
   retire (`:285`).
 - **Non-goals:**
   - An arm reading its dispatcher arguments at the site's domain types. d4 stays
-    refused, as the design measured (`:214-222`).
+    refused, as the design measured (`:214-222`). ⚑ *Built since by `E395`
+    (2026-11-22): `u-tl` types every arm binder at the site's domain, supplied as
+    well as stored, and R16 reads d4 at `exit 45`.*
   - Lowering a def at its lambda depth when that is shallower than its type. f5
     stays refused (`:283`).
   - Dispatchers above the largest constructor arity. h1 stays refused, which is the
@@ -124,7 +126,7 @@ element's step 7 measures in this tree. One `research` run covers both.
 | `reg-lam`, `closconv.chiral:774-789` | a lambda literal joins the sum | it registers only a first-order inner body (`fob`, `closconv.chiral:779`). That is the admission rule for cs-lam sites already, and a refused lambda is named by its owner in the skip chain (`lambda stays upper`) | agrees; cs-lam sites get no cause record, since `Csite`'s `cs-lam` carries no owner name |
 | `Csite`, `closconv.chiral:613-615` | `cs-lam` gains its arrow's domains | the readers are `csite-key-eq` `closconv.chiral:630-635`, `site-m` `closconv.chiral:1193-1194`, `arm-body` `closconv.chiral:1145-1146`, `reg-lam` `closconv.chiral:785-789`, and `site-fields` and `site-ckey`, `closconv-driver.chiral:147-150` | constrains: six match sites. And the cs-lam key, `csite-key-eq` and `ckey-lam` (`closconv.chiral:1224-1236`), compares the inner body and captures only. One sum then merges two literals with one body and different domain types, and a stored field takes whichever site registered first. The domains join both keys |
 | stored field types for a cs-g site | the site's own telescope | `g-param-specs` (`closconv.chiral:507-510`) reads g's declared telescope; positions `k` to `k + t - 1` are the stored arguments | agrees |
-| `arm-rw-ctx`, `closconv.chiral:1092-1093` | stored arrows at their own types reach the `foldl` case (`docs/arcs/parts/enforcement-N63.md:220-222`) | the arm's rewrite context types the capture binders only, so a stored arrow argument is unknown in the arm and its application stays higher-order. That is g9's refusal under `P2` | constrains: the arm's case binders are typed, captures as today and stored arguments at the site's domains. Dispatcher arguments stay unknown, so d4 stays refused (§1) |
+| `arm-rw-ctx`, `closconv.chiral:1092-1093` | stored arrows at their own types reach the `foldl` case (`docs/arcs/parts/enforcement-N63.md:220-222`) | the arm's rewrite context types the capture binders only, so a stored arrow argument is unknown in the arm and its application stays higher-order. That is g9's refusal under `P2` | constrains: the arm's case binders are typed, captures as today and stored arguments at the site's domains. Dispatcher arguments stay unknown, so d4 stays refused (§1). ⚑ *`E395` (2026-11-22) types them at the site's domains too; R16 reads d4 at `exit 45`* |
 | the stated channel, `CCOut` `closconv-driver.chiral:145`, `SynA` `:136-137` | the return is stated beside the domains (`docs/arcs/parts/enforcement-N63.md:280`) | the channel carries parameter types only, `(Pair Str (List NTalTy))`. `peel-def` (`lib/lowering/compile-front.chiral:249-262`) reads `ret` from `ty-cod` and converts it before it consults `sp-get`, so a stated return has to be read first. `peel-why` (`:330-341`) has the same order | **constrains:** a third file, `compile-front.chiral`, which the design's size line (`:329-337`) does not name. The channel entry gains a `(Maybe NTalTy)` return |
 | the dispatcher's `Core` type, `apply-ty` `closconv.chiral:1183-1185` | the prototype's `(c-var 0)` is replaced | `(c-var 0)` lowers through `term->ntalty`'s type-variable arm to `nt-word` (`compile-front.chiral:98`), so a stated return of `nt-word` is unfalsifiable over it: drop the statement and the dispatcher reads the same. `(t-type 0)` lowers to nothing (`compile-front.chiral:100`), and the loader already stores it as a placeholder no reader reads (`lib/module/loader.chiral:412`, `:424`) | constrains: every word position of the dispatcher's `Core` type is spelled `(c-type 0)`, and the statement is then the only source of its lowering types |
 | `keep-fams`, `closconv-driver.chiral:97-106` | dispatchers `1..M` for `M` the largest family arity (`docs/arcs/parts/enforcement-N63.md:229`) | memberless families are dropped first, so `M` is the largest kept arity; a variable applied above it finds no entry and stays higher-order. h1 measures the refusal | agrees |
@@ -251,6 +253,10 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     `ap3f`, which applies `compose` at three. Both are predictions: `A2` lacks (g),
     so g9 and R27's fixture refuse there, naming `compose`, with `$k1_0@3` and
     `$p1_0_2@1` both named in round one.
+    ⚑ *`E395` (2026-11-22) deleted the entry at `n > 1`: the exact arm and the
+    `$applyn1` arm at `t = m-1` now rewrite one term under the site's domains, so no
+    entry takes the exact arm out alone. `u-in?` reads no exclusion, `ex-find` serves
+    `ex-site` at `n = 1` only, and R27 and M13 retired.*
     Constructor names are stable across rounds, since `collect` does not read the
     list. `back-program-x` is `back-program` that also answers the failing arms:
     when no `$applyn<n>` carries a skip record it answers nil after one scan of the
@@ -646,7 +652,8 @@ each row's cause.
 - **Deliberately unbuilt:**
   - d4's route, an arm reading its dispatcher arguments at the site's domains. Under
     F every arrow is one `$clo`, so the change is small. It needs a roster row on
-    [[arcs/enforcement-arc]]; none is open.
+    [[arcs/enforcement-arc]]; none is open. ⚑ *Built by `E395` (2026-11-22,
+    `lowering-and-emit/LE83`); R16 reads d4 at `exit 45`.*
   - f5's route, a def lowered at its lambda depth (design row 6). A roster row is
     owed there as well.
   - h1's route, dispatchers up to the largest applied arity. A roster row is owed;
