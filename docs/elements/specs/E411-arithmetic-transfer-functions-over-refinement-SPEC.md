@@ -3,7 +3,7 @@ element: E411
 slug: arithmetic-transfer-functions-over-refinement
 title: **Arithmetic transfer functions over the refinement domain**
 design: arcs/parts/checker-core-CK71.md
-status: draft
+status: audited
 updated: 2026-11-22
 ---
 
@@ -59,18 +59,20 @@ mutant and Phase 72 against it.
 | `kernel.chiral:1878-1890` `check-against` | the hook unchanged | `bt-entails?` is called at `:1890` only, after `refine-entails?` and the literal test refuse | agrees: the walk runs only where today's kernel refuses, so a root checked OK today stays OK (census, §3 step 2) |
 | `lib/typing/refine.chiral` and `kernel.chiral` names | 21 names added to `refine.chiral` (`Rng`, `rng`, `rlo`, `rhi`, `ar-min` to `ar-tight`), two to the kernel | `git grep` over `lib/` and `prog/`: none defined elsewhere; `ar-` prefixes `E151`'s and `E316`'s planned `ar-cmp-bytes`, `ar-find`, `ar-call` in their SPECs, distinct names | agrees |
 | `tools/test/refine-bits.sh:88-95` | the re-aimed mutants stay in Phase 72 beside its rows (question 9; ledger row "with Phase 72's rows unchanged") | the re-aimed MT1, MT4 and MT7 run red in Phase 72 on exactly their pinned sets, R1, R7, and R6 R8. **The re-aimed MT6 survives Phase 72**, every row green: R5's operand, `cp` narrowed to `>= 65536` with no ceiling, reads `[65536, 255]` under the mutant, which `ar-of-c`'s emptiness test answers as the word before the missing ceiling can admit anything | constrains: MT6 leaves Phase 72 and its re-aim runs in Phase 201, red on 13 rows (§4). No Phase 72 row changes, and its six remaining pins are byte-identical |
-| `prog/gate-refine-bits.chiral:32-42`, `:203-223`, `:257`, `:273` | only the needles move (design §7, FIX 4) | the judge's header, `gbt-why` and `gbt-mut-names` name `bt-lit`, `bt-nn`, `bt-ceil-c` and seven mutants; M0 asserts the seven names | constrains: the judge is edited in the retiring commit: MT6 removed, the three why-texts naming retired helpers reworded, M0's name list six long. The judge is outside the compiler closure (its header, `:44-45`) |
+| `prog/gate-refine-bits.chiral:32-42`, `:203-223`, `:257`, `:273` | only the needles move (design §7, FIX 4) | the judge's header (`:34` names MT6 and MT7 as the SPEC audit's two), `gbt-pinned`, `gbt-what` and `gbt-mut-names` name `bt-lit`, `bt-nn`, `bt-ceil-c` and seven mutants; M0 asserts the seven names | constrains: the judge is edited in the retiring commit: MT6 removed, the three `gbt-what` texts naming retired helpers reworded, M0's name list six long. The judge is outside the compiler closure (its header, `:44-45`) |
 | `tools/test/refine-bits.sh:38` `MOD` | one module per mutant | Phase 72's front end edits `typing/refine` alone; M6 edits `typing/kernel` | constrains: Phase 201's front end takes the module per mutant |
 | the 93 sources' entry | each probe a source as measured | none of the prototype's or the audit's probes defines `compile-main`; `bin/chirality check` appends one (`bin/chirality:180-181`), and Phase 72's judge assumes each source holds its own (`gate-refine-bits.chiral:10-12`) | constrains: Phase 201's front end appends `bin/chirality:181`'s line to a blob that has none, so each sample stays the probe that was measured |
 | `h2`, `h3`, `h3n`, `c1` and LE94's `u8`, `prim` copies | the LE94 sites admitted at `pack-u8` | each declares `(extern pack-u8 ...)`; the loader refuses any second extern of a name (`lib/module/loader.chiral:448`, `extern redeclared`, `lib/typing/diag.chiral:371`), and `E412` puts `pack-u8` in the prelude (`docs/elements/ledger.md:665`) | constrains: the samples spell the seat `seat-u8`, the same type. Kept as `pack-u8`, eight rows of Phase 201 (`h2`, `h3`, `h3n`, `lc1`, L2, L3, and both negatives) would turn red at `E412`'s build |
 | the L2 and L3 copies | four modules importing LE94's `prim` and `u8` | module names `ck71s/...` and `le94rv/...` resolved under `prog/` in the probes | constrains: re-homed as `e411/...` under `tools/test/samples/e411/mods/`, resolved `mods:lib` first, `tools/test/dep-seat.sh:65`'s form |
+| the fixtures' own externs | each probe as measured | `sink`, `sink1`, `sink2`, `sink4`, `seat-u8` and `mk-box` are declared only in these fixtures and implemented by no routine; a def of an admit row calling one (`a8`-`a11`, `c03`, `c04`, `c06`, `c07`, `c10`, `h2`, `h3`, `lc1` and the L2 and L3 modules through `u8`) reaches lowering when its fixture is checked as its own root, and `LE84`'s rule 2 fixes such an extern in its fixture (`docs/arcs/parts/lowering-and-emit-LE84.md:38-39`). `c04`'s `mk-box` conjures a `Box n` whose field is `< n`, a value proved by an extern; `u8`'s `le96-to-byte` conjures a byte from any `I64`, is called by no row, and stands for `LE96`, closed by this element | constrains: the sink family is defined in each fixture as an identity at its type; `seat-u8` is defined once, in `mods/e411/u8.chiral`, and `h2`, `h3`, `h3n` import it; `c04` and its refused twin `y13` take the box as a parameter; `le96-to-byte` is deleted. `ltn` stays in `y08` and `y15` alone, refused at load before lowering (`LE84.md:157`, e276's precedent). Re-measured by the SPEC audit (§7): every cell as before but M6 on `c04`, now red |
 | `y08`, `y15` | refused | refused by `E276`'s escape check before the walk: `load: let body type mentions the let's binder`, `load: case branch type mentions branch binders` | constrains: the judge pins each refused row's diagnostic, 63 rows on `load: cannot prove refinement` and these two on their own |
-| `E346`'s F11 (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:86`, `:232-240`) | outside the design | `check.chiral` will import `typing/refine` and spells `tck-i64-min` and its own sum, difference and product tests | constrains the order only: with `E411` built first, F11's tests are `ar-add-ok`, `ar-sub-ok`, `ar-mul-ok` and `ar-min` already in its closure, a revisit of `E346`'s SPEC (§5) |
+| `E346`'s F11 (`docs/elements/specs/E346-checked-proof-each-index-at-SPEC.md:86`, `:232-240`) | outside the design | `check.chiral` will import `typing/refine` and spells `tck-i64-min` and its own sum, difference and product tests | constrains the order only: with `E411` built first, F11's sum and difference tests and `tck-i64-min` restate `ar-add-ok`, `ar-sub-ok` and `ar-min`, already in its closure; its product by `k >= 0` may stay its own (§5). A revisit of `E346`'s SPEC settles it (§5) |
 
 - **Constraints carried into §3:** the retiring commit edits four files, the two compiler files,
   `refine-bits.sh` and `gate-refine-bits.chiral`, and drops MT6 from Phase 72; the samples
-  spell the seat `seat-u8`; Phase 201's front end appends the entry line and takes a module per
-  mutant; the judge pins each refused row's diagnostic.
+  spell the seat `seat-u8`, defined once in `mods/e411/u8.chiral`; no admit row calls an extern
+  that no routine implements; Phase 201's front end appends the entry line and takes a module
+  per mutant; the judge pins each refused row's diagnostic.
 - **Refusals:** none. Every target admits Shape B.
 
 ### Prior art
@@ -124,8 +126,9 @@ land copies exactly a step's paths into the shared tree and commits them by path
 
 ### Step 1: Phase 201's sources
 - **Target:** `tools/test/samples/e411/`, new: 89 roots and `mods/e411/` with six modules,
-  copied from the archive's `payload/samples/e411/` (this run's sources), each opening with a
-  one-line `; E411 <row>: <meaning>` header and otherwise the probe as measured:
+  copied from `payload/samples/e411/` of `records/probes/session-5ac3cc62-e411-audit.tar.xz`
+  (this SPEC archive's sources with the fixture fixes below, as the audit measured them), each
+  opening with a one-line `; E411 <row>: <meaning>` header and otherwise the probe as measured:
   - from `records/probes/session-5ac3cc62-ck71.tar.xz` `tree/prog/ck71/`: `a1`-`a11`, `h2`,
     `h3`, `h3n`, `l1`, `l1n-digit`, `l1n-mul`, `r1`-`r12`; `tree/prog/le94rv/c1.chiral` as
     `lc1.chiral`; `tree/prog/le94rv/u8.chiral`, `prim.chiral` and `tree/prog/ck71s/`'s four as
@@ -137,13 +140,19 @@ land copies exactly a step's paths into the shared tree and commits them by path
     masked to six bits; `-1 * MIN`, `0 - MIN`; the overflow tests' own `MAX - 5`, `MIN - (-1)`,
     `MAX / 3`); exit 0, measured.
   - Every `pack-u8` respelled `seat-u8`, every `le94rv/` and `ck71s/` module path `e411/`.
+  - No fixture-only extern on an admit row (§2, `LE84`'s rule 2): `sink`, `sink1`, `sink2`
+    and `sink4` each `(def <name> (-> <its refinement> I64) (lam (x) x))`; `seat-u8`
+    `(def seat-u8 (-> (refine I64 (>= 0) (< 256)) Bytes) (lam (b) (bslice (pack-u32 b) 0 1)))`
+    in `mods/e411/u8.chiral` alone, imported by `h2`, `h3` and `h3n`; `c04` and `y13` take
+    `(w n ...)` and `(Box n)` as parameters in place of `mk-box`; `le96-to-byte` and its comment
+    deleted from `u8`. `ltn` stays in `y08` and `y15`, refused at load.
 - **Check:** each root resolved over `tools/test/samples/e411/mods:lib`, the entry line appended
   where none is held (step 2's front end), and compiled by the base binary; the base reading is
   this run's (`remote.out`, column `old`): every refusal row refused, every admit row
   refused as `load: cannot prove refinement` except `c02` (`band` over a negative floor, E275's
   rule, admitted today) and `i1`, which runs to 0.
 - **Land:** commit 1, the directory alone, by pathspec. No compiler source, no build rule.
-- **Size:** 95 files, 1,241 lines before the headers, all copies but `i1` (40 lines).
+- **Size:** 95 files, 1,236 lines before the headers, all copies but `i1` (38 lines).
 
 ### Step 2: the rules, the walk, the retirement, Phase 72's re-aim, Phase 201
 - **Targets and change:**
@@ -161,9 +170,10 @@ land copies exactly a step's paths into the shared tree and commits them by path
   - `tools/test/refine-bits.sh`: `:88` MT1 re-aimed at `ar-cl`'s floor test, `:91` MT4 at
     `ar-of-c`'s emptiness test, `:95` MT7 at `ar-c`'s ceiling (needles in §4); `:94` MT6 deleted;
     the header's `:14` count "seven mutants MT1-MT7" to six.
-  - `prog/gate-refine-bits.chiral`: header `:32-42` six mutants, MT6's line gone, MT1, MT4, MT7
-    read as their successors; `gbt-pinned` (`:206-212`) loses MT6, the other six byte-identical;
-    `gbt-why` (`:217-223`) loses MT6 and rewords MT1 ("`ar-cl` reads a negative floor as a
+  - `prog/gate-refine-bits.chiral`: header `:32-42` six mutants, MT6's line gone, `:34`'s "MT6
+    and MT7 are the SPEC audit's two probes" read as MT7 alone, MT1, MT4, MT7 read as their
+    successors; `gbt-pinned` (`:206-212`) loses MT6, the other six byte-identical;
+    `gbt-what` (`:217-223`) loses MT6 and rewords MT1 ("`ar-cl` reads a negative floor as a
     ceiling"), MT4 ("`ar-of-c` reads an empty leaf as an inverted interval") and MT7 ("`ar-c`
     hands entails `[lo, hi - 1]`"); `gbt-mut-names` (`:257`) and M0's text (`:273`) six.
   - `tools/test/refine-arith.sh`, new, Phase 201's front end (§4), on `refine-bits.sh`'s form:
@@ -208,8 +218,8 @@ land copies exactly a step's paths into the shared tree and commits them by path
 
 ### Step 3: the tree reads the change
 - **Target:** `docs/elements/ledger.md:664`, `E411` to `built`, Phase 201 named, the check
-  rewritten to §4's rows and red sets (M1's and M3's grew with the audit's probes, MT6's re-aim
-  in Phase 201); the roster row `checker-core/CK71` (`docs/arcs/checker-core-arc.md:689`) to
+  rewritten to §4's rows and red sets (M1's and M3's grew with the audit's probes, M6's with
+  `c04` taking its box as a parameter, MT6's re-aim in Phase 201); the roster row `checker-core/CK71` (`docs/arcs/checker-core-arc.md:689`) to
   `built`; `docs/definitions/status-ledger.md`, the refinement row, naming the four arithmetic
   rules beside the bitwise four; GAP-23's owner cell (`records/lenses/gaps.md:324`) edited in
   place, `+ - * shl` built by `E411`, `/` and `%` open with no owner; a row appended at the end
@@ -268,16 +278,16 @@ land copies exactly a step's paths into the shared tree and commits them by path
   | `y01`-`y15` | refuse | the one-step reading: an unbounded binder, shadowing `let` and lambda, case fields, a lower-only narrowing, the wrong direction, `=i` false, `x < x`, `<=i` at 256; `y08` and `y15` pinned on `E276`'s two escape diagnostics |
 
 - **Mutants**, each one edit, the needle matched exactly once, each red set measured whole in
-  this run (`remote.out`, the matrix):
+  this run (`remote.out`, the matrix) and again over the fixed fixtures by the audit (§7):
 
   | label | module | needle, replacement | what it breaks | red set |
   |---|---|---|---|---|
   | M1 | refine | `(case (and (ar-add-ok a1 a2) (ar-add-ok b1 b2))`, `(case true` | `+` computes a wrapped bound | r1 x01 x02 |
-  | M2 | refine | `(true (c-atom c (s-le) (- h 1)))`, `(- h 2)` | `< n` read one too tight | r10 |
-  | M3 | refine | `ar-mul`'s four-test `and`, `(case true` | `*` computes a wrapped corner | r3 x08 x09 x10 |
+  | M2 | refine | `(true (c-atom c (s-le) (- h 1)))`, `(true (c-atom c (s-le) (- h 2)))` | `< n` read one too tight | r10 |
+  | M3 | refine | `(case (and (and (ar-mul-ok a1 a2) (ar-mul-ok a1 b2)) (and (ar-mul-ok b1 a2) (ar-mul-ok b1 b2)))`, `(case true` | `*` computes a wrapped corner | r3 x08 x09 x10 |
   | M4 | refine | `(rng (ar-mn (ar-mn p q) (ar-mn r s)) (ar-mx (ar-mx p q) (ar-mx r s)))`, `(rng p s)` | an unordered pair, an inverted interval (FD-152 row 38) | r8 |
-  | M5 | refine | `ar-mul`'s four-test `and`, `(case (and (ar-mul-ok a1 a2) (ar-mul-ok b1 b2))` | two corners tested of four | x09 x10 |
-  | M6 | kernel | `(let (ix (- (- (ctx-len c) 1) lvl))`, `(let (ix lvl)` | the bounding binder's level read as an index | a9 a10 c03 c07 L2 L3 y07 |
+  | M5 | refine | M3's needle, `(case (and (ar-mul-ok a1 a2) (ar-mul-ok b1 b2))` | two corners tested of four | x09 x10 |
+  | M6 | kernel | `(let (ix (- (- (ctx-len c) 1) lvl))`, `(let (ix lvl)` | the bounding binder's level read as an index | a9 a10 c03 c04 c07 L2 L3 y07 |
   | MT1 | refine | `(case (<i l 0) (true none) (false (some h)))`, `(some h)` | `ar-cl` hands a ceiling from a negative floor (E275's MT1 re-aimed) | b01 b02 b03 b04 b05 b06 b07 b08 |
   | MT6 | refine | `(h (case hi (none bt-top) ((some x) x)))`, `(h (case hi (none 255) ((some x) x)))` | a missing ceiling read as 255 (E275's MT6 re-aimed; it moved from Phase 72) | r1 y01 y02 y03 y04 y05 y06 y07 y09 y10 y11 y13 y14 |
   | MT7 | refine | `(constraint (some l) (some h) nil nil)`, `(constraint (some l) (some (- h 1)) nil nil)` | `ar-c` hands entails a ceiling one short (E275's MT7 re-aimed) | b08 l1n-digit r10 r7 r9 L3n y12 |
@@ -312,8 +322,69 @@ land copies exactly a step's paths into the shared tree and commits them by path
   - stale line citations after step 2: `docs/arcs/parts/checker-core-CK48.md:340`
     (`refine.chiral:191-202` becomes `:180-191`), and the six citations of `kernel.chiral` below
     `:1922` (§2), each moving by 24;
-  - the owed `research` run (§2 *Prior art*).
+  - the owed `research` run (§2 *Prior art*);
+  - Phase 201's module copies carry `E412`'s and `E84`'s forms, outside this element and
+    counted in neither's sites: `mods/e411/prim.chiral`'s `pm-at` masks a `bget` read
+    (`(band (bget bs i) 255)`, LE94's W class, `docs/arcs/parts/lowering-and-emit-LE94.md:719-721`),
+    which drops when `E84` step 1 narrows `bget`; `pm-empty`'s `(bslice (pack-u32 0) 0 0)` and
+    `u8`'s `seat-u8` body are slices `E412` replaces (`(str->bytes "")`, `pack-u8`). xtime's
+    `(band (shl a 1) 255)` is the operation itself (`LE94.md:455`, §5c row 5). Owed: `E84`'s and `E412`'s
+    SPECs each name these copies among their sites, so no mask over a `bget` read and no slice
+    stays in Phase 201 after them.
 - **Follow-on:** `E412` (`pack-u8`), whose rewrite of L1 to L3 this element unblocks.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK71`, `E275`, `E276`, `E41`, `E346`,
   `E363`, `E412`, `checker-core/CK72`, `lowering-and-emit/LE94`, `records/lenses/gaps.md`
   GAP-23, FD-255.
+
+## 7. SPEC audit, 2026-11-22
+
+`pipeline-audit` at SPEC level, at `fd19161f`; `lib/typing/kernel.chiral` still at `b3f9e7ea`,
+`refine.chiral` at `45e285fd`, `refine-bits.sh` and `gate-refine-bits.chiral` unmoved since
+`79d4a83c`. **Verdict: PASS**, seven FIXes, no FLAG.
+
+**What holds.** Every `file:line` of §2 says what §2 says, apart from FIX 1. The design audit's
+48 adversarial probes are all §4 refusal rows (x01-x17, s01-s08, b01-b08, y01-y15) and its ten
+controls admit rows (c01-c10); the matrix has 93 rows, 28 admitted and 65 refused under C1, 63
+of them on `load: cannot prove refinement` and `y08`, `y15` on `E276`'s two escape diagnostics.
+MT6's re-aim survives Phase 72 (`remote.out`: 22/1, R5's `[65536, 255]` read as the word by
+`ar-of-c`) and kills thirteen rows of Phase 201 (r1 y01-y07 y09-y11 y13 y14); Phase 72 keeps six
+mutants with byte-identical pins. The retiring commit edits the judge's header, `gbt-pinned`,
+`gbt-what`, `gbt-mut-names` and M0, all named in step 2. No `pack-u8` is left in the samples,
+so `E412`'s prelude extern meets no redeclaration. Phase 201's front end takes the module per
+mutant, as M6 edits `typing/kernel`. Every mutant was built and run on shredtower through
+`tools/contain/remote.sh`, never on this VM, each needle counted once in the patched file (`run.sh`'s
+`mut`), each compiler distinct from C1, and every red set in §4 is the matrix's. Phase 201 is
+free (no `run_phase 201`, no other SPEC naming it). The order holds: `E412`'s ledger row waits
+on `E411` built (`docs/elements/ledger.md:665`), and §5 names the revisit `E346`'s SPEC owes for
+F11's `ar-add-ok`, `ar-sub-ok` and `ar-min`. Prior art: FD-255 pins Go's and eBPF's overflow
+widening; Cousot and Cousot, a wrapped-interval paper and Liquid Haskell's `Int` wrap stay owed
+to a `research` run, as §2 says.
+
+**Under the standing direction** (`docs/arcs/lowering-and-emit-arc.md`, last section). L1 to L3
+prove with no mask and no conversion; a symbolic fact dropped at an arithmetic node only widens,
+so it refuses and never proves. Three things in the fixtures did not meet it, and FIXes 4 and 5
+answer them: admit rows called externs no routine implements, `c04` took a byte bound from an
+extern conjuring a `Box n`, and `u8` declared `le96-to-byte`, a byte conjured from any `I64`.
+The module copies' `bget` mask and slices are `E84`'s and `E412`'s forms, placed in §5.
+
+**Re-measured** on shredtower through `tools/contain/remote.sh -c HEAD` at `bdc6505b` (kernel
+and refine unmoved), promoted `5682ca7b0891c5de`, over the fixed fixtures: C1 == C2 at
+`c772b85b8f621ccc`, every mutant compiler's hash as the SPEC's run, and all 1,395 cells of the
+matrix identical but one: M6 now refuses `c04`, whose `n` is a parameter at a level that differs
+from its index. Peak 711 MB. Archive, sources and logs, no ELF:
+`records/probes/session-5ac3cc62-e411-audit.tar.xz`.
+
+**FIXes.**
+1. §2 and step 2 named the judge's why-text table `gbt-why`; it is `gbt-what` (`:215`), and
+   `:34`'s line naming MT6 and MT7 as the SPEC audit's two is reworded in step 2.
+2. §2's `E346` row listed `ar-mul-ok` among the names F11 restates; §5 keeps the product its own
+   case, and the row now reads as §5.
+3. §4's M2 replacement and M3's and M5's needle were prose; each is the literal string `run.sh`
+   applied.
+4. `LE84`'s rule 2: the sink family and `seat-u8` defined in the fixtures, `seat-u8` once in
+   `u8`; `c04` and `y13` take the box as a parameter (§2, step 1).
+5. `le96-to-byte` deleted from `u8`: no row calls it and `LE96` is closed.
+6. M6's red set gains `c04` (§4, step 3); step 1's sources come from this audit's archive.
+7. Step 1's size: 1,236 lines, `i1` 38.
+
+**Next:** implement, from step 0.
