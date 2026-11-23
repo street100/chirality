@@ -87,7 +87,7 @@ against man-in-the-middle (MITM) attacks"*, forcing *"the user to manually
 add all new hosts"* (P3); `accept-new` adds a new key and refuses a changed
 one (P2); `no` adds and lets a changed key proceed (P1); `ask`, the default,
 asks before adding and refuses a changed one. Every setting but `no` refuses
-a changed peer. The pin is owed with the survey.
+a changed peer. The pin is owed with the survey. ⚑ *Pinned 2026-11-22, `records/findings.md` FD-251, which corrects the reading of line 77: libp2p's dial checks a peer id the dialer names in advance (P2PTLS:78, GOP2PUPG:23), no pinned source checks a server against the identity its first connect saw, and PostgreSQL's `requirepeer` (PGLIBPQ:2137-2146) is a client checking a declared server uid on a unix socket for this row's attack, a spoof listener while the real one is down (PGRUNTIME:1975-1980). Trust on first use is the fallback where nothing is known beforehand, at the cost of a hijacked first contact locking the honest peer out (RFC7435:122-123, RFC7469:1169). Question 10 was ruled on it, §7.*
 
 ## 3. The delta
 
@@ -113,7 +113,7 @@ Once §2 is subtracted:
    crossings into every stream program and `port-gate` would refuse it
    (E379 SPEC row C `:88`).
 6. **The reconnect's peer.** A redial reaches whoever holds the path at that
-   moment; nothing checks it is the peer the row reached before.
+   moment, and so does a first dial; nothing checks it is the peer the row declares. ⚑ *Said until 2026-11-22: "the peer the row reached before"; the ruling at `records/author-calls.md:827` makes the first connect a checked one too (§7).*
 
 **Verdict:** a real delta. `SN29`'s relink, the joined entry standing
 (`SN-55`) and the pacing rule are built in design and are reused; what is
@@ -212,18 +212,18 @@ Five forks, each decided against the tree.
   can already read and trace the peer, so the check stops at the trust
   domain's edge. ⚑ *Audit 2026-11-22:* a squatter already at the path at the
   row's first connect is the uid recorded, and the honest peer is refused
-  after it until the dialer restarts.
+  after it until the dialer restarts. ⚑ *Withdrawn 2026-11-22 by the author's ruling of (b) at `records/author-calls.md:827`: no first connect records a uid. No pinned source checks a server against the identity its first connect saw (FD-251).*
 - **Shape P3, a uid declared in the row.** Checks the first dial too. Costs:
   the deployment writes a number it may not know before the peer runs, and a
   peer reinstalled under a new uid is refused until the row changes. ⚑
   *Audit 2026-11-22: said until now, "the first dial's trust is `E379`'s,
   outside the reconnect this row adds"; this module makes its own first
   dial (`stream-dial-step`'s down arm at the declared id), so that cost does
-  not hold.*
+  not hold.* **Chosen 2026-11-22 by the author, (b) at `records/author-calls.md:827`.** The first cost is answered by who writes the row: a local unix dial's deployer writes both ends' rows, so the peer's uid is known (FD-251 measured §6), and the uid is the one the peer holds at `listen` (§7). PostgreSQL's `requirepeer` is this shape (PGLIBPQ:2137-2146).
 
 ## 5. The call
 
-**Chosen:** H3, C2, R-local, A2, and P2 pending the author (question 10). Each is the one the tree's settled
+**Chosen:** H3, C2, R-local, A2, and P3 by the author's ruling (question 10, `records/author-calls.md:827`; ⚑ *said until 2026-11-22: "P2 pending the author"*). Each is the one the tree's settled
 decisions leave standing: `SN13`'s narrowing keeps stream establishment out of
 the tether module; the wake never waits (`SN9`; E357 SPEC `:214`); decision
 11's own test places a relinked id in the local range; §17's reason for the
@@ -235,27 +235,27 @@ The module, `lib/protocol/shrednet/stream-dial.chiral`, holds this sketch, for
 the SPEC to fix with `E342`'s names:
 
 - `StreamDial ((t CryptoForm))`: `(stream-dial (path Str) (declared (refine
-  I64 (<= 0))))` (⚑ *audit 2026-11-22: said `(<= -1)`, against question 4's
+  I64 (<= 0))) (peer-uid (refine I64 (>= 0))))`, `peer-uid` the uid the peer holds at its `listen` (§7; ⚑ *field added 2026-11-22 by `records/author-calls.md:827`*) (⚑ *audit 2026-11-22: said `(<= -1)`, against question 4's
   and §6's "below 1"; no link takes 0, since `next-link` starts at 1*), `stream-dial-crypto-form` `insecure` per `E341`. A
   deployment declares its dials as a `(List (StreamDial t))` of literals; a
   `Str` is a manifest literal (`lib/surface/syntax.chiral:34`).
 - the dials held, a linear vector, one entry per row, each holding its path,
-  declared id, share and recorded uid (`none` until the first connect), and a
-  state: down (its previous id, the instant of its next try, its wait) or up
+  declared id, declared peer uid and share (⚑ *said until 2026-11-22: "recorded uid (`none` until the first connect)"*), and a
+  state: down (its previous id, the instant of its next try, its wait, and its last failure as a `(Maybe DialFail)`, §7) or up
   (its link id, the instant it came up, its wait).
 - `stream-dial-open`: the node's own `(Party party-crypto-form)` and the rows
   to the vector, each row down at its declared id, next try 0, wait 0; a row
-  whose path the guard would refuse, or whose declared id repeats, refused by
+  whose path the guard would refuse, whose declared id repeats, or whose peer uid is above 4294967295 (no credential carries one: `E386` reads the uid as 32 bits, E386 SPEC `:339`), refused by
   index, nothing opened.
 - `stream-dial-step`, at `now`, the vector and the table, each entry in order,
   `s` the local plan's span:
-  - down, `now >= next-try`: `sock-connect-now path`; an errno is a failure;
-    a `Sock` goes to `sock-peer-cred`, a uid equal to the recorded one, or the
-    first, passes, and any other answer closes the `Sock`, a failure; a passing
+  - down, `now >= next-try`: `sock-connect-now path`; an errno is a failure `df-errno`;
+    a `Sock` goes to `sock-peer-cred`, and a uid on `pcr-r` or `pcr-gone` equal to the row's `peer-uid` passes, the first connect included; another uid closes the `Sock`, the failure `df-wrong-uid` carrying the uid seen; every other arm closes it, the failure `df-no-cred` (⚑ *said until 2026-11-22: "a uid equal to the
+    recorded one, or the first, passes, and any other answer closes the `Sock`, a failure"*); a passing
     `Sock` goes to `node-link-stream` at origin dial (slot range) when `prev`
     is still the declared id, else at origin redial (local range); made, the
     relink rewrites `hop-peer prev` to `hop-peer id` and the entry goes up
-    with `since now`; refused, the `Sock` is closed, a failure. A failure:
+    with `since now`; refused, the `Sock` is closed, the failure `df-link`. A failure, recorded as the entry's last:
     `wait' = wait-after(wait, 0)`, `next-try now + put-off(wait', share) · s`.
   - up: `hop-table-link link` answering none (the wake closed it) goes down
     with `prev link`, `wait' = wait-after(wait, (now - since) / (cap · s))`,
@@ -281,14 +281,14 @@ and its sum; `sys.chiral` its body.
 | 7 | Pacing | RESOLVED: question 7's rule at the local plan's beat, its share taken over `\|declared\|` since a stream row's id is below 1 (`tether-share-of` multiplies the signed id, E403 SPEC `:578`): one beat (4 ms) doubling to 1024 beats (4,096 ms), halved once per whole cap span up, the share `(d + 37 · \|declared\|) mod 256`; one cap def for both media | `docs/arcs/parts/shrednet-SN29.md:299`, §12; FD-248, FD-250. The helpers and `tether-backoff-cap` move to `hop-table.chiral` under link names, the reason question 12 moved the bound there (E403 SPEC `:103`); owed by `E403`'s SPEC revisit. A local peer draws at most one connect per 1025 local beats, about 4.1 s |
 | 8 | A connect deadline | RESOLVED: none | a unix connect has no pending state (question 2); `SN29` question 8's deadline exists for a TCP handshake |
 | 9 | When a stream counts as dropped | RESOLVED: when the wake has closed it, on `rs-closed`, `ss-closed` or an error (E357 SPEC `:214`); the step reads the link's absence through `hop-table-link` | the tether's up arm (E403 SPEC `:601-603`) |
-| 10 | What a redial checks of its peer | NEEDS-AUTHOR (`records/author-calls.md:827`): P2, the uid the row's first connect recorded, or P3, a uid the row declares, checked through `sock-peer-cred` at every connect. Common to both: `pcr-r` or `pcr-gone` carries the uid, every other arm refused; a refusal closes the `Sock` and counts a failure. ⚑ *Said until the audit of 2026-11-22: "RESOLVED: P2 … P3 is weighed and declined: the first dial's trust is `E379`'s and outside the reconnect"* | refusing a changed uid is settled by the canonical profile (`records/author-calls.md:605`, `:612`), and every `StrictHostKeyChecking` setting but `no` agrees (§2 prior art, unpinned). Between P2 and P3 the cited rulings point at the more hardened P3, the decline's one ground is false (this module dials its own first connect), and P3 costs the deployment a number, so the choice is the author's. A client's credential is the listener's at connect (`LXAFUNIXC:1694`; `docs/banks/attack-position.md:261`). `E386`'s non-goal (no carrier into a connection, E386 SPEC `:40-41`) holds under either: the uid stays in the dial entry or its row |
+| 10 | What a redial checks of its peer | RESOLVED by the author, 2026-11-22: P3, (b) at `records/author-calls.md:827`. Each row declares `peer-uid`, the uid the peer holds at `listen`, and every connect, the first included, passes only on `pcr-r` or `pcr-gone` carrying that uid; another uid is refused on its own arm, `df-wrong-uid` with the uid seen, every other arm on `df-no-cred`; each refusal closes the `Sock` and is paced as a failure. P2 is withdrawn; the socket directory is deployment practice and the design does not check it (§7). ⚑ *Said until 2026-11-22: "NEEDS-AUTHOR: P2, the uid the row's first connect recorded, or P3, a uid the row declares"*. ⚑ *Said until the audit of 2026-11-22: "RESOLVED: P2 … P3 is weighed and declined: the first dial's trust is `E379`'s and outside the reconnect"* | the ruling at `records/author-calls.md:827`, on FD-251 (PostgreSQL's `requirepeer`, PGLIBPQ:2137-2146; go-libp2p's expected peer id, GOP2PUPG:23; SSH `yes`, SSHCFG5:2041-2044). Below, as written for the call: refusing a changed uid is settled by the canonical profile (`records/author-calls.md:605`, `:612`), and every `StrictHostKeyChecking` setting but `no` agrees (§2 prior art, unpinned). Between P2 and P3 the cited rulings point at the more hardened P3, the decline's one ground is false (this module dials its own first connect), and P3 costs the deployment a number, so the choice is the author's. A client's credential is the listener's at connect (`LXAFUNIXC:1694`; `docs/banks/attack-position.md:261`). `E386`'s non-goal (no carrier into a connection, E386 SPEC `:40-41`) holds under either: the uid stays in the dial entry or its row |
 | 11 | A stream whose peer stops sending without closing | DEFERRED(`E357`) | not a drop, so no relink; `SN29` question 8 keeps the silence bound on `nl-tether` and leaves a stalled local stream to `E357` and the socket file (`shrednet-SN29.md:300`); the asker's retry moves to the next way (`docs/arcs/parts/shrednet-SN18.md:369`, F1) |
 | 12 | Other nodes' onward steps through a relinked stream | RESOLVED as decision 11's named limit | a declared onward id names the first open's slot id, which never returns (`docs/arcs/parts/shrednet-SN18.md:378`); a step learned at run time would be `shrednet/SN22`'s introduction, which revisits this question if it needs one |
 | 13 | The wake's timeout beside a tether module | RESOLVED: the program hands the wake the least of `stream-dial-step`'s and `tether-step`'s instants | the wake takes one `(Maybe I64)` (E357 SPEC `:214`; E403 SPEC §7) |
 | 14 | `E127`'s and `E379`'s own exposure | DEFERRED(`E379`, `sys-face/SF17`), reported to each | `stream-link-connect` blocks at a full queue (`LXAFUNIXC:1620-1626`) wherever a program calls it in its loop: `E379`'s revisit names it or routes its connect through question 2's crossing. `E127` opens without `SOCK_CLOEXEC` and drops the errno (`sys.chiral:1410`), `sys-face/SF17`'s (`docs/arcs/sys-face-arc.md:194`), the classes `SN29` question 14 reported for `E129` |
 | 15 | The stream column | DEFERRED(`E379`) | `stream-protocol` and `connection-protocol` gain `sock-connect-now` and `sock-peer-cred`, and `stream-dial.chiral` joins their imports, as `SN29` question 13 did for the tether column; `E379`'s revisit of its stream clause |
 
-One question needs the author: question 10, `records/author-calls.md:827`.
+No question needs the author: question 10 was ruled (b) at `records/author-calls.md:827`. ⚑ *Said until 2026-11-22: "One question needs the author: question 10".*
 ⚑ *Said until the audit of 2026-11-22: "No question needs the author."*
 
 ## The position: Shard 7, a reconnect to a path whoever holds it answers
@@ -305,7 +305,7 @@ apply. Each is cited into `CVCWECSV`.
 | a flapping peer drawing a connect per beat | 799 (`:651`), 406 (`:351`) | no stream redial | construction: question 7's rule at the local beat, so no hold-and-drop pattern beats one connect per 1025 beats (`shrednet-SN29.md` §12), and rows dropped together dispersed by the per-row share; gate: the backoff rows against mutants dropping the halving and the share |
 | a peer dropping each link to spend the slot range, until no stream or bus can be dialed | 770 (`:622`), 410 (`:355`) | the slot range holds 65534 ids for the table's life (`docs/arcs/parts/shrednet-SN18.md:378`) | construction: every relink takes the local range, so a row spends one slot id at its first open alone (question 3); gate: a relinked id at or above 65535 and `next-link` unmoved, against a mutant passing origin dial |
 | a blocking connect stalling every link's schedule | 1088 (`:761`) | `E127` waits while the queue is full (`LXAFUNIXC:1620-1626`) | construction: one nonblocking call, `-EAGAIN` a failure (question 2); gate: a stream link's missed beats unchanged while a row dials a listener whose queue is full, against a mutant without `SOCK_NONBLOCK` |
-| a squatter binding the path while the honest listener is down, taking the joined route's traffic | 923 (`:695`), 290 (`:251`) | nothing checks a reconnect's peer | construction: the peer's uid equal to the first connect's (question 10, NEEDS-AUTHOR at `records/author-calls.md:827`; P3 would check a declared uid at every connect); limit: a same-uid process passes, at the trust domain's edge; the `insecure` party is self-asserted until `shrednet/SN33`; under P2 the first dial trusts the path's permission as `E379` does, and a squatter present at it is the uid recorded, the honest peer refused after |
+| a squatter binding the path while the honest listener is down, taking the joined route's traffic | 923 (`:695`), 290 (`:251`) | nothing checks a reconnect's peer | construction: the peer's uid equal to the row's declared `peer-uid` at every connect, the first included, a mismatch refused on `df-wrong-uid` (question 10, ruled at `records/author-calls.md:827`); gate: a squatter of another uid refused at the first connect and at a redial, against a mutant checking the first connect's uid in place of the declared one and a mutant dropping the check; limit: a same-uid process passes, at the trust domain's edge; a squatter of another uid that holds the path keeps the row down, a denial and never a capture; a uid 0 declaration admits every uid-0 process that reaches the path (§7); the `insecure` party is self-asserted until `shrednet/SN33`. ⚑ *Said until 2026-11-22: "the peer's uid equal to the first connect's … under P2 the first dial trusts the path's permission as `E379` does, and a squatter present at it is the uid recorded, the honest peer refused after"* |
 | a joined party captured through `peers-heard` while its stream is down | 346 (`:304`), 290 (`:251`) | held by `SN-55` | construction, unchanged: a joined party is never served from `peers-heard` (`docs/arcs/parts/shrednet-SN18.md:371`); the denial now ends at the relink, bounded by the row's wait; limit: whoever holds the path can keep it down, a denial and never a capture |
 | the heard room filled through relinks | 770 (`:622`), 410 (`:355`) | the hear admits one party per dialed link (`:348`) | construction: a relink replaces a closed link, whose entry the hear's drop removes first (`:351-355`), and the dialed record is set only by this module's and `E379`'s dials (question 6), so the room fills only as far as this node's own live dials; gate: an accepted stream still refused, a relinked one admitted |
 | a dialer's descriptor inherited across `exec` | 403 (`:348`) | `E127` opens without `SOCK_CLOEXEC` (`sys.chiral:1410`) | construction: question 2's socket passes `SOCK_CLOEXEC`; `E127`'s own is `sys-face/SF17` |
@@ -334,10 +334,10 @@ row's CWE 923 is new to the bank, which gains these rows at its end.
 - **Depends on:** `E357`, `E381`, `E403` (each with its revisit above), `E379`,
   `E356`, `E347`, `E385` (the party digest for the share), `E386` (the
   credential), `E338` (the guard, built), `E341`. It builds after all of them.
-- **Catalog row:**
-  `| E<NN> | **The stream dial: a deployment's declared unix dials opened, kept open across drops and relinked, over a nonblocking AF_UNIX connect.** lib/ports/sock.port gains ConnNowR (cn-sock with a Sock, cn-err with the errno) and sock-connect-now; lib/lowering/tal/sys.chiral its fused body over nb-sys-socket (41) and nb-sys-connect (42): the path guard first, socket(1, SOCK_STREAM, SOCK_NONBLOCK and SOCK_CLOEXEC), one connect, the socket closed on every error; one crossing-wraps row, no syscall row. lib/protocol/shrednet/stream-dial.chiral, CryptoForm-first per E341: StreamDial (a path and a declared id below 1, distinct across rows), the dials held (down, up), stream-dial-open refusing a guarded path or a repeated id by index, stream-dial-step dialing a due row, reading the peer's uid through sock-peer-cred and refusing a uid unequal to the row's first connect's, making the first open's link in the slot range and every later one in the local range, relinking hop-peer from the row's previous id to its new one in joined and joined-gated, and pacing on SN29 question 7's rule at the local beat; stream-dial-close. hop-table.chiral: the relink keyed by arm and id. Gate: a joined route served at a dial's first id, then after the peer restarts at a relinked id at or above 65535, next-link unmoved, the old id never issued; the backoff's intervals at shares 0 and 128 and the halving after cap spans up; a stream link's beats unbroken while a row dials a full queue; a squatter of another uid refused; a party heard on a relinked stream admitted and one on an accepted stream refused; guarded paths and a repeated id refused by index; descriptors back to base; the start descriptor's FD_CLOEXEC; a census that sock-connect-now is named only in stream-dial.chiral; mutants: the relink removed, the relink taking the slot range, the relink matching an id on any arm, the halving and the share each removed, SOCK_NONBLOCK dropped, the uid check removed, the dialed record ignored, the guard removed | DESIGN | Linux net/unix/af_unix.c unix_stream_connect, pinned at v6.12.109 (LXAFUNIXC:1574, :1614-1635, :1694); docs/arcs/parts/shrednet-SN29.md Shape M2 and question 7; FD-247, FD-248, FD-250 under records/findings.md | SH |`
+- **Catalog row:** (⚑ *2026-11-22, by `records/author-calls.md:827`: the row and the ledger row said "refusing a uid unequal to the row's first connect's" and "the peer's uid against the first connect's"; both now carry the declared uid, the gate the first-connect squatter and its mutant*)
+  `| E<NN> | **The stream dial: a deployment's declared unix dials opened, kept open across drops and relinked, over a nonblocking AF_UNIX connect.** lib/ports/sock.port gains ConnNowR (cn-sock with a Sock, cn-err with the errno) and sock-connect-now; lib/lowering/tal/sys.chiral its fused body over nb-sys-socket (41) and nb-sys-connect (42): the path guard first, socket(1, SOCK_STREAM, SOCK_NONBLOCK and SOCK_CLOEXEC), one connect, the socket closed on every error; one crossing-wraps row, no syscall row. lib/protocol/shrednet/stream-dial.chiral, CryptoForm-first per E341: StreamDial (a path, a declared id below 1, distinct across rows, and the peer's declared uid at listen), the dials held (down with its last failure, up), stream-dial-open refusing a guarded path, a repeated id or a uid above 32 bits by index, stream-dial-step dialing a due row, reading the peer's uid through sock-peer-cred at every connect, the first included, and refusing a uid unequal to the row's declared one on its own failure arm, making the first open's link in the slot range and every later one in the local range, relinking hop-peer from the row's previous id to its new one in joined and joined-gated, and pacing on SN29 question 7's rule at the local beat; stream-dial-close. hop-table.chiral: the relink keyed by arm and id. Gate: a joined route served at a dial's first id, then after the peer restarts at a relinked id at or above 65535, next-link unmoved, the old id never issued; the backoff's intervals at shares 0 and 128 and the halving after cap spans up; a stream link's beats unbroken while a row dials a full queue; a peer at the declared uid admitted at the first connect, and a squatter of another uid refused at the first connect and at a redial, each read on the wrong-uid arm with the uid seen; a party heard on a relinked stream admitted and one on an accepted stream refused; guarded paths and a repeated id refused by index; descriptors back to base; the start descriptor's FD_CLOEXEC; a census that sock-connect-now is named only in stream-dial.chiral; mutants: the relink removed, the relink taking the slot range, the relink matching an id on any arm, the halving and the share each removed, SOCK_NONBLOCK dropped, the uid check removed, the check made against the first connect's uid in place of the declared one, the dialed record ignored, the guard removed | DESIGN | Linux net/unix/af_unix.c unix_stream_connect, pinned at v6.12.109 (LXAFUNIXC:1574, :1614-1635, :1694); docs/arcs/parts/shrednet-SN29.md Shape M2 and question 7; FD-247, FD-248, FD-250, FD-251 under records/findings.md; unix(7) SO_PEERCRED (LXUNIX7:325); records/author-calls.md:827 | SH |`
 - **Ledger row,** appended after the ledger's last row:
-  `| E<NN> | sys-net, shrednet-stream-dial | design | the stream dial: one nonblocking AF_UNIX connect crossing (sock-connect-now, ConnNowR) with the path guard; stream-dial.chiral's declared rows, held dials, open, step, close, backoff at the local beat, the peer's uid against the first connect's, the first open in the slot range and every relink in the local range, the relink of hop-peer first hops; hop-table.chiral's relink keyed by arm. Gate as the catalog row | →shrednet/SN50 | SH |`
+  `| E<NN> | sys-net, shrednet-stream-dial | design | the stream dial: one nonblocking AF_UNIX connect crossing (sock-connect-now, ConnNowR) with the path guard; stream-dial.chiral's declared rows, held dials, open, step, close, backoff at the local beat, the peer's uid against the row's declared uid at every connect, the first included, a mismatch on its own arm, the first open in the slot range and every relink in the local range, the relink of hop-peer first hops; hop-table.chiral's relink keyed by arm. Gate as the catalog row | →shrednet/SN50 | SH |`
 - **Size:** about 650 lines over 10 files, basis the precedents. The body
   and sum about 70 (`nb-sock-connect-t` is 45 lines, `sys.chiral:1398-1442`,
   and this adds the flags and the errno); `sock.port` about 10;
@@ -376,7 +376,125 @@ Every `E#` named here is minted. `sys-face/SF17`, `syscall-custody/SC10`,
    (`docs/banks/attack-position.md:618`) names this row in place of "no
    stream relink being homed".
 4. Owed `research`: trust on first use for a reconnect's peer (SSH
-   `known_hosts`, libp2p's dial check), unpinned.
+   `known_hosts`, libp2p's dial check), unpinned. ⚑ *Discharged 2026-11-22 by `records/findings.md` FD-251.* A check of the socket directory at the listener's bind, if one is wanted, is the listen crossing's (`sys-face/SF5`), not this row's (§7).
 5. `SN-60`'s record of failed ways (`records/shrednet.md:552`, item (iii))
    is keyed by link id and ends with its link, so a relinked stream starts
    with no record; that weighing is `SN18`'s when it carries the record.
+
+## 7. The declared peer uid
+
+The author ruled question 10 on 2026-11-22, (b) at
+`records/author-calls.md:827`: each dial row declares the peer's uid, and
+every connect, the first included, must match it. The ruling rests on
+`records/findings.md` FD-251. Where a client can name its server in advance,
+the prior art checks the answer against that name and refuses a mismatch:
+PostgreSQL's `requirepeer` on a unix socket (PGLIBPQ:2137-2146), go-libp2p's
+outbound dial (GOP2PUPG:23, P2PTLS:78) and SSH `yes` (SSHCFG5:2041-2044). No
+pinned source checks a server against the identity its first connect saw.
+
+**The row and the check.** `StreamDial` carries `peer-uid`, a
+`(refine I64 (>= 0))`. `stream-dial-open` refuses a row whose `peer-uid` is
+above 4294967295 by index, since `E386` reads the uid as 32 bits (E386 SPEC
+`:339`) and such a row could never connect. After every connect that answers
+a `Sock`, `stream-dial-step` calls `sock-peer-cred` (`E386`). The connect
+passes only on `pcr-r` or `pcr-gone` whose uid equals `peer-uid`. Both arms
+carry the connect-time credential, and `pcr-gone` differs only in that the
+listener's tasks have since gone (E386 SPEC `:21-22`). The first connect of a
+row is checked like every later one, and the entry records no uid of its own.
+
+**The failure arms.** A down entry keeps its last failure as a
+`(Maybe DialFail)`, `none` before its first try. `DialFail` has four arms:
+`(df-errno (errno I64))`, the connect's errno; `(df-wrong-uid (seen I64))`,
+a listener under another uid, carrying the uid it showed; `df-no-cred`,
+`sock-peer-cred` on any other arm; and `df-link`, `node-link-stream`
+refused. Every arm closes the `Sock` and is paced by question 7's rule. A
+mismatch therefore never reaches `node-link-stream` and spends no link id,
+in either range. It is retried at the row's wait, because a squatter can
+leave and the honest peer return. The mismatch has its own arm so that the
+program and the gate tell a squatter apart from an absent peer without
+reading an errno. Whether a mismatch climbs the response ladder of
+`records/author-calls.md:819` to `:822` is for
+`docs/arcs/alarm-response-arc.md` to decide; this row supplies the arm it
+would read. The SPEC fixes the names with `E342`'s.
+
+**P2 withdrawn.** No first connect records a uid. The call's recommendation
+kept (a) as a possible second row form once a profile can admit one
+(`records/author-calls.md:827`). The ruling took (b) alone, and this design
+carries no second form.
+
+**The uid is the listener's at `listen`.** The kernel stores the credential
+when the peer calls `listen` (LXAFUNIXC:812) and copies it to the client at
+connect (`:1694`). unix(7) states the same: the credentials are those *"in
+effect at the time of the call to"* `connect`, `listen` or `socketpair`
+(LXUNIX7:325). `peer-uid` is therefore the uid the peer held when it called
+`listen`, and a peer that drops to another uid afterwards is still seen at
+the first. The bank already names this reading as a limit
+(`docs/banks/attack-position.md:261`). It has two consequences, and the
+deployment writes the row knowing both. A peer that must listen before it
+drops privileges is declared at its uid before the drop. A supervisor that
+binds the socket and keeps it across the peer's restarts closes the squatting
+window (FD-251 measured §4 (iii), SDSOCKET5:478), but the uid that called
+`listen` is then the supervisor's, so such a row declares the supervisor's
+uid.
+
+**One uid, several parties (CVE-2020-15257).** containerd-shim checked that a
+caller had effective uid 0. Its socket was abstract, so containers sharing
+the host's network namespace reached it, and a container's root with reduced
+privileges passed the check (GHSA15257:8). The fix denied abstract sockets.
+This design is already in that shape: the path guard refuses an abstract name
+before a socket opens (`nb-sa-un-ok-t`, `E338`;
+`docs/banks/attack-position.md:241`). Every dial therefore reaches a
+pathname, and which processes can bind it is decided by the mount namespace
+and the directory's modes. What the case still teaches holds here: a uid
+names one party only where one uid is one party. A row declaring 0 admits
+every uid-0 process that can reach the path, a container's reduced-privilege
+root included. The design does not refuse a declared 0, and the reason is a
+principle. The check governs the crossing (`PRINCIPLES.md:84-86`), and the
+kernel attests nothing finer there than the listener's uid at `listen`.
+Refusing 0 would not make that attestation finer. It would forbid every peer
+that a root process or a root supervisor listens for. The canonical profile's
+hardening (`records/author-calls.md:605`, `:612`) comes from declaring a
+dedicated uid: the row form makes that possible and the deployer writes it.
+The declared-0 breadth is a named limit beside the same-uid one. An identity
+finer than a uid is the party's mark, `shrednet/SN33`.
+
+**The check's own code.** snapd's owner check was itself the vulnerability
+(CVE-2019-7304, GHSA7304:8). The gate answers with two mutants, the check
+removed and the check made against the first connect's uid in place of the
+declared one, which the first-connect squatter row (read on `df-wrong-uid`)
+and the declared peer admitted at the first connect convict.
+
+**The fourth shape: a socket directory only the trusted uid can write.**
+PostgreSQL's first remedy is a socket directory with *"write permission only
+for a trusted local user"* (PGRUNTIME:1986-1988). XDG holds the runtime
+directory to the same rule (XDGBASEDIR:224-225), and Linux enforces it for
+pathname sockets (LXUNIX7:220). The design names this as deployment practice
+and does not check it, on three grounds.
+
+1. The dial's port is the connect, and what is governed there is who
+   answered (`PRINCIPLES.md:84-86`). Any uid that a writable directory would
+   let bind the path is already refused at the crossing by `peer-uid`.
+   Checking the directory from the dial side would refuse no peer that the
+   uid check passes, except an honest peer at the declared uid whose
+   directory is too open, and refusing that peer stops no capture.
+2. What the directory buys is availability: a squatter under another uid
+   cannot hold the path, so the honest peer can bind it. Binding is the
+   listener's crossing, where the directory is chosen. A check there, if one
+   is wanted, belongs to `sys-face/SF5`.
+3. A dialer can read the directory's modes only on a path it resolves again
+   at connect, which is the check-before-use form (CWE 367, `CVCWECSV:322`).
+   The uid read is a fact about the connected socket itself.
+
+PostgreSQL offers the two remedies separately (PGRUNTIME:1998-2000), and
+neither excludes the other.
+
+**The position, continued.** These classes extend §The position's table,
+each cited into `CVCWECSV`.
+
+| class | CWE (`CVCWECSV`) | today | held by |
+|---|---|---|---|
+| a squatter already at the path at the first connect, recorded as the peer, the honest peer then locked out (trust on first use's hijacked first contact, RFC7435:122-123, RFC7469:1169) | 923 (`:695`), 290 (`:251`) | P2 as designed recorded it | construction: `peer-uid` checked at the first connect; gate: a first-connect squatter refused on `df-wrong-uid`, against a mutant checking the first connect's uid |
+| a squatter of another uid holding the path while the honest peer is down | 400 (`:345`), 923 (`:695`) | | construction: refused on `df-wrong-uid` at each try, paced at the row's wait, no link id spent; limit: a denial until the path is freed, never a capture; the directory that would keep it out is deployment practice and `sys-face/SF5`'s |
+| one uid standing for several parties, uid 0 across containers (GHSA15257:8) | 290 (`:251`) | | construction: no abstract name (`E338`'s guard), so reach is by pathname; limit: a declared 0 admits every uid-0 process that reaches the path |
+| a listener's uid changed after `listen`, read as its current uid | 367 (`:322`) | the bank's limit (`docs/banks/attack-position.md:261`) | limit: `peer-uid` is the uid at `listen` (LXUNIX7:325, LXAFUNIXC:812); the row is declared at that uid, a supervisor's when one listens; a listening socket handed to another process keeps its creator's uid, the bank's same limit |
+| the credential check itself wrong (GHSA7304:8) | 290 (`:251`) | | gate: the check-removed and first-connect-uid mutants, the declared uid admitted at the first connect |
